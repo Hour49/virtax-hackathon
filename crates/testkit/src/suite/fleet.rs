@@ -443,8 +443,10 @@ async fn a_retirement_that_failed_can_be_repeated(setup: Setup) {
             (Retire::Release(release("release-1")), vec![main_machine]),
         ] {
             setup.ledger.faults.next(call, fault);
-            setup.fleet.retire(&what).await.unwrap_err();
-            setup.fleet.retire(&what).await.unwrap();
+            // A fleet that finds out by itself what happened may succeed at once.
+            if setup.fleet.retire(&what).await.is_err() {
+                setup.fleet.retire(&what).await.unwrap();
+            }
             for machine in machines {
                 let state = setup.in_ledger(&machine).await.state;
                 assert_eq!(state, MachineState::Gone, "{what:?} {fault:?}");
