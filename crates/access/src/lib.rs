@@ -11,6 +11,6 @@ mod service;
 
 pub use error::{Error, GuestRefusal};
 pub use operation::{Operation, Output};
-pub use pages::{ActivePage, PageEnd};
+pub use pages::{ActivePage, PageEnd, SaveUncertain};
 pub use pass::{sign, verify};
-pub use service::Access;
+pub use service::{Access, MOST_RUNNING};

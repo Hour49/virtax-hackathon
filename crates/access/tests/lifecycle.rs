@@ -136,6 +136,7 @@ fn trial_saves_its_own_extra_only() {
     let mut trial = Rig::trial();
     trial.op = Operation::Save {
         step: step(1),
+        form: form(),
         write: put("version-trial", "tick", json!(true)),
     };
     let own = trial.result();
@@ -160,11 +161,13 @@ fn trial_can_read_but_cannot_write_inherited_extra() {
     let read = rig.result();
     rig.op = Operation::Save {
         step: step(1),
+        form: form(),
         write: put("version-steps", "tick", json!(true)),
     };
     let put = rig.result();
     rig.op = Operation::Save {
         step: step(2),
+        form: form(),
         write: Write::DeleteExtra(extra("version-steps", "tick")),
     };
     let delete = rig.result();
@@ -366,6 +369,7 @@ fn test_world_reads_and_saves_only_its_own_database() {
     let read = rig.call(&access);
     rig.op = Operation::Save {
         step: step(1),
+        form: form(),
         write: put("version-steps", "tick", json!("test-only")),
     };
     let save = rig.call(&access);

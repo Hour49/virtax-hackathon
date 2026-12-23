@@ -9,7 +9,7 @@ use yours_access::{Access, ActivePage, Error, Operation, Output};
 use yours_core::access::Refusal;
 use yours_core::formats::class_app_v1::{NewMessage, Read, Write};
 use yours_core::formats::pass::Pass;
-use yours_core::ids::MachineId;
+use yours_core::ids::{FormId, MachineId};
 use yours_core::machine::MachineRecord;
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{AccessChange, LiveStore};
@@ -97,6 +97,8 @@ impl Rig {
                 pass: pass.clone(),
                 world: World::Live,
                 may_write: true,
+                fixed_time: None,
+                form: Some(form()),
             }],
             caller: machine.id.clone(),
             wire: Some(signed(&value)),
@@ -147,6 +149,8 @@ impl Rig {
             pass: self.pass.clone(),
             world: self.machine.world.clone(),
             may_write: true,
+            fixed_time: None,
+            form: Some(form()),
         }];
         self.wire = Some(signed(&claims(&self.pass)));
     }
@@ -178,9 +182,15 @@ impl Rig {
     }
 }
 
+/// The form that every page of these tests was sent with.
+pub fn form() -> FormId {
+    FormId::new("b".repeat(32)).unwrap()
+}
+
 pub fn message(to: &str) -> Operation {
     Operation::Save {
         step: step(1),
+        form: form(),
         write: Write::CreateMessage(NewMessage {
             to: person(to),
             about_pupil: person("pupil-1"),

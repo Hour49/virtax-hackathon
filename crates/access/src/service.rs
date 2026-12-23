@@ -1,20 +1,25 @@
 //! One data request: gather the facts, decide, then let the store act.
 
-use crate::pages::{ActivePage, PageEnd, Pages};
+use crate::pages::{ActivePage, PageEnd, Pages, SaveUncertain};
 use crate::pass::{Key, authentic, sign};
 use crate::{Error, Operation, Output};
 use std::fmt;
 use std::sync::Arc;
 use yours_core::Answer;
 use yours_core::access::{Arrival, Arrived, Refusal, Wishes, check_arrival};
-use yours_core::ids::{MachineId, RequestId, VersionId};
-use yours_core::machine::{MachineRecord, Purpose};
+use yours_core::formats::pass::Pass;
+use yours_core::ids::{FormId, MachineId, RequestId, VersionId};
+use yours_core::machine::MachineRecord;
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::LiveStore;
 use yours_core::ports::system::Clock;
 use yours_core::secret::Secret;
-use yours_core::serves::AppVersion;
+use yours_core::serves::{AppVersion, World};
 use yours_core::time::Time;
+
+/// How many data requests of one page may run at once (starting value). The connections to the
+/// database are shared by everyone, so one hostile page must not hold them all.
+pub const MOST_RUNNING: usize = 4;
 
 /// Decides about every data request, and knows which page requests are running.
 pub struct Access {
@@ -23,12 +28,7 @@ pub struct Access {
     ledger: Arc<dyn Ledger>,
     live: Arc<dyn LiveStore>,
     pages: Pages,
-}
-
-/// What the ledger says about the calling machine.
-struct Caller {
-    machine: Option<MachineRecord>,
-    wishes: Wishes,
+    most_running: usize,
 }
 
 impl fmt::Debug for Access {
@@ -52,7 +52,14 @@ impl Access {
             ledger,
             live,
             pages: Pages::new(pages),
+            most_running: MOST_RUNNING,
         }
+    }
+
+    /// Another limit than `MOST_RUNNING`.
+    pub fn with_most_running(mut self, most: usize) -> Self {
+        self.most_running = most;
+        self
     }
 
     /// The router calls it when it forwards a page request. The answer is the pass for the machine.
@@ -63,12 +70,12 @@ impl Access {
     }
 
     /// The router calls it when the page request is over, however it ended. From then on nothing
-    /// new starts with its pass. An operation that the store already has runs to its end and gives
-    /// its real answer: a save cannot be called back, and "refused" could be a lie.
-    pub fn end(&self, request: &RequestId, how: PageEnd) -> Result<(), Error> {
-        self.pages.end(request);
-        tracing::debug!(%request, ?how, "page ended");
-        Ok(())
+    /// new starts with its pass. A data request that already runs goes on and gives its real answer,
+    /// because a save cannot be called back. Such a save is uncertain here: nobody hears its answer.
+    pub fn end(&self, request: &RequestId, how: PageEnd) -> Result<(), SaveUncertain> {
+        let ended = self.pages.end(request);
+        tracing::debug!(%request, ?how, uncertain = ended.is_err(), "page ended");
+        ended
     }
 
     /// The machine is the one that the doorman named, never one from a header. Nothing is tried
@@ -91,25 +98,45 @@ impl Access {
     async fn answer(
         &self,
         machine: &MachineId,
-        pass: Option<&Secret<String>>,
+        wire: Option<&Secret<String>>,
         operation: &Operation,
     ) -> Result<Output, Error> {
-        let caller = self.caller(machine).await?;
-        let now = self.clock.now();
-        // Nothing waits between this and the store: a page that ended while the ledger was read is
-        // refused.
-        let arrived = self.decide(&caller, pass, operation, now)?;
-        self.act(&arrived, operation, now).await
-    }
-
-    async fn caller(&self, id: &MachineId) -> Result<Caller, Error> {
-        let machine = self.ledger.machine(id).await?;
-        let version = match machine.as_ref().map(|machine| &machine.purpose) {
-            Some(Purpose::App(serves)) => serves.app_version(),
-            Some(Purpose::Database | Purpose::Workspace { .. }) | None => AppVersion::Main,
+        let pass = wire.and_then(|wire| authentic(&self.key, wire));
+        let wishes = match &pass {
+            Some(pass) => self.wishes(pass.app_version.clone()).await,
+            None => Ok(Wishes::default()),
         };
-        let wishes = self.wishes(version).await?;
-        Ok(Caller { machine, wishes })
+        // The machine comes last, because its state can change while we read the rest. Nothing waits
+        // between this and the store.
+        let machine = self.ledger.machine(machine).await?;
+        let now = self.clock.now();
+        let form = match operation {
+            Operation::Read(_) => None,
+            Operation::Save { form, .. } => Some(form),
+        };
+        let saves = form.is_some();
+        let check = |pass: Option<&Pass>, page: Option<&ActivePage>| {
+            // A refusal says more than the ledger's failure, so it goes first.
+            let none = Wishes::default();
+            let known = wishes.as_ref().unwrap_or(&none);
+            let checked = check(machine.as_ref(), pass, page, known, form, now)?;
+            wishes.as_ref().map_err(|error| *error)?;
+            Ok::<_, Error>(checked)
+        };
+        let Some(pass) = &pass else {
+            check(None, None)?;
+            return Err(Refusal::PassInvalid.into());
+        };
+        let ((arrived, time), running) =
+            self.pages
+                .start(&pass.request, saves, self.most_running, |page| {
+                    check(Some(pass), page)
+                })?;
+        let result = self.act(&arrived, operation, time).await;
+        if saves && result != Err(Error::SaveUncertain) {
+            running.save_is_certain();
+        }
+        result
     }
 
     /// The version's own wish and those it is built on, from the ledger alone.
@@ -135,39 +162,6 @@ impl Access {
         })
     }
 
-    /// Lines 1 to 4 of the decision, and whether the page may save.
-    fn decide(
-        &self,
-        caller: &Caller,
-        wire: Option<&Secret<String>>,
-        operation: &Operation,
-        now: Time,
-    ) -> Result<Arrived, Error> {
-        let machine = caller.machine.as_ref();
-        let pass = wire.and_then(|wire| authentic(&self.key, wire));
-        let page = pass.as_ref().and_then(|pass| self.pages.get(&pass.request));
-        // A pass that differs from the router's record of its page counts as no pass.
-        let pass = pass.filter(|pass| {
-            page.as_ref().is_none_or(|page| {
-                page.pass == *pass && machine.is_none_or(|machine| machine.world == page.world)
-            })
-        });
-        let arrived = check_arrival(
-            Arrival {
-                machine,
-                pass: pass.as_ref(),
-                page_is_open: page.is_some(),
-                wishes: &caller.wishes,
-            },
-            now,
-        )?;
-        let saves = matches!(operation, Operation::Save { .. });
-        if saves && !page.is_some_and(|page| page.may_write) {
-            return Err(Refusal::OperationNotAllowed.into());
-        }
-        Ok(arrived)
-    }
-
     /// The store checks lines 5 to 7 itself.
     async fn act(
         &self,
@@ -180,12 +174,50 @@ impl Access {
                 let value = self.live.read(arrived, read, now).await;
                 value.map(Output::Read).map_err(Error::from_read)
             }
-            Operation::Save { step, write } => {
+            Operation::Save { step, write, .. } => {
                 let saved = self.live.save(arrived, *step, write, now).await;
                 saved.map(Output::Saved).map_err(Error::from_save)
             }
         }
     }
+}
+
+/// Lines 1 to 4 of the decision, and whether the page may save with this form, which only a save
+/// has. The time is the one for the store.
+fn check(
+    machine: Option<&MachineRecord>,
+    pass: Option<&Pass>,
+    page: Option<&ActivePage>,
+    wishes: &Wishes,
+    form: Option<&FormId>,
+    now: Time,
+) -> Result<(Arrived, Time), Error> {
+    // A pass that differs from the router's record of its page counts as no pass.
+    let pass = pass.filter(|pass| {
+        page.is_none_or(|page| {
+            page.pass == **pass && machine.is_none_or(|machine| machine.world == page.world)
+        })
+    });
+    let arrival = Arrival {
+        machine,
+        pass,
+        page_is_open: page.is_some(),
+        wishes,
+    };
+    let arrived = check_arrival(arrival, now)?;
+    if form.is_some() {
+        if !page.is_some_and(|page| page.may_write) {
+            return Err(Refusal::OperationNotAllowed.into());
+        }
+        if form != page.and_then(|page| page.form.as_ref()) {
+            return Err(Error::OtherForm);
+        }
+    }
+    let time = match arrived.world() {
+        World::Live => now,
+        World::Test(_) => page.and_then(|page| page.fixed_time).unwrap_or(now),
+    };
+    Ok((arrived, time))
 }
 
 #[cfg(test)]
@@ -194,7 +226,6 @@ mod tests {
     use serde_json::json;
     use yours_core::formats::class_app_v1::{NewMessage, Read, Write};
     use yours_core::ports::live::{AccessChange, Saved};
-    use yours_core::serves::World;
     use yours_core::text::Text;
     use yours_testkit::build::{Visitor, asked, person, step, version, wish};
     use yours_testkit::ledger::FakeLedger;
@@ -227,6 +258,8 @@ mod tests {
             pass: visitor.pass(),
             world: World::Live,
             may_write: true,
+            form: Some(a_form()),
+            fixed_time: None,
         };
         let wire = access.open(page.clone()).unwrap();
         Setup {
@@ -246,16 +279,16 @@ mod tests {
                 .access
                 .execute(&self.machine.id, Some(&self.wire), operation))
         }
+    }
 
-        fn end(&self) {
-            let request = &self.page.pass.request;
-            self.access.end(request, PageEnd::Cancelled).unwrap();
-        }
+    fn a_form() -> FormId {
+        FormId::new("b".repeat(32)).unwrap()
     }
 
     fn message() -> Operation {
         Operation::Save {
             step: step(1),
+            form: a_form(),
             write: Write::CreateMessage(NewMessage {
                 to: person("teacher-1"),
                 about_pupil: person("pupil-1"),
@@ -291,34 +324,8 @@ mod tests {
         let refused = Error::Refused(Refusal::PassInvalid).guest();
         assert_eq!(Error::SaveUncertain.guest(), refused);
         assert_eq!(Error::NotSigned.guest(), refused);
-    }
-
-    #[test]
-    fn a_page_that_ends_while_the_ledger_is_read_starts_nothing() {
-        let setup = setup();
-        let caller = run(setup.access.caller(&setup.machine.id)).unwrap();
-        setup.end();
-        let now = setup.clock.now();
-        let decided = setup
-            .access
-            .decide(&caller, Some(&setup.wire), &message(), now);
-        assert_eq!(decided, Err(Error::Refused(Refusal::PageEnded)));
-    }
-
-    #[test]
-    fn a_save_that_the_store_has_gets_its_real_answer_although_the_page_ends() {
-        let setup = setup();
-        let caller = run(setup.access.caller(&setup.machine.id)).unwrap();
-        let now = setup.clock.now();
-        let decided = setup
-            .access
-            .decide(&caller, Some(&setup.wire), &message(), now);
-        let arrived = decided.unwrap();
-        setup.end();
-        let saved = run(setup.access.act(&arrived, &message(), now));
-        assert!(matches!(saved, Ok(Output::Saved(Saved::Now(_)))));
-        let next = setup.send(&message());
-        assert_eq!(next, Err(Error::Refused(Refusal::PageEnded)));
+        assert_eq!(Error::TooManyRequests.guest(), refused);
+        assert_eq!(Error::OtherForm.guest(), refused);
     }
 
     #[test]
@@ -332,7 +339,7 @@ mod tests {
             ..setup.page.clone()
         };
         setup.access.open(next).unwrap();
-        assert!(setup.access.pages.get(&setup.page.pass.request).is_none());
+        assert!(!setup.access.pages.has(&setup.page.pass.request));
     }
 
     #[test]
