@@ -187,10 +187,20 @@ It can look safe and not be. Pixelfed v0.16.0-beta1 adds 65 database changes. We
 | Result | What the user gets |
 |---|---|
 | Everything passes | Their version, on the new release |
-| Something fails, and the old version is safe with the new data | Their old version. The owner is told |
-| Something fails, and the old version is not safe | The main app, with an explanation. The wish is kept and can be rebuilt |
+| Something fails, and the old version is safe with the new data | Their old version for now, while a new one is rebuilt automatically |
+| Something fails, and the old version is not safe | The main app for now, with an explanation, while a new version is rebuilt automatically |
 
-We take a point of the live database first, then pause saves, run the database changes and switch. If the database changes fail, we return to that point before saves continue.
+**Automatic rebuild.** Nobody has to ask for it:
+
+1. We start a new fork from the updated parent's clean point. We do not repair the failed one.
+2. The AI builds the wish again from the user's words. It also gets the reason the last try failed.
+3. The new version goes through the same checks. The AI cannot change them.
+4. If everything passes, the user is switched to it and told. If not, we try again from a new fork, at most three times (a starting value), so that a wish that cannot work does not cost money forever.
+5. If every try fails, the user stays where they are, the wish is kept, and the owner is told why. The next app update starts the tries again.
+
+If the parent is a shared version that failed too, it is rebuilt first. Rebuilt shared code runs in private forks until the owner approves it again.
+
+**The switch itself.** We pause saves, take a point of the live database, run the database changes and switch. If the database changes fail, we return to that point before saves continue, so nothing is lost.
 
 **The switch survives a crash:**
 
