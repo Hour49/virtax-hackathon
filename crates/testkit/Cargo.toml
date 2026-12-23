@@ -11,3 +11,5 @@ workspace = true
 
 [dependencies]
 yours-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true

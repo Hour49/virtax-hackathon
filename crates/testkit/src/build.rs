@@ -1,0 +1,180 @@
+//! Short ways to make test data. They panic on a value that does not fit, as test code does.
+#![allow(clippy::unwrap_used, clippy::panic)]
+
+use yours_core::access::{Arrival, Arrived, Wishes, check_arrival};
+use yours_core::formats::class_app_v1::{ExtraRef, ExtraValue, Write};
+use yours_core::formats::pass::{Pass, PassFor};
+use yours_core::ids::{
+    ActionId, DiskId, Epoch, ExtraKey, FamilyId, Hash, MachineId, NetworkId, OperationId, PersonId,
+    ReleaseId, RequestId, RowId, SaveStep, VersionId,
+};
+use yours_core::machine::{MachineRecord, MachineState, Purpose};
+use yours_core::serves::{AppVersion, Serves, World};
+use yours_core::time::Time;
+
+macro_rules! ids {
+    ($($name:ident $kind:ident;)*) => {$(
+        pub fn $name(id: &str) -> $kind {
+            $kind::new(id).unwrap()
+        }
+    )*};
+}
+ids! {
+    person PersonId;
+    version VersionId;
+    release ReleaseId;
+    family FamilyId;
+    machine MachineId;
+    operation OperationId;
+}
+
+pub fn wish(id: &str) -> AppVersion {
+    AppVersion::Wish(version(id))
+}
+
+pub fn epoch(number: u64) -> Epoch {
+    Epoch::new(number).unwrap()
+}
+
+pub fn step(number: u16) -> SaveStep {
+    number.try_into().unwrap()
+}
+
+pub fn row(number: u64) -> RowId {
+    number.try_into().unwrap()
+}
+
+/// Seconds since 1970.
+pub fn at(seconds: u64) -> Time {
+    Time::from_seconds(seconds).unwrap()
+}
+
+/// What the invented school calls now: 23 December 2026, 12:00 UTC.
+pub fn school_time() -> Time {
+    at(1_798_027_200)
+}
+
+/// An action for each word: the same word is the same form sent again.
+pub fn action(word: &str) -> ActionId {
+    ActionId(Hash::of(word.as_bytes()))
+}
+
+pub fn extra(family_id: &str, key: &str) -> ExtraRef {
+    ExtraRef {
+        family: family(family_id),
+        key: ExtraKey::new(key).unwrap(),
+    }
+}
+
+pub fn put(family_id: &str, key: &str, value: serde_json::Value) -> Write {
+    let value = ExtraValue::try_from(value).unwrap();
+    Write::PutExtra(extra(family_id, key), value)
+}
+
+/// A person who opens a page. It makes everything that the data service wants to see: a running
+/// machine for this version, and a pass that fits.
+#[derive(Debug, Clone)]
+pub struct Visitor {
+    pub person: PersonId,
+    pub version: AppVersion,
+    pub epoch: Epoch,
+    pub release: ReleaseId,
+    pub world: World,
+    pub wishes: Wishes,
+    pub action: ActionId,
+    pub now: Time,
+}
+
+impl Visitor {
+    /// On the main app, with the first epoch, on `release-1` of the live world.
+    pub fn new(name: &str) -> Self {
+        Self {
+            person: person(name),
+            version: AppVersion::Main,
+            epoch: Epoch::FIRST,
+            release: release("release-1"),
+            world: World::Live,
+            wishes: Wishes::default(),
+            action: action("a form"),
+            now: school_time(),
+        }
+    }
+
+    /// On a version with this wish.
+    pub fn on(mut self, version: &str, family_id: &str, epoch: Epoch) -> Self {
+        self.version = wish(version);
+        self.wishes.own = Some(family(family_id));
+        self.epoch = epoch;
+        self
+    }
+
+    /// The version is built on one with this wish.
+    pub fn built_on(mut self, family_id: &str) -> Self {
+        self.wishes.inherited.push(family(family_id));
+        self
+    }
+
+    pub fn sends(mut self, form: &str) -> Self {
+        self.action = action(form);
+        self
+    }
+
+    pub fn in_world(mut self, world: &World) -> Self {
+        self.world = world.clone();
+        self
+    }
+
+    pub fn at(mut self, now: Time) -> Self {
+        self.now = now;
+        self
+    }
+
+    /// The machine as the ledger has it: the main app for everyone, or the person's own fork.
+    pub fn machine(&self) -> MachineRecord {
+        let serves = match &self.version {
+            AppVersion::Main => Serves::Everyone,
+            AppVersion::Wish(version) => Serves::Private {
+                version: version.clone(),
+                person: self.person.clone(),
+                epoch: self.epoch,
+            },
+        };
+        MachineRecord {
+            id: machine("machine-1"),
+            world: self.world.clone(),
+            purpose: Purpose::App(serves),
+            state: MachineState::Running,
+            operation: operation("operation-1"),
+            disk: DiskId::new("disk-1").unwrap(),
+            network: NetworkId::new("network-1").unwrap(),
+            last_used: self.now,
+        }
+    }
+
+    pub fn pass(&self) -> Pass {
+        let about = PassFor {
+            person: self.person.clone(),
+            app_version: self.version.clone(),
+            epoch: self.epoch,
+            release: self.release.clone(),
+            machine: machine("machine-1"),
+            action: self.action.clone(),
+            request: RequestId::new("request-1").unwrap(),
+        };
+        Pass::new(about, self.now)
+    }
+
+    /// The request after lines 1 to 4 of the access decision.
+    pub fn arrive(&self) -> Arrived {
+        let arrival = Arrival {
+            machine: Some(&self.machine()),
+            pass: Some(&self.pass()),
+            page_is_open: true,
+            wishes: &self.wishes,
+        };
+        match check_arrival(arrival, self.now) {
+            Ok(arrived) => arrived,
+            Err(refusal) => panic!("a visitor always arrives: {refusal}"),
+        }
+    }
+}
