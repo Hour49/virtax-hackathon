@@ -3,6 +3,8 @@
 
 mod apply;
 mod diff;
+#[cfg(test)]
+mod more_tests;
 mod parse;
 #[cfg(test)]
 mod tests;
