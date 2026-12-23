@@ -6,12 +6,13 @@ idea from the project research, not code from another tool.
 
 ## Grammar
 
-UTF-8, no BOM, NUL or CR. Every line, including the last, ends in LF (`U+000A`).
+UTF-8, no BOM, NUL or CR. Every line ends in LF (`U+000A`). Only the one after
+`DONE` may be missing, because models usually stop after the last word.
 Only LF separates lines; other Unicode line separators are ordinary text.
 Keywords and paths are case-sensitive. There are no blank separator lines.
 
 ```ebnf
-change       = "CHANGE 1", LF, block, { block }, "DONE", LF ;
+change       = "CHANGE 1", LF, block, { block }, "DONE", [ LF ] ;
 block        = edit | create ;
 edit         = "FILE ", path, LF,
                "SEARCH", LF, search,

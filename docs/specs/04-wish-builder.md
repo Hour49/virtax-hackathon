@@ -41,25 +41,7 @@ The AI writes **search-and-replace blocks** in plain text: the file, the text to
 
 The AI writes a check as a small document, never as a program. Our code runs it from outside the VM, with plain requests and an HTML parser. There is no browser, because the class app is built on the server.
 
-```json
-{
-  "version": 1,
-  "names": { "link": "Falling behind", "section": "Pupils at risk" },
-  "scenes": [
-    {
-      "as": "teacher-1",
-      "steps": [
-        { "open": "/" },
-        { "follow": { "link": "Falling behind" } },
-        { "expect_text": { "in_section": "Pupils at risk", "contains": "Ana" } },
-        { "expect_count": { "items_in_section": "Pupils at risk", "exactly": 2 } }
-      ]
-    }
-  ]
-}
-```
-
-The example shows the idea. The exact format is in `contracts/check`.
+For example: sign in as teacher 1, open the start page, follow the link "Falling behind", and expect the text "Ana" and exactly two rows under the heading "Pupils at risk". The exact format, with examples that a script checks, is in `contracts/check`.
 
 Supported steps: `open`, `follow` (a link), `submit` (a form on the page), `expect_status`, `expect_text`, `expect_count` (exactly, at least, at most), `expect_order`, `expect_absent`, `expect_field` (what a field holds, or whether a box is ticked), and `expect_record`. The last one is answered by our data service and not by the page. No scripts and no regular expressions.
 
@@ -70,12 +52,17 @@ The check is written first, so the code must use the same names, or correct code
 - **Names:** the text of a new link, the heading of a new section, the label of a new field, and for each kind of small record its key pattern, its meaning and an example. The call that writes the code gets these. A rebuild gets the same ones, so saved ticks are still found after an update.
 - **Expectations:** who must be listed, how many, in which order. The call that writes the code never gets these.
 
-**A check finds things the way a person does:** by link text, heading or label. The only IDs it may use are the ones made from data, such as `assignment-12`. The app promises to keep those in every release. A check that used other IDs would fail after an update although the wish still works. **If two things on the page fit, the check fails as a bad check.** It never takes the first one.
+**A check finds things the way a person does:** by link text, heading or label. The only IDs it may use are the ones made from data, such as `assignment-12`. The app promises to keep those in every release. A check that used other IDs would fail after an update although the wish still works. **If two things on the page fit, the step fails.** It never takes the first one. A check can say where to look (`within`: one row, one list item, or one element with an ID made from data). Fitting two things *without* the wish means the check is bad and is written again. If it happens only *with* the wish, the new code put something on the page twice, and it goes back to the AI that writes the code.
+
+Two rules for whoever writes or reviews a check:
+
+- **To follow a link in a row, name the link and the row.** "The only link in this row" breaks as soon as a wish or a new release adds a second one.
+- **Text used to find a row must come from the test data,** or from what the check typed in earlier. The AI that writes the code never sees that text, so it can't know that a row must be called "Total".
 
 **A check is accepted only if:**
 
-- at least one expectation fails without the wish and passes with it
-- no expectation fails with the wish
+- at least one expectation fails without the wish and passes with it. An expectation behind a link that is missing without the wish counts as failing
+- no step fails with the wish
 - two runs give the same result, each with a fresh fork and a fresh test database
 
 **What the check does not notice:** we take out one block of the change at a time and run the check again. Blocks that it does not miss are listed for the user and the owner as "not tested". This is information, not a barrier: a change of colour is allowed to be on the list.
