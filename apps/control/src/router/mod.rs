@@ -53,8 +53,19 @@ pub struct OpenPage {
 pub trait Passes: Send + Sync {
     /// The value of `x-app-pass`. The pass is valid until `close`.
     fn open(&self, page: &OpenPage) -> Result<Secret<String>, PassError>;
-    /// The page is over: answered, failed or cancelled.
-    fn close(&self, request: &RequestId);
+    /// The page is over: answered, failed or cancelled. The router asks before it shows the app's
+    /// answer, because the app cannot know: its machine hears "refused" for everything.
+    fn close(&self, request: &RequestId) -> Saves;
+}
+
+/// What became of the saves of one page request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[must_use = "the person has to hear that a save is uncertain"]
+pub enum Saves {
+    /// We know of each one whether it was saved. Also when there was none.
+    Known,
+    /// At least one got no answer from the database, or is still running.
+    Uncertain,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -79,7 +90,8 @@ pub enum OurPage {
     Updating,
     /// The page could not be shown. For a version, we offer to open it in the normal app.
     Failed { offers_normal_app: bool },
-    /// We don't know whether the save worked. We never send it again.
+    /// "We don't know whether this was saved. Please look before you send it again." The app gave no
+    /// good answer to a save, or `Passes::close` said `Uncertain`. We never send it again.
     SaveUnknown,
     /// Nothing was sent. The person gets back what they typed, without our form ID.
     GivenBack {
@@ -129,7 +141,7 @@ pub enum Show {
 pub struct View {
     /// `<label>.<host>`. It is also the only thing that `frame-src` may name.
     pub address: String,
-    /// The path and query to open first. It holds a code that works once, and becomes a cookie.
+    /// The path and query to open first. It ends with a code that works once and becomes a cookie.
     pub enter: Secret<String>,
     pub notice: Option<Notice>,
 }

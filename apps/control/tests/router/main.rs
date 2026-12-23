@@ -1,0 +1,15 @@
+//! The router (spec 03, issue #26), on the fakes.
+//!
+//! No test waits for real time or counts on luck: tokio's clock stands still and jumps when nobody
+//! has anything to do, and `yours_testkit::orders` decides which call goes next. Only `bytes` opens a
+//! socket. What needs a real browser is tested with our own page (W1-16).
+#![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
+
+mod bytes;
+mod forms;
+mod gate;
+mod headers;
+mod requests;
+mod stage;
+mod views;
+mod watch;
