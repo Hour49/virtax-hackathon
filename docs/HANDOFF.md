@@ -16,4 +16,6 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
 
 | Area or shared file | Owner |
 |---|---|
-| (none yet) | |
+| First test 1, class app wishes (#3) | Cucuteanu-Tudor-912 |
+| First test 3, Pixelfed (#5) | Cucuteanu-Tudor-912 |
+| virtax setup and first test 2 (#4) | proposed to Bogzx on #2, not confirmed |
