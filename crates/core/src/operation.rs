@@ -74,7 +74,9 @@ pub trait Step: Send + Sync {
     /// what carries the tag. Doing it twice, or for nothing, is a success.
     fn undo<'a>(&'a self, so_far: &'a SoFar, made: Option<&'a Made>) -> Answer<'a, (), StepError>;
 
-    /// Once this step is done, the operation is only ever finished, never undone.
+    /// Once this step is done, the operation is only ever finished, never undone. While we don't
+    /// know whether it is done, the operation waits: only `Found::Done` or `Found::Never` end that.
+    /// So `look` must be able to give one of them, for example by waiting for the same lock.
     fn is_point_of_no_return(&self) -> bool {
         false
     }
@@ -97,9 +99,12 @@ impl SoFar {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Found {
     Done(Made),
-    /// It did not happen, or running it again does no harm.
-    NotDone,
-    /// An empty list is not proof. This is the answer then.
+    /// It did not happen, and it cannot happen any more. A call that is still on its way must be
+    /// ruled out. Only this lets an operation go back from its point of no return.
+    Never,
+    /// We see nothing of it, and running it again does no harm even if it still happens.
+    RunAgain,
+    /// Anything else. An empty list is not proof.
     Unsure,
 }
 
@@ -378,7 +383,7 @@ impl<'a> Run<'a> {
             Ok(made) => Tried::Done(made),
             Err(why) if why.may_have_happened() => match step.look(&so_far).await {
                 Ok(Found::Done(made)) => Tried::Done(made),
-                Ok(Found::NotDone | Found::Unsure) | Err(_) => Tried::Unsure(why),
+                Ok(Found::Never | Found::RunAgain | Found::Unsure) | Err(_) => Tried::Unsure(why),
             },
             Err(why) => Tried::Failed(why),
         })
@@ -388,8 +393,11 @@ impl<'a> Run<'a> {
     async fn look_first(&self, index: usize, step: &dyn Step) -> Result<Tried, RunError> {
         match step.look(&self.so_far(index)).await {
             Ok(Found::Done(made)) => Ok(Tried::Done(made)),
-            Ok(Found::NotDone) => self.act(index, step).await,
-            Ok(Found::Unsure) => Ok(Tried::StillUnsure),
+            Ok(Found::Never) => self.act(index, step).await,
+            // If the second run of a point of no return failed, that would say nothing about the
+            // first, and we would go back although it may have happened.
+            Ok(Found::RunAgain) if !step.is_point_of_no_return() => self.act(index, step).await,
+            Ok(Found::RunAgain | Found::Unsure) => Ok(Tried::StillUnsure),
             Err(why) => Ok(Tried::Unsure(why)),
         }
     }
@@ -404,8 +412,10 @@ impl<'a> Run<'a> {
             }
             match step.look(&self.so_far(index)).await {
                 Ok(Found::Done(made)) => self.record(index, StepState::Done(made)).await?,
-                Ok(Found::NotDone) => {}
-                Ok(Found::Unsure) => return Ok(still_open(step.as_ref(), unsure())),
+                Ok(Found::Never) => {}
+                Ok(Found::RunAgain | Found::Unsure) => {
+                    return Ok(still_open(step.as_ref(), unsure()));
+                }
                 Err(why) => return Ok(still_open(step.as_ref(), why)),
             }
         }

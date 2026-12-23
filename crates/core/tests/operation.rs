@@ -107,6 +107,18 @@ enum Run {
     Fails,
     /// It creates the thing, and the answer is lost.
     AnswerLost,
+    /// The answer is lost, and the thing appears only later.
+    Late,
+}
+
+/// What a step says when it is asked whether it happened.
+#[derive(Clone, Copy, PartialEq)]
+enum Look {
+    /// If it is not there, it never will be.
+    Truth,
+    /// If it is not there, it says that running again does no harm. It may still be on its way.
+    TooEarly,
+    Unsure,
 }
 
 /// The outside world: one entry for every thing that exists. Making one twice gives two entries.
@@ -116,8 +128,7 @@ struct Make {
     name: &'static str,
     things: Things,
     run: Run,
-    /// Looking cannot tell whether it happened.
-    unsure: bool,
+    look: Look,
     no_return: bool,
 }
 
@@ -141,8 +152,10 @@ impl Step for Make {
             if self.run == Run::Fails {
                 return Err(StepError::Failed { why: "no".into() });
             }
-            self.things.lock().unwrap().push(self.name.to_owned());
-            if self.run == Run::AnswerLost {
+            if self.run != Run::Late {
+                self.things.lock().unwrap().push(self.name.to_owned());
+            }
+            if self.run != Run::Works {
                 return Err(StepError::Unknown { why: "lost".into() });
             }
             Ok(json!(self.name))
@@ -151,10 +164,11 @@ impl Step for Make {
 
     fn look<'a>(&'a self, _: &'a SoFar) -> Answer<'a, Found, StepError> {
         Box::pin(async move {
-            Ok(match (self.unsure, self.exists()) {
-                (true, _) => Found::Unsure,
-                (false, true) => Found::Done(json!(self.name)),
-                (false, false) => Found::NotDone,
+            Ok(match (self.look, self.exists()) {
+                (Look::Unsure, _) => Found::Unsure,
+                (_, true) => Found::Done(json!(self.name)),
+                (Look::Truth, false) => Found::Never,
+                (Look::TooEarly, false) => Found::RunAgain,
             })
         })
     }
@@ -179,7 +193,7 @@ fn make(name: &'static str, things: &Things) -> Make {
         name,
         things: Arc::clone(things),
         run: Run::Works,
-        unsure: false,
+        look: Look::Truth,
         no_return: false,
     }
 }
@@ -390,7 +404,7 @@ fn without_any_answer_it_stays_open_then_is_taken_back() {
     let (log, things) = (Arc::new(Log::default()), Things::default());
     let steps = plan(&things, |step| {
         if step.name == "machine" {
-            (step.run, step.unsure) = (Run::AnswerLost, true);
+            (step.run, step.look) = (Run::AnswerLost, Look::Unsure);
         }
     });
     let end = start(&log, Arc::new(NoHook), &steps).unwrap();
@@ -407,7 +421,7 @@ fn an_unclear_point_of_no_return_stays_open_in_both_directions() {
     let (log, things) = (Arc::new(Log::default()), Things::default());
     let steps = plan(&things, |step| {
         if step.name == "machine" {
-            (step.run, step.unsure, step.no_return) = (Run::AnswerLost, true, true);
+            (step.run, step.look, step.no_return) = (Run::AnswerLost, Look::Unsure, true);
         }
     });
     start(&log, Arc::new(NoHook), &steps).unwrap();
@@ -416,6 +430,43 @@ fn an_unclear_point_of_no_return_stays_open_in_both_directions() {
         assert!(matches!(end, Outcome::StillOpen { .. }), "{how:?}");
         assert_eq!(left(&things), ["disk", "machine"], "{how:?}");
     }
+}
+
+/// The commit of a switch is still on its way when we look, and lands later. Going back in between
+/// would lose what people saved after it.
+#[test]
+fn a_point_of_no_return_that_happens_late_is_never_undone() {
+    for how in [Resume::Finish, Resume::Undo] {
+        // What a second run would do: work, or fail because the first one did its job.
+        for second in [Run::Works, Run::Fails] {
+            let (log, things) = (Arc::new(Log::default()), Things::default());
+            let steps = |run: Run| {
+                plan(&things, |step| {
+                    if step.name == "machine" {
+                        (step.run, step.look, step.no_return) = (run, Look::TooEarly, true);
+                    }
+                })
+            };
+            let first = start(&log, Arc::new(NoHook), &steps(Run::Late)).unwrap();
+            assert!(matches!(first, Outcome::StillOpen { .. }));
+
+            let early = resume(&log, Arc::new(NoHook), &steps(second), how).unwrap();
+            assert!(matches!(early, Outcome::StillOpen { .. }), "{how:?}");
+            assert_eq!(left(&things), ["disk"], "nothing undone, nothing run twice");
+
+            things.lock().unwrap().push("machine".to_owned());
+            let end = resume(&log, Arc::new(NoHook), &steps(second), how).unwrap();
+            assert!(matches!(end, Outcome::Done(_)), "{how:?}");
+            assert_eq!(left(&things), NAMES, "{how:?}");
+        }
+    }
+}
+
+/// Any other step may simply run again.
+#[test]
+fn a_harmless_step_is_run_again_after_a_crash() {
+    let too_early = |step: &mut Make| step.look = Look::TooEarly;
+    assert!(crash_everywhere(Resume::Finish, too_early) > 12);
 }
 
 #[test]
@@ -448,7 +499,7 @@ fn a_later_step_sees_what_an_earlier_one_made_after_a_restart() {
             Box::pin(async move { Ok(json!([so_far.made("disk"), so_far.tag.step])) })
         }
         fn look<'a>(&'a self, _: &'a SoFar) -> Answer<'a, Found, StepError> {
-            Box::pin(async { Ok(Found::NotDone) })
+            Box::pin(async { Ok(Found::RunAgain) })
         }
         fn undo<'a>(&'a self, _: &'a SoFar, _: Option<&'a Made>) -> Answer<'a, (), StepError> {
             Box::pin(async { Ok(()) })
