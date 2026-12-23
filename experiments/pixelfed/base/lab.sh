@@ -53,10 +53,11 @@ first_page() {
 }
 
 start() {
-  local from
+  local from took
   from=$(now)
   dc up -d
-  echo "$STACK ($TAG): first page after $(first_page "$from") ms on http://127.0.0.1:$PORT"
+  took=$(first_page "$from") # inside the echo its failure would be lost
+  echo "$STACK ($TAG): first page after $took ms on http://127.0.0.1:$PORT"
 }
 
 # From empty volumes to a running server, in the order of Pixelfed's DOCKER_COMPOSE_SETUP.md.
@@ -75,16 +76,23 @@ seed() { dc exec -T app php <seed.php; }
 stop() { dc down --remove-orphans; }       # keeps the data
 destroy() { dc down -v --remove-orphans; } # deletes the data
 
-# What people would miss, one line each: who they are, whom they follow, their posts, and a checksum of every picture.
+# What people would miss, one line each: who they are, their avatar, whom they follow, their posts, and a checksum of every
+# picture. Both releases hide rows with a deleted_at, so those count as lost.
 facts() {
   dc exec -T db sh -c 'mariadb -NB -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" "$MARIADB_DATABASE"' <<'SQL'
-SELECT 'person', u.username, u.name, p.bio FROM users u JOIN profiles p ON p.user_id = u.id ORDER BY u.id;
+SELECT 'person', u.username, u.name, p.bio FROM users u JOIN profiles p ON p.user_id = u.id
+  WHERE u.deleted_at IS NULL AND p.deleted_at IS NULL ORDER BY u.id;
+-- the columns that decide which picture people see: Profile::avatarUrl(), the same in both releases
+SELECT 'avatar', p.username, a.media_path, a.cdn_url, a.is_remote, a.remote_url FROM profiles p
+  LEFT JOIN avatars a ON a.profile_id = p.id AND a.deleted_at IS NULL ORDER BY p.username;
 SELECT 'follow', a.username, b.username FROM followers f JOIN profiles a ON a.id = f.profile_id
   JOIN profiles b ON b.id = f.following_id ORDER BY a.username, b.username;
 SELECT 'post', p.username, s.id, s.scope, s.caption, m.caption, m.media_path, m.thumbnail_path FROM statuses s
-  JOIN profiles p ON p.id = s.profile_id JOIN media m ON m.status_id = s.id ORDER BY s.id, m.id;
+  JOIN profiles p ON p.id = s.profile_id JOIN media m ON m.status_id = s.id
+  WHERE s.deleted_at IS NULL AND m.deleted_at IS NULL ORDER BY s.id, m.id;
 SQL
-  dc exec -T app sh -c 'cd storage/app/public && find m avatars -type f | sort | xargs sha256sum | sed "s/^/file /"'
+  dc exec -T app sh -c 'cd storage/app/public && find m avatars -type f ! -name .gitignore -exec sha256sum {} +' |
+    sort -k 2 | sed 's/^/file /' # out here, because a pipe inside the container loses a failure
 }
 
 lap() { # Prints how long the step took that ends here.
@@ -101,8 +109,9 @@ update() {
   (use updated && destroy && dc create)
   start
   facts >"$LAB/facts-before.txt"
+  grep -q '^post' "$LAB/facts-before.txt" || die "old has no posts that could get lost, run: ./lab.sh seed old"
 
-  local from volume jobs
+  local from volume jobs changes
   LAP=$(now) from=$LAP
   dc stop app scheduler # from here on nobody can save
   while jobs=$(dc exec -T redis redis-cli --scan --pattern '*queues:*') || die "old's Redis doesn't answer"
@@ -120,7 +129,8 @@ update() {
   dc up -d --wait db redis
   lap "database started"
   artisan migrate --force >"$LAB/update-changes.txt" || die "database changes failed, see $LAB/update-changes.txt"
-  lap "$(grep -c ' DONE$' "$LAB/update-changes.txt") database changes"
+  changes=$(grep -c ' DONE$' "$LAB/update-changes.txt") || die "the update made no database changes, see $LAB/update-changes.txt"
+  lap "$changes database changes"
   dc up -d
   first_page "$LAP" >/dev/null
   lap "new release started"
@@ -131,11 +141,14 @@ update() {
   diff "$LAB/facts-before.txt" "$LAB/facts-after.txt" && echo "before the update, and all unchanged after it"
 }
 
-memory() { # One line per container. docker stats leaves out file cache that can be dropped.
-  # shellcheck disable=SC2046 # one container per word
-  docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $(dc ps -q) | sed "s/^pixelfed-$STACK-//; s/-1 / /; s| / .*||" |
-    awk -v at="$1" '{ v = $2; if (v ~ /GiB/) v *= 1024; printf "%s %s %s %.0f MiB\n", ENVIRON["STACK"], at, $1, v; sum += v }
-      END { printf "%s %s all %.0f MiB\n", ENVIRON["STACK"], at, sum }'
+# One line per container. docker stats leaves out file cache that can be dropped. All five or nothing: without the one that
+# died, the sum would look better than it is.
+memory() {
+  dc stats --no-stream --format '{{.Name}} {{.MemUsage}}' | sort | sed "s/^pixelfed-$STACK-//; s/-1 / /; s| / .*||" |
+    awk -v at="$1" '$2 ~ /^[0-9.]+[MG]iB$/ { v = $2; if (v ~ /GiB/) v *= 1024; n++; sum += v
+        lines = lines sprintf("%s %s %s %.0f MiB\n", ENVIRON["STACK"], at, $1, v) }
+      END { if (n != 5) exit 1; printf "%s%s %s all %.0f MiB\n", lines, ENVIRON["STACK"], at, sum }' ||
+    die "$STACK doesn't have 5 running containers, see: docker compose -p pixelfed-$STACK ps -a"
 }
 
 # One run: a cold start with the data in place, memory when idle, and memory after 50 pages (or $1) in a real browser.

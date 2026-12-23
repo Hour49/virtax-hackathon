@@ -6,6 +6,12 @@
 require 'vendor/autoload.php';
 (require 'bootstrap/app.php')->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
+// Laravel's own handler prints an error and then ends with status 0, so a broken seed would look finished.
+set_exception_handler(function (Throwable $e) {
+    fwrite(STDERR, 'seed: '.$e->getMessage()."\n");
+    exit(1);
+});
+
 use App\Models\Avatar;
 use App\Models\Media;
 use App\Models\User;
@@ -95,7 +101,7 @@ function photo(string $motif, array $look): string
 function account(string $username, string $name, string $admin = 'false'): User
 {
     Artisan::call('user:create', ['--name' => $name, '--username' => $username, '--email' => $username.'@'.'example.test',
-        '--password' => getenv('LAB_PASSWORD') ?: exit("seed: LAB_PASSWORD is not set\n"), '--is_admin' => $admin, '--confirm_email' => 1]);
+        '--password' => getenv('LAB_PASSWORD') ?: throw new Exception('LAB_PASSWORD is not set'), '--is_admin' => $admin, '--confirm_email' => 1]);
 
     return User::whereUsername($username)->sole();
 }
@@ -103,11 +109,11 @@ function account(string $username, string $name, string $admin = 'false'): User
 function waitFor(string $what, callable $ready): void
 {
     for ($until = time() + 120; ! $ready(); usleep(250_000)) {
-        time() < $until || exit("seed: gave up after 2 minutes waiting for $what\n");
+        time() < $until || throw new Exception("gave up after 2 minutes waiting for $what");
     }
 }
 
-User::exists() && exit("seed: this server already has people, start from empty volumes\n");
+User::exists() && throw new Exception('this server already has people, start from empty volumes');
 
 // An admin first, as in Pixelfed's setup guide. It also takes user ID 1, which can't use the API: the tokens come from
 // API client 1, and Passport takes a token with two equal IDs for one that belongs to no user.

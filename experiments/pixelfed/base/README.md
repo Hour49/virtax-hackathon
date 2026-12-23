@@ -12,7 +12,8 @@ on virtax yet.
 
 ## Run it
 
-Needs Docker, Git, Node 22 and Bash (Git Bash works on Windows). `npm ci` first, for the browser in `pages.mjs`.
+Needs Docker, Git, Node 22 and Bash (Git Bash works on Windows). First `npm ci` and `npx playwright install chromium`, for
+the browser in `pages.mjs`.
 
 ```bash
 ./lab.sh build old      # once per release, 5 to 6 minutes, the builder is capped at 4 GB
@@ -25,6 +26,8 @@ Needs Docker, Git, Node 22 and Bash (Git Bash works on Windows). `npm ci` first,
 
 The same commands work for `new`. Pixelfed's source and the generated passwords go to `data/`, or to the folder in
 `PIXELFED_LAB`. Everyone logs in as `<name>@` + `example.test` with the `LAB_PASSWORD` from `secrets.env` in that folder.
+
+`./test.sh` breaks one thing at a time and checks that these scripts fail, so that a broken run never looks like a result.
 
 | Person | What they have |
 |---|---|
