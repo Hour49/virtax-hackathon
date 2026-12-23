@@ -2,16 +2,21 @@
 
 use super::FormatOne;
 use crate::ids::{Hash, PersonId, ReleaseId};
-use crate::text::{Few, checked_text};
+use crate::text::{Few, checked_number, checked_text};
 use crate::time::TextTime;
 use serde::{Deserialize, Serialize};
 
 checked_text! {
     /// A file of the release.
     AssetPath, "asset path", |text| {
-        let Some((folder, name)) = text.split_once('/') else { return is_file(text) };
-        text.len() <= 240
-            && !folder.is_empty()
+        if text.len() > 240 {
+            return false;
+        }
+        let Some((folder, name)) = text.split_once('/') else {
+            let name = text.rsplit_once('.').map_or(text, |(name, _)| name);
+            return name.chars().all(plain) && is_file(text);
+        };
+        !folder.is_empty()
             && folder.chars().all(plain)
             && name.split('/').all(|part| {
                 !part.is_empty() && part.chars().all(|c| plain(c) || c == '.')
@@ -53,6 +58,11 @@ checked_text! {
                 })
             })
     };
+}
+
+checked_number! {
+    /// The version number of a data contract.
+    ContractVersion, u16, 1..=1000;
 }
 
 fn plain(c: char) -> bool {
@@ -111,10 +121,10 @@ pub struct Asset {
 #[serde(deny_unknown_fields)]
 pub struct DataContract {
     pub name: AppName,
-    pub version: u16,
+    pub version: ContractVersion,
     pub schema: Asset,
     /// Older contracts that old versions of the app may still use.
-    pub keeps: Few<u16, 0, 20>,
+    pub keeps: Few<ContractVersion, 0, 20>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

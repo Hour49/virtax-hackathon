@@ -35,7 +35,6 @@
             "in": {
               "heading": "Pupils at risk"
             },
-            "items": "rows",
             "exactly": 1
           }
         },
@@ -52,7 +51,6 @@
             "in": {
               "heading": "Pupils at risk"
             },
-            "items": "rows",
             "texts": [
               "Ana Mără"
             ]

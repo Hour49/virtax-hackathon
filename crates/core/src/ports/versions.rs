@@ -3,7 +3,7 @@
 
 use crate::Answer;
 use crate::formats::change::Change;
-use crate::formats::check::{Check, Failure, FailureReason, Names};
+use crate::formats::check::{Check, Failure, FailureReason, Names, Step};
 use crate::formats::class_app_v1::ExtraRef;
 use crate::formats::release::{ContractName, OperationKind, OperationName};
 use crate::ids::{FamilyId, Hash, MachineId, PersonId, ReleaseId, TestWorldId, VersionId};
@@ -44,19 +44,55 @@ pub enum StepRun {
 }
 
 impl CheckRun {
-    /// A run without steps proves nothing.
+    /// With the wish, every step must pass. A run without steps proves nothing.
     pub fn passed(&self) -> bool {
         !self.steps.is_empty() && self.steps.iter().all(|step| *step == StepRun::Passed)
     }
 
-    /// Two things on a page fitted one target. A person has to look at the check: asking the AI for
-    /// other code does not help.
-    pub fn is_bad_check(&self) -> bool {
-        self.steps.iter().any(|step| match step {
-            StepRun::Failed(failure) => failure.reason == FailureReason::AmbiguousTarget,
-            StepRun::Passed | StepRun::NotReached => false,
-        })
+    /// Is the check any good? Only for a run on the version **without** the wish, before the check is
+    /// frozen. If `Useful`, the check is accepted when a run with the wish has `passed`: some
+    /// expectation then failed without it and passes with it.
+    pub fn without_the_wish(&self, check: &Check) -> CheckWorth {
+        let mut worth = CheckWorth::ProvesNothing;
+        // A new page is behind a new link. What we could not reach because the link is missing, is
+        // missing too. Other reasons for not reaching a step say nothing about the wish.
+        let mut link_missing = false;
+        let steps = check
+            .scenes
+            .as_slice()
+            .iter()
+            .flat_map(|s| s.steps.as_slice());
+        for (step, run) in steps.zip(&self.steps) {
+            let fails = match (step, run) {
+                (_, StepRun::Failed(failure))
+                    if failure.reason == FailureReason::AmbiguousTarget =>
+                {
+                    return CheckWorth::Ambiguous;
+                }
+                (Step::Do(_), StepRun::Failed(failure)) => {
+                    link_missing = failure.reason == FailureReason::NotFound;
+                    false
+                }
+                (Step::Expect(_), StepRun::Failed(_)) => true,
+                (Step::Expect(_), StepRun::NotReached) => link_missing,
+                (Step::Do(_), StepRun::NotReached) | (_, StepRun::Passed) => false,
+            };
+            if fails {
+                worth = CheckWorth::Useful;
+            }
+        }
+        worth
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CheckWorth {
+    /// An expectation fails without the wish.
+    Useful,
+    /// Everything it expects is already there.
+    ProvesNothing,
+    /// Two things on a page fit one target. Other code does not repair that: the check needs work.
+    Ambiguous,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

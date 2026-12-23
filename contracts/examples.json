@@ -27,6 +27,12 @@
   },
   {
     "format": "check",
+    "file": "check/examples/invalid-css-within.json",
+    "error": "schema.oneOf",
+    "reason": "css"
+  },
+  {
+    "format": "check",
     "file": "check/examples/invalid-unknown-person.json",
     "error": "check.person_unknown",
     "reason": "pupil-99"
@@ -70,6 +76,10 @@
   {
     "format": "pass",
     "file": "pass/examples/valid-trial.json"
+  },
+  {
+    "format": "pass",
+    "file": "pass/examples/valid-main.json"
   },
   {
     "format": "pass",

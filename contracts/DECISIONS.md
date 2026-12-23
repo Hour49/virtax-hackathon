@@ -75,8 +75,8 @@ they do not edit the roadmap or grant runtime permissions on their own.
     key parameters; a trusted binding supplies this wish's family. Checks contain
     no family IDs. `expect_field` reads field state. Both it and submit use text,
     `"on"`/`""` for checkboxes, and visible option text for choice lists and radio
-    groups. Ambiguous targets are bad checks with their own `ambiguous_target`
-    reason, separate from `not_found`. Core owns `CheckFailed(Failure)` versus
+    groups. Ambiguous targets have their own `ambiguous_target` reason, separate
+    from `not_found`; decision 17 says when they are a bad check. Core owns `CheckFailed(Failure)` versus
     `NotUsable { why }` and the try number in the model question/cache key; this
     work documents that boundary without changing files owned by core.
 
@@ -87,6 +87,21 @@ they do not edit the roadmap or grant runtime permissions on their own.
     and the nonconsecutive misses and intervening hand-in belong to one teacher.
     These cases are pinned by tests. `/v1/me` exposes the same teacher lists and
     scoped message contacts, so the app can use the school without special cases.
+
+17. **Checks tried on real wishes.** Writing checks for ten wishes showed where
+    correct code would fail. So a link or label takes an optional `within` for
+    things that repeat, a check does not say whether it expects rows or list
+    items, and `expect_order` looks for its text in each item. An ambiguous
+    target is a bad check only if the base has it too. Expectations behind a link
+    that the base lacks count as failing there. Scenes of one run share a
+    database, and a form may answer with a page of its own.
+
+18. **Changes.** A backslash that escapes nothing is an ordinary character,
+    because a PHP name can start with one and a refused reply costs a whole try.
+    The diff is made again from the base release and the change, never stored.
+
+19. **The main app in a pass.** `app_version` is `main` for the main app. No
+    version gets that ID.
 
 ## Remaining work for the consuming packages
 

@@ -22,7 +22,7 @@ class ContractTests(unittest.TestCase):
     def test_examples(self):
         cases = load_json(ROOT / "examples.json")
         listed = {case["file"] for case in cases}
-        on_disk = {str(p.relative_to(ROOT)) for p in ROOT.glob("*/examples/*") if p.is_file()}
+        on_disk = {p.relative_to(ROOT).as_posix() for p in ROOT.glob("*/examples/*") if p.is_file()}
         self.assertEqual(listed, on_disk)
         self.assertEqual(len(listed), len(cases))
         counts = {}
@@ -30,7 +30,7 @@ class ContractTests(unittest.TestCase):
             counts.setdefault(case["format"], [0, 0])["error" in case] += 1
             with self.subTest(file=case["file"]):
                 path = ROOT / case["file"]
-                value = path.read_text() if case["format"] == "change" else load_json(path)
+                value = path.read_text(encoding="utf-8") if case["format"] == "change" else load_json(path)
                 if "error" in case:
                     with self.assertRaises(ContractError) as error:
                         validate(case["format"], value)
@@ -96,6 +96,42 @@ class ContractTests(unittest.TestCase):
         value = self.named_record_check()
         value["scenes"][0]["steps"][1]["expect_field"]["label"] = "Hidden answer"
         self.rejected("check", value, "check.name_unknown")
+
+    def test_repeated_things_are_told_apart_by_their_item(self):
+        steps = ["Choose a plant near your window.", "Draw its leaves and label the shapes."]
+        within = [{"item": step} for step in steps] + [{"data_id": "assignment-5"}]
+        value = self.named_record_check()
+        value["names"]["links"] = ["Open"]
+        value["scenes"][0]["steps"] = [
+            {"open": "/"},
+            {"follow": {"link": "Open", "within": within[2]}},
+            {"submit": {"form": {"label": "Save step", "within": within[0]},
+                        "fields": [{"label": "Done", "within": w, "value": "on"} for w in within[:2]]}},
+            {"expect_field": {"label": "Done", "within": within[1], "value": "on"}},
+            {"expect_text": {"target": {"link": "Open", "within": within[0]}, "contains": "Open"}}]
+        validate("check", value)
+        # Text from the test data is an expectation, so the code writer never sees it.
+        self.assertNotIn("Choose a plant", json.dumps(code_names(value)))
+
+        fields = value["scenes"][0]["steps"][2]["submit"]["fields"]
+        fields[1]["within"] = fields[0]["within"]
+        self.rejected("check", value, "check.duplicate_label")
+
+    def test_a_name_inside_an_item_must_be_declared_too(self):
+        value = self.named_record_check()
+        value["scenes"][0]["steps"][1]["expect_field"] = {
+            "label": "Hidden answer", "within": {"item": "Choose a plant"}, "value": "on"}
+        self.rejected("check", value, "check.name_unknown")
+
+    def test_the_kind_of_list_is_not_part_of_a_check(self):
+        for step in ({"expect_count": {"in": {"page": True}, "items": "rows", "exactly": 1}},
+                     {"expect_order": {"in": {"page": True}, "items": "rows", "texts": ["Ana"]}}):
+            with self.subTest(step=step):
+                value = self.example("check", "valid-teacher")
+                value["scenes"][0]["steps"] = [{"open": "/"}, step]
+                self.rejected("check", value, "schema.oneOf")
+                next(iter(step.values())).pop("items")
+                validate("check", value)
 
     def test_ambiguous_and_missing_targets_have_distinct_reasons(self):
         value = self.example("failure", "valid-link")
@@ -224,10 +260,25 @@ class ContractTests(unittest.TestCase):
             apply_change(self.patch("next();\n", "replacement();\n"),
                          {"pages/home.php": "old();\u2028next();\n"})
 
+    def test_only_the_line_break_after_done_may_be_missing(self):
+        patch = self.patch("old();\n", "new();\n")
+        for reply in (patch, patch.removesuffix("\n")):
+            self.assertEqual(apply_change(reply, {"pages/home.php": "old();\n"}),
+                             {"pages/home.php": "new();\n"})
+        for reply in (patch.removesuffix("DONE\n"), patch.removesuffix("\nDONE\n"), patch + "\n",
+                      patch.removesuffix("\n") + " "):
+            with self.assertRaisesRegex(ContractError, "change.syntax"):
+                apply_change(reply, {"pages/home.php": "old();\n"})
+
     def test_change_literal_markers_are_escaped(self):
         patch = self.patch("\\END\n", "\\\\END\n")
         self.assertEqual(apply_change(patch, {"pages/home.php": "END\n"})
                          ["pages/home.php"], "\\END\n")
+
+    def test_a_backslash_that_escapes_nothing_is_an_ordinary_character(self):
+        patch = self.patch("old();\n", "\\App\\run();\n\\\\server\n\\\n")
+        self.assertEqual(apply_change(patch, {"pages/home.php": "old();\n"})
+                         ["pages/home.php"], "\\App\\run();\n\\server\n\\\n")
 
     def test_extras_limit_counts_utf8_bytes(self):
         value = self.example("class-app-v1", "valid-extra-write")

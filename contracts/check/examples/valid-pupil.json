@@ -30,26 +30,37 @@
         {
           "expect_field": {
             "label": "Done",
+            "within": {
+              "item": "Choose a plant near your window."
+            },
             "value": ""
           }
         },
         {
           "submit": {
             "form": {
-              "heading": "Short steps"
+              "label": "Save step",
+              "within": {
+                "item": "Choose a plant near your window."
+              }
             },
             "fields": [
               {
                 "label": "Done",
+                "within": {
+                  "item": "Choose a plant near your window."
+                },
                 "value": "on"
               }
-            ],
-            "button": "Save step"
+            ]
           }
         },
         {
           "expect_field": {
             "label": "Done",
+            "within": {
+              "item": "Choose a plant near your window."
+            },
             "value": "on"
           }
         },

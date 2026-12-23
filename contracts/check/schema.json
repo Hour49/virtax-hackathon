@@ -56,6 +56,9 @@
               "minLength": 1,
               "maxLength": 120,
               "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+            },
+            "within": {
+              "$ref": "https://example.test/contracts/check/schema.json#/$defs/within"
             }
           },
           "required": [
@@ -86,6 +89,9 @@
               "minLength": 1,
               "maxLength": 120,
               "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+            },
+            "within": {
+              "$ref": "https://example.test/contracts/check/schema.json#/$defs/within"
             }
           },
           "required": [
@@ -149,6 +155,9 @@
                       "minLength": 1,
                       "maxLength": 120,
                       "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                    },
+                    "within": {
+                      "$ref": "https://example.test/contracts/check/schema.json#/$defs/within"
                     }
                   },
                   "required": [
@@ -207,6 +216,9 @@
                           "minLength": 1,
                           "maxLength": 120,
                           "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                        },
+                        "within": {
+                          "$ref": "https://example.test/contracts/check/schema.json#/$defs/within"
                         }
                       },
                       "required": [
@@ -238,6 +250,9 @@
                         "minLength": 1,
                         "maxLength": 120,
                         "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                      },
+                      "within": {
+                        "$ref": "https://example.test/contracts/check/schema.json#/$defs/within"
                       },
                       "value": {
                         "type": "string",
@@ -305,6 +320,9 @@
                       "minLength": 1,
                       "maxLength": 120,
                       "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                    },
+                    "within": {
+                      "$ref": "https://example.test/contracts/check/schema.json#/$defs/within"
                     }
                   },
                   "required": [
@@ -363,6 +381,9 @@
                           "minLength": 1,
                           "maxLength": 120,
                           "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                        },
+                        "within": {
+                          "$ref": "https://example.test/contracts/check/schema.json#/$defs/within"
                         }
                       },
                       "required": [
@@ -394,6 +415,9 @@
                         "minLength": 1,
                         "maxLength": 120,
                         "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                      },
+                      "within": {
+                        "$ref": "https://example.test/contracts/check/schema.json#/$defs/within"
                       },
                       "value": {
                         "type": "string",
@@ -459,6 +483,9 @@
                           "minLength": 1,
                           "maxLength": 120,
                           "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                        },
+                        "within": {
+                          "$ref": "https://example.test/contracts/check/schema.json#/$defs/within"
                         }
                       },
                       "required": [
@@ -489,6 +516,9 @@
                           "minLength": 1,
                           "maxLength": 120,
                           "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                        },
+                        "within": {
+                          "$ref": "https://example.test/contracts/check/schema.json#/$defs/within"
                         }
                       },
                       "required": [
@@ -591,12 +621,6 @@
                         }
                       ]
                     },
-                    "items": {
-                      "enum": [
-                        "rows",
-                        "list_items"
-                      ]
-                    },
                     "exactly": {
                       "type": "integer",
                       "minimum": 0,
@@ -605,7 +629,6 @@
                   },
                   "required": [
                     "in",
-                    "items",
                     "exactly"
                   ],
                   "additionalProperties": false
@@ -656,12 +679,6 @@
                         }
                       ]
                     },
-                    "items": {
-                      "enum": [
-                        "rows",
-                        "list_items"
-                      ]
-                    },
                     "at_least": {
                       "type": "integer",
                       "minimum": 0,
@@ -670,7 +687,6 @@
                   },
                   "required": [
                     "in",
-                    "items",
                     "at_least"
                   ],
                   "additionalProperties": false
@@ -721,12 +737,6 @@
                         }
                       ]
                     },
-                    "items": {
-                      "enum": [
-                        "rows",
-                        "list_items"
-                      ]
-                    },
                     "at_most": {
                       "type": "integer",
                       "minimum": 0,
@@ -735,7 +745,6 @@
                   },
                   "required": [
                     "in",
-                    "items",
                     "at_most"
                   ],
                   "additionalProperties": false
@@ -797,12 +806,6 @@
                     }
                   ]
                 },
-                "items": {
-                  "enum": [
-                    "rows",
-                    "list_items"
-                  ]
-                },
                 "texts": {
                   "type": "array",
                   "items": {
@@ -816,7 +819,6 @@
               },
               "required": [
                 "in",
-                "items",
                 "texts"
               ],
               "additionalProperties": false
@@ -843,6 +845,9 @@
                           "minLength": 1,
                           "maxLength": 120,
                           "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                        },
+                        "within": {
+                          "$ref": "https://example.test/contracts/check/schema.json#/$defs/within"
                         }
                       },
                       "required": [
@@ -873,6 +878,9 @@
                           "minLength": 1,
                           "maxLength": 120,
                           "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                        },
+                        "within": {
+                          "$ref": "https://example.test/contracts/check/schema.json#/$defs/within"
                         }
                       },
                       "required": [
@@ -932,6 +940,9 @@
               "properties": {
                 "label": {
                   "$ref": "https://example.test/contracts/common.schema.json#/$defs/name"
+                },
+                "within": {
+                  "$ref": "https://example.test/contracts/check/schema.json#/$defs/within"
                 },
                 "value": {
                   "type": "string",
@@ -996,6 +1007,37 @@
           },
           "required": [
             "expect_record"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "within": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "item": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+            }
+          },
+          "required": [
+            "item"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "data_id": {
+              "$ref": "https://example.test/contracts/common.schema.json#/$defs/data_id"
+            }
+          },
+          "required": [
+            "data_id"
           ],
           "additionalProperties": false
         }
