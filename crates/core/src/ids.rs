@@ -8,6 +8,7 @@
 use crate::ports::system::Ids;
 use crate::text::{Invalid, checked_text};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 /// The largest whole number that every JSON reader keeps exactly.
 const MAX_NUMBER: u64 = (1 << 53) - 1;
@@ -71,6 +72,13 @@ checked_text! {
     Hash, "hash", |text| is_hex(text, 64);
     /// The random ID that the router puts into a form. Sending the form again keeps it.
     FormId, "form ID", |text| is_hex(text, 32);
+}
+
+impl Hash {
+    /// The SHA-256 of these bytes. Every crate hashes files with this, so that hashes compare.
+    pub fn of(bytes: &[u8]) -> Self {
+        Self(hex(&Sha256::digest(bytes)))
+    }
 }
 
 macro_rules! random_id {

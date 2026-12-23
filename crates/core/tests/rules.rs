@@ -583,3 +583,21 @@ fn a_small_record_has_a_size_limit_and_safe_numbers() {
         assert!(!fits(wrong.clone()), "{wrong}");
     }
 }
+
+#[test]
+fn a_file_hash_is_the_sha_256_of_its_bytes() {
+    // As `sha256sum` prints them.
+    let cases: [(&[u8], &str); 2] = [
+        (
+            b"",
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        ),
+        (
+            b"abc",
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        ),
+    ];
+    for (bytes, hash) in cases {
+        assert_eq!(Hash::of(bytes), Hash::new(hash).unwrap());
+    }
+}

@@ -74,7 +74,8 @@ pub struct Build {
     pub hash: BuildHash,
     pub release: ReleaseId,
     pub change: Change,
-    /// Every changed file as it is after the change.
+    /// `Hash::of` every changed file, as it is after the change. The diff itself is not stored: it
+    /// follows from the release and the change.
     pub files: BTreeMap<FilePath, Hash>,
     pub check: Check,
     pub clean_point: PointId,
