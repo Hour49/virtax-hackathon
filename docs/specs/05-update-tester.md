@@ -113,6 +113,8 @@ A pure function, for each version:
 | The new release | Go forward from step 7. **Never go back,** because newer saves could be lost |
 | No clear answer | Stay closed and tell the owner |
 
+**"Still the old release" must be final.** The switch may still be running in the database when we look, and finish a moment later. So the question first takes the same lock as the switch and waits for it. Only when the switch did not happen **and can't happen any more** may we go back. If the new release is live through our own switch, that is a success, also when we never got the answer.
+
 People who stay on their old version get a fresh fork of it.
 
 **After the switch we never return to that point.** From then on, problems are fixed forward. Database changes must not send emails or do anything else outside the database, because a point cannot undo that.
@@ -124,5 +126,6 @@ People who stay on their old version get a fresh fork of it.
 - [ ] Each planted fault in [09-evidence.md](09-evidence.md) is caught, or published as missed.
 - [ ] The class app's real second release changes the data format, and one old version is correctly found to be unsafe.
 - [ ] Killing `control` after every step, and again during the repair, ends in exactly one of: old state, or new state. No save is lost or doubled.
+- [ ] The connection breaks while the switch is being saved, we look too early, and then it is saved after all: we go forward and lose nothing.
 - [ ] A page that waits during the switch is answered by the new version. A save that waits is either applied once, or given back to the person with a clear message. Never neither, never both.
 - [ ] A failing database change leaves the live app as it was.
