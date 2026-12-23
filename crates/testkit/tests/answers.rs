@@ -155,6 +155,10 @@ fn request(path: &str) -> PageRequest {
     }
 }
 
+fn other_world() -> TestWorldId {
+    TestWorldId::new("world-2").unwrap()
+}
+
 fn observations() -> FakeObservations {
     let fake = FakeObservations::default();
     let operation = |name: &str| DataOperation {
@@ -177,6 +181,7 @@ fn observations() -> FakeObservations {
     fake.shows(&world().app, &ana, "/", shown);
     let record = extra("family-steps", "a");
     fake.has_record(&world().id, &ana, &record, json!({ "done": true }));
+    fake.has_record(&other_world(), &ana, &record, json!({ "done": false }));
     fake
 }
 
@@ -186,6 +191,7 @@ fn the_fake_observations_pass_the_suite() {
         suite::observations::Setup {
             observations: Arc::new(observations()),
             world: world().id,
+            other_world: other_world(),
             machine: world().app,
             live: machine("machine-9"),
             request: request("/"),

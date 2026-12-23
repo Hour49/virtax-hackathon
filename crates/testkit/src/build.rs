@@ -50,6 +50,12 @@ pub fn row(number: u64) -> RowId {
     number.try_into().unwrap()
 }
 
+/// The main app of a release.
+pub fn main_app(release_id: &str) -> Serves {
+    let release = release(release_id);
+    Serves::Everyone { release }
+}
+
 /// Seconds since 1970.
 pub fn at(seconds: u64) -> Time {
     Time::from_seconds(seconds).unwrap()
@@ -194,7 +200,7 @@ impl Visitor {
     /// The machine as the ledger has it: the main app for everyone, or the person's own fork.
     pub fn machine(&self) -> MachineRecord {
         let serves = match &self.version {
-            AppVersion::Main => Serves::Everyone,
+            AppVersion::Main => main_app(self.release.as_str()),
             AppVersion::Wish(version) => Serves::Private {
                 version: version.clone(),
                 person: self.person.clone(),

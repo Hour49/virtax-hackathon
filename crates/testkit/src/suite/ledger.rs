@@ -1,16 +1,18 @@
 //! The suite for `Ledger` and its part `OperationLog`.
 
 use super::cases;
-use crate::build::{Visitor, asked, at, built, operation, person, release, update, version};
+use crate::build::{Visitor, asked, at, built, operation, person, point, release, update, version};
 use serde_json::json;
 use std::pin::Pin;
 use std::sync::Arc;
+use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::{BuildHash, Hash};
 use yours_core::machine::MachineState;
 use yours_core::operation::{Operation, OperationState, PlannedStep, StepState};
 use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::version::{
-    Approval, OldVersionSafety, TestedVersion, UpdateRecord, UpdateState, VersionResult, WishState,
+    Approval, Base, OldVersionSafety, TestedVersion, UpdateRecord, UpdateState, VersionResult,
+    WishState,
 };
 
 /// What the real side tests on a real disk.
@@ -34,6 +36,7 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
         what_is_not_there_is_none
         a_row_is_added_then_replaced
         all_rows_survive_a_restart
+        two_releases_have_a_base_each
         a_yes_can_be_taken_back_and_given_again
         a_plan_is_added_once
         a_step_changes_alone
@@ -151,6 +154,34 @@ async fn all_rows_survive_a_restart(setup: Setup) {
     assert_eq!(ledger.approval(&yes.build).await, Ok(Some(yes)));
     assert_eq!(ledger.operation(&plan.id).await, Ok(Some(plan.clone())));
     assert_eq!(ledger.open_operations().await, Ok(vec![plan]));
+}
+
+fn a_base(id: &str, letter: &str) -> Base {
+    let image = format!("class-app@sha256:{}", letter.repeat(64));
+    let reference = ImageRef::new(image).unwrap();
+    Base {
+        release: release(id),
+        app: AppSource::Image { reference },
+        point: point(&format!("point-{letter}")),
+    }
+}
+
+async fn two_releases_have_a_base_each(setup: Setup) {
+    let ledger = (setup.open)().await;
+    let (one, two) = (a_base("release-1", "a"), a_base("release-2", "b"));
+    assert_eq!(ledger.base(&one.release).await, Ok(None));
+    ledger.save_base(&one).await.unwrap();
+    ledger.save_base(&two).await.unwrap();
+    drop(ledger);
+    let ledger = (setup.open)().await;
+    let both = Ok(vec![one.clone(), two.clone()]);
+    assert_eq!(ledger.bases().await, both);
+    assert_eq!(ledger.base(&two.release).await, Ok(Some(two.clone())));
+    for _ in 0..2 {
+        ledger.remove_base(&one.release).await.unwrap();
+        assert_eq!(ledger.base(&one.release).await, Ok(None));
+        assert_eq!(ledger.bases().await, Ok(vec![two.clone()]));
+    }
 }
 
 async fn a_yes_can_be_taken_back_and_given_again(setup: Setup) {

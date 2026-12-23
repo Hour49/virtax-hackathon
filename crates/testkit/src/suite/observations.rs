@@ -17,6 +17,8 @@ pub const NOT_PROVEN: [&str; 2] = [
 pub struct Setup {
     pub observations: Arc<dyn Observations>,
     pub world: TestWorldId,
+    /// Another one. Here the same record is `{"done":false}`.
+    pub other_world: TestWorldId,
     /// The app of this world.
     pub machine: MachineId,
     /// A machine of the live world.
@@ -71,4 +73,8 @@ async fn records_belong_to_one_person_and_world(setup: Setup) {
         Ok(None)
     );
     assert_eq!(read(&setup.world, "pupil-1", "another").await, Ok(None));
+    let not_done = Ok(Some(json!({ "done": false })));
+    let other = read(&setup.other_world, "pupil-1", "family-steps").await;
+    assert_eq!(other, not_done);
+    assert_eq!(read(&setup.world, "pupil-1", "family-steps").await, done);
 }

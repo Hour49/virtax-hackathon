@@ -331,6 +331,7 @@ impl Database {
         is_trial: bool,
     ) -> Result<(), Refusal> {
         let id = extra_id(person, extra);
+        let before = self.count_extras(person, &extra.family, is_trial);
         if is_trial {
             self.trials.insert(id, value);
         } else if let Some(value) = value {
@@ -338,18 +339,33 @@ impl Database {
         } else {
             self.extras.remove(&id);
         }
-        // Counted as if the person said yes now.
-        let same = |id: &ExtraId| id.0 == *person && id.1 == extra.family;
+        // A trial can be over the limit, because the current version goes on saving. What adds no
+        // record is fine then, above all a deletion.
+        let after = self.count_extras(person, &extra.family, is_trial);
+        if after > before && after > MOST_EXTRAS {
+            return Err(Refusal::AppRule);
+        }
+        Ok(())
+    }
+
+    /// In a trial, counted as if the person said yes now.
+    fn count_extras(&self, person: &PersonId, family: &FamilyId, is_trial: bool) -> usize {
+        let same = |id: &ExtraId| id.0 == *person && id.1 == *family;
         let accepted = self.extras.keys().filter(|id| same(id));
         let kept = accepted.filter(|id| !is_trial || !self.trials.contains_key(id));
         let tried = self
             .trials
             .iter()
             .filter(|(id, value)| is_trial && same(id) && value.is_some());
-        if kept.count() + tried.count() > MOST_EXTRAS {
-            return Err(Refusal::AppRule);
+        kept.count() + tried.count()
+    }
+
+    fn has_too_many_records(&self, person: &PersonId) -> bool {
+        let mut counts: BTreeMap<&FamilyId, usize> = BTreeMap::new();
+        for (_, family, _) in self.extras.keys().filter(|id| id.0 == *person) {
+            *counts.entry(family).or_default() += 1;
         }
-        Ok(())
+        counts.values().any(|count| *count > MOST_EXTRAS)
     }
 
     fn change_access(
@@ -373,6 +389,9 @@ impl Database {
                 let accepted = access.accept_trial(*epoch, now)?;
                 self.copy_records(person, copy_records.as_ref());
                 self.promote_trial(person);
+                if self.has_too_many_records(person) {
+                    return Err(ChangeError::TooManyRecords);
+                }
                 accepted
             }
             AccessChange::EndTrial { epoch } => access.end_trial(*epoch)?,

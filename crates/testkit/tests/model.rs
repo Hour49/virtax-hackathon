@@ -24,6 +24,7 @@ fn the_fake_passes_the_suite() {
         let recordings = vec![
             Recording::new("write-code", "the code"),
             Recording::new("write-code", "other code").on_try(2),
+            Recording::new("write-codex", "the code of another prompt"),
         ];
         let short = Question {
             max_answer_tokens: 1,

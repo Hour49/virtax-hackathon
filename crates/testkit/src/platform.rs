@@ -11,6 +11,7 @@
 use crate::fault::Faults;
 use crate::guest::{Guest, GuestApp, Inside};
 use crate::lock;
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::{Arc, Mutex};
@@ -71,7 +72,8 @@ pub enum Strange {
     /// No answer. It counts for the room at once, but nobody sees it before
     /// `FakePlatform::late_things_appear`.
     Late,
-    /// It exists twice, with the same labels. The answer names the first one.
+    /// It exists twice, with the same labels, if there is room for both. The answer names the first
+    /// one. Two forks have a disk each.
     Twice,
     /// A fork or a copy has the labels of what it was made from. Anything else has our mark, and
     /// nothing else that can be read.
@@ -124,10 +126,22 @@ impl<Id, T> Default for Table<Id, T> {
     }
 }
 
+/// All calls of the ports go through `row` and `get_mut`, so what is not ours is refused in one place.
 impl<Id: Ord + Clone, T> Table<Id, T> {
+    /// Also what is not ours. For what only a test can do.
+    fn any(&self, id: &Id) -> Result<&T, PlatformError> {
+        let row = self.0.get(id).filter(|row| !row.late);
+        row.map(|row| &row.value).ok_or(PlatformError::Gone)
+    }
+
     fn row(&self, id: &Id) -> Result<&Row<T>, PlatformError> {
         let row = self.0.get(id).filter(|row| !row.late);
-        row.ok_or(PlatformError::Gone)
+        let row = row.ok_or(PlatformError::Gone)?;
+        if row.labels.ours {
+            Ok(row)
+        } else {
+            Err(not_ours())
+        }
     }
 
     fn get(&self, id: &Id) -> Result<&T, PlatformError> {
@@ -135,7 +149,8 @@ impl<Id: Ord + Clone, T> Table<Id, T> {
     }
 
     fn get_mut(&mut self, id: &Id) -> Result<&mut T, PlatformError> {
-        let row = self.0.get_mut(id).filter(|row| !row.late);
+        self.row(id)?;
+        let row = self.0.get_mut(id);
         row.map(|row| &mut row.value).ok_or(PlatformError::Gone)
     }
 
@@ -208,6 +223,10 @@ fn not_now(why: &str) -> PlatformError {
     PlatformError::NotNow {
         why: why.to_owned(),
     }
+}
+
+fn not_ours() -> PlatformError {
+    refused("it does not have our mark")
 }
 
 fn no_answer() -> PlatformError {
@@ -308,6 +327,13 @@ impl State {
         Ok(id)
     }
 
+    /// Past all rules, also for a machine that is not ours.
+    fn set_phase(&mut self, id: &MachineId, phase: Phase) -> Result<(), PlatformError> {
+        let row = self.machines.0.get_mut(id).ok_or(PlatformError::Gone)?;
+        row.value.phase = phase;
+        Ok(())
+    }
+
     /// Waits for a machine that is on its way.
     fn settle(&mut self, id: &MachineId) -> Result<Phase, PlatformError> {
         let machine = self.machines.get_mut(id)?;
@@ -355,8 +381,8 @@ impl FakePlatform {
         state.disks.0.values_mut().for_each(|r| r.late = false);
     }
 
-    /// Somebody else's machine, without our mark. No list shows it, but it takes room, an address,
-    /// a network and a disk. Nobody may touch it.
+    /// Somebody else's machine, which runs, without our mark. No list shows it, but it takes room, an address,
+    /// a network and a disk. Every call that names it is refused.
     pub fn add_foreign_machine(
         &self,
         image: &ImageRef,
@@ -374,25 +400,49 @@ impl FakePlatform {
             value: (),
         };
         state.networks.0.insert(network.clone(), row);
-        create_machine(&mut state, image, size, &network, labels, false)
+        let id = create_machine(&mut state, image, size, &network, labels, false)?;
+        state.set_phase(&id, Phase::Running)?;
+        Ok(id)
+    }
+
+    /// A point of somebody else's machine, ready and without our mark.
+    pub fn add_foreign_point(&self, machine: &MachineId) -> Result<PointId, PlatformError> {
+        let mut state = lock(&self.state);
+        let from = state.machines.any(machine)?;
+        let point = Point {
+            ready: true,
+            size: from.size,
+            guest: from.guest.copy(from.guest.address),
+        };
+        let id = state.id("point", PointId::new)?;
+        let labels = Labels {
+            ours: false,
+            tag: None,
+        };
+        let row = Row {
+            labels,
+            late: false,
+            value: point,
+        };
+        state.points.0.insert(id.clone(), row);
+        Ok(id)
     }
 
     /// The machine breaks down.
     pub fn break_machine(&self, machine: &MachineId) -> Result<(), PlatformError> {
-        lock(&self.state).machines.get_mut(machine)?.phase = Phase::Failed;
-        Ok(())
+        lock(&self.state).set_phase(machine, Phase::Failed)
     }
 
     pub fn address(&self, machine: &MachineId) -> Result<IpAddr, PlatformError> {
-        Ok(lock(&self.state).machines.get(machine)?.guest.address)
+        Ok(lock(&self.state).machines.any(machine)?.guest.address)
     }
 
     pub fn network(&self, machine: &MachineId) -> Result<NetworkId, PlatformError> {
-        Ok(lock(&self.state).machines.get(machine)?.network.clone())
+        Ok(lock(&self.state).machines.any(machine)?.network.clone())
     }
 
     pub fn disk(&self, machine: &MachineId) -> Result<DiskId, PlatformError> {
-        Ok(lock(&self.state).machines.get(machine)?.disk.clone())
+        Ok(lock(&self.state).machines.any(machine)?.disk.clone())
     }
 
     /// The IDs of all that exists, also of what is late and of what is not ours. For tests that say
@@ -494,7 +544,9 @@ impl FakePlatform {
             }
             Some(Strange::Twice) => {
                 let first = one(state, right.clone(), false)?;
-                one(state, right, false)?;
+                // It may fail, for example without room for two. Its error would say that nothing
+                // happened, and the first one is there.
+                let _ = one(state, right, false);
                 Ok(first)
             }
             Some(Strange::WrongLabels) => {
@@ -519,7 +571,6 @@ fn create_machine(
 ) -> Result<MachineId, PlatformError> {
     let guest = state.images.get(image.as_str()).cloned();
     let guest = guest.ok_or_else(|| refused("no such image"))?;
-    state.networks.get(network)?;
     state.needs_room(size)?;
     let machine = Machine {
         phase: Phase::Moving,
@@ -541,6 +592,7 @@ impl Machines for FakePlatform {
     ) -> Answer<'a, MachineId, PlatformError> {
         Box::pin(async move {
             let one = |state: &mut State, labels: Labels, late: bool| {
+                state.networks.get(network)?;
                 create_machine(state, image, size, network, labels, late)
             };
             FakePlatform::create(self, PlatformCall::CreateMachine, tag, |_| None, one)
@@ -555,6 +607,8 @@ impl Machines for FakePlatform {
         tag: &'a Tag,
     ) -> Answer<'a, MachineId, PlatformError> {
         Box::pin(async move {
+            // The second machine of `Strange::Twice` has a disk of its own: a disk boots one machine.
+            let is_second = Cell::new(false);
             let one = |state: &mut State, labels: Labels, late: bool| {
                 let from = state.points.get(point)?;
                 if !from.ready {
@@ -564,18 +618,21 @@ impl Machines for FakePlatform {
                 if state.disks.get(boot)?.boots.as_ref() != Some(point) {
                     return Err(refused("the disk is not a copy of the point's boot disk"));
                 }
-                // The second machine of `Strange::Twice` has the same disk.
-                let tag_of = |row: &Row<Machine>| row.labels.tag.clone();
-                let mut rows = state.machines.0.values().filter(|r| r.value.disk == *boot);
-                if rows.any(|row| tag_of(row).as_ref() != Some(tag)) {
-                    return Err(not_now("another machine has the disk"));
+                if !is_second.get() {
+                    state.uses(|machine| machine.disk == *boot)?;
                 }
                 state.networks.get(network)?;
                 state.needs_room(size)?;
+                let disk = if is_second.replace(true) {
+                    let boots = Some(point.clone());
+                    state.add_disk(labels.clone(), late, Disk { boots })?
+                } else {
+                    boot.clone()
+                };
                 let machine = Machine {
                     phase: Phase::Moving,
                     size,
-                    disk: boot.clone(),
+                    disk,
                     network: network.clone(),
                     guest,
                 };

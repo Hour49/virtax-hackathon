@@ -32,6 +32,17 @@ pub struct Setup {
     pub operation: OperationId,
     pub image: ImageRef,
     pub size: Size,
+    pub foreign: Foreign,
+}
+
+/// What somebody else has on the same platform, without our mark. The setup makes it past the
+/// adapter. The machine runs, and the network and the disk are the machine's.
+pub struct Foreign {
+    pub machine: MachineId,
+    /// It is ready.
+    pub point: PointId,
+    pub network: NetworkId,
+    pub disk: DiskId,
 }
 
 /// Runs every case.
@@ -47,6 +58,7 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
         what_does_not_exist_is_gone
         only_machines_that_are_awake_take_room
         a_machine_that_does_not_fit_is_refused
+        what_is_not_ours_is_never_touched
     }
 }
 
@@ -171,10 +183,13 @@ async fn a_disk_boots_one_machine(setup: Setup) {
     let (machine, network) = setup.machine().await;
     let point = setup.point(&machine).await;
     let (_, disk) = setup.fork(&point, &network, 3).await;
-    let tag = setup.tag(5);
-    let again = setup.machines.start_from(&point, &disk, &network, &tag);
-    again.await.unwrap_err();
-    assert_eq!(setup.machines_of(5).await, []);
+    // The step 4 is the one that made the first machine.
+    for (step, machines) in [(4, 1), (5, 0)] {
+        let tag = setup.tag(step);
+        let again = setup.machines.start_from(&point, &disk, &network, &tag);
+        again.await.unwrap_err();
+        assert_eq!(setup.machines_of(step).await.len(), machines);
+    }
     setup.clean().await;
 }
 
@@ -281,5 +296,55 @@ async fn a_machine_that_does_not_fit_is_refused(setup: Setup) {
     let made = setup.machines.create(&setup.image, size, &network, &tag);
     assert!(matches!(made.await, Err(PlatformError::Full { .. })));
     assert_eq!(setup.machines_of(1).await, []);
+    setup.clean().await;
+}
+
+fn assert_refused<T: std::fmt::Debug>(answer: Result<T, PlatformError>, what: &str) {
+    let is_refused = matches!(answer, Err(PlatformError::Refused { .. }));
+    assert!(is_refused, "{what}: {answer:?}");
+}
+
+/// Others may start machines in the meantime, so this needs the platform for itself.
+async fn what_is_not_ours_is_never_touched(setup: Setup) {
+    let (ours, network) = setup.machine().await;
+    let point = setup.point(&ours).await;
+    let before = setup.capacity.room().await.unwrap().declared_bytes;
+    let (machines, points, foreign) = (&setup.machines, &setup.points, &setup.foreign);
+    let tag = setup.tag(3);
+
+    assert_refused(machines.sleep(&foreign.machine).await, "sleep");
+    assert_refused(machines.wake(&foreign.machine).await, "wake");
+    assert_refused(machines.remove(&foreign.machine).await, "remove a machine");
+    let capture = points.capture(&foreign.machine, &tag).await;
+    assert_refused(capture, "capture");
+    let copy = points.copy_boot_disk(&foreign.point, &tag).await;
+    assert_refused(copy, "copy a disk");
+    assert_refused(points.remove(&foreign.point).await, "remove a point");
+    let removed = setup.networks.remove(&foreign.network).await;
+    assert_refused(removed, "remove a network");
+    let removed = setup.disks.remove(&foreign.disk).await;
+    assert_refused(removed, "remove a disk");
+
+    // Nothing of ours starts in a network or from a disk of others.
+    let into = machines.create(&setup.image, setup.size, &foreign.network, &tag);
+    assert_refused(into.await, "create in a network");
+    let disk = points.copy_boot_disk(&point, &setup.tag(4)).await.unwrap();
+    let tag = setup.tag(5);
+    let into = machines.start_from(&point, &disk, &foreign.network, &tag);
+    assert_refused(into.await, "fork into a network");
+    let with = machines.start_from(&point, &foreign.disk, &network, &tag);
+    assert_refused(with.await, "fork with a disk");
+
+    let after = setup.capacity.room().await.unwrap().declared_bytes;
+    assert_eq!(after, before, "it still runs");
+    let all = Which::AllOurs;
+    let seen = ids(machines.list(&all).await.unwrap());
+    assert!(!seen.contains(&foreign.machine));
+    let seen = ids(points.list(&all).await.unwrap());
+    assert!(!seen.contains(&foreign.point));
+    let seen = ids(setup.networks.list(&all).await.unwrap());
+    assert!(!seen.contains(&foreign.network));
+    let seen = ids(setup.disks.list(&all).await.unwrap());
+    assert!(!seen.contains(&foreign.disk));
     setup.clean().await;
 }

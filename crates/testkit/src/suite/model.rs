@@ -17,7 +17,8 @@ pub const NOT_PROVEN: [&str; 5] = [
 pub struct Setup {
     /// It has not been asked anything yet.
     pub model: Arc<dyn Model>,
-    /// It has an answer, and so has the same question with other fields, also on the second try.
+    /// It has an answer, and so has the same question with an `x` after one of its texts, or with one
+    /// of its numbers 1 higher.
     pub question: Question,
     pub answer: String,
     /// Its answer is longer than it allows.
@@ -46,24 +47,44 @@ async fn the_same_question_is_paid_once(setup: Setup) {
     assert_eq!(again.usage.cost_micro_dollars, 0);
 }
 
+/// For each field, the question with only this field changed. The pattern names them all, so a new
+/// field does not compile before it is here too.
+fn one_field_changed(question: &Question) -> Vec<(&'static str, Question)> {
+    let Question {
+        model,
+        prompt,
+        prompt_version,
+        instructions,
+        input,
+        try_number,
+        max_answer_tokens,
+    } = question;
+    let same = || question.clone();
+    let more = |text: &str| format!("{text}x");
+    let (model, prompt) = (more(model), more(prompt));
+    let (instructions, input) = (more(instructions), more(input));
+    let (prompt_version, try_number) = (prompt_version + 1, try_number + 1);
+    let max_answer_tokens = max_answer_tokens + 1;
+    #[rustfmt::skip]
+    let all = vec![
+        ("model", Question { model, ..same() }),
+        ("prompt", Question { prompt, ..same() }),
+        ("prompt_version", Question { prompt_version, ..same() }),
+        ("instructions", Question { instructions, ..same() }),
+        ("input", Question { input, ..same() }),
+        ("try_number", Question { try_number, ..same() }),
+        ("max_answer_tokens", Question { max_answer_tokens, ..same() }),
+    ];
+    all
+}
+
 /// Above all the number of the try: with the kept answer, the second try would get the same broken
 /// code as the first.
 async fn every_field_makes_another_question(setup: Setup) {
-    let first = &setup.question;
-    setup.model.ask(first).await.unwrap();
-    let changes: [fn(&mut Question); 6] = [
-        |question| question.try_number += 1,
-        |question| question.model.push('x'),
-        |question| question.prompt_version += 1,
-        |question| question.instructions.push('x'),
-        |question| question.input.push('x'),
-        |question| question.max_answer_tokens += 1,
-    ];
-    for (number, change) in changes.into_iter().enumerate() {
-        let mut other = first.clone();
-        change(&mut other);
+    setup.model.ask(&setup.question).await.unwrap();
+    for (field, other) in one_field_changed(&setup.question) {
         let answer = setup.model.ask(&other).await.unwrap();
-        assert!(answer.usage.cost_micro_dollars > 0, "change {number}");
+        assert!(answer.usage.cost_micro_dollars > 0, "{field}");
     }
 }
 
