@@ -12,8 +12,9 @@ use crate::time::Time;
 use serde_json::Value;
 
 pub trait LiveStore: Send + Sync {
-    /// Checks lines 5 to 7 of the decision, then reads. `now` is also what the app is told the time
-    /// is: in a test world, the fixed one.
+    /// Checks lines 5 to 7 of the decision, then reads. A trial sees its own small records first,
+    /// then the accepted ones. The current version sees only the accepted ones. `now` is also what
+    /// the app is told the time is: in a test world, the fixed one.
     fn read<'a>(
         &'a self,
         from: &'a Arrived,
@@ -34,7 +35,8 @@ pub trait LiveStore: Send + Sync {
         now: Time,
     ) -> Answer<'a, Saved, DataError>;
 
-    /// For checks: a small record of this person, read past the app. `Ok(None)` means that there is none.
+    /// For checks: an accepted small record of this person, read past the app. `Ok(None)` means that
+    /// there is none.
     fn record<'a>(
         &'a self,
         world: &'a World,
@@ -55,7 +57,7 @@ pub trait LiveStore: Send + Sync {
     ) -> Answer<'a, Vec<(PersonId, PersonAccess)>, StoreError>;
 
     /// One transaction on the person's row, and the new row. It is refused while the gate is
-    /// closed.
+    /// closed. The limit on small records counts what a "yes" would leave, with the copied ones.
     fn change_access<'a>(
         &'a self,
         world: &'a World,
@@ -118,17 +120,16 @@ pub enum AccessChange {
         version: VersionId,
         until: Time,
     },
-    /// The person said yes to the trial with this epoch. What the trial saved is kept.
+    /// The person said yes to the trial with this epoch. What it saved and deleted now counts.
     Accept {
         epoch: Epoch,
         /// For joining a shared version: copies the person's small records into its family.
         copy_records: Option<CopyRecords>,
     },
-    /// The person said no, or the time is up. What the trial saved for its wish is deleted. Records
-    /// that the person had before the trial stay as they were.
+    /// The person said no, or the time is up. What the trial saved and deleted is forgotten, as it
+    /// is whenever a trial ends without a yes.
     EndTrial {
         epoch: Epoch,
-        forget: FamilyId,
     },
     /// Back to the main app, or to another version that the person already accepted.
     MoveTo(AppVersion),
@@ -148,6 +149,10 @@ pub enum ChangeError {
     GateClosed,
     #[error(transparent)]
     NotAllowed(#[from] AccessError),
+    /// After this "yes" the person would have more small records of a wish than the limit. Nothing
+    /// changed: the trial goes on, and they can delete some and say yes again.
+    #[error("too many small records")]
+    TooManyRecords,
     #[error(transparent)]
     Store(#[from] StoreError),
 }
@@ -171,6 +176,8 @@ pub struct Job {
 /// Which release is live, and whether saving is open. The database decides both, so they survive a
 /// crash.
 pub trait ReleaseState: Send + Sync {
+    /// Takes the same lock as `switch`, so it waits for a switch that is still being saved. What it
+    /// says is final: the old release means that such a switch can't happen any more.
     fn live<'a>(&'a self, world: &'a World) -> Answer<'a, LiveRelease, StoreError>;
 
     fn gate<'a>(&'a self, world: &'a World) -> Answer<'a, Gate, StoreError>;

@@ -167,6 +167,8 @@ pub enum Refusal {
     OtherMachine,
     #[error("3: the machine runs another version")]
     OtherVersion,
+    #[error("3: the main app in the machine is of another release")]
+    OtherRelease,
     #[error("4: the fork belongs to another person")]
     OtherPerson,
     #[error("4: the fork was made for an earlier epoch")]
@@ -246,14 +248,15 @@ pub fn check_arrival(arrival: Arrival<'_>, now: Time) -> Result<Arrived, Refusal
     if pass.app_version != serves.app_version() {
         return Err(Refusal::OtherVersion);
     }
-
-    if let Serves::Private { person, epoch, .. } = serves {
-        if *person != pass.person {
+    match serves {
+        Serves::Everyone { release } if *release != pass.release => {
+            return Err(Refusal::OtherRelease);
+        }
+        Serves::Private { person, .. } if *person != pass.person => {
             return Err(Refusal::OtherPerson);
         }
-        if *epoch != pass.epoch {
-            return Err(Refusal::OldFork);
-        }
+        Serves::Private { epoch, .. } if *epoch != pass.epoch => return Err(Refusal::OldFork),
+        Serves::Everyone { .. } | Serves::Shared { .. } | Serves::Private { .. } => {}
     }
     Ok(Arrived {
         pass: pass.clone(),
@@ -328,6 +331,12 @@ impl Arrived {
 impl Admitted<'_> {
     pub fn person(&self) -> &PersonId {
         self.arrived.person()
+    }
+
+    /// Is this request part of a trial? Then the store keeps its records apart from the accepted
+    /// ones.
+    pub fn is_trial(&self) -> bool {
+        self.is_trial
     }
 
     /// Line 6 of the decision, for a read.
