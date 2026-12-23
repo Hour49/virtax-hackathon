@@ -5,7 +5,7 @@ use super::class_app_v1::ExtraValue;
 use super::record::{KeyPattern, Parameters, RecordName};
 use super::{DataId, FormatOne, Label, Route};
 use crate::ids::PersonId;
-use crate::text::{Few, Invalid, Text, checked_number};
+use crate::text::{Few, Invalid, Text, checked_number, checked_text};
 use serde::{Deserialize, Serialize};
 
 /// What the code change must call things. The AI that writes the code gets these, and never the
@@ -69,10 +69,35 @@ pub enum Action {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case", deny_unknown_fields)]
+#[serde(untagged, deny_unknown_fields)]
 pub enum LinkTarget {
-    Link(Label),
+    Link {
+        link: Label,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        within: Option<Within>,
+    },
+    DataId {
+        data_id: DataId,
+    },
+}
+
+/// The one place on the page to search, for a link or a label that repeats.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum Within {
+    /// The innermost table row or list item that contains this text.
+    Item(ItemText),
     DataId(DataId),
+}
+
+checked_text! {
+    /// Text from the test data. It is no name, so the AI that writes the code never sees it.
+    ItemText, "item text", |text| {
+        text.chars().count() <= 4096
+            && !text.is_empty()
+            && text.trim() == text
+            && !text.contains(['\r', '\n'])
+    };
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -85,17 +110,27 @@ pub struct Submit {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case", deny_unknown_fields)]
+#[serde(untagged, deny_unknown_fields)]
 pub enum FormTarget {
-    Heading(Label),
-    Label(Label),
-    DataId(DataId),
+    Heading {
+        heading: Label,
+    },
+    Label {
+        label: Label,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        within: Option<Within>,
+    },
+    DataId {
+        data_id: DataId,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Field {
     pub label: Label,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub within: Option<Within>,
     /// Text fields: the text, which can be empty. Checkboxes: `on` or empty. Choice lists and radio
     /// buttons: the visible text of the option.
     #[serde(deserialize_with = "field_value")]
@@ -122,20 +157,16 @@ pub enum Expectation {
     ExpectCount(ExpectCount),
     ExpectOrder {
         #[serde(rename = "in")]
-        within: Place,
-        items: Items,
+        place: Place,
+        /// One for each item. The item contains its text, and may hold more.
         texts: Few<Text<4096>, 1, 1000>,
     },
     ExpectAbsent {
         target: Target,
         text: Text<4096>,
     },
-    ExpectField {
-        label: Label,
-        /// The same meaning as in `Field`.
-        #[serde(deserialize_with = "field_value")]
-        value: String,
-    },
+    /// What the field holds.
+    ExpectField(Field),
     /// A small record of this wish. Our data service answers it, never the page.
     ExpectRecord {
         record: RecordName,
@@ -178,13 +209,27 @@ impl From<WholePage> for bool {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case", deny_unknown_fields)]
+#[serde(untagged, deny_unknown_fields)]
 pub enum Target {
-    Link(Label),
-    Heading(Label),
-    Label(Label),
-    DataId(DataId),
-    Page(WholePage),
+    Link {
+        link: Label,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        within: Option<Within>,
+    },
+    Heading {
+        heading: Label,
+    },
+    Label {
+        label: Label,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        within: Option<Within>,
+    },
+    DataId {
+        data_id: DataId,
+    },
+    Page {
+        page: WholePage,
+    },
 }
 
 /// A part of the page that can hold a list or a table.
@@ -196,18 +241,11 @@ pub enum Place {
     Page(WholePage),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Items {
-    Rows,
-    ListItems,
-}
-
+/// How many items the place has: table rows and list items, both counted.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "CountFields", into = "CountFields")]
 pub struct ExpectCount {
-    pub within: Place,
-    pub items: Items,
+    pub place: Place,
     pub count: Count,
 }
 
@@ -223,8 +261,7 @@ pub enum Count {
 #[serde(deny_unknown_fields)]
 struct CountFields {
     #[serde(rename = "in")]
-    within: Place,
-    items: Items,
+    place: Place,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     exactly: Option<u16>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -246,8 +283,7 @@ impl TryFrom<CountFields> for ExpectCount {
             return Err(Invalid { what: "count" });
         }
         Ok(Self {
-            within: fields.within,
-            items: fields.items,
+            place: fields.place,
             count,
         })
     }
@@ -256,8 +292,7 @@ impl TryFrom<CountFields> for ExpectCount {
 impl From<ExpectCount> for CountFields {
     fn from(expect: ExpectCount) -> Self {
         let mut fields = Self {
-            within: expect.within,
-            items: expect.items,
+            place: expect.place,
             exactly: None,
             at_least: None,
             at_most: None,
@@ -305,7 +340,8 @@ pub enum FailureReason {
     ExpectationFailed,
     /// Nothing on the page fits the target.
     NotFound,
-    /// Several things fit. The check itself is bad, and no change of the code repairs that.
+    /// Several things fit. Without the wish, the check is bad. If it happens only with the wish, the
+    /// change put something on the page twice.
     AmbiguousTarget,
     RequestFailed,
     RecordNotFound,

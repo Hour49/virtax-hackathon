@@ -630,34 +630,166 @@ fn a_key_pattern_makes_the_key_of_a_record() {
     assert!(too_long.key(&parameters).is_err());
 }
 
+fn step_failed(reason: &str) -> yours_core::ports::versions::StepRun {
+    let failure = serde_json::from_value(serde_json::json!({
+        "version": 1, "scene": 1, "step": 2, "operation": "follow", "reason": reason,
+        "observed": { "path": "/", "status": 200, "text": "", "truncated": false },
+    }))
+    .unwrap();
+    yours_core::ports::versions::StepRun::Failed(failure)
+}
+
 #[test]
-fn a_check_run_is_judged_by_all_its_steps() {
-    use yours_core::formats::check::Failure;
+fn a_check_run_passes_only_if_every_step_does() {
     use yours_core::ports::versions::{CheckRun, StepRun};
-    let failed = |reason: &str| {
-        let failure: Failure = serde_json::from_value(serde_json::json!({
-            "version": 1, "scene": 1, "step": 2, "operation": "follow", "reason": reason,
-            "observed": { "path": "/", "status": 200, "text": "", "truncated": false },
+    let passed = |steps| CheckRun { steps }.passed();
+    assert!(passed(vec![StepRun::Passed, StepRun::Passed]));
+    assert!(!passed(vec![]), "no steps prove nothing");
+    assert!(!passed(vec![StepRun::Passed, StepRun::NotReached]));
+    assert!(!passed(vec![StepRun::Passed, step_failed("not_found")]));
+    // With the wish, two things that fit are a failure like any other.
+    assert!(!passed(vec![step_failed("ambiguous_target")]));
+}
+
+#[test]
+fn a_check_is_judged_on_the_version_without_the_wish() {
+    use yours_core::formats::check::Check;
+    use yours_core::ports::versions::CheckWorth::{Ambiguous, ProvesNothing, Useful};
+    use yours_core::ports::versions::{CheckRun, StepRun};
+    let check: Check = serde_json::from_value(serde_json::json!({
+        "version": 1,
+        "names": { "links": ["Steps"], "headings": [], "labels": [], "records": [] },
+        "scenes": [
+            { "as": "pupil-1", "steps": [
+                { "open": "/" }, { "follow": { "link": "Steps" } }, { "expect_status": 200 },
+            ]},
+            { "as": "pupil-2", "steps": [{ "open": "/" }, { "expect_status": 200 }] },
+        ],
+    }))
+    .unwrap();
+    let ok = || StepRun::Passed;
+    let judge = |steps| CheckRun { steps }.without_the_wish(&check);
+    let missed = |reason| {
+        judge(vec![
+            ok(),
+            step_failed(reason),
+            StepRun::NotReached,
+            ok(),
+            ok(),
+        ])
+    };
+
+    assert_eq!(judge(vec![ok(), ok(), ok(), ok(), ok()]), ProvesNothing);
+    assert_eq!(judge(vec![]), ProvesNothing);
+    let expectation = step_failed("expectation_failed");
+    assert_eq!(judge(vec![ok(), ok(), expectation, ok(), ok()]), Useful);
+
+    assert_eq!(missed("not_found"), Useful, "the page is behind a new link");
+    assert_eq!(missed("request_failed"), ProvesNothing);
+    // Only the first scene misses its link. The second one breaks for another reason.
+    let two_reasons = vec![
+        ok(),
+        step_failed("not_found"),
+        ok(),
+        step_failed("request_failed"),
+        StepRun::NotReached,
+    ];
+    assert_eq!(judge(two_reasons), ProvesNothing);
+
+    assert_eq!(missed("ambiguous_target"), Ambiguous);
+    let useful_and_ambiguous = vec![
+        ok(),
+        step_failed("not_found"),
+        StepRun::NotReached,
+        ok(),
+        step_failed("ambiguous_target"),
+    ];
+    assert_eq!(judge(useful_and_ambiguous), Ambiguous);
+}
+
+#[test]
+fn a_release_file_is_checked_with_and_without_a_folder() {
+    use yours_core::formats::release::AssetPath;
+    let long = format!("{}.sql", "a".repeat(237));
+    let good = [
+        "migration.sql",
+        "migrations/001.sql",
+        "app/v1.2/schema.json",
+        &long[1..],
+    ];
+    for path in good {
+        assert!(AssetPath::new(path).is_ok(), "{path}");
+    }
+    let bad = [
+        "migration\0.sql",
+        "my file.sql",
+        "a.b.sql",
+        ".sql",
+        "sql",
+        "",
+        "/a.sql",
+        "a/../b.sql",
+        "a/b\0.sql",
+        &long,
+    ];
+    for path in bad {
+        assert!(AssetPath::new(path).is_err(), "{path:?}");
+    }
+}
+
+#[test]
+fn a_data_contract_has_a_version_from_1_to_1000() {
+    use yours_core::formats::release::DataContract;
+    let read = |version: u32, keeps: u32| {
+        serde_json::from_value::<DataContract>(serde_json::json!({
+            "name": "class-app", "version": version, "keeps": [keeps],
+            "schema": { "path": "schema.json", "sha256": "a".repeat(64) },
         }))
-        .unwrap();
-        StepRun::Failed(failure)
     };
-    let judge = |steps| {
-        let run = CheckRun { steps };
-        (run.passed(), run.is_bad_check())
-    };
-    assert_eq!(judge(vec![StepRun::Passed, StepRun::Passed]), (true, false));
-    assert_eq!(judge(vec![]), (false, false), "no steps prove nothing");
-    assert_eq!(
-        judge(vec![StepRun::Passed, StepRun::NotReached]),
-        (false, false)
-    );
-    assert_eq!(
-        judge(vec![StepRun::Passed, failed("not_found")]),
-        (false, false)
-    );
-    assert_eq!(
-        judge(vec![failed("ambiguous_target"), StepRun::NotReached]),
-        (false, true)
-    );
+    for (version, keeps, fits) in [
+        (2, 1, true),
+        (1000, 1000, true),
+        (0, 1, false),
+        (1001, 1, false),
+        (2, 0, false),
+        (2, 1001, false),
+    ] {
+        assert_eq!(read(version, keeps).is_ok(), fits, "{version}, {keeps}");
+    }
+}
+
+#[test]
+fn a_target_says_one_thing_and_only_what_repeats_has_a_place() {
+    use serde_json::json;
+    use yours_core::formats::check::Step;
+    let place = json!({ "item": "Draw its leaves." });
+    let good = [
+        json!({ "follow": { "link": "Open", "within": place } }),
+        json!({ "follow": { "data_id": "assignment-5" } }),
+        json!({ "expect_text": { "target": { "label": "Done", "within": place }, "contains": "x" } }),
+        json!({ "expect_text": { "target": { "page": true }, "contains": "x" } }),
+        json!({ "expect_field": { "label": "Done", "within": { "data_id": "person-ana" }, "value": "" } }),
+        json!({ "expect_count": { "in": { "page": true }, "exactly": 1 } }),
+        json!({ "expect_order": { "in": { "page": true }, "texts": ["Ana"] } }),
+    ];
+    for step in good {
+        let read: Step = serde_json::from_value(step.clone()).unwrap();
+        assert_eq!(serde_json::to_value(read).unwrap(), step);
+    }
+    let bad = [
+        json!({ "follow": { "link": "Open", "data_id": "assignment-5" } }),
+        json!({ "follow": { "label": "Open" } }),
+        json!({ "follow": { "data_id": "assignment-5", "within": place } }),
+        json!({ "submit": { "form": { "heading": "Steps", "within": place }, "fields": [] } }),
+        json!({ "follow": { "link": "Open", "within": { "item": " x" } } }),
+        json!({ "follow": { "link": "Open", "within": { "item": "x", "data_id": "assignment-5" } } }),
+        json!({ "expect_count": { "in": { "page": true }, "items": "rows", "exactly": 1 } }),
+        json!({ "expect_order": { "in": { "page": true }, "items": "rows", "texts": ["Ana"] } }),
+    ];
+    for step in bad {
+        assert!(
+            serde_json::from_value::<Step>(step.clone()).is_err(),
+            "{step}"
+        );
+    }
 }

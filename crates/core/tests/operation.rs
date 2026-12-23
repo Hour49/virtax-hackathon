@@ -269,6 +269,13 @@ fn left(things: &Things) -> Vec<String> {
     things.lock().unwrap().clone()
 }
 
+fn is_past_no_return(steps: &[Box<dyn Step>], things: &Things) -> bool {
+    let things = left(things);
+    steps
+        .iter()
+        .any(|step| step.is_point_of_no_return() && things.iter().any(|one| one == step.name()))
+}
+
 /// Stops at every moment of the first run and at every moment of the repair, then lets a second
 /// repair finish. Returns how many pairs of crashes it tried.
 fn crash_everywhere(how: Resume, change: impl Fn(&mut Make) + Copy) -> usize {
@@ -282,7 +289,9 @@ fn crash_everywhere(how: Resume, change: impl Fn(&mut Make) + Copy) -> usize {
                 assert!(first > 0);
                 return tried;
             }
+            let mut no_way_back = is_past_no_return(&steps, &things);
             let again = resume(&log, StopAfter::new(second), &steps, how);
+            no_way_back |= is_past_no_return(&steps, &things);
             let end = resume(&log, Arc::new(NoHook), &steps, how).unwrap();
             tried += 1;
 
@@ -293,6 +302,10 @@ fn crash_everywhere(how: Resume, change: impl Fn(&mut Make) + Copy) -> usize {
                     assert_eq!(log.state(), OperationState::Done, "{context}");
                 }
                 Outcome::Undone { .. } => {
+                    assert!(
+                        !no_way_back,
+                        "undone after the point of no return: {context}"
+                    );
                     assert_eq!(left(&things), [""; 0], "{context}");
                     assert_eq!(log.state(), OperationState::Undone, "{context}");
                 }

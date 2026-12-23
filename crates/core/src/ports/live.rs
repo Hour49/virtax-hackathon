@@ -22,8 +22,10 @@ pub trait LiveStore: Send + Sync {
     ) -> Answer<'a, Value, DataError>;
 
     /// The whole save in one transaction (spec 02, "One save, one transaction"): the gate, the
-    /// person's row with `Arrived::admit` and `Admitted::may_write`, the app's rule, the repeat
-    /// record, then the change with its answer.
+    /// person's row with `Arrived::admit` and `Admitted::may_write`, the app's rules about rights,
+    /// the repeat record, the rules about content (one submission, deadline, quota), then the change
+    /// with its answer. A repeat of a finished save gets the first answer, although "one submission"
+    /// would refuse it now.
     fn save<'a>(
         &'a self,
         from: &'a Arrived,
