@@ -17,7 +17,7 @@ tokio-postgres = { version = "0.7.19", features = ["with-serde_json-1"] }
 
 [dev-dependencies]
 yours-testkit.workspace = true
-tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "io-util", "sync"] }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "io-util", "sync", "test-util"] }
 
 [[example]]
 name = "postgres_fixture"

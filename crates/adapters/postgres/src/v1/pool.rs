@@ -246,3 +246,28 @@ impl Tx {
         self.pool.idle().push(self.client);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_server_that_goes_on_can_say_that_a_commit_failed() {
+        let error = Some(Severity::Error);
+        for (severity, code, is_known) in [
+            (error, Some(SqlState::UNIQUE_VIOLATION), true),
+            (error, Some(SqlState::T_R_SERIALIZATION_FAILURE), true),
+            (error, Some(SqlState::QUERY_CANCELED), false),
+            (Some(Severity::Fatal), Some(SqlState::ADMIN_SHUTDOWN), false),
+            (Some(Severity::Panic), Some(SqlState::DISK_FULL), false),
+            (None, None, false),
+        ] {
+            let answer = commit_error(severity, code.as_ref(), "why".to_owned());
+            assert_eq!(
+                matches!(answer, StoreError::Failed { .. }),
+                is_known,
+                "{severity:?} {code:?}"
+            );
+        }
+    }
+}

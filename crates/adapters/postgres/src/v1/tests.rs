@@ -1,0 +1,434 @@
+//! What tests/ does not reach. The ignored tests need the container of tests/run-postgres.sh:
+//!
+//! `VX_PG_PORT=<port> cargo test -p yours-adapter-postgres --lib -- --ignored`
+
+use super::migrate::SCHEMA;
+use super::pool::Pool;
+use super::*;
+use serde_json::json;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use tokio::task::JoinHandle;
+use tokio_postgres::{Client, NoTls};
+use yours_core::access::Refusal;
+use yours_core::formats::class_app_v1::NewMessage;
+use yours_core::ids::{Hash, TestWorldId};
+use yours_core::text::Text;
+use yours_testkit::build::{
+    Visitor, epoch, extra, operation, person, put, release, school_time, step, wish,
+};
+
+#[path = "../../tests/support/locks.rs"]
+#[allow(dead_code)]
+mod locks;
+use locks::{hold, pause_in, waiting};
+
+const LOCK: i64 = 92_001;
+static NEXT: AtomicUsize = AtomicUsize::new(0);
+
+async fn connect(settings: &str) -> Client {
+    let (client, connection) = tokio_postgres::connect(settings, NoTls).await.unwrap();
+    tokio::spawn(connection);
+    client
+}
+
+/// A new, empty database.
+async fn database() -> String {
+    let port = std::env::var("VX_PG_PORT").expect("start the container of run-postgres.sh first");
+    let server = format!("host=127.0.0.1 port={port} user=postgres");
+    let number = NEXT.fetch_add(1, Ordering::SeqCst);
+    let name = format!("vx_own_{}_{number}", std::process::id());
+    let admin = connect(&server).await;
+    let create = format!("CREATE DATABASE {name}");
+    admin.batch_execute(&create).await.unwrap();
+    format!("{server} dbname={name}")
+}
+
+async fn adapter(settings: &str, name: &str) -> Arc<Postgres> {
+    let settings = Secret::new(format!("{settings} application_name={name}"));
+    let adapter = Postgres::connect(vec![(World::Live, settings)]).await;
+    Arc::new(adapter.unwrap())
+}
+
+fn migration(id: &str, sql: &str) -> Migration {
+    let hash = Hash::of(sql.as_bytes());
+    let fields = json!({ "id": id, "path": "migrations/001.sql", "sha256": hash });
+    serde_json::from_value(fields).unwrap()
+}
+
+/// The database after the first release's migration, with one class.
+async fn school() -> (String, Client) {
+    let settings = database().await;
+    let first = [migration("first", SCHEMA)];
+    let adapter = adapter(&settings, "migrate").await;
+    adapter.migrate(&World::Live, &first).await.unwrap();
+    let sql = connect(&settings).await;
+    let people = "INSERT INTO people VALUES
+            ('teacher-1', 'Tom', 'teacher', ''), ('pupil-1', 'Ana', 'pupil', '');
+        INSERT INTO classes VALUES ('class-7a', '7a', '{teacher-1}', '{pupil-1}');
+        INSERT INTO access (person, version, epoch, last_epoch)
+            SELECT id, 'main', 1, 1 FROM people";
+    sql.batch_execute(people).await.unwrap();
+    (settings, sql)
+}
+
+fn message(text: &str) -> Write {
+    Write::CreateMessage(NewMessage {
+        to: person("teacher-1"),
+        about_pupil: person("pupil-1"),
+        text: Text::new(text).unwrap(),
+    })
+}
+
+async fn send(store: &Postgres, form: &str, write: &Write) -> Result<Saved, DataError> {
+    let from = Visitor::new("pupil-1").sends(form).arrive();
+    store.save(&from, step(1), write, school_time()).await
+}
+
+fn sending(store: Arc<Postgres>) -> JoinHandle<Result<Saved, DataError>> {
+    tokio::spawn(async move { send(&store, "a form", &message("Hello")).await })
+}
+
+async fn count(sql: &Client, query: &str) -> i64 {
+    sql.query_one(query, &[]).await.unwrap().get(0)
+}
+
+const MESSAGES: &str = "SELECT count(*) FROM messages";
+
+/// Stops every save of a message inside its commit.
+async fn stop_in_commit(sql: &Client) {
+    let trigger = format!(
+        "CREATE FUNCTION stop() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN PERFORM pg_advisory_xact_lock({LOCK}); RETURN NEW; END $$;
+         CREATE CONSTRAINT TRIGGER stop AFTER INSERT ON messages
+         DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION stop()"
+    );
+    sql.batch_execute(&trigger).await.unwrap();
+}
+
+#[tokio::test]
+async fn two_worlds_never_share_a_database() {
+    let test = World::Test(TestWorldId::new("test-1").unwrap());
+    let settings = |rest: &str| Secret::new(format!("host=127.0.0.1 port=1 {rest}"));
+    for (world, rest) in [
+        (&test, "user=other dbname=app"),
+        (&World::Live, "user=app dbname=second"),
+    ] {
+        let both = vec![
+            (World::Live, settings("user=app dbname=app")),
+            (world.clone(), settings(rest)),
+        ];
+        // Port 1 answers nobody: it must not even try.
+        let Err(StoreError::Failed { why }) = Postgres::connect(both).await else {
+            panic!("connected")
+        };
+        assert!(!why.starts_with("connect"), "{why}");
+    }
+}
+
+#[test]
+fn a_wrong_setting_is_not_repeated_in_the_error() {
+    let settings = Secret::new("host=db password=hunter2 hunter3".to_owned());
+    let error = Pool::new(&settings).err().unwrap();
+    assert!(!format!("{error:?}").contains("hunter"), "{error:?}");
+}
+
+/// Tables, columns, keys and first rows.
+async fn shape(sql: &Client) -> Vec<String> {
+    let query = "
+        SELECT concat_ws(' ', table_name, column_name, data_type, is_nullable, column_default,
+                         is_identity, identity_generation)
+        FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name <> 'migrations'
+        UNION ALL
+        SELECT concat_ws(' ', conrelid::regclass, pg_get_constraintdef(oid))
+        FROM pg_constraint
+        WHERE connamespace = 'public'::regnamespace AND conrelid::regclass::text <> 'migrations'
+        UNION ALL SELECT release::text FROM release
+        UNION ALL SELECT gate::text FROM gate
+        ORDER BY 1";
+    let rows = sql.query(query, &[]).await.unwrap();
+    rows.iter().map(|row| row.get(0)).collect()
+}
+
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn the_first_migration_makes_the_tables_that_the_tests_use() {
+    let (_, ours) = school().await;
+    let fixture = connect(&database().await).await;
+    let sql = include_str!("../../tests/fixture.sql");
+    fixture.batch_execute(sql).await.unwrap();
+    let expected = shape(&fixture).await;
+    assert!(expected.len() > 50, "{expected:?}");
+    assert_eq!(shape(&ours).await, expected);
+}
+
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn a_migration_runs_once_and_only_if_we_have_its_sql() {
+    let settings = database().await;
+    let (store, live) = (adapter(&settings, "migrate").await, World::Live);
+    let sql = connect(&settings).await;
+    let tables = "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'";
+
+    // The unknown one is second, and still nothing has run.
+    let first = migration("first", SCHEMA);
+    let unknown = [first.clone(), migration("other", "DROP TABLE people")];
+    let refused = store.migrate(&live, &unknown).await;
+    assert!(matches!(refused, Err(StoreError::Failed { .. })));
+    assert_eq!(count(&sql, tables).await, 0);
+
+    store
+        .migrate(&live, std::slice::from_ref(&first))
+        .await
+        .unwrap();
+    let now = store.live(&live).await.unwrap();
+    assert_eq!((now.release, now.last_switch), (release("release-1"), None));
+    assert_eq!(store.gate(&live).await, Ok(Gate::Open));
+
+    let again = store.migrate(&live, &[first]).await;
+    assert!(matches!(again, Err(StoreError::Failed { why }) if why.contains("23505")));
+}
+
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn a_copy_of_the_database_holds_no_key_that_opens_a_session() {
+    let (settings, sql) = school().await;
+    let store = adapter(&settings, "sessions").await;
+    let session = Session {
+        key: Secret::new("what-the-cookie-holds".to_owned()),
+        person: person("pupil-1"),
+        until: school_time().plus(60),
+    };
+    store.add_session(&session).await.unwrap();
+    let query = "SELECT key, sessions::text FROM sessions";
+    let row = sql.query_one(query, &[]).await.unwrap();
+    let (stored, all): (String, String) = (row.get(0), row.get(1));
+    assert!(!all.contains(session.key.expose()), "{all}");
+    let found = store.session(&Secret::new(stored), school_time()).await;
+    assert!(found.unwrap().is_none());
+}
+
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn a_save_whose_commit_is_cut_off_is_unknown_and_can_be_sent_again() {
+    let (settings, sql) = school().await;
+    stop_in_commit(&sql).await;
+    hold(&sql, LOCK).await;
+    let store = adapter(&settings, "cut-off").await;
+    let mut saving = sending(store.clone());
+    let (backend, _) = waiting(&sql, "cut-off", &mut saving).await;
+    let end = "SELECT pg_terminate_backend($1)";
+    sql.query_one(end, &[&backend]).await.unwrap();
+    let lost = saving.await.unwrap();
+    assert!(
+        matches!(lost, Err(DataError::Store(StoreError::Unknown { .. }))),
+        "{lost:?}"
+    );
+    locks::release(&sql, LOCK).await;
+    let again = sending(store).await.unwrap();
+    assert!(matches!(again, Ok(Saved::Now(_))), "{again:?}");
+    assert_eq!(count(&sql, MESSAGES).await, 1);
+}
+
+/// With a stopped clock, tokio jumps to the time limit as soon as nothing else can happen.
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn a_commit_without_an_answer_in_time_is_unknown_and_may_still_land() {
+    let (settings, sql) = school().await;
+    stop_in_commit(&sql).await;
+    hold(&sql, LOCK).await;
+    let mut saving = sending(adapter(&settings, "slow-commit").await);
+    waiting(&sql, "slow-commit", &mut saving).await;
+    tokio::time::pause();
+    let lost = saving.await.unwrap();
+    tokio::time::resume();
+    assert!(
+        matches!(lost, Err(DataError::Store(StoreError::Unknown { .. }))),
+        "{lost:?}"
+    );
+
+    // The same save waits for the first one, which lands now.
+    let mut again = sending(adapter(&settings, "again").await);
+    waiting(&sql, "again", &mut again).await;
+    locks::release(&sql, LOCK).await;
+    assert!(matches!(again.await.unwrap(), Ok(Saved::Before(_))));
+    assert_eq!(count(&sql, MESSAGES).await, 1);
+}
+
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn a_save_without_an_answer_before_its_commit_has_failed() {
+    let (settings, sql) = school().await;
+    let holder = connect(&settings).await;
+    let lock = "BEGIN; SELECT FROM access FOR UPDATE";
+    holder.batch_execute(lock).await.unwrap();
+    let mut saving = sending(adapter(&settings, "slow-save").await);
+    waiting(&sql, "slow-save", &mut saving).await;
+    tokio::time::pause();
+    let lost = saving.await.unwrap();
+    tokio::time::resume();
+    assert!(
+        matches!(lost, Err(DataError::Store(StoreError::Failed { .. }))),
+        "{lost:?}"
+    );
+    holder.batch_execute("COMMIT").await.unwrap();
+
+    // It is still waiting on the server, but nobody can commit it.
+    let store = adapter(&settings, "after").await;
+    store.close_gate(&World::Live).await.unwrap();
+    assert_eq!(count(&sql, MESSAGES).await, 0);
+}
+
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn a_cancelled_save_leaves_nothing_behind() {
+    let (settings, sql) = school().await;
+    pause_in(&sql, "messages", LOCK, false).await;
+    hold(&sql, LOCK).await;
+    let store = adapter(&settings, "cancelled").await;
+    let mut saving = sending(store.clone());
+    waiting(&sql, "cancelled", &mut saving).await;
+    saving.abort();
+    assert!(saving.await.unwrap_err().is_cancelled());
+    locks::release(&sql, LOCK).await;
+
+    // Gets in only when the save's transaction is gone.
+    store.close_gate(&World::Live).await.unwrap();
+    store.open_gate(&World::Live).await.unwrap();
+    assert_eq!(count(&sql, MESSAGES).await, 0);
+    let again = sending(store).await.unwrap();
+    assert!(matches!(again, Ok(Saved::Now(_))), "{again:?}");
+}
+
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn opening_the_gate_waits_for_a_switch_that_is_still_being_saved() {
+    let (settings, sql) = school().await;
+    let (live, store) = (World::Live, adapter(&settings, "switch").await);
+    store.close_gate(&live).await.unwrap();
+    pause_in(&sql, "release", LOCK, true).await;
+    hold(&sql, LOCK).await;
+    let mut switching = tokio::spawn(async move {
+        let plan = Switch {
+            operation: operation("the-switch"),
+            from: release("release-1"),
+            to: release("release-2"),
+            people: ["pupil-1", "teacher-1"]
+                .map(|id| (person(id), wish("new")))
+                .to_vec(),
+        };
+        store.switch(&World::Live, &plan).await
+    });
+    let (switch, _) = waiting(&sql, "switch", &mut switching).await;
+    let other = adapter(&settings, "open").await;
+    let mut opening = tokio::spawn(async move { other.open_gate(&World::Live).await });
+    let (_, blockers) = waiting(&sql, "open", &mut opening).await;
+    assert_eq!(blockers, [switch]);
+    locks::release(&sql, LOCK).await;
+    switching.await.unwrap().unwrap();
+    opening.await.unwrap().unwrap();
+}
+
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn more_saves_than_connections_all_count() {
+    let (settings, sql) = school().await;
+    let store = adapter(&settings, "many").await;
+    let saves: Vec<_> = (0..60)
+        .map(|number| {
+            let store = store.clone();
+            let form = format!("form {number}");
+            tokio::spawn(async move { send(&store, &form, &message("Hello")).await })
+        })
+        .collect();
+    for save in saves {
+        assert!(matches!(save.await.unwrap(), Ok(Saved::Now(_))));
+    }
+    assert_eq!(count(&sql, MESSAGES).await, 60);
+    let open = "SELECT count(*) FROM pg_stat_activity WHERE application_name = 'many'";
+    assert!(count(&sql, open).await <= 16);
+}
+
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn a_character_that_postgres_cannot_store_is_refused() {
+    let (settings, sql) = school().await;
+    let store = adapter(&settings, "nul").await;
+    let refused = Err(DataError::Refused(Refusal::AppRule));
+    assert_eq!(send(&store, "a", &message("a\0b")).await, refused);
+    let move_to = AccessChange::MoveTo(wish("steps"));
+    let (live, ana, now) = (World::Live, person("pupil-1"), school_time());
+    store
+        .change_access(&live, &ana, &move_to, now)
+        .await
+        .unwrap();
+    let from = Visitor::new("pupil-1").on("steps", "family-steps", epoch(2));
+    let from = from.arrive();
+    for value in [json!(["\0"]), json!({ "\0": 1 })] {
+        let write = put("family-steps", "a", value);
+        assert_eq!(store.save(&from, step(1), &write, now).await, refused);
+    }
+    // Only looks like it. The refused ones left the name of the save free.
+    let write = put("family-steps", "a", json!("\\u0000"));
+    let saved = store.save(&from, step(1), &write, now).await;
+    assert_eq!(saved, Ok(Saved::Now(json!({ "value": "\\u0000" }))));
+    let record = store.record(&live, &ana, &extra("family-steps", "a")).await;
+    assert_eq!(record, Ok(Some(json!("\\u0000"))));
+    assert_eq!(count(&sql, MESSAGES).await, 0);
+}
+
+/// Someone's right ends, and then a message is written, all between the two steps of a read.
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn a_read_never_shows_what_came_after_the_right_ended() {
+    let (settings, sql) = school().await;
+    let holder = connect(&settings).await;
+    holder.batch_execute("BEGIN; LOCK messages").await.unwrap();
+    let store = adapter(&settings, "reader").await;
+    let mut reading = tokio::spawn(async move {
+        let from = Visitor::new("pupil-1").arrive();
+        let messages = Read::Messages { about_pupil: None };
+        store.read(&from, &messages, school_time()).await
+    });
+    waiting(&sql, "reader", &mut reading).await;
+    let later = "UPDATE access SET epoch = 2, last_epoch = 2;
+        INSERT INTO messages (\"from\", \"to\", about_pupil, text, sent_at)
+            VALUES ('teacher-1', 'pupil-1', 'pupil-1', 'later', '2026-12-23T12:00:00Z');
+        COMMIT";
+    holder.batch_execute(later).await.unwrap();
+    assert_eq!(reading.await.unwrap(), Ok(json!({ "items": [] })));
+}
+
+/// Damage is never read as "nothing there", "closed" or "refused".
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn a_damaged_row_is_an_error_of_its_own() {
+    for damage in [
+        "UPDATE access SET epoch = 0",
+        "UPDATE access SET epoch = 5",
+        "UPDATE access SET version = 'NO ID'",
+        "UPDATE access SET trial_version = 'steps'",
+        "UPDATE people SET role = 'headmaster'",
+        "UPDATE release SET release = ''",
+        "DELETE FROM release",
+        "DELETE FROM gate",
+        "INSERT INTO applied_requests (person, action, step, fingerprint)
+             SELECT person, action, 1, fingerprint FROM applied_requests WHERE step = 2;
+         DELETE FROM applied_requests WHERE step = 2",
+    ] {
+        let (settings, sql) = school().await;
+        let store = adapter(&settings, "damage").await;
+        let (from, now) = (Visitor::new("pupil-1").arrive(), school_time());
+        store
+            .save(&from, step(2), &message("Hello"), now)
+            .await
+            .unwrap();
+        sql.batch_execute(damage).await.unwrap();
+        let saved = send(&store, "a form", &message("Hello")).await;
+        assert!(
+            matches!(saved, Err(DataError::Store(StoreError::Damaged { .. }))),
+            "{damage}: {saved:?}"
+        );
+        assert_eq!(count(&sql, MESSAGES).await, 1, "{damage}");
+    }
+}

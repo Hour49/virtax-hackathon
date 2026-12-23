@@ -13,6 +13,8 @@ mod release;
 mod repeats;
 mod rights;
 mod saves;
+#[cfg(test)]
+mod tests;
 
 use pool::Pool;
 use serde_json::Value;
