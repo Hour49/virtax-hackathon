@@ -1,0 +1,1244 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.test/contracts/class-app-v1/schema.json",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/me.get.request"
+    },
+    {
+      "$ref": "#/$defs/me.get.response"
+    },
+    {
+      "$ref": "#/$defs/assignments.list.request"
+    },
+    {
+      "$ref": "#/$defs/assignments.list.response"
+    },
+    {
+      "$ref": "#/$defs/assignments.create.request"
+    },
+    {
+      "$ref": "#/$defs/assignments.create.response"
+    },
+    {
+      "$ref": "#/$defs/submissions.list.request"
+    },
+    {
+      "$ref": "#/$defs/submissions.list.response"
+    },
+    {
+      "$ref": "#/$defs/submissions.create.request"
+    },
+    {
+      "$ref": "#/$defs/submissions.create.response"
+    },
+    {
+      "$ref": "#/$defs/messages.list.request"
+    },
+    {
+      "$ref": "#/$defs/messages.list.response"
+    },
+    {
+      "$ref": "#/$defs/messages.create.request"
+    },
+    {
+      "$ref": "#/$defs/messages.create.response"
+    },
+    {
+      "$ref": "#/$defs/extras.get.request"
+    },
+    {
+      "$ref": "#/$defs/extras.get.response"
+    },
+    {
+      "$ref": "#/$defs/extras.put.request"
+    },
+    {
+      "$ref": "#/$defs/extras.put.response"
+    },
+    {
+      "$ref": "#/$defs/extras.delete.request"
+    },
+    {
+      "$ref": "#/$defs/extras.delete.response"
+    },
+    {
+      "$ref": "#/$defs/refused"
+    }
+  ],
+  "$defs": {
+    "me.get.request": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "request"
+        },
+        "operation": {
+          "const": "me.get"
+        },
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
+        "query": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
+        "headers": {
+          "type": "object",
+          "properties": {
+            "x-app-pass": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "^v1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{43}$"
+            }
+          },
+          "required": [
+            "x-app-pass"
+          ],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "null"
+        }
+      },
+      "required": [
+        "kind",
+        "operation",
+        "parameters",
+        "query",
+        "headers",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "me.get.response": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "response"
+        },
+        "operation": {
+          "const": "me.get"
+        },
+        "status": {
+          "const": 200
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "person": {
+              "$ref": "https://example.test/contracts/common.schema.json#/$defs/person"
+            },
+            "now": {
+              "type": "string",
+              "minLength": 20,
+              "maxLength": 20,
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+              "format": "date-time"
+            },
+            "classes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "pattern": "^[a-z0-9][a-z0-9_-]*$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                  },
+                  "pupils": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "https://example.test/contracts/common.schema.json#/$defs/public_person"
+                    },
+                    "minItems": 0,
+                    "maxItems": 100
+                  },
+                  "teachers": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "https://example.test/contracts/common.schema.json#/$defs/public_person"
+                    },
+                    "minItems": 1,
+                    "maxItems": 100
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "teachers",
+                  "pupils"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 100
+            },
+            "children": {
+              "type": "array",
+              "items": {
+                "$ref": "https://example.test/contracts/common.schema.json#/$defs/public_person"
+              },
+              "minItems": 0,
+              "maxItems": 100
+            },
+            "contacts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "person": {
+                    "$ref": "https://example.test/contracts/common.schema.json#/$defs/person"
+                  },
+                  "pupils": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64,
+                      "pattern": "^[a-z0-9][a-z0-9_-]*$"
+                    },
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "uniqueItems": true
+                  }
+                },
+                "required": [
+                  "person",
+                  "pupils"
+                ],
+                "additionalProperties": false
+              },
+              "minItems": 0,
+              "maxItems": 100
+            }
+          },
+          "required": [
+            "person",
+            "now",
+            "classes",
+            "children",
+            "contacts"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kind",
+        "operation",
+        "status",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "assignments.list.request": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "request"
+        },
+        "operation": {
+          "const": "assignments.list"
+        },
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
+        "query": {
+          "type": "object",
+          "properties": {
+            "class": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z0-9][a-z0-9_-]*$"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "headers": {
+          "type": "object",
+          "properties": {
+            "x-app-pass": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "^v1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{43}$"
+            }
+          },
+          "required": [
+            "x-app-pass"
+          ],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "null"
+        }
+      },
+      "required": [
+        "kind",
+        "operation",
+        "parameters",
+        "query",
+        "headers",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "assignments.list.response": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "response"
+        },
+        "operation": {
+          "const": "assignments.list"
+        },
+        "status": {
+          "const": 200
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "https://example.test/contracts/common.schema.json#/$defs/assignment"
+              },
+              "minItems": 0,
+              "maxItems": 1000
+            }
+          },
+          "required": [
+            "items"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kind",
+        "operation",
+        "status",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "assignments.create.request": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "request"
+        },
+        "operation": {
+          "const": "assignments.create"
+        },
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
+        "query": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
+        "headers": {
+          "type": "object",
+          "properties": {
+            "x-app-pass": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "^v1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{43}$"
+            },
+            "x-app-step": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4,
+              "pattern": "^[1-9][0-9]{0,3}$"
+            },
+            "x-app-form-id": {
+              "$ref": "https://example.test/contracts/common.schema.json#/$defs/form"
+            }
+          },
+          "required": [
+            "x-app-pass",
+            "x-app-step",
+            "x-app-form-id"
+          ],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "class": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z0-9][a-z0-9_-]*$"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "instructions": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16384
+            },
+            "deadline": {
+              "type": "string",
+              "minLength": 20,
+              "maxLength": 20,
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+              "format": "date-time"
+            }
+          },
+          "required": [
+            "class",
+            "title",
+            "instructions",
+            "deadline"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kind",
+        "operation",
+        "parameters",
+        "query",
+        "headers",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "assignments.create.response": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "response"
+        },
+        "operation": {
+          "const": "assignments.create"
+        },
+        "status": {
+          "const": 201
+        },
+        "body": {
+          "$ref": "https://example.test/contracts/common.schema.json#/$defs/assignment"
+        }
+      },
+      "required": [
+        "kind",
+        "operation",
+        "status",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "submissions.list.request": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "request"
+        },
+        "operation": {
+          "const": "submissions.list"
+        },
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
+        "query": {
+          "type": "object",
+          "properties": {
+            "assignment": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "pupil": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z0-9][a-z0-9_-]*$"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "headers": {
+          "type": "object",
+          "properties": {
+            "x-app-pass": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "^v1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{43}$"
+            }
+          },
+          "required": [
+            "x-app-pass"
+          ],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "null"
+        }
+      },
+      "required": [
+        "kind",
+        "operation",
+        "parameters",
+        "query",
+        "headers",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "submissions.list.response": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "response"
+        },
+        "operation": {
+          "const": "submissions.list"
+        },
+        "status": {
+          "const": 200
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "https://example.test/contracts/common.schema.json#/$defs/submission"
+              },
+              "minItems": 0,
+              "maxItems": 1000
+            }
+          },
+          "required": [
+            "items"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kind",
+        "operation",
+        "status",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "submissions.create.request": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "request"
+        },
+        "operation": {
+          "const": "submissions.create"
+        },
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
+        "query": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
+        "headers": {
+          "type": "object",
+          "properties": {
+            "x-app-pass": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "^v1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{43}$"
+            },
+            "x-app-step": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4,
+              "pattern": "^[1-9][0-9]{0,3}$"
+            },
+            "x-app-form-id": {
+              "$ref": "https://example.test/contracts/common.schema.json#/$defs/form"
+            }
+          },
+          "required": [
+            "x-app-pass",
+            "x-app-step",
+            "x-app-form-id"
+          ],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "assignment": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "work": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16384
+            }
+          },
+          "required": [
+            "assignment",
+            "work"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kind",
+        "operation",
+        "parameters",
+        "query",
+        "headers",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "submissions.create.response": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "response"
+        },
+        "operation": {
+          "const": "submissions.create"
+        },
+        "status": {
+          "const": 201
+        },
+        "body": {
+          "$ref": "https://example.test/contracts/common.schema.json#/$defs/submission"
+        }
+      },
+      "required": [
+        "kind",
+        "operation",
+        "status",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "messages.list.request": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "request"
+        },
+        "operation": {
+          "const": "messages.list"
+        },
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
+        "query": {
+          "type": "object",
+          "properties": {
+            "about_pupil": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z0-9][a-z0-9_-]*$"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "headers": {
+          "type": "object",
+          "properties": {
+            "x-app-pass": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "^v1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{43}$"
+            }
+          },
+          "required": [
+            "x-app-pass"
+          ],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "null"
+        }
+      },
+      "required": [
+        "kind",
+        "operation",
+        "parameters",
+        "query",
+        "headers",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "messages.list.response": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "response"
+        },
+        "operation": {
+          "const": "messages.list"
+        },
+        "status": {
+          "const": 200
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "$ref": "https://example.test/contracts/common.schema.json#/$defs/message"
+              },
+              "minItems": 0,
+              "maxItems": 1000
+            }
+          },
+          "required": [
+            "items"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kind",
+        "operation",
+        "status",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "messages.create.request": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "request"
+        },
+        "operation": {
+          "const": "messages.create"
+        },
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
+        "query": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
+        "headers": {
+          "type": "object",
+          "properties": {
+            "x-app-pass": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "^v1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{43}$"
+            },
+            "x-app-step": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4,
+              "pattern": "^[1-9][0-9]{0,3}$"
+            },
+            "x-app-form-id": {
+              "$ref": "https://example.test/contracts/common.schema.json#/$defs/form"
+            }
+          },
+          "required": [
+            "x-app-pass",
+            "x-app-step",
+            "x-app-form-id"
+          ],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "to": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z0-9][a-z0-9_-]*$"
+            },
+            "about_pupil": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z0-9][a-z0-9_-]*$"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8192
+            }
+          },
+          "required": [
+            "to",
+            "about_pupil",
+            "text"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kind",
+        "operation",
+        "parameters",
+        "query",
+        "headers",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "messages.create.response": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "response"
+        },
+        "operation": {
+          "const": "messages.create"
+        },
+        "status": {
+          "const": 201
+        },
+        "body": {
+          "$ref": "https://example.test/contracts/common.schema.json#/$defs/message"
+        }
+      },
+      "required": [
+        "kind",
+        "operation",
+        "status",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "extras.get.request": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "request"
+        },
+        "operation": {
+          "const": "extras.get"
+        },
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "family": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z0-9][a-z0-9_-]*$"
+            },
+            "key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
+            }
+          },
+          "required": [
+            "family",
+            "key"
+          ],
+          "additionalProperties": false
+        },
+        "query": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
+        "headers": {
+          "type": "object",
+          "properties": {
+            "x-app-pass": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "^v1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{43}$"
+            }
+          },
+          "required": [
+            "x-app-pass"
+          ],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "null"
+        }
+      },
+      "required": [
+        "kind",
+        "operation",
+        "parameters",
+        "query",
+        "headers",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "extras.get.response": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "response"
+        },
+        "operation": {
+          "const": "extras.get"
+        },
+        "status": {
+          "const": 200
+        },
+        "body": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "found": {
+                  "const": true
+                },
+                "value": {}
+              },
+              "required": [
+                "found",
+                "value"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "found": {
+                  "const": false
+                }
+              },
+              "required": [
+                "found"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "operation",
+        "status",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "extras.put.request": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "request"
+        },
+        "operation": {
+          "const": "extras.put"
+        },
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "family": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z0-9][a-z0-9_-]*$"
+            },
+            "key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
+            }
+          },
+          "required": [
+            "family",
+            "key"
+          ],
+          "additionalProperties": false
+        },
+        "query": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
+        "headers": {
+          "type": "object",
+          "properties": {
+            "x-app-pass": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "^v1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{43}$"
+            },
+            "x-app-step": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4,
+              "pattern": "^[1-9][0-9]{0,3}$"
+            },
+            "x-app-form-id": {
+              "$ref": "https://example.test/contracts/common.schema.json#/$defs/form"
+            }
+          },
+          "required": [
+            "x-app-pass",
+            "x-app-step",
+            "x-app-form-id"
+          ],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "value": {}
+          },
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kind",
+        "operation",
+        "parameters",
+        "query",
+        "headers",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "extras.put.response": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "response"
+        },
+        "operation": {
+          "const": "extras.put"
+        },
+        "status": {
+          "const": 200
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "value": {}
+          },
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kind",
+        "operation",
+        "status",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "extras.delete.request": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "request"
+        },
+        "operation": {
+          "const": "extras.delete"
+        },
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "family": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z0-9][a-z0-9_-]*$"
+            },
+            "key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
+            }
+          },
+          "required": [
+            "family",
+            "key"
+          ],
+          "additionalProperties": false
+        },
+        "query": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
+        "headers": {
+          "type": "object",
+          "properties": {
+            "x-app-pass": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "pattern": "^v1\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]{43}$"
+            },
+            "x-app-step": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4,
+              "pattern": "^[1-9][0-9]{0,3}$"
+            },
+            "x-app-form-id": {
+              "$ref": "https://example.test/contracts/common.schema.json#/$defs/form"
+            }
+          },
+          "required": [
+            "x-app-pass",
+            "x-app-step",
+            "x-app-form-id"
+          ],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "null"
+        }
+      },
+      "required": [
+        "kind",
+        "operation",
+        "parameters",
+        "query",
+        "headers",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "extras.delete.response": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "response"
+        },
+        "operation": {
+          "const": "extras.delete"
+        },
+        "status": {
+          "const": 204
+        },
+        "body": {
+          "type": "null"
+        }
+      },
+      "required": [
+        "kind",
+        "operation",
+        "status",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    "refused": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "response"
+        },
+        "operation": {
+          "enum": [
+            "me.get",
+            "assignments.list",
+            "assignments.create",
+            "submissions.list",
+            "submissions.create",
+            "messages.list",
+            "messages.create",
+            "extras.get",
+            "extras.put",
+            "extras.delete"
+          ]
+        },
+        "status": {
+          "const": 403
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "error": {
+              "const": "refused"
+            }
+          },
+          "required": [
+            "error"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kind",
+        "operation",
+        "status",
+        "body"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

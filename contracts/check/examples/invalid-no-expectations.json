@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "names": {
+    "links": [
+      "Falling behind"
+    ],
+    "headings": [
+      "Pupils at risk"
+    ],
+    "labels": [],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "teacher-1",
+      "steps": [
+        {
+          "open": "/"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+CHANGE 1
+FILE pages/home.php
+SEARCH
+x
+REPLACE
+y

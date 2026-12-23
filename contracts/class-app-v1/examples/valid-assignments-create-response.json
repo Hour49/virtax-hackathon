@@ -1,0 +1,14 @@
+{
+  "kind": "response",
+  "operation": "assignments.create",
+  "status": 201,
+  "body": {
+    "id": 1,
+    "class": "class-7a",
+    "title": "Observe the winter sky",
+    "instructions": "Name three things you can see. Describe their shapes.",
+    "deadline": "2026-12-14T16:00:00Z",
+    "created_by": "teacher-1",
+    "created_at": "2026-12-10T09:00:00Z"
+  }
+}

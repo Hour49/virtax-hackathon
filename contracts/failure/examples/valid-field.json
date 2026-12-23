@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scene": 1,
+  "step": 2,
+  "operation": "expect_field",
+  "observed": {
+    "path": "/",
+    "status": 200,
+    "text": "Assignments\nMessages",
+    "truncated": false
+  },
+  "reason": "expectation_failed"
+}

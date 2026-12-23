@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "id": "journey-teacher",
+  "now": "2027-01-01T00:00:00Z",
+  "source": {
+    "kind": "seed"
+  },
+  "names": {
+    "links": [
+      "Falling behind"
+    ],
+    "headings": [
+      "Pupils at risk"
+    ],
+    "labels": [],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "teacher-1",
+      "steps": [
+        {
+          "open": "/"
+        },
+        {
+          "follow": {
+            "link": "Falling behind"
+          }
+        }
+      ]
+    }
+  ]
+}

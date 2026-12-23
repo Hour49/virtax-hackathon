@@ -1,0 +1,23 @@
+{
+  "kind": "response",
+  "operation": "submissions.list",
+  "status": 200,
+  "body": {
+    "items": [
+      {
+        "id": 1,
+        "assignment": 1,
+        "pupil": "pupil-1",
+        "work": "Three stars and a cloud.",
+        "submitted_at": "2026-12-14T15:00:00Z"
+      },
+      {
+        "id": 2,
+        "assignment": 2,
+        "pupil": "pupil-1",
+        "work": "The shadow was twelve centimetres.",
+        "submitted_at": "2026-12-16T15:00:00Z"
+      }
+    ]
+  }
+}
