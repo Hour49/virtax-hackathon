@@ -17,7 +17,7 @@ use yours_core::formats::class_app_v1::{ExtraRef, ExtraValue, NewSubmission, Rea
 use yours_core::formats::pass::{Pass, PassFor};
 use yours_core::ids::{
     ActionId, DiskId, Epoch, ExtraKey, FamilyId, Hash, MachineId, NetworkId, OperationId, PersonId,
-    ReleaseId, RequestId, SaveStep, VersionId,
+    PointId, ReleaseId, RequestId, SaveStep, VersionId,
 };
 use yours_core::lease::{GivenBack, Lease};
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
@@ -35,6 +35,10 @@ fn version(name: &str) -> VersionId {
 }
 fn wish(name: &str) -> AppVersion {
     AppVersion::Wish(version(name))
+}
+fn main_app(name: &str) -> Serves {
+    let release = release(name);
+    Serves::Everyone { release }
 }
 fn family(name: &str) -> FamilyId {
     FamilyId::new(name).unwrap()
@@ -133,7 +137,7 @@ fn every_line_of_the_access_decision_refuses_by_itself() {
         }),
         (Refusal::MachineServesNobody, |c| {
             c.machine().purpose = Purpose::Workspace {
-                from: wish("steps"),
+                from: PointId::new("point-1").unwrap(),
             };
         }),
         (Refusal::MachineNotRunning, |c| {
@@ -202,11 +206,31 @@ fn the_first_line_that_fails_gives_the_reason() {
 #[test]
 fn a_person_on_a_version_may_still_use_the_main_app() {
     let mut case = good();
-    case.machine().purpose = Purpose::App(Serves::Everyone);
+    case.machine().purpose = Purpose::App(main_app("r1"));
     case.pass.app_version = AppVersion::Main;
     assert_eq!(case.decide(), Ok(()));
     case.pass.epoch = epoch(1);
     assert_eq!(case.decide(), Err(Refusal::NotCurrent));
+}
+
+/// After a switch, the machine of the old main app may still run. It gets no data with a pass of the
+/// new release, and the new machine gets none with an old pass.
+#[test]
+fn a_main_machine_serves_its_own_release_only() {
+    for (machine, pass, live, answer) in [
+        ("r1", "r1", "r1", Ok(())),
+        ("r1", "r2", "r2", Err(Refusal::OtherRelease)),
+        ("r2", "r1", "r2", Err(Refusal::OtherRelease)),
+        ("r1", "r1", "r2", Err(Refusal::OldRelease)),
+        ("r2", "r2", "r2", Ok(())),
+    ] {
+        let mut case = good();
+        case.machine().purpose = Purpose::App(main_app(machine));
+        case.pass.app_version = AppVersion::Main;
+        case.pass.release = release(pass);
+        case.live = release(live);
+        assert_eq!(case.decide(), answer, "{machine}, {pass}, {live}");
+    }
 }
 
 /// Ana tries `new` in its own fork until second 200.
@@ -373,7 +397,7 @@ fn go(address: Address, access: &PersonAccess, is_shared: bool, cannot_start: bo
         is_shared,
         cannot_start,
     };
-    version.destination(&person("ana"), facts)
+    version.destination(&person("ana"), facts, &release("r1"))
 }
 
 fn to(serves: Serves, number: u64, notice: Option<Notice>) -> Destination {
@@ -400,7 +424,7 @@ fn each_person_goes_to_the_right_machine() {
     let go = |is_shared, cannot_start| go(Address::App, &steps, is_shared, cannot_start);
     assert_eq!(go(true, false), to(shared, 2, None));
     assert_eq!(go(false, false), to(ana_on("steps", 2), 2, None));
-    assert_eq!(go(true, true), to(Serves::Everyone, 2, BROKEN));
+    assert_eq!(go(true, true), to(main_app("r1"), 2, BROKEN));
 }
 
 #[test]
@@ -412,7 +436,7 @@ fn a_person_who_tries_a_version_gets_a_fork_on_the_try_address_only() {
     // Also when the version is shared.
     assert_eq!(go(Address::Try, &trying, true, false), fork);
     // The main app needs the epoch that counts there, or the pass would be refused.
-    let main = to(Serves::Everyone, 2, BROKEN);
+    let main = to(main_app("r1"), 2, BROKEN);
     assert_eq!(go(Address::Try, &trying, false, true), main);
 
     let normal = to(ana_on("steps", 2), 2, None);
@@ -790,6 +814,52 @@ fn a_target_says_one_thing_and_only_what_repeats_has_a_place() {
         assert!(
             serde_json::from_value::<Step>(step.clone()).is_err(),
             "{step}"
+        );
+    }
+}
+
+/// With `null`, a step for one row would become a step for the whole page.
+#[test]
+fn a_field_that_is_null_is_not_a_field_that_is_missing() {
+    use serde_json::{Value, json};
+    use yours_core::formats::check::Step;
+    let with = |step: Value, place: &str, field: &str| {
+        let mut other = step.clone();
+        other.pointer_mut(place).unwrap()[field] = Value::Null;
+        (step, other)
+    };
+    let link = json!({ "link": "Open" });
+    let done = json!({ "label": "Done" });
+    let submit = json!({ "submit": {
+        "form": done, "fields": [{ "label": "Done", "value": "on" }],
+    }});
+    let count = json!({ "expect_count": { "in": { "page": true }, "exactly": 1 } });
+    for (missing, null) in [
+        with(json!({ "follow": link }), "/follow", "within"),
+        with(submit.clone(), "/submit/form", "within"),
+        with(submit.clone(), "/submit/fields/0", "within"),
+        with(submit, "/submit", "button"),
+        with(
+            json!({ "expect_text": { "target": link, "contains": "x" } }),
+            "/expect_text/target",
+            "within",
+        ),
+        with(
+            json!({ "expect_text": { "target": done, "contains": "x" } }),
+            "/expect_text/target",
+            "within",
+        ),
+        with(
+            json!({ "expect_field": { "label": "Done", "value": "on" } }),
+            "/expect_field",
+            "within",
+        ),
+        with(count, "/expect_count", "at_least"),
+    ] {
+        assert!(serde_json::from_value::<Step>(missing).is_ok());
+        assert!(
+            serde_json::from_value::<Step>(null.clone()).is_err(),
+            "{null}"
         );
     }
 }
