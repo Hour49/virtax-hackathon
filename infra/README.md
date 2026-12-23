@@ -23,6 +23,7 @@ infra/try.sh           # forks, sleep and wake, checked; about 15 seconds
 | `vm.sh ssh [COMMAND]` | A shell or a command in the VM |
 | `vm.sh env` | Prints what `vx` and the SDK need |
 | `room.sh` | Finds how many forks fit |
+| `test.sh` | Tests these scripts without a VM, with a fake `vx`. A few seconds |
 
 The VM's disk, keys and API key are in `~/.local/share/virtax-vm`, never in the repo. `VIRTAX_VM_DIR` changes that. The VM has 8 processors, 8 GiB of memory and a 60 GB disk that only takes the space it uses.
 
@@ -56,6 +57,7 @@ A program that runs on the VM itself can call a machine at its own address (`10.
 There is one VM and everyone uses it at the same time.
 
 - Label everything you make, and remove only what has your label. `try.sh` shows how.
+- The scripts here always use this VM, whatever `VIRTAX_API` and `VIRTAX_API_KEY` your shell has.
 - **`machines.sh`, `vm.sh stop` and `vm.sh install` touch everyone's machines.** Agree on it first.
 - Measure only when nobody else uses the VM.
 
@@ -103,7 +105,7 @@ A change to the worker, such as a new host service or another ratio, needs every
 1. Edit `guest/cluster.toml`.
 2. Run `infra/machines.sh apply`. It puts all machines to sleep, applies the file and wakes the ones it put to sleep.
 
-If the file is refused, the machines stay asleep: correct it and run `apply` again, or run `machines.sh wake-all`.
+The list of sleeping machines is kept until virtax confirms that none of them sleeps any more. If the file is refused, the machines stay asleep: correct it and run `apply` again, or run `machines.sh wake-all`.
 
 Tried once by adding a small host service from the local registry, and once more by removing it. Each took about 13 seconds, and the machine kept its memory. A machine with outgoing traffic blocked reached the service. The first call after waking was refused and the next one, a second later, worked, so callers must try again.
 
@@ -126,6 +128,6 @@ Tried once by adding a small host service from the local registry, and once more
 ## Known limits
 
 - One worker: no moving of machines, and one copy of every disk.
-- If the VM ends without `vm.sh stop`, running machines lose their memory, as in a power cut.
+- If the VM ends without `vm.sh stop`, running machines lose their memory, as in a power cut. So `stop` refuses when it can't confirm that every machine is asleep, also when the API key is missing.
 - `net.ipv4.conf.all.rp_filter` must not be 1 on the server, or machines reach no host service and nothing outside. Ubuntu 26.04 has 2, and `guest/setup.sh` sets it as well.
 - Automatic updates are off in the VM, so that they don't disturb a measurement.
