@@ -42,7 +42,7 @@ A pure function decides from the person's current version:
 
 All limits are starting values.
 
-A page that fails in a private fork offers "open this page in the normal app". A broken version therefore never locks anyone out. **A save that fails is never sent again by us.** We tell the person that we don't know whether it worked.
+A page that fails in a private fork offers "open this page in the normal app". A broken version therefore never locks anyone out. **A save that fails is never sent again by us.** We tell the person that we don't know whether it worked. The app can't say it, because its machine hears "refused" for everything. So when a page ends, the access check tells the router whether one of its saves is uncertain, and then we show our own page instead of the app's.
 
 We write this ourselves on `axum` and `hyper`. A proxy framework brings much that we don't need and little that we do.
 

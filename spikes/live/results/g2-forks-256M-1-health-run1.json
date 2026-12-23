@@ -1,0 +1,110 @@
+{
+ "about": {
+  "when": "2026-12-23T22:20:54+0000",
+  "where": "nested VM, not for publishing",
+  "virtax": "vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.",
+  "kernel": "7.0.0-48-generic",
+  "cpus": 8,
+  "command": "g2.py grid 1"
+ },
+ "case": [
+  "forks",
+  "256M",
+  1,
+  "health"
+ ],
+ "before": {
+  "server": 2469064704,
+  "module": 0,
+  "group": {
+   "current": 757760,
+   "anon": 0,
+   "file": 102400,
+   "kernel": 655360,
+   "inactive_file": 98304
+  },
+  "calm": true,
+  "MemFree": 1600598016,
+  "Cached": 4164337664,
+  "Slab": 407171072
+ },
+ "seconds until all were healthy": 0.1909566490000998,
+ "0 pages": {
+  "server": 2668793856,
+  "module": 167260160,
+  "group": {
+   "current": 757760,
+   "anon": 0,
+   "file": 102400,
+   "kernel": 655360,
+   "inactive_file": 98304
+  },
+  "calm": true,
+  "MemFree": 1400680448,
+  "Cached": 4164747264,
+  "Slab": 413691904
+ },
+ "10 pages": {
+  "server": 2669436928,
+  "module": 171511808,
+  "group": {
+   "current": 737280,
+   "anon": 0,
+   "file": 102400,
+   "kernel": 634880,
+   "inactive_file": 98304
+  },
+  "calm": true,
+  "MemFree": 1399451648,
+  "Cached": 4165107712,
+  "Slab": 413650944
+ },
+ "100 pages": {
+  "server": 2659602432,
+  "module": 171786240,
+  "group": {
+   "current": 737280,
+   "anon": 0,
+   "file": 102400,
+   "kernel": 634880,
+   "inactive_file": 98304
+  },
+  "calm": true,
+  "MemFree": 1409273856,
+  "Cached": 4165124096,
+  "Slab": 413560832
+ },
+ "own": [
+  8126464
+ ],
+ "asleep": {
+  "server": 2446544896,
+  "module": 0,
+  "group": {
+   "current": 737280,
+   "anon": 0,
+   "file": 102400,
+   "kernel": 634880,
+   "inactive_file": 98304
+  },
+  "calm": true,
+  "MemFree": 1622917120,
+  "Cached": 4164509696,
+  "Slab": 406831104
+ },
+ "removed": {
+  "server": 2442289152,
+  "module": 0,
+  "group": {
+   "current": 737280,
+   "anon": 0,
+   "file": 102400,
+   "kernel": 634880,
+   "inactive_file": 98304
+  },
+  "calm": true,
+  "MemFree": 1627152384,
+  "Cached": 4164534272,
+  "Slab": 406822912
+ }
+}
