@@ -25,7 +25,7 @@ AI can now write these changes. What is missing is a safe place to run them and 
 3. The user tries it and says yes or no.
 4. We save the user's words, the code change, and an automatic check that proves the wish works. (P3)
 5. A **router** now sends that user to their version. Everyone else stays on the main app.
-6. If many users want the same thing, they share one version, and the owner gets a pull request.
+6. If many users want the same thing, they share one version, and the owner gets a pull request. (P1)
 
 **When the app is updated:** we make a new test copy and apply each wish to it. If the old code no longer fits, the AI builds the wish again from the user's words. If every check passes, the user is switched over. If not, they stay on their working version and the owner is told. (P4)
 
@@ -114,10 +114,38 @@ If a result is poor, we change the design before going further.
 
 Raised in a review on 2026-12-23. Nothing here replaces the text above until the owner accepts it. An accepted proposal is merged into the spec and removed from this list.
 
-**P1. One fork per active user, instead of a shared VM per version.**
+**P1. A tree of versions: private forks first, shared VMs once reviewed.**
 - **Problem:** we treat the VM as hostile, but people with the same wish share it. It can keep what it was given for Alice and show it to Bob. The signed pass does not stop this, because the VM received Alice's data legitimately.
-- **Proposal:** build the version once, warm it up and take a point. Each active user of it gets their own fork, which only ever holds that user's pass and hibernates when idle. People who change nothing still get no VM.
-- **Cost:** memory would grow with active users of changed versions, not only with versions. The demo graph and the memory target would change too.
+- **Proposal:** every version has a parent and runs in one of two modes.
+
+| | Isolated (every new version) | Shared (after review) |
+|---|---|---|
+| Who uses a VM | One active user | Everyone on that version |
+| Memory grows with | People active at the same moment | Versions, plus copies when busy |
+| Bad code can leak | Only what that user may already see | Data of everyone using that VM |
+
+```text
+main app
+ ├─ "shop window"  (shared, many people)
+ │    ├─ Carol: + pickup times   (her own fork)
+ │    └─ Dan: + a price list     (his own fork)
+ └─ Eve: weekly summary          (her own fork)
+```
+
+- **Isolated mode:** we build the version once, warm it up and take a point. Each active user gets a fork that only ever holds that user's pass. Real data and login sessions stay outside the fork, so an idle fork can be hibernated, or deleted and started again.
+- **How a version becomes shared:**
+  1. The AI suggests wishes that look alike. Each version must also pass the other's check.
+  2. We pick one candidate and run every matched user's check on it.
+  3. The **factory** runs the tests, the attack tests and an AI review of the code.
+  4. The owner gives the final approval. The AI and the user who made the wish cannot.
+  5. A shared VM starts from the version's clean point, never from a fork someone has used.
+  6. Each matched user tries it and says yes before moving. Anyone else keeps their own version.
+- **Shared does not mean merged.** The main app stays as it is, and people can build on a shared version. The owner can still merge it later.
+- **Approval covers that exact code.** If an update makes the AI rebuild the version, it goes back to isolated until it is reviewed again.
+- **Updates go down the tree:** the parent is rebuilt and checked before its children. If the parent fails, its children wait. We allow two levels: a shared version and one personal layer on top.
+- **Gain:** many people with the same change need one rebuild and one review.
+- **Limits:** a review can miss something, and then users of that shared version could see each other's data. An owner with sensitive data can keep everything isolated. Memory is no longer tied to versions only, so the demo graph and the memory target would change.
+- **Build order:** isolated mode with a parent stored for each version, then one version promoted by hand with one person building on it. Automatic matching only if there is time. No fully automatic approval.
 - **Decide after:** proposed test 4 below.
 
 **P2. The fork serves only the pages the wish changed.**
@@ -146,4 +174,4 @@ Raised in a review on 2026-12-23. Nothing here replaces the text above until the
 - **Main cost (estimate):** human review at each update, more than memory.
 - The judges do not score the business idea, so this stays at a few lines.
 
-**Proposed test 4.** On one version, how much memory do 1, 5 and 10 active users' forks use after real page requests, compared with one container each? How long does a sleeping fork take to answer its first request? If each fork uses nearly as much memory as a full copy, P1 needs another design.
+**Proposed test 4.** On one version, how much memory do 1, 5 and 10 active users' forks use after real page requests, compared with one shared VM and with one container each? How long does an idle user wait for the first answer, from a hibernated fork and from a new one? If each fork uses nearly as much memory as a full copy, isolated mode in P1 needs another design.
