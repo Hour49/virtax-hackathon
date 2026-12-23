@@ -36,7 +36,7 @@ Parents first. For each version:
 
 1. Start from the new parent's clean point.
 2. Carry the saved change over with a normal three-way merge: old app, changed app, new app.
-3. If that fails, or the check fails, ask the AI to build the wish again. It gets the user's words, the old patch, the locked check and the reason for the failure.
+3. If that fails, or the check fails, ask the AI to build the wish again. It gets the user's words, the old patch, the check's names, which step failed and what the page showed. It never gets the expectations.
 4. At most three tries, each from a new fork.
 5. A merge without conflicts is not enough. The version must still pass its check, the checks of its parent, and the owner's checks for the new release.
 
