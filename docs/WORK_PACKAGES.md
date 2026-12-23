@@ -21,7 +21,7 @@ How about 10 agents work at the same time without waiting for each other or brea
 
 ## Research first: one agent for each spec (24 December)
 
-Before a part is built, one agent looks for the best known way to do it, in open-source projects and research papers. We build ourselves only what does not exist or does not fit.
+Before a part is built, one agent looks for the best known way to do it, in open-source projects and research papers. We learn from the ideas and write the code ourselves. We don't copy code.
 
 | ID | Spec | Questions to answer |
 |---|---|---|
@@ -36,7 +36,7 @@ Before a part is built, one agent looks for the best known way to do it, in open
 | **R-9** | 09 Evidence | How comparable papers measure memory, start time, faults and attacks |
 
 - **Owns:** `docs/research/<number>-<name>.md`, at most two pages. The text of the spec changes only through the integrator.
-- **Each result says:** the three best options with links, licence and how alive the project is, what the best known approach is, **use, adapt or build ourselves**, and what should change in our spec.
+- **Each result says:** the three best approaches with links, what the best known one is, **which ideas we take and how our own version works**, any normal library worth adding as a dependency, and what should change in our spec.
 - **Order:** R-1, R-2, R-4 and R-5 finish before the contracts in W0-2 and W0-3 are merged, because they can change them. The others finish before their first wave 1 package starts.
 - Research may not grow. When the questions are answered, it stops.
 
