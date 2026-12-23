@@ -1,1 +1,237 @@
-//! The router: sessions, random addresses, choice of version, the gate and headers.
+//! The router: sessions, random addresses, choice of version, the gate and headers (spec 03).
+//!
+//! It answers only on random addresses, `<label>.<host>`. The pages on `app`, `try` and `manage` are
+//! ours and live elsewhere. Only the signatures are here. `tests/router` says what they have to do.
+
+use http::{Request, Response};
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::net::TcpListener;
+use yours_core::choice::Notice;
+use yours_core::formats::pass::Pass;
+use yours_core::ids::{FormId, RequestId};
+use yours_core::ports::fleet::Fleet;
+use yours_core::ports::guest::Dialer;
+use yours_core::ports::ledger::Ledger;
+use yours_core::ports::live::{LiveStore, ReleaseState, StoreError};
+use yours_core::ports::system::{Clock, Ids};
+use yours_core::secret::Secret;
+
+/// The only headers of the browser that the app gets. The router adds `x-app-pass` and
+/// `x-app-form-id`.
+pub const TO_THE_APP: [&str; 3] = ["accept", "accept-language", "content-type"];
+/// The only headers of the app that the browser gets. The router checks `location`, and adds the
+/// browser protection.
+pub const TO_THE_BROWSER: [&str; 2] = ["content-type", "location"];
+
+/// Everything that the router reaches outside of itself.
+#[derive(Clone)]
+pub struct Outside {
+    pub live: Arc<dyn LiveStore>,
+    pub release: Arc<dyn ReleaseState>,
+    pub ledger: Arc<dyn Ledger>,
+    pub fleet: Arc<dyn Fleet>,
+    pub dialer: Arc<dyn Dialer>,
+    pub passes: Arc<dyn Passes>,
+    pub pages: Arc<dyn OurPages>,
+    /// For passes, forms and sessions. Waiting uses tokio's time, which never goes back.
+    pub clock: Arc<dyn Clock>,
+    pub ids: Arc<dyn Ids>,
+}
+
+/// A page request that is on its way to a machine.
+#[derive(Debug, Clone)]
+pub struct OpenPage {
+    pub pass: Pass,
+    /// The form that was sent with it. The data service compares it with the header of a save.
+    pub form: Option<FormId>,
+    /// `false` for a page view: a GET cannot save.
+    pub may_write: bool,
+}
+
+/// Signs passes and knows which page requests are open. `crates/access` does it.
+pub trait Passes: Send + Sync {
+    /// The value of `x-app-pass`. The pass is valid until `close`.
+    fn open(&self, page: &OpenPage) -> Result<Secret<String>, PassError>;
+    /// The page is over: answered, failed or cancelled.
+    fn close(&self, request: &RequestId);
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("the pass could not be made: {why}")]
+pub struct PassError {
+    pub why: String,
+}
+
+/// What we say ourselves in the frame, in place of the app.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OurPage {
+    /// Not signed in here, a wrong origin, or a request that no browser sends.
+    Refused,
+    /// The request is over the limit.
+    TooLarge,
+    /// This address is over: the person has another version, epoch or trial now. Our page around the
+    /// frame has to open a new one.
+    Moved,
+    /// The machine is not ready yet, or there is no room for it.
+    Starting,
+    /// "One moment, we are updating."
+    Updating,
+    /// The page could not be shown. For a version, we offer to open it in the normal app.
+    Failed { offers_normal_app: bool },
+    /// We don't know whether the save worked. We never send it again.
+    SaveUnknown,
+    /// Nothing was sent. The person gets back what they typed, without our form ID.
+    GivenBack {
+        why: GivenBack,
+        typed: Vec<(String, String)>,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GivenBack {
+    /// "The app was updated, please check and send again."
+    AppUpdated,
+    /// The form is unknown, too old, or not from this view.
+    FormOver,
+}
+
+impl OurPage {
+    pub fn status(&self) -> u16 {
+        match self {
+            Self::Refused => 403,
+            Self::Moved | Self::GivenBack { .. } => 409,
+            Self::TooLarge => 413,
+            Self::Failed { .. } | Self::SaveUnknown => 502,
+            Self::Starting | Self::Updating => 503,
+        }
+    }
+}
+
+/// Turns our pages into HTML (W1-16).
+pub trait OurPages: Send + Sync {
+    fn html(&self, page: &OurPage) -> Vec<u8>;
+}
+
+/// What our page wants to show in its frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Show {
+    /// On `app`: what the person uses now.
+    Current,
+    /// On `try`.
+    Trial,
+    /// On `app`: the main app, although the person has a version. It is the way out of a broken one.
+    NormalApp,
+}
+
+/// A new view: one session, person, version and epoch on a random address of its own.
+#[derive(Debug, Clone)]
+pub struct View {
+    /// `<label>.<host>`. It is also the only thing that `frame-src` may name.
+    pub address: String,
+    /// The path and query to open first. It holds a code that works once, and becomes a cookie.
+    pub enter: Secret<String>,
+    pub notice: Option<Notice>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ViewError {
+    #[error("nobody is signed in with this session")]
+    NoSession,
+    #[error("the person is not trying a version, or the time is up")]
+    NoTrial,
+    #[error(transparent)]
+    Store(#[from] StoreError),
+    #[error("the ledger: {0}")]
+    Ledger(#[from] yours_core::ports::ledger::LedgerError),
+}
+
+/// The starting values are from spec 03. Those marked with (guess) are ours.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Settings {
+    /// `https`. Without a certificate, on `*.v.localhost`, `http`.
+    pub scheme: String,
+    /// What comes after the label, with the port if it is not the usual one.
+    pub host: String,
+    pub request_bytes: usize,
+    pub answer_bytes: usize,
+    /// How long a browser may take to send its request. (guess)
+    pub request_time: Duration,
+    /// How long the app may take to answer. Less than the life of a pass. (guess)
+    pub answer_time: Duration,
+    pub machine_time: Duration,
+    pub gate_time: Duration,
+    /// How many requests may wait at the gate.
+    pub gate_places: usize,
+    /// How long the code in `View::enter` works. (guess)
+    pub code_life: Duration,
+    pub form_life: Duration,
+}
+
+impl Settings {
+    pub fn new(scheme: &str, host: &str) -> Self {
+        Self {
+            scheme: scheme.to_owned(),
+            host: host.to_owned(),
+            request_bytes: 1 << 20,
+            answer_bytes: 5 << 20,
+            request_time: Duration::from_secs(10),
+            answer_time: Duration::from_secs(30),
+            machine_time: Duration::from_secs(10),
+            gate_time: Duration::from_secs(10),
+            gate_places: 200,
+            code_life: Duration::from_secs(60),
+            form_life: Duration::from_secs(24 * 60 * 60),
+        }
+    }
+}
+
+/// Views and forms are only in its memory. After a restart, our page opens a new view.
+pub struct Router {
+    outside: Outside,
+    settings: Settings,
+}
+
+impl Router {
+    /// The gate starts as the live database says, so it is closed after a crash during a switch. If
+    /// the database does not say, it is closed too.
+    pub async fn start(outside: Outside, settings: Settings) -> Self {
+        Self { outside, settings }
+    }
+
+    pub fn settings(&self) -> &Settings {
+        &self.settings
+    }
+
+    /// For our page around the frame, which knows the session.
+    pub async fn view(&self, _: &Secret<String>, _: Show) -> Result<View, ViewError> {
+        let _ = &self.outside;
+        let why = NOT_BUILT.to_owned();
+        Err(StoreError::Failed { why }.into())
+    }
+
+    /// Answers one whole request. Dropping it is the same as a visitor who leaves.
+    pub async fn answer(&self, _: Request<Vec<u8>>) -> Response<Vec<u8>> {
+        not_built()
+    }
+
+    /// Answers HTTP/1.1 on this socket until it is dropped.
+    pub async fn serve(self: Arc<Self>, _: TcpListener) -> std::io::Result<()> {
+        Err(std::io::Error::other(NOT_BUILT))
+    }
+
+    /// New requests wait from now on. Done when every request that was sent to a machine has its
+    /// answer, so its saves are over too. The switch closes the database's gate only after that.
+    pub async fn close_gate(&self) {}
+
+    /// Whoever waits is looked up again and goes on.
+    pub fn open_gate(&self) {}
+}
+
+const NOT_BUILT: &str = "the router is not built yet";
+
+fn not_built() -> Response<Vec<u8>> {
+    let mut answer = Response::new(NOT_BUILT.into());
+    *answer.status_mut() = http::StatusCode::NOT_IMPLEMENTED;
+    answer
+}

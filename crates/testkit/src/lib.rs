@@ -9,6 +9,7 @@ pub mod guest;
 pub mod ledger;
 pub mod live;
 pub mod model;
+pub mod orders;
 pub mod platform;
 pub mod school;
 pub mod suite;

@@ -10,6 +10,13 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+http.workspace = true
+http-body-util.workspace = true
+hyper = { workspace = true, features = ["http1", "server"] }
+hyper-util = { workspace = true, features = ["tokio"] }
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["io-util", "net", "rt", "sync", "time"] }
 yours-access.workspace = true
 yours-adapter-llm.workspace = true
 yours-adapter-postgres.workspace = true
@@ -22,3 +29,6 @@ yours-sharing.workspace = true
 yours-testkit.workspace = true
 yours-updates.workspace = true
 yours-wishes.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
