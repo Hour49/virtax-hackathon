@@ -18,13 +18,14 @@ use_our_vm() {
     eval "$settings"
 }
 
-# list KIND [FLAG...]: one line for each thing, its id and, for a machine, its
-# phase. Fails if vx fails, or if its answer is not one complete list.
+# list KIND [FLAG...]: one line for each thing, its id and, for a machine, the
+# phase it is in and the phase that is wanted of it. Fails if vx fails, or if
+# its answer is not one complete list.
 list() {
     local answer
     answer=$(vx "$1" list "${@:2}" --json) || return 1
     jq -rs 'if length == 1 and ([.[0][]? | arrays] | length) == 1
-        then .[0][] | arrays | .[] | [.id // error("a thing without an id"), .phase // empty] | join(" ")
+        then .[0][] | arrays | .[] | [.id // error("a thing without an id"), .phase // empty, .wanted // empty] | join(" ")
         else error("not a list") end' <<<"$answer"
 }
 

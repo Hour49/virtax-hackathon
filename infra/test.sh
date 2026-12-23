@@ -21,11 +21,11 @@ says() { grep -qF -- "$1" "$FAKE/out" || wrong "does not say: $1"; }
 never_says() { ! grep -qF -- "$1" "$FAKE/out" || wrong "says: $1"; }
 called() { grep -qE -- "$1" "$FAKE/log" || wrong "never called: $1"; }
 never_called() { ! grep -qE -- "$1" "$FAKE/log" || wrong "called: $1"; }
-machine() { # ID PHASE
+machine() { # ID PHASE [WANTED]
     local old='{"things": {}, "count": 0}'
     [ ! -s "$FAKE/state.json" ] || old=$(<"$FAKE/state.json")
-    jq -c --arg id "$1" --arg phase "$2" \
-        '.things[$id] = {id: $id, kind: "machine", phase: $phase, label: null, net: "n", closed: true, address: "10.64.9.9", mark: null}' \
+    jq -c --arg id "$1" --arg phase "$2" --arg wanted "${3:-$2}" \
+        '.things[$id] = {id: $id, kind: "machine", phase: $phase, wanted: $wanted, label: null, net: "n", closed: true, address: "10.64.9.9", mark: null}' \
         <<<"$old" >"$FAKE/state.json"
 }
 phase() { jq -r --arg id "$1" '.things[$id].phase' "$FAKE/state.json"; }
@@ -37,6 +37,10 @@ sleep_all_without_a_list() { machine a running; BREAK='machine list' run machine
 sleep_all_with_a_failed_list_of_the_running() { machine a running; BREAK='phase running|machine list --json' run machines.sh sleep-all; fails; never_says "no machine is awake"; }
 sleep_all_with_an_empty_answer() { machine a running; MUTE='machine list' run machines.sh sleep-all; fails; never_says "no machine is awake"; }
 sleep_all_when_one_stays_awake() { machine a running; MUTE='machine hibernate' run machines.sh sleep-all; fails; }
+# A machine that was asked to wake still says "hibernated" for a while.
+sleep_all_while_one_wakes() { machine a hibernated running; run machines.sh sleep-all; fails; never_says "no machine is awake"; }
+sleep_all_when_one_is_woken_meanwhile() { machine a running; WOKEN=1 run machines.sh sleep-all; fails; }
+stop_while_one_wakes() { machine a hibernated running; run vm.sh stop; fails; never_called 'ssh .*poweroff'; }
 stop_works() { machine a running; run vm.sh stop; succeeds; called 'ssh .*poweroff'; [ "$(phase a)" = hibernated ] || wrong "not asleep"; }
 stop_without_a_list() { machine a running; BREAK='machine list' run vm.sh stop; fails; never_called 'ssh .*poweroff'; }
 stop_when_systemd_is_silent() { machine a running; BREAK='^systemctl' run vm.sh stop; fails; never_says "not running"; }
@@ -79,7 +83,11 @@ wake_all_when_one_stays_asleep() { asleep; MUTE='machine wake b' run machines.sh
 try_works() { run try.sh; succeeds; says "all checks passed"; [ "$(jq '.things | length' "$FAKE/state.json")" = 0 ] || wrong "something is left"; }
 try_without_any_list() { BREAK=' list ' run try.sh; fails; never_says "ok  no machine left"; never_says "all checks passed"; says "cannot list"; }
 try_with_empty_answers() { MUTE='network list' run try.sh; fails; never_says "ok  no network left"; says "cannot list"; }
+try_when_sleep_loses_the_memory() { FORGETS=1 run try.sh; fails; says "FAILED  it still has its memory"; }
 try_when_removing_fails() { BREAK='network remove' run try.sh; fails; says "still there"; }
+room_works() { MOST=3 run room.sh; succeeds; says "before the forks: Memory: 8 GiB"; says "at once: 3; Memory: 8 GiB"; }
+room_without_the_memory() { BREAK='node get' MOST=2 run room.sh; fails; }
+room_without_the_memory_at_the_end() { LATER='node get' MOST=2 run room.sh; fails; says "before the forks: Memory"; }
 room_without_any_list() { BREAK=' list ' MOST=2 run room.sh; fails; }
 
 # 7. "Does not reach" needs a real address, and an answer of the machine.
@@ -93,12 +101,12 @@ one() { # CASE : prints its result, and says by its exit code whether it passed
     export FAKE=$ROOT/$1 VIRTAX_VM_DIR=$ROOT/$1 PATH=$ROOT/$1/bin:$PATH
     mkdir -p "$FAKE/bin"
     local name bad=0 code=0
-    for name in vx ssh systemctl date; do ln -s "$HERE/test-fakes.py" "$FAKE/bin/$name"; done
+    for name in vx ssh systemctl date sleep; do ln -s "$HERE/test-fakes.py" "$FAKE/bin/$name"; done
     echo "$OLD_KEY" >"$FAKE/api-key"
     touch "$FAKE/vm-runs" "$FAKE/log"
     "$1"
     if [ "$bad" = 0 ]; then echo "ok      $1"; else echo "FAILED  $1"; sed 's/^/      | /' "$FAKE/out" | tail -5; fi
-    rm -f "${FAKE:?}"/bin/{vx,ssh,systemctl,date} "${FAKE:?}"/{api-key,api-key.new,asleep,state.json,log,out,vm-runs}
+    rm -f "${FAKE:?}"/bin/{vx,ssh,systemctl,date,sleep} "${FAKE:?}"/{api-key,api-key.new,asleep,state.json,log,out,vm-runs}
     rmdir "${FAKE:?}/bin" "${FAKE:?}"
     return "$bad"
 }

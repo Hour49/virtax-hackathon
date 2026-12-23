@@ -12,7 +12,18 @@ use_our_vm
 in_phase() { # PATTERN : the ids of the machines in such a phase
     local machines
     machines=$(list machine) || return 1
-    awk -v phase="^($1)$" 'NF == 1 {exit 1} $2 ~ phase {print $1}' <<<"$machines"
+    awk -v phase="^($1)$" 'NF && NF != 3 {exit 1} $2 ~ phase {print $1}' <<<"$machines"
+}
+
+# The machines that are awake. Fails while one is on its way to another phase:
+# one that was asked to wake says "hibernated" until it is awake.
+awake() {
+    local machines moving
+    machines=$(list machine) || die "cannot tell which machines are awake"
+    moving=$(awk 'NF && NF != 3 {exit 1} $2 != $3 {print $1 " (" $2 ", wanted: " $3 ")"}' <<<"$machines") ||
+        die "cannot tell which machines are awake"
+    [ -z "$moving" ] || die "still on its way, try again when it is there: $moving"
+    awk '$2 ~ /^(running|paused)$/ {print $1}' <<<"$machines"
 }
 
 # Runs `vx machine $1 ID --wait` for every id on standard input, all at once.
@@ -28,14 +39,14 @@ each() {
 }
 
 sleep_all() {
-    local awake
-    awake=$(in_phase 'running|paused') || die "cannot tell which machines are awake"
-    [ -n "$awake" ] || { echo "no machine is awake"; return; }
+    local found
+    found=$(awake) || exit 1
+    [ -n "$found" ] || { echo "no machine is awake"; return; }
     # Written first: a run that is cut off still leaves the list for wake-all.
-    printf '%s\n' "$awake" >>"$ASLEEP" || die "cannot write $ASLEEP"
-    each hibernate <<<"$awake" || die "a machine did not go to sleep"
-    awake=$(in_phase 'running|paused') || die "cannot tell whether every machine is asleep"
-    [ -z "$awake" ] || die "still awake: $awake"
+    printf '%s\n' "$found" >>"$ASLEEP" || die "cannot write $ASLEEP"
+    each hibernate <<<"$found" || die "a machine did not go to sleep"
+    found=$(awake) || exit 1
+    [ -z "$found" ] || die "still awake: $found"
 }
 
 wake_all() {

@@ -26,7 +26,9 @@ machine=$(vx machine create "$boot" --name "$RUN" --label "$LABEL" --memory "$ME
 point=$(vx machine capture "$machine" --label "$LABEL" --json | made)
 vx point wait "$point" >/dev/null 2>&1
 frozen=$(vx point get "$point" --json | jq -er '.disks[] | select(.name == "boot") | .disk')
-echo "before the forks: $(memory)"
+# Into a variable first: inside `echo`, a failure would be lost.
+now=$(memory) || die "cannot read the memory of the server"
+echo "before the forks: $now"
 
 count=1 # the first machine takes room too
 while [ "$count" -lt "$MOST" ]; do
@@ -43,4 +45,5 @@ while [ "$count" -lt "$MOST" ]; do
 done
 running=$(ids machine --label "$LABEL" --phase running) || die "cannot count the machines"
 sleep 6 # the worker reports the memory in use only every few seconds
-echo "machines of $MEMORY running at once: $(wc -w <<<"$running"); $(memory)"
+now=$(memory) || die "cannot read the memory of the server"
+echo "machines of $MEMORY running at once: $(wc -w <<<"$running"); $now"
