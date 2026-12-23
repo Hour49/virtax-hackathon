@@ -6,49 +6,41 @@
 # work use more memory, and then fewer may fit.
 set -euo pipefail
 
-HERE=$(cd "$(dirname "$0")" && pwd)
-[ -n "${VIRTAX_API_KEY:-}" ] || eval "$("$HERE/vm.sh" env)"
+. "$(dirname "$0")/lib.sh"
+
+use_our_vm
 MEMORY=${MEMORY:-512M}
 MOST=${MOST:-64}
-RUN=room-$(date +%s)
+RUN=room-$(random)
 LABEL=room=$RUN
 
-ids() { vx "$1" list --label "$LABEL" --json | jq -r '.[][].id'; }
-clean() {
-    local id
-    for id in $(ids machine); do
-        { vx machine stop "$id" --force --wait; vx machine remove "$id" --disks all; } >/dev/null 2>&1 &
-    done
-    wait
-    for id in $(ids point); do vx point remove "$id" >/dev/null; done
-    for id in $(ids disk); do vx disk remove "$id" >/dev/null; done
-    for id in $(ids network); do vx network remove "$id" >/dev/null; done
-}
-trap clean EXIT
+remove_at_exit "$LABEL"
 
 memory() { vx node get worker-0 | grep -E 'Memory( in use| given)?:' | tr -s ' ' | paste -sd';'; }
 
-net=$(vx network create --name "$RUN" --label "$LABEL" --json | jq -r .id)
-boot=$(vx disk from-image docker.io/library/busybox:1.37 --name "$RUN" --label "$LABEL" --json | jq -r .id)
+net=$(vx network create --name "$RUN" --label "$LABEL" --json | made)
+boot=$(vx disk from-image docker.io/library/busybox:1.37 --name "$RUN" --label "$LABEL" --json | made)
 vx disk wait "$boot" >/dev/null 2>&1
 machine=$(vx machine create "$boot" --name "$RUN" --label "$LABEL" --memory "$MEMORY" --net "eth0=$net" \
-    --wait --json -- sleep 1000000 2>/dev/null | jq -r .id)
-point=$(vx machine capture "$machine" --label "$LABEL" --json | jq -r .id)
+    --wait --json -- sleep 1000000 2>/dev/null | made)
+point=$(vx machine capture "$machine" --label "$LABEL" --json | made)
 vx point wait "$point" >/dev/null 2>&1
-frozen=$(vx point get "$point" --json | jq -r '.disks[] | select(.name == "boot") | .disk')
+frozen=$(vx point get "$point" --json | jq -er '.disks[] | select(.name == "boot") | .disk')
 echo "before the forks: $(memory)"
 
 count=1 # the first machine takes room too
 while [ "$count" -lt "$MOST" ]; do
-    copy=$(vx disk copy "$frozen" --label "$LABEL" --json | jq -r .id)
+    copy=$(vx disk copy "$frozen" --label "$LABEL" --json | made)
     vx disk wait "$copy" >/dev/null 2>&1
     if ! said=$(timeout 15 vx machine create "$copy" --point "$point" --name "$RUN-$count" \
         --label "$LABEL" --net "eth0=$net" --egress eth0=none --wait --json 2>&1); then
+        # Any other failure is not an answer to the question.
+        [[ $said == *"no worker has room"* ]] || die "$said"
         echo "refused: $said"
         break
     fi
     count=$((count + 1))
 done
-running=$(vx machine list --label "$LABEL" --phase running --json | jq '.machines | length')
+running=$(ids machine --label "$LABEL" --phase running) || die "cannot count the machines"
 sleep 6 # the worker reports the memory in use only every few seconds
-echo "machines of $MEMORY running at once: $running; $(memory)"
+echo "machines of $MEMORY running at once: $(wc -w <<<"$running"); $(memory)"

@@ -12,7 +12,8 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
 [ "$(hostname)" = virtax-vm ] || die "this is not the VM (host name $(hostname))"
 [ "$(cat /sys/class/dmi/id/sys_vendor)" = QEMU ] || die "this is not a QEMU VM"
-ip -4 -o addr | grep -q ' 10\.0\.2\.15/' || die "this machine does not have the address 10.0.2.15"
+addresses=$(ip -4 -o addr)
+[[ $addresses == *" 10.0.2.15/"* ]] || die "this machine does not have the address 10.0.2.15"
 grep -q '^at = "10.0.2.15"$' cluster.toml || die "cluster.toml names another server"
 [ -e /dev/kvm ] || die "no /dev/kvm in the VM: nested virtualization does not work"
 

@@ -4,6 +4,7 @@
 # Everything lives in $VIRTAX_VM_DIR. Nothing here needs root, changes this
 # computer's network, or listens anywhere but on 127.0.0.1.
 set -euo pipefail
+. "$(dirname "$0")/lib.sh"
 
 DIR=${VIRTAX_VM_DIR:-$HOME/.local/share/virtax-vm}
 UNIT=${VIRTAX_VM_UNIT:-virtax-vm}
@@ -23,15 +24,18 @@ IMAGE=ubuntu-26.04-server-cloudimg-amd64.img
 IMAGE_URL=https://cloud-images.ubuntu.com/releases/resolute/release-20261212/$IMAGE
 IMAGE_SHA256=3deac6366b7ab3a2f0c60e96292362ec707ea245c8a5d3cbdff02f5afaa6f1c0
 
-VIRTAX_VERSION=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$(dirname "$0")/guest/cluster.toml")
+VIRTAX_VERSION=$(sed -n 's/^version = "\(.*\)"$/\1/p' "$INFRA/guest/cluster.toml")
 VX_SHA256=35f9487cbcbf395872c7928c2d453637c234dcfc4b2b291fada2a5ab9cf49dd6
 
-HERE=$(cd "$(dirname "$0")" && pwd)
-
-say() { printf '%s\n' "$*" >&2; }
-die() { say "error: $*"; exit 1; }
-
-running() { systemctl --user --quiet is-active "$UNIT"; }
+running() {
+    local state
+    state=$(systemctl --user is-active "$UNIT") || true # also fails for a unit that is not active
+    case "$state" in
+    active | activating | deactivating | reloading) return 0 ;;
+    inactive | failed | unknown) return 1 ;;
+    *) die "systemd does not say whether the VM runs" ;;
+    esac
+}
 
 in_vm() {
     ssh -F none -i "$DIR/ssh/id_ed25519" -p "$SSH_PORT" \
@@ -69,7 +73,7 @@ create() {
 
     [ -e "$DIR/ssh/id_ed25519" ] ||
         ssh-keygen -q -t ed25519 -N '' -C virtax-vm -f "$DIR/ssh/id_ed25519"
-    rm -f "$DIR/ssh/known_hosts" # a new VM has new host keys
+    rm -f "${DIR:?}/ssh/known_hosts" # a new VM has new host keys
 
     printf 'instance-id: virtax-vm-%s\nlocal-hostname: virtax-vm\n' "$(date +%s)" >"$DIR/seed/meta-data"
     cat >"$DIR/seed/user-data" <<YAML
@@ -127,14 +131,20 @@ start() {
 
 install_virtax() {
     running || die "the VM is not running"
-    tar -C "$HERE/guest" -cf - . | in_vm 'mkdir -p ~/virtax && tar -C ~/virtax -xf -'
+    tar -C "$INFRA/guest" -cf - . | in_vm 'mkdir -p ~/virtax && tar -C ~/virtax -xf -'
     in_vm 'bash ~/virtax/setup.sh'
-    (umask 077 && in_vm 'cat ~/virtax/.virtax-state/api-key' >"$DIR/api-key")
+    # The old key stays until a complete new one is here: `stop` needs it.
+    local key kept
+    key=$(in_vm 'cat ~/virtax/.virtax-state/api-key') || die "cannot read the API key; the old one is kept"
+    [[ $key =~ ^[^[:space:]]{16,}$ ]] || die "that is not an API key; the old one is kept"
+    (umask 077 && printf '%s\n' "$key" >"$DIR/api-key.new")
+    mv -f "$DIR/api-key.new" "$DIR/api-key"
     say "the API key is in $DIR/api-key"
     # A disk is made from a private address only when the cluster keeps a sign-in
     # for the registry there. Ours asks for none, so what it says is not used.
-    eval "$(environment)"
-    if ! vx registry-credential list --registry "$VIRTAX_REGISTRY" --json | grep -q "$VIRTAX_REGISTRY"; then
+    use_our_vm
+    kept=$(ids registry-credential --registry "$VIRTAX_REGISTRY") || die "cannot tell whether the registry's sign-in is kept"
+    if [ -z "$kept" ]; then
         printf unused | vx registry-credential create "$VIRTAX_REGISTRY" --username unused \
             --password-stdin --name local
     fi
@@ -144,7 +154,15 @@ install_virtax() {
 stop() {
     if ! running; then say "not running"; return; fi
     if [ -s "$DIR/api-key" ]; then
-        "$HERE/machines.sh" sleep-all || die "a machine did not go to sleep; the VM still runs"
+        "$INFRA/machines.sh" sleep-all || die "not every machine is known to be asleep; the VM still runs"
+    else
+        # Without the key nobody can say whether machines are awake. Only a VM
+        # that never got virtax may stop then.
+        local installed
+        installed=$(in_vm 'if [ -e /var/lib/virtax ]; then echo yes; else echo no; fi') ||
+            die "the API key is missing, and the VM does not say whether virtax is installed; it still runs"
+        [ "$installed" = no ] ||
+            die "the API key is missing, so machines may be awake; the VM still runs. Get the key back with: $0 install"
     fi
     in_vm 'sudo systemctl poweroff' || true
     local try
@@ -158,7 +176,7 @@ stop() {
 destroy() {
     if running; then systemctl --user stop "$UNIT"; fi
     # The downloaded images stay, so that the next create is quick.
-    rm -f "${DIR:?}"/{disk.qcow2,seed.iso,api-key,asleep,console.log,monitor.sock} \
+    rm -f "${DIR:?}"/{disk.qcow2,seed.iso,api-key,api-key.new,asleep,console.log,monitor.sock} \
         "${DIR:?}"/ssh/{id_ed25519,id_ed25519.pub,known_hosts} "${DIR:?}"/seed/{meta-data,user-data}
     say "removed the VM; the downloads stay in $DIR/images"
 }
