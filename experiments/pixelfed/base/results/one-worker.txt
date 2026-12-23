@@ -1,0 +1,84 @@
+old (v0.15.2): first page after 5271 ms on http://127.0.0.1:8091
+old idle app 101 MiB
+old idle db 127 MiB
+old idle redis 8 MiB
+old idle scheduler 69 MiB
+old idle worker 69 MiB
+old idle all 374 MiB
+50 pages: median 226 ms, slowest 271 ms
+old after-50-pages app 129 MiB
+old after-50-pages db 130 MiB
+old after-50-pages redis 9 MiB
+old after-50-pages scheduler 69 MiB
+old after-50-pages worker 74 MiB
+old after-50-pages all 410 MiB
+new (v0.16.0-beta1): first page after 4618 ms on http://127.0.0.1:8092
+new idle app 105 MiB
+new idle db 127 MiB
+new idle redis 9 MiB
+new idle scheduler 76 MiB
+new idle worker 76 MiB
+new idle all 392 MiB
+50 pages: median 477 ms, slowest 676 ms
+new after-50-pages app 152 MiB
+new after-50-pages db 133 MiB
+new after-50-pages redis 9 MiB
+new after-50-pages scheduler 76 MiB
+new after-50-pages worker 75 MiB
+new after-50-pages all 445 MiB
+old (v0.15.2): first page after 5259 ms on http://127.0.0.1:8091
+old idle app 99 MiB
+old idle db 126 MiB
+old idle redis 9 MiB
+old idle scheduler 69 MiB
+old idle worker 69 MiB
+old idle all 373 MiB
+50 pages: median 225 ms, slowest 262 ms
+old after-50-pages app 127 MiB
+old after-50-pages db 128 MiB
+old after-50-pages redis 9 MiB
+old after-50-pages scheduler 69 MiB
+old after-50-pages worker 69 MiB
+old after-50-pages all 403 MiB
+new (v0.16.0-beta1): first page after 5482 ms on http://127.0.0.1:8092
+new idle app 104 MiB
+new idle db 126 MiB
+new idle redis 8 MiB
+new idle scheduler 75 MiB
+new idle worker 76 MiB
+new idle all 389 MiB
+50 pages: median 477 ms, slowest 613 ms
+new after-50-pages app 150 MiB
+new after-50-pages db 130 MiB
+new after-50-pages redis 10 MiB
+new after-50-pages scheduler 76 MiB
+new after-50-pages worker 76 MiB
+new after-50-pages all 442 MiB
+old (v0.15.2): first page after 6553 ms on http://127.0.0.1:8091
+old idle app 100 MiB
+old idle db 125 MiB
+old idle redis 8 MiB
+old idle scheduler 71 MiB
+old idle worker 69 MiB
+old idle all 373 MiB
+50 pages: median 233 ms, slowest 350 ms
+old after-50-pages app 132 MiB
+old after-50-pages db 128 MiB
+old after-50-pages redis 9 MiB
+old after-50-pages scheduler 69 MiB
+old after-50-pages worker 69 MiB
+old after-50-pages all 408 MiB
+new (v0.16.0-beta1): first page after 5390 ms on http://127.0.0.1:8092
+new idle app 104 MiB
+new idle db 126 MiB
+new idle redis 8 MiB
+new idle scheduler 76 MiB
+new idle worker 76 MiB
+new idle all 390 MiB
+50 pages: median 491 ms, slowest 794 ms
+new after-50-pages app 151 MiB
+new after-50-pages db 130 MiB
+new after-50-pages redis 9 MiB
+new after-50-pages scheduler 198 MiB
+new after-50-pages worker 76 MiB
+new after-50-pages all 563 MiB
