@@ -78,3 +78,33 @@ fn the_examples_are_read_or_refused_as_they_say() {
     }
     assert_eq!(seen.len(), 6);
 }
+
+#[test]
+fn shared_routes_are_accepted_or_refused_in_core_checks_and_journeys() {
+    let list = fs::read_to_string(contracts().join("route-examples.json")).unwrap();
+    let cases: Vec<Value> = serde_json::from_str(&list).unwrap();
+    assert!(cases.iter().any(|case| case["valid"] == true));
+    assert!(cases.iter().any(|case| case["valid"] == false));
+    for case in cases {
+        let path = case["path"].as_str().unwrap();
+        let valid = case["valid"].as_bool().unwrap();
+        assert_eq!(
+            yours_core::formats::Route::new(path).is_ok(),
+            valid,
+            "{case}"
+        );
+        for (kind, example) in [("check", "valid-teacher"), ("journey", "valid-seed")] {
+            let text =
+                fs::read_to_string(contracts().join(format!("{kind}/examples/{example}.json")))
+                    .unwrap();
+            let mut value: Value = serde_json::from_str(&text).unwrap();
+            value["scenes"][0]["steps"][0]["open"] = path.into();
+            let accepted = if kind == "check" {
+                serde_json::from_value::<Check>(value).is_ok()
+            } else {
+                serde_json::from_value::<Journey>(value).is_ok()
+            };
+            assert_eq!(accepted, valid, "{kind}: {case}");
+        }
+    }
+}

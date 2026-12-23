@@ -33,6 +33,10 @@ its name. An example missing from the manifest fails the suite. Every format has
 at least two valid and three invalid examples; every API operation has a valid
 request and response. A final `PASS:` line gives the counts.
 
+[route-examples.json](route-examples.json) is the shared list of accepted and
+refused `open` paths. Python validates each in both check and journey documents;
+core tests read the same list through `Route::new` and both document types.
+
 ## Files and readers
 
 | Format | Definition | Main readers |
