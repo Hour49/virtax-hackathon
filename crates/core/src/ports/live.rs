@@ -117,13 +117,14 @@ pub enum AccessChange {
         version: VersionId,
         until: Time,
     },
-    /// The person said yes to the trial with this epoch.
+    /// The person said yes to the trial with this epoch. What the trial saved is kept.
     Accept {
         epoch: Epoch,
         /// For joining a shared version: copies the person's small records into its family.
         copy_records: Option<CopyRecords>,
     },
-    /// The person said no, or the time is up. The small records of the new wish are deleted.
+    /// The person said no, or the time is up. What the trial saved for its wish is deleted. Records
+    /// that the person had before the trial stay as they were.
     EndTrial {
         epoch: Epoch,
         forget: FamilyId,

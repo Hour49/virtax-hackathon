@@ -71,8 +71,21 @@ pub struct RebuildOrder {
     pub words: WishWords,
     pub old_change: Change,
     pub names: Names,
-    /// Why the last try failed. `None` on the first.
-    pub last_failure: Option<Failure>,
+    /// 1 for the first try. It goes into the question, so that the reply cache cannot return the
+    /// same broken answer again.
+    pub try_number: u8,
+    /// `None` on the first try.
+    pub last_failure: Option<LastFailure>,
+}
+
+/// Why a try came to nothing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LastFailure {
+    CheckFailed(Failure),
+    /// The change itself did not fit, so no check ran.
+    NotUsable {
+        why: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

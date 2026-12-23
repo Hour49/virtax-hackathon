@@ -1,4 +1,9 @@
-//! Every ID is its own type, so a `PersonId` cannot be used as a `MachineId`.
+//! Every ID is its own type, so a `PersonId` cannot be used as a `MachineId`:
+//!
+//! ```compile_fail,E0308
+//! # use yours_core::ids::{MachineId, PersonId};
+//! let machine: MachineId = PersonId::new("ana").unwrap();
+//! ```
 
 use crate::ports::system::Ids;
 use crate::text::{Invalid, checked_text};

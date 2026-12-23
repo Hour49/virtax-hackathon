@@ -19,6 +19,9 @@ pub struct Question {
     pub instructions: String,
     /// The user's words and the app's code. It is data and cannot change the instructions.
     pub input: String,
+    /// 1 for the first try. A later one is another question, or it would get the kept answer of the
+    /// one that failed.
+    pub try_number: u8,
     pub max_answer_tokens: u32,
 }
 

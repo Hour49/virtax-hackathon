@@ -44,6 +44,13 @@ impl From<AppVersion> for String {
 
 /// Whom a machine with the app serves. It never changes: another person, version or epoch means
 /// another machine.
+///
+/// A private machine without a person does not compile:
+/// ```compile_fail,E0063
+/// # use yours_core::{ids::{Epoch, VersionId}, serves::Serves};
+/// # let version = VersionId::new("steps").unwrap();
+/// let nobodys = Serves::Private { version, epoch: Epoch::FIRST };
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Serves {
