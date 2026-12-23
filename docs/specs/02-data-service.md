@@ -45,7 +45,14 @@ Everyone has a row, also people on the main app.
 | Yes | Raise `last_epoch`. The trial version becomes the current one |
 | No, or time is up | Clear the trial fields. An old trial pass can never fit a later trial |
 
-**What a trial may save (proposed, the team decides):** it reads the person's real data and saves the small records of the *new* wish. Every other save is refused with a clear notice. A "no" can then be undone completely.
+**What a trial may save:** it reads the person's real data and saves the small records of the *new* wish. Every other save is refused with a clear notice. A "no" can then be undone completely.
+
+The person may already have records of that wish, for example when they try a rebuilt version. So a trial keeps its own copy:
+
+- **Reading:** the trial's own record if there is one, otherwise the accepted one. Old ticks are visible in the trial.
+- **Deleting** is remembered as "deleted", so the accepted record does not show up again.
+- **The current version** sees only the accepted records, all the time.
+- **"Yes"** makes the trial's records and deletions the accepted ones. **"No"** throws them away.
 
 ## The decision
 
@@ -114,6 +121,7 @@ Wishes that need more, such as data shared between people or work at a set time,
 - [ ] A hostile version runs every attack in [09-evidence.md](09-evidence.md) and gets nothing.
 - [ ] A save with an old epoch is refused, also when the switch happens at the same moment.
 - [ ] The same save sent twice is applied once. Two different saves of one page are both applied.
+- [ ] Tick 1 is accepted. In a trial the person unticks 1 and ticks 2. The current version still shows only 1. After "no" it shows only 1, after "yes" only 2.
 - [ ] A trial works before the person says yes. After a "no", its pass is refused.
 - [ ] A pause waits for running saves, also under constant load, and is still in force after a crash. Tested on real Postgres.
 - [ ] A test world cannot read or write the live database.
