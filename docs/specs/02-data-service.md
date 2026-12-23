@@ -17,28 +17,68 @@ It has no other logic, so it rarely changes. **To confirm live:** that a host se
 
 ## The pass
 
-The router signs it for every request. The private key never leaves `control`.
+The router signs it when it **forwards** a page request, not when the request arrives. A request that waited during an update therefore gets a fresh pass. The signer and the checker are the same process, so the key is random, made at start and kept in memory only.
 
 | Field | Meaning |
 |---|---|
 | person, version, epoch | Who, on what, as of when |
+| release | Which release of the app this was signed for |
 | machine | The only VM that may use it |
-| request | An ID, so a repeated save is applied once |
+| action | Which user action this is. See "Repeated saves" |
 | expires | 60 seconds after signing (starting value) |
+
+A pass also dies when its page request is finished. The 60 seconds are only the backstop.
+
+## Who may use which version: one row per person
+
+| Field | Meaning |
+|---|---|
+| version, epoch | What the person uses now |
+| trial_version, trial_epoch, trial_until | What they are trying, if anything |
+| last_epoch | The highest number ever given out. It never goes down |
+
+Everyone has a row, also people on the main app.
+
+| Event | One transaction on that row |
+|---|---|
+| Start a trial | Raise `last_epoch` and give it to the trial. The current version keeps working |
+| Yes | Raise `last_epoch`. The trial version becomes the current one |
+| No, or time is up | Clear the trial fields. An old trial pass can never fit a later trial |
+
+**What a trial may save (proposed, the team decides):** it reads the person's real data and saves the small records of the *new* wish. Every other save is refused with a clear notice. A "no" can then be undone completely.
 
 ## The decision
 
-Every line must hold, in this order. The first that fails ends the request, and its name goes into the log.
+Every line must hold, in this order. The first that fails ends the request, and its name goes into the log. A repeated save gets its old answer only after all these checks.
 
 1. The VM is in the ledger, and it is running, not retiring.
 2. The pass has a valid signature and has not expired.
-3. The pass names this VM.
+3. The pass names this VM, and the VM runs the version in the pass.
 4. In a private fork, the person is the one the fork belongs to.
-5. The version and epoch match the person's current ones. **For a save, this is checked in the same database transaction.**
+5. The release is the current one. The version and epoch match the person's current pair, or their trial pair before it runs out. **For a save, this is checked in the same database transaction.**
 6. The operation is one the app is allowed to use.
 7. The app's own rules allow it for this person.
 
 The VM only ever learns "refused", never why.
+
+## One save, one transaction
+
+1. **The gate.** Take a shared lock, then read the `gate` row: is saving open? A pause takes the same lock alone, so it waits for running saves by itself. The gate is stored in the database, so a pause survives a crash.
+2. **The person's row** is read and locked. Version and epoch must fit.
+3. **The app's rule** is checked, and the rows it depends on are locked.
+4. **The repeat record** is written. If it already exists with the same content, the stored answer is returned. If the content is different, the save is refused.
+5. The change and its answer are saved together.
+
+We tried this order in a throwaway Postgres 16 container on 23 December 2026. Two lessons: the pause needs an *advisory* lock, because busy savers kept an ordinary row lock away from it for more than 10 seconds. And the person's row needs `FOR SHARE`, because with a plain read a late save slipped through. This has not been tried on virtax.
+
+## Repeated saves
+
+One page can save several times, and a person can click twice. So a save is known by **person + action + step**:
+
+- **action:** the router computes it from the form's random ID, the address and the content. The same form sent twice is one action. Edited and sent again, it is a new one.
+- **step:** the app's data client numbers its saves 1, 2, 3 within a page request.
+
+We keep these records for 24 hours (starting value).
 
 ## Operations, not SQL
 
@@ -51,7 +91,7 @@ Each app brings a **data contract**: a list of typed operations and the rules on
 | `GET /v1/submissions` | A pupil sees their own, a teacher their class's, a parent their child's |
 | `POST /v1/submissions` | Pupils, for themselves |
 | `GET`, `POST /v1/messages` | The person is a sender or a receiver |
-| `GET`, `PUT`, `DELETE /v1/extras/{key}` | See below |
+| `GET`, `PUT`, `DELETE /v1/extras/{family}/{key}` | See below. Refused if this wish family is not in the version of the pass |
 
 **Contracts have versions.** When an update changes the data format, the contract gets a `v2`, and `v1` is kept for old versions if it can still be answered correctly. Rules belong to the data, not to the contract's version. A new privacy rule therefore also protects against old code.
 
@@ -59,9 +99,9 @@ Each app brings a **data contract**: a list of typed operations and the rules on
 
 "Let me tick off steps" needs to save ticks, and the app has no place for them. A wish may therefore keep small records of its own:
 
-- Each record belongs to **one wish and one person**. Nobody else can read it, not even in a shared VM.
+- Each record belongs to **one wish family and one person**. A family is one wish with all its rebuilds. Nobody else can read it, not even in a shared VM.
 - At most 1,000 records of 4 KB per wish and person (starting values).
-- They belong to the wish, not to the machine or the version. They survive rebuilds, updates and the move to a shared VM.
+- They do not belong to the machine or the version. They survive rebuilds and updates. Moving to a shared VM is in [06](06-sharing.md).
 - They cannot change the app's real data or anyone's rights.
 
 Wishes that need more, such as data shared between people or work at a set time, are not supported at first. We tell the user so.
@@ -72,5 +112,7 @@ Wishes that need more, such as data shared between people or work at a set time,
 - [ ] Every line of the decision has a test that fails when that line is removed.
 - [ ] A hostile version runs every attack in [09-evidence.md](09-evidence.md) and gets nothing.
 - [ ] A save with an old epoch is refused, also when the switch happens at the same moment.
-- [ ] The same save sent twice is applied once.
+- [ ] The same save sent twice is applied once. Two different saves of one page are both applied.
+- [ ] A trial works before the person says yes. After a "no", its pass is refused.
+- [ ] A pause waits for running saves, also under constant load, and is still in force after a crash. Tested on real Postgres.
 - [ ] A test world cannot read or write the live database.

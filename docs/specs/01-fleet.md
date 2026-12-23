@@ -9,9 +9,10 @@
 |---|---|
 | `build_base(image)` | A clean point of the main app |
 | `workspace(from_version)` | A machine for building a change, with test data only |
-| `publish(workspace)` | A clean point for a new version, made from a fresh build |
-| `machine_for(version, person)` | A machine that is ready to answer |
-| `copy_world(update)` | Machines for a test world |
+| `publish(version)` | A clean point for a new version, made from a fresh build that no person has used |
+| `lease(version, person)` | A machine that is ready to answer, and a **lease** on it. The machine cannot be put to sleep or removed until the lease is given back |
+| `trial(version, person)` | The same, for a version the person is only trying |
+| `copy_world(update, version)` | Machines for one test world |
 | `retire(world or version)` | Everything of it is gone |
 
 ## How a fork is made
@@ -28,10 +29,14 @@ A fork continues with the memory of its point. The point must therefore hold no 
 ## Life of a private fork
 
 ```text
- (none) -> starting -> running <-> sleeping
-              |           |           |
-              +-----------+-----------+--> retiring -> gone
+ (none) -> starting -> running -> draining -> sleeping -> waking -> running
+              |           |                       |
+              +-----------+-----------------------+--> retiring -> gone
 ```
+
+- **`draining`** starts only when no lease is open. A request that arrives meanwhile waits, and the fork is woken once for all of them.
+- **A lease lasts until the whole answer is sent,** not until the first byte.
+- **`unknown`:** we got no answer to a call. The machine gets no requests until we have looked it up.
 
 - `retiring` refuses new requests, lets running ones finish, then removes the machine, its disk and its network.
 - A fork never changes its person or its version. A new version means a new fork.
@@ -47,23 +52,43 @@ then delete
 ```
 
 - The costs come from settings, and the settings come from our measurements. Before First test 1 they are guesses and are named so.
-- **Limits come first:** at most N running forks and M GB in total. When full, the fork that has been idle longest goes to sleep. If none is idle, the visitor sees a short "starting your version" page.
+- **Limits come first** (see "Room"). When full, the fork that has been idle longest goes to sleep. If none is idle, the visitor sees a short "starting your version" page.
 - The decision gets the time as an input. It never reads a clock.
+
+## Room: how many machines fit
+
+virtax starts a machine only if **both** are true ([source](https://github.com/boxd-sh/virtax), `cluster/src/apply/place.rs`, version 0.1.19):
+
+1. The server's free memory is at least the machine's **declared** size.
+2. The declared sizes of all running and paused machines stay under the server's memory times the **overcommit ratio**. The default ratio is 2.0.
+
+So forks that share memory use less, but each one still counts in full for the second rule. A sleeping machine does not count.
+
+| Setting | Starting value | Why |
+|---|---|---|
+| App machine | 1 processor, 512 MiB. We also try 256 MiB | A fork has the size of its point, so this is fixed before the first point |
+| Database machine | 512 MiB to 1 GiB, to be tried | |
+| Overcommit ratio | 1.0 | Hostile code can fill all the memory it was given. A run with 2.0 is a separate, booked experiment |
+
+On a server with 16 GiB, ratio 1.0 and 512 MiB machines give 32 machines at the very most, before the system, the database and the test worlds take their share. This is arithmetic, not a measurement. **Changing the ratio changes the worker, and every machine must be stopped or asleep for that.** We choose it when we install virtax.
+
+The fleet keeps its own count and reserves room **before** it starts or wakes a machine, so many requests at once cannot go over the limit.
 
 ## After a crash
 
-At start, before any request is served:
+At start, before any request is served, and then every few minutes:
 
 1. List all machines, points, disks and networks with our labels.
 2. Compare them with the ledger.
 3. An unfinished operation is finished if every later step is safe to repeat. Otherwise it is undone.
-4. Something with our label that the ledger does not know is removed. **Something without our label is never touched.**
+4. A machine that shows up twice for one operation is kept once. The other gets no requests and is removed.
+5. Something with our label that the ledger does not know is removed. **Something without our label is never touched.**
 
 ## Failures
 
 | What happens | What we do |
 |---|---|
-| No answer to a create call | Search by label first. Create again only if nothing is found |
+| No answer to a create call | The operation stays open and the machine is `unknown`. We search by label. An empty list is not proof, because the machine can still appear. We try again under a **new** operation, and remove the old machine if it shows up later |
 | A point fails before it is ready | Remove it and capture again, twice at most |
 | No room | Sleep an idle fork, then try again. Otherwise tell the user |
 | A woken fork has an old epoch | Retire it and start one of the current version |
@@ -75,4 +100,6 @@ At start, before any request is served:
 - [ ] A fork sleeps, wakes and still works. An idle fork is deleted in the end.
 - [ ] Killing `control` after every step of "make a fork" leaves nothing behind after a restart.
 - [ ] The number of running forks never goes over the limit, also with many requests at once.
+- [ ] A fork with an open request is never put to sleep, in every order of sleep, request and crash.
+- [ ] A machine that appears after its create call timed out is found and removed.
 - [ ] The port tests pass on the fake and on virtax.

@@ -21,21 +21,24 @@ Until `switching`, live users are not touched, apart from the short pause for th
 
 ## 1. Copy
 
-1. Pause saves. Requests that save wait, reads continue. Pause limit: 5 seconds (starting value), otherwise resume and try later.
-2. Take a point of the database machine and note the last request ID.
-3. Resume.
-4. Start one database machine per test world from that point.
+1. Close the gate for saves (see [02](02-data-service.md)). Requests that save wait, reads continue. Pause limit: 5 seconds (starting value), otherwise open it again and try later.
+2. Take a point of the database machine.
+3. Open the gate.
+4. Start the test databases from that point. They start with a closed gate, and only the update tester opens it.
 
 A copy starts with the memory of the live database, including its open connections. Nothing may use those: the data service always opens new ones to the copy's own address.
+
+**One version at a time.** Every machine counts with its full declared size ([01](01-fleet.md), "Room"), so testing all versions at once would not fit. A, A2 and B are kept for all versions. Only A+ and B+ change. Before each version, the test databases start fresh from the same point.
 
 ## 2. Build every version again
 
 Parents first. For each version:
 
 1. Start from the new parent's clean point.
-2. Apply the saved patch with a normal three-way merge.
+2. Carry the saved change over with a normal three-way merge: old app, changed app, new app.
 3. If that fails, or the check fails, ask the AI to build the wish again. It gets the user's words, the old patch, the locked check and the reason for the failure.
 4. At most three tries, each from a new fork.
+5. A merge without conflicts is not enough. The version must still pass its check, the checks of its parent, and the owner's checks for the new release.
 
 The AI may not change the check. If the check itself no longer fits, for example because the page moved, that is a decision for a person.
 
@@ -45,30 +48,35 @@ Worlds: **A** (old), **A2** (old again), **A+** (old with the wish), **B** (new)
 
 **Compare in this order:**
 
-1. **Clean the pages.** Parse the HTML into a tree and ignore spaces and attribute order.
-2. **Remove noise.** Whatever differs between A and A2 is ignored everywhere.
+1. **Clean the pages.** Parse the HTML into a tree and ignore attribute order and meaningless spaces.
+2. **Find the noise.** What differs between A and A2 is a *candidate* for noise, on that page and in that place only. The kinds of noise we ignore, such as times and random IDs, are a short list that a person has read. **Never ignored:** rights, names, numbers that mean something, and how many saves were made. Noise that is not on the list makes the result "a person decides".
 3. **Sort the pages.** If A and A+ are the same on a page, the wish did not touch it.
 4. **Untouched pages:** B+ must equal B, in content and in data operations.
-5. **Touched pages:** the locked check must pass on B+, and the difference between B and B+ must match the one between A and A+.
+5. **Touched pages:** the locked check must pass on B+, and the wish must make the same difference: B to B+ like A to A+.
+
+**Operations are compared as differences too.** A wish that saves its own records makes extra operations in both rows, and that is right. Release 2 may rename an operation, so each release brings a short, reviewed list of old and new names.
 
 | Result | Meaning |
 |---|---|
 | Same | Passed |
 | An untouched page differs | Failed. The reason goes to the AI for the next try |
-| A touched page has a different difference, but the check passes | **A person decides**, looking at both side by side |
-| Different data operations | Failed, always |
+| The wish causes other data operations than before | Failed. The same |
+| A touched page looks different, but the check passes and the operations fit | **A person decides, before the switch,** looking at both side by side. This is normal when the release redesigns that page |
+
+**Extras of real people:** the check uses test users with new records. So we also open the version as each of its real users, in their own copy, and look whether their saved records are still found. Otherwise a rebuilt wish could lose ticks without failing a check.
 
 **Limits:** we only find what the journeys reach. The journeys come from test users and from the checks. We report which pages no journey opened.
 
 ## 4. Is the old version still safe?
 
-Run the old version, A+, against the **new** data, and compare it with A+ on the old data. It counts as safe only if:
+An old version may stay only if a test shows it works with the new data. We run it on an updated test database, **mixed** with the new app:
 
-- the data service can still answer every operation it uses, under today's rules
-- its pages and saves are the same as before
-- after its saves, the new app still works on the same data
+- the old version saves and the new app reads, and the other way round
+- both save in turns, and saves are repeated
+- a field that the old version does not know is still there after it saves
+- today's privacy rules hold, because the data service enforces them for old versions too
 
-Anything else counts as not safe.
+It counts as safe only if all of this passes, and only for exactly this code, release and set of rules. Anything else, also "we don't know", counts as not safe. A new column alone proves nothing.
 
 ## 5. Decide
 
@@ -81,19 +89,33 @@ A pure function, for each version:
 | Failed | no | yes | Main app, try again |
 | Failed | yes | no | Stay on the old one, tell the owner |
 | Failed | no | no | Main app, keep the wish, tell the owner and the user |
-| Needs a person | yes / no | any | Old version or main app, until someone decides |
+| Needs a person | any | any | The owner decides before the switch. No answer: old version if safe, otherwise main app, until someone decides |
 | Parent failed | yes / no | any | Old version or main app, wait for the parent |
 
 ## 6. Switch
 
-1. Pause saves and wait for running ones.
-2. Take a point of the live database: the way back.
-3. Run the database changes. If one fails, start the database from that point, resume, and stop the update.
-4. In **one** transaction: set the new release, and the version of each person who moves, with the next epoch.
-5. Resume. From now on, old forks can no longer save.
-6. Start new forks when people come back, and retire the old ones. People who stay on their old version keep their epoch and their fork.
+**One moment decides:** the transaction in step 6. Before it, the old release counts. After it, the new one does. Nothing else, and no note in the ledger, can decide that.
 
-**After saves have resumed we never go back to that point,** because newer saves would be lost. From then on, problems are fixed forward.
+1. Write the plan into the ledger: from which release, to which release.
+2. Close the gate in the **router**: it holds new requests, reads too, because the data format is about to change. Running ones finish, with their saves.
+3. Close the gate in the database and stop background jobs.
+4. Take a point of the live database: the way back.
+5. Run the database changes.
+6. **The switch:** in one transaction, set the new release, and for every person their version and the next epoch. It only works if the old release is still the one in the plan.
+7. Get the new machines ready, open the gate, and let the held requests go. Pages come from the **new** version, with new passes. A held save is not sent to new code: the person gets their text back and is asked to check it and send it again ([03](03-router.md), "The gate").
+8. Retire the old forks. A pass of the old release is refused, also from the main app and from shared VMs.
+
+**After a crash:** the router starts closed. Then we look at the live database:
+
+| What the database says | What we do |
+|---|---|
+| Still the old release | Go back: stop this database, start one from the point if step 5 had begun, and open again |
+| The new release | Go forward from step 7. **Never go back,** because newer saves could be lost |
+| No clear answer | Stay closed and tell the owner |
+
+People who stay on their old version get a fresh fork of it.
+
+**After the switch we never return to that point.** From then on, problems are fixed forward. Database changes must not send emails or do anything else outside the database, because a point cannot undo that.
 
 ## Done when
 
@@ -101,5 +123,6 @@ A pure function, for each version:
 - [ ] A patch that breaks is rebuilt, and passes the same locked check.
 - [ ] Each planted fault in [09-evidence.md](09-evidence.md) is caught, or published as missed.
 - [ ] The class app's real second release changes the data format, and one old version is correctly found to be unsafe.
-- [ ] Killing `control` after every step ends in exactly one of: old state, or new state. No save is lost or doubled.
+- [ ] Killing `control` after every step, and again during the repair, ends in exactly one of: old state, or new state. No save is lost or doubled.
+- [ ] A page that waits during the switch is answered by the new version. A save that waits is either applied once, or given back to the person with a clear message. Never neither, never both.
 - [ ] A failing database change leaves the live app as it was.

@@ -16,32 +16,38 @@ The risky questions come first. If private forks cost too much memory, we want t
 
 ## Until 2 January
 
-| Step | Until | At the end, this works | Specs |
+| Step | Until | At the end, this works | Packages |
 |---|---|---|---|
-| **M0 Ground** | Fri 25 Dec | virtax runs. The Rust workspace, CI, core types and fakes are merged. The class app shows its pages on the fake data service. **First tests 1 and 2 are answered** | 01, 02, 07 |
-| **M1 One request** | Sat 26 Dec | Two people open the same address and get two different versions, from two forks on virtax, with their own data. **Golden path 3:** a hostile version gets nothing | 01, 02, 03 |
-| **Pixelfed decision** | Sun 27 Dec | One wish on v0.15.2 and after the update, or it is cut | 08 |
-| **M2 A wish** | Mon 28 Dec | **Golden path 1:** from a sentence to an accepted version, others see the normal app | 04 |
-| **M3 An update** | Wed 30 Dec | **Golden path 2:** the class app's second release: copy, rebuild, compare, switch. One version fails and its user is safe | 05 |
-| **M4 Sharing** | Thu 31 Dec, noon | One version is approved and shared, one person builds on top. Smart forks use the simple rule | 06, 01 |
+| **M0 Ground** | Fri 25 Dec | virtax runs. The Rust workspace, CI, core types and fakes are merged. The class app shows its pages. **First test 1 is answered** | W0-1 to W0-9 |
+| **First test 2** | Sat 26 Dec | We know how many of ten wishes survive a hard update | W0-10, W0-11 |
+| **Pixelfed decision** | Sun 27 Dec | One wish on v0.15.2 and after the update, or it is cut | W0-8, W1-14 |
+| **M1 One request** | Sun 27 Dec | Two people open the same address and get two different versions, from two forks on virtax, with their own data. **Golden path 3:** a hostile version gets nothing | W2-1 |
+| **M2 A wish** | Mon 28 Dec | **Golden path 1:** from a sentence to an accepted version, others see the normal app | W2-12 |
+| **M3 An update** | Wed 30 Dec | **Golden path 2:** the class app's second release: copy, rebuild, compare, switch. One version fails and its user is safe | W2-14, W2-11 |
+| **M4 Sharing** | Thu 31 Dec, noon | One version is approved and shared, one person builds on top. Smart forks use the simple rule | W3-1, W3-3 |
 | **Freeze** | Thu 31 Dec, 20:00 | No new features after this | |
-| **M5 Proof** | Fri 1 Jan | All measurements and attacks are run and stored. README and video are finished. The repo is checked and public | 09 |
+| **M5 Proof** | Fri 1 Jan | All measurements and attacks are run and stored. README and video are finished. The repo is checked and public | W2-2, W3-4 to W3-10 |
 | **Submit** | Fri 1 Jan, evening | A first complete hand-in. We may hand in again until the deadline, and the last one counts | |
 | **Reserve** | Sat 2 Jan | Only fixes. The last hand-in by 18:00 | |
 
+## Can this work in ten days?
+
+Two outside reviews of the first draft said no. We changed the plan because of them: the risky live questions come first, every piece of work has an owner, and the update tester handles one version at a time.
+
+[WORK_PACKAGES.md](WORK_PACKAGES.md) holds every package with what it needs, and a guessed size. With those guesses:
+
+| | Days |
+|---|---|
+| All work added up | about 31 |
+| The longest chain, where each step needs the one before | about 6 |
+| With 8 agents, and **two** live packages at a time on the virtax server | about 7 |
+| With 8 agents, and only **one** live package at a time | **about 10: too late** |
+
+The sizes are guesses, so this shows where it is tight and not when we finish. **More than 8 agents hardly helps. A second place to run virtax helps more.** If M1 is later than 27 December, we start cutting (see below) and do not wait for the freeze.
+
 ## Who does what
 
-The work is cut into packages that about **10 agents can do at the same time**: [WORK_PACKAGES.md](WORK_PACKAGES.md). Each package owns its own folders and is built against fakes, so it does not wait for the others.
-
-| Wave | When | Agents that have work | What comes out |
-|---|---|---|---|
-| **Research** | 24 Dec | 9, one for each spec | The best ideas for each part, for the code we write ourselves |
-| **0 Contracts and risks** | 24 Dec | 4 at once, then 8 | Types, ports, fakes, formats, CI, virtax running, class app |
-| **1 Parts** | 24 to 26 Dec | 10 or more | Every part works on fakes. The first tests are answered |
-| **2 Whole paths** | 26 to 30 Dec | 10 | The three golden paths, live |
-| **3 Sharing and proof** | 29 Dec to 1 Jan | 6 to 9 | Shared VM, measurements, README, video |
-
-Among them are one **integrator**, who merges, and one **live operator**, who runs the virtax server. **Each person on the team takes some of the packages with their agents.** Names go into [HANDOFF.md](HANDOFF.md).
+Up to 8 agents build at the same time, next to one **integrator**, who merges, and one **live operator**, who runs the virtax server. **Each person on the team takes some of the packages with their agents,** by claiming the issues. Names of the two roles go into [HANDOFF.md](HANDOFF.md).
 
 **Work before the first tests:** `CLAUDE.md` says the first tests come before the rest of the build. Waves 0 and 1 start earlier only with parts we need whatever the tests say. If private forks turn out too expensive, the doorman, access, router, wish builder and update tester all stay. Only the limits and the mix of private and shared change.
 
@@ -50,8 +56,8 @@ Among them are one **integrator**, who merges, and one **live operator**, who ru
 | Gate | When | Question | If the answer is bad |
 |---|---|---|---|
 | **G1** | 25 Dec | Can the doorman tell two forks apart? | Stop and redesign access. Nothing else is safe without it |
-| **G2** | 25 Dec | Does a fork cost clearly less memory than a full copy, after real requests? | Sleep and delete sooner, fewer running forks, lead with shared VMs |
-| **G3** | 25 Dec | Do at least 6 of 10 wishes survive one hard update? | Improve what we save with a wish before building M3 |
+| **G2** | 25 Dec | How many forks really start on our server, and does each cost clearly less memory than a full copy, after real requests? | Smaller machines, sleep and delete sooner, lead with shared VMs |
+| **G3** | 26 Dec | Do at least 6 of 10 wishes survive one hard update? | Improve what we save with a wish before building M3 |
 | **G4** | 27 Dec | Does one Pixelfed wish work? | Class app only |
 | **G5** | 30 Dec | Does golden path 2 work, live? | M4 is reduced to one shared version by hand. Everyone helps on M3 |
 
@@ -62,8 +68,9 @@ G2 and G3 use our own thresholds. The team can change them, but **before** the t
 1. Comparing smart fork rules (E5). The simple rule stays.
 2. Finding similar wishes automatically
 3. Pixelfed
-4. A personal change on top of a shared version
-5. Rebuilding with a second and third try
+4. The closed frame around the app. Then only Chrome 152 or later is protected, and we say so
+5. A personal change on top of a shared version
+6. Rebuilding with a second and third try
 
 **Never cut:** the three golden paths, the switch-off tests for attacks, cleanup after a crash, and honest numbers.
 
@@ -83,12 +90,12 @@ The rest of the spec, in order. Each step starts only when the one before gives 
 
 L5 to L7 change virtax itself and are research. They may turn out not to be possible.
 
-## Decisions we need
+## Decisions
 
-| Question | Needed by | Proposal |
-|---|---|---|
-| Who takes which packages? Who is integrator, who is live operator? | 24 Dec | See [WORK_PACKAGES.md](WORK_PACKAGES.md) |
-| Which AI provider and model, and what is the spend limit? | 24 Dec | The owner decides. We state an estimate before the first paid run |
-| Which machine runs virtax for the demo and the measurements? | 24 Dec | Nested VM for development. A machine without nesting for the published numbers, if we have one |
-| PHP for the class app? | 24 Dec | Yes |
-| Where do we track work? | 24 Dec | GitHub issues, one per work package, on one project board |
+| Question | Answer for now |
+|---|---|
+| Who takes which packages? | Whoever claims the issue first. Integrator and live operator are proposed on the board |
+| Which AI provider and model, and what is the spend limit? | **Open, the owner decides.** Until then, nothing calls a paid API: tests use recorded answers, and first test 2 is run by our coding agents |
+| Which machine runs virtax? | A nested VM for development. A machine without nesting for the published numbers, if we have one |
+| PHP for the class app? | Yes |
+| Where do we track work? | GitHub issues, one for each package, listed on the board issue |

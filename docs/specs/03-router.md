@@ -3,14 +3,21 @@
 **Job:** bring each person to their version, and protect their browser.
 **Code:** `apps/control` (routes), `crates/core` (choice of version). **Needs:** 01, 02.
 
-## Two addresses
+## Four kinds of address
 
 | Address | Shows | Runs code from |
 |---|---|---|
-| `app.<host>` | The app, in the person's version | A version, so possibly hostile |
-| `manage.<host>` | Wishes, trying a version, approvals, the live map | Us only |
+| `app.<host>` | Sign-in, and one frame with the person's version | Us only |
+| `try.<host>` | The same for a trial, with a bar that leads to "yes" or "no" on `manage` | Us only |
+| `<random>.<host>` | One session's view of one version, inside that frame | **A version, so possibly hostile** |
+| `manage.<host>` | Wishes, approvals, the live map. It can never be shown in a frame | Us only |
 
-They use different cookies. A page on `app` can neither read `manage` nor press its buttons. Every change on `manage` also needs a one-time token from the page.
+- **Every new version, epoch or trial gets a new random address.** Anything a hostile page stored in the browser stays behind on the old one.
+- The random address belongs to one session, person, version and epoch. For a trial, it also ends when the trial ends.
+- Our page opens the frame with a one-time code. The router changes it into a cookie for that address only.
+- Every change on `manage` needs a one-time token, and must come from a page of `manage` itself.
+
+We need a wildcard name and certificate for this. On a development machine, `*.v.localhost` works.
 
 ## Which machine answers?
 
@@ -21,29 +28,52 @@ A pure function decides from the person's current version:
 | Has no version | Main app |
 | Uses a shared version | Its shared VM |
 | Uses a personal version, or a version not approved for sharing | Their private fork |
-| Is trying a new version | A trial fork, on a separate trial address, until they answer yes or no |
+| Is trying a new version | A trial fork, on `try.<host>`, until they answer yes or no |
 | Has a version that cannot start | Main app, with a small notice from us |
 
 ## A request
 
-1. Find the session, person, version and epoch.
-2. Get a machine from the fleet, and wait at most 10 seconds (starting value). After that, show our "starting" page.
-3. Remove all incoming identity headers, add the pass, and send the request.
-4. Limit the answer's size and time.
-5. Add the protection headers and send it to the browser.
+1. Find the session, person, version and epoch from the address and its cookie. A page that was opened outside our frame is sent back into it.
+2. Read the request, 1 MB at most. If the gate is closed, wait (see "The gate").
+3. **Now** look up the version again, get a lease on a machine, and sign the pass. Wait at most 10 seconds for the machine, then show our "starting" page. Many requests for one sleeping fork wake it once.
+4. Open a new connection to the VM and send the request. Connections are never reused, because virtax gives addresses out again.
+5. Request and answer headers come from a **list of allowed ones**. Everything else is dropped.
+6. Read the whole answer, 5 MB at most, before sending it on. Then give the lease back.
 
-A page that fails in a private fork offers "open this page in the normal app". A broken version therefore never locks anyone out.
+All limits are starting values.
+
+A page that fails in a private fork offers "open this page in the normal app". A broken version therefore never locks anyone out. **A save that fails is never sent again by us.** We tell the person that we don't know whether it worked.
+
+We write this ourselves on `axum` and `hyper`. A proxy framework brings much that we don't need and little that we do.
+
+## The gate
+
+During the switch of an update ([05](05-update-tester.md)), the router holds whole requests:
+
+- New ones wait, at most 10 seconds and at most 200 of them (starting values). After that, people see "one moment, we are updating".
+- Running ones finish, **and so do their saves**. Only then does the switch begin. The other order would lock up: the router would wait for a page, and the page for its save.
+- When the gate opens, pages go to the person's new version. A held **save** goes through only if the person's version and the release are still the same. Otherwise they get their text back with "the app was updated, please check and send again". Old forms sent to new code could save the wrong thing.
+- After a crash during a switch, the gate starts closed.
 
 ## Browser protection
 
-The router sets these itself and drops any the app sends:
+A content security policy alone is **not enough**. We tried a hostile page in Chromium 160 and Firefox 159 on 23 December 2026 (one run each, on one computer). With only a policy, it could still send data out by going to another address, by clicking its own links, by opening windows, and in Chromium through WebRTC. With all three layers below, none of the 12 ways we tried got out. Two of them, preconnect and WebRTC in Firefox, also failed without protection, so for those we know nothing.
 
-- **Content security policy:** scripts, images, styles, forms and connections only to the same address, and no embedding in other sites.
-- **Redirects** to other sites are blocked.
+| Layer | What it does |
+|---|---|
+| **1. Content security policy** | Scripts, images, styles, forms and connections only to the same address. No service workers |
+| **2. A closed frame** (`sandbox`) | The page cannot move the whole tab, open windows or leave its random address |
+| **3. `Connection-Allowlist`** | Chrome 152 and later: no connection to any other address, WebRTC and lookups included |
+
+Also:
+
+- **Redirects:** the router checks every one and allows only the same address.
 - **Cookies** set by the app are dropped. The session cookie belongs to the router, and scripts cannot read it.
 - **No referrer** is sent to other sites.
 
-**What this does not stop:** a link that the user clicks, and misuse of saves the user is allowed to make, such as sending a message in their name. Both go into `docs/KNOWN.md`.
+**What this does not stop:** misuse of saves the user is allowed to make, such as sending a message in their name, and a fake login form inside the frame. In browsers without layer 3, a link opened in a new tab can also carry data out. All of this goes into `docs/KNOWN.md`.
+
+**If time is short,** we drop the frame, keep the random addresses and layer 3, and say "Chrome 152 or later only".
 
 ## Pages on `manage`
 
@@ -60,6 +90,8 @@ Plain pages built on the server. The map refreshes itself.
 
 - [ ] Two people open the same address and see two different versions.
 - [ ] A person without a version never causes a fork to start.
-- [ ] A hostile page cannot load from or send to another site, or reach `manage`. Tested in a real browser.
+- [ ] A hostile page cannot load from or send to another site, or reach `manage`. Each way out is tested by name in Chromium and Firefox, next to a run without protection in which it **does** get out.
+- [ ] What a version stored in the browser is not visible to the next version.
+- [ ] With the gate closed, running pages finish, new ones wait, and nothing locks up.
 - [ ] A dead fork shows the notice and the normal app, not an error page.
 - [ ] A forged identity header from the browser changes nothing.

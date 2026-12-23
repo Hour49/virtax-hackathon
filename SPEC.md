@@ -1,6 +1,6 @@
 # Apps that become yours
 
-Spec v2.0, 2026-12-23. Working title. For the virtax hackathon, due 2 January 2027, 23:59 CET.
+Spec v2.1, 2026-12-24. Working title. For the virtax hackathon, due 2 January 2027, 23:59 CET.
 
 **In one line:** an app that adapts to its users, and keeps working when it's updated.
 
@@ -119,6 +119,8 @@ For new and personal changes, whose code nobody has reviewed.
 
 **Why this can be affordable:** forks of the same point share its memory and store only what they change. How much a real app changes is our first measurement.
 
+**What limits it:** virtax decides whether a machine fits by its *declared* size, not by what it really uses. So our machines are small, and the number of running forks has a hard limit. Sleeping forks don't count.
+
 ### Smart forks: keep, sleep or delete
 
 Most people are idle most of the time. When a fork is idle, a rule decides what happens to it:
@@ -172,15 +174,16 @@ A wish can pass its own check while the update breaks another page. So we send t
 - **The wish must make the same difference in both rows.**
 - **Pages the wish did not touch must match the plain new app.**
 - Each copy has its own database copy, so their saves do not mix. A and A+ use the old data format, B and B+ the new one.
-- A second copy of A shows which differences are only noise, such as times and random IDs.
+- Versions are tested one after the other, because all copies at once would not fit on one server.
+- A second copy of A shows which differences may be noise, such as times and random IDs. Only kinds of noise that a person has approved are ignored.
 - We compare pages and also what was saved.
-- If the update redesigns the same page, the two rows cannot be compared, and a person decides.
+- If the update redesigns the same page, the two rows cannot be compared, and the owner decides before the switch.
 
 The requests come from test users. A real person's requests are only replayed in copies that belong to that person.
 
 ### Step 4: can the old version stay?
 
-If a version fails, its user would like to keep the old one. We test that too, by running the old version against the updated data.
+If a version fails, its user would like to keep the old one. We test that too: the old version and the new app take turns reading and saving the same updated data.
 
 It can look safe and not be. Pixelfed v0.16.0-beta1 adds 65 database changes. We found no dropped or renamed columns in a text search, but it adds a `local_only` field to posts, and v0.15.2 has no code that reads it. Old code could show posts it should not.
 
@@ -202,12 +205,13 @@ It can look safe and not be. Pixelfed v0.16.0-beta1 adds 65 database changes. We
 
 If the parent is a shared version that failed too, it is rebuilt first. Rebuilt shared code runs in private forks until the owner approves it again.
 
-**The switch itself.** We pause saves, take a point of the live database, run the database changes and switch. If the database changes fail, we return to that point before saves continue, so nothing is lost.
+**The switch itself.** We hold new requests, let running ones finish, take a point of the live database, run the database changes and switch. If the database changes fail, we return to that point before anyone continues, so nothing is lost. **One database transaction decides** whether the old or the new release is live. After it, we never go back to that point.
 
 **The switch survives a crash:**
 
 - Each person has a current version number. The data service checks it in the same transaction as every save, so an old fork that wakes up late can no longer save.
-- Each form submission has an ID, so a repeated save is applied once.
+- Every save has an ID, so a repeated save is applied once.
+- A save that was waiting during the switch is not sent to new code. The person gets their text back and sends it again.
 - The controller writes down every action before it does it. After a crash it finishes or undoes what it started, and removes leftover machines, points, disks and networks.
 
 ## The supporting systems
@@ -218,8 +222,8 @@ If the parent is a shared version that failed too, it is rebuilt first. Rebuilt 
 2. If a setting already does it, we show them the setting.
 3. The AI changes the code in a fork made from a clean point, using test data. The AI is called from outside; the fork holds no keys and has no internet.
 4. The AI also proposes a check. It must fail on the app without the wish and pass on the app with it. It runs outside the VM.
-5. The user tries the version and says yes or no.
-6. After a yes, the check is locked, and we take the version's clean point from a fresh build that no user has touched.
+5. The check is locked, and we take the version's clean point from a fresh build that no user has touched.
+6. The user tries a fork of exactly that point and says yes or no. A trial shows their real data, but saves only the small new data of the wish itself. After a "no", nothing has changed.
 
 **What we save for each version:** its parent, the user's words, the code change, the check, its clean point, who approved it, and whether it is private or shared.
 
@@ -229,7 +233,7 @@ If the parent is a shared version that failed too, it is rebuilt first. Rebuilt 
 
 Every request goes through it. It knows who is logged in and which version they use, and it starts or wakes their fork. virtax can wake a machine by itself only behind its own ingress, so our router does it.
 
-It also protects the browser. A hostile page could send its user's own data somewhere else, so the router limits what pages may load and where they may send data.
+It also protects the browser. A hostile page could send its user's own data somewhere else. So each version is shown in a closed frame on its own random address, and may only talk to that address.
 
 ### Data service
 
@@ -286,7 +290,7 @@ At least one simple and human, the others needing changes on the server, so that
 | 0:00 | A teacher asks for a change, tries it and gets it. Everyone else still sees the normal app |
 | 0:30 | The map of the system: main app, shared VM and private forks, live |
 | 0:50 | Others want the same change. The owner approves it, and they move to one shared VM |
-| 1:10 | **The update:** the live system is copied, versions are rebuilt and checked, and people are switched. One version fails on purpose, and its user is kept safe |
+| 1:10 | **The update:** the live system is copied, versions are rebuilt and checked, and people are switched. One passes by itself, one is decided by the owner side by side, and one fails on purpose and its user is kept safe |
 | 1:55 | The same on Pixelfed, with a real release |
 | 2:20 | **The attack:** a hostile version tries to read someone else's data and fails |
 | 2:40 | The measurements, compared with containers |
@@ -297,7 +301,7 @@ These are targets, not results.
 
 | Claim | Test | Target |
 |---|---|---|
-| Wishes survive updates | 10 wishes through 5 updates, compared with plain git merging | At least 90% |
+| Wishes survive updates | 10 wishes through one hard update, compared with plain git merging | At least 9 of 10 |
 | Nobody sees a broken version | Plant faults on purpose: a lost wish, a broken page, an extra save, a leaked field | 0 shown. We publish faults caught and false alarms |
 | Data stays private | A hostile version tries another person's pass, a forged address, another fork, DNS, the internet and the browser | 0 succeed. Each one must succeed when its own defence is off |
 | A crash does no harm | Stop the controller after every step of a switch | No save lost or doubled, nothing left behind |
@@ -309,7 +313,7 @@ We measure on one desktop. Anything about larger scale is an estimate and is lab
 
 ## First tests, before building the rest
 
-1. **Can private forks work?** Two forks call the data service, and it must tell them apart. Then measure how much memory each fork really uses after real page requests, and how long it takes to start, wake and delete one.
+1. **Can private forks work?** Two forks call the data service, and it must tell them apart. Then measure how many forks virtax lets us start, how much memory each really uses after real page requests, and how long it takes to start, wake and delete one.
 2. **Do wishes survive?** Ten different wishes, then one update that breaks their code.
 3. **Does Pixelfed work?** One wish on v0.15.2, moved to v0.16.0-beta1. Settled by 27 December.
 

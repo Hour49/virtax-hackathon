@@ -7,7 +7,7 @@ How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The
 ```text
  browser                                      the server (one virtax worker)
  -------                 +----------------------------------------------------------------+
- app.<host>      ----->  |  control (one Rust process)                                    |
+ app, try, <random> -->  |  control (one Rust process)                                    |
  manage.<host>   ----->  |   router | wishes | updates | sharing | fleet | access (data)  |
                          |      |                                             ^     |     |
                          |      | page request + pass                         |     |     |
@@ -30,12 +30,13 @@ How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The
 | D1 | Clean architecture: decisions in the middle, virtax, database and AI at the edges | The hard logic can be tested without virtax, keys or a network | More types and traits |
 | D2 | One `control` process, not a service per part | A switch touches routing, access and machines. One process avoids distributed failures we would have to solve ourselves | One crash stops everything, so recovery must be good. We test that anyway |
 | D3 | A tiny `doorman` as the host service, with all other logic in `control` | Changing a host service changes the worker, and on one server [every machine must be stopped or hibernated first](https://docs.virtax.dev/setup/install/one-server). A small program rarely changes | One extra hop |
-| D4 | Two stores: the **live database** (app data, sessions, jobs, who uses which version) and the **ledger** (machines, versions, updates) | If an update fails, we return the live database to an earlier point. Our record of machines must not go back with it | The two can disagree after a crash. The controller compares and repairs them at start |
-| D5 | App pages and our own pages have different web addresses | A hostile page may run scripts. On the same address it could press "approve" as the owner | Two host names |
+| D4 | Two stores: the **live database** (app data, sessions, jobs, who uses which version, which release is live) and the **ledger** (machines, versions, updates) | If an update fails, we return the live database to an earlier point. Our record of machines must not go back with it | The two can disagree after a crash. Then **the live database decides** which release and version people have, and the ledger decides which machines exist |
+| D5 | Hostile pages run on a random address of their own, in a closed frame. Our own pages have other addresses | On the same address, a hostile page could press "approve" as the owner, or leave something behind for the next version | A wildcard name and certificate, and a small page of ours around the app |
 | D6 | AI-written checks are data, not programs | A check runs outside the VM. If it were code, hostile code would run on our server | Checks can only use the steps we support |
 | D7 | The data service offers typed operations, never SQL | Rules live in one place, and old versions obey new rules | We write the operations for each app |
-| D8 | virtax runs inside a nested VM on development machines | [There is no uninstall command](https://docs.virtax.dev/setup/install/one-server): starting over means reinstalling the system | Slower. Published timings must say so |
+| D8 | virtax runs inside a nested VM on development machines | [There is no uninstall command](https://docs.virtax.dev/setup/install/one-server): starting over means reinstalling the system. virtax allows servers with nested virtualization | Slower. Published timings must say so. Not tried yet |
 | D9 | The class app is written in PHP, without a build step | A changed file works without restarting the server, which should keep more memory shared. Pixelfed is PHP too | **Proposed.** First test 1 measures it |
+| D10 | Machine sizes and the overcommit ratio are chosen when virtax is installed | virtax admits machines by their declared size, not by the memory they use ([01](specs/01-fleet.md), "Room") | Changing the ratio means stopping every machine |
 
 ## Layers
 
@@ -49,24 +50,24 @@ How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The
  core         types, rules, state machines, ports          no input or output at all
 ```
 
-**Arrows point down only.** `core` knows nothing about the rest.
+**Arrows point down only.** `core` knows nothing about the rest. Tests may also use `crates/testkit`.
 
 | Crate | Holds | May depend on |
 |---|---|---|
-| `crates/core` | IDs, types, pure rules, state machines, the **ports** (traits), and the runner that carries out an operation step by step | Small pure crates only. Never tokio, virtax, SQL or HTTP |
-| `crates/fleet` | Machine lifecycle, smart forks, cleanup after a crash | `core` |
-| `crates/access` | Passes, permissions, data operations | `core` |
-| `crates/wishes` | From a sentence to a tried and accepted version | `core` |
-| `crates/checks` | Runs a check document against a version | `core` |
-| `crates/updates` | Copy, rebuild, compare, switch | `core` |
+| `crates/core` | IDs, types, pure rules, state machines, the **ports** (traits), and the runner that carries out an operation step by step | Small pure crates only, such as `sha2`. Never tokio, virtax, SQL or HTTP |
+| `crates/fleet` | Machine lifecycle, smart forks, cleanup after a crash | `core`, tokio |
+| `crates/access` | Passes, permissions, data operations | `core`, `hmac`, `sha2` |
+| `crates/wishes` | From a sentence to a tried and accepted version | `core`, `similar` |
+| `crates/checks` | Runs a check document against a version | `core`, `scraper` |
+| `crates/updates` | Copy, rebuild, compare, switch | `core`, `scraper`, `diffy` |
 | `crates/sharing` | Matching, factory, approval | `core` |
 | `crates/adapters/*` | The real side of each port | `core` and one outside library |
 | `crates/testkit` | A fake for every port, builders for test data | `core` |
-| `apps/control` | HTTP routes, settings, wiring | Everything |
+| `apps/control` | HTTP routes, settings, wiring | Everything, `axum`, `hyper` |
 | `apps/doorman` | The host service | `core`, virtax's `hosted.proto` |
 | `apps/bench` | The measurements in [specs/09-evidence.md](specs/09-evidence.md) | Everything |
 
-**Features never import each other.** `updates` does not call `wishes`. Both use ports from `core`, and `apps/control` connects them. A test reads `cargo metadata` and fails if a crate depends on something this table does not allow.
+**Features never import each other.** `updates` does not call `wishes`. Both use ports from `core`, and `apps/control` connects them. For example, `updates` asks for a machine through the `Fleet` port, which `crates/fleet` implements. A test reads `cargo metadata` and fails if a crate depends on something this table does not allow.
 
 ## Ports
 
@@ -75,11 +76,17 @@ Each port has one real and one fake implementation. **The same test suite runs a
 | Port | What it does | Real | Fake |
 |---|---|---|---|
 | `Machines` | Create, start from a point, sleep, wake, remove, list by label | virtax SDK | In memory, with failures on request |
+| `Networks`, `Disks` | Create, list by label, remove. Cleanup needs them | virtax SDK | In memory |
+| `Capacity` | Free memory, declared memory in use, the ratio | virtax SDK | A number we set |
+| `Fleet` | Lease a machine, trial, publish a version, make and remove a test world | `crates/fleet` | In memory |
 | `Points` | Capture, wait until ready, copy the boot disk, remove | virtax SDK | In memory |
 | `Workspace` | Read and write files in a VM, run a command | virtax SDK (`fs`, `exec`) | In memory |
 | `Dialer` | Open a connection to a port in a VM | TCP from the server, or the SDK's `tunnel` | In-process server |
 | `Identity` | Which VM has this address? | doorman | A table |
-| `LiveStore` | App data, sessions, jobs, current versions | Postgres | In memory |
+| `LiveStore` | Reads, and **one** `save` call that does the whole save transaction of [02](specs/02-data-service.md). Also sessions, jobs, and who uses which version | Postgres | In memory. It cannot prove locking, so that is tested on real Postgres |
+| `ReleaseState` | Close and open the gate, run database changes, the switch, read which release is live | Postgres | In memory |
+| `Rebuild` | Make a version again on a new parent | `crates/wishes` | Fixed answers |
+| `Observations` | The data operations a machine made, and the pages it returned | `crates/access`, `Dialer` | A list |
 | `Ledger` | Machines, versions, updates, planned actions | SQLite | In memory |
 | `Model` | Ask the AI for a change or a check | LLM client | Recorded replies |
 | `Checks` | Run a check against a version | `crates/checks` | Fixed answers |
@@ -102,7 +109,7 @@ pub enum PlatformError {
 }
 ```
 
-`Unknown` matters most. After a lost answer we never repeat a create call. We first look for a machine that carries our operation's label.
+`Unknown` matters most. After a lost answer we never repeat a create call blindly. We look for a machine that carries our operation's label. An empty list is not proof that nothing was made, so cleanup keeps looking for late arrivals.
 
 ## The data that matters
 
@@ -110,7 +117,8 @@ pub enum PlatformError {
 
 | Table | Main fields |
 |---|---|
-| `versions` | id, parent, wish words, patch, check, clean point, mode (private or shared), state, approved by, hash of the approved code |
+| `versions` | id, parent, wish family, wish words, our own diff and its file hashes, check, clean point, mode (private or shared), state, build hash |
+| `approvals` | build hash, who approved, when, and when it was taken back |
 | `machines` | virtax id, world, version, person (private forks only), epoch, state, last used |
 | `operations` | id, kind, planned steps, step reached, finished or not |
 | `updates` | id, release, state, and the result of each version |
@@ -120,22 +128,24 @@ pub enum PlatformError {
 | Table | Main fields |
 |---|---|
 | App tables | From the app and its releases |
-| `extras` | wish, person, key, value: small data that a wish needs and the app has no place for |
-| `current_version` | person, version, **epoch** |
-| `applied_requests` | request ID and result, so a repeated save is applied once |
+| `release` | The live release and the ID of the last switch. **This row decides** what is live |
+| `gate` | Is saving open? |
+| `access` | person, version, **epoch**, trial version, trial epoch, end of the trial, last epoch given out |
+| `applied_requests` | person, action, step, a fingerprint of the content, and the answer |
+| `extras` | wish family, person, key, value: small data that a wish needs and the app has no place for |
 | `sessions`, `jobs` | Logins and waiting work |
 
 **World:** every machine belongs to the `live` world or to one test world of one update. The data service picks the database from the calling VM's world, so a test copy cannot reach live data.
 
 ## One request, step by step
 
-1. The browser asks `app.<host>/assignments`. The router finds the session, the person, their version and epoch.
-2. `fleet` returns a ready machine: the main app, a shared VM, or this person's fork (woken or started if needed).
-3. The router signs a **pass** (person, version, epoch, VM, expiry) and sends the request to the VM with it.
+1. The browser asks for `/assignments` on the random address in our frame. The router finds the session, the person, their version and epoch.
+2. `fleet` gives a **lease** on a ready machine: the main app, a shared VM, or this person's fork (woken or started if needed).
+3. The router signs a **pass** (person, version, epoch, release, VM, action, expiry) and sends the request to the VM with it.
 4. The app needs data. It calls the doorman's address and sends the same pass along.
 5. The doorman asks virtax `WhoIs` for the caller's address and forwards the request to `control` with the VM's ID.
-6. `access` checks: is this VM known, does the pass belong to it, are the epoch and the person right, is this operation allowed for this person?
-7. The page goes back through the router, which adds the browser protection headers.
+6. `access` checks: is this VM known, does the pass belong to it, are the epoch, the release and the person right, is this operation allowed for this person?
+7. The page goes back through the router, which adds the browser protection headers. The pass ends and the lease is given back.
 
 ## Failure rules
 
