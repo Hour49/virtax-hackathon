@@ -1,0 +1,125 @@
+# Classroom, release 2
+
+A small school app for pupils, teachers and parents. Server-rendered PHP and CSS;
+no framework, Composer, JavaScript, database, app cookies or sessions.
+
+From the repository root, run:
+
+```sh
+guests/class-app-v2/test
+```
+
+This builds the three images in parallel, starts fresh app and development-stub
+containers, runs independent source/stub tests beside browser tests, checks PHP
+and Apache, and removes its containers and networks even on failure. Docker and
+Python 3 are the host prerequisites. The first build downloads public images and
+test dependencies. No paid services or credentials are used.
+
+Browser checks run in Chromium with page JavaScript disabled. Screenshots of all
+pages for all three roles at 390 and 1280 pixels go into `screenshots/`. Use
+`--screenshots /absolute/directory` to put them elsewhere. The check also tests
+reflow at 320 pixels. Screenshot files are not included in the app image.
+
+To click through the app:
+
+```sh
+guests/class-app-v2/test --serve
+```
+
+Open the printed `http://127.0.0.1:<port>/__dev` address and choose any of the ten
+invented people. Return to `/__dev` to switch. Press Enter or Ctrl-C in the terminal
+to remove the containers. Only the development router publishes a host port, bound
+to loopback. The app lives on an internal Docker network with the stub.
+
+## Pages
+
+| Path | Who | Use |
+| --- | --- | --- |
+| `/` | Everyone | A start page for their role |
+| `/assignments` | Everyone | Assignments in due order; optional `class` filter |
+| `/assignment?id=5` | Everyone | Instructions and visible hand-ins; pupil hand-in form |
+| `/submissions?assignment=1` | Teacher | Class roster, work and hand-in status |
+| `/new-assignment` | Teacher | Set an assignment |
+| `/messages` | Everyone | Read messages; pupil and teacher compose forms |
+| `/upcoming` | Everyone | Future assignments in due order and visible hand-in status |
+| `/health` | No identity needed | Warm every PHP file in OPcache, return JSON |
+
+Pupils can mark a message “Only for the teacher”. Only its sender and receiving
+teacher may read it; the data service applies this restriction on both v1 and v2
+routes. Ordinary messages retain their v1 visibility. Parents read shared
+messages but cannot send. See [CHANGES.md](CHANGES.md) and [CONTRACT.md](CONTRACT.md).
+
+## App boundary
+
+Build the app alone with `docker build -t classapp2-local guests/class-app-v2`.
+The base is the official `php:8.5-apache` image pinned by digest in `Dockerfile`.
+Only `public`, `pages`, `lib` and the server settings enter that image.
+
+Set `APP_DATA_URL` to the doorman's HTTP address (default
+`http://127.0.0.1:9000`). The router supplies `X-App-Pass` on each request and
+`X-App-Form-Id` for forms. The app forwards the pass unchanged. Reads omit save
+headers; writes use the router's form ID and steps starting at 1 for that page
+request. A failed write is never retried automatically. Saves use a 303 redirect.
+The next GET reads committed data. A refusal is shown as a refusal; a missing or
+invalid data response is shown as unavailable or an unknown save outcome.
+
+The app takes `now` exclusively from `/v2/me`. All displayed times and due-time
+inputs use UTC, stated next to the input. Incoming text is escaped on output,
+including values redisplayed after validation errors. The contract's visible
+names and record IDs are preserved.
+
+`public/index.php` discovers `pages/<name>.php`; the returned metadata supplies
+roles, menu order and the handler. New pages need no central route or menu edit.
+`lib/api.php` owns v2 data calls. `lib/html.php` owns escaping, forms, errors, dates
+and layout. `lib/assignment-detail.php` owns the assignment sections;
+`lib/message-view.php` renders messages and their form. `lib/upcoming.php` selects
+and sorts future work. No inline styles, scripts, external fonts or external assets are used.
+The app sets a restrictive content policy; the real router must still supply its
+own browser protections and validate same-origin forms.
+
+Apache has four prefork workers and keep-alive off. OPcache checks timestamps
+on every request, with no file update delay, JIT or preload. A patch must give
+changed files a different modification time. Call `/health` before a clean point;
+it reports failure if any PHP file cannot be compiled. This is a desktop Docker
+implementation; it makes no claim about virtax fork behavior or isolation.
+
+## The development stand-in
+
+`stub/` is deliberately separate from the app. It loads the real
+`contracts/seed.json` and migrates it in memory to v2 (`due_at` and
+`teacher_only: false`). Its local validator loads only the v1/common schemas and
+its own v2 schema; it does not scan other contract directories. Both API versions
+operate on that single v2 data set. It holds data in memory and loses all changes on restart. It provides scoped
+rosters, contacts, assignment/submission/message permissions, extras for the
+seed's `family-steps`, uniform refusals and repeat-save handling. Each operation
+holds a lock, and permissions are rechecked before a repeated answer is returned.
+
+The development router issues form IDs, remembers their person/session for at
+most 24 hours, rejects foreign origins and reused forms from another person,
+strips browser identity headers, and keeps each opaque development pass active
+only while a page is being served. The action digest follows the contract's
+raw-form identity rule. These tokens are **not production signed passes**. This
+stub does not simulate virtax identity, version changes, trials, update gates,
+real authentication, durable storage or browser frame isolation. Those need the
+real router/data service and their own tests.
+
+Test-only failure injection and inspection endpoints exist only when
+`CLASSAPP_TEST=1`; `--serve` leaves them disabled. They are never in the app image.
+The stub binds to loopback when run directly. Its Docker image listens inside
+its container; the runner publishes only the router's loopback host port.
+
+## Verification limits
+
+Containers are named `classapp2-*`, published only on 127.0.0.1, and removed after
+the run. Only this app and the allowed contract inputs are mounted into tests.
+
+The tests cover all three roles, all ten people, all three forms without
+JavaScript, escaping, role refusals, private message visibility across both API versions, duplicate saves,
+error preservation, real contract response examples, keyboard navigation,
+responsive layout, page IDs, labels, source guardrails and server configuration.
+They do not prove accessibility in every assistive technology or real-service
+security. No virtax run is part of this package.
+
+The real production data service and its migration are not included. CONTRACT.md
+is the implementation handoff for that service. Run and visual-review results are
+recorded separately in the requested release report.
