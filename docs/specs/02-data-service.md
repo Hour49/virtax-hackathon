@@ -8,7 +8,7 @@
 **Doorman** runs as a virtax host service, at one fixed address that every VM can reach.
 
 1. It accepts a request and takes the caller's address from the connection itself, never from a header.
-2. It asks the worker `WhoIs`. No answer means refused. The answer is never kept for the next connection, because addresses are used again.
+2. It asks the worker `WhoIs`. No answer means refused. The answer is never kept for the next connection, because addresses are used again. It asks **twice:** when the connection is accepted, and again before it passes the request on. If the two answers differ, it refuses. Otherwise a fork could send half a request, be removed, and have the rest counted as the next fork on its address. The pass names its machine too, so this is a second lock.
 3. It removes any identity headers the caller sent, adds the VM's ID, and forwards the request to `control` on the server's local address with a shared key.
 
 It has no other logic, so it rarely changes. **To confirm live:** that a host service can open a local connection to `control`. virtax documents it as [a normal process on the worker](https://docs.virtax.dev/setup/services).
@@ -119,6 +119,7 @@ Wishes that need more, such as data shared between people or work at a set time,
 
 - [ ] Two forks call the doorman and are told apart, on real virtax. **This is the first live test of the project.**
 - [ ] A fork is removed and another gets its address. The first person's pass, replayed from there, is refused.
+- [ ] A fork sends half of its headers and is removed, and another gets its address. The request is refused.
 - [ ] Every line of the decision has a test that fails when that line is removed.
 - [ ] A hostile version runs every attack in [09-evidence.md](09-evidence.md) and gets nothing.
 - [ ] A save with an old epoch is refused, also when the switch happens at the same moment.
