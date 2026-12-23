@@ -34,7 +34,7 @@ How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The
 | D5 | Hostile pages run on a random address of their own, in a closed frame. Our own pages have other addresses | On the same address, a hostile page could press "approve" as the owner, or leave something behind for the next version | A wildcard name and certificate, and a small page of ours around the app |
 | D6 | AI-written checks are data, not programs | A check runs outside the VM. If it were code, hostile code would run on our server | Checks can only use the steps we support |
 | D7 | The data service offers typed operations, never SQL | Rules live in one place, and old versions obey new rules | We write the operations for each app |
-| D8 | virtax runs inside a nested VM on development machines | [There is no uninstall command](https://docs.virtax.dev/setup/install/one-server): starting over means reinstalling the system. virtax allows servers with nested virtualization | Slower. Published timings must say so. Not tried yet |
+| D8 | virtax runs inside a nested VM on development machines | [There is no uninstall command](https://docs.virtax.dev/setup/install/one-server): starting over means reinstalling the system. virtax allows servers with nested virtualization | Slower. Published timings must say so. Tried on 24 December 2026 with virtax 0.1.19: forks, sleep, wake and host services work there |
 | D9 | The class app is written in PHP on `php:8.5-apache`, without a build step | A changed file works without restarting the server, which should keep more memory shared. Pixelfed is PHP too | First test 1 measures whether that is true on virtax |
 | D10 | Machine sizes and the overcommit ratio are chosen when virtax is installed | virtax admits machines by their declared size, not by the memory they use ([01](specs/01-fleet.md), "Room") | Changing the ratio means stopping every machine |
 
@@ -58,8 +58,8 @@ How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The
 | `crates/fleet` | Machine lifecycle, smart forks, cleanup after a crash | `core`, tokio |
 | `crates/access` | Passes, permissions, data operations | `core`, `hmac`, `sha2` |
 | `crates/wishes` | From a sentence to a tried and accepted version | `core`, `similar` |
-| `crates/checks` | Runs a check document against a version | `core`, `scraper` |
-| `crates/updates` | Copy, rebuild, compare, switch | `core`, `scraper`, `diffy` |
+| `crates/checks` | Runs a check document against a version | `core`, `scraper`, `html5ever` |
+| `crates/updates` | Copy, rebuild, compare, switch | `core`, `scraper`, `html5ever`, `diffy` |
 | `crates/sharing` | Matching, factory, approval | `core` |
 | `crates/adapters/*` | The real side of each port | `core`, tokio, `sha2`, and **one** library that talks to the outside |
 | `crates/testkit` | A fake for every port, builders for test data | `core` |

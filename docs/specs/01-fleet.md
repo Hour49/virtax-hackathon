@@ -7,13 +7,15 @@
 
 | Operation | Result |
 |---|---|
-| `build_base(image)` | A clean point of the main app |
-| `workspace(from_version)` | A machine for building a change, with test data only |
-| `publish(version)` | A clean point for a new version, made from a fresh build that no person has used |
-| `lease(version, person)` | A machine that is ready to answer, and a **lease** on it. The machine cannot be put to sleep or removed until the lease is given back |
+| `build_base(release)` | A clean point of this release's main app. The points of two releases exist side by side during an update |
+| `workspace(from_point)` | A machine for building a change, with test data only |
+| `publish(version, from_point)` | A clean point for a new version, made from a fresh build that no person has used |
+| `lease(version, person)` | For the main app: `lease(release)`. A machine that is ready to answer, and a **lease** on it. The machine cannot be put to sleep or removed until the lease is given back |
 | `trial(version, person)` | The same, for a version the person is only trying |
 | `copy_world(update, version)` | Machines for one test world |
-| `retire(world or version)` | Everything of it is gone |
+| `retire(world, version or release)` | Everything of it is gone |
+
+**The fleet never decides which release is live.** Only the live database knows that ([05](05-update-tester.md), "One moment decides"). Whoever asks for a machine of the main app names the release. Otherwise two places would hold the same fact, and a crash between them would make them disagree.
 
 ## How a fork is made
 
@@ -21,7 +23,7 @@
 2. Create a private network.
 3. Copy the point's boot disk with our own label. We do not use the SDK's shortcut `boot_disk()`, because a crash can leave its copy without our label.
 4. Create the machine from the point, with `Egress::Nothing` and a **complete** set of labels. A fork otherwise inherits the labels of its point.
-5. Wait for "arrived", then for the app's health page.
+5. Wait for "arrived", then for the app's health page. **"Running" does not mean reachable:** the first network packets of a new fork are sometimes lost. In our first live test the first answer usually came after about 150 ms, but after more than 3 s in 5 of 40 cases, because the caller waited out its whole time limit. So we ask with short time limits, well under a second, and ask again.
 6. Write the machine into the ledger with its world, version, person and epoch. **Only now can it receive a request or read data.**
 
 A fork continues with the memory of its point. The point must therefore hold no person's data, no open database connection and no pass. All forks of a point also share `/etc/machine-id`, so the app must not use it as an identity. A random number generator that was already running in the point can give the same numbers in every fork, so IDs that must be unique come from `control`.
@@ -36,6 +38,7 @@ A fork continues with the memory of its point. The point must therefore hold no 
 
 - **`draining`** starts only when no lease is open. A request that arrives meanwhile waits, and the fork is woken once for all of them.
 - **A lease lasts until the whole answer is sent,** not until the first byte.
+- **A lease that is given up counts as finished,** for example when the visitor leaves. The guest may still be working, but its pass ends with the page request ([02](02-data-service.md)), so it can't reach data any more.
 - **`unknown`:** we got no answer to a call. The machine gets no requests until we have looked it up.
 
 - To retire a machine, we first stop giving out leases and wait until the last one is back. **Only then** does it become `retiring`, which refuses all data, and is removed with its disk and its network. If a lease does not come back in time (30 seconds as a starting value), the machine is retired anyway.
@@ -66,11 +69,11 @@ So forks that share memory use less, but each one still counts in full for the s
 
 | Setting | Starting value | Why |
 |---|---|---|
-| App machine | 1 processor, 512 MiB. We also try 256 MiB | A fork has the size of its point, so this is fixed before the first point |
-| Database machine | 512 MiB to 1 GiB, to be tried | |
+| App machine | 1 processor, 256 MiB. Enough for a stand-in app in the first live test, to be confirmed with the real one | A fork has the size of its point, so this is fixed before the first point |
+| Database machine | 512 MiB | Worked with a small Postgres 17 in the first live test. A large database was not tried |
 | Overcommit ratio | 1.0 | Hostile code can fill all the memory it was given. A run with 2.0 is a separate, booked experiment |
 
-On a server with 16 GiB, ratio 1.0 and 512 MiB machines give 32 machines at the very most, before the system, the database and the test worlds take their share. This is arithmetic, not a measurement. **Changing the ratio changes the worker, and every machine must be stopped or asleep for that.** We choose it when we install virtax.
+**First live test** (virtax 0.1.19 in a nested VM with 8 GiB, ratio 1.0, not for publishing): 30 forks of 256 MiB or 15 of 512 MiB ran at once. The declared size was the limit: the 30 forks really used about 770 MiB together. The database and the test worlds also need their share of this room. **Changing the ratio changes the worker, and every machine must be stopped or asleep for that.** We choose it when we install virtax.
 
 The fleet keeps its own count and reserves room **before** it starts or wakes a machine, so many requests at once cannot go over the limit.
 

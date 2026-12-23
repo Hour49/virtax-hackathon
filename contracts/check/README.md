@@ -50,11 +50,14 @@ them. Names describe interfaces, not expected people or answers. The check
 reviewer must keep that boundary too: a schema cannot decide whether arbitrary
 prose or a record example is an answer disguised as an interface description.
 
-Two rules hold for every check, and the code-writing call is always told them:
+Five rules hold for every check, and the code-writing call is always told them:
 
 - Show several things of one kind as table rows or as list items.
 - Use a declared heading once on a page, and a declared link or label once on a
   page or once in each row or list item. A second one makes the target ambiguous.
+- Put a declared heading first in its own `section`.
+- Give each field a `label`, wrapping the control or linked by `for` to its ID.
+- Put radio buttons in a `fieldset` with a `legend` naming the group.
 
 Checks and code come from separate calls. Freeze the check after testing it on
 the base. Rebuilds and repairs follow the same projection rule, even though the
@@ -67,6 +70,14 @@ Decode HTML entities, exclude script/style content, and collapse HTML whitespace
 (space, tab, LF, CR, form feed) to one space before comparing visible text. Do not
 fold case, accents, punctuation or non-breaking spaces. Ignore attribute order,
 not text order. Preserve whitespace in preformatted content and form values.
+
+For normalized visible text, every element separates words at its boundaries,
+except this exact closed list of elements inside a line of text: `a`, `abbr`, `b`,
+`bdi`, `bdo`, `cite`, `code`, `data`, `dfn`, `em`, `i`, `kbd`, `mark`, `q`, `s`,
+`samp`, `small`, `span`, `strong`, `sub`, `sup`, `time`, `u`, `var`, `wbr`.
+Those elements add no separator; their existing text whitespace still counts.
+`br` separates words too. Collapse the separators with HTML whitespace as above.
+Thus `<td>Ana</td><td>7b</td>` is "Ana 7b", while `An<b>a</b>` is "Ana".
 
 | Selector | Meaning |
 |---|---|
@@ -119,9 +130,8 @@ Both app releases preserve them. A wish may not invent other selector IDs, such
 as `risk-box`. Arbitrary IDs used internally by HTML labels are fine; the check
 still selects by visible label, not those IDs.
 
-The schema checks the spelling of data IDs. The runner must check that the data
-record exists and the element really represents it. Names in expected text or
-record values are data, not selectors, and do not belong in `names`.
+The schema checks the spelling of data IDs. Names in expected text or record
+values are data, not selectors, and do not belong in `names`.
 
 ## Steps
 
@@ -132,7 +142,7 @@ documents.
 |---|---|
 | `open` | A relative path beginning with `/`, at most 512 characters; GET that page |
 | `follow` | A link-text or data-ID selector; GET the selected link's destination. A data ID means that element if it is a link, otherwise the only link inside it |
-| `submit` | `form`, `fields`, optional `button`; submit the selected form. The page after its 303 response, or its own page if it answers without a redirect, is then the current page |
+| `submit` | `form`, `fields`, optional `button`; submit the selected form. The GET page after its 301, 302 or 303 response, or its own page if it answers without a redirect, is then the current page; 307 and 308 after POST are refused |
 | `expect_status` | Integer 100–599; compare the last final page's HTTP status |
 | `expect_text` | `target` selector and `contains` (1–4,096 characters); literal substring of normalized visible text |
 | `expect_count` | `in` scope, exactly one of `exactly`, `at_least`, `at_most` (0–1,000); how many items the scope has |
@@ -167,12 +177,21 @@ names from the page. Only same-origin POST forms with the supported encoding may
 run. The runner sends the matching origin and keeps its router session outside the
 VM.
 
-Paths and link/form/redirect destinations stay on the same origin. Reject
-scheme-relative URLs, dot segments, backslashes, fragments, controls, invalid
-UTF-8 escapes and nested percent encoding. Follow at most five redirects; GET
-navigation follows 301/302/303/307/308 as GET. A POST may redirect only with 303
-to a GET, so the runner never repeats a write after 307/308. A final 4xx/5xx page
-is observable by `expect_status`.
+Paths and link/form/redirect destinations stay on the same origin. For targets
+found on a page (link destinations, form actions and redirect locations), cut off
+the literal `#` and everything after it before requesting the target. Resolve the
+remaining address against the current page; an empty address uses the current
+page. A percent-encoded `#` is not a fragment delimiter to strip. A path written
+in a check or journey (`open`) must not contain a fragment at all.
+
+Reject scheme-relative URLs, dot segments (including encoded ones), backslashes,
+controls, invalid UTF-8 escapes and nested percent encoding. Apply those rules
+after one strict percent decoding as well as checking the route's spelling;
+encoded backslashes, controls and fragment delimiters are refused. Follow at
+most five redirects; GET navigation follows 301/302/303/307/308 as GET. A POST
+may redirect with 301, 302 or 303, always to a GET. Refuse 307 and 308 after a POST,
+so the runner never repeats a write. A final 4xx/5xx page is observable by
+`expect_status`.
 
 A failed action (`open`, `follow` or `submit`) ends its scene, and the later steps
 of that scene are not reached. A failed expectation does not: the next step runs.
