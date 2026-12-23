@@ -45,6 +45,36 @@ class ContractTests(unittest.TestCase):
                 self.assertGreaterEqual(valid, 2)
                 self.assertGreaterEqual(invalid, 3)
 
+    def test_shared_routes_in_checks_and_journeys(self):
+        cases = load_json(ROOT / "route-examples.json")
+        self.assertTrue(any(case["valid"] for case in cases))
+        self.assertTrue(any(not case["valid"] for case in cases))
+        self.assertEqual(len({case["path"] for case in cases}), len(cases))
+        for case in cases:
+            for kind, example in (("check", "valid-teacher"), ("journey", "valid-seed")):
+                with self.subTest(path=case["path"], format=kind, reason=case["reason"]):
+                    value = self.example(kind, example)
+                    value["scenes"][0]["steps"][0]["open"] = case["path"]
+                    if case["valid"]:
+                        validate(kind, value)
+                    else:
+                        with self.assertRaises(ContractError):
+                            validate(kind, value)
+
+    def test_examples_select_declared_links_directly(self):
+        seen = 0
+        for path in (ROOT / "check/examples").glob("*.json"):
+            value = load_json(path)
+            for scene in value.get("scenes", []):
+                for step in scene.get("steps", []):
+                    expectation = step.get("expect_text", {})
+                    text = expectation.get("contains")
+                    if text in value.get("names", {}).get("links", []):
+                        with self.subTest(file=path.name, link=text):
+                            self.assertEqual(expectation["target"], {"link": text})
+                        seen += 1
+        self.assertGreater(seen, 0)
+
     def test_code_prompt_gets_only_names(self):
         check = self.example("check", "valid-teacher")
         exported = code_names(check)
@@ -269,6 +299,12 @@ class ContractTests(unittest.TestCase):
                       patch.removesuffix("\n") + " "):
             with self.assertRaisesRegex(ContractError, "change.syntax"):
                 apply_change(reply, {"pages/home.php": "old();\n"})
+
+    def test_only_unicode_white_space_is_a_blank_search(self):
+        separator = self.patch("\x1c\n", "new\n")
+        self.assertEqual(apply_change(separator, {"pages/home.php": "\x1c\n"})["pages/home.php"], "new\n")
+        for blank in " \t\v\f\x85\xa0\u2028\u3000":
+            self.rejected("change", self.patch(blank + "\n", "new\n"), "change.empty_search")
 
     def test_change_literal_markers_are_escaped(self):
         patch = self.patch("\\END\n", "\\\\END\n")
