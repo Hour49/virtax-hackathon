@@ -1,0 +1,880 @@
+{
+ "about": {
+  "when": "2026-12-23T22:50:23+0000",
+  "where": "nested VM, not for publishing",
+  "virtax": "vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.",
+  "kernel": "7.0.0-48-generic",
+  "cpus": 8,
+  "command": "postgres.py free 10"
+ },
+ "result": {
+  "postgres": "17.12 (Debian 17.12-1.pgdg13+1)",
+  "memory": "512M",
+  "saves": 146128,
+  "failures of the clients": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "every confirmed save is in the live database": true,
+  "confirmed saves lost": {
+   "0": 10
+  },
+  "saves sent after the capture call returned, in the copies": {
+   "122": 1,
+   "162": 1,
+   "24": 1,
+   "30": 1,
+   "64": 2,
+   "66": 1,
+   "72": 1,
+   "74": 1,
+   "98": 1
+  },
+  "saves sent after the point was ready, in the copies": {
+   "0": 10
+  },
+  "newest save in a copy, ms after the capture call returned": {
+   "runs": 10,
+   "lowest": 6.703456000195729,
+   "middle": 19.079388999898583,
+   "highest": 45.17409299978681
+  },
+  "the unfinished save is in a copy": {
+   "False": 10
+  },
+  "both copies hold the same": {
+   "True": 10
+  },
+  "both the same without the time stamp": {
+   "True": 10
+  },
+  "both the same without each client's last row": {
+   "True": 10
+  },
+  "live database: clock is off by ms": {
+   "runs": 10,
+   "lowest": -5.865573883056641,
+   "middle": -3.9174556732177734,
+   "highest": 3.9415359497070312
+  },
+  "gate closed, ms": {
+   "runs": 10,
+   "lowest": 240.06437200023356,
+   "middle": 349.8933890002718,
+   "highest": 885.4346519997307
+  },
+  "longest wait of a client during the point, ms": {
+   "runs": 10,
+   "lowest": 58.90107799996258,
+   "middle": 90.67424849990857,
+   "highest": 110.67148299980545
+  },
+  "longest wait in the 0.8 s before, ms": {
+   "runs": 10,
+   "lowest": 3.5715890003302775,
+   "middle": 4.687689999855138,
+   "highest": 45.20215599995936
+  },
+  "ms for the capture call": {
+   "runs": 10,
+   "lowest": 19.180255999799556,
+   "middle": 25.8155115000136,
+   "highest": 43.09106199980306
+  },
+  "ms until the point is ready": {
+   "runs": 10,
+   "lowest": 240.0616270001592,
+   "middle": 349.89106450007057,
+   "highest": 885.4317360001005
+  },
+  "copies: ms until the first answer": {
+   "runs": 20,
+   "lowest": 438.70844499997474,
+   "middle": 1368.0808105000324,
+   "highest": 1579.6525760001714
+  },
+  "copies: clock is off by ms": {
+   "runs": 20,
+   "lowest": -38.956403732299805,
+   "middle": -28.176426887512207,
+   "highest": -24.785995483398438
+  },
+  "copies: point is old, s": {
+   "runs": 20,
+   "lowest": 0.2849695919999249,
+   "middle": 3.2472298855002464,
+   "highest": 5.587210995000078
+  },
+  "copies: old connections": {
+   "6": 20
+  },
+  "copies: old connections in a transaction": {
+   "2": 8,
+   "3": 6,
+   "4": 4,
+   "5": 2
+  },
+  "copies: the gate can be closed": {
+   "False": 20
+  },
+  "copies: old connections a second later": {
+   "6": 20
+  },
+  "copies: the gate can be closed a second later": {
+   "False": 20
+  },
+  "copies: the gate can be closed after ending them": {
+   "True": 20
+  },
+  "copies: no gaps": {
+   "True": 20
+  },
+  "copies: saves again": {
+   "True": 20
+  }
+ },
+ "runs": [
+  {
+   "closing": 3305.54329846,
+   "opened": 3306.428733112,
+   "live clock": -0.7092952728271484,
+   "asked": 3305.543300123,
+   "taken": 3305.571499585,
+   "kept": 3306.428731859,
+   "copies": {
+    "1": {
+     "machine": "mch_273443ec0280cda7a201",
+     "point is old, s": 1.1789422840001862,
+     "ms until the first answer": 1473.123903999749,
+     "clock is off by ms": -27.45532989501953,
+     "old connections": 6,
+     "old connections in a transaction": 3,
+     "the gate can be closed": false,
+     "old connections a second later": 6,
+     "the gate can be closed a second later": false,
+     "the gate can be closed after ending them": true,
+     "last": {
+      "3": 1285,
+      "0": 1298,
+      "2": 1288,
+      "1": 1289
+     },
+     "rows": 5160,
+     "no gaps": true,
+     "contents": "22e23f6e70d241c2cd9f86bcf42e5ed6",
+     "contents without the time stamp": "a3de48682b72b99fdc57d1798286ceb5",
+     "contents without each client's last row": "f7d322962bea032c9b9064910535d567",
+     "saves again": true
+    },
+    "2": {
+     "machine": "mch_cf9a97541cd5707032e9",
+     "point is old, s": 1.1782908320001297,
+     "ms until the first answer": 1524.2821800002275,
+     "clock is off by ms": -38.956403732299805,
+     "old connections": 6,
+     "old connections in a transaction": 3,
+     "the gate can be closed": false,
+     "old connections a second later": 6,
+     "the gate can be closed a second later": false,
+     "the gate can be closed after ending them": true,
+     "last": {
+      "3": 1285,
+      "0": 1298,
+      "2": 1288,
+      "1": 1289
+     },
+     "rows": 5160,
+     "no gaps": true,
+     "contents": "22e23f6e70d241c2cd9f86bcf42e5ed6",
+     "contents without the time stamp": "a3de48682b72b99fdc57d1798286ceb5",
+     "contents without each client's last row": "f7d322962bea032c9b9064910535d567",
+     "saves again": true
+    }
+   },
+   "result": {
+    "confirmed saves lost": 0,
+    "saves sent after the capture call returned, in the copies": 24,
+    "saves sent after the point was ready, in the copies": 0,
+    "newest save in a copy, ms after the capture call returned": 6.703456000195729,
+    "the unfinished save is in a copy": false,
+    "both copies hold the same": true,
+    "both the same without the time stamp": true,
+    "both the same without each client's last row": true,
+    "live database: clock is off by ms": -0.7092952728271484,
+    "gate closed, ms": 885.4346519997307,
+    "longest wait of a client during the point, ms": 110.67148299980545,
+    "longest wait in the 0.8 s before, ms": 4.115125999760494,
+    "ms for the capture call": 28.19946199997503,
+    "ms until the point is ready": 885.4317360001005
+   }
+  },
+  {
+   "closing": 3311.327417053,
+   "opened": 3311.567481425,
+   "live clock": -4.576444625854492,
+   "asked": 3311.327418716,
+   "taken": 3311.348095563,
+   "kept": 3311.567480343,
+   "copies": {
+    "2": {
+     "machine": "mch_cf034b6e56fe83ae4a6a",
+     "point is old, s": 5.587079415000062,
+     "ms until the first answer": 1428.216686000269,
+     "clock is off by ms": -25.150537490844727,
+     "old connections": 6,
+     "old connections in a transaction": 2,
+     "the gate can be closed": false,
+     "old connections a second later": 6,
+     "the gate can be closed a second later": false,
+     "the gate can be closed after ending them": true,
+     "last": {
+      "3": 3644,
+      "0": 3671,
+      "2": 3655,
+      "1": 3644
+     },
+     "rows": 14614,
+     "no gaps": true,
+     "contents": "3763553c7309e5d7b8622ffac95e5d94",
+     "contents without the time stamp": "4bcde197733e0021f1022ce140503297",
+     "contents without each client's last row": "a015cbef505c778ac9c1dbe1008fb4be",
+     "saves again": true
+    },
+    "1": {
+     "machine": "mch_4a98798fc07717016242",
+     "point is old, s": 5.587210995000078,
+     "ms until the first answer": 1579.6525760001714,
+     "clock is off by ms": -26.126623153686523,
+     "old connections": 6,
+     "old connections in a transaction": 2,
+     "the gate can be closed": false,
+     "old connections a second later": 6,
+     "the gate can be closed a second later": false,
+     "the gate can be closed after ending them": true,
+     "last": {
+      "3": 3644,
+      "0": 3671,
+      "2": 3655,
+      "1": 3644
+     },
+     "rows": 14614,
+     "no gaps": true,
+     "contents": "3763553c7309e5d7b8622ffac95e5d94",
+     "contents without the time stamp": "4bcde197733e0021f1022ce140503297",
+     "contents without each client's last row": "a015cbef505c778ac9c1dbe1008fb4be",
+     "saves again": true
+    }
+   },
+   "result": {
+    "confirmed saves lost": 0,
+    "saves sent after the capture call returned, in the copies": 30,
+    "saves sent after the point was ready, in the copies": 0,
+    "newest save in a copy, ms after the capture call returned": 8.592780000071798,
+    "the unfinished save is in a copy": false,
+    "both copies hold the same": true,
+    "both the same without the time stamp": true,
+    "both the same without each client's last row": true,
+    "live database: clock is off by ms": -4.576444625854492,
+    "gate closed, ms": 240.06437200023356,
+    "longest wait of a client during the point, ms": 69.96172900016973,
+    "longest wait in the 0.8 s before, ms": 6.9107970002733055,
+    "ms for the capture call": 20.6768469997769,
+    "ms until the point is ready": 240.0616270001592
+   }
+  },
+  {
+   "closing": 3321.387149552,
+   "opened": 3321.782825146,
+   "live clock": -5.450010299682617,
+   "asked": 3321.387150434,
+   "taken": 3321.41382445,
+   "kept": 3321.782824625,
+   "copies": {
+    "1": {
+     "machine": "mch_2f64b99d92fae194e6fe",
+     "point is old, s": 0.41622251499984486,
+     "ms until the first answer": 438.70844499997474,
+     "clock is off by ms": -24.785995483398438,
+     "old connections": 6,
+     "old connections in a transaction": 4,
+     "the gate can be closed": false,
+     "old connections a second later": 6,
+     "the gate can be closed a second later": false,
+     "the gate can be closed after ending them": true,
+     "last": {
+      "3": 8084,
+      "0": 8113,
+      "2": 8094,
+      "1": 8080
+     },
+     "rows": 32371,
+     "no gaps": true,
+     "contents": "0b6a1019cfe2ccf3e70905c00c4323e8",
+     "contents without the time stamp": "eb063c2ac6f890637eebbf91155096c2",
+     "contents without each client's last row": "c68e405a08e63dd367f129e437c6b8f8",
+     "saves again": true
+    },
+    "2": {
+     "machine": "mch_e77334c6401a3d6c86bb",
+     "point is old, s": 0.41650370600018505,
+     "ms until the first answer": 1342.3533069999394,
+     "clock is off by ms": -25.64859390258789,
+     "old connections": 6,
+     "old connections in a transaction": 4,
+     "the gate can be closed": false,
+     "old connections a second later": 6,
+     "the gate can be closed a second later": false,
+     "the gate can be closed after ending them": true,
+     "last": {
+      "3": 8084,
+      "0": 8113,
+      "2": 8094,
+      "1": 8080
+     },
+     "rows": 32371,
+     "no gaps": true,
+     "contents": "0b6a1019cfe2ccf3e70905c00c4323e8",
+     "contents without the time stamp": "eb063c2ac6f890637eebbf91155096c2",
+     "contents without each client's last row": "c68e405a08e63dd367f129e437c6b8f8",
+     "saves again": true
+    }
+   },
+   "result": {
+    "confirmed saves lost": 0,
+    "saves sent after the capture call returned, in the copies": 122,
+    "saves sent after the point was ready, in the copies": 0,
+    "newest save in a copy, ms after the capture call returned": 30.60327100001814,
+    "the unfinished save is in a copy": false,
+    "both copies hold the same": true,
+    "both the same without the time stamp": true,
+    "both the same without each client's last row": true,
+    "live database: clock is off by ms": -5.450010299682617,
+    "gate closed, ms": 395.6755939998402,
+    "longest wait of a client during the point, ms": 95.66043899985743,
+    "longest wait in the 0.8 s before, ms": 4.071104000104242,
+    "ms for the capture call": 26.6740160000154,
+    "ms until the point is ready": 395.6741910001256
+   }
+  },
+  {
+   "closing": 3327.194411876,
+   "opened": 3327.53902856,
+   "live clock": -2.0139217376708984,
+   "asked": 3327.194413248,
+   "taken": 3327.226611578,
+   "kept": 3327.539027447,
+   "copies": {
+    "1": {
+     "machine": "mch_143160b74908979b8c54",
+     "point is old, s": 5.372161536000021,
+     "ms until the first answer": 1393.781484000101,
+     "clock is off by ms": -25.302648544311523,
+     "old connections": 6,
+     "old connections in a transaction": 3,
+     "the gate can be closed": false,
+     "old connections a second later": 6,
+     "the gate can be closed a second later": false,
+     "the gate can be closed after ending them": true,
+     "last": {
+      "3": 10501,
+      "0": 10498,
+      "2": 10515,
+      "1": 10485
+     },
+     "rows": 41999,
+     "no gaps": true,
+     "contents": "47c595a50b5ff1ac8896963b64e64d89",
+     "contents without the time stamp": "12cceec3c3dc566d84ba9d4c3c309c0e",
+     "contents without each client's last row": "9ebbcbfc9b12b454340655454038ab97",
+     "saves again": true
+    },
+    "2": {
+     "machine": "mch_4580ac3b52a045eb80f6",
+     "point is old, s": 5.372296712000207,
+     "ms until the first answer": 1460.1437420001275,
+     "clock is off by ms": -27.15468406677246,
+     "old connections": 6,
+     "old connections in a transaction": 3,
+     "the gate can be closed": false,
+     "old connections a second later": 6,
+     "the gate can be closed a second later": false,
+     "the gate can be closed after ending them": true,
+     "last": {
+      "3": 10501,
+      "0": 10498,
+      "2": 10515,
+      "1": 10485
+     },
+     "rows": 41999,
+     "no gaps": true,
+     "contents": "47c595a50b5ff1ac8896963b64e64d89",
+     "contents without the time stamp": "12cceec3c3dc566d84ba9d4c3c309c0e",
+     "contents without each client's last row": "9ebbcbfc9b12b454340655454038ab97",
+     "saves again": true
+    }
+   },
+   "result": {
+    "confirmed saves lost": 0,
+    "saves sent after the capture call returned, in the copies": 66,
+    "saves sent after the point was ready, in the copies": 0,
+    "newest save in a copy, ms after the capture call returned": 18.801187999997637,
+    "the unfinished save is in a copy": false,
+    "both copies hold the same": true,
+    "both the same without the time stamp": true,
+    "both the same without each client's last row": true,
+    "live database: clock is off by ms": -2.0139217376708984,
+    "gate closed, ms": 344.61668400035705,
+    "longest wait of a client during the point, ms": 84.02174599996215,
+    "longest wait in the 0.8 s before, ms": 3.9893089997349307,
+    "ms for the capture call": 32.19833000002836,
+    "ms until the point is ready": 344.6141990002616
+   }
+  },
+  {
+   "closing": 3337.925528185,
+   "opened": 3338.355337099,
+   "live clock": -2.6874542236328125,
+   "asked": 3337.925529748,
+   "taken": 3337.947753864,
+   "kept": 3338.355336028,
+   "copies": {
+    "2": {
+     "machine": "mch_8242411b3a06706545a7",
+     "point is old, s": 0.4642644939999627,
+     "ms until the first answer": 1351.3185410001824,
+     "clock is off by ms": -29.263019561767578,
+     "old connections": 6,
+     "old connections in a transaction": 4,
+     "the gate can be closed": false,
+     "old connections a second later": 6,
+     "the gate can be closed a second later": false,
+     "the gate can be closed after ending them": true,
+     "last": {
+      "3": 15126,
+      "0": 15122,
+      "2": 15137,
+      "1": 15089
+     },
+     "rows": 60474,
+     "no gaps": true,
+     "contents": "ac8fcffba1d10f1421b303f7b1fabb4e",
+     "contents without the time stamp": "0cff02b1005daf158f7fef06550bba6d",
+     "contents without each client's last row": "8a2982e03a2e63b3ba6ade7c9470f14a",
+     "saves again": true
+    },
+    "1": {
+     "machine": "mch_f9e3cc5544d40ce69865",
+     "point is old, s": 0.46436788000028173,
+     "ms until the first answer": 1353.0812770000011,
+     "clock is off by ms": -29.015779495239258,
+     "old connections": 6,
+     "old connections in a transaction": 4,
+     "the gate can be closed": false,
+     "old connections a second later": 6,
+     "the gate can be closed a second later": false,
+     "the gate can be closed after ending them": true,
+     "last": {
+      "3": 15126,
+      "0": 15122,
+      "2": 15137,
+      "1": 15089
+     },
+     "rows": 60474,
+     "no gaps": true,
+     "contents": "ac8fcffba1d10f1421b303f7b1fabb4e",
+     "contents without the time stamp": "0cff02b1005daf158f7fef06550bba6d",
+     "contents without each client's last row": "8a2982e03a2e63b3ba6ade7c9470f14a",
+     "saves again": true
+    }
+   },
+   "result": {
+    "confirmed saves lost": 0,
+    "saves sent after the capture call returned, in the copies": 64,
+    "saves sent after the point was ready, in the copies": 0,
+    "newest save in a copy, ms after the capture call returned": 18.650521999916236,
+    "the unfinished save is in a copy": false,
+    "both copies hold the same": true,
+    "both the same without the time stamp": true,
+    "both the same without each client's last row": true,
+    "live database: clock is off by ms": -2.6874542236328125,
+    "gate closed, ms": 429.8089139997501,
+    "longest wait of a client during the point, ms": 110.66543299966725,
+    "longest wait in the 0.8 s before, ms": 13.121761000093102,
+    "ms for the capture call": 22.224115999961214,
+    "ms until the point is ready": 429.8062799998661
+   }
+  },
+  {
+   "closing": 3343.618633217,
+   "opened": 3343.973803311,
+   "live clock": 3.9415359497070312,
+   "asked": 3343.618634389,
+   "taken": 3343.643254679,
+   "kept": 3343.973802319,
+   "copies": {
+    "2": {
+     "machine": "mch_c1abaf0d08dbc29bc807",
+     "point is old, s": 5.384034893999797,
+     "ms until the first answer": 1369.401028000084,
+     "clock is off by ms": -25.166749954223633,
+     "old connections": 6,
+     "old connections in a transaction": 2,
+     "the gate can be closed": false,
+     "old connections a second later": 6,
+     "the gate can be closed a second later": false,
+     "the gate can be closed after ending them": true,
+     "last": {
+      "3": 17374,
+      "0": 17393,
+      "2": 17411,
+      "1": 17340
+     },
+     "rows": 69518,
+     "no gaps": true,
+     "contents": "ce938942bac9aaa00a08339385efbb68",
+     "contents without the time stamp": "6e444cbd9bfb58f5c0b21c681caf7e7d",
+     "contents without each client's last row": "54dd41725ffc58347e84289b3ab16aea",
+     "saves again": true
+    },
+    "1": {
+     "machine": "mch_cecb03afe5555700efb0",
+     "point is old, s": 5.384100686999773,
+     "ms until the first answer": 1366.7605929999809,
+     "clock is off by ms": -30.31158447265625,
+     "old connections": 6,
+     "old connections in a transaction": 2,
+     "the gate can be closed": false,
+     "old connections a second later": 6,
+     "the gate can be closed a second later": false,
+     "the gate can be closed after ending them": true,
+     "last": {
+      "3": 17374,
+      "0": 17393,
+      "2": 17411,
+      "1": 17340
+     },
+     "rows": 69518,
+     "no gaps": true,
+     "contents": "ce938942bac9aaa00a08339385efbb68",
+     "contents without the time stamp": "6e444cbd9bfb58f5c0b21c681caf7e7d",
+     "contents without each client's last row": "54dd41725ffc58347e84289b3ab16aea",
+     "saves again": true
+    }
+   },
+   "result": {
+    "confirmed saves lost": 0,
+    "saves sent after the capture call returned, in the copies": 64,
+    "saves sent after the point was ready, in the copies": 0,
+    "newest save in a copy, ms after the capture call returned": 18.677442999887717,
+    "the unfinished save is in a copy": false,
+    "both copies hold the same": true,
+    "both the same without the time stamp": true,
+    "both the same without each client's last row": true,
+    "live database: clock is off by ms": 3.9415359497070312,
+    "gate closed, ms": 355.1700940001865,
+    "longest wait of a client during the point, ms": 58.90107799996258,
+    "longest wait in the 0.8 s before, ms": 5.496891999882791,
+    "ms for the capture call": 24.620290000257228,
+    "ms until the point is ready": 355.16792999987956
+   }
+  },
+  {
+   "closing": 3354.269481053,
+   "opened": 3354.603961054,
+   "live clock": -5.859375,
+   "asked": 3354.269482024,
+   "taken": 3354.298548167,
+   "kept": 3354.603960453,
+   "copies": {
+    "2": {
+     "machine": "mch_b91304d69a10937b9f30",
+     "point is old, s": 0.35973573399996894,
+     "ms until the first answer": 1363.8722660002713,
+     "clock is off by ms": -26.038169860839844,
+     "old connections": 6,
+     "old connections in a transaction": 2,
+     "the gate can be closed": false,
+     "old connections a second later": 6,
+     "the gate can be closed a second later": false,
+     "the gate can be closed after ending them": true,
+     "last": {
+      "3": 22190,
+      "0": 22238,
+      "2": 22216,
+      "1": 22156
+     },
+     "rows": 88800,
+     "no gaps": true,
+     "contents": "2404c4ec7466eca718aff6637a572edf",
+     "contents without the time stamp": "a0d5b586cde1c4067975515734f94df7",
+     "contents without each client's last row": "38910e95fba31d5d6e1f2a154e380bdf",
+     "saves again": true
+    },
+    "1": {
+     "machine": "mch_ee800c9684ed7f418f28",
+     "point is old, s": 0.35868421300028785,
+     "ms until the first answer": 1365.7180709997192,
+     "clock is off by ms": -28.101205825805664,
+     "old connections": 6,
+     "old connections in a transaction": 2,
+     "the gate can be closed": false,
+     "old connections a second later": 6,
+     "the gate can be closed a second later": false,
+     "the gate can be closed after ending them": true,
+     "last": {
+      "3": 22190,
+      "0": 22238,
+      "2": 22216,
+      "1": 22156
+     },
+     "rows": 88800,
+     "no gaps": true,
+     "contents": "2404c4ec7466eca718aff6637a572edf",
+     "contents without the time stamp": "a0d5b586cde1c4067975515734f94df7",
+     "contents without each client's last row": "38910e95fba31d5d6e1f2a154e380bdf",
+     "saves again": true
+    }
+   },
+   "result": {
+    "confirmed saves lost": 0,
+    "saves sent after the capture call returned, in the copies": 72,
+    "saves sent after the point was ready, in the copies": 0,
+    "newest save in a copy, ms after the capture call returned": 19.604248000177904,
+    "the unfinished save is in a copy": false,
+    "both copies hold the same": true,
+    "both the same without the time stamp": true,
+    "both the same without each client's last row": true,
+    "live database: clock is off by ms": -5.859375,
+    "gate closed, ms": 334.48000099997444,
+    "longest wait of a client during the point, ms": 91.75421700001607,
+    "longest wait in the 0.8 s before, ms": 3.5715890003302775,
+    "ms for the capture call": 29.06614299990906,
+    "ms until the point is ready": 334.47842900022806
+   }
+  },
+  {
+   "closing": 3360.156646918,
+   "opened": 3360.612177817,
+   "live clock": -4.442691802978516,
+   "asked": 3360.156647951,
+   "taken": 3360.199739013,
+   "kept": 3360.612176534,
+   "copies": {
+    "2": {
+     "machine": "mch_0adcd10e335ca62fd77d",
+     "point is old, s": 5.462733775999823,
+     "ms until the first answer": 1361.2772960000257,
+     "clock is off by ms": -28.25164794921875,
+     "old connections": 6,
+     "old connections in a transaction": 3,
+     "the gate can be closed": false,
+     "old connections a second later": 6,
+     "the gate can be closed a second later": false,
+     "the gate can be closed after ending them": true,
+     "last": {
+      "0": 24830,
+      "1": 24753,
+      "3": 24789,
+      "2": 24813
+     },
+     "rows": 99185,
+     "no gaps": true,
+     "contents": "bd6125d3d106149ec87990d88c53f2ad",
+     "contents without the time stamp": "c17f4f359f9e84627c7081e018a711bf",
+     "contents without each client's last row": "835a828873cb8ea07679836d01b76fa5",
+     "saves again": true
+    },
+    "1": {
+     "machine": "mch_1f7ed1701f81c7f29d7a",
+     "point is old, s": 5.462828525000077,
+     "ms until the first answer": 1433.9871570000469,
+     "clock is off by ms": -30.84588050842285,
+     "old connections": 6,
+     "old connections in a transaction": 3,
+     "the gate can be closed": false,
+     "old connections a second later": 6,
+     "the gate can be closed a second later": false,
+     "the gate can be closed after ending them": true,
+     "last": {
+      "0": 24830,
+      "1": 24753,
+      "3": 24789,
+      "2": 24813
+     },
+     "rows": 99185,
+     "no gaps": true,
+     "contents": "bd6125d3d106149ec87990d88c53f2ad",
+     "contents without the time stamp": "c17f4f359f9e84627c7081e018a711bf",
+     "contents without each client's last row": "835a828873cb8ea07679836d01b76fa5",
+     "saves again": true
+    }
+   },
+   "result": {
+    "confirmed saves lost": 0,
+    "saves sent after the capture call returned, in the copies": 162,
+    "saves sent after the point was ready, in the copies": 0,
+    "newest save in a copy, ms after the capture call returned": 45.17409299978681,
+    "the unfinished save is in a copy": false,
+    "both copies hold the same": true,
+    "both the same without the time stamp": true,
+    "both the same without each client's last row": true,
+    "live database: clock is off by ms": -4.442691802978516,
+    "gate closed, ms": 455.5308989997684,
+    "longest wait of a client during the point, ms": 89.91703999981837,
+    "longest wait in the 0.8 s before, ms": 5.164401999991242,
+    "ms for the capture call": 43.09106199980306,
+    "ms until the point is ready": 455.52858299970467
+   }
+  },
+  {
+   "closing": 3370.401345722,
+   "opened": 3370.656192673,
+   "live clock": -5.865573883056641,
+   "asked": 3370.401347365,
+   "taken": 3370.420527621,
+   "kept": 3370.656191802,
+   "copies": {
+    "2": {
+     "machine": "mch_580c42c973160028649d",
+     "point is old, s": 0.2849695919999249,
+     "ms until the first answer": 1361.0342770002717,
+     "clock is off by ms": -29.91008758544922,
+     "old connections": 6,
+     "old connections in a transaction": 5,
+     "the gate can be closed": false,
+     "old connections a second later": 6,
+     "the gate can be closed a second later": false,
+     "the gate can be closed after ending them": true,
+     "last": {
+      "0": 29284,
+      "1": 29240,
+      "3": 29276,
+      "2": 29299
+     },
+     "rows": 117099,
+     "no gaps": true,
+     "contents": "80d61053917645fc2c8da945f0480bd9",
+     "contents without the time stamp": "07b10d63161b6bf7fcf02d1edbb80537",
+     "contents without each client's last row": "f9b8a567001622d7266ca600fa37a51e",
+     "saves again": true
+    },
+    "1": {
+     "machine": "mch_ff75de4b8ff6a019eb43",
+     "point is old, s": 0.28503656900011265,
+     "ms until the first answer": 1432.3034509998251,
+     "clock is off by ms": -30.437946319580078,
+     "old connections": 6,
+     "old connections in a transaction": 5,
+     "the gate can be closed": false,
+     "old connections a second later": 6,
+     "the gate can be closed a second later": false,
+     "the gate can be closed after ending them": true,
+     "last": {
+      "0": 29284,
+      "1": 29240,
+      "3": 29276,
+      "2": 29299
+     },
+     "rows": 117099,
+     "no gaps": true,
+     "contents": "80d61053917645fc2c8da945f0480bd9",
+     "contents without the time stamp": "07b10d63161b6bf7fcf02d1edbb80537",
+     "contents without each client's last row": "f9b8a567001622d7266ca600fa37a51e",
+     "saves again": true
+    }
+   },
+   "result": {
+    "confirmed saves lost": 0,
+    "saves sent after the capture call returned, in the copies": 74,
+    "saves sent after the point was ready, in the copies": 0,
+    "newest save in a copy, ms after the capture call returned": 19.35758999979953,
+    "the unfinished save is in a copy": false,
+    "both copies hold the same": true,
+    "both the same without the time stamp": true,
+    "both the same without each client's last row": true,
+    "live database: clock is off by ms": -5.865573883056641,
+    "gate closed, ms": 254.8469510002178,
+    "longest wait of a client during the point, ms": 91.43145699999877,
+    "longest wait in the 0.8 s before, ms": 45.20215599995936,
+    "ms for the capture call": 19.180255999799556,
+    "ms until the point is ready": 254.84443699997428
+   }
+  },
+  {
+   "closing": 3375.91974239,
+   "opened": 3376.212355957,
+   "live clock": -3.3922195434570312,
+   "asked": 3375.919743432,
+   "taken": 3375.944700439,
+   "kept": 3376.212355286,
+   "copies": {
+    "2": {
+     "machine": "mch_c2a2b297b22298fd2cc3",
+     "point is old, s": 5.315517487000307,
+     "ms until the first answer": 1364.5743349998156,
+     "clock is off by ms": -31.234025955200195,
+     "old connections": 6,
+     "old connections in a transaction": 2,
+     "the gate can be closed": false,
+     "old connections a second later": 6,
+     "the gate can be closed a second later": false,
+     "the gate can be closed after ending them": true,
+     "last": {
+      "0": 31788,
+      "1": 31739,
+      "3": 31779,
+      "2": 31797
+     },
+     "rows": 127103,
+     "no gaps": true,
+     "contents": "8f8af56b30a975f38d5ad7f660ee4100",
+     "contents without the time stamp": "8ab462796cab2ccb24bbed03fb6df625",
+     "contents without each client's last row": "f592aa082b51bb81ec159874250fd90d",
+     "saves again": true
+    },
+    "1": {
+     "machine": "mch_10c994a5b0ae350de860",
+     "point is old, s": 5.315840939000282,
+     "ms until the first answer": 1435.0170559996513,
+     "clock is off by ms": -30.111312866210938,
+     "old connections": 6,
+     "old connections in a transaction": 2,
+     "the gate can be closed": false,
+     "old connections a second later": 6,
+     "the gate can be closed a second later": false,
+     "the gate can be closed after ending them": true,
+     "last": {
+      "0": 31788,
+      "1": 31739,
+      "3": 31779,
+      "2": 31797
+     },
+     "rows": 127103,
+     "no gaps": true,
+     "contents": "8f8af56b30a975f38d5ad7f660ee4100",
+     "contents without the time stamp": "8ab462796cab2ccb24bbed03fb6df625",
+     "contents without each client's last row": "f592aa082b51bb81ec159874250fd90d",
+     "saves again": true
+    }
+   },
+   "result": {
+    "confirmed saves lost": 0,
+    "saves sent after the capture call returned, in the copies": 98,
+    "saves sent after the point was ready, in the copies": 0,
+    "newest save in a copy, ms after the capture call returned": 26.421969000239187,
+    "the unfinished save is in a copy": false,
+    "both copies hold the same": true,
+    "both the same without the time stamp": true,
+    "both the same without each client's last row": true,
+    "live database: clock is off by ms": -3.3922195434570312,
+    "gate closed, ms": 292.6135669999894,
+    "longest wait of a client during the point, ms": 71.43270300002769,
+    "longest wait in the 0.8 s before, ms": 4.210977999719034,
+    "ms for the capture call": 24.9570070000118,
+    "ms until the point is ready": 292.6118539999152
+   }
+  }
+ ]
+}

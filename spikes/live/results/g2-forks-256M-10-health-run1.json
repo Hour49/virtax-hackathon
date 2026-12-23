@@ -1,0 +1,119 @@
+{
+ "about": {
+  "when": "2026-12-23T22:21:53+0000",
+  "where": "nested VM, not for publishing",
+  "virtax": "vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.",
+  "kernel": "7.0.0-48-generic",
+  "cpus": 8,
+  "command": "g2.py grid 1"
+ },
+ "case": [
+  "forks",
+  "256M",
+  10,
+  "health"
+ ],
+ "before": {
+  "server": 2455121920,
+  "module": 0,
+  "group": {
+   "current": 737280,
+   "anon": 0,
+   "file": 102400,
+   "kernel": 634880,
+   "inactive_file": 98304
+  },
+  "calm": true,
+  "MemFree": 1611968512,
+  "Cached": 4166975488,
+  "Slab": 407650304
+ },
+ "seconds until all were healthy": 1.5225882600000205,
+ "0 pages": {
+  "server": 2752405504,
+  "module": 200790016,
+  "group": {
+   "current": 737280,
+   "anon": 0,
+   "file": 102400,
+   "kernel": 634880,
+   "inactive_file": 98304
+  },
+  "calm": true,
+  "MemFree": 1310965760,
+  "Cached": 4170932224,
+  "Slab": 485564416
+ },
+ "10 pages": {
+  "server": 2813501440,
+  "module": 243081216,
+  "group": {
+   "current": 737280,
+   "anon": 0,
+   "file": 102400,
+   "kernel": 634880,
+   "inactive_file": 98304
+  },
+  "calm": true,
+  "MemFree": 1246105600,
+  "Cached": 4174544896,
+  "Slab": 486146048
+ },
+ "100 pages": {
+  "server": 2829742080,
+  "module": 245166080,
+  "group": {
+   "current": 737280,
+   "anon": 0,
+   "file": 102400,
+   "kernel": 634880,
+   "inactive_file": 98304
+  },
+  "calm": true,
+  "MemFree": 1229852672,
+  "Cached": 4174548992,
+  "Slab": 487505920
+ },
+ "own": [
+  8077312,
+  8134656,
+  8134656,
+  8134656,
+  8155136,
+  8167424,
+  8167424,
+  8171520,
+  8175616,
+  8179712
+ ],
+ "asleep": {
+  "server": 2373148672,
+  "module": 0,
+  "group": {
+   "current": 737280,
+   "anon": 0,
+   "file": 102400,
+   "kernel": 634880,
+   "inactive_file": 98304
+  },
+  "calm": true,
+  "MemFree": 1692663808,
+  "Cached": 4168159232,
+  "Slab": 409554944
+ },
+ "removed": {
+  "server": 2367700992,
+  "module": 0,
+  "group": {
+   "current": 737280,
+   "anon": 0,
+   "file": 102400,
+   "kernel": 634880,
+   "inactive_file": 98304
+  },
+  "calm": true,
+  "MemFree": 1697980416,
+  "Cached": 4168269824,
+  "Slab": 409169920
+ }
+}
