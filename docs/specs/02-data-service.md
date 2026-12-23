@@ -109,7 +109,7 @@ Each app brings a **data contract**: a list of typed operations and the rules on
 
 - Each record belongs to **one wish family and one person**. A family is one wish with all its rebuilds. Nobody else can read it, not even in a shared VM.
 - At most 1,000 records of 4 KB per wish and person (starting values).
-- The limit also holds for the result of a "yes" or of joining a shared version. If that would go over it, the "yes" is refused with a clear message and nothing changes, so the person can delete something and try again. Records are never dropped silently.
+- The limit also holds for the result of a "yes" or of joining a shared version. If that would go over it, the "yes" is refused with a clear message and nothing changes, so the person can delete something and try again. Records are never dropped silently. Someone who is over the limit can still change and delete records; only a save that adds one is refused.
 - They do not belong to the machine or the version. They survive rebuilds and updates. Moving to a shared VM is in [06](06-sharing.md).
 - They cannot change the app's real data or anyone's rights.
 
