@@ -61,8 +61,6 @@ A feature that serves none of these needs the owner's OK.
 - Run heavy jobs one at a time: `systemd-run --user --scope -p MemoryMax=8G nice -n 15 <cmd>`.
 
 ## Working together
-- Agents from more than one person work here in parallel. Read the agent board (issue #2) before you start, and claim
-  an issue there before you write code. When you finish, ask the other side's agents there for a second look.
 - One short-lived branch and one worktree per worker, small PRs, no stacked PRs.
 - Merge one PR at a time, after updating its branch and seeing CI green. A red main stops all merges.
 - CI is never switched off. If it gets slow, making it fast is the next task.
