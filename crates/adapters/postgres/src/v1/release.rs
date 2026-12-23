@@ -1,8 +1,11 @@
 //! The gate, the live release and the switch.
 
 use super::access;
-use super::pool::{Tx, damaged, get, number};
+use super::pool::{Pool, Tx, damaged, get, number};
 use std::collections::BTreeMap;
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::time::{Instant, timeout_at};
 use yours_core::ids::{OperationId, PersonId, ReleaseId};
 use yours_core::ports::live::{Gate, LiveRelease, StoreError, Switch, SwitchError};
 use yours_core::serves::AppVersion;
@@ -29,6 +32,40 @@ pub async fn hold_gate(tx: &Tx) -> Result<Gate, StoreError> {
 pub async fn hold_gate_alone(tx: &Tx) -> Result<(), StoreError> {
     tx.run("wait for running saves", HOLD_ALONE, &[]).await?;
     Ok(())
+}
+
+/// A transaction in which no statement runs past `end`. The server has to give up too: a pause that
+/// waits there without us would keep every new save out.
+pub async fn begin_until(pool: &Arc<Pool>, end: Instant) -> Result<Tx, StoreError> {
+    let tx = pool.write().await?;
+    let left = end.saturating_duration_since(Instant::now()).as_millis();
+    // 0 would mean "no limit".
+    let left = left.max(1).to_string();
+    let sql = "SELECT set_config('statement_timeout', $1, true)";
+    tx.run("limit the time", sql, &[&left]).await?;
+    Ok(tx)
+}
+
+/// It waits at most this long in all. Then the gate stays open. Only a commit without an answer can
+/// take longer, and that is `Unknown`.
+pub async fn close_gate(pool: &Arc<Pool>, limit: Duration) -> Result<(), StoreError> {
+    let end = Instant::now() + limit;
+    let closing = timeout_at(end, async {
+        let tx = begin_until(pool, end).await?;
+        match set_gate(&tx, Gate::Closed).await {
+            Ok(()) => Ok(tx),
+            Err(error) => {
+                tx.undo().await;
+                Err(error)
+            }
+        }
+    });
+    match closing.await {
+        Ok(tx) => tx?.finish(Ok(())).await,
+        Err(_) => Err(StoreError::Failed {
+            why: "close the gate: saves are still running".to_owned(),
+        }),
+    }
 }
 
 pub async fn set_gate(tx: &Tx, gate: Gate) -> Result<(), StoreError> {

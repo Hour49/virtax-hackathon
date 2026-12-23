@@ -45,7 +45,19 @@ pub async fn find(
     }
 }
 
-/// `false`: it would be one record too many, and the transaction must not be committed.
+/// One change at a time to the records of a person and a wish. Whoever counts them needs it, and
+/// so does everyone who changes how many there are. It is the last lock that a save takes.
+async fn lock(tx: &Tx, person: &PersonId, extra: &ExtraRef) -> Result<(), StoreError> {
+    tx.run(
+        "wait for other records",
+        "SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))",
+        &[&extra.family.as_str(), &person.as_str()],
+    )
+    .await?;
+    Ok(())
+}
+
+/// `false`: it would be one record too many, and nothing changed.
 pub async fn put(
     tx: &Tx,
     person: &PersonId,
@@ -53,14 +65,13 @@ pub async fn put(
     value: &Value,
     trial: Option<Epoch>,
 ) -> Result<bool, StoreError> {
-    // Two saves at once would each count without the other's record.
-    tx.run(
-        "wait for other records",
-        "SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))",
-        &[&extra.family.as_str(), &person.as_str()],
-    )
-    .await?;
-    let before = count(tx, person, extra, trial).await?;
+    lock(tx, person, extra).await?;
+    // A trial can be over the limit, because the current version goes on saving. Then it may still
+    // change what is there.
+    let is_new = find(tx, person, extra, trial).await?.is_none();
+    if is_new && count(tx, person, extra, trial).await? >= MOST {
+        return Ok(false);
+    }
     if trial.is_some() {
         put_in_trial(tx, person, extra, Some(value), trial).await?;
     } else {
@@ -77,10 +88,7 @@ pub async fn put(
         )
         .await?;
     }
-    // A trial can be over the limit, because the current version goes on saving. Then it may still
-    // change what is there.
-    let after = count(tx, person, extra, trial).await?;
-    Ok(after <= before || after <= MOST)
+    Ok(true)
 }
 
 pub async fn delete(
@@ -89,6 +97,7 @@ pub async fn delete(
     extra: &ExtraRef,
     trial: Option<Epoch>,
 ) -> Result<(), StoreError> {
+    lock(tx, person, extra).await?;
     if trial.is_some() {
         return put_in_trial(tx, person, extra, None, trial).await;
     }

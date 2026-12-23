@@ -444,6 +444,170 @@ async fn no_deletes_what_the_trial_saved() {
     assert_eq!(count(&sql, tried).await, 0);
 }
 
+/// A trial with 1002 records, because the current version went on saving. A save that writes this
+/// key in the trial is stopped just before.
+async fn over_the_limit(key: &str) -> (String, Client) {
+    let (settings, sql) = school().await;
+    let start = AccessChange::StartTrial {
+        version: version("steps"),
+        until: school_time().plus(60),
+    };
+    change(&*adapter(&settings, "start").await, start).await;
+    let records = format!(
+        "INSERT INTO extras SELECT 'family-steps', 'pupil-1', 'key-' || n, '1'
+             FROM generate_series(1, 1000) n;
+         INSERT INTO trial_extras SELECT 'family-steps', 'pupil-1', 'tried-' || n, 2, '1'
+             FROM generate_series(1, 2) n;
+         CREATE FUNCTION stop() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN PERFORM pg_advisory_xact_lock({LOCK}); RETURN NEW; END $$;
+         CREATE TRIGGER stop BEFORE INSERT ON trial_extras
+         FOR EACH ROW WHEN (NEW.key = '{key}' AND NEW.value IS NOT NULL) EXECUTE FUNCTION stop()"
+    );
+    sql.batch_execute(&records).await.unwrap();
+    hold(&sql, LOCK).await;
+    (settings, sql)
+}
+
+/// Saves in the trial, on a connection with this name.
+async fn trying(
+    settings: &str,
+    name: &'static str,
+    write: Write,
+) -> JoinHandle<Result<Saved, DataError>> {
+    let store = adapter(settings, name).await;
+    tokio::spawn(async move {
+        let from = Visitor::new("pupil-1").on("steps", "family-steps", epoch(2));
+        let from = from.sends(name).arrive();
+        store.save(&from, step(1), &write, school_time()).await
+    })
+}
+
+/// Lets a save go on until it waits for a lock or has an answer.
+async fn let_run<T>(sql: &Client, name: &str, task: &JoinHandle<T>) {
+    let waits = format!(
+        "SELECT count(*) FROM pg_stat_activity
+         WHERE application_name = '{name}' AND wait_event_type = 'Lock'"
+    );
+    while !task.is_finished() && count(sql, &waits).await == 0 {}
+}
+
+/// If the deletion could land while the new record is counted, there would seem to be no more than
+/// before.
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn a_deletion_makes_no_room_for_a_record_that_is_being_added() {
+    let (settings, sql) = over_the_limit("new").await;
+    let new = put("family-steps", "new", json!(1));
+    let adding = trying(&settings, "add", new).await;
+    let_run(&sql, "add", &adding).await;
+    let delete = Write::DeleteExtra(extra("family-steps", "key-1"));
+    let deleting = trying(&settings, "delete", delete).await;
+    let_run(&sql, "delete", &deleting).await;
+    locks::release(&sql, LOCK).await;
+    let refused = Err(DataError::Refused(Refusal::AppRule));
+    assert_eq!(adding.await.unwrap(), refused);
+    assert_eq!(deleting.await.unwrap(), Ok(Saved::Now(Value::Null)));
+}
+
+/// The change found its record and may keep it. If the deletion landed now, the change would add the
+/// record again, over the limit.
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn a_record_is_not_deleted_while_it_is_being_changed() {
+    let (settings, sql) = over_the_limit("key-1").await;
+    let change = put("family-steps", "key-1", json!(2));
+    let mut changing = trying(&settings, "change", change).await;
+    let (writer, _) = waiting(&sql, "change", &mut changing).await;
+    let delete = Write::DeleteExtra(extra("family-steps", "key-1"));
+    let mut deleting = trying(&settings, "delete", delete).await;
+    let (_, blockers) = waiting(&sql, "delete", &mut deleting).await;
+    assert_eq!(blockers, [writer]);
+    locks::release(&sql, LOCK).await;
+    assert!(matches!(changing.await.unwrap(), Ok(Saved::Now(_))));
+    assert_eq!(deleting.await.unwrap(), Ok(Saved::Now(Value::Null)));
+    let left = "SELECT count(*) FROM trial_extras WHERE key = 'key-1' AND value IS NOT NULL";
+    assert_eq!(count(&sql, left).await, 0);
+}
+
+/// With a stopped clock, tokio jumps from one time limit to the next, and its own clock says how
+/// long the pause would have waited.
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn a_pause_gives_up_after_five_seconds_in_all() {
+    let (settings, sql) = school().await;
+    pause_in(&sql, "messages", LOCK, false).await;
+    hold(&sql, LOCK).await;
+    let mut saving = sending(adapter(&settings, "save").await);
+    waiting(&sql, "save", &mut saving).await;
+    let store = adapter(&settings, "pause").await;
+    let start = tokio::time::Instant::now();
+    let mut closing = tokio::spawn(async move { store.close_gate(&World::Live).await });
+    waiting(&sql, "pause", &mut closing).await;
+    tokio::time::pause();
+    let closed = closing.await.unwrap();
+    let waited = start.elapsed();
+    tokio::time::resume();
+    assert!(matches!(closed, Err(StoreError::Failed { .. })));
+    assert!(waited.as_secs() <= 5, "{waited:?}");
+    locks::release(&sql, LOCK).await;
+    let store = adapter(&settings, "after").await;
+    assert_eq!(store.gate(&World::Live).await, Ok(Gate::Open));
+}
+
+/// The first save goes on running the whole time.
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn a_pause_that_gave_up_keeps_no_save_out() {
+    let (settings, sql) = school().await;
+    let trigger = format!(
+        "CREATE FUNCTION stop() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN PERFORM pg_advisory_xact_lock({LOCK}); RETURN NEW; END $$;
+         CREATE TRIGGER stop BEFORE INSERT ON messages
+         FOR EACH ROW WHEN (NEW.text = 'Hello') EXECUTE FUNCTION stop()"
+    );
+    sql.batch_execute(&trigger).await.unwrap();
+    hold(&sql, LOCK).await;
+    let mut saving = sending(adapter(&settings, "running").await);
+    waiting(&sql, "running", &mut saving).await;
+
+    let limit = Duration::from_millis(100);
+    let secret = Secret::new(settings.clone());
+    let mut store = Postgres::connect(vec![(World::Live, secret)])
+        .await
+        .unwrap();
+    store.pause_limit = limit;
+    let closed = store.close_gate(&World::Live).await;
+    assert!(
+        matches!(closed, Err(StoreError::Failed { .. })),
+        "{closed:?}"
+    );
+    let other = send(&store, "other", &message("Other")).await;
+    assert!(matches!(other, Ok(Saved::Now(_))), "{other:?}");
+    assert_eq!(store.gate(&World::Live).await, Ok(Gate::Open));
+    locks::release(&sql, LOCK).await;
+    assert!(matches!(saving.await.unwrap(), Ok(Saved::Now(_))));
+
+    // The server has the same limit, or a pause that we gave up would still wait there.
+    let limit_of = async |tx: &pool::Tx| -> String {
+        let row = tx.row(
+            "limit",
+            "SELECT current_setting('statement_timeout') AS time",
+            &[],
+        );
+        pool::get(&row.await.unwrap().unwrap(), "time").unwrap()
+    };
+    let live = store.pool(&World::Live).unwrap();
+    let end = tokio::time::Instant::now() + Duration::from_millis(900);
+    let tx = release::begin_until(live, end).await.unwrap();
+    let time = limit_of(&tx).await;
+    let time: u32 = time.strip_suffix("ms").unwrap().parse().unwrap();
+    assert!(time <= 900, "{time}");
+    // It ends with its transaction: the next one on this connection has the general limit.
+    tx.undo().await;
+    let next = live.write().await.unwrap();
+    assert_eq!(limit_of(&next).await, "10s");
+}
+
 /// Someone's right ends, and then a message is written, all between the two steps of a read.
 #[tokio::test]
 #[ignore = "needs real Postgres"]

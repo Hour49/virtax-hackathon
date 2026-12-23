@@ -20,6 +20,7 @@ use pool::Pool;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::time::Duration;
 use yours_core::Answer;
 use yours_core::access::{Arrived, PersonAccess};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
@@ -33,9 +34,13 @@ use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_core::time::Time;
 
+/// How long closing the gate may take in all (spec 05, "Copy").
+const PAUSE_LIMIT: Duration = Duration::from_secs(5);
+
 /// The live database and the copies of test worlds, each with its own connections.
 pub struct Postgres {
     worlds: BTreeMap<World, Arc<Pool>>,
+    pause_limit: Duration,
 }
 
 /// One transaction: commit if the step went well, undo it if not.
@@ -82,7 +87,10 @@ impl Postgres {
         for pool in worlds.values() {
             pool.read().await?.undo().await;
         }
-        Ok(Self { worlds })
+        Ok(Self {
+            worlds,
+            pause_limit: PAUSE_LIMIT,
+        })
     }
 
     /// A world we don't know is an error. It never gets the live database instead.
@@ -203,7 +211,7 @@ impl ReleaseState for Postgres {
     }
 
     fn close_gate<'a>(&'a self, world: &'a World) -> Answer<'a, (), StoreError> {
-        write!(self.pool(world), |tx| release::set_gate(&tx, Gate::Closed))
+        Box::pin(async move { release::close_gate(self.pool(world)?, self.pause_limit).await })
     }
 
     fn open_gate<'a>(&'a self, world: &'a World) -> Answer<'a, (), StoreError> {
