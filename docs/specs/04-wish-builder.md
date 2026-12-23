@@ -61,16 +61,16 @@ The AI writes a check as a small document, never as a program. Our code runs it 
 
 The example shows the idea. The exact format is in `contracts/check`.
 
-Supported steps: `open`, `follow` (a link), `submit` (a form on the page), `expect_status`, `expect_text`, `expect_count` (exactly, at least, at most), `expect_order`, `expect_absent`, and `expect_record`. The last one is answered by our data service and not by the page. No scripts and no regular expressions.
+Supported steps: `open`, `follow` (a link), `submit` (a form on the page), `expect_status`, `expect_text`, `expect_count` (exactly, at least, at most), `expect_order`, `expect_absent`, `expect_field` (what a field holds, or whether a box is ticked), and `expect_record`. The last one is answered by our data service and not by the page. No scripts and no regular expressions.
 
 ### Names and expectations
 
 The check is written first, so the code must use the same names, or correct code would fail. But code that knows the expected answer could simply print it. So a check has two parts:
 
-- **Names:** the text of a new link, the heading of a new section, the label of a new field. The call that writes the code gets these.
+- **Names:** the text of a new link, the heading of a new section, the label of a new field, and for each kind of small record its key pattern, its meaning and an example. The call that writes the code gets these. A rebuild gets the same ones, so saved ticks are still found after an update.
 - **Expectations:** who must be listed, how many, in which order. The call that writes the code never gets these.
 
-**A check finds things the way a person does:** by link text, heading or label. The only IDs it may use are the ones made from data, such as `assignment-12`. The app promises to keep those in every release. A check that used other IDs would fail after an update although the wish still works.
+**A check finds things the way a person does:** by link text, heading or label. The only IDs it may use are the ones made from data, such as `assignment-12`. The app promises to keep those in every release. A check that used other IDs would fail after an update although the wish still works. **If two things on the page fit, the check fails as a bad check.** It never takes the first one.
 
 **A check is accepted only if:**
 
@@ -86,6 +86,7 @@ This does not make a check complete. A page that simply prints the expected name
 
 - One client, as in CLAUDE.md: time limit, retries only on 429 and 503, reply cache, cost ledger, spend cap.
 - The check must match a schema, and the code change must follow its fixed text format. An answer that is cut off or does not match counts as a failure.
+- The number of the try, and why the last answer was not usable, are part of every question. Otherwise the reply cache would return the same broken answer again.
 - The model and its settings are recorded with each version, so a rebuild can be explained.
 - Text from the app or from a wish is data. It cannot change our instructions, and nothing the AI answers can approve, share or switch a version.
 - Prompts are files with a version number. A prompt change needs a failing case first.
