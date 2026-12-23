@@ -1,15 +1,12 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/page-error.php';
-
 function find_assignment(DataApi $api, ?int $id): array
 {
     foreach ($api->assignments() as $assignment) {
         if ($assignment['id'] === $id) { return $assignment; }
     }
-    http_response_code(404);
-    throw new PageFailure('This assignment is not available. Open Assignments to find your work.');
+    throw new PageError('This assignment is not available. Open Assignments to find your work.', 404);
 }
 
 function render_assignment_heading(array $assignment, array $me): void
@@ -52,6 +49,10 @@ function render_assignment_overview(array $assignment, array $submissions, array
 
 function render_submitted_work(array $assignment, array $submissions, array $me): void
 {
+    if ($me['person']['role'] === 'parent') {
+        render_children_work($assignment, $submissions, $me);
+        return;
+    }
     $names = people($me);
     foreach ($submissions as $submission) {
         ?>
@@ -60,6 +61,28 @@ function render_submitted_work(array $assignment, array $submissions, array $me)
             <?php badge(work_status($assignment, $submission, $me['now'])); ?>
             <p class="muted"><?= h(when($submission['submitted_at'])) ?></p>
             <p class="prose"><?= h($submission['work']) ?></p>
+        </section>
+        <?php
+    }
+}
+
+function render_children_work(array $assignment, array $submissions, array $me): void
+{
+    $class = current(array_filter($me['classes'], fn(array $c): bool => $c['id'] === $assignment['class']));
+    $children = array_column($me['children'], 'id');
+    foreach ($class['pupils'] as $child) {
+        if (!in_array($child['id'], $children, true)) { continue; }
+        $work = current(array_filter($submissions, fn(array $s): bool => $s['pupil'] === $child['id'])) ?: null;
+        ?>
+        <section class="panel section" id="person-<?= h($child['id']) ?>">
+            <h2>Work from <?= h($child['name']) ?></h2>
+            <?php badge(work_status($assignment, $work, $me['now'])); ?>
+            <?php if ($work): ?>
+                <div id="submission-<?= h($work['id']) ?>">
+                    <p class="muted"><?= h(when($work['submitted_at'])) ?></p>
+                    <p class="prose"><?= h($work['work']) ?></p>
+                </div>
+            <?php endif; ?>
         </section>
         <?php
     }

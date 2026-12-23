@@ -1,12 +1,10 @@
 <?php
 declare(strict_types=1);
-require_once __DIR__ . '/../lib/page-error.php';
 
-function assignments_page(DataApi $api, array $me): string
+$handler = static function (DataApi $api, array $me): string
 {
     if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
-        http_response_code(405);
-        throw new PageFailure('Open this page using a link.');
+        throw new PageError('Open this page using a link.', 405);
     }
     $class = $_GET['class'] ?? '';
     if (!is_string($class) || ($class !== '' && !in_array($class, array_column($me['classes'], 'id'), true))) {
@@ -56,5 +54,5 @@ function assignments_page(DataApi $api, array $me): string
     </ul>
     <?php
     return 'Assignments';
-}
-return ['menu' => 'Assignments', 'roles' => ['pupil', 'teacher', 'parent'], 'order' => 10, 'handler' => 'assignments_page'];
+};
+return ['menu' => 'Assignments', 'roles' => ['pupil', 'teacher', 'parent'], 'order' => 10, 'handler' => $handler];

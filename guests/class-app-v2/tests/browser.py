@@ -82,6 +82,44 @@ class BrowserTests(unittest.TestCase):
                 expected = 8 if person['id'] in ['teacher-1', 'parent-1'] else 2 if person['id'] in ['teacher-2', 'pupil-5', 'pupil-6'] else 6
                 self.assertEqual(len(titles), expected)
 
+    def test_assignment_id_contains_the_whole_row(self):
+        self.page.goto(BASE + '/assignments')
+        row = self.page.locator('#assignment-5')
+        self.assertEqual(row.evaluate('(node) => node.tagName'), 'LI')
+        self.assertIn('Class 7a', row.inner_text())
+        self.assertIn('Due date and time:', row.inner_text())
+        self.assertIn('Not handed in', row.inner_text())
+        self.assertEqual(row.locator('a').count(), 1)
+        row.locator('a').click()
+        self.assertIn('/assignment?id=5', self.page.url)
+
+    def test_hand_in_accepts_16384_characters_with_line_breaks(self):
+        work = ('x' * 1023 + '\n') * 16
+        self.page.goto(BASE + '/assignment?id=5')
+        self.page.get_by_label('Work', exact=True).fill(work)
+        with self.page.expect_response(lambda r: r.request.method == 'POST') as saved:
+            self.page.get_by_role('button', name='Hand in', exact=True).click()
+        self.assertEqual(saved.value.status, 303)
+        submission = next(s for s in self.state()['seed']['submissions'] if s['assignment'] == 5)
+        self.assertEqual(submission['work'], work)
+
+    def test_parent_sees_each_child_in_one_class(self):
+        seed = self.state()['seed']
+        seed['parents'][0]['children'].append('pupil-2')
+        reset = self.context.request.post(BASE + '/__test/reset', data={'seed': seed})
+        self.assertEqual(reset.status, 200)
+        self.as_person('parent-1')
+        self.page.goto(BASE + '/assignment?id=1')
+        self.assertIn('Ana Mără', self.page.locator('#person-pupil-1').inner_text())
+        self.assertIn('Handed in', self.page.locator('#person-pupil-1').inner_text())
+        self.assertIn("Dorian O'Vale", self.page.locator('#person-pupil-2').inner_text())
+        self.assertIn('Not handed in', self.page.locator('#person-pupil-2').inner_text())
+        self.assertEqual(self.page.locator('#person-pupil-5').count(), 0)
+        for width in (390, 1280):
+            self.page.set_viewport_size({'width': width, 'height': 900})
+            self.assertTrue(self.page.evaluate('document.documentElement.scrollWidth <= innerWidth'))
+            self.page.screenshot(path=str(SCREENSHOTS / f'parent-two-children-{width}.png'), full_page=True)
+
     def test_pupil_hand_in_and_identical_repeat(self):
         self.page.goto(BASE + '/assignment?id=5')
         form = self.page.locator('input[name="_form_id"]').input_value()
@@ -127,6 +165,7 @@ class BrowserTests(unittest.TestCase):
             self.page.goto(BASE + '/messages')
             if person.startswith('pupil'):
                 self.assertIn('Only you and the receiving teacher can read it.', self.page.inner_text('main'))
+                self.assertIn('Your parents can read messages you send to your teachers unless', self.page.locator('.notice').inner_text())
             self.page.get_by_label('Recipient', exact=True).select_option(label=to)
             self.page.get_by_label('Pupil', exact=True).select_option(label=pupil)
             self.page.get_by_label('Message', exact=True).fill('A kind message from ' + person)

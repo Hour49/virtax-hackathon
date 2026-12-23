@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-function new_assignment_page(DataApi $api, array $me): string
+$handler = static function (DataApi $api, array $me): string
 {
     $errors = [];
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -33,5 +33,5 @@ function new_assignment_page(DataApi $api, array $me): string
     </div>
     <?php
     return 'New assignment';
-}
-return ['menu' => 'New assignment', 'roles' => ['teacher'], 'order' => 30, 'handler' => 'new_assignment_page'];
+};
+return ['menu' => 'New assignment', 'roles' => ['teacher'], 'order' => 30, 'handler' => $handler];

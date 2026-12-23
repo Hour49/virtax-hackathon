@@ -1,8 +1,7 @@
 <?php
 declare(strict_types=1);
-require_once __DIR__ . '/../lib/message-view.php';
 
-function messages_page(DataApi $api, array $me): string
+$handler = static function (DataApi $api, array $me): string
 {
     $messages = $api->messages();
     $errors = [];
@@ -32,6 +31,10 @@ function messages_page(DataApi $api, array $me): string
         <p class="notice">
             You can read your conversations and your child’s shared messages. Parents cannot send messages here.
         </p>
+    <?php elseif ($me['person']['role'] === 'pupil'): ?>
+        <p class="notice">
+            Your parents can read messages you send to your teachers unless you mark them “Only for the teacher”.
+        </p>
     <?php endif; ?>
     <?php if (!$messages): ?>
         <p class="empty">No messages yet.</p>
@@ -41,5 +44,5 @@ function messages_page(DataApi $api, array $me): string
     </ol>
     <?php if ($me['contacts']) { render_message_form($me, $errors, $names); }
     return 'Messages';
-}
-return ['menu' => 'Messages', 'roles' => ['pupil', 'teacher', 'parent'], 'order' => 40, 'handler' => 'messages_page'];
+};
+return ['menu' => 'Messages', 'roles' => ['pupil', 'teacher', 'parent'], 'order' => 40, 'handler' => $handler];

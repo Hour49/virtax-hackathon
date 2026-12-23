@@ -1,6 +1,5 @@
 <?php
 declare(strict_types=1);
-require_once __DIR__ . '/page-error.php';
 
 function upcoming_assignments(array $assignments, string $now): array
 {

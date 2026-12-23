@@ -1,8 +1,7 @@
 <?php
 declare(strict_types=1);
-require_once __DIR__ . '/../lib/assignment-detail.php';
 
-function assignment_detail_page(DataApi $api, array $me): string
+$handler = static function (DataApi $api, array $me): string
 {
     $assignment = find_assignment($api, query_id('id'));
     $id = $assignment['id'];
@@ -22,11 +21,9 @@ function assignment_detail_page(DataApi $api, array $me): string
         <?php render_submitted_work($assignment, $submissions, $me); ?>
         <?php if ($me['person']['role'] === 'pupil' && !$submissions): ?>
             <?php render_hand_in($assignment, $errors, $me['now']); ?>
-        <?php elseif ($me['person']['role'] === 'parent' && !$submissions): ?>
-            <p class="notice section">Your child has not handed in this assignment yet.</p>
         <?php endif; ?>
     </article>
     <?php
     return $assignment['title'];
-}
-return ['menu' => null, 'roles' => ['pupil', 'teacher', 'parent'], 'order' => 15, 'handler' => 'assignment_detail_page'];
+};
+return ['menu' => null, 'roles' => ['pupil', 'teacher', 'parent'], 'order' => 15, 'handler' => $handler];

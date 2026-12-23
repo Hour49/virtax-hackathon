@@ -1,12 +1,10 @@
 <?php
 declare(strict_types=1);
-require_once __DIR__ . '/../lib/upcoming.php';
 
-function upcoming_page(DataApi $api, array $me): string
+$handler = static function (DataApi $api, array $me): string
 {
     if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
-        http_response_code(405);
-        throw new PageFailure('Open this page using a link.');
+        throw new PageError('Open this page using a link.', 405);
     }
     $assignments = upcoming_assignments($api->assignments(), $me['now']);
     $submissions = $api->submissions();
@@ -44,5 +42,5 @@ function upcoming_page(DataApi $api, array $me): string
     <?php endif; ?>
     <?php
     return 'Upcoming work';
-}
-return ['menu' => 'Upcoming work', 'roles' => ['pupil', 'teacher', 'parent'], 'order' => 12, 'handler' => 'upcoming_page'];
+};
+return ['menu' => 'Upcoming work', 'roles' => ['pupil', 'teacher', 'parent'], 'order' => 12, 'handler' => $handler];

@@ -25,3 +25,16 @@ readers. Parents can read but cannot send messages. Late work is still accepted.
   (assignment summary heading), and **Only for the teacher** (checkbox label).
 
 The privacy explanation and passed-due-time notice now reflect these changes.
+
+## Corrected release 1 carried over
+
+- Parents now see a separate “Work from …” section and hand-in status for each
+  child in the assignment's class, including children who have not handed in.
+- Pupils see a reminder that ordinary messages are visible to their parents;
+  the “Only for the teacher” choice keeps its v2 privacy rules.
+- Maximum-length multiline answers save correctly. A broken added page is
+  unavailable at its own route, while other pages remain usable.
+
+These corrections do not rename existing controls or headings. The generic
+“Your child has not handed in this assignment yet” notice is replaced by each
+child's named section and existing “Not handed in” status.

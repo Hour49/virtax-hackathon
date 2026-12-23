@@ -33,6 +33,19 @@ class SourceTests(unittest.TestCase):
         self.assertFalse(any('stub' in line or 'tests' in line or 'contracts' in line for line in copies))
         self.assertFalse(list((APP / 'public').rglob('*.js')))
 
+    def test_page_and_library_lines_are_small_patch_units(self):
+        problems = []
+        for folder in ('pages', 'lib'):
+            for path in sorted((APP / folder).glob('*.php')):
+                for number, line in enumerate(path.read_text().splitlines(), 1):
+                    if len(line) > 160:
+                        problems.append(f'{path.relative_to(APP)}:{number}: {len(line)} characters')
+                    tags = re.findall(r'<(/?)([A-Za-z][A-Za-z0-9-]*)\b', line)
+                    one_element = len(tags) == 2 and tags[0][0] == '' and tags[1] == ('/', tags[0][1])
+                    if len(tags) > 1 and not one_element:
+                        problems.append(f'{path.relative_to(APP)}:{number}: multiple HTML elements')
+        self.assertEqual(problems, [])
+
     def test_server_settings(self):
         apache = (APP / 'config/apache.conf').read_text()
         for key in ('StartServers', 'MinSpareServers', 'MaxSpareServers', 'MaxRequestWorkers', 'ServerLimit'):

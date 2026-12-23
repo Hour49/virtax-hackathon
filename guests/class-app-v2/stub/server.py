@@ -207,7 +207,7 @@ class RouterHandler(Handler):
             self.test_endpoint(split, person); return
         if not person and split.path != '/health':
             self.reply(303, b'', extra={'Location': '/__dev'}); return
-        if self.command not in ('GET', 'POST') or not re.fullmatch(r'/[a-z-]*(?:\.css)?', split.path):
+        if self.command not in ('GET', 'POST') or not re.fullmatch(r'/[A-Za-z0-9_-]*(?:\.css)?', split.path):
             raise Refused()
         raw = self.raw_body()
         form = None
@@ -247,7 +247,7 @@ class RouterHandler(Handler):
                 extra = {}
                 if response.headers.get('Location'):
                     target = response.headers['Location']
-                    if not re.fullmatch(r'/[a-z-]*(?:\?[a-z]+=[1-9][0-9]*)?', target):
+                    if not re.fullmatch(r'/[A-Za-z0-9_-]*(?:\?[a-z]+=[1-9][0-9]*)?', target):
                         raise URLError('unsafe redirect')
                     extra['Location'] = target
                 self.reply(response.code, body, response.headers.get('Content-Type', 'text/html'), extra)
@@ -261,7 +261,26 @@ class RouterHandler(Handler):
         if split.path == '/__test/state' and self.command == 'GET':
             self.reply(200, {'seed': STATE.school.seed, 'trace': STATE.trace}); return
         if split.path == '/__test/reset' and self.command == 'POST':
-            STATE.school = School(CONTRACTS)
+            school = School(CONTRACTS)
+            raw = self.raw_body()
+            if raw:
+                # This fixture hook changes family links only; all other canonical v2 data stays fixed.
+                seed = json.loads(raw)['seed']
+                if seed.keys() != school.seed.keys() or any(
+                        seed[key] != school.seed[key] for key in seed if key != 'parents'):
+                    raise Refused()
+                parents = seed['parents']
+                pupils = {p['id'] for p in seed['people'] if p['role'] == 'pupil'}
+                if not isinstance(parents, list) or len(parents) != len(school.seed['parents']):
+                    raise Refused()
+                for edited, original in zip(parents, school.seed['parents']):
+                    if (not isinstance(edited, dict) or set(edited) != {'person', 'children'}
+                            or edited['person'] != original['person'] or not isinstance(edited['children'], list)
+                            or not edited['children'] or any(child not in pupils for child in edited['children'])
+                            or len(set(edited['children'])) != len(edited['children'])):
+                        raise Refused()
+                school.seed['parents'] = parents
+            STATE.school = school
             STATE.faults.clear()
             STATE.trace.clear()
             self.reply(200, {'reset': True}); return

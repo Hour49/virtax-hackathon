@@ -11,7 +11,8 @@ guests/class-app-v2/test
 
 This builds the three images in parallel, starts fresh app and development-stub
 containers, runs independent source/stub tests beside browser tests, checks PHP
-and Apache, and removes its containers and networks even on failure. Docker and
+and Apache, checks disposable pages and the extras client, and removes its containers
+and networks even on failure. Docker and
 Python 3 are the host prerequisites. The first build downloads public images and
 test dependencies. No paid services or credentials are used.
 
@@ -69,18 +70,51 @@ including values redisplayed after validation errors. The contract's visible
 names and record IDs are preserved.
 
 `public/index.php` discovers `pages/<name>.php`; the returned metadata supplies
-roles, menu order and the handler. New pages need no central route or menu edit.
-`lib/api.php` owns v2 data calls. `lib/html.php` owns escaping, forms, errors, dates
-and layout. `lib/assignment-detail.php` owns the assignment sections;
-`lib/message-view.php` renders messages and their form. `lib/upcoming.php` selects
-and sorts future work. No inline styles, scripts, external fonts or external assets are used.
+roles, menu order and the handler. Names may contain ASCII letters (either case),
+digits, `_` and `-`; there are no subfolders in `pages/`. New pages need no central
+route or menu edit. For example, save this as `pages/Week2_notes.php` and open
+`/Week2_notes`:
+
+```php
+<?php
+return [
+    'menu' => 'Week two',
+    'roles' => ['pupil', 'teacher', 'parent'],
+    'order' => 50,
+    'handler' => static function (DataApi $api, array $me): string {
+        echo '<h1>Week two</h1>';
+        return 'Week two';
+    },
+];
+```
+
+Page files return metadata without producing output; put rendering and data calls
+inside the handler. Use closures to avoid shared function names. A page with a
+syntax error, conflicting declaration, invalid metadata or load exception is
+omitted from the menu, shows an unavailable page at its route, and fails `/health`.
+Other pages remain available. `lib/pages.php` handles this loading boundary.
+The front controller loads shipped shared helpers before discovering pages, so
+added pages cannot claim their function names first.
+Unexpected errors are logged as class, file and line only, with no exception
+message or trace. Use `PageError($safeMessage, $status)` only for text intended for
+the person using the page; all other exceptions get the general error sentence.
+
+`lib/api.php` owns v2 data calls, including `/v2/extras/...`. Its `extra($family, $key)` preserves the contract's
+`found` flag: a missing record has no `value`, while a saved null has `found: true`
+and `value: null`. `saveExtra($family, $key, $value)` returns the saved `value`;
+`deleteExtra($family, $key)` has no return value. Both use the same form ID and
+increasing save steps as the other writes. Family and key are encoded separately.
+`lib/html.php` normalizes posted CRLF to LF before validation and owns escaping,
+forms, errors, dates and layout. `lib/assignment-detail.php` owns assignment sections, `lib/message-view.php` renders messages,
+and `lib/upcoming.php` selects and sorts future work.
+No inline styles, scripts, external fonts or external assets are used.
 The app sets a restrictive content policy; the real router must still supply its
 own browser protections and validate same-origin forms.
 
 Apache has four prefork workers and keep-alive off. OPcache checks timestamps
 on every request, with no file update delay, JIT or preload. A patch must give
 changed files a different modification time. Call `/health` before a clean point;
-it reports failure if any PHP file cannot be compiled. This is a desktop Docker
+it reports failure if a page cannot be loaded or any PHP file cannot be compiled. This is a desktop Docker
 implementation; it makes no claim about virtax fork behavior or isolation.
 
 ## The development stand-in
@@ -103,7 +137,8 @@ stub does not simulate virtax identity, version changes, trials, update gates,
 real authentication, durable storage or browser frame isolation. Those need the
 real router/data service and their own tests.
 
-Test-only failure injection and inspection endpoints exist only when
+Test-only failure injection, inspection and a fixture hook for changing parent–child
+links exist only when
 `CLASSAPP_TEST=1`; `--serve` leaves them disabled. They are never in the app image.
 The stub binds to loopback when run directly. Its Docker image listens inside
 its container; the runner publishes only the router's loopback host port.
@@ -112,6 +147,11 @@ its container; the runner publishes only the router's loopback host port.
 
 Containers are named `classapp2-*`, published only on 127.0.0.1, and removed after
 the run. Only this app and the allowed contract inputs are mounted into tests.
+
+The default command runs every check. Image builds, source/stub tests, browser tests,
+PHP lint and Apache checks use independent parallel jobs; runtime and disposable-page
+checks run afterward because they modify the app container. `--review-only` runs
+only the disposable-page checks during development.
 
 The tests cover all three roles, all ten people, all three forms without
 JavaScript, escaping, role refusals, private message visibility across both API versions, duplicate saves,
