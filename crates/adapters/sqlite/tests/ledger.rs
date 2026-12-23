@@ -7,12 +7,12 @@ use serde_json::json;
 use std::fs;
 use std::sync::Arc;
 use support::{Database, Process, files, fixtures};
-use yours_adapter_sqlite::{OpenError, SqliteLedger};
+use yours_adapter_sqlite::{OpenError, SqliteLedger, WriteProbe};
 use yours_core::machine::{MachineRecord, MachineState};
 use yours_core::operation::{OperationState, StepState};
 use yours_core::ports::ledger::{Ledger, LedgerError, OperationLog};
-use yours_core::version::{UpdateState, WishState};
-use yours_testkit::build::{at, operation, person};
+use yours_core::version::{Base, UpdateState, WishState};
+use yours_testkit::build::{at, operation, person, release};
 
 #[tokio::test]
 async fn shared_ledger_suite_on_sqlite() {
@@ -43,6 +43,16 @@ async fn durable(action: &str, change_expected: impl FnOnce(&mut fixtures::Rows)
     let mut expected = fixtures::rows();
     change_expected(&mut expected);
     assert_eq!(fixtures::read(&ledger).await.unwrap(), expected);
+    let mut bases: Vec<_> = expected
+        .base
+        .iter()
+        .cloned()
+        .chain([expected.other_base.clone()])
+        .collect();
+    if action == "base-insert" {
+        bases.push(fixtures::base("base-three", "point-added"));
+    }
+    assert_bases(&ledger, bases).await;
     let mut machines = vec![expected.machine, expected.other_machine];
     if action == "machine-insert" {
         let added = fixtures::other_machine("machine-added");
@@ -74,6 +84,19 @@ async fn assert_machines(ledger: &dyn Ledger, mut expected: Vec<MachineRecord>) 
     expected.sort_by(|a, b| a.id.cmp(&b.id));
     actual.sort_by(|a, b| a.id.cmp(&b.id));
     assert_eq!(actual, expected);
+}
+
+async fn assert_bases(ledger: &dyn Ledger, mut expected: Vec<Base>) {
+    let mut actual = ledger.bases().await.unwrap();
+    expected.sort_by(|a, b| a.release.cmp(&b.release));
+    actual.sort_by(|a, b| a.release.cmp(&b.release));
+    assert_eq!(actual, expected);
+    for base in expected {
+        assert_eq!(
+            ledger.base(&base.release).await.unwrap(),
+            Some(base.clone())
+        );
+    }
 }
 
 macro_rules! stored {
@@ -118,6 +141,17 @@ stored!(stored_operation_state_survives_sigkill, "state", |r| r
     .plan
     .state =
     OperationState::Undoing);
+stored!(stored_base_insert_survives_sigkill, "base-insert", |_| {});
+stored!(
+    stored_base_replacement_survives_sigkill,
+    "base-replace",
+    |r| {
+        r.base = Some(fixtures::base("base-one", "point-replacement"));
+    }
+);
+stored!(stored_base_removal_survives_sigkill, "base-remove", |r| r
+    .base =
+    None);
 
 async fn interrupted(action: &str) {
     let database = Database::new();
@@ -133,6 +167,7 @@ async fn interrupted(action: &str) {
     let ledger = database.open().await;
     assert_eq!(fixtures::read(&ledger).await.unwrap(), fixtures::rows());
     let original = fixtures::rows();
+    assert_bases(&ledger, vec![original.base.unwrap(), original.other_base]).await;
     assert_machines(&ledger, vec![original.machine, original.other_machine]).await;
     assert_eq!(
         ledger.open_operations().await.unwrap(),
@@ -158,6 +193,45 @@ async fn killed_step_write_preserves_old_plan() {
 #[tokio::test]
 async fn killed_plan_insert_does_not_invent_a_row() {
     interrupted("plan").await;
+}
+
+#[tokio::test]
+async fn killed_base_replacement_preserves_old_point_and_other_release() {
+    interrupted("base-replace").await;
+}
+
+#[tokio::test]
+async fn killed_base_removal_preserves_both_releases() {
+    interrupted("base-remove").await;
+}
+
+#[tokio::test]
+async fn failed_base_save_can_be_removed_and_replaced_after_restart() {
+    let database = Database::new();
+    database.seeded().await;
+    let mut child = Process::spawn(&database.path, "ambiguous-base", "");
+    child.expect("failed-save");
+    let mut expected = fixtures::rows();
+    expected.base = Some(fixtures::base("base-one", "point-error-answer"));
+    // An independent file reader observes the point despite the failed save answer.
+    {
+        let ledger = database.open().await;
+        assert_eq!(fixtures::read(&ledger).await.unwrap(), expected);
+        assert_bases(
+            &ledger,
+            vec![expected.base.clone().unwrap(), expected.other_base.clone()],
+        )
+        .await;
+    }
+    child.send("replace");
+    child.expect("stored");
+    child.kill();
+    let ledger = database.open().await;
+    expected.base = Some(fixtures::base("base-one", "point-replacement"));
+    assert_eq!(fixtures::read(&ledger).await.unwrap(), expected);
+    assert_bases(&ledger, vec![expected.base.unwrap(), expected.other_base]).await;
+    assert_eq!(ledger.base(&release("base-three")).await.unwrap(), None);
+    files::integrity(&database.path);
 }
 
 #[tokio::test]
@@ -468,6 +542,31 @@ fn tools_header_only_wal_is_not_an_uncommitted_page() {
         rejected.is_err(),
         "a WAL header alone is not a flushed page"
     );
+}
+
+#[test]
+fn tools_lost_reply_is_one_shot_and_does_not_undo_a_commit() {
+    let database = Database::new();
+    files::fixture(&database.path, 1);
+    let fault = support::reply::LoseFirstReply::default();
+    let mut connection = Connection::open(&database.path).unwrap();
+    for (value, reply) in [
+        ("error-answer", Err(support::reply::lost_reply())),
+        ("replacement", Ok(())),
+    ] {
+        let transaction = connection.transaction().unwrap();
+        transaction
+            .execute("UPDATE witness SET value=?1", [value])
+            .unwrap();
+        fault.uncommitted();
+        transaction.commit().unwrap();
+        assert_eq!(fault.committed(), reply);
+        let reader = Connection::open(&database.path).unwrap();
+        let stored: String = reader
+            .query_row("SELECT value FROM witness", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(stored, value);
+    }
 }
 
 #[test]

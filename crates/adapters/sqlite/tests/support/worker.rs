@@ -3,6 +3,7 @@
 
 #[allow(dead_code)]
 mod fixtures;
+mod reply;
 
 use rusqlite::Connection;
 use serde_json::json;
@@ -14,7 +15,7 @@ use yours_core::Answer;
 use yours_core::operation::{
     Found, Made, NewOperation, NoHook, Runner, SoFar, Step, StepError, StepState,
 };
-use yours_core::ports::ledger::{LedgerError, OperationLog};
+use yours_core::ports::ledger::{Ledger, LedgerError, OperationLog};
 use yours_testkit::build::operation;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -40,6 +41,10 @@ impl WriteProbe for PauseWrite {
     fn uncommitted(&self) {
         signal("uncommitted");
         receive("commit");
+    }
+
+    fn committed(&self) -> std::result::Result<(), LedgerError> {
+        Ok(())
     }
 }
 
@@ -130,9 +135,38 @@ fn raw(path: &Path, mode: &str) -> Result<()> {
     Ok(())
 }
 
+async fn ambiguous_base(path: &Path) -> Result<()> {
+    let ledger =
+        SqliteLedger::open_with_probe(path, Arc::new(reply::LoseFirstReply::default())).await?;
+    let uncertain = fixtures::base("base-one", "point-error-answer");
+    assert_eq!(ledger.save_base(&uncertain).await, Err(reply::lost_reply()));
+    signal("failed-save");
+    receive("replace");
+    ledger.remove_base(&uncertain.release).await?;
+    assert_eq!(ledger.base(&uncertain.release).await?, None);
+    let replacement = fixtures::base("base-one", "point-replacement");
+    ledger.save_base(&replacement).await?;
+    assert_eq!(
+        ledger.base(&replacement.release).await?,
+        Some(replacement.clone())
+    );
+    let mut bases = ledger.bases().await?;
+    bases.sort_by(|a, b| a.release.cmp(&b.release));
+    assert_eq!(
+        bases,
+        vec![replacement, fixtures::base("base-two", "point-untouched")]
+    );
+    signal("stored");
+    receive("exit");
+    Ok(())
+}
+
 async fn work(path: &Path, mode: &str, action: &str) -> Result<()> {
     if mode == "raw-interrupt" || mode == "raw-store" {
         return raw(path, mode);
+    }
+    if mode == "ambiguous-base" {
+        return ambiguous_base(path).await;
     }
     let ledger = if mode == "interrupt" || mode == "race-held" {
         SqliteLedger::open_with_probe(path, Arc::new(PauseWrite)).await?

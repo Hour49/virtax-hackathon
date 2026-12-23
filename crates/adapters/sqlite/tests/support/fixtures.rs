@@ -2,17 +2,22 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use yours_core::formats::release::{AppSource, AssetPath};
 use yours_core::ids::{BuildHash, Hash};
 use yours_core::machine::{MachineRecord, MachineState};
 use yours_core::operation::{Operation, OperationState, PlannedStep, StepState};
 use yours_core::ports::ledger::{Ledger, LedgerError};
-use yours_core::version::{Approval, UpdateRecord, UpdateState, VersionRecord, WishState};
-use yours_testkit::build::{Visitor, at, built, machine, operation, person, release, update};
+use yours_core::version::{Approval, Base, UpdateRecord, UpdateState, VersionRecord, WishState};
+use yours_testkit::build::{
+    Visitor, at, built, machine, operation, person, point, release, update,
+};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Rows {
     pub machine: MachineRecord,
     pub other_machine: MachineRecord,
+    pub base: Option<Base>,
+    pub other_base: Base,
     pub version: VersionRecord,
     pub approval: Approval,
     pub update: UpdateRecord,
@@ -38,6 +43,8 @@ pub fn rows() -> Rows {
     Rows {
         machine: Visitor::new("ana").machine(),
         other_machine: other_machine("machine-untouched"),
+        base: Some(base("base-one", "point-before")),
+        other_base: base("base-two", "point-untouched"),
         version: built("larger-text"),
         approval: Approval {
             build: BuildHash(Hash::of(b"approved-build")),
@@ -57,6 +64,17 @@ pub fn rows() -> Rows {
     }
 }
 
+pub fn base(release_id: &str, point_id: &str) -> Base {
+    Base {
+        release: release(release_id),
+        app: AppSource::Source {
+            path: AssetPath::new("app/main.tar").unwrap(),
+            sha256: Hash::of(point_id.as_bytes()),
+        },
+        point: point(point_id),
+    }
+}
+
 pub fn other_machine(id: &str) -> MachineRecord {
     let mut record = Visitor::new("bea").at(at(11)).machine();
     record.id = machine(id);
@@ -68,6 +86,8 @@ pub async fn seed(ledger: &dyn Ledger) -> Result<(), LedgerError> {
     let rows = rows();
     ledger.save_machine(&rows.machine).await?;
     ledger.save_machine(&rows.other_machine).await?;
+    ledger.save_base(&rows.base.unwrap()).await?;
+    ledger.save_base(&rows.other_base).await?;
     ledger.save_version(&rows.version).await?;
     ledger.approve(&rows.approval).await?;
     ledger.save_update(&rows.update).await?;
@@ -83,6 +103,11 @@ pub async fn read(ledger: &dyn Ledger) -> Result<Rows, LedgerError> {
             .ok_or(LedgerError::Missing)?,
         other_machine: ledger
             .machine(&original.other_machine.id)
+            .await?
+            .ok_or(LedgerError::Missing)?,
+        base: ledger.base(&release("base-one")).await?,
+        other_base: ledger
+            .base(&original.other_base.release)
             .await?
             .ok_or(LedgerError::Missing)?,
         version: ledger
@@ -105,6 +130,9 @@ pub async fn read(ledger: &dyn Ledger) -> Result<Rows, LedgerError> {
 }
 
 pub async fn change(ledger: &dyn Ledger, action: &str) -> Result<(), LedgerError> {
+    if let Some(action) = action.strip_prefix("base-") {
+        return change_base(ledger, action).await;
+    }
     let mut next = rows();
     match action {
         "machine" => {
@@ -139,6 +167,21 @@ pub async fn change(ledger: &dyn Ledger, action: &str) -> Result<(), LedgerError
         }
         other => Err(LedgerError::Failed {
             why: format!("unknown test action: {other}"),
+        }),
+    }
+}
+
+async fn change_base(ledger: &dyn Ledger, action: &str) -> Result<(), LedgerError> {
+    match action {
+        "insert" => ledger.save_base(&base("base-three", "point-added")).await,
+        "replace" => {
+            ledger
+                .save_base(&base("base-one", "point-replacement"))
+                .await
+        }
+        "remove" => ledger.remove_base(&release("base-one")).await,
+        other => Err(LedgerError::Failed {
+            why: format!("unknown base test action: {other}"),
         }),
     }
 }

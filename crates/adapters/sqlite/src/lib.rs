@@ -3,12 +3,12 @@
 use std::path::Path;
 use std::sync::Arc;
 use yours_core::Answer;
-use yours_core::ids::{BuildHash, MachineId, OperationId, UpdateId, VersionId};
+use yours_core::ids::{BuildHash, MachineId, OperationId, ReleaseId, UpdateId, VersionId};
 use yours_core::machine::MachineRecord;
 use yours_core::operation::{Operation, OperationState, StepState};
 use yours_core::ports::ledger::{Ledger, LedgerError, OperationLog};
 use yours_core::time::Time;
-use yours_core::version::{Approval, UpdateRecord, VersionRecord};
+use yours_core::version::{Approval, Base, UpdateRecord, VersionRecord};
 
 /// Errors opening the file, before a ledger port exists. Format 1 uses SQLite user_version.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -27,11 +27,15 @@ pub enum OpenError {
     Io { why: String },
 }
 
-/// Test seam: stop with the write transaction held, AFTER SQL and dirty-page flushing,
-/// BEFORE commit. It must not run while opening, before SQL, or after commit.
-/// The real implementation may use SQLite cache_flush when this probe is installed.
+/// Test seam around real mutating port transactions; never invoked for open or reads.
 pub trait WriteProbe: Send + Sync {
+    /// Stop with the write transaction held, AFTER SQL and dirty-page flushing,
+    /// BEFORE commit. The implementation may use SQLite cache_flush for this probe.
     fn uncommitted(&self);
+
+    /// Invoke only AFTER successful SQLite COMMIT, before the port reply. Return this
+    /// result to the caller, including an injected error; never undo the stored write.
+    fn committed(&self) -> Result<(), LedgerError>;
 }
 
 /// Signature only; the acceptance tests precede the implementation.
@@ -70,6 +74,18 @@ impl Ledger for SqliteLedger {
         unbuilt()
     }
     fn machines(&self) -> Answer<'_, Vec<MachineRecord>, LedgerError> {
+        unbuilt()
+    }
+    fn save_base<'a>(&'a self, _: &'a Base) -> Answer<'a, (), LedgerError> {
+        unbuilt()
+    }
+    fn base<'a>(&'a self, _: &'a ReleaseId) -> Answer<'a, Option<Base>, LedgerError> {
+        unbuilt()
+    }
+    fn bases(&self) -> Answer<'_, Vec<Base>, LedgerError> {
+        unbuilt()
+    }
+    fn remove_base<'a>(&'a self, _: &'a ReleaseId) -> Answer<'a, (), LedgerError> {
         unbuilt()
     }
     fn save_version<'a>(&'a self, _: &'a VersionRecord) -> Answer<'a, (), LedgerError> {

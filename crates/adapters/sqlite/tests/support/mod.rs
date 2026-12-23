@@ -2,6 +2,7 @@
 
 pub mod files;
 pub mod fixtures;
+pub mod reply;
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::unix::process::ExitStatusExt;

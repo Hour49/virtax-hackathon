@@ -39,7 +39,7 @@ The 55-second command timeout (plus 2 seconds to kill a stuck process group) is
 only a deadlock watchdog, never evidence that a write has started or finished.
 Compilation is outside that watchdog; a cold dependency build may take longer.
 
-The six `tools_*` tests are harness preflight, intentionally green without an
+The seven `tools_*` tests are harness preflight, intentionally green without an
 adapter. Run them separately after building the example:
 
 ```sh
@@ -57,6 +57,7 @@ cargo test -p yours-adapter-sqlite --test ledger tools_ -- --test-threads=8
 
 The shared suite contains `what_is_not_there_is_none`,
 `a_row_is_added_then_replaced`, `all_rows_survive_a_restart`,
+`two_releases_have_a_base_each`,
 `a_yes_can_be_taken_back_and_given_again`, `a_plan_is_added_once`,
 `a_step_changes_alone`, and `open_work_is_listed_oldest_first`. No cases are
 copied. With the stubs it stops at the first open in its first case; later
@@ -67,12 +68,16 @@ cases are wired but not yet executed.
 | Requirement | Tests and observable failure caught |
 |---|---|
 | Each write answer means stored | `stored_machine_survives_sigkill`, `stored_machine_insert_survives_sigkill`, `stored_version_survives_sigkill`, `stored_approval_survives_sigkill`, `stored_withdrawal_survives_sigkill`, `stored_update_survives_sigkill`, `stored_plan_survives_sigkill`, `stored_step_survives_sigkill`, `stored_operation_state_survives_sigkill`: an ACK immediately after the selected port future returns `Ok`, with its connection still alive; kill signal must be 9; the adapter reopens the crashed file before any raw SQLite inspection. Compare every baseline row plus the requested change, including a second, untouched machine with a distinct ID. Lists also detect lost or invented machines, versions, updates, and open operations |
+| Base writes are durable and scoped by release | `stored_base_insert_survives_sigkill`, `stored_base_replacement_survives_sigkill`, `stored_base_removal_survives_sigkill`: insert a third release, replace one point, or remove one release; after ACK and SIGKILL, check each base by key and the exact list, preserving the other release and all unrelated records |
+| An interrupted base write does not lose either release | `killed_base_replacement_preserves_old_point_and_other_release`, `killed_base_removal_preserves_both_releases`: use the same verified uncommitted-write/SIGKILL protocol and require both original bases after recovery |
+| A failed save may already be stored | `failed_base_save_can_be_removed_and_replaced_after_restart`: a real `save_base` returns the one-shot post-commit error; an independent reopened adapter sees its new point. The child removes that release, verifies its absence, saves another point, and checks its own keyed read and exact base list before being killed. Reopen and require exactly the replacement and the untouched release, with every unrelated record preserved |
 | Crash during a write preserves old rows | `killed_machine_replacement_preserves_old_row`, `killed_step_write_preserves_old_plan`, `killed_plan_insert_does_not_invent_a_row`: snapshot after the child opens, pause after SQL and uncommitted dirty-page flushing; independently prove a writer lock and changed journal/WAL page records (not just headers), kill, recover, compare baseline and absence of the uncommitted inserted plan |
 | Bad input is refused without repair/destruction | The five invalid-file cases above compare the full directory's filenames and bytes before and after the rejected open, including sidecars. Truncation retains only 37 bytes of an actual SQLite file; page damage changes the page-1 b-tree tag |
 | New files have the supported format | `new_file_is_sqlite_in_the_current_format`: create through the adapter and independently read its SQLite `user_version`, requiring 1 and a passing integrity check |
 | Read-only storage fails honestly | `read_only_storage_is_a_typed_failure_and_preserves_rows`: chmod both database/sidecars and directory, independently verify OS permission denial, require an open `ReadOnly` or a write `LedgerError::Failed`, compare bytes, restore permissions, reopen unchanged records |
 | Two processes share one ledger safely | `two_processes_preserve_changes_to_different_steps`: both open before writing, first holds a transaction, second starts a write, release first, require both answers and both steps after SIGKILL. `two_processes_cannot_replace_the_same_operation_id`: two ready children compete for one ID, exactly one succeeds and one returns `AlreadyThere`; the winner's whole plan survives |
 | Test machinery is trustworthy | `tools_sigkill_and_uncommitted_file_probe_work` (both rollback journal and WAL), `tools_committed_acknowledgement_precedes_sigkill`, `tools_permissions_are_real_and_restored`, `tools_bad_file_fixtures_are_actually_damaged`, `tools_child_exit_protocol_finishes_without_killing`, `tools_header_only_wal_is_not_an_uncommitted_page`: small raw SQLite fixtures test the harness, not a substitute ledger. The last case was observed red with the weaker header-only check, then green with page-record checking |
+| The post-commit fault only loses one reply | `tools_lost_reply_is_one_shot_and_does_not_undo_a_commit`: two actual raw SQLite commits, the first reply errors and the second succeeds; independent readers see both committed values. This validates the fault helper, not the unbuilt adapter's invocation of it |
 
 ## Interface decisions for the implementer
 
@@ -95,6 +100,13 @@ cases are wired but not yet executed.
   flushed, and commit not begun. `open_with_probe` uses the ordinary storage path.
   The fixture checks both the SQLite lock and physical sidecar changes, so a
   callback before SQL or after commit cannot satisfy it. Normal `open` has no probe.
+- `WriteProbe::committed` runs only after successful SQLite COMMIT and before the
+  mutating port call replies. Its result becomes the call's result. The test fault
+  returns `LedgerError::Failed` once, then `Ok`; it must never roll back the committed
+  write. Both probes stay off open/read paths. The failed-base-save test checks the
+  actual returned error and independently observes the stored point before cleanup.
+  This rejects a lost or rolled-back write; it does not establish exact internal
+  callback timing if an implementation captures the error early and commits anyway.
 - The tests allow read-only refusal either when opening or when saving. They do
   not require a separate read-only operating mode. Running as root is a preflight
   error rather than a silent permission-test pass.
@@ -126,18 +138,17 @@ SQLite references: [user_version](https://sqlite.org/pragma.html#pragma_user_ver
 - Physical files are checked for corruption. Corrupt serialized individual rows
   are not injected because the adapter's table/encoding schema does not yet exist.
 
-## Pending base-row merge (explicit orchestrator instruction)
+## Base rows added after the owner's merge
 
-This worktree predates core `5574b96`. Do not modify or merge core/testkit here.
-After the owner merges the expanded port from `origin/w0-4-fakes`:
+`ledger-tests-2.md` completes the four deferred points. The adapter now has all
+four typed unbuilt base methods. `Rows`, `rows`, `seed`, and `read` include two
+release bases, so existing full-record crash/reopen/read-only comparisons also
+protect them. Replacement fixtures change both the point and the application hash
+so a partial row update cannot pass. Base insertion, replacement and removal have dedicated acknowledged
+SIGKILL cases; replacement and removal have interrupted-write cases. All check
+the exact list as well as key reads, with no base-list ordering assumption added.
 
-1. Add typed unbuilt `save_base`, `base`, `bases`, `remove_base` signatures to the
-   adapter. The unchanged shared-suite call will pick up its new base case.
-2. Add a base to `support/fixtures.rs`: `Rows`, `rows`, `seed`, and `read`.
-   Every existing full-row crash/reopen/readonly comparison will then protect it.
-3. Add base save/replacement and removal actions to `fixtures::change`, and
-   dedicated SIGKILL tests for their acknowledged writes. Check exact `base` and
-   `bases` results; a removed release must stay absent after a crash.
-4. Add interrupted base replacement and removal cases; old base rows must survive
-   the uncommitted kill. Cover two releases so removal cannot delete the other.
-   The shared suite covers replacement and idempotent removal after the merge.
+The unchanged shared-suite invocation includes `two_releases_have_a_base_each`,
+covering initially missing bases, two releases, restart and idempotent removal.
+The new error-after-save case covers cleanup and replacement after an ambiguous
+answer. No core, testkit or contract changes are part of this test handoff.
