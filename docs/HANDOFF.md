@@ -4,16 +4,15 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
 
 ## NOW (2026-12-23)
 
-- State: spec and working rules only. No code, nothing run on virtax yet.
-- Decided: our code is Rust (user, 2026-12-23).
-- Blocked on: nothing known.
-- Next:
-  1. Install Rust 1.100 or later, and get virtax running in the nested VM.
-  2. Run the three tests in SPEC.md "First tests". The Pixelfed one has to be settled by 27 December.
-  3. Set up the workspace and CI once those results confirm the design.
+- State: spec v2, architecture, detailed specs, roadmap and work packages. No code, nothing run on virtax yet.
+- Decided: our code is Rust (user, 2026-12-23). The whole app is the main feature (user, 2026-12-23). A failed version
+  is rebuilt automatically (user, 2026-12-23).
+- Waiting for the team: the questions at the end of docs/ROADMAP.md.
+- Next: wave 0 in docs/WORK_PACKAGES.md. W0-1, W0-3, W0-5, W0-6 and W0-8 can start at once.
 
 ## Owners
 
-| Area or shared file | Owner |
+| Package, area or shared file | Owner |
 |---|---|
-| (none yet) | |
+| Integrator (shared files, merging) | (open) |
+| Live operator (virtax server) | (open) |

@@ -8,12 +8,14 @@ holiday hackathon. [SPEC.md](SPEC.md) says what we build and why. This file says
 - Pixelfed cutoff: 27 December 2026. If no wish works on it by then, we show the class app only.
 - The entry needs a public repo, a README and a video of at most 3 minutes. It must run on virtax.
 - Judged on engineering: what it does with virtax, how hard the problem is, how well it is built.
-- The three tests in SPEC.md "First tests" come before the rest of the build.
+- The three tests in SPEC.md "First tests" come first. Until they are answered, build only parts we need whatever
+  they say (docs/ROADMAP.md, waves 0 and 1).
 
 ## Golden paths (each gets an end-to-end test)
 1. A user makes a wish, tries it on a fork, accepts it, and is routed to their version. Others stay on the main app.
 2. The app is updated: each wish is carried over or rebuilt on a fork and checked. The user is switched only if
-   every check passes. Otherwise they stay on their working version.
+   every check passes. Otherwise they stay on their old version if it is safe with the new data, or go back to
+   the main app, while their version is rebuilt.
 3. A hostile version asks for another user's data and is refused.
 
 A feature that serves none of these needs the owner's OK.
@@ -71,5 +73,7 @@ A feature that serves none of these needs the owner's OK.
 - Publish our Pixelfed changes under its AGPL licence. Don't use Instagram's name or logo as ours.
 
 ## Docs
+- docs/ROADMAP.md: dates and gates. docs/WORK_PACKAGES.md: who may change what. Read your package before you start.
+- docs/ARCHITECTURE.md, docs/ENGINEERING.md, docs/specs/: how it is built.
 - docs/HANDOFF.md: current state and owners. Replace it, don't append.
 - docs/KNOWN.md: known limits, stated plainly. The README and the video are written from it.

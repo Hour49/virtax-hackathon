@@ -8,6 +8,8 @@ You ask for a change in plain words and get your own version of the app. Changes
 
 **Status:** nothing is built or measured yet. Statements about virtax come from its docs and source code, not from our own runs. What is still undecided is listed under [Still open](#still-open).
 
+**How we build it:** [roadmap](docs/ROADMAP.md), [work packages](docs/WORK_PACKAGES.md), [architecture](docs/ARCHITECTURE.md), [engineering standards](docs/ENGINEERING.md), and one [detailed spec](docs/specs/) for each part.
+
 ## Why
 
 Everyone gets the same app, but people need different things. A teacher wants to see who is falling behind. A pupil finds long texts hard to read. A bakery and a garage use the same booking app in different ways. Today they wait for a feature, pay for custom work, or leave.
@@ -236,7 +238,9 @@ The only way to the data. For every request it answers two questions:
 - **Which VM is this?** It asks virtax with `WhoIs` and looks the VM up in our own table. An unknown VM is refused. We do not trust labels, because a fork can inherit them from its point.
 - **Which person is this?** The router adds a signed pass for the current user that expires quickly. In a private fork, the pass must also match the one person that fork belongs to.
 
-If either answer is missing, the request is refused. Otherwise it checks what that person may see or change. It runs outside the VMs as a virtax **host service**. Every VM can reach it, even with outgoing traffic blocked, so it refuses by default.
+If either answer is missing, the request is refused. Otherwise it checks what that person may see or change. It runs outside the VMs. A very small virtax **host service**, the doorman, says which VM is calling. Every VM can reach it, even with outgoing traffic blocked, so it refuses by default.
+
+**Small new data:** a wish such as "let me tick off steps" needs to save something the app has no place for. Each wish can keep a few small records per person. They survive updates, and nobody else can read them.
 
 ## What each problem gets from virtax
 
@@ -272,7 +276,7 @@ At least one simple and human, the others needing changes on the server, so that
 
 - **Pupil:** "Split long tasks into short steps and let me tick them off."
 - **Teacher:** "Show me who has missed two deadlines in a row."
-- **Parent:** "Send me one summary a week instead of every message."
+- **Parent:** "Show me one page with everything for this week."
 - **Pixelfed:** "Turn my profile into a shop window for my bakery, with pickup times."
 
 ## Demo (3 minutes)

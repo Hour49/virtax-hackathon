@@ -1,0 +1,153 @@
+# Architecture
+
+How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The files in [specs/](specs/) describe each part in detail. Facts about virtax link to its docs and are not yet confirmed by our own runs.
+
+## The idea in one picture
+
+```text
+ browser                                      the server (one virtax worker)
+ -------                 +----------------------------------------------------------------+
+ app.<host>      ----->  |  control (one Rust process)                                    |
+ manage.<host>   ----->  |   router | wishes | updates | sharing | fleet | access (data)  |
+                         |      |                                             ^     |     |
+                         |      | page request + pass                         |     |     |
+                         |      v                                             |     v     |
+                         |  [VM: main app]  [VM: shared]  [VM: fork] ...      |  [VM: database]
+                         |      |                |             |              |           |
+                         |      +------- data request + pass --+--> doorman --+           |
+                         |                                      (host service)            |
+                         +----------------------------------------------------------------+
+```
+
+- **control** is one process with strict modules inside. It serves pages, runs the wish builder and the update tester, manages machines, and decides who may read what.
+- **doorman** is a very small program that runs as a virtax host service. Its only job is to say which VM is calling.
+- **Each version of the app** runs in its own VM. It has no route to the database, to the internet or to other VMs.
+
+## Decisions
+
+| # | Decision | Why | Cost |
+|---|---|---|---|
+| D1 | Clean architecture: decisions in the middle, virtax, database and AI at the edges | The hard logic can be tested without virtax, keys or a network | More types and traits |
+| D2 | One `control` process, not a service per part | A switch touches routing, access and machines. One process avoids distributed failures we would have to solve ourselves | One crash stops everything, so recovery must be good. We test that anyway |
+| D3 | A tiny `doorman` as the host service, with all other logic in `control` | Changing a host service changes the worker, and on one server [every machine must be stopped or hibernated first](https://docs.virtax.dev/setup/install/one-server). A small program rarely changes | One extra hop |
+| D4 | Two stores: the **live database** (app data, sessions, jobs, who uses which version) and the **ledger** (machines, versions, updates) | If an update fails, we return the live database to an earlier point. Our record of machines must not go back with it | The two can disagree after a crash. The controller compares and repairs them at start |
+| D5 | App pages and our own pages have different web addresses | A hostile page may run scripts. On the same address it could press "approve" as the owner | Two host names |
+| D6 | AI-written checks are data, not programs | A check runs outside the VM. If it were code, hostile code would run on our server | Checks can only use the steps we support |
+| D7 | The data service offers typed operations, never SQL | Rules live in one place, and old versions obey new rules | We write the operations for each app |
+| D8 | virtax runs inside a nested VM on development machines | [There is no uninstall command](https://docs.virtax.dev/setup/install/one-server): starting over means reinstalling the system | Slower. Published timings must say so |
+| D9 | The class app is written in PHP, without a build step | A changed file works without restarting the server, which should keep more memory shared. Pixelfed is PHP too | **Proposed.** First test 1 measures it |
+
+## Layers
+
+```text
+ apps/        control, doorman, bench          start things and wire them together
+   |
+ adapters/    virtax, postgres, sqlite, llm    talk to the outside world
+   |
+ features     fleet, access, wishes, checks, updates, sharing   one job each
+   |
+ core         types, rules, state machines, ports          no input or output at all
+```
+
+**Arrows point down only.** `core` knows nothing about the rest.
+
+| Crate | Holds | May depend on |
+|---|---|---|
+| `crates/core` | IDs, types, pure rules, state machines, the **ports** (traits), and the runner that carries out an operation step by step | Small pure crates only. Never tokio, virtax, SQL or HTTP |
+| `crates/fleet` | Machine lifecycle, smart forks, cleanup after a crash | `core` |
+| `crates/access` | Passes, permissions, data operations | `core` |
+| `crates/wishes` | From a sentence to a tried and accepted version | `core` |
+| `crates/checks` | Runs a check document against a version | `core` |
+| `crates/updates` | Copy, rebuild, compare, switch | `core` |
+| `crates/sharing` | Matching, factory, approval | `core` |
+| `crates/adapters/*` | The real side of each port | `core` and one outside library |
+| `crates/testkit` | A fake for every port, builders for test data | `core` |
+| `apps/control` | HTTP routes, settings, wiring | Everything |
+| `apps/doorman` | The host service | `core`, virtax's `hosted.proto` |
+| `apps/bench` | The measurements in [specs/09-evidence.md](specs/09-evidence.md) | Everything |
+
+**Features never import each other.** `updates` does not call `wishes`. Both use ports from `core`, and `apps/control` connects them. A test reads `cargo metadata` and fails if a crate depends on something this table does not allow.
+
+## Ports
+
+Each port has one real and one fake implementation. **The same test suite runs against both**, so a fake cannot drift away from the real thing.
+
+| Port | What it does | Real | Fake |
+|---|---|---|---|
+| `Machines` | Create, start from a point, sleep, wake, remove, list by label | virtax SDK | In memory, with failures on request |
+| `Points` | Capture, wait until ready, copy the boot disk, remove | virtax SDK | In memory |
+| `Workspace` | Read and write files in a VM, run a command | virtax SDK (`fs`, `exec`) | In memory |
+| `Dialer` | Open a connection to a port in a VM | TCP from the server, or the SDK's `tunnel` | In-process server |
+| `Identity` | Which VM has this address? | doorman | A table |
+| `LiveStore` | App data, sessions, jobs, current versions | Postgres | In memory |
+| `Ledger` | Machines, versions, updates, planned actions | SQLite | In memory |
+| `Model` | Ask the AI for a change or a check | LLM client | Recorded replies |
+| `Checks` | Run a check against a version | `crates/checks` | Fixed answers |
+| `Clock`, `Ids` | Time and random IDs | System | Fixed |
+
+A sketch, to show the style:
+
+```rust
+pub trait Points {
+    async fn capture(&self, machine: &MachineId, op: OperationId) -> Result<PointId, PlatformError>;
+    async fn ready(&self, point: &PointId) -> Result<(), PlatformError>;
+}
+
+pub enum PlatformError {
+    Refused { why: String },      // our request is wrong: do not repeat it
+    NotNow { why: String },       // the state does not allow it yet
+    Full { why: String },         // no room
+    Gone,                         // it does not exist
+    Unknown { why: String },      // no answer: it may have happened, so look before trying again
+}
+```
+
+`Unknown` matters most. After a lost answer we never repeat a create call. We first look for a machine that carries our operation's label.
+
+## The data that matters
+
+**Ledger (SQLite, on the server)**
+
+| Table | Main fields |
+|---|---|
+| `versions` | id, parent, wish words, patch, check, clean point, mode (private or shared), state, approved by, hash of the approved code |
+| `machines` | virtax id, world, version, person (private forks only), epoch, state, last used |
+| `operations` | id, kind, planned steps, step reached, finished or not |
+| `updates` | id, release, state, and the result of each version |
+
+**Live database (Postgres, in its own VM)**
+
+| Table | Main fields |
+|---|---|
+| App tables | From the app and its releases |
+| `extras` | wish, person, key, value: small data that a wish needs and the app has no place for |
+| `current_version` | person, version, **epoch** |
+| `applied_requests` | request ID and result, so a repeated save is applied once |
+| `sessions`, `jobs` | Logins and waiting work |
+
+**World:** every machine belongs to the `live` world or to one test world of one update. The data service picks the database from the calling VM's world, so a test copy cannot reach live data.
+
+## One request, step by step
+
+1. The browser asks `app.<host>/assignments`. The router finds the session, the person, their version and epoch.
+2. `fleet` returns a ready machine: the main app, a shared VM, or this person's fork (woken or started if needed).
+3. The router signs a **pass** (person, version, epoch, VM, expiry) and sends the request to the VM with it.
+4. The app needs data. It calls the doorman's address and sends the same pass along.
+5. The doorman asks virtax `WhoIs` for the caller's address and forwards the request to `control` with the VM's ID.
+6. `access` checks: is this VM known, does the pass belong to it, are the epoch and the person right, is this operation allowed for this person?
+7. The page goes back through the router, which adds the browser protection headers.
+
+## Failure rules
+
+- **Every call that leaves the process has a time limit.**
+- **Write the plan first, then act.** A step that creates something is written to `operations` before the call, and its label is put on the machine, point, disk and network.
+- **At start, compare and repair.** The controller lists everything with our labels, compares it with the ledger, then finishes or undoes each open operation.
+- **When unsure about access, refuse. When unsure about a version, show the main app.**
+
+## Settings
+
+One typed settings struct, read once at start, with an error that names the wrong field. Two committed profiles: `offline` (all fakes, no keys) and `live`. Secrets come only from the environment.
+
+## Watching it run
+
+Every log line carries the operation, version and machine IDs. Logs never hold page content, wish text or names. `manage.<host>/map` shows the live tree of versions and machines. It is both our debugging tool and the picture in the demo.
