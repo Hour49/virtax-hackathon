@@ -33,6 +33,12 @@ pub fn after_update(result: &CheckResult, old: OldVersionSafety, tries: Tries) -
 
 **Comments say why, not what.** Every public type in `core` has one line that explains it.
 
+## Reuse before building
+
+- Before a new part, read its file in `docs/research/`. If a good library or method exists, use it.
+- A library must be alive, have a licence we can use, and pass `cargo deny`. The PR says why we chose it.
+- **Ideas from papers and projects** may be used freely. **Copied code** keeps the notices that its licence asks for, and the README lists it. GPL and AGPL code does not go into our own crates.
+
 ## Tests
 
 | Kind | What it covers | Where | When |

@@ -19,6 +19,27 @@ How about 10 agents work at the same time without waiting for each other or brea
 | **Live operator** | 1 | Owns the virtax server, runs the live tests, hands out live time |
 | **Builders** | up to 8 | One package each, then the next free one |
 
+## Research first: one agent for each spec (24 December)
+
+Before a part is built, one agent looks for the best known way to do it, in open-source projects and research papers. We build ourselves only what does not exist or does not fit.
+
+| ID | Spec | Questions to answer |
+|---|---|---|
+| **R-1** | 01 Fleet | How do others start, sleep and clean up many small VMs? Keep-alive rules, warm pools, recovery after a crash |
+| **R-2** | 02 Data service | Signed short-lived passes, workload identity, permission libraries, checking a version number with every save |
+| **R-3** | 03 Router | Rust proxy libraries, session handling, browser protection for untrusted pages |
+| **R-4** | 04 Wish builder | How coding agents make, apply and repair patches, how to test AI-written checks, browser test formats |
+| **R-5** | 05 Update tester | Comparing two versions of a web app, removing noise, semantic merge conflicts, database changes with old and new code |
+| **R-6** | 06 Sharing | Finding equivalent changes, safe sharing between users, review and approval flows |
+| **R-7** | 07 Class app | A small PHP base, accessible page parts, realistic test data |
+| **R-8** | 08 Pixelfed | Existing one-VM setups, known update problems, how others keep changes on top of it |
+| **R-9** | 09 Evidence | How comparable papers measure memory, start time, faults and attacks |
+
+- **Owns:** `docs/research/<number>-<name>.md`, at most two pages. The text of the spec changes only through the integrator.
+- **Each result says:** the three best options with links, licence and how alive the project is, what the best known approach is, **use, adapt or build ourselves**, and what should change in our spec.
+- **Order:** R-1, R-2, R-4 and R-5 finish before the contracts in W0-2 and W0-3 are merged, because they can change them. The others finish before their first wave 1 package starts.
+- Research may not grow. When the questions are answered, it stops.
+
 ## Wave 0: contracts and risky questions (24 December)
 
 | ID | Package | Owns | Needs | Done when |
@@ -32,11 +53,11 @@ How about 10 agents work at the same time without waiting for each other or brea
 | **W0-7** | Class app, release 1 | `guests/class-app` | W0-3 | All pages work with a small stub server |
 | **W0-8** | Pixelfed v0.15.2 runs with invented data, and the plain update is tried | `guests/pixelfed` | | We know how it starts, how much memory it needs and how long the update takes |
 
-W0-1, W0-3, W0-5, W0-6 and W0-8 start at once. W0-7 follows W0-3. W0-2 and W0-4 follow W0-1.
+W0-1, W0-5, W0-6 and W0-8 start at once, next to the research. W0-3 is written at the same time and merged once R-1, R-2, R-4 and R-5 are in. W0-7 follows W0-3. W0-2 and W0-4 follow W0-1.
 
 ## Wave 1: the parts, on fakes (24 to 26 December)
 
-All of these can run **at the same time** once wave 0 is merged.
+All of these can run **at the same time** once wave 0 is merged. Each one also needs the research result for its spec.
 
 | ID | Package | Owns | Needs | Spec |
 |---|---|---|---|---|
@@ -106,7 +127,7 @@ More agents than free packages does not help. Extra agents review risky PRs (`ac
 
 ```text
 Package: <ID and name>. Spec: docs/specs/<file>, section <x>.
-Read first: CLAUDE.md, docs/ENGINEERING.md, docs/ARCHITECTURE.md, the spec.
+Read first: CLAUDE.md, docs/ENGINEERING.md, docs/ARCHITECTURE.md, the spec, and its result in docs/research/.
 You own: <paths>. Change nothing else. If you need a contract change, stop and ask the integrator.
 Works against: <ports or formats>. Use the fakes.
 Done when: <the checkboxes of the spec that belong to this package>, CI is green.

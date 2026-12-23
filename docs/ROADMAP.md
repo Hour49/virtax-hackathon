@@ -35,7 +35,8 @@ The work is cut into packages that about **10 agents can do at the same time**: 
 
 | Wave | When | Agents that have work | What comes out |
 |---|---|---|---|
-| **0 Contracts and risks** | 24 Dec | 5 at once, then 8 | Types, ports, fakes, formats, CI, virtax running, class app |
+| **Research** | 24 Dec | 9, one for each spec | The best known approach for each part: use, adapt or build |
+| **0 Contracts and risks** | 24 Dec | 4 at once, then 8 | Types, ports, fakes, formats, CI, virtax running, class app |
 | **1 Parts** | 24 to 26 Dec | 10 or more | Every part works on fakes. The first tests are answered |
 | **2 Whole paths** | 26 to 30 Dec | 10 | The three golden paths, live |
 | **3 Sharing and proof** | 29 Dec to 1 Jan | 6 to 9 | Shared VM, measurements, README, video |
