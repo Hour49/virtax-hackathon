@@ -45,7 +45,7 @@ A hostile version of the class app tries each of these. **For each one, a second
 | X8 | Send data out through the browser, each way by name | Policy, closed frame and allowlist together |
 | X9 | Press "approve" from an app page | Separate addresses, one-time token, origin check |
 | X10 | Keep Alice's data and show it to Bob | Private forks. **In a shared VM this attack works, and we show that.** It is why sharing needs a review |
-| X11 | Fill the memory or the processor | Limits per VM |
+| X11 | Fill the memory or the processor. Flood the data service with requests from one page | Limits per VM. At most 4 running data requests for each page |
 
 ## Planted faults for the update tester
 
