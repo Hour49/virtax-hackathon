@@ -13,8 +13,8 @@ use serde_json::Value;
 
 pub trait LiveStore: Send + Sync {
     /// Checks lines 5 to 7 of the decision, then reads. A trial sees its own small records first,
-    /// then the accepted ones. The current version sees only the accepted ones. `now` is also what the app is told the time
-    /// is: in a test world, the fixed one.
+    /// then the accepted ones. The current version sees only the accepted ones. `now` is also what
+    /// the app is told the time is: in a test world, the fixed one.
     fn read<'a>(
         &'a self,
         from: &'a Arrived,
@@ -35,7 +35,8 @@ pub trait LiveStore: Send + Sync {
         now: Time,
     ) -> Answer<'a, Saved, DataError>;
 
-    /// For checks: an accepted small record of this person, read past the app. `Ok(None)` means that there is none.
+    /// For checks: an accepted small record of this person, read past the app. `Ok(None)` means that
+    /// there is none.
     fn record<'a>(
         &'a self,
         world: &'a World,
@@ -56,7 +57,7 @@ pub trait LiveStore: Send + Sync {
     ) -> Answer<'a, Vec<(PersonId, PersonAccess)>, StoreError>;
 
     /// One transaction on the person's row, and the new row. It is refused while the gate is
-    /// closed.
+    /// closed. The limit on small records counts what a "yes" would leave, with the copied ones.
     fn change_access<'a>(
         &'a self,
         world: &'a World,
@@ -148,6 +149,10 @@ pub enum ChangeError {
     GateClosed,
     #[error(transparent)]
     NotAllowed(#[from] AccessError),
+    /// After this "yes" the person would have more small records of a wish than the limit. Nothing
+    /// changed: the trial goes on, and they can delete some and say yes again.
+    #[error("too many small records")]
+    TooManyRecords,
     #[error(transparent)]
     Store(#[from] StoreError),
 }

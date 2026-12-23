@@ -1,6 +1,6 @@
 //! Which version of the app something is about, and whom a machine serves.
 
-use crate::ids::{Epoch, PersonId, TestWorldId, VersionId};
+use crate::ids::{Epoch, PersonId, ReleaseId, TestWorldId, VersionId};
 use crate::text::Invalid;
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -42,8 +42,8 @@ impl From<AppVersion> for String {
     }
 }
 
-/// Whom a machine with the app serves. It never changes: another person, version or epoch means
-/// another machine.
+/// Whom a machine with the app serves. It never changes: another person, version, epoch or release
+/// of the main app means another machine.
 ///
 /// A private machine without a person does not compile:
 /// ```compile_fail,E0063
@@ -54,8 +54,8 @@ impl From<AppVersion> for String {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Serves {
-    /// The main app.
-    Everyone,
+    /// The main app of this release. `ReleaseState::live` says which release is live.
+    Everyone { release: ReleaseId },
     /// An approved version, for everyone who joined it.
     Shared { version: VersionId },
     /// One person's own fork. The epoch says for which right to the version it was made.
@@ -69,7 +69,7 @@ pub enum Serves {
 impl Serves {
     pub fn app_version(&self) -> AppVersion {
         match self {
-            Self::Everyone => AppVersion::Main,
+            Self::Everyone { .. } => AppVersion::Main,
             Self::Shared { version } | Self::Private { version, .. } => {
                 AppVersion::Wish(version.clone())
             }

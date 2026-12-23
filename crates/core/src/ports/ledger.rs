@@ -2,11 +2,11 @@
 //! live database goes back to an earlier point.
 
 use crate::Answer;
-use crate::ids::{BuildHash, MachineId, OperationId, UpdateId, VersionId};
+use crate::ids::{BuildHash, MachineId, OperationId, ReleaseId, UpdateId, VersionId};
 use crate::machine::MachineRecord;
 use crate::operation::{Operation, OperationState, StepState};
 use crate::time::Time;
-use crate::version::{Approval, UpdateRecord, VersionRecord};
+use crate::version::{Approval, Base, UpdateRecord, VersionRecord};
 
 /// Done means stored: a crash right after the answer loses nothing. `Ok(None)` means that we looked
 /// and there is none.
@@ -16,6 +16,13 @@ pub trait Ledger: OperationLog {
     fn machine<'a>(&'a self, id: &'a MachineId) -> Answer<'a, Option<MachineRecord>, LedgerError>;
     /// All machines, also those that are gone.
     fn machines(&self) -> Answer<'_, Vec<MachineRecord>, LedgerError>;
+
+    /// Adds the base of a release or replaces its row.
+    fn save_base<'a>(&'a self, base: &'a Base) -> Answer<'a, (), LedgerError>;
+    fn base<'a>(&'a self, release: &'a ReleaseId) -> Answer<'a, Option<Base>, LedgerError>;
+    fn bases(&self) -> Answer<'_, Vec<Base>, LedgerError>;
+    /// Done when there is no row. Repeating it does no harm.
+    fn remove_base<'a>(&'a self, release: &'a ReleaseId) -> Answer<'a, (), LedgerError>;
 
     /// Adds the version or replaces its row.
     fn save_version<'a>(&'a self, version: &'a VersionRecord) -> Answer<'a, (), LedgerError>;

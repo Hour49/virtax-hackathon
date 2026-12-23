@@ -260,6 +260,16 @@ class ContractTests(unittest.TestCase):
             apply_change(self.patch("next();\n", "replacement();\n"),
                          {"pages/home.php": "old();\u2028next();\n"})
 
+    def test_only_the_line_break_after_done_may_be_missing(self):
+        patch = self.patch("old();\n", "new();\n")
+        for reply in (patch, patch.removesuffix("\n")):
+            self.assertEqual(apply_change(reply, {"pages/home.php": "old();\n"}),
+                             {"pages/home.php": "new();\n"})
+        for reply in (patch.removesuffix("DONE\n"), patch.removesuffix("\nDONE\n"), patch + "\n",
+                      patch.removesuffix("\n") + " "):
+            with self.assertRaisesRegex(ContractError, "change.syntax"):
+                apply_change(reply, {"pages/home.php": "old();\n"})
+
     def test_change_literal_markers_are_escaped(self):
         patch = self.patch("\\END\n", "\\\\END\n")
         self.assertEqual(apply_change(patch, {"pages/home.php": "END\n"})
