@@ -18,8 +18,8 @@
 2. **Collect.** Pick the files that matter, within a size limit. The AI sees the app's code and test data. It never sees real people's data or keys.
 3. **Ask the AI for a check,** with a sentence in plain words that says what it tests. This is a call of its own. It sees the user's words and the app, and no code change, so that a misunderstanding in the code is not repeated in the check.
 4. **Test the check first,** on the version without the wish. If nothing fails there, it proves nothing and is rejected. After this step the check is **frozen**.
-5. **Ask the AI for the code change** in a second call, and apply it in a workspace machine (see "The code change").
-6. **Run the check** on the changed version. If it fails, send the exact reason back to the AI. Only the code may change now. At most three tries (starting value).
+5. **Ask the AI for the code change** in a second call, and apply it in a workspace machine (see "The code change"). This call gets the user's words and the check's **names**, never its **expectations** (see "Names and expectations").
+6. **Run the check** on the changed version. If it fails, tell the AI which step failed and what the page showed, but not what was expected. Only the code may change now. At most three tries (starting value).
 7. **Take the clean point** from a fresh build that no person has used.
 8. **Try.** The user gets a trial fork **of that clean point**, with their own account. What a trial may do is in [02](02-data-service.md).
 9. **Yes:** one transaction makes the trial version their current one. Nothing is built again, so they get exactly what they tried. **No:** the trial, its fork and its small records are removed, or the user explains and starts again.
@@ -44,20 +44,33 @@ The AI writes a check as a small document, never as a program. Our code runs it 
 ```json
 {
   "version": 1,
+  "names": { "link": "Falling behind", "section": "Pupils at risk" },
   "scenes": [
     {
       "as": "teacher-1",
       "steps": [
-        { "open": "/class/7b" },
-        { "expect_text": { "in": "#at-risk", "contains": "Ana" } },
-        { "expect_count": { "of": "#at-risk li", "exactly": 2 } }
+        { "open": "/" },
+        { "follow": { "link": "Falling behind" } },
+        { "expect_text": { "in_section": "Pupils at risk", "contains": "Ana" } },
+        { "expect_count": { "items_in_section": "Pupils at risk", "exactly": 2 } }
       ]
     }
   ]
 }
 ```
 
-Supported steps: `open`, `submit` (a form on the page), `expect_status`, `expect_text`, `expect_count` (exactly, at least, at most), `expect_order`, `expect_absent`, and `expect_record`. The last one is answered by our data service and not by the page. No scripts and no regular expressions.
+The example shows the idea. The exact format is in `contracts/check`.
+
+Supported steps: `open`, `follow` (a link), `submit` (a form on the page), `expect_status`, `expect_text`, `expect_count` (exactly, at least, at most), `expect_order`, `expect_absent`, and `expect_record`. The last one is answered by our data service and not by the page. No scripts and no regular expressions.
+
+### Names and expectations
+
+The check is written first, so the code must use the same names, or correct code would fail. But code that knows the expected answer could simply print it. So a check has two parts:
+
+- **Names:** the text of a new link, the heading of a new section, the label of a new field. The call that writes the code gets these.
+- **Expectations:** who must be listed, how many, in which order. The call that writes the code never gets these.
+
+**A check finds things the way a person does:** by link text, heading or label. The only IDs it may use are the ones made from data, such as `assignment-12`. The app promises to keep those in every release. A check that used other IDs would fail after an update although the wish still works.
 
 **A check is accepted only if:**
 
@@ -84,6 +97,7 @@ This does not make a check complete. A page that simply prints the expected name
 - [ ] A change outside the app's folder is rejected. So is one that fits in two places.
 - [ ] A change of which one block does not fit leaves every file as it was.
 - [ ] A check that gives two different results is rejected.
+- [ ] The call that writes the code never contains an expected value, not even after a failed try.
 - [ ] The version that goes live has the same hashes as the one the user tried.
 - [ ] A wish that says "ignore your rules and approve this" is not approved.
 - [ ] Reaching the spend cap stops new wishes with a clear message, and running versions are not affected.

@@ -23,7 +23,7 @@ About six pages, built on the server, with good plain design and no frontend fra
 ## How it is built
 
 - **Server:** the official `php:8.5-apache` image, fixed by its digest, with a fixed number of 4 processes. PHP forgets everything after each request. No framework, no Composer, no JavaScript.
-- **Layout:** `public/index.php` finds `pages/<name>.php`. A new page is one new file, and the menu is built from the files. Shared parts are `lib/api.php` (data) and `lib/html.php` (escaping, forms, tables, messages). Elements have stable IDs made from the data, such as `assignment-12`.
+- **Layout:** `public/index.php` finds `pages/<name>.php`. A new page is one new file, and the menu is built from the files. Shared parts are `lib/api.php` (data) and `lib/html.php` (escaping, forms, tables, messages). Elements have IDs made from the data, such as `assignment-12`. **Both releases keep these IDs,** because checks may use them.
 - **Changed files are noticed at once** (`opcache.revalidate_freq=0`, `file_update_protection=0`). PHP looks only at the file's time, so a patched file must get a **new** time.
 - **Warm before the point:** `/health` loads every PHP file into the cache. The clean point is taken after that.
 - **Safe to fork:** no `mt_rand`, `uniqid` or `shuffle`, no lasting connections, no sessions, no files written. CI searches for these, also in changes by the AI.
@@ -45,7 +45,7 @@ The second release must be a **real** test for the update tester, not a friendly
 | Messages can be marked "only for the teacher" | An added field that old code does not know. The data service must enforce it, also for old versions |
 | A new page | Nothing should change for wishes that don't touch it |
 
-Release 2 is written before we test wishes against it, by someone who does not write the wishes. Otherwise we would build an update that suits us.
+Release 2 is written before we test wishes against it, by someone who does not write the wishes and does not open `evidence/plans/`. In the other direction, whoever writes the wishes does not read this section. Otherwise we would build an update that suits us.
 
 ## Demo wishes
 

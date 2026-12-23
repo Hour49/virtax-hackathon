@@ -54,13 +54,13 @@ Worlds: **A** (old), **A2** (old again), **A+** (old with the wish), **B** (new)
 4. **Untouched pages:** B+ must equal B, in content and in data operations.
 5. **Touched pages:** the locked check must pass on B+, and the wish must make the same difference: B to B+ like A to A+.
 
-**Operations are compared as differences too.** A wish that saves its own records makes extra operations in both rows, and that is right. Release 2 may rename an operation, so each release brings a short, reviewed list of old and new names.
+**Operations are compared as differences too.** A wish that saves its own records makes extra operations in both rows, and that is right. **Saves** must be the same exactly: what, for whom, how often, in which order. For **reads** we compare only what kind of data and whose, because a rebuilt wish is new code and may read in another order, or once more. Release 2 may rename an operation, so each release brings a short, reviewed list of old and new names.
 
 | Result | Meaning |
 |---|---|
 | Same | Passed |
 | An untouched page differs | Failed. The reason goes to the AI for the next try |
-| The wish causes other data operations than before | Failed. The same |
+| The wish saves something else than before, or reads other data | Failed. The same |
 | A touched page looks different, but the check passes and the operations fit | **A person decides, before the switch,** looking at both side by side. This is normal when the release redesigns that page |
 
 **Extras of real people:** the check uses test users with new records. So we also open the version as each of its real users, in their own copy, and look whether their saved records are still found. Otherwise a rebuilt wish could lose ticks without failing a check.
