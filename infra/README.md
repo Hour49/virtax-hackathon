@@ -128,6 +128,6 @@ Tried once by adding a small host service from the local registry, and once more
 ## Known limits
 
 - One worker: no moving of machines, and one copy of every disk.
-- If the VM ends without `vm.sh stop`, running machines lose their memory, as in a power cut. So `stop` refuses when it can't confirm that every machine is asleep, also when the API key is missing.
+- If the VM ends without `vm.sh stop`, running machines lose their memory, as in a power cut. So `stop` refuses when it can't confirm that every machine is asleep, also when the API key is missing or when a machine is still on its way, for example one that was just asked to wake.
 - `net.ipv4.conf.all.rp_filter` must not be 1 on the server, or machines reach no host service and nothing outside. Ubuntu 26.04 has 2, and `guest/setup.sh` sets it as well.
 - Automatic updates are off in the VM, so that they don't disturb a measurement.

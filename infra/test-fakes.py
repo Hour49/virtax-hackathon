@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""The programs around our scripts, faked for test.sh: vx, ssh, systemctl, date.
+"""The programs around our scripts, faked for test.sh: vx, ssh, systemctl, date, sleep.
 
-It is one file with four names. $FAKE is the directory of one test case.
+It is one file with five names. $FAKE is the directory of one test case.
 What goes wrong is chosen from outside:
 
     BREAK   calls that match this pattern fail without an answer
+    LATER   calls that match it fail from the second one on
     MUTE    calls that match it succeed and say nothing
     LEAK    set: machines on different networks reach each other
+    WOKEN   set: somebody wakes each machine again as soon as it sleeps
+    FORGETS set: a machine wakes with the memory that its point had
 """
 import fcntl, json, os, re, sys
 
@@ -27,6 +30,10 @@ with open(f"{HERE}/log", "a") as log:
 if os.environ.get("BREAK") and re.search(os.environ["BREAK"], LINE):
     print("the fake is told to fail", file=sys.stderr)
     answer(code=1)
+if os.environ.get("LATER") and re.search(os.environ["LATER"], LINE):
+    with open(f"{HERE}/log") as log:
+        if sum(bool(re.search(os.environ["LATER"], line)) for line in log) > 1:
+            answer(code=1)
 if os.environ.get("MUTE") and re.search(os.environ["MUTE"], LINE):
     answer()
 
@@ -34,6 +41,9 @@ if NAME == "date":  # one second that never ends
     if ARGS == ["+%s"]:
         answer("1700000000")
     os.execv("/usr/bin/date", ["date", *ARGS])
+
+if NAME == "sleep":
+    answer()
 
 if NAME == "systemctl":
     active = os.path.exists(f"{HERE}/vm-runs")
@@ -92,11 +102,13 @@ kind, verb, *rest = ARGS
 if verb == "list":
     found = [t for t in things.values() if t["kind"] == kind and flag("--label") in (None, t["label"])
              and flag("--phase") in (None, t.get("phase"))]
+    if kind == "machine":
+        found = [{"wanted": t["phase"], **t} for t in found]
     answer(json.dumps({PLURAL.get(kind, kind + "s"): found}))
 if verb == "create" and kind == "machine":
     source = things.get(flag("--point"))
     machine = make("machine", phase="running", net=flag("--net").split("=")[1], closed="--egress" in ARGS,
-                   address=f"10.64.0.{state['count']}", mark=source and source["mark"])
+                   address=f"10.64.0.{state['count']}", mark=source and source["mark"], born_with=source and source["mark"])
     answer(json.dumps(machine))
 if verb == "capture":
     answer(json.dumps(make("point", mark=things[rest[0]]["mark"])))
@@ -104,6 +116,8 @@ if verb in ("create", "from-image", "copy"):
     answer(json.dumps(make(kind, registry=rest[0])))
 if verb == "wait" or (kind, verb) == ("node", "list"):
     answer()
+if (kind, verb) == ("node", "get"):
+    answer("Memory:         8 GiB\nMemory in use:  1 GiB\nMemory given:   2 GiB")
 if rest and rest[0] not in things:
     print("there is no such thing", file=sys.stderr)
     answer(code=1)
@@ -115,6 +129,9 @@ if verb in ("hibernate", "wake", "stop"):
     if verb == "stop" and thing["phase"] == "hibernated":
         answer(code=1)
     thing["phase"] = {"hibernate": "hibernated", "wake": "running", "stop": "stopped"}[verb]
+    thing["wanted"] = "running" if verb == "hibernate" and "WOKEN" in os.environ else thing["phase"]
+    if verb == "wake" and "FORGETS" in os.environ:
+        thing["mark"] = thing["born_with"]
     save()
     answer()
 if verb == "remove":
