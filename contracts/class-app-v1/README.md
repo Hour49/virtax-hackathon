@@ -126,13 +126,17 @@ existing key at the limit is allowed. Check quota and write in
 the same transaction. Unknown families are refused even when the key is absent.
 
 A trial may read authorized app data and extras of its included families. It may
-write or delete only extras of its new wish family, in a trial-owned namespace
-kept separate from accepted records. All app writes and writes to inherited
-families are refused. Accept promotes the new records in the same transaction
-as the version change. No/expiry removes only the trial's records. Restarting a
-trial clears its previous trial records. This prevents a rejected trial from
-overwriting accepted ticks. A shared version's record copy is a separate trusted
-transaction; these endpoints cannot copy another person's or family's data.
+write or delete only extras of its new wish family, in a trial-owned namespace kept
+separate from accepted records. All app writes and writes to inherited families are
+refused. In a trial, a read gives the trial's own record if there is one, otherwise
+the accepted one. A delete in a trial is kept as "deleted": the key then reads as
+absent in the trial, and accepting removes the accepted record too. The current
+version reads and writes only accepted records. Accept promotes the new records in
+the same transaction as the version change. No/expiry removes only the trial's
+records. Restarting a trial clears its previous trial records. This prevents a
+rejected trial from overwriting accepted ticks. A shared version's record copy is a
+separate trusted transaction; these endpoints cannot copy another person's or
+family's data.
 
 ## Refusals and repeats
 

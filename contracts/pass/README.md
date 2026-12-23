@@ -8,7 +8,7 @@ required, and no extra claims are accepted.
 |---|---|---|
 | `version` | Integer, exactly 1 | Pass format |
 | `person` | Shared ID | Logged-in person |
-| `app_version` | Shared ID | Version selected by the router; separate from format version |
+| `app_version` | Shared ID | Version selected by the router; separate from format version. `main` means the main app and is never the ID of a version |
 | `epoch` | Integer 1–9,007,199,254,740,991 | Current or trial epoch, never reused |
 | `release` | Shared ID | Current live release, even for an old app version retained after an update |
 | `machine` | Shared ID | Exact VM allowed to use the pass, mapped to its virtax identity in the ledger |

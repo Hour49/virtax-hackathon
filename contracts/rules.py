@@ -74,7 +74,7 @@ def utc_seconds(value):
 
 @lru_cache(maxsize=1)
 def schemas():
-    documents = {str(p.relative_to(ROOT)): load_json(p)
+    documents = {p.relative_to(ROOT).as_posix(): load_json(p)
                  for p in ROOT.rglob("*.json") if p.name.endswith("schema.json")}
     for document in documents.values():
         Draft202012Validator.check_schema(document)
@@ -156,7 +156,7 @@ def selectors(step):
         items = [value["form"]] + [{"label": field["label"]} for field in value["fields"]]
         if "button" in value:
             items.append({"label": value["button"]})
-        labels = [field["label"] for field in value["fields"]]
+        labels = [(field["label"], encoded(field.get("within"))) for field in value["fields"]]
         require(len(labels) == len(set(labels)), "check.duplicate_label", "duplicate field label")
         return items
     if operation in ("expect_text", "expect_absent"):
@@ -374,9 +374,8 @@ def payload(lines, position, terminator):
         position += 1
         if line == terminator:
             return "".join(result), position
-        if line.startswith("\\"):
+        if line.startswith("\\\\") or line.startswith("\\") and marker(line[1:]):
             line = line[1:]
-            require(line.startswith("\\") or marker(line), "change.syntax", "invalid escape")
         else:
             require(not marker(line), "change.syntax", f"unexpected marker {line}")
         result.append(line + "\n")
