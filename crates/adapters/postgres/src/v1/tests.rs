@@ -14,7 +14,7 @@ use yours_core::formats::class_app_v1::NewMessage;
 use yours_core::ids::{Hash, TestWorldId};
 use yours_core::text::Text;
 use yours_testkit::build::{
-    Visitor, epoch, extra, operation, person, put, release, school_time, step, wish,
+    Visitor, epoch, extra, operation, person, put, release, school_time, step, version, wish,
 };
 
 #[path = "../../tests/support/locks.rs"]
@@ -375,6 +375,73 @@ async fn a_character_that_postgres_cannot_store_is_refused() {
     let record = store.record(&live, &ana, &extra("family-steps", "a")).await;
     assert_eq!(record, Ok(Some(json!("\\u0000"))));
     assert_eq!(count(&sql, MESSAGES).await, 0);
+}
+
+async fn change(store: &Postgres, change: AccessChange) -> PersonAccess {
+    let (live, ana) = (World::Live, person("pupil-1"));
+    let changed = store.change_access(&live, &ana, &change, school_time());
+    changed.await.unwrap()
+}
+
+/// Only the first save is stopped, so nothing but our own lock can make the second one wait.
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn two_new_records_at_once_are_counted_one_after_the_other() {
+    let (settings, sql) = school().await;
+    let trigger = format!(
+        "INSERT INTO extras SELECT 'family-steps', 'pupil-1', 'key-' || n, '1'
+             FROM generate_series(1, 999) n;
+         CREATE FUNCTION stop() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN PERFORM pg_advisory_xact_lock({LOCK}); RETURN NEW; END $$;
+         CREATE TRIGGER stop AFTER INSERT ON extras
+         FOR EACH ROW WHEN (NEW.key = 'first') EXECUTE FUNCTION stop()"
+    );
+    sql.batch_execute(&trigger).await.unwrap();
+    hold(&sql, LOCK).await;
+    change(
+        &*adapter(&settings, "move").await,
+        AccessChange::MoveTo(wish("steps")),
+    )
+    .await;
+    let saving = |store: Arc<Postgres>, key: &'static str| {
+        tokio::spawn(async move {
+            let from = Visitor::new("pupil-1").on("steps", "family-steps", epoch(2));
+            let write = put("family-steps", key, json!(1));
+            let from = from.sends(key).arrive();
+            store.save(&from, step(1), &write, school_time()).await
+        })
+    };
+    let mut first = saving(adapter(&settings, "first").await, "first");
+    let (writer, _) = waiting(&sql, "first", &mut first).await;
+    let mut second = saving(adapter(&settings, "second").await, "second");
+    let (_, blockers) = waiting(&sql, "second", &mut second).await;
+    assert_eq!(blockers, [writer]);
+    locks::release(&sql, LOCK).await;
+    assert!(matches!(first.await.unwrap(), Ok(Saved::Now(_))));
+    let refused = Err(DataError::Refused(Refusal::AppRule));
+    assert_eq!(second.await.unwrap(), refused);
+    assert_eq!(count(&sql, "SELECT count(*) FROM extras").await, 1000);
+}
+
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn no_deletes_what_the_trial_saved() {
+    let (settings, sql) = school().await;
+    let store = adapter(&settings, "no").await;
+    let start = AccessChange::StartTrial {
+        version: version("steps"),
+        until: school_time().plus(60),
+    };
+    change(&store, start).await;
+    let from = Visitor::new("pupil-1").on("steps", "family-steps", epoch(2));
+    let from = from.arrive();
+    let write = put("family-steps", "a", json!(1));
+    let saved = store.save(&from, step(1), &write, school_time());
+    saved.await.unwrap();
+    let tried = "SELECT count(*) FROM trial_extras";
+    assert_eq!(count(&sql, tried).await, 1);
+    change(&store, AccessChange::EndTrial { epoch: epoch(2) }).await;
+    assert_eq!(count(&sql, tried).await, 0);
 }
 
 /// Someone's right ends, and then a message is written, all between the two steps of a read.
