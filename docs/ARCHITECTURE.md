@@ -54,18 +54,20 @@ How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The
 
 | Crate | Holds | May depend on |
 |---|---|---|
-| `crates/core` | IDs, types, pure rules, state machines, the **ports** (traits), and the runner that carries out an operation step by step | Small pure crates only, such as `sha2`. Never tokio, virtax, SQL or HTTP |
+| `crates/core` | IDs, types, pure rules, state machines, the **ports** (traits), and the runner that carries out an operation step by step | `sha2`. Never tokio, virtax, SQL or HTTP |
 | `crates/fleet` | Machine lifecycle, smart forks, cleanup after a crash | `core`, tokio |
 | `crates/access` | Passes, permissions, data operations | `core`, `hmac`, `sha2` |
 | `crates/wishes` | From a sentence to a tried and accepted version | `core`, `similar` |
 | `crates/checks` | Runs a check document against a version | `core`, `scraper` |
 | `crates/updates` | Copy, rebuild, compare, switch | `core`, `scraper`, `diffy` |
 | `crates/sharing` | Matching, factory, approval | `core` |
-| `crates/adapters/*` | The real side of each port | `core` and one outside library |
+| `crates/adapters/*` | The real side of each port | `core`, tokio, `sha2`, and **one** library that talks to the outside |
 | `crates/testkit` | A fake for every port, builders for test data | `core` |
 | `apps/control` | HTTP routes, settings, wiring | Everything, `axum`, `hyper` |
 | `apps/doorman` | The host service | `core`, virtax's `hosted.proto` |
 | `apps/bench` | The measurements in [specs/09-evidence.md](specs/09-evidence.md) | Everything |
+
+**Every crate may also use** `serde`, `serde_json`, `thiserror` and `tracing`. They do no input or output of their own.
 
 **Features never import each other.** `updates` does not call `wishes`. Both use ports from `core`, and `apps/control` connects them. For example, `updates` asks for a machine through the `Fleet` port, which `crates/fleet` implements. A test reads `cargo metadata` and fails if a crate depends on something this table does not allow.
 
