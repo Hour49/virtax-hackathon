@@ -1,0 +1,91 @@
+{
+ "about": {
+  "when": "2026-12-23T22:20:34+0000",
+  "where": "nested VM, not for publishing",
+  "virtax": "vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.",
+  "kernel": "7.0.0-48-generic",
+  "cpus": 8,
+  "command": "g2.py grid 1"
+ },
+ "case": [
+  "containers",
+  10
+ ],
+ "before": {
+  "server": 2467041280,
+  "module": 0,
+  "group": {
+   "current": 315392,
+   "anon": 0,
+   "file": 45056,
+   "kernel": 270336,
+   "inactive_file": 40960
+  },
+  "calm": true,
+  "MemFree": 1604190208,
+  "Cached": 4163919872,
+  "Slab": 403128320
+ },
+ "seconds until all were healthy": 1.019159406000199,
+ "0 pages": {
+  "server": 2658770944,
+  "module": 0,
+  "group": {
+   "current": 132964352,
+   "anon": 82997248,
+   "file": 26849280,
+   "kernel": 22482944,
+   "inactive_file": 139264
+  },
+  "calm": true,
+  "MemFree": 1409359872,
+  "Cached": 4191383552,
+  "Slab": 413138944
+ },
+ "10 pages": {
+  "server": 2626641920,
+  "module": 0,
+  "group": {
+   "current": 153616384,
+   "anon": 102981632,
+   "file": 26849280,
+   "kernel": 23785472,
+   "inactive_file": 139264
+  },
+  "calm": true,
+  "MemFree": 1441456128,
+  "Cached": 4191432704,
+  "Slab": 413446144
+ },
+ "100 pages": {
+  "server": 2627969024,
+  "module": 0,
+  "group": {
+   "current": 154910720,
+   "anon": 103776256,
+   "file": 26849280,
+   "kernel": 24285184,
+   "inactive_file": 139264
+  },
+  "calm": true,
+  "MemFree": 1439887360,
+  "Cached": 4191625216,
+  "Slab": 414007296
+ },
+ "own": [],
+ "removed": {
+  "server": 2480369664,
+  "module": 0,
+  "group": {
+   "current": 864256,
+   "anon": 0,
+   "file": 102400,
+   "kernel": 684032,
+   "inactive_file": 98304
+  },
+  "calm": true,
+  "MemFree": 1589268480,
+  "Cached": 4164317184,
+  "Slab": 407482368
+ }
+}
