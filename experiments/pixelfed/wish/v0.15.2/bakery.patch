@@ -1,6 +1,6 @@
 diff --git a/app/Http/Controllers/Settings/PickupSettings.php b/app/Http/Controllers/Settings/PickupSettings.php
 new file mode 100644
-index 0000000..e3711fd
+index 0000000..8b929d4
 --- /dev/null
 +++ b/app/Http/Controllers/Settings/PickupSettings.php
 @@ -0,0 +1,51 @@
@@ -52,7 +52,7 @@ index 0000000..e3711fd
 +        $settings->save();
 +        AccountService::del($user->profile_id);
 +
-+        return redirect(route('settings.pickup'))->with('status', 'Pickup times successfully updated!');
++        return redirect($user->url());
 +    }
 +}
 diff --git a/app/Http/Controllers/SettingsController.php b/app/Http/Controllers/SettingsController.php
@@ -274,10 +274,10 @@ index 04f4131..ffd3cf6 100644
              Route::get('manage', [ProfileAliasController::class, 'index']);
 diff --git a/tests/Feature/Settings/PickupTimesTest.php b/tests/Feature/Settings/PickupTimesTest.php
 new file mode 100644
-index 0000000..ef2c210
+index 0000000..54a6482
 --- /dev/null
 +++ b/tests/Feature/Settings/PickupTimesTest.php
-@@ -0,0 +1,153 @@
+@@ -0,0 +1,157 @@
 +<?php
 +
 +use App\Models\Profile;
@@ -327,12 +327,16 @@ index 0000000..ef2c210
 +        'Sunday_from' => '08:00', 'Sunday_to' => '10:30',
 +        'Tuesday_from' => '07:00', 'Tuesday_to' => '11:00',
 +        'Wednesday_from' => '', 'Wednesday_to' => '',
-+    ])->assertRedirect('/settings/pickup')->assertSessionHasNoErrors();
++    ])->assertSessionHasNoErrors();
 +
 +    expect(publicAccount($this->baker)['pickup'])->toBe([
 +        ['day' => 'Tuesday', 'from' => '07:00', 'to' => '11:00'],
 +        ['day' => 'Sunday', 'from' => '08:00', 'to' => '10:30'],
 +    ]);
++});
++
++it('takes the baker to the profile after saving, to see what customers see', function () {
++    savePickup(['Monday_from' => '07:00', 'Monday_to' => '11:00'])->assertRedirect('/'.$this->baker->username);
 +});
 +
 +it('shows changed times at once, although accounts are cached', function () {

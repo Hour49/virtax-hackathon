@@ -4,7 +4,8 @@
 
 The wish, in the user's words: **"Turn my profile into a shop window for my bakery, with pickup times."**
 
-- The baker finds "Edit pickup times" on their own profile. The link opens a form with two times for every day.
+- The baker finds "Edit pickup times" on their own profile. The link opens a form with two times for every day. "Save" leads
+  back to the profile, so the baker sees the new times the way customers do.
 - Everyone who opens that profile sees the photos in a grid and a panel "Pickup" with the chosen days, with or without an
   account. A day without times is left out.
 - No other profile says anything about pickup. There are no orders, payments or messages.
