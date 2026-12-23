@@ -384,6 +384,8 @@ def payload(lines, position, terminator):
 
 def parse_change(text):
     require(len(text.encode("utf-8")) <= 262144, "change.size", "over 256 KiB")
+    if text.endswith("\nDONE"):
+        text += "\n"
     require("\r" not in text and "\0" not in text and text.endswith("\n"), "change.syntax", "requires LF lines and final LF")
     lines = text.split("\n")[:-1]
     require(lines and lines[0] == "CHANGE 1", "change.syntax", "expected CHANGE 1")
