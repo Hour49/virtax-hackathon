@@ -58,7 +58,7 @@ How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The
 | `crates/fleet` | Machine lifecycle, smart forks, cleanup after a crash | `core`, tokio |
 | `crates/access` | Passes, permissions, data operations | `core`, `hmac`, `sha2` |
 | `crates/wishes` | From a sentence to a tried and accepted version | `core`, `similar` |
-| `crates/checks` | Runs a check document against a version | `core`, `scraper` |
+| `crates/checks` | Runs a check document against a version | `core`, `scraper`, `html5ever` |
 | `crates/updates` | Copy, rebuild, compare, switch | `core`, `scraper`, `diffy` |
 | `crates/sharing` | Matching, factory, approval | `core` |
 | `crates/adapters/*` | The real side of each port | `core`, tokio, `sha2`, and **one** library that talks to the outside |

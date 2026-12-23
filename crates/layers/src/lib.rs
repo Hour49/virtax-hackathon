@@ -92,7 +92,7 @@ fn rule(package: &str) -> Option<(Ours, Outside)> {
         "yours-fleet" => (Ours::Core, Outside::Only(&["tokio"])),
         "yours-access" => (Ours::Core, Outside::Only(&["hmac", "sha2"])),
         "yours-wishes" => (Ours::Core, Outside::Only(&["similar"])),
-        "yours-checks" => (Ours::Core, Outside::Only(&["scraper"])),
+        "yours-checks" => (Ours::Core, Outside::Only(&["html5ever", "scraper"])),
         "yours-updates" => (Ours::Core, Outside::Only(&["diffy", "scraper"])),
         "yours-sharing" | TESTKIT => (Ours::Core, Outside::Only(&[])),
         "yours-adapter-llm"
