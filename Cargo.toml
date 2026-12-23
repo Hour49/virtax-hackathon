@@ -1,0 +1,66 @@
+[workspace]
+resolver = "3"
+# "crates/*" would fail: crates/adapters is a folder of crates, not a crate.
+members = [
+    "crates/core",
+    "crates/fleet",
+    "crates/access",
+    "crates/wishes",
+    "crates/checks",
+    "crates/updates",
+    "crates/sharing",
+    "crates/testkit",
+    "crates/layers",
+    "crates/adapters/*",
+    "apps/*",
+]
+# Throwaway code may bring its own Cargo project.
+exclude = ["spikes", "experiments"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[workspace.dependencies]
+yours-core = { path = "crates/core" }
+yours-fleet = { path = "crates/fleet" }
+yours-access = { path = "crates/access" }
+yours-wishes = { path = "crates/wishes" }
+yours-checks = { path = "crates/checks" }
+yours-updates = { path = "crates/updates" }
+yours-sharing = { path = "crates/sharing" }
+yours-testkit = { path = "crates/testkit" }
+yours-adapter-virtax = { path = "crates/adapters/virtax" }
+yours-adapter-postgres = { path = "crates/adapters/postgres" }
+yours-adapter-sqlite = { path = "crates/adapters/sqlite" }
+yours-adapter-llm = { path = "crates/adapters/llm" }
+
+# A crate takes one of these with `<name>.workspace = true`, and adds the features it needs.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+thiserror = "2"
+tokio = "1"
+tracing = "0.1"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+# clippy.toml holds the size limits and lets tests unwrap, expect, panic and index.
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+indexing_slicing = "deny"
+wildcard_enum_match_arm = "deny"
+too_many_lines = "deny"
+too_many_arguments = "deny"
+
+# The crates are wired to each other before their code exists. Remove this once they are filled.
+[workspace.lints.cargo]
+unused_dependencies = "allow"
+unused_workspace_dependencies = "allow"
