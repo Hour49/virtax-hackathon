@@ -38,7 +38,7 @@ For each spec, one agent looked for the best known way to do it, in open-source 
 | **W0-5** | virtax in a nested VM **(live)** | `infra/` | none | M | A machine is forked, put to sleep and woken by hand. Machine sizes and the overcommit ratio are chosen. The steps are written down, also the registry for the doorman's image and "sleep all, change, wake all" |
 | **W0-6** | Ten wishes, at least 20 planted faults and 20 harmless changes, written in words | `evidence/plans/` | none | S | Merged before anyone builds against them |
 | **W0-7** | Class app, release 1 | `guests/class-app` | W0-3 | M | All pages work with a small stub server |
-| **W0-8** | Pixelfed v0.15.2 runs with invented data, and the plain update is tried | `guests/pixelfed/base` | none | M | We know how it starts, how much memory it needs and how long the update takes |
+| **W0-8** | Pixelfed v0.15.2 runs with invented data, and the plain update is tried | `experiments/pixelfed/base` | none | M | We know how it starts, how much memory it needs and how long the update takes |
 | **W0-9** | Quick live answers, throwaway code **(live)** | `spikes/live/` | W0-5, W0-7 | M | Answered: does a host service tell two forks apart? Can it reach `control`, and `control` a VM? Can a Postgres VM be captured and forked while it is saving, and how long is the pause? How many forks start, and what memory does each use after real requests? |
 | **W0-10** | Class app, release 2, by someone who did not write the wishes | `guests/class-app-v2` | W0-6, W0-7 | M | All pages work, and the four changes in spec 07 are in |
 | **W0-11** | Do wishes survive? Throwaway script, without virtax | `evidence/first-test-2/` | W0-6, W0-10 | M | Ten wishes built on release 1 and moved to release 2. All ten results are published. Also: how many code changes fail to apply, and how often two builds of one wish pass each other's check |
@@ -62,7 +62,7 @@ For each spec, one agent looked for the best known way to do it, in open-source 
 | **W1-11** | Update decisions and state machine | `crates/updates/src/plan/` | W0-4 | M | 05 |
 | **W1-12** | The `control` program: start, settings, both web addresses, data endpoint for the doorman, background work | `apps/control/src/main.rs`, `apps/control/src/shell/` | W0-4 | M | Architecture |
 | **W1-13** | Measurement tool, E1 and E2 **(live)** | `apps/bench/src/machines/` | W0-4, W0-9 | M | 09 |
-| **W1-14** | One Pixelfed wish, before and after the update | `guests/pixelfed/wish` | W0-8 | L | 08 |
+| **W1-14** | One Pixelfed wish, before and after the update | `experiments/pixelfed/wish` | W0-8 | L | 08 |
 | **W1-15** | Apply code changes: one matching place, all or nothing | `crates/wishes/src/change/` | W0-4 | S | 04 |
 | **W1-16** | Our page around the app: sign-in, frame, trial bar. Every way out of the browser, tested in Chromium and Firefox | `apps/control/src/frame/`, `evidence/browser` | W0-4 | M | 03 |
 
@@ -88,6 +88,8 @@ For each spec, one agent looked for the best known way to do it, in open-source 
 | **W2-11** | The whole update on virtax, one version failing on purpose: **golden path 2 (live)** | `evidence/golden-2/` | W2-1, W2-12, W2-13, W2-14 | M |
 
 ## Wave 3: sharing and proof
+
+Packages for the three golden paths always go first. W3-1 and W3-3 start when no golden path package is free.
 
 | ID | Package | Owns | Needs | Size |
 |---|---|---|---|---|

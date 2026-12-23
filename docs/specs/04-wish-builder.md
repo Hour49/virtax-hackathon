@@ -16,9 +16,9 @@
 
 1. **Sort.** Is it already a setting? Is it something we do not support, such as other people's data, payments, timed work, or a page that needs scripts in the browser? Then say so in plain words.
 2. **Collect.** Pick the files that matter, within a size limit. The AI sees the app's code and test data. It never sees real people's data or keys.
-3. **Ask the AI** for three things, in this order: a one-sentence description, a check, and the change to the code.
+3. **Ask the AI for a check,** with a sentence in plain words that says what it tests. This is a call of its own. It sees the user's words and the app, and no code change, so that a misunderstanding in the code is not repeated in the check.
 4. **Test the check first,** on the version without the wish. If nothing fails there, it proves nothing and is rejected. After this step the check is **frozen**.
-5. **Apply the change** in a workspace machine (see "The code change").
+5. **Ask the AI for the code change** in a second call, and apply it in a workspace machine (see "The code change").
 6. **Run the check** on the changed version. If it fails, send the exact reason back to the AI. Only the code may change now. At most three tries (starting value).
 7. **Take the clean point** from a fresh build that no person has used.
 8. **Try.** The user gets a trial fork **of that clean point**, with their own account. What a trial may do is in [02](02-data-service.md).
@@ -34,6 +34,7 @@ The AI writes **search-and-replace blocks** in plain text: the file, the text to
 - The text to find must match **exactly one** place. We try it exactly, then without spaces at the line ends, then without indentation. We never guess a similar place.
 - **All or nothing.** If one block does not fit, no file changes.
 - Only the app's own folder, only allowed file types, with a limit on files and lines.
+- A changed file gets a new time, otherwise PHP keeps using the old one.
 - We store our own diff, the release it was made for, and a hash of every changed file.
 
 ## Checks are data

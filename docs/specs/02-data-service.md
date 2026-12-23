@@ -75,7 +75,7 @@ We tried this order in a throwaway Postgres 16 container on 23 December 2026. Tw
 
 One page can save several times, and a person can click twice. So a save is known by **person + action + step**:
 
-- **action:** the router computes it from the form's random ID, the address and the content. The same form sent twice is one action. Edited and sent again, it is a new one.
+- **action:** the router computes it from the form's random ID, the address and the content. **The router makes that ID** and hands it to the page. Forks of one point can repeat "random" numbers, and two equal IDs would swallow a real save. The same form sent twice is one action. Edited and sent again, it is a new one.
 - **step:** the app's data client numbers its saves 1, 2, 3 within a page request.
 
 We keep these records for 24 hours (starting value).
@@ -86,7 +86,7 @@ Each app brings a **data contract**: a list of typed operations and the rules on
 
 | Operation | Rule |
 |---|---|
-| `GET /v1/me` | The person themself |
+| `GET /v1/me` | The person themself, and `now`: the time the app must use |
 | `GET /v1/assignments` | Classes the person belongs to |
 | `GET /v1/submissions` | A pupil sees their own, a teacher their class's, a parent their child's |
 | `POST /v1/submissions` | Pupils, for themselves |
@@ -109,6 +109,7 @@ Wishes that need more, such as data shared between people or work at a set time,
 ## Done when
 
 - [ ] Two forks call the doorman and are told apart, on real virtax. **This is the first live test of the project.**
+- [ ] A fork is removed and another gets its address. The first person's pass, replayed from there, is refused.
 - [ ] Every line of the decision has a test that fails when that line is removed.
 - [ ] A hostile version runs every attack in [09-evidence.md](09-evidence.md) and gets nothing.
 - [ ] A save with an old epoch is refused, also when the switch happens at the same moment.

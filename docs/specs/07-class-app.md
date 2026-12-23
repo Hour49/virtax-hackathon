@@ -1,7 +1,7 @@
 # 07. Class app
 
 **Job:** a small, real app that people understand at once, and that we can change, update and attack.
-**Code:** `guests/class-app` (PHP, proposed), and its data contract in `crates/access`. **Needs:** the API in 02, or its fake.
+**Code:** `guests/class-app` (PHP), and its data contract in `crates/access`. **Needs:** the API in 02, or its fake.
 
 ## What it does
 
@@ -19,7 +19,20 @@ About six pages, built on the server, with good plain design and no frontend fra
 - No secrets, no database address, no internet.
 - `/health` answers without any data.
 - Each page is one file plus shared parts, so patches stay small and easy to read.
-- Seeded test data: one school, two classes, ten people. All names are invented.
+
+## How it is built
+
+- **Server:** the official `php:8.5-apache` image, fixed by its digest, with a fixed number of 4 processes. PHP forgets everything after each request. No framework, no Composer, no JavaScript.
+- **Layout:** `public/index.php` finds `pages/<name>.php`. A new page is one new file, and the menu is built from the files. Shared parts are `lib/api.php` (data) and `lib/html.php` (escaping, forms, tables, messages). Elements have stable IDs made from the data, such as `assignment-12`.
+- **Changed files are noticed at once** (`opcache.revalidate_freq=0`, `file_update_protection=0`). PHP looks only at the file's time, so a patched file must get a **new** time.
+- **Warm before the point:** `/health` loads every PHP file into the cache. The clean point is taken after that.
+- **Safe to fork:** no `mt_rand`, `uniqid` or `shuffle`, no lasting connections, no sessions, no files written. CI searches for these, also in changes by the AI.
+- **The app never asks its own clock.** `/v1/me` returns `now`: real time in the live world, one fixed time in all test worlds. Otherwise "this week" and "missed" give another answer every day, and the four copies differ.
+- **Accessible:** a heading, a label on every field, table headers, a list of errors at the top that links to the fields, visible focus, one column on a phone.
+
+## Test data
+
+One file, `seed.json`, typed by hand and used by the stub and by the real database. One school, two classes, two teachers, six pupils, two parents, a fixed "now". All names are invented. It holds the hard cases on purpose: two missed deadlines in a row, two that are not in a row, a late hand-in, two equal deadlines, a child with nothing this week, names with special letters and an apostrophe, a very long title, and a message that contains `<script>`.
 
 ## Two releases
 
@@ -39,7 +52,7 @@ Release 2 is written before we test wishes against it, by someone who does not w
 | Who | Wish | Why it is a good test |
 |---|---|---|
 | Teacher | "Show me who has missed two deadlines in a row." | Needs a calculation on the server. The deadline changes in release 2 |
-| Pupil | "Split long tasks into short steps and let me tick them off." | Uses extras, on a page that is redesigned |
+| Pupil | "Split long tasks into short steps and let me tick them off." | Uses extras, on a page that is redesigned. The app splits by lines and sentences: the fork has no internet, so no AI helps while it runs |
 | Parent | "Show me one page with everything for this week." | A new page from existing data |
 
 The spec's "send me one summary a week" needs work at a set time, which wishes cannot do at first. The parent's wish is therefore a page.

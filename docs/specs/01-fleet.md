@@ -24,7 +24,7 @@
 5. Wait for "arrived", then for the app's health page.
 6. Write the machine into the ledger with its world, version, person and epoch. **Only now can it receive a request or read data.**
 
-A fork continues with the memory of its point. The point must therefore hold no person's data, no open database connection and no pass. All forks of a point also share `/etc/machine-id`, so the app must not use it as an identity.
+A fork continues with the memory of its point. The point must therefore hold no person's data, no open database connection and no pass. All forks of a point also share `/etc/machine-id`, so the app must not use it as an identity. A random number generator that was already running in the point can give the same numbers in every fork, so IDs that must be unique come from `control`.
 
 ## Life of a private fork
 

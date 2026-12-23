@@ -35,7 +35,7 @@ How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The
 | D6 | AI-written checks are data, not programs | A check runs outside the VM. If it were code, hostile code would run on our server | Checks can only use the steps we support |
 | D7 | The data service offers typed operations, never SQL | Rules live in one place, and old versions obey new rules | We write the operations for each app |
 | D8 | virtax runs inside a nested VM on development machines | [There is no uninstall command](https://docs.virtax.dev/setup/install/one-server): starting over means reinstalling the system. virtax allows servers with nested virtualization | Slower. Published timings must say so. Not tried yet |
-| D9 | The class app is written in PHP, without a build step | A changed file works without restarting the server, which should keep more memory shared. Pixelfed is PHP too | **Proposed.** First test 1 measures it |
+| D9 | The class app is written in PHP on `php:8.5-apache`, without a build step | A changed file works without restarting the server, which should keep more memory shared. Pixelfed is PHP too | First test 1 measures whether that is true on virtax |
 | D10 | Machine sizes and the overcommit ratio are chosen when virtax is installed | virtax admits machines by their declared size, not by the memory they use ([01](specs/01-fleet.md), "Room") | Changing the ratio means stopping every machine |
 
 ## Layers

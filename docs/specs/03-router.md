@@ -67,6 +67,7 @@ A content security policy alone is **not enough**. We tried a hostile page in Ch
 
 Also:
 
+- **Saves** must come from the same random address. The router checks where a form was sent from, because the app has no cookies and can't do this itself.
 - **Redirects:** the router checks every one and allows only the same address.
 - **Cookies** set by the app are dropped. The session cookie belongs to the router, and scripts cannot read it.
 - **No referrer** is sent to other sites.

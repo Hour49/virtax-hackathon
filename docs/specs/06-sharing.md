@@ -41,7 +41,7 @@ This is evidence for the owner, not proof. A check that looks for a name its own
 
 - It starts from the version's clean point, never from a used fork.
 - It serves many people, so every request needs a pass for its person. The doorman's answer alone says only which VM it is.
-- **It forgets as much as it can:** PHP starts clean for every request, with no worker mode, no shared cache, no sessions and no lasting connections. The app runs as an ordinary user, and its files are read-only, `/tmp` too. The guest could lie about this, so the marker test checks it from outside.
+- **It forgets as much as it can:** PHP starts clean for every request, with no worker mode, no shared data cache, no sessions and no lasting connections. The app runs as an ordinary user, and its files are read-only, `/tmp` too. The guest could lie about this, so the marker test checks it from outside.
 - When it is busy, more copies start, up to a limit. Copies share no state, so any copy can answer any request.
 - It is replaced by a fresh one once a day and after a number of requests (starting values).
 
