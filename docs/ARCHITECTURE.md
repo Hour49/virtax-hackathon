@@ -119,7 +119,7 @@ pub enum PlatformError {
 
 | Table | Main fields |
 |---|---|
-| `versions` | id, parent, wish family, wish words, our own diff and its file hashes, check, clean point, mode (private or shared), state, build hash |
+| `versions` | id, parent, wish family, wish words, the code change, its release and the file hashes, check, clean point, mode (private or shared), state, build hash |
 | `approvals` | build hash, who approved, when, and when it was taken back |
 | `machines` | virtax id, world, version, person (private forks only), epoch, state, last used |
 | `operations` | id, kind, planned steps, step reached, finished or not |
