@@ -53,9 +53,9 @@ Every line must hold, in this order. The first that fails ends the request, and 
 
 1. The VM is in the ledger, and it is running, not retiring.
 2. The pass has a valid signature and has not expired.
-3. The pass names this VM, and the VM runs the version in the pass.
+3. The pass names this VM, and the VM runs the version in the pass. The main app has the reserved name `main`.
 4. In a private fork, the person is the one the fork belongs to.
-5. The release is the current one. The version and epoch match the person's current pair, or their trial pair before it runs out. **For a save, this is checked in the same database transaction.**
+5. The release is the current one. The version and epoch match the person's current pair, or their trial pair before it runs out. On the main app, the epoch of the person's current version is right too, because everyone may fall back to it. **For a save, this is checked in the same database transaction.**
 6. The operation is one the app is allowed to use.
 7. The app's own rules allow it for this person.
 

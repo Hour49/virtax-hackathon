@@ -64,7 +64,7 @@ How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The
 | `crates/adapters/*` | The real side of each port | `core`, tokio, `sha2`, and **one** library that talks to the outside |
 | `crates/testkit` | A fake for every port, builders for test data | `core` |
 | `apps/control` | HTTP routes, settings, wiring | Everything, `axum`, `hyper` |
-| `apps/doorman` | The host service | `core`, virtax's `hosted.proto` |
+| `apps/doorman` | The host service | `core`, tokio, `hyper` and `tonic` with their helpers, virtax's `hosted.proto`. No database library |
 | `apps/bench` | The measurements in [specs/09-evidence.md](specs/09-evidence.md) | Everything |
 
 **Every crate may also use** `serde`, `serde_json`, `thiserror` and `tracing`. They do no input or output of their own.

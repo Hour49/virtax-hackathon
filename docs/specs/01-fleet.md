@@ -38,7 +38,7 @@ A fork continues with the memory of its point. The point must therefore hold no 
 - **A lease lasts until the whole answer is sent,** not until the first byte.
 - **`unknown`:** we got no answer to a call. The machine gets no requests until we have looked it up.
 
-- `retiring` refuses new requests, lets running ones finish, then removes the machine, its disk and its network.
+- To retire a machine, we first stop giving out leases and wait until the last one is back. **Only then** does it become `retiring`, which refuses all data, and is removed with its disk and its network. If a lease does not come back in time (30 seconds as a starting value), the machine is retired anyway.
 - A fork never changes its person or its version. A new version means a new fork.
 
 ## Smart forks
