@@ -1,0 +1,146 @@
+{
+ "about": {
+  "when": "2026-12-23T22:50:56+0000",
+  "where": "nested VM, not for publishing",
+  "virtax": "vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.",
+  "kernel": "7.0.0-48-generic",
+  "cpus": 8,
+  "command": "patch.py 10"
+ },
+ "result": {
+  "tries until it was served": {
+   "runs": 10,
+   "lowest": 1,
+   "middle": 1.0,
+   "highest": 1
+  },
+  "ms from written to served": {
+   "runs": 10,
+   "lowest": 14.502012999855651,
+   "middle": 15.884934500263626,
+   "highest": 18.613722999816673
+  },
+  "old pages after that, of 40": {
+   "runs": 10,
+   "lowest": 0,
+   "middle": 0.0,
+   "highest": 0
+  },
+  "KiB of its own before": {
+   "runs": 10,
+   "lowest": 7040.0,
+   "middle": 7078.0,
+   "highest": 7120.0
+  },
+  "KiB added by 60 more pages, no patch": {
+   "runs": 10,
+   "lowest": 56.0,
+   "middle": 82.0,
+   "highest": 112.0
+  },
+  "KiB added by writing the file": {
+   "runs": 10,
+   "lowest": 1744.0,
+   "middle": 1762.0,
+   "highest": 1872.0
+  },
+  "KiB added by the patch, with 101 pages after it": {
+   "runs": 10,
+   "lowest": 1876.0,
+   "middle": 1954.0,
+   "highest": 2024.0
+  }
+ },
+ "runs": [
+  {
+   "tries until it was served": 1,
+   "ms from written to served": 15.800450000369892,
+   "old pages after that, of 40": 0,
+   "KiB of its own before": 7060.0,
+   "KiB added by 60 more pages, no patch": 92.0,
+   "KiB added by writing the file": 1752.0,
+   "KiB added by the patch, with 101 pages after it": 1952.0
+  },
+  {
+   "tries until it was served": 1,
+   "ms from written to served": 16.710402000171598,
+   "old pages after that, of 40": 0,
+   "KiB of its own before": 7056.0,
+   "KiB added by 60 more pages, no patch": 112.0,
+   "KiB added by writing the file": 1760.0,
+   "KiB added by the patch, with 101 pages after it": 1956.0
+  },
+  {
+   "tries until it was served": 1,
+   "ms from written to served": 15.252421999775834,
+   "old pages after that, of 40": 0,
+   "KiB of its own before": 7076.0,
+   "KiB added by 60 more pages, no patch": 92.0,
+   "KiB added by writing the file": 1756.0,
+   "KiB added by the patch, with 101 pages after it": 1908.0
+  },
+  {
+   "tries until it was served": 1,
+   "ms from written to served": 14.560634000190475,
+   "old pages after that, of 40": 0,
+   "KiB of its own before": 7120.0,
+   "KiB added by 60 more pages, no patch": 64.0,
+   "KiB added by writing the file": 1804.0,
+   "KiB added by the patch, with 101 pages after it": 1984.0
+  },
+  {
+   "tries until it was served": 1,
+   "ms from written to served": 18.613722999816673,
+   "old pages after that, of 40": 0,
+   "KiB of its own before": 7112.0,
+   "KiB added by 60 more pages, no patch": 72.0,
+   "KiB added by writing the file": 1832.0,
+   "KiB added by the patch, with 101 pages after it": 1900.0
+  },
+  {
+   "tries until it was served": 1,
+   "ms from written to served": 14.502012999855651,
+   "old pages after that, of 40": 0,
+   "KiB of its own before": 7080.0,
+   "KiB added by 60 more pages, no patch": 72.0,
+   "KiB added by writing the file": 1764.0,
+   "KiB added by the patch, with 101 pages after it": 1936.0
+  },
+  {
+   "tries until it was served": 1,
+   "ms from written to served": 16.184405000331026,
+   "old pages after that, of 40": 0,
+   "KiB of its own before": 7088.0,
+   "KiB added by 60 more pages, no patch": 100.0,
+   "KiB added by writing the file": 1744.0,
+   "KiB added by the patch, with 101 pages after it": 1876.0
+  },
+  {
+   "tries until it was served": 1,
+   "ms from written to served": 17.915391999849817,
+   "old pages after that, of 40": 0,
+   "KiB of its own before": 7072.0,
+   "KiB added by 60 more pages, no patch": 64.0,
+   "KiB added by writing the file": 1872.0,
+   "KiB added by the patch, with 101 pages after it": 2024.0
+  },
+  {
+   "tries until it was served": 1,
+   "ms from written to served": 15.969419000157359,
+   "old pages after that, of 40": 0,
+   "KiB of its own before": 7040.0,
+   "KiB added by 60 more pages, no patch": 112.0,
+   "KiB added by writing the file": 1744.0,
+   "KiB added by the patch, with 101 pages after it": 1956.0
+  },
+  {
+   "tries until it was served": 1,
+   "ms from written to served": 15.413015999911295,
+   "old pages after that, of 40": 0,
+   "KiB of its own before": 7080.0,
+   "KiB added by 60 more pages, no patch": 56.0,
+   "KiB added by writing the file": 1820.0,
+   "KiB added by the patch, with 101 pages after it": 1972.0
+  }
+ ]
+}
