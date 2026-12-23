@@ -1,7 +1,7 @@
 //! Which machine answers a person (spec 03, "Which machine answers?").
 
 use crate::access::PersonAccess;
-use crate::ids::{Epoch, PersonId, VersionId};
+use crate::ids::{Epoch, PersonId, ReleaseId, VersionId};
 use crate::serves::{AppVersion, Serves};
 use crate::time::Time;
 
@@ -84,10 +84,18 @@ pub fn wanted(address: Address, access: &PersonAccess, now: Time) -> Result<Want
 }
 
 impl WantedVersion {
-    pub fn destination(&self, person: &PersonId, facts: VersionFacts) -> Destination {
+    /// `live` is the live release. A version that cannot start gives way to its main app.
+    pub fn destination(
+        &self,
+        person: &PersonId,
+        facts: VersionFacts,
+        live: &ReleaseId,
+    ) -> Destination {
         if facts.cannot_start {
             return Destination {
-                serves: Serves::Everyone,
+                serves: Serves::Everyone {
+                    release: live.clone(),
+                },
                 epoch: self.main_epoch,
                 notice: Some(Notice::VersionCannotStart),
             };

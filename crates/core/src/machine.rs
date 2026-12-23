@@ -1,7 +1,7 @@
 //! What we know about one machine, and the states it goes through.
 
-use crate::ids::{DiskId, MachineId, NetworkId, OperationId};
-use crate::serves::{AppVersion, Serves, World};
+use crate::ids::{DiskId, MachineId, NetworkId, OperationId, PointId};
+use crate::serves::{Serves, World};
 use crate::time::Time;
 use serde::{Deserialize, Serialize};
 
@@ -14,7 +14,7 @@ pub enum Purpose {
     /// The database of its world.
     Database,
     /// A change is being built in it. No person's request ever goes here.
-    Workspace { from: AppVersion },
+    Workspace { from: PointId },
 }
 
 /// The life of a machine.

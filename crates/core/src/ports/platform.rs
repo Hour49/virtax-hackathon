@@ -72,7 +72,7 @@ pub enum Phase {
 
 /// Machines never get a way to the internet. There is no setting for it.
 pub trait Machines: Send + Sync {
-    /// A new machine from an image, in `network`.
+    /// A new machine from an image, in `network`. Its disk is new too, and has the same labels.
     fn create<'a>(
         &'a self,
         image: &'a ImageRef,

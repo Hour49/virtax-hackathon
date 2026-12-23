@@ -73,7 +73,11 @@ pub enum Action {
 pub enum LinkTarget {
     Link {
         link: Label,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[serde(
+            default,
+            deserialize_with = "not_null",
+            skip_serializing_if = "Option::is_none"
+        )]
         within: Option<Within>,
     },
     DataId {
@@ -105,7 +109,11 @@ checked_text! {
 pub struct Submit {
     pub form: FormTarget,
     pub fields: Few<Field, 0, 32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub button: Option<Label>,
 }
 
@@ -117,7 +125,11 @@ pub enum FormTarget {
     },
     Label {
         label: Label,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[serde(
+            default,
+            deserialize_with = "not_null",
+            skip_serializing_if = "Option::is_none"
+        )]
         within: Option<Within>,
     },
     DataId {
@@ -129,7 +141,11 @@ pub enum FormTarget {
 #[serde(deny_unknown_fields)]
 pub struct Field {
     pub label: Label,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub within: Option<Within>,
     /// Text fields: the text, which can be empty. Checkboxes: `on` or empty. Choice lists and radio
     /// buttons: the visible text of the option.
@@ -143,6 +159,14 @@ fn field_value<'de, D: serde::Deserializer<'de>>(from: D) -> Result<String, D::E
         return Err(serde::de::Error::custom("not a valid field value"));
     }
     Ok(value)
+}
+
+/// For a field that may be missing. `null` is not the same: a step that is meant for one row would
+/// silently count for the whole page.
+fn not_null<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
+    from: D,
+) -> Result<Option<T>, D::Error> {
+    T::deserialize(from).map(Some)
 }
 
 /// Something that must be true. The AI that writes the code never sees one.
@@ -213,7 +237,11 @@ impl From<WholePage> for bool {
 pub enum Target {
     Link {
         link: Label,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[serde(
+            default,
+            deserialize_with = "not_null",
+            skip_serializing_if = "Option::is_none"
+        )]
         within: Option<Within>,
     },
     Heading {
@@ -221,7 +249,11 @@ pub enum Target {
     },
     Label {
         label: Label,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[serde(
+            default,
+            deserialize_with = "not_null",
+            skip_serializing_if = "Option::is_none"
+        )]
         within: Option<Within>,
     },
     DataId {
@@ -262,11 +294,23 @@ pub enum Count {
 struct CountFields {
     #[serde(rename = "in")]
     place: Place,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     exactly: Option<u16>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     at_least: Option<u16>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "not_null",
+        skip_serializing_if = "Option::is_none"
+    )]
     at_most: Option<u16>,
 }
 

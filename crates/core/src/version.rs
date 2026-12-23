@@ -2,6 +2,7 @@
 
 use crate::formats::change::{Change, FilePath};
 use crate::formats::check::Check;
+use crate::formats::release::AppSource;
 use crate::ids::{
     BuildHash, FamilyId, Hash, OperationId, PersonId, PointId, ReleaseId, UpdateId, VersionId,
 };
@@ -80,6 +81,15 @@ pub struct Build {
     pub check: Check,
     pub clean_point: PointId,
     pub made_by: MadeBy,
+}
+
+/// The clean point of the main app of one release. The bases of two releases exist side by side while
+/// an update is tested.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Base {
+    pub release: ReleaseId,
+    pub app: AppSource,
+    pub point: PointId,
 }
 
 /// The owner's "yes" to one exact build.
