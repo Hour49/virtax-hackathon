@@ -117,7 +117,7 @@ For new and personal changes, whose code nobody has reviewed.
 - Outgoing traffic is set to `Egress::Nothing`. virtax allows everything by default, and a "deny all" rule still lets DNS lookups out.
 - Nothing that must last lives in a fork. Data, login sessions and waiting jobs are kept outside it.
 
-**Why this can be affordable:** forks of the same point share its memory and store only what they change. How much a real app changes is our first measurement.
+**Why this can be affordable:** forks of the same point share its memory and store only what they change. How much a real app changes is our first measurement. The first try, with a stand-in app: one more fork costs about an eighth of one more whole machine, but more than one more container.
 
 **What limits it:** virtax decides whether a machine fits by its *declared* size, not by what it really uses. So our machines are small, and the number of running forks has a hard limit. Sleeping forks don't count.
 
