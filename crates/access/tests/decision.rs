@@ -160,6 +160,7 @@ fn line_6_foreign_wish_save_has_no_effect() {
     let mut bad = Rig::current();
     bad.op = Operation::Save {
         step: step(1),
+        form: form(),
         write: put("foreign-wish", "tick", json!(true)),
     };
     let denied = bad.result();
@@ -171,6 +172,7 @@ fn line_6_foreign_wish_save_has_no_effect() {
     let mut good = Rig::current();
     good.op = Operation::Save {
         step: step(1),
+        form: form(),
         write: put("version-steps", "tick", json!(true)),
     };
     let allowed = good.result();
@@ -452,6 +454,7 @@ fn allowed_extra_delete_reaches_store() {
     let mut rig = Rig::current();
     rig.op = Operation::Save {
         step: step(1),
+        form: form(),
         write: Write::DeleteExtra(extra("version-steps", "tick")),
     };
     assert_eq!(rig.result(), Ok(Output::Saved(Saved::Now(json!(null)))));

@@ -7,9 +7,6 @@ use yours_core::ports::live::{DataError, StoreError};
 /// For us only: a machine gets `guest`. It carries no text from a store, which could hold data.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum Error {
-    /// Nothing returns it any more. The tests of `guest` still name it.
-    #[error("access is not built yet")]
-    NotBuilt,
     #[error("{0}")]
     Refused(Refusal),
     /// It failed, or it does not know a version that it should know.
@@ -25,6 +22,12 @@ pub enum Error {
     GateClosed,
     #[error("a repeated save has other content")]
     OtherContent,
+    /// Its page has as many running as it may have. Nothing was read or saved.
+    #[error("the page has too many data requests running")]
+    TooManyRequests,
+    /// Its page was not sent with this form (`contracts/pass`). Nothing was saved.
+    #[error("the save names another form than its page")]
+    OtherForm,
     #[error("the pass could not be signed")]
     NotSigned,
 }
@@ -74,12 +77,12 @@ pub struct GuestRefusal {
 
 impl Error {
     /// The same for every error, so that a hostile version learns nothing from it.
-    pub fn guest(&self) -> Result<GuestRefusal, Error> {
-        Ok(GuestRefusal {
+    pub fn guest(&self) -> GuestRefusal {
+        GuestRefusal {
             status: 403,
             content_type: "application/json".to_owned(),
             cache_control: "no-store".to_owned(),
             body: r#"{"error":"refused"}"#.to_owned(),
-        })
+        }
     }
 }

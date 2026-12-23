@@ -4,14 +4,19 @@
 use serde_json::Value;
 use std::fmt;
 use yours_core::formats::class_app_v1::{Read, Write};
-use yours_core::ids::SaveStep;
+use yours_core::ids::{FormId, SaveStep};
 use yours_core::ports::live::Saved;
 
 /// A typed data operation. Reading it from HTTP is the job of `apps/control`.
 #[derive(Clone, PartialEq)]
 pub enum Operation {
     Read(Read),
-    Save { step: SaveStep, write: Write },
+    Save {
+        step: SaveStep,
+        /// What the app says in `x-app-form-id`. It has to be the form of the page.
+        form: FormId,
+        write: Write,
+    },
 }
 
 #[derive(Clone, PartialEq)]

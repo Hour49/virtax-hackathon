@@ -1,0 +1,378 @@
+//! Data requests that are under way while something else changes. The test holds a call to the store
+//! or the ledger, so it chooses the order. Nothing here waits for a time.
+#![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
+mod support;
+
+use serde_json::{Value, json};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::task::{Context, Poll, Waker};
+use support::*;
+use yours_access::{Access, Error, MOST_RUNNING, Output, PageEnd, SaveUncertain};
+use yours_core::Answer;
+use yours_core::access::{Arrived, PersonAccess, Refusal};
+use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
+use yours_core::ids::*;
+use yours_core::machine::{MachineRecord, MachineState};
+use yours_core::operation::{self, OperationState, StepState};
+use yours_core::ports::ledger::{Ledger, LedgerError, OperationLog};
+use yours_core::ports::live::*;
+use yours_core::ports::system::Clock;
+use yours_core::secret::Secret;
+use yours_core::serves::World;
+use yours_core::time::Time;
+use yours_core::version::{Approval, Base, UpdateRecord, VersionRecord};
+use yours_testkit::build::*;
+use yours_testkit::ledger::FakeLedger;
+use yours_testkit::live::{FakeLive, LiveCall, LiveFault};
+use yours_testkit::run;
+
+/// A store or a ledger whose slow calls stand still as long as the test wants.
+struct Held<T> {
+    inner: Arc<T>,
+    holds: AtomicBool,
+}
+
+impl<T> Held<T> {
+    fn new(inner: &Arc<T>, holds: bool) -> Arc<Self> {
+        Arc::new(Self {
+            inner: inner.clone(),
+            holds: AtomicBool::new(holds),
+        })
+    }
+
+    fn let_go(&self) {
+        self.holds.store(false, Ordering::SeqCst);
+    }
+
+    async fn wait(&self) {
+        std::future::poll_fn(|_| match self.holds.load(Ordering::SeqCst) {
+            true => Poll::Pending,
+            false => Poll::Ready(()),
+        })
+        .await;
+    }
+}
+
+/// Methods that go straight to the fake.
+macro_rules! pass_on {
+    ($(fn $name:ident($($arg:ident: $kind:ty),*) -> $answer:ty;)*) => {$(
+        fn $name<'a>(&'a self, $($arg: $kind),*) -> $answer { self.inner.$name($($arg),*) }
+    )*};
+}
+
+impl LiveStore for Held<FakeLive> {
+    fn read<'a>(
+        &'a self,
+        from: &'a Arrived,
+        read: &'a Read,
+        now: Time,
+    ) -> Answer<'a, Value, DataError> {
+        Box::pin(async move {
+            self.wait().await;
+            self.inner.read(from, read, now).await
+        })
+    }
+    fn save<'a>(
+        &'a self,
+        from: &'a Arrived,
+        step: SaveStep,
+        write: &'a Write,
+        now: Time,
+    ) -> Answer<'a, Saved, DataError> {
+        Box::pin(async move {
+            self.wait().await;
+            self.inner.save(from, step, write, now).await
+        })
+    }
+    pass_on! {
+        fn record(world: &'a World, person: &'a PersonId, record: &'a ExtraRef) -> Answer<'a, Option<Value>, StoreError>;
+        fn access(world: &'a World, person: &'a PersonId) -> Answer<'a, Option<PersonAccess>, StoreError>;
+        fn everyone(world: &'a World) -> Answer<'a, Vec<(PersonId, PersonAccess)>, StoreError>;
+        fn change_access(world: &'a World, person: &'a PersonId, change: &'a AccessChange, now: Time) -> Answer<'a, PersonAccess, ChangeError>;
+        fn add_session(session: &'a Session) -> Answer<'a, (), StoreError>;
+        fn session(key: &'a Secret<String>, now: Time) -> Answer<'a, Option<Session>, StoreError>;
+        fn end_session(key: &'a Secret<String>) -> Answer<'a, (), StoreError>;
+        fn add_job(job: &'a Job) -> Answer<'a, (), StoreError>;
+        fn finish_job(job: &'a JobId) -> Answer<'a, (), StoreError>;
+    }
+    fn waiting_jobs(&self) -> Answer<'_, Vec<Job>, StoreError> {
+        self.inner.waiting_jobs()
+    }
+}
+
+impl Ledger for Held<FakeLedger> {
+    fn version<'a>(&'a self, id: &'a VersionId) -> Answer<'a, Option<VersionRecord>, LedgerError> {
+        Box::pin(async move {
+            self.wait().await;
+            self.inner.version(id).await
+        })
+    }
+    pass_on! {
+        fn save_machine(machine: &'a MachineRecord) -> Answer<'a, (), LedgerError>;
+        fn machine(id: &'a MachineId) -> Answer<'a, Option<MachineRecord>, LedgerError>;
+        fn save_base(base: &'a Base) -> Answer<'a, (), LedgerError>;
+        fn base(release: &'a ReleaseId) -> Answer<'a, Option<Base>, LedgerError>;
+        fn remove_base(release: &'a ReleaseId) -> Answer<'a, (), LedgerError>;
+        fn save_version(version: &'a VersionRecord) -> Answer<'a, (), LedgerError>;
+        fn approve(approval: &'a Approval) -> Answer<'a, (), LedgerError>;
+        fn take_back(build: &'a BuildHash, at: Time) -> Answer<'a, (), LedgerError>;
+        fn approval(build: &'a BuildHash) -> Answer<'a, Option<Approval>, LedgerError>;
+        fn save_update(update: &'a UpdateRecord) -> Answer<'a, (), LedgerError>;
+        fn update(id: &'a UpdateId) -> Answer<'a, Option<UpdateRecord>, LedgerError>;
+    }
+    fn machines(&self) -> Answer<'_, Vec<MachineRecord>, LedgerError> {
+        self.inner.machines()
+    }
+    fn bases(&self) -> Answer<'_, Vec<Base>, LedgerError> {
+        self.inner.bases()
+    }
+    fn versions(&self) -> Answer<'_, Vec<VersionRecord>, LedgerError> {
+        self.inner.versions()
+    }
+    fn updates(&self) -> Answer<'_, Vec<UpdateRecord>, LedgerError> {
+        self.inner.updates()
+    }
+}
+
+impl OperationLog for Held<FakeLedger> {
+    pass_on! {
+        fn add_operation(operation: &'a operation::Operation) -> Answer<'a, (), LedgerError>;
+        fn set_step(operation: &'a OperationId, step: usize, state: &'a StepState) -> Answer<'a, (), LedgerError>;
+        fn set_state(operation: &'a OperationId, state: OperationState) -> Answer<'a, (), LedgerError>;
+        fn operation(id: &'a OperationId) -> Answer<'a, Option<operation::Operation>, LedgerError>;
+    }
+    fn open_operations(&self) -> Answer<'_, Vec<operation::Operation>, LedgerError> {
+        self.inner.open_operations()
+    }
+}
+
+struct Stage {
+    rig: Rig,
+    store: Arc<Held<FakeLive>>,
+    ledger: Arc<Held<FakeLedger>>,
+    access: Access,
+}
+
+fn stage(rig: Rig, holds_store: bool, holds_ledger: bool) -> Stage {
+    let store = Held::new(&rig.live, holds_store);
+    let ledger = Held::new(&rig.ledger, holds_ledger);
+    let access = Access::new(
+        key(),
+        rig.clock.clone(),
+        ledger.clone(),
+        store.clone(),
+        rig.pages.clone(),
+    );
+    Stage {
+        rig,
+        store,
+        ledger,
+        access,
+    }
+}
+
+/// `pupil-1` sends a message.
+fn saving() -> Rig {
+    let mut rig = Rig::current();
+    rig.op = message("teacher-1");
+    rig
+}
+
+impl Stage {
+    fn send(&self) -> Answer<'_, Output, Error> {
+        let wire = self.rig.wire.as_ref();
+        self.access.execute(&self.rig.caller, wire, &self.rig.op)
+    }
+
+    /// A request that has come as far as it can.
+    fn started(&self) -> Answer<'_, Output, Error> {
+        let mut request = self.send();
+        let mut context = Context::from_waker(Waker::noop());
+        assert!(request.as_mut().poll(&mut context).is_pending());
+        request
+    }
+
+    /// The answer to a request that must not wait for anything. `run` would wait forever.
+    fn at_once(&self) -> Result<Output, Error> {
+        let mut context = Context::from_waker(Waker::noop());
+        match self.send().as_mut().poll(&mut context) {
+            Poll::Ready(result) => result,
+            Poll::Pending => panic!("it was let through and waits for the store"),
+        }
+    }
+
+    fn end(&self) -> Result<(), SaveUncertain> {
+        self.access.end(&self.rig.pass.request, PageEnd::Finished)
+    }
+
+    fn messages(&self) -> usize {
+        let from = Visitor::new("teacher-1").arrive();
+        let read = Read::Messages { about_pupil: None };
+        let seen = run(self.rig.live.read(&from, &read, self.rig.clock.now())).unwrap();
+        seen["items"].as_array().unwrap().len()
+    }
+}
+
+#[test]
+fn a_page_that_ends_first_starts_nothing() {
+    let stage = stage(saving(), false, true);
+    let before = stage.messages();
+    let save = stage.started();
+    assert_eq!(stage.end(), Ok(()));
+    stage.ledger.let_go();
+    assert_eq!(run(save), Err(Error::Refused(Refusal::PageEnded)));
+    assert_eq!(stage.messages(), before);
+}
+
+#[test]
+fn a_save_that_started_first_is_uncertain_at_the_end_and_goes_on() {
+    let stage = stage(saving(), true, false);
+    let before = stage.messages();
+    let save = stage.started();
+    assert_eq!(stage.end(), Err(SaveUncertain));
+    // Nothing new starts, also while the old one still runs.
+    assert_eq!(stage.at_once(), Err(Error::Refused(Refusal::PageEnded)));
+    stage.store.let_go();
+    assert!(matches!(run(save), Ok(Output::Saved(Saved::Now(_)))));
+    assert_eq!(stage.messages(), before + 1);
+}
+
+#[test]
+fn the_end_of_a_page_tells_of_a_save_without_a_certain_answer() {
+    let quiet = stage(saving(), false, false);
+    assert!(quiet.at_once().is_ok());
+    quiet.rig.live.faults.next(LiveCall::Save, LiveFault::Fails);
+    assert_eq!(quiet.at_once(), Err(Error::StoreUnavailable));
+    assert_eq!(quiet.end(), Ok(()));
+
+    let lost = stage(saving(), false, false);
+    lost.rig
+        .live
+        .faults
+        .next(LiveCall::Save, LiveFault::LostButDone);
+    assert_eq!(lost.at_once(), Err(Error::SaveUncertain));
+    // A later answer to another save does not make this one certain.
+    assert!(lost.at_once().is_ok());
+    // Also when another page opens after this pass has run out.
+    lost.rig.clock.pass(60);
+    let mut next = lost.rig.pages.first().unwrap().clone();
+    next.pass = Visitor::new("pupil-1").at(lost.rig.clock.now()).pass();
+    next.pass.request = RequestId::new("request-next").unwrap();
+    lost.access.open(next).unwrap();
+    assert_eq!(lost.end(), Err(SaveUncertain));
+
+    let dropped = stage(saving(), true, false);
+    drop(dropped.started());
+    assert_eq!(dropped.end(), Err(SaveUncertain));
+
+    let read = stage(Rig::current(), true, false);
+    let _running = read.started();
+    assert_eq!(read.end(), Ok(()));
+}
+
+#[test]
+fn a_page_has_four_places_and_gets_them_back() {
+    let stage = stage(Rig::current(), true, false);
+    assert_eq!(MOST_RUNNING, 4);
+    let mut running: Vec<_> = (0..MOST_RUNNING).map(|_| stage.started()).collect();
+    assert_eq!(stage.at_once(), Err(Error::TooManyRequests));
+    // Cancelled: the caller went away.
+    running.pop();
+    running.push(stage.started());
+    assert_eq!(stage.at_once(), Err(Error::TooManyRequests));
+    // Ended, one after a good answer and one after a failure.
+    stage.store.let_go();
+    assert!(run(running.pop().unwrap()).is_ok());
+    let faults = &stage.rig.live.faults;
+    faults.next(LiveCall::Read, LiveFault::Fails);
+    let failed = run(running.pop().unwrap());
+    assert_eq!(failed, Err(Error::StoreUnavailable));
+    stage.store.holds.store(true, Ordering::SeqCst);
+    let _more = [stage.started(), stage.started()];
+    assert_eq!(stage.at_once(), Err(Error::TooManyRequests));
+}
+
+#[test]
+fn the_places_of_one_page_are_not_those_of_another() {
+    let mut rig = Rig::current();
+    let mut other = rig.pages.first().unwrap().clone();
+    other.pass.request = RequestId::new("request-second").unwrap();
+    let wire = signed(&claims(&other.pass));
+    rig.pages.push(other);
+    let mut stage = stage(rig, true, false);
+    stage.access = stage.access.with_most_running(1);
+    let _running = stage.started();
+    assert_eq!(stage.at_once(), Err(Error::TooManyRequests));
+    let (caller, op) = (&stage.rig.caller, &stage.rig.op);
+    let mut second = stage.access.execute(caller, Some(&wire), op);
+    let mut context = Context::from_waker(Waker::noop());
+    assert!(second.as_mut().poll(&mut context).is_pending());
+}
+
+#[test]
+fn a_machine_that_retires_during_the_lookup_is_refused() {
+    let mut stage = stage(saving(), false, true);
+    let before = stage.messages();
+    let mut machine = stage.rig.machine.clone();
+    machine.state = MachineState::Retiring;
+    stage.rig.machine = machine.clone();
+    let save = stage.started();
+    run(stage.rig.ledger.save_machine(&machine)).unwrap();
+    stage.ledger.let_go();
+    assert_eq!(run(save), Err(Error::Refused(Refusal::MachineNotRunning)));
+    assert_eq!(stage.messages(), before);
+}
+
+/// `/v1/me` tells the app the time.
+fn told(rig: &Rig) -> Value {
+    let Ok(Output::Read(me)) = rig.result() else {
+        return Value::Null;
+    };
+    me["now"].clone()
+}
+
+#[test]
+fn a_test_world_gets_its_fixed_time_and_the_live_world_never() {
+    let mut rig = Rig::main();
+    let fixed = at(rig.clock.now().seconds() - 86_400);
+    rig.pages[0].fixed_time = Some(fixed);
+    let real = told(&rig);
+    assert_eq!(real, json!("2026-12-23T12:00:00Z"));
+
+    let world = World::Test(TestWorldId::new("copy").unwrap());
+    let school = yours_testkit::school::School::invented();
+    rig.live
+        .add_world(world.clone(), school, release("release-1"));
+    let change = AccessChange::MoveTo(rig.pass.app_version.clone());
+    run(rig
+        .live
+        .change_access(&world, &rig.pass.person, &change, fixed))
+    .unwrap();
+    rig.machine.world = world;
+    rig.sync();
+    rig.pages[0].fixed_time = Some(fixed);
+    assert_eq!(told(&rig), json!("2026-12-22T12:00:00Z"));
+    // The pass still runs out in real time.
+    rig.clock.pass(60);
+    rig.deny(Refusal::PassExpired);
+}
+
+#[test]
+fn a_save_must_name_the_form_of_its_page() {
+    let mut stage = stage(saving(), false, false);
+    let before = stage.messages();
+    let good = stage.rig.op.clone();
+    if let yours_access::Operation::Save { form, .. } = &mut stage.rig.op {
+        *form = FormId::new("c".repeat(32)).unwrap();
+    }
+    assert_eq!(stage.at_once(), Err(Error::OtherForm));
+    // A page that came without a form can save nothing, whatever the app says.
+    stage.rig.pages[0].form = None;
+    assert_eq!(stage.rig.result(), Err(Error::OtherForm));
+    assert_eq!(stage.messages(), before);
+    // It was refused before it started, so nothing is uncertain.
+    stage.rig.op = good;
+    assert!(stage.at_once().is_ok());
+    assert_eq!(stage.end(), Ok(()));
+}

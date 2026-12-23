@@ -46,20 +46,19 @@ fn every_internal_refusal_has_identical_guest_response() {
         .into_iter()
         .map(|reason| Error::Refused(reason).guest())
         .collect();
-    assert_eq!(results, vec![Ok(public_refusal()); reasons.len()]);
+    assert_eq!(results, vec![public_refusal(); reasons.len()]);
 }
 
 #[test]
 fn infrastructure_errors_never_expose_internal_details_to_guest() {
     let errors = [
-        Error::NotBuilt,
         Error::LedgerUnavailable,
         Error::StoreUnavailable,
         Error::GateClosed,
         Error::OtherContent,
     ];
     let results: Vec<_> = errors.into_iter().map(|error| error.guest()).collect();
-    assert_eq!(results, vec![Ok(public_refusal()); errors.len()]);
+    assert_eq!(results, vec![public_refusal(); errors.len()]);
 }
 
 #[derive(Clone, Default)]
