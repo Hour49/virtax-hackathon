@@ -16,7 +16,7 @@ use std::net::{IpAddr, Ipv4Addr};
 use std::sync::{Arc, Mutex};
 use yours_core::Answer;
 use yours_core::formats::release::ImageRef;
-use yours_core::ids::{DiskId, MachineId, NetworkId, PointId};
+use yours_core::ids::{DiskId, MachineId, NetworkId, OperationId, PointId};
 use yours_core::ports::platform::{
     Capacity, Disks, Machines, Networks, Phase, PlatformError, Points, Room, Seen, Size, Tag, Which,
 };
@@ -408,6 +408,20 @@ impl FakePlatform {
             .chain(networks)
             .chain(disks)
             .collect()
+    }
+
+    /// Everything that this operation made is gone at once, except its points.
+    pub(crate) fn discard(&self, operation: &OperationId) {
+        fn drop_all<Id: Ord, T>(table: &mut Table<Id, T>, operation: &OperationId) {
+            table.0.retain(|_, row| {
+                let tag = row.labels.tag.as_ref();
+                tag.is_none_or(|tag| tag.operation != *operation)
+            });
+        }
+        let mut state = lock(&self.state);
+        drop_all(&mut state.machines, operation);
+        drop_all(&mut state.disks, operation);
+        drop_all(&mut state.networks, operation);
     }
 
     /// The inside of a machine that runs.

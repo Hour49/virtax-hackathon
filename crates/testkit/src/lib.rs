@@ -1,11 +1,14 @@
 //! A fake for every port, the test suites for the ports, and builders for test data.
 //! README.md says how to use them.
 
+pub mod answers;
 pub mod build;
 pub mod fault;
+pub mod fleet;
 pub mod guest;
 pub mod ledger;
 pub mod live;
+pub mod model;
 pub mod platform;
 pub mod school;
 pub mod suite;
