@@ -28,8 +28,8 @@ class Handler(BaseHTTPRequestHandler):
             says = {k: v[0] for k, v in parse_qs(url.query).items()}
             answer = {"at": at, "vm": self.headers.get("x-vm-id"), "address": self.headers.get("x-vm-address"),
                       "says": says, "peer": self.client_address[0],
-                      "other_x_headers": [k for k in self.headers if k.lower().startswith("x-")
-                                          and k.lower() not in ("x-vm-id", "x-vm-address")]}
+                      "who": sorted([k.lower(), v] for k, v in self.headers.items()
+                                    if k.lower().startswith("x-") or k.lower() == "forwarded")}
             LOG.write(json.dumps(answer) + "\n")
         else:
             answer = DATA.get(url.path)

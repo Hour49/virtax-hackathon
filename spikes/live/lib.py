@@ -1,5 +1,5 @@
 """What the experiments share. Runs inside the VM."""
-import json, os, pathlib, platform, statistics, subprocess, sys, threading, time, urllib.error, urllib.request
+import json, os, pathlib, platform, random, statistics, subprocess, sys, threading, time, urllib.error, urllib.request
 
 HOME = pathlib.Path.home()
 LIVE = HOME / "live"
@@ -27,7 +27,7 @@ class Lab:
     """Makes things with one label, and removes everything with that label."""
 
     def __init__(self, name):
-        self.label = f"lab={name}-{int(time.time())}"
+        self.label = f"lab={name}-{random.randrange(10**16):016}"
         self.name = name
 
     def __enter__(self):
@@ -147,6 +147,7 @@ def about():
 
 
 def keep(name, result):
-    path = LIVE / "results" / f"{name}.json"
+    path = LIVE / "results" / "again" / f"{name}.json"
+    path.parent.mkdir(exist_ok=True)
     path.write_text(json.dumps(result, indent=1) + "\n")
     print("kept", path)

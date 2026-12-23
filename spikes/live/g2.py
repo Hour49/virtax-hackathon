@@ -1,6 +1,7 @@
 """G2: how many forks run at once, and what does each really cost?
 
     g2.py grid RUN      forks, separately started machines and containers
+    g2.py again RUN     only 5 and 10 forks of 256 MiB, and 5 and 10 containers
     g2.py room SIZE     forks until virtax refuses, each answering 100 pages
     g2.py smoke         one person each way, nothing kept
 
@@ -8,11 +9,15 @@ The app is a stand-in (php/), not the class app. Memory is read in two ways that
 never count a shared page twice: the server's own total, and what virtax's
 kernel module holds. Nothing else may run on the server meanwhile.
 """
+import re
 from lib import *
 
 IMAGE = f"{REGISTRY}/standin:spike"
 SLICE = pathlib.Path("/sys/fs/cgroup/live.slice")
-PAGES = {"/assignments": b"Assignment 40", "/messages": b"message-60", "/missing": b"person-farid"}
+# The rows of each page and the id of its last one, from the data in control.py.
+# /missing has the most missing work first. Ana, first in the list of people,
+# misses only every fifth assignment.
+PAGES = {"/assignments": (40, b"assignment-40"), "/messages": (60, b"message-60"), "/missing": (6, b"person-ana")}
 MIB = 2**20
 
 
@@ -53,12 +58,18 @@ def sample():
             "MemFree": info["MemFree"], "Cached": info["Cached"], "Slab": info["Slab"]}
 
 
+def complete(body, rows, last):
+    """Every row is there, the last one is the right one, and the page has its end."""
+    found = re.findall(rb'<tr id="([^"]+)">', body)
+    return len(found) == rows and found[-1] == last and body.endswith(b"</table></main></body></html>")
+
+
 def ask(where, first, count):
-    """`count` pages, one after the other, each checked for its last row."""
+    """`count` pages, one after the other, each checked to be complete."""
     for number in range(first, first + count):
-        path, sign = list(PAGES.items())[number % len(PAGES)]
+        path, (rows, last) = list(PAGES.items())[number % len(PAGES)]
         status, body = get(f"http://{where}{path}")
-        assert status == 200 and sign in body, (where, path, status, body[:200])
+        assert status == 200 and complete(body, rows, last), (where, path, status, body[-200:])
 
 
 def healthy(where):
@@ -204,10 +215,12 @@ else:
     cases += [("forks", "256M", 10, "pages"), ("forks", "256M", 5, "pages")]
     cases += [("machines", s, n) for s in ("256M", "512M") for n in (1, 5)]
     cases += [("containers", n) for n in (1, 5, 10)]
+    if sys.argv[1] == "again":
+        cases = [("forks", "256M", 5, "health"), ("forks", "256M", 10, "health"), ("containers", 5), ("containers", 10)]
     turn = number * 5 % len(cases)  # each run in another order
     with Lab("grid") as lab:
         boot(lab)
-        for size, warm in (("256M", "health"), ("512M", "health"), ("256M", "pages")):
+        for size, warm in sorted({(case[1], case[3]) for case in cases if case[0] == "forks"}):
             template(lab, size, warm)
         for case in cases[turn:] + cases[:turn]:
             begin = time.monotonic()

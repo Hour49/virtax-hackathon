@@ -1,11 +1,14 @@
 """Prints the G2 tables from the raw files in results/. Runs anywhere.
 
+    summary.py          the three runs of the first scripts
+    summary.py again    the one run after the review, in results/again/
+
 "One more" is what one more person adds: from 5 to 10 people, or from 1 to 5
 for whole machines. Each cell is lowest / middle / highest of the runs, in MiB.
 """
-import json, pathlib, statistics
+import json, pathlib, statistics, sys
 
-RAW = pathlib.Path(__file__).parent / "results"
+RAW = pathlib.Path(__file__).parent.joinpath("results", *sys.argv[1:])
 MIB = 2**20
 STAGES = ["0 pages", "10 pages", "100 pages"]
 READ = {"server": lambda s: s["server"], "virtax": lambda s: s["module"],

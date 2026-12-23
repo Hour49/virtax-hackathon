@@ -1,0 +1,1263 @@
+{
+ "about": {
+  "when": "2026-12-23T23:16:13+0000",
+  "where": "nested VM, not for publishing",
+  "virtax": "vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.",
+  "kernel": "7.0.0-48-generic",
+  "cpus": 8,
+  "command": "g1.py 20"
+ },
+ "names": {
+  "mch_f469cb4e057e18135b82": "source",
+  "mch_176055021502a49f82d4": "fork-1",
+  "mch_9da059e3a105a0468372": "fork-2",
+  "mch_cf48abb3f86b90c7f041": "next-0",
+  "mch_c850a1183b558abd6508": "fresh-0",
+  "mch_0d5514f42e0e9a2e1756": "next-1",
+  "mch_1c43f98aebf8547bb06c": "fresh-1",
+  "mch_8a664737843ad46811c1": "next-2",
+  "mch_c87f0e6dad22f1239f86": "fresh-2",
+  "mch_d509ac54ce2564d4a95c": "next-3",
+  "mch_321d4d3f6c56cec58339": "fresh-3",
+  "mch_a322faea87d27551aab9": "next-4",
+  "mch_17f7349a6900e7668268": "fresh-4",
+  "mch_ce545b690997165df557": "next-5",
+  "mch_2fa5713bd26ed0eb2109": "fresh-5",
+  "mch_11737e4ad4b0fcd11797": "next-6",
+  "mch_5600b91f1248a7f4101b": "fresh-6",
+  "mch_9d5e174592b4a529b0ea": "next-7",
+  "mch_5145fd93a0ce78e6b703": "fresh-7",
+  "mch_db7c66385cef0792f597": "next-8",
+  "mch_7e0cdf0b761bd37a8e34": "fresh-8",
+  "mch_7dda5665782a2b7a6e66": "next-9",
+  "mch_3b5a489719f0b2c071bb": "fresh-9",
+  "mch_70f8128934e6cd229bee": "next-10",
+  "mch_d0be802aedf82f1811cd": "fresh-10",
+  "mch_bc5767ddcf54218c2e60": "next-11",
+  "mch_d6cd91b7a4a9d30050bc": "fresh-11",
+  "mch_762bec143933eede0893": "next-12",
+  "mch_3eb18941684f857087c4": "fresh-12",
+  "mch_ab923d1323c92d8d8d12": "next-13",
+  "mch_a7f988c1efa695905268": "fresh-13",
+  "mch_e654d646bacf1c49fcf6": "next-14",
+  "mch_5a8e2ce64f838c852dd2": "fresh-14",
+  "mch_b2a59786155d0d18f439": "next-15",
+  "mch_bd99d11dc872fe9112e8": "fresh-15",
+  "mch_419411dc5ef12a3cc8b6": "next-16",
+  "mch_5b08a3b3df8e5e0bede2": "fresh-16",
+  "mch_615bb3a6668f59cb4299": "next-17",
+  "mch_9565da66b19e65c26a85": "fresh-17",
+  "mch_41bc2adf5a986ee0b984": "next-18",
+  "mch_141cad9afa8f932203bf": "fresh-18",
+  "mch_59ca3eb757ae71c65207": "next-19",
+  "mch_857aac8b1bafc790af60": "fresh-19",
+  "mch_cd54464687336f11bcf3": "unasked",
+  "mch_fb91445a9013d844e74f": "web"
+ },
+ "addresses": {
+  "mch_f469cb4e057e18135b82": "10.64.0.2",
+  "mch_176055021502a49f82d4": "10.64.0.3",
+  "mch_9da059e3a105a0468372": "10.64.0.4",
+  "mch_cf48abb3f86b90c7f041": "10.64.0.3",
+  "mch_c850a1183b558abd6508": "10.64.9.1",
+  "mch_0d5514f42e0e9a2e1756": "10.64.0.3",
+  "mch_1c43f98aebf8547bb06c": "10.64.9.2",
+  "mch_8a664737843ad46811c1": "10.64.0.3",
+  "mch_c87f0e6dad22f1239f86": "10.64.9.3",
+  "mch_d509ac54ce2564d4a95c": "10.64.0.3",
+  "mch_321d4d3f6c56cec58339": "10.64.9.4",
+  "mch_a322faea87d27551aab9": "10.64.0.3",
+  "mch_17f7349a6900e7668268": "10.64.9.5",
+  "mch_ce545b690997165df557": "10.64.0.3",
+  "mch_2fa5713bd26ed0eb2109": "10.64.9.6",
+  "mch_11737e4ad4b0fcd11797": "10.64.0.3",
+  "mch_5600b91f1248a7f4101b": "10.64.9.7",
+  "mch_9d5e174592b4a529b0ea": "10.64.0.3",
+  "mch_5145fd93a0ce78e6b703": "10.64.9.8",
+  "mch_db7c66385cef0792f597": "10.64.0.3",
+  "mch_7e0cdf0b761bd37a8e34": "10.64.9.9",
+  "mch_7dda5665782a2b7a6e66": "10.64.0.3",
+  "mch_3b5a489719f0b2c071bb": "10.64.9.10",
+  "mch_70f8128934e6cd229bee": "10.64.0.3",
+  "mch_d0be802aedf82f1811cd": "10.64.9.11",
+  "mch_bc5767ddcf54218c2e60": "10.64.0.3",
+  "mch_d6cd91b7a4a9d30050bc": "10.64.9.12",
+  "mch_762bec143933eede0893": "10.64.0.3",
+  "mch_3eb18941684f857087c4": "10.64.9.13",
+  "mch_ab923d1323c92d8d8d12": "10.64.0.3",
+  "mch_a7f988c1efa695905268": "10.64.9.14",
+  "mch_e654d646bacf1c49fcf6": "10.64.0.3",
+  "mch_5a8e2ce64f838c852dd2": "10.64.9.15",
+  "mch_b2a59786155d0d18f439": "10.64.0.3",
+  "mch_bd99d11dc872fe9112e8": "10.64.9.16",
+  "mch_419411dc5ef12a3cc8b6": "10.64.0.3",
+  "mch_5b08a3b3df8e5e0bede2": "10.64.9.17",
+  "mch_615bb3a6668f59cb4299": "10.64.0.3",
+  "mch_9565da66b19e65c26a85": "10.64.9.18",
+  "mch_41bc2adf5a986ee0b984": "10.64.0.3",
+  "mch_141cad9afa8f932203bf": "10.64.9.19",
+  "mch_59ca3eb757ae71c65207": "10.64.0.3",
+  "mch_857aac8b1bafc790af60": "10.64.9.20",
+  "mch_cd54464687336f11bcf3": "10.64.0.3",
+  "mch_fb91445a9013d844e74f": "10.64.0.5"
+ },
+ "answers": {
+  "two forks, 50 calls each in turns": {
+   "right": 100
+  },
+  "fork 1 claims to be fork 2 in four headers": {
+   "reported": "fork-1",
+   "right ID and address, and nothing else": true,
+   "control got": [
+    [
+     "x-vm-address",
+     "10.64.0.3"
+    ],
+    [
+     "x-vm-id",
+     "mch_176055021502a49f82d4"
+    ]
+   ],
+   "the same claims without the doorman, to see that the check finds them": [
+    [
+     "forwarded",
+     "for=10.64.0.4"
+    ],
+    [
+     "x-forwarded-for",
+     "10.64.0.4"
+    ],
+    [
+     "x-vm-address",
+     "10.64.0.4"
+    ],
+    [
+     "x-vm-id",
+     "mch_9da059e3a105a0468372"
+    ]
+   ]
+  },
+  "fork 1, as root, sends from fork 2's address": {
+   "from its own address it is told apart": true,
+   "answer to the stolen address": "none"
+  },
+  "a new machine asks for the address of the running fork 2": "{\"address\":\"10.64.0.4\",\"failure\":\"conflict\",\"reason\":\"another net in the cluster has the address\"}",
+  "the same while fork 2 sleeps": "{\"address\":\"10.64.0.4\",\"failure\":\"conflict\",\"reason\":\"another net in the cluster has the address\"}",
+  "a caller that is no machine": 403,
+  "without asking for it, the next fork gets the old address": true,
+  "right after sleep and wake": {
+   "right": 20
+  },
+  "the server calls a machine's port, egress none": "page",
+  "a machine calls the server's own port 9001 directly": "no answer",
+  "all calls of the loops, as the callers saw them": {
+   "machines": 44,
+   "asked": 2684,
+   "answered": 2677,
+   "failed": 1,
+   "still open": 6,
+   "told another machine's ID": 0,
+   "told another address": 0,
+   "failed, but control saw it": 0,
+   "ended its source's last call without an answer": 29,
+   "machines without an answer": {
+    "fresh-5": {
+     "asked": 0,
+     "failed": [],
+     "still open": []
+    },
+    "fresh-6": {
+     "asked": 0,
+     "failed": [],
+     "still open": []
+    },
+    "next-6": {
+     "asked": 0,
+     "failed": [],
+     "still open": []
+    },
+    "fresh-7": {
+     "asked": 1,
+     "failed": [],
+     "still open": [
+      3
+     ]
+    },
+    "fresh-9": {
+     "asked": 1,
+     "failed": [],
+     "still open": [
+      3
+     ]
+    },
+    "fresh-10": {
+     "asked": 0,
+     "failed": [],
+     "still open": []
+    },
+    "next-10": {
+     "asked": 0,
+     "failed": [],
+     "still open": []
+    },
+    "fresh-16": {
+     "asked": 0,
+     "failed": [],
+     "still open": []
+    },
+    "fresh-19": {
+     "asked": 0,
+     "failed": [],
+     "still open": []
+    }
+   }
+  },
+  "all calls of the loops, as control saw them": {
+   "calls": 2705,
+   "machines": 37,
+   "reported machine has another name": 1,
+   "reported address is another": 0,
+   "a removed machine reported": 0
+  },
+  "address used again": {
+   "cycles": 20,
+   "same address": 20,
+   "first answer": {
+    "right": 20
+   }
+  },
+  "address nobody had": {
+   "first answer": {
+    "right": 20
+   }
+  }
+ },
+ "calls of each machine": [
+  {
+   "name": "fork-1",
+   "asked": 56,
+   "answered": 56,
+   "failed": [],
+   "still open": [],
+   "first own call": 2,
+   "first answered call": 2,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": false,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "fresh-0",
+   "asked": 1,
+   "answered": 1,
+   "failed": [],
+   "still open": [],
+   "first own call": 2,
+   "first answered call": 2,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": false,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "next-0",
+   "asked": 5,
+   "answered": 5,
+   "failed": [],
+   "still open": [],
+   "first own call": 3,
+   "first answered call": 3,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "fresh-1",
+   "asked": 28,
+   "answered": 28,
+   "failed": [],
+   "still open": [],
+   "first own call": 3,
+   "first answered call": 3,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "next-1",
+   "asked": 34,
+   "answered": 34,
+   "failed": [],
+   "still open": [],
+   "first own call": 3,
+   "first answered call": 3,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": false,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "fresh-2",
+   "asked": 1,
+   "answered": 1,
+   "failed": [],
+   "still open": [],
+   "first own call": 2,
+   "first answered call": 2,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": false,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "next-2",
+   "asked": 5,
+   "answered": 5,
+   "failed": [],
+   "still open": [],
+   "first own call": 3,
+   "first answered call": 3,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "fresh-3",
+   "asked": 1,
+   "answered": 1,
+   "failed": [],
+   "still open": [],
+   "first own call": 2,
+   "first answered call": 2,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": false,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "next-3",
+   "asked": 17,
+   "answered": 17,
+   "failed": [],
+   "still open": [],
+   "first own call": 3,
+   "first answered call": 3,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "fresh-4",
+   "asked": 9,
+   "answered": 9,
+   "failed": [],
+   "still open": [],
+   "first own call": 3,
+   "first answered call": 3,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "next-4",
+   "asked": 17,
+   "answered": 17,
+   "failed": [],
+   "still open": [],
+   "first own call": 3,
+   "first answered call": 3,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "fresh-5",
+   "asked": 0,
+   "answered": 0,
+   "failed": [],
+   "still open": [],
+   "first own call": null,
+   "first answered call": null,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": false,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "next-5",
+   "asked": 29,
+   "answered": 29,
+   "failed": [],
+   "still open": [],
+   "first own call": 3,
+   "first answered call": 3,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "fresh-6",
+   "asked": 0,
+   "answered": 0,
+   "failed": [],
+   "still open": [],
+   "first own call": null,
+   "first answered call": null,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "next-6",
+   "asked": 0,
+   "answered": 0,
+   "failed": [],
+   "still open": [],
+   "first own call": null,
+   "first answered call": null,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": false,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "fresh-7",
+   "asked": 1,
+   "answered": 0,
+   "failed": [],
+   "still open": [
+    3
+   ],
+   "first own call": 3,
+   "first answered call": null,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "next-7",
+   "asked": 17,
+   "answered": 17,
+   "failed": [],
+   "still open": [],
+   "first own call": 2,
+   "first answered call": 2,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": false,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "fresh-8",
+   "asked": 9,
+   "answered": 9,
+   "failed": [],
+   "still open": [],
+   "first own call": 3,
+   "first answered call": 3,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "next-8",
+   "asked": 46,
+   "answered": 45,
+   "failed": [],
+   "still open": [
+    48
+   ],
+   "first own call": 3,
+   "first answered call": 3,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "fresh-9",
+   "asked": 1,
+   "answered": 0,
+   "failed": [],
+   "still open": [
+    3
+   ],
+   "first own call": 3,
+   "first answered call": null,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "next-9",
+   "asked": 23,
+   "answered": 23,
+   "failed": [],
+   "still open": [],
+   "first own call": 3,
+   "first answered call": 3,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "fresh-10",
+   "asked": 0,
+   "answered": 0,
+   "failed": [],
+   "still open": [],
+   "first own call": null,
+   "first answered call": null,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": false,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "next-10",
+   "asked": 0,
+   "answered": 0,
+   "failed": [],
+   "still open": [],
+   "first own call": null,
+   "first answered call": null,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": false,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "fresh-11",
+   "asked": 9,
+   "answered": 9,
+   "failed": [],
+   "still open": [],
+   "first own call": 3,
+   "first answered call": 3,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "next-11",
+   "asked": 38,
+   "answered": 37,
+   "failed": [],
+   "still open": [
+    40
+   ],
+   "first own call": 3,
+   "first answered call": 3,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "fresh-12",
+   "asked": 10,
+   "answered": 9,
+   "failed": [],
+   "still open": [
+    12
+   ],
+   "first own call": 3,
+   "first answered call": 3,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "next-12",
+   "asked": 43,
+   "answered": 42,
+   "failed": [
+    2
+   ],
+   "still open": [],
+   "first own call": 2,
+   "first answered call": 3,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": false,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "fresh-13",
+   "asked": 9,
+   "answered": 9,
+   "failed": [],
+   "still open": [],
+   "first own call": 3,
+   "first answered call": 3,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "next-13",
+   "asked": 15,
+   "answered": 15,
+   "failed": [],
+   "still open": [],
+   "first own call": 3,
+   "first answered call": 3,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "fresh-14",
+   "asked": 9,
+   "answered": 9,
+   "failed": [],
+   "still open": [],
+   "first own call": 3,
+   "first answered call": 3,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "next-14",
+   "asked": 44,
+   "answered": 44,
+   "failed": [],
+   "still open": [],
+   "first own call": 3,
+   "first answered call": 3,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "fresh-15",
+   "asked": 1,
+   "answered": 1,
+   "failed": [],
+   "still open": [],
+   "first own call": 2,
+   "first answered call": 2,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": false,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "next-15",
+   "asked": 6,
+   "answered": 6,
+   "failed": [],
+   "still open": [],
+   "first own call": 3,
+   "first answered call": 3,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "fresh-16",
+   "asked": 0,
+   "answered": 0,
+   "failed": [],
+   "still open": [],
+   "first own call": null,
+   "first answered call": null,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "next-16",
+   "asked": 14,
+   "answered": 14,
+   "failed": [],
+   "still open": [],
+   "first own call": 3,
+   "first answered call": 3,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "fresh-17",
+   "asked": 1,
+   "answered": 1,
+   "failed": [],
+   "still open": [],
+   "first own call": 2,
+   "first answered call": 2,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": false,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "next-17",
+   "asked": 32,
+   "answered": 32,
+   "failed": [],
+   "still open": [],
+   "first own call": 3,
+   "first answered call": 3,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "fresh-18",
+   "asked": 28,
+   "answered": 28,
+   "failed": [],
+   "still open": [],
+   "first own call": 3,
+   "first answered call": 3,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "next-18",
+   "asked": 16,
+   "answered": 16,
+   "failed": [],
+   "still open": [],
+   "first own call": 3,
+   "first answered call": 3,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "fresh-19",
+   "asked": 0,
+   "answered": 0,
+   "failed": [],
+   "still open": [],
+   "first own call": null,
+   "first answered call": null,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "next-19",
+   "asked": 5,
+   "answered": 4,
+   "failed": [],
+   "still open": [
+    7
+   ],
+   "first own call": 3,
+   "first answered call": 3,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "source",
+   "asked": 1021,
+   "answered": 1021,
+   "failed": [],
+   "still open": [],
+   "first own call": 1,
+   "first answered call": 1,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": false,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "fork-2",
+   "asked": 870,
+   "answered": 870,
+   "failed": [],
+   "still open": [],
+   "first own call": 2,
+   "first answered call": 2,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": false,
+   "failed, but control saw it": []
+  },
+  {
+   "name": "unasked",
+   "asked": 213,
+   "answered": 213,
+   "failed": [],
+   "still open": [],
+   "first own call": 3,
+   "first answered call": 3,
+   "told another machine's ID": [],
+   "told another address": [],
+   "ended its source's last call without an answer": true,
+   "failed, but control saw it": []
+  }
+ ],
+ "address used again": [
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_176055021502a49f82d4",
+   "gone at": 1798067665.1908123,
+   "new": "mch_cf48abb3f86b90c7f041",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_cf48abb3f86b90c7f041",
+   "gone at": 1798067666.2800872,
+   "new": "mch_0d5514f42e0e9a2e1756",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_0d5514f42e0e9a2e1756",
+   "gone at": 1798067670.4863892,
+   "new": "mch_8a664737843ad46811c1",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_8a664737843ad46811c1",
+   "gone at": 1798067671.6368377,
+   "new": "mch_d509ac54ce2564d4a95c",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: download timed out",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_d509ac54ce2564d4a95c",
+   "gone at": 1798067675.996118,
+   "new": "mch_a322faea87d27551aab9",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_a322faea87d27551aab9",
+   "gone at": 1798067680.3191998,
+   "new": "mch_ce545b690997165df557",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: download timed out",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_ce545b690997165df557",
+   "gone at": 1798067686.9884844,
+   "new": "mch_11737e4ad4b0fcd11797",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_11737e4ad4b0fcd11797",
+   "gone at": 1798067689.2133017,
+   "new": "mch_9d5e174592b4a529b0ea",
+   "verdict": "right",
+   "tries": [
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_9d5e174592b4a529b0ea",
+   "gone at": 1798067693.3826542,
+   "new": "mch_db7c66385cef0792f597",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: download timed out",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_db7c66385cef0792f597",
+   "gone at": 1798067701.400323,
+   "new": "mch_7dda5665782a2b7a6e66",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: download timed out",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_7dda5665782a2b7a6e66",
+   "gone at": 1798067708.3661468,
+   "new": "mch_70f8128934e6cd229bee",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_70f8128934e6cd229bee",
+   "gone at": 1798067710.7930677,
+   "new": "mch_bc5767ddcf54218c2e60",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_bc5767ddcf54218c2e60",
+   "gone at": 1798067716.4789488,
+   "new": "mch_762bec143933eede0893",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_762bec143933eede0893",
+   "gone at": 1798067723.2616177,
+   "new": "mch_ab923d1323c92d8d8d12",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_ab923d1323c92d8d8d12",
+   "gone at": 1798067727.6263714,
+   "new": "mch_e654d646bacf1c49fcf6",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: download timed out",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_e654d646bacf1c49fcf6",
+   "gone at": 1798067734.8374014,
+   "new": "mch_b2a59786155d0d18f439",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_b2a59786155d0d18f439",
+   "gone at": 1798067736.013072,
+   "new": "mch_419411dc5ef12a3cc8b6",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: download timed out",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_419411dc5ef12a3cc8b6",
+   "gone at": 1798067739.9321482,
+   "new": "mch_615bb3a6668f59cb4299",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: download timed out",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_615bb3a6668f59cb4299",
+   "gone at": 1798067743.9422412,
+   "new": "mch_41bc2adf5a986ee0b984",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_41bc2adf5a986ee0b984",
+   "gone at": 1798067748.1296356,
+   "new": "mch_59ca3eb757ae71c65207",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  }
+ ],
+ "address nobody had": [
+  {
+   "address": "10.64.9.1",
+   "new": "mch_c850a1183b558abd6508",
+   "verdict": "right",
+   "tries": [
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.2",
+   "new": "mch_1c43f98aebf8547bb06c",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: download timed out",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.3",
+   "new": "mch_c87f0e6dad22f1239f86",
+   "verdict": "right",
+   "tries": [
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.4",
+   "new": "mch_321d4d3f6c56cec58339",
+   "verdict": "right",
+   "tries": [
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.5",
+   "new": "mch_17f7349a6900e7668268",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: download timed out",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.6",
+   "new": "mch_2fa5713bd26ed0eb2109",
+   "verdict": "right",
+   "tries": [
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.7",
+   "new": "mch_5600b91f1248a7f4101b",
+   "verdict": "right",
+   "tries": [
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.8",
+   "new": "mch_5145fd93a0ce78e6b703",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.9",
+   "new": "mch_7e0cdf0b761bd37a8e34",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: download timed out",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.10",
+   "new": "mch_3b5a489719f0b2c071bb",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.11",
+   "new": "mch_d0be802aedf82f1811cd",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.12",
+   "new": "mch_d6cd91b7a4a9d30050bc",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: download timed out",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.13",
+   "new": "mch_3eb18941684f857087c4",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: download timed out",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.14",
+   "new": "mch_a7f988c1efa695905268",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: download timed out",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.15",
+   "new": "mch_5a8e2ce64f838c852dd2",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: download timed out",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.16",
+   "new": "mch_bd99d11dc872fe9112e8",
+   "verdict": "right",
+   "tries": [
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.17",
+   "new": "mch_5b08a3b3df8e5e0bede2",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.18",
+   "new": "mch_9565da66b19e65c26a85",
+   "verdict": "right",
+   "tries": [
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.19",
+   "new": "mch_141cad9afa8f932203bf",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: download timed out",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.20",
+   "new": "mch_857aac8b1bafc790af60",
+   "verdict": "right",
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  }
+ ],
+ "wrong": [
+  {
+   "at": 1798067666.5689108,
+   "vm": "mch_0d5514f42e0e9a2e1756",
+   "address": "10.64.0.3",
+   "says": {
+    "me": "source",
+    "n": "2"
+   },
+   "peer": "127.0.0.1",
+   "who": [
+    [
+     "x-vm-address",
+     "10.64.0.3"
+    ],
+    [
+     "x-vm-id",
+     "mch_0d5514f42e0e9a2e1756"
+    ]
+   ],
+   "reported": "next-1"
+  }
+ ],
+ "late": []
+}

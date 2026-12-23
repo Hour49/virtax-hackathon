@@ -147,10 +147,21 @@ with Lab("postgres") as lab:
     unfinished.close()
     keeper.close()
     with connect(where) as db:
-        at_the_end = dict(db.execute("SELECT client, max(n) FROM saves GROUP BY client").fetchall())
+        numbers = "SELECT client, array_agg(n ORDER BY n) FROM saves GROUP BY client"
+        at_the_end = dict(db.execute(numbers).fetchall())
+        # The same without one save in the middle, to see that the check finds it. Not kept.
+        db.execute("DELETE FROM saves WHERE client = 0 AND n = (SELECT max(n) / 2 FROM saves WHERE client = 0)")
+        one_gone = dict(db.execute(numbers).fetchall())
+        db.rollback()
 
 logs = [json.loads(path.read_text()) for path in paths]
 [path.unlink() for path in paths]
+
+
+def whole(live):
+    """Every confirmed save is there, once, and nothing else but one last save whose confirmation never came."""
+    return all(live.get(n, []) in (list(range(1, k + 1)), list(range(1, k + 2)))
+               for n, k in enumerate(len(log["rows"]) for log in logs)) and set(live) <= set(range(CLIENTS))
 
 
 def longest(begin, end):
@@ -194,7 +205,9 @@ copies = [c for run in runs for c in run["copies"].values()]
 count = lambda values: {str(v): values.count(v) for v in sorted(set(values), key=str)}
 result = {"postgres": version, "memory": "512M", "saves": sum(len(log["rows"]) for log in logs),
           "failures of the clients": [log["failure"] for log in logs],
-          "every confirmed save is in the live database": all(at_the_end.get(n, 0) >= len(log["rows"]) for n, log in enumerate(logs))}
+          "every confirmed save is in the live database": whole(at_the_end),
+          "saves confirmed, and rows in the live database": [[len(log["rows"]), len(at_the_end.get(n, []))] for n, log in enumerate(logs)],
+          "the check finds one save removed from the middle": not whole(one_gone)}
 for key in runs[0]["result"]:
     values = [run["result"][key] for run in runs]
     result[key] = spread(values) if "ms" in key.replace(",", " ").split() else count(values)
