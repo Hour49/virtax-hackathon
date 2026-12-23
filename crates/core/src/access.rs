@@ -330,6 +330,12 @@ impl Admitted<'_> {
         self.arrived.person()
     }
 
+    /// Is this request part of a trial? Then the store keeps its records apart from the accepted
+    /// ones.
+    pub fn is_trial(&self) -> bool {
+        self.is_trial
+    }
+
     /// Line 6 of the decision, for a read.
     pub fn may_read(&self, read: &Read) -> Result<(), Refusal> {
         match read {
