@@ -11,6 +11,9 @@ workspace = true
 
 [dependencies]
 yours-core.workspace = true
+similar = "3"
+thiserror.workspace = true
 
 [dev-dependencies]
 yours-testkit.workspace = true
+serde_json.workspace = true

@@ -300,6 +300,12 @@ class ContractTests(unittest.TestCase):
             with self.assertRaisesRegex(ContractError, "change.syntax"):
                 apply_change(reply, {"pages/home.php": "old();\n"})
 
+    def test_only_unicode_white_space_is_a_blank_search(self):
+        separator = self.patch("\x1c\n", "new\n")
+        self.assertEqual(apply_change(separator, {"pages/home.php": "\x1c\n"})["pages/home.php"], "new\n")
+        for blank in " \t\v\f\x85\xa0\u2028\u3000":
+            self.rejected("change", self.patch(blank + "\n", "new\n"), "change.empty_search")
+
     def test_change_literal_markers_are_escaped(self):
         patch = self.patch("\\END\n", "\\\\END\n")
         self.assertEqual(apply_change(patch, {"pages/home.php": "END\n"})

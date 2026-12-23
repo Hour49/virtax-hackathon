@@ -19,8 +19,9 @@ pub(super) fn valid(text: &str) -> bool {
     {
         return false;
     }
-    let path = decoded.split('?').next().unwrap_or_default();
-    !path.split('/').any(|part| matches!(part, "." | ".."))
+    // Cut before decoding: an encoded question mark belongs to the path.
+    let path = text.split('?').next().and_then(decode);
+    path.is_some_and(|path| !path.split('/').any(|part| matches!(part, "." | "..")))
 }
 
 fn decode(text: &str) -> Option<String> {
