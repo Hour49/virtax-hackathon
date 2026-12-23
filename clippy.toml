@@ -1,0 +1,10 @@
+# Clippy reports a function that goes over these numbers.
+too-many-lines-threshold = 60
+too-many-arguments-threshold = 6
+
+# These cover #[test] functions and #[cfg(test)] modules. A helper function in a tests/ folder
+# is not covered: let it return a Result.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true

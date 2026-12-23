@@ -1,0 +1,24 @@
+[package]
+name = "bench"
+description = "The measurements"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+yours-access.workspace = true
+yours-adapter-llm.workspace = true
+yours-adapter-postgres.workspace = true
+yours-adapter-sqlite.workspace = true
+yours-adapter-virtax.workspace = true
+yours-checks.workspace = true
+yours-core.workspace = true
+yours-fleet.workspace = true
+yours-sharing.workspace = true
+yours-testkit.workspace = true
+yours-updates.workspace = true
+yours-wishes.workspace = true

@@ -10,3 +10,5 @@ logs/
 *.log
 # agent scratch: briefs, reports
 .agents/
+# source code: many people ignore build/ on their own computer
+!crates/wishes/src/build/
