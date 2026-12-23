@@ -57,7 +57,7 @@ This is evidence for the owner, not proof. A check that looks for a name its own
 - Two levels only: shared, then personal.
 - If the shared parent changes, its layers are rebuilt and checked like any other version.
 - **Small records belong to a wish family.** A rebuild keeps the family. A shared version has its own family.
-- When a person joins a shared version, their records are **copied** into its family in the same transaction as their "yes". The old ones stay until their private version is removed, so going back loses nothing from before.
+- When a person joins a shared version, their records are **copied** into its family in the same transaction as their "yes". If they already have the same record there, the copy wins, because it is what they used last. The old ones stay until their private version is removed, so going back loses nothing from before.
 - Copying works if both versions use the same record names and formats, or if the owner gave a list of renamed ones. Otherwise the person is told that they start empty, before they say yes.
 
 ## Done when
