@@ -14,7 +14,7 @@ use yours_core::serves::{Serves, World};
 use yours_testkit::build::{file, main_app, person, release, school_time, version, wish};
 use yours_testkit::fleet::{FakeFleet, FleetCall, FleetFault, SIZE};
 use yours_testkit::guest::{BROKEN, Inside, PlainApp};
-use yours_testkit::ledger::FakeLedger;
+use yours_testkit::ledger::{FakeLedger, LedgerCall, LedgerFault};
 use yours_testkit::live::FakeLive;
 use yours_testkit::platform::{FakePlatform, PlatformCall, PlatformFault, Server, Strange};
 use yours_testkit::school::School;
@@ -30,6 +30,8 @@ struct Fakes {
     next_app: AppSource,
 }
 
+const FRONTS: [&str; 2] = ["the first app", "the next app"];
+
 fn fakes() -> Fakes {
     let platform = Arc::new(FakePlatform::default());
     let ledger = Arc::new(FakeLedger::default());
@@ -41,8 +43,12 @@ fn fakes() -> Fakes {
         let reference = ImageRef::new(image).unwrap();
         AppSource::Image { reference }
     });
-    for app in [&app, &next_app] {
-        let inside = Inside::default();
+    for (app, front) in [(&app, FRONTS[0]), (&next_app, FRONTS[1])] {
+        let home = file("pages/home.php", front);
+        let inside = Inside {
+            files: [(home.path, home.content)].into(),
+            ..Inside::default()
+        };
         fleet.add_app(app, Arc::new(PlainApp), inside).unwrap();
     }
     Fakes {
@@ -77,6 +83,7 @@ fn the_fake_passes_the_suite() {
             ledger: fakes.ledger,
             app: fakes.app,
             next_app: fakes.next_app,
+            fronts: FRONTS.map(str::to_owned),
             file: file("pages/new.php", "").path,
             address: "/new".to_owned(),
             broken: BROKEN.to_owned(),
@@ -244,6 +251,33 @@ fn many_threads_get_the_same_machine() {
     let mut machines: Vec<_> = threads.into_iter().map(|t| t.join().unwrap()).collect();
     machines.dedup();
     assert_eq!(machines.len(), 1);
+}
+
+/// Nobody would know the point any more. Also when the row was stored after all: it must not name a
+/// point that is gone.
+#[test]
+fn a_base_that_could_not_be_saved_leaves_no_point() {
+    for fault in [LedgerFault::Fails, LedgerFault::FailsButDone] {
+        run(async {
+            let Fakes {
+                fleet,
+                platform,
+                ledger,
+                app,
+                ..
+            } = fakes();
+            let before = platform.everything();
+            let release = release("release-1");
+            ledger.faults.next(LedgerCall::Save, fault);
+            fleet.build_base(&release, &app).await.unwrap_err();
+            assert_eq!(platform.everything(), before, "{fault:?}");
+            fleet.build_base(&release, &app).await.unwrap();
+            let main = main_app("release-1");
+            drop(fleet.lease(&World::Live, &main).await.unwrap());
+            fleet.retire(&Retire::Release(release)).await.unwrap();
+            assert_eq!(platform.everything(), before, "{fault:?}");
+        });
+    }
 }
 
 /// The point goes last, and it is forgotten only when it is gone.

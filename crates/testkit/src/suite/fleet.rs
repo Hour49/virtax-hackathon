@@ -43,6 +43,8 @@ pub struct Setup {
     pub app: AppSource,
     /// The one of `release-2`.
     pub next_app: AppSource,
+    /// A text that only the first of the two shows at `/`, and one that only the other shows.
+    pub fronts: [String; 2],
     /// The app shows the text of this file at `address`. The main app does not have it.
     pub file: FilePath,
     pub address: String,
@@ -118,15 +120,25 @@ impl Setup {
     }
 
     async fn page(&self, machine: &MachineId) -> Page {
-        self.try_page(machine).await.unwrap()
+        self.try_page(machine, &self.address).await.unwrap()
     }
 
-    async fn try_page(&self, machine: &MachineId) -> Result<Page, DialError> {
+    /// It runs the main app of `release-1`, or of `release-2`.
+    async fn assert_front(&self, machine: &MachineId, is_next: bool) {
+        let page = self.try_page(machine, "/").await.unwrap();
+        let [first, next] = &self.fronts;
+        assert_eq!(
+            (shows(&page, first), shows(&page, next)),
+            (!is_next, is_next)
+        );
+    }
+
+    async fn try_page(&self, machine: &MachineId, address: &str) -> Result<Page, DialError> {
         let limits = Limits {
             time: Duration::from_secs(10),
             bytes: 1 << 20,
         };
-        let request = get(&self.address);
+        let request = get(address);
         self.dialer.send(machine, &request, limits).await
     }
 
@@ -189,6 +201,8 @@ async fn two_releases_stand_side_by_side(setup: Setup) {
     assert_ne!(old.machine(), new.machine());
     let still_old = setup.lease(&main_app("release-1")).await;
     assert_eq!(old.machine(), still_old.machine());
+    setup.assert_front(old.machine(), false).await;
+    setup.assert_front(new.machine(), true).await;
     for (lease, id) in [(&old, "release-1"), (&new, "release-2")] {
         let record = setup.in_ledger(lease.machine()).await;
         assert_eq!(record.state, MachineState::Running);
@@ -227,10 +241,12 @@ async fn a_retired_release_is_gone_and_its_forks_stay(setup: Setup) {
     assert!(shows(&setup.page(steps.machine()).await, "the steps"));
     let ana = setup.lease(&lease_for("ana", "steps", 2)).await;
     assert!(shows(&setup.page(ana.machine()).await, "the steps"));
+    setup.assert_front(new.machine(), true).await;
     // Built again, it is a new base and not the point that is gone.
     assert_ne!(setup.base().await, base);
     let again = setup.lease(&main_app("release-1")).await;
     assert_ne!(*again.machine(), machine);
+    setup.assert_front(again.machine(), false).await;
 }
 
 async fn a_private_fork_is_for_one_person_version_and_epoch(setup: Setup) {
@@ -432,7 +448,7 @@ async fn a_retirement_that_failed_can_be_repeated(setup: Setup) {
             for machine in machines {
                 let state = setup.in_ledger(&machine).await.state;
                 assert_eq!(state, MachineState::Gone, "{what:?} {fault:?}");
-                let page = setup.try_page(&machine).await;
+                let page = setup.try_page(&machine, "/").await;
                 assert!(matches!(page, Err(DialError::NotReached { .. })));
             }
         }
