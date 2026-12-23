@@ -11,13 +11,13 @@ workspace = true
 
 [dependencies]
 yours-core.workspace = true
+base64 = "0.22.1"
+hmac = "0.13.0"
 serde_json.workspace = true
+sha2.workspace = true
 thiserror.workspace = true
+tracing.workspace = true
 
 [dev-dependencies]
 yours-testkit.workspace = true
-base64 = "0.22.1"
-hmac = "0.13.0"
-sha2.workspace = true
-tracing.workspace = true
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "registry"] }
