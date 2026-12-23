@@ -1,0 +1,8 @@
+{
+  "kind": "request",
+  "operation": "me.get",
+  "parameters": {},
+  "query": {},
+  "headers": {},
+  "body": null
+}

@@ -1,0 +1,81 @@
+{
+  "kind": "response",
+  "operation": "assignments.list",
+  "status": 200,
+  "body": {
+    "items": [
+      {
+        "id": 1,
+        "class": "class-7a",
+        "title": "Observe the winter sky",
+        "instructions": "Name three things you can see. Describe their shapes.",
+        "deadline": "2026-12-14T16:00:00Z",
+        "created_by": "teacher-1",
+        "created_at": "2026-12-10T09:00:00Z"
+      },
+      {
+        "id": 2,
+        "class": "class-7a",
+        "title": "Measure a shadow",
+        "instructions": "Measure a shadow at noon. Write down its length.",
+        "deadline": "2026-12-16T16:00:00Z",
+        "created_by": "teacher-1",
+        "created_at": "2026-12-10T09:00:00Z"
+      },
+      {
+        "id": 3,
+        "class": "class-7a",
+        "title": "Read a weather chart",
+        "instructions": "Read the chart. Explain the warmest day.",
+        "deadline": "2026-12-18T16:00:00Z",
+        "created_by": "teacher-1",
+        "created_at": "2026-12-10T09:00:00Z"
+      },
+      {
+        "id": 4,
+        "class": "class-7a",
+        "title": "Compare two leaves",
+        "instructions": "Draw two leaves. Explain one difference.",
+        "deadline": "2026-12-21T16:00:00Z",
+        "created_by": "teacher-1",
+        "created_at": "2026-12-15T09:00:00Z"
+      },
+      {
+        "id": 5,
+        "class": "class-7a",
+        "title": "Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together",
+        "instructions": "1. Choose a plant near your window.\n2. Draw its leaves and label the shapes.\n3. Measure one leaf with a ruler.\n4. Describe the colour in two sentences.\n5. Compare it with your first drawing.\n6. Write a question to discuss in class.",
+        "deadline": "2026-12-24T16:00:00Z",
+        "created_by": "teacher-1",
+        "created_at": "2026-12-20T09:00:00Z"
+      },
+      {
+        "id": 6,
+        "class": "class-7a",
+        "title": "A short reflection",
+        "instructions": "Write one thing you learned. Write one question.",
+        "deadline": "2026-12-24T16:00:00Z",
+        "created_by": "teacher-1",
+        "created_at": "2026-12-20T09:00:00Z"
+      },
+      {
+        "id": 7,
+        "class": "class-7b",
+        "title": "Count the garden birds",
+        "instructions": "Count the birds for ten minutes. Record the total.",
+        "deadline": "2026-12-18T16:00:00Z",
+        "created_by": "teacher-2",
+        "created_at": "2026-12-10T09:00:00Z"
+      },
+      {
+        "id": 8,
+        "class": "class-7b",
+        "title": "Plan next week's walk",
+        "instructions": "Choose a route. List two things to look for.",
+        "deadline": "2026-12-29T16:00:00Z",
+        "created_by": "teacher-2",
+        "created_at": "2026-12-20T09:00:00Z"
+      }
+    ]
+  }
+}

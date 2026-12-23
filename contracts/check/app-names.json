@@ -1,0 +1,28 @@
+{
+  "links": [
+    "Assignments",
+    "Submissions",
+    "Messages"
+  ],
+  "headings": [
+    "Assignments",
+    "Submissions",
+    "Messages",
+    "New assignment",
+    "Hand in work",
+    "New message"
+  ],
+  "labels": [
+    "Class",
+    "Title",
+    "Instructions",
+    "Deadline",
+    "Work",
+    "Recipient",
+    "Pupil",
+    "Message",
+    "Set assignment",
+    "Hand in",
+    "Send message"
+  ]
+}

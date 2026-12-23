@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "id": "journey-private",
+  "now": "2026-12-23T12:00:00Z",
+  "source": {
+    "kind": "person",
+    "person": "pupil-1"
+  },
+  "names": {
+    "links": [],
+    "headings": [],
+    "labels": [],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "pupil-2",
+      "steps": [
+        {
+          "open": "/assignments"
+        },
+        {
+          "follow": {
+            "data_id": "assignment-5"
+          }
+        }
+      ]
+    }
+  ]
+}

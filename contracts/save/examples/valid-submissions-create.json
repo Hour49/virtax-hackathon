@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "person": "pupil-1",
+  "action": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "step": 1,
+  "contract": "class-app-v1",
+  "operation": "submissions.create",
+  "parameters": {},
+  "body": {
+    "assignment": 5,
+    "work": "My work"
+  }
+}
