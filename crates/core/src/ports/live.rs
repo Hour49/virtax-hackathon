@@ -13,8 +13,8 @@ use serde_json::Value;
 
 pub trait LiveStore: Send + Sync {
     /// Checks lines 5 to 7 of the decision, then reads. A trial sees its own small records first,
-    /// then the accepted ones. The current version sees only the accepted ones. `now` is also what the app is told the time
-    /// is: in a test world, the fixed one.
+    /// then the accepted ones. The current version sees only the accepted ones. `now` is also what
+    /// the app is told the time is: in a test world, the fixed one.
     fn read<'a>(
         &'a self,
         from: &'a Arrived,
@@ -35,7 +35,8 @@ pub trait LiveStore: Send + Sync {
         now: Time,
     ) -> Answer<'a, Saved, DataError>;
 
-    /// For checks: an accepted small record of this person, read past the app. `Ok(None)` means that there is none.
+    /// For checks: an accepted small record of this person, read past the app. `Ok(None)` means that
+    /// there is none.
     fn record<'a>(
         &'a self,
         world: &'a World,

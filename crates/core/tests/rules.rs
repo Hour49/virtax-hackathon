@@ -793,3 +793,49 @@ fn a_target_says_one_thing_and_only_what_repeats_has_a_place() {
         );
     }
 }
+
+/// With `null`, a step for one row would become a step for the whole page.
+#[test]
+fn a_field_that_is_null_is_not_a_field_that_is_missing() {
+    use serde_json::{Value, json};
+    use yours_core::formats::check::Step;
+    let with = |step: Value, place: &str, field: &str| {
+        let mut other = step.clone();
+        other.pointer_mut(place).unwrap()[field] = Value::Null;
+        (step, other)
+    };
+    let link = json!({ "link": "Open" });
+    let done = json!({ "label": "Done" });
+    let submit = json!({ "submit": {
+        "form": done, "fields": [{ "label": "Done", "value": "on" }],
+    }});
+    let count = json!({ "expect_count": { "in": { "page": true }, "exactly": 1 } });
+    for (missing, null) in [
+        with(json!({ "follow": link }), "/follow", "within"),
+        with(submit.clone(), "/submit/form", "within"),
+        with(submit.clone(), "/submit/fields/0", "within"),
+        with(submit, "/submit", "button"),
+        with(
+            json!({ "expect_text": { "target": link, "contains": "x" } }),
+            "/expect_text/target",
+            "within",
+        ),
+        with(
+            json!({ "expect_text": { "target": done, "contains": "x" } }),
+            "/expect_text/target",
+            "within",
+        ),
+        with(
+            json!({ "expect_field": { "label": "Done", "value": "on" } }),
+            "/expect_field",
+            "within",
+        ),
+        with(count, "/expect_count", "at_least"),
+    ] {
+        assert!(serde_json::from_value::<Step>(missing).is_ok());
+        assert!(
+            serde_json::from_value::<Step>(null.clone()).is_err(),
+            "{null}"
+        );
+    }
+}
