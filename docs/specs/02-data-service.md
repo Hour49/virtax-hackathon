@@ -72,9 +72,10 @@ The VM only ever learns "refused", never why.
 
 1. **The gate.** Take a shared lock, then read the `gate` row: is saving open? A pause takes the same lock alone, so it waits for running saves by itself. The gate is stored in the database, so a pause survives a crash.
 2. **The person's row** is read and locked. Version and epoch must fit.
-3. **The app's rule** is checked, and the rows it depends on are locked.
+3. **Rules about rights:** may this person do this at all? The rows these rules depend on are locked.
 4. **The repeat record** is written. If it already exists with the same content, the stored answer is returned. If the content is different, the save is refused.
-5. The change and its answer are saved together.
+5. **Rules about content,** such as one hand-in per task, or a limit on small records. They come after the repeat record, because otherwise a second click on "Hand in" would be refused although the work was saved.
+6. The change and its answer are saved together.
 
 We tried this order in a throwaway Postgres 16 container on 23 December 2026. Two lessons: the pause needs an *advisory* lock, because busy savers kept an ordinary row lock away from it for more than 10 seconds. And the person's row needs `FOR SHARE`, because with a plain read a late save slipped through. This has not been tried on virtax.
 
@@ -120,6 +121,7 @@ Wishes that need more, such as data shared between people or work at a set time,
 - [ ] Every line of the decision has a test that fails when that line is removed.
 - [ ] A hostile version runs every attack in [09-evidence.md](09-evidence.md) and gets nothing.
 - [ ] A save with an old epoch is refused, also when the switch happens at the same moment.
+- [ ] A pupil hands in, and the same form is sent again: they get the first answer, not a refusal.
 - [ ] The same save sent twice is applied once. Two different saves of one page are both applied.
 - [ ] Tick 1 is accepted. In a trial the person unticks 1 and ticks 2. The current version still shows only 1. After "no" it shows only 1, after "yes" only 2.
 - [ ] A trial works before the person says yes. After a "no", its pass is refused.
