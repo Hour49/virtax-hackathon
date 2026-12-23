@@ -1,0 +1,46 @@
+# The virtax cluster in our VM: control, worker and ingress on one server.
+# It is only ever applied inside the VM, by setup.sh. 10.0.2.15 is the address
+# QEMU's user network gives every VM, so it means nothing outside.
+
+[release]
+url = "https://storage.googleapis.com/virtax-releases"
+# Pinned: with "latest", every `up` could also upgrade the cluster. The `virtax`
+# crate must have the same version.
+version = "0.1.19"
+
+[cluster]
+ssh = "ubuntu@10.0.2.15"
+at = "10.0.2.15"
+name_servers = ["1.1.1.1", "8.8.8.8"]
+
+[[cluster.ranges]]
+name = "ports"
+use = "ports"
+blocks = ["10.0.2.15/32"]
+only = [{ from = 30000, to = 32767 }]
+
+[[cluster.ranges]]
+name = "hosts"
+use = "hosts"
+blocks = ["10.0.2.15/32"]
+
+[cluster.worker]
+outside = "CARD" # setup.sh fills in the VM's network card
+# Machines may together declare no more memory than the server has. A hostile
+# machine can fill all the memory it was given, so promising more is not safe.
+# Changing this means every machine must be asleep or stopped.
+overcommit = 1.0
+
+[[control]]
+name = "ctl-0"
+
+[[worker]]
+name = "worker-0"
+
+[worker.storage.pools.local]
+file = "/var/lib/virtax/pool.img"
+size = "32GiB"
+
+[[ingress]]
+name = "ingress-0"
+addresses = ["10.0.2.15"]
