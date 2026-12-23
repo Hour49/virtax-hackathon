@@ -11,5 +11,6 @@ export default defineConfig({
   projects: [
     { name: 'old-or-updated', use: { baseURL: 'http://127.0.0.1:8091' } },
     { name: 'new', use: { baseURL: 'http://127.0.0.1:8092' } },
+    { name: 'bakery', use: { baseURL: 'http://127.0.0.1:8093' } }, // v0.15.2 with the wish
   ],
 })

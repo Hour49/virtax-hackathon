@@ -26,7 +26,7 @@ npx playwright test bakery untouched   # the wish, and what it must not touch
 npx playwright test selftest           # is the wish check itself any good?
 ```
 
-`--project=old-or-updated` checks port 8091 and `--project=new` checks port 8092.
+`--project=old-or-updated` checks port 8091, `--project=new` port 8092 and `--project=bakery` port 8093 (v0.15.2 with the wish).
 
 | Check | v0.15.2 | v0.16.0-beta1 | v0.15.2 after the update |
 |---|---|---|---|
