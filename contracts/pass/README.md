@@ -71,7 +71,9 @@ Action identity does not authorize a save; all normal access checks still apply.
 Use the trusted control clock. Accept only `issued_at <= now < expires`, with no
 expiry grace. The request must still be active and all claims must match that
 record. Then check VM identity, running state and ledger version; private owner;
-current release; and the person's current pair or unexpired trial pair. No
+current release; and the person's current pair or unexpired trial pair. On `main`,
+the epoch of the person's current version is right too, because everyone may fall
+back to the main app. No
 boolean `trial` claim can grant trial access. There is no guest-selected world.
 
 For a save, check the gate, release, epoch, trial rules and app permission in the

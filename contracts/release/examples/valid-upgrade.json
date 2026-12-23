@@ -8,17 +8,17 @@
   },
   "migrations": [
     {
-      "id": "migration-1",
-      "path": "migrations/001.sql",
-      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      "id": "migration-2",
+      "path": "migrations/002.sql",
+      "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
     }
   ],
   "data_contract": {
     "name": "class-app",
     "version": 2,
     "schema": {
-      "path": "contracts/class-app-v1/schema.json",
-      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      "path": "contracts/class-app-v2/schema.json",
+      "sha256": "9999999999999999999999999999999999999999999999999999999999999999"
     },
     "keeps": [
       1
