@@ -1,16 +1,20 @@
 //! Short ways to make test data. They panic on a value that does not fit, as test code does.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
+use serde_json::json;
 use yours_core::access::{Arrival, Arrived, Wishes, check_arrival};
+use yours_core::formats::change::{Block, FilePath, SourceFile};
 use yours_core::formats::class_app_v1::{ExtraRef, ExtraValue, Write};
 use yours_core::formats::pass::{Pass, PassFor};
 use yours_core::ids::{
-    ActionId, DiskId, Epoch, ExtraKey, FamilyId, Hash, MachineId, NetworkId, OperationId, PersonId,
-    ReleaseId, RequestId, RowId, SaveStep, VersionId,
+    ActionId, BuildHash, DiskId, Epoch, ExtraKey, FamilyId, Hash, MachineId, NetworkId,
+    OperationId, PersonId, PointId, ReleaseId, RequestId, RowId, SaveStep, UpdateId, VersionId,
 };
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::serves::{AppVersion, Serves, World};
+use yours_core::text::{Few, Text};
 use yours_core::time::Time;
+use yours_core::version::{Build, MadeBy, Sharing, VersionRecord, WishState};
 
 macro_rules! ids {
     ($($name:ident $kind:ident;)*) => {$(
@@ -26,6 +30,8 @@ ids! {
     family FamilyId;
     machine MachineId;
     operation OperationId;
+    update UpdateId;
+    point PointId;
 }
 
 pub fn wish(id: &str) -> AppVersion {
@@ -69,6 +75,62 @@ pub fn extra(family_id: &str, key: &str) -> ExtraRef {
 pub fn put(family_id: &str, key: &str, value: serde_json::Value) -> Write {
     let value = ExtraValue::try_from(value).unwrap();
     Write::PutExtra(extra(family_id, key), value)
+}
+
+/// A file of the app.
+pub fn file(path: &str, content: &str) -> SourceFile {
+    SourceFile {
+        path: FilePath::new(path).unwrap(),
+        content: content.as_bytes().to_vec(),
+    }
+}
+
+/// A wish of `pupil-1` on the main app that was just asked for. Its family has the name of the
+/// version.
+pub fn asked(id: &str) -> VersionRecord {
+    VersionRecord {
+        id: version(id),
+        parent: AppVersion::Main,
+        family: family(id),
+        author: person("pupil-1"),
+        words: Text::new("Show me the next step first.").unwrap(),
+        state: WishState::Asked,
+        sharing: Sharing::Private,
+        cannot_start: false,
+        build: None,
+    }
+}
+
+/// The same wish, built on `release-1` and accepted.
+pub fn built(id: &str) -> VersionRecord {
+    let content = format!("the page of {id}\n");
+    let page = file("pages/steps.php", &content);
+    let change = Block::New {
+        file: page.path.clone(),
+        content,
+    };
+    let check = json!({
+        "version": 1,
+        "names": { "links": [], "headings": [], "labels": [], "records": [] },
+        "scenes": [{ "as": "pupil-1", "steps": [{ "open": "/steps" }, { "expect_status": 200 }] }],
+    });
+    let build = Build {
+        hash: BuildHash(Hash::of(id.as_bytes())),
+        release: release("release-1"),
+        change: Few::new(vec![change]).unwrap(),
+        files: [(page.path, Hash::of(&page.content))].into(),
+        check: serde_json::from_value(check).unwrap(),
+        clean_point: point(&format!("point-of-{id}")),
+        made_by: MadeBy {
+            model: "a-model".to_owned(),
+            prompt_version: "1".to_owned(),
+        },
+    };
+    VersionRecord {
+        state: WishState::Accepted,
+        build: Some(build),
+        ..asked(id)
+    }
 }
 
 /// A person who opens a page. It makes everything that the data service wants to see: a running

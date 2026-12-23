@@ -1,0 +1,226 @@
+//! The suite for `Ledger` and its part `OperationLog`.
+
+use super::cases;
+use crate::build::{Visitor, asked, at, built, operation, person, release, update, version};
+use serde_json::json;
+use std::pin::Pin;
+use std::sync::Arc;
+use yours_core::ids::{BuildHash, Hash};
+use yours_core::machine::MachineState;
+use yours_core::operation::{Operation, OperationState, PlannedStep, StepState};
+use yours_core::ports::ledger::{Ledger, LedgerError};
+use yours_core::version::{
+    Approval, OldVersionSafety, TestedVersion, UpdateRecord, UpdateState, VersionResult, WishState,
+};
+
+/// What the real side tests on a real disk.
+pub const NOT_PROVEN: [&str; 3] = [
+    "a row is on the disk when the answer comes: kill the program right after it",
+    "a write that was cut off by a crash leaves the old row",
+    "two calls at the same moment do not lose one of the changes",
+];
+
+/// Opens the ledger. Every call opens the same rows again, as after a restart.
+pub type Open = Box<dyn Fn() -> Pin<Box<dyn Future<Output = Arc<dyn Ledger>>>>>;
+
+/// An empty ledger.
+pub struct Setup {
+    pub open: Open,
+}
+
+/// Runs every case.
+pub async fn run(make: impl AsyncFn() -> Setup) {
+    cases! { make;
+        what_is_not_there_is_none
+        a_row_is_added_then_replaced
+        all_rows_survive_a_restart
+        a_yes_can_be_taken_back_and_given_again
+        a_plan_is_added_once
+        a_step_changes_alone
+        open_work_is_listed_oldest_first
+    }
+}
+
+fn plan(id: &str) -> Operation {
+    let step = |name: &str| PlannedStep {
+        name: name.to_owned(),
+        state: StepState::Waiting,
+    };
+    Operation {
+        id: operation(id),
+        kind: "make-fork".to_owned(),
+        input: json!({ "person": "ana", "text": "ă \"quoted\"\n" }),
+        steps: vec![step("network"), step("disk"), step("machine")],
+        state: OperationState::Open,
+    }
+}
+
+fn an_update() -> UpdateRecord {
+    let tested = TestedVersion {
+        result: VersionResult::NeedsPerson,
+        old_version: OldVersionSafety::Unsafe,
+        tries_left: 2,
+        rebuilt: Some(version("steps-2")),
+    };
+    UpdateRecord {
+        id: update("update-1"),
+        from: release("release-1"),
+        to: release("release-2"),
+        state: UpdateState::VersionsTested,
+        switch: Some(operation("the-switch")),
+        versions: [(version("steps"), tested)].into(),
+    }
+}
+
+fn a_yes(seconds: u64) -> Approval {
+    Approval {
+        build: BuildHash(Hash::of(b"a build")),
+        by: person("owner-1"),
+        at: at(seconds),
+        taken_back: None,
+    }
+}
+
+async fn what_is_not_there_is_none(setup: Setup) {
+    let ledger = (setup.open)().await;
+    let machine = Visitor::new("ana").machine();
+    assert_eq!(ledger.machine(&machine.id).await, Ok(None));
+    assert_eq!(ledger.machines().await, Ok(vec![]));
+    assert_eq!(ledger.version(&version("steps")).await, Ok(None));
+    assert_eq!(ledger.versions().await, Ok(vec![]));
+    assert_eq!(ledger.approval(&a_yes(1).build).await, Ok(None));
+    assert_eq!(ledger.update(&update("update-1")).await, Ok(None));
+    assert_eq!(ledger.updates().await, Ok(vec![]));
+    assert_eq!(ledger.operation(&operation("op")).await, Ok(None));
+    assert_eq!(ledger.open_operations().await, Ok(vec![]));
+
+    // A change of something that is not there is an error, never a silent success.
+    let missing = Err(LedgerError::Missing);
+    assert_eq!(ledger.take_back(&a_yes(1).build, at(2)).await, missing);
+    let id = operation("op");
+    assert_eq!(ledger.set_step(&id, 0, &StepState::Started).await, missing);
+    assert_eq!(ledger.set_state(&id, OperationState::Done).await, missing);
+}
+
+async fn a_row_is_added_then_replaced(setup: Setup) {
+    let ledger = (setup.open)().await;
+    let mut machine = Visitor::new("ana").machine();
+    ledger.save_machine(&machine).await.unwrap();
+    // A machine that is gone stays in the list, so that it is known if it shows up late.
+    machine.state = MachineState::Gone;
+    ledger.save_machine(&machine).await.unwrap();
+    assert_eq!(ledger.machines().await, Ok(vec![machine]));
+
+    let other = asked("other");
+    ledger.save_version(&asked("steps")).await.unwrap();
+    ledger.save_version(&other).await.unwrap();
+    let steps = built("steps");
+    ledger.save_version(&steps).await.unwrap();
+    assert_eq!(ledger.version(&steps.id).await, Ok(Some(steps)));
+    assert_eq!(ledger.version(&other.id).await, Ok(Some(other)));
+    assert_eq!(ledger.versions().await.unwrap().len(), 2);
+
+    let mut update = an_update();
+    ledger.save_update(&update).await.unwrap();
+    update.state = UpdateState::Switching;
+    ledger.save_update(&update).await.unwrap();
+    assert_eq!(ledger.updates().await, Ok(vec![update]));
+}
+
+async fn all_rows_survive_a_restart(setup: Setup) {
+    let ledger = (setup.open)().await;
+    let machine = Visitor::new("ana").on("steps", "steps", 3.try_into().unwrap());
+    let machine = machine.machine();
+    let mut version = built("steps");
+    version.state = WishState::Live;
+    let (update, yes, mut plan) = (an_update(), a_yes(1), plan("op"));
+    ledger.save_machine(&machine).await.unwrap();
+    ledger.save_version(&version).await.unwrap();
+    ledger.save_update(&update).await.unwrap();
+    ledger.approve(&yes).await.unwrap();
+    ledger.add_operation(&plan).await.unwrap();
+    let made = StepState::Done(json!({ "id": "network-1", "list": [1, null, "x"] }));
+    ledger.set_step(&plan.id, 0, &made).await.unwrap();
+    plan.steps[0].state = made;
+    drop(ledger);
+
+    let ledger = (setup.open)().await;
+    assert_eq!(ledger.machine(&machine.id).await, Ok(Some(machine)));
+    assert_eq!(ledger.version(&version.id).await, Ok(Some(version)));
+    assert_eq!(ledger.update(&update.id).await, Ok(Some(update)));
+    assert_eq!(ledger.approval(&yes.build).await, Ok(Some(yes)));
+    assert_eq!(ledger.operation(&plan.id).await, Ok(Some(plan.clone())));
+    assert_eq!(ledger.open_operations().await, Ok(vec![plan]));
+}
+
+async fn a_yes_can_be_taken_back_and_given_again(setup: Setup) {
+    let ledger = (setup.open)().await;
+    let first = a_yes(1);
+    ledger.approve(&first).await.unwrap();
+    ledger.take_back(&first.build, at(5)).await.unwrap();
+    let taken_back = Approval {
+        taken_back: Some(at(5)),
+        ..first.clone()
+    };
+    assert_eq!(ledger.approval(&first.build).await, Ok(Some(taken_back)));
+
+    let again = a_yes(9);
+    ledger.approve(&again).await.unwrap();
+    assert_eq!(ledger.approval(&first.build).await, Ok(Some(again)));
+    // A yes is for one build only.
+    let other = BuildHash(Hash::of(b"another build"));
+    assert_eq!(ledger.approval(&other).await, Ok(None));
+}
+
+async fn a_plan_is_added_once(setup: Setup) {
+    let ledger = (setup.open)().await;
+    let first = plan("op");
+    ledger.add_operation(&first).await.unwrap();
+    let other = Operation {
+        steps: vec![],
+        ..first.clone()
+    };
+    let again = ledger.add_operation(&other).await;
+    assert_eq!(again, Err(LedgerError::AlreadyThere));
+    assert_eq!(ledger.operation(&first.id).await, Ok(Some(first)));
+}
+
+async fn a_step_changes_alone(setup: Setup) {
+    let ledger = (setup.open)().await;
+    let (mut one, two) = (plan("one"), plan("two"));
+    ledger.add_operation(&one).await.unwrap();
+    ledger.add_operation(&two).await.unwrap();
+    for state in [StepState::Started, StepState::Undone] {
+        ledger.set_step(&one.id, 1, &state).await.unwrap();
+        one.steps[1].state = state;
+        assert_eq!(ledger.operation(&one.id).await, Ok(Some(one.clone())));
+    }
+    ledger
+        .set_state(&one.id, OperationState::Undoing)
+        .await
+        .unwrap();
+    one.state = OperationState::Undoing;
+    assert_eq!(ledger.operation(&one.id).await, Ok(Some(one.clone())));
+    assert_eq!(ledger.operation(&two.id).await, Ok(Some(two)));
+
+    let no_such_step = ledger.set_step(&one.id, 3, &StepState::Started).await;
+    assert_eq!(no_such_step, Err(LedgerError::Missing));
+}
+
+async fn open_work_is_listed_oldest_first(setup: Setup) {
+    let ledger = (setup.open)().await;
+    // The names sort the other way round.
+    for id in ["e", "d", "c", "b", "a"] {
+        ledger.add_operation(&plan(id)).await.unwrap();
+    }
+    for (id, state) in [
+        ("d", OperationState::Done),
+        ("c", OperationState::Undoing),
+        ("b", OperationState::Undone),
+    ] {
+        ledger.set_state(&operation(id), state).await.unwrap();
+    }
+    let open = ledger.open_operations().await.unwrap().into_iter();
+    let ids: Vec<_> = open.map(|one| one.id).collect();
+    assert_eq!(ids, [operation("e"), operation("c"), operation("a")]);
+}

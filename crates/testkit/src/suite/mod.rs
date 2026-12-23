@@ -11,7 +11,10 @@
     clippy::indexing_slicing
 )]
 
+pub mod guest;
+pub mod ledger;
 pub mod live;
+pub mod platform;
 
 /// Runs the cases one after the other, each with a setup of its own.
 macro_rules! cases {

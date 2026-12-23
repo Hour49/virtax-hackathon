@@ -3,9 +3,13 @@
 
 pub mod build;
 pub mod fault;
+pub mod guest;
+pub mod ledger;
 pub mod live;
+pub mod platform;
 pub mod school;
 pub mod suite;
+pub mod system;
 
 use std::future::Future;
 use std::pin::pin;
