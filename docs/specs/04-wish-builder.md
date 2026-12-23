@@ -50,6 +50,7 @@ Supported steps: `open`, `follow` (a link), `submit` (a form on the page), `expe
 The check is written first, so the code must use the same names, or correct code would fail. But code that knows the expected answer could simply print it. So a check has two parts:
 
 - **Names:** the text of a new link, the heading of a new section, the label of a new field, and for each kind of small record its key pattern, its meaning and an example. The call that writes the code gets these. A rebuild gets the same ones, so saved ticks are still found after an update.
+  It is also always told how to use them: a heading comes first in its own `section`, a field has a `label`, radio buttons have a `fieldset` with a `legend`. Otherwise code that looks right would not be found.
 - **Expectations:** who must be listed, how many, in which order. The call that writes the code never gets these.
 
 **A check finds things the way a person does:** by link text, heading or label. The only IDs it may use are the ones made from data, such as `assignment-12`. The app promises to keep those in every release. A check that used other IDs would fail after an update although the wish still works. **If two things on the page fit, the step fails.** It never takes the first one. A check can say where to look (`within`: one row, one list item, or one element with an ID made from data). Fitting two things *without* the wish means the check is bad and is written again. If it happens only *with* the wish, the new code put something on the page twice, and it goes back to the AI that writes the code.
@@ -63,7 +64,7 @@ Two rules for whoever writes or reviews a check:
 
 - at least one expectation fails without the wish and passes with it. An expectation behind a link that is missing without the wish counts as failing
 - no step fails with the wish
-- two runs give the same result, each with a fresh fork and a fresh test database
+- two runs give the same result, each with a fresh fork and a fresh test database. The same means: each step passed in both, failed for the same reason in both, or was reached in neither
 
 **What the check does not notice:** we take out one block of the change at a time and run the check again. Blocks that it does not miss are listed for the user and the owner as "not tested". This is information, not a barrier: a change of colour is allowed to be on the list.
 
