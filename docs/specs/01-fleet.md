@@ -38,6 +38,7 @@ A fork continues with the memory of its point. The point must therefore hold no 
 
 - **`draining`** starts only when no lease is open. A request that arrives meanwhile waits, and the fork is woken once for all of them.
 - **A lease lasts until the whole answer is sent,** not until the first byte.
+- **A lease that is given up counts as finished,** for example when the visitor leaves. The guest may still be working, but its pass ends with the page request ([02](02-data-service.md)), so it can't reach data any more.
 - **`unknown`:** we got no answer to a call. The machine gets no requests until we have looked it up.
 
 - To retire a machine, we first stop giving out leases and wait until the last one is back. **Only then** does it become `retiring`, which refuses all data, and is removed with its disk and its network. If a lease does not come back in time (30 seconds as a starting value), the machine is retired anyway.
