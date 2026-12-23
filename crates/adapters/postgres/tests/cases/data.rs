@@ -269,7 +269,7 @@ async fn ticks(store: &Postgres, who: &Visitor) -> [Value; 2] {
     found.try_into().unwrap()
 }
 
-async fn start_tick_trial() -> (Arc<Postgres>, Visitor, Visitor) {
+async fn start_tick_trial() -> (Case, Arc<Postgres>, Visitor, Visitor) {
     let case = Case::new().await;
     let store = case.adapter("ticks").await;
     let ana = person("pupil-1");
@@ -303,11 +303,11 @@ async fn start_tick_trial() -> (Arc<Postgres>, Visitor, Visitor) {
         .clone()
         .on("steps-rebuilt", "family-steps", epoch(3))
         .sends("trial");
-    (store, current, trial)
+    (case, store, current, trial)
 }
 
 async fn trial_ticks(accept: bool) {
-    let (store, current, trial) = start_tick_trial().await;
+    let (case, store, current, trial) = start_tick_trial().await;
     let ana = person("pupil-1");
     let present = json!({"found": true, "value": true});
     let absent = json!({"found": false});
@@ -339,6 +339,18 @@ async fn trial_ticks(accept: bool) {
         ticks(&store, &current).await,
         [present.clone(), absent.clone()]
     );
+    let sql = case.raw("trial-storage").await;
+    assert_eq!(
+        sql.query_one(
+            "SELECT count(*) FROM trial_extras WHERE person='pupil-1'",
+            &[]
+        )
+        .await
+        .unwrap()
+        .get::<_, i64>(0),
+        2,
+        "the trial has both a tombstone and a new record before it ends"
+    );
     let change = if accept {
         AccessChange::Accept {
             epoch: epoch(3),
@@ -351,6 +363,17 @@ async fn trial_ticks(accept: bool) {
         .change_access(&World::Live, &ana, &change, school_time())
         .await
         .unwrap();
+    assert_eq!(
+        sql.query_one(
+            "SELECT count(*) FROM trial_extras WHERE person='pupil-1'",
+            &[]
+        )
+        .await
+        .unwrap()
+        .get::<_, i64>(0),
+        0,
+        "ending the trial must physically remove its records and tombstones"
+    );
     let (active, expected) = if accept {
         (
             trial.clone().on("steps-rebuilt", "family-steps", epoch(4)),
@@ -409,6 +432,14 @@ async fn concurrent_new_extra_keys_cannot_exceed_the_quota() {
     let sql = case.raw("quota-holder").await;
     sql.batch_execute("INSERT INTO extras SELECT 'family-steps', 'pupil-3', 'seed-' || n, 'true'::jsonb FROM generate_series(1,999) n").await.unwrap();
     pause_in(&sql, "extras", 91003, false).await;
+    // Blocking both keys would serialize the saves even if the quota lock were removed.
+    sql.batch_execute(
+        "DROP TRIGGER vx_pause ON extras;
+        CREATE TRIGGER vx_pause BEFORE INSERT ON extras
+        FOR EACH ROW WHEN (NEW.key = 'first') EXECUTE FUNCTION vx_pause()",
+    )
+    .await
+    .unwrap();
     let holder = hold(&sql, 91003).await;
     let first = case.adapter("quota-first").await;
     let second = case.adapter("quota-second").await;

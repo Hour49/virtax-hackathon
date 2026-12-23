@@ -15,32 +15,90 @@ if [[ ! -w "$CARGO_HOME/registry" ]]; then
     export CARGO_HOME="${VX_PG_CARGO_HOME:-$PWD/target/postgres-test-cargo}"
     mkdir -m 700 -p "$CARGO_HOME"
 fi
-export VX_PG_CONTAINER="vx-pg-$$-${RANDOM}"
-container_id=''
-cleanup() { if [[ -n "$container_id" ]]; then docker rm -fv "$container_id" >/dev/null 2>&1 || true; fi; }
+# Resolve the official Postgres 17 image once, then use its immutable manifest digest.
+image='postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325'
+if ! docker image inspect "$image" >/dev/null 2>&1; then
+    docker pull "$image"
+fi
+
+# Build once, serially. Only the already-built independent test processes run in parallel.
+timeout --foreground 600 nice -n 15 cargo test --locked -j 2 -p yours-adapter-postgres \
+    --test live_database --lib --no-run
+timeout --foreground 600 nice -n 15 cargo build --locked -j 2 -p yours-adapter-postgres \
+    --example postgres_fixture
+logs=$(mktemp -d "${TMPDIR:-/tmp}/vx-pg-run.XXXXXX")
+printf 'Postgres test logs: %s\n' "$logs"
+parts=(preflight data quotas concurrency port author)
+containers=()
+pids=()
+cleanup() {
+    local pid container
+    for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
+    for container in "${containers[@]}"; do docker rm -fv "$container" >/dev/null 2>&1 || true; done
+    for pid in "${pids[@]}"; do wait "$pid" 2>/dev/null || true; done
+}
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-# PID 1 remains alive across an immediate PostgreSQL stop, so the crash test can restart
-# the same durable data directory. --rm and the trap remove its anonymous volume too.
-container_id=$(docker run --detach --rm --name "$VX_PG_CONTAINER" --label vx-test=data-tests-1 \
-    --memory 1g --publish 127.0.0.1::5432 \
-    --env POSTGRES_HOST_AUTH_METHOD=trust postgres:16-alpine \
-    sh -c 'docker-entrypoint.sh postgres & exec tail -f /dev/null')
-printf 'Postgres test container: %s (%s)\n' "$VX_PG_CONTAINER" "$container_id"
-export VX_PG_PORT
-VX_PG_PORT=$(docker port "$VX_PG_CONTAINER" 5432/tcp)
-VX_PG_PORT=${VX_PG_PORT##*:}
+run_part() (
+    local part=$1
+    export VX_PG_CONTAINER=$2
+    export VX_PG_PORT
+    trap 'docker rm -fv "$VX_PG_CONTAINER" >/dev/null 2>&1 || true' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    # Keep PID 1 alive across the crash tests; remove this container and its volume on exit.
+    docker run --detach --rm --name "$VX_PG_CONTAINER" --label vx-test=data-tests-1 \
+        --memory 1g --publish 127.0.0.1::5432 \
+        --env POSTGRES_HOST_AUTH_METHOD=trust "$image" \
+        sh -c 'docker-entrypoint.sh postgres & exec tail -f /dev/null'
+    printf 'Postgres part: %s; container: %s\n' "$part" "$VX_PG_CONTAINER"
+    VX_PG_PORT=$(docker port "$VX_PG_CONTAINER" 5432/tcp)
+    VX_PG_PORT=${VX_PG_PORT##*:}
+    # Readiness/hang watchdogs only; observed database locks decide test ordering.
+    timeout 90 bash -c 'until docker exec "$VX_PG_CONTAINER" psql -h 127.0.0.1 -U postgres -Atqc "SELECT 1" >/dev/null 2>&1; do :; done'
+    docker exec "$VX_PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1 -c \
+        'CREATE ROLE vx_live LOGIN; CREATE ROLE vx_test LOGIN;' >/dev/null
+    docker exec "$VX_PG_CONTAINER" psql -U postgres -Atqc 'SELECT version()'
+    if [[ "$part" == preflight ]]; then
+        timeout --foreground 600 nice -n 15 cargo run --locked -j 2 -p yours-adapter-postgres \
+            --example postgres_fixture 2>&1 | tee "$logs/$part-tests.log"
+        grep -q '^fixture preflight OK:' "$logs/$part-tests.log" || {
+            echo 'ERROR: fixture preflight did not finish its assertions.' >&2; exit 1;
+        }
+        return
+    fi
+    local selection=(--test live_database)
+    local filters=()
+    case "$part" in
+        data|quotas|concurrency) filters=("$part::") ;;
+        port) filters=(live_store_and_release_state_port_suite --exact) ;;
+        author) selection=(--lib); filters=(--ignored) ;;
+        *) echo "ERROR: unknown test part: $part" >&2; exit 2 ;;
+    esac
+    timeout --foreground 600 nice -n 15 cargo test --locked -j 2 -p yours-adapter-postgres \
+        "${selection[@]}" -- "${filters[@]}" --test-threads=1 --nocapture 2>&1 | tee "$logs/$part-tests.log"
+    # Cargo exits successfully even when a filter matches nothing. That is a failed part.
+    grep -Eq '^test result: ok\. [1-9][0-9]* passed; 0 failed;' "$logs/$part-tests.log" || {
+        echo "ERROR: $part ran zero tests or has no successful test summary." >&2; exit 1;
+    }
+)
 
-# Readiness only; watchdogs never decide a concurrency assertion or advance domain time.
-timeout 90 bash -c 'until docker exec "$VX_PG_CONTAINER" psql -h 127.0.0.1 -U postgres -Atqc "SELECT 1" >/dev/null 2>&1; do :; done'
-docker exec "$VX_PG_CONTAINER" psql -U postgres -v ON_ERROR_STOP=1 -c \
-    'CREATE ROLE vx_live LOGIN; CREATE ROLE vx_test LOGIN;' >/dev/null
-docker exec "$VX_PG_CONTAINER" psql -U postgres -Atqc 'SELECT version()'
-docker image inspect postgres:16-alpine --format '{{.Id}}'
-
-# Preflight validates fixture SQL, lock observation, a real lost socket during COMMIT,
-# and immediate crash/recovery before any adapter assertion can fail at its stub.
-timeout --foreground 600 nice -n 15 cargo run --locked -j 2 -p yours-adapter-postgres --example postgres_fixture
-timeout --foreground 600 nice -n 15 cargo test --locked -j 2 -p yours-adapter-postgres --test live_database -- --test-threads=1 --nocapture
+for part in "${parts[@]}"; do
+    container="vx-pg-$$-${RANDOM}-$part"
+    containers+=("$container")
+    run_part "$part" "$container" >"$logs/$part.log" 2>&1 &
+    pids+=("$!")
+done
+status=0
+for index in "${!pids[@]}"; do
+    result=0
+    wait "${pids[$index]}" || result=$?
+    cat "$logs/${parts[$index]}.log"
+    printf 'Part %s exited %s\n' "${parts[$index]}" "$result"
+    if (( result != 0 )); then status=1; fi
+done
+# All workers have been reaped. Leave their logs, but never their containers.
+pids=()
+exit "$status"

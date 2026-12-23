@@ -1,4 +1,4 @@
-# Postgres v1: tests before implementation
+# Postgres v1: real database tests
 
 Run from the repository root:
 
@@ -7,43 +7,38 @@ bash crates/adapters/postgres/tests/run-postgres.sh
 ```
 
 The command requires Docker; absence or daemon denial exits with an explicit error.
-It starts a fresh `vx-pg-*` container with **1 GiB**, publishes only
-`127.0.0.1:<allocated-port>`, and removes the container and its anonymous data
-volume on success, test failure, INT or TERM. It never uses `DATABASE_URL` or an
-existing database. A hard kill of the runner/host cannot execute a trap; an orphan
-can be identified by the `vx-test=data-tests-1` label and its printed container
-name. Do not remove other workers' containers.
+It runs six independent parts in parallel, each on its own fresh `vx-pg-*`
+container: fixture preflight, data cases, quota cases, concurrency cases, the shared
+port suite, and the author's ignored library tests. Every container has **1 GiB**,
+uses a random loopback port, and is removed with its anonymous volume after success,
+failure, INT or TERM. It never uses `DATABASE_URL` or an existing database. A hard
+kill cannot run a trap; the printed names and `vx-test=data-tests-1` label identify
+these disposable containers. Do not remove other workers' containers.
 
-Cargo runs one heavy command at a time, with `ulimit -v 8388608`, `nice -n 15`,
-and `-j 2`, as authorized in the brief's answers. A read-only Cargo registry uses
-`target/postgres-test-cargo` (override with `VX_PG_CARGO_HOME`). No user Cargo credentials
-are copied. The driver is `tokio-postgres` 0.7.19, selected in the data-service
-research; tokio provides the runtime, barriers and TCP relay. `Cargo.lock` records
-the resolved dependencies. The driver is a dev dependency until implementation.
+The image is Postgres 17, pinned to the immutable manifest digest
+`postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325`.
+The recorded run reported PostgreSQL **17.12**. The first run may need to download
+this image and compile dependencies. Builds run once, serially, before the test
+parts start. Cargo uses `ulimit -v 8388608`, `nice -n 15`, and `-j 2`; a read-only
+Cargo registry falls back to `target/postgres-test-cargo` (override with
+`VX_PG_CARGO_HOME`). No user Cargo credentials are copied.
 
 ## What this run means
 
-`postgres_fixture` first exercises the test apparatus on real Postgres: schema and
-seed loading, observed row-lock blocking, a socket actually lost during a deferred
-COMMIT, a plain read seeing the old release, the lock-taking read waiting and then
-seeing the late commit, role-based CONNECT denial, and an immediate database crash
-followed by recovery of committed state. This is infrastructure validation, not an
-adapter implementation or a substitute for its tests.
+`postgres_fixture` validates real schema/seed loading, observed row-lock blocking,
+a socket lost during a deferred COMMIT, an early plain read and late lock-taking
+read, role-based CONNECT denial, and recovery after an immediate database crash.
+Its success marker is required. Each test part must report at least one passing
+test and zero failures; a successful Cargo exit with zero matching tests fails the
+runner. All parts are awaited even when one fails, and their logs remain in the
+printed `/tmp/vx-pg-run.*` directory.
 
-`live_database` then runs every new test without `ignore` or expected-failure
-annotations. The production module contains only typed `StoreError::Failed`
-stubs. Until it is built, each test must fail with:
-
-```text
-Postgres v1 adapter must be built: Failed { why: "not built yet: Postgres v1" }
-```
-
-All tests reach this failure **after** fresh Postgres fixture setup. They do not yet
-reach their later behavior assertions. The shared testkit runner is one Rust test
-which calls all 23 shared cases, with a new pair of databases per case; it currently
-stops on the first case's missing adapter. Do not report the remaining 22 shared
-cases as individually executed on Postgres. Exact run output and failure list are
-in the task report.
+The integration binary contains **28 tests** (14 data, 4 quota, 9 concurrency,
+1 shared-port-suite entry point). The shared entry point invokes all **26 port
+cases**, with fresh databases per case; it is not 26 Rust test harness entries.
+The author part runs `cargo test --locked -j 2 -p yours-adapter-postgres --lib --
+--ignored --test-threads=1 --nocapture`: **14 real database tests**. The 3 offline
+library tests remain part of ordinary workspace `cargo test`.
 
 ## Ordering, fixture choices and limits
 
@@ -64,14 +59,21 @@ in the task report.
 - Database crash means `pg_ctl stop -m immediate`, then restart of the **same data
   directory**, not a graceful shutdown or recreation. The container's supervisor
   stays alive so `--rm` does not discard the crashed database.
-- `fixture.sql` is a test-owned relational fixture, not a production migration.
+- `fixture.sql` is an independent expected schema, not a production migration.
   It specifies the table/column names used for inspection, permission revocation
   and fault triggers. It contains no gate, rights, repeat, trial or switch logic.
   App time fields use canonical UTC text; access/repeat/session time uses integer
   seconds. IDs use identity sequences advanced past the seed. Repeat fingerprints
   use lowercase hex. SQL NULL in `trial_extras.value` means a tombstone; JSON null
   is a present value. Implementers may add private storage but must preserve these
-  fixture interfaces or report a test change for approval.
+  fixture interfaces. The author's
+  `the_first_migration_makes_the_tables_that_the_tests_use` compares columns,
+  nullability, defaults, identities, constraints and initial gate/release rows
+  against this independent fixture. Loading `src/v1/schema.sql` on both sides
+  would turn it into a self-comparison and miss a missing production constraint.
+  Both SQL files are retained for that independent check; no adapter transaction
+  logic is duplicated. A scratch mutation removing the production submission
+  uniqueness constraint is detected by that test.
 - `Postgres::connect` receives trusted world-to-connection mappings. Tests use a
   separately named adapter for each concurrent operation; preserve its configured
   `application_name`. The COMMIT relay supports multiple pool connections and cuts
@@ -118,7 +120,7 @@ Expected hex: `6e2a3a9b7137ffc93bc9f8dc3018c21125347d81d89175d013e9c382744b34ba`
 | Connection breaks during COMMIT, early read, late switch, nothing undone | I(`lost_commit_and_early_read_reconcile_the_late_switch_without_reverting`); full controller rollback path untested here | Concurrent Postgres integration |
 | Accepted tick 1; trial deletes 1/adds 2; no retains 1, yes only 2 | I(`declining_the_trial_preserves_only_tick_1`), I(`accepting_the_trial_atomically_leaves_only_tick_2`), shared trial cases | Port + Postgres integration |
 | Rights, repeat, content, mutation; repeat hand-in returns first answer | I(`current_rights_precede_repeat_identity_and_content_rules`), I(`rights_revocation_waits_for_an_authorized_save_then_blocks_its_repeat`), I(`assignment_deadlines_follow_repeat_checks_and_late_submissions_are_allowed`); P(`the_same_save_counts_once`) | Port + concurrent Postgres integration |
-| CI green; PR lists runs, omissions and limits | Tests-only branch deliberately red until implementation. No CI or PR changed. Task report contains actual results/limits; CI requirements below | Process requirement, not a runtime test |
+| CI green; PR lists runs, omissions and limits | The existing Postgres CI job calls this runner. No CI or PR changed; the task report records runs and limits | Process requirement, not a runtime test |
 
 ## Contract v1 data and boundary rules
 
@@ -150,13 +152,13 @@ bounds travel through core's typed `Read`/`Write` and are not retested as getter
 | Extras owner `(family,person,key)`; unknown family refused even for missing key; absent gives found:false | P(`small_records_belong_to_one_person_and_wish`) and shared trial/read cases; exact absent-unknown-family boundary is enforced by core `may_read`, lacks separate port case | Port + unit; noted boundary gap |
 | Key grammar/length; JSON ≤4,096 UTF-8 bytes, depth ≤16, safe whole numbers, no decimals/exponents | Core types; U(`a_small_record_has_a_size_limit_and_safe_numbers`), U(`the_examples_are_read_or_refused_as_they_say`). All key-character permutations not separately enumerated | Unit/decoding |
 | Extras quota ≤1,000 per family/person; overwrite at limit allowed; check and write atomic | P(`a_person_has_at_most_1000_records_of_a_wish`); I(`concurrent_new_extra_keys_cannot_exceed_the_quota`) | Port + concurrent Postgres |
-| Result of yes and shared-family copying ≤1,000; overflow returns its own typed error, changes nothing and keeps trial active | **waits for core** — dedicated ChangeError is forthcoming per brief; no name or substitute invented. Planned `accept_rechecks_result_quota_and_keeps_trial`, `joining_rechecks_result_quota_and_keeps_trial` | Postgres integration pending core |
-| A yes racing a current-version save from 999 records never yields >1,000 | **waits for core** — planned `accept_and_current_save_never_exceed_1000`; deterministic schedule below | Concurrent Postgres integration pending core |
+| Result of yes and shared-family copying ≤1,000; overflow returns its own typed error, changes nothing and keeps trial active | P(`a_yes_with_too_many_records_changes_nothing`), P(`joining_with_too_many_records_changes_nothing`); I(`refused_yes_rolls_back_deletions_overwrites_and_inserts`), I(`refused_join_rolls_back_copies_and_trial_rows`) inspect complete physical snapshots and assert `ChangeError::TooManyRecords` | Port + Postgres integration |
+| A yes racing a current-version save from 999 records never yields >1,000 | I(`current_save_before_yes_rechecks_the_quota_and_preserves_the_trial`), I(`yes_before_current_save_fences_the_old_epoch_at_the_quota`) establish both orders using blocked backend PIDs | Concurrent Postgres integration |
 | Extras PUT replaces value; DELETE absent is successful and idempotent | P(`small_records_belong_to_one_person_and_wish`) | Port |
 | Extras survive version rebuilds and remain person-local, including shared-family copying | P(`a_switch_moves_everyone_at_once`), P(`joining_copies_the_records`), P(`small_records_belong_to_one_person_and_wish`) | Port |
 | Trial reads authorized app data and included inherited families; saves only own new family; no app or inherited-family writes | P(`a_trial_keeps_its_records_apart`); U(`a_trial_saves_only_the_records_of_its_own_wish`) | Unit + port |
 | Trial overlays accepted data, records tombstones, current reads/writes accepted only | P(`a_trial_keeps_its_records_apart`); both tick I tests | Port + Postgres |
-| Accept promotes overlay/deletions atomically with version/epoch; no/expiry/restart discards trial records | P(`yes_makes_the_records_of_the_trial_count`), P(`no_forgets_the_records_of_the_trial`), P(`a_trial_ends_when_its_time_is_up`); both tick I tests. Expiry cleanup's physical deletion is not inspected | Port + Postgres; cleanup gap |
+| Accept promotes overlay/deletions atomically with version/epoch; no/expiry/restart discards trial records | P(`yes_makes_the_records_of_the_trial_count`), P(`no_forgets_the_records_of_the_trial`), P(`a_trial_ends_when_its_time_is_up`); both tick I tests inspect physical removal of records and tombstones. Expiry cleanup's physical deletion is not inspected | Port + Postgres; cleanup gap |
 | Copy to shared family is trusted and person-local; guest cannot invoke copying | P(`joining_copies_the_records`); `Read`/`Write` expose no copy operation | Port + type boundary |
 | Gate shared advisory lock, pause exclusive, read gate after lock; pause persists | Pause/concurrent-switch I tests; P(`a_closed_gate_stops_saves_and_not_reads`) | Port + concurrent Postgres + crash |
 | Access/permission reads locked until commit; rights before returning repeat | Both access-row I tests; rights-revocation I test; current-rights I test | Concurrent Postgres |
@@ -180,27 +182,33 @@ bounds travel through core's typed `Read`/`Write` and are not retested as getter
 | Pass v1 bounds, lifetime, no unknown claims; HMAC/base64url wire format; random in-memory startup key; restart invalidation | U(`the_examples_are_read_or_refused_as_they_say`) covers decoded pass examples; U access rules cover time/liveness facts. Cryptographic-library integration and active-request registry are access/router responsibilities, not added here | Unit for decoded facts; wire integration gap |
 | No guest-selected world; doorman obtains identity on every connection | Trusted `Arrived::world` plus world-routing I test; real doorman/WhoIs and network egress need virtax | Postgres + live E2E gap |
 
-## Pending core quota error (brief update, 24 December)
+## Quota and rollback checks
 
-These are **waits for core**, not ignored Rust tests and not completed coverage.
-The current `ChangeError` has no dedicated result-quota failure. The brief says
-core will add it; do not invent its name or substitute a generic store failure.
+The quota race stops **only the first key** at its INSERT trigger. The second save
+must wait on the adapter's own serialization, not the test trigger. Removing the
+quota advisory lock therefore fails the test immediately on premature completion.
 
-| Planned case | Required setup and assertion | Level/status |
-|---|---|---|
-| `accept_rechecks_result_quota_and_keeps_trial` | Trial overlay adds a distinct key, then accepted data grows to 1,000. Yes must return the forthcoming quota error. Compare full access row, accepted extras, trial overlay and repeat records before/after: identical; trial remains readable and active | Postgres; **waits for core** |
-| `joining_rechecks_result_quota_and_keeps_trial` | Shared-family copy's resulting union plus trial overlay would exceed 1,000. Yes returns that same dedicated error with both families and trial/access unchanged. Also cover overlapping keys whose resulting union is exactly 1,000, so copying is not incorrectly counted as a sum | Postgres; **waits for core** |
-| `accept_and_current_save_never_exceed_1000` | Start at 999 accepted records plus one distinct trial key. Hold the current version's new-key save at its SQL mutation; queue yes behind its locked access/quota state; observe the blocking PID. Release save: accepted count becomes 1,000, then yes must refuse with the new error and retain the trial. Reverse the schedule by holding accept while it owns the access row: yes completes at 1,000 and the old current-epoch save is refused. Inspect physical extras and complete access/trial state after each ordering | Concurrent Postgres; **waits for core** |
+The two save/accept schedules begin with 999 accepted records plus one trial key.
+Save first: the current save fills the accepted set to 1,000, then yes refuses and
+keeps the trial and complete access row. Yes first: the accepted trial fills the set
+to 1,000, then the old-epoch save is refused without consuming its repeat key.
 
-## CI needs (no CI changes in this task)
+The refused-yes and refused-join cases compare all rows of `access`, `extras`,
+`trial_extras`, and `applied_requests`, including overwritten values and tombstones.
+They then repair the overflow and successfully accept. The yes case proves that an
+over-limit trial can edit and delete but cannot add; the join case checks overlapping
+keys count once and trial deletions apply after copying. These assertions complement
+the unchanged port suite's plain quota cases.
+
+## CI needs
 
 Linux with the pinned Rust toolchain, Docker daemon/socket access, GNU `timeout`,
-enough disk for fresh databases, a writable Cargo cache, and the `postgres:16-alpine`
-image (or network to pull it). Run the one command above after fmt/clippy, with no
-other heavy job running. The tests run serially because the crash restarts their
-shared container. The runner must be allowed to launch the memory-limited container
-and execute `pg_ctl` inside it. CI must preserve the nonzero exit while stubs remain;
-do not skip these tests to make a pre-implementation branch green.
+enough disk for fresh databases, a writable Cargo cache, and the pinned image (or
+network to pull it). Run the one command above after fmt/clippy with no other heavy
+build running. Each part uses serial Rust tests because crash tests restart their
+own container. The six independent parts run side by side; crashes cannot interrupt
+another part. The runner must be allowed to launch the memory-limited containers
+and execute `pg_ctl` inside them.
 
 There are no new unit tests: decision/type rules already belong to core and the
 reused suite. There are no new HTTP/browser/virtax E2E tests: those components are

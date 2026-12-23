@@ -1,4 +1,4 @@
-//! These are intentionally red until Postgres v1 is implemented. No ignored tests or fake store.
+//! Real Postgres behavior, including deterministic races and physical rollback checks.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -10,6 +10,8 @@
 mod concurrency;
 #[path = "cases/data.rs"]
 mod data;
+#[path = "cases/quotas.rs"]
+mod quotas;
 #[allow(dead_code)] // Shared with the separate fixture preflight executable.
 mod support;
 
