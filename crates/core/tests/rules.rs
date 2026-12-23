@@ -1,5 +1,13 @@
 //! The decisions that several packages share, one case for each line of the specs.
 
+// Clippy lets test functions do this, but not the helper functions around them.
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
+
 use std::sync::{Arc, Mutex};
 use yours_core::access::{
     AccessError, Arrival, Arrived, PersonAccess, Refusal, Trial, Wishes, check_arrival,
@@ -348,75 +356,67 @@ fn a_row_that_does_not_fit_together_is_not_read() {
     assert!(!row(2, Some(2), 2), "both have the same epoch");
 }
 
-/// The table of spec 03, "Which machine answers?".
-#[test]
-fn each_person_goes_to_the_right_machine() {
-    let ana = person("ana");
-    let private = |name: &str, number| Serves::Private {
+fn ana_on(name: &str, number: u64) -> Serves {
+    Serves::Private {
         version: version(name),
-        person: ana.clone(),
+        person: person("ana"),
         epoch: epoch(number),
+    }
+}
+
+/// Where Ana goes at second 100, if the ledger says this about the version.
+fn go(address: Address, access: &PersonAccess, is_shared: bool, cannot_start: bool) -> Destination {
+    let Wanted::Version(version) = wanted(address, access, at(100)).unwrap() else {
+        panic!("a version is wanted")
     };
-    let facts = |is_shared, cannot_start| VersionFacts {
+    let facts = VersionFacts {
         is_shared,
         cannot_start,
     };
-    let go = |address, access: &PersonAccess, facts| {
-        let Wanted::Version(version) = wanted(address, access, at(100)).unwrap() else {
-            panic!("a version is wanted")
-        };
-        version.destination(&ana, facts)
-    };
-    let to = |serves, number, notice| Destination {
+    version.destination(&person("ana"), facts)
+}
+
+fn to(serves: Serves, number: u64, notice: Option<Notice>) -> Destination {
+    Destination {
         serves,
         epoch: epoch(number),
         notice,
-    };
-    let broken = Some(Notice::VersionCannotStart);
+    }
+}
+
+const BROKEN: Option<Notice> = Some(Notice::VersionCannotStart);
+
+/// The table of spec 03, "Which machine answers?".
+#[test]
+fn each_person_goes_to_the_right_machine() {
+    let main = PersonAccess::new_person();
+    let start = Wanted::Main { epoch: epoch(1) };
+    assert_eq!(wanted(Address::App, &main, at(100)), Ok(start));
+
+    let steps = main.move_to(wish("steps")).unwrap();
     let shared = Serves::Shared {
         version: version("steps"),
     };
+    let go = |is_shared, cannot_start| go(Address::App, &steps, is_shared, cannot_start);
+    assert_eq!(go(true, false), to(shared, 2, None));
+    assert_eq!(go(false, false), to(ana_on("steps", 2), 2, None));
+    assert_eq!(go(true, true), to(Serves::Everyone, 2, BROKEN));
+}
 
-    let main = PersonAccess::new_person();
-    assert_eq!(
-        wanted(Address::App, &main, at(100)),
-        Ok(Wanted::Main { epoch: epoch(1) })
-    );
-
-    let steps = main.move_to(wish("steps")).unwrap();
-    assert_eq!(
-        go(Address::App, &steps, facts(true, false)),
-        to(shared, 2, None)
-    );
-    assert_eq!(
-        go(Address::App, &steps, facts(false, false)),
-        to(private("steps", 2), 2, None)
-    );
-    assert_eq!(
-        go(Address::App, &steps, facts(true, true)),
-        to(Serves::Everyone, 2, broken)
-    );
-
+#[test]
+fn a_person_who_tries_a_version_gets_a_fork_on_the_try_address_only() {
+    let steps = PersonAccess::new_person().move_to(wish("steps")).unwrap();
     let trying = steps.start_trial(version("new"), at(200)).unwrap();
-    assert_eq!(
-        go(Address::Try, &trying, facts(false, false)),
-        to(private("new", 3), 3, None)
-    );
-    // Trying a shared version still happens in a fork of one's own.
-    assert_eq!(
-        go(Address::Try, &trying, facts(true, false)),
-        to(private("new", 3), 3, None)
-    );
+    let fork = to(ana_on("new", 3), 3, None);
+    assert_eq!(go(Address::Try, &trying, false, false), fork);
+    // Also when the version is shared.
+    assert_eq!(go(Address::Try, &trying, true, false), fork);
     // The main app needs the epoch that counts there, or the pass would be refused.
-    assert_eq!(
-        go(Address::Try, &trying, facts(false, true)),
-        to(Serves::Everyone, 2, broken)
-    );
-    // A trial changes nothing on the normal address.
-    assert_eq!(
-        go(Address::App, &trying, facts(false, false)),
-        to(private("steps", 2), 2, None)
-    );
+    let main = to(Serves::Everyone, 2, BROKEN);
+    assert_eq!(go(Address::Try, &trying, false, true), main);
+
+    let normal = to(ana_on("steps", 2), 2, None);
+    assert_eq!(go(Address::App, &trying, false, false), normal);
 
     assert_eq!(wanted(Address::Try, &steps, at(100)), Err(NoTrial));
     assert_eq!(wanted(Address::Try, &trying, at(200)), Err(NoTrial));

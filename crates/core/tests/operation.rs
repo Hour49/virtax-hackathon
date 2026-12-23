@@ -1,6 +1,14 @@
 //! Crash tests for the operation runner: stop at every moment, start again, and look at what is
 //! left. No clock and no runtime: every future here is ready at once.
 
+// Clippy lets test functions do this, but not the helper functions around them.
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
+
 use serde_json::json;
 use std::collections::BTreeMap;
 use std::future::Future;
