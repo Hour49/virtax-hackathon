@@ -1,209 +1,341 @@
 # Apps that become yours
 
-Spec v1.1, 2026-12-23. Working title. For the virtax hackathon, due 2 January 2027, 23:59 CET.
+Spec v2.0, 2026-12-23. Working title. For the virtax hackathon, due 2 January 2027, 23:59 CET.
 
-**Not everything here is settled.** Lines marked (P1) to (P11) may change: see [Open proposals](#open-proposals-not-decided). Until a proposal is accepted, the text as written stands.
+**In one line:** an app that adapts to its users, and keeps working when it's updated.
 
-**In one line:** one app, as many versions as people need, and every version still gets the updates. (P8)
+You ask for a change in plain words and get your own version of the app. Changes that many people want become shared. When the app is updated, every version is tested on a copy of the live system before anyone is switched.
+
+**Status:** nothing is built or measured yet. Statements about virtax come from its docs and source code, not from our own runs. What is still undecided is listed under [Still open](#still-open).
 
 ## Why
 
-Everyone gets the same app, but people need different things. A dyslexic pupil needs text that is easier to read. A parent needs Romanian. A bakery and a garage use the same booking app in different ways. Today they wait for a feature, pay for custom work, or leave.
+Everyone gets the same app, but people need different things. A teacher wants to see who is falling behind. A pupil finds long texts hard to read. A bakery and a garage use the same booking app in different ways. Today they wait for a feature, pay for custom work, or leave.
 
-AI can now write these changes. What is missing is a safe place to run them and a way to keep them working when the app is updated.
+AI can now write these changes. Three hard problems remain:
 
-## Business goals
+1. **Safety:** nobody has reviewed the code, so we treat it as hostile.
+2. **Cost:** a full copy of the app for every person is too expensive.
+3. **Updates:** a changed version breaks when the app underneath it changes.
 
-- **Customer:** the company that owns the app. Its users make the wishes.
-- **What the company gets:** fewer lost customers, less custom work, and a clear view of what users want.
-- **How it could earn money:** a monthly fee per active version. Users who change nothing add no VM cost. (P7)
+This project solves the three together, in one working app.
 
-## How it works
+## Words we use
 
-1. A user says what they want, in plain words. We call this a **wish**.
-2. An AI agent makes the change in a test copy of the running app.
-3. The user tries it and says yes or no.
-4. We save the user's words, the code change, and an automatic check that proves the wish works. (P3)
-5. A **router** now sends that user to their version. Everyone else stays on the main app.
-6. If many users want the same thing, they share one version, and the owner gets a pull request. (P1)
-
-**When the app is updated:** we make a new test copy and apply each wish to it. If the old code no longer fits, the AI builds the wish again from the user's words. If every check passes, the user is switched over. If not, they stay on their working version and the owner is told. (P4)
-
-## Small apps and big apps
-
-It is the same system. The only difference is which pages a version serves. (P2)
-
-| | Small app (school, bakery) | Big app (millions of users) |
-|---|---|---|
-| A version serves | The whole app | Only the pages that were changed |
-| Everything else | Shared data service | Main app, on its normal servers |
-| Work for the owner | Give us the container image and data rules | Also send page requests through our router |
-| Who shares a VM | People with the same wishes | People with the same wishes |
-
-There is never a VM per user. There is a VM per **different version**, with more copies if it gets busy. (P1)
-
-## How we use virtax
-
-| Need | virtax feature |
+| Word | Meaning |
 |---|---|
-| Start a version from the warm, running app | **Point** (snapshot of memory and disks) |
-| Keep many versions cheaply | **Forks** share memory and store only what differs |
-| Test a wish or update safely | Fork the running version, test it, then switch or delete it |
-| Rarely used versions cost little | **Hibernate**, then wake on the next visit. Our router does both: virtax only wakes a machine by itself behind its own ingress |
-| Keep AI-written code contained | A **private network** for each VM, because machines on one network can reach each other. Outgoing traffic is open by default in virtax, so every VM is set to `Egress::Nothing`. A "deny all" rule is not enough: it still lets DNS lookups out |
-| Protect shared data | A **host service** that asks virtax which VM is calling (`WhoIs`) and refuses any VM it does not know. Every VM can reach it, even with outgoing traffic blocked |
+| **Wish** | A change a user asks for, in their own words |
+| **Version** | The app with one or more wishes built in |
+| **Owner** | The company or person who runs the app |
+| **Point** | A virtax snapshot of a running machine: its memory and its disks |
+| **Fork** | A new machine started from a point. It continues from that moment, already warmed up |
+| **Clean point** | A point of a version that has never served a real user |
+| **Check** | An automatic test that shows a wish works |
 
-The host service knows the VM, not the person. When people share a version, the router adds a signed, short-lived pass for the current user. The data service checks both.
+## The whole system
 
-## What we build
+```text
+                 people
+                   |
+                router          who are you, which version do you use?
+                   |
+     +-------------+--------------+
+     |             |              |
+ 1. main app   2. shared VM   3. private fork
+ unchanged     popular,       new or personal,
+               reviewed       one person each
+     |             |              |
+     +-------------+--------------+
+                   |
+             data service       which VM is asking, for which person?
+                   |
+            live database  ---- copy ---->  4. update tester
+```
 
-**Must have**
-- One small class app, with pages built on the server
-- Wishes: words, code change, check
-- Router that supports both modes: whole app and changed pages only
-- Updates tested on a fork before switching
-- Protected data service
-- Pixelfed running on the same system, with three wishes and one real update
+**Three places where the app runs, and one system that tests updates:**
 
-**If there is time:** two or three versions to choose from, "others wanted this too", automatic pull requests. (P6)
+| | Part | Who it is for | Grows with |
+|---|---|---|---|
+| **1** | Main app | Everyone who changed nothing | Normal traffic |
+| **2** | Shared VM | People using a popular change that was reviewed | Shared versions, plus copies when busy |
+| **3** | Private fork | One person with a new or personal change | People active on such a version |
+| **4** | Update tester | Every version, each time the app is updated | Versions to test; removed afterwards |
 
-**Not now:** payments, a marketplace, native phone apps, support for any app.
+Around them are three supporting systems: the **wish builder**, which makes versions, the **router**, which sends people to them, and the **data service**, which protects everyone's data. A **controller** creates, tracks and removes all machines.
 
-## Demo (3 minutes)
+**How a change moves up:**
 
-The choice of wishes and the size of the Pixelfed part are open. (P5, P6)
+```text
+wish -> private fork -> many people want it, owner approves -> shared VM -> owner may merge it -> main app
+```
 
-1. **Small and human.** A pupil, a parent and a teacher each change one class app by asking.
-2. **"Why stop at a small app?"** The same system opens **Pixelfed**, an open-source app in the style of Instagram. Three people change it: "describe every photo aloud for me", "only my friends, newest first, and stop after 20 posts", "turn my profile into a shop window for my bakery".
-3. **The real update.** We move Pixelfed from v0.15.2 to v0.16.0-beta1, a real release of 17 December 2026 with 1,402 commits that we did not write. Wishes are carried over or rebuilt, checked and switched, live on screen.
-4. **The attack.** A hacked version tries to read someone's private messages and fails.
-5. **The graph.** Memory grows with versions, not users.
+## Part 1: the main app
 
-Pixelfed is the only big app we support in depth. If time allows, Loops (short videos, also PHP and Vue) gets one wish. We say "Instagram-style", never use the real logos, and publish our changes as Pixelfed's AGPL licence requires.
+The normal app, run by its owner. People who change nothing use it and cost nothing extra. It is also:
 
-## How we know it works
+- **the parent of every version:** each version starts from the main app's clean point
+- **the safe place to return to:** if a version cannot be used, its user comes back here
 
-These are targets, not results.
+## Part 2: shared VMs
 
-| Test | Target |
-|---|---|
-| Wishes still working after 5 updates | At least 90%, compared with plain git merging |
-| Broken versions shown to users | 0 |
-| Successful reads of someone else's data in our attack tests | 0 |
-| Memory | Grows with versions, not users; compared with containers |
+For changes that many people want. One VM serves everyone on that version, with more copies if it gets busy. Forty people with the same change then need one VM, one rebuild and one update test, instead of forty.
 
-We measure on one desktop with about 10 live versions. Anything about millions of users is an estimate and is labelled that way.
+**The danger:** people share the VM's memory. Hostile code could keep Alice's data and show it to Bob. So a version becomes shared only in this order:
 
-## Main risks
+1. The AI suggests wishes that look alike. Each version must also pass the other's check.
+2. We pick one version and run every matched person's check on it.
+3. The **factory** runs the tests, the attack tests and an AI review of the code.
+4. **The owner approves it.** The AI cannot, and neither can the person who made the wish.
+5. The shared VM starts from the version's clean point, never from a fork someone has used.
+6. Each person tries it and says yes before moving. Anyone else keeps their own version.
 
-- **The AI rebuilds a wish wrongly.** The check may miss it, so the user can always go back.
-- **Two wishes change the same page.** They must be combined and tested together.
-- **Containers may be cheaper.** We measure both and publish the result.
-- **Pixelfed may be too heavy or too tangled.** If one wish does not work on it by 27 December, we show the class app only, and say so.
-- **Old and new pages mix during an update.** The data format must work with both versions.
-
-## First tests, before building the rest
-
-1. Ten different wishes, then one update that breaks their code. How many survive?
-2. How much memory does each extra version really use on virtax?
-3. Does one wish on Pixelfed v0.15.2 survive the move to v0.16.0-beta1?
-
-If a result is poor, we change the design before going further.
-
-## Open proposals (not decided)
-
-Raised in a review on 2026-12-23. Nothing here replaces the text above until the owner accepts it. An accepted proposal is merged into the spec and removed from this list.
-
-**P1. A tree of versions: private forks first, shared VMs once reviewed.**
-- **Problem:** we treat the VM as hostile, but people with the same wish share it. It can keep what it was given for Alice and show it to Bob. The signed pass does not stop this, because the VM received Alice's data legitimately.
-- **Proposal:** every version has a parent and runs in one of two modes.
-
-| | Isolated (every new version) | Shared (after review) |
-|---|---|---|
-| Who uses a VM | One active user | Everyone on that version |
-| Memory grows with | People active at the same moment | Versions, plus copies when busy |
-| Bad code can read | Only what that user may already see | Data of everyone using that VM |
+- **Approval covers that exact code.** If the AI has to rebuild the version, it runs in private forks again until the owner approves the new code.
+- **Shared is not merged.** The main app stays as it is. The owner can merge the change later.
+- **People can build on top.** Carol can add her own change to a shared version. Hers runs in a private fork.
 
 ```text
 main app
  ├─ "shop window"  (shared, many people)
- │    ├─ Carol: + pickup times   (her own fork)
- │    └─ Dan: + a price list     (his own fork)
- └─ Eve: weekly summary          (her own fork)
+ │    ├─ Carol: + pickup times   (private fork)
+ │    └─ Dan: + a price list     (private fork)
+ └─ Eve: weekly summary          (private fork)
 ```
 
-- **Both modes are wanted** (owner, 2026-12-23): isolated forks for safety, shared VMs so that common features stay efficient. The details below are still open.
-- **Isolated mode:** we build the version once, warm it up and take a point. Each active user gets a fork that only ever holds that user's pass. Real data and login sessions stay outside the fork, so an idle fork can be hibernated, or deleted and started again.
-- **How a version becomes shared:**
-  1. The AI suggests wishes that look alike. Each version must also pass the other's check.
-  2. We pick one candidate and run every matched user's check on it.
-  3. The **factory** runs the tests, the attack tests and an AI review of the code.
-  4. The owner gives the final approval. The AI and the user who made the wish cannot.
-  5. A shared VM starts from the version's clean point, never from a fork someone has used.
-  6. Each matched user tries it and says yes before moving. Anyone else keeps their own version.
-- **Shared does not mean merged.** The main app stays as it is, and people can build on a shared version. The owner can still merge it later.
-- **Approval covers that exact code.** If an update makes the AI rebuild the version, it goes back to isolated until it is reviewed again.
-- **Updates go down the tree:** the parent is rebuilt and checked before its children. If the parent fails, its children wait. We allow two levels: a shared version and one personal layer on top.
-- **Gain:** many people with the same change need one running VM, one rebuild, one review and one update check, instead of one each.
-- **Limits:** in both modes, a bad page can still send its user's data out through the browser, so the router must restrict what pages load and where they send data. A review can miss something, and then users of that shared version could see each other's data. An owner with sensitive data can keep everything isolated. Memory is no longer tied to versions only, so the demo graph and the memory target would change.
-- **Build order:** isolated mode first, with a parent stored for each version. Then shared mode: the owner promotes one version, several people use its VM, and one person builds on it. Automatic matching only if there is time. No fully automatic approval.
-- **Decide after:** proposed test 4 below.
+We allow two levels: a shared version, and one personal layer on top.
 
-**P2. The fork serves only the pages the wish changed.** *(Suggested cut: it adds login and asset problems, and shows little of virtax. Whole-app versions would be the only mode.)*
-- **Proposal:** each wish lists its pages. The router sends only those to the fork and everything else to the main app. A wish that touches every page, such as the menu, gets the whole app.
-- **Gain:** forks wake less often, a bad wish cannot break the code of other pages, and the pass can cover only the data those pages need.
-- **Where:** the class app, where we control pages, login and data. Pixelfed would use whole-app mode only, because its pages share frontend code, sessions and background jobs.
+**Known limit:** a review can miss something. An owner with sensitive data can turn sharing off.
 
-**P3. The AI cannot approve its own work.**
-- **Proposal:** the check must fail on the unchanged app and pass on the changed one. It runs outside the VM, and the AI cannot edit it once the user has accepted the wish.
-- **Limit:** a passing check is evidence for what it covers, not proof that the wish is right.
+## Part 3: private forks
 
-**P4. An old version stays only while it is safe with the current data.**
-- **Problem:** v0.16.0-beta1 of Pixelfed adds 65 database migrations. A text search found no dropped or renamed columns, but we have not run old and new code on one database. Old code can also miss new rules: the update adds a `local_only` field to posts, and v0.15.2 has no code that reads it.
-- **Proposal:** if the old version is no longer safe, the user goes back to the main app, is told why, and the wish is kept for a later rebuild.
+For new and personal changes, whose code nobody has reviewed.
 
-**P5. Choose wishes that need server code.**
-- **Problem:** text size, Romanian and "newest first" invite the question "why is this not a setting?".
-- **Proposal:** keep at least one simple, human wish, and make the others change what the server does.
+- We build a version once, warm it up and take its clean point. Each person on it gets their own fork of that point.
+- **One fork, one person, for its whole life.** A used fork is never given to someone else and never becomes a clean point.
+- Each fork has **its own private network**, because machines on one virtax network can reach each other.
+- Outgoing traffic is set to `Egress::Nothing`. virtax allows everything by default, and a "deny all" rule still lets DNS lookups out.
+- Nothing that must last lives in a fork. Data, login sessions and waiting jobs are kept outside it.
 
-**P6. A smaller build.**
-- **Proposal:** finish the full loop on the class app first. Then do one wish and one real update on Pixelfed, instead of three wishes. The 27 December cutoff stays. Drop Loops and the "if there is time" list.
+**Why this can be affordable:** forks of the same point share its memory and store only what they change. How much a real app changes is our first measurement.
 
-**P7. A narrower business case.**
-- **Customer:** a software company that already maintains custom changes for its clients.
-- **Price:** per app, with an allowance of supported versions, so that trying a wish is not punished.
-- **Main cost (estimate):** human review at each update, more than memory.
-- The judges do not score the business idea, so this stays at a few lines.
+### Smart forks: keep, sleep or delete
 
-**P8. A new headline.**
-- **Proposal:** "An app that adapts to its users, and keeps working when it's updated."
-- **Second line:** ask for a change and you get your own version, running on virtax. Changes many people want run in a shared VM. When the app is updated, we test your version on live forks before you are switched to it.
-- **Be clear that people ask:** the app does not watch them and change by itself.
+Most people are idle most of the time. When a fork is idle, a rule decides what happens to it:
 
-**P9. One fork, one user, for its whole life.** *(Isolated mode)*
-- **Proposal:** the data service finds the calling VM with `WhoIs` and looks up its user and version in our own table. A VM that is not in the table is refused. A used fork is never given to someone else and never becomes a point.
-- **Not from labels:** a fork can inherit the labels of its point, so labels do not prove who it belongs to.
-- **Shared mode:** the table holds the version only, so the signed pass for the current user is still needed.
-- **Proof:** a hostile version tries another user's pass, a forged address, another fork, DNS, the internet and the browser. Each attack must succeed when its own defence is switched off.
-- **Check first, live:** that two forks calling the data service can be told apart.
+| Situation | Action |
+|---|---|
+| Clicking often, or with an open connection or an unsaved draft | Keep it running |
+| Quiet for a while | Put it to sleep (**hibernate**) and wake it on the next visit |
+| Gone for long | Delete it. The next visit starts a new fork from the clean point |
 
-**P10. A four-way update check.**
-- **Proposal:** replay the same requests, with the same test data, on four forks:
+- **The rule:** keep an idle fork until the memory it has used costs as much as bringing it back, then let it go. It needs no usage data to start with.
+- **Later:** learn when each version is busy and have forks ready in time. We keep this only if it beats the simple rule on the same recorded clicks.
+- **The rule decides cost, never safety.** It cannot move anyone from a private fork to a shared VM.
+
+This is close to what serverless platforms do, and we say so. What is different is what runs on it: many versions of one app that must all survive its updates.
+
+## Part 4: the update tester
+
+The app gets a new release. Every version must keep its wish and get the update, and nobody may see a broken page.
+
+### Step 1: copy the live system
+
+1. The data service pauses new saves and lets running ones finish.
+2. We take a point of the database's machine. All lasting state is there: data, sessions and waiting jobs.
+3. Saves continue. Only this short pause touches real users.
+4. We start copies of the database from that point, and copies of the app versions from their clean points.
+
+The copy holds everyone's real data, so it is sealed: no outgoing traffic, and emails and other messages are recorded instead of sent. Versions still get data only through the data service, which connects a test copy to its own test database and never to the live one.
+
+virtax captures one machine at a time. Keeping all lasting state in one machine is what makes one point enough.
+
+### Step 2: update the copy
+
+We run the release's real database changes on the copy, then build every version again, parents before children:
+
+1. Start from the new main app and apply the saved code change.
+2. If it no longer fits, the AI builds the wish again from the user's words.
+3. Run the version's check. The AI cannot edit it.
+
+If a parent fails, its children wait.
+
+### Step 3: the four-way check
+
+A wish can pass its own check while the update breaks another page. So we send the same requests to four copies:
 
 | | Without the wish | With the wish |
 |---|---|---|
-| Old app | A | A+ |
-| New app | B | B+ |
+| **Old app** | A | A+ |
+| **New app** | B | B+ |
 
-- **Rule:** the wish must make the same difference in both rows, and pages it did not touch must match the plain new app. A second copy of A shows which differences are only noise. If the update redesigns the same page, a person decides.
-- **In the tree:** a shared version is checked once for everyone on it, before its children.
-- **Proof:** plant faults on purpose, then report how many are caught and how many false alarms there are, compared with git merge plus tests and with the wish check alone.
-- **Prior art:** Diffy compares new code with two copies of the old code. Our part is doing it on warm forks, for each version.
+- **The wish must make the same difference in both rows.**
+- **Pages the wish did not touch must match the plain new app.**
+- Each copy has its own database copy, so their saves do not mix. A and A+ use the old data format, B and B+ the new one.
+- A second copy of A shows which differences are only noise, such as times and random IDs.
+- We compare pages and also what was saved.
+- If the update redesigns the same page, the two rows cannot be compared, and a person decides.
 
-**P11. A switch that survives a crash.**
-- **Proposal:** each user has a current version number, checked in the same transaction as every write. After a switch, the old fork can no longer write, even if it wakes later. Every action on virtax is logged first, so leftovers can be found and removed.
-- **Proof:** stop the controller after every step. No save is lost or doubled, no unchecked version is shown, and nothing is left behind.
+The requests come from test users. A real person's requests are only replayed in copies that belong to that person.
 
-**Suggested build order:** P9, then P10, then P11, then shared mode from P1. The memory numbers come from test 4. The reviewers' estimates for P9 to P11 were 3 to 7, 3 to 6 and 2 to 7 person-days. Nothing has been run on virtax yet.
+### Step 4: can the old version stay?
 
-**Proposed test 4.** On one version, how much memory do 1, 5 and 10 active users' forks use after real page requests, compared with one shared VM and with one container each? How long does an idle user wait for the first answer, from a hibernated fork and from a new one? If each fork uses nearly as much memory as a full copy, isolated mode in P1 needs another design.
+If a version fails, its user would like to keep the old one. We test that too, by running the old version against the updated data.
+
+It can look safe and not be. Pixelfed v0.16.0-beta1 adds 65 database changes. We found no dropped or renamed columns in a text search, but it adds a `local_only` field to posts, and v0.15.2 has no code that reads it. Old code could show posts it should not.
+
+### Step 5: switch
+
+| Result | What the user gets |
+|---|---|
+| Everything passes | Their version, on the new release |
+| Something fails, and the old version is safe with the new data | Their old version. The owner is told |
+| Something fails, and the old version is not safe | The main app, with an explanation. The wish is kept and can be rebuilt |
+
+We take a point of the live database first, then pause saves, run the database changes and switch. If the database changes fail, we return to that point before saves continue.
+
+**The switch survives a crash:**
+
+- Each person has a current version number. The data service checks it in the same transaction as every save, so an old fork that wakes up late can no longer save.
+- Each form submission has an ID, so a repeated save is applied once.
+- The controller writes down every action before it does it. After a crash it finishes or undoes what it started, and removes leftover machines, points, disks and networks.
+
+## The supporting systems
+
+### Wish builder
+
+1. The user says what they want.
+2. If a setting already does it, we show them the setting.
+3. The AI changes the code in a fork made from a clean point, using test data. The AI is called from outside; the fork holds no keys and has no internet.
+4. The AI also proposes a check. It must fail on the app without the wish and pass on the app with it. It runs outside the VM.
+5. The user tries the version and says yes or no.
+6. After a yes, the check is locked, and we take the version's clean point from a fresh build that no user has touched.
+
+**What we save for each version:** its parent, the user's words, the code change, the check, its clean point, who approved it, and whether it is private or shared.
+
+**A passing check is evidence, not proof.** The user can always go back.
+
+### Router
+
+Every request goes through it. It knows who is logged in and which version they use, and it starts or wakes their fork. virtax can wake a machine by itself only behind its own ingress, so our router does it.
+
+It also protects the browser. A hostile page could send its user's own data somewhere else, so the router limits what pages may load and where they may send data.
+
+### Data service
+
+The only way to the data. For every request it answers two questions:
+
+- **Which VM is this?** It asks virtax with `WhoIs` and looks the VM up in our own table. An unknown VM is refused. We do not trust labels, because a fork can inherit them from its point.
+- **Which person is this?** The router adds a signed pass for the current user that expires quickly. In a private fork, the pass must also match the one person that fork belongs to.
+
+If either answer is missing, the request is refused. Otherwise it checks what that person may see or change. It runs outside the VMs as a virtax **host service**. Every VM can reach it, even with outgoing traffic blocked, so it refuses by default.
+
+## What each problem gets from virtax
+
+| Problem | virtax feature | Without it |
+|---|---|---|
+| A version must start fast and warm | **Points and forks** | Start the whole app each time |
+| Many versions must fit in memory | **Forks** share the memory of their point | A full copy for each one |
+| Idle people should cost little | **Hibernate and wake** | Keep everything running, or lose its state |
+| AI-written code must be contained | **A VM and a private network** each | Containers share the host's kernel |
+| Data must be protected from the VM | **Host service** and `WhoIs` | Trust what the VM says about itself |
+| Updates need a real rehearsal | **Points of the live database** | Test on invented data |
+
+## What we build
+
+**First, on the class app** (a small app with pages built on the server, where we control everything):
+
+1. Router, data service and private forks
+2. Wish builder
+3. Update tester: live copy, rebuild, four-way check, switch
+4. Shared VM: one version approved by the owner, several people on it, and one person building on top
+5. Smart forks with the simple rule
+6. The measurements
+
+**Then, on Pixelfed,** an open-source app in the style of Instagram: one wish and one real update, from v0.15.2 to v0.16.0-beta1. This is a real release of 17 December 2026 with 1,402 commits that we did not write. **If no wish works on it by 27 December, we show the class app only and say so.**
+
+**If there is time:** suggest matching wishes automatically, more Pixelfed wishes, forks used for one request and then deleted.
+
+**Not now:** sending only some pages to a fork, a marketplace, payments, native phone apps, support for any app, automatic approval of shared versions.
+
+## Which wishes we show
+
+At least one simple and human, the others needing changes on the server, so that nobody asks "why is this not a setting?". Candidates:
+
+- **Pupil:** "Split long tasks into short steps and let me tick them off."
+- **Teacher:** "Show me who has missed two deadlines in a row."
+- **Parent:** "Send me one summary a week instead of every message."
+- **Pixelfed:** "Turn my profile into a shop window for my bakery, with pickup times."
+
+## Demo (3 minutes)
+
+| Time | What we show |
+|---|---|
+| 0:00 | A teacher asks for a change, tries it and gets it. Everyone else still sees the normal app |
+| 0:30 | The map of the system: main app, shared VM and private forks, live |
+| 0:50 | Others want the same change. The owner approves it, and they move to one shared VM |
+| 1:10 | **The update:** the live system is copied, versions are rebuilt and checked, and people are switched. One version fails on purpose, and its user is kept safe |
+| 1:55 | The same on Pixelfed, with a real release |
+| 2:20 | **The attack:** a hostile version tries to read someone else's data and fails |
+| 2:40 | The measurements, compared with containers |
+
+## How we prove it
+
+These are targets, not results.
+
+| Claim | Test | Target |
+|---|---|---|
+| Wishes survive updates | 10 wishes through 5 updates, compared with plain git merging | At least 90% |
+| Nobody sees a broken version | Plant faults on purpose: a lost wish, a broken page, an extra save, a leaked field | 0 shown. We publish faults caught and false alarms |
+| Data stays private | A hostile version tries another person's pass, a forged address, another fork, DNS, the internet and the browser | 0 succeed. Each one must succeed when its own defence is off |
+| A crash does no harm | Stop the controller after every step of a switch | No save lost or doubled, nothing left behind |
+| It is affordable | Memory for 1, 5 and 10 active people: private forks, one shared VM, one container each | Published, also if containers win |
+| It is fast enough | Time to the first answer: new fork, woken fork, running fork. Length of the pause during a live copy | Published |
+| Smart forks help | The same clicks with: always keep, always delete, the simple rule, and the best possible choice | The rule beats both fixed choices |
+
+We measure on one desktop. Anything about larger scale is an estimate and is labelled that way.
+
+## First tests, before building the rest
+
+1. **Can private forks work?** Two forks call the data service, and it must tell them apart. Then measure how much memory each fork really uses after real page requests, and how long it takes to start, wake and delete one.
+2. **Do wishes survive?** Ten different wishes, then one update that breaks their code.
+3. **Does Pixelfed work?** One wish on v0.15.2, moved to v0.16.0-beta1. Settled by 27 December.
+
+If a result is poor, we change the design before going further.
+
+## Main risks
+
+- **Forks use too much memory.** Apps may change most of their memory after a few requests. Then we delete idle forks sooner and rely more on shared VMs, which only suit reviewed code.
+- **The AI rebuilds a wish wrongly and the checks miss it.** The user can go back. We publish what our checks missed.
+- **Two wishes conflict.** A combined version is a new version: it is built, checked and tried like any other.
+- **Pixelfed is too heavy or too tangled.** The 27 December cutoff decides.
+- **Too much for the time.** The build order above is also the order of importance.
+
+## What we do not claim
+
+- **Nothing here is a new invention on its own.** Snapshots, serverless, comparing old and new code ([Diffy](https://github.com/twitter-archive/diffy)) and forks kept up to date by AI ([forkhub](https://github.com/with-fh/forkhub)) already exist. Our work is making them hold together for many versions of one live app.
+- **Attacks through shared hardware,** such as timing, are not covered.
+- **Data already shown to a user** cannot be protected from everything a hostile page might do with it.
+- **On Pixelfed we show wishes and updates only.** Its data does not go through our data service, so the attack test covers the class app.
+
+## Later: bigger ideas
+
+These need changes inside virtax and are not part of the entry unless everything else is done.
+
+- **A VM that forgets.** After each request, the VM returns to its clean point. Unreviewed versions could then share a VM safely.
+- **Copying a live system of several machines without a pause.**
+- **Exact replay.** The same requests give the same memory, byte for byte, so every difference comes from the code.
+
+## Business
+
+The customer is a software company that already maintains custom changes for its clients. It pays per app, with a number of versions included, so that trying a wish is not punished. We expect the main cost to be people reviewing changes at each update, not memory (estimate).
+
+## Still open
+
+| Question | Current plan | Decided by |
+|---|---|---|
+| Are private forks cheap enough? | One per active person | First test 1 |
+| Should some forks serve one request and then be deleted? | No, one fork per person | First test 1, then smart fork measurements |
+| How much Pixelfed? | One wish, one update | First test 3 |
+| May low-risk changes, such as layout only, be shared without the owner's click? | No | Owner |
+| How does a person use two shared versions at once? | Not supported at first | Owner |
+
+Pixelfed changes are published under its AGPL licence. We say "Instagram-style" and never use the real logos.
