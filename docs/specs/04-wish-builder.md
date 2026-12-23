@@ -35,7 +35,7 @@ The AI writes **search-and-replace blocks** in plain text: the file, the text to
 - **All or nothing.** If one block does not fit, no file changes.
 - Only the app's own folder, only allowed file types, with a limit on files and lines.
 - A changed file gets a new time, otherwise PHP keeps using the old one.
-- We store our own diff, the release it was made for, and a hash of every changed file.
+- We store the change, the release it was made for, and a hash of every changed file. Our own diff is made again from these when someone wants to see it, so nothing can disagree. The files of a release are kept for as long as a version was built on it.
 
 ## Checks are data
 
