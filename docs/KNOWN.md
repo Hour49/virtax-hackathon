@@ -17,7 +17,14 @@ State them plainly. The README and the video script are written from this file.
   person added 22 MiB as a fork, 14 as a container and 175 as a whole machine. The first fork costs
   about as much as a whole machine, because its point has to be in memory. What a fork gives for that is its own
   kernel and its own network. We never claim that forks save memory against containers.
-- A new fork can be "running" for up to about 3 seconds before it answers. We don't know yet why.
+- A new fork answers about 150 ms after virtax calls it running (middle of 40, nested VM). A call that starts
+  earlier can hang, because the fork still has the address of the machine it was copied from. We ask again instead
+  of waiting.
+- Putting all machines to sleep before the server stops can't see a wake that is asked for at the very last moment.
+- Database changes have to finish within 10 seconds, or the update fails and nothing changes.
+- Old answers to repeated saves and expired sessions are not deleted yet.
+- Text with the character U+0000 can't be saved.
+- The connection to the database is not encrypted. It stays on one server.
 - The Pixelfed numbers so far come from Docker on a desktop PC, without virtax.
 - A copy of a Pixelfed server has to keep the original's address, because Pixelfed stores full picture addresses in
   Redis. Under a new address it shows the original's pictures until Redis is cleared.
