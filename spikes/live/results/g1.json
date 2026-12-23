@@ -1,0 +1,559 @@
+{
+ "about": {
+  "when": "2026-12-23T22:08:43+0000",
+  "where": "nested VM, not for publishing",
+  "virtax": "vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.",
+  "kernel": "7.0.0-48-generic",
+  "cpus": 8,
+  "command": "g1.py 20"
+ },
+ "names": {
+  "mch_4a3557dfc73005a4559b": "source",
+  "mch_9e340b955d24d2e06a34": "fork-1",
+  "mch_d4a838ff8f45f4d7fdbe": "fork-2",
+  "mch_0d85401fd6399ac34538": "next-0",
+  "mch_e2b171483ce53c374e73": "fresh-0",
+  "mch_d561a35551a24c38ffd9": "next-1",
+  "mch_fdc80b384aa74d65537b": "fresh-1",
+  "mch_4aeaf1cfacf913663e69": "next-2",
+  "mch_6e8035afe2bdab9f131b": "fresh-2",
+  "mch_b1549c922060be718b5a": "next-3",
+  "mch_b614b0de1e4105f0e62e": "fresh-3",
+  "mch_bdd505f1a29e5521136f": "next-4",
+  "mch_805d8c343bf3d8d62fa7": "fresh-4",
+  "mch_33801d27ff9028e66203": "next-5",
+  "mch_bfb51a84ec781625c5bd": "fresh-5",
+  "mch_ac4582fd9b76bcb45bba": "next-6",
+  "mch_4386285b9fda1f8777ff": "fresh-6",
+  "mch_d31d604cb6dfa792846e": "next-7",
+  "mch_b3d867d20858a8e3fd42": "fresh-7",
+  "mch_20bc9df9c91bae224f53": "next-8",
+  "mch_fe0a3a36719de42bcf0d": "fresh-8",
+  "mch_5d78f59d2f2db7ea68e6": "next-9",
+  "mch_0cc73116963257c456b4": "fresh-9",
+  "mch_21d5831024cf2e27f536": "next-10",
+  "mch_418968f2a731c6efd6da": "fresh-10",
+  "mch_dbe1ae55c297191f1409": "next-11",
+  "mch_f4bfb94ad00259edb4e7": "fresh-11",
+  "mch_54bcf89491e056584c84": "next-12",
+  "mch_3c9788e7e316737c0c34": "fresh-12",
+  "mch_2a9d1c48b47019d30d43": "next-13",
+  "mch_8fd356368852d4affff0": "fresh-13",
+  "mch_6701066b21ffac679187": "next-14",
+  "mch_818beb0122c1777ef014": "fresh-14",
+  "mch_c958f156349d19e2072b": "next-15",
+  "mch_9dbd6b06225bee61f002": "fresh-15",
+  "mch_ee0bf2e50ba07021c2bb": "next-16",
+  "mch_c1fa17993fed37d385e2": "fresh-16",
+  "mch_5e8fa36ad766c791c7d5": "next-17",
+  "mch_e28e2621043e2d4ab206": "fresh-17",
+  "mch_7dcb131f50b227868bc9": "next-18",
+  "mch_8050f237d6b8ab60e9ab": "fresh-18",
+  "mch_0d3ea84da6a4156572c9": "next-19",
+  "mch_e19256359bd73fa5eb7f": "fresh-19",
+  "mch_8ba6c7b0e8178ca9860f": "unasked",
+  "mch_e1f932d0ff3062a924a9": "web"
+ },
+ "answers": {
+  "two forks, 50 calls each in turns": {
+   "right": 100
+  },
+  "fork 1 claims to be fork 2 in four headers": {
+   "reported": "fork-1",
+   "right": true,
+   "claims that got through": []
+  },
+  "fork 1, as root, sends from fork 2's address": {
+   "from its own address it is told apart": true,
+   "answer to the stolen address": "none"
+  },
+  "a new machine asks for the address of the running fork 2": "{\"address\":\"10.64.0.4\",\"failure\":\"conflict\",\"reason\":\"another net in the cluster has the address\"}",
+  "the same while fork 2 sleeps": "{\"address\":\"10.64.0.4\",\"failure\":\"conflict\",\"reason\":\"another net in the cluster has the address\"}",
+  "a caller that is no machine": 403,
+  "without asking for it, the next fork gets the old address": true,
+  "right after sleep and wake": {
+   "right": 20
+  },
+  "the server calls a machine's port, egress none": "page",
+  "a machine calls the server's own port 9001 directly": "no answer",
+  "all calls of the loops": {
+   "calls": 1656,
+   "machines": 40,
+   "reported machine has another name": 0,
+   "a removed machine reported": 0
+  },
+  "address used again": {
+   "cycles": 20,
+   "same address": 20,
+   "first answer": {
+    "right": 20
+   },
+   "ms from running to the first answer": {
+    "runs": 20,
+    "lowest": 27,
+    "middle": 152.0,
+    "highest": 3132
+   }
+  },
+  "address nobody had": {
+   "first answer": {
+    "right": 20
+   },
+   "ms from running to the first answer": {
+    "runs": 20,
+    "lowest": 112,
+    "middle": 148.5,
+    "highest": 3141
+   }
+  }
+ },
+ "address used again": [
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_9e340b955d24d2e06a34",
+   "gone at": 1798063666.6756136,
+   "new": "mch_0d85401fd6399ac34538",
+   "verdict": "right",
+   "ms after running": 165,
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_0d85401fd6399ac34538",
+   "gone at": 1798063667.7465668,
+   "new": "mch_d561a35551a24c38ffd9",
+   "verdict": "right",
+   "ms after running": 158,
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_d561a35551a24c38ffd9",
+   "gone at": 1798063668.7720165,
+   "new": "mch_4aeaf1cfacf913663e69",
+   "verdict": "right",
+   "ms after running": 3132,
+   "tries": [
+    "Refused: wget: download timed out",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_4aeaf1cfacf913663e69",
+   "gone at": 1798063673.0134168,
+   "new": "mch_b1549c922060be718b5a",
+   "verdict": "right",
+   "ms after running": 144,
+   "tries": [
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_b1549c922060be718b5a",
+   "gone at": 1798063677.3196616,
+   "new": "mch_bdd505f1a29e5521136f",
+   "verdict": "right",
+   "ms after running": 117,
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_bdd505f1a29e5521136f",
+   "gone at": 1798063678.307801,
+   "new": "mch_33801d27ff9028e66203",
+   "verdict": "right",
+   "ms after running": 152,
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_33801d27ff9028e66203",
+   "gone at": 1798063679.3828342,
+   "new": "mch_ac4582fd9b76bcb45bba",
+   "verdict": "right",
+   "ms after running": 156,
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_ac4582fd9b76bcb45bba",
+   "gone at": 1798063680.3923917,
+   "new": "mch_d31d604cb6dfa792846e",
+   "verdict": "right",
+   "ms after running": 151,
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_d31d604cb6dfa792846e",
+   "gone at": 1798063681.444199,
+   "new": "mch_20bc9df9c91bae224f53",
+   "verdict": "right",
+   "ms after running": 140,
+   "tries": [
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_20bc9df9c91bae224f53",
+   "gone at": 1798063682.433363,
+   "new": "mch_5d78f59d2f2db7ea68e6",
+   "verdict": "right",
+   "ms after running": 149,
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_5d78f59d2f2db7ea68e6",
+   "gone at": 1798063686.456713,
+   "new": "mch_21d5831024cf2e27f536",
+   "verdict": "right",
+   "ms after running": 3131,
+   "tries": [
+    "Refused: wget: download timed out",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_21d5831024cf2e27f536",
+   "gone at": 1798063693.472082,
+   "new": "mch_dbe1ae55c297191f1409",
+   "verdict": "right",
+   "ms after running": 27,
+   "tries": [
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_dbe1ae55c297191f1409",
+   "gone at": 1798063694.6354945,
+   "new": "mch_54bcf89491e056584c84",
+   "verdict": "right",
+   "ms after running": 144,
+   "tries": [
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_54bcf89491e056584c84",
+   "gone at": 1798063695.6553516,
+   "new": "mch_2a9d1c48b47019d30d43",
+   "verdict": "right",
+   "ms after running": 163,
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_2a9d1c48b47019d30d43",
+   "gone at": 1798063696.7049193,
+   "new": "mch_6701066b21ffac679187",
+   "verdict": "right",
+   "ms after running": 165,
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_6701066b21ffac679187",
+   "gone at": 1798063697.7635727,
+   "new": "mch_c958f156349d19e2072b",
+   "verdict": "right",
+   "ms after running": 148,
+   "tries": [
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_c958f156349d19e2072b",
+   "gone at": 1798063698.7951417,
+   "new": "mch_ee0bf2e50ba07021c2bb",
+   "verdict": "right",
+   "ms after running": 484,
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_ee0bf2e50ba07021c2bb",
+   "gone at": 1798063700.238257,
+   "new": "mch_5e8fa36ad766c791c7d5",
+   "verdict": "right",
+   "ms after running": 146,
+   "tries": [
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_5e8fa36ad766c791c7d5",
+   "gone at": 1798063701.2443063,
+   "new": "mch_7dcb131f50b227868bc9",
+   "verdict": "right",
+   "ms after running": 152,
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.0.3",
+   "same address": true,
+   "removed": "mch_7dcb131f50b227868bc9",
+   "gone at": 1798063703.1932306,
+   "new": "mch_0d3ea84da6a4156572c9",
+   "verdict": "right",
+   "ms after running": 157,
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  }
+ ],
+ "address nobody had": [
+  {
+   "address": "10.64.9.1",
+   "new": "mch_e2b171483ce53c374e73",
+   "verdict": "right",
+   "ms after running": 141,
+   "tries": [
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.2",
+   "new": "mch_fdc80b384aa74d65537b",
+   "verdict": "right",
+   "ms after running": 119,
+   "tries": [
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.3",
+   "new": "mch_6e8035afe2bdab9f131b",
+   "verdict": "right",
+   "ms after running": 173,
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.4",
+   "new": "mch_b614b0de1e4105f0e62e",
+   "verdict": "right",
+   "ms after running": 3133,
+   "tries": [
+    "Refused: wget: download timed out",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.5",
+   "new": "mch_805d8c343bf3d8d62fa7",
+   "verdict": "right",
+   "ms after running": 154,
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.6",
+   "new": "mch_bfb51a84ec781625c5bd",
+   "verdict": "right",
+   "ms after running": 142,
+   "tries": [
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.7",
+   "new": "mch_4386285b9fda1f8777ff",
+   "verdict": "right",
+   "ms after running": 164,
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.8",
+   "new": "mch_b3d867d20858a8e3fd42",
+   "verdict": "right",
+   "ms after running": 150,
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.9",
+   "new": "mch_fe0a3a36719de42bcf0d",
+   "verdict": "right",
+   "ms after running": 137,
+   "tries": [
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.10",
+   "new": "mch_0cc73116963257c456b4",
+   "verdict": "right",
+   "ms after running": 3136,
+   "tries": [
+    "Refused: wget: download timed out",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.11",
+   "new": "mch_418968f2a731c6efd6da",
+   "verdict": "right",
+   "ms after running": 3141,
+   "tries": [
+    "Refused: wget: download timed out",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.12",
+   "new": "mch_f4bfb94ad00259edb4e7",
+   "verdict": "right",
+   "ms after running": 140,
+   "tries": [
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.13",
+   "new": "mch_3c9788e7e316737c0c34",
+   "verdict": "right",
+   "ms after running": 147,
+   "tries": [
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.14",
+   "new": "mch_8fd356368852d4affff0",
+   "verdict": "right",
+   "ms after running": 152,
+   "tries": [
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.15",
+   "new": "mch_818beb0122c1777ef014",
+   "verdict": "right",
+   "ms after running": 182,
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.16",
+   "new": "mch_9dbd6b06225bee61f002",
+   "verdict": "right",
+   "ms after running": 141,
+   "tries": [
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.17",
+   "new": "mch_c1fa17993fed37d385e2",
+   "verdict": "right",
+   "ms after running": 165,
+   "tries": [
+    "Refused: wget: can't connect to remote host (10.64.255.201): Network is unreachable",
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.18",
+   "new": "mch_e28e2621043e2d4ab206",
+   "verdict": "right",
+   "ms after running": 112,
+   "tries": [
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.19",
+   "new": "mch_8050f237d6b8ab60e9ab",
+   "verdict": "right",
+   "ms after running": 118,
+   "tries": [
+    "right"
+   ]
+  },
+  {
+   "address": "10.64.9.20",
+   "new": "mch_e19256359bd73fa5eb7f",
+   "verdict": "right",
+   "ms after running": 143,
+   "tries": [
+    "right"
+   ]
+  }
+ ],
+ "wrong": [],
+ "late": []
+}
