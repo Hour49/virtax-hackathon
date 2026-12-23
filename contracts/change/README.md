@@ -6,12 +6,13 @@ idea from the project research, not code from another tool.
 
 ## Grammar
 
-UTF-8, no BOM, NUL or CR. Every line, including the last, ends in LF (`U+000A`).
+UTF-8, no BOM, NUL or CR. Every line ends in LF (`U+000A`). Only the one after
+`DONE` may be missing, because models usually stop after the last word.
 Only LF separates lines; other Unicode line separators are ordinary text.
 Keywords and paths are case-sensitive. There are no blank separator lines.
 
 ```ebnf
-change       = "CHANGE 1", LF, block, { block }, "DONE", LF ;
+change       = "CHANGE 1", LF, block, { block }, "DONE", [ LF ] ;
 block        = edit | create ;
 edit         = "FILE ", path, LF,
                "SEARCH", LF, search,
@@ -31,15 +32,16 @@ safe-character = ASCII-letter | ASCII-digit | "_" | "-" ;
 extension    = ".php" | ".css" | ".html" ;
 ```
 
-An ordinary line is any possibly empty sequence of Unicode characters except LF,
-CR and NUL, unless it starts with backslash or is a reserved line. Reserved lines
-are exactly `CHANGE 1`, `SEARCH`, `REPLACE`, `CONTENT`, `END`, `DONE`, or any line
-starting with `FILE ` or `NEW `. An escaped line is either a reserved line or a
-line starting with backslash. Prefix it with one backslash on the wire; the parser
-removes that one backslash. Other backslash escapes are invalid. Thus `\END`
-in a payload means the literal line `END`, and `\\END` means the literal line
-`\END`. A bare `END` closes the block. Delimiters with spaces added are ordinary
-content, not delimiters. SEARCH must contain something other than whitespace.
+An ordinary line is any possibly empty sequence of Unicode characters except LF, CR
+and NUL, unless it is a reserved line or an escaped one. Reserved lines are exactly
+`CHANGE 1`, `SEARCH`, `REPLACE`, `CONTENT`, `END`, `DONE`, or any line starting with
+`FILE ` or `NEW `. An escaped line is either a reserved line or a line starting with
+backslash. Prefix it with one backslash on the wire; the parser removes that one
+backslash. Thus `\END` in a payload means the literal line `END`, and `\\END` means
+the literal line `\END`. Before anything else a backslash is an ordinary character,
+so the PHP line `\App\run();` means itself. A bare `END` closes the block.
+Delimiters with spaces added are ordinary content, not delimiters. SEARCH must
+contain something other than whitespace.
 
 Limits: 256 KiB for the whole UTF-8 reply, 1–32 blocks, at most 16 distinct files,
 at most 2,000 payload lines in total (search plus replacement/content), and at most
@@ -82,7 +84,8 @@ in-memory file map and leaves the input untouched. It checks matching and atomic
 failure, but does not implement filesystem race protection or publishing. The
 Rust workspace adapter must enforce those runtime rules.
 
-Store the base release, our own computed diff, and SHA-256 hashes of every final
-changed file outside the guest. The AI supplies none of those trusted results.
-Use the stored base and result for an update's three-way merge. Never run
+Outside the guest, store the base release, the parsed change, and SHA-256 hashes of
+every final changed file. The AI supplies no hash. Our own diff is not stored: it is
+made again from the base release and the change, so nothing can disagree with the
+change. Make the base and the result for an update's three-way merge the same way. Never run
 `git apply` on AI text. An update that rebuilds code keeps the same frozen check.

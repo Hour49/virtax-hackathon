@@ -1,0 +1,230 @@
+//! The live database, and the database copies of test worlds: app data, who uses what, the gate and
+//! the release that is live.
+
+use crate::Answer;
+use crate::access::{AccessError, Arrived, PersonAccess, Refusal};
+use crate::formats::class_app_v1::{ExtraRef, Read, Write};
+use crate::formats::release::Migration;
+use crate::ids::{Epoch, FamilyId, JobId, OperationId, PersonId, ReleaseId, SaveStep, VersionId};
+use crate::secret::Secret;
+use crate::serves::{AppVersion, World};
+use crate::time::Time;
+use serde_json::Value;
+
+pub trait LiveStore: Send + Sync {
+    /// Checks lines 5 to 7 of the decision, then reads. `now` is also what the app is told the time
+    /// is: in a test world, the fixed one.
+    fn read<'a>(
+        &'a self,
+        from: &'a Arrived,
+        read: &'a Read,
+        now: Time,
+    ) -> Answer<'a, Value, DataError>;
+
+    /// The whole save in one transaction (spec 02, "One save, one transaction"): the gate, the
+    /// person's row with `Arrived::admit` and `Admitted::may_write`, the app's rules about rights,
+    /// the repeat record, the rules about content (one submission, deadline, quota), then the change
+    /// with its answer. A repeat of a finished save gets the first answer, although "one submission"
+    /// would refuse it now.
+    fn save<'a>(
+        &'a self,
+        from: &'a Arrived,
+        step: SaveStep,
+        write: &'a Write,
+        now: Time,
+    ) -> Answer<'a, Saved, DataError>;
+
+    /// For checks: a small record of this person, read past the app. `Ok(None)` means that there is none.
+    fn record<'a>(
+        &'a self,
+        world: &'a World,
+        person: &'a PersonId,
+        record: &'a ExtraRef,
+    ) -> Answer<'a, Option<Value>, StoreError>;
+
+    /// `Ok(None)`: we don't know this person.
+    fn access<'a>(
+        &'a self,
+        world: &'a World,
+        person: &'a PersonId,
+    ) -> Answer<'a, Option<PersonAccess>, StoreError>;
+
+    fn everyone<'a>(
+        &'a self,
+        world: &'a World,
+    ) -> Answer<'a, Vec<(PersonId, PersonAccess)>, StoreError>;
+
+    /// One transaction on the person's row, and the new row. It is refused while the gate is
+    /// closed.
+    fn change_access<'a>(
+        &'a self,
+        world: &'a World,
+        person: &'a PersonId,
+        change: &'a AccessChange,
+        now: Time,
+    ) -> Answer<'a, PersonAccess, ChangeError>;
+
+    fn add_session<'a>(&'a self, session: &'a Session) -> Answer<'a, (), StoreError>;
+    /// `Ok(None)`: there is no such session, or it has run out.
+    fn session<'a>(
+        &'a self,
+        key: &'a Secret<String>,
+        now: Time,
+    ) -> Answer<'a, Option<Session>, StoreError>;
+    fn end_session<'a>(&'a self, key: &'a Secret<String>) -> Answer<'a, (), StoreError>;
+
+    fn add_job<'a>(&'a self, job: &'a Job) -> Answer<'a, (), StoreError>;
+    /// Jobs that are not finished, oldest first.
+    fn waiting_jobs(&self) -> Answer<'_, Vec<Job>, StoreError>;
+    fn finish_job<'a>(&'a self, job: &'a JobId) -> Answer<'a, (), StoreError>;
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Saved {
+    Now(Value),
+    /// The same save came before. This is its old answer, and nothing changed.
+    Before(Value),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum DataError {
+    #[error("refused: {0}")]
+    Refused(Refusal),
+    /// Saving is paused. Nothing was saved.
+    #[error("the gate is closed")]
+    GateClosed,
+    /// The same person, action and step came before with other content. Nothing was saved.
+    #[error("repeated with other content")]
+    OtherContent,
+    #[error(transparent)]
+    Store(#[from] StoreError),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum StoreError {
+    /// Nothing changed.
+    #[error("the database failed: {why}")]
+    Failed { why: String },
+    /// No answer to a commit: it may have happened.
+    #[error("no answer: {why}")]
+    Unknown { why: String },
+    #[error("a stored row cannot be read: {why}")]
+    Damaged { why: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AccessChange {
+    StartTrial {
+        version: VersionId,
+        until: Time,
+    },
+    /// The person said yes to the trial with this epoch. What the trial saved is kept.
+    Accept {
+        epoch: Epoch,
+        /// For joining a shared version: copies the person's small records into its family.
+        copy_records: Option<CopyRecords>,
+    },
+    /// The person said no, or the time is up. What the trial saved for its wish is deleted. Records
+    /// that the person had before the trial stay as they were.
+    EndTrial {
+        epoch: Epoch,
+        forget: FamilyId,
+    },
+    /// Back to the main app, or to another version that the person already accepted.
+    MoveTo(AppVersion),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CopyRecords {
+    pub from: FamilyId,
+    pub to: FamilyId,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ChangeError {
+    #[error("we don't know this person")]
+    NoSuchPerson,
+    #[error("the gate is closed")]
+    GateClosed,
+    #[error(transparent)]
+    NotAllowed(#[from] AccessError),
+    #[error(transparent)]
+    Store(#[from] StoreError),
+}
+
+#[derive(Debug, Clone)]
+pub struct Session {
+    /// What the browser's cookie holds.
+    pub key: Secret<String>,
+    pub person: PersonId,
+    pub until: Time,
+}
+
+/// Background work. None runs while the gate is closed.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Job {
+    pub id: JobId,
+    pub kind: String,
+    pub input: Value,
+}
+
+/// Which release is live, and whether saving is open. The database decides both, so they survive a
+/// crash.
+pub trait ReleaseState: Send + Sync {
+    fn live<'a>(&'a self, world: &'a World) -> Answer<'a, LiveRelease, StoreError>;
+
+    fn gate<'a>(&'a self, world: &'a World) -> Answer<'a, Gate, StoreError>;
+
+    /// Done when the gate is closed and every save that was running has ended. If that takes longer
+    /// than the time limit, the gate is as it was before and the answer is `Failed`.
+    fn close_gate<'a>(&'a self, world: &'a World) -> Answer<'a, (), StoreError>;
+
+    fn open_gate<'a>(&'a self, world: &'a World) -> Answer<'a, (), StoreError>;
+
+    /// Runs the database changes in order. They do nothing outside the database. After a failure
+    /// some of them may be in place: go back to the point.
+    fn migrate<'a>(
+        &'a self,
+        world: &'a World,
+        migrations: &'a [Migration],
+    ) -> Answer<'a, (), StoreError>;
+
+    /// The one moment that decides (spec 05, "Switch"): in one transaction, the new release, the
+    /// switch's ID, and for every person the version and the next epoch.
+    fn switch<'a>(&'a self, world: &'a World, switch: &'a Switch) -> Answer<'a, (), SwitchError>;
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LiveRelease {
+    pub release: ReleaseId,
+    /// The operation of the last switch. `None`: there was none yet.
+    pub last_switch: Option<OperationId>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Gate {
+    Open,
+    Closed,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Switch {
+    pub operation: OperationId,
+    pub from: ReleaseId,
+    pub to: ReleaseId,
+    /// Everyone who has a row, also people whose version stays the same.
+    pub people: Vec<(PersonId, AppVersion)>,
+}
+
+/// Unless it is `Store(Unknown)`, nothing changed.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum SwitchError {
+    #[error("another release is live")]
+    OtherRelease,
+    #[error("the gate is open")]
+    GateOpen,
+    #[error("the plan does not name everyone")]
+    PeopleMissing,
+    #[error(transparent)]
+    Store(#[from] StoreError),
+}

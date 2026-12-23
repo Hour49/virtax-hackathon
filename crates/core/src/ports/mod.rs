@@ -1,0 +1,11 @@
+//! The ports: everything core and the features need from the outside. Each has a real side and a
+//! fake one in `crates/testkit`.
+
+pub mod fleet;
+pub mod guest;
+pub mod ledger;
+pub mod live;
+pub mod model;
+pub mod platform;
+pub mod system;
+pub mod versions;
