@@ -1,6 +1,23 @@
 //! Contract v1: the save transaction, the gate, the access row and extras.
+//!
+//! Each call is one transaction. What happens inside is in the module of its subject.
 
+mod access;
+mod accounts;
+mod extras;
+mod me;
+mod migrate;
+mod pool;
+mod reads;
+mod release;
+mod repeats;
+mod rights;
+mod saves;
+
+use pool::Pool;
 use serde_json::Value;
+use std::collections::BTreeMap;
+use std::sync::Arc;
 use yours_core::Answer;
 use yours_core::access::{Arrived, PersonAccess};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
@@ -14,125 +31,192 @@ use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_core::time::Time;
 
-/// The real database adapter. Only its test-facing signatures exist so far.
+/// The live database and the copies of test worlds, each with its own connections.
 pub struct Postgres {
-    _private: (),
+    worlds: BTreeMap<World, Arc<Pool>>,
 }
 
-fn not_built() -> StoreError {
-    StoreError::Failed {
-        why: "not built yet: Postgres v1".to_owned(),
-    }
+/// One transaction: commit if the step went well, undo it if not.
+macro_rules! write {
+    ($pool:expr, |$tx:ident| $step:expr) => {
+        Box::pin(async move {
+            let $tx = $pool?.write().await?;
+            let result = $step.await;
+            $tx.finish(result).await
+        })
+    };
+}
+
+/// One transaction that never changes anything.
+macro_rules! read {
+    ($pool:expr, $kind:ident, |$tx:ident| $step:expr) => {
+        Box::pin(async move {
+            let $tx = $pool?.$kind().await?;
+            let result = $step.await;
+            $tx.undo().await;
+            result
+        })
+    };
 }
 
 impl Postgres {
-    /// Trusted configuration binds each world to its own database. An absent world must fail
-    /// closed. Connection strings are hidden and retain their configured application_name.
-    pub async fn connect(_databases: Vec<(World, Secret<String>)>) -> Result<Self, StoreError> {
-        Err(not_built())
+    /// Trusted configuration binds each world to its own database. It opens a connection to each,
+    /// so that a wrong setting shows at the start.
+    pub async fn connect(databases: Vec<(World, Secret<String>)>) -> Result<Self, StoreError> {
+        let mut worlds: BTreeMap<World, Arc<Pool>> = BTreeMap::new();
+        for (world, settings) in databases {
+            let pool = Pool::new(&settings)?;
+            if worlds.values().any(|other| other.is_same_database(&pool)) {
+                return Err(StoreError::Failed {
+                    why: format!("{world:?} has the same database as another world"),
+                });
+            }
+            if worlds.insert(world.clone(), Arc::new(pool)).is_some() {
+                return Err(StoreError::Failed {
+                    why: format!("{world:?} has two databases"),
+                });
+            }
+        }
+        for pool in worlds.values() {
+            pool.read().await?.undo().await;
+        }
+        Ok(Self { worlds })
+    }
+
+    /// A world we don't know is an error. It never gets the live database instead.
+    fn pool(&self, world: &World) -> Result<&Arc<Pool>, StoreError> {
+        self.worlds.get(world).ok_or_else(|| StoreError::Failed {
+            why: format!("there is no database for {world:?}"),
+        })
     }
 }
 
 impl LiveStore for Postgres {
-    fn read<'a>(&'a self, _: &'a Arrived, _: &'a Read, _: Time) -> Answer<'a, Value, DataError> {
-        Box::pin(async { Err(not_built().into()) })
+    fn read<'a>(
+        &'a self,
+        from: &'a Arrived,
+        read: &'a Read,
+        now: Time,
+    ) -> Answer<'a, Value, DataError> {
+        read!(self.pool(from.world()), read, |tx| reads::read(
+            &tx, from, read, now
+        ))
     }
 
     fn save<'a>(
         &'a self,
-        _: &'a Arrived,
-        _: SaveStep,
-        _: &'a Write,
-        _: Time,
+        from: &'a Arrived,
+        step: SaveStep,
+        write: &'a Write,
+        now: Time,
     ) -> Answer<'a, Saved, DataError> {
-        Box::pin(async { Err(not_built().into()) })
+        write!(self.pool(from.world()), |tx| saves::save(
+            &tx, from, step, write, now
+        ))
     }
 
     fn record<'a>(
         &'a self,
-        _: &'a World,
-        _: &'a PersonId,
-        _: &'a ExtraRef,
+        world: &'a World,
+        person: &'a PersonId,
+        record: &'a ExtraRef,
     ) -> Answer<'a, Option<Value>, StoreError> {
-        Box::pin(async { Err(not_built()) })
+        read!(self.pool(world), read, |tx| extras::find(
+            &tx, person, record, None
+        ))
     }
 
     fn access<'a>(
         &'a self,
-        _: &'a World,
-        _: &'a PersonId,
+        world: &'a World,
+        person: &'a PersonId,
     ) -> Answer<'a, Option<PersonAccess>, StoreError> {
-        Box::pin(async { Err(not_built()) })
+        read!(self.pool(world), read, |tx| access::look(&tx, person))
     }
 
     fn everyone<'a>(
         &'a self,
-        _: &'a World,
+        world: &'a World,
     ) -> Answer<'a, Vec<(PersonId, PersonAccess)>, StoreError> {
-        Box::pin(async { Err(not_built()) })
+        read!(self.pool(world), read, |tx| access::everyone(&tx))
     }
 
     fn change_access<'a>(
         &'a self,
-        _: &'a World,
-        _: &'a PersonId,
-        _: &'a AccessChange,
-        _: Time,
+        world: &'a World,
+        person: &'a PersonId,
+        change: &'a AccessChange,
+        now: Time,
     ) -> Answer<'a, PersonAccess, ChangeError> {
-        Box::pin(async { Err(not_built().into()) })
+        write!(self.pool(world), |tx| access::change(
+            &tx, person, change, now
+        ))
     }
 
-    fn add_session<'a>(&'a self, _: &'a Session) -> Answer<'a, (), StoreError> {
-        Box::pin(async { Err(not_built()) })
+    fn add_session<'a>(&'a self, session: &'a Session) -> Answer<'a, (), StoreError> {
+        write!(self.pool(&World::Live), |tx| accounts::add_session(
+            &tx, session
+        ))
     }
 
     fn session<'a>(
         &'a self,
-        _: &'a Secret<String>,
-        _: Time,
+        key: &'a Secret<String>,
+        now: Time,
     ) -> Answer<'a, Option<Session>, StoreError> {
-        Box::pin(async { Err(not_built()) })
+        read!(self.pool(&World::Live), read, |tx| accounts::session(
+            &tx, key, now
+        ))
     }
 
-    fn end_session<'a>(&'a self, _: &'a Secret<String>) -> Answer<'a, (), StoreError> {
-        Box::pin(async { Err(not_built()) })
+    fn end_session<'a>(&'a self, key: &'a Secret<String>) -> Answer<'a, (), StoreError> {
+        write!(self.pool(&World::Live), |tx| accounts::end_session(
+            &tx, key
+        ))
     }
 
-    fn add_job<'a>(&'a self, _: &'a Job) -> Answer<'a, (), StoreError> {
-        Box::pin(async { Err(not_built()) })
+    fn add_job<'a>(&'a self, job: &'a Job) -> Answer<'a, (), StoreError> {
+        write!(self.pool(&World::Live), |tx| accounts::add_job(&tx, job))
     }
 
     fn waiting_jobs(&self) -> Answer<'_, Vec<Job>, StoreError> {
-        Box::pin(async { Err(not_built()) })
+        read!(self.pool(&World::Live), read, |tx| accounts::waiting_jobs(
+            &tx
+        ))
     }
 
-    fn finish_job<'a>(&'a self, _: &'a JobId) -> Answer<'a, (), StoreError> {
-        Box::pin(async { Err(not_built()) })
+    fn finish_job<'a>(&'a self, job: &'a JobId) -> Answer<'a, (), StoreError> {
+        write!(self.pool(&World::Live), |tx| accounts::finish_job(&tx, job))
     }
 }
 
+/// `live` and `gate` take locks, so they need a transaction that may write.
 impl ReleaseState for Postgres {
-    fn live<'a>(&'a self, _: &'a World) -> Answer<'a, LiveRelease, StoreError> {
-        Box::pin(async { Err(not_built()) })
+    fn live<'a>(&'a self, world: &'a World) -> Answer<'a, LiveRelease, StoreError> {
+        read!(self.pool(world), write, |tx| release::lock_live(&tx))
     }
 
-    fn gate<'a>(&'a self, _: &'a World) -> Answer<'a, Gate, StoreError> {
-        Box::pin(async { Err(not_built()) })
+    fn gate<'a>(&'a self, world: &'a World) -> Answer<'a, Gate, StoreError> {
+        read!(self.pool(world), write, |tx| release::hold_gate(&tx))
     }
 
-    fn close_gate<'a>(&'a self, _: &'a World) -> Answer<'a, (), StoreError> {
-        Box::pin(async { Err(not_built()) })
+    fn close_gate<'a>(&'a self, world: &'a World) -> Answer<'a, (), StoreError> {
+        write!(self.pool(world), |tx| release::set_gate(&tx, Gate::Closed))
     }
 
-    fn open_gate<'a>(&'a self, _: &'a World) -> Answer<'a, (), StoreError> {
-        Box::pin(async { Err(not_built()) })
+    fn open_gate<'a>(&'a self, world: &'a World) -> Answer<'a, (), StoreError> {
+        write!(self.pool(world), |tx| release::set_gate(&tx, Gate::Open))
     }
 
-    fn migrate<'a>(&'a self, _: &'a World, _: &'a [Migration]) -> Answer<'a, (), StoreError> {
-        Box::pin(async { Err(not_built()) })
+    fn migrate<'a>(
+        &'a self,
+        world: &'a World,
+        migrations: &'a [Migration],
+    ) -> Answer<'a, (), StoreError> {
+        Box::pin(async move { migrate::migrate(self.pool(world)?, migrations).await })
     }
 
-    fn switch<'a>(&'a self, _: &'a World, _: &'a Switch) -> Answer<'a, (), SwitchError> {
-        Box::pin(async { Err(not_built().into()) })
+    fn switch<'a>(&'a self, world: &'a World, switch: &'a Switch) -> Answer<'a, (), SwitchError> {
+        write!(self.pool(world), |tx| release::switch(&tx, switch))
     }
 }
