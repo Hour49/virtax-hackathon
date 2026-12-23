@@ -11,7 +11,8 @@ guests/class-app/test
 
 This builds the three images in parallel, starts fresh app and development-stub
 containers, runs independent source/stub tests beside browser tests, checks PHP
-and Apache, and removes its containers and networks even on failure. Docker and
+and Apache, checks page loading and the extras client, and removes its containers
+and networks even on failure. Docker and
 Python 3 are the host prerequisites. The first build downloads public images and
 test dependencies. No paid services or credentials are used.
 
@@ -67,16 +68,47 @@ including values redisplayed after validation errors. The contract's visible
 names and record IDs are preserved.
 
 `public/index.php` discovers `pages/<name>.php`; the returned metadata supplies
-roles, menu order and the handler. New pages need no central route or menu edit.
-`lib/api.php` owns data calls. `lib/html.php` owns escaping, forms, errors, dates
-and layout. No inline styles, scripts, external fonts or external assets are used.
+roles, menu order and the handler. Names may contain ASCII letters (either case),
+digits, `_` and `-`; there are no subfolders in `pages/`. New pages need no central
+route or menu edit. For example, save this as `pages/Week2_notes.php` and open
+`/Week2_notes`:
+
+```php
+<?php
+return [
+    'menu' => 'Week two',
+    'roles' => ['pupil', 'teacher', 'parent'],
+    'order' => 50,
+    'handler' => static function (DataApi $api, array $me): string {
+        echo '<h1>Week two</h1>';
+        return 'Week two';
+    },
+];
+```
+
+Page files return metadata without producing output; put rendering and data calls
+inside the handler. Use closures to avoid shared function names. A page with a
+syntax error, conflicting declaration, invalid metadata or load exception is
+omitted from the menu, shows an unavailable page at its route, and fails `/health`.
+Other pages remain available. `lib/pages.php` handles this loading boundary.
+Unexpected errors are logged as class, file and line only, with no exception
+message or trace. Use `PageError($safeMessage, $status)` only for text intended for
+the person using the page; all other exceptions get the general error sentence.
+
+`lib/api.php` owns data calls. Its `extra($family, $key)` preserves the contract's
+`found` flag: a missing record has no `value`, while a saved null has `found: true`
+and `value: null`. `saveExtra($family, $key, $value)` returns the saved `value`;
+`deleteExtra($family, $key)` has no return value. Both use the same form ID and
+increasing save steps as the other writes. Family and key are encoded separately.
+`lib/html.php` normalizes posted CRLF to LF before validation and owns escaping,
+forms, errors, dates and layout. No inline styles, scripts, external fonts or external assets are used.
 The app sets a restrictive content policy; the real router must still supply its
 own browser protections and validate same-origin forms.
 
 Apache has four prefork workers and keep-alive off. OPcache checks timestamps
 on every request, with no file update delay, JIT or preload. A patch must give
 changed files a different modification time. Call `/health` before a clean point;
-it reports failure if any PHP file cannot be compiled. This is a desktop Docker
+it reports failure if a page cannot be loaded or any PHP file cannot be compiled. This is a desktop Docker
 implementation; it makes no claim about virtax fork behavior or isolation.
 
 ## The development stand-in

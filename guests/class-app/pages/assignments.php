@@ -1,11 +1,10 @@
 <?php
 declare(strict_types=1);
 
-function assignments_page(DataApi $api, array $me): string
+$handler = static function (DataApi $api, array $me): string
 {
     if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
-        http_response_code(405);
-        throw new RuntimeException('Open this page using a link.');
+        throw new PageError('Open this page using a link.', 405);
     }
     $class = $_GET['class'] ?? '';
     if (!is_string($class) || ($class !== '' && !in_array($class, array_column($me['classes'], 'id'), true))) {
@@ -13,20 +12,33 @@ function assignments_page(DataApi $api, array $me): string
     }
     $assignments = $api->assignments($class === '' ? [] : ['class' => $class]);
     $submissions = $api->submissions();
-    echo '<p class="eyebrow">SCHOOLWORK</p><h1>Assignments</h1><p class="lead">One task at a time. Open an assignment for the instructions and hand-ins.</p>';
+    echo '<p class="eyebrow">SCHOOLWORK</p>'
+        . '<h1>Assignments</h1>'
+        . '<p class="lead">One task at a time. Open an assignment for the instructions and hand-ins.</p>';
     if (count($me['classes']) > 1) {
-        echo '<div class="filters" aria-label="Classes"><a href="/assignments"' . ($class === '' ? ' aria-current="true"' : '') . '>All classes</a>';
+        echo '<div class="filters" aria-label="Classes">'
+            . '<a href="/assignments"' . ($class === '' ? ' aria-current="true"' : '') . '>All classes</a>';
         foreach ($me['classes'] as $c) {
             echo '<a href="/assignments?class=' . h($c['id']) . '"' . ($class === $c['id'] ? ' aria-current="true"' : '') . '>Class ' . h($c['name']) . '</a>';
         }
         echo '</div>';
     }
     if (!$assignments) {
-        echo '<div class="empty"><h2>No assignments yet</h2><p>There is no work to show for this class.</p></div>';
+        echo '<div class="empty">'
+            . '<h2>No assignments yet</h2>'
+            . '<p>There is no work to show for this class.</p>'
+            . '</div>';
     }
     echo '<ul class="cards assignment-list">';
     foreach ($assignments as $assignment) {
-        echo '<li class="panel"><div class="record-meta"><span>Class ' . h(class_name($me, $assignment['class'])) . '</span><span>Deadline: ' . h(when($assignment['deadline'])) . '</span></div><h2><a id="assignment-' . h($assignment['id']) . '" href="/assignment?id=' . h($assignment['id']) . '">' . h($assignment['title']) . '</a></h2>';
+        echo '<li class="panel" id="assignment-' . h($assignment['id']) . '">'
+            . '<div class="record-meta">'
+            . '<span>Class ' . h(class_name($me, $assignment['class'])) . '</span>'
+            . '<span>Deadline: ' . h(when($assignment['deadline'])) . '</span>'
+            . '</div>'
+            . '<h2>'
+            . '<a href="/assignment?id=' . h($assignment['id']) . '">' . h($assignment['title']) . '</a>'
+            . '</h2>';
         if ($me['person']['role'] === 'pupil') {
             $work = current(array_filter($submissions, fn(array $s): bool => $s['assignment'] === $assignment['id'])) ?: null;
             badge(work_status($assignment, $work, $me['now']));
@@ -38,5 +50,5 @@ function assignments_page(DataApi $api, array $me): string
     }
     echo '</ul>';
     return 'Assignments';
-}
-return ['menu' => 'Assignments', 'roles' => ['pupil', 'teacher', 'parent'], 'order' => 10, 'handler' => 'assignments_page'];
+};
+return ['menu' => 'Assignments', 'roles' => ['pupil', 'teacher', 'parent'], 'order' => 10, 'handler' => $handler];

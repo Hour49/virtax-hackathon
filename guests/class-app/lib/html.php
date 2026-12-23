@@ -26,7 +26,7 @@ function when(string $value): string
 function posted(string $name): string
 {
     $value = $_POST[$name] ?? '';
-    return is_string($value) ? $value : '';
+    return is_string($value) ? str_replace("\r\n", "\n", $value) : '';
 }
 
 function query_id(string $name): ?int
@@ -58,7 +58,8 @@ function form_start(string $action): void
 
 function field(string $key, string $label, array $errors, string $type = 'text', int $max = 512, string $hint = ''): void
 {
-    echo '<div class="field"><label for="' . h($key) . '">' . h($label) . '</label>';
+    echo '<div class="field">'
+        . '<label for="' . h($key) . '">' . h($label) . '</label>';
     if ($hint !== '') {
         echo '<p class="hint" id="' . h($key) . '-hint">' . h($hint) . '</p>';
     }
@@ -77,7 +78,8 @@ function field(string $key, string $label, array $errors, string $type = 'text',
 
 function choices(string $key, string $label, array $options, array $errors): void
 {
-    echo '<div class="field"><label for="' . h($key) . '">' . h($label) . '</label>';
+    echo '<div class="field">'
+        . '<label for="' . h($key) . '">' . h($label) . '</label>';
     field_error($key, $errors);
     echo '<select id="' . h($key) . '" name="' . h($key) . '" required'
         . (isset($errors[$key]) ? ' aria-invalid="true" aria-describedby="' . h($key) . '-error"' : '') . '>';
@@ -85,7 +87,8 @@ function choices(string $key, string $label, array $options, array $errors): voi
     foreach ($options as $value => $text) {
         echo '<option value="' . h($value) . '"' . (posted($key) === (string) $value ? ' selected' : '') . '>' . h($text) . '</option>';
     }
-    echo '</select></div>';
+    echo '</select>'
+        . '</div>';
 }
 
 function field_error(string $key, array $errors): void
@@ -98,11 +101,16 @@ function field_error(string $key, array $errors): void
 function errors(array $errors): void
 {
     if (!$errors) { return; }
-    echo '<section class="error-summary" id="errors" tabindex="-1" autofocus aria-labelledby="error-title"><h2 id="error-title">Please check this</h2><ul>';
+    echo '<section class="error-summary" id="errors" tabindex="-1" autofocus aria-labelledby="error-title">'
+        . '<h2 id="error-title">Please check this</h2>'
+        . '<ul>';
     foreach ($errors as $key => $message) {
-        echo '<li>' . ($key === 'save' ? h($message) : '<a href="#' . h($key) . '">' . h($message) . '</a>') . '</li>';
+        echo '<li>';
+        echo $key === 'save' ? h($message) : '<a href="#' . h($key) . '">' . h($message) . '</a>';
+        echo '</li>';
     }
-    echo '</ul></section>';
+    echo '</ul>'
+        . '</section>';
 }
 
 function save_or_error(callable $save, string $destination, array &$errors): void
@@ -162,17 +170,42 @@ function badge(string $text): void
 
 function layout(string $title, array $me, array $pages, string $current, string $content, bool $error = false): void
 {
-    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'
-        . ($error ? 'Error: ' : '') . h($title) . ' · Classroom</title><link rel="stylesheet" href="/app.css"></head><body>';
-    echo '<a class="skip" href="#main">Skip to content</a><header class="top"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">C</span> Classroom</a>';
+    echo '<!doctype html>'
+        . '<html lang="en">'
+        . '<head>'
+        . '<meta charset="utf-8">'
+        . '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        . '<title>'
+        . ($error ? 'Error: ' : '') . h($title) . ' · Classroom</title>'
+        . '<link rel="stylesheet" href="/app.css">'
+        . '</head>'
+        . '<body>';
+    echo '<a class="skip" href="#main">Skip to content</a>'
+        . '<header class="top">'
+        . '<a class="brand" href="/">'
+        . '<span class="brand-mark" aria-hidden="true">C</span> Classroom'
+        . '</a>';
     if ($me) {
-        echo '<div class="identity"><strong>' . h($me['person']['name']) . '</strong><span>' . h(ucfirst($me['person']['role'])) . '</span></div>';
+        echo '<div class="identity">'
+            . '<strong>' . h($me['person']['name']) . '</strong>'
+            . '<span>' . h(ucfirst($me['person']['role'])) . '</span>'
+            . '</div>';
     }
-    echo '</header><div class="shell"><nav aria-label="Main"><p class="nav-label">YOUR CLASSROOM</p>';
+    echo '</header>'
+        . '<div class="shell">'
+        . '<nav aria-label="Main">'
+        . '<p class="nav-label">YOUR CLASSROOM</p>';
     foreach ($pages as $name => $page) {
         if ($page['menu'] !== null && (!$me || in_array($me['person']['role'], $page['roles'], true))) {
             echo '<a href="/' . ($name === 'home' ? '' : h($name)) . '"' . ($name === $current ? ' aria-current="page"' : '') . '>' . h($page['menu']) . '</a>';
         }
     }
-    echo '</nav><main id="main" tabindex="-1">' . $content . '</main></div><footer>Classroom <span>One place for schoolwork and conversations.</span></footer></body></html>';
+    echo '</nav>'
+        . '<main id="main" tabindex="-1">' . $content . '</main>'
+        . '</div>'
+        . '<footer>Classroom '
+        . '<span>One place for schoolwork and conversations.</span>'
+        . '</footer>'
+        . '</body>'
+        . '</html>';
 }
