@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "person": "pupil-1",
+  "app_version": "version-steps",
+  "epoch": 2,
+  "release": "release-1",
+  "machine": "machine-1",
+  "action": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "request": "request-1",
+  "issued_at": 1798027200,
+  "expires": 1798027261
+}

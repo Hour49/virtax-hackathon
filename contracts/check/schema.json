@@ -1,0 +1,1005 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.test/contracts/check/schema.json",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "names": {
+      "$ref": "https://example.test/contracts/common.schema.json#/$defs/names"
+    },
+    "scenes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "as": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[a-z0-9][a-z0-9_-]*$"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "https://example.test/contracts/check/schema.json#/$defs/step"
+            },
+            "minItems": 1,
+            "maxItems": 50
+          }
+        },
+        "required": [
+          "as",
+          "steps"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "maxItems": 10
+    }
+  },
+  "required": [
+    "version",
+    "names",
+    "scenes"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "target": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "link": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+            }
+          },
+          "required": [
+            "link"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "heading": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+            }
+          },
+          "required": [
+            "heading"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+            }
+          },
+          "required": [
+            "label"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "data_id": {
+              "$ref": "https://example.test/contracts/common.schema.json#/$defs/data_id"
+            }
+          },
+          "required": [
+            "data_id"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "page": {
+              "const": true
+            }
+          },
+          "required": [
+            "page"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "action": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "open": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^/(?:[A-Za-z0-9_/?=&.\\-]|%[0-9A-Fa-f]{2})*$"
+            }
+          },
+          "required": [
+            "open"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "follow": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "link": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                    }
+                  },
+                  "required": [
+                    "link"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "data_id": {
+                      "$ref": "https://example.test/contracts/common.schema.json#/$defs/data_id"
+                    }
+                  },
+                  "required": [
+                    "data_id"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "follow"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "submit": {
+              "type": "object",
+              "properties": {
+                "form": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "heading": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120,
+                          "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                        }
+                      },
+                      "required": [
+                        "heading"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120,
+                          "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                        }
+                      },
+                      "required": [
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data_id": {
+                          "$ref": "https://example.test/contracts/common.schema.json#/$defs/data_id"
+                        }
+                      },
+                      "required": [
+                        "data_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                      },
+                      "value": {
+                        "type": "string",
+                        "minLength": 0,
+                        "maxLength": 4096
+                      }
+                    },
+                    "required": [
+                      "label",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 0,
+                  "maxItems": 32
+                },
+                "button": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                }
+              },
+              "required": [
+                "form",
+                "fields"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "submit"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "step": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "open": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512,
+              "pattern": "^/(?:[A-Za-z0-9_/?=&.\\-]|%[0-9A-Fa-f]{2})*$"
+            }
+          },
+          "required": [
+            "open"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "follow": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "link": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 120,
+                      "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                    }
+                  },
+                  "required": [
+                    "link"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "data_id": {
+                      "$ref": "https://example.test/contracts/common.schema.json#/$defs/data_id"
+                    }
+                  },
+                  "required": [
+                    "data_id"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "follow"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "submit": {
+              "type": "object",
+              "properties": {
+                "form": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "heading": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120,
+                          "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                        }
+                      },
+                      "required": [
+                        "heading"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120,
+                          "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                        }
+                      },
+                      "required": [
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data_id": {
+                          "$ref": "https://example.test/contracts/common.schema.json#/$defs/data_id"
+                        }
+                      },
+                      "required": [
+                        "data_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "fields": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120,
+                        "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                      },
+                      "value": {
+                        "type": "string",
+                        "minLength": 0,
+                        "maxLength": 4096
+                      }
+                    },
+                    "required": [
+                      "label",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "minItems": 0,
+                  "maxItems": 32
+                },
+                "button": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                }
+              },
+              "required": [
+                "form",
+                "fields"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "submit"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "expect_status": {
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 599
+            }
+          },
+          "required": [
+            "expect_status"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "expect_text": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "link": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120,
+                          "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                        }
+                      },
+                      "required": [
+                        "link"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "heading": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120,
+                          "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                        }
+                      },
+                      "required": [
+                        "heading"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120,
+                          "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                        }
+                      },
+                      "required": [
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data_id": {
+                          "$ref": "https://example.test/contracts/common.schema.json#/$defs/data_id"
+                        }
+                      },
+                      "required": [
+                        "data_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "page"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "contains": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                }
+              },
+              "required": [
+                "target",
+                "contains"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "expect_text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "expect_count": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "in": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "heading": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 120,
+                              "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                            }
+                          },
+                          "required": [
+                            "heading"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "data_id": {
+                              "$ref": "https://example.test/contracts/common.schema.json#/$defs/data_id"
+                            }
+                          },
+                          "required": [
+                            "data_id"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "page": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "page"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "items": {
+                      "enum": [
+                        "rows",
+                        "list_items"
+                      ]
+                    },
+                    "exactly": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000
+                    }
+                  },
+                  "required": [
+                    "in",
+                    "items",
+                    "exactly"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "in": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "heading": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 120,
+                              "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                            }
+                          },
+                          "required": [
+                            "heading"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "data_id": {
+                              "$ref": "https://example.test/contracts/common.schema.json#/$defs/data_id"
+                            }
+                          },
+                          "required": [
+                            "data_id"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "page": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "page"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "items": {
+                      "enum": [
+                        "rows",
+                        "list_items"
+                      ]
+                    },
+                    "at_least": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000
+                    }
+                  },
+                  "required": [
+                    "in",
+                    "items",
+                    "at_least"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "in": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "heading": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 120,
+                              "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                            }
+                          },
+                          "required": [
+                            "heading"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "data_id": {
+                              "$ref": "https://example.test/contracts/common.schema.json#/$defs/data_id"
+                            }
+                          },
+                          "required": [
+                            "data_id"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "page": {
+                              "const": true
+                            }
+                          },
+                          "required": [
+                            "page"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "items": {
+                      "enum": [
+                        "rows",
+                        "list_items"
+                      ]
+                    },
+                    "at_most": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 1000
+                    }
+                  },
+                  "required": [
+                    "in",
+                    "items",
+                    "at_most"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "expect_count"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "expect_order": {
+              "type": "object",
+              "properties": {
+                "in": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "heading": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120,
+                          "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                        }
+                      },
+                      "required": [
+                        "heading"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data_id": {
+                          "$ref": "https://example.test/contracts/common.schema.json#/$defs/data_id"
+                        }
+                      },
+                      "required": [
+                        "data_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "page"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "items": {
+                  "enum": [
+                    "rows",
+                    "list_items"
+                  ]
+                },
+                "texts": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "minItems": 1,
+                  "maxItems": 1000
+                }
+              },
+              "required": [
+                "in",
+                "items",
+                "texts"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "expect_order"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "expect_absent": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "link": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120,
+                          "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                        }
+                      },
+                      "required": [
+                        "link"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "heading": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120,
+                          "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                        }
+                      },
+                      "required": [
+                        "heading"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "label": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 120,
+                          "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+                        }
+                      },
+                      "required": [
+                        "label"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "data_id": {
+                          "$ref": "https://example.test/contracts/common.schema.json#/$defs/data_id"
+                        }
+                      },
+                      "required": [
+                        "data_id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "const": true
+                        }
+                      },
+                      "required": [
+                        "page"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                },
+                "text": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096
+                }
+              },
+              "required": [
+                "target",
+                "text"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "expect_absent"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "expect_field": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "$ref": "https://example.test/contracts/common.schema.json#/$defs/name"
+                },
+                "value": {
+                  "type": "string",
+                  "maxLength": 4096
+                }
+              },
+              "required": [
+                "label",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "expect_field"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "expect_record": {
+              "type": "object",
+              "properties": {
+                "record": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 64,
+                  "pattern": "^[a-z][a-z0-9_-]*$"
+                },
+                "parameters": {
+                  "type": "object",
+                  "maxProperties": 16,
+                  "propertyNames": {
+                    "pattern": "^[a-z][a-z0-9_]{0,31}$"
+                  },
+                  "additionalProperties": {
+                    "oneOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 64,
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"
+                      }
+                    ]
+                  }
+                },
+                "equals": {}
+              },
+              "required": [
+                "record",
+                "parameters",
+                "equals"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "expect_record"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

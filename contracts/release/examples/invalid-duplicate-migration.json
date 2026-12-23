@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "release-1",
+  "previous": null,
+  "app": {
+    "kind": "source",
+    "path": "releases/class-app-1.tar",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "migrations": [
+    {
+      "id": "migration-1",
+      "path": "migrations/001.sql",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    {
+      "id": "migration-1",
+      "path": "migrations/001.sql",
+      "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  ],
+  "data_contract": {
+    "name": "class-app",
+    "version": 1,
+    "schema": {
+      "path": "contracts/class-app-v1/schema.json",
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    "keeps": []
+  },
+  "policy_revision": "policy-1",
+  "owner_checks": [
+    {
+      "path": "checks/main.json",
+      "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    }
+  ],
+  "operation_renames": []
+}

@@ -1,0 +1,448 @@
+[
+  {
+    "format": "check",
+    "file": "check/examples/valid-teacher.json"
+  },
+  {
+    "format": "check",
+    "file": "check/examples/valid-pupil.json"
+  },
+  {
+    "format": "check",
+    "file": "check/examples/invalid-unknown-name.json",
+    "error": "check.name_unknown",
+    "reason": "Falling behind"
+  },
+  {
+    "format": "check",
+    "file": "check/examples/invalid-invented-id.json",
+    "error": "schema.oneOf",
+    "reason": "follow"
+  },
+  {
+    "format": "check",
+    "file": "check/examples/invalid-script-step.json",
+    "error": "schema.oneOf",
+    "reason": "script"
+  },
+  {
+    "format": "check",
+    "file": "check/examples/invalid-unknown-person.json",
+    "error": "check.person_unknown",
+    "reason": "pupil-99"
+  },
+  {
+    "format": "check",
+    "file": "check/examples/invalid-no-expectations.json",
+    "error": "check.no_expectation",
+    "reason": "expectation"
+  },
+  {
+    "format": "failure",
+    "file": "failure/examples/valid-page.json"
+  },
+  {
+    "format": "failure",
+    "file": "failure/examples/valid-link.json"
+  },
+  {
+    "format": "failure",
+    "file": "failure/examples/invalid-expected-value-leak.json",
+    "error": "schema.additionalProperties",
+    "reason": "expected"
+  },
+  {
+    "format": "failure",
+    "file": "failure/examples/invalid-full-step-leak.json",
+    "error": "schema.type",
+    "reason": "step"
+  },
+  {
+    "format": "failure",
+    "file": "failure/examples/invalid-page-too-long.json",
+    "error": "schema.maxLength",
+    "reason": "text"
+  },
+  {
+    "format": "pass",
+    "file": "pass/examples/valid-current.json"
+  },
+  {
+    "format": "pass",
+    "file": "pass/examples/valid-trial.json"
+  },
+  {
+    "format": "pass",
+    "file": "pass/examples/invalid-lifetime-over-60.json",
+    "error": "pass.lifetime",
+    "reason": "60"
+  },
+  {
+    "format": "pass",
+    "file": "pass/examples/invalid-zero-epoch.json",
+    "error": "schema.minimum",
+    "reason": "epoch"
+  },
+  {
+    "format": "pass",
+    "file": "pass/examples/invalid-missing-machine.json",
+    "error": "schema.required",
+    "reason": "machine"
+  },
+  {
+    "format": "pass",
+    "file": "pass/examples/invalid-expires-before-issued.json",
+    "error": "pass.lifetime",
+    "reason": "expires"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/valid-me-get.json"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/valid-assignments-list.json"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/valid-assignments-create.json"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/valid-submissions-list.json"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/valid-submissions-create.json"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/valid-messages-list.json"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/valid-messages-create.json"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/valid-extras-get.json"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/valid-extra-write.json"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/valid-extras-delete.json"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/valid-me-get-response.json"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/valid-assignments-list-response.json"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/valid-assignments-create-response.json"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/valid-submissions-list-response.json"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/valid-submissions-create-response.json"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/valid-messages-list-response.json"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/valid-messages-create-response.json"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/valid-extras-get-response.json"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/valid-extras-put-response.json"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/valid-extras-delete-response.json"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/valid-refused.json"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/valid-missing-extra.json"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/invalid-missing-now.json",
+    "error": "schema.required",
+    "reason": "now"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/invalid-missing-pass.json",
+    "error": "schema.required",
+    "reason": "x-app-pass"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/invalid-zero-save-step.json",
+    "error": "schema.pattern",
+    "reason": "x-app-step"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/invalid-save-step-over-1000.json",
+    "error": "api.step_limit",
+    "reason": "1000"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/invalid-refusal-reason-leak.json",
+    "error": "schema.additionalProperties",
+    "reason": "reason"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/invalid-client-person-injection.json",
+    "error": "schema.additionalProperties",
+    "reason": "pupil"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/invalid-extra-over-4096-bytes.json",
+    "error": "extras.bytes",
+    "reason": "4096"
+  },
+  {
+    "format": "save",
+    "file": "save/examples/valid-submissions-create.json"
+  },
+  {
+    "format": "save",
+    "file": "save/examples/valid-extras-put.json"
+  },
+  {
+    "format": "save",
+    "file": "save/examples/invalid-zero-step.json",
+    "error": "schema.minimum",
+    "reason": "step"
+  },
+  {
+    "format": "save",
+    "file": "save/examples/invalid-read-as-save.json",
+    "error": "schema.oneOf",
+    "reason": "operation"
+  },
+  {
+    "format": "save",
+    "file": "save/examples/invalid-missing-action.json",
+    "error": "schema.required",
+    "reason": "action"
+  },
+  {
+    "format": "journey",
+    "file": "journey/examples/valid-seed.json"
+  },
+  {
+    "format": "journey",
+    "file": "journey/examples/valid-person.json"
+  },
+  {
+    "format": "journey",
+    "file": "journey/examples/invalid-cross-person-replay.json",
+    "error": "journey.person_mismatch",
+    "reason": "pupil-2"
+  },
+  {
+    "format": "journey",
+    "file": "journey/examples/invalid-external-url.json",
+    "error": "schema.oneOf",
+    "reason": "open"
+  },
+  {
+    "format": "journey",
+    "file": "journey/examples/invalid-assertion-in-replay.json",
+    "error": "schema.oneOf",
+    "reason": "expect_status"
+  },
+  {
+    "format": "journey",
+    "file": "journey/examples/invalid-different-seed-clock.json",
+    "error": "journey.seed_clock",
+    "reason": "now"
+  },
+  {
+    "format": "release",
+    "file": "release/examples/valid-initial.json"
+  },
+  {
+    "format": "release",
+    "file": "release/examples/valid-upgrade.json"
+  },
+  {
+    "format": "release",
+    "file": "release/examples/invalid-floating-image-tag.json",
+    "error": "schema.oneOf",
+    "reason": "reference"
+  },
+  {
+    "format": "release",
+    "file": "release/examples/invalid-duplicate-migration.json",
+    "error": "release.duplicate_migration",
+    "reason": "migration-1"
+  },
+  {
+    "format": "release",
+    "file": "release/examples/invalid-unreviewed-rename.json",
+    "error": "schema.required",
+    "reason": "reviewed_by"
+  },
+  {
+    "format": "release",
+    "file": "release/examples/invalid-self-upgrade.json",
+    "error": "release.self_upgrade",
+    "reason": "previous"
+  },
+  {
+    "format": "release",
+    "file": "release/examples/invalid-rename-kind-change.json",
+    "error": "release.rename_kind",
+    "reason": "assignments.list"
+  },
+  {
+    "format": "seed",
+    "file": "seed/examples/valid-school.json"
+  },
+  {
+    "format": "seed",
+    "file": "seed/examples/valid-before-wishes.json"
+  },
+  {
+    "format": "seed",
+    "file": "seed/examples/invalid-unknown-child.json",
+    "error": "seed.reference",
+    "reason": "pupil-99"
+  },
+  {
+    "format": "seed",
+    "file": "seed/examples/invalid-wrong-class-submission.json",
+    "error": "seed.submission_class",
+    "reason": "pupil-5"
+  },
+  {
+    "format": "seed",
+    "file": "seed/examples/invalid-duplicate-person.json",
+    "error": "seed.duplicate_id",
+    "reason": "teacher-1"
+  },
+  {
+    "format": "seed",
+    "file": "seed/examples/invalid-nonfiction-email-domain.json",
+    "error": "schema.pattern",
+    "reason": "email"
+  },
+  {
+    "format": "change",
+    "file": "change/examples/valid-edit.txt"
+  },
+  {
+    "format": "change",
+    "file": "change/examples/valid-new-page.txt"
+  },
+  {
+    "format": "change",
+    "file": "change/examples/invalid-parent-path.txt",
+    "error": "change.path",
+    "reason": "../control.php"
+  },
+  {
+    "format": "change",
+    "file": "change/examples/invalid-truncated.txt",
+    "error": "change.syntax",
+    "reason": "truncated"
+  },
+  {
+    "format": "change",
+    "file": "change/examples/invalid-empty-search.txt",
+    "error": "change.empty_search",
+    "reason": "empty"
+  },
+  {
+    "format": "change",
+    "file": "change/examples/invalid-file-type.txt",
+    "error": "change.path",
+    "reason": "pages/run.sh"
+  },
+  {
+    "format": "change",
+    "file": "change/examples/invalid-leading-prose.txt",
+    "error": "change.syntax",
+    "reason": "CHANGE 1"
+  },
+  {
+    "format": "failure",
+    "file": "failure/examples/valid-ambiguous-target.json"
+  },
+  {
+    "format": "failure",
+    "file": "failure/examples/valid-field.json"
+  },
+  {
+    "format": "check",
+    "file": "check/examples/invalid-undeclared-record.json",
+    "error": "check.record_unknown",
+    "reason": "step"
+  },
+  {
+    "format": "check",
+    "file": "check/examples/invalid-duplicate-record-name.json",
+    "error": "check.record_duplicate",
+    "reason": "step"
+  },
+  {
+    "format": "check",
+    "file": "check/examples/invalid-record-key-pattern.json",
+    "error": "check.record_pattern",
+    "reason": "key_pattern"
+  },
+  {
+    "format": "check",
+    "file": "check/examples/invalid-missing-record-parameter.json",
+    "error": "check.record_parameters",
+    "reason": "n"
+  },
+  {
+    "format": "check",
+    "file": "check/examples/invalid-family-id-in-check.json",
+    "error": "schema.oneOf",
+    "reason": "family"
+  },
+  {
+    "format": "check",
+    "file": "check/examples/invalid-undeclared-field-label.json",
+    "error": "check.name_unknown",
+    "reason": "Other field"
+  },
+  {
+    "format": "failure",
+    "file": "failure/examples/invalid-comparison-in-reason.json",
+    "error": "schema.enum",
+    "reason": "reason"
+  },
+  {
+    "format": "class-app-v1",
+    "file": "class-app-v1/examples/valid-pupil-two-teachers.json"
+  }
+]

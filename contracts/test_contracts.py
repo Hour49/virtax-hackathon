@@ -1,0 +1,273 @@
+"""Behavior tests for the formats, independent of the runtime crates."""
+
+import copy
+import json
+import unittest
+from pathlib import Path
+
+from rules import ContractError, apply_change, code_names, load_json, validate
+
+ROOT = Path(__file__).resolve().parent
+
+
+class ContractTests(unittest.TestCase):
+    def example(self, kind, name):
+        return load_json(ROOT / kind / "examples" / f"{name}.json")
+
+    def rejected(self, kind, value, code):
+        with self.assertRaises(ContractError) as error:
+            validate(kind, value)
+        self.assertEqual(error.exception.code, code)
+
+    def test_examples(self):
+        cases = load_json(ROOT / "examples.json")
+        listed = {case["file"] for case in cases}
+        on_disk = {str(p.relative_to(ROOT)) for p in ROOT.glob("*/examples/*") if p.is_file()}
+        self.assertEqual(listed, on_disk)
+        self.assertEqual(len(listed), len(cases))
+        counts = {}
+        for case in cases:
+            counts.setdefault(case["format"], [0, 0])["error" in case] += 1
+            with self.subTest(file=case["file"]):
+                path = ROOT / case["file"]
+                value = path.read_text() if case["format"] == "change" else load_json(path)
+                if "error" in case:
+                    with self.assertRaises(ContractError) as error:
+                        validate(case["format"], value)
+                    self.assertEqual(error.exception.code, case["error"])
+                    self.assertIn(case["reason"], str(error.exception))
+                else:
+                    validate(case["format"], value)
+        self.assertEqual(set(counts), {"class-app-v1", "check", "failure", "change",
+                                       "pass", "save", "journey", "release", "seed"})
+        for kind, (valid, invalid) in counts.items():
+            with self.subTest(format=kind):
+                self.assertGreaterEqual(valid, 2)
+                self.assertGreaterEqual(invalid, 3)
+
+    def test_code_prompt_gets_only_names(self):
+        check = self.example("check", "valid-teacher")
+        exported = code_names(check)
+        self.assertEqual(set(exported), {"version", "names"})
+        self.assertNotIn("scenes", json.dumps(exported))
+        self.assertNotIn("Ana", json.dumps(exported))
+        exported["names"]["headings"].append("Changed")
+        self.assertNotIn("Changed", check["names"]["headings"])
+
+    def test_new_label_must_be_declared(self):
+        check = self.example("check", "valid-pupil")
+        submit = next(s["submit"] for s in check["scenes"][0]["steps"] if "submit" in s)
+        submit["fields"][0]["label"] = "Undeclared"
+        self.rejected("check", check, "check.name_unknown")
+
+    def named_record_check(self):
+        value = self.example("check", "valid-pupil")
+        value["names"]["records"] = [{"name": "step", "key_pattern": "assignment-{assignment}.step-{n}",
+                                      "meaning": "Whether this task step is done.", "example": {"done": False}}]
+        value["scenes"][0]["steps"] = [
+            {"open": "/assignments?id=5"},
+            {"expect_field": {"label": "Done", "value": "on"}},
+            {"expect_record": {"record": "step", "parameters": {"assignment": 5, "n": 1},
+                               "equals": {"done": True}}}]
+        return value
+
+    def test_record_names_reach_code_without_family_or_expectation(self):
+        value = self.named_record_check()
+        validate("check", value)
+        exported = code_names(value)
+        self.assertEqual(exported["names"]["records"][0]["example"], {"done": False})
+        self.assertNotIn("family", json.dumps(value))
+        self.assertNotIn("equals", json.dumps(exported))
+
+    def test_named_record_parameters_must_match_pattern(self):
+        value = self.named_record_check()
+        value["scenes"][0]["steps"][2]["expect_record"]["parameters"].pop("n")
+        self.rejected("check", value, "check.record_parameters")
+
+    def test_record_names_are_unique_and_references_must_exist(self):
+        value = self.named_record_check()
+        value["names"]["records"].append(copy.deepcopy(value["names"]["records"][0]))
+        self.rejected("check", value, "check.record_duplicate")
+        value = self.named_record_check()
+        value["scenes"][0]["steps"][2]["expect_record"]["record"] = "unknown"
+        self.rejected("check", value, "check.record_unknown")
+
+    def test_field_expectations_require_declared_labels(self):
+        value = self.named_record_check()
+        value["scenes"][0]["steps"][1]["expect_field"]["label"] = "Hidden answer"
+        self.rejected("check", value, "check.name_unknown")
+
+    def test_ambiguous_and_missing_targets_have_distinct_reasons(self):
+        value = self.example("failure", "valid-link")
+        for reason in ("ambiguous_target", "not_found"):
+            value["reason"] = reason
+            validate("failure", value)
+        value["reason"] = "expected two pupils"
+        self.rejected("failure", value, "schema.enum")
+
+    def test_expectations_are_required(self):
+        check = self.example("check", "valid-teacher")
+        check["scenes"][0]["steps"] = [{"open": "/"}]
+        self.rejected("check", check, "check.no_expectation")
+
+    def test_real_journey_cannot_change_person(self):
+        journey = self.example("journey", "valid-person")
+        journey["scenes"][0]["as"] = "pupil-2"
+        self.rejected("journey", journey, "journey.person_mismatch")
+
+    def test_pass_lifetime_is_bounded(self):
+        value = self.example("pass", "valid-current")
+        value["expires"] = value["issued_at"] + 61
+        self.rejected("pass", value, "pass.lifetime")
+
+    def test_teacher_can_find_parent_message_recipients(self):
+        value = self.example("class-app-v1", "valid-me-get-response")
+        self.assertIn("contacts", value["body"])
+        contacts = value["body"]["contacts"]
+        self.assertIn({"person": {"id": "parent-1", "name": "Iona Mără", "role": "parent"},
+                       "pupils": ["pupil-1", "pupil-5"]}, contacts)
+
+    def test_routes_reject_invalid_utf8_and_encoded_controls(self):
+        for route in ("/%ff", "/%09bad", "/%2fother.test", "/%2e%2e/manage"):
+            with self.subTest(route=route):
+                check = self.example("check", "valid-teacher")
+                check["scenes"][0]["steps"][0]["open"] = route
+                self.rejected("check", check, "route.local")
+
+    def test_seed_has_consecutive_and_separate_misses(self):
+        seed = load_json(ROOT / "seed.json")
+        validate("seed", seed)
+        due = sorted((a for a in seed["assignments"]
+                      if a["class"] == "class-7a" and a["deadline"] < seed["now"]),
+                     key=lambda a: (a["deadline"], a["id"]))
+        def missed(pupil):
+            return [not any(s["pupil"] == pupil and s["assignment"] == a["id"]
+                            and s["submitted_at"] <= a["deadline"]
+                            for s in seed["submissions"]) for a in due]
+        self.assertEqual(missed("pupil-1"), [False, False, True, True])
+        self.assertEqual(missed("pupil-2"), [True, False, True, False])
+        self.assertEqual(missed("pupil-3"), [False, False, False, True])
+        self.assertEqual(missed("pupil-4"), [True, False, False, False])
+
+    def test_seed_preserves_other_hard_cases(self):
+        seed = load_json(ROOT / "seed.json")
+        self.assertEqual(seed["now"], "2026-12-23T12:00:00Z")
+        deadlines = [a["deadline"] for a in seed["assignments"]]
+        self.assertLess(len(set(deadlines)), len(deadlines))
+        self.assertTrue(any(len(a["title"]) > 200 for a in seed["assignments"]))
+        self.assertTrue(any("<script>" in m["text"] for m in seed["messages"]))
+        names = " ".join(p["name"] for p in seed["people"])
+        self.assertIn("'", names)
+        self.assertTrue(any(ord(c) > 127 for c in names))
+        self.assertFalse(any("2026-12-21" <= a["deadline"] < "2026-12-28"
+                             for a in seed["assignments"] if a["class"] == "class-7b"))
+        self.assertEqual(seed["parents"][0]["children"], ["pupil-1", "pupil-5"])
+
+    def test_seed_supports_shared_teaching_and_both_recipients(self):
+        seed = load_json(ROOT / "seed.json")
+        for classroom in seed["classes"]:
+            self.assertIn("teachers", classroom)
+        shared = set(seed["classes"][0]["teachers"]) & set(seed["classes"][1]["teachers"])
+        self.assertIn("teacher-1", shared)
+        self.assertEqual({m["to"] for m in seed["messages"] if m["from"] == "pupil-5"},
+                         {"teacher-1", "teacher-2"})
+        self.assertEqual({a["created_by"] for a in seed["assignments"] if a["id"] in (1, 2, 3)},
+                         {"teacher-1"})
+        self.assertEqual({a["class"] for a in seed["assignments"] if a["id"] in (5, 6)},
+                         {"class-7a"})
+        self.assertTrue(any(a["instructions"].count(".") >= 2 for a in seed["assignments"]))
+        parents = {p["id"] for p in seed["people"] if p["role"] == "parent"}
+        self.assertTrue(any(m["to"] in parents for m in seed["messages"]))
+
+    def test_duplicate_json_keys_are_rejected(self):
+        from rules import parse_json
+        with self.assertRaisesRegex(ContractError, "duplicate key"):
+            parse_json('{"version":1,"version":2}')
+
+    def test_non_json_numbers_are_rejected(self):
+        from rules import parse_json
+        with self.assertRaises(ContractError):
+            parse_json('{"value":NaN}')
+
+    def patch(self, search, replacement):
+        return f"CHANGE 1\nFILE pages/home.php\nSEARCH\n{search}REPLACE\n{replacement}END\nDONE\n"
+
+    def test_matching_ladder(self):
+        for source in ["  old();\n", "  old();  \n", "\told();\n"]:
+            with self.subTest(source=source):
+                result = apply_change(self.patch("  old();\n", "new();\n"),
+                                      {"pages/home.php": source})
+                self.assertEqual(result["pages/home.php"], "new();\n")
+
+    def test_ambiguous_match_never_uses_a_looser_rule(self):
+        with self.assertRaisesRegex(ContractError, "ambiguous"):
+            apply_change(self.patch("old();\n", "new();\n"),
+                         {"pages/home.php": "old();\nold();\n"})
+
+    def test_failed_second_block_leaves_input_unchanged(self):
+        first = self.patch("old();\n", "new();\n").removesuffix("DONE\n")
+        patch = first + "FILE pages/other.php\nSEARCH\nmissing\nREPLACE\nx\nEND\nDONE\n"
+        files = {"pages/home.php": "old();\n", "pages/other.php": "keep\n"}
+        before = copy.deepcopy(files)
+        with self.assertRaisesRegex(ContractError, "no match"):
+            apply_change(patch, files)
+        self.assertEqual(files, before)
+
+    def test_new_file_must_not_exist(self):
+        patch = "CHANGE 1\nNEW pages/summary.php\nCONTENT\n<?php\nEND\nDONE\n"
+        self.assertEqual(apply_change(patch, {})["pages/summary.php"], "<?php\n")
+        with self.assertRaisesRegex(ContractError, "already exists"):
+            apply_change(patch, {"pages/summary.php": "old\n"})
+
+    def test_only_lf_defines_a_search_line(self):
+        with self.assertRaisesRegex(ContractError, "no match"):
+            apply_change(self.patch("next();\n", "replacement();\n"),
+                         {"pages/home.php": "old();\u2028next();\n"})
+
+    def test_change_literal_markers_are_escaped(self):
+        patch = self.patch("\\END\n", "\\\\END\n")
+        self.assertEqual(apply_change(patch, {"pages/home.php": "END\n"})
+                         ["pages/home.php"], "\\END\n")
+
+    def test_extras_limit_counts_utf8_bytes(self):
+        value = self.example("class-app-v1", "valid-extra-write")
+        value["body"]["value"] = "é" * 2048
+        self.rejected("class-app-v1", value, "extras.bytes")
+
+    def test_extra_numbers_have_a_shared_exact_encoding(self):
+        for number in (1.0, 1.5, 9007199254740992, -9007199254740992):
+            with self.subTest(number=number):
+                value = self.example("class-app-v1", "valid-extra-write")
+                value["body"]["value"] = {"count": number}
+                self.rejected("class-app-v1", value, "extras.number")
+
+    def test_catalog_matches_api_operations_and_fixtures(self):
+        from rules import schemas
+        documents, _ = schemas()
+        definitions = documents["class-app-v1/schema.json"]["$defs"]
+        catalog = load_json(ROOT / "class-app-v1/operations.json")
+        keys = set()
+        fixtures = [load_json(ROOT / case["file"]) for case in load_json(ROOT / "examples.json")
+                    if case["format"] == "class-app-v1" and "error" not in case]
+        self.assertEqual(len(catalog), 10)
+        self.assertEqual(len({(o["method"], o["path"]) for o in catalog}), 10)
+        for operation in catalog:
+            for kind in ("request", "response"):
+                key = f"{operation['operation']}.{kind}"
+                keys.add(key)
+                self.assertEqual(operation[kind].split("#/$defs/")[1], key)
+                self.assertIn(key, definitions)
+                self.assertTrue(any(f["kind"] == kind and f["operation"] == operation["operation"]
+                                    and f.get("status") != 403 for f in fixtures))
+        self.assertEqual(set(definitions), keys | {"refused"})
+
+    def test_release_renames_are_one_to_one(self):
+        value = self.example("release", "valid-upgrade")
+        rename = copy.deepcopy(value["operation_renames"][0])
+        rename["from"] = "submissions.list"
+        value["operation_renames"].append(rename)
+        self.rejected("release", value, "release.rename_collision")
+
+
+if __name__ == "__main__":
+    unittest.main()

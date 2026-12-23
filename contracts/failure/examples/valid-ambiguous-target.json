@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "scene": 1,
+  "step": 2,
+  "operation": "follow",
+  "observed": {
+    "path": "/",
+    "status": 200,
+    "text": "Assignments\nFalling behind\nFalling behind",
+    "truncated": false
+  },
+  "reason": "ambiguous_target"
+}

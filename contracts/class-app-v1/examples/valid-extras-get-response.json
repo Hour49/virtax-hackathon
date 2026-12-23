@@ -1,0 +1,11 @@
+{
+  "kind": "response",
+  "operation": "extras.get",
+  "status": 200,
+  "body": {
+    "found": true,
+    "value": {
+      "done": true
+    }
+  }
+}

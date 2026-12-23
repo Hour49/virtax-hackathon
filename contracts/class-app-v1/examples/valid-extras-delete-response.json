@@ -1,0 +1,6 @@
+{
+  "kind": "response",
+  "operation": "extras.delete",
+  "status": 204,
+  "body": null
+}

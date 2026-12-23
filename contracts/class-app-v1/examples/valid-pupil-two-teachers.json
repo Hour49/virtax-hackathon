@@ -1,0 +1,58 @@
+{
+  "kind": "response",
+  "operation": "me.get",
+  "status": 200,
+  "body": {
+    "person": {
+      "id": "pupil-5",
+      "name": "Lina Mără",
+      "role": "pupil"
+    },
+    "now": "2026-12-23T12:00:00Z",
+    "classes": [
+      {
+        "id": "class-7b",
+        "name": "7b",
+        "teachers": [
+          {
+            "id": "teacher-1",
+            "name": "Mira Lumen"
+          },
+          {
+            "id": "teacher-2",
+            "name": "Toma Brin"
+          }
+        ],
+        "pupils": [
+          {
+            "id": "pupil-5",
+            "name": "Lina Mără"
+          }
+        ]
+      }
+    ],
+    "children": [],
+    "contacts": [
+      {
+        "person": {
+          "id": "teacher-1",
+          "name": "Mira Lumen",
+          "role": "teacher"
+        },
+        "pupils": [
+          "pupil-5"
+        ]
+      },
+      {
+        "person": {
+          "id": "teacher-2",
+          "name": "Toma Brin",
+          "role": "teacher"
+        },
+        "pupils": [
+          "pupil-5"
+        ]
+      }
+    ]
+  }
+}
