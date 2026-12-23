@@ -33,7 +33,13 @@ In one database transaction:
 3. Check current app and trial permissions, locking the rows those rules use.
 4. Insert or inspect the repeat key. Same fingerprint: return its stored result.
    Different fingerprint: refuse. A prior answer cannot bypass revoked rights.
-5. Save the mutation and its successful result together, then commit.
+5. Check the rules that the save itself can change: one submission per pupil and
+   assignment, a deadline after `now`, the extras quota. Then save the mutation and
+   its successful result together, and commit.
+
+Rules about rights come before the repeat key, so a stored answer never gets past
+rights that were taken away. Rules about content come after it. Otherwise the second
+click on "Hand in" would be refused, because the first one already handed in.
 
 Retain repeat records for 24 hours after the successful save. Forms expire at
 most 24 hours after issue; a form must be rejected before purging its repeat

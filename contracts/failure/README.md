@@ -17,8 +17,9 @@ check and then try to redact it.
 | `observed.text` | At most 4,096 Unicode characters of normalized visible page text |
 | `observed.truncated` | Whether the page text exceeded that limit |
 
-`ambiguous_target` is a bad check: two or more forms, links, headings, fields or
-options fit. `not_found` means zero matching page targets. Do not combine them or
+`ambiguous_target` means that two or more forms, links, headings, fields, options
+or items fit. Whether the check or the code is at fault is decided by the
+[acceptance rules](../check/README.md#acceptance-is-a-runtime-decision). `not_found` means zero matching page targets. Do not combine them or
 pick the first target. `record_not_found` means the trusted extra does not exist.
 `expectation_failed` reports a comparison failure without the expected value;
 `request_failed` reports a transport failure, and `invalid_field_value` reports an

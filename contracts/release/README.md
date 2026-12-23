@@ -23,7 +23,9 @@ A SHA-256 digest is 64 lowercase hex characters. An image reference ends in
 unpack under its app workspace, never to absolute paths or through links.
 `previous` cannot equal `id`. Release IDs cannot be reassigned to changed content.
 
-Migrations run in array order. Their IDs and paths are unique. They affect only
+The list holds only the migrations that lead from `previous` to this release, and
+all of them run, in array order. Their IDs and paths are unique, and an ID that an
+earlier release used is an error. They affect only
 the database, with no emails or other outside effects. The manifest itself
 contains no command, script text, credentials, connection address or rollback
 instruction. The executor verifies the files and records which migrations ran.
