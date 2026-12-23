@@ -1,7 +1,7 @@
 //! The formats in `contracts/`, as types. Reading one checks every field and every limit.
 //!
 //! A few rules look at several fields at once, or at things outside the document. The package that
-//! reads the document checks those: names and people in a check (`crates/checks`), who a journey
+//! reads the document checks those: names, people and records in a check (`crates/checks`), who a journey
 //! belongs to and the lists in a release (`crates/updates`).
 
 pub mod change;
@@ -9,6 +9,7 @@ pub mod check;
 pub mod class_app_v1;
 pub mod journey;
 pub mod pass;
+pub mod record;
 pub mod release;
 pub mod save;
 

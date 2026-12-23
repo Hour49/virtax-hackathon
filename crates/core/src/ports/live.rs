@@ -3,8 +3,7 @@
 
 use crate::Answer;
 use crate::access::{AccessError, Arrived, PersonAccess, Refusal};
-use crate::formats::check::RecordRef;
-use crate::formats::class_app_v1::{Read, Write};
+use crate::formats::class_app_v1::{ExtraRef, Read, Write};
 use crate::formats::release::Migration;
 use crate::ids::{Epoch, FamilyId, JobId, OperationId, PersonId, ReleaseId, SaveStep, VersionId};
 use crate::secret::Secret;
@@ -33,12 +32,12 @@ pub trait LiveStore: Send + Sync {
         now: Time,
     ) -> Answer<'a, Saved, DataError>;
 
-    /// For checks: a saved record, read past the app. `Ok(None)` means that there is none.
+    /// For checks: a small record of this person, read past the app. `Ok(None)` means that there is none.
     fn record<'a>(
         &'a self,
         world: &'a World,
         person: &'a PersonId,
-        record: &'a RecordRef,
+        record: &'a ExtraRef,
     ) -> Answer<'a, Option<Value>, StoreError>;
 
     /// `Ok(None)`: we don't know this person.

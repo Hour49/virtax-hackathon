@@ -3,9 +3,10 @@
 
 use crate::Answer;
 use crate::formats::change::Change;
-use crate::formats::check::{Check, Failure, Names, RecordRef};
+use crate::formats::check::{Check, Failure, FailureReason, Names};
+use crate::formats::class_app_v1::ExtraRef;
 use crate::formats::release::{ContractName, OperationKind, OperationName};
-use crate::ids::{Hash, MachineId, PersonId, ReleaseId, TestWorldId, VersionId};
+use crate::ids::{FamilyId, Hash, MachineId, PersonId, ReleaseId, TestWorldId, VersionId};
 use crate::ports::fleet::{FleetError, TestWorld};
 use crate::ports::guest::{DialError, Page, PageRequest};
 use crate::ports::live::StoreError;
@@ -16,10 +17,12 @@ use serde_json::Value;
 
 pub trait Checks: Send + Sync {
     /// Runs every scene from outside the machine. An `Ok` says that the check ran, not that it
-    /// passed.
+    /// passed. `wish` is the family whose check this is, also when a version inherits the check.
+    /// The owner's checks of the main app have none.
     fn run<'a>(
         &'a self,
         check: &'a Check,
+        wish: Option<&'a FamilyId>,
         world: &'a TestWorld,
     ) -> Answer<'a, CheckRun, CheckError>;
 }
@@ -45,6 +48,15 @@ impl CheckRun {
     pub fn passed(&self) -> bool {
         !self.steps.is_empty() && self.steps.iter().all(|step| *step == StepRun::Passed)
     }
+
+    /// Two things on a page fitted one target. A person has to look at the check: asking the AI for
+    /// other code does not help.
+    pub fn is_bad_check(&self) -> bool {
+        self.steps.iter().any(|step| match step {
+            StepRun::Failed(failure) => failure.reason == FailureReason::AmbiguousTarget,
+            StepRun::Passed | StepRun::NotReached => false,
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -63,7 +75,7 @@ pub trait Rebuild: Send + Sync {
 
 /// It has the check's names and no place for its expectations, so code cannot be written to fit
 /// the test.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct RebuildOrder {
     pub version: VersionId,
     pub new_parent: AppVersion,
@@ -116,12 +128,12 @@ pub trait Observations: Send + Sync {
         request: &'a PageRequest,
     ) -> Answer<'a, Observation, VisitError>;
 
-    /// A saved record in a test world. `Ok(None)` means that there is none.
+    /// A small record of this person in a test world. `Ok(None)` means that there is none.
     fn record<'a>(
         &'a self,
         world: &'a TestWorldId,
         person: &'a PersonId,
-        record: &'a RecordRef,
+        record: &'a ExtraRef,
     ) -> Answer<'a, Option<Value>, StoreError>;
 }
 

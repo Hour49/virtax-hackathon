@@ -1,20 +1,34 @@
 //! The check document (`contracts/check`), and the failure that goes back to the AI
 //! (`contracts/failure`).
 
+use super::class_app_v1::ExtraValue;
+use super::record::{KeyPattern, Parameters, RecordName};
 use super::{DataId, FormatOne, Label, Route};
-use crate::ids::{ExtraKey, FamilyId, PersonId, RowId};
-use crate::text::{Few, Invalid, Text};
+use crate::ids::PersonId;
+use crate::text::{Few, Invalid, Text, checked_number};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 /// What the code change must call things. The AI that writes the code gets these, and never the
 /// scenes with their expectations.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Names {
     pub links: Few<Label, 0, 32>,
     pub headings: Few<Label, 0, 32>,
     pub labels: Few<Label, 0, 32>,
+    /// A rebuild gets the same ones, so that it still finds what people saved.
+    pub records: Few<RecordKind, 0, 32>,
+}
+
+/// One kind of small record that the wish keeps.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RecordKind {
+    pub name: RecordName,
+    pub key_pattern: KeyPattern,
+    pub meaning: Text<1000>,
+    /// It shows the shape, and is not the expected answer.
+    pub example: ExtraValue,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -82,7 +96,8 @@ pub enum FormTarget {
 #[serde(deny_unknown_fields)]
 pub struct Field {
     pub label: Label,
-    /// Can be empty: that is how a person clears a field.
+    /// Text fields: the text, which can be empty. Checkboxes: `on` or empty. Choice lists and radio
+    /// buttons: the visible text of the option.
     #[serde(deserialize_with = "field_value")]
     pub value: String,
 }
@@ -115,32 +130,27 @@ pub enum Expectation {
         target: Target,
         text: Text<4096>,
     },
+    ExpectField {
+        label: Label,
+        /// The same meaning as in `Field`.
+        #[serde(deserialize_with = "field_value")]
+        value: String,
+    },
+    /// A small record of this wish. Our data service answers it, never the page.
     ExpectRecord {
-        record: RecordRef,
-        equals: Value,
+        record: RecordName,
+        parameters: Parameters,
+        equals: ExtraValue,
     },
 }
 
-/// An HTTP status.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "u16", into = "u16")]
-pub struct Status(u16);
-
-impl TryFrom<u16> for Status {
-    type Error = Invalid;
-    fn try_from(status: u16) -> Result<Self, Invalid> {
-        if (100..=599).contains(&status) {
-            Ok(Self(status))
-        } else {
-            Err(Invalid { what: "status" })
-        }
-    }
-}
-
-impl From<Status> for u16 {
-    fn from(status: Status) -> Self {
-        status.0
-    }
+checked_number! {
+    /// An HTTP status.
+    Status, u16, 100..=599;
+    /// The place of a scene in its check.
+    SceneNumber, u8, 1..=10;
+    /// The place of a step in its scene.
+    StepNumber, u8, 1..=50;
 }
 
 /// `{"page": true}`: the whole page.
@@ -261,26 +271,16 @@ impl From<ExpectCount> for CountFields {
     }
 }
 
-/// A saved record. Our data service answers this, never the page.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
-pub enum RecordRef {
-    Extra { family: FamilyId, key: ExtraKey },
-    Submission { assignment: RowId, pupil: PersonId },
-    Message { id: RowId },
-}
-
 /// What the AI learns about a failed step: which one, and what the page showed. It has no place for
 /// what was expected.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Failure {
     pub version: FormatOne,
-    /// Counted from 1.
-    pub scene: u8,
-    /// Counted from 1.
-    pub step: u8,
+    pub scene: SceneNumber,
+    pub step: StepNumber,
     pub operation: StepKind,
+    pub reason: FailureReason,
     pub observed: Observed,
 }
 
@@ -296,6 +296,20 @@ pub enum StepKind {
     ExpectOrder,
     ExpectAbsent,
     ExpectRecord,
+    ExpectField,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FailureReason {
+    ExpectationFailed,
+    /// Nothing on the page fits the target.
+    NotFound,
+    /// Several things fit. The check itself is bad, and no change of the code repairs that.
+    AmbiguousTarget,
+    RequestFailed,
+    RecordNotFound,
+    InvalidFieldValue,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

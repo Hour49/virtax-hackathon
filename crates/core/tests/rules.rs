@@ -601,3 +601,63 @@ fn a_file_hash_is_the_sha_256_of_its_bytes() {
         assert_eq!(Hash::of(bytes), Hash::new(hash).unwrap());
     }
 }
+
+#[test]
+fn a_key_pattern_makes_the_key_of_a_record() {
+    use serde_json::{from_value, json};
+    use yours_core::formats::record::{KeyPattern, Parameters};
+    let pattern = KeyPattern::new("assignment-{assignment}.step-{n}").unwrap();
+    let key = |parameters| {
+        let parameters: Parameters = from_value(parameters).unwrap();
+        pattern.key(&parameters).map(String::from).ok()
+    };
+    let right = Some("assignment-5.step-b2".to_owned());
+    assert_eq!(key(json!({ "assignment": 5, "n": "b2" })), right);
+    assert_eq!(key(json!({ "assignment": 5 })), None, "one is missing");
+    let extra = json!({ "assignment": 5, "n": 1, "m": 1 });
+    assert_eq!(key(extra), None, "one is too many");
+
+    for good in ["steps", "{n}", "a{b}{c}"] {
+        assert!(KeyPattern::new(good).is_ok(), "{good}");
+    }
+    for bad in [
+        "", "-{n}", "{n", "n}", "{}", "{N}", "{n}{n}", "{{n}}", "a/{n}", "a b",
+    ] {
+        assert!(KeyPattern::new(bad).is_err(), "{bad}");
+    }
+    let too_long = KeyPattern::new(format!("{}{{n}}", "a".repeat(125))).unwrap();
+    let parameters: Parameters = from_value(json!({ "n": "bbbb" })).unwrap();
+    assert!(too_long.key(&parameters).is_err());
+}
+
+#[test]
+fn a_check_run_is_judged_by_all_its_steps() {
+    use yours_core::formats::check::Failure;
+    use yours_core::ports::versions::{CheckRun, StepRun};
+    let failed = |reason: &str| {
+        let failure: Failure = serde_json::from_value(serde_json::json!({
+            "version": 1, "scene": 1, "step": 2, "operation": "follow", "reason": reason,
+            "observed": { "path": "/", "status": 200, "text": "", "truncated": false },
+        }))
+        .unwrap();
+        StepRun::Failed(failure)
+    };
+    let judge = |steps| {
+        let run = CheckRun { steps };
+        (run.passed(), run.is_bad_check())
+    };
+    assert_eq!(judge(vec![StepRun::Passed, StepRun::Passed]), (true, false));
+    assert_eq!(judge(vec![]), (false, false), "no steps prove nothing");
+    assert_eq!(
+        judge(vec![StepRun::Passed, StepRun::NotReached]),
+        (false, false)
+    );
+    assert_eq!(
+        judge(vec![StepRun::Passed, failed("not_found")]),
+        (false, false)
+    );
+    assert_eq!(
+        judge(vec![failed("ambiguous_target"), StepRun::NotReached]),
+        (false, true)
+    );
+}

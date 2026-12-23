@@ -56,6 +56,34 @@ macro_rules! checked_text {
 }
 pub(crate) use checked_text;
 
+/// Makes a number type that holds only numbers from its range.
+macro_rules! checked_number {
+    ($($(#[$doc:meta])* $name:ident, $number:ty, $range:expr;)*) => {$(
+        $(#[$doc])*
+        #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+        #[serde(try_from = "u64", into = "u64")]
+        pub struct $name($number);
+
+        impl TryFrom<u64> for $name {
+            type Error = $crate::text::Invalid;
+            fn try_from(number: u64) -> Result<Self, Self::Error> {
+                <$number>::try_from(number)
+                    .ok()
+                    .filter(|number| $range.contains(number))
+                    .map(Self)
+                    .ok_or($crate::text::Invalid { what: stringify!($name) })
+            }
+        }
+
+        impl From<$name> for u64 {
+            fn from(value: $name) -> Self {
+                value.0.into()
+            }
+        }
+    )*};
+}
+pub(crate) use checked_number;
+
 /// Text from a person or the AI: not empty, and at most `MAX` characters.
 #[derive(Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]

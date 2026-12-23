@@ -11,7 +11,7 @@ checked_text! {
     JourneyId, "journey ID", |text| PersonId::new(text).is_ok();
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Journey {
     pub version: FormatOne,
