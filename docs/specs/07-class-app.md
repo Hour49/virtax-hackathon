@@ -32,7 +32,7 @@ About six pages, built on the server, with good plain design and no frontend fra
 
 ## Test data
 
-One file, `seed.json`, typed by hand and used by the stub and by the real database. One school, two classes, two teachers, six pupils, two parents, a fixed "now". All names are invented. It holds the hard cases on purpose: two missed deadlines in a row, two that are not in a row, a late hand-in, two equal deadlines, a child with nothing this week, names with special letters and an apostrophe, a very long title, and a message that contains `<script>`.
+One file, `seed.json`, typed by hand and used by the stub and by the real database. One school, two classes, two teachers, six pupils, two parents, a fixed "now". All names are invented. One teacher teaches both classes, and the child with nothing this week has a parent in the data. It holds the hard cases on purpose: two missed deadlines in a row, two that are not in a row, a late hand-in, two equal deadlines, a child with nothing this week, names with special letters and an apostrophe, a very long title, and a message that contains `<script>`.
 
 ## Two releases
 
