@@ -1,0 +1,17 @@
+{
+  "kind": "request",
+  "operation": "assignments.create",
+  "parameters": {},
+  "query": {},
+  "headers": {
+    "x-app-pass": "v1.Zml4dHVyZQ.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "x-app-step": "1",
+    "x-app-form-id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "body": {
+    "class": "class-7a",
+    "title": "A new task",
+    "instructions": "Write one sentence.",
+    "deadline": "2026-12-24T16:00:00Z"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "kind": "request",
+  "operation": "messages.create",
+  "parameters": {},
+  "query": {},
+  "headers": {
+    "x-app-pass": "v1.Zml4dHVyZQ.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "x-app-step": "1",
+    "x-app-form-id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "body": {
+    "to": "teacher-1",
+    "about_pupil": "pupil-1",
+    "text": "My question"
+  }
+}

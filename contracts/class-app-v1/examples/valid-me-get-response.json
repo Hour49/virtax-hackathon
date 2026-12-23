@@ -1,0 +1,151 @@
+{
+  "kind": "response",
+  "operation": "me.get",
+  "status": 200,
+  "body": {
+    "person": {
+      "id": "teacher-1",
+      "name": "Mira Lumen",
+      "role": "teacher"
+    },
+    "now": "2026-12-23T12:00:00Z",
+    "classes": [
+      {
+        "id": "class-7a",
+        "name": "7a",
+        "teachers": [
+          {
+            "id": "teacher-1",
+            "name": "Mira Lumen"
+          }
+        ],
+        "pupils": [
+          {
+            "id": "pupil-1",
+            "name": "Ana Mără"
+          },
+          {
+            "id": "pupil-2",
+            "name": "Dorian O'Vale"
+          },
+          {
+            "id": "pupil-3",
+            "name": "Élia Vânt"
+          },
+          {
+            "id": "pupil-4",
+            "name": "Nico Fenn"
+          }
+        ]
+      },
+      {
+        "id": "class-7b",
+        "name": "7b",
+        "teachers": [
+          {
+            "id": "teacher-1",
+            "name": "Mira Lumen"
+          },
+          {
+            "id": "teacher-2",
+            "name": "Toma Brin"
+          }
+        ],
+        "pupils": [
+          {
+            "id": "pupil-5",
+            "name": "Lina Mără"
+          },
+          {
+            "id": "pupil-6",
+            "name": "Sorin Pell"
+          }
+        ]
+      }
+    ],
+    "children": [],
+    "contacts": [
+      {
+        "person": {
+          "id": "pupil-1",
+          "name": "Ana Mără",
+          "role": "pupil"
+        },
+        "pupils": [
+          "pupil-1"
+        ]
+      },
+      {
+        "person": {
+          "id": "pupil-2",
+          "name": "Dorian O'Vale",
+          "role": "pupil"
+        },
+        "pupils": [
+          "pupil-2"
+        ]
+      },
+      {
+        "person": {
+          "id": "pupil-3",
+          "name": "Élia Vânt",
+          "role": "pupil"
+        },
+        "pupils": [
+          "pupil-3"
+        ]
+      },
+      {
+        "person": {
+          "id": "pupil-4",
+          "name": "Nico Fenn",
+          "role": "pupil"
+        },
+        "pupils": [
+          "pupil-4"
+        ]
+      },
+      {
+        "person": {
+          "id": "pupil-5",
+          "name": "Lina Mără",
+          "role": "pupil"
+        },
+        "pupils": [
+          "pupil-5"
+        ]
+      },
+      {
+        "person": {
+          "id": "pupil-6",
+          "name": "Sorin Pell",
+          "role": "pupil"
+        },
+        "pupils": [
+          "pupil-6"
+        ]
+      },
+      {
+        "person": {
+          "id": "parent-1",
+          "name": "Iona Mără",
+          "role": "parent"
+        },
+        "pupils": [
+          "pupil-1",
+          "pupil-5"
+        ]
+      },
+      {
+        "person": {
+          "id": "parent-2",
+          "name": "Cai Vânt",
+          "role": "parent"
+        },
+        "pupils": [
+          "pupil-3"
+        ]
+      }
+    ]
+  }
+}

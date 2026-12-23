@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "names": {
+    "links": [],
+    "headings": [
+      "Pupils at risk"
+    ],
+    "labels": [],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "teacher-1",
+      "steps": [
+        {
+          "open": "/"
+        },
+        {
+          "follow": {
+            "link": "Falling behind"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "heading": "Pupils at risk"
+            },
+            "contains": "Ana Mără"
+          }
+        },
+        {
+          "expect_count": {
+            "in": {
+              "heading": "Pupils at risk"
+            },
+            "items": "rows",
+            "exactly": 1
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "Pupils at risk"
+            },
+            "text": "Dorian O'Vale"
+          }
+        },
+        {
+          "expect_order": {
+            "in": {
+              "heading": "Pupils at risk"
+            },
+            "items": "rows",
+            "texts": [
+              "Ana Mără"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

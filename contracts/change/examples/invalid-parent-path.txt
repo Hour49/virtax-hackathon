@@ -1,0 +1,8 @@
+CHANGE 1
+FILE ../control.php
+SEARCH
+x
+REPLACE
+y
+END
+DONE

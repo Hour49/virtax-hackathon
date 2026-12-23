@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "person": "pupil-1",
+  "action": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "step": 0,
+  "contract": "class-app-v1",
+  "operation": "extras.put",
+  "parameters": {
+    "family": "family-steps",
+    "key": "assignment-5.step-1"
+  },
+  "body": {
+    "value": {
+      "done": true
+    }
+  }
+}

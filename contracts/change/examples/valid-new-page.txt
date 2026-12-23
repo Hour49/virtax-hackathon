@@ -1,0 +1,7 @@
+CHANGE 1
+NEW pages/summary.php
+CONTENT
+<?php
+return ["title" => "This week"];
+END
+DONE

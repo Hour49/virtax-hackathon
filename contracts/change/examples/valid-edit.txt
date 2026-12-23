@@ -1,0 +1,8 @@
+CHANGE 1
+FILE pages/home.php
+SEARCH
+<h1>Assignments</h1>
+REPLACE
+<h1>My assignments</h1>
+END
+DONE

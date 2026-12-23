@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "scene": 1,
+  "step": 3,
+  "operation": "expect_text",
+  "observed": {
+    "path": "/falling-behind",
+    "status": 200,
+    "text": "Pupils at risk\nNobody listed.",
+    "truncated": false
+  },
+  "expected": "Ana",
+  "reason": "expectation_failed"
+}
