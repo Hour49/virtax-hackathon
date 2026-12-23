@@ -44,6 +44,11 @@ enum Ours {
 #[derive(Debug, Clone, Copy)]
 enum Outside {
     Only(&'static [&'static str]),
+    /// Only these, and only `tests` more in its tests.
+    OnlyAlsoInTests {
+        names: &'static [&'static str],
+        tests: &'static [&'static str],
+    },
     /// One library that talks to the outside, next to those in `BESIDE_THE_ONE`.
     One,
     Any,
@@ -57,10 +62,33 @@ const EVERYWHERE: [&str; 4] = ["serde", "serde_json", "thiserror", "tracing"];
 /// An adapter may use these next to its one library that talks to the outside.
 const BESIDE_THE_ONE: [&str; 2] = ["sha2", "tokio"];
 
+/// The doorman gets a list of its own, because it runs on the worker and must stay small.
+const DOORMAN: [&str; 11] = [
+    "anyhow",
+    "http-body-util",
+    "hyper",
+    "hyper-util",
+    "prost",
+    "prost-build",
+    "tokio",
+    "tonic",
+    "tonic-build",
+    "tonic-prost",
+    "tonic-prost-build",
+];
+
 /// The table in docs/ARCHITECTURE.md. A crate that is not in it has no rule, and that is an error.
 fn rule(package: &str) -> Option<(Ours, Outside)> {
     Some(match package {
-        CORE => (Ours::Nothing, Outside::Only(&["sha2"])),
+        // Its tests may use the fakes, but only from its tests/ folder: a unit test would see two
+        // copies of core's types.
+        CORE => (
+            Ours::Nothing,
+            Outside::OnlyAlsoInTests {
+                names: &["sha2"],
+                tests: &["proptest"],
+            },
+        ),
         "yours-fleet" => (Ours::Core, Outside::Only(&["tokio"])),
         "yours-access" => (Ours::Core, Outside::Only(&["hmac", "sha2"])),
         "yours-wishes" => (Ours::Core, Outside::Only(&["similar"])),
@@ -72,7 +100,7 @@ fn rule(package: &str) -> Option<(Ours, Outside)> {
         | "yours-adapter-sqlite"
         | "yours-adapter-virtax" => (Ours::Core, Outside::One),
         "control" | "bench" => (Ours::Everything, Outside::Any),
-        "doorman" => (Ours::Core, Outside::Any),
+        "doorman" => (Ours::Core, Outside::Only(&DOORMAN)),
         // This crate is a test, not a layer.
         "yours-layers" => (Ours::Nothing, Outside::Only(&[])),
         _ => return None,
@@ -124,13 +152,18 @@ fn allowed(dependency: &Dependency, ours: Ours, outside: Outside) -> bool {
             Ours::Nothing => dev && name == TESTKIT,
         };
     }
+    // Errors are typed everywhere but in apps/, also in tests.
+    let free_in_tests = dev && name != "anyhow";
     match outside {
         Outside::Any => true,
-        // Errors are typed everywhere but in apps/, also in tests.
-        Outside::Only(_) | Outside::One if name == "anyhow" => false,
-        Outside::Only(names) => dev || EVERYWHERE.contains(&name) || names.contains(&name),
+        Outside::Only(names) => {
+            free_in_tests || EVERYWHERE.contains(&name) || names.contains(&name)
+        }
+        Outside::OnlyAlsoInTests { names, tests } => {
+            EVERYWHERE.contains(&name) || names.contains(&name) || (dev && tests.contains(&name))
+        }
         // How many there are is counted for the whole crate.
-        Outside::One => true,
+        Outside::One => name != "anyhow",
     }
 }
 
@@ -212,6 +245,14 @@ mod tests {
                 (CORE, "tokio", None),
                 (CORE, "rusqlite", None),
                 (CORE, "hyper", None),
+                // Core does no input or output in its tests either.
+                (CORE, "tokio", Some("dev")),
+                (CORE, "rusqlite", Some("dev")),
+                (CORE, "hyper", Some("dev")),
+                (CORE, "anyhow", Some("dev")),
+                (CORE, "proptest", None),
+                ("doorman", "tokio-postgres", None),
+                ("doorman", "rusqlite", Some("build")),
                 ("yours-checks", "tokio", None),
                 ("yours-fleet", "virtax", None),
                 ("yours-adapter-llm", "anyhow", None),
@@ -266,7 +307,21 @@ mod tests {
         let cases = [
             graph(
                 CORE,
-                &[("sha2", None, false), ("proptest", Some("dev"), false)],
+                &[
+                    ("sha2", None, false),
+                    ("proptest", Some("dev"), false),
+                    (TESTKIT, Some("dev"), true),
+                ],
+            ),
+            graph(
+                "doorman",
+                &[
+                    (CORE, None, true),
+                    ("anyhow", None, false),
+                    ("hyper", None, false),
+                    ("tonic", None, false),
+                    ("tonic-prost-build", Some("build"), false),
+                ],
             ),
             graph("yours-fleet", &[(CORE, None, true), ("tokio", None, false)]),
             graph("yours-wishes", &[(TESTKIT, Some("dev"), true)]),

@@ -51,5 +51,10 @@ jobs:
           echo "$RUNNER_TEMP/tools" >> "$GITHUB_PATH"
       - name: Licences and known security problems
         run: cargo deny --locked check
-      - name: Secrets
-        run: gitleaks git --redact --no-banner
+      - name: Secrets in the history
+        # Without --diff-merges, a secret added while resolving a merge is missed.
+        run: gitleaks git --redact --no-banner --log-opts="--all --full-history --diff-merges=separate"
+      - name: Secrets in the files
+        run: |
+          git checkout-index --all --prefix="$RUNNER_TEMP/files/"
+          gitleaks dir --redact --no-banner "$RUNNER_TEMP/files"
