@@ -8,7 +8,7 @@ required, and no extra claims are accepted.
 |---|---|---|
 | `version` | Integer, exactly 1 | Pass format |
 | `person` | Shared ID | Logged-in person |
-| `app_version` | Shared ID | Version selected by the router; separate from format version |
+| `app_version` | Shared ID | Version selected by the router; separate from format version. `main` means the main app and is never the ID of a version |
 | `epoch` | Integer 1–9,007,199,254,740,991 | Current or trial epoch, never reused |
 | `release` | Shared ID | Current live release, even for an old app version retained after an update |
 | `machine` | Shared ID | Exact VM allowed to use the pass, mapped to its virtax identity in the ledger |
@@ -71,7 +71,9 @@ Action identity does not authorize a save; all normal access checks still apply.
 Use the trusted control clock. Accept only `issued_at <= now < expires`, with no
 expiry grace. The request must still be active and all claims must match that
 record. Then check VM identity, running state and ledger version; private owner;
-current release; and the person's current pair or unexpired trial pair. No
+current release; and the person's current pair or unexpired trial pair. On `main`,
+the epoch of the person's current version is right too, because everyone may fall
+back to the main app. No
 boolean `trial` claim can grant trial access. There is no guest-selected world.
 
 For a save, check the gate, release, epoch, trial rules and app permission in the

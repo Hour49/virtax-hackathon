@@ -50,6 +50,12 @@ them. Names describe interfaces, not expected people or answers. The check
 reviewer must keep that boundary too: a schema cannot decide whether arbitrary
 prose or a record example is an answer disguised as an interface description.
 
+Two rules hold for every check, and the code-writing call is always told them:
+
+- Show several things of one kind as table rows or as list items.
+- Use a declared heading once on a page, and a declared link or label once on a
+  page or once in each row or list item. A second one makes the target ambiguous.
+
 Checks and code come from separate calls. Freeze the check after testing it on
 the base. Rebuilds and repairs follow the same projection rule, even though the
 older update spec says the AI gets the locked check. The trusted runner retains
@@ -70,10 +76,30 @@ not text order. Preserve whitespace in preformatted content and form values.
 | `{"label":"Work"}` | A control with that explicit wrapping label or `label[for]` text; a radio group's `legend` names the group |
 | `{"data_id":"assignment-5"}` | The element for that data record, with exactly that HTML ID |
 
+An **item** is a `tr` with a `td`, or an `li`. A check never says which of the two
+it means, because the code writer isn't told which one the check expects.
+
+A link or label can repeat, such as a "Done" box for each step. Its selector then
+takes an optional `within`, which limits the search to one place on the page:
+
+```json
+{"label": "Done", "within": {"item": "Choose a plant near your window."}}
+{"label": "Done", "within": {"data_id": "assignment-5"}}
+```
+
+| `within` | Meaning |
+|---|---|
+| `{"item":"..."}` | The innermost item whose normalized visible text contains that literal text. An item is left out if an item inside it contains the text too |
+| `{"data_id":"..."}` | The element with exactly that HTML ID |
+
+The place itself must be found exactly once, by the same rules. Its text is data,
+like expected text: it does not belong in `names`, and the code writer never sees
+it. The link or label beside it is still a name and must be declared.
+
 Exactly one match is required, except when an expectation explicitly counts
-items. Zero matches produces `not_found`. Several matching forms, links, headings
-or fields produces `ambiguous_target`: the check fails as a bad check, not as a
-missing target. Never choose the first silently, even when their text is equal.
+items. Zero matches produces `not_found`. Several matching forms, links, headings,
+fields or items produces `ambiguous_target`, not a missing target. Never choose the
+first silently, even when their text is equal.
 The data IDs allowed in v1 are `assignment-<positive integer>`,
 `submission-<positive integer>`, `message-<positive integer>` and
 `person-<person ID>`. They must denote real data visible to the scene's person.
@@ -93,45 +119,53 @@ documents.
 | Step | Value and result |
 |---|---|
 | `open` | A relative path beginning with `/`, at most 512 characters; GET that page |
-| `follow` | A link-text or data-ID selector; GET the selected link's destination |
-| `submit` | `form`, `fields`, optional `button`; submit the selected form and follow its 303 response |
+| `follow` | A link-text or data-ID selector; GET the selected link's destination. A data ID means that element if it is a link, otherwise the only link inside it |
+| `submit` | `form`, `fields`, optional `button`; submit the selected form. The page after its 303 response, or its own page if it answers without a redirect, is then the current page |
 | `expect_status` | Integer 100–599; compare the last final page's HTTP status |
 | `expect_text` | `target` selector and `contains` (1–4,096 characters); literal substring of normalized visible text |
-| `expect_count` | `in` scope, `items` (`rows` or `list_items`), exactly one of `exactly`, `at_least`, `at_most` (0–1,000) |
-| `expect_order` | `in`, `items`, `texts` (1–1,000 strings); the complete ordered sequence of normalized item text must equal `texts` |
+| `expect_count` | `in` scope, exactly one of `exactly`, `at_least`, `at_most` (0–1,000); how many items the scope has |
+| `expect_order` | `in`, `texts` (1–1,000 strings); the scope has as many items as `texts`, and each item's normalized text contains the text at the same place |
 | `expect_absent` | `target`, `text`; that literal substring must be absent; a missing target fails |
-| `expect_field` | `label`, `value` (0–4,096 characters); compare the field state using the value rules below |
+| `expect_field` | `label`, optional `within`, `value` (0–4,096 characters); compare the field state using the value rules below |
 | `expect_record` | Declared `record` name, `parameters` and `equals`; read this wish's saved extra through a trusted test port |
 
-For counts and order, `in` allows a heading, data ID or page. Collect data rows
-(`tr` with a `td`, not header-only rows) or `li` in document order within that
-scope, excluding rows/items nested inside another selected row/item. These are
-fixed meanings, not selectors supplied as code.
+For counts and order, `in` allows a heading, data ID or page. Collect the items in
+document order within that scope, both kinds together, leaving out an item that is
+inside another one. A list of tasks inside a pupil's row therefore does not count.
+These are fixed meanings, not selectors supplied as code.
 
 `submit.form` allows a heading, label or data ID. A heading scope must contain
-exactly one form; a label identifies its control's owning form; a data ID must
-identify a form. `fields` has at most 32 `{label,value}` pairs, without repeated
-labels. Values are strings of at most 4,096 characters. The same value rules apply
-to `submit` and `expect_field`: a checkbox uses `"on"` for checked and `""` for
-unchecked; other values fail. A choice list or radio group uses the selected
-option's visible text, not its HTML `value`. Normalize that text as visible text
-above, and require exactly one matching option. A radio group is found by its
-visible `legend` label, with options named by their visible labels. Multiple groups
-with that label fail as ambiguous. Other inputs and textareas take their text
-exactly, including whitespace. Multiple-selection lists are not supported.
-An invalid value produces `invalid_field_value`, not an invented successful save.
-The optional `button` is its visible caption. Without it there must be exactly
-one submit control. Keep the form's hidden fields, including the router's
-`_form_id`; a check cannot replace them. Use the actual action and field names
-from the page. Only same-origin POST forms with the supported encoding may run.
-The runner sends the matching origin and keeps its router session outside the VM.
+exactly one form; a label identifies its control's owning form; a data ID means that
+element if it is a form, otherwise the only form inside it. `fields` has at most 32
+entries of `label`, optional `within` and `value`, without the same label and place
+twice. Fields are looked up inside the selected form. Values are strings of at most
+4,096 characters. The same value rules apply to `submit` and `expect_field`: a
+checkbox uses `"on"` for checked and `""` for unchecked; other values fail. A choice
+list or radio group uses the selected option's visible text, not its HTML `value`.
+Normalize that text as visible text above, and require exactly one matching option.
+A radio group is found by its visible `legend` label, with options named by their
+visible labels. Multiple groups with that label fail as ambiguous. Other inputs and
+textareas take their text exactly, including whitespace. Multiple-selection lists
+are not supported. An invalid value produces `invalid_field_value`, not an invented
+successful save. The optional `button` is its visible caption. Without it, a form
+that was selected by the label of a submit control is submitted with that control;
+otherwise there must be exactly one. Keep the form's hidden fields, including the
+router's `_form_id`; a check cannot replace them. Use the actual action and field
+names from the page. Only same-origin POST forms with the supported encoding may
+run. The runner sends the matching origin and keeps its router session outside the
+VM.
 
 Paths and link/form/redirect destinations stay on the same origin. Reject
 scheme-relative URLs, dot segments, backslashes, fragments, controls, invalid
 UTF-8 escapes and nested percent encoding. Follow at most five redirects; GET
 navigation follows 301/302/303/307/308 as GET. A POST may redirect only with 303
 to a GET, so the runner never repeats a write after 307/308. A final 4xx/5xx page
-is observable by `expect_status`; a transport failure ends the scene.
+is observable by `expect_status`.
+
+A failed action (`open`, `follow` or `submit`) ends its scene, and the later steps
+of that scene are not reached. A failed expectation does not: the next step runs.
+All scenes of one run share one fresh test database and run in order, so a pupil in
+scene 2 sees the assignment that a teacher set in scene 1.
 
 ## Trusted record expectations
 
@@ -182,13 +216,20 @@ state. The core worker owns the Rust port and its cache-key tests.
 
 Run the base and candidate twice, each time with a fresh fork and fresh seed
 database. At least one expectation must fail on the base and pass on the
-candidate; none may fail on the candidate. The two runs must agree. Merely
-failing to find a link in the base is an action failure, not a discriminating
-expectation: that check must be revised before freezing. Use `open` on the new
-route followed by an expectation when necessary to test an absent base feature.
-Compare each expectation by scene and step number. Never rewrite a frozen check
-to make a patch pass. Remove one change block at a time to report untested blocks;
-that report does not automatically reject a visual-only change.
+candidate; no step may fail on the candidate. The two runs must agree. Compare
+each expectation by scene and step number.
+
+An expectation also fails on the base if it was not reached because an earlier
+action of its scene ended with `not_found`: a new page is behind a new link, and
+the base has neither. No other reason for not reaching a step counts. Do not
+`open` a route that the wish adds: the code writer isn't told that route.
+
+`ambiguous_target` on the base is a bad check, and it is revised before freezing. If
+only the candidate has it, the change put something on the page twice. Then it goes
+back to the code writer like any other failure, and after the last try a person
+looks at it. Never rewrite a frozen check to make a patch pass. Remove one change
+block at a time to report untested blocks; that report does not automatically reject
+a visual-only change.
 
 An accepted check is evidence with limited reach. It does not establish that the
 implementation computes its answer correctly in every case.

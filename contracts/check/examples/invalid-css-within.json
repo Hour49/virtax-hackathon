@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "names": {
+    "links": [],
+    "headings": [
+      "Short steps"
+    ],
+    "labels": [
+      "Done",
+      "Save step"
+    ],
+    "records": [
+      {
+        "name": "step",
+        "key_pattern": "assignment-{assignment}.step-{n}",
+        "meaning": "Whether this pupil has ticked this assignment step. Keep the key and value shape after rebuilds.",
+        "example": {
+          "done": false
+        }
+      }
+    ]
+  },
+  "scenes": [
+    {
+      "as": "pupil-1",
+      "steps": [
+        {
+          "open": "/assignments?id=5"
+        },
+        {
+          "expect_field": {
+            "label": "Done",
+            "within": {
+              "css": "li:nth-child(2)"
+            },
+            "value": ""
+          }
+        },
+        {
+          "submit": {
+            "form": {
+              "label": "Save step",
+              "within": {
+                "item": "Choose a plant near your window."
+              }
+            },
+            "fields": [
+              {
+                "label": "Done",
+                "within": {
+                  "item": "Choose a plant near your window."
+                },
+                "value": "on"
+              }
+            ]
+          }
+        },
+        {
+          "expect_field": {
+            "label": "Done",
+            "within": {
+              "item": "Choose a plant near your window."
+            },
+            "value": "on"
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_record": {
+            "record": "step",
+            "parameters": {
+              "assignment": 5,
+              "n": 1
+            },
+            "equals": {
+              "done": true
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
