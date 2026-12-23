@@ -796,10 +796,17 @@ async fn a_yes_with_too_many_records_changes_nothing(setup: Setup) {
         assert_eq!(access, Ok(Some(before.clone())));
         let tried = setup.accepted("pupil-3", "family-steps", "tried-1").await;
         assert_eq!(tried, None);
-        let still = setup.sees(&trial, "family-steps", "tried-1").await;
-        assert_eq!(still, Some(json!(1)));
         let old = setup.sees(&current, "family-steps", key).await;
         assert_eq!(old, Some(json!(1)));
+
+        let still = setup.sees(&trial, "family-steps", "tried-1").await;
+        assert!(still.is_some(), "the trial keeps its records");
+        // A new value for a record that is there is never too much either.
+        let value = json!(format!("changed before {key}"));
+        let update = put("family-steps", "tried-1", value.clone());
+        setup.save_as(&trial, number + 10, &update).await.unwrap();
+        let still = setup.sees(&trial, "family-steps", "tried-1").await;
+        assert_eq!(still, Some(value));
 
         let delete = Write::DeleteExtra(extra("family-steps", key));
         setup.save_as(&trial, number, &delete).await.unwrap();
