@@ -61,6 +61,8 @@ Up to 8 agents build at the same time, next to one **integrator**, who merges, a
 | **G4** | 27 Dec | Does one Pixelfed wish work? | Class app only |
 | **G5** | 30 Dec | Does golden path 2 work, live? | M4 is reduced to one shared version by hand. Everyone helps on M3 |
 
+**G1: yes. G2: yes,** both on 24 December, on virtax 0.1.19 in a nested VM and with a stand-in for the class app. 1,656 calls from 40 machines, none reported as the wrong one. One more fork added 22 MiB, one more whole machine 175. 30 forks of 256 MiB ran at once. Details: ticket #17. W1-13 measures again with the real app.
+
 G2 and G3 use our own thresholds. The team can change them, but **before** the tests run.
 
 ## If time runs out, cut in this order

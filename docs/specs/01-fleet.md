@@ -23,7 +23,7 @@
 2. Create a private network.
 3. Copy the point's boot disk with our own label. We do not use the SDK's shortcut `boot_disk()`, because a crash can leave its copy without our label.
 4. Create the machine from the point, with `Egress::Nothing` and a **complete** set of labels. A fork otherwise inherits the labels of its point.
-5. Wait for "arrived", then for the app's health page.
+5. Wait for "arrived", then for the app's health page. **"Running" does not mean reachable:** the first network packets of a new fork are sometimes lost. In our first live test the first answer usually came after about 150 ms, but after more than 3 s in 5 of 40 cases, because the caller waited out its whole time limit. So we ask with short time limits, well under a second, and ask again.
 6. Write the machine into the ledger with its world, version, person and epoch. **Only now can it receive a request or read data.**
 
 A fork continues with the memory of its point. The point must therefore hold no person's data, no open database connection and no pass. All forks of a point also share `/etc/machine-id`, so the app must not use it as an identity. A random number generator that was already running in the point can give the same numbers in every fork, so IDs that must be unique come from `control`.
@@ -68,11 +68,11 @@ So forks that share memory use less, but each one still counts in full for the s
 
 | Setting | Starting value | Why |
 |---|---|---|
-| App machine | 1 processor, 512 MiB. We also try 256 MiB | A fork has the size of its point, so this is fixed before the first point |
-| Database machine | 512 MiB to 1 GiB, to be tried | |
+| App machine | 1 processor, 256 MiB. Enough for a stand-in app in the first live test, to be confirmed with the real one | A fork has the size of its point, so this is fixed before the first point |
+| Database machine | 512 MiB | Worked with a small Postgres 17 in the first live test. A large database was not tried |
 | Overcommit ratio | 1.0 | Hostile code can fill all the memory it was given. A run with 2.0 is a separate, booked experiment |
 
-On a server with 16 GiB, ratio 1.0 and 512 MiB machines give 32 machines at the very most, before the system, the database and the test worlds take their share. This is arithmetic, not a measurement. **Changing the ratio changes the worker, and every machine must be stopped or asleep for that.** We choose it when we install virtax.
+**First live test** (virtax 0.1.19 in a nested VM with 8 GiB, ratio 1.0, not for publishing): 30 forks of 256 MiB or 15 of 512 MiB ran at once. The declared size was the limit: the 30 forks really used about 770 MiB together. The database and the test worlds also need their share of this room. **Changing the ratio changes the worker, and every machine must be stopped or asleep for that.** We choose it when we install virtax.
 
 The fleet keeps its own count and reserves room **before** it starts or wakes a machine, so many requests at once cannot go over the limit.
 

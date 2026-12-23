@@ -12,6 +12,10 @@ State them plainly. The README and the video script are written from this file.
 - Our crash tests cover a crash of our controller, not a power cut.
 - We build and test on one virtax server. It runs in a virtual machine on a desktop PC, so times measured there are
   not for publishing without saying so.
+- **Forks need more memory than containers.** In our first live test (virtax 0.1.19, nested VM, stand-in app), one more
+  person added 22 MiB as a fork, 14 as a container and 175 as a whole machine. What a fork gives for that is its own
+  kernel and its own network. We never claim that forks save memory against containers.
+- A new fork can be "running" for up to about 3 seconds before it answers. We don't know yet why.
 - The Pixelfed numbers so far come from Docker on a desktop PC, without virtax.
 - A copy of a Pixelfed server has to keep the original's address, because Pixelfed stores full picture addresses in
   Redis. Under a new address it shows the original's pictures until Redis is cleared.

@@ -25,7 +25,7 @@ About six pages, built on the server, with good plain design and no frontend fra
 - **Server:** the official `php:8.5-apache` image, fixed by its digest, with a fixed number of 4 processes. PHP forgets everything after each request. No framework, no Composer, no JavaScript.
 - **Layout:** `public/index.php` finds `pages/<name>.php`. A new page is one new file, and the menu is built from the files. Shared parts are `lib/api.php` (data) and `lib/html.php` (escaping, forms, tables, messages). Elements have IDs made from the data, such as `assignment-12`. **Both releases keep these IDs,** because checks may use them.
 - **Changed files are noticed at once** (`opcache.revalidate_freq=0`, `file_update_protection=0`). PHP looks only at the file's time, so a patched file must get a **new** time.
-- **Warm before the point:** `/health` loads every PHP file into the cache. The clean point is taken after that.
+- **Warm before the point:** `/health` loads every PHP file into the cache. The clean point is taken after that. It asks `opcache_is_script_cached` first, because compiling a file that is already loaded ends in an error 500. The image's default site is switched off, or it hides ours.
 - **Safe to fork:** no `mt_rand`, `uniqid` or `shuffle`, no lasting connections, no sessions, no files written. CI searches for these, also in changes by the AI.
 - **The app never asks its own clock.** `/v1/me` returns `now`: real time in the live world, one fixed time in all test worlds. Otherwise "this week" and "missed" give another answer every day, and the four copies differ.
 - **Accessible:** a heading, a label on every field, table headers, a list of errors at the top that links to the fields, visible focus, one column on a phone.

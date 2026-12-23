@@ -22,9 +22,10 @@ Until `switching`, live users are not touched, apart from the short pause for th
 ## 1. Copy
 
 1. Close the gate for saves (see [02](02-data-service.md)). Requests that save wait, reads continue. Pause limit: 5 seconds (starting value), otherwise open it again and try later.
-2. Take a point of the database machine.
+2. Take a point of the database machine, and **wait until it is ready.** The capture call returns before the memory is taken: in our live test, saves sent up to 127 ms after it returned were in the copies. "Ready" is the only signal virtax gives. It took 0.2 to 1.5 s.
 3. Open the gate.
-4. Start the test databases from that point. They start with a closed gate, and only the update tester opens it.
+4. Start the test databases from that point, and **end all old connections in each copy first.** They hold their locks: in 60 of 60 copies the gate could not be closed until they were ended.
+5. The copies start with a closed gate, and only the update tester opens it. Whether saving is open is read from the `gate` row, never from the lock.
 
 A copy starts with the memory of the live database, including its open connections. Nothing may use those: the data service always opens new ones to the copy's own address.
 
@@ -99,7 +100,7 @@ A pure function, for each version:
 1. Write the plan into the ledger: from which release, to which release.
 2. Close the gate in the **router**: it holds new requests, reads too, because the data format is about to change. Running ones finish, with their saves.
 3. Close the gate in the database and stop background jobs.
-4. Take a point of the live database: the way back.
+4. Take a point of the live database, the way back, and wait until it is **ready**. Otherwise the changes of step 5 could end up in it.
 5. Run the database changes.
 6. **The switch:** in one transaction, set the new release, and for every person their version and the next epoch. It only works if the old release is still the one in the plan.
 7. Get the new machines ready, open the gate, and let the held requests go. Pages come from the **new** version, with new passes. A held save is not sent to new code: the person gets their text back and is asked to check it and send it again ([03](03-router.md), "The gate").
