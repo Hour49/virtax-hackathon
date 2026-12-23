@@ -109,7 +109,7 @@ def valid_route(path):
     except (UnicodeError, ValueError) as error:
         raise ContractError("route.local", "invalid encoded path") from error
     require(not parts.scheme and not parts.netloc and decoded.startswith("/")
-            and not decoded.startswith("//") and not parts.fragment
+            and not decoded.startswith("//") and "#" not in decoded
             and not any(c in decoded for c in ("\\", "%"))
             and not any(ord(c) < 32 or ord(c) == 127 for c in decoded)
             and not any(p in (".", "..") for p in parts.path.split("/")),

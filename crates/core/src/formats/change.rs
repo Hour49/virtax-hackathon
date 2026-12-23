@@ -19,12 +19,14 @@ checked_text! {
     };
 }
 
-/// The largest change in characters, over all its blocks.
+/// The most characters in one text of a block. The contract has the same number as a limit in bytes
+/// for the AI's whole reply. `crates/wishes` checks that one, before it reads the blocks.
 pub const MAX_CHANGE: usize = 262_144;
 
 /// All blocks of one change. Either all of them fit, or no file is changed.
 pub type Change = Few<Block, 1, 32>;
 
+/// Its texts are whole lines, each with its line feed at the end.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Block {

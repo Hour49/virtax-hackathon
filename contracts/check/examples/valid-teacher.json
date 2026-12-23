@@ -20,7 +20,7 @@
         {
           "expect_text": {
             "target": {
-              "page": true
+              "link": "Falling behind"
             },
             "contains": "Falling behind"
           }

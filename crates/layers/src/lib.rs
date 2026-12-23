@@ -92,8 +92,11 @@ fn rule(package: &str) -> Option<(Ours, Outside)> {
         "yours-fleet" => (Ours::Core, Outside::Only(&["tokio"])),
         "yours-access" => (Ours::Core, Outside::Only(&["hmac", "sha2"])),
         "yours-wishes" => (Ours::Core, Outside::Only(&["similar"])),
-        "yours-checks" => (Ours::Core, Outside::Only(&["html5ever", "scraper"])),
-        "yours-updates" => (Ours::Core, Outside::Only(&["diffy", "scraper"])),
+        "yours-checks" => (Ours::Core, Outside::Only(&["scraper", "html5ever"])),
+        "yours-updates" => (
+            Ours::Core,
+            Outside::Only(&["diffy", "scraper", "html5ever"]),
+        ),
         "yours-sharing" | TESTKIT => (Ours::Core, Outside::Only(&[])),
         "yours-adapter-llm"
         | "yours-adapter-postgres"
@@ -259,6 +262,27 @@ mod tests {
                 ("yours-wishes", "anyhow", Some("dev")),
             ],
         );
+    }
+
+    #[test]
+    fn checks_may_use_html5ever() {
+        assert_eq!(
+            violations(&graph("yours-checks", &[("html5ever", None, false)])),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn updates_may_use_html5ever() {
+        assert_eq!(
+            violations(&graph("yours-updates", &[("html5ever", None, false)])),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn wishes_still_may_not_use_html5ever() {
+        assert_forbidden(false, &[("yours-wishes", "html5ever", None)]);
     }
 
     #[test]

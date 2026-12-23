@@ -13,6 +13,8 @@ pub mod record;
 pub mod release;
 pub mod save;
 
+mod route;
+
 use crate::text::{Invalid, checked_text};
 use serde::{Deserialize, Serialize};
 
@@ -25,18 +27,7 @@ checked_text! {
             && !text.contains(['\r', '\n'])
     };
     /// An address inside the app. It can never name another site.
-    Route, "route", |text| {
-        text.len() <= 512
-            && text.starts_with('/')
-            && !text.starts_with("//")
-            && text.split('%').skip(1).all(|rest| {
-                rest.get(..2).is_some_and(|code| code.chars().all(|c| c.is_ascii_hexdigit()))
-            })
-            && text.chars().all(|c| {
-                c.is_ascii_alphanumeric()
-                    || matches!(c, '_' | '/' | '?' | '=' | '&' | '.' | '-' | '%')
-            })
-    };
+    Route, "route", route::valid;
     /// An element ID that the app makes from its data, such as `assignment-12`.
     DataId, "data ID", |text| {
         text.len() <= 96

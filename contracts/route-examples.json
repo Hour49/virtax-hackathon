@@ -1,0 +1,472 @@
+[
+  {
+    "path": "/",
+    "valid": true,
+    "reason": "local path with valid encoding"
+  },
+  {
+    "path": "/Week2_notes",
+    "valid": true,
+    "reason": "local path with valid encoding"
+  },
+  {
+    "path": "/assignment?id=5",
+    "valid": true,
+    "reason": "local path with valid encoding"
+  },
+  {
+    "path": "/a/b-c_d.php?x=1&y=two",
+    "valid": true,
+    "reason": "local path with valid encoding"
+  },
+  {
+    "path": "/a%20b",
+    "valid": true,
+    "reason": "local path with valid encoding"
+  },
+  {
+    "path": "/Ana%20M%C4%83r%C4%83",
+    "valid": true,
+    "reason": "local path with valid encoding"
+  },
+  {
+    "path": "/%F0%9F%8C%BF",
+    "valid": true,
+    "reason": "local path with valid encoding"
+  },
+  {
+    "path": "/a%2fb",
+    "valid": true,
+    "reason": "local path with valid encoding"
+  },
+  {
+    "path": "/a%2Fb",
+    "valid": true,
+    "reason": "local path with valid encoding"
+  },
+  {
+    "path": "/a.../b",
+    "valid": true,
+    "reason": "local path with valid encoding"
+  },
+  {
+    "path": "/a?query=..",
+    "valid": true,
+    "reason": "local path with valid encoding"
+  },
+  {
+    "path": "/a?query=.%2F..",
+    "valid": true,
+    "reason": "local path with valid encoding"
+  },
+  {
+    "path": "/a%3Fquery=..",
+    "valid": true,
+    "reason": "local path with valid encoding"
+  },
+  {
+    "path": "/a?query=%3A",
+    "valid": true,
+    "reason": "local path with valid encoding"
+  },
+  {
+    "path": "/a?x=1?y=2",
+    "valid": true,
+    "reason": "local path with valid encoding"
+  },
+  {
+    "path": "/a//b",
+    "valid": true,
+    "reason": "local path with valid encoding"
+  },
+  {
+    "path": "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "valid": true,
+    "reason": "local path with valid encoding"
+  },
+  {
+    "path": "",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "a",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "//other.test",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "https://other.test",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/a#item",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/a#",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/a b",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/Ana Mără",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/a\\b",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/a\t",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/a\n",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/%",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/%2",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/%xz",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/%0g",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/%ff",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/%FF",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/%80",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/%C3",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/%C0%AF",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/%ED%A0%80",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/%F4%90%80%80",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/%2fother.test",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/%2Fother.test",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/%5c",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/%5C",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/%25",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/%252e%252e",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/a?x=%2525",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/.",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/..",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/./a",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/a/../b",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/a/.",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/a/..",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/%2e",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/%2E%2e/a",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/.%2e/a",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/a/%2e./b",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/a%2f..%2fb",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/a?x=%23item",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/a%23",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/a%23item",
+    "valid": false,
+    "reason": "not a valid same-origin check or journey path"
+  },
+  {
+    "path": "/a%00b",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%01b",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%02b",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%03b",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%04b",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%05b",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%06b",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%07b",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%08b",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%09b",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%0ab",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%0bb",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%0cb",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%0db",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%0eb",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%0fb",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%10b",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%11b",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%12b",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%13b",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%14b",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%15b",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%16b",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%17b",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%18b",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%19b",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%1ab",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%1bb",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%1cb",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%1db",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%1eb",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%1fb",
+    "valid": false,
+    "reason": "encoded control character"
+  },
+  {
+    "path": "/a%7fb",
+    "valid": false,
+    "reason": "encoded control character"
+  }
+]
