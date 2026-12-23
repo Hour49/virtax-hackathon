@@ -11,6 +11,16 @@ workspace = true
 
 [dependencies]
 yours-core.workspace = true
+thiserror.workspace = true
 
 [dev-dependencies]
 yours-testkit.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt", "macros"] }
+tempfile = "3.27"
+rusqlite = { version = "0.44", features = ["bundled"] }
+
+[[example]]
+name = "ledger-worker"
+path = "tests/support/worker.rs"
