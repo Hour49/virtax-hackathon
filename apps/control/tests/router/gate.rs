@@ -1,10 +1,11 @@
 //! The gate during the switch of an update (spec 03, "The gate"; spec 05, "Switch").
 
 use crate::forms::given_back;
-use crate::stage::{ANA, BEN, Plan, Stage, Tab, play, settle, text};
+use crate::stage::{ANA, BEN, Plan, Stage, Tab, hello, play, settle, text};
 use control::router::{GivenBack, OurPage, Show};
 use http::Response;
 use std::future::Future;
+use std::pin::Pin;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -12,9 +13,12 @@ use tokio::task::JoinHandle;
 use tokio::time::Instant;
 use yours_core::formats::pass::MAX_LIFE;
 use yours_core::ports::live::{Gate, ReleaseState};
+use yours_core::ports::router::PageGate;
 use yours_core::serves::World;
 use yours_testkit::live::{LiveCall, LiveFault};
 use yours_testkit::orders::{Order, in_every_order};
+use yours_testkit::suite;
+use yours_testkit::suite::gate::{Setup, Visitors};
 
 type Asks = JoinHandle<Response<Vec<u8>>>;
 
@@ -48,7 +52,7 @@ fn closing_waits_for_running_pages_and_holds_new_ones() {
             settle().await;
         }
         let router = stage.router.clone();
-        let closes = tokio::spawn(async move { router.close_gate().await });
+        let closes = tokio::spawn(async move { router.close().await });
         settle().await;
         let held = gets(&tab, "/");
         settle().await;
@@ -62,7 +66,7 @@ fn closing_waits_for_running_pages_and_holds_new_ones() {
         settle().await;
         assert!(!held.is_finished());
         stage.watch.machines_must_be_empty(false);
-        stage.router.open_gate();
+        stage.router.open();
         assert_eq!(held.await.unwrap().status(), 200);
         stage.watch.assert_clean();
     });
@@ -80,7 +84,7 @@ fn a_running_page_that_ends_badly_does_not_keep_the_gate() {
         settle().await;
         leaves.abort();
         let begin = Instant::now();
-        stage.router.close_gate().await;
+        stage.router.close().await;
         assert!(begin.elapsed() < Duration::from_secs(MAX_LIFE));
         assert_eq!(stage.watch.sent().len(), 2);
         assert_eq!(fails.await.unwrap().status(), 502);
@@ -94,11 +98,12 @@ fn whoever_waits_ten_seconds_sees_that_we_are_updating() {
         let stage = Stage::new().await;
         let tab = stage.opens(ANA, Show::Current).await;
         let form = tab.form().await;
-        stage.router.close_gate().await;
+        stage.router.close().await;
         let begin = Instant::now();
-        for asks in [gets(&tab, "/"), posts(&tab, &form)] {
+        let asks = [(gets(&tab, "/"), None), (posts(&tab, &form), hello())];
+        for (asks, typed) in asks {
             let answer = asks.await.unwrap();
-            assert_eq!(stage.ours(&answer), OurPage::Updating);
+            assert_eq!(stage.ours(&answer), OurPage::Updating { typed });
         }
         // Both waited at the same time.
         assert_eq!(begin.elapsed().as_secs(), 10);
@@ -113,12 +118,17 @@ fn the_gate_has_two_hundred_places() {
     play(async {
         let stage = Stage::new().await;
         let tab = stage.opens(ANA, Show::Current).await;
-        stage.router.close_gate().await;
+        let form = tab.form().await;
+        let before = stage.watch.leases().len();
+        stage.router.close().await;
         let waiting: Vec<_> = (0..200).map(|_| gets(&tab, "/")).collect();
         settle().await;
         let begin = Instant::now();
         let answer = tab.get("/").await;
-        assert_eq!(stage.ours(&answer), OurPage::Updating);
+        assert_eq!(stage.ours(&answer), OurPage::Updating { typed: None });
+        let answer = posts(&tab, &form).await.unwrap();
+        let updating = OurPage::Updating { typed: hello() };
+        assert_eq!(stage.ours(&answer), updating);
         assert!(begin.elapsed().is_zero());
 
         waiting[0].abort();
@@ -126,8 +136,8 @@ fn the_gate_has_two_hundred_places() {
         let last = gets(&tab, "/");
         settle().await;
         assert!(!last.is_finished());
-        assert!(stage.watch.leases().is_empty());
-        stage.router.open_gate();
+        assert_eq!(stage.watch.leases().len(), before);
+        stage.router.open();
         assert_eq!(last.await.unwrap().status(), 200);
         for asks in waiting.into_iter().skip(1) {
             assert_eq!(asks.await.unwrap().status(), 200);
@@ -144,11 +154,11 @@ fn a_held_save_goes_on_when_nothing_was_switched() {
         let stage = Stage::new().await;
         let tab = stage.opens(ANA, Show::Current).await;
         let form = tab.form().await;
-        stage.router.close_gate().await;
+        stage.router.close().await;
         let save = posts(&tab, &form);
         settle().await;
         stage.clock.pass(MAX_LIFE);
-        stage.router.open_gate();
+        stage.router.open();
         assert_eq!(save.await.unwrap().status(), 200);
         assert_eq!(stage.watch.sent().len(), 2);
         stage.watch.assert_clean();
@@ -168,14 +178,14 @@ fn after_a_switch_a_held_page_moves_and_a_held_save_is_given_back() {
             let form = tab.form().await;
             held.push((tab, form));
         }
-        stage.router.close_gate().await;
+        stage.router.close().await;
         let asks: Vec<_> = held
             .iter()
             .map(|(tab, form)| (gets(tab, "/"), posts(tab, form)))
             .collect();
         settle().await;
         stage.switch().await;
-        stage.router.open_gate();
+        stage.router.open();
         for (page, save) in asks {
             assert_eq!(stage.ours(&page.await.unwrap()), OurPage::Moved);
             assert_eq!(stage.ours(&save.await.unwrap()), updated());
@@ -207,7 +217,7 @@ fn the_gate_starts_as_the_database_says() {
             assert!(!held.is_finished(), "{fault:?}");
             assert!(stage.watch.leases().is_empty());
             stage.live.open_gate(&World::Live).await.unwrap();
-            stage.router.open_gate();
+            stage.router.open();
             assert_eq!(held.await.unwrap().status(), 200);
             stage.watch.assert_clean();
         });
@@ -221,18 +231,54 @@ fn the_gate_can_be_closed_and_opened_again() {
         let stage = Stage::new().await;
         let tab = stage.opens(ANA, Show::Current).await;
         for _ in 0..2 {
-            stage.router.close_gate().await;
-            stage.router.close_gate().await;
+            stage.router.close().await;
+            stage.router.close().await;
             let held = gets(&tab, "/");
             settle().await;
             assert!(!held.is_finished());
-            stage.router.open_gate();
-            stage.router.open_gate();
+            stage.router.open();
+            stage.router.open();
             assert_eq!(held.await.unwrap().status(), 200);
         }
         assert_eq!(tab.get("/").await.status(), 200);
         stage.watch.assert_clean();
     });
+}
+
+/// Pages that stay in their machine until the suite lets them go.
+struct People {
+    tab: Tab,
+}
+
+impl Visitors for People {
+    fn one_comes(&self) {
+        gets(&self.tab, "/stays");
+    }
+
+    fn in_machines(&self) -> usize {
+        self.tab.stage.watch.in_machines()
+    }
+
+    fn one_is_done(&self) {
+        self.tab.stage.watch.stays.add_permits(1);
+    }
+
+    fn settle(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(settle())
+    }
+}
+
+#[test]
+fn the_router_passes_the_suite_of_the_gate() {
+    play(suite::gate::run(async || {
+        let stage = Stage::new().await;
+        stage.watch.plan("/stays", Plan::Stays);
+        let tab = stage.opens(ANA, Show::Current).await;
+        Setup {
+            gate: stage.router.clone(),
+            visitors: Arc::new(People { tab }),
+        }
+    }));
 }
 
 /// Tasks that count themselves, so that an order knows when it is over.
@@ -266,7 +312,7 @@ impl Everybody {
 async fn switches(stage: Stage) {
     let turn = async |name: &str| stage.turns.turn(format!("switch: {name}")).await;
     turn("close the router").await;
-    stage.router.close_gate().await;
+    stage.router.close().await;
     stage.watch.machines_must_be_empty(true);
     turn("in the database").await;
     stage.live.close_gate(&World::Live).await.unwrap();
@@ -275,7 +321,7 @@ async fn switches(stage: Stage) {
     stage.switch().await;
     turn("open the router").await;
     stage.watch.machines_must_be_empty(false);
-    stage.router.open_gate();
+    stage.router.open();
 }
 
 /// A page that saves while it runs, a save, and a switch. The watch says if somebody is in a machine
@@ -348,11 +394,11 @@ fn nobody_waits_for_ever_in_any_order() {
             everybody.begins(async move {
                 for _ in 0..2 {
                     gate.turns.turn("close").await;
-                    gate.router.close_gate().await;
+                    gate.router.close().await;
                     gate.watch.machines_must_be_empty(true);
                     gate.turns.turn("open").await;
                     gate.watch.machines_must_be_empty(false);
-                    gate.router.open_gate();
+                    gate.router.open();
                 }
             });
             everybody.play(&stage, order).await;

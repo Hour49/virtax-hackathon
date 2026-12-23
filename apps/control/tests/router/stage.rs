@@ -2,7 +2,7 @@
 
 pub use crate::watch::{Plan, html};
 use crate::watch::{Sent, Site, Watch};
-use control::router::{OurPage, Outside, Router, Settings, Show, View, ViewError};
+use control::router::{OurPage, Outside, Router, Settings, Show, Typed, View, ViewError};
 use http::{Request, Response};
 use std::future::Future;
 use std::sync::Arc;
@@ -30,6 +30,11 @@ use yours_testkit::system::{FakeClock, FakeIds};
 pub const HOST: &str = "yours.test";
 pub const ANA: &str = "pupil-1";
 pub const BEN: &str = "pupil-2";
+/// What the person typed into the form `text=hello`.
+pub fn hello() -> Option<Typed> {
+    Some(vec![("text".to_owned(), "hello".to_owned())])
+}
+
 /// What our own pages begin with here.
 pub const OURS: &str = "our page ";
 const FORM: &str = "application/x-www-form-urlencoded";

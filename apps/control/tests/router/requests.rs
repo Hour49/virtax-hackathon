@@ -1,7 +1,7 @@
 //! One request, from the address to the answer (spec 03, "A request").
 
-use crate::stage::{ANA, BEN, Plan, Stage, all, html, play, settle, text};
-use control::router::{OurPage, Saves, Show};
+use crate::stage::{ANA, BEN, Plan, Stage, all, hello, html, play, settle, text};
+use control::router::{OurPage, Saves, Show, Typed};
 use std::time::Duration;
 use tokio::time::Instant;
 use yours_core::formats::pass::MAX_LIFE;
@@ -9,6 +9,7 @@ use yours_core::ids::Hash;
 use yours_core::lease::GivenBack;
 use yours_core::ports::guest::DialError;
 use yours_core::ports::live::StoreError;
+use yours_core::ports::router::PageGate;
 use yours_core::serves::{AppVersion, Serves};
 use yours_testkit::build::{main_app, person, release, version, wish};
 use yours_testkit::fleet::{FleetCall, FleetFault, private};
@@ -171,7 +172,7 @@ fn a_machine_gets_ten_seconds() {
         stage.watch.machines_take(Duration::from_secs(11));
         let begin = Instant::now();
         let answer = tab.get("/").await;
-        assert_eq!(stage.ours(&answer), OurPage::Starting);
+        assert_eq!(stage.ours(&answer), OurPage::Starting { typed: None });
         assert_eq!(begin.elapsed().as_secs(), 10);
         assert!(stage.watch.sent().is_empty());
         stage.watch.machines_take(Duration::from_secs(9));
@@ -182,25 +183,35 @@ fn a_machine_gets_ten_seconds() {
 
 #[test]
 fn a_machine_that_is_not_there_has_a_page_of_ours() {
-    let failed = OurPage::Failed {
+    let starting = |typed| OurPage::Starting { typed };
+    let failed = |typed| OurPage::Failed {
         offers_normal_app: true,
+        typed,
     };
-    let answers = [
-        (FleetFault::Full, OurPage::Starting),
-        (FleetFault::StillStarting, OurPage::Starting),
-        (FleetFault::CannotStart, failed.clone()),
-        (FleetFault::Lost, failed),
+    type Says<'a> = &'a dyn Fn(Option<Typed>) -> OurPage;
+    let answers: [(FleetFault, Says<'_>); 4] = [
+        (FleetFault::Full, &starting),
+        (FleetFault::StillStarting, &starting),
+        (FleetFault::CannotStart, &failed),
+        (FleetFault::Lost, &failed),
     ];
     play(async {
         let stage = Stage::new().await;
         stage.moves_to(ANA, "steps").await;
         let tab = stage.opens(ANA, Show::Current).await;
+        let body = format!("_form_id={}&text=hello", tab.form().await);
         for (fault, page) in answers {
             stage.fleet.faults.next(FleetCall::Lease, fault);
             let answer = tab.get("/").await;
-            assert_eq!(stage.ours(&answer), page, "{fault:?}");
+            assert_eq!(stage.ours(&answer), page(None), "{fault:?}");
+            stage.fleet.faults.next(FleetCall::Lease, fault);
+            let answer = tab.post("/", &body).await;
+            assert_eq!(stage.ours(&answer), page(hello()), "{fault:?}");
         }
-        assert!(stage.watch.sent().is_empty());
+        stage.watch.machines_take(Duration::from_secs(11));
+        let answer = tab.post("/", &body).await;
+        assert_eq!(stage.ours(&answer), starting(hello()));
+        assert_eq!(stage.watch.sent().len(), 1);
         stage.watch.assert_clean();
     });
 }
@@ -227,7 +238,10 @@ fn a_page_that_fails_offers_the_normal_app() {
                 let before = stage.watch.sent().len();
                 stage.watch.plan("/broken", plan.clone());
                 let answer = tab.get("/broken").await;
-                let page = OurPage::Failed { offers_normal_app };
+                let page = OurPage::Failed {
+                    offers_normal_app,
+                    typed: None,
+                };
                 assert_eq!(stage.ours(&answer), page);
                 assert_eq!(stage.watch.sent().len(), before + 1);
             }
@@ -265,9 +279,12 @@ fn an_answer_of_the_app_goes_on_as_it_is() {
 #[test]
 fn a_save_is_sent_once_whatever_happens() {
     let why = || "a planned failure".to_owned();
-    let unknown = OurPage::SaveUnknown;
+    let unknown = OurPage::SaveUnknown {
+        typed: hello().unwrap(),
+    };
     let failed = OurPage::Failed {
         offers_normal_app: true,
+        typed: hello(),
     };
     let plans = [
         (Plan::Page(html(500, "")), unknown.clone()),
@@ -287,7 +304,9 @@ fn a_save_is_sent_once_whatever_happens() {
         for (plan, page) in plans {
             let before = stage.watch.sent().len();
             stage.watch.plan("/save", plan);
-            let answer = tab.post("/save", &format!("_form_id={form}")).await;
+            let answer = tab
+                .post("/save", &format!("_form_id={form}&text=hello"))
+                .await;
             assert_eq!(stage.ours(&answer), page);
             assert_eq!(stage.watch.sent().len(), before + 1);
         }
@@ -306,7 +325,9 @@ fn an_uncertain_save_has_our_page_and_not_the_apps() {
                 stage.moves_to(name, version).await;
             }
             let tab = stage.opens(name, Show::Current).await;
-            let body = format!("_form_id={}", tab.form().await);
+            let body = format!("_form_id={}&text=hello", tab.form().await);
+            let typed = hello().unwrap();
+            let unknown = OurPage::SaveUnknown { typed };
             let mut moves_on = html(303, "");
             let next = ("location".to_owned(), "/saved".to_owned());
             moves_on.headers.push(next);
@@ -315,7 +336,7 @@ fn an_uncertain_save_has_our_page_and_not_the_apps() {
                 let before = stage.watch.sent().len();
                 stage.watch.saves_are(Saves::Uncertain);
                 let answer = tab.post("/save", &body).await;
-                assert_eq!(stage.ours(&answer), OurPage::SaveUnknown);
+                assert_eq!(stage.ours(&answer), unknown);
                 assert!(all(&answer, "location").is_empty());
                 assert_eq!(stage.watch.sent().len(), before + 1);
                 // A page that saves nothing is not in doubt.
@@ -338,22 +359,28 @@ fn a_failing_database_or_ledger_asks_no_machine() {
         let stage = Stage::new().await;
         stage.moves_to(ANA, "steps").await;
         let tab = stage.opens(ANA, Show::Current).await;
+        let body = format!("_form_id={}&text=hello", tab.form().await);
+        let failed = |typed| OurPage::Failed {
+            offers_normal_app: true,
+            typed,
+        };
         for call in [LiveCall::Session, LiveCall::Access, LiveCall::Live] {
             for fault in [LiveFault::Fails, LiveFault::Lost] {
                 stage.live.faults.next(call, fault);
                 let answer = tab.get("/").await;
-                let page = stage.ours(&answer);
-                assert!(matches!(page, OurPage::Failed { .. }), "{call:?}: {page:?}");
+                assert_eq!(stage.ours(&answer), failed(None), "{call:?}");
+                stage.live.faults.next(call, fault);
+                let answer = tab.post("/", &body).await;
+                assert_eq!(stage.ours(&answer), failed(hello()), "{call:?}");
                 assert_eq!(stage.live.faults.left(), 0);
             }
         }
         for fault in [LedgerFault::Fails, LedgerFault::Damaged] {
             stage.ledger.faults.next(LedgerCall::Read, fault);
             let answer = tab.get("/").await;
-            let page = stage.ours(&answer);
-            assert!(matches!(page, OurPage::Failed { .. }), "{fault:?}");
+            assert_eq!(stage.ours(&answer), failed(None), "{fault:?}");
         }
-        assert!(stage.watch.leases().is_empty());
+        assert_eq!(stage.watch.leases().len(), 1);
 
         let key = stage.signs_in(ANA, "another").await;
         let call = LiveCall::Access;
@@ -388,7 +415,7 @@ fn a_visitor_who_leaves_leaves_nothing_open() {
         }
         assert_eq!(stage.watch.sent().len(), 3);
         // The router is not waiting for them.
-        let closes = stage.router.close_gate();
+        let closes = stage.router.close();
         let closed = tokio::time::timeout(Duration::from_secs(1), closes).await;
         assert!(closed.is_ok());
     });

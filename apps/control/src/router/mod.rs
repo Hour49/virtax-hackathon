@@ -4,6 +4,8 @@
 //! ours and live elsewhere. Only the signatures are here. `tests/router` says what they have to do.
 
 use http::{Request, Response};
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::TcpListener;
@@ -14,6 +16,7 @@ use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::Dialer;
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{LiveStore, ReleaseState, StoreError};
+use yours_core::ports::router::PageGate;
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::secret::Secret;
 
@@ -84,21 +87,26 @@ pub enum OurPage {
     /// This address is over: the person has another version, epoch or trial now. Our page around the
     /// frame has to open a new one.
     Moved,
-    /// The machine is not ready yet, or there is no room for it.
-    Starting,
-    /// "One moment, we are updating."
-    Updating,
-    /// The page could not be shown. For a version, we offer to open it in the normal app.
-    Failed { offers_normal_app: bool },
+    /// The machine is not ready yet, or there is no room for it. Nothing was sent.
+    Starting { typed: Option<Typed> },
+    /// "One moment, we are updating." Nothing was sent.
+    Updating { typed: Option<Typed> },
+    /// The page could not be shown, or nothing was sent. For a version, we offer to open it in the
+    /// normal app.
+    Failed {
+        offers_normal_app: bool,
+        typed: Option<Typed>,
+    },
     /// "We don't know whether this was saved. Please look before you send it again." The app gave no
     /// good answer to a save, or `Passes::close` said `Uncertain`. We never send it again.
-    SaveUnknown,
-    /// Nothing was sent. The person gets back what they typed, without our form ID.
-    GivenBack {
-        why: GivenBack,
-        typed: Vec<(String, String)>,
-    },
+    SaveUnknown { typed: Typed },
+    /// Nothing was sent, and it has to be sent from a new page.
+    GivenBack { why: GivenBack, typed: Typed },
 }
+
+/// The fields of a save, in order and without our form ID. A person never loses what they typed, so
+/// every page of ours that stands in place of a save shows it again. `None`: it was a page view.
+pub type Typed = Vec<(String, String)>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GivenBack {
@@ -114,8 +122,8 @@ impl OurPage {
             Self::Refused => 403,
             Self::Moved | Self::GivenBack { .. } => 409,
             Self::TooLarge => 413,
-            Self::Failed { .. } | Self::SaveUnknown => 502,
-            Self::Starting | Self::Updating => 503,
+            Self::Failed { .. } | Self::SaveUnknown { .. } => 502,
+            Self::Starting { .. } | Self::Updating { .. } => 503,
         }
     }
 }
@@ -231,13 +239,15 @@ impl Router {
     pub async fn serve(self: Arc<Self>, _: TcpListener) -> std::io::Result<()> {
         Err(std::io::Error::other(NOT_BUILT))
     }
+}
 
-    /// New requests wait from now on. Done when every request that was sent to a machine has its
-    /// answer, so its saves are over too. The switch closes the database's gate only after that.
-    pub async fn close_gate(&self) {}
+/// The switch closes the database's gate only after this one.
+impl PageGate for Router {
+    fn close(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(async {})
+    }
 
-    /// Whoever waits is looked up again and goes on.
-    pub fn open_gate(&self) {}
+    fn open(&self) {}
 }
 
 const NOT_BUILT: &str = "the router is not built yet";

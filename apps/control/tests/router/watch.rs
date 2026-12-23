@@ -5,6 +5,7 @@ use control::router::{OpenPage, OurPage, OurPages, PassError, Passes, Saves, TO_
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
+use tokio::sync::Semaphore;
 use yours_core::Answer;
 use yours_core::access::{Arrived, PersonAccess};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
@@ -53,6 +54,8 @@ pub enum Plan {
     Page(Page),
     Fails(DialError),
     Never,
+    /// It answers when `Watch::stays` has a place.
+    Stays,
     /// It saves in the middle of its work.
     Saves,
 }
@@ -82,6 +85,7 @@ pub struct Watch {
     pub fleet: Arc<FakeFleet>,
     pub clock: Arc<FakeClock>,
     pub turns: Arc<Turns>,
+    pub stays: Semaphore,
     state: Mutex<State>,
 }
 
@@ -108,6 +112,7 @@ impl Watch {
             fleet,
             clock,
             turns,
+            stays: Semaphore::new(0),
             state: Mutex::default(),
         }
     }
@@ -136,6 +141,10 @@ impl Watch {
 
     pub fn sent(&self) -> Vec<Sent> {
         self.state().sent.clone()
+    }
+
+    pub fn in_machines(&self) -> usize {
+        self.state().in_machines
     }
 
     pub fn said(&self, number: usize) -> OurPage {
@@ -368,6 +377,7 @@ impl Site {
             (Some(Plan::Page(page)), _) => return Ok(page),
             (Some(Plan::Fails(error)), _) => return Err(error),
             (Some(Plan::Never), _) => std::future::pending().await,
+            (Some(Plan::Stays), Some(watch)) => watch.stays.acquire().await.unwrap().forget(),
             (Some(Plan::Saves), Some(watch)) => {
                 watch.turns.turn("save").await;
                 let gate = watch.live.gate(&World::Live).await;
@@ -375,7 +385,7 @@ impl Site {
                     watch.wrong("a running page could not save");
                 }
             }
-            (Some(Plan::Saves) | None, _) => {}
+            (Some(Plan::Saves | Plan::Stays) | None, _) => {}
         }
         Ok(html(200, who))
     }

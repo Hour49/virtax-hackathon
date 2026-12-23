@@ -5,6 +5,7 @@ pub mod answers;
 pub mod build;
 pub mod fault;
 pub mod fleet;
+pub mod gate;
 pub mod guest;
 pub mod ledger;
 pub mod live;

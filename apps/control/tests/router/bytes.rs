@@ -8,6 +8,7 @@ use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::time::Instant;
+use yours_core::ports::router::PageGate;
 
 /// A router on a socket, and a view that is open.
 async fn listens() -> (Tab, SocketAddr) {
@@ -234,7 +235,7 @@ fn a_browser_that_goes_away_frees_the_machine() {
         assert_eq!(tab.stage.watch.sent().len(), 1);
         drop(stream);
         let begin = Instant::now();
-        tab.stage.router.close_gate().await;
+        tab.stage.router.close().await;
         assert!(begin.elapsed() < Duration::from_secs(1));
         tab.stage.watch.assert_clean();
     });

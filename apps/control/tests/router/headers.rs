@@ -1,7 +1,7 @@
 //! What goes through between the browser and the app, and what we add (spec 03, "Browser
 //! protection").
 
-use crate::stage::{ANA, BEN, Plan, Stage, all, enter, html, play, text};
+use crate::stage::{ANA, BEN, Plan, Stage, all, enter, hello, html, play, text};
 use control::router::{OurPage, Show};
 use http::Response;
 use std::collections::BTreeMap;
@@ -242,7 +242,7 @@ fn a_redirect_to_anywhere_else_is_not_passed_on() {
         let tab = stage.opens(ANA, Show::Current).await;
         let address = tab.view.address.clone();
         let form = tab.form().await;
-        let save = format!("_form_id={form}");
+        let save = format!("_form_id={form}&text=hello");
         let single = [
             "https://evil.test/".to_owned(),
             "//evil.test/".to_owned(),
@@ -270,8 +270,12 @@ fn a_redirect_to_anywhere_else_is_not_passed_on() {
         plans.push(vec!["/fine", "https://evil.test/"]);
         plans.push(vec!["/fine", "/fine"]);
         plans.push(vec![]);
+        let unknown = OurPage::SaveUnknown {
+            typed: hello().unwrap(),
+        };
         let failed = OurPage::Failed {
             offers_normal_app: true,
+            typed: None,
         };
         for places in plans {
             stage.watch.plan("/go", Plan::Page(redirect(&places)));
@@ -280,7 +284,7 @@ fn a_redirect_to_anywhere_else_is_not_passed_on() {
             assert!(all(&answer, "location").is_empty());
             assert_eq!(stage.ours(&answer), failed);
             let answer = tab.post("/go", &save).await;
-            assert_eq!(stage.ours(&answer), OurPage::SaveUnknown);
+            assert_eq!(stage.ours(&answer), unknown);
         }
         stage.watch.assert_clean();
     });
