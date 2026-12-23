@@ -186,6 +186,19 @@ async fn every_commit_is_on_the_disk_before_the_answer() {
     assert_eq!(settings.await, Ok((3, "delete".to_owned())));
 }
 
+/// Otherwise two processes could both read a plan, and one of the changes would fail or be lost.
+#[tokio::test]
+async fn a_change_has_the_write_lock_before_it_reads() {
+    let (_folder, path) = place();
+    let ledger = SqliteLedger::open(&path).await.unwrap();
+    let locked = ledger.0.write(move |_| {
+        let other = Connection::open(&path).unwrap();
+        other.busy_timeout(std::time::Duration::ZERO).unwrap();
+        Ok(other.execute_batch("BEGIN IMMEDIATE").is_err())
+    });
+    assert_eq!(locked.await, Ok(true));
+}
+
 /// A call is made when its future is first polled.
 #[tokio::test]
 async fn a_cancelled_write_never_lands_after_a_later_one() {
