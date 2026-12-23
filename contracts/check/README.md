@@ -96,6 +96,18 @@ The place itself must be found exactly once, by the same rules. Its text is data
 like expected text: it does not belong in `names`, and the code writer never sees
 it. The link or label beside it is still a name and must be declared.
 
+Three rules for whoever writes a check:
+
+- To follow a link or send a form in a row, name it: `{"link": "Open", "within":
+  {"data_id": "assignment-5"}}`, or the form's button in the same way. A data ID
+  alone stops working when a wish or a release adds a second link or form to the
+  row, and the code writer can't know why.
+- The text of `item` comes from the test data, or from something that the check
+  typed in earlier. A row that the new page has to invent, such as "Total", would
+  be a name that the code writer was never told.
+- Don't set one control twice in a `submit`. "Done" and "Done" within an item can
+  be the same box. The schema can't see that, so the runner refuses such a check.
+
 Exactly one match is required, except when an expectation explicitly counts
 items. Zero matches produces `not_found`. Several matching forms, links, headings,
 fields or items produces `ambiguous_target`, not a missing target. Never choose the
