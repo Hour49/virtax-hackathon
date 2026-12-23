@@ -44,12 +44,18 @@ enum Ours {
 #[derive(Debug, Clone, Copy)]
 enum Outside {
     Only(&'static [&'static str]),
-    AtMostOne,
+    /// One library that talks to the outside, next to those in `BESIDE_THE_ONE`.
+    One,
     Any,
 }
 
 const CORE: &str = "yours-core";
 const TESTKIT: &str = "yours-testkit";
+
+/// Every crate may use these: they do no input or output of their own.
+const EVERYWHERE: [&str; 4] = ["serde", "serde_json", "thiserror", "tracing"];
+/// An adapter may use these next to its one library that talks to the outside.
+const BESIDE_THE_ONE: [&str; 2] = ["sha2", "tokio"];
 
 /// The table in docs/ARCHITECTURE.md. A crate that is not in it has no rule, and that is an error.
 fn rule(package: &str) -> Option<(Ours, Outside)> {
@@ -64,11 +70,11 @@ fn rule(package: &str) -> Option<(Ours, Outside)> {
         "yours-adapter-llm"
         | "yours-adapter-postgres"
         | "yours-adapter-sqlite"
-        | "yours-adapter-virtax" => (Ours::Core, Outside::AtMostOne),
+        | "yours-adapter-virtax" => (Ours::Core, Outside::One),
         "control" | "bench" => (Ours::Everything, Outside::Any),
         "doorman" => (Ours::Core, Outside::Any),
         // This crate is a test, not a layer.
-        "yours-layers" => (Ours::Nothing, Outside::Only(&["serde", "serde_json"])),
+        "yours-layers" => (Ours::Nothing, Outside::Only(&[])),
         _ => return None,
     })
 }
@@ -95,12 +101,13 @@ fn check_package(package: &Package) -> Vec<String> {
         .iter()
         .filter(|dependency| dependency.path.is_none() && dependency.kind != Some(Kind::Dev))
         .map(|dependency| dependency.name.as_str())
+        .filter(|library| !EVERYWHERE.contains(library) && !BESIDE_THE_ONE.contains(library))
         .collect();
     libraries.sort_unstable();
     libraries.dedup();
-    if matches!(outside, Outside::AtMostOne) && libraries.len() > 1 {
+    if matches!(outside, Outside::One) && libraries.len() > 1 {
         found.push(format!(
-            "{name} may use one outside library, not {}",
+            "{name} may use one library that talks to the outside, not {}",
             libraries.join(", ")
         ));
     }
@@ -120,10 +127,10 @@ fn allowed(dependency: &Dependency, ours: Ours, outside: Outside) -> bool {
     match outside {
         Outside::Any => true,
         // Errors are typed everywhere but in apps/, also in tests.
-        Outside::Only(_) | Outside::AtMostOne if name == "anyhow" => false,
-        Outside::Only(names) => dev || names.contains(&name),
+        Outside::Only(_) | Outside::One if name == "anyhow" => false,
+        Outside::Only(names) => dev || EVERYWHERE.contains(&name) || names.contains(&name),
         // How many there are is counted for the whole crate.
-        Outside::AtMostOne => true,
+        Outside::One => true,
     }
 }
 
@@ -203,6 +210,9 @@ mod tests {
             false,
             &[
                 (CORE, "tokio", None),
+                (CORE, "rusqlite", None),
+                (CORE, "hyper", None),
+                ("yours-checks", "tokio", None),
                 ("yours-fleet", "virtax", None),
                 ("yours-adapter-llm", "anyhow", None),
                 ("yours-wishes", "anyhow", Some("dev")),
@@ -211,14 +221,21 @@ mod tests {
     }
 
     #[test]
-    fn an_adapter_with_two_outside_libraries_is_reported() {
+    fn an_adapter_with_two_libraries_for_the_outside_is_reported() {
         let two = graph(
             "yours-adapter-postgres",
-            &[("first", None, false), ("second", None, false)],
+            &[
+                ("first", None, false),
+                ("second", None, false),
+                ("tokio", None, false),
+                ("serde", None, false),
+            ],
         );
         assert_eq!(
             violations(&two),
-            ["yours-adapter-postgres may use one outside library, not first, second"]
+            [
+                "yours-adapter-postgres may use one library that talks to the outside, not first, second"
+            ]
         );
     }
 
@@ -231,6 +248,20 @@ mod tests {
     }
 
     #[test]
+    fn every_crate_may_use_the_shared_libraries() {
+        let shared = EVERYWHERE.map(|library| (library, None, false));
+        for package in [
+            CORE,
+            "yours-sharing",
+            TESTKIT,
+            "yours-adapter-llm",
+            "doorman",
+        ] {
+            assert_eq!(violations(&graph(package, &shared)), Vec::<String>::new());
+        }
+    }
+
+    #[test]
     fn allowed_dependencies_pass() {
         let cases = [
             graph(
@@ -239,6 +270,15 @@ mod tests {
             ),
             graph("yours-fleet", &[(CORE, None, true), ("tokio", None, false)]),
             graph("yours-wishes", &[(TESTKIT, Some("dev"), true)]),
+            graph(
+                "yours-adapter-llm",
+                &[
+                    ("an-http-client", None, false),
+                    ("tokio", None, false),
+                    ("sha2", None, false),
+                    ("serde_json", None, false),
+                ],
+            ),
             graph(
                 "yours-adapter-sqlite",
                 &[("rusqlite", None, false), ("tokio", Some("dev"), false)],
