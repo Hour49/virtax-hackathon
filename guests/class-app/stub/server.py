@@ -192,7 +192,7 @@ class RouterHandler(Handler):
             self.test_endpoint(split, person); return
         if not person and split.path != '/health':
             self.reply(303, b'', extra={'Location': '/__dev'}); return
-        if self.command not in ('GET', 'POST') or not re.fullmatch(r'/[a-z-]*(?:\.css)?', split.path):
+        if self.command not in ('GET', 'POST') or not re.fullmatch(r'/[A-Za-z0-9_-]*(?:\.css)?', split.path):
             raise Refused()
         raw = self.raw_body()
         form = None
@@ -232,7 +232,7 @@ class RouterHandler(Handler):
                 extra = {}
                 if response.headers.get('Location'):
                     target = response.headers['Location']
-                    if not re.fullmatch(r'/[a-z-]*(?:\?[a-z]+=[1-9][0-9]*)?', target):
+                    if not re.fullmatch(r'/[A-Za-z0-9_-]*(?:\?[a-z]+=[1-9][0-9]*)?', target):
                         raise URLError('unsafe redirect')
                     extra['Location'] = target
                 self.reply(response.code, body, response.headers.get('Content-Type', 'text/html'), extra)
@@ -246,7 +246,14 @@ class RouterHandler(Handler):
         if split.path == '/__test/state' and self.command == 'GET':
             self.reply(200, {'seed': STATE.school.seed, 'trace': STATE.trace}); return
         if split.path == '/__test/reset' and self.command == 'POST':
-            STATE.school = School(CONTRACTS)
+            school = School(CONTRACTS)
+            raw = self.raw_body()
+            if raw:
+                seed = json.loads(raw)['seed']
+                school.validate('seed', seed)
+                school.seed = seed
+                school.people = {person['id']: person for person in seed['people']}
+            STATE.school = school
             STATE.faults.clear()
             STATE.trace.clear()
             self.reply(200, {'reset': True}); return

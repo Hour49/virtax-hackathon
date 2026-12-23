@@ -1,7 +1,16 @@
 <?php
 declare(strict_types=1);
 
-final class DataFailure extends RuntimeException
+// Only this exception type contains text intended for the person using the page.
+class PageError extends RuntimeException
+{
+    public function __construct(string $message, public readonly int $status)
+    {
+        parent::__construct($message);
+    }
+}
+
+final class DataFailure extends PageError
 {
     public function __construct(public readonly bool $refused, public readonly bool $saving)
     {
@@ -9,7 +18,7 @@ final class DataFailure extends RuntimeException
             ? 'The data service refused this request. Reopen the page and check your access.'
             : ($saving
                 ? 'We could not confirm whether your changes were saved. Check the page before sending again.'
-                : 'We could not load your information. Please try opening this page again.'));
+                : 'We could not load your information. Please try opening this page again.'), $refused ? 403 : 502);
     }
 }
 
@@ -62,7 +71,15 @@ final class DataApi
         if ($status === 403) {
             throw new DataFailure(true, $saving);
         }
-        if ($status !== ($saving ? 201 : 200) || !$json || $raw === false || strlen($raw) > 5 * 1024 * 1024) {
+        $expected = match ($method) { 'POST' => 201, 'DELETE' => 204, default => 200 };
+        if ($status !== $expected || $raw === false || strlen($raw) > 5 * 1024 * 1024) {
+            throw new DataFailure(false, $saving);
+        }
+        if ($expected === 204) {
+            if ($raw !== '') { throw new DataFailure(false, true); }
+            return [];
+        }
+        if (!$json) {
             throw new DataFailure(false, $saving);
         }
         try {
@@ -73,7 +90,7 @@ final class DataApi
         if (!is_array($result)) {
             throw new DataFailure(false, $saving);
         }
-        if ($saving) {
+        if ($method === 'POST') {
             $this->checkRecord(substr($path, 4), $result, true);
         }
         return $result;
@@ -128,6 +145,34 @@ final class DataApi
             }
             if (!$valid) { throw new DataFailure(false, $saving); }
         }
+    }
+
+    private function extraPath(string $family, string $key): string
+    {
+        return '/v1/extras/' . rawurlencode($family) . '/' . rawurlencode($key);
+    }
+
+    public function extra(string $family, string $key): array
+    {
+        $result = $this->call('GET', $this->extraPath($family, $key));
+        $found = $result['found'] ?? null;
+        $keys = $found === true ? ['found', 'value'] : ['found'];
+        if (!is_bool($found) || array_diff($keys, array_keys($result)) || array_diff(array_keys($result), $keys)) {
+            throw new DataFailure(false, false);
+        }
+        return $result;
+    }
+
+    public function saveExtra(string $family, string $key, mixed $value): array
+    {
+        $result = $this->call('PUT', $this->extraPath($family, $key), ['value' => $value]);
+        if (array_keys($result) !== ['value']) { throw new DataFailure(false, true); }
+        return $result;
+    }
+
+    public function deleteExtra(string $family, string $key): void
+    {
+        $this->call('DELETE', $this->extraPath($family, $key));
     }
 
     public function assignments(array $query = []): array { return $this->items('assignments', $query); }

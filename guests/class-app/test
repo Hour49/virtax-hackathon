@@ -13,6 +13,7 @@ import uuid
 APP = Path(__file__).resolve().parent
 ROOT = APP.parents[1]
 parser = argparse.ArgumentParser()
+parser.add_argument('--review-only', action='store_true', help='Run only the disposable-page regression checks.')
 parser.add_argument('--serve', action='store_true', help='Keep the local demo running until Enter or Ctrl-C.')
 parser.add_argument('--screenshots', default=str(APP / 'screenshots'))
 args = parser.parse_args()
@@ -63,7 +64,9 @@ try:
     # Wait for the process by checking its socket, not by sleeping for a fixed time.
     command('docker', 'exec', stub, 'python', '-c',
             "import socket,time\nend=time.monotonic()+15\nwhile True:\n try:\n  s=socket.create_connection(('127.0.0.1',8080),timeout=1);s.close();break\n except OSError:\n  if time.monotonic()>end: raise\n")
-    if args.serve:
+    if args.review_only:
+        command(sys.executable, '-B', str(APP / 'tests/review.py'), app, 'http://' + port)
+    elif args.serve:
         input('Press Enter to remove the development containers.\n')
     else:
         output = Path(args.screenshots).resolve()
@@ -82,6 +85,7 @@ try:
                 job.result()
         # This check patches a file in the disposable container, so it follows page tests.
         command(sys.executable, '-B', str(APP / 'tests/runtime.py'), app)
+        command(sys.executable, '-B', str(APP / 'tests/review.py'), app, 'http://' + port)
         print('PASS: fresh containers, browser checks, screenshots, PHP syntax and Apache settings.', flush=True)
 except (subprocess.CalledProcessError, KeyboardInterrupt):
     for container in containers:
