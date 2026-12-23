@@ -4,16 +4,19 @@ use super::cases;
 use super::guest::{get, shows};
 use crate::build::{epoch, main_app, person, point, release, version};
 use crate::fleet::private;
+use crate::ledger::{FakeLedger, LedgerCall, LedgerFault};
 use std::sync::Arc;
 use std::time::Duration;
+use yours_core::Answer;
 use yours_core::formats::change::{FilePath, SourceFile};
 use yours_core::formats::release::AppSource;
 use yours_core::ids::{MachineId, PointId, TestWorldId};
 use yours_core::lease::Lease;
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, NewBuild, Retire, WorldCopy};
-use yours_core::ports::guest::{Dialer, Limits, Page, Workspace};
+use yours_core::ports::guest::{DialError, Dialer, Limits, Page, Workspace};
 use yours_core::ports::ledger::Ledger;
+use yours_core::ports::platform::PlatformError;
 use yours_core::serves::{Serves, World};
 
 /// What `crates/fleet` tests by itself, on the fake platform and on virtax.
@@ -32,7 +35,10 @@ pub struct Setup {
     pub fleet: Arc<dyn Fleet>,
     pub dialer: Arc<dyn Dialer>,
     pub workspace: Arc<dyn Workspace>,
-    pub ledger: Arc<dyn Ledger>,
+    /// The one that the fleet writes to. It is the fake one on virtax too, because it can fail.
+    pub ledger: Arc<FakeLedger>,
+    /// Makes a machine fail, past the fleet.
+    pub break_machine: BreakMachine,
     /// The main app of `release-1`.
     pub app: AppSource,
     /// The one of `release-2`.
@@ -45,6 +51,8 @@ pub struct Setup {
     /// A point of a database, for test worlds.
     pub database: PointId,
 }
+
+pub type BreakMachine = Box<dyn for<'a> Fn(&'a MachineId) -> Answer<'a, (), PlatformError>>;
 
 /// Runs every case.
 pub async fn run(make: impl AsyncFn() -> Setup) {
@@ -61,6 +69,8 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
         a_test_world_has_machines_of_its_own
         machines_go_and_the_version_stays
         a_retired_version_is_gone
+        a_retirement_that_failed_can_be_repeated
+        a_machine_that_failed_is_replaced
     }
 }
 
@@ -108,12 +118,16 @@ impl Setup {
     }
 
     async fn page(&self, machine: &MachineId) -> Page {
+        self.try_page(machine).await.unwrap()
+    }
+
+    async fn try_page(&self, machine: &MachineId) -> Result<Page, DialError> {
         let limits = Limits {
             time: Duration::from_secs(10),
             bytes: 1 << 20,
         };
         let request = get(&self.address);
-        self.dialer.send(machine, &request, limits).await.unwrap()
+        self.dialer.send(machine, &request, limits).await
     }
 
     async fn in_ledger(&self, machine: &MachineId) -> MachineRecord {
@@ -387,4 +401,67 @@ async fn a_retired_version_is_gone(setup: Setup) {
     assert_eq!(setup.in_ledger(&machine).await.state, MachineState::Gone);
     let lease = setup.fleet.lease(&World::Live, &shared("steps")).await;
     assert_eq!(lease.err(), Some(FleetError::NotBuilt));
+}
+
+/// Whatever the ledger does in the first try, a success means that everything is gone.
+async fn a_retirement_that_failed_can_be_repeated(setup: Setup) {
+    let (_, steps) = setup.with_steps("the steps").await;
+    for (call, fault) in [
+        (LedgerCall::Read, LedgerFault::Fails),
+        (LedgerCall::Save, LedgerFault::Fails),
+        (LedgerCall::Save, LedgerFault::FailsButDone),
+    ] {
+        setup.base().await;
+        let copy = WorldCopy {
+            made_for: MadeFor::Check(version("steps")),
+            app: steps.clone(),
+            serves: shared("steps"),
+            database: setup.database.clone(),
+        };
+        let world = setup.fleet.copy_world(&copy).await.unwrap();
+        let version_machine = setup.lease(&shared("steps")).await.machine().clone();
+        let main_machine = setup.lease(&main_app("release-1")).await.machine().clone();
+        for (what, machines) in [
+            (Retire::World(world.id), vec![world.app, world.database]),
+            (Retire::Machines(version("steps")), vec![version_machine]),
+            (Retire::Release(release("release-1")), vec![main_machine]),
+        ] {
+            setup.ledger.faults.next(call, fault);
+            setup.fleet.retire(&what).await.unwrap_err();
+            setup.fleet.retire(&what).await.unwrap();
+            for machine in machines {
+                let state = setup.in_ledger(&machine).await.state;
+                assert_eq!(state, MachineState::Gone, "{what:?} {fault:?}");
+                let page = setup.try_page(&machine).await;
+                assert!(matches!(page, Err(DialError::NotReached { .. })));
+            }
+        }
+    }
+}
+
+async fn a_machine_that_failed_is_replaced(setup: Setup) {
+    let (_, steps) = setup.with_steps("the steps").await;
+    let serves = shared("steps");
+    let old = setup.lease(&serves).await;
+    let machine = old.machine().clone();
+    (setup.break_machine)(&machine).await.unwrap();
+    // Also while somebody still has a lease on the old one.
+    let new = setup.lease(&serves).await;
+    assert_ne!(*new.machine(), machine);
+    assert!(shows(&setup.page(new.machine()).await, "the steps"));
+    assert_eq!(setup.in_ledger(&machine).await.state, MachineState::Gone);
+    let again = setup.lease(&serves).await;
+    assert_eq!(again.machine(), new.machine());
+
+    // A test world is not repaired: what happened in it so far would be lost.
+    let copy = WorldCopy {
+        made_for: MadeFor::Check(version("steps")),
+        app: steps,
+        serves: serves.clone(),
+        database: setup.database.clone(),
+    };
+    let world = setup.fleet.copy_world(&copy).await.unwrap();
+    (setup.break_machine)(&world.app).await.unwrap();
+    let lease = setup.fleet.lease(&World::Test(world.id), &serves).await;
+    assert!(matches!(lease.err(), Some(FleetError::CannotStart { .. })));
 }

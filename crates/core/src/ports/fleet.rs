@@ -30,6 +30,8 @@ pub trait Fleet: Send + Sync {
     /// start it once. A trial is a private fork like any other: its epoch is the trial's. For the
     /// main app, the caller asks `ReleaseState::live` for the release. The fleet does not know which
     /// one is live. In a test world, `serves` must be what the world was made for.
+    /// A machine that failed is never the answer: a new one replaces it. Only the machine of a test
+    /// world is not replaced. There the answer is `CannotStart`, and the caller makes a new world.
     fn lease<'a>(&'a self, world: &'a World, serves: &'a Serves) -> Answer<'a, Lease, FleetError>;
 
     /// A new test world with a database of its own.

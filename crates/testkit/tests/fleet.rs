@@ -6,7 +6,7 @@ use std::thread;
 use yours_core::access::PersonAccess;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::lease::GivenBack;
-use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, WorldCopy};
+use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, NewBuild, Retire, WorldCopy};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{AccessChange, Gate, LiveStore, ReleaseState};
 use yours_core::ports::platform::{Machines, Phase, PlatformError};
@@ -64,7 +64,12 @@ fn shared(id: &str) -> Serves {
 fn the_fake_passes_the_suite() {
     run(suite::fleet::run(async || {
         let fakes = fakes();
+        let platform = fakes.platform.clone();
         suite::fleet::Setup {
+            break_machine: Box::new(move |machine| {
+                let broken = platform.break_machine(machine);
+                Box::pin(async { broken })
+            }),
             database: fakes.fleet.capture_database().await.unwrap(),
             fleet: fakes.fleet,
             dialer: fakes.platform.clone(),
@@ -118,7 +123,7 @@ fn a_full_server_puts_the_longest_idle_machine_to_sleep() {
         let Fakes { fleet, app, .. } = &fakes;
         let base = fleet.build_base(&release("release-1"), app).await.unwrap();
         for id in ["a", "b", "c"] {
-            let build = yours_core::ports::fleet::NewBuild {
+            let build = NewBuild {
                 version: version(id),
                 parent: base.clone(),
                 files: vec![],
@@ -239,6 +244,66 @@ fn many_threads_get_the_same_machine() {
     let mut machines: Vec<_> = threads.into_iter().map(|t| t.join().unwrap()).collect();
     machines.dedup();
     assert_eq!(machines.len(), 1);
+}
+
+/// The point goes last, and it is forgotten only when it is gone.
+#[test]
+fn a_point_that_could_not_be_removed_is_removed_the_next_time() {
+    run(async {
+        let Fakes {
+            fleet,
+            platform,
+            app,
+            ..
+        } = fakes();
+        let before = platform.everything();
+        let release = release("release-1");
+        let parent = fleet.build_base(&release, &app).await.unwrap();
+        let build = NewBuild {
+            version: version("steps"),
+            parent,
+            files: vec![],
+        };
+        fleet.publish(&build).await.unwrap();
+        drop(fleet.lease(&World::Live, &shared("steps")).await.unwrap());
+        for what in [Retire::Version(version("steps")), Retire::Release(release)] {
+            let fault = PlatformFault::Lost;
+            platform.faults.next(PlatformCall::RemovePoint, fault);
+            fleet.retire(&what).await.unwrap_err();
+            fleet.retire(&what).await.unwrap();
+        }
+        assert_eq!(platform.everything(), before);
+    });
+}
+
+/// It failed, or somebody removed it past the fleet.
+#[test]
+fn a_replaced_machine_leaves_nothing_and_does_not_stop_others() {
+    run(async {
+        let Fakes {
+            fleet,
+            platform,
+            app,
+            ..
+        } = fakes();
+        fleet.build_base(&release("release-1"), &app).await.unwrap();
+        let main = main_app("release-1");
+        let lease = async || {
+            let lease = fleet.lease(&World::Live, &main).await.unwrap();
+            lease.machine().clone()
+        };
+        let first = lease().await;
+        let count = platform.everything().len();
+        platform.break_machine(&first).unwrap();
+        let second = lease().await;
+        assert_ne!(first, second);
+        assert_eq!(platform.everything().len(), count);
+        Machines::remove(&*platform, &second).await.unwrap();
+        assert_eq!(fleet.put_idle_to_sleep().await, Ok(vec![]));
+        let third = lease().await;
+        assert_ne!(second, third);
+        assert_eq!(platform.everything().len(), count);
+    });
 }
 
 /// The bases are in the ledger. A new fleet, as after a restart, finds them there.

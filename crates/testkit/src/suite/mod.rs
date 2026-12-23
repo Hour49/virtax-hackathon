@@ -14,6 +14,7 @@
 pub mod checks;
 pub mod fleet;
 pub mod guest;
+pub mod identity;
 pub mod ledger;
 pub mod live;
 pub mod model;

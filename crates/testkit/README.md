@@ -28,4 +28,5 @@ Fakes for every port of `crates/core`, the test suites for the ports, and test d
 - They never wait, so they prove nothing about time limits, locks or two calls at the same moment.
 - `FakeLive` keeps the names of finished saves for ever. The contract says 24 hours.
 - `FakeFleet::retire` does not wait for open leases, and nothing goes to sleep by itself: use `put_idle_to_sleep`.
+- `FakeFleet` removes machines by the operation that made them, at once and without failures. A real fleet does it step by step, and each step can fail.
 - `FakePlatform` does not keep networks apart and does not count bytes on disks.

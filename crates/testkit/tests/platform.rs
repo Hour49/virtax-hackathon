@@ -83,8 +83,14 @@ fn the_fake_passes_the_platform_suite() {
     run(suite::platform::run(async || {
         let fake = fake();
         // Somebody else uses the same server.
-        fake.add_foreign_machine(&image(), SIZE).unwrap();
+        let foreign = fake.add_foreign_machine(&image(), SIZE).unwrap();
         suite::platform::Setup {
+            foreign: suite::platform::Foreign {
+                point: fake.add_foreign_point(&foreign).unwrap(),
+                network: fake.network(&foreign).unwrap(),
+                disk: fake.disk(&foreign).unwrap(),
+                machine: foreign,
+            },
             machines: fake.clone(),
             points: fake.clone(),
             networks: fake.clone(),
@@ -112,6 +118,26 @@ fn the_fake_passes_the_guest_suite() {
             address: "/new".to_owned(),
             check: vec!["php".to_owned(), "-l".to_owned()],
             broken: BROKEN.to_owned(),
+        }
+    }));
+}
+
+#[test]
+fn the_fake_passes_the_identity_suite() {
+    run(suite::identity::run(async || {
+        let fake = fake();
+        let platform = fake.clone();
+        suite::identity::Setup {
+            identity: fake.clone(),
+            machines: fake,
+            start: Box::new(move || {
+                let fake = platform.clone();
+                Box::pin(async move {
+                    let machine = machine(&fake).await;
+                    let address = fake.address(&machine)?;
+                    Ok((machine, address))
+                })
+            }),
         }
     }));
 }
@@ -185,6 +211,9 @@ fn a_creation_can_happen_twice_or_with_wrong_labels() {
         let first = fake.start_from(&point, &disk, &network, &tag(4)).await;
         let both = ours(&fake, 4).await;
         assert_eq!((both.len(), both.first()), (2, first.ok().as_ref()));
+        let disks: Vec<_> = both.iter().map(|one| fake.disk(one).unwrap()).collect();
+        assert_eq!(disks[0], disk);
+        assert_ne!(disks[1], disk, "a disk boots one machine");
 
         // With the shortcut, a fork has the labels of its point.
         let disk = fake.copy_boot_disk(&point, &tag(5)).await.unwrap();
@@ -199,6 +228,36 @@ fn a_creation_can_happen_twice_or_with_wrong_labels() {
         let id = Networks::create(&*fake, &tag(7)).await.unwrap();
         let all = Networks::list(&*fake, &Which::AllOurs).await.unwrap();
         assert!(all.iter().any(|one| one.id == id && one.tag.is_none()));
+    });
+}
+
+/// An answer that says "nothing happened" would leave the first machine behind.
+#[test]
+fn a_creation_that_has_room_for_one_does_not_happen_twice() {
+    run(async {
+        let fake = fake();
+        let network = network(&fake).await;
+        fake.set_server(Server {
+            total_bytes: SIZE.memory_bytes,
+            system_bytes: 0,
+            ..Server::default()
+        });
+        let create = async || Machines::create(&*fake, &image(), SIZE, &network, &tag(1)).await;
+        fake.strange
+            .next(PlatformCall::CreateMachine, Strange::Twice);
+        let made = create().await.unwrap();
+        assert_eq!(ours(&fake, 1).await, [made]);
+
+        // Without room for the first one, it is true that nothing happened.
+        let before = fake.everything();
+        for strange in [Strange::Twice, Strange::Late, Strange::WrongLabels] {
+            fake.strange.next(PlatformCall::CreateMachine, strange);
+            assert!(matches!(create().await, Err(PlatformError::Full { .. })));
+        }
+        fake.faults
+            .next(PlatformCall::CreateMachine, PlatformFault::LostButDone);
+        assert!(matches!(create().await, Err(PlatformError::Full { .. })));
+        assert_eq!(fake.everything(), before);
     });
 }
 
@@ -327,5 +386,11 @@ fn what_is_not_ours_is_not_shown() {
         assert_eq!(Networks::list(&*fake, &all).await, Ok(vec![]));
         assert_eq!(fake.everything().len(), 3);
         assert!(fake.everything().contains(&foreign.to_string()));
+
+        // Nobody reaches into it either.
+        home(&fake, &foreign).await.unwrap_err();
+        let changed = [file("pages/home.php", "changed")];
+        fake.write(&foreign, &changed).await.unwrap_err();
+        fake.read_all(&foreign).await.unwrap_err();
     });
 }

@@ -356,7 +356,11 @@ impl FakeFleet {
         };
         idle.sort();
         for (_, machine) in idle {
-            if self.platform.phase(&machine).await? == Phase::Running {
+            let runs = match self.platform.phase(&machine).await {
+                Err(PlatformError::Gone) => false,
+                phase => phase? == Phase::Running,
+            };
+            if runs {
                 self.platform.sleep(&machine).await?;
                 self.note(&machine, MachineState::Sleeping).await?;
                 return Ok(Some(machine));
@@ -427,20 +431,55 @@ impl FakeFleet {
         self.clean_point(&fork).await
     }
 
-    /// The machine for this kind of visitor in the live world: running, woken or new.
-    async fn live_machine(&self, serves: &Serves) -> Result<MachineId, FleetError> {
-        let known = lock(&self.state).machines.get(serves).cloned();
-        if let Some(machine) = known {
-            if self.platform.phase(&machine).await? == Phase::Asleep {
+    /// Makes a known machine ready: a sleeping one is woken. `false`: it failed or is gone, so it
+    /// needs a replacement.
+    async fn is_usable(&self, machine: &MachineId) -> Result<bool, FleetError> {
+        match self.platform.phase(machine).await {
+            Ok(Phase::Running) => Ok(true),
+            Ok(Phase::Moving) => {
+                self.platform.arrived(machine).await?;
+                Ok(true)
+            }
+            Ok(Phase::Asleep) => {
                 loop {
-                    match self.platform.wake(&machine).await {
+                    match self.platform.wake(machine).await {
                         Err(PlatformError::Full { .. }) => self.make_room().await?,
                         other => break other?,
                     }
                 }
-                self.note(&machine, MachineState::Running).await?;
+                self.note(machine, MachineState::Running).await?;
+                Ok(true)
             }
-            return Ok(machine);
+            Ok(Phase::Failed | Phase::Stopped) | Err(PlatformError::Gone) => Ok(false),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// The app machine of a test world. It is never replaced: what happened in the world is in it.
+    async fn world_machine(
+        &self,
+        id: &TestWorldId,
+        serves: &Serves,
+    ) -> Result<MachineId, FleetError> {
+        let known = lock(&self.state).worlds.get(id).cloned();
+        let known = known.filter(|(_, runs)| runs == serves);
+        let (world, _) = known.ok_or(FleetError::NotBuilt)?;
+        if self.is_usable(&world.app).await? {
+            Ok(world.app)
+        } else {
+            Err(cannot_start("the machine of the test world failed"))
+        }
+    }
+
+    /// The machine for this kind of visitor in the live world: running, woken or new.
+    async fn live_machine(&self, serves: &Serves) -> Result<MachineId, FleetError> {
+        let known = lock(&self.state).machines.get(serves).cloned();
+        if let Some(machine) = known {
+            if self.is_usable(&machine).await? {
+                return Ok(machine);
+            }
+            self.remove_all(vec![machine]).await?;
+            lock(&self.state).machines.remove(serves);
         }
         let point = self.point_of(serves).await?;
         let operation = self.operation()?;
@@ -559,16 +598,19 @@ impl FakeFleet {
         Ok(())
     }
 
+    /// Each machine is forgotten only when it is gone, so a retirement that failed can be repeated.
     async fn retire_machines(&self, goes: impl Fn(&Serves) -> bool) -> Result<(), FleetError> {
-        let mut old = Vec::new();
-        lock(&self.state).machines.retain(|serves, machine| {
-            let stays = !goes(serves);
-            if !stays {
-                old.push(machine.clone());
-            }
-            stays
-        });
-        self.remove_all(old).await
+        let old: Vec<_> = {
+            let state = lock(&self.state);
+            let old = state.machines.iter().filter(|(serves, _)| goes(serves));
+            old.map(|(serves, id)| (serves.clone(), id.clone()))
+                .collect()
+        };
+        for (serves, machine) in old {
+            self.remove_all(vec![machine]).await?;
+            lock(&self.state).machines.remove(&serves);
+        }
+        Ok(())
     }
 }
 
@@ -643,13 +685,7 @@ impl Fleet for FakeFleet {
         Box::pin(self.planned(FleetCall::Lease, async move {
             let machine = match world {
                 World::Live => self.live_machine(serves).await?,
-                World::Test(id) => {
-                    let state = lock(&self.state);
-                    let known = state.worlds.get(id);
-                    let known = known.filter(|(_, runs)| runs == serves);
-                    let (world, _) = known.ok_or(FleetError::NotBuilt)?;
-                    world.app.clone()
-                }
+                World::Test(id) => self.world_machine(id, serves).await?,
             };
             Ok(self.lend(machine, || {}))
         }))
@@ -671,9 +707,11 @@ impl Fleet for FakeFleet {
         Box::pin(self.planned(FleetCall::Retire, async move {
             match what {
                 Retire::World(id) => {
-                    let world = lock(&self.state).worlds.remove(id);
+                    let world = lock(&self.state).worlds.get(id).cloned();
                     let machines = world.map(|(world, _)| vec![world.app, world.database]);
-                    self.remove_all(machines.unwrap_or_default()).await
+                    self.remove_all(machines.unwrap_or_default()).await?;
+                    lock(&self.state).worlds.remove(id);
+                    Ok(())
                 }
                 Retire::Machines(version) => {
                     self.retire_machines(|serves| runs(serves, version)).await
@@ -690,9 +728,10 @@ impl Fleet for FakeFleet {
                 }
                 Retire::Version(version) => {
                     self.retire_machines(|serves| runs(serves, version)).await?;
-                    let point = lock(&self.state).versions.remove(version);
+                    let point = lock(&self.state).versions.get(version).cloned();
                     if let Some(point) = point {
                         Points::remove(&*self.platform, &point).await?;
+                        lock(&self.state).versions.remove(version);
                     }
                     Ok(())
                 }
