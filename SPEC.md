@@ -2,6 +2,8 @@
 
 Spec v1.1, 2026-12-23. Working title. For the virtax hackathon, due 2 January 2027, 23:59 CET.
 
+**Not everything here is settled.** Lines marked (P1) to (P7) may change: see [Open proposals](#open-proposals-not-decided). Until a proposal is accepted, the text as written stands.
+
 **In one line:** one app, as many versions as people need, and every version still gets the updates.
 
 ## Why
@@ -14,22 +16,22 @@ AI can now write these changes. What is missing is a safe place to run them and 
 
 - **Customer:** the company that owns the app. Its users make the wishes.
 - **What the company gets:** fewer lost customers, less custom work, and a clear view of what users want.
-- **How it could earn money:** a monthly fee per active version. Users who change nothing add no VM cost.
+- **How it could earn money:** a monthly fee per active version. Users who change nothing add no VM cost. (P7)
 
 ## How it works
 
 1. A user says what they want, in plain words. We call this a **wish**.
 2. An AI agent makes the change in a test copy of the running app.
 3. The user tries it and says yes or no.
-4. We save the user's words, the code change, and an automatic check that proves the wish works.
+4. We save the user's words, the code change, and an automatic check that proves the wish works. (P3)
 5. A **router** now sends that user to their version. Everyone else stays on the main app.
 6. If many users want the same thing, they share one version, and the owner gets a pull request.
 
-**When the app is updated:** we make a new test copy and apply each wish to it. If the old code no longer fits, the AI builds the wish again from the user's words. If every check passes, the user is switched over. If not, they stay on their working version and the owner is told.
+**When the app is updated:** we make a new test copy and apply each wish to it. If the old code no longer fits, the AI builds the wish again from the user's words. If every check passes, the user is switched over. If not, they stay on their working version and the owner is told. (P4)
 
 ## Small apps and big apps
 
-It is the same system. The only difference is which pages a version serves.
+It is the same system. The only difference is which pages a version serves. (P2)
 
 | | Small app (school, bakery) | Big app (millions of users) |
 |---|---|---|
@@ -38,7 +40,7 @@ It is the same system. The only difference is which pages a version serves.
 | Work for the owner | Give us the container image and data rules | Also send page requests through our router |
 | Who shares a VM | People with the same wishes | People with the same wishes |
 
-There is never a VM per user. There is a VM per **different version**, with more copies if it gets busy.
+There is never a VM per user. There is a VM per **different version**, with more copies if it gets busy. (P1)
 
 ## How we use virtax
 
@@ -63,11 +65,13 @@ The host service knows the VM, not the person. When people share a version, the 
 - Protected data service
 - Pixelfed running on the same system, with three wishes and one real update
 
-**If there is time:** two or three versions to choose from, "others wanted this too", automatic pull requests.
+**If there is time:** two or three versions to choose from, "others wanted this too", automatic pull requests. (P6)
 
 **Not now:** payments, a marketplace, native phone apps, support for any app.
 
 ## Demo (3 minutes)
+
+The choice of wishes and the size of the Pixelfed part are open. (P5, P6)
 
 1. **Small and human.** A pupil, a parent and a teacher each change one class app by asking.
 2. **"Why stop at a small app?"** The same system opens **Pixelfed**, an open-source app in the style of Instagram. Three people change it: "describe every photo aloud for me", "only my friends, newest first, and stop after 20 posts", "turn my profile into a shop window for my bakery".
@@ -105,3 +109,41 @@ We measure on one desktop with about 10 live versions. Anything about millions o
 3. Does one wish on Pixelfed v0.15.2 survive the move to v0.16.0-beta1?
 
 If a result is poor, we change the design before going further.
+
+## Open proposals (not decided)
+
+Raised in a review on 2026-12-23. Nothing here replaces the text above until the owner accepts it. An accepted proposal is merged into the spec and removed from this list.
+
+**P1. One fork per active user, instead of a shared VM per version.**
+- **Problem:** we treat the VM as hostile, but people with the same wish share it. It can keep what it was given for Alice and show it to Bob. The signed pass does not stop this, because the VM received Alice's data legitimately.
+- **Proposal:** build the version once, warm it up and take a point. Each active user of it gets their own fork, which only ever holds that user's pass and hibernates when idle. People who change nothing still get no VM.
+- **Cost:** memory would grow with active users of changed versions, not only with versions. The demo graph and the memory target would change too.
+- **Decide after:** proposed test 4 below.
+
+**P2. The fork serves only the pages the wish changed.**
+- **Proposal:** each wish lists its pages. The router sends only those to the fork and everything else to the main app. A wish that touches every page, such as the menu, gets the whole app.
+- **Gain:** forks wake less often, a bad wish cannot break the code of other pages, and the pass can cover only the data those pages need.
+- **Where:** the class app, where we control pages, login and data. Pixelfed would use whole-app mode only, because its pages share frontend code, sessions and background jobs.
+
+**P3. The AI cannot approve its own work.**
+- **Proposal:** the check must fail on the unchanged app and pass on the changed one. It runs outside the VM, and the AI cannot edit it once the user has accepted the wish.
+- **Limit:** a passing check is evidence for what it covers, not proof that the wish is right.
+
+**P4. An old version stays only while it is safe with the current data.**
+- **Problem:** v0.16.0-beta1 of Pixelfed adds 65 database migrations. A text search found no dropped or renamed columns, but we have not run old and new code on one database. Old code can also miss new rules: the update adds a `local_only` field to posts, and v0.15.2 has no code that reads it.
+- **Proposal:** if the old version is no longer safe, the user goes back to the main app, is told why, and the wish is kept for a later rebuild.
+
+**P5. Choose wishes that need server code.**
+- **Problem:** text size, Romanian and "newest first" invite the question "why is this not a setting?".
+- **Proposal:** keep at least one simple, human wish, and make the others change what the server does.
+
+**P6. A smaller build.**
+- **Proposal:** finish the full loop on the class app first. Then do one wish and one real update on Pixelfed, instead of three wishes. The 27 December cutoff stays. Drop Loops and the "if there is time" list.
+
+**P7. A narrower business case.**
+- **Customer:** a software company that already maintains custom changes for its clients.
+- **Price:** per app, with an allowance of supported versions, so that trying a wish is not punished.
+- **Main cost (estimate):** human review at each update, more than memory.
+- The judges do not score the business idea, so this stays at a few lines.
+
+**Proposed test 4.** On one version, how much memory do 1, 5 and 10 active users' forks use after real page requests, compared with one container each? How long does a sleeping fork take to answer its first request? If each fork uses nearly as much memory as a full copy, P1 needs another design.
