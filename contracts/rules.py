@@ -404,7 +404,8 @@ def parse_change(text):
         search = ""
         if kind == "FILE":
             search, position = payload(lines, position, "REPLACE")
-            require(bool(search.strip()), "change.empty_search", "empty or blank-only SEARCH")
+            # Python counts U+001C to U+001F as white space. Unicode and the Rust side do not.
+            require(any(not c.isspace() or c in "\x1c\x1d\x1e\x1f" for c in search), "change.empty_search", "empty or blank-only SEARCH")
         replacement, position = payload(lines, position, "END")
         blocks.append((kind, path, search, replacement))
     require(position == len(lines) - 1 and lines[position] == "DONE", "change.syntax", "truncated change or trailing content")
