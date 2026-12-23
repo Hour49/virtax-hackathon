@@ -109,6 +109,7 @@ Each app brings a **data contract**: a list of typed operations and the rules on
 
 - Each record belongs to **one wish family and one person**. A family is one wish with all its rebuilds. Nobody else can read it, not even in a shared VM.
 - At most 1,000 records of 4 KB per wish and person (starting values).
+- The limit also holds for the result of a "yes" or of joining a shared version. If that would go over it, the "yes" is refused with a clear message and nothing changes, so the person can delete something and try again. Records are never dropped silently.
 - They do not belong to the machine or the version. They survive rebuilds and updates. Moving to a shared VM is in [06](06-sharing.md).
 - They cannot change the app's real data or anyone's rights.
 
@@ -124,6 +125,7 @@ Wishes that need more, such as data shared between people or work at a set time,
 - [ ] A pupil hands in, and the same form is sent again: they get the first answer, not a refusal.
 - [ ] The same save sent twice is applied once. Two different saves of one page are both applied.
 - [ ] Tick 1 is accepted. In a trial the person unticks 1 and ticks 2. The current version still shows only 1. After "no" it shows only 1, after "yes" only 2.
+- [ ] A "yes" that would end with more than 1,000 records is refused, and nothing has changed.
 - [ ] A trial works before the person says yes. After a "no", its pass is refused.
 - [ ] A pause waits for running saves, also under constant load, and is still in force after a crash. Tested on real Postgres.
 - [ ] A test world cannot read or write the live database.
