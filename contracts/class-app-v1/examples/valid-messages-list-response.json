@@ -1,0 +1,17 @@
+{
+  "kind": "response",
+  "operation": "messages.list",
+  "status": 200,
+  "body": {
+    "items": [
+      {
+        "id": 1,
+        "from": "teacher-1",
+        "to": "pupil-1",
+        "about_pupil": "pupil-1",
+        "text": "Display this as text: <script>alert('hello')</script>",
+        "sent_at": "2026-12-22T09:00:00Z"
+      }
+    ]
+  }
+}

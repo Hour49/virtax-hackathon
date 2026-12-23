@@ -1,0 +1,359 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.test/contracts/save/schema.json",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "person": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9][a-z0-9_-]*$"
+        },
+        "action": {
+          "$ref": "https://example.test/contracts/common.schema.json#/$defs/hash"
+        },
+        "step": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "contract": {
+          "const": "class-app-v1"
+        },
+        "operation": {
+          "const": "assignments.create"
+        },
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "class": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z0-9][a-z0-9_-]*$"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 512
+            },
+            "instructions": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16384
+            },
+            "deadline": {
+              "type": "string",
+              "minLength": 20,
+              "maxLength": 20,
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+              "format": "date-time"
+            }
+          },
+          "required": [
+            "class",
+            "title",
+            "instructions",
+            "deadline"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "version",
+        "person",
+        "action",
+        "step",
+        "contract",
+        "operation",
+        "parameters",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "person": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9][a-z0-9_-]*$"
+        },
+        "action": {
+          "$ref": "https://example.test/contracts/common.schema.json#/$defs/hash"
+        },
+        "step": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "contract": {
+          "const": "class-app-v1"
+        },
+        "operation": {
+          "const": "submissions.create"
+        },
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "assignment": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "work": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16384
+            }
+          },
+          "required": [
+            "assignment",
+            "work"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "version",
+        "person",
+        "action",
+        "step",
+        "contract",
+        "operation",
+        "parameters",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "person": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9][a-z0-9_-]*$"
+        },
+        "action": {
+          "$ref": "https://example.test/contracts/common.schema.json#/$defs/hash"
+        },
+        "step": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "contract": {
+          "const": "class-app-v1"
+        },
+        "operation": {
+          "const": "messages.create"
+        },
+        "parameters": {
+          "type": "object",
+          "properties": {},
+          "required": [],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "to": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z0-9][a-z0-9_-]*$"
+            },
+            "about_pupil": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z0-9][a-z0-9_-]*$"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8192
+            }
+          },
+          "required": [
+            "to",
+            "about_pupil",
+            "text"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "version",
+        "person",
+        "action",
+        "step",
+        "contract",
+        "operation",
+        "parameters",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "person": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9][a-z0-9_-]*$"
+        },
+        "action": {
+          "$ref": "https://example.test/contracts/common.schema.json#/$defs/hash"
+        },
+        "step": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "contract": {
+          "const": "class-app-v1"
+        },
+        "operation": {
+          "const": "extras.put"
+        },
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "family": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z0-9][a-z0-9_-]*$"
+            },
+            "key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
+            }
+          },
+          "required": [
+            "family",
+            "key"
+          ],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "object",
+          "properties": {
+            "value": {}
+          },
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "version",
+        "person",
+        "action",
+        "step",
+        "contract",
+        "operation",
+        "parameters",
+        "body"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "person": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9][a-z0-9_-]*$"
+        },
+        "action": {
+          "$ref": "https://example.test/contracts/common.schema.json#/$defs/hash"
+        },
+        "step": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "contract": {
+          "const": "class-app-v1"
+        },
+        "operation": {
+          "const": "extras.delete"
+        },
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "family": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z0-9][a-z0-9_-]*$"
+            },
+            "key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
+            }
+          },
+          "required": [
+            "family",
+            "key"
+          ],
+          "additionalProperties": false
+        },
+        "body": {
+          "type": "null"
+        }
+      },
+      "required": [
+        "version",
+        "person",
+        "action",
+        "step",
+        "contract",
+        "operation",
+        "parameters",
+        "body"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

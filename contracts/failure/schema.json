@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.test/contracts/failure/schema.json",
+  "type": "object",
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "scene": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+    },
+    "step": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50
+    },
+    "operation": {
+      "enum": [
+        "open",
+        "follow",
+        "submit",
+        "expect_status",
+        "expect_text",
+        "expect_count",
+        "expect_order",
+        "expect_absent",
+        "expect_record",
+        "expect_field"
+      ]
+    },
+    "observed": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512,
+          "pattern": "^/(?:[A-Za-z0-9_/?=&.\\-]|%[0-9A-Fa-f]{2})*$"
+        },
+        "status": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 599
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "text": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 4096
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "status",
+        "text",
+        "truncated"
+      ],
+      "additionalProperties": false
+    },
+    "reason": {
+      "enum": [
+        "expectation_failed",
+        "not_found",
+        "ambiguous_target",
+        "request_failed",
+        "record_not_found",
+        "invalid_field_value"
+      ]
+    }
+  },
+  "required": [
+    "version",
+    "scene",
+    "step",
+    "operation",
+    "observed",
+    "reason"
+  ],
+  "additionalProperties": false
+}

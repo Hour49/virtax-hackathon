@@ -1,0 +1,103 @@
+# Decisions and spec gaps
+
+These choices settle gaps for format v1. They need review with the contract PR;
+they do not edit the roadmap or grant runtime permissions on their own.
+
+1. **One schema vocabulary.** Use JSON Schema 2020-12 and an HTTP operation
+   catalog instead of OpenAPI, so the data documents and API share definitions.
+   The normalized API envelopes are fixtures/internal adapter values, not RPC.
+2. **Missing teacher write.** Spec 07 says a teacher sets assignments, while the
+   sample operation list in 02 names only their GET. Add `POST /v1/assignments`.
+   `/v1/me` includes scoped rosters and permitted message contacts so no broad
+   people-directory endpoint is needed. V1 assignments/submissions are immutable;
+   there is one hand-in per pupil and assignment. Edits need another contract.
+3. **Parents and messages.** Spec 02 limits messages to sender/receiver; spec 07
+   also lets parents see a child's messages. Allow a linked parent to read a
+   pupil's sent/received messages, plus the parent's own received correspondence.
+   Do not expose another parent's messages. Parents cannot send in v1. Current
+   teacher-only privacy rules override all of these paths, including old APIs.
+4. **Uniform refusal.** Any answered data-operation failure is 403 with only
+   `{"error":"refused"}`. Trusted logs retain a typed cause. A transport failure
+   is an unknown outcome, not a fake empty list. Lists are bounded and refused on
+   overflow; pagination is deferred, not silently approximated by truncation.
+5. **Trial writes.** Choose the proposal in spec 02: only the new wish family's
+   extras may change. Stage them separately from accepted extras, promote on yes,
+   delete on no/expiry. No inherited extra or real app write occurs in a trial.
+   Spec 02 does not spell out staging; it is needed to make no fully reversible.
+6. **Form and pass fields.** The router issues and remembers the form ID; a guest
+   cannot mint one. The browser sends `_form_id`, the router forwards its header,
+   and the data client adds a write step. Forms expire within the 24-hour repeat
+   retention window. Add a request ID and issue time to the pass so expiry and
+   page-request liveness can be checked separately. Call the version claim
+   `app_version` to avoid confusing it with the document's format version.
+7. **Names, never locked expectations, to the code writer.** The new spec 04
+   overrides spec 05's older instruction to send the locked check during rebuilds
+   and research 04's older combined check/code reply. Export only the typed name
+   lists and record descriptions. Failure feedback carries numeric positions,
+   the operation name, a fixed reason and a bounded actual page observation,
+   with no assertion arguments or comparisons.
+8. **Selectors and base vocabulary.** Use the name lists and a committed
+   base vocabulary, not arbitrary name-map keys or CSS selectors. Preserve the
+   four data-derived ID families. Check actors come from the invented school.
+   Runtime selectors must resolve uniquely and records must really exist. The
+   schema cannot prove that a heading's words do not encode an expected answer.
+9. **Bounded text changes.** Fix the grammar, escapes, LF line endings, allowed
+   paths/types and limits. Match full lines using the spec's three-level ladder;
+   ambiguity at any level stops it. Apply against an isolated copy and publish
+   all files together. Do not guess indentation or make a partial write visible.
+   File creation is explicit `NEW`; file deletion and renaming are not supported.
+10. **Journey ownership.** A seed journey may have several seed actors. A real
+    person's journey can replay only that person in their own copies. It carries
+    no assertions. The tester owns the clock, sessions and observations.
+11. **Release rename scope.** Reviewed one-to-one names map an older contract to
+    the new one. They preserve read/write kind and do not rewrite payloads or
+    permissions. Runtime catalogs validate both ends. Retaining an API or adding
+    a column does not prove that old code is safe. Artifact hashes and reviewer
+    IDs in examples demonstrate fields, not actual artifacts or approvals.
+12. **Seed time and deadlines.** Use UTC weeks beginning Monday and a fixed
+    Wednesday clock. A hand-in exactly at the deadline is on time; a late one
+    still missed it. Equal deadlines sort by numeric assignment ID. The specs
+    list these hard cases but do not define those boundary semantics.
+13. **Validation scope.** Use a small Python tool with a locked normal dependency,
+    without changing the concurrent Rust workspace. Schema and semantic checks
+    run offline after dependency setup. Runtime authorization, pass signatures,
+    database locks, browser behavior, filesystem publish/mtime behavior and real
+    virtax isolation still need their own implementations and tests. The full
+    formats/fixtures deliverable is larger than the general 400-line PR guideline.
+
+14. **Exact save values.** Extras numbers use only safe integers, without decimal
+    points or exponents. This gives PHP and Rust one exact value representation
+    for the repeat fingerprint; decimals can be stored as strings. The specs do
+    not define numeric serialization.
+
+15. **Agreed check review.** `names.records` describes a name, key pattern, meaning
+    and example for each kind of wish record. `expect_record` uses the name and
+    key parameters; a trusted binding supplies this wish's family. Checks contain
+    no family IDs. `expect_field` reads field state. Both it and submit use text,
+    `"on"`/`""` for checkboxes, and visible option text for choice lists and radio
+    groups. Ambiguous targets are bad checks with their own `ambiguous_target`
+    reason, separate from `not_found`. Core owns `CheckFailed(Failure)` versus
+    `NotUsable { why }` and the try number in the model question/cache key; this
+    work documents that boundary without changing files owned by core.
+
+16. **Agreed seed additions.** Class membership supports a `teachers` list:
+    teacher 1 teaches both classes and pupil 5 writes to both teachers of 7b.
+    The child with nothing this week already has a parent; tied deadlines are in
+    one class; assignments have several sentences; a parent has existing messages;
+    and the nonconsecutive misses and intervening hand-in belong to one teacher.
+    These cases are pinned by tests. `/v1/me` exposes the same teacher lists and
+    scoped message contacts, so the app can use the school without special cases.
+
+## Remaining work for the consuming packages
+
+- Access/router: authenticate passes, bind WhoIs and active requests, issue forms,
+  enforce permissions, quotas, trial staging and all save transaction rules.
+- Check runner: parse real HTML, implement the documented selection/submission
+  semantics, export only names/observations and enforce the runtime acceptance
+  tests. Record parameters are literal data, with no dynamic variable capture.
+- Change adapter: enforce real path confinement, publish atomically and advance
+  file times at PHP's precision. The in-memory reference is not that adapter.
+- Updates: provide the new contract catalog, reviewed payload adapters where
+  needed, trusted observations and exact compatibility evidence before switching.
+- Integrator: add this validation command to CI when owning the shared CI files.
+  This task intentionally changes only `contracts/`.

@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "names": {
+    "links": [],
+    "headings": [
+      "Short steps"
+    ],
+    "labels": [
+      "Done",
+      "Save step"
+    ],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "pupil-1",
+      "steps": [
+        {
+          "open": "/assignments?id=5"
+        },
+        {
+          "expect_field": {
+            "label": "Done",
+            "value": ""
+          }
+        },
+        {
+          "submit": {
+            "form": {
+              "heading": "Short steps"
+            },
+            "fields": [
+              {
+                "label": "Done",
+                "value": "on"
+              }
+            ],
+            "button": "Save step"
+          }
+        },
+        {
+          "expect_field": {
+            "label": "Done",
+            "value": "on"
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_record": {
+            "record": "step",
+            "parameters": {
+              "assignment": 5,
+              "n": 1
+            },
+            "equals": {
+              "done": true
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

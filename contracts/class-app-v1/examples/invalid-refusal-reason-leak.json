@@ -1,0 +1,9 @@
+{
+  "kind": "response",
+  "operation": "submissions.create",
+  "status": 403,
+  "body": {
+    "error": "refused",
+    "reason": "wrong person"
+  }
+}

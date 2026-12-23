@@ -1,0 +1,15 @@
+{
+  "kind": "request",
+  "operation": "submissions.create",
+  "parameters": {},
+  "query": {},
+  "headers": {
+    "x-app-pass": "v1.Zml4dHVyZQ.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "x-app-step": "1",
+    "x-app-form-id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "body": {
+    "assignment": 5,
+    "work": "My work"
+  }
+}
