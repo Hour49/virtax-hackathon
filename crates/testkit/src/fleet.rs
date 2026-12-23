@@ -18,7 +18,7 @@ use std::time::Duration;
 use yours_core::Answer;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::{
-    DiskId, MachineId, NetworkId, OperationId, PersonId, PointId, TestWorldId, VersionId,
+    DiskId, MachineId, NetworkId, OperationId, PersonId, PointId, ReleaseId, TestWorldId, VersionId,
 };
 use yours_core::lease::{GivenBack, Lease};
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
@@ -30,6 +30,7 @@ use yours_core::ports::platform::{Machines, Networks, Phase, PlatformError, Poin
 use yours_core::ports::system::Clock;
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::text::Invalid;
+use yours_core::version::Base;
 
 /// Every machine of the fake fleet has this size.
 pub const SIZE: Size = Size {
@@ -64,12 +65,12 @@ struct State {
     made: u32,
     /// Counts the leases, to know which machine was used last.
     leases: u64,
-    /// The clean point of the main app.
-    main: Option<PointId>,
+
     versions: BTreeMap<VersionId, PointId>,
     /// The machines of the live world.
     machines: BTreeMap<Serves, MachineId>,
-    worlds: BTreeMap<TestWorldId, TestWorld>,
+    /// Each with what its app machine runs.
+    worlds: BTreeMap<TestWorldId, (TestWorld, Serves)>,
     open: BTreeMap<MachineId, u32>,
     last_lease: BTreeMap<MachineId, u64>,
     given_back: Vec<(MachineId, GivenBack)>,
@@ -160,19 +161,6 @@ impl FakeFleet {
         Ok(())
     }
 
-    /// From now on this is the main app. The first `build_base` does it by itself. A later one does
-    /// not, because it belongs to a release that is still being tested. The machine of the old main
-    /// app is removed. The port has no call for this yet.
-    pub async fn make_main(&self, point: &PointId) -> Result<(), FleetError> {
-        let _turn = self.turn().await;
-        let old = {
-            let mut state = lock(&self.state);
-            state.main = Some(point.clone());
-            state.machines.remove(&Serves::Everyone)
-        };
-        self.remove_all(old.into_iter().collect()).await
-    }
-
     /// A point of the live database, for `WorldCopy`. With `with_live`, it holds the rows of now.
     pub async fn capture_database(&self) -> Result<PointId, FleetError> {
         let _turn = self.turn().await;
@@ -248,13 +236,26 @@ impl FakeFleet {
         OperationId::new(format!("fleet-{:04}", state.made)).map_err(invalid)
     }
 
-    fn point_of(&self, version: &AppVersion) -> Result<PointId, FleetError> {
-        let state = lock(&self.state);
-        let point = match version {
-            AppVersion::Main => state.main.as_ref(),
-            AppVersion::Wish(id) => state.versions.get(id),
+    /// The bases are in the ledger. The fleet does not know which of them is live.
+    async fn point_of(&self, serves: &Serves) -> Result<PointId, FleetError> {
+        let point = match serves {
+            Serves::Everyone { release } => {
+                let base = self.ledger.base(release).await?;
+                base.map(|base| base.point)
+            }
+            Serves::Shared { version } | Serves::Private { version, .. } => {
+                lock(&self.state).versions.get(version).cloned()
+            }
         };
-        point.cloned().ok_or(FleetError::NotBuilt)
+        point.ok_or(FleetError::NotBuilt)
+    }
+
+    /// A copy of the boot disk of a point that somebody named.
+    async fn boot_disk(&self, point: &PointId, tag: &Tag) -> Result<DiskId, FleetError> {
+        match self.platform.copy_boot_disk(point, tag).await {
+            Err(PlatformError::Gone) => Err(FleetError::NotBuilt),
+            other => Ok(other?),
+        }
     }
 
     async fn network(&self, operation: &OperationId) -> Result<NetworkId, FleetError> {
@@ -281,7 +282,7 @@ impl FakeFleet {
             Purpose::Database => 3,
             Purpose::App(_) | Purpose::Workspace { .. } => 1,
         };
-        let disk = self.platform.copy_boot_disk(point, &tag(first)).await?;
+        let disk = self.boot_disk(point, &tag(first)).await?;
         let tag = tag(first + 1);
         let machine = loop {
             let made = self.platform.start_from(point, &disk, place.network, &tag);
@@ -410,15 +411,16 @@ impl FakeFleet {
         build: &NewBuild,
         operation: &OperationId,
     ) -> Result<PointId, FleetError> {
-        let parent = self.point_of(&build.parent)?;
         let network = self.network(operation).await?;
         let tag = |step| Tag {
             operation: operation.clone(),
             step,
         };
-        let disk = self.platform.copy_boot_disk(&parent, &tag(1)).await?;
+        let disk = self.boot_disk(&build.parent, &tag(1)).await?;
         let tag = tag(2);
-        let fork = self.platform.start_from(&parent, &disk, &network, &tag);
+        let fork = self
+            .platform
+            .start_from(&build.parent, &disk, &network, &tag);
         let fork = fork.await?;
         self.platform.arrived(&fork).await?;
         self.platform.write(&fork, &build.files).await?;
@@ -440,7 +442,7 @@ impl FakeFleet {
             }
             return Ok(machine);
         }
-        let point = self.point_of(&serves.app_version())?;
+        let point = self.point_of(serves).await?;
         let operation = self.operation()?;
         let started = async {
             let network = self.network(&operation).await?;
@@ -488,8 +490,7 @@ impl FakeFleet {
         })
     }
 
-    async fn start_workspace(&self, from: &AppVersion) -> Result<Lease, FleetError> {
-        let point = self.point_of(from)?;
+    async fn start_workspace(&self, from: &PointId) -> Result<Lease, FleetError> {
         let operation = self.operation()?;
         let world = TestWorldId::new(operation.as_str()).map_err(invalid)?;
         let world = World::Test(world);
@@ -500,8 +501,8 @@ impl FakeFleet {
                 network: &network,
                 world: &world,
             };
-            let from = from.clone();
-            self.fork(&point, Purpose::Workspace { from }, &place).await
+            let purpose = Purpose::Workspace { from: from.clone() };
+            self.fork(from, purpose, &place).await
         };
         let machine = started
             .await
@@ -537,7 +538,7 @@ impl FakeFleet {
             live.start_from(&rows.map_err(store)?, world.clone());
             live.close_gate(&world).await.map_err(store)?;
         }
-        let app = Purpose::App(Serves::Everyone);
+        let app = Purpose::App(copy.serves.clone());
         let app = self.fork(&copy.app, app, &place).await?;
         self.is_healthy(&app).await?;
         Ok(TestWorld {
@@ -558,11 +559,10 @@ impl FakeFleet {
         Ok(())
     }
 
-    async fn retire_machines(&self, version: &VersionId) -> Result<(), FleetError> {
-        let version = AppVersion::Wish(version.clone());
+    async fn retire_machines(&self, goes: impl Fn(&Serves) -> bool) -> Result<(), FleetError> {
         let mut old = Vec::new();
         lock(&self.state).machines.retain(|serves, machine| {
-            let stays = serves.app_version() != version;
+            let stays = !goes(serves);
             if !stays {
                 old.push(machine.clone());
             }
@@ -570,6 +570,10 @@ impl FakeFleet {
         });
         self.remove_all(old).await
     }
+}
+
+fn runs(serves: &Serves, version: &VersionId) -> bool {
+    serves.app_version() == AppVersion::Wish(version.clone())
 }
 
 fn store(error: StoreError) -> FleetError {
@@ -599,16 +603,27 @@ pub fn private(version: &VersionId, person: &PersonId, epoch: yours_core::ids::E
 }
 
 impl Fleet for FakeFleet {
-    fn build_base<'a>(&'a self, app: &'a AppSource) -> Answer<'a, PointId, FleetError> {
+    fn build_base<'a>(
+        &'a self,
+        release: &'a ReleaseId,
+        app: &'a AppSource,
+    ) -> Answer<'a, PointId, FleetError> {
         Box::pin(self.planned(FleetCall::BuildBase, async move {
-            let point = self.point_of_image(&image_of(app)?).await?;
-            let mut state = lock(&self.state);
-            state.main.get_or_insert_with(|| point.clone());
-            Ok(point)
+            if let Some(base) = self.ledger.base(release).await? {
+                let is_same = base.app == *app;
+                return is_same.then_some(base.point).ok_or(FleetError::OtherApp);
+            }
+            let base = Base {
+                release: release.clone(),
+                app: app.clone(),
+                point: self.point_of_image(&image_of(app)?).await?,
+            };
+            self.ledger.save_base(&base).await?;
+            Ok(base.point)
         }))
     }
 
-    fn workspace<'a>(&'a self, from: &'a AppVersion) -> Answer<'a, Lease, FleetError> {
+    fn workspace<'a>(&'a self, from: &'a PointId) -> Answer<'a, Lease, FleetError> {
         Box::pin(self.planned(FleetCall::Workspace, self.start_workspace(from)))
     }
 
@@ -630,7 +645,9 @@ impl Fleet for FakeFleet {
                 World::Live => self.live_machine(serves).await?,
                 World::Test(id) => {
                     let state = lock(&self.state);
-                    let world = state.worlds.get(id).ok_or(FleetError::NotBuilt)?;
+                    let known = state.worlds.get(id);
+                    let known = known.filter(|(_, runs)| runs == serves);
+                    let (world, _) = known.ok_or(FleetError::NotBuilt)?;
                     world.app.clone()
                 }
             };
@@ -644,7 +661,8 @@ impl Fleet for FakeFleet {
             let id = TestWorldId::new(operation.as_str()).map_err(invalid)?;
             let world = self.start_world(copy, &id, &operation).await;
             let world = world.inspect_err(|_| self.platform.discard(&operation))?;
-            lock(&self.state).worlds.insert(id, world.clone());
+            let known = (world.clone(), copy.serves.clone());
+            lock(&self.state).worlds.insert(id, known);
             Ok(world)
         }))
     }
@@ -654,12 +672,24 @@ impl Fleet for FakeFleet {
             match what {
                 Retire::World(id) => {
                     let world = lock(&self.state).worlds.remove(id);
-                    let machines = world.map(|world| vec![world.app, world.database]);
+                    let machines = world.map(|(world, _)| vec![world.app, world.database]);
                     self.remove_all(machines.unwrap_or_default()).await
                 }
-                Retire::Machines(version) => self.retire_machines(version).await,
+                Retire::Machines(version) => {
+                    self.retire_machines(|serves| runs(serves, version)).await
+                }
+                Retire::Release(release) => {
+                    let is_its = |serves: &Serves| {
+                        matches!(serves, Serves::Everyone { release: of } if of == release)
+                    };
+                    self.retire_machines(is_its).await?;
+                    if let Some(base) = self.ledger.base(release).await? {
+                        Points::remove(&*self.platform, &base.point).await?;
+                    }
+                    Ok(self.ledger.remove_base(release).await?)
+                }
                 Retire::Version(version) => {
-                    self.retire_machines(version).await?;
+                    self.retire_machines(|serves| runs(serves, version)).await?;
                     let point = lock(&self.state).versions.remove(version);
                     if let Some(point) = point {
                         Points::remove(&*self.platform, &point).await?;

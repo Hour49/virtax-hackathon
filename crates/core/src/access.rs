@@ -167,6 +167,8 @@ pub enum Refusal {
     OtherMachine,
     #[error("3: the machine runs another version")]
     OtherVersion,
+    #[error("3: the main app in the machine is of another release")]
+    OtherRelease,
     #[error("4: the fork belongs to another person")]
     OtherPerson,
     #[error("4: the fork was made for an earlier epoch")]
@@ -246,14 +248,15 @@ pub fn check_arrival(arrival: Arrival<'_>, now: Time) -> Result<Arrived, Refusal
     if pass.app_version != serves.app_version() {
         return Err(Refusal::OtherVersion);
     }
-
-    if let Serves::Private { person, epoch, .. } = serves {
-        if *person != pass.person {
+    match serves {
+        Serves::Everyone { release } if *release != pass.release => {
+            return Err(Refusal::OtherRelease);
+        }
+        Serves::Private { person, .. } if *person != pass.person => {
             return Err(Refusal::OtherPerson);
         }
-        if *epoch != pass.epoch {
-            return Err(Refusal::OldFork);
-        }
+        Serves::Private { epoch, .. } if *epoch != pass.epoch => return Err(Refusal::OldFork),
+        Serves::Everyone { .. } | Serves::Shared { .. } | Serves::Private { .. } => {}
     }
     Ok(Arrived {
         pass: pass.clone(),

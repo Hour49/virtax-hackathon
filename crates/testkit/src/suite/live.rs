@@ -57,6 +57,7 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
         no_forgets_the_records_of_the_trial
         a_trial_ends_when_its_time_is_up
         joining_copies_the_records
+        a_copied_record_wins_over_an_old_one_and_not_over_the_trial
         access_changes_only_as_it_may
         a_switch_moves_everyone_at_once
         a_switch_that_does_not_fit_changes_nothing
@@ -702,6 +703,45 @@ async fn joining_copies_the_records(setup: Setup) {
             .record(&world, &person(name), &extra(family, key))
             .await;
         assert_eq!(record.unwrap().is_some(), there, "{name} {family} {key}");
+    }
+}
+
+/// What the person used last counts: first the trial, then the private version, then a record from
+/// an earlier time on the shared version.
+async fn a_copied_record_wins_over_an_old_one_and_not_over_the_trial(setup: Setup) {
+    let keep = async |version: &str, family: &str, number: u64, records: &[(&str, &str)]| {
+        let who = Visitor::new("pupil-3").on(version, family, epoch(number));
+        for (form, value) in records {
+            let write = put(family, form, json!(value));
+            setup.save(&who.clone().sends(value), &write).await.unwrap();
+        }
+    };
+    let to = async |id: &str| {
+        let moved = setup.change("pupil-3", AccessChange::MoveTo(wish(id)));
+        moved.await.unwrap()
+    };
+    to("shared").await;
+    let old = [("a", "old a"), ("b", "old b"), ("c", "old c")];
+    keep("shared", "family-shared", 2, &old).await;
+    to("steps").await;
+    let mine = [("a", "my a"), ("b", "my b")];
+    keep("steps", "family-steps", 3, &mine).await;
+    setup.start_trial("pupil-3", "shared").await;
+    keep("shared", "family-shared", 4, &[("a", "tried a")]).await;
+    let copy = CopyRecords {
+        from: family("family-steps"),
+        to: family("family-shared"),
+    };
+    let accept = AccessChange::Accept {
+        epoch: epoch(4),
+        copy_records: Some(copy),
+    };
+    setup.change("pupil-3", accept).await.unwrap();
+
+    for (key, value) in [("a", "tried a"), ("b", "my b"), ("c", "old c")] {
+        let (person, record) = (person("pupil-3"), extra("family-shared", key));
+        let found = setup.store.record(&World::Live, &person, &record).await;
+        assert_eq!(found, Ok(Some(json!(value))), "{key}");
     }
 }
 

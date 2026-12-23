@@ -8,16 +8,16 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
 use yours_core::Answer;
-use yours_core::ids::{BuildHash, MachineId, OperationId, UpdateId, VersionId};
+use yours_core::ids::{BuildHash, MachineId, OperationId, ReleaseId, UpdateId, VersionId};
 use yours_core::machine::MachineRecord;
 use yours_core::operation::{Operation, OperationState, StepState};
 use yours_core::ports::ledger::{Ledger, LedgerError, OperationLog};
 use yours_core::time::Time;
-use yours_core::version::{Approval, UpdateRecord, VersionRecord};
+use yours_core::version::{Approval, Base, UpdateRecord, VersionRecord};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum LedgerCall {
-    /// Reading or saving a machine, a version, an approval or an update.
+    /// Reading or changing a machine, a base, a version, an approval or an update.
     Read,
     Save,
     /// The part that the operation runner uses.
@@ -82,6 +82,7 @@ fn planned(fault: LedgerFault) -> LedgerError {
 #[derive(Default)]
 struct Rows {
     machines: Table,
+    bases: Table,
     versions: Table,
     approvals: Table,
     updates: Table,
@@ -149,6 +150,33 @@ impl Ledger for FakeLedger {
 
     fn machines(&self) -> Answer<'_, Vec<MachineRecord>, LedgerError> {
         Box::pin(async move { self.call(LedgerCall::Read, |rows| rows.machines.all()) })
+    }
+
+    fn save_base<'a>(&'a self, base: &'a Base) -> Answer<'a, (), LedgerError> {
+        Box::pin(async move {
+            self.call(LedgerCall::Save, |rows| {
+                rows.bases.put(base.release.as_str(), base)
+            })
+        })
+    }
+
+    fn base<'a>(&'a self, release: &'a ReleaseId) -> Answer<'a, Option<Base>, LedgerError> {
+        Box::pin(
+            async move { self.call(LedgerCall::Read, |rows| rows.bases.get(release.as_str())) },
+        )
+    }
+
+    fn bases(&self) -> Answer<'_, Vec<Base>, LedgerError> {
+        Box::pin(async move { self.call(LedgerCall::Read, |rows| rows.bases.all()) })
+    }
+
+    fn remove_base<'a>(&'a self, release: &'a ReleaseId) -> Answer<'a, (), LedgerError> {
+        Box::pin(async move {
+            self.call(LedgerCall::Save, |rows| {
+                rows.bases.0.retain(|(id, _)| id != release.as_str());
+                Ok(())
+            })
+        })
     }
 
     fn save_version<'a>(&'a self, version: &'a VersionRecord) -> Answer<'a, (), LedgerError> {
