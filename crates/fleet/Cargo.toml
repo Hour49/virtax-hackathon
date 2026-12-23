@@ -1,0 +1,16 @@
+[package]
+name = "yours-fleet"
+description = "Machine lifecycle and smart forks"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+yours-core.workspace = true
+
+[dev-dependencies]
+yours-testkit.workspace = true
