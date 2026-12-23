@@ -1,0 +1,12 @@
+# secrets
+.env
+.env.*
+!.env.example
+# build output
+target/
+# runtime data, logs, caches
+data/
+logs/
+*.log
+# agent scratch: briefs, reports
+.agents/
