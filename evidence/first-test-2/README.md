@@ -1,7 +1,7 @@
 # First test 2: scripts, prompts and raw output
 
-[PLAN.md](PLAN.md) says what is measured. This page says how to run it. You need Docker, git, [uv](https://docs.astral.sh/uv/) and a logged-in
-`claude`.
+[PLAN.md](PLAN.md) says what is measured, and [RESULT.md](RESULT.md) what came out. This page says how to run it. You need Docker, git,
+[uv](https://docs.astral.sh/uv/) and a logged-in `claude`.
 
 | File | What it does |
 |---|---|
@@ -10,9 +10,11 @@
 | `world.py` | A fresh app with its development stand-in, in containers without a way out |
 | `stand_in.py` | Runs the checks of the counted result. The variable `CHECK_RUNNER` names another program, such as the product's own runner, to repeat them |
 | `personal.py` | Looks for personal data in everything we publish |
+| `count.py` | The numbers of RESULT.md that `ft2.py summary` doesn't give, such as how many lines the judges found right |
 | `repeat.py` | Runs everything on release 1 again, without a model call, and compares each step with what is stored |
 | `prompts/` | Every text that the AI gets, and `judge.md` for the judge |
-| `test_ft2.py`, `test_ask.py` | Self-checks, without a model call: `uv run test_ft2.py`, `python -m unittest test_ask` |
+| `run/` | Every question, answer and run of the test. `run/judges/` has what the two judges wrote, `run/at-fault/` what a fresh agent says about the four wishes that were not moved |
+| `test_ft2.py`, `test_ask.py`, `test_count.py` | Self-checks, without a model call: `uv run test_ft2.py`, `python -m unittest test_ask test_count` |
 | `trial/` | A try of the scripts with one made-up wish. Nothing in it counts for the result |
 
 ## The full test
@@ -25,6 +27,7 @@ uv run ft2.py move run --release2 <checkout> --calls 30 --jobs 4
 uv run ft2.py serve run --only 3 --on 1                             # for the judge. Then --on 2, and --plain for the app without the wish
 uv run ft2.py clean
 uv run ft2.py summary run
+python count.py run
 ```
 
 The scripts changed once after the build and before the move, in commit 46fac8b: they could not start release 2. All runs on release 1 were
