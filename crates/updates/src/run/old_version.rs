@@ -2,6 +2,7 @@
 
 use super::Updates;
 use super::asking::{Blame, blame};
+use super::look::Begun;
 use super::record::{Going, Halt, not_now};
 use crate::plan::{Event, VersionEvent, rounds};
 use yours_core::ids::{BuildHash, VersionId};
@@ -16,10 +17,15 @@ impl Updates {
     ) -> Result<(), Halt> {
         let round = rounds(&going.record, id, build) + 1;
         let ended = self.look_at_old(going, id, build, round).await;
-        if ended.is_err() {
-            self.give_back(going, id, build, round).await;
-        }
-        ended
+        let begun = Begun {
+            version: id,
+            made: None,
+            given_back: VersionEvent::RoundGivenBack {
+                build: build.clone(),
+                round,
+            },
+        };
+        self.settle(going, begun, ended).await
     }
 
     async fn look_at_old(
@@ -43,7 +49,7 @@ impl Updates {
             Err(error) => match blame(error) {
                 Blame::TheCode { .. } => Some(OldVersionSafety::Unsafe),
                 Blame::Nobody { .. } => None,
-                Blame::Us { why } => return Err(Halt::NotNow(why)),
+                Blame::Us { why } => return Err(Halt::Unclear(why)),
             },
         };
         // Without an answer, the next round asks again, if there is one.

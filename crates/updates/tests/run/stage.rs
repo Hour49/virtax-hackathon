@@ -86,6 +86,8 @@ pub const SILENT: &str = "gives no answer in the comparison";
 pub const LOSES: &str = "loses the records of a person";
 /// The answer of the AI does not fit.
 pub const NOT_USABLE: &str = "no version";
+/// It ends its own machine each time that it is built. To us that looks like trouble of the platform.
+pub const NOT_NOW: &str = "cannot be built now";
 
 /// A wish that somebody has.
 #[derive(Clone, Copy)]
@@ -226,6 +228,10 @@ pub struct Trouble {
     /// It fails during the next check, and the ledger can save nothing from then on. `ledger_is_back`
     /// ends that.
     pub ledger_goes_away: AtomicBool,
+    /// Our database is away for the plain new app too, until this is `false` again.
+    pub main_app: AtomicBool,
+    /// The ledger can't save what the next try has built.
+    pub after_a_build: AtomicBool,
 }
 
 /// Which checks ran in which world: `None` is an owner's.
@@ -323,6 +329,12 @@ impl Eyes {
             return Err(our_failure());
         }
         let own = runs.name();
+        if own == "main" {
+            assert_eq!(count_worlds(&self.ledger), 1, "others take up room");
+            if self.trouble.main_app.load(Ordering::SeqCst) {
+                return Err(our_failure());
+            }
+        }
         let (what, is_own) = match wish {
             None => ("the owner's check".to_owned(), false),
             Some(wish) => (format!("check of {wish}"), wish.as_str() == own),
@@ -531,6 +543,7 @@ impl Stage {
             let makes = match *makes {
                 GOOD if number == 1 => Makes::CarriedOver,
                 NOT_USABLE => Makes::NotUsable,
+                NOT_NOW => Makes::NotNow,
                 text => Makes::Rebuilt(text.to_owned()),
             };
             self.builds.plan(&id, number, makes);
@@ -727,6 +740,7 @@ impl Stage {
         Arc::new(WrittenFirst {
             builds: self.builds.clone(),
             ledger: self.ledger.clone(),
+            trouble: self.trouble.clone(),
         })
     }
 
@@ -737,16 +751,22 @@ impl Stage {
         program
     }
 
-    /// Starts the program again until nothing is cut off any more, and goes on to the end.
-    pub fn repair(&self) -> Program {
+    /// Starts the program again until nothing is cut off any more.
+    pub fn program_after_a_crash(&self) -> Program {
         for _ in 0..4 {
             let program = self.start(Places::default());
             if run(program.updates.recover()).is_ok() {
-                program.goes_on();
                 return program;
             }
         }
         panic!("the repair does not end");
+    }
+
+    /// The same, and goes on to the end.
+    pub fn repair(&self) -> Program {
+        let program = self.program_after_a_crash();
+        program.goes_on();
+        program
     }
 
     pub fn begins(&self, program: &Program) -> UpdateId {
@@ -780,6 +800,12 @@ impl Stage {
     pub fn rounds(&self, id: &str) -> u8 {
         let build = self.candidate(id).unwrap().build;
         yours_updates::plan::rounds(&self.record(), &version(id), &build)
+    }
+
+    /// How many goes at the last try of this wish count.
+    pub fn goes(&self, id: &str) -> u8 {
+        let record = self.record();
+        record.versions.get(&version(id)).map_or(0, |row| row.goes)
     }
 
     pub fn ledger_is_back(&self) {
@@ -895,6 +921,7 @@ fn uses(id: &str) -> AppVersion {
 struct WrittenFirst {
     builds: Arc<FakeBuildAgain>,
     ledger: Arc<FakeLedger>,
+    trouble: Arc<Trouble>,
 }
 
 impl BuildAgain for WrittenFirst {
@@ -905,7 +932,12 @@ impl BuildAgain for WrittenFirst {
             let row = &going_on.unwrap().versions[&order.old.id];
             let tries = row.tries.as_ref().unwrap();
             assert_eq!((tries.number, &tries.last), (order.number, &Try::Running));
-            self.builds.one_try(order).await
+            let built = self.builds.one_try(order).await;
+            if self.trouble.after_a_build.swap(false, Ordering::SeqCst) {
+                let faults = &self.ledger.faults;
+                faults.next(LedgerCall::Save, LedgerFault::Fails);
+            }
+            built
         })
     }
 }
@@ -956,6 +988,27 @@ impl Program {
                 panic!("{other:?}")
             }
         }
+    }
+
+    /// Goes on until no update is left, as the background work does it: "not now" is only a pause. The
+    /// answer is how often it was "not now".
+    pub fn goes_on_after_each_pause(&self) -> usize {
+        let mut pauses = 0;
+        for _ in 0..200 {
+            match run(self.updates.go_on()) {
+                Now::GoOn | Now::Over { .. } => {}
+                Now::NotNow { .. } => pauses += 1,
+                Now::NoUpdate => return pauses,
+                other @ Now::WaitsForOwner(_) => panic!("{other:?}"),
+            }
+        }
+        panic!("it never comes to an end");
+    }
+
+    /// How often the plain new app was built to see whose fault something is.
+    pub fn looks(&self) -> usize {
+        let calls = self.places.calls().into_iter();
+        calls.filter(|call| call == "publish").count()
     }
 
     /// As far as the program comes before it ends.
