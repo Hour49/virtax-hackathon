@@ -2,11 +2,12 @@
 
 use crate::stage::{ANA, BEN, HOST, Stage, all, enter, play, text};
 use control::router::{OurPage, Show, ViewError};
-use yours_core::choice::Notice;
+use yours_core::choice::{Notice, WhyNot};
 use yours_core::ids::UpdateId;
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{AccessChange, LiveStore};
 use yours_core::secret::Secret;
+use yours_core::text::Text;
 use yours_core::version::{UpdateState, UsedBefore};
 use yours_testkit::build::{main_app, person, release, version};
 use yours_testkit::fleet::private;
@@ -258,6 +259,38 @@ fn the_normal_app_is_there_for_everyone_with_a_version() {
     });
 }
 
+/// Our bar says whose version it is. The words come with the look at the version that chooses the machine, so
+/// they are always about what the frame shows.
+#[test]
+fn a_view_of_a_version_has_the_words_of_its_wish_and_any_other_has_none() {
+    play(async {
+        let stage = Stage::new().await;
+        for (id, words) in [("steps", "Show the steps."), ("colours", "More colours.")] {
+            let words = Text::new(words).unwrap();
+            stage
+                .change_version(id, |record| record.words = words)
+                .await;
+        }
+        stage.moves_to(ANA, "steps").await;
+        stage.tries(ANA, "colours").await;
+        let words = async |name: &str, show| {
+            let words = stage.view(name, show).await.unwrap().words;
+            words.map(|words| words.as_str().to_owned())
+        };
+        assert_eq!(words(BEN, Show::Current).await, None);
+        assert_eq!(words(ANA, Show::NormalApp).await, None);
+        let steps = words(ANA, Show::Current).await;
+        assert_eq!(steps.as_deref(), Some("Show the steps."));
+        let colours = words(ANA, Show::Trial).await;
+        assert_eq!(colours.as_deref(), Some("More colours."));
+        stage
+            .change_version("steps", |record| record.cannot_start = true)
+            .await;
+        assert_eq!(words(ANA, Show::Current).await, None);
+        assert!(stage.watch.leases().is_empty(), "no app was asked");
+    });
+}
+
 #[test]
 fn a_version_that_cannot_start_gives_way_to_the_main_app_with_a_notice() {
     play(async {
@@ -296,7 +329,10 @@ fn whoever_was_left_behind_is_told_on_the_main_app_and_not_in_a_trial() {
         update.used_before = [(person(ANA), before)].into();
         stage.ledger.save_update(&update).await.unwrap();
         let tab = stage.opens(ANA, Show::Current).await;
-        assert_eq!(tab.view.notice, Some(Notice::VersionLeftBehind));
+        assert_eq!(
+            tab.view.notice,
+            Some(Notice::VersionLeftBehind(WhyNot::NotSure))
+        );
         stage.tries(ANA, "steps").await;
         let tab = stage.opens(ANA, Show::Trial).await;
         assert_eq!(tab.view.notice, None);

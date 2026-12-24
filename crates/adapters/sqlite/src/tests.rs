@@ -130,6 +130,8 @@ async fn a_damaged_row_is_an_error_that_names_it_and_the_others_stay() {
             "machines" => {
                 names_the_row(ledger.machine(&machine("bad")).await, table, damage);
                 names_the_row(ledger.machines().await, table, damage);
+                // Also with a state that we can't read: it may still run.
+                names_the_row(ledger.machines_there().await, table, damage);
                 let other = ledger.machine(&machine("good")).await;
                 assert_eq!(other, Ok(Some(a_machine("good"))));
             }

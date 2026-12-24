@@ -73,12 +73,15 @@ class World:
             app, stub = self.release.images
         mine = ("--label", f"ft2={RUN}")
         docker("network", "create", "--internal", *mine, self.name)
+        # A published port needs a network with a way out. Only the stand-in gets it, never the app. It can't be Docker's own "bridge":
+        # its client for Linux refuses that beside a network of ours.
+        docker("network", "create", *mine, self.name + "-port")
         docker("create", "--name", self.name + "-app", *mine, "--network", f"name={self.name},alias=app", "--memory", "768m", "--cpus", "1",
                "-e", "APP_DATA_URL=http://stub:9000", app)
         if self.changed:
             docker("cp", "-", f"{self.name}-app:{HTML}", input=packed(self.changed))
         docker("start", self.name + "-app")
-        docker("create", "--name", self.name + "-stub", *mine, "--network", f"name={self.name},alias=stub", "--network", "bridge",
+        docker("create", "--name", self.name + "-stub", *mine, "--network", f"name={self.name},alias=stub", "--network", self.name + "-port",
                "--memory", "768m", "--cpus", "1", "-e", "APP_URL=http://app", "-e", "CLASSAPP_TEST=1", "-p", "127.0.0.1::8080", stub)
         # Before it starts, because release 2's stand-in refuses a school that is sent to it later.
         docker("cp", "-", self.name + "-stub:/", input=packed(self.release.rules | {"contracts/seed.json": json.dumps(self.seed)}))
@@ -115,7 +118,7 @@ class World:
 
     def stop(self):
         subprocess.run(["docker", "rm", "-f", self.name + "-app", self.name + "-stub"], capture_output=True)
-        subprocess.run(["docker", "network", "rm", self.name], capture_output=True)
+        subprocess.run(["docker", "network", "rm", self.name, self.name + "-port"], capture_output=True)
 
     def __enter__(self):
         try:

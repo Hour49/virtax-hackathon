@@ -5,7 +5,7 @@ use crate::Answer;
 use crate::ids::{
     BuildHash, FamilyId, MachineId, OperationId, PersonId, ReleaseId, UpdateId, VersionId,
 };
-use crate::machine::MachineRecord;
+use crate::machine::{MachineRecord, MachineState};
 use crate::operation::{Operation, OperationState, StepState};
 use crate::sharing::{FactoryReport, SharedWish};
 use crate::time::Time;
@@ -19,6 +19,15 @@ pub trait Ledger: OperationLog {
     fn machine<'a>(&'a self, id: &'a MachineId) -> Answer<'a, Option<MachineRecord>, LedgerError>;
     /// All machines, also those that are gone.
     fn machines(&self) -> Answer<'_, Vec<MachineRecord>, LedgerError>;
+    /// The machines that are not gone, also those that we know nothing of now (`Unknown`), oldest first.
+    /// Rows of gone machines only grow in number, so whoever asks often asks this.
+    fn machines_there(&self) -> Answer<'_, Vec<MachineRecord>, LedgerError> {
+        Box::pin(async move {
+            let mut rows = self.machines().await?;
+            rows.retain(|row| row.state != MachineState::Gone);
+            Ok(rows)
+        })
+    }
 
     /// Adds the base of a release or replaces its row.
     fn save_base<'a>(&'a self, base: &'a Base) -> Answer<'a, (), LedgerError>;

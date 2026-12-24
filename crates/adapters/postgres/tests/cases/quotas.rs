@@ -216,9 +216,11 @@ async fn refused_join_rolls_back_copies_and_trial_rows() {
     .await
     .unwrap();
     // Accepted after the trial's last save, so only the yes finds one record too many.
-    sql.batch_execute("INSERT INTO extras VALUES ('family-shared','pupil-3','destination-only','8')")
-        .await
-        .unwrap();
+    sql.batch_execute(
+        "INSERT INTO extras VALUES ('family-shared','pupil-3','destination-only','8')",
+    )
+    .await
+    .unwrap();
     let yes = accept();
     let before = snapshot(&sql).await;
     assert_eq!(

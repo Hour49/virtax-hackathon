@@ -261,3 +261,37 @@ fn an_answer_that_nobody_would_see_is_not_shown() {
         });
     }
 }
+
+/// Whoever compares pages takes this one out and no other, so it has to be exactly the one that the app got.
+#[test]
+fn the_observation_says_which_id_the_app_was_given() {
+    play(async {
+        let stage = Stage::new().await;
+        let given = async |request| {
+            let seen = stage.visit(ANA, request).await.unwrap();
+            seen.form_id.map(|id| id.to_string())
+        };
+        let last = || Some(stage.came().pop().unwrap().form());
+        let first = given(get("/")).await;
+        assert_eq!(first, last());
+        let second = given(get("/")).await;
+        assert_eq!(second, last());
+        assert_ne!(first, second);
+
+        // With a form it is the one that came in.
+        let form = stage.form(ANA).await;
+        let request = post("/tick", &format!("_form_id={form}"));
+        assert_eq!(given(request).await, Some(form));
+
+        // A style file gets one too, and nobody can send that.
+        let mut style = get("/app.css");
+        let header = ("sec-fetch-dest".to_owned(), "style".to_owned());
+        style.headers.push(header);
+        assert_eq!(given(style).await, last());
+
+        // This answer is ours, and the app was asked nothing.
+        let came = stage.came().len();
+        assert_eq!(given(post("/tick", "_form_id=short")).await, None);
+        assert_eq!(stage.came().len(), came);
+    });
+}

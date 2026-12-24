@@ -104,15 +104,30 @@ pub(crate) fn says(run: CheckRun, check: &Check, number: usize) -> Says {
     }
 }
 
+impl Says {
+    /// What several checks say together, in their order.
+    pub fn and(self, next: Self) -> Self {
+        match (self, next) {
+            (failed @ Self::Failed(_), _) | (_, failed @ Self::Failed(_)) => failed,
+            // The first place counts, so that two rounds can end in the same one.
+            (silent @ Self::Silent(_), _) => silent,
+            (all, Self::Passed) => all,
+            (_, one) => one,
+        }
+    }
+}
+
 impl Updates {
-    /// All of them, one after the other, until one fails. `Err`: our own failure.
+    /// All of them, one after the other, until one fails. The first one has this number. `Err`: our own
+    /// failure.
     pub(super) async fn ask(
         &self,
         world: &TestWorld,
+        first: usize,
         questions: &[Question],
     ) -> Result<Says, String> {
         let mut all = Says::Passed;
-        for (number, Question { check, wish }) in (1..).zip(questions) {
+        for (number, Question { check, wish }) in (first..).zip(questions) {
             let one = match self.parts.checks.run(check, wish.as_ref(), world).await {
                 Ok(run) => says(run, check, number),
                 Err(error) => match blame(error) {
@@ -121,13 +136,10 @@ impl Updates {
                     Blame::Us { why } => return Err(why),
                 },
             };
-            all = match (all, one) {
-                (_, failed @ Says::Failed(_)) => return Ok(failed),
-                // The first place counts, so that two rounds can end in the same one.
-                (silent @ Says::Silent(_), _) => silent,
-                (all, Says::Passed) => all,
-                (_, one) => one,
-            };
+            all = all.and(one);
+            if matches!(all, Says::Failed(_)) {
+                break;
+            }
         }
         Ok(all)
     }
