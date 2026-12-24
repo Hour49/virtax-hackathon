@@ -1,6 +1,7 @@
 //! The class-app-v1 endpoint, authenticated before decoding any operation.
 
 use super::data_request as request;
+use super::refusals::Refusals;
 use super::site::{Answered, NoAnswer, Site};
 use hmac::{Hmac, KeyInit, Mac};
 use http::request::Parts;
@@ -23,6 +24,7 @@ const READ_TIME: Duration = Duration::from_millis(1500);
 pub struct DataEndpoint {
     key: Secret<String>,
     access: Arc<Access>,
+    refusals: Refusals,
 }
 
 /// These reasons contain no request text, tokens, or store error messages.
@@ -52,7 +54,11 @@ pub(super) enum Error {
 
 impl DataEndpoint {
     pub fn new(key: Secret<String>, access: Arc<Access>) -> Self {
-        Self { key, access }
+        Self {
+            key,
+            access,
+            refusals: Refusals::default(),
+        }
     }
 
     fn authenticate(&self, headers: &HeaderMap) -> Result<(), Error> {
@@ -67,6 +73,11 @@ impl DataEndpoint {
         supplied_mac
             .verify_slice(&expected_mac.finalize().into_bytes())
             .map_err(|_| Error::Key)
+    }
+
+    fn refuse(&self, machine: Option<&MachineId>, error: &Error) -> Response<Vec<u8>> {
+        self.refusals.say(machine, error, self.access.now());
+        refused()
     }
 
     /// For the log. Without the right key, the name is only a claim.
@@ -103,7 +114,7 @@ impl Site for DataEndpoint {
                 Ok(answer) => answer,
                 // It has its line in the log already.
                 Err(Error::Access(yours_access::Error::TookTooLong)) => refused(),
-                Err(error) => refuse(machine.as_ref(), &error),
+                Err(error) => self.refuse(machine.as_ref(), &error),
             }
         })
     }
@@ -111,11 +122,11 @@ impl Site for DataEndpoint {
     /// Without the key, nobody gets us to read a body.
     fn before_the_body(&self, head: &Parts) -> Option<Response<Vec<u8>>> {
         let error = self.authenticate(&head.headers).err()?;
-        Some(refuse(None, &error))
+        Some(self.refuse(None, &error))
     }
 
     fn in_place_of_an_answer(&self, head: &Parts, why: NoAnswer) -> Response<Vec<u8>> {
-        refuse(self.known_machine(&head.headers).as_ref(), &why.into())
+        self.refuse(self.known_machine(&head.headers).as_ref(), &why.into())
     }
 }
 
@@ -144,12 +155,6 @@ fn json_response(
         .headers_mut()
         .insert("cache-control", HeaderValue::from_static("no-store"));
     response
-}
-
-fn refuse(machine: Option<&MachineId>, error: &Error) -> Response<Vec<u8>> {
-    let machine = machine.map(tracing::field::display);
-    tracing::warn!(machine, ?error, "data request refused");
-    refused()
 }
 
 fn refused() -> Response<Vec<u8>> {

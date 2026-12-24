@@ -39,5 +39,6 @@ fn a_machine_that_is_refused_again_and_again_does_not_fill_the_log() {
     let kept = String::from_utf8(kept.0.lock().unwrap().clone()).unwrap();
     assert!(kept.contains("OtherWish"), "the reason has to be there");
     let lines = kept.lines().count();
-    assert!(lines <= 20, "{lines} lines, {} bytes", kept.len());
+    // One for each of the two reasons. The clock stands still here.
+    assert_eq!(lines, 2, "{} bytes", kept.len());
 }
