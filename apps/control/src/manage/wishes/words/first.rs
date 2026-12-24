@@ -1,5 +1,7 @@
 //! `/`: the wish, and then the ways to another app, to another wish and to the earlier ones.
 
+use super::super::USE;
+use super::super::forms::Deed;
 use super::super::places::Unsure;
 use super::super::stands::{App, At, Became, Choice, Earlier, Now, Page};
 use super::parts::{
@@ -7,6 +9,7 @@ use super::parts::{
     tried, use_this, went_wrong,
 };
 use super::{Around, MAKE, NEEDS_AI, NO_AI, Told, WHAT, says};
+use crate::frame::{TRIAL_NO, TRIAL_YES};
 use yours_core::access::Role;
 use yours_core::serves::AppVersion;
 use yours_core::version::WishWords;
@@ -238,10 +241,7 @@ fn ready(words: &WishWords, trying: &Trying, unsure: &Unsure, around: &Around<'_
         left(trying.until.since(around.now)),
         look_at(unsure),
         tried(&trying.says),
-        act(&[
-            button("Keep it", "/trial/yes"),
-            button("Remove it", "/trial/no")
-        ]),
+        act(&[button("Keep it", TRIAL_YES), button("Remove it", TRIAL_NO)]),
     )
 }
 
@@ -279,9 +279,8 @@ fn choice(app: &App, can_ask: bool, around: &Around<'_>) -> String {
     match app.is {
         Choice::InUse => "<p class=\"using\">You use this</p>".to_owned(),
         Choice::Possible => {
-            let deed = format!("use {}", app.version);
-            let button = use_this(app.words.as_ref());
-            press("/use", &deed, &app.version, &button, around)
+            let (to, button) = (&app.version, use_this(app.words.as_ref()));
+            press(USE, &Deed::Use { to, ends: None }, to, &button, around)
         }
         Choice::LeftBehind => {
             let why = "<p class=\"quiet\">It doesn't work with the last update of the app.</p>";

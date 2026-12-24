@@ -3,6 +3,8 @@
 //! **Every text that is not ours becomes markup in this file,** so one look shows that each goes through
 //! `escape`. Where only our own words belong, a function takes `&'static str`: nothing from outside is one.
 
+use super::super::WISH;
+use super::super::forms::Deed;
 use super::super::places::Unsure;
 use super::{Around, NUMBER, VERSION, WORDS};
 use crate::frame::escape;
@@ -23,6 +25,7 @@ pub struct Form<'a> {
 }
 
 pub fn form(form: &Form<'_>, around: &Around<'_>) -> String {
+    let number = around.number;
     let (mut problem, mut example, mut about) = (String::new(), String::new(), String::new());
     if let Some(text) = form.problem {
         problem = format!("<p class=\"problem\" id=\"problem\">{text}</p>");
@@ -33,13 +36,13 @@ pub fn form(form: &Form<'_>, around: &Around<'_>) -> String {
         about.push_str("example ");
     }
     format!(
-        "<form method=\"post\" action=\"/wish\">{}{}{problem}<label for=\"words\">{}</label>{example}\
+        "<form method=\"post\" action=\"{WISH}\">{}{}{problem}<label for=\"words\">{}</label>{example}\
          <textarea id=\"words\" name=\"{WORDS}\" rows=\"3\" maxlength=\"4096\" required dir=\"auto\" \
          aria-describedby=\"{about}ai\">{}</textarea>\
          <p id=\"ai\">Your words go to an AI service on the internet, exactly as you type them. \
          <strong>So no names, and nothing private.</strong></p>{}</form>",
-        (around.field)(&format!("wish {}", around.number)),
-        hidden(NUMBER, around.number),
+        deed_field(&Deed::Wish { number }, around),
+        hidden(NUMBER, number),
         form.label,
         in_a_field(form.typed),
         act(&["<button class=\"main\">Send my wish</button>".to_owned()]),
@@ -59,6 +62,10 @@ fn in_a_field(typed: &str) -> String {
     format!("\n{}", escape(typed))
 }
 
+fn deed_field(deed: &Deed<'_>, around: &Around<'_>) -> String {
+    (around.field)(&deed.to_string())
+}
+
 /// The frame looks for exactly these letters. Any other `input` counts as one to fill in, and then the page
 /// never loads itself again.
 fn hidden(name: &'static str, value: &str) -> String {
@@ -66,15 +73,15 @@ fn hidden(name: &'static str, value: &str) -> String {
     format!("<input type=\"hidden\" name=\"{name}\" value=\"{value}\">")
 }
 
-/// A form with nothing but a button, which is markup. `deed` names what it does, `version` to which one.
+/// A form with nothing but a button, which is markup. `version` is the one that the deed is about.
 pub fn press(
     to: &'static str,
-    deed: &str,
+    deed: &Deed<'_>,
     version: &dyn Display,
     button: &str,
     around: &Around<'_>,
 ) -> String {
-    let deed = (around.field)(deed);
+    let deed = deed_field(deed, around);
     let version = hidden(VERSION, &version.to_string());
     format!("<form method=\"post\" action=\"{to}\">{deed}{version}{button}</form>")
 }

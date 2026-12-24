@@ -198,3 +198,17 @@ fn an_open_wish_is_not_among_the_earlier_ones() {
         .collect();
     assert_eq!(earlier, [("one", Became::NotKept)]);
 }
+
+/// Their own older wish can still be at work, although it is for another app. "Of somebody else" would be wrong.
+#[test]
+fn only_wishes_of_other_people_come_first() {
+    let bens = VersionRecord {
+        author: person("pupil-2"),
+        ..asked("bens")
+    };
+    let made = vec![asked("one"), bens, asked("two"), asked("three")];
+    let facts = facts(AppVersion::Main, made.clone());
+    let open: Vec<_> = made.iter().map(|wish| wish.id.clone()).collect();
+    let before = |number: usize| facts.before(&made[number], &open);
+    assert_eq!([before(0), before(2), before(3)], [0, 1, 1]);
+}

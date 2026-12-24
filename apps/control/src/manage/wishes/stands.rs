@@ -245,6 +245,14 @@ impl Facts {
         }
     }
 
+    /// How many wishes of other people come before this one in line. `open`: all that are not done, the oldest
+    /// first.
+    pub fn before(&self, wish: &VersionRecord, open: &[VersionId]) -> usize {
+        let is_theirs = |id: &VersionId| self.mine().any(|version| version.id == *id);
+        let older = open.iter().take_while(|id| **id != wish.id);
+        older.filter(|id| !is_theirs(id)).count()
+    }
+
     /// `about`: the wish that the page is about, so it is not among the others.
     fn with(&self, now: Now, about: Option<&FamilyId>) -> Page {
         Page {
@@ -255,7 +263,7 @@ impl Facts {
     }
 
     /// **Everything here goes through this one:** the ledger has the wishes of everybody.
-    fn mine(&self) -> impl DoubleEndedIterator<Item = &VersionRecord> {
+    pub fn mine(&self) -> impl DoubleEndedIterator<Item = &VersionRecord> {
         let all = self.versions.iter();
         all.filter(|version| version.author == self.person)
     }

@@ -1,11 +1,13 @@
 //! The questions before something changes, and what a form gets that did not work.
 
+use super::super::USE;
+use super::super::forms::{Decision, Deed};
 use super::super::places::Unsure;
 use super::parts::{
     Form, act, bright, button, form, look_at, press, quote, to_copy, tried, went_wrong,
 };
 use super::{Around, MAKE, NotSent, Told, WHAT, says};
-use crate::frame::Says;
+use crate::frame::{Says, TRIAL_NO, TRIAL_YES};
 use yours_core::ids::VersionId;
 use yours_core::serves::AppVersion;
 use yours_core::version::WishWords;
@@ -28,8 +30,8 @@ pub fn yes(
         let keep = "<button class=\"main\">Keep it</button>";
         (String::new(), keep, try_some_more(around))
     };
-    let deed = format!("yes {}", trying.wish);
-    let keep = press("/trial/yes", &deed, &trying.wish, keep, around);
+    let deed = Deed::Decide(Decision::Yes, &trying.wish);
+    let keep = press(TRIAL_YES, &deed, &trying.wish, keep, around);
     let below = format!(
         "{}{}{open}{}{}<p>It becomes your app. You can go back at any time.</p>{}",
         went_wrong(problem),
@@ -48,8 +50,8 @@ pub fn no(
     problem: Option<&Problem>,
     around: &Around<'_>,
 ) -> Told {
-    let (deed, remove) = (format!("no {wish}"), "<button>Remove it</button>");
-    let remove = press("/trial/no", &deed, wish, remove, around);
+    let deed = Deed::Decide(Decision::No, wish);
+    let remove = press(TRIAL_NO, &deed, wish, "<button>Remove it</button>", around);
     let below = format!(
         "{}{}<p>What you saved while you tried it goes away too. Your own app stays as it is.</p>{}",
         went_wrong(problem),
@@ -69,8 +71,9 @@ pub fn ends(wish: &VersionId, words: &WishWords, to: &AppVersion, around: &Aroun
         AppVersion::Main => "the normal app",
         AppVersion::Wish(_) => "your other app",
     };
-    let deed = format!("use {to} and end {wish}");
-    let change = press("/use", &deed, to, "<button>Change my app</button>", around);
+    let ends = Some(wish);
+    let deed = Deed::Use { to, ends };
+    let change = press(USE, &deed, to, "<button>Change my app</button>", around);
     let below = format!(
         "{}<p>It is made for the app that you use now. If you change to {app}, this wish ends.</p>{}",
         quote(words),
