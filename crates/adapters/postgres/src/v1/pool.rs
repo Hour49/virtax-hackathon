@@ -2,12 +2,12 @@
 //!
 //! SQL is always `&'static str`, so data can reach a query only as a parameter.
 
-use super::worlds::{Tunnel, Tunnels};
+use super::worlds::{Login, Tunnel, Tunnels};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore, oneshot};
 use tokio::task::JoinSet;
-use tokio::time::{Instant, timeout, timeout_at};
+use tokio::time::{Instant, sleep_until, timeout, timeout_at};
 use tokio_postgres::error::{Severity, SqlState};
 use tokio_postgres::types::{FromSql, ToSql};
 use tokio_postgres::{Client, Config, Error, NoTls, Row};
@@ -23,6 +23,8 @@ const MOST_CONNECTIONS: usize = 16;
 /// How long we wait for any one answer. It is longer than the server's own limit, so that usually
 /// the server says what happened.
 const ANSWER_LIMIT: Duration = Duration::from_secs(15);
+/// The pause before the next try, while a database starts.
+const ASK_AGAIN: Duration = Duration::from_millis(100);
 /// A transaction whose client is gone must end before `statement_timeout` ends the one that waits
 /// for its lock: then `live` still gets its answer. A commit must be on disk before we say so.
 const SESSION: &str = "SET statement_timeout = '10s';
@@ -122,20 +124,19 @@ impl Pool {
     }
 
     /// Nothing is opened yet.
-    pub fn in_machine(tunnels: Arc<dyn Tunnels>, machine: &MachineId) -> Result<Self, StoreError> {
-        let its = tunnels.login(machine)?;
+    pub fn in_machine(tunnels: Arc<dyn Tunnels>, machine: &MachineId, by: &Login) -> Self {
         let mut login = Config::new();
         login
-            .user(its.user)
-            .password(its.password.expose())
-            .dbname(its.database)
+            .user(&by.user)
+            .password(by.password.expose())
+            .dbname(&by.database)
             .application_name(NAME);
         let machine = machine.clone();
-        Ok(Self::by(Way::Machine {
+        Self::by(Way::Machine {
             tunnels,
             machine,
             login,
-        }))
+        })
     }
 
     fn by(way: Way) -> Self {
@@ -177,11 +178,31 @@ impl Pool {
         tasks.shutdown().await;
     }
 
-    async fn client(&self) -> Result<Client, StoreError> {
+    /// A machine runs before the database in it answers. Done when it does. An error if it said no,
+    /// or if the time is over.
+    pub async fn answers(&self, limit: Duration) -> Result<(), StoreError> {
+        let end = Instant::now() + limit;
+        let mut last = failed("connect", "no answer in time");
+        while Instant::now() < end {
+            match timeout_at(end, self.client()).await {
+                Ok(Ok(client)) => {
+                    self.open().idle.push(client);
+                    return Ok(());
+                }
+                Ok(Err(no)) if no.is_final => return Err(no.error),
+                Ok(Err(not_yet)) => last = not_yet.error,
+                Err(_) => break,
+            }
+            sleep_until(end.min(Instant::now() + ASK_AGAIN)).await;
+        }
+        Err(last)
+    }
+
+    async fn client(&self) -> Result<Client, NotOpened> {
         let opened = {
             let mut open = self.open();
             if open.is_closed {
-                return Err(cut_off());
+                return Err(NotOpened::no(cut_off()));
             }
             while let Some(client) = open.idle.pop() {
                 if !client.is_closed() {
@@ -193,8 +214,9 @@ impl Pool {
             open.tasks.spawn(self.way.clone().serve(opens));
             opened
         };
-        let client = opened.await.map_err(|_| cut_off())??;
-        answer("connect", client.batch_execute(SESSION)).await?;
+        let client = opened.await.map_err(|_| NotOpened::no(cut_off()))??;
+        let session = answer("connect", client.batch_execute(SESSION)).await;
+        session.map_err(NotOpened::not_yet)?;
         Ok(client)
     }
 
@@ -212,7 +234,7 @@ impl Pool {
             return Err(failed("begin", "no connection is free"));
         };
         let tx = Tx {
-            client: self.client().await?,
+            client: self.client().await.map_err(|no| no.error)?,
             pool: self.clone(),
             _room: room,
         };
@@ -221,7 +243,37 @@ impl Pool {
     }
 }
 
-type Opens = oneshot::Sender<Result<Client, StoreError>>;
+type Opens = oneshot::Sender<Result<Client, NotOpened>>;
+
+struct NotOpened {
+    error: StoreError,
+    /// The database is there and refused us, so asking again gives the same.
+    is_final: bool,
+}
+
+impl NotOpened {
+    fn no(error: StoreError) -> Self {
+        let is_final = true;
+        Self { error, is_final }
+    }
+
+    fn not_yet(error: StoreError) -> Self {
+        let is_final = false;
+        Self { error, is_final }
+    }
+}
+
+async fn connecting<T>(call: impl Future<Output = Result<T, Error>>) -> Result<T, NotOpened> {
+    let answer = timeout(ANSWER_LIMIT, call).await;
+    let answer = answer.map_err(|_| NotOpened::not_yet(failed("connect", "no answer in time")))?;
+    answer.map_err(|error| {
+        let is_starting = error.code() == Some(&SqlState::CANNOT_CONNECT_NOW);
+        NotOpened {
+            error: failed("connect", &reason(&error)),
+            is_final: error.code().is_some() && !is_starting,
+        }
+    })
+}
 
 impl Way {
     /// One connection, from its first byte to its last. It ends with its client. What goes wrong on
@@ -229,29 +281,30 @@ impl Way {
     async fn serve(self, opens: Opens) {
         match self {
             Self::Settings(config) => {
-                let connecting = answer("connect", config.connect(NoTls));
-                hand_over(connecting.await, opens).await;
+                hand_over(connecting(config.connect(NoTls)).await, opens).await;
             }
             Self::Machine {
                 tunnels,
                 machine,
                 login,
             } => {
-                let connecting = async {
-                    let tunnel: Box<dyn Tunnel> = tunnels.open(&machine).await?;
-                    answer("connect", login.connect_raw(tunnel, NoTls)).await
+                let tunnel = timeout(ANSWER_LIMIT, tunnels.open(&machine)).await;
+                let in_time =
+                    tunnel.unwrap_or_else(|_| Err(failed("connect", "no way in in time")));
+                let connected = match in_time {
+                    Ok(tunnel) => {
+                        connecting(login.connect_raw::<Box<dyn Tunnel>, _>(tunnel, NoTls)).await
+                    }
+                    Err(error) => Err(NotOpened::not_yet(error)),
                 };
-                let connecting = timeout(ANSWER_LIMIT, connecting).await;
-                let connecting = connecting
-                    .unwrap_or_else(|_| Err(failed("connect", "no way into the machine in time")));
-                hand_over(connecting, opens).await;
+                hand_over(connected, opens).await;
             }
         }
     }
 }
 
 async fn hand_over(
-    connected: Result<(Client, impl Future<Output = Result<(), Error>>), StoreError>,
+    connected: Result<(Client, impl Future<Output = Result<(), Error>>), NotOpened>,
     opens: Opens,
 ) {
     match connected {
@@ -385,7 +438,7 @@ mod tests {
         let pool = Pool::new(&settings).unwrap();
         pool.close().await;
         let client = pool.client().await.map(|_| "a connection");
-        assert_eq!(client, Err(cut_off()));
+        assert_eq!(client.map_err(|no| no.error), Err(cut_off()));
     }
 
     #[test]

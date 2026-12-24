@@ -124,8 +124,6 @@ class School:
                 body['due_at'] = body.pop('deadline')
             elif resource == 'messages':
                 body['teacher_only'] = False
-        if resource == 'extras' and parameters['family'] != 'family-steps':
-            raise Refused()
         if write:
             if resource == 'assignments' and not (role == 'teacher' and body['class'] in classes and body['due_at'] > self.seed['now']):
                 raise Refused()

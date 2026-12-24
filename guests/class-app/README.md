@@ -116,8 +116,8 @@ implementation; it makes no claim about virtax fork behavior or isolation.
 `stub/` is deliberately separate from the app. It loads the real
 `contracts/seed.json` and uses the existing contract validator without changing it.
 It holds data in memory and loses all changes on restart. It provides scoped
-rosters, contacts, assignment/submission/message permissions, extras for the
-seed's `family-steps`, uniform refusals and repeat-save handling. Each operation
+rosters, contacts, assignment/submission/message permissions, extras for every
+wish family, uniform refusals and repeat-save handling. Each operation
 holds a lock, and permissions are rechecked before a repeated answer is returned.
 
 The development router issues form IDs, remembers their person/session for at

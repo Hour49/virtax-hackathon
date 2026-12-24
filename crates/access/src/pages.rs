@@ -2,6 +2,7 @@
 //! restart no old pass works.
 
 use crate::Error;
+use crate::watch::{Watch, Watched};
 use std::collections::BTreeMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use yours_core::access::Refusal;
@@ -45,6 +46,8 @@ struct Open {
     /// Saves that started and have no certain answer: they still run, were dropped, or the store
     /// did not say.
     uncertain_saves: usize,
+    /// Only for a visit to a test world.
+    watch: Option<Watch>,
 }
 
 pub(crate) struct Pages(Mutex<Table>);
@@ -69,7 +72,7 @@ impl Pages {
     pub(crate) fn new(pages: Vec<ActivePage>) -> Self {
         let by_request = pages
             .into_iter()
-            .map(|page| (page.pass.request.clone(), Open::new(page)));
+            .map(|page| (page.pass.request.clone(), Open::new(page, None)));
         Self(Mutex::new(Table {
             open: by_request.collect(),
             strangers: 0,
@@ -79,7 +82,12 @@ impl Pages {
     /// A request ID that is already open keeps its page. Pages whose pass has run out are removed
     /// first, so that a page whose end was never reported does not stay forever. One with an
     /// uncertain save stays, because `end` still has to say so.
-    pub(crate) fn open(&self, page: ActivePage, now: Time) -> Result<(), Error> {
+    pub(crate) fn open(
+        &self,
+        page: ActivePage,
+        watch: Option<Watch>,
+        now: Time,
+    ) -> Result<(), Error> {
         let pages = &mut self.lock().open;
         pages.retain(|_, open| {
             open.page.pass.is_valid_at(now) || open.running > 0 || open.uncertain_saves > 0
@@ -87,7 +95,7 @@ impl Pages {
         if pages.contains_key(&page.pass.request) {
             return Err(Refusal::PassInvalid.into());
         }
-        pages.insert(page.pass.request.clone(), Open::new(page));
+        pages.insert(page.pass.request.clone(), Open::new(page, watch));
         Ok(())
     }
 
@@ -96,6 +104,33 @@ impl Pages {
         match self.lock().open.remove(request) {
             Some(open) if open.uncertain_saves > 0 => Err(SaveUncertain),
             Some(_) | None => Ok(()),
+        }
+    }
+
+    /// Ends a page, and gives its recording away. `None`: there is no such page, or nobody watched it.
+    pub(crate) fn end_watched(&self, request: &RequestId) -> Option<Watched> {
+        let open = self.lock().open.remove(request)?;
+        Some(open.watch?.ended(open.uncertain_saves > 0))
+    }
+
+    /// The recording of the open page that has exactly this pass.
+    pub(crate) fn watching<T>(
+        &self,
+        pass: &Pass,
+        write: impl FnOnce(&mut Watch) -> T,
+    ) -> Option<T> {
+        let mut table = self.lock();
+        let open = table.open.get_mut(&pass.request)?;
+        let watch = open.watch.as_mut().filter(|_| open.page.pass == *pass)?;
+        Some(write(watch))
+    }
+
+    /// The recording of this page, if it is still open.
+    pub(crate) fn watched(&self, request: &RequestId, write: impl FnOnce(&mut Watch)) {
+        let mut table = self.lock();
+        let open = table.open.get_mut(request);
+        if let Some(watch) = open.and_then(|open| open.watch.as_mut()) {
+            write(watch);
         }
     }
 
@@ -133,11 +168,12 @@ impl Pages {
 }
 
 impl Open {
-    fn new(page: ActivePage) -> Self {
+    fn new(page: ActivePage, watch: Option<Watch>) -> Self {
         Self {
             page,
             running: 0,
             uncertain_saves: 0,
+            watch,
         }
     }
 }

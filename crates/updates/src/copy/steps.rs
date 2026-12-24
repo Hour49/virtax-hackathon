@@ -181,7 +181,7 @@ fn made<'a>(so_far: &'a SoFar, step: &str) -> Result<&'a str, StepError> {
     made.ok_or_else(|| failed(format!("the ledger does not know what {step:?} made")))
 }
 
-fn failed(why: impl ToString) -> StepError {
+pub(super) fn failed(why: impl ToString) -> StepError {
     let why = why.to_string();
     StepError::Failed { why }
 }

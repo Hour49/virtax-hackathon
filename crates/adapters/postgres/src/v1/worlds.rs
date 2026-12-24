@@ -79,7 +79,8 @@ impl Worlds {
         machine: &MachineId,
     ) -> Result<(), StoreError> {
         self.disconnect(world).await;
-        let pool = Arc::new(Pool::in_machine(tunnels, machine)?);
+        let login = tunnels.login(machine)?;
+        let pool = Arc::new(Pool::in_machine(tunnels, machine, &login));
         if let Some(earlier) = self.reserve(world, &pool)? {
             earlier.close().await;
         }

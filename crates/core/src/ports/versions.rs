@@ -153,13 +153,30 @@ pub enum RebuildError {
     Fleet(#[from] FleetError),
 }
 
+/// Visits the app of a test world as one of its people, the way the router does it for a real person.
+///
+/// **Before a visit,** whoever made the world lets this person use the machine's version there
+/// (`LiveStore::change_access`) and opens the gate. A copy still has the versions that people really use,
+/// and a test school has everybody on the main app.
+///
+/// **One after another:** the caller runs the visits of one machine one at a time. The pass and the
+/// machine say which visit an operation belongs to, so a hostile version that has two pages open at once
+/// can use the pass of the other one.
 pub trait Observations: Send + Sync {
-    /// Sends one request to a machine of a test world as this person, with a pass, and returns the
-    /// page together with the data operations it caused. Our data service recorded those, so the
-    /// version cannot fake them. Every page GET gets a router-issued form ID. A POST's
-    /// `_form_id` is checked with the same session/binding rules as the router, and the matching
-    /// same-origin `Origin` is sent. The visit enforces time and response-size limits. A redirect
-    /// is returned as a response, never followed here; the caller decides the next request.
+    /// Sends one request to the app of a test world as this person, with a pass that works for this
+    /// machine and only until the answer is here.
+    ///
+    /// - **Forms:** the rules of the router, and its code. Every GET gets a new form ID. A POST has to
+    ///   bring one in `_form_id` that this person got from this machine in the last 24 hours. A request
+    ///   that the router would not send on is not sent here either: the page then has the status of the
+    ///   page that a real person would see (403, 409 or 413), and nothing else in it.
+    /// - **Headers:** the app gets those that the router lets through, and none that the caller adds. The
+    ///   page has only those that a browser would get. The address of a redirect is written as the router
+    ///   writes it. The redirect is never followed: the caller decides about the next request.
+    /// - **Status:** the app's own one, also an error of the app.
+    /// - **Time and size** have the router's limits.
+    ///
+    /// Whatever is not the fault of the version is an error, and never a page or a refused operation.
     fn visit<'a>(
         &'a self,
         machine: &'a MachineId,
@@ -167,7 +184,8 @@ pub trait Observations: Send + Sync {
         request: &'a PageRequest,
     ) -> Answer<'a, Observation, VisitError>;
 
-    /// A small record of this person in a test world. `Ok(None)` means that there is none.
+    /// A small record of this person in a test world. `Ok(None)` means that there is none. A store that
+    /// fails is an error.
     fn record<'a>(
         &'a self,
         world: &'a TestWorldId,
@@ -179,7 +197,10 @@ pub trait Observations: Send + Sync {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Observation {
     pub page: Page,
-    /// In the order in which they arrived.
+    /// What our data service wrote down, in the order in which it arrived there. It is everything that
+    /// came from this machine with the pass of this visit until the page was here: also what was refused,
+    /// and what the app did not wait for. A request without this pass, or one that is no operation of the
+    /// contract, gets no data and is not in here.
     pub operations: Vec<DataOperation>,
 }
 
@@ -189,19 +210,29 @@ pub struct DataOperation {
     pub contract: ContractName,
     pub operation: OperationName,
     pub kind: OperationKind,
-    /// Whose data it was about.
+    /// Whose data it was about, as far as the request says it: the pupil that it names, or else the person
+    /// who asks. Nobody for assignments, which belong to a class.
     pub about: Vec<PersonId>,
-    /// A hash of what was saved or asked for.
+    /// `Hash::of` the fields of the request as JSON, with sorted names and no spaces. A filter that was
+    /// not set is left out. Those of a small record are `family`, `key` and, when it is saved, `value`.
+    /// The step and the form ID are not in it, because they say nothing about the content.
     pub content: Hash,
+    /// `false`: it got no data and saved nothing.
     pub allowed: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum VisitError {
-    #[error("the machine is not in a test world")]
+    /// It is of the live world, no app, gone, or not in the ledger. Nothing was sent.
+    #[error("the machine is not the app of a test world")]
     NotATest,
+    /// `NotReached`: nothing was sent. `NoAnswer`: something was, and may have saved. It is also the
+    /// answer when the time was over, when we don't know whether a save was done, and when the router
+    /// would not show the app's answer. `TooLarge`: the page, or more than a thousand operations.
     #[error(transparent)]
     Dial(#[from] DialError),
+    /// The database or the ledger failed, before the visit or during it, or saving is paused in the test
+    /// world. Also when this person does not use the machine's version there: then nothing was sent.
     #[error(transparent)]
     Store(#[from] StoreError),
 }

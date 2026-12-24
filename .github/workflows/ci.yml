@@ -90,8 +90,11 @@ jobs:
         run: apps/control/tests/load-school.sh 2>&1 | tee "$RUNNER_TEMP/school.log"
       - name: Golden path 3 with everything real except virtax
         run: apps/control/tests/golden_3/live.sh rehearse 2>&1 | tee "$RUNNER_TEMP/rehearsal.log"
-      - name: Checks ran in both
+      - name: The first start of the live profile, with its databases in machines
+        run: apps/control/tests/live-database.sh 2>&1 | tee "$RUNNER_TEMP/start.log"
+      - name: Checks ran in all three
         run: |
+          grep -E '^[1-9][0-9]* checks, 0 failed$' "$RUNNER_TEMP/start.log"
           grep -E '^[1-9][0-9]* checks, 0 failed$' "$RUNNER_TEMP/school.log"
           grep -E '^[1-9][0-9]* checks, 0 failed$' "$RUNNER_TEMP/rehearsal.log"
 
