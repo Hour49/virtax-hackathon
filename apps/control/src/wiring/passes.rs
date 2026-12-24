@@ -22,10 +22,12 @@ impl Passes for Access {
 
     fn close(&self, request: &RequestId) -> Ended {
         let data_took_too_long = self.data_took_too_long(request);
+        let too_many_saves = self.too_many_saves(request);
         // The router doesn't say how the page ended, and Access uses it for the log alone.
         let saves = match self.end(request, PageEnd::Finished) {
-            Ok(()) => Saves::Known,
             Err(_) => Saves::Uncertain,
+            Ok(()) if too_many_saves => Saves::TooMany,
+            Ok(()) => Saves::Known,
         };
         Ended {
             saves,

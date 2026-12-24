@@ -8,6 +8,7 @@ use super::frozen::{self, FrozenCheck};
 use super::question::AboutCheck;
 use super::{Checked, End, NewWish, No, NotUsable, NotYet, Settings, Tools};
 use crate::kind::{HasKind, Kind};
+use crate::owner::ForOwner;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use yours_core::Answer;
@@ -402,10 +403,12 @@ impl Job {
         self.earlier().await?;
         let files = match read(ports, &parent).await {
             // It has a link in it, say, or a file of another kind.
-            Err(FleetError::Platform(PlatformError::Refused { why })) => Err(NotUsable(why)),
-            files => as_text(files?),
+            Err(FleetError::Platform(PlatformError::Refused { why })) => {
+                Err((ForOwner::AppNotRead, why))
+            }
+            files => as_text(files?).map_err(|NotUsable(why)| (ForOwner::AppFiles, why)),
         };
-        let files = files.map_err(|NotUsable(why)| Stop::No(No::Owner { why }))?;
+        let files = files.map_err(|(reason, why)| Stop::No(No::Owner { reason, why }))?;
         Ok(App {
             release,
             parent,

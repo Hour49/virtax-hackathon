@@ -20,6 +20,11 @@ const NOTHING_SAVED: &str = "Nothing was saved.";
 const NORMAL_APP: &str = "Your version of the app has a problem here. You can do it in the normal app: use the \
      link \"Normal app\" above. On a phone it is behind \"More\". You keep your version.";
 
+const TOO_MANY_SAVES: (&str, &str) = (
+    "Too much was saved today",
+    "This version has saved too much today. Your last change was not saved.",
+);
+
 fn given_back(why: GivenBack) -> (&'static str, &'static str) {
     match why {
         GivenBack::AppUpdated => (
@@ -42,13 +47,13 @@ fn words(page: &OurPage) -> (&'static str, Cow<'static, str>) {
         ),
         OurPage::TooLarge => (
             "That was too large",
-            "It is too much for one page, so nothing was saved. If you go back, your browser usually still has what you typed. Make it \
-             shorter and send it again.",
+            "It is too much for one page, so nothing was saved. If you go back, some browsers still have what you typed, and \
+             others don't. Make it shorter, and copy it before you send it again.",
         ),
         OurPage::TooSlow => (
             "That took too long to arrive",
-            "We did not get all of it, so nothing was saved. If you go back, your browser usually still has what you typed. Then send \
-             it again.",
+            "We did not get all of it, so nothing was saved. If you go back, some browsers still have what you typed, and \
+             others don't. Copy it before you send it again.",
         ),
         OurPage::Moved => (
             "This page is out of date",
@@ -90,6 +95,7 @@ fn words(page: &OurPage) -> (&'static str, Cow<'static, str>) {
             "Was it saved?",
             "We don't know whether this was saved. Please look before you send it again.",
         ),
+        OurPage::TooManySaves { .. } => TOO_MANY_SAVES,
         OurPage::GivenBack { why, .. } => given_back(*why),
     };
     (title, text.into())
@@ -106,7 +112,9 @@ fn typed(page: &OurPage) -> Option<&Typed> {
         OurPage::Starting { typed }
         | OurPage::Updating { typed }
         | OurPage::Failed { typed, .. } => typed.as_ref(),
-        OurPage::SaveUnknown { typed } | OurPage::GivenBack { typed, .. } => Some(typed),
+        OurPage::SaveUnknown { typed }
+        | OurPage::TooManySaves { typed }
+        | OurPage::GivenBack { typed, .. } => Some(typed),
     }
 }
 
@@ -114,7 +122,12 @@ impl OurPages for Pages {
     fn html(&self, page: &OurPage) -> Vec<u8> {
         let ((title, text), typed) = (words(page), typed(page));
         let mut body = format!("<main><h1>{}</h1><p>{}</p>", escape(title), escape(&text));
-        if typed.is_some() && !matches!(page, OurPage::SaveUnknown { .. }) {
+        // An app can save several times for one page, and the first ones may have been saved.
+        let some_may_be_saved = matches!(
+            page,
+            OurPage::SaveUnknown { .. } | OurPage::TooManySaves { .. }
+        );
+        if typed.is_some() && !some_may_be_saved {
             // Writing to a `String` cannot fail.
             let _ = write!(body, "<p>{NOTHING_SAVED}</p>");
         }
@@ -135,6 +148,7 @@ impl OurPages for Pages {
             | OurPage::Updating { .. }
             | OurPage::Failed { .. }
             | OurPage::SlowData { .. }
+            | OurPage::TooManySaves { .. }
             | OurPage::SaveUnknown { .. } => {
                 write!(body, "<p><a href=\"/\">Go to the first page</a></p>")
             }

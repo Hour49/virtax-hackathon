@@ -11,6 +11,7 @@ use yours_core::serves::AppVersion;
 use yours_testkit::build::{school_time, version, wish};
 use yours_wishes::accept::{Problem, Trying};
 use yours_wishes::build::No;
+use yours_wishes::owner::ForOwner;
 
 /// It gets out of an attribute, a text field, a title and a comment.
 const NASTY: &str =
@@ -171,7 +172,7 @@ fn typed_words_come_back_to_the_letter() {
 /// `why` can repeat what virtax or an app said.
 #[test]
 fn what_is_for_the_owner_is_on_no_page() {
-    let why = || SECRET.to_owned();
+    let (reason, why) = (ForOwner::DoesNotStart, || SECRET.to_owned());
     let (words, trying) = (
         &text("Tick off steps."),
         &Trying {
@@ -185,13 +186,13 @@ fn what_is_for_the_owner_is_on_no_page() {
     let unsure = &Unsure::default();
     let not_built = Now::NotBuilt {
         words: words.clone(),
-        no: No::Owner { why: why() },
+        no: No::Owner { reason, why: why() },
     };
     let not_built = alone(not_built);
     let kind = "virtax: no answer";
     for problem in [
         Problem::Later { kind, why: why() },
-        Problem::Owner { why: why() },
+        Problem::Owner { reason, why: why() },
     ] {
         let problem = Some(&problem);
         for page in [

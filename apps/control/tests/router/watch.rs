@@ -92,7 +92,8 @@ struct State {
     asked_for_everyone: usize,
     everyone_is_silent: bool,
     /// The database gives no answer to saves.
-    saves_are_uncertain: bool,
+    /// `None`: as with `Known`.
+    saves: Option<Saves>,
     /// Access gives up a read of every page.
     data_takes_too_long: bool,
     in_machines: usize,
@@ -152,7 +153,7 @@ impl Watch {
 
     /// Whether Access knows what became of the saves, from now on.
     pub fn saves_are(&self, saves: Saves) {
-        self.state().saves_are_uncertain = saves == Saves::Uncertain;
+        self.state().saves = Some(saves);
     }
 
     /// Whether Access gives up a read of each page, from now on. The app hears only "refused".
@@ -420,11 +421,7 @@ impl Passes for Watch {
             wrote |= is_it && page.may_write;
             !is_it
         });
-        let saves = if wrote && state.saves_are_uncertain {
-            Saves::Uncertain
-        } else {
-            Saves::Known
-        };
+        let saves = state.saves.filter(|_| wrote).unwrap_or(Saves::Known);
         Ended {
             saves,
             data_took_too_long: state.data_takes_too_long,

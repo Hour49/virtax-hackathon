@@ -3,7 +3,7 @@
 use super::pool::{Tx, damaged, get, number};
 use tokio_postgres::Row;
 use yours_core::ids::{Hash, JobId, PersonId};
-use yours_core::ports::live::{Job, Session, StoreError};
+use yours_core::ports::live::{Job, MOST_SESSIONS, Session, StoreError};
 use yours_core::secret::Secret;
 use yours_core::time::Time;
 
@@ -13,7 +13,18 @@ fn stored(key: &Secret<String>) -> Hash {
     Hash::of(key.expose().as_bytes())
 }
 
+/// Ends what is above the limit, up to 100 at a time. One that another sign-in is ending is left to it: so two of
+/// them never wait for each other, and for a moment a person can have some more.
 pub async fn add_session(tx: &Tx, session: &Session) -> Result<(), StoreError> {
+    tx.run(
+        "end the oldest sessions",
+        "DELETE FROM sessions WHERE key IN (
+             SELECT key FROM sessions WHERE key IN (
+                 SELECT key FROM sessions WHERE person = $1 ORDER BY until DESC, key OFFSET $2 LIMIT 100
+             ) FOR UPDATE SKIP LOCKED)",
+        &[&session.person.as_str(), &number(MOST_SESSIONS as u64 - 1)?],
+    )
+    .await?;
     tx.run(
         "add session",
         "INSERT INTO sessions (key, person, until) VALUES ($1, $2, $3)",
