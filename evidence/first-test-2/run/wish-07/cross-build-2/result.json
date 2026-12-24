@@ -1,0 +1,8 @@
+{
+ "verdict": "says something else",
+ "steps": 29,
+ "failed_steps": {
+  "not_found": 4,
+  "expectation_failed": 5
+ }
+}
