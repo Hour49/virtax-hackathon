@@ -3,11 +3,16 @@
 The product refuses to begin an update before the last one is cleared up. The test program of that script writes its
 updates straight into the ledger, so the script has to keep to it. This runs the whole script with the real helpers on a
 small model of `control` and virtax. It says nothing about virtax.
+
+The model has no processes: its people who save and its test program are only functions. So whether the real ones can end
+while the others go on is a test of its own.
 """
 import pathlib
 import subprocess
 import tempfile
 import unittest
+
+from test_missing_answers import lines_of
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent.parent
@@ -91,6 +96,13 @@ sleep() {
 }
 """
 
+# In the place of the test program: `serves` answers each line until its input ends, and `saves` goes on until it is told to end.
+STAND_IN = '''#!/usr/bin/env bash
+if [ "$1" = saves ]; then until [ -e "$3.stop" ]; do sleep 0.02; done; exit; fi
+echo ready
+while IFS= read -r line; do echo "$line"; done
+'''
+
 
 class SwitchClearsUp(unittest.TestCase):
     def test_each_update_is_cleared_up_before_the_next_one(self):
@@ -105,6 +117,20 @@ class SwitchClearsUp(unittest.TestCase):
         self.assertEqual(done.returncode, 0, said)
         self.assertEqual(said.count("and nothing else is left: wanted and got"), 5, said)
         self.assertIn("\nstill open: \n", said)
+
+    def test_the_test_program_can_end_while_people_save(self):
+        # The people start after it, and whoever has its input open keeps it running.
+        real = lines_of(HERE / "copy-switch-live.sh", "start_desk() ", "hears() ", "desk() ", "end_desk() ", "start_savers() ")
+        with tempfile.TemporaryDirectory(prefix="clears-up-") as work:
+            program = pathlib.Path(work) / "program"
+            program.write_text(STAND_IN)
+            program.chmod(0o755)
+            script = (f'set -euo pipefail\n. "{ROOT}/infra/lib.sh"\nwork="{work}" program="{program}" PUBLIC=nowhere\n{real}\n'
+                      'start_desk\nstart_savers 5000\ndesk hello\nhears hello\nend_desk\necho "it has ended"\n'
+                      'kill -0 "$savers" && echo "they still save"\ntouch "$work/saves.stop"\nwait "$savers"\n')
+            # If it hangs, `timeout` ends it with all that it has started.
+            done = subprocess.run(["timeout", "20", "bash", "-c", script], stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertEqual((done.returncode, done.stdout), (0, "it has ended\nthey still save\n"), done.stderr)
 
     def test_control_still_says_it_in_these_words(self):
         # The script waits for this line of the log.
