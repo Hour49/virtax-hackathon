@@ -104,6 +104,26 @@ fn before_the_new_app_is_tested_every_wish_waits() {
     });
 }
 
+/// The live database switches first, and the ledger hears of it a moment later.
+#[test]
+fn what_is_live_already_is_not_called_a_test() {
+    play(async {
+        let room = MapRoom::new().await;
+        room.adds(&built("a")).await;
+        let passed = vec![stands("a", Some(R::Passed), 1)];
+        room.updates(UpdateState::Switching, passed).await;
+        room.is_live("release-2");
+        let page = room.tree().await;
+        assert_eq!(levels(&page), ["release-1 past", "release-2 live"]);
+        assert!(
+            says(&page, "#main-app")
+                .unwrap()
+                .contains("release-2 is live")
+        );
+        assert!(!page.text().contains("on a copy"));
+    });
+}
+
 /// From the switch on it is a level like the others, also before it is cleared up.
 #[test]
 fn with_the_switch_it_becomes_the_live_level() {

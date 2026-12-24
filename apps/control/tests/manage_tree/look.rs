@@ -229,12 +229,21 @@ fn each_way_has_a_shape_of_its_own_and_is_in_the_legend() {
     });
 }
 
-/// During an update it is loaded every 3 seconds.
+/// During an update it is loaded every 3 seconds. The past gets longer with each update.
 #[test]
-fn with_200_wishes_the_page_stays_under_400_kb() {
+fn with_200_wishes_the_page_stays_small() {
     play(async {
         let page = with(200).await.page_at("/map/tree?words").await;
         assert!(page.html.len() < 400_000, "{} bytes", page.html.len());
+        let room = with(200).await;
+        let ids: Vec<_> = (1..=200).map(|one| format!("w-{one}")).collect();
+        for to in 3..=6 {
+            let rows = ids.iter().map(|id| (id.as_str(), without_a_try(id, true)));
+            room.went_to(to, rows.collect()).await;
+        }
+        let page = room.page_at("/map/tree?words").await;
+        assert_eq!(branches(&page)[&200].signs.len(), 6);
+        assert!(page.html.len() < 1_000_000, "{} bytes", page.html.len());
         assert_eq!(
             page.all("details", "class").len(),
             1,

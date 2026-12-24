@@ -274,6 +274,61 @@ fn a_twig_came_along_only_on_the_build_that_its_parent_came_along_with() {
     });
 }
 
+/// The twig stays behind, so the old build of its parent stays too, and the next update carries both of them
+/// over. The branch follows the wish from build to build, and never the one that is kept for the twig.
+#[test]
+fn an_old_build_that_is_kept_for_a_twig_is_not_the_past_of_the_wish() {
+    play(async {
+        let room = MapRoom::new().await;
+        room.adds(&built("a")).await;
+        room.adds(&on("b", "a")).await;
+        room.adds(&without_build(&build_of("a", "a-2", "release-2")))
+            .await;
+        room.adds(&without_build(&build_of("a", "a-3", "release-3")))
+            .await;
+        room.adds(&build_of("a", "a-kept-3", "release-3")).await;
+        let twig = VersionRecord {
+            parent: wish("a-kept-3"),
+            ..build_of("b", "b-3", "release-3")
+        };
+        room.adds(&twig).await;
+        room.adds(&build_of("a", "a-4", "release-4")).await;
+
+        let rows = vec![
+            ("a", by_itself().row("a", "a-2")),
+            ("b", failed(true).row("b", "b-2")),
+        ];
+        room.went_to(2, rows).await;
+        let on_the_kept_one = Came {
+            on: Some("a-kept-3"),
+            ..by_itself()
+        };
+        let rows = vec![
+            ("a", by_itself().row("a", "a-kept-3")),
+            ("a-2", by_the_ai(1).row("a-2", "a-3")),
+            ("b", on_the_kept_one.row("b", "b-3")),
+        ];
+        room.went_to(3, rows).await;
+        let rows = vec![
+            ("a-3", by_itself().row("a-3", "a-4")),
+            ("a-kept-3", failed(true).row("a-kept-3", "a-kept-4")),
+            ("b-3", without_a_try("b-3", true)),
+        ];
+        room.went_to(4, rows).await;
+        room.is_live("release-4");
+
+        let page = room.tree().await;
+        let found = branches(&page);
+        let past = "release-1 made, release-2 self, release-3 ai 1, release-4 self";
+        assert_eq!(found[&1].past(), past);
+        let past = "release-1 made, release-2 old, release-3 self, release-4 old";
+        assert_eq!(found[&2].past(), past);
+        for (name, is) in [("self", "3"), ("ai", "1"), ("old", "2"), ("main", "0")] {
+            assert_eq!(number(&page, name).unwrap(), is, "{name}");
+        }
+    });
+}
+
 /// It changed nothing for anybody.
 #[test]
 fn an_update_that_was_stopped_leaves_no_trace() {
@@ -303,6 +358,37 @@ fn only_the_live_database_says_which_level_is_live() {
         let page = room.tree().await;
         assert_eq!(levels(&page), ["release-1 unknown", "release-2 unknown"]);
         assert!(says(&page, "#main-app").unwrap().contains("unknown"));
+    });
+}
+
+/// All builds are for the live release then, so they name it. That it is live, only the live database says.
+#[test]
+fn without_an_update_and_without_an_answer_there_is_still_one_level() {
+    play(async {
+        let room = MapRoom::new().await;
+        *room.script.live.lock().unwrap() = Says::Fails;
+        assert_eq!(levels(&room.tree().await), ["unknown unknown"]);
+        room.adds(&built("a")).await;
+        let page = room.tree().await;
+        assert_eq!(levels(&page), ["release-1 unknown"]);
+        assert_eq!(branches(&page)[&1].past(), "release-1 made");
+    });
+}
+
+/// Nobody knows why, so the page says only that, and counts it nowhere.
+#[test]
+fn a_wish_without_a_row_in_an_update_gets_no_sign_there() {
+    play(async {
+        let room = MapRoom::new().await;
+        room.adds(&built("a")).await;
+        room.went_to(2, vec![]).await;
+        room.is_live("release-2");
+        let page = room.tree().await;
+        assert_eq!(branches(&page)[&1].past(), "release-1 made");
+        assert!(wish_says(&page, 1).contains("release-2: it was not part of this update."));
+        for name in ["self", "ai", "old", "main"] {
+            assert_eq!(number(&page, name).unwrap(), "0", "{name}");
+        }
     });
 }
 
