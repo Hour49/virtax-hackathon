@@ -22,17 +22,6 @@
           }
         },
         {
-          "open": "/assignments"
-        },
-        {
-          "expect_text": {
-            "target": {
-              "data_id": "assignment-1"
-            },
-            "contains": "Observe the winter sky"
-          }
-        },
-        {
           "open": "/messages"
         },
         {
@@ -45,6 +34,14 @@
         },
         {
           "open": "/assignment?id=1"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "assignment-1"
+            },
+            "contains": "Observe the winter sky"
+          }
         },
         {
           "expect_text": {
@@ -76,28 +73,6 @@
               "page": true
             },
             "contains": "Hello, Mira Lumen."
-          }
-        },
-        {
-          "open": "/assignments"
-        },
-        {
-          "expect_text": {
-            "target": {
-              "data_id": "assignment-7"
-            },
-            "contains": "Count the garden birds"
-          }
-        },
-        {
-          "open": "/submissions"
-        },
-        {
-          "expect_text": {
-            "target": {
-              "data_id": "person-pupil-4"
-            },
-            "contains": "This work arrived one hour late."
           }
         },
         {
@@ -138,6 +113,28 @@
             },
             "contains": "My ruler showed nine centimetres."
           }
+        },
+        {
+          "open": "/assignment?id=1"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "submission-8"
+            },
+            "contains": "This work arrived one hour late."
+          }
+        },
+        {
+          "open": "/assignment?id=7"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "assignment-7"
+            },
+            "contains": "Count the garden birds"
+          }
         }
       ]
     },
@@ -164,17 +161,6 @@
           }
         },
         {
-          "open": "/assignments"
-        },
-        {
-          "expect_text": {
-            "target": {
-              "data_id": "assignment-7"
-            },
-            "contains": "Count the garden birds"
-          }
-        },
-        {
           "open": "/messages"
         },
         {
@@ -187,6 +173,14 @@
         },
         {
           "open": "/assignment?id=7"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "assignment-7"
+            },
+            "contains": "Count the garden birds"
+          }
         },
         {
           "expect_text": {

@@ -5,7 +5,7 @@
 use serde_json::{Value, json};
 use std::fs;
 use std::path::Path;
-use yours_core::formats::check::Check;
+use yours_core::formats::check::{Action, Check, Step};
 
 fn check(scenes: &[Value]) -> Check {
     let scenes: Vec<_> = scenes
@@ -109,4 +109,44 @@ fn each_release_has_a_check_that_only_reads() {
             release.display()
         );
     }
+}
+
+/// The app that each release has (`releases/make`).
+const APPS: [(&str, &str); 2] = [
+    ("release-1", "guests/class-app"),
+    ("release-2", "guests/class-app-v2"),
+];
+
+/// A teacher's list of all hand-ins is refused when it is too long, and nobody can delete one. So a page that loads
+/// the whole list would fail such a check at every update from then on.
+#[test]
+fn a_check_on_live_data_opens_no_page_that_loads_all_hand_ins() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut opened = Vec::new();
+    for (release, app) in APPS {
+        let loads_all = |path: &str| {
+            let name = path.split('?').next().unwrap().trim_start_matches('/');
+            let name = if name.is_empty() { "home" } else { name };
+            let page = root.join(app).join("pages").join(format!("{name}.php"));
+            let page = fs::read_to_string(page).unwrap();
+            page.contains("$api->submissions()")
+        };
+        assert!(loads_all("/submissions"), "{app} asks in another way now");
+        for file in fs::read_dir(root.join("releases").join(release).join("checks")).unwrap() {
+            let text = fs::read_to_string(file.unwrap().path()).unwrap();
+            let check: Check = serde_json::from_str(&text).unwrap();
+            if check.is_only_for_the_school() {
+                continue;
+            }
+            let scenes = check.scenes.as_slice().iter();
+            for step in scenes.flat_map(|scene| scene.steps.as_slice()) {
+                if let Step::Do(Action::Open(path)) = step
+                    && loads_all(&path.to_string())
+                {
+                    opened.push(format!("{release}: {path}"));
+                }
+            }
+        }
+    }
+    assert_eq!(opened, [""; 0]);
 }

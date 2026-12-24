@@ -29,7 +29,7 @@
   "owner_checks": [
     {
       "path": "checks/pages.json",
-      "sha256": "93a0b029d0be6d4eae47878e6245fd9ceabbcd4117adae00c500d996dd360341"
+      "sha256": "29f6f2b8a93b98e981c737e8274ed68eb6b6a7fd46a04b16f7c2e875b18c04e5"
     },
     {
       "path": "checks/work.json",

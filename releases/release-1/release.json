@@ -21,7 +21,7 @@
   "owner_checks": [
     {
       "path": "checks/pages.json",
-      "sha256": "8573b24e5c80a3fb5483389a584971d40caa550732ae83a5ef55f56806b7b769"
+      "sha256": "4852d67a418693cb92fa5653cc36483a1c67de4f9889c6686052a95071fcce03"
     },
     {
       "path": "checks/work.json",

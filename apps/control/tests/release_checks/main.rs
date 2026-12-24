@@ -13,6 +13,7 @@ mod wire;
 
 use stage::{Breaks, NEW, OLD, Stage, role_of};
 use std::collections::BTreeSet;
+use yours_core::formats::class_app_v1::MOST_ITEMS;
 use yours_core::text::Text;
 use yours_core::time::TextTime;
 use yours_core::version::OldVersionSafety;
@@ -154,6 +155,37 @@ async fn a_task_with_the_name_of_a_page_stops_no_update() {
         school.assignments.push(task);
     }
     assert_eq!(Stage::update_fails(NEW, school).await, None);
+}
+
+/// A teacher has one hand-in more than a list may have, so the whole list is refused. Nobody means any harm: two classes
+/// of 25 pupils are there after 21 tasks.
+#[tokio::test]
+#[ignore = "needs the class app in containers: releases/test"]
+async fn more_hand_ins_than_a_list_may_have_stop_no_update() {
+    let mut school = School::invented();
+    let mut classes = school.classes.iter();
+    let class = classes.find(|class| class.id.as_str() == "class-7a");
+    let pupils = class.unwrap().pupils.clone();
+    let (task, hand_in) = (school.assignments[0].clone(), school.submissions[0].clone());
+    while school.submissions.len() <= MOST_ITEMS {
+        let mut next = task.clone();
+        next.id = (u64::from(school.assignments.last().unwrap().id) + 1)
+            .try_into()
+            .unwrap();
+        for pupil in &pupils {
+            let mut one = hand_in.clone();
+            one.id = (u64::from(school.submissions.last().unwrap().id) + 1)
+                .try_into()
+                .unwrap();
+            (one.assignment, one.pupil) = (next.id, pupil.clone());
+            school.submissions.push(one);
+        }
+        school.assignments.push(next);
+    }
+    for release in [OLD, NEW] {
+        let fails = Stage::update_fails(release, school.clone()).await;
+        assert_eq!(fails, None, "{release}");
+    }
 }
 
 /// As a wrong database change would leave them. The comparison takes that for what the release does, so nothing else
