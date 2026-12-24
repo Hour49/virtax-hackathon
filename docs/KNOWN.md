@@ -38,6 +38,8 @@ State them plainly. The README and the video script are written from this file.
 - What people save after an update has taken its copy is not in the tests of their new version.
 - The tries to bring a wish along end with the update. Whoever is left behind gets another chance with the next release, or
   by making the wish again.
+- A wish that touches a file of over 2,000 lines or 256 KiB is never merged into a new release. The AI is asked instead, so
+  each update costs a question for it.
 - If our own program is ended three times while it tests the same version, that version is not carried over, although nothing
   may be wrong with it. We can't tell whether the version ended it. Its people stay safe. A failure that our program can still
   report, such as a database that does not answer, costs the version nothing: the update waits.
