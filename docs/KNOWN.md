@@ -423,6 +423,9 @@ State them plainly. The README and the video script are written from this file.
   A list that one person has filled in six days (see above) can be a page of 2.5 MiB, if the text is all quotation marks, which take six bytes
   each on a page. About 13 such pages are over the limit. The update then stops and the owner reads why, but nobody gets the new release until
   the limit or the app is changed. This is a calculation, not a run.
+- **The same six days are enough in another way.** One of the owner's checks reads old messages and tasks in the copy of the live data. If an old one
+  has fallen out of its list (see above), that check fails and the update stops. In a school that writes a lot this comes by itself. The next release
+  needs a check that reads newer ones. Found by reading, not by a run.
 - A hostile version can use up the 50 messages (72 KiB) that its own user has for 24 hours. Then they can't write from the
   main app either, and the page doesn't say why yet.
 - **One person can probably make the main app slow for the whole school.** It is one machine with four workers, one session may have 16 requests

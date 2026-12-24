@@ -173,10 +173,14 @@ fn nor_does_it_make_the_look_say_that_we_have_trouble() {
 }
 
 /// A database change can spoil old rows. The comparison takes that for what the release does, so only a check of the
-/// owner that reads live data sees it. And a page can break only with the data of the new release.
+/// owner that reads live data sees it. And a page can break only with the data of the new release. An old row can also
+/// have fallen out of a long list. The page looks the same then, so the owner has to read where to look.
 #[test]
 fn a_reading_check_has_to_pass_on_both_data() {
-    for data in [Data::LiveCopy, Data::School] {
+    for (data, words) in [
+        (Data::LiveCopy, "copy of the live data"),
+        (Data::School, "invented school"),
+    ] {
         let stage = Stage::new(&[a_wish("steps", &["pupil-1"], &[GOOD], None)]);
         stage.owner_also_reads();
         *stage.owner_fails.lock().unwrap() = Some((READS, data, "main"));
@@ -185,7 +189,15 @@ fn a_reading_check_has_to_pass_on_both_data() {
         let How::Stopped { why } = program.ends() else {
             panic!("{data:?}: it was switched");
         };
-        assert!(why.contains("the owner's check"), "{data:?}: {why}");
+        // Its number in the release, whatever else was asked on this data. The page is the one that it opened last.
+        for part in [
+            "the owner's check",
+            "check 2, scene 1, step 2",
+            "on /",
+            words,
+        ] {
+            assert!(why.contains(part), "{data:?}, {part}: {why}");
+        }
         assert_eq!(stage.uses("pupil-1"), "steps, old");
 
         let tries = &[GOOD, GOOD, GOOD];
