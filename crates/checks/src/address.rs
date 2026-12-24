@@ -9,8 +9,8 @@ pub fn destination(from: &Route, address: &str) -> Option<Route> {
     let address = address.trim_matches(|c| c <= ' ');
     let address = address.split('#').next()?;
     let path = address.split('?').next()?;
-    // `//other.test/a` names a host, and `mailto:ana` has a scheme.
-    if path.starts_with("//") || path.split('/').next()?.contains(':') {
+    // A scheme, as in `mailto:ana`.
+    if path.split('/').next()?.contains(':') {
         return None;
     }
     let from = from.as_str();
@@ -27,7 +27,8 @@ pub fn destination(from: &Route, address: &str) -> Option<Route> {
     // In a query a plus is a space.
     let query = address.get(path.len()..)?.replace('+', "%20");
     let kept = "_/?=&.-%";
-    // `Route` checks the rest: dot segments, `\`, control characters, bad escapes and the length.
+    // `Route` refuses the rest: another host, dot segments, `\`, control characters, bad escapes, and
+    // what is too long.
     Route::new(start.to_owned() + &escape(path, kept) + &escape(&query, kept)).ok()
 }
 
