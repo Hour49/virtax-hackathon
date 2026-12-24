@@ -2,6 +2,8 @@
 
 "A user makes a wish, tries it on a fork, accepts it, and is routed to their version. Others stay on the main app."
 
+The times are of a nested VM on a busy desktop and not for publishing.
+
 | Where | What is real | How it was run |
 |---|---|---|
 | `apps/control/tests/golden_1` | All of `control`, through its front door. virtax, the databases, the clock and the AI are fakes | In every `cargo test` |
@@ -14,7 +16,7 @@
 
 At commit `c2b4b6ba`, from 17:49:50 UTC, 178 seconds: 24 checks of the script and 28 in Chromium, 0 failed
 ([output](results/golden-1-2026-12-24-174950.txt), [the wishes with their tests and code](results/golden-1-2026-12-24-174950-wishes.json)).
-Both wishes were ready at the first try, after 50 and 30 seconds, on a busy desktop. The AI got 3 questions, 0.48 dollars at list prices. The check of
+Both wishes were ready at the first try. The AI got 3 questions, 0.48 dollars at list prices. The check of
 the first wish was used for the second too, because the words are the same.
 
 What was kept of it is in [the folder of the run](results/golden-1-2026-12-24-174950): four pictures
@@ -32,7 +34,7 @@ the test said was not stored anywhere then. Both are checks of the script now, a
 
 At commit `6fb7fe28`, from 18:31:09 UTC, 202 seconds: 26 checks of the script and 32 in Chromium, 0 failed
 ([output](results/golden-1-2026-12-24-183109.txt), [the wishes with their tests and code](results/golden-1-2026-12-24-183109-wishes.json)).
-We chose the sentence before the run and tried it once. Both wishes were ready at the first try, after 51 and 40 seconds. 3 questions to the AI, 0.45
+We chose the sentence before the run and tried it once. Both wishes were ready at the first try. 3 questions to the AI, 0.45
 dollars at list prices.
 
 - **It looks at what was handed in, and not only at dates.** Before each of the four looks, a teacher set two new tasks with the same deadline, and the child handed
