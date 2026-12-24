@@ -106,6 +106,10 @@ impl Reply {
         self
     }
 
+    pub fn operations(&mut self) -> &mut Vec<DataOperation> {
+        &mut self.result.as_mut().unwrap().operations
+    }
+
     /// The app was given this form ID with the request.
     pub fn given(mut self, form_id: &str) -> Self {
         self.result.as_mut().unwrap().form_id = Some(FormId::new(form_id).unwrap());
