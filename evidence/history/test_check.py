@@ -141,6 +141,15 @@ class Rules(unittest.TestCase):
         self.says(SAVES, [*LOOKS, *parent, look(1650, 1690, "parent-1", "old")], 1, [("missing", "parent-1", A)])
         self.says(SAVES, [*LOOKS, *parent, {**gone, "who": "pupil-1"}], 1, [("missing", "pupil-1", A)])
 
+    def test_only_missing_ends_when_a_message_is_put_away(self):
+        parent = [look(1500, 1600, "parent-1", "old", A), away(1700, 1800, "parent-1", A)]
+        self.says(SAVES, [*LOOKS, *parent, look(6000, 6100, "parent-1", "new", A, A)], 1, [("twice", "parent-1", A)])
+        saves = [*SAVES, (1000, 1100, B, "refused")]
+        parent = [away(1700, 1800, "parent-1", B), look(6000, 6100, "parent-1", "new", B)]
+        self.says(saves, [*LOOKS, *parent], 1, [("refused", "parent-1", B)])
+        parent = [away(1700, 1800, "parent-1", "save-pupil-1-9"), look(6000, 6100, "parent-1", "new", "save-pupil-1-9")]
+        self.says(SAVES, [*LOOKS, *parent], 1, [("nowhere", "parent-1", "save-pupil-1-9")])
+
     def test_the_order_of_the_lines_means_nothing(self):
         looks = [LOOKS[1], look(1700, 1800, "pupil-1", "old"), LOOKS[0]]
         self.says(SAVES, looks, 1, [("missing", "pupil-1", A)])

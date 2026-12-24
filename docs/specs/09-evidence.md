@@ -129,7 +129,8 @@ All times come from one computer. **What overlaps in time is never a mistake:** 
 
 - **Who may see a save:** whoever sent it, and everybody who has it on any page of the run. No right changes during an update, so whoever sees it once has to see it always. For anybody else the checker claims nothing.
 - **A save that heard `unknown`** may be there or not. As soon as it was on a page, it has to stay.
-- **Put away:** the checker claims about this message only what is on pages of this person that were over before they asked for it. A later page can have it again, if their wish could not come along.
+- **Put away:** for this message and this person, `missing` holds only on pages that were over before they asked for it. On a later page it may be there or not: it is there again if their wish could not
+  come along. All other rules stay, so it is still a mistake if a later page has it twice.
 - **One person can have two requests at once,** and two programs write into `looks`, so its lines are in no order. Some people stay on the old release for good. None of that is a mistake.
 
 **What it says.** One line for each broken rule: `WRONG RULE WHO TEXT`, then what shows it, with the times (for `back`, TEXT is `-`). At the end one line `N looks, M times a finished save had to be there, K of them across the switch`.
