@@ -4,12 +4,12 @@ use super::ports::{later, refused};
 use super::settle::is_accepted;
 use super::{Ports, Problem, Trying};
 use crate::build::{Checked, NotNoticed};
-use crate::change::apply;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use yours_core::Answer;
 use yours_core::access::PersonAccess;
+use yours_core::files::{MadeOf, NoWay, changed_by, files_of, made_of};
 use yours_core::formats::change::{Change, FilePath, SourceFile};
 use yours_core::formats::check::Check;
 use yours_core::ids::{
@@ -181,10 +181,20 @@ impl From<FleetError> for Stop {
     }
 }
 
+impl From<NoWay> for Stop {
+    fn from(error: NoWay) -> Self {
+        match error {
+            // Something that the wish was built on is gone.
+            NoWay::NotBuilt(_) | NoWay::NoBase(_) => Self::Ends(Reason::Changed),
+            NoWay::Ledger(error) => Self::Waits(later(error)),
+        }
+    }
+}
+
 impl Stop {
-    /// Why there is no machine of the parent. Nothing of the wish would be in it yet, so a refusal is about
-    /// the parent or about us: virtax called its start off, say, or does not take our key.
-    fn without_the_parent(error: FleetError) -> Self {
+    /// Why there is no machine of the main app. Nothing of any wish is in it, so a refusal is about us: virtax called
+    /// its start off, say, or does not take our key.
+    fn without_the_main_app(error: FleetError) -> Self {
         if matches!(error, FleetError::Platform(PlatformError::Refused { .. })) {
             return Self::Waits(later(error));
         }
@@ -294,9 +304,13 @@ impl Job {
         if !self.is_same_app(&row).await? {
             return Err(Stop::Ends(Reason::Changed));
         }
-        let on = self.built_on().await?;
+        let made_of = made_of(&*ports.ledger, &asked.parent, &asked.release).await?;
+        let on = match made_of.builds.last() {
+            Some(parent) => BuiltOn::Version(parent.hash.clone()),
+            None => BuiltOn::Release(asked.release.clone()),
+        };
         let hash = BuildHash::of(&on, &asked.files, &asked.check).map_err(later)?;
-        let files = self.files().await?;
+        let files = self.files(made_of).await?;
         // An earlier run can have made a point that nobody knows.
         ports.retire(asked).await?;
         let new = NewBuild {
@@ -328,33 +342,22 @@ impl Job {
         Ok(ports.save(record, ready).await?)
     }
 
-    async fn built_on(&self) -> Result<BuiltOn, Stop> {
-        let AppVersion::Wish(parent) = &self.asked.parent else {
-            return Ok(BuiltOn::Release(self.asked.release.clone()));
-        };
-        let parent = self.ports.ledger.version(parent).await.map_err(later)?;
-        match parent.and_then(|parent| parent.build) {
-            Some(build) => Ok(BuiltOn::Version(build.hash)),
-            None => Err(Stop::Ends(Reason::Changed)),
-        }
-    }
-
-    /// The changed files, made again from the parent. They have to be the ones that passed the check.
-    async fn files(&self) -> Result<Vec<SourceFile>, Stop> {
+    /// The changed files, made again from the main app and the ledger. The machine of another wish could say anything
+    /// about its files. They have to be the ones that passed the check.
+    async fn files(&self, made_of: MadeOf) -> Result<Vec<SourceFile>, Stop> {
         let owner = |why: String| Stop::Ends(Reason::Owner { why });
-        let lease = self.ports.fleet.workspace(&self.asked.point).await;
-        let lease = lease.map_err(Stop::without_the_parent)?;
-        let files = self.ports.workspace.read_all(lease.machine()).await?;
+        let lease = self.ports.fleet.workspace(&made_of.main).await;
+        let lease = lease.map_err(Stop::without_the_main_app)?;
+        let main = self.ports.workspace.read_all(lease.machine()).await?;
         lease.finish();
-        let files = apply(&files, self.asked.change.as_slice());
-        let files = files.map_err(|error| owner(error.to_string()))?;
-        let hashes = files.iter();
-        let hashes = hashes.map(|file| (file.path.clone(), Hash::of(&file.content)));
-        if hashes.collect::<BTreeMap<_, _>>() != self.asked.files {
-            let why = "The change makes other files than the ones that passed the check.";
-            return Err(owner(why.to_owned()));
-        }
-        Ok(files)
+        let app = files_of(main, &made_of.builds).map_err(|error| owner(error.to_string()))?;
+        let files = changed_by(&app, &self.asked.change, &self.asked.files);
+        // Its text repeats no line of the code.
+        files.map_err(|why| {
+            owner(format!(
+                "The change does not make the files that passed the check: {why}."
+            ))
+        })
     }
 
     /// The epoch of the trial. An earlier run can have begun it, and the person can have saved something in

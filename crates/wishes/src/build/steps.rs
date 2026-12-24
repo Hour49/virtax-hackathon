@@ -10,7 +10,8 @@ use super::{Checked, End, NewWish, No, NotUsable, NotYet, Settings, Tools};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use yours_core::Answer;
-use yours_core::ids::PersonId;
+use yours_core::files::{MadeOf, NoWay, files_of, made_of};
+use yours_core::ids::{PersonId, ReleaseId};
 use yours_core::operation::{Found, Made, Outcome, RunError, SoFar, Step, StepError};
 use yours_core::ports::fleet::FleetError;
 use yours_core::ports::ledger::{Change, change_version};
@@ -62,6 +63,11 @@ enum Does {
 
 /// The check and the code have as many tries each.
 pub const LAST_TRY: u8 = 3;
+
+/// So many wishes can stand on each other, with the new one. An update tests each of them with the checks of all that it
+/// stands on, each in a world of its own: for 32 that is 528 worlds. Only a first build has this limit, because in an
+/// update it would leave people behind. A starting value.
+const MOST_ON_EACH_OTHER: usize = 32;
 
 const PLAN: [(&str, Does); 8] = [
     ("app", Does::App),
@@ -360,18 +366,46 @@ impl Job {
         let parent = clean_point(&*ports.ledger, &self.asked.wish.parent, &release).await?;
         // If one of them is gone, nobody pays for a question.
         self.earlier().await?;
-        let files = match read(ports, &parent).await {
+        let made_of = self.made_of(&release).await?;
+        let owner = |why| Stop::No(No::Owner { why });
+        let main = match read(ports, &made_of.main).await {
             // It has a link in it, say, or a file of another kind.
-            Err(FleetError::Platform(PlatformError::Refused { why })) => Err(NotUsable(why)),
-            files => as_text(files?),
+            Err(FleetError::Platform(PlatformError::Refused { why })) => return Err(owner(why)),
+            main => main?,
         };
-        let files = files.map_err(|NotUsable(why)| Stop::No(No::Owner { why }))?;
+        let files = files_of(main, &made_of.builds).map_err(|error| owner(error.to_string()))?;
+        let files = as_text(files).map_err(|NotUsable(why)| owner(why))?;
         Ok(App {
             release,
             parent,
             school,
             files,
         })
+    }
+
+    /// What the files of the parent are made of. Its own machine could say anything about them, because somebody's
+    /// wish runs there.
+    async fn made_of(&self, release: &ReleaseId) -> Result<MadeOf, Stop> {
+        let parent = &self.asked.wish.parent;
+        let made_of = made_of(&*self.tools.ports.ledger, parent, release).await;
+        let made_of = made_of.map_err(|error| match &error {
+            NoWay::Ledger(error) => later(error),
+            NoWay::NoBase(_) => Stop::No(No::Updated),
+            // An update has built the parent again. It never does that with one below it alone.
+            NoWay::NotBuilt(id) if *parent == AppVersion::Wish(id.clone()) => Stop::No(No::Updated),
+            NoWay::NotBuilt(_) => {
+                let why = error.to_string();
+                Stop::No(No::Owner { why })
+            }
+        })?;
+        let below = made_of.builds.len();
+        if below >= MOST_ON_EACH_OTHER {
+            let why = format!(
+                "It would stand on {below} other wishes, and at most {MOST_ON_EACH_OTHER} can stand on each other."
+            );
+            return Err(Stop::No(No::Owner { why }));
+        }
+        Ok(made_of)
     }
 
     /// The inner error: there is no answer, and the try is used up. `advice` is for one that got too long.

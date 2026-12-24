@@ -36,6 +36,8 @@ The AI writes **search-and-replace blocks** in plain text: the file, the text to
 - Only the app's own folder, only allowed file types, with a limit on files and lines.
 - A changed file gets a new time, otherwise PHP keeps using the old one.
 - We store the change, the release it was made for, and a hash of every changed file. Our own diff is made again from these when someone wants to see it, so nothing can disagree. The files of a release are kept for as long as a version was built on it.
+- **What a wish is built on comes from the ledger** (`crates/core/src/files.rs`). Whoever made another wish decides what its machine says about its files. So we ask only a fresh machine from the clean point of the main app, and make the rest from the stored changes of the wishes on the way. Each of them has to make exactly the files that its build names. If one doesn't, or is gone, the wish ends before anybody pays for a question. "Try it" makes the files again in the same way.
+- At most 32 wishes can stand on each other (starting value), because an update tests each one with the checks of all that it stands on.
 
 ## Checks are data
 
