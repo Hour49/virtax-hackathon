@@ -1,0 +1,130 @@
+CHANGE 1
+FILE lib/html.php
+SEARCH
+function posted(string $name): string
+{
+    $value = $_POST[$name] ?? '';
+REPLACE
+// Until the form is sent, a field shows its start value.
+function posted(string $name, string $start = ''): string
+{
+    $value = $_POST[$name] ?? $start;
+END
+FILE lib/html.php
+SEARCH
+function field(string $key, string $label, array $errors, string $type = 'text', int $max = 512, string $hint = ''): void
+REPLACE
+function field(string $key, string $label, array $errors, string $type = 'text', int $max = 512, string $hint = '', string $start = ''): void
+END
+FILE lib/html.php
+SEARCH
+        echo '<textarea' . $attributes . ' rows="7">' . h(posted($key)) . '</textarea>';
+    } else {
+        echo '<input type="' . h($type) . '"' . $attributes . ' value="' . h(posted($key)) . '">';
+REPLACE
+        echo '<textarea' . $attributes . ' rows="7">' . h(posted($key, $start)) . '</textarea>';
+    } else {
+        echo '<input type="' . h($type) . '"' . $attributes . ' value="' . h(posted($key, $start)) . '">';
+END
+FILE lib/html.php
+SEARCH
+function choices(string $key, string $label, array $options, array $errors): void
+REPLACE
+function choices(string $key, string $label, array $options, array $errors, string $start = ''): void
+END
+FILE lib/html.php
+SEARCH
+        echo '<option value="' . h($value) . '"' . (posted($key) === (string) $value ? ' selected' : '') . '>' . h($text) . '</option>';
+REPLACE
+        echo '<option value="' . h($value) . '"' . (posted($key, $start) === (string) $value ? ' selected' : '') . '>' . h($text) . '</option>';
+END
+FILE pages/new-assignment.php
+SEARCH
+    $errors = [];
+REPLACE
+    $errors = [];
+    $assignments = [];
+    $old = null;
+END
+FILE pages/new-assignment.php
+SEARCH
+        ]), '/assignments', $errors);
+    }
+    errors($errors);
+REPLACE
+        ]), '/assignments', $errors);
+    } else {
+        $assignments = $api->assignments();
+        if (isset($_GET['from'])) {
+            $id = query_id('from');
+            $old = current(array_filter($assignments, fn(array $a): bool => $a['id'] === $id));
+            if (!$old) { throw new PageError('This assignment is not available. Open New assignment to choose another one.', 404); }
+        }
+    }
+    errors($errors);
+END
+FILE pages/new-assignment.php
+SEARCH
+        . '<p class="lead">Give your pupils a clear place to start.</p>'
+        . '<div class="panel form-panel">';
+    form_start('/new-assignment');
+    choices('class', 'Class', array_column($me['classes'], 'name', 'id'), $errors);
+    field('title', 'Title', $errors);
+    field('instructions', 'Instructions', $errors, 'textarea', 16384);
+REPLACE
+        . '<p class="lead">Give your pupils a clear place to start.</p>';
+    if ($old) {
+        echo '<p class="notice">This form is filled in from an old assignment (deadline ' . h(when($old['deadline'])) . '). '
+            . 'Check the class, choose a new deadline and change what you like. The old assignment stays as it is.</p>';
+    } elseif ($assignments) {
+        echo '<p>Given this work before? <a href="#old-assignments">Choose from your old assignments</a></p>';
+    }
+    echo '<div class="panel form-panel">';
+    form_start('/new-assignment');
+    choices('class', 'Class', array_column($me['classes'], 'name', 'id'), $errors, $old['class'] ?? '');
+    field('title', 'Title', $errors, start: $old['title'] ?? '');
+    field('instructions', 'Instructions', $errors, 'textarea', 16384, start: $old['instructions'] ?? '');
+END
+FILE pages/new-assignment.php
+SEARCH
+        . '</div>';
+    return 'New assignment';
+REPLACE
+        . '</div>';
+    // After an error only the form is shown: loading the list could fail and lose the typed text.
+    if (!$errors) {
+        echo '<section class="section" id="old-assignments">'
+            . '<h2>Start from an old assignment</h2>';
+        if ($assignments) {
+            echo '<p>Its class, title and instructions go into the form above. Then you choose a new deadline and change what you like.</p>'
+                . '<ul class="old-list">';
+            foreach ($assignments as $assignment) {
+                echo '<li id="assignment-' . h($assignment['id']) . '">'
+                    . '<div>'
+                    . '<h3>' . h($assignment['title']) . '</h3>'
+                    . '<p class="muted">Class ' . h(class_name($me, $assignment['class'])) . ' · Deadline: ' . h(when($assignment['deadline'])) . '</p>'
+                    . '</div>'
+                    . '<a href="/new-assignment?from=' . h($assignment['id']) . '">Start from this one</a>'
+                    . '</li>';
+            }
+            echo '</ul>';
+        } else {
+            echo '<p class="empty">No assignments yet. Once you have set one, you can use it again from here.</p>';
+        }
+        echo '</section>';
+    }
+    return 'New assignment';
+END
+FILE public/app.css
+SEARCH
+.class-list span { color: var(--muted); font-size: 14px; }
+REPLACE
+.class-list span { color: var(--muted); font-size: 14px; }
+.old-list { list-style: none; padding: 0; margin: 20px 0 0; }
+.old-list li { border-top: 1px solid var(--line); padding: 16px 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 24px; }
+.old-list div { flex: 1 1 260px; min-width: 0; }
+.old-list h3 { font-size: 16px; margin-bottom: 4px; overflow-wrap: anywhere; }
+.old-list p { margin-bottom: 0; }
+.old-list a { flex: none; }
+END
+DONE

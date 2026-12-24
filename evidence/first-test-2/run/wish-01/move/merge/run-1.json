@@ -1,0 +1,159 @@
+[
+ {
+  "scene": 1,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 2,
+  "operation": "follow",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 3,
+  "operation": "expect_text",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 1,
+   "step": 3,
+   "operation": "expect_text",
+   "reason": "not_found",
+   "observed": {
+    "path": "/missed-deadlines",
+    "status": 502,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM Home Assignments Upcoming work Submissions Missed deadlines New assignment Messages Page unavailable We could not load this page. Please try opening it again. Return home Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 1,
+  "step": 4,
+  "operation": "expect_absent",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 1,
+   "step": 4,
+   "operation": "expect_absent",
+   "reason": "not_found",
+   "observed": {
+    "path": "/missed-deadlines",
+    "status": 502,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM Home Assignments Upcoming work Submissions Missed deadlines New assignment Messages Page unavailable We could not load this page. Please try opening it again. Return home Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 1,
+  "step": 5,
+  "operation": "expect_absent",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 1,
+   "step": 5,
+   "operation": "expect_absent",
+   "reason": "not_found",
+   "observed": {
+    "path": "/missed-deadlines",
+    "status": 502,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM Home Assignments Upcoming work Submissions Missed deadlines New assignment Messages Page unavailable We could not load this page. Please try opening it again. Return home Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 1,
+  "step": 6,
+  "operation": "expect_absent",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 1,
+   "step": 6,
+   "operation": "expect_absent",
+   "reason": "not_found",
+   "observed": {
+    "path": "/missed-deadlines",
+    "status": 502,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM Home Assignments Upcoming work Submissions Missed deadlines New assignment Messages Page unavailable We could not load this page. Please try opening it again. Return home Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 1,
+  "step": 7,
+  "operation": "expect_absent",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 1,
+   "step": 7,
+   "operation": "expect_absent",
+   "reason": "not_found",
+   "observed": {
+    "path": "/missed-deadlines",
+    "status": 502,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM Home Assignments Upcoming work Submissions Missed deadlines New assignment Messages Page unavailable We could not load this page. Please try opening it again. Return home Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 1,
+  "step": 8,
+  "operation": "expect_absent",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 1,
+   "step": 8,
+   "operation": "expect_absent",
+   "reason": "not_found",
+   "observed": {
+    "path": "/missed-deadlines",
+    "status": 502,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM Home Assignments Upcoming work Submissions Missed deadlines New assignment Messages Page unavailable We could not load this page. Please try opening it again. Return home Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 2,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 2,
+  "step": 2,
+  "operation": "follow",
+  "result": "passed"
+ },
+ {
+  "scene": 2,
+  "step": 3,
+  "operation": "expect_status",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 2,
+   "step": 3,
+   "operation": "expect_status",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/missed-deadlines",
+    "status": 502,
+    "text": "Skip to content C Classroom Toma BrinTeacher YOUR CLASSROOM Home Assignments Upcoming work Submissions Missed deadlines New assignment Messages Page unavailable We could not load this page. Please try opening it again. Return home Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ }
+]

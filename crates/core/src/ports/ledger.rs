@@ -39,6 +39,7 @@ pub trait Ledger: OperationLog {
     /// Adds the update or replaces its row.
     fn save_update<'a>(&'a self, update: &'a UpdateRecord) -> Answer<'a, (), LedgerError>;
     fn update<'a>(&'a self, id: &'a UpdateId) -> Answer<'a, Option<UpdateRecord>, LedgerError>;
+    /// All updates, oldest first. A row that is replaced keeps its place.
     fn updates(&self) -> Answer<'_, Vec<UpdateRecord>, LedgerError>;
 }
 

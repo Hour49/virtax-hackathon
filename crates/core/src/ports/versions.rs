@@ -2,7 +2,7 @@
 //! machine does. `apps/control` connects the two sides.
 
 use crate::Answer;
-use crate::formats::change::Change;
+use crate::formats::change::{Change, SourceFile};
 use crate::formats::check::{Check, Failure, FailureReason, Names, Step};
 use crate::formats::class_app_v1::ExtraRef;
 use crate::formats::release::{ContractName, FieldName, OperationKind, OperationName};
@@ -122,6 +122,7 @@ pub trait Rebuild: Send + Sync {
 /// the test.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RebuildOrder {
+    /// The version as it runs now. The family of the wish is in its row, and the new one has no row yet.
     pub version: VersionId,
     pub new_parent: AppVersion,
     pub release: ReleaseId,
@@ -131,7 +132,8 @@ pub struct RebuildOrder {
     /// 1 for the first try. It goes into the question, so that the reply cache cannot return the
     /// same broken answer again.
     pub try_number: u8,
-    /// `None` on the first try.
+    /// `None` on the first try, also after a merge that did not fit: the old change was right, for the older
+    /// release.
     pub last_failure: Option<LastFailure>,
 }
 
@@ -153,6 +155,9 @@ pub enum LastFailure {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rebuilt {
     pub change: Change,
+    /// Every file that the change makes or changes, whole, as it is afterwards on the new parent. One that ends
+    /// up as it was is not in here.
+    pub files: Vec<SourceFile>,
     pub made_by: MadeBy,
 }
 
@@ -161,6 +166,7 @@ pub enum RebuildError {
     /// The answer breaks the format, or one of its blocks does not fit. It counts as a try.
     #[error("the change cannot be used: {why}")]
     NotUsable { why: String },
+    /// `ModelError` says which of them count as a try.
     #[error(transparent)]
     Model(#[from] ModelError),
     #[error(transparent)]

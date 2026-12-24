@@ -1,0 +1,94 @@
+{
+  "version": 1,
+  "names": {
+    "links": [],
+    "headings": ["My note on this assignment"],
+    "labels": ["Note to myself", "Save note"],
+    "records": [
+      {
+        "name": "note",
+        "key_pattern": "assignment-{id}",
+        "meaning": "The note this pupil wrote to themselves on the page of the assignment with this ID.",
+        "example": {"text": "Bring my coloured pencils on Monday."}
+      }
+    ]
+  },
+  "scenes": [
+    {
+      "as": "pupil-1",
+      "steps": [
+        {"open": "/assignment?id=5"},
+        {"expect_field": {"label": "Note to myself", "value": ""}},
+        {"submit": {"form": {"label": "Save note"}, "fields": [{"label": "Note to myself", "value": "Ask Élia for the long ruler."}]}},
+        {"open": "/assignment?id=6"},
+        {"expect_field": {"label": "Note to myself", "value": ""}},
+        {"expect_absent": {"target": {"heading": "My note on this assignment"}, "text": "for the long ruler"}},
+        {"submit": {"form": {"label": "Save note"}, "fields": [{"label": "Note to myself", "value": "My question: why are winter days so short?"}]}},
+        {"open": "/assignment?id=5"},
+        {"expect_field": {"label": "Note to myself", "value": "Ask Élia for the long ruler."}},
+        {"expect_record": {"record": "note", "parameters": {"id": 5}, "equals": {"text": "Ask Élia for the long ruler."}}},
+        {"open": "/assignment?id=6"},
+        {"expect_field": {"label": "Note to myself", "value": "My question: why are winter days so short?"}},
+        {"expect_record": {"record": "note", "parameters": {"id": 6}, "equals": {"text": "My question: why are winter days so short?"}}}
+      ]
+    },
+    {
+      "as": "pupil-2",
+      "steps": [
+        {"open": "/assignment?id=5"},
+        {"expect_field": {"label": "Note to myself", "value": ""}},
+        {"expect_absent": {"target": {"page": true}, "text": "for the long ruler"}},
+        {"submit": {"form": {"label": "Save note"}, "fields": [{"label": "Note to myself", "value": "Keep as typed: </textarea> <b>leaf</b> & \"stem\" &amp; 'root'"}]}},
+        {"open": "/assignment?id=5"},
+        {"expect_field": {"label": "Note to myself", "value": "Keep as typed: </textarea> <b>leaf</b> & \"stem\" &amp; 'root'"}}
+      ]
+    },
+    {
+      "as": "pupil-1",
+      "steps": [
+        {"open": "/assignment?id=5"},
+        {"expect_field": {"label": "Note to myself", "value": "Ask Élia for the long ruler."}},
+        {"submit": {"form": {"label": "Save note"}, "fields": [{"label": "Note to myself", "value": "I have the ruler now. Draw the ivy first."}]}},
+        {"open": "/assignment?id=5"},
+        {"expect_field": {"label": "Note to myself", "value": "I have the ruler now. Draw the ivy first."}},
+        {"submit": {"form": {"label": "Hand in"}, "fields": [{"label": "Work", "value": "My plant is the fern by the door."}]}},
+        {"open": "/assignment?id=5"},
+        {"expect_text": {"target": {"page": true}, "contains": "My plant is the fern by the door."}},
+        {"expect_field": {"label": "Note to myself", "value": "I have the ruler now. Draw the ivy first."}},
+        {"expect_record": {"record": "note", "parameters": {"id": 5}, "equals": {"text": "I have the ruler now. Draw the ivy first."}}}
+      ]
+    },
+    {
+      "as": "pupil-3",
+      "steps": [
+        {"open": "/assignment?id=3"},
+        {"submit": {"form": {"label": "Save note"}, "fields": [{"label": "Note to myself", "value": "Next time, read the numbers on the side first."}]}},
+        {"open": "/assignment?id=3"},
+        {"expect_field": {"label": "Note to myself", "value": "Next time, read the numbers on the side first."}},
+        {"open": "/assignment?id=4"},
+        {"submit": {"form": {"label": "Save note"}, "fields": [{"label": "Note to myself", "value": "Ask Dorian how he drew the edge."}]}},
+        {"open": "/assignment?id=4"},
+        {"expect_field": {"label": "Note to myself", "value": "Ask Dorian how he drew the edge."}}
+      ]
+    },
+    {
+      "as": "teacher-1",
+      "steps": [
+        {"open": "/assignment?id=5"},
+        {"expect_text": {"target": {"page": true}, "contains": "My plant is the fern by the door."}},
+        {"expect_absent": {"target": {"page": true}, "text": "Draw the ivy first"}},
+        {"open": "/submissions?assignment=5"},
+        {"expect_text": {"target": {"data_id": "person-pupil-1"}, "contains": "My plant is the fern by the door."}},
+        {"expect_absent": {"target": {"page": true}, "text": "Draw the ivy first"}}
+      ]
+    },
+    {
+      "as": "parent-1",
+      "steps": [
+        {"open": "/assignment?id=5"},
+        {"expect_text": {"target": {"data_id": "person-pupil-1"}, "contains": "My plant is the fern by the door."}},
+        {"expect_absent": {"target": {"page": true}, "text": "Draw the ivy first"}}
+      ]
+    }
+  ]
+}
