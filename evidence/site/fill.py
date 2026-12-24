@@ -13,6 +13,10 @@ The page also says how often the whole update has passed. That is counted from t
 folder of RESULT.txt and are not newer than it (golden-2-DATE-TIME.txt): a run passed if it says "N checks, 0 failed"
 and "ended with: 0".
 
+The page also says whether our server can build a new wish. Without --wish-run it says that it can't yet. With
+--wish-run FILE, the stored result of a live run of golden path 1 that passed, it says that it did so once, on that
+file's day, and that this was not the run of the page.
+
 It ends with
     0  the page is written
     2  nothing is written: a line that a rule needs is missing or can't be read, the run has not passed, one of
@@ -53,6 +57,9 @@ STORED = re.compile(r"golden-2-\d{4}-\d\d-\d\d-\d{6}\.txt")
 # Runs that failed between two that passed, and whose cause is written down as a mistake of ours: the run, and where
 # it says so. The page says "by a mistake of ours" of them, so a failed run that is not here writes nothing.
 OURS = {"golden-2-2026-12-24-160230": "evidence/golden-2/README.md, run 9"}
+# A run says in its own file which wishes got an answer that we made wrong on purpose. Such a run is no normal update:
+# the page names it apart, and never counts it as one that passed or did not pass.
+PLANTED = re.compile(r"wishes with a planted mistake: (?!none\b)\S")
 
 # What a look can show that is neither the app nor an error: the kind in the run's file, and the words of the page.
 NOTES = {"told-of-the-update": "showed the note that the app is newer now", "asked-to-wait": "asked the person to wait",
@@ -202,19 +209,45 @@ def passed(text):
 
 def history(file):
     """The stored runs in the folder of this one, up to it: how many passed, how many failed between the first and
-    the last of those, how many came before the first, and whether this one passed."""
+    the last of those, how many came before the first, and whether this one passed. Runs with a planted mistake are
+    none of these, and are counted by themselves."""
     if not STORED.fullmatch(file.name):
         raise Missing(f"the run's file is not named like a stored run (golden-2-DATE-TIME.txt), so the runs before it can't be counted: {file.name}")
-    went = [(other.stem, passed(other.read_text(encoding="utf-8")))
+    said = [(other.stem, other.read_text(encoding="utf-8"))
             for other in sorted(file.parent.iterdir()) if STORED.fullmatch(other.name) and other.name <= file.name]
+    planted = [name for name, text in said if PLANTED.search(text)]
+    if file.stem in planted:
+        raise Missing("this run had a planted mistake, so it is no normal update: the page is not made from it")
+    went = [(name, passed(text)) for name, text in said if name not in planted]
     good = [at for at, (_, ok) in enumerate(went) if ok]
     if not good:
-        return {"passes": 0, "between": 0, "earlier": len(went), "this": False}
+        return {"passes": 0, "between": 0, "earlier": len(went), "this": False, "planted": len(planted)}
     between = [name for name, ok in went[good[0]:good[-1]] if not ok]
     unknown = [name for name in between if name not in OURS]
     if unknown:
         raise Missing("a run failed between two that passed, and fill.py does not know whose mistake it was (OURS): " + ", ".join(unknown))
-    return {"passes": len(good), "between": len(between), "earlier": good[0], "this": went[-1][1]}
+    return {"passes": len(good), "between": len(between), "earlier": good[0], "this": went[-1][1], "planted": len(planted)}
+
+
+def wish_words(file):
+    """What the page says about making a new wish. `file` is the stored result of a live run of golden path 1 (a wish
+    from its sentence to the yes, through our server on virtax), or `None` while there is none."""
+    if file is None:
+        return "Our server can't build a new wish yet: no run on virtax has gone from a sentence to the yes."
+    text = file.read_text(encoding="utf-8")
+    command = one(text, r"^command:\s+(\S.*)$", "the command of the wish's run")
+    # No such script exists on 24 December 2026, so its name is a guess: the first real file shows whether it holds.
+    if not command.startswith("apps/control/tests/golden-1"):
+        raise Missing(f"the run of a wish has to be one of golden path 1, and this is: {command.strip()}")
+    one(text, r"^virtax:\s+vx (\d+\.\d+\.\d+)\b", "the version of virtax in the wish's run")
+    if not passed(text):
+        raise Missing("the run of a wish has not passed")
+    try:
+        day = datetime.datetime.strptime(one(text, r"^date:\s+(\S+)$", "the date of the wish's run"), "%Y-%m-%dT%H:%M:%SZ")
+    except ValueError as error:
+        raise Missing(f"the date of the wish's run can't be read: {error}") from error
+    return ("Our server has built a new wish from its sentence to the yes once on virtax: one run of a test script, "
+            f"on {day.day} {MONTHS[day.month - 1]} {day.year}, and not the run of this page.")
 
 
 def times(count):
@@ -301,8 +334,8 @@ def outcome(person, run):
     return "stay", "Back on the main app", "No new version passed its check, and the old one was not safe with the new data. Our page says why."
 
 
-def marks(run, past, draft_because):
-    """The value of each {{mark}} of the template. `past` is what `history` counted."""
+def marks(run, past, wish, draft_because):
+    """The value of each {{mark}} of the template. `past` is what `history` counted, `wish` what `wish_words` wrote."""
     others = sum(1 for person, they in run["people"].items() if person not in PEOPLE and they["wish"])
     plain = sum(1 for person, they in run["people"].items() if person not in PEOPLE and not they["wish"])
     with_wish = [they for they in run["people"].values() if they["wish"]]
@@ -334,8 +367,10 @@ def marks(run, past, draft_because):
         "runs_words": "" if not past["this"] else (
             f"The whole update has passed {times(past['passes'])}"
             + (f", and failed {times(past['between'])} in between by a mistake of ours" if past["between"] else "") + "."
-            + (f" {past['earlier']} earlier run{'' if past['earlier'] == 1 else 's'} did not pass." if past["earlier"] else "")),
+            + (f" {past['earlier']} earlier run{'' if past['earlier'] == 1 else 's'} did not pass." if past["earlier"] else "")
+            + (f" Not counted in these: {past['planted']} run{'' if past['planted'] == 1 else 's'} with mistakes that we planted." if past["planted"] else "")),
         "numbers_of": "the last run that passed" if past["this"] else "one run",
+        "wish_words": wish,
         "owner_words": {"call": "A test program pressed the owner's buttons: “Begin”",
                         "pages": "A test program sent the clicks through the owner's real pages: “Begin”"}[run["owner_by"]]
                        + ("" if not asked else (", and the yes when the owner was asked about "
@@ -388,6 +423,7 @@ def main(arguments):
     parser.add_argument("--template", required=True, type=pathlib.Path)
     parser.add_argument("--out", required=True, type=pathlib.Path)
     parser.add_argument("--shown", type=pathlib.Path)
+    parser.add_argument("--wish-run", type=pathlib.Path)
     parser.add_argument("--draft", action="store_true")
     options = parser.parse_args(arguments)
     try:
@@ -397,7 +433,7 @@ def main(arguments):
             print("fill: nothing written: " + "; ".join(why), file=sys.stderr)
             return 2
         template = options.template.read_text(encoding="utf-8")
-        values = marks(run, history(options.run), why) | attacks(options.break_it.read_text(encoding="utf-8"), template)
+        values = marks(run, history(options.run), wish_words(options.wish_run), why) | attacks(options.break_it.read_text(encoding="utf-8"), template)
         page, unused = fill(template, values, options.draft)
     except (Missing, OSError) as error:
         print(f"fill: nothing written: {error}", file=sys.stderr)
