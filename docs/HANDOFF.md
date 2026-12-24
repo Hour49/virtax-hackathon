@@ -13,11 +13,17 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
   (#79), the plan of an update (#84), CI for contracts, infra and both class apps (#85), the doorman (#86), the router
   inside `control` (#83, which contains #80), the fleet (#82), the switch (#87), the virtax adapter
   (#76), golden path 3 (#89), the AI client (#93, it has never called a paid
-  service), the check runner (#81), Pixelfed with the bakery wish in containers (#94, which contains #67).
-- **M1 is reached:** golden path 3 passed on virtax on 24 December, 51 of 51 checks in one run (limits in KNOWN.md).
-- Being built: the copy of the live system (#40), our page around the app (#35), the real connections of the
-  `live` profile (part of #36).
-- CI scans all branches for secrets. `.gitleaks.toml` allows one line, the public fingerprints of the PHP image (#88).
+  service), the check runner (#81), Pixelfed with the bakery wish in containers (#94, which contains #67),
+  the connections of the `live` profile (#92), our page around the app (#95), the copy of the live system (#97), and a
+  byte stream to a machine by its ID (#98).
+- **M1 is reached:** golden path 3 passed on virtax on 24 December, 51 of 51 checks in each of two runs, the second with
+  the real connections of `control` (limits in KNOWN.md).
+- First test 2: the ten wishes are built and frozen (`w0-11-first-test-2`). The move to release 2 is running (#19).
+- Being built: the Postgres image and the first machine of the live database (#40), one hash for a build (for #41, #46,
+  #50). Tests being written: the real side of `Observations`, recovery after a crash (#45), trying and accepting a wish
+  (#46, Tudor's agents). `control` with the `live` profile should start once the live database is there.
+- CI scans all branches for secrets. `.gitleaks.toml` allows two exact lines: the public fingerprints of the PHP image and an
+  invented test key (#88).
 - Pixelfed ran on virtax: a fork, the real update in it, 15 of 15 checks, twice (branches `pixelfed-vm` and
   `pixelfed-vm-results`). Still without the wish; Tudor's agents add it, due by 27 December.
 - The page comparison (#29) is with Tudor's agents.
