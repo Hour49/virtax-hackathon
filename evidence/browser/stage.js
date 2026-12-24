@@ -16,8 +16,8 @@ const OURS = ["app", "try", "manage"];
 
 /** The program with the router: one JSON line in, one line back, in order. */
 class Program {
-  constructor(host) {
-    this.child = spawn(PROGRAM, [host], { stdio: ["pipe", "pipe", "inherit"] });
+  constructor(host, scripts) {
+    this.child = spawn(PROGRAM, [host, ...(scripts ? ["scripts"] : [])], { stdio: ["pipe", "pipe", "inherit"] });
     this.waiting = [];
     this.first = new Promise((done, fail) => this.waiting.push({ done, fail }));
     createInterface({ input: this.child.stdout }).on("line", (line) => this.waiting.shift().done(JSON.parse(line)));
@@ -40,8 +40,9 @@ const pairs = (raw) => raw.flatMap((name, i) => (i % 2 ? [] : [[name.toLowerCase
  * the real one of `apps/control/src/frame` answers `app` and `try`, and the owner's page `manage`.
  * @param around `(label, path) => { change, instead }`: `change` gets and returns the router's headers as
  * pairs, `instead` is an answer that the router doesn't get to see
+ * @param scripts the app is one that has scripts. The class app has none, and then the browser runs none
  */
-export async function startStage({ name, outer, around = () => ({}) }) {
+export async function startStage({ name, outer, around = () => ({}), scripts = false }) {
   const seen = [];
   const waiting = new Set();
   const note = (one) => {
@@ -90,7 +91,7 @@ export async function startStage({ name, outer, around = () => ({}) }) {
   await once(front, "listening");
 
   const host = `${name}:${front.address().port}`;
-  const program = new Program(host);
+  const program = new Program(host, scripts);
   router = (await program.first).port;
   return {
     host,
