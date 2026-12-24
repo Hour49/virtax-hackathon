@@ -85,7 +85,7 @@ fn text_of(input: &yours_updates::compare::CompareInput) -> String {
 #[test]
 fn a_page_that_is_too_large_to_read_has_our_word_too() {
     let stage = stage(json!([{"open": "/"}]));
-    let page = format!("{}{}", form(&id(0)), "<p>much</p>".repeat(60_000));
+    let page = format!("{}{}", form(&id(0)), "<p>much</p>".repeat(110_000));
     stage.all("GET /", html(&page).given(&id(0)));
     let input = stage.records();
     assert_eq!(text_of(&input).matches(FORM_ID).count(), 1);

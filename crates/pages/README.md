@@ -12,8 +12,8 @@ uses none of our crates, so that both can use it.
 
 - **Keep `html5ever` out of the log, warnings too.** It writes a warning for each tag and text that has no place in a table:
   one page made it write 209,302. At debug level it also logs the words of the page. `control` drops all of it.
-- Reading is plain computing and blocks its thread. On a hostile page that can take about 0.25 s, which is an estimate from
-  the slowest pages that we tried.
+- Reading is plain computing and blocks its thread. The slowest page of 3,490 KiB that we tried took about 0.3 s of a processor
+  in a release build and 2.3 s in a debug build (25 December 2026, five pages at once on a busy desktop, one run).
 - It knows no styles and no scripts. A page can hide a text with a style, and we still see it.
 
 - `tree` gives out types of `scraper`. Take the same version of it, without its default features.
