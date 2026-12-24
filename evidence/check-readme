@@ -115,6 +115,9 @@ def an_update(root, row):
     saved = [line for line in text(root / saves).splitlines() if line.split()[3] == "saved"]
     ended = [path for path in files(root, GOLDEN_2) if text(path).endswith("\nended with: 0\n")]
     passed = [path for path in ended if page.log(path).failed == 0]
+    # Every stored run says at its end how it ended. The files beside a run (its saves, its pages) don't.
+    stored = [path for path in files(root, GOLDEN_2) if re.search(r"\nended with: \d+\n\Z", text(path))]
+    earlier = [path for path in stored if not passed or path < min(passed)]
     return [
         Count("{} wishes and a real AI", [(len(versions), "wishes in the ledger's row of the update", run)]),
         Count("Passed {}", [(len(passed), "runs that ended with 0 and have no FAILED", GOLDEN_2)]),
@@ -124,6 +127,7 @@ def an_update(root, row):
             (len(versions), "wishes in the ledger's row of the update", run),
         ]),
         Count("each of {} confirmed saves", [(len(saved), "saves that were saved", saves)]),
+        Count("{} earlier runs did not pass", [(len(earlier), "stored runs before the first that passed", GOLDEN_2)]),
     ]
 
 
