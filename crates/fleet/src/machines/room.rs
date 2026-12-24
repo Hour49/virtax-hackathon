@@ -155,8 +155,14 @@ pub(super) struct Leaving {
 }
 
 impl Leaving {
-    pub fn settle<T, E>(mut self, answer: &Result<T, E>) {
-        self.left = answer.is_ok();
+    pub fn settle(self, answer: &Result<(), PlatformError>) {
+        if answer.is_ok() {
+            self.has_left();
+        }
+    }
+
+    pub fn has_left(mut self) {
+        self.left = true;
     }
 }
 

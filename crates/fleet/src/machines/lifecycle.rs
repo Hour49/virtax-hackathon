@@ -298,10 +298,9 @@ impl Coordinator {
         }
         let bytes = self.settings.app.memory_bytes;
         let leaving = self.room.leave(&*self.outside.capacity, bytes).await?;
-        let gone = self.remove_with(&held, &row, Retirement::Wait).await;
-        leaving.settle(&gone);
         // Its disk or its network may still be there. They take no room.
-        let _late = gone?;
+        let _late = self.remove_with(&held, &row, Retirement::Wait).await?;
+        leaving.has_left();
         Ok(true)
     }
 
