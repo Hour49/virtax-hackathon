@@ -67,6 +67,10 @@ writes only with `--draft`, and the page then has a yellow bar that says why and
   stand only in a draft, each with a mark that waits. A real page with such a mark is refused.
 - **The attacks:** counted from the cards of the page "Try to break it" as `evidence/break-it/page` made it. Each card
   that the front page shows has to be on that page in the same state. How many scenes ran on virtax is counted from the groups there, which each say it once.
+- **The link to "End our server at any moment"** (`/end-it/`, made by `evidence/end-it/build`): fixed text in the
+  template, and never without what is a stand-in there: "our update code in your browser, virtax and the database are
+  stand-ins there". That page runs a script of its own. This one still has none. Whether `/end-it/` is online is not
+  this folder's matter.
 
 ## What a run has to store for the pictures
 

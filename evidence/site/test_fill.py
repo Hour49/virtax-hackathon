@@ -583,6 +583,18 @@ class Writes(unittest.TestCase):
                               f"All {scenes} scenes, with their switches"):
                     self.assertIn(words, filled.page)
 
+    def test_the_link_to_end_our_server_never_stands_without_what_is_a_stand_in_there(self):
+        # That page shows nothing about virtax (docs/specs/09-evidence.md, "End our server"), so the link says so. It runs
+        # a script of its own. This page still has none, as its last line says.
+        for filled in (Filled(RUN_8, "--draft"), Filled(KEPT, shown=EVERY)):
+            self.assertEqual(filled.code, 0, filled.said)
+            around = re.findall(r"<p>(?:(?!</p>).)*</p>", filled.page, re.S)
+            self.assertEqual([one for one in around if "/end-it/" in one],
+                             ['<p><a href="/end-it/">End our server at any moment</a>: our update code in your browser, virtax and the database are stand-ins there.</p>'])
+            self.assertEqual(filled.page.count("/end-it"), 1)
+            self.assertNotIn("<script", filled.page)
+            self.assertIn("This page has no script of ours.</footer>", filled.page)
+
     def test_a_card_of_the_template_that_the_page_does_not_have_so_writes_nothing(self):
         for page in (BREAK_IT.replace('data-attack="X11c" data-state="still-works"', 'data-attack="X11c" data-state="stopped"'), "<html></html>", BREAK_IT.replace("Recorded without virtax", "Recorded")):
             filled = Filled(RUN_8, "--draft", page=page)
