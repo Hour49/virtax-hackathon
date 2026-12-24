@@ -45,15 +45,20 @@ fn after_a_cut_at_every_call(works: &[Work], ways: &[Loses]) {
                 let when = format!("{work:?}, call {number} `{}`: {how:?}", call.name);
                 let scene = cut_off(*work, number, *how);
                 runtime().block_on(async {
-                    scene.pass().await;
-                    scene.assert_same(&when).await;
-                    // An empty list was no proof.
+                    if *how == Loses::Late {
+                        // An empty list is no proof. A machine that no list shows can still hold
+                        // its disk, and then the pass says that it could not end the operation.
+                        scene.recovery.pass().await;
+                    } else {
+                        scene.pass_after(&when).await;
+                        scene.assert_same(&when).await;
+                    }
                     scene.stage.platform.late_things_appear();
-                    scene.pass().await;
+                    scene.pass_after(&when).await;
                     scene
                         .assert_same(&format!("{when}, once it is there"))
                         .await;
-                    let nothing = scene.pass().await;
+                    let nothing = scene.pass_after(&when).await;
                     assert_eq!(nothing.removed, [], "{when}");
                     scene.assert_works().await;
                 });

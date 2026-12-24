@@ -2,14 +2,18 @@
 //! recovery that does nothing passes none of them.
 
 use crate::scene::{
-    Scene, add_operation, begin, made_by, only_the_newest_goes_on, set, things, without_points,
+    Scene, Work, add_operation, begin, made_by, only_the_newest_goes_on, set, things, without_points,
 };
-use crate::stage::{Stage, app, fork_of, play, runtime};
+use crate::stage::{Stage, app, fork_of, play, runtime, settle};
+use crate::watch::Loses;
 use std::collections::BTreeSet;
+use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::operation::OperationState;
 use yours_core::ports::fleet::{Fleet, NewBuild};
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::platform::{Networks, Points, Tag, Which};
+use yours_core::ports::system::Clock;
+use yours_core::serves::World;
 use yours_fleet::recover::Thing;
 use yours_testkit::build::{file, operation, release, version};
 use yours_testkit::platform::{PlatformCall, Strange};
@@ -30,6 +34,30 @@ fn whatever_an_undone_operation_of_the_fleet_made_goes_away() {
         assert_eq!(pass.kept, []);
         scene.assert_same("after it").await;
         scene.assert_works().await;
+    });
+}
+
+/// Its machine is gone in the ledger, and here it is again with all that it had.
+#[test]
+fn a_row_that_is_gone_keeps_nothing() {
+    play(async {
+        let scene = Scene::new().await;
+        let stage = &scene.stage;
+        add_operation(stage, "old", "fleet/fork", OperationState::Done, None).await;
+        let old = set(stage, "old").await;
+        let row = MachineRecord {
+            world: World::Live,
+            purpose: Purpose::App(fork_of("ana")),
+            state: MachineState::Gone,
+            operation: operation("old"),
+            disk: stage.platform.disk(&old.machine).unwrap(),
+            network: stage.platform.network(&old.machine).unwrap(),
+            last_used: stage.clock.now(),
+            id: old.machine,
+        };
+        stage.ledger.save_machine(&row).await.unwrap();
+        let pass = scene.pass().await;
+        assert_eq!(BTreeSet::from_iter(pass.removed), old.things);
     });
 }
 
@@ -169,6 +197,24 @@ fn what_has_our_mark_and_no_readable_label_goes_when_nothing_is_being_made() {
     });
 }
 
+/// It could be the point that an update goes back to.
+#[test]
+fn a_point_without_a_readable_label_stays() {
+    play(async {
+        let stage = Stage::new().await;
+        let wrong = Strange::WrongLabels;
+        stage.platform.strange.next(PlatformCall::Capture, wrong);
+        let point = set(&stage, "unreadable").await.things.into_iter();
+        let point: Vec<_> = point.filter(|one| matches!(one, Thing::Point(_))).collect();
+        let scene = Scene::on(stage).await;
+        leftover(&scene.stage).await;
+        let pass = scene.pass().await;
+        assert!(made_by(&scene.stage, "undone").await.is_empty());
+        assert_eq!(pass.kept, point);
+        assert!(things(&scene.stage).await.contains(&point[0]));
+    });
+}
+
 /// Nobody can see whose it is. So it waits until all operations are over that were open when it was
 /// first seen, and not for the ones that began later: there is always one.
 #[test]
@@ -259,6 +305,36 @@ fn unsaved(also: impl AsyncFn(&Stage, &yours_core::ids::PointId)) -> (Scene, Thi
     });
     drop(first);
     (scene.restart(), point)
+}
+
+/// The operation of `publish` is done in the ledger, and `publish` has not heard of it yet.
+#[test]
+fn a_new_versions_point_stays_while_publish_is_about_to_answer() {
+    let calls = play(async {
+        let scene = Scene::new().await;
+        let before = scene.stage.watch.calls().len();
+        Work::Publish.run(&scene.stage).await;
+        let calls = scene.stage.watch.calls().split_off(before);
+        let last = calls.iter().rposition(|one| one.name == "set an operation");
+        last.unwrap()
+    });
+    play(async {
+        let scene = Scene::new().await;
+        let stage = scene.stage.clone();
+        let known = things(&stage).await;
+        stage.watch.lose(calls, Loses::CrashAfter);
+        let works = tokio::spawn(async move { Work::Publish.run(&stage).await });
+        settle().await;
+        let stage = &scene.stage;
+        assert_eq!(stage.ledger.open_operations().await.unwrap(), []);
+        let new = &things(stage).await - &known;
+        assert_eq!(new.len(), 1, "{new:?}");
+        leftover(stage).await;
+        scene.pass().await;
+        assert!(made_by(stage, "undone").await.is_empty());
+        assert!(things(stage).await.is_superset(&new));
+        works.abort();
+    });
 }
 
 /// Whoever asked for it is gone, and nothing names it.

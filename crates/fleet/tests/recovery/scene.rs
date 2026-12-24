@@ -81,8 +81,12 @@ impl Scene {
 
     /// A pass in which everything was looked at.
     pub async fn pass(&self) -> Pass {
+        self.pass_after("a pass").await
+    }
+
+    pub async fn pass_after(&self, when: &str) -> Pass {
         let pass = self.recovery.pass().await;
-        assert_eq!(pass.not_done, []);
+        assert_eq!(pass.not_done, [], "{when}");
         pass
     }
 
@@ -257,10 +261,16 @@ pub const ALL: [Work; 12] = [
     Work::RetireWorlds,
 ];
 
+/// Past the watch, so that no call of it gets lost.
+async fn first_base(stage: &Stage) -> PointId {
+    let base = stage.ledger.base(&release("release-1")).await;
+    base.unwrap().unwrap().point
+}
+
 async fn copy(stage: &Stage) -> WorldCopy {
     WorldCopy {
         made_for: MadeFor::Check(version("steps")),
-        app: stage.base().await,
+        app: first_base(stage).await,
         serves: main_app("release-1"),
         database: stage.school("release-1").await,
     }
@@ -314,10 +324,9 @@ impl Work {
         match self {
             Self::Start | Self::Wake => drop(stage.visit(&fork_of("ana")).await),
             Self::PutToSleep | Self::RemoveIdle => drop(fleet.tidy().await),
-            Self::Workspace => drop(fleet.workspace(&stage.base().await).await),
+            Self::Workspace => drop(fleet.workspace(&first_base(stage).await).await),
             Self::Publish => {
-                let base = stage.ledger.base(&release("release-1")).await;
-                drop(stage.publish("child", &base.unwrap().unwrap().point).await);
+                drop(stage.publish("child", &first_base(stage).await).await);
             }
             Self::BuildBase => second_base(stage).await,
             Self::CopyWorld => drop(fleet.copy_world(&copy(stage).await).await),

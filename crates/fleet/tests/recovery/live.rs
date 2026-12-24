@@ -107,6 +107,28 @@ fn if_its_own_labels_cannot_be_read_nothing_without_labels_is_removed() {
     });
 }
 
+/// Its disk and its network can carry a label that says "undone", and nobody can tell that they are its.
+#[test]
+fn if_the_label_of_its_machine_cannot_be_read_only_what_the_fleet_made_is_removed() {
+    play(async {
+        let stage = Stage::new().await;
+        let undone = OperationState::Undone;
+        add_operation(&stage, "the-live-database", SWITCH, undone, None).await;
+        let wrong = Strange::WrongLabels;
+        stage.platform.strange.next(PlatformCall::CreateMachine, wrong);
+        let scene = Scene::on(stage).await;
+        let stage = &scene.stage;
+        fleets_leftover(stage).await;
+        let pass = scene.pass().await;
+        assert!(made_by(stage, "undone").await.is_empty());
+        assert!(things(stage).await.is_superset(&scene.database.things));
+        // Its machine is known, and the rest is not explained.
+        let network = scene.database.things.iter();
+        let mut network = network.filter(|one| matches!(one, Thing::Network(_)));
+        assert!(network.all(|one| pass.kept.contains(one)), "{pass:?}");
+    });
+}
+
 /// The ledger can have it as the database of the live world. That is a reason to spare its disk and its
 /// network, and never one to make it `Gone`.
 #[test]

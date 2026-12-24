@@ -104,8 +104,8 @@ fn one_thing_that_cannot_be_removed_does_not_stop_the_rest() {
     }
 }
 
-/// Whatever call of a pass gets no answer: what is known stays, the result says that something was not
-/// done, and the next pass does it.
+/// Whatever call of a pass gets no answer: what is known stays, and the next pass does what is left. The
+/// result says that something was not done, unless a second try did it.
 #[test]
 fn any_call_without_an_answer_shows_and_harms_nothing() {
     let calls = play(async {
@@ -125,7 +125,9 @@ fn any_call_without_an_answer_shows_and_harms_nothing() {
             stage.watch.lose(number, Loses::NotDone);
             let pass = scene.recovery.pass().await;
             let when = format!("call {number} `{}`", call.name);
-            assert_ne!(pass.not_done, [], "{when}");
+            if pass.not_done.is_empty() {
+                scene.assert_same(&when).await;
+            }
             let ana: BTreeSet<_> = parts_of_the_lost(&scene).await;
             let gone = &(&known - &things(stage).await) - &ana;
             assert!(gone.is_empty(), "{when}: {gone:?}");
@@ -156,12 +158,12 @@ fn without_the_ledger_nothing_is_removed() {
                 stage.ledger.faults.next(LedgerCall::Read, fault);
                 stage.ledger.faults.next(LedgerCall::ReadOperation, fault);
             }
+            let removals = stage.watch.count("remove a machine");
             let pass = scene.recovery.pass().await;
             assert!(pass.not_done.iter().any(|one| one.what == Part::Ledger));
             assert_eq!(pass.removed, []);
             assert_eq!(things(stage).await, before);
-            let rows = scene.stage.watch.count("remove a machine");
-            assert_eq!(rows, 0);
+            assert_eq!(stage.watch.count("remove a machine"), removals);
         });
     }
 }
