@@ -108,7 +108,8 @@ does take-slowly update-2 copy-2
 expect "it is given up after about 5 seconds" yes "$([[ "$heard" == *GivenUp* ]] && [ "${heard%% *}" -ge 5000 ] && [ "${heard%% *}" -lt 7000 ] && echo yes)"
 some_saves 6
 echo "            a save meanwhile waited $(longest "$begun")"
-expect "somebody waited for most of that time" yes "$([ "$(waited "$begun")" -ge 3000 ] && echo yes)"
+# Without the router, nobody waited for more than 1.6 s in any run.
+expect "somebody waited for a good part of that time" yes "$([ "$(waited "$begun")" -ge 2000 ] && echo yes)"
 expect "each save is saved, nobody was refused" 0 "$(not_saved "$begun")"
 expect "nothing is left of it" "$before" "$(things "$RUN")"
 

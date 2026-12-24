@@ -21,6 +21,7 @@ use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{Gate, LiveRelease, ReleaseState, StoreError, Switch, SwitchError};
 use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::{PlatformError, Points, Seen, Tag, Which};
+use yours_core::ports::router::PageGate;
 use yours_core::ports::updates::{OpenYeses, YesNotWritten};
 use yours_core::serves::{Serves, World};
 use yours_fleet::machines;
@@ -81,14 +82,15 @@ impl Stage {
         }
     }
 
-    /// `points` is virtax, or something in front of it.
-    pub fn copier(&self, points: Arc<dyn Points>) -> Copier {
+    /// `points` is virtax, or something in front of it. `pages` is the gate of the router that people use.
+    pub fn copier(&self, points: Arc<dyn Points>, pages: Arc<dyn PageGate>) -> Copier {
         let size = self.live.fleet.settings().database;
         let image = &self.real.database_image;
         Copier::new(copy::Parts {
             runner: self.runner.clone(),
             ledger: self.live.ledger.clone(),
             release: self.live.store.clone(),
+            pages,
             points,
             database: self.database.clone(),
             fleet: self.live.fleet.clone(),

@@ -81,7 +81,7 @@ pub async fn serve(settings: &Settings, real: &Real) {
     );
     gate.open();
     let mut desk = Desk {
-        copier: stage.copier(stage.virtax.clone()),
+        copier: stage.copier(stage.virtax.clone(), gate.clone()),
         stage,
         access,
         gate,
@@ -104,7 +104,8 @@ impl Desk {
         match *words {
             ["take", update, operation] => self.takes(&self.copier, update, operation).await,
             ["take-slowly", update, operation] => {
-                let slow = self.stage.copier(Arc::new(Slow(self.stage.virtax.clone())));
+                let slow = Arc::new(Slow(self.stage.virtax.clone()));
+                let slow = self.stage.copier(slow, self.gate.clone());
                 self.takes(&slow, update, operation).await
             }
             ["world", update] => self.starts_a_world(update).await,
