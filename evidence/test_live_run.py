@@ -221,6 +221,21 @@ class Scripts(unittest.TestCase):
                 self.assertIn(word, run.said)
                 self.assertEqual(run.left, [])
 
+    def test_one_missing_save_is_enough_for_the_judge(self):
+        """The run above loses many. This is the rule itself, with four clients that have 50 answers each."""
+        right = ["50|50"] * 4
+        machines = {"all are there": (right, 0), "more than was answered": (["51|51", *right[1:]], 0),
+                    "the last one is missing": (["49|49", *right[1:]], 1), "a hole before the last one": (["50|49", *right[1:]], 1),
+                    "a client is gone": (right[1:], 1)}
+        with tempfile.TemporaryDirectory() as folder:
+            before, after = pathlib.Path(folder, "before"), pathlib.Path(folder, "after")
+            before.write_text("50\n" * 4)
+            for name, (lines, code) in machines.items():
+                with self.subTest(name):
+                    after.write_text("".join(f"{line}\n" for line in lines))
+                    judged = subprocess.run([HERE / "power-cuts/live.sh", "judge", before, after], capture_output=True, text=True)
+                    self.assertEqual((judged.returncode, judged.stdout + judged.stderr), (code, ""))
+
     def test_a_vx_that_gives_no_list_does_not_say_that_nobody_uses_the_vm(self):
         run = Run("what-is-left", FAULT="no first list")
         self.assertEqual((run.code, run.state["count"], run.left), (1, 0, []), run.said)
