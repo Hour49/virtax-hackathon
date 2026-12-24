@@ -109,7 +109,7 @@ impl UpdatePages {
         };
         let Some(update) = rows.open() else {
             let begin = button(BEGIN, "Begin");
-            let main = words::nothing_open(&rows.all, &standing, &begin);
+            let main = words::nothing_open(&rows.all, &begin);
             return self.says(session, Says::Fine, "Updates", &main, None);
         };
         let versions = self.versions(update).await;
