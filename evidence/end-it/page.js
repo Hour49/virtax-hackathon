@@ -9,6 +9,7 @@ const HEIGHTS = { none: 0.06, untried: 0.2, old: 0.42, new: 0.72, lost: 1 };
 const STRIDE = 100;
 
 const $ = (selector) => document.querySelector(selector);
+const slot = (name) => $(`[data-part=${name}]`);
 const main = $("main"), strip = $("[data-strip]"), mark = $("[data-mark]"), all = $("[data-all]"), off = $("[data-off]");
 const hint = $("#hint"), sweep = $("[data-sweep]"), result = $("[data-result]");
 
@@ -107,7 +108,7 @@ function where([, when, what]) {
 }
 
 const went = { none: "No update had begun, so nothing changes.", old: "It went back, and release 1 is live as before.", new: "It went on, and release 2 is live." };
-const saved = (count) => (count === 1 ? "The one save that got an answer is there." : `All ${count} saves that got an answer are there.`);
+const saved = (count) => (count === 1 ? "The 1 save that got an answer is there." : `All ${count} saves that got an answer are there.`);
 
 /** What the repair did, from the places that it passed. A line stands there only if it happened. */
 function whatItDid(repair) {
@@ -124,7 +125,7 @@ function whatItDid(repair) {
   add(did.includes("switch"), "Switched everybody to release 2");
   add(!did.includes("switch") && did.length, `Finished: ${did.join(", ")}`);
   add(removed, `Cleared up ${many(removed, "time")}`);
-  lines.push(repair.length ? `It could have died at ${many(repair.length, "more place")} here` : "Nothing was left to do");
+  lines.push(`It could have died at ${many(repair.length, "more place")} here`);
   return lines;
 }
 
@@ -133,8 +134,10 @@ function whatTheyHave([person, version, release], live) {
   const has = version === "main" ? `the normal app, on ${on}`
     : release === live ? `their version, on ${on}`
     : live === "release-2" ? `their old version, on ${on}, tested with the new data`
-    : bad(`a version for ${on}, although ${releaseOf(live)} is live`);
-  return element("span", b(NAMES[person] ?? person), " has ", has);
+    : bad(`a version for ${on}, which is not live`);
+  const line = element("span", b(NAMES[person] ?? person), " has ", has);
+  line.dataset.person = person;
+  return line;
 }
 
 // The strip
@@ -221,13 +224,13 @@ async function endAt(place) {
   draw();
 }
 
-function showResult(place, how, sentence, died, repair, now) {
+function showResult(place, how, sentence, died, repair, after) {
   hows.set(place, how);
   hint.hidden = true;
   result.dataset.result = place;
   result.dataset.how = how;
-  $("#sentence").replaceChildren(b(`Place ${place} of ${places.length}: `), `${where(places[place - 1])}. `, ...sentence);
-  for (const [id, lines] of Object.entries({ died, repair, now })) $(`#${id}`).replaceChildren(...lines.map((one) => element("li", one)));
+  slot("sentence").replaceChildren(b(`Place ${place} of ${places.length}: `), `${where(places[place - 1])}. `, ...sentence);
+  for (const [id, lines] of Object.entries({ died, repair, after })) slot(id).replaceChildren(...lines.map((one) => element("li", one)));
   result.hidden = false;
 }
 
