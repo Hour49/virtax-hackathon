@@ -1,0 +1,84 @@
+--- submissions of teacher-1
+CLASS OVERVIEW
+Submissions
+See who has handed in their work, and read each answer.
+Choose an assignment
+Observe the winter sky
+Class 7a · Deadline: 14 Dec 2026, 16:00 UTC
+Hand-ins for class 7a
+Pupil	Status	Work
+Ana Mără	Handed in	
+Three stars and a cloud.
+14 Dec 2026, 15:00 UTC
+Dorian O'Vale	Not han
+
+--- list of teacher-1
+Missed two deadlines in a row
+Pupils who did not hand in on time for two or more assignments of their class, one after the other. Late work counts as a missed deadline.
+Ana Mără
+Class 7a
+Read a weather chart
+Deadline: 18 Dec 2026, 16:00 UTC
+Not handed in · overdue
+Compare two leaves
+Deadline: 21 Dec 2026, 16:00 UTC
+Not handed in · overdue
+
+--- list of teacher-2
+Missed two deadlines in a row
+Pupils who did not hand in on time for two or more assignments of their class, one after the other. Late work counts as a missed deadline.
+No pupils to show.
+
+--- after Ana handed in task 6
+Missed two deadlines in a row
+Pupils who did not hand in on time for two or more assignments of their class, one after the other. Late work counts as a missed deadline.
+Ana Mără
+Class 7a
+Read a weather chart
+Deadline: 18 Dec 2026, 16:00 UTC
+Not handed in · overdue
+Compare two leaves
+Deadline: 21 Dec 2026, 16:00 UTC
+Not handed in · overdue
+
+--- after Ana handed in 3 and 4 late, so that nobody has missed two in a row
+Missed two deadlines in a row
+Pupils who did not hand in on time for two or more assignments of their class, one after the other. Late work counts as a missed deadline.
+Ana Mără
+Class 7a
+Read a weather chart
+Deadline: 18 Dec 2026, 16:00 UTC
+Handed in late
+Compare two leaves
+Deadline: 21 Dec 2026, 16:00 UTC
+Handed in late
+
+status for a pupil: 403
+--- two missed tasks with the same deadline, class 7b
+Missed two deadlines in a row
+Pupils who did not hand in on time for two or more assignments of their class, one after the other. Late work counts as a missed deadline.
+Ana Mără
+Class 7a
+Read a weather chart
+Deadline: 18 Dec 2026, 16:00 UTC
+Not handed in · overdue
+Compare two leaves
+Deadline: 21 Dec 2026, 16:00 UTC
+Not handed in · overdue
+Lina Mără
+Class 7b
+Same day 9
+Deadline: 20 Dec 2026, 16:00 UTC
+Not handed in · overdue
+Same day 10
+Deadline: 20 Dec 2026, 16:00 UTC
+Not handed in · overdue
+Sorin Pell
+Class 7b
+Same day 9
+Deadline: 20 Dec 2026, 16:00 UTC
+Not handed in · overdue
+Same day 10
+Deadline: 20 Dec 2026, 16:00 UTC
+Not handed in · overdue
+
