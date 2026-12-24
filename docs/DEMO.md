@@ -126,7 +126,7 @@ words a minute. The shots at 0:50, 2:24 and 2:38 are the fast ones, and lose a s
 
 - **The film opens with the kill and explains nothing first,** also if only the terminal version exists by the freeze.
 - **One take for the kill and one for the switch.** A clock with seconds is in both, from the first frame to the last. Every other cut is
-  seen as a cut, with the time that passed on the screen: in run 7 the whole update took 26 minutes. In first test 2 the calls for
+  seen as a cut, with the time that passed on the screen: in run 7 the update took 24 minutes from "Begin" to its end, and the whole script 26. In first test 2 the calls for
   one build of a wish took 7 to 27 minutes (`call.json`, the AI at its highest effort, a Windows PC).
 - **A picture and its number come from the same run.** A count like "114 of 114" is said only over the run that counted it, and "nobody saw a broken
   page" only if the recorded run counted the pages of people who clicked all the time. That sentence is out of the spoken text
