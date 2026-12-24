@@ -1,0 +1,351 @@
+//! What the tests for the acceptance criteria leave open about the answers: updates that come in between,
+//! and clicks at a bad moment.
+
+use super::outside::Trouble;
+use super::stage::{Idea, Stage, WEEK, ana, both, plans, play, steps, tried};
+use crate::accept::{Problem, Stands, Trials};
+use std::collections::BTreeMap;
+use yours_core::ids::PersonId;
+use yours_core::ports::ledger::Ledger;
+use yours_core::ports::live::{AccessChange, LiveStore, ReleaseState};
+use yours_core::ports::updates::OpenYeses;
+use yours_core::serves::{AppVersion, World};
+use yours_core::version::{UpdateRecord, UpdateState, VersionRecord, WishState};
+use yours_testkit::build::{epoch, person, release, school_time, update, version, wish};
+use yours_testkit::orders::in_every_order;
+use yours_testkit::run;
+use yours_testkit::school::School;
+
+/// Ana said yes to `steps` and went back to the main app. The calls that it took do not count.
+fn back_on_the_main_app() -> Stage {
+    let stage = tried();
+    let trials = stage.program();
+    run(trials.yes(&ana(), &steps())).unwrap();
+    run(trials.go_to(&ana(), &AppVersion::Main)).unwrap();
+    stage.outside.forget();
+    stage
+}
+
+/// The update to `release-2` is this far.
+fn is_updating(stage: &Stage, state: UpdateState, cleared_up: bool) {
+    let update = UpdateRecord {
+        id: update("to-2"),
+        from: release("release-1"),
+        to: release("release-2"),
+        state,
+        switch: None,
+        versions: BTreeMap::new(),
+        used_before: BTreeMap::new(),
+        why_stopped: None,
+        cleared_up,
+    };
+    run(stage.ledger.save_update(&update)).unwrap();
+}
+
+/// The update has built `steps` again for its release, as `steps-2`. Nobody has said yet if it passed.
+fn built_again(stage: &Stage) -> VersionRecord {
+    let old = stage.record("steps");
+    let mut build = old.build.clone().unwrap();
+    build.release = release("release-2");
+    let new = VersionRecord {
+        id: version("steps-2"),
+        build: Some(build),
+        ..old
+    };
+    run(stage.ledger.save_version(&new)).unwrap();
+    new
+}
+
+/// An update builds a version again with the state of the old one: accepted. So the state says nothing
+/// about its tests.
+#[test]
+fn during_an_update_nobody_opens_a_version_that_was_not_tested() {
+    let stage = back_on_the_main_app();
+    let trials = stage.program();
+    let new = built_again(&stage);
+    let is_refused = |to: &str, problem: Problem, why: &str| {
+        let row = stage.row(&ana());
+        let answer = run(trials.go_to(&ana(), &wish(to)));
+        assert_eq!(answer, Err(problem), "{to}, {why}");
+        assert_eq!(stage.row(&ana()), row, "{to}, {why}");
+    };
+    for state in [
+        UpdateState::Planned,
+        UpdateState::Copied,
+        UpdateState::Migrated,
+        UpdateState::VersionsTested,
+        UpdateState::Ready,
+    ] {
+        is_updating(&stage, state, false);
+        is_refused("steps-2", Problem::Updating, &format!("{state:?}"));
+        // The old one works as before.
+        assert_eq!(run(trials.go_to(&ana(), &wish("steps"))), Ok(()));
+        assert_eq!(run(trials.go_to(&ana(), &AppVersion::Main)), Ok(()));
+    }
+    is_updating(&stage, UpdateState::Switching, false);
+    is_refused("steps-2", Problem::Updating, "switching");
+    is_refused("steps", Problem::Updating, "switching");
+
+    // It is for the live release now, and nobody has looked yet if it passed.
+    stage.update();
+    is_updating(&stage, UpdateState::Done, false);
+    is_refused("steps-2", Problem::Updating, "not cleared up");
+    is_refused("steps", Problem::Updating, "not cleared up");
+    is_updating(&stage, UpdateState::Done, true);
+    is_refused("steps", Problem::Changed, "cleared up");
+    assert_eq!(run(trials.go_to(&ana(), &wish("steps-2"))), Ok(()));
+    assert_eq!(*stage.row(&ana()).version(), wish("steps-2"));
+    assert_eq!(run(trials.go_to(&ana(), &AppVersion::Main)), Ok(()));
+    let failed = VersionRecord { build: None, ..new };
+    run(stage.ledger.save_version(&failed)).unwrap();
+    is_refused("steps-2", Problem::Changed, "it failed");
+}
+
+/// What failed loses its build, and after that the update is cleared up. Whoever looks at the version first
+/// can still find the build, and then no update in its way.
+#[test]
+fn a_version_that_failed_is_not_opened_while_an_update_is_cleared_up() {
+    let not_cleared_up = || {
+        let stage = back_on_the_main_app();
+        let new = built_again(&stage);
+        stage.update();
+        is_updating(&stage, UpdateState::Done, false);
+        (stage, VersionRecord { build: None, ..new })
+    };
+    let (undisturbed, _) = not_cleared_up();
+    let answer = run(undisturbed.program().go_to(&ana(), &wish("steps-2")));
+    assert_eq!(answer, Err(Problem::Updating));
+    for (number, name) in undisturbed.outside.calls().iter().enumerate() {
+        let why = format!("before call {number}, {name}");
+        let (stage, failed) = not_cleared_up();
+        let row = stage.row(&ana());
+        let here = stage.clone();
+        stage.outside.before(number, move || {
+            run(here.ledger.save_version(&failed)).unwrap();
+            is_updating(&here, UpdateState::Done, true);
+        });
+        let answer = run(stage.program().go_to(&ana(), &wish("steps-2")));
+        let is_no = matches!(answer, Err(Problem::Updating | Problem::Changed));
+        assert!(is_no, "{why}: {answer:?}");
+        assert_eq!(stage.row(&ana()), row, "{why}");
+    }
+}
+
+/// It is still theirs, so "there is no such wish" would be wrong.
+#[test]
+fn a_version_that_an_update_left_behind_has_changed() {
+    let stage = back_on_the_main_app();
+    let record = VersionRecord {
+        cannot_start: true,
+        ..stage.record("steps")
+    };
+    run(stage.ledger.save_version(&record)).unwrap();
+    let answer = run(stage.program().go_to(&ana(), &wish("steps")));
+    assert_eq!(answer, Err(Problem::Changed));
+    assert_eq!(*stage.row(&ana()).version(), AppVersion::Main);
+}
+
+/// Its name, how it begins, and what the person or the clock does.
+type Click = (
+    &'static str,
+    fn() -> Stage,
+    fn(&Trials) -> Result<(), Problem>,
+);
+
+/// A copy for an update closes the gate for up to 5 seconds, at any moment of a click. Nothing is stored
+/// then, and the same click works afterwards.
+#[test]
+fn a_gate_that_closes_in_the_middle_is_no_failure() {
+    let at_the_end = || {
+        let stage = tried();
+        stage.clock.pass(WEEK);
+        stage
+    };
+    let clicks: [Click; 5] = [
+        ("start", Stage::new, |trials| {
+            run(trials.start(&ana(), &steps())).map(drop)
+        }),
+        ("yes", tried, |trials| {
+            run(trials.yes(&ana(), &steps())).map(drop)
+        }),
+        ("no", tried, |trials| {
+            run(trials.no(&ana(), &steps())).map(drop)
+        }),
+        ("back", tried, |trials| {
+            run(trials.go_to(&ana(), &AppVersion::Main))
+        }),
+        ("the end", at_the_end, |trials| run(trials.tidy())),
+    ];
+    for (what, new, click) in clicks {
+        let ends = |stage: &Stage| {
+            let row = stage.row(&ana());
+            let trial = row.stored_trial().is_some();
+            let state = stage.record("steps").state;
+            (row.version().clone(), trial, state, stage.open().len())
+        };
+        let undisturbed = new();
+        assert_eq!(click(&undisturbed.program()), Ok(()), "{what}");
+        for (number, name) in undisturbed.outside.calls().iter().enumerate() {
+            let why = format!("{what}, before call {number}, {name}");
+            let stage = new();
+            let live = stage.live.clone();
+            let closes = move || run(live.close_gate(&World::Live)).unwrap();
+            stage.outside.before(number, closes);
+            let answer = click(&stage.program());
+            let is_fine = matches!(answer, Ok(()) | Err(Problem::Updating));
+            assert!(is_fine, "{why}: {answer:?}");
+            run(stage.live.open_gate(&World::Live)).unwrap();
+            assert_eq!(click(&stage.program()), Ok(()), "{why}");
+            assert_eq!(ends(&stage), ends(&undisturbed), "{why}");
+        }
+    }
+}
+
+/// Everybody waits when an update asks for this. So it reads the rows and writes into the ledger, and
+/// nothing else.
+#[test]
+fn an_update_gets_every_open_yes_written_down() {
+    let other = person("pupil-2");
+    let theirs = Idea {
+        author: "pupil-2",
+        ..Idea::plans()
+    };
+    let stage = Stage::with(School::invented(), &[Idea::steps(), theirs.clone()]);
+    stage.build(&Idea::steps());
+    stage.build(&theirs);
+    let trials = stage.program();
+    let says_yes = |who: &PersonId| {
+        let epoch = epoch(2);
+        let copy_records = None;
+        let yes = AccessChange::Accept {
+            epoch,
+            copy_records,
+        };
+        let now = school_time();
+        run(stage.live.change_access(&World::Live, who, &yes, now)).unwrap();
+    };
+    for (who, wish) in [(ana(), steps()), (other, plans())] {
+        run(trials.start(&who, &wish)).unwrap();
+        says_yes(&who);
+    }
+    run(stage.live.close_gate(&World::Live)).unwrap();
+    let is_written = || {
+        let states = ["steps", "plans"].map(|id| stage.record(id).state);
+        let states = states.into_iter();
+        states.filter(|state| *state == WishState::Accepted).count()
+    };
+
+    // `everyone`, then a look and a save for each.
+    stage.outside.forget();
+    stage.outside.trouble(2, Trouble::Lost);
+    let told = run(trials.write_down());
+    assert!(told.is_err(), "without an error, the update would go on");
+    assert_eq!(is_written(), 1);
+    assert_eq!(run(trials.write_down()), Ok(()));
+    assert_eq!(is_written(), 2);
+    let calls = stage.outside.calls();
+    let is_quick = |name: &&str| ["everyone", "version", "save_version"].contains(name);
+    assert!(calls.iter().all(is_quick), "{calls:?}");
+    // Once more changes nothing.
+    stage.outside.forget();
+    assert_eq!(run(trials.write_down()), Ok(()));
+    assert_eq!(stage.outside.saved(), []);
+}
+
+/// In two tabs. The first one counts: a yes that the database has taken is never lost.
+#[test]
+fn going_back_at_the_same_moment_hides_no_yes() {
+    in_every_order(|order| {
+        let stage = tried();
+        let trials = stage.program();
+        let (ana, steps) = (ana(), steps());
+        let (yes, back) = (
+            trials.yes(&ana, &steps),
+            trials.go_to(&ana, &AppVersion::Main),
+        );
+        let (told, went) = both(&stage, order, yes, back);
+        assert_eq!(went, Ok(()));
+        assert_eq!(run(trials.tidy()), Ok(()));
+        let row = stage.row(&ana);
+        assert_eq!(*row.version(), AppVersion::Main);
+        // The trial had epoch 2, and only a yes gives another one before they go back.
+        if row.last_epoch() > epoch(2) {
+            assert_eq!(told, Ok(Stands::Accepted));
+            stage.is_kept(WishState::Accepted, "the yes came first");
+        } else {
+            assert_eq!(told, Ok(Stands::Ended));
+            stage.is_ended(WishState::Refused, "going back came first");
+        }
+    });
+}
+
+/// The commit of the yes is still on its way when the program ends. Then Ana goes back.
+#[test]
+fn going_back_waits_for_a_yes_that_is_late() {
+    let undisturbed = tried();
+    run(undisturbed.program().yes(&ana(), &steps())).unwrap();
+    let yes = undisturbed.number_of("change_access");
+    let stage = tried();
+    stage.is_late_at(yes);
+    stage.outside.trouble(yes + 1, Trouble::CrashBefore);
+    assert_eq!(play(stage.program().yes(&ana(), &steps())), None);
+    stage.outside.forget();
+    let trials = stage.program();
+    assert_eq!(run(trials.go_to(&ana(), &AppVersion::Main)), Ok(()));
+    assert_eq!(run(trials.tidy()), Ok(()));
+    assert_eq!(*stage.row(&ana()).version(), AppVersion::Main);
+    stage.is_kept(WishState::Accepted, "a late yes");
+}
+
+/// A new epoch would mean a new fork, and a refusal for each page that they have open.
+#[test]
+fn a_second_click_on_going_back_changes_nothing() {
+    let stage = back_on_the_main_app();
+    let trials = stage.program();
+    for to in [AppVersion::Main, wish("steps")] {
+        assert_eq!(run(trials.go_to(&ana(), &to)), Ok(()));
+        let row = stage.row(&ana());
+        assert_eq!(run(trials.go_to(&ana(), &to)), Ok(()));
+        assert_eq!(stage.row(&ana()), row, "{to}");
+    }
+}
+
+/// An old page still asks about a wish that Ana took back.
+#[test]
+fn a_wish_that_was_taken_back_stays_accepted() {
+    let stage = back_on_the_main_app();
+    let row = stage.row(&ana());
+    let trials = stage.program();
+    for answer in [
+        run(trials.yes(&ana(), &steps())),
+        run(trials.no(&ana(), &steps())),
+        run(trials.start(&ana(), &steps())),
+    ] {
+        assert_eq!(answer, Ok(Stands::Accepted));
+        assert_eq!(stage.row(&ana()), row);
+        stage.is_kept(WishState::Accepted, "after an old page");
+    }
+}
+
+/// If nobody can say whether an update came in between, they go back to the main app.
+#[test]
+fn trouble_after_the_move_leaves_nobody_on_the_version() {
+    let undisturbed = back_on_the_main_app();
+    run(undisturbed.program().go_to(&ana(), &wish("steps"))).unwrap();
+    let the_move = undisturbed.number_of("change_access");
+    let calls = undisturbed.outside.calls();
+    assert!(calls.len() > the_move + 1);
+    for (number, name) in calls.iter().enumerate().skip(the_move + 1) {
+        let why = format!("no answer to call {number}, {name}");
+        let stage = back_on_the_main_app();
+        stage.outside.trouble(number, Trouble::Lost);
+        let trials = stage.program();
+        let answer = run(trials.go_to(&ana(), &wish("steps")));
+        assert!(
+            matches!(answer, Err(Problem::Later { .. })),
+            "{why}: {answer:?}"
+        );
+        assert_eq!(*stage.row(&ana()).version(), AppVersion::Main, "{why}");
+        assert_eq!(run(trials.go_to(&ana(), &wish("steps"))), Ok(()), "{why}");
+    }
+}
