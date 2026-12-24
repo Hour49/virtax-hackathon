@@ -320,7 +320,7 @@ impl FakeOpenYeses {
 
     async fn write_all(&self) -> Result<(), YesNotWritten> {
         let everyone = self.live.everyone(&World::Live).await;
-        for (_, access) in everyone.map_err(not_written)? {
+        for (_, access) in everyone.map_err(YesNotWritten::NotRead)? {
             let AppVersion::Wish(id) = access.version() else {
                 continue;
             };
@@ -337,7 +337,7 @@ impl FakeOpenYeses {
 
 fn not_written(why: impl ToString) -> YesNotWritten {
     let why = why.to_string();
-    YesNotWritten { why }
+    YesNotWritten::NotStored { why }
 }
 
 impl OpenYeses for FakeOpenYeses {

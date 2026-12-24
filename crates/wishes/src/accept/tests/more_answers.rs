@@ -355,11 +355,20 @@ fn an_update_gets_every_open_yes_written_down() {
         states.filter(|state| *state == WishState::Accepted).count()
     };
 
-    // `everyone`, then a look and a save for each.
+    // `everyone`, then a look and a save for each. An update can come again after the first kind of error.
+    stage.outside.forget();
+    stage.outside.trouble(0, Trouble::Lost);
+    let told = run(trials.write_down());
+    assert!(matches!(told, Err(YesNotWritten::NotRead(_))), "{told:?}");
+    assert_eq!(is_written(), 0);
     stage.outside.forget();
     stage.outside.trouble(2, Trouble::Lost);
     let told = run(trials.write_down());
-    assert!(told.is_err(), "without an error, the update would go on");
+    let is_told = matches!(told, Err(YesNotWritten::NotStored { .. }));
+    assert!(
+        is_told,
+        "without an error, the update would go on: {told:?}"
+    );
     assert_eq!(is_written(), 1);
     assert_eq!(run(trials.write_down()), Ok(()));
     assert_eq!(is_written(), 2);

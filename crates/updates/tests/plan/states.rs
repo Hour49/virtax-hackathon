@@ -47,8 +47,11 @@ fn put_off() -> Event {
     Event::SwitchPutOff(operation("the-switch"))
 }
 
-fn lost() -> Event {
-    Event::SwitchLost(operation("the-switch"))
+fn lost(why: &str) -> Event {
+    Event::SwitchLost {
+        switch: operation("the-switch"),
+        why: why.to_owned(),
+    }
 }
 
 /// An update with one version, which passed as soon as that was possible.
@@ -165,9 +168,9 @@ fn the_third_switch_that_is_lost_stops_the_update() {
     let tested = stage.record.versions.clone();
     for number in 1..MOST_LOST_SWITCHES {
         stage.happens(begins());
-        stage.happens(lost());
+        stage.happens(lost("the first reason"));
         // It is sent again after a crash.
-        stage.happens(lost());
+        stage.happens(lost("the first reason"));
         assert_eq!(stage.record.state, Ready);
         assert_eq!(stage.record.switch, None);
         assert_eq!(stage.record.lost_switches, number);
@@ -177,13 +180,15 @@ fn the_third_switch_that_is_lost_stops_the_update() {
         assert_eq!(stage.record.lost_switches, number);
     }
     stage.happens(begins());
-    stage.happens(lost());
-    stage.happens(lost());
+    stage.happens(lost("no room"));
+    stage.happens(lost("no room"));
     assert_eq!(stage.record.state, Stopped);
     assert_eq!(stage.record.lost_switches, MOST_LOST_SWITCHES);
     assert_eq!(stage.record.versions, tested);
     let why = stage.record.why_stopped.unwrap();
     assert!(why.contains("could not be reached"), "{why}");
+    assert!(why.ends_with("no room"), "{why}");
+    assert!(!why.contains("first reason"), "{why}");
 }
 
 /// If the plain new app is broken, no version is built at all.
@@ -213,7 +218,10 @@ fn only_the_live_database_ends_a_switch() {
         Event::Switched(other.clone()),
         Event::SwitchNeverHappened(other.clone()),
         Event::SwitchPutOff(other.clone()),
-        Event::SwitchLost(other.clone()),
+        Event::SwitchLost {
+            switch: other.clone(),
+            why: String::new(),
+        },
     ] {
         stage.refuses(&event, &Refused::OtherSwitch);
     }

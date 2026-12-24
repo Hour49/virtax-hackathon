@@ -15,8 +15,9 @@ use yours_core::machine::{MachineState, Purpose};
 use yours_core::operation::{Found, Made, SoFar, Step, StepError};
 use yours_core::ports::fleet::{FleetError, Retire};
 use yours_core::ports::ledger::LedgerError;
-use yours_core::ports::live::{StoreError, Switch};
+use yours_core::ports::live::{StoreError, Switch, SwitchError};
 use yours_core::ports::platform::Which;
+use yours_core::ports::updates::YesNotWritten;
 use yours_core::serves::{AppVersion, World};
 use yours_core::version::{UpdateRecord, UpdateState};
 
@@ -168,7 +169,15 @@ impl Work {
                 let paused = parts.release.close_gate(&World::Live).await;
                 paused.map_err(|error| self.not_changed(operation, error))?;
             }
-            Does::WriteDownYeses => parts.yeses.write_down().await.map_err(failed)?,
+            Does::WriteDownYeses => {
+                let written = parts.yeses.write_down().await;
+                written.map_err(|error| {
+                    if let YesNotWritten::NotRead(error) = &error {
+                        self.not_read(operation, error);
+                    }
+                    failed(error)
+                })?;
+            }
             Does::TakeThePoint => {
                 let machine = parts.database.machine().await?;
                 self.patience.begin().await;
@@ -205,9 +214,16 @@ impl Work {
     /// after a crash.
     fn not_changed(&self, operation: &OperationId, error: StoreError) -> StepError {
         if matches!(error, StoreError::Failed { .. }) {
-            self.lost.note(operation);
+            self.lost.note(operation, &error);
         }
         store(error)
+    }
+
+    /// The same for reading who uses what. Without an answer, it stops the update as before.
+    fn not_read(&self, operation: &OperationId, error: &StoreError) {
+        if matches!(error, StoreError::Failed { .. }) {
+            self.lost.note(operation, error);
+        }
     }
 
     fn order(&self) -> Result<&Order, StepError> {
@@ -237,14 +253,13 @@ impl Work {
             // The program ended before the update knew of it, or it knows already that this was put off.
             return Ok(());
         }
-        let is_lost = self.lost.is(operation);
-        let operation = operation.clone();
+        let switch = operation.clone();
         let event = if self.patience.is_over() {
-            Event::SwitchPutOff(operation)
-        } else if is_lost {
-            Event::SwitchLost(operation)
+            Event::SwitchPutOff(switch)
+        } else if let Some(why) = self.lost.why(operation) {
+            Event::SwitchLost { switch, why }
         } else {
-            Event::SwitchNeverHappened(operation)
+            Event::SwitchNeverHappened(switch)
         };
         self.tell_the_update(&event).await
     }
@@ -253,7 +268,10 @@ impl Work {
     async fn switch(&self, operation: &OperationId) -> Result<(), StepError> {
         let rows = self.parts.live.everyone(&World::Live).await;
         // Nothing was sent yet, so it can't have happened.
-        let rows = rows.map_err(failed)?;
+        let rows = rows.map_err(|error| {
+            self.not_read(operation, &error);
+            failed(error)
+        })?;
         let rows: Vec<_> = rows
             .into_iter()
             .map(|(person, access)| (person, access.version().clone()))
@@ -269,6 +287,11 @@ impl Work {
         let Err(error) = answer else {
             return Ok(());
         };
+        // The look can fail as well, and a later one decides. The note counts only on the way back, and that
+        // begins only when the database has said that the switch never happened.
+        if let SwitchError::Store(StoreError::Failed { .. } | StoreError::Unknown { .. }) = &error {
+            self.lost.note(operation, &error);
+        }
         // Whatever the error says, only this look decides.
         let why = error.to_string();
         match self.ask_the_database(operation).await {

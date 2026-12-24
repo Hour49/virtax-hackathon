@@ -248,16 +248,23 @@ fn until_the_switch(stage: &Stage) -> Program {
     program
 }
 
-/// The connection to the live database is lost during its change. People work on in the old release, and the
-/// same update switches a little later, also in a new program. Nothing is built or tested again.
+/// The connection to the live database is lost during its change, or during the switch itself. People work on in
+/// the old release, and the same update switches a little later, also in a new program. Nothing is built or
+/// tested again.
 #[test]
 fn a_switch_that_loses_the_live_database_comes_again() {
-    for restarts in [false, true] {
+    use LiveCall::{Migrate, Switch};
+    for (call, restarts) in [
+        (Migrate, false),
+        (Migrate, true),
+        (Switch, false),
+        (Switch, true),
+    ] {
         let stage = Stage::new(&SCHOOL[..1]);
         let mut program = until_the_switch(&stage);
         let tested = (stage.asked().len(), stage.builds.orders().len());
         assert!(stage.saves("pupil-1", "steps", "before"));
-        stage.live.faults.next(LiveCall::Migrate, LiveFault::Fails);
+        stage.live.faults.next(call, LiveFault::Fails);
         let why = program.why_not_now();
         assert!(why.contains("the database failed"), "{why}");
         assert_eq!(stage.database.times_back(), 1);
@@ -300,6 +307,7 @@ fn a_live_database_that_stays_away_stops_the_update_and_nobody_blames_the_releas
         panic!("it was switched");
     };
     assert!(why.contains("could not be reached"), "{why}");
+    assert!(why.ends_with("a planned failure"), "{why}");
     assert_eq!(stage.record().why_stopped, Some(why));
     assert!(!stage.check(&program));
     assert_eq!(run(stage.live.everyone(&World::Live)).unwrap(), before);

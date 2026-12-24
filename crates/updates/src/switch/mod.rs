@@ -144,7 +144,7 @@ impl Switcher {
     /// way back or after the switch. Dropping the future is the same as a crash.
     ///
     /// If the point takes too long, everything is taken back and the update is `Ready` again. The same if the
-    /// live database can't be reached for the pause or for its changes, but not more often than
+    /// live database can't be reached at any step up to the switch itself, but not more often than
     /// `plan::MOST_LOST_SWITCHES`: then the update is `Stopped`.
     pub async fn switch(&self, order: &Order) -> Result<Ended, SwitchFailed> {
         let pausing = self.parts.one_pause.take();
@@ -244,7 +244,7 @@ impl Switcher {
         let Ended::OldRelease { why } = ended else {
             return Ok(ended);
         };
-        if self.lost.is(id) {
+        if self.lost.why(id).is_some() {
             let now = self.parts.ledger.update(&update.id).await?;
             if now.is_some_and(|now| now.state == UpdateState::Ready) {
                 return Ok(Ended::PutOff { why });

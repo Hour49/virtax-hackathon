@@ -46,14 +46,14 @@ pub fn apply(
         if let Event::SwitchPutOff(_) = event {
             next.switch = None;
         }
-        if let (Event::SwitchLost(_), UpdateState::Switching) = (event, record.state) {
+        if let (Event::SwitchLost { why, .. }, UpdateState::Switching) = (event, record.state) {
             next.lost_switches += 1;
             if next.state == UpdateState::Ready {
                 next.switch = None;
             } else {
                 next.why_stopped = Some(format!(
-                    "the live database could not be reached during {MOST_LOST_SWITCHES} switches, or did not \
-                     answer in time. It did not refuse the new release"
+                    "during {MOST_LOST_SWITCHES} switches, the live database could not be reached or could not do \
+                     its part. It did not refuse the new release. The last reason: {why}"
                 ));
             }
         }
@@ -98,17 +98,17 @@ fn next_state(
             same_switch(record, operation, Stopped)
         }
         (Event::SwitchPutOff(operation), Switching) => same_switch(record, operation, Ready),
-        (Event::SwitchLost(operation), Switching) => {
+        (Event::SwitchLost { switch, .. }, Switching) => {
             let is_last = record.lost_switches + 1 >= MOST_LOST_SWITCHES;
-            same_switch(record, operation, if is_last { Stopped } else { Ready })
+            same_switch(record, switch, if is_last { Stopped } else { Ready })
         }
         // The record has forgotten that switch.
-        (Event::SwitchPutOff(_) | Event::SwitchLost(_), Ready) => Ok(Ready),
+        (Event::SwitchPutOff(_) | Event::SwitchLost { .. }, Ready) => Ok(Ready),
         // Only a switch that had begun can have ended like this.
-        (Event::SwitchNeverHappened(operation) | Event::SwitchLost(operation), Stopped)
+        (Event::SwitchNeverHappened(switch) | Event::SwitchLost { switch, .. }, Stopped)
             if record.switch.is_some() =>
         {
-            same_switch(record, operation, Stopped)
+            same_switch(record, switch, Stopped)
         }
         (Event::Stopped, Planned | Copied | Migrated | VersionsTested | Ready | Stopped) => {
             Ok(Stopped)
@@ -124,7 +124,7 @@ fn next_state(
             | Event::Switched(_)
             | Event::SwitchNeverHappened(_)
             | Event::SwitchPutOff(_)
-            | Event::SwitchLost(_)
+            | Event::SwitchLost { .. }
             | Event::Stopped
             | Event::ClearedUp,
             _,

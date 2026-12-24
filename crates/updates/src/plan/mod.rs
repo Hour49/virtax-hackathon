@@ -87,8 +87,9 @@ pub enum Event {
     SwitchNeverHappened(OperationId),
     /// The same, and nothing is wrong with the update: it can be tried again, under a new operation.
     SwitchPutOff(OperationId),
-    /// The same, because the live database could not be reached. `MOST_LOST_SWITCHES` of them stop the update.
-    SwitchLost(OperationId),
+    /// The same, because the live database could not be reached. `MOST_LOST_SWITCHES` of them stop the update,
+    /// and then the owner reads the `why` of the last one.
+    SwitchLost { switch: OperationId, why: String },
     /// The owner calls it off, or something failed before the switch.
     Stopped,
     /// It is over, and nothing of its tests is left.

@@ -60,10 +60,14 @@ pub trait OpenYeses: Send + Sync {
     fn write_down(&self) -> Answer<'_, (), YesNotWritten>;
 }
 
+/// Each yes is one row, so none is half written. Those before the failure stay, because they are true.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("an open yes could not be written down: {why}")]
-pub struct YesNotWritten {
-    pub why: String,
+pub enum YesNotWritten {
+    /// The live database did not say who uses what, so nothing was written.
+    #[error("nobody could read who said yes: {0}")]
+    NotRead(StoreError),
+    #[error("an open yes could not be written down: {why}")]
+    NotStored { why: String },
 }
 
 /// One try to bring a wish to the new release (spec 05, "Build every version again"). `updates::rebuild`
