@@ -34,7 +34,8 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// One set of files that runs. It keeps nothing, so it can be every machine that has these files.
+/// One set of files that runs. Nothing that people save is in it, so it can be every machine that has these files.
+/// What a version writes on the container's own disk stays there until the container goes.
 pub struct Container {
     pages: Arc<dyn Pages>,
     files: BTreeMap<FilePath, Vec<u8>>,
