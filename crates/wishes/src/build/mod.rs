@@ -78,7 +78,7 @@ pub struct NewWish {
     pub parent: AppVersion,
 }
 
-/// How a wish ended.
+/// How a wish ended. Don't log it: `Debug` shows what the AI wrote.
 #[derive(Debug, Clone, PartialEq)]
 pub enum End {
     Checked(Box<Checked>),
