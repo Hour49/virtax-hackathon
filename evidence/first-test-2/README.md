@@ -34,6 +34,10 @@ uv run ft2.py summary run
 python count.py run
 ```
 
+`<checkout>` needs release 2 in `guests/class-app`, because the scripts look only there. In commit 3895c0e it is in `guests/class-app-v2`: take a
+checkout of that commit, delete its `guests/class-app`, and give `guests/class-app-v2` that name. Otherwise the scripts run the app of release 1
+without a warning.
+
 The scripts changed once after the build and before the move, in commit 46fac8b: they could not start release 2. All runs on release 1 were
 repeated with the new ones, and every step was the same (`run/output-repeat.txt`).
 
