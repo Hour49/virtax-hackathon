@@ -56,7 +56,7 @@ The AI that wrote the test says:
 /// The name of a page, how it is answered, and all that a person reads on it. The wish in it is always
 /// `Tick off steps.`, and the version made of it is `steps`.
 #[rustfmt::skip]
-const PAGES: [(&str, Says, &str); 59] = [
+const PAGES: [(&str, Says, &str); 61] = [
     ("no wish, a pupil", Says::Fine, "
 # Make a wish
 What should your app do for you?
@@ -282,6 +282,23 @@ You can go back at any time.
 - The normal app | <Use this>(/use; use main; version=main)
 - \"Tick off steps.\" | You use this
 {another}"),
+    ("their own app, trouble with a wish", Says::Fine, "
+# This is your app now
+> Tick off steps.
+You can go back at any time.
+[*Open my app*](https://app.yours.test/)
+## Which app do you use?
+- The normal app | <Use this>(/use; use main; version=main)
+- \"Tick off steps.\" | You use this
+We can't say right now how your latest wish stands. [Look again](/)"),
+    ("the normal app, trouble with a wish", Says::Fine, "
+# You use the normal app
+## Which app do you use?
+- The normal app | You use this
+- \"Tick off steps.\" | It doesn't work with the last update of the app.
+We can't say right now how your latest wish stands. [Look again](/)
++ Earlier wishes
+  - \"Tick off steps.\" | Not kept"),
     ("the app of somebody else", Says::Fine, "
 # This is your app now
 You can go back at any time.
@@ -700,6 +717,16 @@ pub fn shown(name: &str) -> ManagePage<'static> {
             problem: None,
         }),
         "their own app" => made(&first(&page(own, apps(Possible, InUse), vec![]))),
+        "their own app, trouble with a wish" => made(&Shows::OnlyTheApp {
+            page: &page(own, apps(Possible, InUse), vec![]),
+        }),
+        "the normal app, trouble with a wish" => made(&Shows::OnlyTheApp {
+            page: &page(
+                Now::Normal,
+                apps(InUse, LeftBehind),
+                earlier(&[("one", Became::NotKept)]),
+            ),
+        }),
         "the app of somebody else" => {
             let normal = apps(Possible, InUse).remove(0);
             made(&first(&page(

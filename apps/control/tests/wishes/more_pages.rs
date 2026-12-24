@@ -51,12 +51,30 @@ fn trouble_with_a_wish_does_not_hide_the_app() {
         let look = calls.iter().rposition(|name| *name == "operation");
         for (path, shows) in [
             ("/", "no answer from the stores"),
-            ("/?app", "their own app"),
+            ("/?app", "their own app, trouble with a wish"),
         ] {
             town.outside.forget();
             town.outside.trouble(look.unwrap(), Trouble::Lost);
-            is(&ben.opens(path).await, shows);
+            reads(&ben.opens(path).await, shows);
         }
+    });
+}
+
+/// Without an app of their own, "Make a wish" is all that this page says. But one of theirs is open.
+#[test]
+fn nobody_is_asked_for_a_wish_while_one_can_be_open() {
+    play(async {
+        let town = Town::new().await;
+        let mut ben = town.signs_in(BEN).await;
+        let page = ben.opens("/").await;
+        ben.sends(&page, STEPS).await;
+        town.outside.forget();
+        ben.opens("/?app").await;
+        let calls = town.outside.calls();
+        let look = calls.iter().rposition(|name| *name == "operation");
+        town.outside.forget();
+        town.outside.trouble(look.unwrap(), Trouble::Lost);
+        is(&ben.opens("/?app").await, "no answer from the stores");
     });
 }
 

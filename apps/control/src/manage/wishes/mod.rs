@@ -128,13 +128,15 @@ impl Wishes {
             Ok(facts) => facts,
             Err(unclear) => return self.cant_show(asks, unclear),
         };
-        let page = self.page(&facts).await;
-        let is_open = page.as_ref().is_ok_and(|page| page.now.is_open());
-        let page = if asks.query("app").is_some() && !is_open {
-            // This one needs nothing that the builder or the trials say.
-            Ok(facts.page_of_the_app())
-        } else {
-            page
+        let the_app = facts.page_of_the_app();
+        let page = match (self.page(&facts).await, asks.query("app")) {
+            (Ok(page), Some(_)) if !page.now.is_open() => Ok(the_app),
+            // A move leads here, so they have to see which app they use now. But one of their wishes can be open.
+            (Err(unclear), Some(_)) if the_app.now != Now::NoWish => {
+                tracing::warn!(%unclear, "a page is only about the app");
+                return self.shows(asks, &Shows::OnlyTheApp { page: &the_app });
+            }
+            (page, _) => page,
         };
         let page = match (page, asks.query("again")) {
             (Ok(page), Some(wish)) => facts.again(page, &wish),

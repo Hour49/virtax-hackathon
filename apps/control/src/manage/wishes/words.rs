@@ -38,6 +38,10 @@ pub enum Shows<'a> {
         still: bool,
         problem: Option<&'a Problem>,
     },
+    /// `/?app`, and nobody can say how their latest wish stands. So it offers no other one.
+    OnlyTheApp {
+        page: &'a Page,
+    },
     /// `/trial/yes`: asks once more. `problem`: the yes before this one did not work.
     Yes {
         words: &'a WishWords,
@@ -164,6 +168,7 @@ fn told(shows: &Shows<'_>, around: &Around<'_>) -> Told {
             still,
             problem,
         } => first::page(page, still, problem, around),
+        Shows::OnlyTheApp { page } => first::only_the_app(page, around),
         Shows::Yes {
             words,
             trying,

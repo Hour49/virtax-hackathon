@@ -9,7 +9,7 @@ use super::parts::{
     tried, use_this, went_wrong,
 };
 use super::{Around, MAKE, NEEDS_AI, NO_AI, Told, WHAT, says};
-use crate::frame::{TRIAL_NO, TRIAL_YES};
+use crate::frame::{Says, TRIAL_NO, TRIAL_YES};
 use yours_core::access::Role;
 use yours_core::serves::AppVersion;
 use yours_core::version::WishWords;
@@ -41,6 +41,17 @@ pub fn page(page: &Page, still: bool, problem: Option<&Problem>, around: &Around
         below,
         changes,
     }
+}
+
+pub fn only_the_app(page: &Page, around: &Around<'_>) -> Told {
+    let below = [
+        about(page, around),
+        apps(&page.apps, false, around),
+        UNKNOWN.to_owned(),
+        earlier(&page.earlier, false),
+    ];
+    let heading = heading(&page.now, around.has_ai);
+    Told::new(Says::Fine, heading, below.concat())
 }
 
 fn heading(now: &Now, has_ai: bool) -> &'static str {
@@ -109,6 +120,7 @@ fn about(page: &Page, around: &Around<'_>) -> String {
 
 /// Also if an update ended the trial, or they went to another app: then their app is not "as it was before".
 const NOT_CHANGED: &str = "<p>The trial changed nothing in your own app.</p>";
+const UNKNOWN: &str = "<p>We can't say right now how your latest wish stands. <a class=\"inline\" href=\"/\">Look again</a></p>";
 const SAFE: &str =
     "<p>Only your own app changes. You try it first, and you can always go back.</p>";
 const WAITS: &str =
