@@ -23,8 +23,8 @@ State them plainly. The README and the video script are written from this file.
 - Without Chrome 152 or later, a link opened in a new tab can carry data out of a hostile page.
 - On a normal domain, a hostile version could fill the browser with cookies for all our addresses and lock its user out
   until they delete them. A real installation needs a domain on the Public Suffix List.
-- Our crash tests cover a crash of our controller, not a power cut. A test for power cuts of a machine is written
-  (`evidence/power-cuts/`) and has not run on virtax yet.
+- Our crash tests cover a crash of our controller, not a power cut. A test for power cuts of a machine ran on virtax
+  once, on 24 December: 8 cuts, and no answered save was missing (`evidence/power-cuts/`). It doesn't cut the power of the server.
 - We build and test on one virtax server. It runs in a virtual machine on a desktop PC, so times measured there are
   not for publishing without saying so.
 - **Forks need more memory than containers.** In our first live test (virtax 0.1.19, nested VM, stand-in app), one more
@@ -46,7 +46,8 @@ State them plainly. The README and the video script are written from this file.
   that nothing was saved. We don't have the text then, but going back in the browser usually brings it back.
 - An update cuts off a save that is still running after 5 seconds. The person is told that we don't know whether it was
   saved.
-- What people save after an update has taken its copy is not in the tests of their new version.
+- **What people save while an update is being tested is in no test.** The new version of a wish is tested in a copy of the live data. Whatever somebody saves with their
+  wish after that copy is all there after the switch, but nobody has looked whether the new version still shows it. The longer the tests take, the more that can be.
 - The tries to bring a wish along end with the update. Whoever is left behind gets another chance with the next release, or
   by making the wish again.
 - A wish that touches a file of over 2,000 lines is never merged into a new release. The AI is asked instead, so
@@ -88,24 +89,31 @@ State them plainly. The README and the video script are written from this file.
   author alone, we may not notice it. Other people who use a shared version, and are neither its author nor in its check, are not looked at in the comparison.
 - A rebuilt wish that is right is stopped if it also changes a page that is new in the release: the old app has no such page to compare with.
 - If a rebuilt wish has its style rules at another place in the style file, a person is asked about every page with that file, for this one cause.
+- An update asks whether the check of a wish also passes in the new app without the wish, but only after a build. If the release does the
+  thing by itself, the change often fits nowhere, and the AI has had its three tries before a person is asked.
 - If a new release does by itself what a wish did, the wish never counts as "the same". On a page a person decides. If both save
   the same, the version is not carried over, because it could send a message twice.
 - If a wish adds something, and a new release takes away or moves what stood right beside it, nobody knows if the two belonged
   together. On a page a person decides. If it is a save, the version is not carried over, although it may be right.
 - Which row of a list became which one is known by its ID, or else by its words. If a release sorts a list anew and changes each
-  row, a person often decides. But in four cases a mark of the wish can stand at another record, and nobody is asked: there is
-  only one row of a kind and the new app shows another record in its place; the new app shows a new record right beside the mark;
-  the names stand in one list and the marks in another one, as in the columns of a table, and only the names are sorted anew; or
-  the release changes rows without an ID so that one has more words of another old row than of its own, for example because every
-  date moves by a day. The fourth case is there for saves too: then the wrong message could be the urgent one.
-- The comparison runs no scripts. If a version has a script that the new app doesn't have on that page, a person decides, because
-  nobody recorded what it does. Of a script file or a picture we see only that a page loads it, and not what is in it.
+  row, a person often decides. But in three cases a mark of the wish can stand at another record, and nobody is asked: the new app
+  shows another record in the place of the old one, and it is the only row that changed or has the same words, such as the same
+  date; the mark is a row of its own and the new app shows a new record right beside it, as another row; or the names stand in one
+  list and the marks in another one, as in the columns of a table, and only the names are sorted anew. The first case is there for
+  saves too: then the wrong message could be the urgent one.
+- If a new release moves words from one row to another one, for example because every date moves by a day, it is often not clear
+  which row is which, unless the rows have an ID. On a page a person decides about the wish's change there. If these are the saves
+  of one step, the version is not carried over, although it may be right.
+- If a wish and a new release both add something at the same place of a page, and not the same kind of element (as two links in
+  the menu), a person decides. Otherwise a mark of the wish could stand at a new record, and nobody would know. If one of the two
+  adds only a style or a script, that is no question: the wish's has to come last.
+- If a page of a version runs, loads or opens something by itself (a script, a picture, a film, the next page) and the new app
+  doesn't do that on this page, a person decides, because nobody recorded what it shows. If the new app does it too, nobody is
+  asked: we see that the page loads it, and not whether the version has put something else behind that address.
 - The comparison takes any 32 digits in a form for the form's ID, also those that the router never gave. A version that makes them
   up passes, and then nothing can be saved on that page.
-- If a wish and a new release both add a page title, a base address or an automatic reload at the same place, the browser takes the
-  first one. We don't check which one that is.
-- If a wish makes a page open another one by itself after some seconds, we compare the page and not where it leads, unless a
-  journey opens that one too.
+- If a wish and a new release both add a page title or a base address at the same place, the browser takes the first one. We don't
+  check which one that is.
 - The list of new names in a release can't say that a field is gone. A wish that saved such a field is not carried over.
 - The comparison doesn't see spaces that only a style shows, such as line breaks in a message. Style files are compared line by
   line, so we see that a wish's lines are all there and not that they still do something. A new release can bring a stronger rule,
@@ -125,8 +133,16 @@ State them plainly. The README and the video script are written from this file.
   it. If the server was slow only for a moment, the test counts against the version; after three of them, its people get the normal app
   although nothing may be wrong with it. The 30 seconds are a starting value, tested on fakes only.
 - While an update switches, every page waits. If the way back takes over 8 seconds to make, the switch is put off and comes again later.
-  Then people have waited for nothing, and it can happen more than once. After 10 seconds they see "one moment, we are updating". The limit and the new order (the
-  new app runs before anybody waits) were tested on fakes only, not on virtax yet.
+  Then people have waited for nothing, and it can happen more than once. After 10 seconds they see "one moment, we are updating". The new order (the
+  new app runs before anybody waits) has run on virtax twice, in runs 7 and 8 (`evidence/golden-2/`). The limit was not reached there, so it was tested on fakes only.
+- If the live database can't be reached while an update switches, the switch goes back and comes again later, twice at most. Each time every
+  page waits, and the old database may have to start again. The third time the update stops, although nothing is wrong with the release. This
+  was tested on fakes only, not on virtax. If the pause or the database change gets no answer at all, so that nobody knows whether it
+  happened, the update still stops the first time.
+- A release whose database change is refused only at the very end, by a check that Postgres puts off until then (a deferred constraint),
+  looks like a lost connection to us. The update then says "not now" again and again, until the owner stops it. Our own change has no such check.
+- One statement of a database change may run for 10 seconds. If one always takes longer, the update says "not now" and names the code 57014,
+  again and again, until the owner stops it: we can't tell a slow change from a slow server.
 - An update begins only if the server has room for five copies of the system at once, 5 x 768 MiB beside the live one. That is asked once.
   If the room goes away later, the update says "not now" and why, again and again, until the owner stops it.
 - After a switch, nobody can go back to an older version of theirs until the update is cleared up.
@@ -138,11 +154,15 @@ State them plainly. The README and the video script are written from this file.
 - With an AI that nobody can ask for a while (the plan is used up, or nobody is signed in), an update waits for it. The owner can stop the update.
 - The class app has no passwords: everybody picks who they are. So on a public demo, whoever picks a person from the setting `owners`
   can start and stop an update. Leave that list empty there, or put the whole demo behind a login.
+- "New on the first page: ..." in a trial is proved for a person of the test school with the same role, and not for the one who reads it.
+  If a page shows the link only to some people, the hint can be wrong. If the check doesn't begin with a new link on the first page, the trial gives no hint.
+- What the app says about a wish ("Your wish is ready.") appears when the page is opened. A page that is open already doesn't change.
 - A trial of a wish lasts 7 days. Without a yes by then, the wish goes away with everything that was saved in it.
 - While the start of a trial waits, for example for room, its author can't try another wish, and can't say no to this one
   yet.
 - The pages for wishes have run only offline: on fakes, with recorded answers of an AI. In our `live` profile the AI is
-  off, so there they say that nobody can make a wish. It can be turned on, and `control` has not built a wish with a real AI yet.
+  off, so there they say that nobody can make a wish. It can be turned on, and `control` has not built a new wish with a real AI yet
+  (what a real AI has built: see "Which stored runs show a real AI" below).
 - Whoever chooses the same invented person sees that person's wishes, with their words.
 - A wish can't be stopped while it is built, and its words can't be deleted. Whoever changes to another app ends their
   open wish, but we still build it to its end, and its questions to the AI are paid. If they go back to the app that it
@@ -164,6 +184,8 @@ State them plainly. The README and the video script are written from this file.
   that.
 - A wish that somebody sends while `control` starts is not sent, and nobody says so: they see "The app is starting", and
   then their first page without it. In Chromium, going back brings the words back.
+- A second `control` on the same ledger file does not start. Nothing notices one that runs with a copy of the file, or after somebody
+  deleted the `.in-use` file beside the ledger while the first one runs. The two would remove each other's machines.
 - Each view of the pages for wishes reads all versions in the ledger, every 10 seconds while somebody waits. The list
   "Earlier wishes" has no limit.
 - If the database hangs just when somebody goes back to another version, and meanwhile they try a new wish in a second tab
@@ -192,16 +214,26 @@ State them plainly. The README and the video script are written from this file.
   Raw output: `evidence/golden-3/`.
 - What a person can do on virtax today: open the class app in a browser, choose an invented person, use its pages, save, and
   find it again after a restart of `control`. They can't make a wish, get a version of their own or see an update yet.
-- Not built yet: sharing a version, and the tool for the final measurements.
-- A whole update has not run on virtax yet. `apps/control/tests/whole-update.sh` runs one through the `live` wiring of `control` with real
+- Not built yet: approving a shared version and joining it (only the decisions are there), and the tool for the final measurements. The owner's page
+  about an update is connected, but nobody has used it on virtax yet: in the runs there, a test program called what its buttons call.
+- The building again of wishes by the AI has run on virtax three times to the end (runs 5, 7 and 8), with the same three wishes. Two came along each time, and the third
+  failed its own check three times. So the comparison of pages judged only the first two. It said "looks different" each time, and the test program gave
+  the owner's yes. It passed a fourth wish by itself, in run 8 too. In a run of its own it found two planted mistakes, but that run did not get to the switch.
+- An update takes minutes: 4.6 from "Begin" to the end in run 8, with nothing else of ours on the computer, and 24 in run 7, with other builds beside it.
+- `apps/control/tests/whole-update.sh` runs a whole update without virtax, through the `live` wiring of `control` with real
   Postgres databases and the real class app in both releases (24 December, six runs with two wishes and one with three: each switched; git
-  carries a wish over, another one stays on its old version, and the third asks the owner because it brings a script). What is not real there: **virtax** (a fake, and containers in place of its machines, so it says nothing about isolation, forks of
-  memory, room or times), the doorman, and how the wishes came to be (the test writes them, and no AI builds one again).
+  carries a wish over, another one stays on its old version, and the third asks the owner because it brings a script). What is not real there:
+  **virtax** (a fake, and containers in place of its machines, so it says nothing about isolation, forks of memory, room or times), the doorman, and
+  how the wishes came to be (the test writes them, and no AI builds one again).
 - The faster tests of golden path 2 (`apps/control/tests/golden_2`) have more fakes: the databases, the releases, the comparison of pages, the
   search for people's records, the test of an old version, and in all but one of them the building again.
 - The way from a sentence to an accepted version works only offline, in the tests of our pages
   (`apps/control/tests/wishes`). Golden path 1 as a whole, with the router and with other people, has no test of its own
-  yet.
+  yet. An update was started on virtax nine times on 24 December. Runs 1 and 6 were stopped in the middle, runs 2 to 4 got to the end with fakes
+  for some parts or without an AI, and run 5 was finished by hand. In run 7 the script got to its end by itself, two wishes were
+  rebuilt by the AI and came along, and no save was lost. But one person got an error page (502), because a data request took over 2 seconds.
+  **Run 8 passed: 42 of 42 checks.** That is one run, on a busy desktop but with no other build of ours beside it. "Begin" and
+  the owner's yes were called by the test program, and one of the four wishes stayed on its old version, as expected. We don't know what the 502 of run 7 waited for: `evidence/golden-2/README.md`.
 - After an update, each browser remembers for itself what it has told a person. So on a second device, or after deleting the
   cookies, they hear once more that their version came along or stays. The reason is one of four short ones and doesn't say which
   test failed.
@@ -248,12 +280,19 @@ State them plainly. The README and the video script are written from this file.
   page.
 - A wish counts as checked when its check passes twice. If the version gives no answer, the run is done again up to two times,
   because that can be our own trouble. So a version that is silent now and then can still pass.
-- The wish builder has never asked a real AI by itself. Its tests use recorded answers.
-- The AI client was tried against a small server of our own only, never against a real service or a real bill.
+- **Which stored runs show a real AI,** always through `claude -p` and with one model (`claude-opus-5-6`):
+  - *New wishes:* `evidence/ten-wishes/run/`, 24 December. Our builder asked 19 questions, and 9 of 10 wishes came out. A test program ran it, not `control`: the class
+    app was in one container, and virtax, the database and the ledger were fakes. Coming out doesn't mean right: `evidence/ten-wishes/README.md`.
+  - *Building again after an update, on virtax, in `control`'s own wiring:* `evidence/golden-2/results/golden-2-2026-12-24-115037*` (run 5), `-131008*` (run 7)
+    and `-150835*` (run 8), 24 December, four questions each. Two of three rebuilt wishes came along each time. Only run 8 counts as passed.
+  - *By our scripts, and not by the product:* `evidence/first-test-2/`, `evidence/fourth-wish/`, and the recorded answers to wishes 1 to 3 in
+    `crates/wishes/src/build/tests/recorded/`.
+  - **Not run yet:** `control` building a new wish from somebody's sentence with a real AI, on virtax or without it. All other tests of the builder use recorded or
+    made-up answers.
+- The AI client that uses a key was tried against a small server of our own only, never against a real service or a real bill.
 - **The way to the AI through `claude -p` is for the owner's own wishes.** Anthropic doesn't permit sending the requests of other people
   through a personal plan ([its page](https://code.claude.com/docs/en/legal-and-compliance), read on 24 December). A public demo needs a key, or no AI.
   So `control` refuses it unless it listens only on this computer. It can't see a tunnel or a proxy on the same computer that lets others in.
-- That way has answered two tiny questions of a test (24 December, one run, Claude Code 2.1.358). It has not built a wish yet.
 - **On that way, Claude Code tells the AI the e-mail address of the account in each question.** Asked for it, the AI said it. We look for it in each answer and hold back one
   that has it, also in the usual encodings. An answer that hides it in another way, such as code that joins two halves, gets past. If the address
   in our settings is not the one of the account, nothing is found.
@@ -264,6 +303,10 @@ State them plainly. The README and the video script are written from this file.
   can add more. One test shows what it sends, and somebody has to start that test by hand.
 - If an answer is longer than allowed, Claude Code asks a second time by itself before we can stop it. So such a failure costs up to twice as much.
 - If our own program is killed while it asks through `claude -p`, that one process goes on until its answer is there. The answer is lost and counts in full.
+- **Many of our tests with Docker make networks of their own and remove them:** `guests/class-app/test` (also with `--serve`), `releases/test`,
+  `evidence/faults/run.sh`, `apps/control/tests/whole-update.sh` and others, and so does the demo. On a computer with Tailscale, each network that is
+  made or removed resets the DNS. Many runs in a row made web pages fail to load there (one desktop, 24 December, seen in the log of `tailscaled`, no stored
+  result). `docker build`, and a container on Docker's default bridge, did not do that.
 
 - **The data service knows only the class app.** Its port has the operations of the class app's two contracts by name (`LiveStore` in
   `crates/core/src/ports/live.rs`). So another app can't use it without a change in the core, in the Postgres side and in the fake. Pixelfed ran

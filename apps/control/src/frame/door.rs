@@ -1,7 +1,7 @@
 //! The address without a label, `localhost:8080` say (spec 03, "Addresses"). Everybody types it first.
 
 use super::answers::Page;
-use super::html::escape;
+use super::html::{escape, name};
 use super::{Answer, Frame, Or};
 use http::{Method, Request, StatusCode};
 
@@ -13,14 +13,15 @@ impl Frame {
             return Err(self.nothing_here());
         }
         let body = format!(
-            "<main><h1>The app is one step further</h1>\
-             <p>This address only shows the way.</p>\
-             <p><a class=\"button main\" href=\"{}\">Open the app</a></p></main>",
+            "<main>{}<h1>A school app that everybody can change for themselves: write a wish, try what comes out, \
+             and keep it if you like it.</h1>\
+             <p><a class=\"button main\" href=\"{}\">Open Wishtree</a></p></main>",
+            name(),
             escape(&self.app_address())
         );
         Ok(self.page(&Page {
             status: StatusCode::OK,
-            title: "The way to the app",
+            title: "Welcome",
             body,
             frames: None,
         }))

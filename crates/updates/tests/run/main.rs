@@ -18,6 +18,7 @@ mod outside;
 mod owner;
 mod owner_first;
 mod owner_meanwhile;
+mod proves;
 mod results;
 mod room;
 mod saves_since;

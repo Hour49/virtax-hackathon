@@ -140,7 +140,10 @@ async fn the_change_keeps_every_row_of_every_table() {
 
     // Made a second time, it says so and changes nothing.
     let again = migrate(&store).await;
-    assert!(matches!(again, Err(StoreError::Failed { .. })), "{again:?}");
+    assert!(
+        matches!(again, Err(StoreError::Refused { .. })),
+        "{again:?}"
+    );
     assert_same(&rows_in_order(&sql).await, &expected);
     assert_eq!(store.gate(&World::Live).await, Ok(Gate::Closed));
 }
