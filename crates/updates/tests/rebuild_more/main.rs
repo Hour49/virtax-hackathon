@@ -147,9 +147,14 @@ fn by_a_guest() -> [FleetError; 2] {
 
 #[test]
 fn a_machine_that_ends_itself_holds_up_nobody() {
+    let (on_a_wish, on_the_main_app) = (Story::fits().on_a_wish(), Story::fits());
     for error in by_a_guest() {
-        for app in [App::OldParent, App::WithWish] {
-            let answer = answers(&Story::fits(), 1, start(app, error.clone()));
+        for (story, app) in [
+            (&on_a_wish, App::OldParent),
+            (&on_a_wish, App::WithWish),
+            (&on_the_main_app, App::WithWish),
+        ] {
+            let answer = answers(story, 1, start(app, error.clone()));
             assert_eq!(answer, Ok(How::Rebuilt), "{app:?}: {error:?}");
         }
         // At our own look, and at the one of `Rebuild`.
@@ -172,6 +177,35 @@ fn a_machine_that_ends_itself_holds_up_nobody() {
     };
     for number in 1..=2 {
         only_a_wish_as_parent_costs_a_try(number, &broken);
+    }
+}
+
+/// Nobody can cause that on purpose, and the change still fits. A question would only put new code in the place of
+/// code that has passed. If the old parent is another wish, it can cause the same, and the AI is asked.
+#[test]
+fn a_short_trouble_with_the_old_main_app_pays_no_question() {
+    let no_answer = PlatformError::Unknown { why: why() };
+    let while_it_is_read = Broken {
+        files: Some((App::OldParent, no_answer)),
+        ..Broken::default()
+    };
+    let at_its_start = by_a_guest().map(|error| start(App::OldParent, error));
+    for broken in at_its_start.into_iter().chain([while_it_is_read]) {
+        let stage = Stage::new(&Story::fits());
+        let order = stage.order(1);
+        stage.breaks(broken.clone());
+        let answer = stage.tries(&order);
+        let waits = matches!(answer, Err(NoBuild::NotNow { .. }));
+        assert!(waits, "{broken:?}: {answer:?}");
+        // The trouble is over, and the same try comes again.
+        stage.breaks(Broken::default());
+        assert_eq!(stage.good(&order).how, How::CarriedOver);
+        assert_eq!(stage.asked(), []);
+
+        let stage = Stage::new(&Story::fits().on_a_wish());
+        stage.breaks(broken);
+        assert_eq!(stage.good(&stage.order(1)).how, How::Rebuilt);
+        assert_eq!(stage.asked().len(), 1);
     }
 }
 

@@ -112,16 +112,16 @@ impl Fault {
             (Self::OfItsApp(error), AppVersion::Main) | (Self::Ours(error), _) => not_now(error),
         }
     }
-}
 
-/// Of an old app. There is no merge without it, and the AI does not need it.
-impl From<Fault> for NotCarried {
-    fn from(fault: Fault) -> Self {
-        match fault {
-            Fault::OfItsApp(error) | Fault::Ours(error @ FleetError::NotBuilt) => {
-                asks_the_ai(error)
+    /// There is no merge without an old app, and the AI does not need it. Trouble with the old main app is our
+    /// own: it waits, and no question is paid for it. An app that is gone does not come back.
+    fn of_an_old_app(self, app: &AppVersion) -> NotCarried {
+        match (self, app) {
+            (Self::OfItsApp(error), AppVersion::Wish(_))
+            | (Self::Ours(error @ FleetError::NotBuilt), _) => asks_the_ai(error),
+            (Self::OfItsApp(error), AppVersion::Main) | (Self::Ours(error), _) => {
+                NotCarried::NotNow(error)
             }
-            Fault::Ours(error) => Self::NotNow(error),
         }
     }
 }
@@ -170,9 +170,14 @@ impl Ports {
         }
         let parent = order.old_parent.as_ref();
         let parent = parent.ok_or_else(|| asks_the_ai("what it was built on is gone"))?;
+        let old_app = self.read(parent, old).await;
+        let old_app = old_app.map_err(|fault| fault.of_an_old_app(&order.old.parent))?;
+        let itself = AppVersion::Wish(order.old.id.clone());
+        let with_wish = self.read(&old.clean_point, old).await;
+        let with_wish = with_wish.map_err(|fault| fault.of_an_old_app(&itself))?;
         let apps = Apps {
-            old: self.read(parent, old).await?,
-            with_wish: self.read(&old.clean_point, old).await?,
+            old: old_app,
+            with_wish,
             new,
         };
         let merged = merge(&old.files, &apps).map_err(asks_the_ai)?;
