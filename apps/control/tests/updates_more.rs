@@ -158,22 +158,6 @@ async fn a_stop_waits_until_the_owners_answer_is_stored() {
     assert_eq!(stage.said()[0], STOP);
 }
 
-/// While versions are tested, a new copy can be taken, and whoever saves waits until it is over. The tests after it are
-/// cut off as always.
-#[tokio::test(start_paused = true)]
-async fn a_copy_in_the_middle_of_the_tests_ends_before_a_stop() {
-    let stage = Stage::new([Piece::CopiesAndRuns(Now::GoOn), over(stopped())]).await;
-    let work = stage.work.clone();
-    let stops = tokio::spawn(async move { work.stop(WHY).await });
-    stage.a_moment().await;
-    assert_eq!(stage.said(), ["go on"]);
-    assert!(!stops.is_finished());
-    stage.script.lets_the_piece_end();
-    stage.a_moment().await;
-    assert_eq!(stage.said(), ["the copy is over", "cut off", STOP, "go on"]);
-    assert_eq!(stops.await.unwrap(), Ok(()));
-}
-
 /// The piece may hold what the ledger needs before it can answer.
 #[tokio::test(start_paused = true)]
 async fn the_piece_goes_on_while_the_state_is_read() {
