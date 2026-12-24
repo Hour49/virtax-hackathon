@@ -2,7 +2,9 @@
 
 use super::answers::{Page, hidden, see, set_cookie};
 use super::html::{escape, name};
-use super::{Answer, BROWSER_COOKIE, FORM_ID, Frame, Or, SESSION_COOKIE, SIGN_IN, SIGN_OUT};
+use super::{
+    Answer, BROWSER_COOKIE, FORM_ID, Frame, Or, SESSION_COOKIE, SIGN_IN, SIGN_OUT, TestPerson,
+};
 use crate::router::{cookie, field, single};
 use http::{Request, StatusCode};
 use std::collections::BTreeMap;
@@ -76,6 +78,10 @@ impl Frame {
             (Role::Teacher, "Teachers"),
             (Role::Parent, "Parents"),
         ];
+        let mut in_order = groups.iter().flat_map(|(role, _)| self.with_role(*role));
+        let example = in_order.next().map_or_else(String::new, |first| {
+            format!(" Choose anybody, for example {}.", escape(&first.name))
+        });
         let everyone = self.everyone().await;
         let groups = groups.map(|(role, title)| self.group(role, title, &everyone));
         let unknown = match everyone {
@@ -84,8 +90,8 @@ impl Frame {
         };
         let body = format!(
             "<main>{}<h1>Who do you want to be?</h1>\
-             <p>You are not signed in yet. This is a school app to try out. All people in it are invented, so there is no password. \
-             Everybody can choose the same person as you.</p>{unknown}\
+             <p>This is a school app to try out. All people in it are invented, so there is no password. \
+             Everybody can choose the same person as you.{example}</p>{unknown}\
              <form method=\"post\" action=\"{SIGN_IN}\" class=\"people\">{}{}</form></main>",
             name(),
             hidden(&sign_in_form(&browser)),
@@ -119,10 +125,15 @@ impl Frame {
         None
     }
 
+    fn with_role(&self, role: Role) -> impl Iterator<Item = &TestPerson> {
+        let people = self.settings.people.iter();
+        people.filter(move |one| one.role == role)
+    }
+
     /// Nothing, if there is nobody with this role.
     fn group(&self, role: Role, title: &str, everyone: &Everyone) -> String {
-        let people = self.settings.people.iter().filter(|one| one.role == role);
-        let buttons: String = people
+        let buttons: String = self
+            .with_role(role)
             .map(|one| {
                 let (id, name) = (escape(one.id.as_str()), escape(&one.name));
                 let about = one.about.as_deref();
