@@ -58,6 +58,10 @@ pub trait LiveStore: Send + Sync {
 
     /// One transaction on the person's row, and the new row. It is refused while the gate is
     /// closed. The limit on small records counts what a "yes" would leave, with the copied ones.
+    ///
+    /// After `Unknown`, send the same `Accept` or `EndTrial` again. It waits for the row, so what
+    /// `access` says after that is final. `NoSuchTrial` then means that the trial is over, and the
+    /// row says how. For `StartTrial` and `MoveTo`, use the row that the second call returns.
     fn change_access<'a>(
         &'a self,
         world: &'a World,

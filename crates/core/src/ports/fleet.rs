@@ -16,7 +16,8 @@ pub trait Fleet: Send + Sync {
     ///
     /// The caller makes `school` first: the clean point of a database with this release's schema and
     /// the invented school. If there is no such point, the answer is `NotBuilt`. From an `Ok` on, it
-    /// belongs to this release and goes away with it, so no two releases can share one.
+    /// belongs to this release and goes away with it. So a school that belongs to another release is
+    /// refused with `OtherBase`, and nothing is recorded.
     fn build_base<'a>(
         &'a self,
         release: &'a ReleaseId,
@@ -114,8 +115,8 @@ pub enum FleetError {
     #[error("there is no clean point for it")]
     NotBuilt,
     /// This release already has a base, and from another app or with another test school. A release
-    /// never changes.
-    #[error("the release was built from another app or test school")]
+    /// never changes. Or the test school belongs to another release.
+    #[error("the release has another app or test school, or the school belongs to another release")]
     OtherBase,
     #[error(transparent)]
     Platform(#[from] PlatformError),

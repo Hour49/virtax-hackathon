@@ -631,28 +631,29 @@ impl FakeFleet {
         Ok(self.ledger.add_operation(&operation).await?)
     }
 
-    /// The operations that are open, and those whose machines the ledger still has. An operation is
-    /// closed last, so whatever fails before is found again.
+    /// The operations that are open, and those that the machines in the ledger name. An operation
+    /// becomes `Undone` last, so whatever fails before is found again, also when all its machines are
+    /// gone already.
     async fn retire_worlds(&self, made_for: &MadeFor) -> Result<(), FleetError> {
         let mut found = self.ledger.open_operations().await?;
-        let mut rows = self.ledger.machines().await?;
-        rows.retain(|row| row.state != MachineState::Gone);
+        let rows = self.ledger.machines().await?;
         for row in &rows {
             if found.iter().all(|one| one.id != row.operation) {
                 found.extend(self.ledger.operation(&row.operation).await?);
             }
         }
         let input = json!(made_for);
-        found.retain(|one| one.kind == COPY_WORLD && one.input == input);
+        let undone = OperationState::Undone;
+        found.retain(|one| one.kind == COPY_WORLD && one.input == input && one.state != undone);
         for operation in found {
             self.platform.discard(&operation.id);
-            for row in rows.iter().filter(|row| row.operation == operation.id) {
+            let its = rows.iter().filter(|row| row.operation == operation.id);
+            for row in its.filter(|row| row.state != MachineState::Gone) {
                 self.note(&row.id, MachineState::Gone).await?;
             }
             lock(&self.state)
                 .worlds
                 .retain(|world, _| world.as_str() != operation.id.as_str());
-            let undone = OperationState::Undone;
             self.ledger.set_state(&operation.id, undone).await?;
         }
         Ok(())
@@ -734,6 +735,10 @@ impl Fleet for FakeFleet {
             if let Some(base) = self.ledger.base(release).await? {
                 let is_same = base.app == *app && base.school == *school;
                 return is_same.then_some(base.point).ok_or(FleetError::OtherBase);
+            }
+            let bases = self.ledger.bases().await?;
+            if bases.iter().any(|base| base.school == *school) {
+                return Err(FleetError::OtherBase);
             }
             self.is_there(school).await?;
             let base = Base {
