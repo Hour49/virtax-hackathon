@@ -54,6 +54,12 @@ pub(super) fn matches(row: &MachineRecord, what: &Retire) -> bool {
         Retire::Worlds(_) => false,
         Retire::Release(release) => matches!(&row.purpose,
             Purpose::App(Serves::Everyone { release: own }) if own == release),
+        Retire::OldForks(now) => match (&row.world, &row.purpose) {
+            (World::Live, Purpose::App(Serves::Private { person, epoch, .. })) => {
+                now.get(person).is_some_and(|now| epoch < now)
+            }
+            (World::Live | World::Test(_), _) => false,
+        },
     }
 }
 
@@ -125,5 +131,21 @@ mod tests {
             &row,
             &Retire::Release(yours_testkit::build::release("release"))
         ));
+    }
+
+    #[test]
+    fn only_a_fork_from_before_the_epoch_of_its_person_is_old() {
+        let old_for = |name, now| Retire::OldForks([(person(name), epoch(now))].into());
+        let mut row = row();
+        for (name, now, is_old) in [
+            ("ana", 1, false),
+            ("ana", 2, false),
+            ("ana", 3, true),
+            ("ben", 3, false),
+        ] {
+            assert_eq!(matches(&row, &old_for(name, now)), is_old, "{name} {now}");
+        }
+        row.world = World::Test(yours_core::ids::TestWorldId::new("test").unwrap());
+        assert!(!matches(&row, &old_for("ana", 3)));
     }
 }

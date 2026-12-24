@@ -42,8 +42,11 @@ State them plainly. The README and the video script are written from this file.
 - The tries to bring a wish along end with the update. Whoever is left behind gets another chance with the next release, or
   by making the wish again.
 - If our own program is ended three times while it tests the same version, that version is not carried over, although nothing
-  may be wrong with it. We can't tell whether the version ended it. Its people stay safe. A failure that our program can still
-  report, such as a database that does not answer, costs the version nothing: the update waits.
+  may be wrong with it. We can't tell whether the version ended it. Its people stay safe.
+- After a failure that a version could have caused, such as a machine that is gone, an update looks whether the plain new app
+  can be built and tested now. If it can't, the failure was ours and costs the version nothing: the update waits. If it can, the
+  failure counts against the version. So three short failures of ours that hit the same version, and are over a moment later,
+  leave it behind for this update, although nothing may be wrong with it.
 - A question to the AI can be paid without us getting the answer: the connection breaks, the service fails, or it takes over
   ten minutes. We can't tell, so it uses up one of the three tries. Three of these in one update leave a version behind,
   although nothing is wrong with it. A wish that is being built ends the same way. A service that fails quickly can do that
@@ -89,6 +92,11 @@ State them plainly. The README and the video script are written from this file.
 - While the live system is copied for an update, new saves wait (planned: at most 5 seconds) and then go on, each one once. After
   10 seconds, or when 200 requests wait already, the person gets their text back instead. A save that was already running and is
   slower than 1 second is refused; nothing of it is stored, and it can be sent again.
+- While an update switches, every page waits. If the way back takes over 8 seconds to make, the switch is put off and comes again later.
+  Then people have waited for nothing, and it can happen more than once. After 10 seconds they see "one moment, we are updating". The limit and the new order (the
+  new app runs before anybody waits) were tested on fakes only, not on virtax yet.
+- An update doesn't say before it begins that the server is too small for it. The comparison of a wish needs five copies of the system
+  at once, 5 x 768 MiB beside the live one. Without that room, the update says "not now" and why, again and again, until the owner stops it.
 - After a switch, nobody can go back to an older version of theirs until the update is cleared up.
 - The tests of an update run in a copy of the live data. What a page showed never reaches the AI, and neither does an address that is not
   on the owner's list of pages. In the `live` profile that list is still empty, so the AI hears only which step failed and not on which page.

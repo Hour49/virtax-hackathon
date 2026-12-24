@@ -34,6 +34,10 @@ pub const MOST_TRIES: u8 = 3;
 /// cause that on purpose, for example when it hangs up during a save.
 pub const MOST_ROUNDS: u8 = 3;
 
+/// How often one try begins when it comes to no end (starting value). A hostile version can cause that on
+/// purpose, for example when it ends its own machine.
+pub const MOST_GOES: u8 = 3;
+
 pub fn new_update(id: UpdateId, from: ReleaseId, to: ReleaseId) -> UpdateRecord {
     UpdateRecord {
         id,
@@ -74,6 +78,8 @@ pub enum Event {
     Switched(OperationId),
     /// The live database says that this switch did not happen and can't happen any more.
     SwitchNeverHappened(OperationId),
+    /// The same, and nothing is wrong with the update: it can be tried again, under a new operation.
+    SwitchPutOff(OperationId),
     /// The owner calls it off, or something failed before the switch.
     Stopped,
     /// It is over, and nothing of its tests is left.
@@ -88,6 +94,14 @@ pub enum VersionEvent {
         parent: Option<BuildHash>,
         number: u8,
     },
+    /// Stored before each time that the try begins, the first one together with `TryBegins`.
+    GoBegins {
+        number: u8,
+        /// From 1 to `MOST_GOES`.
+        go: u8,
+    },
+    /// This go came to no end because of a failure of our own, so it does not count.
+    GoGivenBack { number: u8, go: u8 },
     /// Why this try did not pass. Stored together with the event that says so.
     TryFails { number: u8, why: LastFailure },
     /// Stored before the tests of this build begin: a new one, or the old one that people use now.
@@ -97,6 +111,7 @@ pub enum VersionEvent {
         round: u8,
     },
     /// This round ended because of a failure of our own, so it does not count. What it found out stays.
+    /// Whoever sends it knows that it was ours (spec 05, "Whose fault is it?").
     RoundGivenBack { build: BuildHash, round: u8 },
     /// The try made no version. When the platform or the AI could not be reached, nothing is sent:
     /// the same try goes on later.
@@ -160,6 +175,10 @@ pub enum Refused {
     NotTheNextRound,
     #[error("there are only {MOST_ROUNDS} rounds of tests")]
     NoRoundLeft,
+    #[error("this is not the next go at this try")]
+    NotTheNextGo,
+    #[error("one try begins only {MOST_GOES} times")]
+    NoGoLeft,
     /// Only the comparison can say `LooksDifferent`, and an update never goes on with a new app
     /// that nobody is sure about.
     #[error("this test can't have this verdict")]
@@ -177,7 +196,7 @@ pub enum Refused {
 /// Something that can be done now. All of it can be done in any order, and side by side.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Work {
-    /// Send `TryBegins`, then build. A try that was cut off comes again with the same number.
+    /// Send `TryBegins` and `GoBegins`, then build. A try that was cut off comes again with the same number.
     Build {
         version: VersionId,
         parent: Option<BuildHash>,
