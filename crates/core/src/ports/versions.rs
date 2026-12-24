@@ -139,7 +139,12 @@ pub struct RebuildOrder {
     pub last_failure: Option<LastFailure>,
 }
 
-/// Why a try came to nothing.
+/// What the AI hears about `CheckError::NotTyped`, from the first build and from an update. The words of the
+/// check runner would tell what the check does.
+pub const TEXT_FIELD: &str = "A field in which people type has to be a text field, and not a list, a box or a \
+                              group of radio buttons.";
+
+/// Why a try came to nothing. The AI reads it before the next one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LastFailure {

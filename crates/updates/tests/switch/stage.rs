@@ -3,7 +3,7 @@
 //! The old release has four wishes. "steps" was built again. "notes" was not, and its old version is
 //! safe with the new data. "dark" was not either, and is unsafe. "draft" is only being tried.
 
-use crate::outside::{LetIn, Pages, Seam, State, Strange};
+use crate::outside::{LetIn, Limit, Pages, Seam, State, Strange};
 use std::collections::{BTreeMap, BTreeSet};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
@@ -377,6 +377,7 @@ impl Stage {
                 inner: self.yeses.clone(),
                 places: places.clone(),
             }),
+            limit: Arc::new(Limit(places.clone())),
             one_pause: one_pause.clone(),
         });
         Program {
@@ -394,6 +395,7 @@ impl Stage {
             match run(program.switcher.recover()) {
                 Ok(Some(Ended::NotOver { .. })) | Err(_) => {}
                 Ok(None | Some(Ended::NewRelease | Ended::OldRelease { .. })) => return program,
+                Ok(Some(ended @ Ended::PutOff { .. })) => panic!("a repair says {ended:?}"),
             }
         }
         panic!("the repair does not end");
@@ -509,7 +511,10 @@ impl Stage {
         }
         let base = run(self.ledger.base(&release("release-1"))).unwrap();
         assert_eq!(base.is_some(), !switched, "the base of the old release");
-        assert_eq!(machines.contains(&main_app("release-2")), switched);
+        // It is made ready before the switch. If there is none, the run of the update removes it when it
+        // clears up, because the switch can be tried again (`tests/run`).
+        let is_new = machines.contains(&main_app("release-2"));
+        assert!(is_new || !switched, "there is no app to go to");
     }
 }
 
