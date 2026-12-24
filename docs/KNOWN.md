@@ -45,7 +45,8 @@ State them plainly. The README and the video script are written from this file.
   asks for the record, not that it shows it. If the old version shows none of somebody's records any more, that person's test
   passes without having compared anything. The log counts these cases.
 - The test of an old version with the new data finds only what the owner's checks save. If they save nothing, no old version
-  counts as safe.
+  counts as safe. The same happens if the checks of the two releases get in each other's way, for example when both hand in
+  the same assignment as the same pupil: that works only once.
 - The connection to the database is not encrypted. It stays on one server.
 - Pixelfed ran on virtax twice without a wish (24 December, plain update in a fork, one round with 2 GiB and one with 1 GiB, all
   15 checks passed). Times come from a busy desktop and are not for publishing.

@@ -174,7 +174,7 @@ For the recordings:
 
 An old version may stay only if a test shows it works with the new data. We run it on an updated test database, **mixed** with the new app. This is `OldWithNew`, in `updates::old_version`.
 
-**Before any machine starts,** the answer is "unsafe" if the new release does not keep the data contract of the release that the version was built for (`keeps`), or if we no longer have that release, because then we don't have its checks.
+**Before any machine starts,** the answer is "unsafe" if the new release does not keep the data contract of the release that the version was built for (`keeps`), or if we no longer have that release, because then we don't have its checks. A release that is there and can't be read, or is damaged, is a failure of our own.
 
 **The world.** A fresh copy with the new data, and the new release is live in it. It has **two app machines** on one database: the new main app and the old version (`WorldCopy::beside`). The test people use the old version. The main app takes them too, as it does for everybody. So one person can use both, one after the other, as after a real update.
 
@@ -185,11 +185,17 @@ An old version may stay only if a test shows it works with the new data. We run 
 | Half 1 | On the old version: its own check, the checks of the versions that it is built on, and the owner's checks **of its own release** | On the new app: the owner's checks of the new release |
 | Half 2 | On the new app: the owner's checks of the new release | On the old version: the same as above |
 
-After each half, we look around in both apps as every person of these checks, and compare what they show. **A text that an owner's check typed into a form has to be shown to the same people by both apps.** Shown to somebody by one and not by the other is a failure, in either direction. Texts from the wish's own check don't count, because the main app does not know the wish's records. Texts shorter than 8 characters don't count either: they could stand there by chance.
+**We look around in both apps** as every person of these checks: once before anything is typed, in the first half, and then in each half right after the checks of its first app. So whatever the second app shows then, it has read from what the first one saved.
+
+**A text that an owner's check gave to a form has to be shown to the same people by both apps.** Shown to somebody by one and not by the other is a failure, in either direction. Only pages with status 200 count. These texts don't count:
+
+- one that an app showed to anybody before it was typed, such as the name of a teacher who was chosen in a list
+- one of the wish's own check, because the main app does not know the wish's records
+- one shorter than 8 characters, because it could stand there by chance
 
 | What we want to know | What shows it |
 |---|---|
-| The old version saves and the new app reads, and the other way round | The texts. **Each half needs at least one text that was typed into the first app and is shown by both.** Without one the test proves nothing, and the answer is "unsafe" |
+| The old version saves and the new app reads, and the other way round | The texts. **Each half needs at least one text that counts and is shown to somebody by both.** Without one the test proves nothing, and the answer is "unsafe" |
 | Both save in turns | The two halves: each app has to pass its checks on what the other one saved |
 | The old version works at all with the new data | Its checks |
 
