@@ -70,6 +70,8 @@ Until `switching`, live users are not touched, apart from the short pause for th
 - **Which of the owner's checks run on both.** The code decides it from the steps, and nobody sets a mark. A check that types something, counts, says an order or expects that something is not there runs in the invented school only. So does one that finds a link, a heading or a row by its text: the title of a task is a link and a heading, so a second one can fit. A label is the app's own, and a number (`data_id`) is there once. One without any such step only reads what was there before, and nobody can change or delete that in the app. It runs in both, first in the invented school, and has to pass in both. In each of the two, the owner's checks share one world, and the first world is gone before the second is made.
 - **Why a reading check stays on the live data:** nothing else notices a database change that spoils old rows. The plain new app shows the damage as well, so the comparison takes it for what the release does, and the new app next to itself shows it twice. So a release needs a check that only reads old rows, by their numbers. Ours is `pages.json`.
 - **It opens addresses, and follows no link by its text.** The list of tasks has a link with the title of each task, so a task called "Messages" made two links fit. The links of the menu are followed in the checks that type.
+- **If the plain new app fails one of them, the update stops,** and the owner reads which one: its number in the release, scene and step, the page that it opened last, and on which data. "check 2, scene 1, step 9, on /messages, in the copy of the live data". After a link or a form nobody knows the address, so the page is left out.
+- **An old row can fall out of its list** when 1,000 newer ones or 400 KiB of newer text are there ([02](02-data-service.md), "Long lists"). A reading check that looks for it there fails on the live data then, and the update stops. On the page that looks the same as a row that the database change has lost. So the owner looks, and the next release gets a check that names newer rows. One person needs six days for it, and with six days of long messages they can stop an update anyway (`docs/KNOWN.md`). **Later:** compare the old rows in the database itself, before and after the change, without the app.
 - **What is lost for the owner's checks:** a page that works with invented data and breaks with live data only when somebody types there. The comparison plays the same steps for each wish and for the new app next to itself, but it does not know what is right.
 - **The look at the plain new app** ("Whose fault is it?") runs the owner's checks by the same rule. Otherwise the same message would turn each trouble into a "not now" without end.
 - **The proof for a new label** (#144) asks the check as it was on the app that the new version is built on, like the check without the wish. So it runs in the invented school too, and has the 120 seconds.
@@ -130,8 +132,9 @@ Until `switching`, live users are not touched, apart from the short pause for th
 | Nobody knows which app gave no answer or too large a page; a machine could not start, was not ready in time or was gone during a visit; the check can't be used | Unsure, **if our server was quick enough** (below). The round goes on with the next part, and it is used up |
 | **Only the tested version gave no answer in time**, in a check or in the comparison | Unsure the first time. If a second round, in new worlds, ends in the same place, this part has failed, and the next try hears where (`VersionEvent::Silent`). The place is stored, so it counts after a restart too |
 | **Only the tested version showed a page with the status 502, 503 or 504**, and the check did not ask for that status | The same as no answer in time (below) |
-| Only the tested version gave an answer that the router would show to nobody (`NotShown`), or too large a page | It is the version's fault. In the comparison this try has failed at once. A check says only `request_failed`, as for no answer, so there it takes the second round |
+| Only the tested version gave an answer that the router would show to nobody (`NotShown`), or too large a page | It is the version's fault. In the comparison this try has failed at once. A check says `page_too_large` or `request_failed`. It counts there like no answer, so it takes the second round |
 | The plain new app gave no answer, also when it is compared with itself | "Not now", as often as it happens. The owner can stop the update |
+| The plain new app shows a page in the owner's check that is too large for our tests (`page_too_large`) | The update stops, and the owner reads which page. Asking again would not change it |
 | The plain new app differs from itself | The update stops, and the owner hears where |
 | The check has to type into a field, and in this app it is a list or a box (`CheckError::NotTyped`) | The code is at fault. This try has failed, and the next one hears that such a field has to be a text field, in the words that the first build has for it (`TEXT_FIELD`). What the check runner says tells what the check does, so it goes only into the log. In the plain new app it stops the update, and the owner reads it |
 | Postgres refuses a database change of the release (`StoreError::Refused`: severity ERROR, and a code that is about the change), or the release names a change that this program does not have | For the plain new app the update stops, and the owner reads the code. In a later world it is "not now", because it has worked before |
@@ -143,8 +146,17 @@ Until `switching`, live users are not touched, apart from the short pause for th
 
 | What failed | Whose it is |
 |---|---|
-| The ledger; reading the release; no room; removing something; the world of a main app; the database in a world before anybody opened a page there, so its changes, its switch and its gate, and the question who is in the school; `NoBuild::Ours`: the AI is busy, the money for it is used up, or nobody can ask it now (`Unavailable`) | Ours, for certain. Given back at once |
+| The ledger; reading the release; no room; removing something; the world of a main app; the database in a world before anybody opened a page there, so its changes, its switch and its gate, and the question who is in the school; `NoBuild::Ours` (below) | Ours, for certain. Given back at once |
 | Building the version (`NoBuild::NotNow`); starting its machine in a test world; the database during a visit; the test of the old version | The version can cause it. **We look at the plain new app** |
+
+**While a version is built again,** `NoBuild` says which of the two it is. No code of a wish runs in the machine of a main app, so trouble with it is ours if it can be over a moment later. What stays the same however often we ask keeps the limit of three goes. Otherwise the update would wait for it for ever. The question who is in the school has no limit, although a damaged row stays damaged. It is the same for every version, so a limit would leave all of them behind, and only the owner can repair it.
+
+| Where | `Ours`: given back at once, without a limit | `NotNow`: we look at the plain new app |
+|---|---|---|
+| Asking the AI | It is busy, the money for it is used up, or nobody can ask it now (`Unavailable`) | It refuses the question. What is in the version can be why |
+| Reading a main app: the new one, the old one for the merge, and the one that `Rebuild` reads | The ledger, no room, still starting. Virtax says "not now", has no room or gives no answer, or the machine is gone | It has no clean point (without the old one, the same try asks the AI) or another base, it can't start, or virtax refuses |
+| Publishing the new version. The change runs there, and the wish below it too | The ledger, and no room in the fleet | Everything else that costs no try, also "still starting" |
+| Removing what a go has left | Always | |
 
 **The look at the plain new app** asks for the same without the version. If that works now, the failure counts against the version. If anything in it fails, it was ours:
 
@@ -327,8 +339,8 @@ Parents first. For each version:
 
 | | Something of it is gone | The files are not as they were built | The main app gives no files |
 |---|---|---|---|
-| The old side, for the merge | The same try asks the AI | The same try asks the AI | Not now |
-| The new side, to build on | The update waits | Not usable, in each try, and no question is paid | Not now |
+| The old side, for the merge | The same try asks the AI | The same try asks the AI | Ours or not now ("Whose fault is it?") |
+| The new side, to build on | The update waits | Not usable, in each try, and no question is paid | Ours or not now ("Whose fault is it?") |
 
 "Not as built" never means "later", because the ledger says the same tomorrow. The log names the version, the build and the file, and no line of anybody's code.
 
@@ -338,8 +350,8 @@ Try 1 is the merge. If it does not fit, the same try asks the AI. It also does s
 |---|---|
 | Carried over, or rebuilt | The run tests this build. The ledger keeps which of the two it was, beside the number of the try (`Candidate::how`). If it fails, the next try gets the reason |
 | Not usable | It costs a try. After the third one the version has failed. The owner sees the reason of each |
-| Not now: something could not be reached, and we don't know why | It costs no try. The same one comes again later, three times at most if the version can be the reason ("Whose fault is it?") |
-| Ours: the AI is busy, the money for it is used up, or nobody can ask it now (`Unavailable`) | It costs no try. The same one comes again later, without a limit |
+| Not now: something could not be reached, and we don't know why, or it stays the same however often we ask | It costs no try. The same one comes again later, three times at most if the version can be the reason ("Whose fault is it?") |
+| Ours: nobody can ask the AI now, a main app can't be read for a moment, or our own side has trouble ("Whose fault is it?") | It costs no try. The same one comes again later, without a limit |
 
 The AI may not change the check. If the check itself no longer fits, for example because the page moved, that is a decision for a person.
 
@@ -443,7 +455,8 @@ Every world has the same fixed time. `Observations` takes care of that.
 |---|---|
 | The same | The versions are built |
 | Anything that doing it again would not change: a page, a save, a read or a step differs, or a page is too large, unreadable or shown to nobody | The update stops. The owner hears the journey, the step, and the page if it is on our own list. Nobody is moved |
-| No answer in time, or a run was cut off | "Not now" |
+| All pages of one world together are over the limit of 32 MiB | The update stops, and the owner reads so. Asking again would not change it |
+| No answer in time, or a run was cut off for another reason | "Not now" |
 | Our own list of shared parts is wrong | Our failure: an error, so "not now" |
 
 **Limits:** we only find what the journeys reach. The journeys come from test users and from the checks. For each version that passed or that a person decides about, the owner sees **which pages no journey opened, and which of their journeys were not played** because somebody in them neither made the wish nor is in its check. Both are names from the owner's own lists. And the first step of the wish's check that no world could do ("What nobody saw with live data"). They are in the update's row, with the build that they are about, so the next try has its own. For a comparison that failed or did not end there are none. The new app next to itself sees only what the owner's checks and journeys reach. If something random is on a page that only the check of a wish opens, that wish fails, and the reason blames its code.
@@ -563,7 +576,7 @@ Three things about an app nobody can work out from a version, because a version 
 6. **The owner's checks** of a release pass on its plain app. For a pupil, a teacher and a parent they notice when a page of the menu, or the page of one assignment, has nothing on it. They notice when a link of the menu is gone. They notice when an assignment, a hand-in or a message, from a pupil and from a teacher, is not saved, and when the promise about who may read a message is broken. Who somebody is comes from our router, so for the sign-in they look at the name on the first page.
 7. **They leave room for each other.** The checks of two releases run in one database, in both orders. So a pupil hands in work only for an assignment that the same check has set, and every title, instruction, answer and message that they write has 8 characters or more, is written only once, and is not in the test school.
 
-8. **They pass whatever people have written in the live school:** a message with the words that a check looks for, 50 messages in a day, a task with the name of a page. And they fail if an old message, an old title or an old hand-in is not as it was ("Which data a test has").
+8. **They pass whatever people write in the live school within a day:** a message with the words that a check looks for, 50 messages, a task with the name of a page. Only a list that is full can make them fail ("An old row can fall out of its list"). And they fail if an old message, an old title or an old hand-in is not as it was ("Which data a test has").
 
 ## 5. Decide
 

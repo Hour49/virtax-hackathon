@@ -5,7 +5,7 @@ use crate::crawl::can_be_our_silence;
 use std::future::poll_fn;
 use std::task::Poll;
 use yours_core::Answer;
-use yours_core::formats::check::{Check, Failure, FailureReason};
+use yours_core::formats::check::{Action, Check, Failure, FailureReason, Step};
 use yours_core::ids::FamilyId;
 use yours_core::ports::fleet::TestWorld;
 use yours_core::ports::system::Clock;
@@ -53,22 +53,74 @@ pub(crate) struct NoAnswer {
     pub failure: Failure,
 }
 
+fn place_of(check: usize, failure: &Failure) -> String {
+    let (scene, step) = (u64::from(failure.scene), u64::from(failure.step));
+    format!("check {check}, scene {scene}, step {step}")
+}
+
+/// The steps of its scene, up to the one that failed. `checks` is the whole list that the number is from.
+fn steps_until<'a>(checks: &'a [Question], number: usize, failure: &Failure) -> Option<&'a [Step]> {
+    let of = |number: u64| usize::try_from(number).ok();
+    let check = &checks.get(number.checked_sub(1)?)?.check;
+    let scene = of(failure.scene.into())?.checked_sub(1)?;
+    let scene = check.scenes.as_slice().get(scene)?;
+    scene.steps.as_slice().get(..of(failure.step.into())?)
+}
+
 impl NoAnswer {
     /// The same in two rounds if it is the same step.
     pub fn place(&self) -> String {
-        let (scene, step) = (self.failure.scene, self.failure.step);
-        let (scene, step) = (u64::from(scene), u64::from(step));
-        format!("check {}, scene {scene}, step {step}", self.check)
+        place_of(self.check, &self.failure)
+    }
+
+    /// For the owner. `None`: it was not too large. `checks` are all that were asked, from the first one on.
+    pub fn too_large(&self, checks: &[Question]) -> Option<String> {
+        if self.failure.reason != FailureReason::PageTooLarge {
+            return None;
+        }
+        // The check is the owner's, so its address can be told. After a link or a form, nobody knows it.
+        let steps = steps_until(checks, self.check, &self.failure);
+        let page = match steps.and_then(<[Step]>::last) {
+            Some(Step::Do(Action::Open(path))) => format!("the page {path}"),
+            _ => "a page".to_owned(),
+        };
+        Some(format!(
+            "{page} is too large for our tests ({})",
+            self.place()
+        ))
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Failed {
-    AtStep(Failure),
-    /// The check has to type into a field that is something else in this app.
-    NotTyped {
-        why: String,
+    AtStep {
+        /// As in `NoAnswer`.
+        check: usize,
+        failure: Failure,
     },
+    /// The check has to type into a field that is something else in this app.
+    NotTyped { why: String },
+}
+
+impl Failed {
+    /// For the owner, about one of their own checks: what was wrong and where, and the page that it opened last. After a
+    /// link or a form, nobody knows the page. What it showed is not in it. `checks` is the whole list of the release.
+    pub fn told(&self, checks: &[Question]) -> String {
+        let (check, failure) = match self {
+            Self::AtStep { check, failure } => (*check, failure),
+            Self::NotTyped { why } => return why.clone(),
+        };
+        let steps = steps_until(checks, check, failure).unwrap_or_default();
+        let last = steps.iter().rev().find_map(|step| match step {
+            Step::Do(action) => Some(action),
+            Step::Expect(_) => None,
+        });
+        let page = match last {
+            Some(Action::Open(path)) => format!(", on {path}"),
+            Some(Action::Follow(_) | Action::Submit(_)) | None => String::new(),
+        };
+        format!("{:?} at {}{page}", failure.reason, place_of(check, failure))
+    }
 }
 
 /// Who is to blame for a test that did not come to its end.
@@ -110,7 +162,10 @@ pub(crate) fn says(run: CheckRun, check: &Check, number: usize) -> Says {
             StepRun::Failed(failure) if is_silent(&failure) => {
                 silent.get_or_insert(failure);
             }
-            StepRun::Failed(failure) => return Says::Failed(Failed::AtStep(failure)),
+            StepRun::Failed(failure) => {
+                let check = number;
+                return Says::Failed(Failed::AtStep { check, failure });
+            }
             StepRun::Passed | StepRun::NotReached => {}
         }
     }
@@ -126,10 +181,13 @@ pub(crate) fn says(run: CheckRun, check: &Check, number: usize) -> Says {
     }
 }
 
-/// The reason and the page stay in it, for the next try.
+/// The reason and the page stay in it, for the next try. We know as little about a page that is too large.
 fn is_silent(failure: &Failure) -> bool {
     let status = failure.observed.status;
-    failure.reason == FailureReason::RequestFailed || status.is_some_and(can_be_our_silence)
+    matches!(
+        failure.reason,
+        FailureReason::RequestFailed | FailureReason::PageTooLarge
+    ) || status.is_some_and(can_be_our_silence)
 }
 
 /// What its own check says in the app without the wish. By the rule of the first build, it has to fail there.

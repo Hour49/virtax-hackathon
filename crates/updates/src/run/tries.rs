@@ -224,6 +224,8 @@ impl Updates {
         Ok(TryOrder {
             parent: self.new_parent(record, &old.parent, parent).await?,
             old_parent: self.old_parent(&old).await?,
+            // As it is in the old build. No update uses the new labels of its release yet.
+            check: build_of(&old)?.check.clone(),
             old,
             version,
             release: record.to.clone(),
@@ -262,15 +264,14 @@ impl Updates {
         };
         let made_of = made_of(&*self.parts.ledger, &version, &record.to).await;
         let made_of = made_of.map_err(not_now)?;
-        let itself = made_of.builds.last();
+        let itself = made_of.builds.last().map(|itself| &itself.hash);
         // The tries say which build has passed. With another one in the row, the new version would say that it is built
         // on the one, and stand on the other.
-        if itself.map(|itself| &itself.hash) != build {
+        if itself != build {
             return Err(not_now("what the version is built on has another build"));
         }
-        let point = itself.map_or(&made_of.main, |itself| &itself.clean_point);
         Ok(NewParent {
-            point: point.clone(),
+            point: made_of.point().clone(),
             version,
             on,
             made_of,

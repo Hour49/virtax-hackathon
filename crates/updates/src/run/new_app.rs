@@ -2,7 +2,7 @@
 //! passed the owner's checks and was compared with itself.
 
 use super::Updates;
-use super::asking::{Failed, Numbered, Question, Says, TOO_SLOW, numbered};
+use super::asking::{NoAnswer, Numbered, Question, Says, TOO_SLOW, numbered};
 use super::look::plain_new_app;
 use super::record::{Going, Halt, not_now};
 use super::worlds::{Data, NoWorld, Wanted, people_of};
@@ -37,6 +37,15 @@ pub(super) fn worlds_of_the_owner<'a>(
     worlds
 }
 
+/// The owner's check got no page of the new app that it could read.
+fn no_page(silent: &NoAnswer, checks: &[Question]) -> Halt {
+    match silent.too_large(checks) {
+        // It would be as large the next time.
+        Some(why) => Halt::Stop(format!("the new app can't be tested: {why}")),
+        None => Halt::NotNow(format!("the new app gave no answer: {}", silent.place())),
+    }
+}
+
 impl Updates {
     pub(super) async fn copy(&self, going: &mut Going) -> Result<(), Halt> {
         let operation = OperationId::random(&*self.parts.ids);
@@ -68,7 +77,8 @@ impl Updates {
                 people: people_of(asked.iter().map(|(_, one)| &one.check)),
                 data: data.clone(),
             };
-            self.passes_the_owner(going, &wanted, &asked).await?;
+            self.passes_the_owner(going, &wanted, &questions, &asked)
+                .await?;
         }
         self.next_to_itself(going, &release, on_live).await?;
         let new_app = Verdict::Passed;
@@ -76,11 +86,12 @@ impl Updates {
         told.map_err(not_now)
     }
 
-    /// The plain new app, in one world.
+    /// The plain new app, in one world. `asked` are some of all these checks of the owner.
     async fn passes_the_owner(
         &self,
         going: &Going,
         wanted: &Wanted<'_>,
+        owners: &[Question],
         asked: &[(usize, &Question)],
     ) -> Result<(), Halt> {
         let world = self.world(&going.record, wanted).await;
@@ -99,17 +110,11 @@ impl Updates {
             Says::Passed => dropped.map_err(not_now),
             Says::Failed(failed) => {
                 // What the page showed stays in the test: this text is for the owner and the ledger.
-                let why = match failed {
-                    Failed::AtStep(failure) => format!("{:?}", failure.reason),
-                    Failed::NotTyped { why } => why,
-                };
-                let why = format!("the new app does not pass the owner's check: {why}");
+                let (why, data) = (failed.told(owners), wanted.data.words());
+                let why = format!("the new app does not pass the owner's check: {why}, in {data}");
                 Err(Halt::Stop(why))
             }
-            Says::Silent(silent) => {
-                let why = format!("the new app gave no answer: {}", silent.place());
-                Err(Halt::NotNow(why))
-            }
+            Says::Silent(silent) => Err(no_page(&silent, owners)),
             Says::TooSlow => {
                 let why = format!("the owner's check on the new app {TOO_SLOW}");
                 Err(Halt::NotNow(why))

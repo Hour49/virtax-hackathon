@@ -17,7 +17,8 @@
 //! machine that everything begins with.
 //!
 //! **A copy begins with the memory of the live database,** also with the connections that were open
-//! in it. They hold their locks, and nobody may use them. `Connections` ends them first.
+//! in it. They hold their locks, and nobody may use them. `Connections` ends them first
+//! (`end_old_connections` in `crates/adapters/postgres/src/v1/worlds.rs`). `steps.rs` has the steps in their order.
 
 mod first_database;
 mod live_machine;
@@ -57,10 +58,10 @@ pub const KIND: &str = "updates/copy";
 /// The kind of the operation that makes the test school of a release.
 pub const SCHOOL: &str = "updates/school";
 
-/// How long people wait at most (starting value: 5 seconds).
+/// How long people wait at most: for a whole copy (starting value: 5 seconds), or for the point of a switch (8).
 pub trait PauseLimit: Send + Sync {
-    /// Called when the pause begins, before the first save is held: whoever saves waits from then on.
-    /// Done when it has lasted long enough.
+    /// The time begins with this call: in a copy before the first save is held, and in a switch right before its
+    /// point is taken. Done when it has lasted long enough.
     fn over(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>>;
 }
 

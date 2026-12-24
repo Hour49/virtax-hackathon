@@ -55,7 +55,7 @@ writes only with `--draft`, and the page then has a yellow bar that says why and
 - **The counts under them:** the saves that were answered and are there once, the looks at a page and how many showed
   an error or a note of the app, the saves during the switch, and how many of the run's wishes came along.
 - **The block "Git said: no conflict"** is fixed text in the template, about first test 2 and not about the run of the page. `evidence/check-readme` counts its numbers in
-  `evidence/first-test-2/run/wish-*/move/result.json`. That one renamed field broke all three pages is in `no-conflict/said.txt`: with nothing changed but its name, each of them answers 200 and the whole check of its wish passes.
+  `evidence/first-test-2/run/wish-*/move/result.json`. That one renamed field broke all three pages is in `no-conflict/said.txt`: with nothing changed but its name, each of them answers 200 and the whole check of its wish passes (for Cai's wish with the form's new label in the check, too).
   Its picture is a page that a container answered, and says so on it.
 - **No time.** The runs are made in a nested VM on a busy computer, and their files say that their times are not for
   publishing.

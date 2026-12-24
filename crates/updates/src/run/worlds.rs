@@ -29,6 +29,16 @@ pub(super) enum Data<'a> {
     School(PointId),
 }
 
+impl Data<'_> {
+    /// For the owner.
+    pub fn words(&self) -> &'static str {
+        match self {
+            Self::Live | Self::Changed(_) => "the copy of the live data",
+            Self::School(_) => "the invented school",
+        }
+    }
+}
+
 pub(super) struct Wanted<'a> {
     pub app: App,
     /// Whoever opens it. They use the version that runs there.
