@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Golden path 2 with everything real except virtax: `control` in its `live` wiring, a real Postgres for each
-# machine with a database, both releases of the real class app, and two wishes. Three to seven minutes when built,
+# machine with a database, both releases of the real class app, and three wishes. Three to nine minutes when built,
 # and under 300 MB.
 # It needs Docker, and opens no port that another computer reaches. However it ends, it removes its containers,
 # images and network. The last line says how it ended, and the exit code is 0 only when everything passed.

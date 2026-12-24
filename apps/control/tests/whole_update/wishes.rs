@@ -1,5 +1,5 @@
-//! Two wishes about the first page. Git can carry one of them over to release 2, and the other one is about a
-//! line that release 2 changes too.
+//! Three wishes about the first page. Git can carry two of them over to release 2, and one of these asks the
+//! owner. The third is about a line that release 2 changes too.
 
 use crate::apps::source;
 use control::wiring::live::Live;
@@ -38,13 +38,29 @@ pub const FITS_NOT: Wish = Wish {
     says: "in deadline order, so the next one comes first.",
 };
 
+/// Nobody has recorded what its script does, so the owner decides.
+pub const ASKS: Wish = Wish {
+    id: "title",
+    who: "pupil-4",
+    in_place_of: "YOUR NEXT STEP</p>'",
+    says: "START HERE</p><script>document.title = \"Start here\";</script>'",
+};
+pub const ALL: [&Wish; 3] = [&FITS, &FITS_NOT, &ASKS];
+
+impl Wish {
+    /// The part of `says` that a person reads.
+    pub fn reads(&self) -> &'static str {
+        self.says.split("</p>").next().unwrap()
+    }
+}
+
 /// As the wish builder leaves them, and the person has said yes. `control` must not run meanwhile.
 pub async fn puts_in(live: &Live) {
     let base = live.ledger.base(&release("release-1")).await;
     let base = base.unwrap().unwrap().point;
     let page = FilePath::new(PAGE).unwrap();
     let old = String::from_utf8(source("class-app")[&page].clone()).unwrap();
-    for one in [&FITS, &FITS_NOT] {
+    for one in ALL {
         let content = old.replacen(one.in_place_of, one.says, 1);
         assert_ne!(content, old);
         let mut row = built(one.id);
@@ -63,7 +79,7 @@ pub async fn puts_in(live: &Live) {
             "scenes": [{ "as": "pupil-6", "steps": [
                 { "open": "/" },
                 { "expect_status": 200 },
-                { "expect_text": { "target": { "page": true }, "contains": one.says } },
+                { "expect_text": { "target": { "page": true }, "contains": one.reads() } },
             ] }],
         }))
         .unwrap();

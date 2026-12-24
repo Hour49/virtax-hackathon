@@ -1,6 +1,6 @@
 //! Which AI makes the wishes, and what it may cost (spec 04, "Settings of `control`").
 
-use super::{SettingsError, key, number, word, wrong};
+use super::{SettingsError, key, not_only_here, number, word, wrong};
 use serde_json::{Map, Value};
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -78,17 +78,17 @@ impl Choice {
     }
 }
 
-/// `is_here`: only browsers of this computer reach us.
+/// `only_here`: no other computer reaches us.
 pub(super) fn read(
     fields: &Map<String, Value>,
     environment: &dyn Fn(&str) -> Option<OsString>,
-    is_here: bool,
+    only_here: bool,
 ) -> Result<Option<AiSettings>, SettingsError> {
     let way = match Choice::read(fields)? {
         Choice::Off => return Ok(None),
         Choice::Key => Way::Key(key(environment, AI_KEY, 1)?),
-        // A personal sign-in is for the wishes of its owner, and everybody can reach another address.
-        Choice::Claude if !is_here => return Err(wrong("ai")),
+        // A personal sign-in is for the wishes of its owner, never for those of visitors.
+        Choice::Claude if !only_here => return Err(not_only_here("ai")),
         Choice::Claude => Way::Claude {
             program: whole_path(fields, "claude_program")?,
             scratch: whole_path(fields, "claude_scratch")?,

@@ -162,7 +162,7 @@ A reason is for the owner. It can have words of Claude Code in it, so one with t
 
 | Setting | |
 |---|---|
-| `ai` | `"off"`, `"claude"` or `"key"`. Without a default, like everything there. Our profile says `"off"`, and then no other field of this table may be there. **`"claude"` is refused unless `host` is `localhost` or ends with `.localhost`:** a personal sign-in is for the wishes of its owner |
+| `ai` | `"off"`, `"claude"` or `"key"`. Without a default, like everything there. Our profile says `"off"`, and then no other field of this table may be there. **`"claude"` is refused unless `host` is `localhost` or ends with `.localhost`, and `public_address` is a loopback address (127.0.0.0/8 or ::1):** a personal sign-in is for the wishes of its owner. The name alone is not enough, because anybody can write it into a request. Plain `http` has the same rule |
 | `ai_model`, `ai_max_answer_tokens`, `ai_at_once` | For `Ai::settings` and `Ai::at_once` |
 | `ai_input_price`, `ai_output_price`, `ai_cap` | In micro-dollars |
 | `ai_folder` | The ledger and the kept answers. A person makes the folder and writes the first line of `spent.jsonl`, or `control` doesn't start and says so |

@@ -17,7 +17,9 @@ use yours_core::Answer;
 use yours_core::formats::release::AppSource;
 use yours_core::ids::{PointId, ReleaseId};
 use yours_core::lease::Lease;
-use yours_core::ports::fleet::{Fleet, FleetError, NewBuild, Retire, TestWorld, WorldCopy};
+use yours_core::ports::fleet::{
+    Fleet, FleetError, FreeRoom, NewBuild, Retire, TestWorld, WorldCopy,
+};
 use yours_core::ports::model::ModelError;
 use yours_core::serves::{Serves, World};
 use yours_core::version::WishState;
@@ -368,6 +370,10 @@ impl Fleet for Stuck {
             }
             self.fleet.retire(what).await
         })
+    }
+
+    fn free_room(&self) -> Answer<'_, FreeRoom, FleetError> {
+        self.fleet.free_room()
     }
 }
 

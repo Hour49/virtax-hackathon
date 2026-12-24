@@ -177,9 +177,38 @@ fn claude_makes_wishes_only_where_nobody_else_comes() {
                 Ok(_) => assert!(fits || way == "key", "{way} at {host}"),
                 Err(error) => {
                     assert!(!fits && way == "claude", "{way} at {host}: {error}");
-                    assert_eq!(error, names("ai", Problem::Wrong));
+                    assert_eq!(error, names("ai", Problem::NotOnlyHere));
                 }
             }
+        }
+    }
+}
+
+/// `host` is only what a request says, and anybody can write `app.localhost` there. So the address on which we listen
+/// decides who comes.
+#[test]
+fn claude_and_plain_http_need_an_address_of_this_computer() {
+    for (address, fits) in [
+        ("127.0.0.1:8080", true),
+        ("127.9.9.9:8080", true),
+        ("[::1]:8080", true),
+        ("0.0.0.0:8080", false),
+        ("[::]:8080", false),
+        ("192.0.2.7:8080", false),
+        ("[2001:db8::7]:8080", false),
+    ] {
+        for (way, scheme, field) in [
+            ("claude", "https", Some("ai")),
+            ("claude", "http", Some("scheme")),
+            ("key", "http", Some("scheme")),
+            ("key", "https", None),
+        ] {
+            let mut fields = profile(way);
+            fields.insert("public_address".into(), json!(address));
+            fields.insert("scheme".into(), json!(scheme));
+            let refused = field.filter(|_| !fits);
+            let refused = refused.map(|field| names(field, Problem::NotOnlyHere));
+            assert_eq!(read(&fields).err(), refused, "{way}, {scheme}, {address}");
         }
     }
 }
