@@ -37,7 +37,7 @@ const pairs = (raw) => raw.flatMap((name, i) => (i % 2 ? [] : [[name.toLowerCase
 /**
  * @param name what comes after the label, without a port: `localhost` or `v.localhost`
  * @param outer `(label, path) => { html, headers } | undefined`: our page around the frame. Without it,
- * the real one of `apps/control/src/frame` answers `app` and `try`.
+ * the real one of `apps/control/src/frame` answers `app` and `try`, and the owner's page `manage`.
  * @param around `(label, path) => { change, instead }`: `change` gets and returns the router's headers as
  * pairs, `instead` is an answer that the router doesn't get to see
  */
@@ -56,7 +56,7 @@ export async function startStage({ name, outer, around = () => ({}) }) {
     const label = (request.headers.host ?? "").split(".")[0];
     const { method, url: path, headers } = request;
     const { change = (all) => all, instead } = around(label, path);
-    if (!outer && label !== "manage" && OURS.includes(label)) {
+    if (!outer && OURS.includes(label)) {
       real(request, response, label);
       return;
     }

@@ -83,7 +83,7 @@ impl Frame {
     fn no_trial(&self) -> Box<Answer> {
         let body = format!(
             "<main><h1>You are not trying a new version</h1>\
-             <p>There is none, or the time to try it is over. Your own app is as it was.</p>\
+             <p>There is none, you have decided already, or the time to try it is over.</p>\
              <p><a class=\"button main\" href=\"{}/\">Go to my app</a></p></main>",
             escape(&self.origin("app"))
         );

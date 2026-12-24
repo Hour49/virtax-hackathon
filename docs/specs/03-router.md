@@ -158,6 +158,7 @@ Plain pages built on the server. The map refreshes itself (see "The live map").
 
 - Our look and our policy, and no script.
 - **A form works only from our own page, for one session and one deed.** Its hidden ID follows from the session key, the deed and what the deed is about, for example "yes" and the version. So nothing is stored, nobody else can know it, and a button on an old page can't act on something newer. The request has to come from `manage` itself, as a form. Otherwise nothing changes, and the page says so.
+- **A button whose session has ended says so** (403), with a link to the first page: somebody has signed out in another tab, or chosen another person. `Frame::session` answers that itself, for every form from `manage`. It can't send the browser to `app` as it does for a page, because our own `form-action 'self'` stops a form there, and the browser says nothing about it.
 - A page can load itself again after some seconds (the header `Refresh`). One with something to type or choose in never does, because that would be lost.
 - The status is one of a short list: 200, 400, 403, 404, 409, 502 and 503.
 - A bar says who somebody is and leads to "My wishes" (`/` on `manage`) and to their app, but not to the page that they are on.
