@@ -23,6 +23,7 @@ mod headers {
 }
 
 use control::frame::{self, Frame};
+use control::manage::updates::shown::{self, ShownPages};
 use control::manage::updates::{self, UpdatePages};
 use control::router::{OurPage, OurPages, Outside, Router, Settings, Show};
 use control::shell::serve::{Entrance, Shell};
@@ -44,6 +45,7 @@ use yours_core::ports::guest::{DialError, Dialer, Limits, Page, PageRequest};
 use yours_core::text::Text;
 use yours_core::version::VersionRecord;
 use yours_testkit::build::person;
+use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::system::FakeIds;
 
 /// Says only which page it is.
@@ -123,13 +125,23 @@ fn frame(stage: &Stage, router: Arc<Router>, host: &str) -> Frame {
 
 /// The real page `/updates` for Ana as the owner. No update is going on, and the run only notes what it is
 /// asked.
-fn updates(stage: &Stage, frame: &Arc<Frame>) -> UpdatePages {
+fn updates(stage: &Stage, frame: &Arc<Frame>, router: Arc<Router>, host: &str) -> UpdatePages {
     let script = Arc::new(office::Script::default());
+    let kept = Arc::new(FakeKeptPages::default());
+    let outside = shown::Outside {
+        kept: kept.clone(),
+        clock: stage.clock.clone(),
+        ids: Arc::new(browser::Numbers::default()),
+        router,
+    };
+    let shown = ShownPages::new(outside, shown::Settings::new("http", host));
     let outside = updates::Outside {
         frame: frame.clone(),
         ledger: stage.ledger.clone(),
         work: Arc::new(OwnersUpdate::new(script.clone(), stage.clock.clone())),
         results: script,
+        kept,
+        shown: Arc::new(shown),
         clock: stage.clock.clone(),
     };
     UpdatePages::new(outside, vec![person(stage::ANA)])
@@ -250,7 +262,7 @@ fn main() {
         let stage = Stage::new().await;
         let router = router(&stage, &host).await;
         let frame = Arc::new(frame(&stage, router.clone(), &host));
-        let manage = updates(&stage, &frame);
+        let manage = updates(&stage, &frame, router.clone(), &host);
         let (shell, port) = listens(router.clone()).await;
         say(&json!({ "port": port }));
         let (sender, mut commands) = mpsc::unbounded_channel();

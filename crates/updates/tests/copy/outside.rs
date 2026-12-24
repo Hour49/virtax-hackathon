@@ -10,7 +10,9 @@ use yours_core::ids::{DiskId, MachineId, NetworkId, PointId, ReleaseId, TestWorl
 use yours_core::lease::Lease;
 use yours_core::operation::StepError;
 use yours_core::ports::connections::Connections;
-use yours_core::ports::fleet::{Fleet, FleetError, NewBuild, Retire, TestWorld, WorldCopy};
+use yours_core::ports::fleet::{
+    Fleet, FleetError, FreeRoom, NewBuild, Retire, TestWorld, WorldCopy,
+};
 use yours_core::ports::live::{Gate, LiveRelease, ReleaseState, StoreError, Switch, SwitchError};
 use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::{
@@ -349,6 +351,9 @@ impl Fleet for Seam<OddFleet> {
             }
             Ok(world)
         })
+    }
+    fn free_room(&self) -> Answer<'_, FreeRoom, FleetError> {
+        self.inner.fleet.free_room()
     }
     fn retire<'a>(&'a self, what: &'a Retire) -> Answer<'a, (), FleetError> {
         through!(self, "retire", self.inner.fleet.retire(what))

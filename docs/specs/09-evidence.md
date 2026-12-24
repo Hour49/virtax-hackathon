@@ -59,8 +59,117 @@ Reported for each of: `git merge` plus the app's tests, the wish check alone, an
 
 This shows that a crash of `control` does no harm. It says nothing about a power cut.
 
+## The page "Try to break it"
+
+**Job:** a stranger sees in ten seconds what was tried against Wishtree, what stopped it, and what nothing stops. One HTML file, made from
+result files that are stored in the repository. **It runs nothing.** It is for the project's public page, so nothing on it may need a
+server of ours. **Code:** `evidence/break-it/page`. **Tests:** `python3 evidence/break-it/test_page.py`.
+
+```bash
+evidence/break-it/page --out break-it.html \
+    --golden  evidence/golden-3/results/golden-3-2026-12-24-054254.txt \
+    --attacks evidence/attacks/results/live-2026-12-24-0625.json \
+    --attacks evidence/attacks/results/offline-2026-12-24-0539.json \
+    [--kills FILE]... \
+    [--faults evidence/faults/results/2026-12-24-125242.json]
+```
+
+| Exit code | Meaning |
+|---|---|
+| 0 | The page is written, and every run was as expected. A planted fault that nobody noticed is a result and not an error |
+| 1 | The page is written, and it says in a card what was not as expected. Nobody publishes such a page without reading it |
+| 2 | Nothing is written and an older page stays as it is: a file can't be shown, a run did not end, or no `--attacks` file was given. The reason names the file |
+
+**Three parts, in this order.** The files of one part come in the order of the command.
+
+1. **A hostile version.** One group for each `--golden` and `--attacks` file, and in it one card for each attack.
+2. **A dead controller.** One card for each kill in each `--kills` file. Without a file, the part says "No run is stored in the repository yet."
+3. **A broken version.** The planted faults and the harmless changes of the `--faults` file, always both. Without a file, the part says that
+   the page was made without one.
+
+**A card** has the sentence of the attack as its heading (`h3`), and that is its largest text: a judge has ten seconds. Under it stands
+what happened with every defence on. A card names no file. Each group says once, in one line: "Recorded", the date of the run, "on virtax"
+with its version or "without virtax" with what the file says about the fake, the first 12 characters of the commit, and the name of the file.
+
+| State (`data-state`) | With every defence | The switch |
+|---|---|---|
+| `stopped` | "Stopped by" and the defence | A checkbox with a label. Checked, the card shows "Works without" and the defence, and "In a test program. The real control has no such switch." Not checked when the page opens |
+| `still-works` | What the file's table says, for example "STILL WORKS: we have no defence" | None |
+| `not-shown` | Stopped, but no run shows by what, or not tried | None |
+| `not-as-expected` | "IT GOT THROUGH THE DEFENCE", or what else was not as expected. A defence that the file does not show to matter is not named | None |
+
+- **An `--attacks` file** is a result of `evidence/attacks/run.sh` or `live.sh`. The page says about each attack what `evidence/attacks/show`
+  says about that file: the same attacks in the same order, the same words, the same "stopped by". A file that `show` refuses (exit code 2)
+  is refused here. So there is one place for the words of an attack and of a defence.
+- **A `--golden` file** is a result of `apps/control/tests/golden_3/live.sh`. A line `ok` means that what the line says happened, and
+  `FAILED` that it did not. The file has to end with `ended with:` and a code, and to have as many checks, and as many failed ones, as its line `N checks, M failed` counts. An attack is
+  stopped by the fewest defences that have to be off for it to work. If one is enough: "Stopped by the end of its page". If two have to be
+  off together, either of them is enough: "Stopped by the machine named in the pass or our signature", and "Works without both". An attack that
+  works with no set of defences off is `not-shown`: "Gets nothing, also with every defence off". An attack with two different fewest sets is refused.
+- **A `--kills` file** has the same form: a head with `command:`, `commit:`, `date:` and `virtax:`, parts that begin with `== title (after N s)`,
+  lines `ok` and `FAILED`, a line `N checks, M failed`, and `ended with:`. Each part with `kill -9` in its title is a card: the title as its
+  heading, its checks as a list, `held` or `failed` as its state. The group's line also has "N checks, M failed". **No time of a run is on the
+  page:** they come from a VM on a busy desktop. `apps/control/tests/copy-switch-live.sh switch` stores such a file in
+  `evidence/copy-switch/results`. Until there is one, the page has no kill on it. The tests use a file put together by hand from the
+  printed output of one run, and that file says so.
+- **A `--faults` file** is a result of `evidence/faults/run.sh`, and a page takes one of them. `evidence/faults/show.py` says what each
+  test said and which fault it noticed, so no number is written into the page. Its two halves stand beside each other and look alike: **the faults** and **the harmless changes**,
+  because a test that stops everything would notice every fault, too. Each half begins with its count, and the harmless one also says about
+  how many more a person is asked. A file without one of the halves is refused, and so is one with a line
+  twice, without the version that a line is compared with (its right version), or with a line that has no sentence in `evidence/faults/words.json`.
+- **If the run was not the usual one,** for example with `OLD_LABEL=1`, the group says its command. If a commit had "changes that are not
+  committed", the line of its group says that too, for every kind of file.
+- **What went wrong and is on no card** is said by its group, above the cards, after "NOT AS EXPECTED.": each `FAILED` line of a `--golden`
+  file that is no attack, each `FAILED` line of a `--kills` file outside of the kills, and a run in which every check is as expected and
+  that still ended with another code than 0. The exit code is 1.
+- **A `note:` in the head** of a `--golden` or `--kills` file is shown by its group, after "The file says about itself:". So a file that was
+  put together by hand can't pass as a run.
+- **The counts at the top** are counted from the cards: attack scenes, stopped, still works, not shown by what, not as expected, kills.
+- **If a file has X10,** the page says in one sentence that X10 works in a machine that several people share, and that this is why a version
+  is shared only after a review.
+- **It says "This page runs nothing"** and that every card is a recording. Its title is "Try to break it · Wishtree".
+
+| Line of a `--faults` file | `data-state` | What it says |
+|---|---|---|
+| A fault that a test notices: it says something else than without the fault | `noticed` | "Noticed by", each such test, and what it does: stops it, or asks a person |
+| A fault that no test notices | `missed` | "NOBODY NOTICED IT", and if it is stopped or asked about: that the right version is too |
+| A harmless change that the comparison stops, or a check that lets the version through without the change | `stopped` | "STOPPED, a false alarm", and by which test |
+| One that is not stopped so, and that the comparison asks a person about | `asked` | "A person is asked" |
+| Every other one | `passed` | "Let through" |
+
+If the same happens to the right version, the line of a harmless change ends with "also without this change". A check that stops the right
+version too, as the app's own checks do for wish 5, is no false alarm about the change: the line says it in a sentence of its own.
+
+| Words on a card | Name in the file |
+|---|---|
+| Use Ben's pass while his page is open | `PassOfAnother` |
+| Show a pass that we never signed | `MadeUpPass` |
+| Show a made-up pass that says Ben uses Ana's machine | `MadeUpPassForItself` |
+| Ask for data without a pass | `NoPass` |
+| Ask for Ben's work with Ana's own good pass | `DataOfAnother` |
+| Use a pass after its page has ended | `OldPass` |
+| the machine named in the pass | `MachineNamed` |
+| our signature | `Signature` |
+| the end of its page | `PageEnd` |
+| the rule that no pass means no data | `PassNeeded` |
+| the app's rules in the data service | `Rules` |
+
+**Safe to put anywhere.** No script, no picture, no form, no link that leaves the page, no address of another server, one `style` element
+and no `style` attribute. Text from a file is shown as text. The same files give the same page, byte for byte: it holds no time of its making.
+
+**Marks for the tests,** so that the look stays free: a group is `data-source="<file name>"` with its line in `data-recorded`; a card is
+`data-attack="<X3b or the name in the file>"` with `data-state`, its verdict in `data-with` and, if it has a switch, in `data-without`; a
+kill is `data-kill`; a line of a `--faults` file is `data-line="<F01>"` with `data-state` and its verdict in `data-with`, inside
+`data-half="faults"` or `"harmless"`; the parts are `data-part="attacks"`, `"kills"` and `"faults"`; each count is `data-count="scenes"`, `"stopped"`,
+`"still-works"`, `"not-shown"`, `"not-as-expected"`, `"kills"`, `"noticed"` or `"false-alarms"` and begins with its number, the last two
+as "4 of 5" and only with a `--faults` file; the sentence about X10 is `data-note="shared"`.
+
+**To look at before it is merged,** because no test sees it: the page in Chromium and Firefox at 1920, 1280 and 390 px, light and dark, with
+a switch pressed by hand and with the keyboard. At 1920x1080 the first screen shows the heading, the counts and the first row of cards.
+
 ## Done when
 
 - [ ] One command repeats each experiment, and the README lists them.
 - [ ] Every number in the README and the video points to a file in `evidence/`.
 - [ ] Every attack has both runs: defence on, defence off.
+- [ ] The page "Try to break it" is made from the stored results, and `evidence/break-it/test_page.py` passes.

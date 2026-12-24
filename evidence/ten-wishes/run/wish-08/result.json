@@ -1,0 +1,40 @@
+{
+  "blocks": 2,
+  "end": "checked",
+  "not_looked_at": [],
+  "not_noticed": [],
+  "questions": [
+    {
+      "got": "an answer",
+      "input_tokens": 28639,
+      "list_price_micro_dollars": 177696,
+      "output_tokens": 3157,
+      "prompt": "wish-check-2",
+      "seconds": 26,
+      "try": 1
+    },
+    {
+      "got": "an answer",
+      "input_tokens": 27715,
+      "list_price_micro_dollars": 183380,
+      "output_tokens": 3626,
+      "prompt": "wish-code-3",
+      "seconds": 27,
+      "try": 1
+    }
+  ],
+  "role": "teacher",
+  "says": "The test opens a separate page for several pupils and checks that each task is listed under the right one of three headings: on time, late or never handed in. Work handed in exactly at the deadline counts as on time, tasks that are not due yet do not count as missing, and each teacher finds only pupils from their own classes.",
+  "seconds": 54,
+  "steps": [
+    {
+      "step": "check-1",
+      "why_not_used": null
+    },
+    {
+      "step": "code-1",
+      "why_not_used": null
+    }
+  ],
+  "words": "For parents' evening I want one page per pupil: what came in on time, what was late and what never came."
+}

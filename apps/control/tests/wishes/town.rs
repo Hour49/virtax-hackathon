@@ -31,6 +31,7 @@ use yours_core::serves::World;
 use yours_core::version::VersionRecord;
 use yours_testkit::build::{file, person, release};
 use yours_testkit::guest::{Inside, PlainApp};
+use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::model::{FakeModel, Recording};
 use yours_testkit::orders::Order;
 use yours_wishes::accept::Stands;
@@ -162,6 +163,7 @@ impl Town {
             fleet: self.through(&stage.fleet),
             workspace: self.through(&stage.watch.platform),
             dialer: stage.watch.platform.clone(),
+            kept: Arc::new(FakeKeptPages::default()),
             clock: stage.clock.clone(),
             ids: self.numbers.clone(),
             ai: Some(Ai {

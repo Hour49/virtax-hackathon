@@ -19,6 +19,7 @@ pub mod fleet;
 pub mod gate;
 pub mod guest;
 pub mod identity;
+pub mod kept_pages;
 pub mod ledger;
 pub mod lists;
 pub mod live;

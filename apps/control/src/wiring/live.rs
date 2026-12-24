@@ -2,6 +2,7 @@
 //! ends the start with its name.
 
 use super::databases::{self, Databases, Streams};
+use super::kept_pages::KeptPagesFolder;
 use super::missing::NotBuilt;
 use super::recovering::Recovering;
 use super::system::{SystemClock, SystemIds};
@@ -62,6 +63,7 @@ pub struct Live {
     pub fleet: Arc<MachineFleet>,
     pub workspace: Arc<dyn Workspace>,
     pub dialer: Arc<dyn Dialer>,
+    pub kept: Arc<KeptPagesFolder>,
     /// The one of the whole program: for wishes, trials and updates.
     pub runner: Arc<Runner>,
 }
@@ -132,6 +134,7 @@ struct UpdateParts {
     one_pause: OnePause,
     database: Arc<LiveMachine>,
     copier: Arc<Copier>,
+    kept: Arc<KeptPagesFolder>,
 }
 
 impl UpdateParts {
@@ -164,6 +167,7 @@ impl UpdateParts {
             one_pause,
             database,
             copier,
+            kept: live.kept.clone(),
         }
     }
 
@@ -201,6 +205,7 @@ impl UpdateParts {
             four_way: missing.clone(),
             records: missing.clone(),
             old_with_new: missing,
+            kept: self.kept.clone(),
             copier: self.copier.clone(),
             switcher: Arc::new(switcher),
             clock: Arc::new(SystemClock),
@@ -329,6 +334,7 @@ impl Live {
             fleet: Arc::new(MachineFleet::new(outside, settings)),
             workspace: platform.clone(),
             dialer: platform,
+            kept: Arc::new(KeptPagesFolder::beside(ledger_file)),
         })
     }
 
@@ -340,6 +346,7 @@ impl Live {
             fleet: self.fleet.clone(),
             workspace: self.workspace.clone(),
             dialer: self.dialer.clone(),
+            kept: self.kept.clone(),
             clock: Arc::new(SystemClock),
             ids: Arc::new(SystemIds),
             runner: self.runner.clone(),

@@ -1,0 +1,9 @@
+wish 1: changed for the teacher: 6 of 6 pages. Changed for the others: [] of 9
+wish 2: changed for the pupil: 1 of 5 pages. Changed for the others: [] of 10
+wish 3: changed for the parent: 4 of 4 pages. Changed for the others: [] of 11
+wish 4: changed for the pupil: 1 of 5 pages. Changed for the others: [] of 10
+wish 5: changed for the pupil: 5 of 5 pages. Changed for the others: [] of 10
+wish 7: changed for the teacher: 6 of 6 pages. Changed for the others: [] of 9
+wish 8: changed for the teacher: 6 of 6 pages. Changed for the others: [] of 9
+wish 9: changed for the parent: 1 of 4 pages. Changed for the others: [] of 11
+wish 10: changed for the teacher: 0 of 6 pages. Changed for the others: [] of 9

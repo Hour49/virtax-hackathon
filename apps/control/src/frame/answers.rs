@@ -1,6 +1,6 @@
 //! What all our answers have: the protection, the cookies and the short pages.
 
-use super::html::{escape, outside};
+use super::html::{escape, on_top, outside};
 use super::{Answer, FORM_ID, Frame};
 use http::{HeaderValue, Response, StatusCode};
 
@@ -9,18 +9,19 @@ pub(super) struct Page<'a> {
     pub status: StatusCode,
     pub title: &'a str,
     pub body: String,
-    /// The only address that a frame in it may show.
+    /// The only address that a frame in it may show. Several have spaces in between.
     pub frames: Option<&'a str>,
 }
 
 /// `nonce` is a new random word for each page.
 pub(super) fn page(nonce: &str, page: &Page<'_>) -> Answer {
-    page_with(nonce, page, "")
+    page_with(nonce, page, "", None)
 }
 
-/// `style` comes after that of all our pages.
-fn page_with(nonce: &str, page: &Page<'_>, style: &'static str) -> Answer {
-    let html = outside(page.title, nonce, style, &page.body);
+/// `style` comes after that of all our pages. `sentence` is text.
+fn page_with(nonce: &str, page: &Page<'_>, style: &'static str, sentence: Option<&str>) -> Answer {
+    let body = sentence.map_or_else(String::new, on_top) + &page.body;
+    let html = outside(page.title, nonce, style, &body);
     let mut answer = Response::new(html.into_bytes());
     *answer.status_mut() = page.status;
     let frames = page.frames.unwrap_or("'none'");
@@ -41,7 +42,8 @@ impl Frame {
     }
 
     pub(super) fn page_with(&self, it: &Page<'_>, style: &'static str) -> Answer {
-        page_with(&self.random(), it, style)
+        let sentence = self.settings.sentence.as_deref();
+        page_with(&self.random(), it, style, sentence)
     }
 
     /// A short page without a frame, with the way back.

@@ -109,6 +109,7 @@ async fn offline() -> (Town, Arc<Switches>, Shell, Arc<FakeLive>) {
         fleet: Arc::new(fleet),
         workspace: platform.clone(),
         dialer: platform,
+        kept: Arc::new(yours_testkit::kept_pages::FakeKeptPages::default()),
         clock,
         ids: Arc::new(FakeIds::default()),
         ai: None,
