@@ -120,6 +120,10 @@ def an_update(root, row):
     moved = [one for one in built if one.get("version") in at_the_end]
     # The comparison could not decide about these, and the owner's yes did.
     needed = [one for one in moved if one["found"].get("comparison") == "looks_different" and (one.get("owner") or {}).get("is_fine") is True]
+    # What the owner got to see for each question: the pairs of pages, and the steps that differ too and were only named.
+    looked = re.findall(r"^ +(\S+): (\d+) pairs of pages with content, said yes, .*? counts without being shown for (.+)$", text(root / run), re.M)
+    named = only([steps for wish, _, steps in looked if wish == "missed-deadlines"], "what the owner did not see of missed-deadlines")
+    pages = {step.rsplit(" on ", 1)[1] for step in named.split("; ")}
     saved = [line for line in text(root / saves).splitlines() if line.split()[3] == "saved"]
     # Every stored run says at its end how it ended. The files beside a run (its saves, its pages) don't.
     stored = [path for path in files(root, GOLDEN_2) if re.search(r"\nended with: \d+\n\Z", text(path))]
@@ -139,6 +143,8 @@ def an_update(root, row):
         ]),
         Count("each of {} confirmed saves", [(len(saved), "saves that were saved", saves)]),
         Count("{} of the wishes needed the owner's yes", [(len(needed), "wishes that came along, that looked different and that the owner said yes to", run)]),
+        Count("at most {} pairs of pages", [(max(int(pairs) for _, pairs, _ in looked), "pairs of pages that the owner got for one question, at most", run)]),
+        Count("{} more that differ were only named", [(len(pages), "pages of the steps of missed-deadlines that were only named", run)]),
         Count("{} run between the passes", [(len(later) - len(after), "stored runs without a planted mistake between the first and the last that passed, that did not pass", GOLDEN_2)]),
         Count("{} after them", [(len(after), "stored runs without a planted mistake after the last that passed", GOLDEN_2)]),
         Count("{} before them", [(len(earlier), "stored runs without a planted mistake before the first that passed", GOLDEN_2)]),

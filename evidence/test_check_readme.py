@@ -304,6 +304,18 @@ def the_owner_said_no_to_one():
     return once(name, line, line.replace('"is_fine":true', '"is_fine":false', 1))
 
 
+def a_pair_less_for_each_question():
+    name = f"{update()}.txt"
+    return {name: re.sub(r"\b(\d+)(?= pairs of pages with content)", lambda pairs: str(int(pairs[1]) - 1), read(name))}
+
+
+def a_page_less_was_only_named():
+    """Each step on it is on a page now that was named already."""
+    name = f"{update()}.txt"
+    line = next(line for line in read(name).splitlines() if re.match(r" +missed-deadlines: \d+ pairs of pages", line))
+    return once(name, line, line.replace(" on /upcoming", " on /messages"))
+
+
 def the_other_run_that_passed_did_not():
     runs = [path for path in (ROOT / "evidence/golden-2/results").glob("golden-2-*.txt") if path.read_text(encoding="utf-8").endswith("\nended with: 0\n")]
     names = {str(path.relative_to(ROOT)) for path in runs} - {f"{update()}.txt"}
@@ -442,6 +454,8 @@ CHANGES = {
     "a check less": ([UPDATE], one_check_less, [-1, -1]),
     "a wish less": ([UPDATE], one_wish_less, [-1, -1]),
     "the owner said no to one": ([UPDATE], the_owner_said_no_to_one, [-1]),
+    "the owner got a pair less": ([UPDATE], a_pair_less_for_each_question, [-1]),
+    "a page less was only named": ([UPDATE], a_page_less_was_only_named, [-1]),
     "the other run that passed didn't": ([UPDATE], the_other_run_that_passed_did_not, [-1]),
     "the first planted run is a normal one": ([UPDATE, PLANTED_ROW], the_planted_run_is_a_normal_one, [-1, 1, -1]),
     "the run between them passed": ([UPDATE], lambda: it_passed(did_not_pass(after=False)), [-1, 1]),
