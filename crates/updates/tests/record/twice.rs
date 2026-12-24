@@ -123,6 +123,7 @@ fn a_journey_cannot_have_the_name_of_an_owners_check() {
         stage.app.journeys.push(journey);
         let outside = Outside {
             observations: stage.observations(),
+            names: stage.names(),
             clock: stage.clock(),
             compare: all_same,
         };

@@ -1,8 +1,8 @@
 //! One step in all five worlds: everything that is wrong with it.
 
 use super::operations;
-use super::types::{Fault, Gap, NoPage, RecordedStep};
-use super::{Found, OwnLists, pages, styles};
+use super::types::{Fault, Gap, NoPage, RecordedStep, StepKey};
+use super::{Found, OwnLists, names, pages, styles};
 use std::collections::BTreeSet;
 use yours_core::ports::guest::Page;
 use yours_pages::{TooMuch, Tree};
@@ -11,7 +11,7 @@ use yours_pages::{TooMuch, Tree};
 pub(super) type Finding = (Found, Option<String>);
 
 /// The worlds are A, A2, A+, B and B+.
-pub(super) fn judge(five: [&RecordedStep; 5], lists: &OwnLists) -> Vec<Finding> {
+pub(super) fn judge(key: &StepKey, five: [&RecordedStep; 5], lists: &OwnLists) -> Vec<Finding> {
     let mut findings = Vec::new();
     let way = as_before(five.map(|step| step.possible), Fault::Way);
     findings.extend(way.map(|found| (found, None)));
@@ -31,6 +31,9 @@ pub(super) fn judge(five: [&RecordedStep; 5], lists: &OwnLists) -> Vec<Finding> 
             let found = answers_fit([a, a2, a_plus, b, b_plus]);
             findings.extend(found.map(|found| (found, None)));
         }
+    }
+    if let [_, _, Ok(a_plus), Ok(b), Ok(b_plus)] = &trees {
+        findings.extend(names::judge(key, lists.input, [a_plus.1, b.1, b_plus.1]));
     }
     if let [Ok(a), Ok(a2), Ok(a_plus), Ok(b), Ok(b_plus)] = &trees {
         let pages = [a, a2, a_plus, b, b_plus];

@@ -14,6 +14,24 @@ python3 evidence/faults/test_show.py    # the counting itself
 comparison, and the checks and journeys of the owner. Fakes: virtax and the database. The versions are the ones that the AI built in
 [first test 2](../first-test-2/RESULT.md).
 
+## The same forty with the rule about names, 24 December 2026
+
+**19 of 20 faults are noticed by at least one test, and the comparison still stops 11 of 20 harmless changes by mistake.** One run
+([result](results/2026-12-24-190301.json), commit 8427835e).
+
+- **What is new:** a version that names a person whom neither the old version nor the new app names at the same step is stopped ("Names of people" in
+  [spec 05](../../docs/specs/05-update-tester.md)). F13 and F14, the names of other pupils on a page and in its source, were asked about like the right version. Now they are stopped.
+- **The two were known before the rule was made, and it was made for them.** So this run shows that the rule does what it should and costs nothing here. It is no proof
+  that we notice 19 of 20 faults that we don't know. Only lines 41 to 60 can test that.
+- **Nothing else changed its answer.** No fault is lost, the same 11 harmless changes are stopped, the same 8 are asked about, and so are the right versions of the ten wishes. In F07 one step
+  has another reason, and it was stopped before too.
+- **F17 is still missed,** a wrong order of two tasks with the same deadline.
+- Our guesses were committed before the rule was built ([EXPECTED-6.md](EXPECTED-6.md)). All of them were right.
+- **Once more, with the names from the copy of the data** instead of our own list ([result](results/2026-12-24-203835.json), commit 236b0574): every line says exactly the same. That was
+  the guess before the run. The people are the same ten here, so it shows only that nothing broke, and not how the rule does in another school.
+
+The part below is the run before, without the rule.
+
 ## Forty of sixty, 24 December 2026
 
 **17 of 20 faults are noticed by at least one test. The comparison stops 11 of 20 harmless changes by mistake, and asks a person about 8 more.** Only H01 goes through

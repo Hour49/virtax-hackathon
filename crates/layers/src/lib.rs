@@ -233,6 +233,76 @@ mod tests {
         assert_eq!(violations(&metadata), Vec::<String>::new());
     }
 
+    /// Without the feature, cargo leaves such a target out of `cargo test` and says nothing. So a test turns on
+    /// what it needs in the dev-dependencies of its crate.
+    #[test]
+    fn cargo_leaves_out_no_test_quietly() {
+        let output = Command::new(env!("CARGO"))
+            .args(["metadata", "--no-deps", "--format-version=1", "--locked"])
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .output()
+            .unwrap();
+        let metadata: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        let packages = metadata["packages"].as_array().unwrap().iter();
+        let targets: Vec<_> = packages
+            .flat_map(|package| package["targets"].as_array().unwrap())
+            .collect();
+        let is_test = |target: &&&serde_json::Value| target["test"] == true;
+        assert!(targets.iter().filter(is_test).count() > 20);
+        let names = |target: &&serde_json::Value| target["name"].to_string();
+        let needs = targets
+            .iter()
+            .filter(|target| target.get("required-features").is_some());
+        assert_eq!(needs.map(names).collect::<Vec<_>>(), Vec::<String>::new());
+    }
+
+    /// `cargo metadata` would show the fakes of `control` also when they are behind a feature. The tree shows what is
+    /// in the program that `cargo build` makes, through all crates. It is only about `control`: another program may be
+    /// made of fakes on purpose.
+    #[test]
+    fn control_has_no_fakes_in_it() {
+        let output = Command::new(env!("CARGO"))
+            .args(["tree", "--locked", "--package", "control"])
+            .args(["--edges", "normal,build", "--prefix", "none"])
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .output()
+            .unwrap();
+        let errors = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{errors}");
+        let tree = String::from_utf8(output.stdout).unwrap();
+        let names: Vec<_> = tree
+            .lines()
+            .filter_map(|line| line.split(' ').next())
+            .collect();
+        assert!(names.contains(&CORE), "cargo shows no tree");
+        assert!(!names.contains(&TESTKIT), "control has the test kit in it");
+    }
+
+    /// A plain `cargo build` builds all crates together, and a feature that one of them turns on in `control` is on in
+    /// the program too.
+    #[test]
+    fn no_other_crate_turns_the_fakes_of_control_on() {
+        let output = Command::new(env!("CARGO"))
+            .args(["tree", "--locked", "--workspace", "--format", "{p}|{f}"])
+            .args(["--edges", "normal,build", "--prefix", "none"])
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .output()
+            .unwrap();
+        let errors = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{errors}");
+        let tree = String::from_utf8(output.stdout).unwrap();
+        let of_control: Vec<_> = tree
+            .lines()
+            .filter(|line| line.starts_with("control v"))
+            .collect();
+        assert!(!of_control.is_empty(), "cargo shows no control");
+        for line in of_control {
+            // The folder is in the line too, and it can have any name.
+            let (_, features) = line.rsplit_once('|').unwrap();
+            assert!(!features.contains("offline"), "{line}");
+        }
+    }
+
     /// Expects exactly one complaint about each (package, dependency, kind).
     fn assert_forbidden(own: bool, cases: &[(&str, &str, Option<&str>)]) {
         for (package, dependency, kind) in cases {

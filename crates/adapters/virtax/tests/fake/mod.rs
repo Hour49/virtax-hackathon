@@ -17,7 +17,7 @@ use tokio::net::TcpListener;
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 use virtax_cluster_proto::{Member, Placed, Wanted};
-use virtax_control_api::{cluster, disk, fs, inside, machine};
+use virtax_control_api::{cluster, disk, fs, inside, machine, network};
 use virtax_machine::proto::{self as model, Phase};
 use yours_adapter_virtax::{App, Settings, Virtax};
 use yours_core::secret::Secret;
@@ -49,6 +49,15 @@ pub struct World {
     pub output: Vec<u8>,
     /// Every call by its path, in order.
     pub calls: Vec<String>,
+    /// The name that each new thing was given, in order. Empty: none.
+    pub names: Vec<String>,
+}
+
+impl World {
+    fn named(&mut self, described: Option<model::Described>) {
+        let name = described.and_then(|described| described.name);
+        self.names.push(name.unwrap_or_default());
+    }
 }
 
 pub struct Fake {
@@ -280,7 +289,7 @@ async fn answer(shared: &Arc<Shared>, request: Request<Incoming>) -> Response<Bo
         "disk" => about_disks(shared, &call, &asked).await,
         "machine" => about_machine(shared, &call, &asked),
         "fs" | "inside" => inside_machine(shared, &call),
-        _ => about_the_rest(shared, &call),
+        _ => about_the_rest(shared, &call, &asked),
     };
     let response = Response::builder().header("content-type", "application/grpc");
     let messages = match said {
@@ -313,8 +322,8 @@ async fn answer(shared: &Arc<Shared>, request: Request<Incoming>) -> Response<Bo
     response.body(body.boxed()).unwrap()
 }
 
-fn about_the_rest(shared: &Shared, call: &str) -> Said {
-    let world = shared.world();
+fn about_the_rest(shared: &Shared, call: &str, asked: &[u8]) -> Said {
+    let mut world = shared.world();
     match call {
         // The SDK then goes on with the server that it has.
         "cluster.Cluster/Leadership" => Said::Nothing,
@@ -333,11 +342,16 @@ fn about_the_rest(shared: &Shared, call: &str) -> Said {
             members: world.members.clone(),
             ..cluster::NodesAnswer::default()
         }),
-        "network.Network/Get" => one(&model::Network {
-            id: "network".to_owned(),
-            labels: labels(),
-            ..model::Network::default()
-        }),
+        "network.Network/Create" | "network.Network/Get" => {
+            if call == "network.Network/Create" {
+                world.named(network::CreateRequest::decode(asked).unwrap().described);
+            }
+            one(&model::Network {
+                id: "network".to_owned(),
+                labels: labels(),
+                ..model::Network::default()
+            })
+        }
         "point.Point/Get" | "point.Point/Ready" => one(&world.point),
         _ => panic!("the stand-in does not know {call}"),
     }
@@ -346,7 +360,13 @@ fn about_the_rest(shared: &Shared, call: &str) -> Said {
 async fn about_disks(shared: &Shared, call: &str, asked: &[u8]) -> Said {
     match call {
         "disk.Disk/Create" | "disk.Disk/FromImage" | "disk.Disk/Copy" => {
+            let described = match call {
+                "disk.Disk/Create" => disk::CreateRequest::decode(asked).unwrap().described,
+                "disk.Disk/Copy" => disk::CopyRequest::decode(asked).unwrap().described,
+                _ => disk::FromImageRequest::decode(asked).unwrap().described,
+            };
             one(&shared.change(|world| {
+                world.named(described);
                 let disk = model::Disk {
                     id: format!("disk-{}", world.disks.len()),
                     labels: labels(),
@@ -388,7 +408,10 @@ fn about_machine(shared: &Shared, call: &str, asked: &[u8]) -> Said {
         let asked = machine::CreateRequest::decode(asked).unwrap();
         assert!(asked.described.is_some());
         let machine = placed(Phase::Running, Phase::Running);
-        shared.change(|world| world.machine = Some(machine.clone()));
+        shared.change(|world| {
+            world.named(asked.described);
+            world.machine = Some(machine.clone());
+        });
         return one(&machine);
     }
     let Some(now) = shared.world().machine.clone() else {
@@ -396,6 +419,12 @@ fn about_machine(shared: &Shared, call: &str, asked: &[u8]) -> Said {
     };
     match call {
         "machine.Machine/Get" => one(&now),
+        "machine.Machine/Capture" => {
+            let asked = machine::CaptureRequest::decode(asked).unwrap();
+            let mut world = shared.world();
+            world.named(asked.described);
+            one(&world.point)
+        }
         "machine.Machine/Stop" => {
             shared.change(|world| world.machine = Some(placed(Phase::Stopped, Phase::Stopped)));
             one(&Wanted {
