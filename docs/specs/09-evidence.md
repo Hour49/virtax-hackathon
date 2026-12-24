@@ -110,6 +110,8 @@ our program  <-- questions --  relay  <-- questions --  the version's container
 
 *Tried by hand on 24 December, Docker 29.10.2 on Debian 13. From the version's container, SSH on each address of this computer, the program's own line, the internet and outside names were unreachable. Pages and data came through the relay, and the sender was the relay's address. Before that, with one `--internal` network and no relay, SSH on this computer had answered. That is why the relay is there: from step 2 on, the demo runs code that somebody asks for while it runs.*
 
+**Known problem, open.** On a computer with Tailscale, each Docker network that is made or removed can make Tailscale set the DNS again, and pages in the browser fail to load for a moment (seen on 24 December on our own computer, with many test runs side by side). A start makes eight networks and removes eight. **This has to be decided before somebody builds the wall.** One way that needs no network at all, not tried yet: the version runs with `--network none`, and the relay shares its closed network (`--network container:<version>`) and talks to our program over its standard input and output. There, a line is a pipe and no address.
+
 **What the wall is not.** A container shares the kernel of this computer. Whoever finds a hole in that kernel gets out. This is no isolation as with virtax, and it is one more reason why the demo plays only recorded answers, whose code we have read.
 
 ### The hostile version
