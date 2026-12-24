@@ -1,0 +1,171 @@
+//! What several of these pages share, as markup.
+//!
+//! **Every text that is not ours becomes markup in this file,** so one look shows that each goes through
+//! `escape`. Where only our own words belong, a function takes `&'static str`: nothing from outside is one.
+
+use super::super::places::Unsure;
+use super::{Around, NUMBER, VERSION, WORDS};
+use crate::frame::escape;
+use std::fmt::Display;
+use yours_core::ids::VersionId;
+use yours_core::version::WishWords;
+use yours_wishes::accept::Problem;
+
+/// The form for a wish.
+#[derive(Clone, Copy, Default)]
+pub struct Form<'a> {
+    pub label: &'static str,
+    /// What is in the field already.
+    pub typed: &'a str,
+    pub example: Option<&'static str>,
+    /// Why the form is here again.
+    pub problem: Option<&'static str>,
+}
+
+pub fn form(form: &Form<'_>, around: &Around<'_>) -> String {
+    let (mut problem, mut example, mut about) = (String::new(), String::new(), String::new());
+    if let Some(text) = form.problem {
+        problem = format!("<p class=\"problem\" id=\"problem\">{text}</p>");
+        about.push_str("problem ");
+    }
+    if let Some(text) = form.example {
+        example = format!("<p class=\"quiet\" id=\"example\">For example: \"{text}\"</p>");
+        about.push_str("example ");
+    }
+    format!(
+        "<form method=\"post\" action=\"/wish\">{}{}{problem}<label for=\"words\">{}</label>{example}\
+         <textarea id=\"words\" name=\"{WORDS}\" rows=\"3\" maxlength=\"4096\" required dir=\"auto\" \
+         aria-describedby=\"{about}ai\">{}</textarea>\
+         <p id=\"ai\">Your words go to an AI service on the internet, exactly as you type them. \
+         <strong>So no names, and nothing private.</strong></p>{}</form>",
+        (around.field)(&format!("wish {}", around.number)),
+        hidden(NUMBER, around.number),
+        form.label,
+        in_a_field(form.typed),
+        act(&["<button class=\"main\">Send my wish</button>".to_owned()]),
+    )
+}
+
+/// What somebody typed, to copy it.
+pub fn to_copy(typed: &str) -> String {
+    let typed = in_a_field(typed);
+    format!(
+        "<textarea readonly rows=\"3\" dir=\"auto\" aria-label=\"What you typed\">{typed}</textarea>"
+    )
+}
+
+/// A browser drops the first line break in a field, so it gets one of ours.
+fn in_a_field(typed: &str) -> String {
+    format!("\n{}", escape(typed))
+}
+
+/// The frame looks for exactly these letters. Any other `input` counts as one to fill in, and then the page
+/// never loads itself again.
+fn hidden(name: &'static str, value: &str) -> String {
+    let value = escape(value);
+    format!("<input type=\"hidden\" name=\"{name}\" value=\"{value}\">")
+}
+
+/// A form with nothing but a button, which is markup. `deed` names what it does, `version` to which one.
+pub fn press(
+    to: &'static str,
+    deed: &str,
+    version: &dyn Display,
+    button: &str,
+    around: &Around<'_>,
+) -> String {
+    let deed = (around.field)(deed);
+    let version = hidden(VERSION, &version.to_string());
+    format!("<form method=\"post\" action=\"{to}\">{deed}{version}{button}</form>")
+}
+
+/// The words of a wish. They can be 4,096 characters, so they scroll, also with the keyboard alone.
+pub fn quote(words: &WishWords) -> String {
+    let words = escape(words.as_str());
+    format!(
+        "<blockquote class=\"said wish\" tabindex=\"0\" dir=\"auto\" aria-label=\"Your wish\">{words}</blockquote>"
+    )
+}
+
+/// What the AI says about its test. It is never cut: on a phone, nobody saw that such a box goes on.
+pub fn tried(says: &str) -> String {
+    let says = escape(says);
+    format!(
+        "<h2>What the test tried</h2><p class=\"quiet\">The AI that wrote the test says:</p>\
+         <blockquote class=\"said\" dir=\"auto\" aria-label=\"What the test tried\">{says}</blockquote>"
+    )
+}
+
+/// What the test can't tell.
+pub fn look_at(unsure: &Unsure) -> String {
+    if unsure.places.is_empty() {
+        return "<h2>Look around yourself</h2><p>A test can't see everything.</p>".to_owned();
+    }
+    let places = unsure.places.iter().map(|place| escape(place));
+    let places: String = places.map(|place| format!("<li>{place}</li>")).collect();
+    format!(
+        "<h2>Look at this yourself</h2><p>The test can't tell if this is right:</p><ul>{places}</ul>\
+         <details><summary>How we know that</summary><p>We took out one part of the change at a time and ran \
+         the test again. {}</p></details>",
+        escape(&unsure.parts.join(" "))
+    )
+}
+
+/// The sentence of a `No` or a `Problem`.
+pub fn sentence(says: &dyn Display) -> String {
+    format!("<p>{}</p>", escape(&says.to_string()))
+}
+
+/// What went wrong with the last click. It stands above all else.
+pub fn went_wrong(problem: Option<&Problem>) -> String {
+    let says = problem.map(|problem| escape(&problem.to_string()));
+    let says = says.map(|says| format!("<p class=\"problem\">{says}</p>"));
+    says.unwrap_or_default()
+}
+
+/// Links and buttons side by side.
+pub fn act(parts: &[String]) -> String {
+    format!("<div class=\"act\">{}</div>", parts.concat())
+}
+
+/// A link that looks like a button.
+pub fn button(text: &'static str, to: &str) -> String {
+    format!("<a class=\"button\" href=\"{}\">{text}</a>", escape(to))
+}
+
+/// The one that most people want next. What can't be undone never looks like this.
+pub fn bright(text: &'static str, to: &str) -> String {
+    let to = escape(to);
+    format!("<a class=\"button main\" href=\"{to}\">{text}</a>")
+}
+
+pub fn open_my_app(around: &Around<'_>) -> String {
+    bright("Open my app", around.app)
+}
+
+/// A line of a list with a wish in it. `then` is markup.
+pub fn line(words: &WishWords, then: &str) -> String {
+    let words = escape(words.as_str());
+    format!("<li><p dir=\"auto\">\"{words}\"</p>{then}</li>")
+}
+
+/// `None`: the normal app.
+pub fn use_this(words: Option<&WishWords>) -> String {
+    let which = words.map_or_else(|| "the normal app".to_owned(), beginning);
+    format!("<button aria-label=\"Use this: {which}\">Use this</button>")
+}
+
+pub fn ask_again(wish: &VersionId, words: &WishWords) -> String {
+    let which = beginning(words);
+    format!(
+        "<a class=\"inline\" href=\"/?again={wish}\" aria-label=\"Ask again: {which}\">Ask again</a>"
+    )
+}
+
+/// Whoever can't see the page has to hear which line a button is in, but not 4,096 characters of it.
+fn beginning(words: &WishWords) -> String {
+    let words = words.as_str();
+    let short: String = words.chars().take(80).collect();
+    let more = if short.len() < words.len() { "…" } else { "" };
+    format!("{}{more}", escape(&short))
+}

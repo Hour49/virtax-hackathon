@@ -2,10 +2,20 @@
 //!
 //! Every text that is not ours goes through `escape`: the words of a wish, what the AI says about its test,
 //! and names of files.
+//!
+//! `first` has the page `/`, `answers` the questions and what a form gets that did not work, and `parts` what
+//! they share. Text from outside becomes markup only there.
+
+mod answers;
+mod first;
+mod parts;
 
 use super::places::Unsure;
 use super::stands::Page;
 use crate::frame::{ManagePage, Says};
+use answers::{ends, no, to_keep, yes};
+use parts::{bright, open_my_app};
+use std::num::NonZeroU8;
 use yours_core::access::Role;
 use yours_core::ids::VersionId;
 use yours_core::serves::AppVersion;
@@ -100,12 +110,115 @@ pub struct Around<'a> {
     pub field: &'a dyn Fn(&str) -> String,
 }
 
-/// The whole answer, except its headers. The title says how the wish stands, too.
-pub fn page(_shows: &Shows<'_>, _around: &Around<'_>) -> ManagePage<'static> {
-    ManagePage {
-        says: Says::Failed,
-        title: "not written yet",
-        body: String::new(),
-        again_after: None,
+/// Several pages say these.
+const MAKE: &str = "Make a wish";
+const WHAT: &str = "What should your app do for you?";
+const NO_AI: &str = "You can't make a wish right now";
+const NEEDS_AI: &str = "<p>Wishes need an AI, and none is set up here. Everything else works.</p>";
+
+/// How long a page that changes by itself stays. `first` says it, too.
+const SECONDS: Option<NonZeroU8> = NonZeroU8::new(10);
+
+/// What the pages differ in.
+struct Told {
+    says: Says,
+    /// The title, too: whoever has many tabs open sees nothing else of the page.
+    heading: &'static str,
+    /// Markup.
+    below: String,
+    /// It changes without a click, so the browser looks again.
+    changes: bool,
+}
+
+impl Told {
+    /// It stays as it is until somebody clicks.
+    fn new(says: Says, heading: &'static str, below: String) -> Self {
+        Self {
+            says,
+            heading,
+            below,
+            changes: false,
+        }
     }
 }
+
+/// The whole answer, except its headers. The title says how the wish stands, too.
+pub fn page(shows: &Shows<'_>, around: &Around<'_>) -> ManagePage<'static> {
+    let told = told(shows, around);
+    let (heading, below) = (told.heading, told.below);
+    ManagePage {
+        says: told.says,
+        title: heading,
+        body: format!("{}<main><h1>{heading}</h1>{below}</main>", around.bar),
+        again_after: SECONDS.filter(|_| told.changes),
+    }
+}
+
+fn told(shows: &Shows<'_>, around: &Around<'_>) -> Told {
+    let not_sent = "Your wish was not sent.";
+    match *shows {
+        Shows::First {
+            page,
+            still,
+            problem,
+        } => first::page(page, still, problem, around),
+        Shows::Yes {
+            words,
+            trying,
+            unsure,
+            problem,
+        } => yes(words, trying, unsure, problem, around),
+        Shows::No {
+            wish,
+            words,
+            problem,
+        } => no(wish, words, problem, around),
+        Shows::NotSent { typed, why } => answers::not_sent(typed, why, around),
+        Shows::OneAtATime { typed } => {
+            let why = "Your first wish is not done yet, so this one was not sent.";
+            let next = bright("See my first wish", "/");
+            to_keep("One wish at a time", why, typed, next)
+        }
+        Shows::SignedOut { typed } => {
+            let next = bright("Sign in", around.app);
+            to_keep("You are not signed in any more", not_sent, typed, next)
+        }
+        Shows::NoAnswer { typed } => {
+            let why = "Something went wrong on our side.";
+            let next = bright("Open this page again", "/");
+            let told = to_keep("Your wish was not sent", why, typed, next);
+            Told {
+                says: Says::Failed,
+                ..told
+            }
+        }
+        Shows::NoAi { typed } => {
+            let told = to_keep(NO_AI, not_sent, typed, open_my_app(around));
+            let below = format!("{NEEDS_AI}{}", told.below);
+            Told { below, ..told }
+        }
+        Shows::EndsTheWish { wish, words, to } => ends(wish, words, to, around),
+        Shows::CantShow => Told {
+            changes: true,
+            ..Told::new(
+                Says::Failed,
+                "We can't show this page right now",
+                "<p>Something went wrong on our side. Nothing was changed. We try again by ourselves.</p>".to_owned(),
+            )
+        },
+    }
+}
+
+/// How a page is answered that tells of this.
+fn says(problem: Option<&Problem>) -> Says {
+    match problem {
+        None => Says::Fine,
+        Some(Problem::NoSuchWish) => Says::NotThere,
+        Some(Problem::Changed | Problem::OtherTrial | Problem::TooManyRecords) => Says::NotPossible,
+        Some(Problem::Updating) => Says::NotNow,
+        Some(Problem::Later { .. } | Problem::Owner { .. }) => Says::Failed,
+    }
+}
+
+#[cfg(test)]
+mod tests;

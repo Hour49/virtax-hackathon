@@ -1,0 +1,344 @@
+//! `/`: the wish, and then the ways to another app, to another wish and to the earlier ones.
+
+use super::super::places::Unsure;
+use super::super::stands::{App, At, Became, Choice, Earlier, Now, Page};
+use super::parts::{
+    Form, act, ask_again, bright, button, form, line, look_at, open_my_app, press, quote, sentence,
+    tried, use_this, went_wrong,
+};
+use super::{Around, MAKE, NEEDS_AI, NO_AI, Told, WHAT, says};
+use yours_core::access::Role;
+use yours_core::serves::AppVersion;
+use yours_core::version::WishWords;
+use yours_wishes::accept::{Problem, Trying};
+use yours_wishes::build::{LAST_TRY, No};
+
+pub fn page(page: &Page, still: bool, problem: Option<&Problem>, around: &Around<'_>) -> Told {
+    let waits = matches!(
+        page.now,
+        Now::InLine { .. } | Now::Working { .. } | Now::Waits { .. }
+    );
+    // With a problem this answers a form, and a browser would load the address of that form.
+    let changes = waits && !still && problem.is_none();
+    // "Ask again" opens the form, so it is only there if a wish would be taken.
+    let can_ask = around.has_ai && !page.now.is_open();
+
+    let mut below = went_wrong(problem) + &about(&page.now, around);
+    if waits {
+        below += &waiting(changes);
+    }
+    below += &apps(&page.apps, can_ask, around);
+    if matches!(page.now, Now::Own { .. } | Now::Normal) {
+        below += &another(around);
+    }
+    below += &earlier(&page.earlier, can_ask);
+    Told {
+        says: says(problem),
+        heading: heading(&page.now, around.has_ai),
+        below,
+        changes,
+    }
+}
+
+fn heading(now: &Now, has_ai: bool) -> &'static str {
+    match now {
+        Now::NoWish | Now::Again { .. } if !has_ai => NO_AI,
+        Now::NoWish | Now::Again { .. } => MAKE,
+        Now::InLine { .. } => "Your wish is in line",
+        Now::Working { .. } => "We are working on your wish",
+        Now::Waits { .. } => "Your wish has to wait",
+        Now::Ready { .. } => "Your wish is ready to try",
+        Now::Own { .. } => "This is your app now",
+        Now::Normal => "You use the normal app",
+        Now::Over { .. } => "This trial is over",
+        Now::NotBuilt { no, .. } if is_there(no) => "You don't need a wish for this",
+        Now::NotBuilt { .. } => "We didn't build this wish",
+        Now::OutOfDate { .. } => "This wish is out of date",
+    }
+}
+
+/// What has become of the wish, or which app they use now.
+fn about(now: &Now, around: &Around<'_>) -> String {
+    match now {
+        Now::NoWish | Now::Again { .. } if !around.has_ai => {
+            NEEDS_AI.to_owned() + &act(&[open_my_app(around)])
+        }
+        Now::NoWish => {
+            let first = Form {
+                label: WHAT,
+                example: around.role.map(example),
+                ..Form::default()
+            };
+            form(&first, around) + SAFE
+        }
+        Now::Again { words } => say_again(WHAT, words, around) + SAFE,
+        Now::InLine { words, before } => quote(words) + &in_line(*before),
+        Now::Working {
+            words,
+            since,
+            at,
+            try_number,
+        } => {
+            let sent = since.map(|since| format!("You sent it {}. ", ago(around.now.since(since))));
+            let sent = sent.unwrap_or_default();
+            let steps = steps(*at, *try_number);
+            format!("{}{steps}<p>{sent}It can take a while.</p>", quote(words))
+        }
+        Now::Waits { words } => quote(words) + WAITS,
+        Now::Ready {
+            words,
+            trying,
+            unsure,
+        } => ready(words, trying, unsure, around),
+        Now::Own { words } => {
+            let words = words.as_ref().map(quote).unwrap_or_default();
+            let open = act(&[open_my_app(around)]);
+            format!("{words}<p>You can go back at any time.</p>{open}")
+        }
+        Now::Normal => "<p>Your own app is kept.</p>".to_owned(),
+        Now::Over { words } => {
+            let again = say_again("Say it another way", words, around);
+            format!("<p>Your app is as it was before.</p>{again}")
+        }
+        Now::NotBuilt { words, no } => not_built(words, no, around),
+        Now::OutOfDate { words } => {
+            sentence(&Problem::Changed) + &say_again("Your wish", words, around)
+        }
+    }
+}
+
+const SAFE: &str =
+    "<p>Only your own app changes. You try it first, and you can always go back.</p>";
+const WAITS: &str =
+    "<p>We can't go on with your wish right now. It is kept. We try again by ourselves.</p>";
+
+/// For the first wish.
+fn example(role: Role) -> &'static str {
+    match role {
+        Role::Pupil => "Split long tasks into short steps and let me tick them off.",
+        Role::Teacher => "Show me who has missed two deadlines in a row.",
+        Role::Parent => "Show me one page with everything for this week.",
+    }
+}
+
+/// The form with their own words, so that nobody has to type them twice.
+fn say_again(label: &'static str, words: &WishWords, around: &Around<'_>) -> String {
+    let filled = Form {
+        label,
+        typed: words.as_str(),
+        ..Form::default()
+    };
+    if around.has_ai {
+        form(&filled, around)
+    } else {
+        no_ai()
+    }
+}
+
+fn another(around: &Around<'_>) -> String {
+    if !around.has_ai {
+        return no_ai();
+    }
+    let empty = Form {
+        label: WHAT,
+        ..Form::default()
+    };
+    let form = form(&empty, around);
+    format!("<h2>Make another wish</h2><p>It is added to the app that you use now.</p>{form}")
+}
+
+/// Where the form would be.
+fn no_ai() -> String {
+    format!("<h2>{NO_AI}</h2>{NEEDS_AI}")
+}
+
+fn in_line(before: usize) -> String {
+    match before {
+        0 => "<p>It is next.</p>".to_owned(),
+        1 => "<p>1 wish of somebody else comes first.</p>".to_owned(),
+        more => format!("<p>{more} wishes of other people come first.</p>"),
+    }
+}
+
+/// Each step as it reads when it is done, while we are at it, and before that. The first never comes later,
+/// and once the last is done, the page shows the trial.
+const STEPS: [(At, &str, &str, &str); 4] = [
+    (
+        At::WritesTest,
+        "The test is written",
+        "We are writing a test for it",
+        "",
+    ),
+    (
+        At::WritesCode,
+        "It is built",
+        "We are building it",
+        "Then we build it",
+    ),
+    (
+        At::RunsTest,
+        "It passed the test",
+        "We are testing it in an invented school",
+        "Then we test it in an invented school",
+    ),
+    (
+        At::GetsReady,
+        "",
+        "We are getting it ready for you",
+        "Then you try it",
+    ),
+];
+
+fn steps(at: At, try_number: u8) -> String {
+    let mut lines = String::new();
+    let mut is_done = true;
+    for (step, done, doing, later) in STEPS {
+        let (kind, mark, text) = if step == at {
+            is_done = false;
+            let text = one_more_try(at, try_number).unwrap_or_else(|| doing.to_owned());
+            (" class=\"now\" aria-current=\"step\"", "●", text)
+        } else if is_done {
+            ("", "✓", done.to_owned())
+        } else {
+            (" class=\"later\"", "○", later.to_owned())
+        };
+        lines += &format!("<li{kind}><span aria-hidden=\"true\">{mark}</span>{text}</li>");
+    }
+    format!("<ol class=\"steps\" role=\"list\">{lines}</ol>")
+}
+
+/// Only what the AI writes has several tries.
+fn one_more_try(at: At, try_number: u8) -> Option<String> {
+    let doing = match at {
+        At::WritesTest => "We are writing the test again",
+        At::WritesCode => "We are building it again, because it didn't pass the test",
+        At::RunsTest | At::GetsReady => return None,
+    };
+    (try_number > 1).then(|| format!("{doing} (try {try_number} of {LAST_TRY})"))
+}
+
+/// The seconds are those of `super::SECONDS`.
+fn waiting(changes: bool) -> String {
+    let looks = if changes {
+        "This page looks again every 10 seconds. <a class=\"inline\" href=\"/?still\">Stop that</a>"
+    } else {
+        "This page stays as it is. <a class=\"inline\" href=\"/\">Look again</a>"
+    };
+    format!("<p>You can close this page. We go on without it.</p><p class=\"quiet\">{looks}</p>")
+}
+
+fn ready(words: &WishWords, trying: &Trying, unsure: &Unsure, around: &Around<'_>) -> String {
+    format!(
+        "{}{}<p>It is your own app with the change. Only the new part can save something.</p>\
+         <p>You can try it for {}. Until you say yes, your app stays as it is.</p>{}{}\
+         <h2>Did you try it?</h2>{}",
+        quote(words),
+        act(&[bright("Try it", around.trial)]),
+        left(trying.until.since(around.now)),
+        look_at(unsure),
+        tried(&trying.says),
+        act(&[
+            button("Keep it", "/trial/yes"),
+            button("Remove it", "/trial/no")
+        ]),
+    )
+}
+
+/// The app can do it already.
+fn is_there(no: &No) -> bool {
+    matches!(no, No::Already { .. })
+}
+
+fn not_built(words: &WishWords, no: &No, around: &Around<'_>) -> String {
+    let (open, label) = if is_there(no) {
+        (act(&[open_my_app(around)]), "Did you mean something else?")
+    } else {
+        (String::new(), "Say it another way")
+    };
+    format!("{}{open}{}", sentence(no), say_again(label, words, around))
+}
+
+/// Whoever has only the normal app is not asked.
+fn apps(apps: &[App], can_ask: bool, around: &Around<'_>) -> String {
+    if apps.is_empty() {
+        return String::new();
+    }
+    let lines = apps.iter().map(|app| {
+        let is = choice(app, can_ask, around);
+        match &app.words {
+            Some(words) => line(words, &is),
+            None => format!("<li><p>The normal app</p>{is}</li>"),
+        }
+    });
+    let lines: String = lines.collect();
+    format!("<h2>Which app do you use?</h2><ul class=\"apps\" role=\"list\">{lines}</ul>")
+}
+
+fn choice(app: &App, can_ask: bool, around: &Around<'_>) -> String {
+    match app.is {
+        Choice::InUse => "<p class=\"using\">You use this</p>".to_owned(),
+        Choice::Possible => {
+            let deed = format!("use {}", app.version);
+            let button = use_this(app.words.as_ref());
+            press("/use", &deed, &app.version, &button, around)
+        }
+        Choice::LeftBehind => {
+            let why = "<p class=\"quiet\">It doesn't work with the last update of the app.</p>";
+            let again = match (&app.version, &app.words) {
+                (AppVersion::Wish(wish), Some(words)) if can_ask => ask_again(wish, words),
+                (AppVersion::Wish(_) | AppVersion::Main, _) => String::new(),
+            };
+            format!("{why}{again}")
+        }
+        Choice::Updating => "<p class=\"quiet\">One moment, we are updating.</p>".to_owned(),
+    }
+}
+
+fn earlier(earlier: &[Earlier], can_ask: bool) -> String {
+    if earlier.is_empty() {
+        return String::new();
+    }
+    let lines = earlier.iter().map(|one| {
+        let became = match one.became {
+            Became::NotKept => "Not kept",
+            Became::NotBuilt => "Not built",
+            Became::OutOfDate => "Out of date",
+        };
+        let mut then = format!("<p class=\"quiet\">{became}</p>");
+        if can_ask {
+            then += &ask_again(&one.wish, &one.words);
+        }
+        line(&one.words, &then)
+    });
+    let lines: String = lines.collect();
+    format!(
+        "<details><summary>Earlier wishes</summary><ul class=\"apps\" role=\"list\">{lines}</ul></details>"
+    )
+}
+
+const HOUR: u64 = 3_600;
+const DAY: u64 = 24 * HOUR;
+
+fn ago(seconds: u64) -> String {
+    match seconds {
+        0..60 => "just now".to_owned(),
+        60..HOUR => format!("{} ago", count(seconds / 60, "minute")),
+        HOUR..DAY => format!("{} ago", count(seconds / HOUR, "hour")),
+        DAY.. => format!("{} ago", count(seconds / DAY, "day")),
+    }
+}
+
+/// Rounded down, so that no page promises more time than there is.
+fn left(seconds: u64) -> String {
+    match seconds {
+        0..HOUR => "less than an hour".to_owned(),
+        HOUR..DAY => count(seconds / HOUR, "more hour"),
+        DAY.. => count(seconds / DAY, "more day"),
+    }
+}
+
+/// `1 day`, `2 days`
+fn count(number: u64, what: &str) -> String {
+    let end = if number == 1 { "" } else { "s" };
+    format!("{number} {what}{end}")
+}
