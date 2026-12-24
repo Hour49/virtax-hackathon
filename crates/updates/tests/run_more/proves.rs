@@ -1,15 +1,18 @@
 //! More about a check that has to fail without the wish (`tests/run/proves.rs`): which check is asked, and what
 //! counts as an answer.
 
+use crate::outside::until_it_ends;
 use crate::stage::{
-    GOOD, LOOKS_NEW, Now, Program, Stage, Wish, a_wish, answer, is_missing, our_failure,
+    GOOD, LOOKS_NEW, NEW, Now, Program, Stage, Wish, a_wish, answer, is_missing, our_failure,
 };
 use yours_core::formats::check::{Check, FailureReason};
+use yours_core::ports::ledger::Ledger;
 use yours_core::ports::versions::{CheckError, CheckRun, LastFailure};
 use yours_core::version::OldVersionSafety::{Safe, Unsafe};
 use yours_core::version::{Part, Verdict};
 use yours_testkit::answers::check_run;
-use yours_testkit::build::person;
+use yours_testkit::build::{person, release, version};
+use yours_testkit::places::Places;
 use yours_testkit::run;
 
 /// Only the check of the new version is about this person.
@@ -130,5 +133,50 @@ fn a_short_failure_of_ours_costs_a_round_only_if_a_version_ran_there() {
         *stage.without.lock().unwrap() = is_missing;
         assert_eq!(program.goes_on(), Now::NoUpdate);
         assert_eq!(stage.uses("pupil-1"), "steps, new");
+    }
+}
+
+/// The answer counts wherever the program ends, and a no brings no other try after a restart either.
+#[test]
+fn an_end_at_any_place_changes_nothing_about_the_question_and_its_answer() {
+    for (is_fine, to) in [(true, "steps, new"), (false, "main")] {
+        let mut switched = 0;
+        for place in 1.. {
+            let tries = &[GOOD, GOOD, GOOD];
+            let stage = Stage::new(&[a_wish("steps", &["pupil-1"], tries, Some(Unsafe))]);
+            *stage.without.lock().unwrap() = passes;
+            let program = stage.start(Places::ending_at(place));
+            until_it_ends(async {
+                if program.updates.recover().await.is_ok() {
+                    let _ = program.updates.begin(&release(NEW)).await;
+                }
+            });
+            let mut now = Some(Now::GoOn);
+            while now == Some(Now::GoOn) {
+                now = until_it_ends(program.updates.go_on());
+            }
+            if let Some(Now::WaitsForOwner(asked)) = now {
+                until_it_ends(program.updates.owner_says(&answer(&asked[0], is_fine)));
+                program.goes_as_far_as_it_can();
+            }
+            if program.places.passed() < place {
+                break;
+            }
+            if run(Ledger::updates(&*stage.ledger)).unwrap().is_empty() {
+                continue;
+            }
+            let program = stage.program_after_a_crash();
+            if let Now::WaitsForOwner(asked) = program.goes_on() {
+                run(program.updates.owner_says(&answer(&asked[0], is_fine))).unwrap();
+                assert_eq!(program.goes_on(), Now::NoUpdate, "place {place}");
+            }
+            if stage.check(&program) {
+                assert_eq!(stage.uses("pupil-1"), to, "place {place}");
+                let row = &stage.record().versions[&version("steps")];
+                assert_eq!(row.tries.as_ref().unwrap().number, 1, "place {place}");
+                switched += 1;
+            }
+        }
+        assert!(switched > 0, "it was never switched");
     }
 }
