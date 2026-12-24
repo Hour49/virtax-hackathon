@@ -12,7 +12,9 @@ use yours_core::Answer;
 use yours_core::formats::change::Block;
 use yours_core::formats::check::{Check, FailureReason};
 use yours_core::formats::release::{AppSource, ImageRef, Migration};
-use yours_core::ids::{Hash, OperationId, PersonId, PointId, ReleaseId, UpdateId, VersionId};
+use yours_core::ids::{
+    FamilyId, Hash, OperationId, PersonId, PointId, ReleaseId, TestWorldId, UpdateId, VersionId,
+};
 use yours_core::machine::{MachineState, Purpose};
 use yours_core::operation::{OperationState, Runner};
 use yours_core::ports::fleet::{Fleet, NewBuild, TestWorld};
@@ -67,6 +69,11 @@ pub const GOOD: &str = "is good";
 pub const BROKEN: &str = "fails its own check";
 pub const BREAKS_PARENT: &str = "fails the check of its parent";
 pub const BREAKS_APP: &str = "fails the owner's check";
+/// Each check passes in a fresh world. After one of a wish there, a check of anything else fails: the wish
+/// has put away the message that the other one looks for.
+pub const HIDES: &str = "hides what other checks look for";
+/// The same, the other way round: after an owner's check, the ones of the wishes fail.
+pub const DISTURBED: &str = "is disturbed by the owner's check";
 pub const HANGS_UP: &str = "hangs up during a save";
 pub const DIFFERS: &str = "shows another page than before";
 pub const LOOKS_NEW: &str = "looks different";
@@ -218,6 +225,9 @@ pub struct Trouble {
     pub ledger_goes_away: AtomicBool,
 }
 
+/// Which checks ran in which world: `None` is an owner's.
+type Ran = Arc<Mutex<Vec<(TestWorldId, Option<FamilyId>)>>>;
+
 /// Looks into a world the way the tests of a version see it.
 #[derive(Clone)]
 struct Eyes {
@@ -227,6 +237,7 @@ struct Eyes {
     asked: Asked,
     joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
     trouble: Arc<Trouble>,
+    ran: Ran,
 }
 
 /// What runs in a test world.
@@ -295,7 +306,7 @@ impl Eyes {
     fn check(
         &self,
         check: &Check,
-        wish: Option<&yours_core::ids::FamilyId>,
+        wish: Option<&FamilyId>,
         world: &TestWorld,
     ) -> Result<CheckRun, CheckError> {
         let runs = self.look(world, &check.scenes.as_slice()[0].person);
@@ -314,6 +325,13 @@ impl Eyes {
             Some(wish) => (format!("check of {wish}"), wish.as_str() == own),
         };
         self.note(format!("{what} on {own}"));
+        let mut ran = self.ran.lock().unwrap();
+        let before = ran.iter().filter(|(id, _)| *id == world.id);
+        let mut others = before.map(|(_, of)| of.as_ref()).filter(|of| *of != wish);
+        let after_a_wish = others.clone().any(|of| of.is_some());
+        let after_the_owner = others.any(|of| of.is_none());
+        ran.push((world.id.clone(), wish.cloned()));
+        drop(ran);
         let fails = match runs.text.as_str() {
             // As the check runner says it.
             HANGS_UP if is_own || own == "main" => {
@@ -326,6 +344,8 @@ impl Eyes {
             BROKEN => is_own,
             BREAKS_PARENT => wish.is_some() && !is_own,
             BREAKS_APP => wish.is_none(),
+            HIDES => after_a_wish,
+            DISTURBED => after_the_owner,
             _ => false,
         };
         let planned: &[_] = &[(1, 2, FailureReason::ExpectationFailed)];
@@ -453,6 +473,7 @@ impl Stage {
             asked: Asked::default(),
             joined_later: Arc::default(),
             trouble: Arc::default(),
+            ran: Arc::default(),
         };
         let (checks, compares, records) = (eyes.clone(), eyes.clone(), eyes.clone());
         Self {
