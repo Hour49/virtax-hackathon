@@ -77,7 +77,8 @@ All of this first. Run 10 goes before it.
 
 One batch at a time, each checked as a whole. No check starts while a live run is on.
 1. **#257** (before publishing, with #240) and **#259** (what `--serve` says), both read.
-2. **#228** (the tree), **#185** (approve and join), **#234** (slow data). Each takes in what went before it and builds again.
+2. **#228** (the tree), **#185** (approve and join; it still refuses to build on somebody else's wish, and only taking that refusal
+   away waits for part B of #41), **#234** (slow data). Each takes in what went before it and builds again.
 3. **#252** (the picture of the tree) and **#215** (README), then **#226** and **#229** (the README counts its own numbers).
 4. **Tudor's side:** #256 (#41, part A), then part B, then #258 (a renamed label, #144). After B a small one: versions are published from the main app's clean point.
 
