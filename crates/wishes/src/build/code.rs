@@ -4,7 +4,7 @@ use super::app::{App, read_change};
 use super::frozen::FrozenCheck;
 use super::question::AboutCode;
 use super::rebuild::made_by;
-use super::steps::{Asked, Done, Job, Stop, Unusable, later, used_up};
+use super::steps::{Asked, Done, Job, LAST_TRY, Stop, Unusable, later, used_up};
 use super::{No, NotUsable};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -20,6 +20,11 @@ use yours_core::version::{MadeBy, VersionRecord, WishState};
 /// The AI reads this before a failure that is not about its own wish.
 const EARLIER: &str =
     "This part of the test belongs to an earlier wish. It worked before your change.\n";
+
+/// The AI reads this if the check had to type into a field that takes no text. What the runner says would
+/// tell what the check does.
+const TEXT_FIELD: &str = "A field in which people type has to be a text field, and not a list, a box or a group of \
+                          radio buttons.";
 
 /// A change that passed every check, twice.
 #[derive(Serialize, Deserialize)]
@@ -70,7 +75,14 @@ impl Job {
         let Some(answer) = self.ask(&question).await? else {
             return Ok(self.cut_off("Make a smaller change."));
         };
-        let built = self.build(app, &checks, &question, &answer).await;
+        let built = match self.build(app, &checks, &question, &answer).await {
+            // No other try comes, so the owner has to see that the check was refused.
+            Err(Stop::NotTyped { why }) if try_number == LAST_TRY => {
+                Err(Stop::No(No::Owner { why }))
+            }
+            Err(Stop::NotTyped { .. }) => Err(NotUsable(TEXT_FIELD.to_owned()).into()),
+            built => built,
+        };
         used_up(built.map(Done::Built), answer)
     }
 

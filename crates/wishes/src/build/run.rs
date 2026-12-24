@@ -129,7 +129,10 @@ impl Job {
             Some(Err(CheckError::BadCheck { why })) if is_with_it => {
                 Err(Stop::No(No::Owner { why }))
             }
-            Some(Err(CheckError::BadCheck { why })) => Err(NotUsable(why).into()),
+            Some(Err(CheckError::NotTyped { why })) if is_with_it => Err(Stop::NotTyped { why }),
+            Some(Err(CheckError::BadCheck { why } | CheckError::NotTyped { why })) => {
+                Err(NotUsable(why).into())
+            }
             // With the change, `/health` was fine in this world. If the machine is gone now, that can be the
             // version's doing, too.
             Some(Err(CheckError::Visit(error @ VisitError::Dial(_)))) => Err(Stop::NoAnswer {
