@@ -3,9 +3,10 @@
 use super::ports::later;
 use super::steps::Asked;
 use super::{Ports, Problem, Stands};
+use std::collections::BTreeSet;
 use yours_core::access::{PersonAccess, Trial};
 use yours_core::choice::{NoReturn, may_return, works_with};
-use yours_core::ids::{Epoch, PersonId};
+use yours_core::ids::{Epoch, FamilyId, PersonId};
 use yours_core::ports::ledger::LedgerError;
 use yours_core::serves::{AppVersion, World};
 use yours_core::version::{VersionRecord, WishState};
@@ -83,19 +84,46 @@ impl Ports {
         })
     }
 
-    /// Whoever uses a version that the ledger calls `Trying` has said yes to it.
-    pub(super) async fn write_down_yes(&self, used: &AppVersion) -> Result<(), LedgerError> {
-        let AppVersion::Wish(id) = used else {
-            return Ok(());
-        };
-        let record = self.ledger.version(id).await?;
-        match record.filter(|record| record.state == WishState::Trying) {
-            Some(record) => {
+    /// Whoever uses a version that the ledger calls `Trying` has said yes to it. And whoever uses a shared
+    /// version that is not their own, or something built on one, has joined it.
+    pub(super) async fn write_down_yes(
+        &self,
+        person: &PersonId,
+        used: &AppVersion,
+    ) -> Result<(), LedgerError> {
+        let mut next = used.clone();
+        let mut seen = BTreeSet::new();
+        while let AppVersion::Wish(id) = next {
+            // Damaged rows could lead in a circle.
+            if !seen.insert(id.clone()) {
+                break;
+            }
+            let Some(record) = self.ledger.version(&id).await? else {
+                break;
+            };
+            next = record.parent.clone();
+            if record.author != *person {
+                self.write_down_joined(person, &record.family).await?;
+            }
+            if seen.len() == 1 && record.state == WishState::Trying {
                 let state = WishState::Accepted;
                 let record = VersionRecord { state, ..record };
-                self.ledger.save_version(&record).await
+                self.ledger.save_version(&record).await?;
             }
-            None => Ok(()),
+        }
+        Ok(())
+    }
+
+    async fn write_down_joined(
+        &self,
+        person: &PersonId,
+        family: &FamilyId,
+    ) -> Result<(), LedgerError> {
+        match self.ledger.shared_wish(family).await? {
+            Some(shared) if !shared.joined.contains(person) => {
+                self.ledger.add_joined(family, person).await
+            }
+            Some(_) | None => Ok(()),
         }
     }
 
@@ -107,9 +135,16 @@ impl Ports {
         };
         let updates = self.ledger.updates().await.map_err(later)?;
         let record = self.record(id).await?;
+        // Somebody else's version can be theirs, too: they may have joined it.
+        let shared = if record.author == *person {
+            None
+        } else {
+            let shared = self.ledger.shared_wish(&record.family).await;
+            shared.map_err(later)?
+        };
         let live = self.release.live(&World::Live).await.map_err(later)?;
         let build = record.build.as_ref();
-        match may_return(person, &record, None, &updates) {
+        match may_return(person, &record, shared.as_ref(), &updates) {
             Ok(()) if build.is_some_and(|build| works_with(id, build, &live.release, &updates)) => {
                 Ok(())
             }

@@ -20,6 +20,8 @@ pub(super) fn refused(error: ChangeError) -> Problem {
         // Nothing was stored. A copy for an update takes up to 5 seconds, and a switch a little longer.
         ChangeError::GateClosed => Problem::Updating,
         ChangeError::TooManyRecords => Problem::TooManyRecords,
+        // Perhaps of a shared version, which another part of the program has started.
+        ChangeError::NotAllowed(AccessError::OtherTrial) => Problem::OtherTrial,
         ChangeError::NoSuchPerson | ChangeError::NotAllowed(_) | ChangeError::Store(_) => {
             later(error)
         }
