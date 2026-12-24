@@ -74,7 +74,7 @@ fn about(now: &Now, around: &Around<'_>) -> String {
             };
             form(&first, around) + SAFE
         }
-        Now::Again { words } => say_again(WHAT, words, around) + SAFE,
+        Now::Again { words } => say_again("", WHAT, words, around) + SAFE,
         Now::InLine { words, before } => quote(words) + &in_line(*before),
         Now::Working {
             words,
@@ -100,12 +100,12 @@ fn about(now: &Now, around: &Around<'_>) -> String {
         }
         Now::Normal => "<p>Your own app is kept.</p>".to_owned(),
         Now::Over { words } => {
-            let again = say_again("Say it another way", words, around);
-            format!("<p>Your app is as it was before.</p>{again}")
+            let told = "<p>Your app is as it was before.</p>";
+            say_again(told, "Say it another way", words, around)
         }
         Now::NotBuilt { words, no } => not_built(words, no, around),
         Now::OutOfDate { words } => {
-            sentence(&Problem::Changed) + &say_again("Your wish", words, around)
+            say_again(&sentence(&Problem::Changed), "Your wish", words, around)
         }
     }
 }
@@ -124,18 +124,18 @@ fn example(role: Role) -> &'static str {
     }
 }
 
-/// The form with their own words, so that nobody has to type them twice.
-fn say_again(label: &'static str, words: &WishWords, around: &Around<'_>) -> String {
+/// What became of a wish (`told` is markup), and the form with its words, so that nobody has to type them twice.
+/// Without an AI there is no form, and the words stand above: they alone say which wish the page is about.
+fn say_again(told: &str, label: &'static str, words: &WishWords, around: &Around<'_>) -> String {
+    if !around.has_ai {
+        return format!("{}{told}{}", quote(words), no_ai());
+    }
     let filled = Form {
         label,
         typed: words.as_str(),
         ..Form::default()
     };
-    if around.has_ai {
-        form(&filled, around)
-    } else {
-        no_ai()
-    }
+    told.to_owned() + &form(&filled, around)
 }
 
 fn another(around: &Around<'_>) -> String {
@@ -256,7 +256,7 @@ fn not_built(words: &WishWords, no: &No, around: &Around<'_>) -> String {
     } else {
         (String::new(), "Say it another way")
     };
-    format!("{}{open}{}", sentence(no), say_again(label, words, around))
+    say_again(&(sentence(no) + &open), label, words, around)
 }
 
 /// Whoever has only the normal app is not asked.
