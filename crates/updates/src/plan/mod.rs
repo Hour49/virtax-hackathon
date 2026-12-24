@@ -18,6 +18,7 @@ mod work;
 pub use apply::apply;
 pub use comparison::{PageFinding, verdict_of};
 pub use decide::{Decision, GoesTo, Then, decide};
+pub(crate) use standing::no_is_final;
 pub use standing::{Doubt, cannot_start, decision, doubt, left_behind, people, result, rounds};
 pub use versions::{InUse, TreeError, Versions};
 pub use work::work;

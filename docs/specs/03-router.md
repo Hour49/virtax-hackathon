@@ -206,7 +206,7 @@ It shows the words of the wish, and for each pair its place, the page as people 
 | Where | What it says |
 |---|---|
 | In the list of what waits for the owner, for each wish, and on the page of the question | "The check of this wish passes without it too. So the new app may do this by itself now, or the check does not see the difference." |
-| How the version stands | "Its check does not show whether it works with the new release." |
+| How the version stands | "Its check does not show whether it works with the new release." After a yes: "It comes along, because the owner said yes." After a no: "It stays behind, because the owner said no." |
 | In place of the two pages, if the comparison says that none looks different | "The comparison found no page that looks different." |
 | The two answers | "Take it along", and "Leave it behind" |
 | Under them | "If you leave it behind, we don't build it again: its check would say the same. Its people keep the old version if it is safe with the new data. Otherwise they get the normal app. The wish is kept." |
@@ -231,7 +231,7 @@ It shows the words of the wish, and for each pair its place, the page as people 
 
 **What it shows.** A picture, and under it the same facts in words. In the middle stands the main app with its release. Around it stand the wishes, each joined by a line to what it is built on, and beside each wish its machines. **While an update is going on, a second tree grows next to the first:** the new release, with every wish in the same place, first dotted, then marked with its result. When the switch has happened, the new tree moves into the place of the old one, and says that it is live now.
 
-A wish is marked as failed only when no try is left. Until then it is still being tested.
+A wish is marked as failed only when no try is left. Until then it is still being tested. After a no to a check that proves nothing, none is left. Then the words are "Update: it stays behind, because the owner said no.", because nothing shows that it does not work.
 
 | Fact | Where it comes from |
 |---|---|
@@ -278,9 +278,9 @@ If what a wish is built on is missing in the ledger, or wishes are built on each
 |---|---|
 | Not tested yet | Dotted circle |
 | Being built and tested | Half-filled disc |
-| Works | Full disc |
+| Works, or the owner said yes | Full disc |
 | A person decides: a page looks different, or its check passes without the wish too | Diamond |
-| Does not work | Cross |
+| Does not work, or the owner said no and its check proves nothing | Cross |
 | What it is built on does not work | Bar |
 | The tests did not say | Triangle |
 

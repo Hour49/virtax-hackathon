@@ -12,7 +12,7 @@ use yours_core::ports::versions::LastFailure;
 use yours_core::time::Time;
 use yours_core::version::{NotSeen, UpdateRecord, UpdateState, VersionRecord, VersionResult};
 use yours_updates::plan::{Doubt, MOST_TRIES, Refused, doubt};
-use yours_updates::run::{NotBegun, NotDone, Question, Stands};
+use yours_updates::run::{AfterFailure, NotBegun, NotDone, Question, Stands};
 
 pub(super) const PROGRAM_ENDS: &str = "Our program is ending or starting again. We don't know whether the \
      update was stopped, so please look again in a moment.";
@@ -319,7 +319,7 @@ pub(super) fn list(update: &UpdateRecord, versions: Option<&Versions>) -> String
         format!(
             "<li><strong>{}</strong><br>{}{}{}</li>",
             wish(&one.version, versions),
-            how_it_stands(one, doubt_about(update, &one.version)),
+            how_it_stands(one, update),
             failures(&one.failures),
             not_seen(&one.not_seen)
         )
@@ -327,15 +327,24 @@ pub(super) fn list(update: &UpdateRecord, versions: Option<&Versions>) -> String
     format!("{title}<ul>{}</ul>", rows.collect::<String>())
 }
 
-fn how_it_stands(one: &Stands, doubt: Doubt) -> String {
+fn how_it_stands(one: &Stands, update: &UpdateRecord) -> String {
+    let doubt = doubt_about(update, &one.version);
     let result = match one.result {
         None if one.tries == 0 => "Not tested yet.",
         None => "It is being built and tested.",
-        Some(VersionResult::Passed) => "It works with the new release.",
-        Some(VersionResult::Failed) if one.tries >= MOST_TRIES => {
-            "It does not work with the new release."
-        }
-        Some(VersionResult::Failed) => "It does not work with the new release so far.",
+        Some(VersionResult::Passed) => match doubt {
+            Doubt::Page => "It works with the new release.",
+            // Nobody has shown that it works.
+            Doubt::Check | Doubt::CheckAndPage => "It comes along, because the owner said yes.",
+        },
+        Some(VersionResult::Failed) => match one.after_failure(update) {
+            AfterFailure::AnotherTry => "It does not work with the new release so far.",
+            AfterFailure::NoTryLeft => "It does not work with the new release.",
+            // The number of the try would say that another one can come.
+            AfterFailure::OwnerSaidNo => {
+                return "It stays behind, because the owner said no.".to_owned();
+            }
+        },
         Some(VersionResult::NeedsPerson) => match doubt {
             Doubt::Page => PAGE_DIFFERS,
             Doubt::Check => "Its check does not show whether it works with the new release.",

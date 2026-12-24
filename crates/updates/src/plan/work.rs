@@ -83,7 +83,7 @@ fn on_new_version(
     }
     let result = last_try(tries, info);
     if result == Some(VersionResult::Failed) {
-        return has_another(tries, info).then(|| build(tries.number + 1));
+        return has_another(tries).then(|| build(tries.number + 1));
     }
     let new = candidate(tries)?;
     let open = open(new, info);

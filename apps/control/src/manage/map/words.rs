@@ -332,7 +332,13 @@ fn result(result: Outcome, doubt: Option<Doubt>) -> &'static str {
         Outcome::TestedAgain => {
             "Update: the last try did not work. It is being built and tested again."
         }
-        Outcome::Passed => "Update: it works with the new release.",
+        Outcome::Passed => match doubt {
+            // Nobody has shown that it works.
+            Some(Doubt::Check | Doubt::CheckAndPage) => {
+                "Update: it comes along, because the owner said yes."
+            }
+            Some(Doubt::Page) | None => "Update: it works with the new release.",
+        },
         Outcome::Differs => match doubt {
             Some(Doubt::Check) => {
                 "Update: its check does not show whether it works with the new release."
@@ -345,6 +351,7 @@ fn result(result: Outcome, doubt: Option<Doubt>) -> &'static str {
             }
         },
         Outcome::Failed => "Update: it does not work with the new release.",
+        Outcome::LeftBehind => "Update: it stays behind, because the owner said no.",
         Outcome::ParentFailed => "Update: what it is built on does not work with the new release.",
         Outcome::Unsure => {
             "Update: the tests did not say whether it works, so it counts as not working."

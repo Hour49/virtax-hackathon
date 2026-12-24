@@ -7,8 +7,8 @@ use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::ports::platform::Room;
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::version::{UpdateRecord, UpdateState, VersionRecord, VersionResult, WishState};
-use yours_updates::plan::{Doubt, MOST_TRIES, doubt};
-use yours_updates::run::Stands;
+use yours_updates::plan::{Doubt, doubt};
+use yours_updates::run::{AfterFailure, Stands};
 
 /// How a machine is, as the map shows it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -55,6 +55,8 @@ pub(super) enum Outcome {
     /// A person decides.
     Differs,
     Failed,
+    /// The owner said no, and its check proves nothing.
+    LeftBehind,
     ParentFailed,
     Unsure,
 }
@@ -81,7 +83,7 @@ pub(super) struct Wish<'a> {
 
 pub(super) struct Next<'a> {
     pub result: Outcome,
-    /// For `Outcome::Differs`: what a person has to decide.
+    /// What a person has to decide, or has decided.
     pub doubt: Option<Doubt>,
     pub machines: Vec<&'a MachineRecord>,
 }
@@ -361,7 +363,7 @@ fn grow(
             let one = results.find(|one| is_ours(&one.version));
             one.map(|one| {
                 let row = update.versions.get(&one.version);
-                (how(one), row.and_then(doubt))
+                (how(one, update), row.and_then(doubt))
             })
         }
     };
@@ -386,13 +388,16 @@ fn grow(
     });
 }
 
-fn how(one: &Stands) -> Outcome {
+fn how(one: &Stands, update: &UpdateRecord) -> Outcome {
     match one.result {
         None if one.tries == 0 => Outcome::Waits,
         None => Outcome::Tested,
         Some(VersionResult::Passed) => Outcome::Passed,
-        Some(VersionResult::Failed) if one.tries < MOST_TRIES => Outcome::TestedAgain,
-        Some(VersionResult::Failed) => Outcome::Failed,
+        Some(VersionResult::Failed) => match one.after_failure(update) {
+            AfterFailure::AnotherTry => Outcome::TestedAgain,
+            AfterFailure::NoTryLeft => Outcome::Failed,
+            AfterFailure::OwnerSaidNo => Outcome::LeftBehind,
+        },
         Some(VersionResult::NeedsPerson) => Outcome::Differs,
         Some(VersionResult::ParentFailed) => Outcome::ParentFailed,
         Some(VersionResult::Unsure) => Outcome::Unsure,

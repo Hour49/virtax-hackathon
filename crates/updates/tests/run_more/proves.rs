@@ -1,7 +1,9 @@
 //! More about a check that has to fail without the wish (`tests/run/proves.rs`): which check is asked, and what
 //! counts as an answer.
 
-use crate::stage::{GOOD, LOOKS_NEW, Now, Program, Stage, a_wish, answer, is_missing};
+use crate::stage::{
+    GOOD, LOOKS_NEW, Now, Program, Stage, Wish, a_wish, answer, is_missing, our_failure,
+};
 use yours_core::formats::check::{Check, FailureReason};
 use yours_core::ports::versions::{CheckError, CheckRun, LastFailure};
 use yours_core::version::OldVersionSafety::{Safe, Unsafe};
@@ -92,7 +94,41 @@ fn a_no_says_all_that_the_owner_was_asked_about() {
         let Some(LastFailure::OtherTest { why }) = failures.get(&1) else {
             panic!("{failures:?}");
         };
-        assert!(why.contains("its check passes without it too"), "{why}");
+        assert!(
+            why.contains("its check does not show whether it works"),
+            "{why}"
+        );
         assert_eq!(why.contains("a page looks different"), page, "{why}");
+    }
+}
+
+/// Our database was away for a moment. Only the plain new app ran there, so no version can have caused it. If it
+/// is built on another wish, that one ran, and the round stays used: it could do the same again and again.
+#[test]
+fn a_short_failure_of_ours_costs_a_round_only_if_a_version_ran_there() {
+    let on_top = Wish {
+        parent: "good",
+        ..a_wish("steps", &["pupil-1"], &[GOOD], Some(Safe))
+    };
+    for (steps, used) in [
+        (
+            Wish {
+                parent: "main",
+                ..on_top
+            },
+            0,
+        ),
+        (on_top, 1),
+    ] {
+        let stage = Stage::new(&[a_wish("good", &["pupil-2"], &[GOOD], Some(Safe)), steps]);
+        let program = stage.program();
+        stage.begins(&program);
+        is_built(&stage, &program);
+        *stage.without.lock().unwrap() = |_| Err(our_failure());
+        program.why_not_now();
+        assert_eq!(stage.rounds("steps"), used);
+        *stage.without.lock().unwrap() = is_missing;
+        assert_eq!(program.goes_on(), Now::NoUpdate);
+        assert_eq!(stage.uses("pupil-1"), "steps, new");
     }
 }

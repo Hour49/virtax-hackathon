@@ -353,7 +353,7 @@ impl Change<'_> {
             Some(tries) if tries.number == number => return Ok(tries.clone()),
             Some(tries) if last_try(tries, self.info) == Some(VersionResult::Failed) => {
                 let next = tries.number.saturating_add(1);
-                if number == next && !has_another(tries, self.info) {
+                if number == next && !has_another(tries) {
                     return Err(Refused::NoTryLeft);
                 }
                 next

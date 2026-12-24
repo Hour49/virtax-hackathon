@@ -34,7 +34,7 @@ use crate::plan::{
 };
 use crate::switch::{Ended, Switcher};
 use record::{Going, Halt, not_now};
-pub use results::Stands;
+pub use results::{AfterFailure, Stands};
 use rounds::Round;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -253,11 +253,11 @@ impl Updates {
         ) {
             let why = match doubt(row) {
                 Some(Doubt::Check) => {
-                    "its check passes without it too, and the owner left it behind"
+                    "its check does not show whether it works, and the owner left it behind"
                 }
                 Some(Doubt::CheckAndPage) => {
-                    "its check passes without it too, a page looks different from before, and the owner left it \
-                     behind"
+                    "its check does not show whether it works, a page looks different from before, and the owner \
+                     left it behind"
                 }
                 Some(Doubt::Page) | None => {
                     "a page looks different from before, and the owner did not want that"

@@ -349,7 +349,11 @@ impl Updates {
         match ran.map_err(blame) {
             Ok(run) => Ok(without_the_wish(&run, check)),
             Err(Blame::TheCode { .. } | Blame::Nobody { .. }) => Ok(Verdict::Unsure),
-            Err(Blame::Us { why }) => Err(Halt::Unclear(why)),
+            Err(Blame::Us { why }) => Err(match sides.new.parent {
+                // Only the plain new app ran there.
+                AppVersion::Main => Halt::NotNow(why),
+                AppVersion::Wish(_) => Halt::Unclear(why),
+            }),
         }
     }
 

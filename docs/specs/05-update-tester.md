@@ -62,7 +62,7 @@ Until `switching`, live users are not touched, apart from the short pause for th
 | Fails, by the rule of the first build (`CheckRun::without_the_wish`) | Its own check has passed |
 | Passes, or fails only where that rule says that it proves nothing | **A person decides.** The other tests go on, so the owner is asked once, about everything. Nobody is switched before a yes. After a no there is no other try, because each one has the same check. Without a yes, its people keep the old version if it is safe, otherwise they get the main app. The wish is kept |
 | No clear answer: a step without an answer, whatever failed after it, a run that was cut off, a check that can't be used | Unsure. It uses up the round and costs no try, also if the same step is silent twice: it was not the version that said nothing. After the third round the version stays unsure |
-| A failure of our own | The round is given back ("Whose fault is it?") |
+| A failure of our own | The round is given back ("Whose fault is it?"). If the wish is built on another one, that one ran there too, so the plain new app is looked at first |
 
 - **Stored as** `OwnCheck: LooksDifferent`. The owner reads why ([03](03-router.md), "Two pages side by side"). The person hears that we could not test the new version completely (`NotSure`), or that it came along.
 - **Not in the comparison's world of the new app.** The comparison plays the steps of this check there, but looks at no expectation. A check leaves something behind, so if it ran there before, the comparison would find a difference that is none, and after it, the check would find what the journeys saved.

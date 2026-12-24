@@ -159,15 +159,18 @@ pub fn doubt(row: &TestedVersion) -> Option<Doubt> {
     }
 }
 
-/// Can another try do better than this one, which has failed? Not if the owner said no to a build whose check
-/// proves nothing: each one has the same check.
-pub(super) fn has_another(tries: &Tries, info: &InUse) -> bool {
-    let is_refused = |new: &Candidate| {
+/// The owner said no to a build whose check proves nothing. Each other build has the same check, so none comes. They
+/// were asked when every test had its answer and none had failed, so what fails later changes nothing about it.
+pub(crate) fn no_is_final(tries: &Tries) -> bool {
+    candidate(tries).is_some_and(|new| {
         new.found.get(&Part::OwnCheck) == Some(&Verdict::LooksDifferent)
-            && tested(new, info) == Some(Verdict::LooksDifferent)
             && new.owner.as_ref().is_some_and(|answer| !answer.is_fine)
-    };
-    tries.number < MOST_TRIES && !candidate(tries).is_some_and(is_refused)
+    })
+}
+
+/// Can another try come after this one, if it has failed?
+pub(super) fn has_another(tries: &Tries) -> bool {
+    tries.number < MOST_TRIES && !no_is_final(tries)
 }
 
 /// The tries on this build of the parent. Those on an older one were for something that is gone.
@@ -218,7 +221,7 @@ fn has_tries_left(record: &UpdateRecord, versions: &Versions, id: &VersionId) ->
     let (Some(tries), Some(info)) = (tries(record, id), versions.get(id)) else {
         return true;
     };
-    has_another(tries, info) || last_try(tries, info) != Some(VersionResult::Failed)
+    has_another(tries) || last_try(tries, info) != Some(VersionResult::Failed)
 }
 
 /// What happens to the people of a version. Without a result it is as for `Unsure`.
