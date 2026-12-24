@@ -65,8 +65,9 @@ end_desk() { exec {to_desk}>&-; wait "$desk"; desk=''; exec {from_desk}<&-; }
 kill_desk() { kill -9 "$desk"; wait "$desk" 2>/dev/null || true; desk=''; close_desk; }
 kill_control() { kill -9 "$control"; wait "$control" 2>/dev/null || true; control=''; }
 
-start_savers() { # [PAUSE]
-    "$program" saves "$PUBLIC" "$work/saves" "$@" 2>"$work/savers.said" &
+start_savers() { # [PAUSE], after start_desk
+    # The program in the place of `control` ends when nobody has its input open any more, so they may not have it.
+    "$program" saves "$PUBLIC" "$work/saves" "$@" {to_desk}>&- {from_desk}<&- 2>"$work/savers.said" &
     savers=$!
 }
 
