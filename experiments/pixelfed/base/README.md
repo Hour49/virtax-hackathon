@@ -11,6 +11,8 @@ on virtax yet.
 | `updated` | v0.16.0-beta1 with a copy of `old`'s data | http://127.0.0.1:8091, so not together with `old` |
 | `bakery` | v0.15.2 with a wish built in, see [../wish/v0.15.2](../wish/v0.15.2/README.md) | http://127.0.0.1:8093 |
 | `rebuilt` | v0.16.0-beta1 with the same wish built in again, see [../wish/v0.16.0-beta1](../wish/v0.16.0-beta1/README.md) | http://127.0.0.1:8094 |
+| `bakery-updated` | the same as `rebuilt`, with a copy of `bakery`'s data | http://127.0.0.1:8093, so not together with `bakery` |
+| `merged` | v0.16.0-beta1 with what a plain `git merge` leaves of the wish, see [../wish/merge](../wish/merge/README.md) | http://127.0.0.1:8095 |
 
 ## Run it
 
@@ -22,14 +24,16 @@ the browser in `pages.mjs`.
 ./lab.sh setup old      # from empty volumes: database changes, keys, city list, start
 ./lab.sh seed old       # the people and their photos
 ./lab.sh update old     # copies old, runs the new release's database changes on the copy, starts "updated"
+./lab.sh facts old      # what "update" compares: people, avatars, follows, posts, and a checksum of every picture
 ./lab.sh measure old    # one cold start, memory when idle and after 50 pages
 ./lab.sh stop old       # keeps the data. "destroy" deletes it, "start" brings it back
 ```
 
-The same commands work for `new`, and for `bakery` and `rebuilt` once `../wish/build.sh v0.15.2` or
-`../wish/build.sh v0.16.0-beta1` has made the image. Pixelfed's source and the generated passwords go to `data/`, or to
-the folder in `PIXELFED_LAB`. Everyone logs in as `<name>@` + `example.test` with the `LAB_PASSWORD` from `secrets.env`
-in that folder.
+The same commands work for `new`, and for the servers with the wish once their image is there: `../wish/build.sh v0.15.2` for
+`bakery`, `../wish/build.sh v0.16.0-beta1` for `rebuilt`, and `../wish/merge/image.sh` for `merged`. `./lab.sh update bakery`
+updates a copy of `bakery` in the same way and starts "bakery-updated". Pixelfed's source and the generated passwords go to
+`data/`, or to the folder in `PIXELFED_LAB`. Everyone logs in as `<name>@` + `example.test` with the `LAB_PASSWORD` from
+`secrets.env` in that folder.
 
 `./test.sh` breaks one thing at a time and checks that these scripts fail, so that a broken run never looks like a result.
 

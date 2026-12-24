@@ -9,6 +9,9 @@ with git's default settings (git 2.45.1, 24 December 2026). All of this comes fr
 built, started or repaired. [output.txt](output.txt) is the raw output with the evidence. `./merge.sh <folder>` repeats it in
 about 20 seconds, where the folder is a clone of https://github.com/pixelfed/pixelfed. It is left as it was.
 
+Later we did build it, to run the check on it: `./image.sh <folder>` takes the new release's side in the six conflicts and makes
+the image for the server `merged` in [../../base](../../base/README.md).
+
 ## The 12 files
 
 Without the wish nothing would be in conflict, because v0.15.2 is an ancestor of the new release. With it, six files are in

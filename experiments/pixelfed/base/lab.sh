@@ -21,7 +21,11 @@ use() {
     bakery) export TAG=v0.15.2-bakery PORT=8093 ;;
     # new's release with the same wish built in again.
     rebuilt) export TAG=v0.16.0-beta1-bakery PORT=8094 ;;
-    *) die "unknown stack '$STACK', use old, new, updated, bakery or rebuilt" ;;
+    # bakery's data after the update to that version, at bakery's address.
+    bakery-updated) export TAG=v0.16.0-beta1-bakery PORT=8093 ;;
+    # new's release with what a plain git merge leaves of the wish. The image comes from ../wish/merge/image.sh.
+    merged) export TAG=v0.16.0-beta1-merged PORT=8095 ;;
+    *) die "unknown stack '$STACK', use old, new, updated, bakery, rebuilt, bakery-updated or merged" ;;
   esac
   [ -f "$LAB/secrets.env" ] || {
     mkdir -p "$LAB"
@@ -108,29 +112,35 @@ lap() { # Prints how long the step took that ends here.
 }
 
 # The plain update, tried on a copy. old's database, Redis and files go to the server "updated", the new release changes
-# that database, and then it starts. old's own data stays as it was, and old is stopped at the end.
+# that database, and then it starts. old's own data stays as it was, and old is stopped at the end. "bakery" is updated in
+# the same way, to "bakery-updated".
 update() {
-  [ "$STACK" = old ] || die "the update starts from old"
-  (use updated && destroy && dc create)
+  local source=$STACK copy
+  case $source in
+    old) copy=updated ;;
+    bakery) copy=bakery-updated ;;
+    *) die "the update starts from old or bakery" ;;
+  esac
+  (use "$copy" && destroy && dc create)
   start
   facts >"$LAB/facts-before.txt"
-  grep -q '^post' "$LAB/facts-before.txt" || die "old has no posts that could get lost, run: ./lab.sh seed old"
+  grep -q '^post' "$LAB/facts-before.txt" || die "$source has no posts that could get lost, run: ./lab.sh seed $source"
 
   local from volume jobs changes
   LAP=$(now) from=$LAP
   dc stop app scheduler # from here on nobody can save
-  while jobs=$(dc exec -T redis redis-cli --scan --pattern '*queues:*') || die "old's Redis doesn't answer"
+  while jobs=$(dc exec -T redis redis-cli --scan --pattern '*queues:*') || die "$source's Redis doesn't answer"
     grep -qvE '^$|:(notify|delayed)$' <<<"$jobs"; do
-    [ $(($(now) - from)) -lt 60000 ] || die "old still has jobs after a minute"
+    [ $(($(now) - from)) -lt 60000 ] || die "$source still has jobs after a minute"
     sleep 0.2
   done
   stop
-  lap "old finished its jobs and stopped"
+  lap "$source finished its jobs and stopped"
   for volume in db redis storage; do
-    docker run --rm -v "pixelfed-old_$volume:/from:ro" -v "pixelfed-updated_$volume:/to" redis:8-alpine cp -a /from/. /to/
+    docker run --rm -v "pixelfed-${source}_$volume:/from:ro" -v "pixelfed-${copy}_$volume:/to" redis:8-alpine cp -a /from/. /to/
   done
   lap "database, Redis and files copied"
-  use updated
+  use "$copy"
   dc up -d --wait db redis
   lap "database started"
   artisan migrate --force >"$LAB/update-changes.txt" || die "database changes failed, see $LAB/update-changes.txt"
@@ -168,11 +178,11 @@ measure() {
   memory "after-$pages-pages"
 }
 
-[ $# -ge 2 ] || die "usage: lab.sh <command> <old|new|updated|bakery|rebuilt>"
+[ $# -ge 2 ] || die "usage: lab.sh <command> <old|new|updated|bakery|rebuilt|bakery-updated|merged>"
 command=$1
 use "$2"
 shift 2
 case $command in
-  build | setup | seed | start | stop | destroy | update | measure) "$command" "$@" ;;
+  build | setup | seed | start | stop | destroy | facts | update | measure) "$command" "$@" ;;
   *) die "unknown command '$command'" ;;
 esac; exit # on one line, so that editing this file can't disturb a run that is still going
