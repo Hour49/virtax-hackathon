@@ -48,6 +48,7 @@ clean() {
     remove_ours "$RUN" || remove_ours "$RUN" || code=1
     clean_vm || code=1
     if [ -n "${KEEP:-}" ]; then cp "$work"/{*.said,saves,seen,memory,found,steps,machines} "$KEEP"/ || true; fi
+    if [ -n "${KEEP:-}" ] && [ -d "$work/ai/answers" ]; then cp -r "$work/ai/answers" "$KEEP"/ || true; fi
     rm -r "${work:?}"
     [ "$code" = 0 ] && say "all checks passed, everything removed" || say "FAILED, see above"
     exit "$code"
@@ -307,6 +308,7 @@ jq -r '.[] | "            \(.world | tojson) \(.purpose | tojson)"' "$work/machi
 count=$(jq length "$work/machines")
 expect "virtax has the machines of the ledger, each with one disk and one network" "$count $count $count" "${after% *}"
 # At a switch everybody gets a new epoch, and a machine for an older one lets nobody in any more.
+# Known to fail since run 4, until the clearing up takes them away.
 expect "no machine is left that nobody can use any more" 0 "$(jq '[.[].purpose | objects | .app | select(.kind == "private")]
     | group_by(.person) | map((map(.epoch) | max) as $now | map(select(.epoch < $now)) | length) | add // 0' "$work/machines")"
 if [ "$AI" = claude ]; then
