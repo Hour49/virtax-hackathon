@@ -95,6 +95,8 @@ At start, before any request is served, and then every few minutes:
 | What happens | What we do |
 |---|---|
 | No answer to a create call | The operation stays open and the machine is `unknown`. We search by label. An empty list is not proof, because the machine can still appear. We try again under a **new** operation, and remove the old machine if it shows up later |
+| A wait for a disk or a point ends | That is no success yet: virtax also ends the wait when it **failed**. We read the state every time |
+| Two disks are made from a new image at the same moment | virtax can write the image twice and leave a broken copy, and then no machine starts from it (seen in 2 of 4 rounds with a 550 MB image). We make these disks one at a time. This covers one `control` process, so a second one must not start while the old one still ends |
 | A point fails before it is ready | Remove it and capture again, twice at most |
 | The platform reports a machine as failed | Retire it at once, also with open leases, and start a new one. In a test world: `CannotStart` |
 | No room | Sleep an idle fork, then try again. Otherwise tell the user |

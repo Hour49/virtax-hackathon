@@ -91,7 +91,7 @@ fn rule(package: &str) -> Option<(Ours, Outside)> {
             },
         ),
         "yours-fleet" => (Ours::Core, Outside::Only(&["tokio"])),
-        "yours-access" => (Ours::Core, Outside::Only(&["hmac", "sha2"])),
+        "yours-access" => (Ours::Core, Outside::Only(&["base64", "hmac", "sha2"])),
         "yours-wishes" => (Ours::Core, Outside::Only(&["similar"])),
         "yours-checks" => (Ours::Core, Outside::Only(&["scraper", "html5ever"])),
         "yours-updates" => (
