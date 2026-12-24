@@ -29,7 +29,7 @@ pub struct Wish {
     words: &'static str,
 }
 
-/// Comes along: the AI adapted it at its first try, and the check passed.
+/// Git can put it into release 2, and then a page is broken. In first test 2 the AI adapted it at its first try.
 pub const MISSED: Wish = Wish {
     id: "missed-deadlines",
     folder: "wish-01",
@@ -37,7 +37,7 @@ pub const MISSED: Wish = Wish {
     family: "family-missed",
     words: "Two deadlines missed in a row",
 };
-/// Its check fills in a label that release 2 has renamed, so each of the three tries fails.
+/// Its check fills in a label that release 2 has renamed, so it can't pass there.
 pub const WEEK: Wish = Wish {
     id: "this-week",
     folder: "wish-03",
@@ -45,7 +45,7 @@ pub const WEEK: Wish = Wish {
     family: "family-week",
     words: "One page for this week",
 };
-/// Comes along, saves small records, and here the owner has to look at it.
+/// It saves small records, and git can't put it into release 2. In first test 2 the AI adapted it at its first try.
 pub const PUT_AWAY: Wish = Wish {
     id: "put-away",
     folder: "wish-09",
@@ -55,25 +55,13 @@ pub const PUT_AWAY: Wish = Wish {
 };
 pub const ALL: [Wish; 3] = [MISSED, WEEK, PUT_AWAY];
 
-pub fn wish_of(id: &str) -> &'static Wish {
-    ALL.iter().find(|wish| wish.id == id).unwrap()
-}
-
-impl Wish {
-    /// What the AI answered for release 2 in this try. `None`: first test 2 had no such try.
-    pub fn answer(&self, wishes: &Path, number: u8) -> Option<Change> {
-        let file = format!("{}/move/try-{number}/answer.txt", self.folder);
-        read_change(&wishes.join(file))
-    }
-}
-
 fn read_change(file: &Path) -> Option<Change> {
     let text = std::fs::read_to_string(file).ok()?;
     Some(parse(&text).unwrap_or_else(|error| panic!("{}: {error}", file.display())))
 }
 
 /// The files of the app that a change may touch.
-pub fn app_files(app: &str) -> Vec<SourceFile> {
+fn app_files(app: &str) -> Vec<SourceFile> {
     let app = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../../guests/{app}"));
     let mut files = Vec::new();
     let mut folders: Vec<_> = ["lib", "pages", "public"].map(|one| app.join(one)).into();
@@ -98,7 +86,7 @@ pub fn app_files(app: &str) -> Vec<SourceFile> {
 }
 
 /// `files` is every changed file, whole. The point comes from the caller.
-pub fn hashes(files: &[SourceFile]) -> BTreeMap<FilePath, Hash> {
+fn hashes(files: &[SourceFile]) -> BTreeMap<FilePath, Hash> {
     let hashes = files
         .iter()
         .map(|file| (file.path.clone(), Hash::of(&file.content)));

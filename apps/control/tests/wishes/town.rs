@@ -1,0 +1,418 @@
+//! `control` as the program mounts it, on the fakes, with people in front of it. They press what stands on
+//! the page, so no test sends a form that nobody gets. The program can end and start again.
+
+use crate::browser::{Browser, MANAGE, Numbers, Ours, Shown, header, selector};
+use crate::outside::{Outside, Through};
+use crate::porter::Porter;
+use crate::reader::read;
+use crate::stage::{HOST, Stage, settle};
+use crate::words::{Known, known_by, whole};
+use control::frame::SESSION_COOKIE;
+use control::manage::wishes::words::{VERSION, WORDS};
+use control::router;
+use control::shell::settings::Restarts;
+use control::shell::site::{Answered, Site};
+use control::shell::work::Background;
+use control::wiring::{Ai, Mounted, Ports, mount};
+use http::{Request, Response};
+use serde_json::json;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use yours_core::access::PersonAccess;
+use yours_core::formats::release::{AppSource, ImageRef};
+use yours_core::ids::{PersonId, VersionId};
+use yours_core::operation::{NoHook, Operation, Runner};
+use yours_core::ports::fleet::{Fleet, Retire};
+use yours_core::ports::ledger::{Ledger, OperationLog};
+use yours_core::ports::live::LiveStore;
+use yours_core::serves::World;
+use yours_core::version::VersionRecord;
+use yours_testkit::build::{file, person, release};
+use yours_testkit::guest::{Inside, PlainApp};
+use yours_testkit::model::{FakeModel, Recording};
+use yours_testkit::orders::Order;
+use yours_wishes::accept::Stands;
+use yours_wishes::build::{End, Settings};
+
+/// What the AI can build. `STEPS` has two parts, and its test doesn't notice the second one.
+pub const STEPS: &str = "Tick off steps.";
+pub const CLOCK: &str = "Show a clock.";
+/// The AI says that no wish can do this.
+pub const SCRIPTS: &str = "Blink all the time.";
+
+/// A new page, and how its test finds it.
+fn page_and_test(words: &str, heading: &str, more: &str) -> [Recording; 2] {
+    let path = heading.to_lowercase();
+    let check = json!({
+        "says": format!("The test opens {heading} and looks for One."),
+        "check": {
+            "version": 1,
+            "names": { "links": [], "headings": [heading], "labels": [], "records": [] },
+            "scenes": [{ "as": "pupil-2", "steps": [
+                { "open": format!("/{path}") },
+                { "expect_text": { "target": { "heading": heading }, "contains": "One" } },
+            ] }],
+        },
+    });
+    let change = format!(
+        "CHANGE 1\nNEW pages/{path}.php\nCONTENT\n<section><h1>{heading}</h1>\n<p>One</p></section>\nEND\n{more}DONE\n"
+    );
+    [
+        Recording::new("wish-check", &check.to_string()).about(words),
+        Recording::new("wish-code", &change).about(words),
+    ]
+}
+
+fn answers() -> Vec<Recording> {
+    let style = "NEW public/app.css\nCONTENT\np { margin: 0 }\nEND\n";
+    let mut answers = Vec::from(page_and_test(STEPS, "Steps", style));
+    answers.extend(page_and_test(CLOCK, "Clock", ""));
+    answers.push(Recording::new("wish-check", r#"{"no":"scripts"}"#).about(SCRIPTS));
+    // The same, if the first answer did not arrive.
+    let again: Vec<_> = answers.iter().cloned().map(|one| one.on_try(2)).collect();
+    [answers, again].concat()
+}
+
+/// Where the program is. A restart puts a new one behind it. Nobody asks while it is off.
+#[derive(Default)]
+struct Door(Mutex<Option<Arc<dyn Site>>>);
+
+impl Site for Door {
+    fn answer<'a>(&'a self, request: Request<Vec<u8>>) -> Answered<'a> {
+        let site = self.0.lock().unwrap().clone();
+        Box::pin(async move { site.unwrap().answer(request).await })
+    }
+}
+
+/// All that a button could change: who uses which app, every wish, and all work on them.
+#[derive(Debug, PartialEq)]
+pub struct Rows {
+    pub people: Vec<(PersonId, PersonAccess)>,
+    pub versions: Vec<VersionRecord>,
+    pub open: Vec<Operation>,
+}
+
+pub struct Town {
+    pub ours: Arc<Ours>,
+    /// Every call of the program to the stores and the fleet. It can hold them back, or make one fail.
+    pub outside: Arc<Outside>,
+    /// Every question of the program to the AI. They can wait there for their turn.
+    pub porter: Arc<Porter>,
+    pub model: Arc<FakeModel>,
+    /// They go on after a restart, as random numbers do.
+    numbers: Arc<Numbers>,
+    signed_in: AtomicUsize,
+    door: Arc<Door>,
+    program: Mutex<Option<Mounted>>,
+    /// The versions that the stage has: `steps` and `colours` of `pupil-1`.
+    before: BTreeSet<VersionId>,
+}
+
+impl Town {
+    pub async fn new() -> Self {
+        Self::with(|_| {}).await
+    }
+
+    /// `change` gives the program other ports than the usual ones.
+    pub async fn with(change: impl FnOnce(&mut Ports)) -> Self {
+        let door = Arc::<Door>::default();
+        let behind = door.clone();
+        let ours = Ours::with_pages(|_| {}, |_, _| Some(behind)).await;
+        a_small_app(&ours.stage).await;
+        let before = ours.stage.ledger.versions().await.unwrap();
+        let model = Arc::new(FakeModel::new(answers()));
+        let town = Self {
+            ours,
+            outside: Arc::default(),
+            porter: Arc::new(Porter::new(model.clone())),
+            model,
+            numbers: Arc::default(),
+            signed_in: AtomicUsize::new(0),
+            door,
+            program: Mutex::default(),
+            before: before.into_iter().map(|version| version.id).collect(),
+        };
+        town.starts_with(change).await;
+        town
+    }
+
+    pub fn stage(&self) -> &Stage {
+        &self.ours.stage
+    }
+
+    fn through<T>(&self, fake: &Arc<T>) -> Arc<Through<T>> {
+        Arc::new(Through(fake.clone(), self.outside.clone()))
+    }
+
+    /// The program starts, also after it has ended: the stores stay, and its memory is gone.
+    pub async fn starts_with(&self, change: impl FnOnce(&mut Ports)) {
+        let stage = self.stage();
+        let ledger = self.through(&stage.ledger);
+        let settings = Settings {
+            model: "a-model".to_owned(),
+            max_answer_tokens: 16_000,
+        };
+        let mut ports = Ports {
+            live: self.through(&stage.live),
+            release: self.through(&stage.live),
+            runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
+            ledger,
+            fleet: self.through(&stage.fleet),
+            workspace: self.through(&stage.watch.platform),
+            dialer: stage.watch.platform.clone(),
+            clock: stage.clock.clone(),
+            ids: self.numbers.clone(),
+            ai: Some(Ai {
+                model: self.porter.clone(),
+                settings,
+                at_once: Ai::AT_ONCE,
+            }),
+        };
+        change(&mut ports);
+        let mounted = mount(ports, router::Settings::new("https", HOST), [3; 32]).await;
+        let mounted = mounted.unwrap();
+        *self.door.0.lock().unwrap() = Some(mounted.sites.manage.clone());
+        *self.program.lock().unwrap() = Some(mounted);
+        self.outside.forget();
+    }
+
+    /// Something of the program that runs now.
+    pub fn program<T>(&self, of: impl FnOnce(&Mounted) -> T) -> T {
+        of(self.program.lock().unwrap().as_ref().unwrap())
+    }
+
+    /// In a browser of their own. Every time is a session of its own.
+    pub async fn signs_in(&self, name: &str) -> Person {
+        let number = self.signed_in.fetch_add(1, Ordering::Relaxed);
+        let key = format!("{name}-{number:032}");
+        self.stage().signs_in(name, &key).await;
+        let mut browser = self.ours.browser();
+        let cookies = browser.cookies.entry(MANAGE.to_owned()).or_default();
+        cookies.insert(SESSION_COOKIE.to_owned(), key);
+        Person { browser }
+    }
+
+    /// What goes on in the background, as the program runs it. To drop it is a crash.
+    pub fn works(&self) -> Background {
+        let restarts = Restarts {
+            most: 5,
+            within: Duration::from_secs(60),
+        };
+        Background::start(self.program(|program| program.work.clone()), restarts)
+    }
+
+    /// Does by hand what goes on in the background: whatever waits is built, and its author can try it.
+    pub async fn builds(&self) {
+        let (builder, trials) =
+            self.program(|program| (program.builder.clone(), program.trials.clone()));
+        for wish in builder.waiting().await.unwrap() {
+            let end = builder.go_on(&wish).await.unwrap();
+            if let End::Checked(_) = end {
+                let author = self.version(&wish).await.author;
+                let stands = trials.start(&author, &wish).await.unwrap();
+                assert!(matches!(stands, Stands::Trying(_)), "{stands:?}");
+            }
+        }
+    }
+
+    /// The answer to one request, without following it.
+    pub async fn answers(&self, request: Request<Vec<u8>>) -> Shown {
+        shown(self.door.answer(request).await)
+    }
+
+    /// The browser or the program is gone before the answer. A call that hangs has to see to that.
+    pub async fn is_cut_off(&self, request: Request<Vec<u8>>) {
+        tokio::select! {
+            answer = self.answers(request) => panic!("it was answered: {}", answer.html),
+            () = settle() => {}
+        }
+    }
+
+    /// After how many seconds the browser loads this page again. Empty: it stays as it is.
+    pub async fn loads_again(&self, who: &Person, path: &str) -> String {
+        let answer = self.door.answer(who.browser.get(MANAGE, path)).await;
+        assert_ne!(answer.status(), 501, "not built yet");
+        header(&answer, "refresh")
+    }
+
+    /// Two requests at the same time. `order` says whose call to the stores goes next.
+    pub async fn both(&self, order: &mut Order, requests: [Request<Vec<u8>>; 2]) -> [Shown; 2] {
+        let turns = &self.outside.turns;
+        turns.hold(true);
+        let [one, two] = requests.map(|request| {
+            let door = self.door.clone();
+            tokio::spawn(async move { door.answer(request).await })
+        });
+        let is_over = || one.is_finished() && two.is_finished();
+        order.play(turns, is_over, async |_| settle().await).await;
+        turns.hold(false);
+        [one.await.unwrap(), two.await.unwrap()].map(shown)
+    }
+
+    /// Without the failures that a test has planned, and without waiting for a turn.
+    pub async fn rows(&self) -> Rows {
+        let ledger = self.stage().ledger.open_again();
+        Rows {
+            people: self.stage().live.everyone(&World::Live).await.unwrap(),
+            versions: ledger.versions().await.unwrap(),
+            open: ledger.open_operations().await.unwrap(),
+        }
+    }
+
+    /// Every wish that was made since the start, the oldest first, also half a one.
+    pub async fn made(&self) -> Vec<VersionRecord> {
+        let mut versions = self.rows().await.versions;
+        versions.retain(|version| !self.before.contains(&version.id));
+        versions
+    }
+
+    /// How many machines, points, networks and disks there are.
+    pub fn things(&self) -> BTreeMap<String, usize> {
+        let mut things = BTreeMap::new();
+        for one in self.stage().watch.platform.everything() {
+            let kind = one.trim_end_matches(|c: char| c.is_ascii_digit());
+            *things.entry(kind.to_owned()).or_default() += 1;
+        }
+        things
+    }
+
+    pub async fn version(&self, id: &VersionId) -> VersionRecord {
+        let ledger = self.stage().ledger.open_again();
+        ledger.version(id).await.unwrap().unwrap()
+    }
+
+    pub async fn row(&self, name: &str) -> PersonAccess {
+        let row = self.stage().live.access(&World::Live, &person(name)).await;
+        row.unwrap().unwrap()
+    }
+}
+
+/// The app of the stage is one line without an end, and no wish can be built on such a file.
+async fn a_small_app(stage: &Stage) {
+    let (fleet, one) = (&stage.fleet, release("release-1"));
+    fleet.retire(&Retire::Release(one.clone())).await.unwrap();
+    let image = format!("small-app@sha256:{}", "c".repeat(64));
+    let reference = ImageRef::new(image).unwrap();
+    let app = AppSource::Image { reference };
+    let home = file("pages/home.php", "<h1>Home</h1>\n");
+    let inside = Inside {
+        files: [(home.path, home.content)].into(),
+        ..Inside::default()
+    };
+    fleet.add_app(&app, Arc::new(PlainApp), inside).unwrap();
+    let school = fleet.capture_school(&one).await.unwrap();
+    fleet.build_base(&one, &app, &school).await.unwrap();
+}
+
+/// Somebody who is signed in, at their browser.
+pub struct Person {
+    pub browser: Browser,
+}
+
+impl Person {
+    pub async fn opens(&mut self, path: &str) -> Shown {
+        self.browser.open(MANAGE, path).await
+    }
+
+    /// Presses the button of this page that goes to `action`.
+    pub async fn presses(&mut self, page: &Shown, action: &str) -> Shown {
+        let request = self.form(action, &fields(page, action, None));
+        self.browser.send(request).await
+    }
+
+    /// `/use` has a button for each app.
+    pub async fn chooses(&mut self, page: &Shown, version: &str) -> Shown {
+        let request = self.form("/use", &fields(page, "/use", Some(version)));
+        self.browser.send(request).await
+    }
+
+    /// Types these words into the field of this page, in place of what is in it, and sends them.
+    pub async fn sends(&mut self, page: &Shown, words: &str) -> Shown {
+        let request = self.wish(page, words);
+        self.browser.send(request).await
+    }
+
+    /// The request of `sends`, on its way.
+    pub fn wish(&self, page: &Shown, words: &str) -> Request<Vec<u8>> {
+        let mut fields = fields(page, "/wish", None);
+        let field = fields.iter_mut().find(|(name, _)| name == WORDS);
+        words.clone_into(&mut field.unwrap().1);
+        self.form("/wish", &fields)
+    }
+
+    pub fn form(&self, action: &str, fields: &[(String, String)]) -> Request<Vec<u8>> {
+        let fields: Vec<_> = fields
+            .iter()
+            .map(|(name, value)| (name.as_str(), value.as_str()))
+            .collect();
+        self.browser.post(MANAGE, action, &fields)
+    }
+}
+
+fn shown(answer: Response<Vec<u8>>) -> Shown {
+    assert_ne!(answer.status(), 501, "not built yet");
+    Shown {
+        status: answer.status().as_u16(),
+        host: MANAGE.to_owned(),
+        path: String::new(),
+        policy: String::new(),
+        html: String::from_utf8(answer.into_body()).unwrap(),
+    }
+}
+
+/// The words in the only text field of this page, to the letter.
+pub fn typed(page: &Shown) -> String {
+    let parsed = page.parsed();
+    let field = selector("textarea");
+    let fields: Vec<String> = parsed
+        .select(&field)
+        .map(|field| field.text().collect())
+        .collect();
+    assert_eq!(fields.len(), 1, "{}", page.html);
+    fields.into_iter().next().unwrap()
+}
+
+/// What the browser would send for the only form of this page that goes there.
+pub fn fields(page: &Shown, action: &str, version: Option<&str>) -> Vec<(String, String)> {
+    let parsed = page.parsed();
+    let forms = selector(&format!("form[action=\"{action}\"][method=\"post\"]"));
+    let all = selector("input, textarea");
+    let forms = parsed.select(&forms).map(|form| {
+        let fields = form.select(&all).map(|field| {
+            let name = field.attr("name").unwrap().to_owned();
+            let typed = || field.text().collect::<String>();
+            let value = field.attr("value").map_or_else(typed, str::to_owned);
+            (name, value)
+        });
+        fields.collect::<Vec<_>>()
+    });
+    let mut forms: Vec<_> = forms.collect();
+    if let Some(version) = version {
+        let field = (VERSION.to_owned(), version.to_owned());
+        forms.retain(|fields| fields.contains(&field));
+    }
+    assert_eq!(forms.len(), 1, "{action} {version:?} in {}", page.html);
+    forms.remove(0)
+}
+
+/// Is this the page with this name in the table of `words.rs`? `Known` says by what we know it.
+#[track_caller]
+pub fn is(page: &Shown, name: &str) {
+    let text = read(&page.html);
+    let seen = Known::read(page.status, &text);
+    assert_eq!(seen, known_by(name), "{name} expected:\n{text}");
+}
+
+/// And does it say exactly what stands in the table? Only the lines with a button are left out, because their
+/// fields are random.
+#[track_caller]
+pub fn reads(page: &Shown, name: &str) {
+    is(page, name);
+    let lines = |text: String| -> Vec<String> {
+        let lines = text.lines().filter(|line| !line.contains(">("));
+        lines.map(str::to_owned).collect()
+    };
+    assert_eq!(lines(read(&page.html)), lines(whole(name)), "{name}");
+}

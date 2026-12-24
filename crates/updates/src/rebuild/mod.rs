@@ -1,1 +1,282 @@
 //! Rebuilding a version on a new release: merge first, then the AI.
+//!
+//! One call is one try. The run of the update counts them and tests what comes out (spec 05, "Build every
+//! version again").
+
+mod blocks;
+mod merge;
+
+use self::blocks::blocks;
+use self::merge::{Apps, Files, merge};
+use std::collections::BTreeMap;
+use std::sync::Arc;
+use yours_core::Answer;
+use yours_core::formats::Route;
+use yours_core::formats::change::SourceFile;
+use yours_core::ids::{BuildHash, Hash, PointId};
+use yours_core::ports::fleet::{Fleet, FleetError, NewBuild, Retire};
+use yours_core::ports::guest::Workspace;
+use yours_core::ports::model::ModelError;
+use yours_core::ports::platform::PlatformError;
+use yours_core::ports::updates::{BuildAgain, BuiltAgain, How, NoBuild, TryOrder};
+use yours_core::ports::versions::{LastFailure, Rebuild, RebuildError, RebuildOrder, Rebuilt};
+use yours_core::serves::AppVersion;
+use yours_core::version::Build;
+
+/// What the AI hears instead of the text of a page.
+const NO_PAGE: &str =
+    "What the page showed is not said here, because it can be about a real person.";
+
+/// All that a try works with.
+pub struct Ports {
+    pub fleet: Arc<dyn Fleet>,
+    pub workspace: Arc<dyn Workspace>,
+    pub rebuild: Arc<dyn Rebuild>,
+}
+
+/// The real side of `BuildAgain`. It remembers nothing between two calls.
+pub struct Rebuilder {
+    ports: Ports,
+}
+
+impl Rebuilder {
+    pub fn new(ports: Ports) -> Self {
+        Self { ports }
+    }
+}
+
+impl BuildAgain for Rebuilder {
+    fn one_try<'a>(&'a self, order: &'a TryOrder) -> Answer<'a, BuiltAgain, NoBuild> {
+        Box::pin(self.ports.one_try(order))
+    }
+}
+
+/// Whose fault it is that a machine did not start or did not give its files. The texts are for the owner and
+/// the log, never for the AI.
+enum Fault {
+    /// Whatever runs in the machine can cause this on purpose.
+    OfItsApp(FleetError),
+    Ours(FleetError),
+}
+
+/// Why the old change does not come along as it is.
+enum NotCarried {
+    /// The same try asks the AI. The text says why, for the log.
+    AsksTheAi(String),
+    NotNow(FleetError),
+}
+
+fn asks_the_ai(why: impl ToString) -> NotCarried {
+    NotCarried::AsksTheAi(why.to_string())
+}
+
+fn not_usable(why: &str) -> NoBuild {
+    let why = why.to_owned();
+    NoBuild::NotUsable { why }
+}
+
+fn not_now(why: impl ToString) -> NoBuild {
+    let why = why.to_string();
+    NoBuild::NotNow { why }
+}
+
+impl From<FleetError> for Fault {
+    fn from(error: FleetError) -> Self {
+        match error {
+            // The app hangs, or it ended its machine as soon as that had started.
+            FleetError::CannotStart { .. }
+            | FleetError::Platform(PlatformError::Refused { .. }) => Self::OfItsApp(error),
+            FleetError::Full
+            | FleetError::StillStarting
+            | FleetError::NotBuilt
+            | FleetError::OtherBase
+            | FleetError::Ledger(_)
+            | FleetError::Platform(
+                PlatformError::NotNow { .. }
+                | PlatformError::Full { .. }
+                | PlatformError::Gone
+                | PlatformError::Unknown { .. },
+            ) => Self::Ours(error),
+        }
+    }
+}
+
+impl Fault {
+    /// "Not now" comes again without a limit, so a hostile version must not be able to cause it. Nobody can
+    /// break the main app on purpose.
+    fn of_the_new_parent(self, parent: &AppVersion) -> NoBuild {
+        match (self, parent) {
+            (Self::OfItsApp(_), AppVersion::Wish(_)) => not_usable(
+                "The version that this one is built on does not start, or does not give its files.",
+            ),
+            (Self::OfItsApp(error), AppVersion::Main) | (Self::Ours(error), _) => not_now(error),
+        }
+    }
+}
+
+/// Of an old app. There is no merge without it, and the AI does not need it.
+impl From<Fault> for NotCarried {
+    fn from(fault: Fault) -> Self {
+        match fault {
+            Fault::OfItsApp(error) | Fault::Ours(error @ FleetError::NotBuilt) => {
+                asks_the_ai(error)
+            }
+            Fault::Ours(error) => Self::NotNow(error),
+        }
+    }
+}
+
+impl Ports {
+    async fn one_try(&self, order: &TryOrder) -> Result<BuiltAgain, NoBuild> {
+        let old = order.old.build.as_ref();
+        let old = old.ok_or_else(|| not_now("the old version has no build"))?;
+        // In every try: if it gives no files, `Rebuild` could not say whose fault that is.
+        let new = self.read(&order.parent.point, old).await;
+        let new = new.map_err(|fault| fault.of_the_new_parent(&order.parent.version))?;
+        let (made, how) = match self.carried_over(order, old, new).await {
+            Ok(made) => (made, How::CarriedOver),
+            Err(NotCarried::NotNow(error)) => return Err(not_now(error)),
+            Err(NotCarried::AsksTheAi(why)) => {
+                let (version, number) = (&order.old.id, order.number);
+                tracing::info!(%version, number, why, "the AI is asked to build a version again");
+                (self.rebuilt(order, old).await?, How::Rebuilt)
+            }
+        };
+        let build = self.publish(order, old, made).await?;
+        Ok(BuiltAgain { build, how })
+    }
+
+    /// The files of the wish as they are in the app of this clean point. Its machine is given back before this
+    /// answers, so none waits while the AI thinks.
+    async fn read(&self, point: &PointId, wish: &Build) -> Result<Files, Fault> {
+        let lease = self.fleet.workspace(point).await?;
+        let all = self.workspace.read_all(lease.machine()).await;
+        let all = all.map_err(|error| Fault::OfItsApp(error.into()))?;
+        lease.finish();
+        let all = all.into_iter().map(|file| (file.path, file.content));
+        Ok(all
+            .filter(|(path, _)| wish.files.contains_key(path))
+            .collect())
+    }
+
+    async fn carried_over(
+        &self,
+        order: &TryOrder,
+        old: &Build,
+        new: Files,
+    ) -> Result<Rebuilt, NotCarried> {
+        if order.number > 1 {
+            return Err(asks_the_ai("what the try before made did not pass"));
+        }
+        let parent = order.old_parent.as_ref();
+        let parent = parent.ok_or_else(|| asks_the_ai("what it was built on is gone"))?;
+        let apps = Apps {
+            old: self.read(parent, old).await?,
+            with_wish: self.read(&old.clean_point, old).await?,
+            new,
+        };
+        let merged = merge(&old.files, &apps).map_err(asks_the_ai)?;
+        let change = blocks(&apps.new, &merged).map_err(asks_the_ai)?;
+        let files = merged.into_iter();
+        let files = files.map(|(path, content)| SourceFile { path, content });
+        Ok(Rebuilt {
+            change,
+            files: files.collect(),
+            made_by: old.made_by.clone(),
+        })
+    }
+
+    /// One question.
+    async fn rebuilt(&self, order: &TryOrder, old: &Build) -> Result<Rebuilt, NoBuild> {
+        let question = RebuildOrder {
+            version: order.old.id.clone(),
+            new_parent: order.parent.version.clone(),
+            release: order.release.clone(),
+            words: order.old.words.clone(),
+            old_change: old.change.clone(),
+            names: old.check.names.clone(),
+            try_number: order.number,
+            last_failure: order.last_failure.as_ref().and_then(without_the_page),
+        };
+        let answer = self.rebuild.rebuild(&question).await;
+        answer.map_err(|error| no_answer(error, &order.parent.version))
+    }
+
+    async fn publish(
+        &self,
+        order: &TryOrder,
+        old: &Build,
+        made: Rebuilt,
+    ) -> Result<Build, NoBuild> {
+        let files = made.files.iter();
+        let files = files.map(|file| (file.path.clone(), Hash::of(&file.content)));
+        let files: BTreeMap<_, _> = files.collect();
+        // Before the clean point, so that nothing can fail after it.
+        let hash = BuildHash::of(&order.parent.on, &files, &old.check).map_err(not_now)?;
+        let new = NewBuild {
+            version: order.version.clone(),
+            parent: order.parent.point.clone(),
+            files: made.files,
+        };
+        let clean_point = match self.fleet.publish(&new).await {
+            Ok(point) => point,
+            Err(error) => return Err(self.take_back(order, error).await),
+        };
+        Ok(Build {
+            hash,
+            release: order.release.clone(),
+            change: made.change,
+            files,
+            check: old.check.clone(),
+            clean_point,
+            made_by: made.made_by,
+        })
+    }
+
+    /// The clean point can be there all the same. If it can't be removed now, only the run can go on with it.
+    async fn take_back(&self, order: &TryOrder, error: FleetError) -> NoBuild {
+        let left = Retire::Version(order.version.clone());
+        if let Err(error) = self.fleet.retire(&left).await {
+            return not_now(error);
+        }
+        if matches!(error, FleetError::CannotStart { .. }) {
+            return not_usable("The app does not start with this change.");
+        }
+        Fault::from(error).of_the_new_parent(&order.parent.version)
+    }
+}
+
+/// What may have been paid uses up a try, and what cost nothing waits (`ModelError`).
+fn no_answer(error: RebuildError, parent: &AppVersion) -> NoBuild {
+    match error {
+        RebuildError::NotUsable { why } => NoBuild::NotUsable { why },
+        RebuildError::Model(ModelError::CutOff) => {
+            not_usable("The answer was cut off. Make a smaller change.")
+        }
+        RebuildError::Model(
+            ModelError::NoText | ModelError::TimedOut | ModelError::Lost { .. },
+        ) => not_usable("There was no answer."),
+        RebuildError::Model(
+            error @ (ModelError::Busy | ModelError::CapReached | ModelError::Refused { .. }),
+        ) => not_now(error),
+        // It starts the new parent once more, and that one can have helped us and not `Rebuild`.
+        RebuildError::Fleet(error) => Fault::from(error).of_the_new_parent(parent),
+    }
+}
+
+/// The checks run in a copy of the live data, so what a page shows, and what stands after the `?` of its
+/// address, can be about a real person. The run takes both out too: one mistake must not be enough.
+/// `None` can't happen: an address without its query is still one.
+fn without_the_page(failure: &LastFailure) -> Option<LastFailure> {
+    let mut failure = match failure {
+        LastFailure::CheckFailed(failure) => failure.clone(),
+        LastFailure::NotUsable { .. } | LastFailure::OtherTest { .. } => {
+            return Some(failure.clone());
+        }
+    };
+    let path = failure.observed.path.as_str().split('?').next()?;
+    failure.observed.path = Route::new(path).ok()?;
+    failure.observed.text = NO_PAGE.to_owned();
+    failure.observed.truncated = false;
+    Some(LastFailure::CheckFailed(failure))
+}

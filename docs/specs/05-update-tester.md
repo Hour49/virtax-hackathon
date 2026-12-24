@@ -283,7 +283,20 @@ It reads the files again each time. A release is used only if everything fits:
 A broken folder of another release does not stop this one.
 If no folder has the ID and there is one whose manifest we can't read at all, the answer is `Damaged` and not `Missing`: it may be the one. `Missing` would cost people their old version.
 
-**Nothing of it is connected before the last side of an update is there.** `Updates::begin` reads the release first, so a missing `Releases` is what refuses every update until then. The setting comes with it.
+**In the `live` profile everything is connected.** A folder that can't be read ends the start of `control`. An update to a release without a facts file (see below) is refused at `begin`, because nobody could compare two versions. The facts are read again for each comparison, and only the list of the pages that the AI may hear of is read once, at the start, from all facts files together.
+
+**Without an AI, no wish holds up an update.** `NoAi` answers "not now" to a new wish, which waits and is kept. To an update it answers "not usable", so the try is used up, and the wish ends as not carried over if git could not do it alone.
+
+### What the owner says about the app
+
+Three things about an app nobody can work out from a version, because a version could lie about them: which journeys are played, which parts all pages share, and which pages there are. The owner writes them into `releases/<ID>.facts.json`, one file for each release. `releases/make --to FOLDER` puts them beside the releases, and `ReleaseFolder::facts` reads them.
+
+- **It is the file of the release that the update goes to.** Its journeys are played in the old app and in the new one. If the two have another name for a field, the journey fills in the form twice, once with each name: each app can do one of them.
+- **Each person of the test school has a journey alone.** Only the test people of the wish's check use the version, and a journey with anybody else in it is not played. So whoever the check is about, their day in the app is played. A pupil hands in work and writes a message. A teacher sets a task, looks at the hand-ins and writes a message. A parent reads. All of them open the lists and a task.
+- **A task of the test school is opened by its address,** not by its title: a title is data, and a wish may show the list in another way.
+- **No hash covers the file.** It is not a part of the release, so the owner can add a journey without a new release. Whoever can write into that folder can take journeys away, and then less is compared.
+- **The reader is strict.** An unknown field, another release, an empty list, an entry that is there twice, a page that is not an absolute path or has a query, something that is no CSS selector, a journey that the recorder can't use, and a journey that opens a page that is not in the list: each is refused, with the place. A missing file is an error too, and never "no journeys".
+- **`releases/test` tries both files on the real apps.** It fails if a journey has a step that neither app can do, if somebody does not save what they should, if a journey comes to a page that is not in the list, or if no journey comes to a page that is in it.
 
 ### The releases of the class app
 
@@ -344,30 +357,31 @@ People who stay on their old version get a fresh fork of it.
 
 `apps/control/tests/golden-2-live.sh` updates the class app from release 1 to release 2 on real virtax while people use it. It keeps everything it says in `evidence/golden-2/results`, also when it fails. This plan was written before the first run.
 
-**What is real:** virtax, both releases with their owner's checks, the databases and the change of release 2, the copy, the switch, the clearing up, the router, the doorman, the checks, the test of the old version, the look for small records, and the background work that goes on with an update. The code and the checks of the wishes are those that the AI wrote in first test 2.
+**What is real:** everything. `control` starts with its own wiring, and nothing stands in for a part of it. The code and the checks of the wishes are those that the AI wrote in first test 2; they are put into the ledger before `control` starts, because this run is about the update and not about making a wish. The owner's page about updates is not connected yet, so the script calls what its buttons call.
 
-**What stands in for something,** because we don't have it yet (`apps/control/tests/golden_2/live/stand_ins.rs`):
+**The runs so far** (24 December 2026). The first three had stand-ins for sides that did not exist yet.
 
-| Side | Here | So this run does not show |
+| Run | Stand-ins | What came out |
 |---|---|---|
-| Building again (#41) | The answers of the AI from first test 2, in the same order. When none is left, the first one again | The merge, and a new question to the AI |
-| The comparison (#47) | Opens every page of the five worlds, and then gives a verdict that was fixed before | That a difference is found |
-| Open yeses (#147) | Says that there are none, which is true here | A yes in the last moment |
+| 1, 10:35 UTC | Rebuild, comparison, open yeses | Stopped by hand: nobody could make the test school of release 2 |
+| 2, 10:44 | The same, and that school | From "begin" to the end. Wish 9 failed, and the ledger had lost the reason |
+| 3, 11:20 | Rebuild, comparison, open yeses | From "begin" to the end. The reason for wish 9: the owner's check ran in the same world after the wish's own check, which had put away the message that the owner's check looks for. The test of the old version had the same mistake |
+| 4 | None, and no AI | |
 
-When a real side is there, it takes the place of its stand-in, and the script stays the same. The second run had a fourth stand-in, for the test school of release 2. It is gone since the adapter makes that school (#161).
+**Without an AI,** none of the three wishes can come along: first test 2 showed that git can't move wish 9, and that wishes 1 and 3 merge without a conflict but then a page is broken. So run 4 shows that the update goes to its end, that no save is lost, and that everybody who stays behind is somewhere safe. `COMES` names the wishes that have to come along when there is an AI.
 
 **Who is in it:**
 
 | Person | Version | What should happen |
 |---|---|---|
-| `teacher-1` | Two deadlines missed in a row (wish 1) | Comes along by itself |
-| `parent-1` | Put messages away (wish 9). One message is put away before the update | Comes along when the owner has said yes. The message is still away |
+| `teacher-1` | Two deadlines missed in a row (wish 1) | With an AI it comes along. Without one it stays behind |
+| `parent-1` | Put messages away (wish 9). One message is put away before the update | With an AI it comes along, and the message is still away. Without one it stays behind |
 | `parent-2` | One page for this week (wish 3) | Fails three times, because its check fills in the label "Deadline", and release 2 calls it "Due date and time". Nothing was broken for this run. The person keeps the old version if its test says "safe", and gets the main app and our text if not |
 | `teacher-2` | None | Gets the new main app |
 
 Three people save all the time during the copy and the switch, one of them through a version, and one while the versions are tested. Another program opens the app as the four people above, one after the other, from the beginning to the end.
 
-The ledger keeps only the last failure of a version. So the program also writes down every try and every check with its time, and each failure with the page that it saw (`steps.rs`). This came after the second run, which had lost the reason of a failure.
+The ledger keeps only the last failure of a version. So the program reads the ledger ten times a second and writes down each change of a version's row with its time. This came after the second run, which had lost the reason of a failure.
 
 **What is checked, and what it would show:**
 
@@ -378,13 +392,13 @@ The ledger keeps only the last failure of a version. So the program also writes 
 | Each person has one release, then the other | The order of all their pages | "old new old" |
 | No save is lost or done twice | Each save has a text of its own, and what the person heard is compared with the live database | A saved one is missing, one is there twice, or one that was given back is there |
 | Nobody who saves during the copy is refused | The answers | An answer other than "saved" |
-| One passes, one is asked about, one fails | The ledger's row of the update, with the number of tries | Another verdict or number, a second question, or a question about another version |
+| Whoever comes along has passed every test, or the owner said yes | The ledger's row of the update, and the live database says who uses what | A version with a failed or missing answer is in use, or one that had to come along is not |
 | The parent's put-away message | The page of the new version, and the verdict about their records | The message is there again |
 | Whoever could not come along is safe | The live database says which version they use, and it has to be the one that follows from the test of the old version. Then their page is opened | The main app although the old version is safe, the old version although it is not, or no text that says why |
 | The change of the data was done once | The columns of the live database | The old column is still there |
 | Nothing is left | Machines, disks and networks, compared with before the update. There is one database | A test world is still there |
 
-**The memory** is written down at five moments, and once a second in between: what is declared, what is really in use, what the forks and points hold, and what virtax's storage program holds. The fullest moment is a comparison: five worlds beside the live system and three versions. By declared size that is 6 databases of 512 MiB and 9 apps of 256 MiB: 5,376 MiB of the server's 7,934. This is arithmetic. The run says whether virtax takes them.
+**The memory** is written down before, at the start and at the end, and once a second in between: what is declared, what is really in use, what the forks and points hold, and what virtax's storage program holds. The fullest moment is a comparison: five worlds beside the live system and three versions. By declared size that is 6 databases of 512 MiB and 9 apps of 256 MiB: 5,376 MiB of the server's 7,934. This is arithmetic. Run 2 had all of it at once, and virtax took it. Without an AI no comparison may be needed, and then a run has fewer worlds.
 
 ## Done when
 

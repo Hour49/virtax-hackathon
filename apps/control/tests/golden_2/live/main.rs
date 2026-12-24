@@ -8,11 +8,10 @@
 //!   again. What each of them saw is a line in FILE.
 //! - `puts-away ADDRESS TEXT`: the parent with the wish about messages puts the one with this text away.
 //! - `still-away ADDRESS TEXT`: whether that message is still away for them, and others are not.
-//! - `serves WISHES RELEASES WORK`: people can use the app, and each line on the input is one thing to do
-//!   (see `desk.rs`).
-//!
-//! `control` can't do an update yet, because three of its sides are not connected. So its real parts are
-//! put together here, and what stands in for those three is in `stand_ins.rs` and nowhere else.
+//! - `PROFILE wishes WISHES`: before `control` starts, three people get a version with code and a check from first
+//!   test 2, and use it from then on.
+//! - `PROFILE serves STEPS`: `control`, and each line on the input is one thing that the owner does (see
+//!   `desk.rs`). Every change of a version in the update is a line in the file STEPS.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 mod desk;
@@ -23,8 +22,6 @@ mod seen;
 #[allow(dead_code)]
 #[path = "../../copy_switch/live/stage.rs"]
 mod stage;
-mod stand_ins;
-mod steps;
 mod wishes;
 
 use control::shell::settings::{Outside, Settings};
@@ -64,18 +61,18 @@ async fn main() {
         ["still-away", address, text] => {
             println!("{}", seen::is_away(address.parse().unwrap(), text).await);
         }
-        [profile, "serves", wishes, releases, work] => {
+        [profile, what @ ("wishes" | "serves"), file] => {
             let text = std::fs::read_to_string(profile).unwrap();
             let settings = Settings::read(&text, &|name| std::env::var_os(name)).unwrap();
             let Outside::Real(real) = &settings.outside else {
                 panic!("only the live profile")
             };
-            let places = desk::Places {
-                wishes: Path::new(wishes),
-                releases: Path::new(releases),
-                work: Path::new(work),
-            };
-            desk::serve(&settings, real, &places).await;
+            if what == "wishes" {
+                let stage = stage::Stage::open(real).await;
+                wishes::put_in(&stage, Path::new(file)).await;
+            } else {
+                desk::serve(&settings, &real.ledger_file, file.into()).await;
+            }
         }
         _ => panic!("start this with golden-2-live.sh"),
     }

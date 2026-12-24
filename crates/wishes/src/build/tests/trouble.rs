@@ -192,20 +192,20 @@ pub const LOST: [Trouble; 11] = [
 ];
 
 /// Does something at one moment of the runner, counted from 1.
-struct At<Act> {
+pub struct At<Act> {
     number: usize,
     count: AtomicUsize,
     act: Act,
 }
 
 impl<Act: Fn() -> Go> At<Act> {
-    fn new(number: usize, act: Act) -> Arc<Self> {
+    pub fn new(number: usize, act: Act) -> Arc<Self> {
         let count = AtomicUsize::new(0);
         Arc::new(Self { number, count, act })
     }
 
     /// Was there such a moment?
-    fn has_come(&self) -> bool {
+    pub fn has_come(&self) -> bool {
         self.count.load(Ordering::Relaxed) >= self.number
     }
 }

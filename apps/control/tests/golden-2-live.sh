@@ -2,19 +2,23 @@
 # Golden path 2 on real virtax, in the VM of infra/. Nobody else may be using it.
 #
 # The class app is updated from release 1 to release 2 while people use it. Three of them have a version, with
-# code and checks from first test 2: one comes along by itself, the owner decides about one, and one fails
-# each try. What each check here would show if something were broken is in docs/specs/05-update-tester.md,
-# "Golden path 2 on virtax".
+# code and checks from first test 2. What each check here would show if something were broken is in
+# docs/specs/05-update-tester.md, "Golden path 2 on virtax".
 #
-# `control` can't start an update yet. So a test program made of its real parts takes its place
-# (golden_2/live/), with stand-ins for what is missing (stand_ins.rs): the comparison and the rebuild. It keeps
-# everything it says in evidence/golden-2/results. The times are of a nested VM and not for publishing.
+# Everything is `control` with its own wiring, and nothing stands in for a part of it. A test program starts it
+# (golden_2/live/desk.rs), because the owner's page about updates is not connected yet: it calls what the buttons
+# of that page call. The script keeps everything it says in evidence/golden-2/results. The times are of a nested
+# VM and not for publishing.
+#
+# COMES has the wishes that have to come along ("missed-deadlines put-away"). Without an AI none can: git alone
+# can't move any of these three.
 #
 # FIRST_TEST_2 is the folder `run` of first test 2, for as long as evidence/first-test-2 is not in this branch.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
+COMES=${COMES:-}
 . "$ROOT/infra/lib.sh"
 [ $# = 0 ] || die "usage: $0"
 wishes=${FIRST_TEST_2:-$ROOT/evidence/first-test-2/run}
@@ -50,15 +54,15 @@ trap 'exit 143' TERM
 # --- the program that takes the place of `control`: it gets one line and answers with one
 start_desk() {
     mkfifo "$work/desk.in" "$work/desk.out"
-    "$program" "$work/live.json" serves "$wishes" "$work/releases" "$work" \
+    "$program" "$work/live.json" serves "$work/steps" \
         <"$work/desk.in" >"$work/desk.out" 2>"$work/desk.said" &
     desk=$!
     exec {to_desk}>"$work/desk.in" {from_desk}<"$work/desk.out"
-    hears ready
+    HEARS=600 hears ready
 }
 heard=''
 hears() { # WORDS: the next line has to have them
-    IFS= read -r -t 180 heard <&"$from_desk" || die "no answer from the program: $(tail -3 "$work/desk.said")"
+    IFS= read -r -t "${HEARS:-180}" heard <&"$from_desk" || die "no answer from the program: $(tail -3 "$work/desk.said")"
     [[ "$heard" == *"$1"* ]] || die "wanted '$1', got '$heard'"
 }
 desk() { echo "$*" >&"$to_desk"; hears ''; } # WORDS...
@@ -129,7 +133,6 @@ app_image=$(class_app class-app:start)
 next_image=$(class_app class-app:release-2 class-app-v2)
 mkdir "$work/releases"
 touch "$work/seen"
-"$ROOT/releases/make" --to "$work/releases" --image "release-1=$app_image" --image "release-2=$next_image"
 CONTROL_DOORMAN_KEY=$(random)$(random)
 CONTROL_MACHINE_DATABASE_PASSWORD=$(random)$(random)$(random)
 export CONTROL_DOORMAN_KEY CONTROL_MACHINE_DATABASE_PASSWORD CONTROL_VIRTAX_KEY=$VIRTAX_API_KEY
@@ -143,9 +146,8 @@ ready
 stop_control
 
 part "three people have a version, and one has none"
+"$program" "$work/live.json" wishes "$wishes" 2>"$work/wishes.said"
 start_desk
-desk wishes
-echo "            $heard"
 "$program" watches "$PUBLIC" "$work/seen" 2>"$work/watcher.said" &
 watcher=$!
 for who in teacher-1 parent-1 parent-2; do soon 60 sees "$who" old-with-wish-says-nothing; done
@@ -162,7 +164,7 @@ echo "            machines, disks, networks, points: $before"
 memory "before the update"
 
 part "the owner begins the update"
-begun=$(ms) stands='' copied='' asked='' switching='' measured=0
+begun=$(ms) stands='' copied='' asked='' switching=
 desk begin release-2
 echo "            $heard"
 expect "it has begun" yes "$([[ "$heard" == "Ok("* ]] && echo yes)"
@@ -183,37 +185,29 @@ while :; do
         echo "            a save during the copy waited $(longest "$begun")"
         expect "nobody who saved during the copy was refused" 0 "$(not_saved "$begun")"
         # Two people save now and then while the versions are tested.
-        save_with 15000 1 40 1 pupil-3 pupil-4
+        save_with 5000 1 40 2 pupil-3 pupil-4 pupil-5 pupil-6
     fi ;;
     esac
-    if [ -e "$work/holds" ]; then
-        measured=$((measured + 1))
-        echo "            the five worlds of a comparison: $(<"$work/holds")"
-        memory "with the five worlds, the live system and three versions"
-        rm "$work/holds"
-        touch "$work/goes-on"
-    fi
     case "$stands" in
     *" asks-the-owner "*)
-        [ -z "$asked" ] || die "it asks a second time"
+        [ -z "$asked" ] || die "it asks a second time: $stands"
         asked=$stands
-        expect "it asks about one version only" "Migrated asks-the-owner put-away" "$stands"
         for who in teacher-1 parent-1 parent-2; do expect "$who still sees their old version" "page old-with-wish-says-nothing" "$(last_seen "$who")"; done
         desk found
         echo "$heard" >"$work/found"
         stop_savers
-        save_with 1500 26 40 3 teacher-1 pupil-1 pupil-2 teacher-2 pupil-6 pupil-5
+        save_with 1500 26 40 3 teacher-1 pupil-1 pupil-2 teacher-2
         some_saves 6
         switching=$(ms)
         desk says yes
-        expect "the owner says yes" "Ok(())" "$heard"
+        expect "the owner says yes to each question" said "$heard"
         ;;
     *" over "*) break ;;
     esac
     sleep 0.3
 done
 expect "it has switched, and everything is cleared up" "Done over Switched" "$stands"
-expect "the owner was asked, and two versions were compared" "yes 2" "${asked:+yes} $measured"
+echo "            the owner was asked: ${asked:-never}"
 some_saves 6
 # Without a question to the owner nobody marked the moment of the switch.
 switching=${switching:-$begun}
@@ -224,38 +218,54 @@ part "what became of the three versions"
 desk found
 echo "$heard" >"$work/found"
 jq -c . "$work/found"
-echo "            what failed, with the page (from the start of the program, how long it took):"
-grep -E 'FAILED|no result' "$work/steps" | sed 's/^/            /' || true
-expect "missed-deadlines passed by itself, at its first try" "1 passed passed passed null" "$(of_wish missed-deadlines \
-    '[.tries.number, (.tries.last.built | .found.own_check, .found.owner_checks, .found.comparison, .owner)] | map(tostring) | join(" ")')"
-expect "put-away passed its checks, and the owner decided" "1 passed passed looks_different true" "$(of_wish put-away \
-    '[.tries.number, (.tries.last.built | .found.own_check, .found.owner_checks, .found.comparison, .owner.is_fine)] | map(tostring) | join(" ")')"
-expect "what the parent had put away was found by the new version" passed "$(of_wish put-away '.tries.last.built.records_of["parent-1"]')"
-expect "this-week failed its own check at the third try" "3 failed" "$(of_wish this-week '"\(.tries.number) \(.tries.last.built.found.own_check)"')"
-safety=$(of_wish this-week '.old_version.safety')
-echo "            the old build of this-week, with the new data beside the new app: $safety"
-case "$safety" in
-safe) stays=this-week shows=old-with-wish-says-nothing ;;
-unsafe) stays=main shows=new-plain-says-why ;;
-*) stays='safe or unsafe' shows='' ;;
-esac
-desk uses teacher-1; expect "teacher-1 has the new version of their wish" new-missed-deadlines "$heard"
-desk uses parent-1; expect "parent-1 has the new version of theirs" new-put-away "$heard"
-desk uses parent-2; expect "parent-2 is where the test of the old version says" "$stays" "$heard"
-desk uses teacher-2; expect "teacher-2 is on the main app" main "$heard"
+echo "            each change of a version's row: when (ms since the program was ready), which one, and why the last try failed"
+jq -R -r 'capture("^(?<at>[0-9]+) (?<version>[^ ]+) (?<row>.*)$") | (.row | fromjson) as $row
+    | "            \(.at) \(.version): try \($row.tries.number // 0), \($row.tries.last | if type == "object" then .built.found else . end | tojson), old one \($row.old_version.safety // "not tested"), last failure \($row.last_failure | tojson)"' "$work/steps"
+database=$(live_database)
+version_of() { sql "$database" "SELECT version FROM access WHERE person = '$1'"; } # PERSON
+declare -A shows
+stands_for() { # WISH PERSON: did it come along or not as it had to, and is its person where that puts them?
+    local wish=$1 who=$2 wanted=no came=no new place
+    [[ " $COMES " != *" $wish "* ]] || wanted=yes
+    new=$(version_of "$who")
+    [ -n "$new" ] || new='no answer from the database'
+    [ "$new" != "$(of_wish "$wish" '.tries.last | objects | .built.version')" ] || came=yes
+    expect "$wish came along" "$wanted" "$came"
+    if [ "$came" = yes ]; then
+        expect "$wish: each of its tests has an answer that allows it" true "$(of_wish "$wish" '.tries.last.built
+            | .found.own_check == "passed" and .found.owner_checks == "passed" and (.found.comparison == "passed" or .owner.is_fine == true)')"
+        shows[$who]=new-with-wish-says-nothing
+        return
+    fi
+    place=$(of_wish "$wish" '.old_version.safety')
+    echo "            the old build of $wish, with the new data beside the new app: $place"
+    case "$place" in
+    safe) place=$wish shows[$who]=old-with-wish-says-nothing ;;
+    unsafe) place=main shows[$who]=new-plain-says-why ;;
+    *) place='what the test of the old version says' shows[$who]=nothing-known ;;
+    esac
+    expect "$who is where the test of the old version says" "$place" "$new"
+}
+stands_for missed-deadlines teacher-1
+stands_for put-away parent-1
+stands_for this-week parent-2
+expect "teacher-2 is on the main app" main "$(version_of teacher-2)"
 
 part "what people see"
 switched=$(ms)
 sleep 10
-for one in teacher-1:new-with-wish-says-nothing parent-1:new-with-wish-says-nothing parent-2:$shows teacher-2:new-plain-says-nothing; do
-    who=${one%%:*}
+shows[teacher-2]=new-plain-says-nothing
+for who in teacher-1 parent-1 parent-2 teacher-2; do
+    page=${shows[$who]}
     # In a shell of its own: the checks after it have to run also if this one fails.
-    (soon 60 sees "$who" "${one#*:}") || true
-    expect "$who sees" "page ${one#*:}" "$(last_seen "$who")"
-    case "$who:$safety" in parent-2:safe) wanted=old ;; *) wanted='old new' ;; esac
+    (soon 60 sees "$who" "$page") || true
+    expect "$who sees" "page $page" "$(last_seen "$who")"
+    case "$page" in old-*) wanted=old ;; *) wanted='old new' ;; esac
     expect "$who had each release once, in this order" "$wanted" "$(order "$who")"
 done
-expect "the message is still away, and the others are there" away "$("$program" still-away "$PUBLIC" "$away")"
+# On the main app nothing can be put away.
+case "${shows[parent-1]}" in *-with-wish-*) wanted=away ;; *) wanted='the wish is not there' ;; esac
+expect "the message is still away for whoever has the wish, and the others are there" "$wanted" "$("$program" still-away "$PUBLIC" "$away")"
 touch "$work/seen.stop"
 wait "$watcher"
 watcher=''
@@ -266,7 +276,6 @@ expect "nobody saw a broken page" 0 "$(others_since 0 'page|asked-to-wait|asked-
 expect "after the switch, nobody was asked to wait or to open it again" 0 "$(others_since "$switched" page)"
 
 part "the database, and what is left"
-database=$(live_database)
 expect "there is one database: no test world is left" 1 "$(wc -w <<<"$database")"
 expect "release 2 is live, its gate is open, and its change was done" "release-2 t 1 0" "$(row "$database")"
 nothing_lost "$database" "at the end"
