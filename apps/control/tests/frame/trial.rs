@@ -83,6 +83,11 @@ fn a_bar_without_the_words_of_the_wish_is_an_error() {
             .next(LedgerCall::Read, LedgerFault::Fails);
         let page = ana.open(TRY, "/").await;
         assert_eq!((page.status, page.has_frame()), (502, false));
+        ours.ledger
+            .faults
+            .next(LedgerCall::Read, LedgerFault::Fails);
+        let page = ana.open(TRY, "/").await;
+        assert_eq!((page.status, page.has_frame()), (502, false));
         assert!(ana.open(TRY, "/").await.has_frame());
     });
 }

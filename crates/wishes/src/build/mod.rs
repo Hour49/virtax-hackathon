@@ -118,6 +118,9 @@ pub struct Checked {
     pub check: Check,
     /// What the check tries, in the AI's words for the person.
     pub says: String,
+    /// The new link on the first page, if the check has proved it for somebody with the role of the author (spec 04,
+    /// "Where the new thing is"). It is the AI's text. `None`: we are not certain, so nobody is told where to look.
+    pub look_at: Option<Label>,
     pub change: Change,
     /// Every changed file, as it is after the change.
     pub files: BTreeMap<FilePath, Hash>,
@@ -278,10 +281,7 @@ impl Builder {
     /// How a wish stands. It only reads, and is in nobody's way: unlike `go_on`, it never works on the wish
     /// and never keeps somebody else from it.
     pub async fn look(&self, wish: &VersionId) -> Result<Look, NotYet> {
-        // The row comes first. After the operation, it could speak of what came after the end.
-        let row = self.tools.ports.ledger.version(wish).await?;
-        let operation = self.operation(wish).await?;
-        Look::at(&operation, row.map(|row| row.state))
+        look(&*self.tools.ports.ledger, wish).await
     }
 
     /// Takes a wish and works on it until it ends, or until our own side is in trouble. That takes
@@ -303,7 +303,7 @@ impl Builder {
 
     /// Goes on after a crash or after `Later`. If the wish has ended, it only says how.
     pub async fn go_on(&self, wish: &VersionId) -> Result<End, NotYet> {
-        let Operation { id, input, .. } = self.operation(wish).await?;
+        let Operation { id, input, .. } = operation(&*self.tools.ports.ledger, wish).await?;
         let asked = serde_json::from_value(input).map_err(later)?;
         let steps = steps::plan(&self.tools, asked);
         let runner = &self.tools.ports.runner;
@@ -322,13 +322,21 @@ impl Builder {
         };
         Ok((new, steps::plan(&self.tools, asked)))
     }
+}
 
-    async fn operation(&self, wish: &VersionId) -> Result<Operation, NotYet> {
-        let id = OperationId::new(wish.as_str()).map_err(later)?;
-        let found = self.tools.ports.ledger.operation(&id).await?;
-        let found = found.filter(|found| found.kind == KIND);
-        found.ok_or(NotYet::NoSuchWish)
-    }
+/// `Builder::look`, for whoever has only the ledger.
+pub async fn look(ledger: &dyn Ledger, wish: &VersionId) -> Result<Look, NotYet> {
+    // The row comes first. After the operation, it could speak of what came after the end.
+    let row = ledger.version(wish).await?;
+    let operation = operation(ledger, wish).await?;
+    Look::at(&operation, row.map(|row| row.state))
+}
+
+async fn operation(ledger: &dyn Ledger, wish: &VersionId) -> Result<Operation, NotYet> {
+    let id = OperationId::new(wish.as_str()).map_err(later)?;
+    let found = ledger.operation(&id).await?;
+    let found = found.filter(|found| found.kind == KIND);
+    found.ok_or(NotYet::NoSuchWish)
 }
 
 fn later(why: impl ToString) -> NotYet {

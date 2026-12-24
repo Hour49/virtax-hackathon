@@ -89,6 +89,8 @@ State them plainly. The README and the video script are written from this file.
   author alone, we may not notice it. Other people who use a shared version, and are neither its author nor in its check, are not looked at in the comparison.
 - A rebuilt wish that is right is stopped if it also changes a page that is new in the release: the old app has no such page to compare with.
 - If a rebuilt wish has its style rules at another place in the style file, a person is asked about every page with that file, for this one cause.
+- An update asks whether the check of a wish also passes in the new app without the wish, but only after a build. If the release does the
+  thing by itself, the change often fits nowhere, and the AI has had its three tries before a person is asked.
 - If a new release does by itself what a wish did, the wish never counts as "the same". On a page a person decides. If both save
   the same, the version is not carried over, because it could send a message twice.
 - If a wish adds something, and a new release takes away or moves what stood right beside it, nobody knows if the two belonged
@@ -133,6 +135,14 @@ State them plainly. The README and the video script are written from this file.
 - While an update switches, every page waits. If the way back takes over 8 seconds to make, the switch is put off and comes again later.
   Then people have waited for nothing, and it can happen more than once. After 10 seconds they see "one moment, we are updating". The new order (the
   new app runs before anybody waits) has run on virtax twice, in runs 7 and 8 (`evidence/golden-2/`). The limit was not reached there, so it was tested on fakes only.
+- If the live database can't be reached while an update switches, the switch goes back and comes again later, twice at most. Each time every
+  page waits, and the old database may have to start again. The third time the update stops, although nothing is wrong with the release. This
+  was tested on fakes only, not on virtax. If the pause or the database change gets no answer at all, so that nobody knows whether it
+  happened, the update still stops the first time.
+- A release whose database change is refused only at the very end, by a check that Postgres puts off until then (a deferred constraint),
+  looks like a lost connection to us. The update then says "not now" again and again, until the owner stops it. Our own change has no such check.
+- One statement of a database change may run for 10 seconds. If one always takes longer, the update says "not now" and names the code 57014,
+  again and again, until the owner stops it: we can't tell a slow change from a slow server.
 - An update begins only if the server has room for five copies of the system at once, 5 x 768 MiB beside the live one. That is asked once.
   If the room goes away later, the update says "not now" and why, again and again, until the owner stops it.
 - After a switch, nobody can go back to an older version of theirs until the update is cleared up.
@@ -144,6 +154,9 @@ State them plainly. The README and the video script are written from this file.
 - With an AI that nobody can ask for a while (the plan is used up, or nobody is signed in), an update waits for it. The owner can stop the update.
 - The class app has no passwords: everybody picks who they are. So on a public demo, whoever picks a person from the setting `owners`
   can start and stop an update. Leave that list empty there, or put the whole demo behind a login.
+- "New on the first page: ..." in a trial is proved for a person of the test school with the same role, and not for the one who reads it.
+  If a page shows the link only to some people, the hint can be wrong. If the check doesn't begin with a new link on the first page, the trial gives no hint.
+- What the app says about a wish ("Your wish is ready.") appears when the page is opened. A page that is open already doesn't change.
 - A trial of a wish lasts 7 days. Without a yes by then, the wish goes away with everything that was saved in it.
 - While the start of a trial waits, for example for room, its author can't try another wish, and can't say no to this one
   yet.
@@ -171,6 +184,8 @@ State them plainly. The README and the video script are written from this file.
   that.
 - A wish that somebody sends while `control` starts is not sent, and nobody says so: they see "The app is starting", and
   then their first page without it. In Chromium, going back brings the words back.
+- A second `control` on the same ledger file does not start. Nothing notices one that runs with a copy of the file, or after somebody
+  deleted the `.in-use` file beside the ledger while the first one runs. The two would remove each other's machines.
 - Each view of the pages for wishes reads all versions in the ledger, every 10 seconds while somebody waits. The list
   "Earlier wishes" has no limit.
 - If the database hangs just when somebody goes back to another version, and meanwhile they try a new wish in a second tab
