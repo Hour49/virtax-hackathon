@@ -9,13 +9,15 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
 - Nothing is merged to `main` yet. The branch `next` holds everything that is reviewed and green. Start from there.
 - On `next`: the plan (#8), workspace and CI (#60), virtax scripts (#61), core types and ports (#62, #65, #77), ten
   wishes and planted faults (#63), formats (#64, #70, #78), fakes (#66), class app releases 1 and 2 (#68, #72), live
-  answers (#69), applying the AI's code change (#71), live database (#73), access check (#74), ledger (#75).
-- In review or being fixed: Pixelfed base (#67), virtax adapter (#76, half done).
-- Being built against finished tests: fleet (#21), router (#26), `control` around it all (#31).
-- Tests finished, nobody builds yet: doorman (#23), the plan of an update (#30).
-- Tests begun and paused: page comparison (#29), our page around the app (#35).
+  answers (#69), applying the AI's code change (#71), live database (#73), access check (#74), ledger (#75), `control`
+  (#79), the plan of an update (#84), CI for contracts, infra and both class apps (#85).
+- In review or being fixed: Pixelfed base (#67), virtax adapter (#76), router (#80), check runner (#81), fleet (#82), the
+  router inside `control` (#83, needs #80).
+- Being built: doorman (#23). Tests being written: the switch (#42), our page around the app (#35).
+- The page comparison (#29) is with Tudor's agents.
 - Gates G1 and G2 are answered with yes. Next gate: G3 on 26 December, which needs both class app releases.
-- Next: page comparison (#29), our page around the app (#35), the measurement tool (#32).
+- Next: the first request through everything on virtax (#36), as soon as #76, #80, #82, #83 and the doorman are on
+  `next`. Then the measurement tool (#32).
 - Open for the owner: AI provider, model and spend limit. Until then, nothing calls a paid API.
 
 ## Owners
