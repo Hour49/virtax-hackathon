@@ -30,9 +30,9 @@ use yours_core::version::{Build, OldVersionSafety, VersionRecord};
 /// Texts of the owner's checks that are shorter prove nothing: they could stand on a page by chance.
 pub const SHORTEST_TEXT: usize = 8;
 
-/// So many people look around in one app at the same time, and it is one machine with 256 MiB. A page of the class
-/// app may take 64 MiB. Two of them leave half of the machine for its system and its web server, and with four a
-/// version whose pages take much could break only because of this test.
+/// So many people look around in one app at the same time. It is one machine with 256 MiB, and PHP lets a page of
+/// the class app take 64 MiB. Two such pages leave half of the machine free. Four fill it, so a version whose
+/// pages take much could break only because of this test (spec 05).
 const AT_ONCE: usize = 2;
 
 pub struct Parts {
