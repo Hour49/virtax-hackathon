@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # Builds a wish into a Pixelfed release: ./build.sh v0.15.2 makes the image pixelfed-lab:v0.15.2-bakery from
-# pixelfed-lab:v0.15.2 and v0.15.2/bakery.patch. See v0.15.2/README.md.
+# pixelfed-lab:v0.15.2 and v0.15.2/bakery.patch. See the README.md next to each patch.
 set -euo pipefail
 cd "$(dirname "$0")/../base"
 
 LAB=${PIXELFED_LAB:-data} # the folder that lab.sh uses
-NODE=node:22.24.0-bookworm-slim
 
 die() { echo "build.sh: $*" >&2; exit 1; }
 
@@ -27,21 +26,29 @@ git -C "$work/src" -c core.autocrlf=input apply "$patch"
 changed=$(git -C "$work/src" apply --numstat "$patch" | cut -f3)
 [ -n "$changed" ] || die "the patch changes nothing"
 
+# v0.16 builds its browser files with Vite and doesn't ship them, v0.15 ships old ones and builds with Mix.
+if [ -f "$work/src/vite.config.ts" ]; then
+  node=node:26.15.1-slim script=build built=(public/build)
+else
+  node=node:22.24.0-bookworm-slim script=production built=(public/js public/css public/mix-manifest.json)
+  rm -r "$work/src/public/js" "$work/src/public/css"
+fi
+
 # The browser files, with at most 4 GB of memory and half the processors.
-rm -r "$work/src/public/js" "$work/src/public/css"
 tar -c -C "$work/src" --exclude=./.git . |
   MSYS_NO_PATHCONV=1 docker run -i --rm --init --memory 4g --memory-swap 4g \
-    --cpuset-cpus "0-$((($(docker info -f '{{.NCPU}}') - 1) / 2))" "$NODE" sh -euc '
+    --cpuset-cpus "0-$((($(docker info -f '{{.NCPU}}') - 1) / 2))" "$node" sh -euc '
       mkdir /app
       cd /app
       tar -x --no-same-owner
       npm ci --no-audit --no-fund >&2
-      npm run production >&2
-      tar -c public/js public/css public/mix-manifest.json' |
+      npm run "$1" >&2
+      shift
+      tar -c "$@"' sh "$script" "${built[@]}" |
   tar -x -C "$work/src"
 
 # The image is the plain one plus the files that changed.
-printf '%s\n' "$changed" public/js public/css public/mix-manifest.json |
+printf '%s\n' "$changed" "${built[@]}" |
   tar -c -C "$work/src" -T - | tar -x -C "$work/image/files"
 printf 'FROM pixelfed-lab:%s\nCOPY --chown=www-data:www-data files /var/www/html\n' "$tag" >"$work/image/Dockerfile"
 tar -c -C "$work/image" . | docker build -t "pixelfed-lab:$tag-bakery" -
