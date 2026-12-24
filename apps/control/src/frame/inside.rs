@@ -71,6 +71,8 @@ fn words(page: &OurPage) -> (&'static str, Cow<'static, str>) {
                 "Something went wrong. Please try again."
             },
         ),
+        // NOT BUILT YET (spec 03, "When the data takes too long").
+        OurPage::SlowData { .. } => ("", ""),
         OurPage::SaveUnknown { .. } => (
             "Was it saved?",
             "We don't know whether this was saved. Please look before you send it again.",
@@ -86,6 +88,7 @@ fn typed(page: &OurPage) -> Option<&Typed> {
         | OurPage::TooLarge
         | OurPage::TooSlow
         | OurPage::Moved
+        | OurPage::SlowData { .. }
         | OurPage::AfterUpdate { .. } => None,
         OurPage::Starting { typed }
         | OurPage::Updating { typed }
@@ -118,6 +121,7 @@ impl OurPages for Pages {
             OurPage::Starting { .. }
             | OurPage::Updating { .. }
             | OurPage::Failed { .. }
+            | OurPage::SlowData { .. }
             | OurPage::SaveUnknown { .. } => {
                 write!(body, "<p><a href=\"/\">Go to the first page</a></p>")
             }

@@ -240,6 +240,7 @@ impl Router {
                 | OurPage::Starting { .. }
                 | OurPage::Updating { .. }
                 | OurPage::Failed { .. }
+                | OurPage::SlowData { .. }
                 | OurPage::GivenBack { .. } => OurPage::TooLarge,
             };
             html = self.outside.pages.html(&page);

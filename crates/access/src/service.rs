@@ -5,6 +5,7 @@ use crate::pass::{Key, authentic, sign};
 use crate::watch::{Note, Watch, Watched};
 use crate::{Error, Operation, Output};
 use std::fmt;
+use std::pin::Pin;
 use std::sync::Arc;
 use yours_core::Answer;
 use yours_core::access::{Arrival, Arrived, Refusal, Wishes, check_arrival};
@@ -109,6 +110,29 @@ impl Access {
             }
             result
         })
+    }
+
+    /// Like `execute`, but a read is given up when `time_is_up` ends. A save never is: cut off, nobody would
+    /// know whether it was done.
+    ///
+    /// NOT BUILT YET (spec 02, "A read has 1.5 seconds"): the time is ignored.
+    pub fn execute_within<'a>(
+        &'a self,
+        machine: &'a MachineId,
+        pass: Option<&'a Secret<String>>,
+        operation: &'a Operation,
+        time_is_up: Pin<Box<dyn Future<Output = ()> + Send + 'a>>,
+    ) -> Answer<'a, Output, Error> {
+        drop(time_is_up);
+        self.execute(machine, pass, operation)
+    }
+
+    /// Was a read of this page given up because its time was over? We saw that ourselves, whatever its app
+    /// says. Ask before `end`, which forgets the page.
+    ///
+    /// NOT BUILT YET (spec 02, "A read has 1.5 seconds").
+    pub fn data_took_too_long(&self, _request: &RequestId) -> bool {
+        false
     }
 
     async fn answer(
