@@ -829,6 +829,7 @@ fn state(name: &str) -> Option<Now> {
 
 fn later() -> Problem {
     Problem::Later {
+        kind: "virtax: no answer",
         why: "secret: the wish of ana".to_owned(),
     }
 }

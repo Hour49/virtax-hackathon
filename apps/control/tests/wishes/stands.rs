@@ -371,6 +371,7 @@ fn only_what_can_still_become_their_app_is_open() {
 #[test]
 fn without_an_answer_nobody_guesses() {
     let later = || Problem::Later {
+        kind: "virtax: no answer",
         why: "the disk of machine-7".to_owned(),
     };
     let checking = || at("steps", WishState::Checking);

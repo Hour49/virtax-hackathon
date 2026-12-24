@@ -67,7 +67,8 @@ async fn starts_in_trouble(town: &Town) {
     assert_eq!(live.left() + ledger.left(), 0);
 }
 
-/// One warning for each, without the reason: it can repeat a row, or lines that the AI wrote.
+/// One warning for each, without the text of an error: it can repeat a row, or lines that the AI wrote. What kind of
+/// trouble it was, the log does say.
 #[test]
 fn whoever_has_to_act_hears_of_it_once() {
     let log = Log::default();
@@ -91,6 +92,7 @@ fn whoever_has_to_act_hears_of_it_once() {
         (first.as_str(), "the owner has to look at it"),
         (second, "the owner has to look at it"),
         (second, "has to wait"),
+        (second, "AI: refused the question"),
         ("no answer from the stores", "an open yes"),
         ("wishing", "no list of the open wishes"),
     ] {

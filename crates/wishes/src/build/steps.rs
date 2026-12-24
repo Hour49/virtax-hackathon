@@ -7,9 +7,11 @@ use super::code::Built;
 use super::frozen::{self, FrozenCheck};
 use super::question::AboutCheck;
 use super::{Checked, End, NewWish, No, NotUsable, NotYet, Settings, Tools};
+use crate::kind::{HasKind, Kind};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use yours_core::Answer;
+use yours_core::ids::OperationId;
 use yours_core::operation::{Found, Made, Outcome, RunError, SoFar, Step, StepError};
 use yours_core::ports::fleet::FleetError;
 use yours_core::ports::ledger::{Change, change_version};
@@ -104,18 +106,18 @@ pub(super) enum Stop {
     /// The change built a field so that the check cannot be used. Another change can repair that.
     NotTyped { why: String },
     /// Our own side is in trouble. No try is used.
-    Later { why: String },
+    Later { kind: Kind, why: String },
     /// The same, but the same run may go well the next time.
-    Visit { why: String },
+    Visit { kind: Kind, why: String },
     /// The same again, but a version can cause it on purpose.
-    NoAnswer { why: String },
+    NoAnswer { kind: Kind, why: String },
     /// A test world can still be there. No wish ends before it is gone.
-    Left { why: String },
+    Left { kind: Kind, why: String },
 }
 
-pub(super) fn later(why: impl ToString) -> Stop {
-    let why = why.to_string();
-    Stop::Later { why }
+pub(super) fn later(error: impl HasKind + ToString) -> Stop {
+    let (kind, why) = (error.kind(), error.to_string());
+    Stop::Later { kind, why }
 }
 
 impl Stop {
@@ -123,11 +125,22 @@ impl Stop {
         match self {
             Self::Unusable(NotUsable(why))
             | Self::NotTyped { why }
-            | Self::Later { why }
-            | Self::Visit { why }
-            | Self::NoAnswer { why }
-            | Self::Left { why } => why,
+            | Self::Later { why, .. }
+            | Self::Visit { why, .. }
+            | Self::NoAnswer { why, .. }
+            | Self::Left { why, .. } => why,
             Self::No(no) => no.to_string(),
+        }
+    }
+
+    pub(super) fn kind(&self) -> Kind {
+        match self {
+            Self::Later { kind, .. }
+            | Self::Visit { kind, .. }
+            | Self::NoAnswer { kind, .. }
+            | Self::Left { kind, .. } => kind,
+            // These end a try or the wish, so none of them gets here.
+            Self::Unusable(_) | Self::No(_) | Self::NotTyped { .. } => "builder: no end for a try",
         }
     }
 }
@@ -176,15 +189,28 @@ enum Stand {
     Ended(No),
 }
 
+/// What the steps before say is no stand of a wish.
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
+struct Unread(String);
+
+impl HasKind for Unread {
+    fn kind(&self) -> Kind {
+        "ledger: what the steps say can't be read"
+    }
+}
+
 impl Stand {
     /// `made` is what the step with this name says. `None`: it is not done yet.
-    fn read<'a>(made: impl Fn(&str) -> Option<&'a Made>) -> Result<Self, String> {
+    fn read<'a>(made: impl Fn(&str) -> Option<&'a Made>) -> Result<Self, Unread> {
         let mut stand = Self::New;
         for (name, _) in PLAN {
             let Some(made) = made(name) else { continue };
-            let done = Done::deserialize(made).map_err(|error| format!("{name}: {error}"))?;
+            let done =
+                Done::deserialize(made).map_err(|error| Unread(format!("{name}: {error}")))?;
             let next = stand.after(done);
-            stand = next.ok_or_else(|| format!("{name} does not fit to the steps before it"))?;
+            stand =
+                next.ok_or_else(|| Unread(format!("{name} does not fit to the steps before it")))?;
         }
         Ok(stand)
     }
@@ -247,6 +273,15 @@ pub(super) fn plan(tools: &Arc<Tools>, asked: Asked) -> Vec<Box<dyn Step>> {
     PLAN.into_iter().map(step).collect()
 }
 
+impl WishStep {
+    /// The wish waits. The runner keeps only a text, and nobody may log that, so the log hears the kind here.
+    fn waits(&self, stop: Stop) -> StepError {
+        let wish = &self.job.asked.wish.version;
+        tracing::warn!(%wish, step = self.name, kind = stop.kind(), "our own side is in trouble");
+        unknown(stop.why())
+    }
+}
+
 impl Step for WishStep {
     fn name(&self) -> &str {
         self.name
@@ -254,13 +289,14 @@ impl Step for WishStep {
 
     fn run<'a>(&'a self, so_far: &'a SoFar) -> Answer<'a, Made, StepError> {
         Box::pin(async move {
-            let stand = Stand::read(|name| so_far.made(name)).map_err(unknown)?;
+            let stand = Stand::read(|name| so_far.made(name));
+            let stand = stand.map_err(|error| self.waits(later(error)))?;
             let done = match self.job.work(self.does, stand).await {
                 Ok(done) => done,
                 Err(Stop::No(no)) => Done::No(no),
-                Err(stop) => return Err(unknown(stop.why())),
+                Err(stop) => return Err(self.waits(stop)),
             };
-            serde_json::to_value(&done).map_err(unknown)
+            serde_json::to_value(&done).map_err(|error| self.waits(later(error)))
         })
     }
 
@@ -277,7 +313,7 @@ impl Step for WishStep {
             if undone.is_ok() && matches!(self.does, Does::App) {
                 undone = self.job.save(WishState::NotBuilt).await;
             }
-            undone.map_err(|stop| unknown(stop.why()))
+            undone.map_err(|stop| self.waits(stop))
         })
     }
 }
@@ -442,7 +478,7 @@ pub(super) fn used_up(ended: Result<Done, Stop>, answer: String) -> Result<Done,
 }
 
 /// How the operation ended, or why it did not.
-pub(super) fn end(outcome: Result<Outcome, RunError>) -> Result<End, NotYet> {
+pub(super) fn end(wish: &OperationId, outcome: Result<Outcome, RunError>) -> Result<End, NotYet> {
     let made = match outcome {
         Ok(Outcome::Done(made)) => made,
         Ok(Outcome::StillOpen { step, why }) => {
@@ -450,23 +486,29 @@ pub(super) fn end(outcome: Result<Outcome, RunError>) -> Result<End, NotYet> {
                 StepError::Unknown { why } | StepError::Failed { why } => why,
                 StepError::Platform(error) => error.to_string(),
             };
-            return Err(super::later(format!("{step}: {why}")));
+            // The step has told the log.
+            let why = format!("{step}: {why}");
+            return Err(NotYet::Later { why });
         }
         // Somebody took it back by hand.
         Ok(Outcome::Undone { .. }) | Err(RunError::NotFound) => return Err(NotYet::NoSuchWish),
         Err(RunError::AlreadyRunning) => return Err(NotYet::Running),
         Err(RunError::Ledger(error)) => return Err(error.into()),
         Err(error @ (RunError::Stopped | RunError::SameName | RunError::OtherPlan)) => {
-            return Err(super::later(error));
+            return Err(super::later(wish, error));
         }
     };
-    ended(|name| made.get(name))
+    ended(wish, |name| made.get(name))
 }
 
 /// What all steps of a done operation say together. `made` is what the step with this name says.
-pub(super) fn ended<'a>(made: impl Fn(&str) -> Option<&'a Made>) -> Result<End, NotYet> {
-    Ok(match Stand::read(made).map_err(super::later)? {
-        Stand::New => return Err(super::later("no step says what the app is")),
+pub(super) fn ended<'a>(
+    wish: &OperationId,
+    made: impl Fn(&str) -> Option<&'a Made>,
+) -> Result<End, NotYet> {
+    let stand = Stand::read(made).map_err(|error| super::later(wish, error))?;
+    Ok(match stand {
+        Stand::New => return Err(super::later(wish, "no step says what the app is")),
         Stand::Read {
             last: Some(Unusable { answer: None, .. }),
             ..
