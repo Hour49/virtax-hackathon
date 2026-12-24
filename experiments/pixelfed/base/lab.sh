@@ -17,7 +17,11 @@ use() {
     # old's data after the update. It needs old's address too, because Pixelfed caches full addresses of pictures.
     # So old and updated can't run at the same time.
     updated) export TAG=v0.16.0-beta1 PORT=8091 ;;
-    *) die "unknown stack '$STACK', use old, new or updated" ;;
+    # old's release with a wish built in. The image comes from ../wish/build.sh.
+    bakery) export TAG=v0.15.2-bakery PORT=8093 ;;
+    # new's release with the same wish built in again.
+    rebuilt) export TAG=v0.16.0-beta1-bakery PORT=8094 ;;
+    *) die "unknown stack '$STACK', use old, new, updated, bakery or rebuilt" ;;
   esac
   [ -f "$LAB/secrets.env" ] || {
     mkdir -p "$LAB"
@@ -32,6 +36,7 @@ dc() { docker compose --progress quiet -p "pixelfed-$STACK" --env-file "$LAB/sec
 artisan() { dc run --rm -T -e AUTORUN_ENABLED=false app php artisan "$@"; }
 
 build() {
+  [[ $TAG != *-bakery ]] || die "$STACK is built with ../wish/build.sh ${TAG%-bakery}"
   local src=$LAB/pixelfed-$TAG
   [ -d "$src" ] || git clone -c advice.detachedHead=false --depth 1 --branch "$TAG" https://github.com/pixelfed/pixelfed "$src"
   # Compiling ffmpeg takes every processor it can get, so the build has its own container with limits.
@@ -163,7 +168,7 @@ measure() {
   memory "after-$pages-pages"
 }
 
-[ $# -ge 2 ] || die "usage: lab.sh <command> <old|new|updated>"
+[ $# -ge 2 ] || die "usage: lab.sh <command> <old|new|updated|bakery|rebuilt>"
 command=$1
 use "$2"
 shift 2

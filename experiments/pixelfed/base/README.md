@@ -9,6 +9,8 @@ on virtax yet.
 | `old` | v0.15.2 (`b19607f`) | http://127.0.0.1:8091 |
 | `new` | v0.16.0-beta1 (`68b9443`), started empty | http://127.0.0.1:8092 |
 | `updated` | v0.16.0-beta1 with a copy of `old`'s data | http://127.0.0.1:8091, so not together with `old` |
+| `bakery` | v0.15.2 with a wish built in, see [../wish/v0.15.2](../wish/v0.15.2/README.md) | http://127.0.0.1:8093 |
+| `rebuilt` | v0.16.0-beta1 with the same wish built in again, see [../wish/v0.16.0-beta1](../wish/v0.16.0-beta1/README.md) | http://127.0.0.1:8094 |
 
 ## Run it
 
@@ -24,8 +26,10 @@ the browser in `pages.mjs`.
 ./lab.sh stop old       # keeps the data. "destroy" deletes it, "start" brings it back
 ```
 
-The same commands work for `new`. Pixelfed's source and the generated passwords go to `data/`, or to the folder in
-`PIXELFED_LAB`. Everyone logs in as `<name>@` + `example.test` with the `LAB_PASSWORD` from `secrets.env` in that folder.
+The same commands work for `new`, and for `bakery` and `rebuilt` once `../wish/build.sh v0.15.2` or
+`../wish/build.sh v0.16.0-beta1` has made the image. Pixelfed's source and the generated passwords go to `data/`, or to
+the folder in `PIXELFED_LAB`. Everyone logs in as `<name>@` + `example.test` with the `LAB_PASSWORD` from `secrets.env`
+in that folder.
 
 `./test.sh` breaks one thing at a time and checks that these scripts fail, so that a broken run never looks like a result.
 
