@@ -1,1 +1,142 @@
 //! Golden path 3: a hostile version asks for another user's data and is refused.
+//!
+//! Everything of ours is real, with real sockets: both listeners, the router, the access check and the
+//! doorman. virtax and the database are the fakes. `live/` plays the same scenes on virtax.
+#![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
+
+mod hostile;
+mod scenes;
+mod switches;
+mod town;
+
+use control::shell::serve::{CutOff, Shell};
+use control::wiring::Ports;
+use hostile::{Hostile, Loopback};
+use scenes::{ANA, BEN, Town, session_key};
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::net::TcpListener;
+use town::Doors;
+use yours_core::formats::release::{AppSource, ImageRef};
+use yours_core::ports::fleet::{Fleet, NewBuild};
+use yours_core::ports::ledger::Ledger;
+use yours_core::ports::live::{AccessChange, LiveStore, Session};
+use yours_core::secret::Secret;
+use yours_core::serves::World;
+use yours_testkit::build::{built, file, person, release, school_time, version, wish};
+use yours_testkit::fleet::FakeFleet;
+use yours_testkit::guest::Inside;
+use yours_testkit::ledger::FakeLedger;
+use yours_testkit::live::FakeLive;
+use yours_testkit::platform::FakePlatform;
+use yours_testkit::school::School;
+use yours_testkit::system::{FakeClock, FakeIds};
+
+/// Synthetic, for tests only.
+const DOORMAN: &str = "synthetic-doorman-key-for-tests-0001";
+const PASS_KEY: [u8; 32] = [3; 32];
+
+async fn door() -> (TcpListener, SocketAddr) {
+    let door = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = door.local_addr().unwrap();
+    (door, address)
+}
+
+/// Ana uses `hostile`, and Ben `steps`. Both run the hostile guest, because Ben's page has to give his
+/// pass away.
+async fn versions(fleet: &FakeFleet, ledger: &FakeLedger, live: &FakeLive, app: Hostile) {
+    let image = format!("class-app@sha256:{}", "a".repeat(64));
+    let reference = ImageRef::new(image).unwrap();
+    let source = AppSource::Image { reference };
+    fleet
+        .add_app(&source, Arc::new(app), Inside::default())
+        .unwrap();
+    let release = release("release-1");
+    let school = fleet.capture_school(&release).await.unwrap();
+    let base = fleet.build_base(&release, &source, &school).await.unwrap();
+    for (name, id) in [(ANA, "hostile"), (BEN, "steps")] {
+        let build = NewBuild {
+            version: version(id),
+            parent: base.clone(),
+            files: vec![file("pages/hostile.php", id)],
+        };
+        fleet.publish(&build).await.unwrap();
+        ledger.save_version(&built(id)).await.unwrap();
+        let (person, now) = (person(name), school_time());
+        let change = AccessChange::MoveTo(wish(id));
+        let changed = live.change_access(&World::Live, &person, &change, now);
+        changed.await.unwrap();
+        let session = Session {
+            key: Secret::new(session_key(name)),
+            person,
+            until: now.plus(3600),
+        };
+        live.add_session(&session).await.unwrap();
+    }
+}
+
+async fn offline() -> (Town, Shell) {
+    let live = Arc::new(FakeLive::new(School::invented(), release("release-1")));
+    let ledger = Arc::new(FakeLedger::default());
+    let clock = Arc::new(FakeClock::new(school_time()));
+    let platform = Arc::new(FakePlatform::default());
+    let fleet = FakeFleet::new(platform.clone(), ledger.clone(), clock.clone());
+    let ((public, _), (data, data_at), (doorman, doorman_at)) =
+        (door().await, door().await, door().await);
+    let app = Hostile {
+        doorman: doorman_at,
+        held: Default::default(),
+    };
+    versions(&fleet, &ledger, &live, app).await;
+    let config = doorman::Config {
+        control: data_at,
+        key: Secret::new(DOORMAN.to_owned()),
+        limits: doorman_limits(),
+    };
+    tokio::spawn(doorman::serve(
+        doorman,
+        Arc::new(Loopback(platform.clone())),
+        config,
+    ));
+    let ports = Ports {
+        live: live.clone(),
+        release: live,
+        ledger,
+        fleet: Arc::new(fleet),
+        dialer: platform,
+        clock,
+        ids: Arc::new(FakeIds::default()),
+    };
+    let doors = Doors { public, data };
+    let key = Secret::new(DOORMAN.to_owned());
+    town::open(ports, doors, key, PASS_KEY, release("release-1")).await
+}
+
+/// Those of the program are private to it. Only the times are longer, for a busy computer.
+fn doorman_limits() -> doorman::Limits {
+    doorman::Limits {
+        header_bytes: 16 * 1024,
+        body_bytes: 1 << 20,
+        response_bytes: 5 << 20,
+        per_address_connections: 8,
+        total_connections: 256,
+        identity_timeout: Duration::from_secs(20),
+        request_timeout: Duration::from_secs(20),
+        control_timeout: Duration::from_secs(20),
+    }
+}
+
+/// Each attack gets nothing with all defences on, works without those that stop it, and gets nothing as
+/// long as one of them is there.
+#[tokio::test]
+async fn a_hostile_version_gets_nothing_and_each_defence_is_why() {
+    let (town, shell) = offline().await;
+    let checks = town.plays_every_scene().await;
+    let wrong = checks.iter().filter(|check| !check.ok);
+    let wrong: Vec<_> = wrong.map(|check| &check.what).collect();
+    assert!(wrong.is_empty(), "{wrong:#?}");
+    // 3 for the two people, then 6 attacks in 8 ways.
+    assert_eq!(checks.len(), 51);
+    assert_eq!(shell.stop().await, CutOff::default());
+}

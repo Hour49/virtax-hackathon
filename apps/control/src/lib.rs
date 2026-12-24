@@ -4,4 +4,5 @@ pub mod frame;
 pub mod manage;
 pub mod router;
 pub mod shell;
+pub mod visits;
 pub mod wiring;

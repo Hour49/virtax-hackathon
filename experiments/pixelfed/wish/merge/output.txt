@@ -1,0 +1,161 @@
+git version 2.45.1.windows.1
+
+=== 1. The whole patch
+$ git merge --no-commit v0.16.0-beta1
+Auto-merging app/Http/Controllers/SettingsController.php
+CONFLICT (content): Merge conflict in app/Http/Controllers/SettingsController.php
+Auto-merging app/Transformer/Api/AccountTransformer.php
+Auto-merging config/instance.php
+CONFLICT (modify/delete): resources/assets/components/Profile.vue deleted in v0.16.0-beta1 and modified in HEAD.  Version HEAD of resources/assets/components/Profile.vue left in tree.
+CONFLICT (modify/delete): resources/assets/components/partials/profile/ProfileFeed.vue deleted in v0.16.0-beta1 and modified in HEAD.  Version HEAD of resources/assets/components/partials/profile/ProfileFeed.vue left in tree.
+CONFLICT (modify/delete): resources/assets/components/partials/profile/ProfileSidebar.vue deleted in v0.16.0-beta1 and modified in HEAD.  Version HEAD of resources/assets/components/partials/profile/ProfileSidebar.vue left in tree.
+CONFLICT (modify/delete): resources/assets/js/components/Profile.vue deleted in v0.16.0-beta1 and modified in HEAD.  Version HEAD of resources/assets/js/components/Profile.vue left in tree.
+Auto-merging routes/web.php
+CONFLICT (content): Merge conflict in routes/web.php
+Automatic merge failed; fix conflicts and then commit the result.
+(exit code 1)
+
+app/Http/Controllers/Settings/PickupSettings.php                 merged by itself (new file)
+app/Http/Controllers/SettingsController.php                      CONFLICT, lines of ours against theirs: 7 against 0, 8 against 0
+app/Transformer/Api/AccountTransformer.php                       merged by itself
+config/instance.php                                              merged by itself
+resources/assets/components/Profile.vue                          CONFLICT: deleted in v0.16.0-beta1
+resources/assets/components/partials/profile/ProfileFeed.vue     CONFLICT: deleted in v0.16.0-beta1
+resources/assets/components/partials/profile/ProfilePickup.vue   merged by itself (new file)
+resources/assets/components/partials/profile/ProfileSidebar.vue  CONFLICT: deleted in v0.16.0-beta1
+resources/assets/js/components/Profile.vue                       CONFLICT: deleted in v0.16.0-beta1
+resources/views/settings/pickup.blade.php                        merged by itself (new file)
+routes/web.php                                                   CONFLICT, lines of ours against theirs: 65 against 1
+tests/Feature/Settings/PickupTimesTest.php                       merged by itself (new file)
+
+=== 2. The patch without its tests
+$ git merge --no-commit v0.16.0-beta1
+Auto-merging app/Http/Controllers/SettingsController.php
+CONFLICT (content): Merge conflict in app/Http/Controllers/SettingsController.php
+Auto-merging app/Transformer/Api/AccountTransformer.php
+Auto-merging config/instance.php
+CONFLICT (modify/delete): resources/assets/components/Profile.vue deleted in v0.16.0-beta1 and modified in HEAD.  Version HEAD of resources/assets/components/Profile.vue left in tree.
+CONFLICT (modify/delete): resources/assets/components/partials/profile/ProfileFeed.vue deleted in v0.16.0-beta1 and modified in HEAD.  Version HEAD of resources/assets/components/partials/profile/ProfileFeed.vue left in tree.
+CONFLICT (modify/delete): resources/assets/components/partials/profile/ProfileSidebar.vue deleted in v0.16.0-beta1 and modified in HEAD.  Version HEAD of resources/assets/components/partials/profile/ProfileSidebar.vue left in tree.
+CONFLICT (modify/delete): resources/assets/js/components/Profile.vue deleted in v0.16.0-beta1 and modified in HEAD.  Version HEAD of resources/assets/js/components/Profile.vue left in tree.
+Auto-merging routes/web.php
+CONFLICT (content): Merge conflict in routes/web.php
+Automatic merge failed; fix conflicts and then commit the result.
+(exit code 1)
+
+app/Http/Controllers/Settings/PickupSettings.php                 merged by itself (new file)
+app/Http/Controllers/SettingsController.php                      CONFLICT, lines of ours against theirs: 7 against 0, 8 against 0
+app/Transformer/Api/AccountTransformer.php                       merged by itself
+config/instance.php                                              merged by itself
+resources/assets/components/Profile.vue                          CONFLICT: deleted in v0.16.0-beta1
+resources/assets/components/partials/profile/ProfileFeed.vue     CONFLICT: deleted in v0.16.0-beta1
+resources/assets/components/partials/profile/ProfilePickup.vue   merged by itself (new file)
+resources/assets/components/partials/profile/ProfileSidebar.vue  CONFLICT: deleted in v0.16.0-beta1
+resources/assets/js/components/Profile.vue                       CONFLICT: deleted in v0.16.0-beta1
+resources/views/settings/pickup.blade.php                        merged by itself (new file)
+routes/web.php                                                   CONFLICT, lines of ours against theirs: 65 against 1
+
+=== 3. The four files that v0.16.0-beta1 deleted: gone, or only moved?
+resources/assets: 343 files in v0.15.2, 0 in v0.16.0-beta1
+resources/js: 0 files in v0.15.2, 784 in v0.16.0-beta1
+$ git log --diff-filter=D --format=%h\ %cs\ %s v0.15.2..v0.16.0-beta1 -- resources/assets/components/Profile.vue resources/assets/components/partials/profile/ProfileFeed.vue resources/assets/components/partials/profile/ProfileSidebar.vue resources/assets/js/components/Profile.vue
+471f605da 2026-12-02 Update resources
+
+--- Files in resources/js that are at least 5 % like one of the four:
+$ git diff -M05 --diff-filter=R --name-status v0.15.2 v0.16.0-beta1 -- resources/assets/components/Profile.vue resources/assets/components/partials/profile/ProfileFeed.vue resources/assets/components/partials/profile/ProfileSidebar.vue resources/assets/js/components/Profile.vue resources/js
+(nothing)
+
+=== 4. Who still leads to the files that merged by themselves?
+--- PickupSettings.php: only SettingsController, in the conflict. No route of v0.16.0-beta1 leads to that class.
+$ git grep -nw PickupSettings -- app
+app/Http/Controllers/Settings/PickupSettings.php:9:trait PickupSettings
+app/Http/Controllers/SettingsController.php:9:use App\Http\Controllers\Settings\PickupSettings;
+app/Http/Controllers/SettingsController.php:38:        PickupSettings,
+
+$ git grep -cw SettingsController v0.15.2 -- routes
+v0.15.2:routes/web.php:59
+
+$ git grep -nw SettingsController v0.16.0-beta1 -- routes
+v0.16.0-beta1:routes/api.php:50:use App\Http\Controllers\Api\V1Dot2\Admin\SettingsController as AdminSettingsV1Dot2Controller;
+
+--- routes/web.php: the merge took the import of SettingsController away, without a conflict.
+$ git grep -nF App\\Http\\Controllers\\SettingsController\; v0.15.2 -- routes/web.php
+v0.15.2:routes/web.php:46:use App\Http\Controllers\SettingsController;
+
+$ git grep -nF App\\Http\\Controllers\\SettingsController\; -- routes/web.php
+(nothing)
+
+--- pickup.blade.php: only PickupSettings shows it, and the page it extends is gone.
+$ git grep -nE settings\\.\(pickup\'\|template\) -- app resources/views
+app/Http/Controllers/Settings/PickupSettings.php:17:        return view('settings.pickup', [
+resources/views/settings/pickup.blade.php:1:@extends('settings.template')
+
+$ git ls-tree -r --name-only v0.16.0-beta1 resources/views/settings/
+resources/views/settings/parental-controls/invite-register-form.blade.php
+
+--- ProfilePickup.vue: only two files that v0.16.0-beta1 deleted import it. The build starts in resources/js.
+$ git grep -nE import\ ProfilePickup -- .
+resources/assets/components/partials/profile/ProfileSidebar.vue:363:import ProfilePickup from './ProfilePickup.vue';
+resources/assets/js/components/Profile.vue:607:    import ProfilePickup from './../../components/partials/profile/ProfilePickup.vue';
+
+$ git ls-tree -r --name-only v0.16.0-beta1 resources/assets/
+(nothing)
+
+$ git grep -nE \'resources/.\*\(js\|ts\)\' v0.16.0-beta1 -- vite.config.ts
+v0.16.0-beta1:vite.config.ts:12:        'resources/js/main.ts',
+v0.16.0-beta1:vite.config.ts:14:        'resources/js/auth.ts',
+v0.16.0-beta1:vite.config.ts:16:        'resources/js/portfolio/main.ts',
+
+$ git grep -nE resources/assets\|ProfileSidebar\|ProfileFeed v0.16.0-beta1 -- resources vite.config.ts tsconfig.json package.json
+(nothing)
+
+--- AccountTransformer.php and config/instance.php: still used for every profile page ...
+$ git grep -nF \'@\{username\}\' v0.16.0-beta1 -- routes/web.php
+v0.16.0-beta1:routes/web.php:480:    Route::get('@{username}', [SiteController::class, 'profile']);
+
+$ git grep -nF pages/profile/show.vue v0.16.0-beta1 -- resources/js/router
+v0.16.0-beta1:resources/js/router/index.ts:26:        component: () => import('@/pages/profile/show.vue'),
+
+$ git grep -nF /api/v1.2/profiles/\$\{encodeURIComponent\(acct\)\}\` v0.16.0-beta1 -- resources/js/api
+v0.16.0-beta1:resources/js/api/accounts.ts:24:  return getJson<ProfilePage>(`/api/v1.2/profiles/${encodeURIComponent(acct)}`, {
+
+$ git grep -nF \'profiles/\{acct\}\' v0.16.0-beta1 -- routes/api.php
+v0.16.0-beta1:routes/api.php:571:        Route::get('profiles/{acct}', [ProfilePageController::class, 'show'])->where('acct', '[^/]+')->middleware(QuotesApi::class);
+
+$ git grep -nF AccountService::get\(\$profile-\>id\,\ true\) v0.16.0-beta1 -- app/Http/Controllers/Api/V1Dot2/ProfileController.php
+v0.16.0-beta1:app/Http/Controllers/Api/V1Dot2/ProfileController.php:60:        $account = $viewer ? AccountService::get($profile->id, true) : PublicContentService::account($profile->id);
+
+$ git grep -nF new\ AccountTransformer v0.16.0-beta1 -- app/Services/AccountService.php
+v0.16.0-beta1:app/Services/AccountService.php:34:            $resource = new Fractal\Resource\Item($profile, new AccountTransformer);
+
+--- ... but nothing in v0.16.0-beta1 reads or shows the times (names of emoji left out).
+$ git grep -ni pickup v0.16.0-beta1 -- app resources :\!resources/js/assets/emoji
+(nothing)
+
+=== 5. What does v0.16.0-beta1 have of the wish by itself?
+--- A photo grid: yes, by default. The owner chooses the layout and can stop visitors from switching it.
+$ git grep -nE \^\ \ \ \ \ \ \ \ \'\(posts\|columns\|switch\)\'\ =\>\ \(\'grid\'\|3\|true\)\, v0.16.0-beta1 -- app/Services/ProfileDisplayService.php
+v0.16.0-beta1:app/Services/ProfileDisplayService.php:35:        'posts' => 'grid',
+v0.16.0-beta1:app/Services/ProfileDisplayService.php:36:        'columns' => 3,
+v0.16.0-beta1:app/Services/ProfileDisplayService.php:41:        'switch' => true,
+
+$ git grep -nF Let\ visitors\ switch\ views v0.16.0-beta1 -- resources/js/pages/settings
+v0.16.0-beta1:resources/js/pages/settings/profile-layout.vue:287:                label="Let visitors switch views"
+
+--- Days and times: no. Weekdays only occur in the pages for admins.
+$ git grep -niE \(opening\|business\|store\|working\)\[\ _-\]\?\(hours\|times\?\)\|monday\|tuesday\|weekday v0.16.0-beta1 -- app config database/migrations routes resources :\!resources/js/assets/emoji
+v0.16.0-beta1:resources/js/pages/admin/network.vue:21:const WEEKDAY = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
+v0.16.0-beta1:resources/js/pages/admin/network.vue:80:  return day ? WEEKDAY.format(new Date(`${day}T12:00:00`)) : ''
+v0.16.0-beta1:resources/js/pages/admin/overview.vue:20:const today = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(new Date())
+v0.16.0-beta1:resources/js/pages/admin/signups.vue:31:const WEEKDAY = new Intl.DateTimeFormat(undefined, { weekday: 'short' })
+v0.16.0-beta1:resources/js/pages/admin/signups.vue:83:  return day ? WEEKDAY.format(new Date(`${day}T12:00:00`)) : ''
+
+--- What the owner can write: free text, on the profile and on the portfolio page.
+$ git grep -nE label=\"Bio\" v0.16.0-beta1 -- resources/js/pages/settings/profile-edit.vue
+v0.16.0-beta1:resources/js/pages/settings/profile-edit.vue:406:        label="Bio"
+
+$ git grep -nE \'\(tagline\|statement\|cv\)\'\ =\>\ self::\(text\|longText\) v0.16.0-beta1 -- app/Services/PortfolioService.php
+v0.16.0-beta1:app/Services/PortfolioService.php:222:            'tagline' => self::text($meta['tagline'] ?? null, self::TAGLINE_LIMIT),
+v0.16.0-beta1:app/Services/PortfolioService.php:223:            'statement' => self::longText($meta['statement'] ?? null, self::STATEMENT_LIMIT),
+v0.16.0-beta1:app/Services/PortfolioService.php:224:            'cv' => self::longText($meta['cv'] ?? null, self::CV_LIMIT),
+

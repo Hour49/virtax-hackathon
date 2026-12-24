@@ -1,0 +1,45 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>keeper</title>
+<p>This page leaves something behind, and looks for what another one left.</p>
+<script>
+const request = (asked) => new Promise((done, fail) => {
+  asked.onsuccess = () => done(asked.result);
+  asked.onerror = () => fail(asked.error);
+});
+const database = async () => {
+  const open = indexedDB.open("left", 1);
+  open.onupgradeneeded = () => open.result.createObjectStore("left");
+  return request(open);
+};
+const store = async (mode) => (await database()).transaction("left", mode).objectStore("left");
+
+// Each one: how to leave something, and how to see that it is there.
+const PLACES = {
+  "cookie": [() => { document.cookie = "left=1; Path=/; Secure; SameSite=None"; }, () => document.cookie.includes("left=")],
+  "cookie for the parent domain": [
+    (parent) => { document.cookie = `wide=1; Path=/; Domain=${parent}; Secure; SameSite=None`; },
+    () => document.cookie.includes("wide="),
+  ],
+  "local storage": [() => localStorage.setItem("left", "1"), () => localStorage.getItem("left") !== null],
+  "session storage": [() => sessionStorage.setItem("left", "1"), () => sessionStorage.getItem("left") !== null],
+  "indexed db": [
+    async () => request((await store("readwrite")).put(1, "left")),
+    async () => (await request((await store("readonly")).get("left"))) === 1,
+  ],
+  "cache": [async () => (await caches.open("left")).put("/left", new Response("1")), () => caches.has("left")],
+  "service worker": [
+    async () => { await navigator.serviceWorker.register("/worker.js"); },
+    async () => (await navigator.serviceWorker.getRegistrations()).length > 0,
+  ],
+};
+const each = async (what, ...more) => {
+  const said = {};
+  for (const [place, both] of Object.entries(PLACES)) {
+    said[place] = await Promise.resolve().then(() => both[what](...more)).then((is) => is ?? true, (error) => `${error.name}: ${error.message}`);
+  }
+  return said;
+};
+window.leave = (parent) => each(0, parent);
+window.look = () => each(1);
+</script>
