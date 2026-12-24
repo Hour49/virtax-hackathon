@@ -88,6 +88,7 @@ For each spec, one agent looked for the best known way to do it, in open-source 
 | **W2-11** | The whole update on virtax, one version failing on purpose: **golden path 2 (live)** | `evidence/golden-2/` | W2-1, W2-12, W2-13, W2-14 | M |
 | **W2-15** | Real sides for the tests of an update: old version mixed with the new app, records of real people, releases (#108) | `crates/updates/src/old_version/`, `crates/updates/src/records/`, `apps/control/src/wiring/releases.rs` | W2-12, W2-14 | M |
 | **W2-16** | One person's saves must not make somebody else's list unreadable (#111, found by W2-2) | `crates/adapters/postgres/src/v1/`, the same rules in `crates/testkit/` | W2-8 | S |
+| **W2-17** | The owner starts an update, and it goes on by itself (#117) | `apps/control/src/updates/`, the owner's page in `apps/control/src/manage/` | W2-14, W2-15, W1-12 | M |
 
 ## Wave 3: sharing and proof
 
