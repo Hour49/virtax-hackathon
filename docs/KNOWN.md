@@ -114,12 +114,17 @@ State them plainly. The README and the video script are written from this file.
   list and the marks in another one, as in the columns of a table, and only the names are sorted anew. The first case is there for
   saves too: then the wrong message could be the urgent one.
 - **A fourth such case:** the number in a title is a day too ("Homework 7" and "7 January"), and a new release moves every day by one.
-  If the title and the day stand in one text, the mark of "Homework 7" can stand at "Homework 6", and nobody is asked. If they stand
-  in two elements of one kind, such as two cells of a table, that takes a rare coincidence. Only an ID in each row rules it out.
-- If a new release moves words from one row to another one, for example because every date moves by a day, or if it changes the
-  elements of the rows in more than one place, it is often not clear which row is which, unless the rows have an ID. On a page a
-  person decides about the wish's change there. If words move between the saves of one step, the version is not carried over,
-  although it may be right.
+  If the title and the day stand in one text, or in two elements of one name (two `span`, for example), the mark of "Homework 7" can
+  stand at "Homework 6", and nobody is asked. In a table we compare column by column, so there the two are told apart. Where a cell
+  spans several rows, it can still happen, but rarely.
+- **A fifth one:** a new release doesn't show the titles any more, and one new line or column names the next task. Then the mark of that
+  task can stand in the row before it. The same can happen if the titles move into another element, every day moves by one, and a new
+  line in front names another task: then the mark can stand at a task whose new day is the old day of the right one. Nobody is asked
+  in either. Only an ID in each row rules all this out.
+- If a new release moves words from one row to another one, for example because every date moves by a day, if it changes the
+  elements of the rows in more than one place, or if it adds a column with the same words as another one, it is often not clear which
+  row is which, unless the rows have an ID. On a page a person decides about the wish's change there. If words move between the saves
+  of one step, the version is not carried over, although it may be right.
 - If a wish and a new release both add something at the same place of a page, and not the same kind of element (as two links in
   the menu), a person decides. Otherwise a mark of the wish could stand at a new record, and nobody would know. If one of the two
   adds only a style or a script, that is no question: the wish's has to come last.

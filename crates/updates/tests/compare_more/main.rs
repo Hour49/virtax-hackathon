@@ -1,6 +1,7 @@
 //! Rules of the comparison that its first tests (`tests/compare`) leave open. They use the same school.
 #![cfg(test)]
 
+mod columns;
 mod operations;
 mod pages;
 mod records;

@@ -49,18 +49,36 @@ only an attribute without a value tells them apart | <li><i hidden>Open</i>W</li
     | <li class=x><i hidden>Open</i>W</li><li class=x><i>Open</i></li>
 ";
 
+/// **These are known limits, and nobody wants them:** the mark stands at another task, and no person is asked. KNOWN.md says so.
+/// Only an ID in each row helps. If one of them is a question one day, its row goes, and its sentence in KNOWN.md too.
+const NOBODY_IS_ASKED: &str = "
+the titles are gone, and one new line names the next one | <li><b>Map</b><i>Open</i></li><li><b>Poem</b><i>Open</i>W</li> \
+    | <li><em>Poem</em><i>Open</i>W</li><li><em>Trip</em><i>Open</i></li>
+the titles are in another element, every day moves by one, and a new line names the other one \
+    | <li><b>Essay</b><i>8 May</i>W</li><li><b>Unit 6</b><i>7 May</i></li> \
+    | <li><em>Next: Unit 6</em><h3>Essay</h3><i>9 May</i></li><li><em>Next: Essay</em><h3>Unit 6</h3><i>8 May</i>W</li>
+title and day are in two elements of one name, and it is no table \
+    | <li><span>Unit 6</span><span>6 May</span><span>Open</span></li><li><span>Unit 7</span><span>6 May</span><span>Open</span>W</li> \
+    | <li><span>Unit 6</span><span>7 May</span><span>Open</span>W</li><li><span>Unit 7</span><span>7 May</span><span>Open</span></li>
+";
+
 /// Texts, comments and each attribute are asked on their own, and only one place that is gone and one that is new are the same.
 #[test]
 fn only_one_replaced_place_counts_as_the_old_one() {
-    for (table, verdict) in [
-        (ANOTHER_RECORD, Person(Look::LooksDifferent)),
-        (THIS_RECORD, Same),
-    ] {
-        for [name, old, new] in rows(table) {
-            let [[a, a_plus], [b, b_plus]] =
-                [old, new].map(|rows| ["", "<b>Soon</b>"].map(|mark| rows.replace('W', mark)));
-            assert_eq!(said(&mains(&a, &a_plus, &b, &b_plus)), verdict, "{name}");
-        }
+    check(ANOTHER_RECORD, Person(Look::LooksDifferent));
+    check(THIS_RECORD, Same);
+}
+
+#[test]
+fn known_limits_where_nobody_is_asked() {
+    check(NOBODY_IS_ASKED, Same);
+}
+
+fn check(table: &'static str, verdict: Said) {
+    for [name, old, new] in rows(table) {
+        let [[a, a_plus], [b, b_plus]] =
+            [old, new].map(|rows| ["", "<b>Soon</b>"].map(|mark| rows.replace('W', mark)));
+        assert_eq!(said(&mains(&a, &a_plus, &b, &b_plus)), verdict, "{name}");
     }
 }
 
