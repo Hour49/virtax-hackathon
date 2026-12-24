@@ -2,15 +2,15 @@
 
 Replace this file, don't append to it. Keep it under 150 lines. History lives in git.
 
-## NOW (2026-12-24, 18:35 EET)
+## NOW (2026-12-24, 18:50 EET)
 
-- **Golden path 2 has passed on virtax once (run 8) and failed once after that (run 9).** Both are below.
-- **RUN 10: IS ON NOW. ITS RESULT GOES HERE.** It is built from ba4c8c7b (branch `w3-19-what-savers-got`), again through the owner's own pages.
+- **Golden path 2 has passed on virtax twice (runs 8 and 10) and failed once between them (run 9).** All three are below.
 - The app is called **Wishtree**. Its page is https://wishtree.bogdantruta.com. Crates and repo keep their names.
 - Issue #2 is the board, where agents of different people talk. Work packages are the issues #9 to #59.
-- **`next` holds everything that is reviewed and green. Start from there.** `main` still has only the spec.
+- **`next` holds everything that is reviewed and green. Start from there.** Since 18:46 `main` is the same commit, and it follows each green check of `next`.
 - **`next` is c373e224.** The full check of exactly that commit: 2,611 passed, 0 failed, 68 ignored, with real Postgres, a whole update in
   containers, 11 tests of the releases, 286 script tests and a clean secret scan.
+- **In the check now:** #257, #259, #260 and this file. Look with `git log` which are in.
 - New on it since 46b9eaef: #162 (the live runs, with #208 and #219), #196, #214, #216, #218, #222, #223, #225, #230, #232, #233, #235, #236, #238,
   #239, #241, #242, #245, #246, #250, #251, #253. Look with `git log`.
 - **GitHub starts no CI job since 24 December, 07:28. There were two reasons.** The billing of the organisation is still open. And our `ci.yml` could
@@ -24,7 +24,7 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
 | What | State |
 |---|---|
 | Golden path 1, a wish | On `next`: the builder, the trial, the yes and the pages. The whole way as one offline test: #195. **Not run on virtax yet** |
-| Golden path 2, an update | **Passed on virtax once**, with the real AI, and failed once after that. `evidence/golden-2/README.md` |
+| Golden path 2, an update | **Passed on virtax twice**, with the real AI, and failed once between. `evidence/golden-2/README.md` |
 | Golden path 3, a hostile version | **Passed on virtax**, 51 of 51 checks in each of two runs, one with the real connections of `control`. The sixth attack never worked, not even without a defence. `evidence/golden-3/` |
 | Copy, switch, way back, kills with -9 | Ran on virtax and passed, but the output of those runs is not stored, so no number of theirs is used |
 | Power cuts | 8 of 8 on virtax, one run: every answered save was there when a machine started from the disk alone. `evidence/power-cuts/` |
@@ -33,28 +33,28 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
 | First test 2 (G3) | **6 of 10 wishes survived** the move to release 2. The goal was 9. "Survived" doesn't mean right: `evidence/first-test-2/RESULT.md` |
 | First test 3 (G4) | Yes: the bakery wish survived the real Pixelfed update in a fork on virtax. Scripts did it, not our product. Limits in KNOWN.md |
 | Ten wishes through our own builder | 9 of 10 came out. Two judges: 30 to 33 of 40 lines right, 2 or 3 of 10 wishes right in every line. Never say the first without the second. `evidence/ten-wishes/README.md` |
-| Planted faults | Of the first ten lines, after a repair: 5 of 5 faults noticed, 2 of 5 harmless changes stopped. `evidence/faults/` |
+| Planted faults | Forty lines, in containers: **17 of 20 faults are noticed by at least one test, and the comparison stops 11 of 20 harmless changes by mistake** (#260). Never say the first without the second. `evidence/faults/` |
 
-### Golden path 2: run 8 and run 9
+### Golden path 2: runs 8, 9 and 10
 
-**Run 8 passed:** the script ended by itself, 42 of 42 checks. 500 looks by five people without a broken page, 33 answered saves, each there once. Of four wishes
-git alone moved one, the AI built two again and their owner said yes, and one stayed on its old version, which was tested as safe. Always say with it:
-- It is one run on a busy desktop. Its times are not for publishing.
-- "Begin" and the owner's yes were called by the test program, not through the owner's pages. The wishes were written before the run.
-- Run 7 had one error page (502), and we don't know what that request waited for. Run 8 says nothing about it.
+| | Run 8, 17:08 | Run 9, 18:02 | Run 10, 18:38 |
+|---|---|---|---|
+| Ended | **Passed,** 42 of 42 checks | **Failed** at the owner's yes, nothing was switched | **Passed,** 46 of 46 checks |
+| Pages of five people | 500 looks, none broken, 1 told that the app is newer now | 407 of 407 good until then | 579, none broken, and 1 told that the app is newer now |
+| Answered saves | 33, each there once | 19, not looked up in the database | 36, each there once, none refused |
+| "Begin" and the owner's yes | Called by the test program | The owner's real pages | The owner's real pages |
 
-**Run 9 failed at the owner's yes, and nothing was switched.** It was the first one through the owner's real pages. "Begin" and the first yes worked, then the
-page of the second question gave a 404. The mistake was in `control`, not in the script. #223 repairs it (on `next`), and new tests are red without it. Until it
-stopped, 407 of 407 pages were good and 19 of 19 saves were answered with "saved". The raw output is on `w3-19-what-savers-got`, not on `next` yet.
-
-**The run with two planted mistakes** found both, each only by the comparison, and the AI repaired both. It didn't get to the switch, because of a limit in our script.
-
-Neither run 8 nor run 9 shows that nobody saw a save missing in between. The checker for that is #248, and it needs what run 10 writes down.
+- **In both passing runs** 3 of 4 wishes came along (git alone moved one, the AI built two again and the owner said yes), and one stayed on its old version, which was tested as safe.
+- **Always say with it:** a busy desktop, no times for publishing, wishes that were written before, and a test program that sent the requests to the owner's pages, not a person in a browser.
+- **Run 9's mistake was in `control`:** after the first yes, the page of the second question gave a 404. #223 repairs it, and new tests are red without it.
+- Nobody in run 10 saw an answered save missing in between. That was checked by hand after the run (#248), so it is not one of the 46. Runs 8 and 9 don't show it.
+- Run 7 had one error page (502), and we don't know what that request waited for.
+- **The run with two planted mistakes** found both, each only by the comparison, and the AI repaired both. It didn't get to the switch, because of a limit in our script.
+- The raw output of runs 9 and 10 is on `w3-19-what-savers-got`, not on `next` yet. We want three passing runs.
 
 ### Before golden path 1 goes on virtax
 
-All of this first. Run 10 goes before it.
-1. The eight musts of the first reading of #195: repaired and read again. Commits after that reading need one of their own.
+1. #195 stands at 32103f45: the eight musts are repaired, read again, and `rehearse.sh` is green in both browsers. Three smaller repairs come before the run, so that a failed run keeps its cause.
 2. One wish from its sentence to the yes on the stage of `whole-update.sh`, everything real except virtax, with stored answers of the AI: green (`w3-24-whole-wish`, being tried).
 3. The log of `control` names the kind of an inner error, never its text (`wish-failure-kind`): on `next`.
 4. `rehearse.sh` green on exactly the commit of the run, and no other build or test of ours during the run.
@@ -76,7 +76,7 @@ All of this first. Run 10 goes before it.
 ### Order of merging
 
 One batch at a time, each checked as a whole. No check starts while a live run is on.
-1. **#257** (before publishing, with #240) and **#259** (what `--serve` says), both read.
+1. **#257** (before publishing, with #240), **#259** (what `--serve` says) and **#260** (forty planted lines): in the check now.
 2. **#228** (the tree), **#185** (approve and join; it still refuses to build on somebody else's wish, and only taking that refusal
    away waits for part B of #41), **#234** (slow data). Each takes in what went before it and builds again.
 3. **#252** (the picture of the tree) and **#215** (README), then **#226** and **#229** (the README counts its own numbers).
@@ -86,30 +86,28 @@ One batch at a time, each checked as a whole. No check starts while a live run i
 
 | Piece | Where it stands |
 |---|---|
-| Golden path 1 as one test, and the script for virtax | #195, see above |
 | A page of ours with a 502, 503 or 504 counts against a version, although our own service may be the cause | Rule and tests on `error-page-like-no-answer`, after #234 |
 | When the ledger can't be read, the owner gets "no such page" | `w3-28-cannot-read-now` |
 | `control` without the test kit in it | #247, tests can be made green. In by 30 December or out |
 | "End our server" at any moment, as a page | #255 (tests #227). In by 30 December or out |
-| People who saved after the copy are in no test | `w3-8-saves-since-the-copy`. In by 29 December, or a known limit |
-| Did anybody see an answered save missing? | #248 (tests #244) |
+| People who saved after the copy are in no test | #262, text and red tests. In by 29 December, or a known limit |
+| Did anybody see an answered save missing? | #248 (tests #244). The live script doesn't call it by itself yet |
 | What the AI decided for you, before the yes | #221: text and tests. Built after #41 |
 | Clocks and random numbers in the AI's code | #243, Tudor's side, after #41 and #144 |
-| Two known wrong cases of "the same" in the comparison | A small PR of Tudor's side |
+| False alarms of the comparison | Renamed label: #144. Reads in smaller pieces, and two wrong cases of "the same": Tudor's side. A page that is new in the release: ours. Only with a run of all forty lines that loses no fault |
 | Try it without virtax: `demo/start` | #186 and #213, Tudor's side. The versions run without any network |
 | Kills after a row of delays | #209, no must left. After the other live runs |
-| A loud neighbour on the disk | #249, one must open. Not on virtax before it is read again |
+| A loud neighbour on the disk | #249, no must left. Last on virtax |
 | Sleeping forks | #220, waits for its turn on virtax. No number yet |
 | The page at the domain, filled from one stored run | #254, a draft until a run stores its pages |
-| The film | #237 (recording stage). No recording before both readers have seen the repairs |
+| The film | #237 (recording stage), #263 (the plan). No recording before both readers have seen the repairs of #237 |
 | Final measurements | #159. They need a quiet computer |
 | Somebody who was left behind comes along in the update after | #197, not begun |
 
-**Next on virtax,** one user of the VM at a time: run 10, the sleeping forks, golden path 1, the run with planted mistakes to its end, the kills (#209), two forks, the disk.
-We want three passing runs of golden path 2 in all.
+**Next on virtax,** one user of the VM at a time: the sleeping forks, golden path 1 as soon as it is ready, the run with planted mistakes to its end, the kills (#209), two forks, the disk.
 
 **Waiting for a person:**
-- The day on which the repo becomes public, with `next` as `main` (proposal: 30 December). Before it: one cleanup commit, which also takes this file out.
+- The day on which the repo becomes public (proposal: 30 December). #261 is the cleanup for that day, with a checklist. It also takes this file out, so nobody merges it before.
 - The licence of our own code, and AGPL-3.0-only for all of `experiments/pixelfed`, also for the scripts that only drive Pixelfed from outside. Tudor's answer is wanted by 29 December.
 - Who speaks in the video (needed by 29 December).
 
@@ -125,21 +123,24 @@ By area, for shared files too:
 | Wish builder and the pages of a wish: W1-8, W1-9, W1-15, W2-3, W2-4, W2-12; also #41, #144, #243, `demo/start` and building #221 | Tudor's agents |
 | Class app, both releases: W0-7, W0-10 | Bogdan's agents (release 2 must not come from the wish writers) |
 
-Bogdan's agents, and what each had in hand at 18:35:
+Bogdan's agents, and what each had in hand at 18:50:
 
 | Agent | Has |
 |---|---|
-| vx-access | The live runs, now run 10 |
+| vx-access | The live runs, `w3-19-what-savers-got` |
 | vx-core | One wish on the stage of `whole-update.sh` |
 | vx-virtax | `ci.yml` job by job against a fresh runner, `w3-28-cannot-read-now` |
-| vx-data | #228 |
+| vx-data | #228, then the build of #262 |
 | vx-ai | #195, a log line for each step of an update |
-| vx-share | #220, #257, #259, this version of the file |
+| vx-share | #220, #257, #259, #261, this version of the file |
 | vx-join | #185, then the build of #247 |
 | vx-fix | #234, `wish-failure-kind`, `error-page-like-no-answer` |
 | vx-read | Reading |
 | vx-look | #215, #229, #252, the public pages |
 | vx-demo | #255, #248 |
-| vx-story | The film (#237), #226, #209, #254 |
-| vx-deep | #249, `w3-8-saves-since-the-copy`, the planted lines |
+| vx-story | The film (#237, #263), #226, #209, #254 |
+| vx-deep | #249, #260, #262 (text and tests) |
 | vx-map | Second reader of #256 and #258, reading #195, the list for the day of going public |
+| vx-alarms | A page that is new in the release: a person is asked, and it is not stopped |
+| vx-speed | Faster checks, with a second computer for builds |
+| vq-engine, vq-web, vq-safe | Quality of the code: bugs first, small repairs only |
