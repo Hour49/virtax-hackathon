@@ -49,6 +49,9 @@ a version that forgot them would have passed.
 **A Claude agent, and not a fresh one.** It is the one that started the run, and it had read the summary of the first judge of first test 2 before.
 So it knew where to look, and could be too strict or too kind in the same places. No person judged.
 
+**A second, fresh judge** gives the same answer for 37 of the 40 lines and counts 30 right, not 33. [Where the two differ](second-judge/README.md).
+The numbers on this page are the first judge's.
+
 It went through the "Done when" lines and the wrong-answer cases in a browser without scripts, on the app with its development stand-in, and looked at
 pictures. [judge/look.py](judge/look.py) is what it did, `judge/look-NN.txt` what the pages said, and `run/wish-NN/judge.json` its answers, in the order of
 the lines. For four cases that nobody can make in the app, it started the test school with them: two past tasks with the same deadline, half
