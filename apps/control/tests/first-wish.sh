@@ -52,7 +52,7 @@ trap clean EXIT
 
 program=${FIRST_WISH_PROGRAM-}
 if [ -z "${FIRST_WISH_PROGRAM+set}" ]; then
-    program=$(cargo test --locked -p control --test first_wish --no-run --message-format json |
+    program=$(cargo test --locked -p control --test first_wish --no-run --message-format=json-render-diagnostics |
         jq -r 'select(.reason == "compiler-artifact" and .target.name == "first_wish") | .executable // empty')
 fi
 [ -x "$program" ] || { echo "no test program" >&2; exit 1; }
