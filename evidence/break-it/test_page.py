@@ -419,6 +419,13 @@ class Kills(unittest.TestCase):
         for text in ("44 checks, 0 failed", "2026-12-24", "vx 0.1.19", "1272815", KILLS.name):
             self.assertIn(text, recorded)
 
+    def test_the_page_says_that_a_test_program_was_killed(self):
+        page = everything().page
+        text = page.one("data-part", "kills").text
+        self.assertIn("A test program with the same code moved everybody", text)
+        self.assertNotIn("made without a run", text)
+        self.assertNotIn("our controller", page.one("data-count", "kills").text)
+
     def test_no_time_of_the_run_is_on_the_page(self):
         text = everything().page.one("data-part", "kills").text
         for time in ("2063", "1721", "2293", "163 s", "752 ms", " ms"):
@@ -450,7 +457,7 @@ class Kills(unittest.TestCase):
         self.assertEqual(made.code, 0)
         part = made.page.one("data-part", "kills")
         self.assertEqual(part.marked("data-kill"), [])
-        self.assertIn("No run is stored", part.text)
+        self.assertIn("This page was made without a run with kills", part.text)
         self.assertEqual(made.count("kills"), 0)
 
 

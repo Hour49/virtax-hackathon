@@ -125,7 +125,8 @@ evidence/break-it/page --out break-it.html \
 **Three parts, in this order.** The files of one part come in the order of the command.
 
 1. **A hostile version.** One group for each `--golden` and `--attacks` file, and in it one card for each attack.
-2. **A dead controller.** One card for each kill in each `--kills` file. Without a file, the part says "No run is stored in the repository yet."
+2. **A dead controller.** One card for each kill in each `--kills` file. The part says that a test program with the controller's code was killed, and
+   that the controller did the repair. Without a file, it says "This page was made without a run with kills."
 3. **A broken version.** The planted faults and the harmless changes of the `--faults` file, always both. Without a file, the part says that
    the page was made without one.
 
