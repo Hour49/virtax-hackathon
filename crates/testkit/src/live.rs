@@ -244,7 +244,15 @@ impl FakeLive {
         let mut state = lock(&self.state);
         state.land();
         let mut copy = state.database(world)?.clone();
+        let is_through = call == Some(LiveCall::Save) && fault == Some(LiveFault::ThroughThePause);
+        let gate = copy.gate;
+        if is_through {
+            copy.gate = Gate::Open;
+        }
         let answer = change(&mut copy)?;
+        if is_through {
+            copy.gate = gate;
+        }
         if fault == Some(LiveFault::Late) {
             state.late = Some((world.clone(), copy));
         } else {
@@ -252,6 +260,7 @@ impl FakeLive {
         }
         match fault {
             None => Ok(answer),
+            Some(_) if is_through => Ok(answer),
             Some(_) => Err(no_answer().into()),
         }
     }
