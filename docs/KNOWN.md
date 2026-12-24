@@ -118,9 +118,9 @@ State them plainly. The README and the video script are written from this file.
   stand at "Homework 6", and nobody is asked. In a table we compare column by column, so there the two are told apart. Where a cell
   spans several rows, it can still happen, but rarely.
 - **A fifth one:** a new release doesn't show the titles any more, and one new line or column names the next task. Then the mark of that
-  task can stand in the row before it. The same can happen if the titles move into another element, every day moves by one, and a new
-  line in front names another task: then the mark can stand at a task whose new day is the old day of the right one. Nobody is asked
-  in either. Only an ID in each row rules all this out.
+  task can stand in the row before it. The same can happen if every day moves by one and the titles are gone, or if they move into
+  another element and a new line in front names another task: then the mark can stand at a task whose new day is the old day of the
+  right one. Nobody is asked in any of these. Only an ID in each row rules all this out.
 - If a new release moves words from one row to another one, for example because every date moves by a day, if it changes the
   elements of the rows in more than one place, or if it adds a column with the same words as another one, it is often not clear which
   row is which, unless the rows have an ID. On a page a person decides about the wish's change there. If words move between the saves

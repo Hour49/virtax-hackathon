@@ -54,6 +54,8 @@ only an attribute without a value tells them apart | <li><i hidden>Open</i>W</li
 const NOBODY_IS_ASKED: &str = "
 the titles are gone, and one new line names the next one | <li><b>Map</b><i>Open</i></li><li><b>Poem</b><i>Open</i>W</li> \
     | <li><em>Poem</em><i>Open</i>W</li><li><em>Trip</em><i>Open</i></li>
+the titles are gone, and every day moves by one | <li><b>Map</b><i>7 May</i></li><li><b>Poem</b><i>8 May</i>W</li> \
+    | <li><i>8 May</i>W</li><li><i>9 May</i></li>
 the titles are in another element, every day moves by one, and a new line names the other one \
     | <li><b>Essay</b><i>8 May</i>W</li><li><b>Unit 6</b><i>7 May</i></li> \
     | <li><em>Next: Unit 6</em><h3>Essay</h3><i>9 May</i></li><li><em>Next: Essay</em><h3>Unit 6</h3><i>8 May</i>W</li>
