@@ -48,7 +48,7 @@ pub fn after_update(result: &CheckResult, old: OldVersionSafety, tries: Tries) -
 | Port tests | One suite run on the fake **and** on the real adapter | `testkit` | Fake: every PR. Real: live run |
 | Golden paths | The three paths in CLAUDE.md, through HTTP, on fakes | `apps/control/tests` | Every PR |
 | Crash tests | Stop after every step of an operation, restart, check the result | `apps/control/tests` | Every PR |
-| Script tests | The tools around the product: evidence, contracts, the VM's scripts, the stand-in of the class app | `scripts-test/run`. `scripts-test/run --list` says for each file how it is run, or why not and by whom | Every PR |
+| Script tests | The tools around the product: evidence, contracts, the VM's scripts, the stand-in of the class app | `scripts-test/run`. `scripts-test/run --list` says for each file how it is run, or why not and by whom. It finds them by their file names, and by a script `test` in a `package.json`: a test with another name, such as `live.sh`, is not noticed | Every PR |
 | Live tests | Isolation, forks, sleep, memory, time | `apps/bench`, marked `#[ignore]` | By hand, result written down |
 
 - **Switch-off tests:** each safety rule has a test that turns the rule off and shows the attack then works. Otherwise we don't know that the test tests anything.

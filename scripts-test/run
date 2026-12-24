@@ -5,12 +5,17 @@
     scripts-test/run FILE...    only these
     scripts-test/run --list     every test file: how it is run, or why not here and who runs it
 
-A Python test is found by its name and run. Every other test file has to be named in tests.toml. It ends with 1 if
+What is a test file? A script with a name like `test`, `test_x.py`, `x-test.sh` or `x.spec.js`, a script in a folder
+`tests`, and a `package.json` with a script `test`. A test with another name, such as `live.sh`, is not noticed.
 
-- a test failed, a file ran no test, or a test was skipped that tests.toml does not know,
-- something called docker, podman or vx: here these are programs that only refuse, so nothing is ever started,
+A `test_x.py` is run by itself. Every other test file has to be named in tests.toml. It ends with 1 if
+
+- a test failed, a file ran no test, or more tests were skipped than tests.toml allows for this file,
+- something called docker, podman, vx or claude. A test finds only programs with these names that refuse. One that
+  looks for them in another place than PATH is not stopped,
 - a test file is not in tests.toml and would not run, or tests.toml names a file that is not there.
 """
+import json
 import os
 import re
 import shlex
@@ -26,6 +31,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = {".py", ".sh", ".bash", ".js", ".mjs", ".cjs", ".ts", ".php", ".pl", ".rb"}
 A_TEST = re.compile(r"tests?([-_.].*)?|.*[-_.](test|spec)(\.\w+)?")
+REFUSED = ("docker", "docker-compose", "podman", "vx", "claude")
 SECRET = re.compile(r"KEY|TOKEN|SECRET|PASSWORD")
 MOST_SECONDS = 300  # only for one that hangs: a busy computer is no failure
 REFUSES = """#!/bin/sh
@@ -41,13 +47,17 @@ def is_script(path):
     return not path.suffix and (ROOT / path).read_bytes()[:2] == b"#!"
 
 
+def has_npm_test(path):
+    return path.name == "package.json" and "test" in json.loads((ROOT / path).read_text(encoding="utf-8")).get("scripts", {})
+
+
 def test_files():
     """Also those that are not committed yet."""
     command = ["git", "-C", str(ROOT), "ls-files", "-z", "--cached", "--others", "--exclude-standard"]
     names = subprocess.run(command, check=True, capture_output=True, text=True).stdout.split("\0")
     paths = [Path(name) for name in sorted(set(names)) if name and (ROOT / name).is_file()]
     is_test = lambda path: A_TEST.fullmatch(path.name) or "tests" in path.parts[:-1]
-    return [str(path) for path in paths if is_test(path) and is_script(path)]
+    return [str(path) for path in paths if is_test(path) and is_script(path) or has_npm_test(path)]
 
 
 def plan(files, known):
@@ -63,7 +73,7 @@ def plan(files, known):
             commands[file] = python(file)
         elif not named:
             wrong.append(f"{file} is a test that nobody runs: name it in scripts-test/tests.toml")
-    for part in ("run", "not_here", "may_skip"):
+    for part in ("run", "not_here", "may_skip", "may_call"):
         wrong += [f"tests.toml names {file}, and there is no such test" for file in known[part] if file not in files]
     return commands, wrong
 
@@ -77,18 +87,20 @@ def python(file):
 
 
 def counted(said):
-    """How many tests ran, and how many of them were skipped."""
+    """How many tests ran, how many of them were skipped, and what a script says of itself if not all passed."""
+    scripts = re.findall(r"^((\d+) of (\d+) passed)$", said, re.M)
     ran = [int(number) for number in re.findall(r"^Ran (\d+) tests? in ", said, re.M)]
-    ran += [int(number) for number in re.findall(r"^(\d+) of \d+ passed$", said, re.M)]
-    return sum(ran), sum(int(number) for number in re.findall(r"\bskipped=(\d+)", said))
+    ran += [int(passed) for _, passed, _ in scripts]
+    skipped = sum(int(number) for number in re.findall(r"\bskipped=(\d+)", said))
+    return sum(ran), skipped, [f"only {line}" for line, passed, of in scripts if passed != of]
 
 
-def run(file, command, may_skip, folder):
+def run(file, command, may_skip, may_call, folder):
     """(is it fine, its line, what it said)"""
     place = Path(tempfile.mkdtemp(dir=folder))
     programs, refused = place / "bin", place / "refused"
     programs.mkdir()
-    for name in ("docker", "docker-compose", "podman", "vx"):
+    for name in set(REFUSED) - set(may_call):
         (programs / name).write_text(REFUSES)
         (programs / name).chmod(0o755)
     (place / "tmp").mkdir()
@@ -104,8 +116,7 @@ def run(file, command, may_skip, folder):
         late = True
         os.killpg(process.pid, signal.SIGKILL)
         said, _ = process.communicate()
-    tests, skipped = counted(said)
-    why = []
+    tests, skipped, why = counted(said)
     if late:
         why.append(f"was not done after {MOST_SECONDS} s")
     elif process.returncode:
@@ -114,15 +125,15 @@ def run(file, command, may_skip, folder):
         why.append(f"called {refused.read_text().splitlines()[0]}")
     if not tests:
         why.append("ran no test")
-    if skipped and file not in may_skip:
+    if skipped > may_skip.get("tests", 0):
         why.append(f"skipped {skipped}")
-    notes = f" ({skipped} skipped: {may_skip[file]})" if skipped and not why else ""
+    notes = f" ({skipped} skipped: {may_skip['why']})" if skipped and not why else ""
     line = f"{'FAILED' if why else 'ok':6} {tests:4} tests {time.monotonic() - begin:5.1f} s  {file}{notes}{': ' if why else ''}{', '.join(why)}"
     return not why, tests, line, said
 
 
 def main(wanted):
-    known = {"run": {}, "not_here": {}, "may_skip": {}} | tomllib.loads((ROOT / "scripts-test/tests.toml").read_text(encoding="utf-8"))
+    known = {"run": {}, "not_here": {}, "may_skip": {}, "may_call": {}} | tomllib.loads((ROOT / "scripts-test/tests.toml").read_text(encoding="utf-8"))
     files = test_files()
     commands, wrong = plan(files, known)
     if wanted == ["--list"]:
@@ -135,7 +146,7 @@ def main(wanted):
         commands = {file: command for file, command in commands.items() if file in wanted}
     failed = total = 0
     with tempfile.TemporaryDirectory(prefix="scripts-test-", ignore_cleanup_errors=True) as folder, ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as pool:
-        jobs = [pool.submit(run, file, command, known["may_skip"], folder) for file, command in commands.items()]
+        jobs = [pool.submit(run, file, command, known["may_skip"].get(file, {}), known["may_call"].get(file, {}), folder) for file, command in commands.items()]
         for job in as_completed(jobs):
             fine, tests, line, said = job.result()
             total += tests

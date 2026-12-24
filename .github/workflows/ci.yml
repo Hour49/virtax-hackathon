@@ -163,7 +163,8 @@ jobs:
           grep -E '^PASS: .* [1-9][0-9]* tests;' "$RUNNER_TEMP/suite.log"
           if grep -E 'skipped=' "$RUNNER_TEMP/suite.log"; then exit 1; fi
 
-  # Every test that is not Rust and needs no Docker. A new one that nobody runs is an error here.
+  # Every test that is not Rust and needs no Docker. A new one that nobody runs is an error here, if it is found:
+  # by its file name, or by a script `test` in a package.json.
   scripts:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

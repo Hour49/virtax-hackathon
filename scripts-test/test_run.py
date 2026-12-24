@@ -54,17 +54,40 @@ class Command(unittest.TestCase):
         code, said = self.runs(files)
         self.assertEqual(code, 1)
         self.assertIn("test_one.py: skipped 1", said)
-        code, said = self.runs(files, known='[may_skip]\n"test_one.py" = "it needs the moon"')
+        known = '[may_skip]\n"test_one.py" = { tests = 1, why = "it needs the moon" }'
+        code, said = self.runs(files, known=known)
         self.assertEqual(code, 0, said)
         self.assertIn("(1 skipped: it needs the moon)", said)
+        # The reason is for one test, and not for the whole file.
+        more = python("self.skipTest('not today')\n    def test_more(self):\n        self.skipTest('nor tomorrow')")
+        code, said = self.runs({"test_one.py": more}, known=known)
+        self.assertEqual(code, 1)
+        self.assertIn("test_one.py: skipped 2", said)
+
+    def test_a_script_that_says_that_some_failed_is_not_green(self):
+        code, said = self.runs({"infra/test.sh": "echo '1 of 3 passed'"}, known='[run]\n"infra/test.sh" = "sh infra/test.sh"')
+        self.assertEqual(code, 1)
+        self.assertIn("infra/test.sh: only 1 of 3 passed", said)
 
     def test_docker_and_virtax_are_never_reached(self):
-        for name in ("docker", "podman", "docker-compose", "vx"):
+        for name in ("docker", "podman", "docker-compose", "vx", "claude"):
             with self.subTest(name):
                 # The test itself does not look at the answer, and passes.
                 code, said = self.runs({"test_one.py": python(f"subprocess.run(['{name}', 'network', 'create', 'x'])")})
                 self.assertEqual(code, 1)
                 self.assertIn(f"test_one.py: called {name} network create x", said)
+
+    def test_only_a_test_with_a_reason_finds_the_real_program(self):
+        with tempfile.TemporaryDirectory() as folder:
+            real = Path(folder, "claude")
+            real.write_text("#!/bin/sh\n")
+            real.chmod(0o755)
+            finds = python(f"import shutil; self.assertEqual(shutil.which('claude'), {str(real)!r})")
+            path = f"{folder}:{os.environ['PATH']}"
+            code, said = self.runs({"test_one.py": finds}, known='[may_call]\n"test_one.py" = { claude = "it calls no model" }', PATH=path)
+            self.assertEqual(code, 0, said)
+            code, said = self.runs({"test_one.py": finds}, PATH=path)
+            self.assertEqual(code, 1, said)
 
     def test_no_key_gets_to_a_test(self):
         body = "self.assertEqual([one for one in os.environ if 'KEY' in one or 'TOKEN' in one], [])"
@@ -89,15 +112,25 @@ class Command(unittest.TestCase):
                 self.assertEqual(code, 0, said)
                 self.assertIn("1 more need", said)
 
+    def test_a_package_with_a_test_that_nobody_runs_is_an_error(self):
+        name = "web/package.json"
+        files = {"test_one.py": python(), name: '{"scripts": {"test": "node run.js"}}'}
+        code, said = self.runs(files)
+        self.assertEqual(code, 1)
+        self.assertIn(f"WRONG  {name} is a test that nobody runs", said)
+        code, said = self.runs(files, "--list", known=f'[not_here]\n"{name}" = "needs browsers: by hand"')
+        self.assertEqual(code, 0, said)
+        self.assertIn(f"{name}\n    needs browsers: by hand", said)
+
     def test_what_is_no_test_is_left_alone(self):
-        files = {"test_one.py": python(), "tests/README.md": "# Read me", "tests/page.json": "{}", "src/latest.py": "", "tests/one.rs": ""}
+        files = {"test_one.py": python(), "package.json": '{"scripts": {"build": "make"}}', "tests/package.json": "{}", "tests/README.md": "# Read me", "tests/page.json": "{}", "src/latest.py": "", "tests/one.rs": ""}
         code, said = self.runs(files)
         self.assertEqual(code, 0, said)
 
     def test_a_list_that_is_not_true_any_more_is_an_error(self):
-        for part in ("run", "not_here", "may_skip"):
+        for part, entry in (("run", '"echo"'), ("not_here", '"echo"'), ("may_skip", '{ tests = 1, why = "x" }'), ("may_call", '{ claude = "x" }')):
             with self.subTest(part):
-                code, said = self.runs({"test_one.py": python()}, known=f'[{part}]\n"infra/test.sh" = "echo"')
+                code, said = self.runs({"test_one.py": python()}, known=f'[{part}]\n"infra/test.sh" = {entry}')
                 self.assertEqual(code, 1)
                 self.assertIn("tests.toml names infra/test.sh, and there is no such test", said)
         both = '[run]\n"test_one.py" = "echo"\n[not_here]\n"test_one.py" = "needs Docker"'
