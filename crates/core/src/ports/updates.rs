@@ -139,7 +139,7 @@ pub enum NoBuild {
     /// It costs a try, because the same one would end the same way or be paid again:
     /// - the answer of the AI breaks the format or does not fit the files, or what it makes does not start,
     /// - a question that may have been paid got no answer (`ModelError`),
-    /// - the new parent is another wish, and its machine does not start or does not give its files,
+    /// - the new parent is another wish, and what is published from its machine does not get ready,
     /// - a build on the way to the new parent does not make the files that it names,
     /// - the AI has to be asked, and a file of the new app is no UTF-8 text with LF line ends.
     ///
