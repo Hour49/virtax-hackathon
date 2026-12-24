@@ -307,6 +307,7 @@ async fn makes_and_keeps(browser: &Browser, role: Role, path: &str, sees: &str) 
 #[tokio::test]
 #[ignore = "needs Docker: demo/test"]
 async fn two_wishes_are_made_in_the_real_app() {
+    let before = networks();
     let program = Program::start();
     let public = program.public;
     let iona = Browser::sign_in(public, IONA).await;
@@ -337,6 +338,7 @@ async fn two_wishes_are_made_in_the_real_app() {
     let second = between(&page, "name=\"step-2\"", ">");
     assert!(second.contains(" checked"), "{page}");
 
+    assert_eq!(networks(), before, "it has made a network");
     assert_eq!(program.ends_with("-INT"), Some(0));
     assert_eq!(labelled(LABEL), Vec::<String>::new());
 }

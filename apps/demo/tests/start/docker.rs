@@ -5,9 +5,10 @@ use crate::app::{Asked, serve};
 use control::shell::serve::{Connection, Door, NextConnection};
 use demo::docker::{Docker, DockerError, Image, NewContainer, NoWay, Pages, Thing, Ways};
 use demo::run::Run;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::future::pending;
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::io::{DuplexStream, duplex};
 use tokio::sync::{Notify, mpsc};
@@ -92,6 +93,12 @@ pub struct Shared {
     pub lines: Mutex<Vec<Way>>,
     /// An app waits for it before it shows the page `/slow`, and so keeps that page open.
     pub slow: Notify,
+    /// The containers that somebody has asked for a page, also only to see whether they are up.
+    pub visited: Mutex<BTreeSet<String>>,
+    /// From now on each new version has a network, though it was told to have none.
+    pub wall_is_gone: AtomicBool,
+    /// As long as somebody holds this, Docker starts nothing.
+    pub busy: tokio::sync::Mutex<()>,
 }
 
 pub struct StandIn {
@@ -239,8 +246,9 @@ impl Docker for StandIn {
         let (shared, new, trick) = (self.shared.clone(), new.clone(), self.trick);
         let no_wall = self.no_wall;
         Box::pin(self.does(async move {
+            let _free = shared.busy.lock().await;
             let mut ways = shared.container(&new, trick);
-            if no_wall {
+            if no_wall || shared.wall_is_gone.load(Ordering::Relaxed) {
                 ways.interfaces.push("eth0".to_owned());
             }
             Ok(ways)

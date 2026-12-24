@@ -23,6 +23,8 @@ use docker::{Shared, StandIn, Trick};
 use program::{alive, begin, settings};
 use std::mem;
 use tokio::net::TcpListener;
+use wish::words;
+use yours_core::access::Role;
 
 #[tokio::test]
 async fn three_people_open_one_address_and_see_three_apps() {
@@ -93,14 +95,19 @@ async fn it_says_what_to_open_after_every_check() {
 }
 
 /// To the letter, because a stranger has nothing else to go by. All private windows of one browser share one sign-in, so
-/// with a normal and a private window two people are the most, and the third needs another browser.
+/// with a normal and a private window two people are the most, and the third needs another browser. There is no fourth
+/// place, so Iona takes Toma's.
 fn what_to_open(port: u16) -> String {
+    let wish = words(Role::Parent);
     format!(
         "
 Open http://app.localhost:{port} in three places. All private windows of one browser share their sign-in, so the third needs another browser:
   1  a normal window     choose Ana Mără     the task \"Keep a field notebook\" has steps to tick
   2  a private window    choose Mira Lumen   the menu has \"Missed deadlines\"
   3  another browser     choose Toma Brin    the normal app (or sign out in 1 or 2 and choose Toma there)
+
+Then make a wish. No AI is asked: the answers were recorded on 24 December 2026.
+  4  sign Toma out       choose Iona Mără    \"My wishes\", and type: {wish}
 
 {READY}
 "

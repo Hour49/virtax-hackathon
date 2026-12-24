@@ -245,6 +245,8 @@ impl App {
                 return None;
             }
         }
+        let name = self.new.name.clone();
+        self.shared.visited.lock().unwrap().insert(name);
         let head = String::from_utf8(bytes).ok()?;
         let path = head.split(' ').nth(1)?;
         let pass = header(&head, "x-app-pass").unwrap_or_default();

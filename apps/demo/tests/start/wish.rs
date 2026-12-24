@@ -1,23 +1,28 @@
 //! Somebody makes a wish, on the stand-in for Docker. Our server, the builder and the check runner are the real
-//! ones. The pages of `manage` are known by their addresses and forms, and not by their sentences.
+//! ones. The pages of `manage` are known by their addresses and forms, and not by their sentences. Only what somebody
+//! reads who has to wait is a sentence of theirs.
 
 use crate::app::Who;
 use crate::browser::Browser;
 use crate::docker::{At, Shared, StandIn};
 use crate::program::{Demo, PARROT, alive, begin, recorded, settings};
 use demo::cast::{ANA, DORIAN, IONA, LOOKS, MIRA, SAYS, TOMA};
+use demo::docker::Thing;
 use demo::recorded::{FAMILY, NO_ROOM, NOT_THE_NORMAL_APP, OTHER_WORDS};
-use demo::run::Run;
-use demo::start::{Failed, Settings};
+use demo::start::Settings;
+use std::collections::BTreeSet;
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::time::Duration;
+use tokio::time::timeout;
 use yours_core::access::Role;
 
 const ELIA: &str = "pupil-3";
 const CAI: &str = "parent-2";
 
 /// The words that this role can send.
-fn words(role: Role) -> String {
+pub fn words(role: Role) -> String {
     let wishes = recorded();
     let wish = wishes.iter().find(|wish| wish.role == role);
     wish.unwrap().words.clone()
@@ -72,7 +77,7 @@ async fn a_wish_is_made_tried_and_kept_and_nobody_else_gets_it() {
 
     // The new container has a line of its own, and so has each test of the wish.
     let asked = shared.asked.lock().unwrap().clone();
-    for who in [Who::Itself, Who::Stranger, Who::OnAnotherLine] {
+    for who in [Who::Itself, Who::OnAnotherLine] {
         let answers: Vec<_> = asked.iter().filter(|one| one.who == who).collect();
         assert!(!answers.is_empty(), "{who:?} never asked");
         for answer in answers {
@@ -255,11 +260,11 @@ async fn the_seventh_wish_of_a_run_comes_back() {
 async fn the_same_files_share_a_container() {
     let (mut demo, public, shared) = ready(StandIn::default(), settings(alive())).await;
     let docker = StandIn::on(shared);
-    assert_eq!(docker.left().len(), 8, "four containers and four networks");
+    assert_eq!(docker.left().len(), 4, "four containers");
     for person in [IONA, CAI] {
         let browser = Browser::sign_in(public, person).await;
         makes(&browser, Role::Parent).await;
-        assert_eq!(docker.left().len(), 10, "{person}: {:?}", docker.left());
+        assert_eq!(docker.left().len(), 5, "{person}: {:?}", docker.left());
     }
     demo.stops().await.unwrap();
 }
@@ -278,10 +283,7 @@ async fn calls() -> (usize, usize) {
     tries_to_make_a_wish(public).await;
     let after = docker.calls();
     demo.stops().await.unwrap();
-    assert!(
-        after >= before + 2,
-        "a network and a container for the wish"
-    );
+    assert!(after > before, "no container for the wish");
     (before, after)
 }
 
@@ -327,19 +329,69 @@ async fn a_failure_of_docker_during_a_wish_is_told_and_harms_nobody_else() {
     }
 }
 
-/// An older Docker may take the option and do nothing with it.
-#[tokio::test]
-async fn without_a_wall_there_is_no_demo() {
-    let docker = StandIn {
-        no_wall: true,
-        ..StandIn::default()
+/// Waits until there is nothing but these.
+async fn only_these_are_left(docker: &StandIn, wanted: &[Thing]) {
+    let looks = async {
+        while docker.left() != wanted {
+            tokio::task::yield_now().await;
+        }
     };
-    let shared = docker.shared.clone();
-    let mut demo = begin(docker, settings(alive()));
-    let why = demo.ends_by_itself().await.expect_err("it has to refuse");
-    assert!(matches!(why, Failed::NoWall), "{why:?}");
-    assert!(why.to_string().contains("newer Docker Engine"), "{why}");
-    assert_eq!(demo.oks(), 2, "{}", demo.says());
-    let things = StandIn::on(shared).left();
-    assert_eq!(things, [], "of {}", Run::to_string(&alive()));
+    // Only there so that a fault ends the test.
+    let found = timeout(Duration::from_secs(60), looks).await;
+    assert!(found.is_ok(), "{:?}", docker.left());
+}
+
+/// "No network" is only what Docker was told, so the demo looks at every version. The start ends if one of the first four
+/// has more than its own loopback. This one comes when people are already there.
+#[tokio::test]
+async fn a_later_version_with_a_network_gets_no_page_and_nobody_else_notices() {
+    let (mut demo, public, shared) = ready(StandIn::default(), settings(alive())).await;
+    let docker = StandIn::on(shared.clone());
+    let first = docker.left();
+    shared.wall_is_gone.store(true, Ordering::Relaxed);
+    let iona = Browser::sign_in(public, IONA).await;
+    went_on(&iona.wishes(&words(Role::Parent)).await);
+    demo.waits_for("eth0").await;
+    only_these_are_left(&docker, &first).await;
+    let page = iona.manage("/").await;
+    assert!(!page.contains("/trial/yes"), "{page}");
+    for (person, hello) in [
+        (IONA, "Hello, Iona Mără"),
+        (ANA, "Hello, Ana Mără"),
+        (MIRA, "Hello, Mira Lumen"),
+        (TOMA, "Hello, Toma Brin"),
+    ] {
+        let page = Browser::sign_in(public, person).await.app_page("/").await;
+        assert!(page.contains(hello), "{person}: {page}");
+    }
+    // The new one was not even asked whether it is up.
+    let visited = shared.visited.lock().unwrap().clone();
+    let first: BTreeSet<_> = first.into_iter().map(|one| one.id).collect();
+    assert_eq!(visited, first);
+    demo.stops().await.unwrap();
+    assert_eq!(docker.left(), []);
+}
+
+/// Two pupils' wishes at once would need more containers than the demo keeps, so it makes one after the other.
+#[tokio::test]
+async fn whoever_comes_second_reads_that_another_wish_comes_first() {
+    let (mut demo, public, shared) = ready(StandIn::default(), settings(alive())).await;
+    let iona = Browser::sign_in(public, IONA).await;
+    let elia = Browser::sign_in(public, ELIA).await;
+    // Iona's wish needs a container, and gets none before this goes.
+    let busy = shared.busy.lock().await;
+    went_on(&iona.wishes(&words(Role::Parent)).await);
+    went_on(&elia.wishes(&words(Role::Pupil)).await);
+    // Many looks, because a demo that works on two wishes at once also says it at first.
+    for _ in 0..50 {
+        let page = elia.manage("/").await;
+        assert!(
+            page.contains("1 wish of somebody else comes first."),
+            "{page}"
+        );
+    }
+    drop(busy);
+    iona.waits_for("/trial/yes").await;
+    elia.waits_for("/trial/yes").await;
+    demo.stops().await.unwrap();
 }

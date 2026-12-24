@@ -198,7 +198,7 @@ Ctrl-C ends it and removes everything but the image of the app.
 3. **Containers are small and closed:** limits for memory, processor and processes, no new privileges, only the capabilities that Apache needs (`SETUID` and `SETGID`; the relay has none), no log that could fill the disk, and no folder of this computer inside. Files go in with `docker cp`, and the archive gives them the present time: with the time 0, as archives often have it, the app answers 503 (tried on 24 December).
 4. **Every container has the label `yours-demo=<process ID>-<start time of the process>`.** That says which run made it and whether that run is over, without a file.
 5. **It removes what it made** at every end: Ctrl-C, `SIGTERM`, a closed terminal, a failure. If a stop comes during a call to Docker, it waits for the call and then removes, because Docker finishes what it began. First nobody begins anything new, also no wish, then the open calls end, and then it removes. Only the build of the image is broken off. Ctrl-C must not reach the `docker` command itself, so that runs in a process group of its own. One that is hit in the moment before is begun again.
-6. **After `kill -9`, the next start removes** the things of runs that are over. It never touches a run that still goes on, or anything without the label. Until then the four containers of the versions stay. By hand, this removes them, and those of a demo that still runs too: `docker rm -f $(docker ps -aq --filter label=yours-demo)`. **Known limit:** `/proc` of this computer says whether a run is over. So two demos that share one Docker and not one `/proc` take each other's containers away, for example two WSL distributions with Docker Desktop, or two computers with the same remote Docker.
+6. **After `kill -9`, the next start removes** the things of runs that are over. It never touches a run that still goes on, or anything without the label. Until then the containers of the versions stay: the first four, and those of wishes. By hand, this removes them, and those of a demo that still runs too: `docker rm -f $(docker ps -aq --filter label=yours-demo)`. **Known limit:** `/proc` of this computer says whether a run is over. So two demos that share one Docker and not one `/proc` take each other's containers away, for example two WSL distributions with Docker Desktop, or two computers with the same remote Docker.
 7. **What can't be removed is named,** and the program ends with 1.
 8. **The image stays,** so that the second start is quick. The first one downloads the base image of PHP. The image's name ends in a hash of its Dockerfile and of all files in it: `yours-demo/class-app:<hash>`. So the same files are built once, and a build of other files never changes what a running demo starts next. After each change of these files there is one more image, and this removes them all: `docker image rm $(docker image ls -q yours-demo/class-app)`.
 9. It asks no AI and spends nothing.
@@ -221,6 +221,8 @@ They are also the examples that the form shows to each of them. The start prints
 
 **Everything after the answer is real:** the check has to fail without the wish and pass with it, twice, against real PHP in a container. Nothing is slowed down to look like work. It is quicker than with an AI, and the page doesn't say otherwise.
 
+**One wish at a time.** Two pupils' wishes together could need ten containers for new files, more than the program keeps, and would take each other's away. So the demo sets `at_once` to 1, and the next wish is begun when the one before it can be tried, was not built or has to wait. Whoever comes second reads that on the page of their wish, in the words that `control` has for it: "Your wish is in line" and "1 wish of somebody else comes first."
+
 #### Any other wish
 
 **Nobody pretends to work on it.** The builder's own ways to say no don't fit here: each of them says something about the wish, or that we try again.
@@ -240,7 +242,7 @@ They are also the examples that the form shows to each of them. The start prints
 
 #### Containers for new versions
 
-A new set of files gets its container when the first page is asked for, usually by the test of the wish. The same files share one. It is made like the others, with the same label and the same wall. **One wish can need several:** the builder also tests a change without each of its blocks, and each of those is a set of files of its own. The pupil's wish has four blocks, so it can need five containers (seen on 24 December: one run with the parent's and the pupil's wish asked for more than eight networks for new files). **So the program keeps at most eight containers for new files.** Before it makes a ninth, it removes the one that nobody has asked for a page for the longest time. Whoever needs that one again waits until it is made again. The first four always stay. (Eight is a guess.) If Docker fails then, the wish waits as `control` lets it wait, the program prints why, and nobody else notices.
+A new set of files gets its container when the first page is asked for, usually by the test of the wish. The same files share one. It is made like the others, with the same label and the same wall. **The demo looks at its network too:** if there is more than `lo`, it removes the container before anybody asks it for a page, and prints what it found. The start would end there. Now people are using their versions, so only this wish waits. **One wish can need several:** the builder also tests a change without each of its blocks, and each of those is a set of files of its own. The pupil's wish has four blocks, so it can need five containers (seen on 24 December in a try that still made a network for each container: one run with the parent's and the pupil's wish asked for more than eight). **So the program keeps at most eight containers for new files.** Before it makes a ninth, it removes the one that nobody has asked for a page for the longest time. Whoever needs that one again waits until it is made again. The first four always stay. (Eight is a guess.) If Docker fails then, the wish waits as `control` lets it wait, the program prints why, and nobody else notices.
 
 #### What it needs from the pages of `manage` (#160)
 
@@ -255,8 +257,10 @@ After the three windows:
 
 ```text
 Then make a wish. No AI is asked: the answers were recorded on 24 December 2026.
-  4  http://app.localhost:8080     choose Iona Mără     "My wishes", and type: Show me one page with everything for this week.
+  4  sign Toma out       choose Iona Mără    "My wishes", and type: Show me one page with everything for this week.
 ```
+
+The three places are taken by then, and a fourth one has no sign-in of its own. So Iona takes the place of Toma, who uses the normal app like her.
 
 `demo/start --check` makes no wish: it would stay in the lists of an invented person. `demo/test` makes two, with the real PHP.
 

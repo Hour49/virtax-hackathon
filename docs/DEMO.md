@@ -206,8 +206,8 @@ what to do, and nothing left behind.
    [infra](../infra/README.md) and ends. It never makes the VM by itself.
 3. **It opens ports on 127.0.0.1 only.** No version has a network, and the hostile one runs like the others.
 4. **Every container it makes has the label `yours-demo=<run>`,** and it removes only those. The image of the app has no label and stays, so
-   that the next start is quick. It cleans up after Ctrl-C, after a closed terminal and after a failure. After `kill -9`, four containers
-   stay until the next start, which removes what belongs to runs whose program has ended. By hand:
+   that the next start is quick. It cleans up after Ctrl-C, after a closed terminal and after a failure. After `kill -9`, the containers
+   of the versions stay until the next start, which removes what belongs to runs whose program has ended. By hand:
    `docker rm -f $(docker ps -aq --filter label=yours-demo)`. It never touches a run that is still going, or anything without the label.
 5. **It asks no AI and spends nothing** without `--ai`.
 6. **What is recorded says so,** on the page where it is seen.
