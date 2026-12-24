@@ -317,7 +317,7 @@ fn a_save_is_sent_once_whatever_happens() {
 /// The app believes that the save was refused, or that all is well. Access knows better, and tells the
 /// router when the page ends. The person hears it from us, whatever the app says.
 #[test]
-fn an_uncertain_save_has_our_page_and_not_the_apps() {
+fn a_save_that_is_uncertain_or_one_too_many_has_our_page_and_not_the_apps() {
     play(async {
         let stage = Stage::new().await;
         for (name, version) in [(ANA, Some("steps")), (BEN, None)] {
@@ -327,18 +327,28 @@ fn an_uncertain_save_has_our_page_and_not_the_apps() {
             let tab = stage.opens(name, Show::Current).await;
             let body = format!("_form_id={}&text=hello", tab.form().await);
             let typed = hello().unwrap();
-            let unknown = OurPage::SaveUnknown { typed };
+            let ours = [
+                (
+                    Saves::Uncertain,
+                    OurPage::SaveUnknown {
+                        typed: typed.clone(),
+                    },
+                ),
+                (Saves::TooMany, OurPage::TooManySaves { typed }),
+            ];
             let mut moves_on = html(303, "");
             let next = ("location".to_owned(), "/saved".to_owned());
             moves_on.headers.push(next);
             for page in [html(200, "Saved!"), moves_on, html(403, "Not allowed.")] {
                 stage.watch.plan("/save", Plan::Page(page.clone()));
-                let before = stage.watch.sent().len();
-                stage.watch.saves_are(Saves::Uncertain);
-                let answer = tab.post("/save", &body).await;
-                assert_eq!(stage.ours(&answer), unknown);
-                assert!(all(&answer, "location").is_empty());
-                assert_eq!(stage.watch.sent().len(), before + 1);
+                for (saves, expected) in &ours {
+                    let before = stage.watch.sent().len();
+                    stage.watch.saves_are(*saves);
+                    let answer = tab.post("/save", &body).await;
+                    assert_eq!(stage.ours(&answer), *expected);
+                    assert!(all(&answer, "location").is_empty());
+                    assert_eq!(stage.watch.sent().len(), before + 1);
+                }
                 // A page that saves nothing is not in doubt.
                 assert_eq!(tab.get("/save").await.status(), page.status);
 

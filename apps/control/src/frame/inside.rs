@@ -84,6 +84,10 @@ fn words(page: &OurPage) -> (&'static str, Cow<'static, str>) {
             "Was it saved?",
             "We don't know whether this was saved. Please look before you send it again.",
         ),
+        OurPage::TooManySaves { .. } => (
+            "Too much was saved today",
+            "This version has saved too much today. Your last change was not saved.",
+        ),
         OurPage::GivenBack { why, .. } => given_back(*why),
     };
     (title, text.into())
@@ -100,7 +104,9 @@ fn typed(page: &OurPage) -> Option<&Typed> {
         OurPage::Starting { typed }
         | OurPage::Updating { typed }
         | OurPage::Failed { typed, .. } => typed.as_ref(),
-        OurPage::SaveUnknown { typed } | OurPage::GivenBack { typed, .. } => Some(typed),
+        OurPage::SaveUnknown { typed }
+        | OurPage::TooManySaves { typed }
+        | OurPage::GivenBack { typed, .. } => Some(typed),
     }
 }
 
@@ -108,7 +114,12 @@ impl OurPages for Pages {
     fn html(&self, page: &OurPage) -> Vec<u8> {
         let ((title, text), typed) = (words(page), typed(page));
         let mut body = format!("<main><h1>{}</h1><p>{}</p>", escape(title), escape(&text));
-        if typed.is_some() && !matches!(page, OurPage::SaveUnknown { .. }) {
+        // An app can save several times for one page, and the first ones may have been saved.
+        let some_may_be_saved = matches!(
+            page,
+            OurPage::SaveUnknown { .. } | OurPage::TooManySaves { .. }
+        );
+        if typed.is_some() && !some_may_be_saved {
             // Writing to a `String` cannot fail.
             let _ = write!(body, "<p>{NOTHING_SAVED}</p>");
         }
@@ -129,6 +140,7 @@ impl OurPages for Pages {
             | OurPage::Updating { .. }
             | OurPage::Failed { .. }
             | OurPage::SlowData { .. }
+            | OurPage::TooManySaves { .. }
             | OurPage::SaveUnknown { .. } => {
                 write!(body, "<p><a href=\"/\">Go to the first page</a></p>")
             }

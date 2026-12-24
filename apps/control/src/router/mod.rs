@@ -99,6 +99,8 @@ pub struct Ended {
 pub enum Saves {
     /// We know of each one whether it was saved. Also when there was none.
     Known,
+    /// The same, and we refused at least one, because this version saved too much today.
+    TooMany,
     /// At least one got no answer from the database, or is still running.
     Uncertain,
 }
@@ -141,6 +143,8 @@ pub enum OurPage {
     /// "We don't know whether this was saved. Please look before you send it again." The app gave no
     /// good answer to a save, or `Passes::close` said `Uncertain`. We never send it again.
     SaveUnknown { typed: Typed },
+    /// "This version has saved too much today. Your last change was not saved." The app heard only "refused".
+    TooManySaves { typed: Typed },
     /// Nothing was sent, and it has to be sent from a new page.
     GivenBack { why: GivenBack, typed: Typed },
 }
@@ -176,6 +180,7 @@ impl OurPage {
             Self::Moved | Self::AfterUpdate { .. } | Self::GivenBack { .. } => 409,
             Self::TooSlow => 408,
             Self::TooLarge => 413,
+            Self::TooManySaves { .. } => 429,
             Self::Failed { .. } | Self::SaveUnknown { .. } => 502,
             Self::Starting { .. } | Self::Updating { .. } | Self::SlowData { .. } => 503,
         }

@@ -20,7 +20,9 @@ use yours_testkit::build::*;
 use yours_testkit::live::{LiveCall, LiveFault};
 use yours_testkit::run;
 
-const MOST: u16 = 5000;
+/// Smaller than the real one, because the store in memory is slow.
+const MOST: u16 = 30;
+const TOO_MANY: Result<Output, Error> = Err(Error::TooManySaves);
 const DAY: u64 = 24 * 60 * 60;
 
 /// `pupil-1`, who opens one page after the other.
@@ -34,7 +36,7 @@ impl Pupil {
     fn new() -> Self {
         let mut rig = Rig::current();
         rig.pages.clear();
-        let access = rig.service();
+        let access = rig.service().with_most_saves(MOST.into());
         let pages = 0;
         Self { rig, access, pages }
     }
@@ -96,6 +98,8 @@ impl Pupil {
         let answer = run(self
             .access
             .execute(&self.rig.caller, Some(&wire), &operation));
+        // The router asks this before it shows the app's answer.
+        assert_eq!(self.access.too_many_saves(&request), answer == TOO_MANY);
         self.access.end(&request, PageEnd::Finished).unwrap();
         answer
     }
@@ -103,8 +107,8 @@ impl Pupil {
     /// As many as one version may save in a day.
     fn saves_as_often_as_it_may(&mut self) {
         for number in 0..MOST {
-            let form = format!("form-{}", number / 1000);
-            assert_eq!(self.saves(&form, number % 1000 + 1), now(), "{number}");
+            let form = format!("form-{}", number / 10);
+            assert_eq!(self.saves(&form, number % 10 + 1), now(), "{number}");
         }
     }
 }
@@ -124,8 +128,7 @@ fn one_save_more_is_refused_and_the_store_never_hears_of_it() {
     // Whatever the store is asked from here on fails, and says so.
     pupil.rig.live.faults.next(LiveCall::Save, LiveFault::Fails);
     let refused = pupil.saves("one more", 1);
-    assert!(refused.is_err(), "{refused:?}");
-    assert_ne!(refused, Err(Error::StoreUnavailable), "the store was asked");
+    assert_eq!(refused, TOO_MANY);
 }
 
 #[test]
@@ -137,10 +140,10 @@ fn an_answered_save_is_still_answered_at_the_limit() {
     }
     // The repeats did not count, so all of these still fit.
     for number in 1..MOST {
-        let form = format!("form-{}", number / 1000);
-        assert_eq!(pupil.saves(&form, number % 1000 + 1), now(), "{number}");
+        let form = format!("form-{}", number / 10);
+        assert_eq!(pupil.saves(&form, number % 10 + 1), now(), "{number}");
     }
-    assert!(pupil.saves("one more", 1).is_err());
+    assert_eq!(pupil.saves("one more", 1), TOO_MANY);
     assert_eq!(pupil.saves("form-0", 1), before());
 }
 
@@ -149,7 +152,7 @@ fn an_answered_save_is_still_answered_at_the_limit() {
 fn the_same_person_still_saves_in_the_normal_app() {
     let mut pupil = Pupil::new();
     pupil.saves_as_often_as_it_may();
-    assert!(pupil.saves("one more", 1).is_err());
+    assert_eq!(pupil.saves("one more", 1), TOO_MANY);
     pupil.uses(AppVersion::Main, 3);
     let saved = pupil.saves("in the normal app", 1);
     assert!(
@@ -158,7 +161,7 @@ fn the_same_person_still_saves_in_the_normal_app() {
     );
     // And going away and back does not empty the count.
     pupil.uses(wish("version-steps"), 4);
-    assert!(pupil.saves("one more", 1).is_err());
+    assert_eq!(pupil.saves("one more", 1), TOO_MANY);
 }
 
 #[test]
@@ -166,7 +169,7 @@ fn a_day_later_it_may_save_again() {
     let mut pupil = Pupil::new();
     pupil.saves_as_often_as_it_may();
     pupil.rig.clock.pass(DAY - 1);
-    assert!(pupil.saves("one more", 1).is_err());
+    assert_eq!(pupil.saves("one more", 1), TOO_MANY);
     // It counts in whole hours, so it can take one hour longer.
     pupil.rig.clock.pass(60 * 60 + 1);
     assert_eq!(pupil.saves("one more", 1), now());

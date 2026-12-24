@@ -56,6 +56,12 @@ fn pages(typed: Option<Typed>) -> Vec<(OurPage, &'static str)> {
             "We don't know whether this was saved. Please look before you send it again.",
         ),
         (
+            OurPage::TooManySaves {
+                typed: must.clone(),
+            },
+            "This version has saved too much today. Your last change was not saved.",
+        ),
+        (
             given_back(GivenBack::AppUpdated),
             "The app was updated, please check and send again.",
         ),
@@ -128,7 +134,10 @@ fn the_page_about_slow_data_has_one_title_of_its_own() {
 fn only_the_pages_that_know_say_that_nothing_was_saved() {
     for (page, _) in pages(Some(typed())) {
         let says = text(&html(&page)).contains("Nothing was saved");
-        let knows = !matches!(page, OurPage::SaveUnknown { .. });
+        let knows = !matches!(
+            page,
+            OurPage::SaveUnknown { .. } | OurPage::TooManySaves { .. }
+        );
         assert_eq!(says, knows, "{page:?}");
     }
 }
