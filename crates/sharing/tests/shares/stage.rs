@@ -33,6 +33,7 @@ use yours_testkit::build::{
     Visitor, built, epoch, extra, family, file, person, put, release, school_time, step, version,
     wish,
 };
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::ledger::FakeLedger;
@@ -139,6 +140,7 @@ pub struct Stage {
     pub ledger: Arc<FakeLedger>,
     pub live: Arc<FakeLive>,
     pub fleet: Arc<FakeFleet>,
+    platform: Arc<FakePlatform>,
     pub clock: Arc<FakeClock>,
     pub is_slow: Arc<AtomicBool>,
     /// What the factory finds. Without an entry it passes.
@@ -150,6 +152,8 @@ pub struct Stage {
 /// One run of the program.
 pub struct Program {
     pub shares: Shares,
+    /// Which database each world has. The next program begins without any.
+    pub connections: Arc<FakeConnections>,
     pub places: Arc<Places>,
     pub factory: Arc<FakeFactory>,
     pub paper: Arc<Paper>,
@@ -230,6 +234,7 @@ impl Stage {
             ledger,
             live,
             fleet,
+            platform,
             clock,
             is_slow: Arc::default(),
             factory: Arc::default(),
@@ -286,6 +291,8 @@ impl Stage {
             clock: self.clock.clone(),
             is_slow: self.is_slow.clone(),
         };
+        let (platform, live) = (self.platform.clone(), self.live.clone());
+        let connections = Arc::new(FakeConnections::new(platform, live));
         let finds = self.factory.clone();
         let factory = Arc::new(FakeFactory::new(move |_, part| {
             let finds = finds.lock().unwrap();
@@ -293,6 +300,7 @@ impl Stage {
         }));
         let ports = Ports {
             fleet: seam(self.fleet.clone(), &places, &paper),
+            connections: seam(connections.clone(), &places, &paper),
             checks: seam(Arc::new(runs), &places, &paper),
             store: self.live.clone(),
             release: self.live.clone(),
@@ -304,6 +312,7 @@ impl Stage {
         };
         Program {
             shares: Shares::new(ports, vec![person(OWNER), person(OTHER_OWNER)]),
+            connections,
             places,
             factory,
             paper,

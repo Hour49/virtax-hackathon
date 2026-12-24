@@ -19,6 +19,7 @@ use yours_core::ids::{
 use yours_core::lease::Lease;
 use yours_core::machine::MachineRecord;
 use yours_core::operation::{Operation, OperationState, StepState};
+use yours_core::ports::connections::Connections;
 use yours_core::ports::fleet::{
     Fleet, FleetError, FreeRoom, NewBuild, Retire, TestWorld, WorldCopy,
 };
@@ -35,6 +36,7 @@ use yours_core::sharing::{FactoryReport, SharedWish};
 use yours_core::time::Time;
 use yours_core::version::{Approval, Base, Sharing, UpdateRecord, VersionRecord};
 use yours_testkit::answers::FakeChecks;
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::live::FakeLive;
@@ -184,6 +186,11 @@ through!(Fleet for FakeFleet, place {
     copy_world(copy: &'a WorldCopy) -> TestWorld, FleetError;
     free_room() -> FreeRoom, FleetError;
     retire(what: &'a Retire) -> (), FleetError;
+});
+
+through!(Connections for FakeConnections, place {
+    connect(world: &'a World, machine: &'a MachineId) -> (), StoreError;
+    disconnect(world: &'a World) -> (), StoreError;
 });
 
 through!(LiveStore for FakeLive, place {

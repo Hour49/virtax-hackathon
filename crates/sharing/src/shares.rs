@@ -14,6 +14,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, PoisonError};
 use yours_core::ids::{FamilyId, OperationId, PersonId, VersionId};
 use yours_core::operation::{Made, NewOperation, Resume, Runner};
+use yours_core::ports::connections::{Connections, TestDatabases};
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{LiveStore, ReleaseState};
@@ -30,6 +31,8 @@ pub const LONGEST_RUN: u64 = 120;
 /// All that sharing works with.
 pub struct Ports {
     pub fleet: Arc<dyn Fleet>,
+    /// The same as `store` and `release` find their databases with. A new test world has none before `connect`.
+    pub connections: Arc<dyn Connections>,
     pub checks: Arc<dyn Checks>,
     pub store: Arc<dyn LiveStore>,
     pub release: Arc<dyn ReleaseState>,
@@ -94,6 +97,8 @@ fn later(why: impl ToString) -> Problem {
 struct Tools {
     ports: Ports,
     owners: Vec<PersonId>,
+    /// Those of the test worlds that the comparisons make.
+    databases: TestDatabases,
 }
 
 /// Carries out what the owner decides. The program has only one of these.
@@ -174,8 +179,14 @@ impl Tools {
 impl Shares {
     /// `owners` is the setting.
     pub fn new(ports: Ports, owners: Vec<PersonId>) -> Self {
+        let databases = TestDatabases::new(ports.connections.clone());
+        let tools = Tools {
+            ports,
+            owners,
+            databases,
+        };
         Self {
-            tools: Arc::new(Tools { ports, owners }),
+            tools: Arc::new(tools),
             running: Mutex::default(),
         }
     }

@@ -11,6 +11,7 @@ use yours_core::version::{Sharing, UpdateState};
 use yours_sharing::alike::{Alike, NotNamed};
 use yours_sharing::shares::{LONGEST_RUN, Problem};
 use yours_testkit::build::{family, person, release, update, version};
+use yours_testkit::connections::{ConnectionsCall, ConnectionsFault};
 use yours_testkit::fleet::{FleetCall, FleetFault};
 use yours_testkit::places::{Hangs, Places};
 use yours_testkit::run;
@@ -117,6 +118,63 @@ fn a_run_without_a_world_is_unsure() {
         assert_eq!(compared.found.len(), 8);
         assert_eq!(test_worlds(&stage.ledger), [], "{fault:?}");
     }
+}
+
+/// The same, but there is a world, and we don't get to its database.
+#[test]
+fn a_run_without_a_database_is_unsure() {
+    let stage = Stage::new();
+    let program = stage.start();
+    let faults = &program.connections.faults;
+    faults.next(ConnectionsCall::Connect, ConnectionsFault::Fails);
+    let wishes = ids(&["steps", "plan"]);
+    let compared = run(program.shares.compare(&person(OWNER), &wishes)).unwrap();
+    let first = one_run("steps", "steps", 1);
+    assert_eq!(compared.found[&first], Outcome::Unsure);
+    assert_eq!((compared.found.len(), stage.made().len()), (8, 7));
+    assert_eq!(program.connections.count(), 0);
+    assert_eq!(test_worlds(&stage.ledger), []);
+}
+
+/// The program goes on after a panic or a stop in the middle of a run.
+#[test]
+fn a_run_that_is_cut_off_leaves_no_database_connected() {
+    let stage = Stage::new();
+    let program = stage.program(Places::hanging_at("run a check", Hangs::Before), None);
+    let (owner, wishes) = (person(OWNER), ids(&["steps", "plan"]));
+    let mut going = Going::new(program.shares.compare(&owner, &wishes));
+    assert!(going.go_on().is_none() && program.places.is_hanging());
+    assert_eq!(program.connections.count(), 1);
+    drop(going);
+    assert_eq!(run(program.shares.tidy()), Ok(()));
+    assert!(stage.wish("steps").is_some());
+    assert_eq!(program.connections.count(), 0);
+    assert_eq!(test_worlds(&stage.ledger), []);
+}
+
+/// Its machine goes anyway, and the next try lets go of the same database before it does anything else.
+#[test]
+fn a_database_that_nobody_let_go_is_not_forgotten() {
+    let stage = Stage::new();
+    let program = stage.start();
+    let faults = &program.connections.faults;
+    for _ in 0..2 {
+        faults.next(ConnectionsCall::Disconnect, ConnectionsFault::Fails);
+    }
+    let wishes = ids(&["steps", "plan"]);
+    let compared = run(program.shares.compare(&person(OWNER), &wishes));
+    assert!(
+        matches!(compared, Err(Problem::Later { .. })),
+        "{compared:?}"
+    );
+    assert_eq!((stage.made().len(), faults.left()), (1, 1));
+    assert_eq!(test_worlds(&stage.ledger), []);
+    let _ = run(program.shares.tidy());
+    assert_eq!((stage.made().len(), faults.left()), (1, 0));
+    assert_eq!(run(program.shares.tidy()), Ok(()));
+    let compared = run(program.shares.compared(&wishes)).unwrap();
+    assert_eq!(compared.unwrap().alike, same("steps"));
+    assert_eq!(program.connections.count(), 0);
 }
 
 /// A hostile version can answer so slowly that a check never ends.
