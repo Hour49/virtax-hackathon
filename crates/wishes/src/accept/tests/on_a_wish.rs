@@ -7,13 +7,13 @@ use crate::accept::{Problem, Stands, Trying};
 use crate::build::{End, NotYet};
 use crate::change::parse;
 use crate::versions::{GONE, WRONG};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use yours_core::ids::{Hash, VersionId};
 use yours_core::ports::fleet::FleetError;
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::versions::{Rebuild, RebuildError, RebuildOrder};
 use yours_core::text::Text;
-use yours_core::version::{VersionRecord, WishState};
+use yours_core::version::{Build, VersionRecord, WishState};
 use yours_testkit::build::{release, version, wish};
 use yours_testkit::run;
 use yours_testkit::school::School;
@@ -104,36 +104,48 @@ fn a_trial_is_the_same_whatever_the_machines_say() {
 
 /// The first half went well, and by now the ledger says something else. Nothing is published, no trial begins, and Ana can
 /// try another wish.
+fn ends(change: &dyn Fn(&Stage)) -> Result<Stands, Problem> {
+    let stage = ready(false);
+    change(&stage);
+    let before = (stage.row(&ana()), stage.left());
+    let answer = starts(&stage);
+    assert!(!stage.outside.calls().contains(&"publish"), "{answer:?}");
+    assert_eq!((stage.row(&ana()), stage.left()), before, "{answer:?}");
+    let record = stage.record("marks");
+    let state = (record.state, record.build);
+    assert_eq!(state, (WishState::NotBuilt, None), "{answer:?}");
+    assert!(stage.open().is_empty(), "{answer:?}");
+    answer
+}
+
+/// An update brings a new release, and builds the parent of a wish again. It never does that with one below it alone:
+/// if that one is gone, the next wish would end like this one, so nobody is told to ask again.
 #[test]
-fn a_wish_whose_app_cannot_be_made_again_ends() {
-    let ends = |change: &dyn Fn(&Stage)| {
-        let stage = ready(false);
-        change(&stage);
-        let before = (stage.row(&ana()), stage.left());
-        let answer = starts(&stage);
-        assert!(!stage.outside.calls().contains(&"publish"), "{answer:?}");
-        assert_eq!((stage.row(&ana()), stage.left()), before, "{answer:?}");
-        let record = stage.record("marks");
-        let state = (record.state, record.build);
-        assert_eq!(state, (WishState::NotBuilt, None), "{answer:?}");
-        assert!(stage.open().is_empty(), "{answer:?}");
-        answer
-    };
+fn a_wish_that_stands_on_something_that_is_gone_ends() {
     let one = release("release-1");
     let no_base = ends(&|stage| run(stage.ledger.remove_base(&one)).unwrap());
     assert_eq!(no_base, Err(Problem::Changed));
+    for (what, goes) in GONE {
+        let parent = ends(&|stage| stage.machines.change_version("plans", goes));
+        assert_eq!(parent, Err(Problem::Changed), "{what}");
+        let below = ends(&|stage| stage.machines.change_version("steps", goes));
+        let Err(Problem::Owner { why, .. }) = below else {
+            panic!("{what}: {below:?}")
+        };
+        assert!(why.contains("steps"), "{what}: {why}");
+    }
+}
+
+#[test]
+fn a_wish_whose_app_cannot_be_made_again_ends() {
     for id in ["steps", "plans"] {
-        for (what, goes) in GONE {
-            let answer = ends(&|stage| stage.machines.change_version(id, goes));
-            assert_eq!(answer, Err(Problem::Changed), "{id}: {what}");
-        }
         for (what, breaks) in WRONG {
             let build = ready(false).record(id).build.unwrap();
             let answer = ends(&|stage| {
                 let breaks = |row: &mut VersionRecord| breaks(row.build.as_mut().unwrap());
                 stage.machines.change_version(id, breaks);
             });
-            let Err(Problem::Owner { why }) = answer else {
+            let Err(Problem::Owner { why, .. }) = answer else {
                 panic!("{id}: {what}: {answer:?}")
             };
             // Nothing else says which one it is.
@@ -141,6 +153,66 @@ fn a_wish_whose_app_cannot_be_made_again_ends() {
             assert!(!why.contains("secret"), "{id}: {what}: {why}");
         }
     }
+}
+
+/// Another honest build of `plans`: its page has another line, and its check is the same. Nobody has it as their app.
+fn another_build(stage: &Stage) -> Build {
+    let page = "CHANGE 1\nNEW pages/plans.php\nCONTENT\nMy plans\nTwo\nEND\nDONE\n";
+    let machines = &stage.machines;
+    let row = machines.add_version("again", wish("steps"), "release-1", page);
+    Build {
+        check: stage.record("plans").build.unwrap().check,
+        ..row.build.unwrap()
+    }
+}
+
+/// The wish was checked on the one clean point, and would be published from there. Its build would say that it stands on
+/// the other one.
+#[test]
+fn a_wish_whose_parent_has_another_clean_point_by_now_ends() {
+    let its_point = ends(&|stage| {
+        let clean_point = another_build(stage).clean_point;
+        stage.machines.change_version("plans", |row| {
+            row.build.as_mut().unwrap().clean_point = clean_point;
+        });
+    });
+    assert_eq!(its_point, Err(Problem::Changed), "only the point");
+    let all_of_it = ends(&|stage| {
+        let build = another_build(stage);
+        let machines = &stage.machines;
+        machines.change_version("plans", |row| row.build = Some(build));
+    });
+    assert_eq!(all_of_it, Err(Problem::Changed), "another build");
+}
+
+/// The AI reads the files of the parent, and the test worlds are made from its clean point. Whenever the row gets another
+/// build, both are of the same one.
+#[test]
+fn a_first_build_takes_the_files_and_the_clean_point_from_one_build() {
+    let undisturbed = on_two_wishes(false);
+    undisturbed.ask(&marks()).unwrap();
+    let mut seen = BTreeSet::new();
+    for number in looks(&undisturbed) {
+        let stage = on_two_wishes(false);
+        let old = stage.record("plans").build.unwrap();
+        let new = another_build(&stage);
+        let points = [old.clean_point, new.clean_point.clone()];
+        let machines = stage.machines.clone();
+        stage.outside.before(number, move || {
+            machines.change_version("plans", |row| row.build = Some(new));
+        });
+        let made = match stage.ask(&marks()) {
+            Ok(End::Checked(made)) => *made,
+            other => panic!("call {number}: {other:?}"),
+        };
+        let question = stage.model.asked().pop().unwrap().input;
+        let pages = ["My plans\nOne\n", "My plans\nTwo\n"];
+        let is_read = pages.map(|page| question.contains(page));
+        let is_parent = points.map(|point| made.parent == point);
+        assert_eq!(is_read, is_parent, "before call {number}");
+        seen.insert(is_parent);
+    }
+    assert_eq!(seen.len(), 2, "each of the two was the parent once");
 }
 
 /// The calls so far that ask the ledger for what is below.
