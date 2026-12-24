@@ -188,7 +188,7 @@ fn the_field_names_all_that_belongs_to_it() {
         note: Some("One.\nTwo."),
         ..around()
     };
-    let noted = first(&Now::NoWish, "Tick off steps.", None, &noted).body;
+    let noted = first(&Now::NoWish, "Tick off steps.", None, false, &noted).body;
     for body in [teacher, nobody, not_sent(NotSent::Empty), noted] {
         let (_, named) = body.split_once("aria-describedby=\"").unwrap();
         let named: Vec<_> = named.split_once('"').unwrap().0.split(' ').collect();
@@ -207,7 +207,7 @@ fn the_field_names_all_that_belongs_to_it() {
 fn a_note_stands_only_in_the_place_of_our_sentence() {
     let body = |now: &Now, note| {
         let around = Around { note, ..around() };
-        first(now, "Tick off steps.", None, &around).body
+        first(now, "Tick off steps.", None, false, &around).body
     };
     let forms = states().into_iter().filter(|(_, is_taken)| *is_taken);
     for (now, _) in forms {
