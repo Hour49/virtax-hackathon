@@ -5,13 +5,14 @@ use super::outside::Trouble;
 use super::stage::{Idea, Stage, WEEK, ana, both, plans, play, steps, tried};
 use crate::accept::{Problem, Stands, Trials};
 use std::collections::BTreeMap;
-use yours_core::ids::PersonId;
+use yours_core::ids::{PersonId, VersionId};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{AccessChange, LiveStore, ReleaseState};
 use yours_core::ports::updates::OpenYeses;
 use yours_core::serves::{AppVersion, World};
 use yours_core::version::{UpdateRecord, UpdateState, VersionRecord, WishState};
 use yours_testkit::build::{epoch, person, release, school_time, update, version, wish};
+use yours_testkit::fleet::{FleetCall, FleetFault};
 use yours_testkit::orders::in_every_order;
 use yours_testkit::run;
 use yours_testkit::school::School;
@@ -24,6 +25,18 @@ fn back_on_the_main_app() -> Stage {
     run(trials.go_to(&ana(), &AppVersion::Main)).unwrap();
     stage.outside.forget();
     stage
+}
+
+/// `steps` of Ana and `plans` of somebody else have passed their checks.
+fn wishes_of_two_people() -> (Stage, PersonId) {
+    let theirs = Idea {
+        author: "pupil-2",
+        ..Idea::plans()
+    };
+    let stage = Stage::with(School::invented(), &[Idea::steps(), theirs.clone()]);
+    stage.build(&Idea::steps());
+    stage.build(&theirs);
+    (stage, person("pupil-2"))
 }
 
 /// The update to `release-2` is this far.
@@ -220,14 +233,7 @@ fn a_gate_that_closes_in_the_middle_is_no_failure() {
 /// nothing else.
 #[test]
 fn an_update_gets_every_open_yes_written_down() {
-    let other = person("pupil-2");
-    let theirs = Idea {
-        author: "pupil-2",
-        ..Idea::plans()
-    };
-    let stage = Stage::with(School::invented(), &[Idea::steps(), theirs.clone()]);
-    stage.build(&Idea::steps());
-    stage.build(&theirs);
+    let (stage, other) = wishes_of_two_people();
     let trials = stage.program();
     let says_yes = |who: &PersonId| {
         let epoch = epoch(2);
@@ -342,6 +348,28 @@ fn a_wish_that_was_taken_back_stays_accepted() {
     }
 }
 
+/// It has already taken them to where they belong, for example to the version that it built again.
+#[test]
+fn an_update_right_after_the_move_has_the_last_word() {
+    let undisturbed = back_on_the_main_app();
+    run(undisturbed.program().go_to(&ana(), &wish("steps"))).unwrap();
+    let after_the_move = undisturbed.number_of("change_access") + 1;
+    let calls = undisturbed.outside.calls();
+    assert!(calls.len() > after_the_move);
+    for (number, name) in calls.iter().enumerate().skip(after_the_move) {
+        let why = format!("before call {number}, {name}");
+        let stage = back_on_the_main_app();
+        let here = stage.clone();
+        stage.outside.before(number, move || {
+            here.update();
+            here.move_ana();
+        });
+        let answer = run(stage.program().go_to(&ana(), &wish("steps")));
+        assert_eq!(answer, Ok(()), "{why}");
+        assert_eq!(*stage.row(&ana()).version(), wish("another"), "{why}");
+    }
+}
+
 /// If nobody can say whether an update came in between, they go back to the main app.
 #[test]
 fn trouble_after_the_move_leaves_nobody_on_the_version() {
@@ -363,4 +391,62 @@ fn trouble_after_the_move_leaves_nobody_on_the_version() {
         assert_eq!(*stage.row(&ana()).version(), AppVersion::Main, "{why}");
         assert_eq!(run(trials.go_to(&ana(), &wish("steps"))), Ok(()), "{why}");
     }
+}
+
+/// Until there is room, `tidy` tries again every minute. Meanwhile the wishes of all others go on.
+#[test]
+fn a_start_that_waits_for_room_holds_up_nobody() {
+    let no_room = |stage: &Stage| {
+        let full = FleetFault::Full;
+        stage.fleet.faults.next(FleetCall::Publish, full);
+    };
+    let waits = |stage: &Stage, who: &PersonId, wish: &VersionId| {
+        no_room(stage);
+        let told = run(stage.program().start(who, wish));
+        assert!(matches!(told, Err(Problem::Later { .. })), "{told:?}");
+    };
+    let tidies = |stage: &Stage| {
+        no_room(stage);
+        let told = run(stage.program().tidy());
+        assert!(matches!(told, Err(Problem::Later { .. })), "{told:?}");
+    };
+    let is_trying = |stage: &Stage, who: &PersonId| stage.row(who).stored_trial().is_some();
+
+    // Another start: there is room for one of them.
+    let (stage, other) = wishes_of_two_people();
+    waits(&stage, &ana(), &steps());
+    waits(&stage, &other, &plans());
+    tidies(&stage);
+    assert_ne!(is_trying(&stage, &ana()), is_trying(&stage, &other));
+
+    // A trial whose time is up.
+    let (stage, other) = wishes_of_two_people();
+    run(stage.program().start(&ana(), &steps())).unwrap();
+    waits(&stage, &other, &plans());
+    stage.clock.pass(WEEK);
+    tidies(&stage);
+    assert!(!is_trying(&stage, &ana()));
+}
+
+/// Nobody can say any more what the second wish is built on. If it waited, Ana could try no other one.
+#[test]
+fn a_wish_on_a_version_that_lost_its_build_has_changed() {
+    let second = Idea {
+        parent: wish("steps"),
+        ..Idea::plans()
+    };
+    let stage = Stage::with(School::invented(), &[Idea::steps(), second.clone()]);
+    stage.build(&Idea::steps());
+    let trials = stage.program();
+    run(trials.start(&ana(), &steps())).unwrap();
+    run(trials.yes(&ana(), &steps())).unwrap();
+    stage.build(&second);
+    let lost = VersionRecord {
+        build: None,
+        ..stage.record("steps")
+    };
+    run(stage.ledger.save_version(&lost)).unwrap();
+    let answer = run(trials.start(&ana(), &plans()));
+    assert_eq!(answer, Err(Problem::Changed));
+    assert_eq!(stage.record("plans").state, WishState::NotBuilt);
 }
