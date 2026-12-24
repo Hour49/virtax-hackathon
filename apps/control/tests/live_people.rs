@@ -3,6 +3,9 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 #[allow(dead_code)]
+#[path = "golden_2/live/owner.rs"]
+mod owner;
+#[allow(dead_code)]
 #[path = "copy_switch/live/savers.rs"]
 mod savers;
 #[allow(dead_code)]
@@ -22,7 +25,8 @@ mod wishes {
     pub const HANDED_IN: Wish = Wish { author: "pupil-3" };
 }
 
-use control::frame::Pages;
+use control::frame::{FORM_ID, Pages, SIGN_IN};
+use control::manage::updates::{FINE, LOOK, NO_PAGE, UPDATES, VERSION};
 use control::router::{GivenBack, OurPage, OurPages, Typed};
 use savers::Group;
 use std::net::SocketAddr;
@@ -345,4 +349,74 @@ async fn the_page_and_the_style_sheet_of_each_person_are_kept_or_the_check_says_
     );
     assert!(lines[4].starts_with("kept "), "{lines:?}");
     assert!(!files.path("parent-2-after.html").exists());
+}
+
+/// The owner's pages with one question, about the wish `steps`. Gives what they got, and how often they said yes.
+async fn owner_is_asked(question: &'static str) -> (Result<Vec<String>, String>, usize) {
+    let yes = Arc::new(AtomicUsize::new(0));
+    let count = Arc::clone(&yes);
+    let button = |action: &str| {
+        format!("<form action=\"{action}\"><input name=\"{FORM_ID}\" value=\"1\"></form>")
+    };
+    let server = serves(move |line| {
+        let look = format!("{LOOK}?{VERSION}=steps");
+        let body = match line {
+            "GET /" => button(SIGN_IN),
+            "GET /old" => format!("<body><p>{}</p>", "word ".repeat(20)),
+            "GET /new" => format!("<body><p>{} {}</p>", savers::NEW, "word ".repeat(20)),
+            _ if line == format!("GET {UPDATES}") => format!("<a href=\"{look}\">answer</a>"),
+            _ if line == format!("GET {look}") => format!("{question}{}", button(FINE)),
+            _ if line == format!("POST {FINE}") => {
+                count.fetch_add(1, Ordering::Relaxed);
+                String::new()
+            }
+            _ => String::new(),
+        };
+        Some(answer("200 OK", "", &body))
+    })
+    .await;
+    let lines = owner::says_yes(server, "teacher-1").await;
+    (lines, yes.load(Ordering::Relaxed))
+}
+
+const PAIR: &str = "<iframe src=\"http://a.localhost/old\"></iframe><iframe src=\"http://b.localhost/new\"></iframe>";
+
+/// Since #239 a question can be about the check of a wish, without any page to compare.
+#[tokio::test]
+async fn the_owner_says_yes_to_a_question_without_pages_and_the_line_says_what_was_asked() {
+    let title = "<h1>Does this wish come along?</h1>";
+    let question = format!("{title}<p>{NO_PAGE}</p>").leak();
+    let (lines, yes) = owner_is_asked(question).await;
+    let expected = "steps: asked \"Does this wish come along?\", 0 pairs of pages with content";
+    let lines = lines.unwrap();
+    assert!(
+        lines.len() == 1 && lines[0].starts_with(expected),
+        "{lines:?}"
+    );
+    assert_eq!(yes, 1);
+}
+
+#[tokio::test]
+async fn the_owner_sees_the_pairs_of_a_question_about_a_page() {
+    let question = format!("<h1>Is the new page fine?</h1>{PAIR}").leak();
+    let (lines, yes) = owner_is_asked(question).await;
+    let expected = "steps: asked \"Is the new page fine?\", 1 pairs of pages with content";
+    let lines = lines.unwrap();
+    assert!(
+        lines.len() == 1 && lines[0].starts_with(expected),
+        "{lines:?}"
+    );
+    assert_eq!(yes, 1);
+}
+
+/// Pages that are missing are no question without pages.
+#[tokio::test]
+async fn the_owner_does_not_say_yes_if_the_pages_and_the_question_do_not_fit() {
+    let missing = "<h1>Is the new page fine?</h1>";
+    let too_many = format!("{missing}<p>{NO_PAGE}</p>{PAIR}").leak();
+    for question in [missing, too_many] {
+        let (lines, yes) = owner_is_asked(question).await;
+        assert!(lines.is_err(), "{question}: {lines:?}");
+        assert_eq!(yes, 0, "{question}");
+    }
 }

@@ -308,9 +308,12 @@ stands_for() { # WISH PERSON: did it come along or not as it had to, and is its 
     [ -n "$new" ] || new='no answer from the database'
     [ "$new" != "$(of_wish "$wish" '.tries.last | objects | .built.version')" ] || came=yes
     expect "$wish: did it come along" "$wanted" "$came"
+    [ "$(of_wish "$wish" '.tries.last | objects | .built.found.own_check')" != looks_different ] ||
+        echo "            $wish: its check does not show whether it works with the new release"
     if [ "$came" = yes ]; then
         expect "$wish: each of its tests has an answer that allows it" true "$(of_wish "$wish" '.tries.last.built
-            | .found.own_check == "passed" and .found.owner_checks == "passed" and (.found.comparison == "passed" or .owner.is_fine == true)')"
+            | (.owner.is_fine == true) as $yes | .found.owner_checks == "passed"
+            and all(.found.own_check, .found.comparison; . == "passed" or (. == "looks_different" and $yes))')"
         shows[$who]=new-with-wish-says-nothing
         return
     fi
@@ -397,7 +400,8 @@ old_machines() {
 no_old_machine() { [ "$(old_machines)" = 0 ]; }
 (soon 40 no_old_machine) || true
 expect "no machine is left that nobody can use any more" 0 "$(old_machines)"
-after=$(things "$RUN")
+# Without a list from virtax it says "no-answer". The check below is red then, and the rest of the run is still kept.
+after=$(things "$RUN") || true
 echo "            machines, disks, networks, points: $after, before the update $before"
 desk machines
 echo "$heard" >"$work/machines"

@@ -2,7 +2,9 @@
 
 use super::shown::{Address, SANDBOX, Side, Which};
 use super::words::{self, PROVES_NOTHING, Refusal, doubt_about, open_questions, wish};
-use super::{FINE, LOOK, NOT_FINE, NOT_SHOWN, Rows, UPDATES, UpdatePages, VERSION, Versions};
+use super::{
+    FINE, LOOK, NO_PAGE, NOT_FINE, NOT_SHOWN, Rows, UPDATES, UpdatePages, VERSION, Versions,
+};
 use crate::frame::{ManagePage, Says, escape};
 use crate::router::field;
 use http::{Request, Response};
@@ -14,7 +16,6 @@ use yours_updates::plan::{Doubt, MOST_TRIES};
 use yours_updates::run::{OwnerSays, Question};
 
 const STYLE: &str = include_str!("look.css");
-const NO_PAGE: &str = "The comparison found no page that looks different.";
 
 /// Where the owner sees the pages of this version.
 pub(super) fn link(version: &VersionId) -> String {

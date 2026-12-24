@@ -3,7 +3,7 @@
 
 use crate::savers::{NEW, ask, between, now};
 use control::frame::{FORM_ID, SIGN_IN};
-use control::manage::updates::{BEGIN, FINE, LOOK, NOT_SHOWN, RELEASE, UPDATES, VERSION};
+use control::manage::updates::{BEGIN, FINE, LOOK, NO_PAGE, NOT_SHOWN, RELEASE, UPDATES, VERSION};
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::time::Duration;
@@ -172,7 +172,8 @@ fn not_shown(look: &str) -> String {
     }
 }
 
-/// Opens the two pages of each question, and says that they are fine. Gives a line for each.
+/// Opens each question with its pairs of pages, if it is about pages, and says yes. Gives a line for each, with what
+/// was asked: a yes to a check that proves nothing is not a yes to a page that somebody has seen.
 pub async fn says_yes(server: SocketAddr, name: &str) -> Result<Vec<String>, String> {
     let mut owner = Owner::signs_in(server, name).await?;
     let manage = owner.at("manage");
@@ -191,6 +192,7 @@ pub async fn says_yes(server: SocketAddr, name: &str) -> Result<Vec<String>, Str
         if look.text.contains(NOT_SHOWN) {
             return Err(format!("{version}: the two pages are not shown"));
         }
+        let question = between(&look.text, "<h1>", "</h1>").ok_or("a question without a title")?;
         // What the owner sees in the frames, each from an address of its own: always the page as people have it now,
         // and then the one with the new release.
         let mut shown = Vec::new();
@@ -209,7 +211,7 @@ pub async fn says_yes(server: SocketAddr, name: &str) -> Result<Vec<String>, Str
         let mut pairs = shown.chunks(2);
         let is_right =
             |pair: &[String]| pair.len() == 2 && !pair[0].contains(NEW) && pair[1].contains(NEW);
-        if shown.is_empty() || !pairs.all(is_right) {
+        if shown.is_empty() != look.text.contains(NO_PAGE) || !pairs.all(is_right) {
             return Err(format!(
                 "{version}: not the page of now and then the new one in each pair"
             ));
@@ -227,7 +229,7 @@ pub async fn says_yes(server: SocketAddr, name: &str) -> Result<Vec<String>, Str
         answer.or_why()?;
         let pairs = shown.len() / 2;
         lines.push(format!(
-            "{version}: {pairs} pairs of pages with content, said yes, pressed {presses} times, and it counts without being shown for {unseen}"
+            "{version}: asked \"{question}\", {pairs} pairs of pages with content, said yes, pressed {presses} times, and it counts without being shown for {unseen}"
         ));
     }
     Ok(lines)
