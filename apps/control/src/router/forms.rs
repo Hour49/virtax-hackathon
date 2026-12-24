@@ -1,26 +1,70 @@
-//! Form identity is issued here, never trusted from the guest. Hashing keeps the original bytes.
+//! Form identity is issued here, never trusted from the guest. Hashing keeps the original bytes. The
+//! visits to test worlds use the same rules.
 
 use super::{GivenBack, OurPage, Typed};
-use yours_core::ids::{ActionId, FormId, Hash};
+use std::collections::VecDeque;
+use std::time::Duration;
+use yours_core::ids::{ActionId, FormId, Hash, RequestId};
+use yours_core::ports::system::Ids;
+use yours_core::time::Time;
 
 const FORM_ID: &str = "_form_id";
 /// More than any form of ours or of an app has. A megabyte of `a&a&a` would become half a million
 /// fields, and 64 MB of memory.
 const MOST_FIELDS: usize = 1000;
+const MOST_ISSUED: usize = 256;
 
 /// Only what the router needs while a request waits or runs. What was typed stays in the body, and is
 /// read again when it has to be given back.
-pub(super) struct Form {
+pub(crate) struct Form {
     pub id: Result<FormId, InvalidForm>,
 }
 
 #[derive(Debug, thiserror::Error)]
 #[error("the form ID is missing, repeated or malformed")]
-pub(super) struct InvalidForm;
+pub(crate) struct InvalidForm;
 
 #[derive(Debug, thiserror::Error)]
 #[error("the form has more than {MOST_FIELDS} fields")]
-pub(super) struct TooManyFields;
+pub(crate) struct TooManyFields;
+
+/// The IDs that one person got on one address, oldest first. Only the newest ones work.
+#[derive(Default)]
+pub(crate) struct Issued(VecDeque<(FormId, Time)>);
+
+#[derive(Debug, thiserror::Error)]
+#[error("the random form ID was repeated")]
+pub(crate) struct RepeatedId;
+
+impl Issued {
+    pub fn issue(
+        &mut self,
+        ids: &dyn Ids,
+        now: Time,
+        life: Duration,
+    ) -> Result<FormId, RepeatedId> {
+        self.0.retain(|(_, until)| now < *until);
+        let form = FormId::random(ids);
+        if self.0.iter().any(|(known, _)| *known == form) {
+            return Err(RepeatedId);
+        }
+        if self.0.len() >= MOST_ISSUED {
+            self.0.pop_front();
+        }
+        self.0.push_back((form.clone(), now.plus(life.as_secs())));
+        Ok(form)
+    }
+
+    pub fn knows(&self, form: &FormId, now: Time) -> bool {
+        let mut forms = self.0.iter();
+        forms.any(|(known, until)| known == form && now < *until)
+    }
+
+    /// Does any of them still work?
+    pub fn is_used(&self, now: Time) -> bool {
+        self.0.iter().any(|(_, until)| now < *until)
+    }
+}
 
 fn pairs(body: &[u8]) -> impl Iterator<Item = (&[u8], &[u8])> {
     let pairs = body.split(|byte| *byte == b'&');
@@ -32,7 +76,7 @@ fn pairs(body: &[u8]) -> impl Iterator<Item = (&[u8], &[u8])> {
 }
 
 /// Counts the fields before anything is decoded or copied.
-pub(super) fn parse(body: &[u8]) -> Result<Form, TooManyFields> {
+pub(crate) fn parse(body: &[u8]) -> Result<Form, TooManyFields> {
     if pairs(body).nth(MOST_FIELDS).is_some() {
         return Err(TooManyFields);
     }
@@ -44,13 +88,22 @@ pub(super) fn parse(body: &[u8]) -> Result<Form, TooManyFields> {
     Ok(Form { id })
 }
 
+/// The value of this field, if it is there once. A query has the same form as a body.
+pub(crate) fn field(body: &[u8], name: &str) -> Option<String> {
+    let mut found = pairs(body).filter(|(known, _)| decode(known) == name);
+    match (found.next(), found.next()) {
+        (Some((_, value)), None) => Some(decode(value)),
+        (Some(_), Some(_)) | (None, _) => None,
+    }
+}
+
 /// Call it only for a body that `parse` took.
 pub(super) fn typed(body: &[u8]) -> Typed {
     let fields = pairs(body).map(|(name, value)| (decode(name), decode(value)));
     Typed(fields.filter(|(name, _)| name != FORM_ID).collect())
 }
 
-pub(super) fn give_back(why: GivenBack, body: &[u8]) -> OurPage {
+pub(crate) fn give_back(why: GivenBack, body: &[u8]) -> OurPage {
     OurPage::GivenBack {
         why,
         typed: typed(body),
@@ -80,7 +133,12 @@ fn decode(bytes: &[u8]) -> String {
     String::from_utf8_lossy(&decoded).into_owned()
 }
 
-pub(super) fn action(
+/// For a page view, which has nothing to repeat.
+pub(crate) fn no_action(ids: &dyn Ids) -> ActionId {
+    ActionId(Hash::of(RequestId::random(ids).as_str().as_bytes()))
+}
+
+pub(crate) fn action(
     form: &FormId,
     path: &str,
     body: &[u8],

@@ -9,7 +9,7 @@ pub(super) const HEADER_BYTES: usize = 32 * 1024;
 const MARKUP_BYTES: usize = 256 * 1024;
 
 #[derive(Debug, thiserror::Error)]
-pub(super) enum Invalid {
+pub(crate) enum Invalid {
     #[error("a required header is missing, repeated or invalid")]
     Header,
     #[error("the request target is invalid")]
@@ -20,7 +20,7 @@ pub(super) enum Invalid {
     Redirect,
 }
 
-pub(super) fn single<'a>(headers: &'a HeaderMap, name: &str) -> Result<&'a str, Invalid> {
+pub(crate) fn single<'a>(headers: &'a HeaderMap, name: &str) -> Result<&'a str, Invalid> {
     let mut values = headers.get_all(name).iter();
     let value = values.next().ok_or(Invalid::Header)?;
     if values.next().is_some() {
@@ -29,21 +29,23 @@ pub(super) fn single<'a>(headers: &'a HeaderMap, name: &str) -> Result<&'a str, 
     value.to_str().map_err(|_| Invalid::Header)
 }
 
-pub(super) fn address<B>(request: &Request<B>) -> Result<&str, Invalid> {
+pub(crate) fn address<B>(request: &Request<B>) -> Result<&str, Invalid> {
     let host = single(request.headers(), "host")?;
     // Only origin-form targets are accepted; proxies cannot introduce a second authority.
-    let uri = request.uri();
-    if uri.scheme().is_some()
-        || uri.authority().is_some()
-        || !uri.path().starts_with('/')
-        || uri.path().starts_with("//")
-    {
+    if !is_a_path(request.uri()) {
         return Err(Invalid::Target);
     }
     Ok(host)
 }
 
-pub(super) fn bounded(headers: &HeaderMap) -> bool {
+pub(crate) fn is_a_path(uri: &Uri) -> bool {
+    uri.scheme().is_none()
+        && uri.authority().is_none()
+        && uri.path().starts_with('/')
+        && !uri.path().starts_with("//")
+}
+
+pub(crate) fn bounded(headers: &HeaderMap) -> bool {
     headers.len() <= 64
         && headers
             .iter()
@@ -54,7 +56,7 @@ pub(super) fn bounded(headers: &HeaderMap) -> bool {
             .is_some_and(|size| size <= HEADER_BYTES)
 }
 
-pub(super) fn to_app(headers: &HeaderMap) -> Result<Vec<(String, String)>, Invalid> {
+pub(crate) fn to_app(headers: &HeaderMap) -> Result<Vec<(String, String)>, Invalid> {
     let mut allowed = Vec::new();
     for name in TO_THE_APP {
         if headers.contains_key(name) {
@@ -64,9 +66,19 @@ pub(super) fn to_app(headers: &HeaderMap) -> Result<Vec<(String, String)>, Inval
     Ok(allowed)
 }
 
+/// The only kind of body that an app gets.
+pub(crate) fn has_a_form(headers: &HeaderMap) -> bool {
+    single(headers, "content-type").is_ok_and(|kind| {
+        kind.split(';').next().is_some_and(|mime| {
+            mime.trim()
+                .eq_ignore_ascii_case("application/x-www-form-urlencoded")
+        })
+    })
+}
+
 /// Does the browser want this for a page that it already shows? A page itself has another name here,
 /// or none in old browsers.
-pub(super) fn is_part_of_a_page(headers: &HeaderMap) -> bool {
+pub(crate) fn is_part_of_a_page(headers: &HeaderMap) -> bool {
     const PARTS: [&str; 8] = [
         "audio", "font", "image", "manifest", "script", "style", "track", "video",
     ];
@@ -115,14 +127,28 @@ pub(super) fn same_origin_location(
     Ok(whole)
 }
 
+/// An error of the app is not shown to a person: they get our own page.
 pub(super) fn from_app(
     page: Page,
     origin: &str,
     from: &Uri,
     limit: usize,
 ) -> Result<Response<Vec<u8>>, Invalid> {
+    if page.status >= 500 {
+        return Err(Invalid::Answer);
+    }
+    with_errors(page, origin, from, limit)
+}
+
+/// The same rules, and an error of the app stays as it is. For a check, which may expect one.
+pub(crate) fn with_errors(
+    page: Page,
+    origin: &str,
+    from: &Uri,
+    limit: usize,
+) -> Result<Response<Vec<u8>>, Invalid> {
     let status = StatusCode::from_u16(page.status).map_err(|_| Invalid::Answer)?;
-    if !(200..500).contains(&page.status) || page.body.len() > limit {
+    if !(200..600).contains(&page.status) || page.body.len() > limit {
         return Err(Invalid::Answer);
     }
     let mut response = Response::new(page.body);

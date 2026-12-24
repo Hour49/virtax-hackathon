@@ -254,12 +254,12 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "scraper",
  "serde",
  "serde_json",
  "sha2",
  "thiserror",
  "tokio",
- "tokio-postgres",
  "tracing",
  "tracing-subscriber",
  "yours-access",
@@ -3002,6 +3002,7 @@ dependencies = [
 name = "yours-adapter-postgres"
 version = "0.1.0"
 dependencies = [
+ "postgres-protocol",
  "serde_json",
  "tokio",
  "tokio-postgres",
@@ -3032,6 +3033,7 @@ dependencies = [
  "hyper-util",
  "prost",
  "tokio",
+ "tokio-postgres",
  "tokio-stream",
  "tonic",
  "virtax",

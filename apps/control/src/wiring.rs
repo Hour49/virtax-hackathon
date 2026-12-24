@@ -1,17 +1,19 @@
 //! Connects the features to the ports they use. Live never substitutes a fake.
 
+pub mod databases;
 pub mod live;
 mod passes;
-pub mod simple_pages;
+pub mod recovering;
 pub mod system;
 pub mod tidying;
 
-use crate::router::{self, Router, Show};
+use crate::frame::{self, Frame, Pages, TestPerson};
+use crate::router::{self, Router};
 use crate::shell::settings::{Outside, Scheme, Settings};
 use crate::shell::site::{Answered, Site, Sites};
 use crate::shell::work::{Jobs, Work};
+use crate::visits::{self, Visits};
 use http::{HeaderValue, Request, Response};
-use simple_pages::{OuterPage, SimplePages};
 use std::sync::Arc;
 use yours_access::Access;
 use yours_core::formats::change::FilePath;
@@ -23,6 +25,7 @@ use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{LiveStore, ReleaseState};
 use yours_core::ports::router::PageGate;
 use yours_core::ports::system::{Clock, Ids};
+use yours_core::ports::versions::Observations;
 use yours_core::secret::Secret;
 use yours_core::time::Time;
 use yours_testkit::fleet::FakeFleet;
@@ -30,8 +33,9 @@ use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::live::FakeLive;
 use yours_testkit::platform::FakePlatform;
-use yours_testkit::school::School;
+use yours_testkit::school::{Role, School};
 use yours_testkit::system::{FakeClock, FakeIds};
+use yours_updates::copy::FirstFailed;
 
 /// Everything outside of this program, real or fake.
 pub struct Ports {
@@ -51,6 +55,8 @@ pub struct Mounted {
     /// The router's gate, for the switch of an update.
     pub gate: Arc<dyn PageGate>,
     pub work: Vec<Arc<dyn Work>>,
+    /// Visits to test worlds, for checks and for the tests of an update.
+    pub observations: Arc<dyn Observations>,
 }
 
 /// `pass_key` signs the passes. It is random and made at every start.
@@ -62,6 +68,19 @@ pub async fn mount(ports: Ports, router: router::Settings, pass_key: [u8; 32]) -
         ports.live.clone(),
         vec![],
     ));
+    let pages = frame::Settings::new(&router.scheme, &router.host, invented_people());
+    let visits = visits::Outside {
+        live: ports.live.clone(),
+        release: ports.release.clone(),
+        ledger: ports.ledger.clone(),
+        access: access.clone(),
+        dialer: ports.dialer.clone(),
+        clock: ports.clock.clone(),
+        ids: ports.ids.clone(),
+    };
+    // Every test world has the time of the invented school.
+    let fixed_time = School::invented().now.0;
+    let observations = Arc::new(Visits::new(visits, visits::Settings::new(fixed_time)));
     let jobs = Jobs::new(ports.live.clone(), ports.release.clone(), vec![]);
     let outside = router::Outside {
         live: ports.live,
@@ -70,26 +89,48 @@ pub async fn mount(ports: Ports, router: router::Settings, pass_key: [u8; 32]) -
         fleet: ports.fleet,
         dialer: ports.dialer,
         passes: access.clone(),
-        pages: Arc::new(SimplePages),
+        pages: Arc::new(Pages),
         clock: ports.clock,
         ids: ports.ids,
     };
-    let router = Arc::new(Router::start(outside, router).await);
-    let outer = |show| {
-        let router = router.clone();
-        Arc::new(OuterPage { router, show })
+    let router = Arc::new(Router::start(outside.clone(), router).await);
+    let outside = frame::Outside {
+        live: outside.live,
+        ledger: outside.ledger,
+        router: router.clone(),
+        clock: outside.clock,
+        ids: outside.ids,
     };
+    let frame = Arc::new(Frame::new(outside, pages));
     Mounted {
         access,
         sites: Sites {
-            app: outer(Show::Current),
-            trial: outer(Show::Trial),
+            app: frame.clone(),
+            trial: frame,
             manage: Arc::new(ManagePage),
             views: router.clone(),
         },
         gate: router,
         work: vec![Arc::new(jobs)],
+        observations,
     }
+}
+
+/// Everybody in the invented school. A visitor chooses one of them.
+fn invented_people() -> Vec<TestPerson> {
+    let people = School::invented().people.into_iter();
+    let people = people.map(|one| {
+        let role = match one.role {
+            Role::Pupil => "pupil",
+            Role::Teacher => "teacher",
+            Role::Parent => "parent",
+        };
+        TestPerson {
+            name: format!("{}, {role}", one.name),
+            id: one.id,
+        }
+    });
+    people.collect()
 }
 
 /// The addresses that a browser sees.
@@ -113,9 +154,13 @@ pub struct Parts {
 pub enum WiringError {
     #[error("no connection to {part}: {why}")]
     NotConnected { part: &'static str, why: String },
-    /// Some of the program is not built yet. `live` never puts a fake there.
-    #[error("the live profile cannot start, still missing: {}", what.join("; "))]
-    Missing { what: Vec<String> },
+    /// Only the image of the first release is in the settings.
+    #[error("{release} is live and has no base, and app_image is of another release")]
+    NoBase { release: ReleaseId },
+    #[error("no base for {release}: {why}")]
+    NotMade { release: ReleaseId, why: String },
+    #[error(transparent)]
+    FirstDatabase(FirstFailed),
     #[error("the base of {release} was made from another image than the one in app_image")]
     OtherApp { release: ReleaseId },
     #[error("system randomness unavailable")]
@@ -132,7 +177,6 @@ pub async fn connect(settings: &Settings, port: u16) -> Result<Parts, WiringErro
     }
 }
 
-/// Nobody can sign in yet (#35), so `app.` says that.
 async fn offline(router: router::Settings) -> Result<Parts, WiringError> {
     let seed = |_| WiringError::OfflineSeed;
     let release = ReleaseId::new("offline-1").map_err(seed)?;

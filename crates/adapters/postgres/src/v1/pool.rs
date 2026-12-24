@@ -2,22 +2,29 @@
 //!
 //! SQL is always `&'static str`, so data can reach a query only as a parameter.
 
+use super::worlds::{Login, Tunnel, Tunnels};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
-use tokio::sync::{OwnedSemaphorePermit, Semaphore};
-use tokio::time::{Instant, timeout, timeout_at};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, oneshot};
+use tokio::task::JoinSet;
+use tokio::time::{Instant, sleep_until, timeout, timeout_at};
 use tokio_postgres::error::{Severity, SqlState};
 use tokio_postgres::types::{FromSql, ToSql};
 use tokio_postgres::{Client, Config, Error, NoTls, Row};
+use yours_core::ids::MachineId;
 use yours_core::ports::live::StoreError;
 use yours_core::secret::Secret;
 
+/// How our connections are called in the server's list.
+const NAME: &str = "data-service";
 /// Saves that wait for a lock hold a connection each. The next one in line gets a free one, so a
 /// pause gets its connection however many saves keep coming.
 const MOST_CONNECTIONS: usize = 16;
 /// How long we wait for any one answer. It is longer than the server's own limit, so that usually
 /// the server says what happened.
 const ANSWER_LIMIT: Duration = Duration::from_secs(15);
+/// The pause before the next try, while a database starts.
+const ASK_AGAIN: Duration = Duration::from_millis(100);
 /// A transaction whose client is gone must end before `statement_timeout` ends the one that waits
 /// for its lock: then `live` still gets its answer. A commit must be on disk before we say so.
 const SESSION: &str = "SET statement_timeout = '10s';
@@ -33,9 +40,28 @@ const READ: &str = "BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY";
 pub type Param<'a> = &'a (dyn ToSql + Sync);
 
 pub struct Pool {
-    config: Config,
-    idle: Mutex<Vec<Client>>,
+    way: Way,
+    open: Mutex<Open>,
     room: Arc<Semaphore>,
+}
+
+#[derive(Clone)]
+enum Way {
+    Settings(Config),
+    Machine {
+        tunnels: Arc<dyn Tunnels>,
+        machine: MachineId,
+        login: Config,
+    },
+}
+
+#[derive(Default)]
+struct Open {
+    idle: Vec<Client>,
+    /// One for each connection, from before it is opened. Ending it cuts the connection off, and
+    /// what runs on it gets its error at once.
+    tasks: JoinSet<()>,
+    is_closed: bool,
 }
 
 /// One transaction. If it is dropped before its end, its connection is closed, and the server
@@ -46,7 +72,7 @@ pub struct Tx {
     _room: OwnedSemaphorePermit,
 }
 
-fn failed(what: &str, why: &str) -> StoreError {
+pub fn failed(what: &str, why: &str) -> StoreError {
     StoreError::Failed {
         why: format!("{what}: {why}"),
     }
@@ -94,41 +120,104 @@ impl Pool {
             .parse()
             .map_err(|_| failed("settings", "not a connection string"))?;
         config.connect_timeout(ANSWER_LIMIT);
-        Ok(Self {
-            config,
-            idle: Mutex::default(),
-            room: Arc::new(Semaphore::new(MOST_CONNECTIONS)),
+        Ok(Self::by(Way::Settings(config)))
+    }
+
+    /// Nothing is opened yet.
+    pub fn in_machine(tunnels: Arc<dyn Tunnels>, machine: &MachineId, by: &Login) -> Self {
+        let mut login = Config::new();
+        login
+            .user(&by.user)
+            .password(by.password.expose())
+            .dbname(&by.database)
+            .application_name(NAME);
+        let machine = machine.clone();
+        Self::by(Way::Machine {
+            tunnels,
+            machine,
+            login,
         })
     }
 
+    fn by(way: Way) -> Self {
+        Self {
+            way,
+            open: Mutex::default(),
+            room: Arc::new(Semaphore::new(MOST_CONNECTIONS)),
+        }
+    }
+
     pub fn is_same_database(&self, other: &Self) -> bool {
-        let place = |pool: &Self| {
-            let config = &pool.config;
+        let place = |config: &Config| {
             let hosts = (config.get_hosts().to_vec(), config.get_hostaddrs().to_vec());
             let name = config.get_dbname().or(config.get_user());
             (hosts, config.get_ports().to_vec(), name.map(str::to_owned))
         };
-        place(self) == place(other)
-    }
-
-    fn idle(&self) -> MutexGuard<'_, Vec<Client>> {
-        self.idle.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    async fn client(&self) -> Result<Client, StoreError> {
-        while let Some(client) = { self.idle().pop() } {
-            if !client.is_closed() {
-                return Ok(client);
+        match (&self.way, &other.way) {
+            (Way::Settings(one), Way::Settings(other)) => place(one) == place(other),
+            (Way::Machine { machine: one, .. }, Way::Machine { machine: other, .. }) => {
+                one == other
             }
+            _ => false,
         }
-        let connect = async {
-            let (client, connection) = self.config.connect(NoTls).await?;
-            // It ends with the client. What goes wrong on it, the client's next call reports.
-            tokio::spawn(connection);
-            client.batch_execute(SESSION).await?;
-            Ok(client)
+    }
+
+    fn open(&self) -> MutexGuard<'_, Open> {
+        self.open.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Cuts off what runs. Whoever waits gets their turn then, and is turned away. It doesn't wait
+    /// for the server, which may be gone. Done when none of our connections is left.
+    pub async fn close(&self) {
+        let mut tasks = {
+            let mut open = self.open();
+            open.is_closed = true;
+            open.idle.clear();
+            std::mem::take(&mut open.tasks)
         };
-        answer("connect", connect).await
+        tasks.shutdown().await;
+    }
+
+    /// A machine runs before the database in it answers. Done when it does. An error if it said no,
+    /// or if the time is over.
+    pub async fn answers(&self, limit: Duration) -> Result<(), StoreError> {
+        let end = Instant::now() + limit;
+        let mut last = failed("connect", "no answer in time");
+        while Instant::now() < end {
+            match timeout_at(end, self.client()).await {
+                Ok(Ok(client)) => {
+                    self.open().idle.push(client);
+                    return Ok(());
+                }
+                Ok(Err(no)) if no.is_final => return Err(no.error),
+                Ok(Err(not_yet)) => last = not_yet.error,
+                Err(_) => break,
+            }
+            sleep_until(end.min(Instant::now() + ASK_AGAIN)).await;
+        }
+        Err(last)
+    }
+
+    async fn client(&self) -> Result<Client, NotOpened> {
+        let opened = {
+            let mut open = self.open();
+            if open.is_closed {
+                return Err(NotOpened::no(cut_off()));
+            }
+            while let Some(client) = open.idle.pop() {
+                if !client.is_closed() {
+                    return Ok(client);
+                }
+            }
+            while open.tasks.try_join_next().is_some() {}
+            let (opens, opened) = oneshot::channel();
+            open.tasks.spawn(self.way.clone().serve(opens));
+            opened
+        };
+        let client = opened.await.map_err(|_| NotOpened::no(cut_off()))??;
+        let session = answer("connect", client.batch_execute(SESSION)).await;
+        session.map_err(NotOpened::not_yet)?;
+        Ok(client)
     }
 
     pub async fn write(self: &Arc<Self>) -> Result<Tx, StoreError> {
@@ -145,13 +234,94 @@ impl Pool {
             return Err(failed("begin", "no connection is free"));
         };
         let tx = Tx {
-            client: self.client().await?,
+            client: self.client().await.map_err(|no| no.error)?,
             pool: self.clone(),
             _room: room,
         };
         tx.batch("begin", begin).await?;
         Ok(tx)
     }
+}
+
+type Opens = oneshot::Sender<Result<Client, NotOpened>>;
+
+struct NotOpened {
+    error: StoreError,
+    /// The database is there and refused us, so asking again gives the same.
+    is_final: bool,
+}
+
+impl NotOpened {
+    fn no(error: StoreError) -> Self {
+        let is_final = true;
+        Self { error, is_final }
+    }
+
+    fn not_yet(error: StoreError) -> Self {
+        let is_final = false;
+        Self { error, is_final }
+    }
+}
+
+async fn connecting<T>(call: impl Future<Output = Result<T, Error>>) -> Result<T, NotOpened> {
+    let answer = timeout(ANSWER_LIMIT, call).await;
+    let answer = answer.map_err(|_| NotOpened::not_yet(failed("connect", "no answer in time")))?;
+    answer.map_err(|error| {
+        let is_starting = error.code() == Some(&SqlState::CANNOT_CONNECT_NOW);
+        NotOpened {
+            error: failed("connect", &reason(&error)),
+            is_final: error.code().is_some() && !is_starting,
+        }
+    })
+}
+
+impl Way {
+    /// One connection, from its first byte to its last. It ends with its client. What goes wrong on
+    /// it, the client's next call reports.
+    async fn serve(self, opens: Opens) {
+        match self {
+            Self::Settings(config) => {
+                hand_over(connecting(config.connect(NoTls)).await, opens).await;
+            }
+            Self::Machine {
+                tunnels,
+                machine,
+                login,
+            } => {
+                let tunnel = timeout(ANSWER_LIMIT, tunnels.open(&machine)).await;
+                let in_time =
+                    tunnel.unwrap_or_else(|_| Err(failed("connect", "no way in in time")));
+                let connected = match in_time {
+                    Ok(tunnel) => {
+                        connecting(login.connect_raw::<Box<dyn Tunnel>, _>(tunnel, NoTls)).await
+                    }
+                    Err(error) => Err(NotOpened::not_yet(error)),
+                };
+                hand_over(connected, opens).await;
+            }
+        }
+    }
+}
+
+async fn hand_over(
+    connected: Result<(Client, impl Future<Output = Result<(), Error>>), NotOpened>,
+    opens: Opens,
+) {
+    match connected {
+        Ok((client, connection)) => {
+            // If nobody wants it any more, the client is dropped here, and that ends it.
+            let _ = opens.send(Ok(client));
+            let _ = connection.await;
+        }
+        Err(error) => {
+            let _ = opens.send(Err(error));
+        }
+    }
+}
+
+/// The world has another database now, or none.
+fn cut_off() -> StoreError {
+    failed("database", "the world was moved away from it")
 }
 
 /// For everything before a commit: without one, nothing changed.
@@ -221,6 +391,10 @@ impl Tx {
         if Instant::now() >= end {
             return Err(failed("commit", "no time is left"));
         }
+        // Nothing can be sent any more, so the server undoes it.
+        if self.client.is_closed() {
+            return Err(failed("commit", "the connection was cut off before it"));
+        }
         match timeout_at(end, self.client.batch_execute("COMMIT")).await {
             Ok(Ok(())) => {
                 self.give_back();
@@ -248,13 +422,24 @@ impl Tx {
 
     /// Only a connection whose transaction has ended goes back.
     fn give_back(self) {
-        self.pool.idle().push(self.client);
+        self.pool.open().idle.push(self.client);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A call can have its turn already when the world is moved.
+    #[tokio::test]
+    async fn a_closed_pool_opens_no_connection() {
+        // Port 1 answers nobody, and that would be another error.
+        let settings = Secret::new("host=127.0.0.1 port=1 user=app".to_owned());
+        let pool = Pool::new(&settings).unwrap();
+        pool.close().await;
+        let client = pool.client().await.map(|_| "a connection");
+        assert_eq!(client.map_err(|no| no.error), Err(cut_off()));
+    }
 
     #[test]
     fn only_a_server_that_goes_on_can_say_that_a_commit_failed() {

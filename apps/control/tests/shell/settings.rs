@@ -1,5 +1,6 @@
 use control::shell::settings::{
-    DATABASE_URL, DOORMAN_KEY, Outside, Problem, Restarts, Settings, SettingsError, VIRTAX_KEY,
+    DATABASE_PASSWORD, DATABASE_URL, DOORMAN_KEY, Outside, Problem, Restarts, Settings,
+    SettingsError, VIRTAX_KEY, database_url,
 };
 use control::wiring::{WiringError, connect};
 use serde_json::{Map, Value, json};
@@ -11,7 +12,7 @@ const OFFLINE: &str = include_str!("../../profiles/offline.json");
 const LIVE: &str = include_str!("../../profiles/live.json");
 const KEY: &str = "synthetic-doorman-key-for-tests-0001";
 const VIRTAX: &str = "synthetic-virtax-key-hunter2";
-const DATABASE: &str = "postgres://control:hunter2-synthetic@127.0.0.1:1/live";
+const DATABASE: &str = "synthetic-database-password-hunter2-01";
 
 fn no_environment(_: &str) -> Option<OsString> {
     None
@@ -20,7 +21,7 @@ fn no_environment(_: &str) -> Option<OsString> {
 fn secrets(name: &str) -> Option<OsString> {
     match name {
         DOORMAN_KEY => Some(KEY.into()),
-        DATABASE_URL => Some(DATABASE.into()),
+        DATABASE_PASSWORD => Some(DATABASE.into()),
         VIRTAX_KEY => Some(VIRTAX.into()),
         _ => None,
     }
@@ -74,7 +75,7 @@ fn the_live_profile_gets_its_secrets_from_the_environment() {
         panic!("live must never get the fakes")
     };
     assert_eq!(real.doorman_key.expose(), KEY);
-    assert_eq!(real.database_url.expose(), DATABASE);
+    assert_eq!(real.database_password.expose(), DATABASE);
     assert_eq!(real.ledger_file, std::path::Path::new("ledger.sqlite"));
     assert_eq!(real.virtax.key.expose(), VIRTAX);
     assert!(!shown.contains(KEY) && !shown.contains("hunter2"));
@@ -89,6 +90,8 @@ fn the_live_profile_says_where_virtax_is_and_which_app_is_ours() {
     changed.insert("virtax_long_seconds".into(), json!(240));
     changed.insert("release".into(), json!("release-7"));
     changed.insert("app_image".into(), json!(image));
+    let postgres = format!("registry.example/postgres@sha256:{}", "6".repeat(64));
+    changed.insert("database_image".into(), json!(postgres));
     let read = Settings::read(&Value::Object(changed).to_string(), &secrets);
     let Outside::Real(real) = read.unwrap().outside else {
         panic!("live must never get the fakes")
@@ -98,6 +101,7 @@ fn the_live_profile_says_where_virtax_is_and_which_app_is_ours() {
     assert_eq!(real.virtax.long, Duration::from_secs(240));
     assert_eq!(real.release.as_str(), "release-7");
     assert_eq!(real.app_image.as_str(), image);
+    assert_eq!(real.database_image.as_str(), postgres);
 }
 
 #[test]
@@ -174,6 +178,7 @@ fn every_wrong_value_is_named() {
         // Without a digest, the same name can be another image tomorrow.
         ("app_image", json!("class-app:latest")),
         ("app_image", json!("class-app@sha256:abc")),
+        ("database_image", json!("postgres:17-alpine")),
     ];
     for (field, value) in wrong_live {
         let mut changed = fields(LIVE);
@@ -184,19 +189,50 @@ fn every_wrong_value_is_named() {
 }
 
 #[test]
-fn the_shortest_window_that_can_fill_and_an_address_without_a_port_are_fine() {
+fn the_shortest_window_that_can_fill_is_fine() {
     let mut changed = fields(LIVE);
     changed.insert("work_restarts_within_seconds".into(), json!(6));
+    let read = Settings::read(&Value::Object(changed).to_string(), &secrets);
+    assert!(read.is_ok(), "{read:?}");
+}
+
+/// Only `load-school` asks for it.
+#[test]
+fn the_address_of_a_database_is_checked_and_never_shown() {
+    let read = |url: Option<&str>| {
+        let url = url.map(OsString::from);
+        database_url(&|name| {
+            if name == DATABASE_URL {
+                url.clone()
+            } else {
+                None
+            }
+        })
+    };
     for url in [
         "postgres://db/live",
         "postgresql://control:pw@[::1]:5432/live",
     ] {
-        let environment = |name: &str| match name {
-            DATABASE_URL => Some(url.into()),
-            _ => secrets(name),
-        };
-        let read = Settings::read(&Value::Object(changed.clone()).to_string(), &environment);
-        assert!(read.is_ok(), "{url}: {read:?}");
+        assert_eq!(read(Some(url)).unwrap().expose(), url);
+    }
+    let field = DATABASE_URL.to_owned();
+    let missing = SettingsError::Field {
+        field: field.clone(),
+        problem: Problem::Missing,
+    };
+    assert_eq!(read(None).err(), Some(missing));
+    for url in [
+        "",
+        "hunter2-is-no-address",
+        "postgres://control:hunter2@127.0.0.1:65536/live",
+        "postgres://control:hunter2@127.0.0.1:0/live",
+        "postgres://control:hunter2@[::1]:/live",
+    ] {
+        let error = read(Some(url)).err().unwrap();
+        assert!(!format!("{error} {error:?}").contains("hunter2"));
+        let field = field.clone();
+        let problem = Problem::Wrong;
+        assert_eq!(error, SettingsError::Field { field, problem }, "{url}");
     }
 }
 
@@ -245,6 +281,7 @@ fn an_unknown_field_is_named() {
         // A secret does not belong into a file that is committed.
         (LIVE, DOORMAN_KEY),
         (LIVE, "database_url"),
+        (LIVE, "database_password"),
         (LIVE, "virtax_key"),
     ];
     for (profile, field) in cases {
@@ -266,22 +303,12 @@ fn a_missing_or_wrong_secret_is_named_and_never_shown() {
             Some("hunter2 with a line end, which no header can hold\n"),
             Problem::Wrong,
         ),
-        (DATABASE_URL, None, Problem::Missing),
-        (DATABASE_URL, Some(""), Problem::Wrong),
-        (DATABASE_URL, Some("hunter2-is-no-address"), Problem::Wrong),
+        (DATABASE_PASSWORD, None, Problem::Missing),
+        (DATABASE_PASSWORD, Some(""), Problem::Wrong),
+        (DATABASE_PASSWORD, Some("hunter2-too-short"), Problem::Wrong),
         (
-            DATABASE_URL,
-            Some("postgres://control:hunter2@127.0.0.1:65536/live"),
-            Problem::Wrong,
-        ),
-        (
-            DATABASE_URL,
-            Some("postgres://control:hunter2@127.0.0.1:0/live"),
-            Problem::Wrong,
-        ),
-        (
-            DATABASE_URL,
-            Some("postgres://control:hunter2@[::1]:/live"),
+            DATABASE_PASSWORD,
+            Some("hunter2 with a line end, which nobody would see\n"),
             Problem::Wrong,
         ),
         (VIRTAX_KEY, None, Problem::Missing),
@@ -315,15 +342,17 @@ fn a_file_that_is_no_object_is_an_error() {
     }
 }
 
-/// Nothing listens at the database address. If the fakes stepped in, this would be `Ok`.
-#[tokio::test]
-async fn live_without_its_database_does_not_start_with_fakes() {
-    let settings = Settings::read(LIVE, &secrets).unwrap();
+/// Nothing listens at this address of our own computer. If the fakes stepped in, this would be `Ok`.
+#[tokio::test(start_paused = true)]
+async fn live_without_virtax_does_not_start_with_fakes() {
+    let mut changed = fields(LIVE);
+    changed.insert("virtax_api".into(), json!("127.0.0.2"));
+    let settings = Settings::read(&Value::Object(changed).to_string(), &secrets).unwrap();
     let error = connect(&settings, 8080).await.err();
     let Some(WiringError::NotConnected { part, why }) = error else {
         panic!("{error:?}")
     };
-    assert_eq!(part, "the database");
+    assert_eq!(part, "virtax");
     assert!(!why.contains("hunter2"), "{why}");
 }
 

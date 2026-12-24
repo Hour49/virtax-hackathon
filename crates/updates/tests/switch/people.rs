@@ -1,11 +1,12 @@
 //! Where everybody goes. The main cases are in `stage::PEOPLE`; these are the ones that move while
 //! the switch is on its way.
 
-use crate::outside::{Places, Strange};
+use crate::outside::Strange;
 use crate::stage::{Going, Stage};
 use yours_core::ports::live::{AccessChange, ChangeError};
 use yours_core::serves::AppVersion;
 use yours_testkit::build::{person, wish};
+use yours_testkit::places::Places;
 use yours_testkit::run;
 use yours_updates::switch::Ended;
 
@@ -86,7 +87,7 @@ fn nobody_can_move_between_the_list_and_the_switch() {
         if program.places.passed() < place {
             break;
         }
-        let calls = program.places.calls.lock().unwrap();
+        let calls = program.places.calls();
         if calls.iter().any(|call| call == "take a point")
             && !calls.contains(&"let saves in".into())
         {

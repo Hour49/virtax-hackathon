@@ -12,14 +12,14 @@ use yours_core::ports::platform::PlatformError;
 /// One message to virtax holds at most 4 MiB.
 const PIECE: usize = 64 << 10;
 
-fn not_reached(error: &PlatformError) -> DialError {
+pub(crate) fn not_reached(error: &PlatformError) -> DialError {
     let why = error.to_string();
     DialError::NotReached { why }
 }
 
 /// virtax refused the tunnel. These three it says before it connects to the app, so nothing was
 /// sent. Anything else may have come later.
-fn no_tunnel(error: Error) -> DialError {
+pub(crate) fn no_tunnel(error: Error) -> DialError {
     let nothing_sent = matches!(
         error,
         Error::Missing(Missing::NoSuchMachine { .. } | Missing::NothingListens)

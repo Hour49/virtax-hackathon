@@ -8,6 +8,8 @@
 
 #[path = "cases/concurrency.rs"]
 mod concurrency;
+#[path = "cases/connections.rs"]
+mod connections;
 #[path = "cases/data.rs"]
 mod data;
 #[path = "cases/quotas.rs"]

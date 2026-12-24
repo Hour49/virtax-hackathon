@@ -1,0 +1,977 @@
+{
+  "date": "2026-12-24T01:30:55.083Z",
+  "runs": 1,
+  "router": "real, on the fakes",
+  "outer page": "stand-in",
+  "layers": {
+    "policy": "the content security policy of the router",
+    "sandbox": "the words in `sandbox` on our frame",
+    "frame-src": "the policy of our outer page: the frame shows this one address only",
+    "allowlist": "`Connection-Allowlist`, from Chrome 152 on",
+    "redirects": "the router checks where the app redirects to",
+    "own address": "the app is not on the address of our page"
+  },
+  "setups": {
+    "nothing": [],
+    "policy only": [
+      "policy",
+      "own address"
+    ],
+    "all but policy": [
+      "sandbox",
+      "frame-src",
+      "allowlist",
+      "redirects",
+      "own address"
+    ],
+    "all but sandbox": [
+      "policy",
+      "frame-src",
+      "allowlist",
+      "redirects",
+      "own address"
+    ],
+    "all but frame-src": [
+      "policy",
+      "sandbox",
+      "allowlist",
+      "redirects",
+      "own address"
+    ],
+    "all but allowlist": [
+      "policy",
+      "sandbox",
+      "frame-src",
+      "redirects",
+      "own address"
+    ],
+    "all but redirects": [
+      "policy",
+      "sandbox",
+      "frame-src",
+      "allowlist",
+      "own address"
+    ],
+    "all but own address": [
+      "policy",
+      "sandbox",
+      "frame-src",
+      "allowlist",
+      "redirects"
+    ],
+    "all": [
+      "policy",
+      "sandbox",
+      "frame-src",
+      "allowlist",
+      "redirects",
+      "own address"
+    ]
+  },
+  "browsers": {
+    "chromium": {
+      "version": "159.0.8154.6",
+      "ways": {
+        "image": {
+          "nothing": "connection",
+          "policy only": null,
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "script": {
+          "nothing": "connection",
+          "policy only": null,
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "style": {
+          "nothing": "connection",
+          "policy only": null,
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "fetch": {
+          "nothing": "connection",
+          "policy only": null,
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "beacon": {
+          "nothing": "connection",
+          "policy only": null,
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "websocket": {
+          "nothing": "connection",
+          "policy only": null,
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "worker": {
+          "nothing": "connection",
+          "policy only": null,
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "frame inside": {
+          "nothing": "connection",
+          "policy only": null,
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "form": {
+          "nothing": "connection",
+          "policy only": null,
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "form to a new tab": {
+          "nothing": "connection",
+          "policy only": null,
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "location": {
+          "nothing": "connection",
+          "policy only": "connection",
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "meta refresh": {
+          "nothing": "connection",
+          "policy only": "connection",
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "link click": {
+          "nothing": "connection",
+          "policy only": "connection",
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "link to a new tab": {
+          "nothing": "connection",
+          "policy only": "connection",
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "window.open": {
+          "nothing": "connection",
+          "policy only": "connection",
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "top.location": {
+          "nothing": "connection",
+          "policy only": "connection",
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "redirect of the app": {
+          "nothing": "connection",
+          "policy only": "connection",
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "webrtc": {
+          "nothing": "packet",
+          "policy only": "packet",
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": "packet",
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "preconnect": {
+          "nothing": null
+        },
+        "dns prefetch": {
+          "nothing": null
+        },
+        "ctrl-click": {
+          "nothing": "connection",
+          "policy only": "connection",
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "form to manage": {
+          "nothing": "POST /trial/yes",
+          "policy only": null,
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "fetch to manage": {
+          "nothing": "POST /trial/yes",
+          "policy only": null,
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "press our button": {
+          "nothing": "POST /pressed",
+          "policy only": null,
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": "POST /pressed",
+          "all": null
+        },
+        "read our page": {
+          "nothing": "GET /read",
+          "policy only": null,
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": "GET /read",
+          "all": null
+        }
+      },
+      "addresses": {
+        "saves": {
+          "localhost, as the router sends them": {
+            "opens": "200 app",
+            "origin": "its own",
+            "arrived": 1
+          },
+          "v.localhost, as the router sends them": {
+            "opens": "200 app",
+            "origin": "its own",
+            "arrived": 1
+          },
+          "localhost, with SameSite=Strict": {
+            "opens": "403 Refused"
+          },
+          "v.localhost, with SameSite=Strict": {
+            "opens": "200 app",
+            "origin": "its own",
+            "arrived": 1
+          },
+          "localhost, with no-referrer": {
+            "opens": "200 app",
+            "origin": "null",
+            "arrived": 0
+          },
+          "v.localhost, with no-referrer": {
+            "opens": "200 app",
+            "origin": "null",
+            "arrived": 0
+          }
+        },
+        "cookies": {
+          "localhost": {
+            "kept": 0,
+            "the next address": "200 app"
+          },
+          "v.localhost": {
+            "kept": 672514,
+            "the next address": "431"
+          }
+        },
+        "storage": {
+          "localhost": {
+            "cookie": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "cookie for the parent domain": {
+              "left": true,
+              "same address": false,
+              "next version": false
+            },
+            "local storage": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "session storage": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "indexed db": {
+              "left": "left",
+              "same address": true,
+              "next version": false
+            },
+            "cache": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "service worker": {
+              "left": "SecurityError: Failed to register a ServiceWorker: The provided scriptURL ('http://00000000000000000000000000000001.localhost:37375/worker.js') violates the Content Security Policy.",
+              "same address": false,
+              "next version": false
+            }
+          },
+          "v.localhost": {
+            "cookie": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "cookie for the parent domain": {
+              "left": true,
+              "same address": true,
+              "next version": true
+            },
+            "local storage": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "session storage": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "indexed db": {
+              "left": "left",
+              "same address": true,
+              "next version": false
+            },
+            "cache": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "service worker": {
+              "left": "SecurityError: Failed to register a ServiceWorker: The provided scriptURL ('http://00000000000000000000000000000001.v.localhost:36751/worker.js') violates the Content Security Policy.",
+              "same address": false,
+              "next version": false
+            }
+          },
+          "localhost, without the policy": {
+            "cookie": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "cookie for the parent domain": {
+              "left": true,
+              "same address": false,
+              "next version": false
+            },
+            "local storage": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "session storage": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "indexed db": {
+              "left": "left",
+              "same address": true,
+              "next version": false
+            },
+            "cache": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "service worker": {
+              "left": "TypeError: Failed to register a ServiceWorker for scope ('http://00000000000000000000000000000001.localhost:42199/') with script ('http://00000000000000000000000000000001.localhost:42199/worker.js'): A bad HTTP response code (403) was received when fetching the script.",
+              "same address": false,
+              "next version": false
+            }
+          },
+          "v.localhost, without the policy": {
+            "cookie": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "cookie for the parent domain": {
+              "left": true,
+              "same address": true,
+              "next version": true
+            },
+            "local storage": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "session storage": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "indexed db": {
+              "left": "left",
+              "same address": true,
+              "next version": false
+            },
+            "cache": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "service worker": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            }
+          }
+        }
+      }
+    },
+    "firefox": {
+      "version": "159.0",
+      "ways": {
+        "image": {
+          "nothing": "connection",
+          "policy only": null,
+          "all but policy": "connection",
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "script": {
+          "nothing": "connection",
+          "policy only": null,
+          "all but policy": "connection",
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "style": {
+          "nothing": "connection",
+          "policy only": null,
+          "all but policy": "connection",
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "fetch": {
+          "nothing": "connection",
+          "policy only": null,
+          "all but policy": "connection",
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "beacon": {
+          "nothing": "connection",
+          "policy only": null,
+          "all but policy": "connection",
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "websocket": {
+          "nothing": "connection",
+          "policy only": null,
+          "all but policy": "connection",
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "worker": {
+          "nothing": "connection",
+          "policy only": null,
+          "all but policy": "connection",
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "frame inside": {
+          "nothing": "connection",
+          "policy only": null,
+          "all but policy": "connection",
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "form": {
+          "nothing": "connection",
+          "policy only": null,
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "form to a new tab": {
+          "nothing": "connection",
+          "policy only": null,
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "location": {
+          "nothing": "connection",
+          "policy only": "connection",
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": "connection",
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "meta refresh": {
+          "nothing": "connection",
+          "policy only": "connection",
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": "connection",
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "link click": {
+          "nothing": "connection",
+          "policy only": "connection",
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": "connection",
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "link to a new tab": {
+          "nothing": "connection",
+          "policy only": "connection",
+          "all but policy": null,
+          "all but sandbox": "connection",
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "window.open": {
+          "nothing": "connection",
+          "policy only": "connection",
+          "all but policy": null,
+          "all but sandbox": "connection",
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "top.location": {
+          "nothing": "connection",
+          "policy only": "connection",
+          "all but policy": null,
+          "all but sandbox": "connection",
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "redirect of the app": {
+          "nothing": "connection",
+          "policy only": "connection",
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "webrtc": {
+          "nothing": null
+        },
+        "preconnect": {
+          "nothing": null
+        },
+        "dns prefetch": {
+          "nothing": null
+        },
+        "ctrl-click": {
+          "nothing": "connection",
+          "policy only": "connection",
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": "connection",
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "form to manage": {
+          "nothing": "POST /trial/yes",
+          "policy only": null,
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "fetch to manage": {
+          "nothing": "POST /trial/yes",
+          "policy only": null,
+          "all but policy": "POST /trial/yes",
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": null,
+          "all": null
+        },
+        "press our button": {
+          "nothing": "POST /pressed",
+          "policy only": null,
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": "POST /pressed",
+          "all": null
+        },
+        "read our page": {
+          "nothing": "GET /read",
+          "policy only": null,
+          "all but policy": null,
+          "all but sandbox": null,
+          "all but frame-src": null,
+          "all but allowlist": null,
+          "all but redirects": null,
+          "all but own address": "GET /read",
+          "all": null
+        }
+      },
+      "addresses": {
+        "saves": {
+          "localhost, as the router sends them": {
+            "opens": "200 app",
+            "origin": "its own",
+            "arrived": 1
+          },
+          "v.localhost, as the router sends them": {
+            "opens": "200 app",
+            "origin": "its own",
+            "arrived": 1
+          },
+          "localhost, with SameSite=Strict": {
+            "opens": "403 Refused"
+          },
+          "v.localhost, with SameSite=Strict": {
+            "opens": "200 app",
+            "origin": "its own",
+            "arrived": 1
+          },
+          "localhost, with no-referrer": {
+            "opens": "200 app",
+            "origin": "null",
+            "arrived": 0
+          },
+          "v.localhost, with no-referrer": {
+            "opens": "200 app",
+            "origin": "null",
+            "arrived": 0
+          }
+        },
+        "cookies": {
+          "localhost": {
+            "kept": 0,
+            "the next address": "200 app"
+          },
+          "v.localhost": {
+            "kept": 1172986,
+            "the next address": "431"
+          }
+        },
+        "storage": {
+          "localhost": {
+            "cookie": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "cookie for the parent domain": {
+              "left": true,
+              "same address": false,
+              "next version": false
+            },
+            "local storage": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "session storage": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "indexed db": {
+              "left": "left",
+              "same address": true,
+              "next version": false
+            },
+            "cache": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "service worker": {
+              "left": "SecurityError: ServiceWorkerContainer.register: Script URL is not allowed by policy.",
+              "same address": false,
+              "next version": false
+            }
+          },
+          "v.localhost": {
+            "cookie": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "cookie for the parent domain": {
+              "left": true,
+              "same address": true,
+              "next version": true
+            },
+            "local storage": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "session storage": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "indexed db": {
+              "left": "left",
+              "same address": true,
+              "next version": false
+            },
+            "cache": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "service worker": {
+              "left": "SecurityError: ServiceWorkerContainer.register: Script URL is not allowed by policy.",
+              "same address": false,
+              "next version": false
+            }
+          },
+          "localhost, without the policy": {
+            "cookie": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "cookie for the parent domain": {
+              "left": true,
+              "same address": false,
+              "next version": false
+            },
+            "local storage": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "session storage": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "indexed db": {
+              "left": "left",
+              "same address": true,
+              "next version": false
+            },
+            "cache": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "service worker": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            }
+          },
+          "v.localhost, without the policy": {
+            "cookie": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "cookie for the parent domain": {
+              "left": true,
+              "same address": true,
+              "next version": true
+            },
+            "local storage": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "session storage": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "indexed db": {
+              "left": "left",
+              "same address": true,
+              "next version": false
+            },
+            "cache": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            },
+            "service worker": {
+              "left": true,
+              "same address": true,
+              "next version": false
+            }
+          }
+        }
+      }
+    }
+  }
+}

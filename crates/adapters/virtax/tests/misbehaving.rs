@@ -12,7 +12,7 @@ use yours_adapter_virtax::Virtax;
 use yours_core::formats::change::{FilePath, SourceFile};
 use yours_core::formats::release::ImageRef;
 use yours_core::ids::{MachineId, NetworkId, OperationId, PointId};
-use yours_core::ports::guest::Workspace;
+use yours_core::ports::guest::{DialError, Workspace};
 use yours_core::ports::platform::{
     Capacity, Disks, Machines, Phase, PlatformError, Points, Size, Tag,
 };
@@ -234,5 +234,23 @@ async fn only_a_start_that_was_called_off_is_a_failure() {
         }
         let virtax = fake.adapter().await;
         assert_eq!(virtax.phase(&machine()).await, Ok(expected), "{doing:?}");
+    }
+}
+
+/// Whoever listens there would get our password.
+#[tokio::test]
+async fn no_stream_goes_to_a_machine_that_is_not_ours_or_does_not_run() {
+    let mut foreign = placed(Theirs::Running, Theirs::Running);
+    foreign.labels.clear();
+    let asleep = placed(Theirs::Hibernated, Theirs::Hibernated);
+    for theirs in [Some(foreign), Some(asleep), None] {
+        let fake = Fake::new(World {
+            machine: theirs,
+            ..World::default()
+        })
+        .await;
+        let refused = fake.adapter().await.stream(&machine(), 5432).await;
+        assert!(matches!(refused, Err(DialError::NotReached { .. })));
+        assert_eq!(fake.count("inside.Inside/Tunnel"), 0);
     }
 }

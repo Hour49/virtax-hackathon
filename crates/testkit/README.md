@@ -7,6 +7,7 @@ Fakes for every port of `crates/core`, the test suites for the ports, and test d
 3. `run(future)` drives your code without a runtime. The fakes never wait. Time moves only with `FakeClock::pass`.
 4. Plan a failure for the next call of a kind: `fake.faults.next(LiveCall::Switch, LiveFault::LostButDone)`. At the end, `faults.left()` must be 0, or your code never made that call.
 5. `FakePlatform::strange` makes a thing late, twice or with wrong labels. `everything()` lists what is left behind.
+   `places::Places` lets the program end before and after every call, one after the other.
 6. Build your test data with `build`: people, versions, passes, and `Visitor` for a whole request.
 7. If you write the real side of a port, run its suite on it: `suite::ledger::run(async || Setup { .. }).await`. The function makes a new, empty setup for every case.
 8. Each suite has a list `NOT_PROVEN`: what no fake can show, so you test it yourself on the real thing.
@@ -16,6 +17,7 @@ Fakes for every port of `crates/core`, the test suites for the ports, and test d
 | Port | Fake |
 |---|---|
 | `LiveStore`, `ReleaseState` | `live::FakeLive` |
+| `Connections` | `connections::FakeConnections`, on a `FakePlatform` and a `FakeLive` |
 | `LiveDatabase`, and `Points` of the live database | `live_database::FakeDatabase`, on a `FakePlatform` and a `FakeLive` |
 | `Machines`, `Points`, `Networks`, `Disks`, `Capacity`, `Workspace`, `Dialer`, `Identity` | `platform::FakePlatform`, with a `guest::GuestApp` in each machine |
 | `Fleet` | `fleet::FakeFleet`, on a `FakePlatform` and a ledger |
