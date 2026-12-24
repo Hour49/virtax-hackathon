@@ -265,6 +265,10 @@ impl Updates {
             ));
         }
         let next = after(&going, &events)?;
+        // The next try can have begun to remove it without being stored.
+        if !self.has_its_build(&next, id).await? {
+            return Err(Refused::OtherBuild.into());
+        }
         Ok(self.store(&alone, &mut going, next).await?)
     }
 

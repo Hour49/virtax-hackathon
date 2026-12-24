@@ -147,7 +147,8 @@ impl Updates {
 
     /// The build of the try before is removed first: once the new try is stored, nobody knows it any more. The
     /// owner may still change a no about it into a yes. So nobody can answer from here on, and if somebody just
-    /// did, this try does not begin and nothing is removed.
+    /// did, this try does not begin and nothing is removed. If the program ends before the new try is stored, the
+    /// row of the version says already that its build is gone, and `owner_says` looks there.
     async fn begin_try(
         &self,
         going: &mut Going,
@@ -160,10 +161,38 @@ impl Updates {
         if let Some(before) = the_tries(&going.record, id) {
             let made = made_by(&going.record.id, id, before).map_err(not_now)?;
             if made != *version {
+                self.forget_build(&made).await?;
                 self.retire_version(&made).await?;
             }
         }
         self.store(&alone, going, next).await.map_err(not_now)
+    }
+
+    /// The fleet does this last, after the points. It still finds them: each one names the version.
+    async fn forget_build(&self, id: &VersionId) -> Result<(), Halt> {
+        let row = self.parts.ledger.version(id).await.map_err(not_now)?;
+        if let Some(row) = row.filter(|row| row.build.is_some()) {
+            let row = VersionRecord { build: None, ..row };
+            self.parts
+                .ledger
+                .save_version(&row)
+                .await
+                .map_err(not_now)?;
+        }
+        Ok(())
+    }
+
+    /// Whether the newest build of this version is still there for its people.
+    pub(super) async fn has_its_build(
+        &self,
+        record: &UpdateRecord,
+        id: &VersionId,
+    ) -> Result<bool, LedgerError> {
+        let Some(Try::Built(new)) = the_tries(record, id).map(|tries| &tries.last) else {
+            return Ok(false);
+        };
+        let row = self.parts.ledger.version(&new.version).await?;
+        Ok(row.is_some_and(|row| row.build.is_some()))
     }
 
     async fn order(

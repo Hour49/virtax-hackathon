@@ -248,6 +248,8 @@ pub struct Trouble {
     pub after_a_build: AtomicBool,
     /// No failure: whatever the run removes waits before that (`held`).
     pub removals_wait: AtomicBool,
+    /// The ledger can't save the first thing after a build is removed. Only with `removals_wait`.
+    pub after_a_removal: AtomicBool,
 }
 
 /// Which checks ran in which world: `None` is an owner's.
@@ -774,6 +776,16 @@ impl Stage {
         })
     }
 
+    fn fails_after_a_removal(&self) -> Box<dyn Fn(&Retire) + Send + Sync> {
+        let (trouble, ledger) = (self.trouble.clone(), self.ledger.clone());
+        Box::new(move |what| {
+            let is_build = matches!(what, Retire::Version(_));
+            if is_build && trouble.after_a_removal.swap(false, Ordering::SeqCst) {
+                ledger.faults.next(LedgerCall::Save, LedgerFault::Fails);
+            }
+        })
+    }
+
     fn held_fleet(&self, places: &Arc<Places>, steps: Option<&Steps>) -> Arc<dyn Fleet> {
         let fleet = seam(places, self.fleet.clone());
         match steps.filter(|_| self.trouble.removals_wait.load(Ordering::SeqCst)) {
@@ -792,6 +804,7 @@ impl Stage {
                     }),
                     Call::CopyWorld | Call::Retire(_) => None,
                 },
+                removed: self.fails_after_a_removal(),
             }),
         }
     }

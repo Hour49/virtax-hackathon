@@ -21,6 +21,8 @@ pub struct HeldFleet<L> {
     pub turnstile: Arc<Turnstile<L>>,
     /// What stands at the turnstile for this call. `None`: it does not wait.
     pub waits: fn(&Call<'_>) -> Option<L>,
+    /// Happens as soon as this is removed.
+    pub removed: Box<dyn Fn(&Retire) + Send + Sync>,
 }
 
 impl<L: Clone> HeldFleet<L> {
@@ -43,7 +45,9 @@ impl<L: Clone + Send + Sync> Fleet for HeldFleet<L> {
     fn retire<'a>(&'a self, what: &'a Retire) -> Answer<'a, (), FleetError> {
         Box::pin(async move {
             self.pass(Call::Retire(what)).await;
-            self.inner.retire(what).await
+            let answer = self.inner.retire(what).await;
+            (self.removed)(what);
+            answer
         })
     }
 

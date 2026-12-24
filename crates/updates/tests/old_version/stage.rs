@@ -646,6 +646,7 @@ impl Stage {
                 inner: fleet,
                 turnstile: turnstile.clone(),
                 waits: |call| matches!(call, Call::CopyWorld).then_some(()),
+                removed: Box::new(|_| {}),
             }),
         }
     }

@@ -1,6 +1,7 @@
 //! The owner and the run write into the same row. What one of them has read can be old when it writes.
 
 use crate::held::{HeldProgram, What};
+use crate::outside::until_it_ends;
 use crate::stage::{BROKEN, GOOD, LOOKS_NEW, Now, Stage, a_wish, answer};
 use std::sync::atomic::Ordering;
 use yours_core::ports::ledger::Ledger;
@@ -66,6 +67,73 @@ fn nobody_says_yes_to_a_build_that_is_being_removed() {
     assert_eq!(stage.uses("pupil-1"), "asks, new");
     let second = stage.candidate("asks").unwrap();
     assert!(second.build != question.build && second.owner.is_none());
+}
+
+/// The fleet removes the build in steps, and it can be half gone when the program ends. The row of the update still
+/// names it then.
+#[test]
+fn nobody_says_yes_to_a_build_that_is_half_removed() {
+    let (stage, held, question) = after_a_no(&[LOOKS_NEW, GOOD]);
+    let ended = held.one_call(|waiting| {
+        let is_it = waiting[0].is(question.new.as_str(), What::Remove);
+        (!is_it).then_some(0)
+    });
+    assert_eq!(ended, None, "it removes nothing");
+    drop(held);
+    let program = stage.program();
+    let said = run(program.updates.owner_says(&answer(&question, true)));
+    assert_eq!(said, Err(NotDone::Refused(Refused::OtherBuild)));
+    program.goes_on_after_each_pause();
+    assert_eq!(stage.uses("pupil-1"), "asks, new");
+    let second = stage.candidate("asks").unwrap();
+    assert!(second.build != question.build && second.owner.is_none());
+}
+
+/// The build is removed, and then our database can't save the next try. The row of the update still names the build
+/// that is gone, for this program and for the next one.
+#[test]
+fn nobody_says_yes_to_a_build_that_is_gone_when_the_store_fails() {
+    let (stage, held, question) = after_a_no(&[LOOKS_NEW, GOOD]);
+    stage.trouble.after_a_removal.store(true, Ordering::SeqCst);
+    let now = held.one_call(|_| Some(0));
+    assert!(matches!(now, Some(Now::NotNow { .. })), "{now:?}");
+    assert_eq!(stage.candidate("asks").unwrap().build, question.build);
+    let yes = answer(&question, true);
+    let too_late = Err(NotDone::Refused(Refused::OtherBuild));
+    assert_eq!(run(held.program.updates.owner_says(&yes)), too_late);
+    drop(held);
+    let program = stage.program();
+    assert_eq!(run(program.updates.owner_says(&yes)), too_late);
+    program.goes_on_after_each_pause();
+    assert_eq!(stage.uses("pupil-1"), "asks, new");
+    let second = stage.candidate("asks").unwrap();
+    assert!(second.build != question.build && second.owner.is_none());
+}
+
+/// The program ends at every place of the call that begins the next try, and then the owner changes the no. A yes
+/// that is taken is always about a build that is there.
+#[test]
+fn a_yes_after_an_end_is_never_about_a_build_that_is_gone() {
+    let mut said = [0, 0];
+    for place in 1.. {
+        let (stage, held, question) = after_a_no(&[LOOKS_NEW, GOOD]);
+        drop(held);
+        stage.trouble.removals_wait.store(false, Ordering::SeqCst);
+        let program = stage.start(Places::ending_at(place));
+        until_it_ends(program.updates.go_on());
+        if program.places.passed() < place {
+            break;
+        }
+        let program = stage.program();
+        let yes = run(program.updates.owner_says(&answer(&question, true)));
+        said[usize::from(yes.is_ok())] += 1;
+        assert_eq!(yes.is_ok(), has_a_build(&stage, &question), "at {place}");
+        program.goes_on_after_each_pause();
+        assert_eq!(stage.uses("pupil-1"), "asks, new", "at {place}");
+        let last = stage.candidate("asks").unwrap();
+        assert_eq!(last.build == question.build, yes.is_ok(), "at {place}");
+    }
+    assert!(said.iter().all(|times| *times > 0), "{said:?}");
 }
 
 /// The page has read the row in the middle of the last round, and asks for the results when it is over. It
