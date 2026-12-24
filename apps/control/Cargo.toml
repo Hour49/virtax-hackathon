@@ -43,7 +43,7 @@ tracing.workspace = true
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "registry"] }
 base64 = "0.22.1"
 doorman = { path = "../doorman" }
-tokio = { workspace = true, features = ["test-util"] }
+tokio = { workspace = true, features = ["io-std", "test-util"] }
 
 # The real router on the fakes, for evidence/browser.
 [[example]]
@@ -69,3 +69,8 @@ path = "tests/golden_3/at_control/main.rs"
 [[example]]
 name = "recovery-live"
 path = "tests/recovery/live/main.rs"
+
+# The copy, the switch and the way back on virtax. `tests/copy-switch-live.sh` starts it.
+[[example]]
+name = "copy-switch-live"
+path = "tests/copy_switch/live/main.rs"
