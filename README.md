@@ -11,7 +11,7 @@ Toma asked for nothing and has the normal app. A red cross is a try that did not
 
 **We knew these four results before.** Mira's, Iona's and Cai's wishes had met this release [in an earlier test](evidence/first-test-2/RESULT.md) and ended the same way.
 Élia's [was chosen](evidence/fourth-wish/README.md) so that one comes along by itself. And Cai's last two tries failed [by our own fault](evidence/golden-2/README.md) and not the
-version's: our check types into the field "Deadline", and the release renamed that field.
+version's: our check types into the field "Deadline", and the release renamed it.
 
 Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change and a check for what it understood,
 Mira tries it in a virtual machine of her own, and her yes changes her app only. When the app gets a new release, every version is built and tested
@@ -33,7 +33,7 @@ An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax
 | **29 attack scenes,** each with its defence and, where possible, without it | 15 on virtax, 14 without it | **[25 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it).** 3 were stopped or not tried, and we can't show by what. [One still works](evidence/attacks/README.md): two hostile versions together can hold every database connection |
 | **Ten wishes** through our own builder | Containers, with fakes for virtax and the database | **9 of 10 came out, but only 2 or 3 of the ten wishes were right in every line.** Two judges, both AI agents, found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right |
 | **The same ten sentences,** built by agents before our builder existed, then moved to a new release by scripts | Containers | **[6 of 10 survived](evidence/first-test-2/RESULT.md).** Our target was 9. What was right before was right after, but not all of it was right (19 of 27 lines). One renamed label stopped the other four |
-| **Faults that we planted,** beside changes that do no harm | Containers | **[19 of 20 faults noticed](evidence/faults/README.md), two of them by a rule that we wrote after we had seen them slip through (before it: 17 of 20), but 11 of 20 harmless changes were stopped by mistake.** 1 fault slipped through. These are 40 of 60 planned |
+| **Faults that we planted,** beside changes that do no harm | Containers | **[19 of 20 faults noticed](evidence/faults/README.md), two of them by a rule that we wrote after we had seen them slip through (before it: 17 of 20), but 11 of 20 harmless changes were stopped by mistake, and a person is asked about 8 more.** These are 40 of 60 planned |
 | **A real app, Pixelfed:** one wish and one real update | A fork on virtax | **[The wish survived, twice](experiments/pixelfed/vm/README.md).** Scripts and coding agents did it, not our product |
 
 **Only these two sentences have gone the whole way on virtax:** "Show me one page with everything for this week." and "Show me one page with what my child still has to hand in."
@@ -41,7 +41,7 @@ The wishes of the update were built before it, outside of our server, and the te
 
 ## Check us in five minutes
 
-Don't believe a table that we wrote:
+Don't believe our table:
 
 1. **Recount it.** `evidence/check-readme` needs only Python and git, and a clone with the whole history. It counts each number of the table,
    and each result in digits outside of it, in the raw files. Change one and run it again: it names the file that says otherwise.
@@ -55,13 +55,18 @@ Neither needs virtax. What ran on virtax ran on our desktop, and there you have 
 
 **A merge without a conflict can still break the app.** In containers, git alone merged [4 of our 10 wishes](evidence/first-test-2/RESULT.md) into a new release without a conflict,
 and in 3 of these 4 a page was unavailable (502): one release, written by us, and [one renamed field](evidence/site/no-conflict/said.txt) broke all three.
+That is one case and no rate. In Git, Perl5 and Voldemort, [133 of 1,428 such merges](https://homes.cs.washington.edu/~mernst/pubs/vc-conflicts-tse2013.pdf) did not build or failed a test.
 
-**After an update every page may look different, so we have to find out whose fault each difference is.** The same clicks run
+**After an update every page may look different, so we must find out whose fault each difference is.** The same clicks run
 in five worlds: the old app twice, the old app with the wish, the new app, and the new app with the wish. What differs between the first
 two is noise. What the release changed for everybody should not be blamed on the wish. It still is when the
 release renames a label or adds a page: that alone caused five of the eleven mistakes with harmless changes above. The rest is judged
-[step by step](crates/updates/src/compare/step.rs), for pages and for saves. Running the old app twice to know the noise is the idea of Twitter's
-[Diffy](https://github.com/twitter-archive/diffy) (2015). Different here: each copy has a running database, the wish is on both sides, and saves are compared too.
+[step by step](crates/updates/src/compare/step.rs), for pages and for saves.
+
+**None of these ideas is ours.** Others test [all four sides of a merge](https://arxiv.org/abs/2310.02395), run [the old version twice](https://github.com/twitter-archive/diffy),
+compare saves on [branches of a database](https://mwhittaker.github.io/publications/diff_testing.pdf), try updates on [a fork of the running process](https://www.cs.umd.edu/~mwh/papers/mvedsua.pdf),
+or let [an AI rewrite a patch](https://github.com/with-fh/forkhub) for each release. We put them together for many people's versions of one live app,
+and found no other system that does.
 
 **Everybody moves to the new release at one moment, or nobody does, even if our server dies in the middle.** Then its own notes prove nothing, so
 [only the live database says whether the switch happened](crates/updates/src/switch/mod.rs), under a lock. Before the switch
@@ -74,15 +79,14 @@ Killed before the switch, it went back, and killed right after it, it went forwa
 So [saves are held](crates/updates/src/copy/mod.rs) until the snapshot is ready.
 
 **An address alone doesn't say who is calling, because it is used again.** When a fork is removed, the next one [can get its address](spikes/live/README.md). So we
-[ask virtax twice](apps/doorman/src/door.rs) who is calling, before we read a request and after it, and refuse if the answers differ.
+[ask virtax twice](apps/doorman/src/door.rs), before and after we read a request, and refuse if the answers differ.
 
-**If a wish can't be built again, its person keeps the old version, but only if that is safe.** It may still work beside the new release, or it
-may damage the new data. On a copy, we [play the owner's checks and then look around as that person](crates/updates/src/old_version/mod.rs). If
+**If a wish can't be built again, its person keeps the old version, but only if that is safe.** It may damage the new data. So on a copy, we [play the owner's checks and then look around as that person](crates/updates/src/old_version/mod.rs). If
 the old version isn't safe, the person gets the normal app.
 
 **An AI writes the code of a version and nobody reviews it, so every version counts as hostile.** It has no key, no way to the internet and no
-connection to the database. For each page it gets a signed pass that names the person, the version and the machine, and that ends with the
-page. [Every data request is checked](crates/access/src/service.rs) against the pass and against what virtax says about the caller.
+connection to the database. For each page it gets a signed pass that names the person, the version and the machine, and ends with
+it. [Every data request is checked](crates/access/src/service.rs) against the pass and what virtax says about the caller.
 
 **If virtax doesn't answer in time, a machine may exist or not:** a [result of its own](crates/core/src/ports/platform.rs), `Unknown`, and we look before creating another.
 
@@ -99,8 +103,8 @@ A *point* is a snapshot of a running machine, with its memory and disk. A *fork*
 | Idle people who cost little | Hibernate and wake. [A calculation](evidence/smart-forks/README.md) with invented clicks says when a fork sleeps. It doesn't count yet that each sleep takes more room on the disk | [`policy`](crates/fleet/src/policy/mod.rs) |
 
 **A container needs less memory than a fork:** one more person added [14 MiB against 22](spikes/live/README.md). That was a stand-in app and not the school
-app, in three runs with virtax 0.1.19 in a VM on a desktop PC. We use forks because each has its own kernel and network, and one
-more takes an eighth of the memory of one more whole machine (22 MiB against 175).
+app, in three runs with virtax 0.1.19 in a VM on a desktop PC. We use forks because each has its own kernel and network, and
+takes an eighth of the memory of one more whole machine (22 MiB against 175).
 
 ## How it is built
 
@@ -119,15 +123,15 @@ more takes an eighth of the memory of one more whole machine (22 MiB against 175
 ```
 
 - Decisions are plain code without input or output. virtax, the database, the AI and the clock each sit behind a trait, with a real side and a fake one.
-  [A test](crates/layers/src/lib.rs) fails if a crate depends on something that the [architecture](docs/ARCHITECTURE.md) doesn't allow.
+  [A test](crates/layers/src/lib.rs) fails if a crate depends on something the [architecture](docs/ARCHITECTURE.md) doesn't allow.
 - For most traits [the same tests](crates/testkit/src/suite) run
-  against both, and for [eight](docs/ARCHITECTURE.md#ports) they don't yet. A fake that was kinder than the real thing hid from us until 24 December that our server could not build any wish. A fake can't prove that forks are kept apart, so the attacks from one fork on another run on virtax.
+  against both, and for [eight](docs/ARCHITECTURE.md#ports) they don't yet. A kinder fake hid from us until 24 December that our server could not build any wish. A fake can't prove that forks are kept apart, so the attacks from one fork on another run on virtax.
 - An attack has to work once its defence is switched off, or the test that stops it proves nothing. Only test programs have such switches.
 - The AI proposes and the code decides. The check for a wish is written before the change, and it is data and not a program ([D6](docs/ARCHITECTURE.md#decisions)).
 
 There is [one text for each part](docs/specs), and [the plan as we wrote it](SPEC.md).
 
-**If you have ten minutes, read these five files:**
+**Ten minutes? Read these five files:**
 
 - [`crates/adapters/virtax/src/machines.rs`](crates/adapters/virtax/src/machines.rs): machines and forks, and what we do without a clear answer
 - [`apps/doorman/src/whois.rs`](apps/doorman/src/whois.rs): which machine is asking: every data request rests on it
@@ -153,13 +157,12 @@ The first command shows our page with the closed frame, but its app is a fake th
 open "Updates", type `offline-2` and press "Begin": the real update runs on fake machines. On an empty computer we have tried only this command, before it needed
 `--features offline`: in Debian 13 (a container with 4 processors and 4 GB), with nothing but git, curl, gcc and Rust, our page answered.
 
-The fakes are in `control` only with `--features offline`. `cargo test` turns that on too and leaves such a `target/debug/control`, so build it again
-with `cargo build -p control` before you look at the program.
+`cargo test` leaves a `control` with fakes in it: `cargo build -p control` makes the real one again.
 
 **With Docker and Python 3,** on Linux:
 
 ```bash
-# the school app alone. It prints an address, where you choose one of ten invented people
+# the school app alone. It prints an address, where you choose one of ten people
 guests/class-app/test --serve
 # the attacks that need no virtax. Needs Rust, a C compiler and jq too
 evidence/attacks/run.sh
@@ -189,10 +192,10 @@ More is in [docs/KNOWN.md](docs/KNOWN.md).
 Coding agents wrote most of the code, the tests and the texts. People set the goals and took the large decisions.
 **The first commit is from 23 December 2026, and on the evening of 24 December there were about 191,000 lines of Rust,** about 126,000 of them tests and fakes
 (`git ls-files -z '*.rs' | xargs -0 cat | wc -l`, and for the tests the same with `'*/tests/*.rs' '*/tests.rs' 'crates/testkit/*.rs'`). That is more
-than anybody can read, so we don't ask you to trust the code. Try to break it.
+than anybody can read, so we don't ask you to trust the code.
 
 Our rule is that an agent that is not the author reads each change. Since 24 December that reader comes from the same AI
-provider as the author. You can't check most of this on GitHub, because many pull requests have no comment there.
+provider as the author. You can't check most of this on GitHub, because many pull requests have no comment.
 <!-- MISSING: what a person has read. Ask the owner, don't guess. -->
 We know of no person who has read all of it. The agents' rules are in [CLAUDE.md](CLAUDE.md). That file and the first
 ones in `docs/` were adapted from working rules that existed before the event. No code was brought in.
