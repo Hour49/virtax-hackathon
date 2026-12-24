@@ -691,3 +691,30 @@ fn a_wish_on_a_version_for_an_older_release_ends_before_the_first_question() {
     // Nobody asked for a test world.
     assert_eq!(faults.left(), 1);
 }
+
+/// After a crash nobody else knows them, and only the builder removes their test worlds.
+#[test]
+fn the_wishes_that_wait_can_be_found() {
+    let setup = setup();
+    let waiting = || run(setup.builder.waiting());
+    assert_eq!(waiting(), Ok(vec![]));
+    setup.crash();
+    // Work of another kind is no wish.
+    let other = Operation {
+        id: operation("fleet-7"),
+        kind: "copy-world".to_owned(),
+        input: json!({}),
+        steps: vec![],
+        state: OperationState::Open,
+    };
+    run(setup.ledger.add_operation(&other)).unwrap();
+    assert_eq!(waiting(), Ok(vec![wish().version]));
+
+    // One that has ended waits no more. Its check was paid for before the crash, so the code is next.
+    for _ in 0..3 {
+        setup.model.faults.next((), ModelError::NoText);
+    }
+    let end = run(setup.builder.go_on(&wish().version));
+    assert_eq!(end, Ok(End::No(No::NoCode)));
+    assert_eq!(waiting(), Ok(vec![]));
+}
