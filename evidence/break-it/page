@@ -340,7 +340,7 @@ def since(now, before):
     if not later:
         raise Refused("no fault is noticed only now, so it says nothing about a later rule")
     words = (f"{later} of them only by a rule that we wrote after we had seen them slip through. "
-             f"Before it: {sum(faults_then.values())} of {len(faults_then)}")
+             f"Before it: {sum(faults_then.values())}\N{NO-BREAK SPACE}of\N{NO-BREAK SPACE}{len(faults_then)}")
     return now._replace(later=words, before=before.file)
 
 
