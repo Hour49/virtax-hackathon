@@ -72,6 +72,7 @@ pub fn base(release_id: &str, point_id: &str) -> Base {
             sha256: Hash::of(point_id.as_bytes()),
         },
         point: point(point_id),
+        school: point(&format!("{point_id}-school")),
     }
 }
 
