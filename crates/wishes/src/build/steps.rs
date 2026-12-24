@@ -64,9 +64,9 @@ enum Does {
 /// The check and the code have as many tries each.
 pub const LAST_TRY: u8 = 3;
 
-/// So many wishes can stand on each other, with the new one. An update tests each of them with the checks of all that it
-/// stands on, each in a world of its own: for 32 that is 528 worlds. Only a first build has this limit, because in an
-/// update it would leave people behind. A starting value.
+/// So many wishes can stand on each other, with the new one. An update tests each of them with the checks of all that
+/// it stands on, each in a world of its own: for 32 that is 528 worlds. Only a first build has this limit, because in
+/// an update it would leave people behind. A starting value.
 const MOST_ON_EACH_OTHER: usize = 32;
 
 const PLAN: [(&str, Does); 8] = [

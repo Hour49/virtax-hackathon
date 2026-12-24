@@ -168,10 +168,10 @@ impl From<PlatformError> for Stop {
 impl From<FleetError> for Stop {
     fn from(error: FleetError) -> Self {
         match error {
-            // The clean point of the parent is gone.
+            // The clean point of the main app or of the parent is gone.
             FleetError::NotBuilt => Self::Ends(Reason::Changed),
             FleetError::Platform(error) => error.into(),
-            // This is about the parent. It says nothing about the wish.
+            // This is about the main app or about us. It says nothing about the wish.
             FleetError::CannotStart { .. }
             | FleetError::Full
             | FleetError::StillStarting
