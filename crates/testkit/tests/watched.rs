@@ -38,7 +38,7 @@ fn poll<T>(call: impl Future<Output = T>) -> Option<T> {
 }
 
 fn moment(places: &Places, name: &str, when: When) -> Go {
-    let operation = operation("an update");
+    let operation = operation("update-1");
     places.at(&Moment {
         operation: &operation,
         step: name,
