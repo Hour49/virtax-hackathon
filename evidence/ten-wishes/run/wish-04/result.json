@@ -1,0 +1,40 @@
+{
+  "blocks": 1,
+  "end": "checked",
+  "not_looked_at": [],
+  "not_noticed": [],
+  "questions": [
+    {
+      "got": "an answer",
+      "input_tokens": 28598,
+      "list_price_micro_dollars": 155092,
+      "output_tokens": 2035,
+      "prompt": "wish-check-2",
+      "seconds": 17,
+      "try": 1
+    },
+    {
+      "got": "an answer",
+      "input_tokens": 27664,
+      "list_price_micro_dollars": 122716,
+      "output_tokens": 603,
+      "prompt": "wish-code-3",
+      "seconds": 5,
+      "try": 1
+    }
+  ],
+  "role": "pupil",
+  "says": "The test opens Assignments as three pupils. Work not yet handed in must come first, with the earliest deadline at the top (so overdue work leads), and everything handed in, also late, must come below it. It then hands in one task and checks that it moves to the bottom.",
+  "seconds": 22,
+  "steps": [
+    {
+      "step": "check-1",
+      "why_not_used": null
+    },
+    {
+      "step": "code-1",
+      "why_not_used": null
+    }
+  ],
+  "words": "Put what I still have to do at the top, the most urgent first. What I've handed in can go to the bottom."
+}

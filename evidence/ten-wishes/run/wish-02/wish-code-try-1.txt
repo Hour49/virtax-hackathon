@@ -1,0 +1,111 @@
+CHANGE 1
+FILE pages/assignment.php
+SEARCH
+$handler = static function (DataApi $api, array $me): string
+REPLACE
+// Splits instructions into steps. Returns an empty list when the task is too short to need them.
+$splitSteps = static function (string $text): array
+{
+    $lines = array_values(array_filter(array_map('trim', preg_split('/\R/u', $text)), fn(string $line): bool => $line !== ''));
+    $steps = [];
+    // Numbered lines come first, then bullets. A line without a mark continues the step above it.
+    foreach (['/\A(?:step\s+)?\d{1,3}\s*[.):](?:\s+|(?=\p{L}))(.+)\z/iu', '/\A[-*•–]\s+(.+)\z/u'] as $marker) {
+        $marked = [];
+        foreach ($lines as $line) {
+            if (preg_match($marker, $line, $match)) {
+                $marked[] = $match[1];
+            } elseif ($marked) {
+                $marked[count($marked) - 1] .= "\n" . $line;
+            }
+        }
+        if (count($marked) >= 2) {
+            $steps = $marked;
+            break;
+        }
+    }
+    if (!$steps) {
+        foreach ($lines as $line) {
+            foreach (preg_split('/(?<=[.!?])\s+(?=[\p{Lu}\d"“‘(])/u', $line) as $sentence) {
+                $sentence = trim(preg_replace('/\A\d{1,3}[.)](?:\s+|\z)/u', '', $sentence));
+                if ($sentence !== '') { $steps[] = $sentence; }
+            }
+        }
+        if (count($steps) < 2 || (count($steps) === 2 && strlen($text) <= 200)) { return []; }
+    }
+    // The numbers of all ticked steps have to fit into one small record.
+    if (count($steps) > 900) {
+        $steps = array_merge(array_slice($steps, 0, 899), [implode("\n", array_slice($steps, 899))]);
+    }
+    return $steps;
+};
+
+$handler = static function (DataApi $api, array $me) use ($splitSteps): string
+END
+FILE pages/assignment.php
+SEARCH
+    $errors = [];
+REPLACE
+    $steps = $me['person']['role'] === 'pupil' ? $splitSteps($assignment['instructions']) : [];
+    $done = null;
+    $errors = [];
+END
+FILE pages/assignment.php
+SEARCH
+        check_text($errors, 'work', 'Work', 16384);
+        save_or_error(fn() => $api->handIn(['assignment' => $id, 'work' => posted('work')]), '/assignment?id=' . $id, $errors);
+REPLACE
+        if (posted('form') === 'steps') {
+            if (!$steps) { throw new PageError('This assignment has no steps. Open it again.', 404); }
+            $done = [];
+            foreach (array_keys($steps) as $index) {
+                if (posted('step-' . ($index + 1)) === '1') { $done[] = $index + 1; }
+            }
+            save_or_error(fn() => $api->saveExtra('k4m9', 'assignment-' . $id, ['done' => $done]), '/assignment?id=' . $id, $errors);
+        } else {
+            check_text($errors, 'work', 'Work', 16384);
+            save_or_error(fn() => $api->handIn(['assignment' => $id, 'work' => posted('work')]), '/assignment?id=' . $id, $errors);
+        }
+END
+FILE pages/assignment.php
+SEARCH
+    $names = people($me);
+REPLACE
+    if ($steps) {
+        if ($done === null) {
+            $saved = $api->extra('k4m9', 'assignment-' . $id);
+            $done = $saved['value']['done'] ?? [];
+            if (!is_array($done)) { $done = []; }
+        }
+        echo '<section class="panel section">'
+            . '<h2>Steps</h2>';
+        form_start('/assignment?id=' . $id);
+        echo '<input type="hidden" name="form" value="steps">'
+            . '<ol class="steps">';
+        foreach ($steps as $index => $step) {
+            $number = $index + 1;
+            echo '<li>'
+                . '<p class="prose" id="step-text-' . h($number) . '">' . h($step) . '</p>'
+                . '<label class="tick"><input type="checkbox" name="step-' . h($number) . '" value="1"'
+                . ' aria-describedby="step-text-' . h($number) . '"'
+                . (in_array($number, $done, true) ? ' checked' : '') . '>Done</label>'
+                . '</li>';
+        }
+        echo '</ol>'
+            . '<button type="submit">Save steps</button>'
+            . '</form>'
+            . '</section>';
+    }
+    $names = people($me);
+END
+FILE public/app.css
+SEARCH
+input[type=hidden] { display: none; }
+REPLACE
+input[type=hidden] { display: none; }
+.steps { padding-left: 26px; margin: 0 0 20px; }
+.steps li { padding: 12px 0; border-top: 1px solid var(--line); }
+.steps .prose { margin-bottom: 6px; }
+.tick { display: inline-flex; align-items: center; gap: 10px; min-height: 32px; margin-bottom: 0; cursor: pointer; }
+.tick input { width: 22px; height: 22px; padding: 0; accent-color: var(--green); }
+END
+DONE

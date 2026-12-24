@@ -52,6 +52,11 @@ tokio = { workspace = true, features = ["io-std", "test-util"] }
 name = "attacks"
 path = "../../evidence/attacks/offline/main.rs"
 
+# Planted faults in the versions of an update. `evidence/faults/run.sh` starts them.
+[[test]]
+name = "faults"
+path = "../../evidence/faults/run/main.rs"
+
 # The real router on the fakes, for evidence/browser.
 [[example]]
 name = "frame-stage"

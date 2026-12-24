@@ -16,7 +16,8 @@ State them plainly. The README and the video script are written from this file.
 - Without Chrome 152 or later, a link opened in a new tab can carry data out of a hostile page.
 - On a normal domain, a hostile version could fill the browser with cookies for all our addresses and lock its user out
   until they delete them. A real installation needs a domain on the Public Suffix List.
-- Our crash tests cover a crash of our controller, not a power cut.
+- Our crash tests cover a crash of our controller, not a power cut. A test for power cuts of a machine is written
+  (`evidence/power-cuts/`) and has not run on virtax yet.
 - We build and test on one virtax server. It runs in a virtual machine on a desktop PC, so times measured there are
   not for publishing without saying so.
 - **Forks need more memory than containers.** In our first live test (virtax 0.1.19, nested VM, stand-in app), one more
@@ -41,6 +42,11 @@ State them plainly. The README and the video script are written from this file.
 - What people save after an update has taken its copy is not in the tests of their new version.
 - The tries to bring a wish along end with the update. Whoever is left behind gets another chance with the next release, or
   by making the wish again.
+- A wish that touches a file of over 2,000 lines is never merged into a new release. The AI is asked instead, so
+  each update costs a question for it.
+- The AI gets no app of over 200 KiB, all its files together. In a larger one nobody can make a wish. If a new release makes the
+  app that large, an older wish comes along only if it can be merged. Otherwise, and always if it touches a file of over 256 KiB,
+  it is left behind without a question.
 - If our own program is ended three times while it tests the same version, that version is not carried over, although nothing
   may be wrong with it. We can't tell whether the version ended it. Its people stay safe.
 - After a failure that a version could have caused, such as a machine that is gone, an update looks whether the plain new app
@@ -68,6 +74,11 @@ State them plainly. The README and the video script are written from this file.
 - **That comparison is strict, so it also refuses rebuilt wishes that are fine** but save or work in another way than before: all
   ticks of a task are saved in one go, old ticks are rewritten once in a new form, there are links instead of a box to choose from,
   put-away messages are in a folded part of the same page, or a warning has a page of its own.
+- **Of the first five planted faults, 4 are noticed by at least one of our tests, and the comparison stops 2 of 5 harmless changes** (`evidence/faults/`,
+  containers, no virtax). Ten lines are few. A version that works only for the people in its check is noticed by nobody. Both false alarms come
+  from one renamed label in the release.
+- A rebuilt wish that is right is stopped if it also changes a page that is new in the release: the old app has no such page to compare with.
+- If a rebuilt wish has its style rules at another place in the style file, a person is asked about every page with that file, for this one cause.
 - If a new release does by itself what a wish did, the wish never counts as "the same". On a page a person decides. If both save
   the same, the version is not carried over, because it could send a message twice.
 - If a wish adds something, and a new release takes away or moves what stood right beside it, nobody knows if the two belonged
@@ -96,6 +107,8 @@ State them plainly. The README and the video script are written from this file.
 - While the live system is copied for an update, new saves wait (planned: at most 5 seconds) and then go on, each one once. After
   10 seconds, or when 200 requests wait already, the person gets their text back instead. A save that was already running and is
   slower than 1 second is refused; nothing of it is stored, and it can be sent again.
+- If our server is so slow that looking at one person's pages takes over two minutes, that round of the test of an old version has no
+  result; after three such rounds the version counts as unsafe, and its people get the normal app although nothing may be wrong with it.
 - While an update switches, every page waits. If the way back takes over 8 seconds to make, the switch is put off and comes again later.
   Then people have waited for nothing, and it can happen more than once. After 10 seconds they see "one moment, we are updating". The limit and the new order (the
   new app runs before anybody waits) were tested on fakes only, not on virtax yet.
@@ -150,6 +163,8 @@ State them plainly. The README and the video script are written from this file.
   still there, that took 2.7 ms in the ledger instead of 87, with 50,000 rows 6.4 instead of 455 (middle of 20, not an optimised
   build, a file in memory, busy desktop, not for publishing). The cleanup and the start of a machine still read them all, and
   everybody else who needs the ledger waits for that long.
+- Each page of a running fork costs three calls to virtax before the app gets it (is the machine running, twice, and the tunnel), and nobody has measured
+  how much time that takes.
 - An idle private fork goes to sleep after 10 minutes and is removed after 24 hours. Both are guesses. The rule that weighs
   memory against the time to wake a fork isn't built.
 - A list of messages or assignments shows only the newest items, at most 1,000 with 400 KiB of text, and the page doesn't
