@@ -11,6 +11,8 @@ use yours_core::ids::Hash;
 
 /// What the app says, each entry with its reason.
 const PROPOSED: &str = "guests/class-app-v2/label-renames.json";
+/// The same for the operations, from the data service.
+const OPERATIONS: &str = "crates/adapters/postgres/src/v2/renames.json";
 const CHECK: &str = "releases/release-2/checks/work.json";
 
 fn propose(tree: &Tree, entries: &[(&str, &str)]) {
@@ -109,6 +111,43 @@ async fn a_review_of_a_label_counts_only_for_what_was_read() {
     tree.make(&["--check"]).unwrap_err();
     tree.make(&[]).unwrap();
     assert_eq!(manifest(&tree).get("label_renames"), None);
+}
+
+/// Otherwise whoever changes the app could sign for the owner, and nobody could tell it from a real review.
+#[test]
+fn a_proposal_that_says_who_has_read_it_is_an_error() {
+    let tree = Tree::copy();
+    propose(&tree, &[("Title", "Headline"), ("Work", "What you did")]);
+    tree.make(&[]).unwrap();
+    // So that it has something to write.
+    need(&tree, &["Headline"]);
+    let manifests = || MANIFESTS.map(|path| tree.read(path));
+    let before = manifests();
+    let review = json!({ "reviewed_by": "owner-1", "reviewed_at": "2026-12-24T12:00:00Z" });
+    for (path, another) in [(PROPOSED, "Headline"), (OPERATIONS, "assignments.schedule")] {
+        let without = tree.read(path);
+        for fields in [
+            &["reviewed_by"][..],
+            &["reviewed_at"],
+            &["reviewed_by", "reviewed_at"],
+        ] {
+            let mut entries: Value = serde_json::from_slice(&without).unwrap();
+            for field in fields {
+                entries[1][*field] = review[*field].clone();
+            }
+            tree.write(path, entries.to_string().as_bytes());
+            for arguments in [&["--check"][..], &[]] {
+                let said = tree.make(arguments).unwrap_err();
+                assert!(said.contains(path), "{said}");
+                let texts = ["from", "to"].map(|side| entries[1][side].as_str().unwrap());
+                assert!(texts.iter().all(|text| said.contains(text)), "{said}");
+                assert!(!said.contains(another), "{said}");
+            }
+            assert_eq!(manifests(), before, "{path}: {fields:?}");
+        }
+        tree.write(path, &without);
+    }
+    tree.make(&[]).unwrap();
 }
 
 /// The folder of a release has the name of its hash. So the list must not leave a trace where there is none.

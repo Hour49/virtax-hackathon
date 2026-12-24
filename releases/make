@@ -24,6 +24,8 @@ POSTGRES = "crates/adapters/postgres/src/v2"
 APP_FILES = ["Dockerfile", ".dockerignore"]
 APP_FOLDERS = ["config", "lib", "pages", "public"]
 IMAGE = re.compile(r"[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}")
+# Who has read a rename, and when. A person writes it, and only into the manifest.
+REVIEW = ("reviewed_by", "reviewed_at")
 
 
 class Problem(Exception):
@@ -58,6 +60,10 @@ class Release:
         """The proposals for this list. Who has read one stays as long as it is still what was read."""
         renames = []
         for proposal in json.loads(read(self.proposals[kind])):
+            signed = " and ".join(field for field in REVIEW if field in proposal)
+            if signed:
+                entry = f'the entry from "{proposal.get("from")}" to "{proposal.get("to")}"'
+                raise Problem(f"{self.proposals[kind]}: {entry} has {signed}. Only a person adds that, in {self.place}")
             proposal.pop("why", None)
             read_ones = (one for one in self.manifest.get(kind, []) if without_review(one) == proposal)
             renames.append(next(read_ones, proposal))
@@ -110,7 +116,7 @@ def read(path):
 
 
 def without_review(rename):
-    return {key: value for key, value in rename.items() if key not in ("reviewed_by", "reviewed_at")}
+    return {key: value for key, value in rename.items() if key not in REVIEW}
 
 
 def tar(app):
