@@ -47,7 +47,9 @@ Until `switching`, live users are not touched, apart from the short pause for th
 
 **The author of an accepted version is one of its real people**, if they are still in the school, so their records are looked for too. After the switch, whoever was on the main app stays there and gets no notice, because it was their own choice. They can return to the new version. This has a price: each accepted wish is tested in every update, also when nobody uses it now.
 
-**One round of tests** of a new build, for whatever has no answer yet: its own check, the checks of its parents, and the owner's checks, in one world; then the comparison, in five worlds; then the records of each real person, in two worlds for each of them. A world that was not ready in time goes on starting and takes up room, so the run removes it too. It ends at the first failure, because the next try is new code. **Whatever people save after the copy was taken is not in these tests,** also when somebody starts to use a version during them.
+**One round of tests** of a new build, for whatever has no answer yet: its own check, the checks of its parents, and the owner's checks; then the comparison, in five worlds; then the records of each real person, in two worlds for each of them. A world that was not ready in time goes on starting and takes up room, so the run removes it too. It ends at the first failure, because the next try is new code. **Whatever people save after the copy was taken is not in these tests,** also when somebody starts to use a version during them.
+
+**A check leaves nothing behind for the next one.** Each check of a wish, its own and those of its parents, has a fresh world to itself, one after the other. A wish that puts a message away passes its own check by doing that, and an owner's check that looks for this message afterwards would fail, although the wish works (found on virtax, 24 December 2026). Another order would only turn it round. The owner's checks share one world: they are written to leave room for each other, and the plain new app has passed them like that. This costs time and no more memory, because only one of these worlds is there at a time.
 
 **"We don't know" has a limit.** It costs no try, so a hostile version could keep an update busy for ever: it switches its machine off in another place each time. So each build gets three rounds (starting value). After that it stays "unsure": its people go to the old version if that is safe, otherwise to the main app. An old version that is still unknown after three rounds counts as unsafe.
 
@@ -225,14 +227,16 @@ An old version may stay only if a test shows it works with the new data. We run 
 
 **The world.** A fresh copy with the new data, and the new release is live in it. It has **two app machines** on one database: the new main app and the old version (`WorldCopy::beside`). The test people use the old version. The main app takes them too, as it does for everybody. So one person can use both, one after the other, as after a real update.
 
-**The test** has two halves, each in a fresh world, because the order can matter:
+**The test** has two halves, because the order can matter:
 
 | | First | Then |
 |---|---|---|
 | Half 1 | On the old version: its own check, the checks of the versions that it is built on, and the owner's checks **of its own release** | On the new app: the owner's checks of the new release |
 | Half 2 | On the new app: the owner's checks of the new release | On the old version: the same as above |
 
-**We look around in both apps** as every person of these checks: once before anything is typed, in the first half, and then in each half right after the checks of its first app. So whatever the second app shows then, it has read from what the first one saved.
+**Each half is done once for each check of a wish and once for the owner's checks of the old release,** each time in a fresh world, for the reason given under "One round of tests". The checks of the new app are the same each time. So a version that is built on the main app needs four worlds, one after the other, and each parent adds two.
+
+**We look around in both apps** as every person of these checks: once before anything is typed, in the first world, and then in each world right after the checks of its first app. So whatever the second app shows then, it has read from what the first one saved.
 
 **A text that an owner's check gave to a form has to be shown to the same people by both apps.** Shown to somebody by one and not by the other is a failure, in either direction. Only pages with status 200 count. These texts don't count:
 
@@ -242,7 +246,7 @@ An old version may stay only if a test shows it works with the new data. We run 
 
 | What we want to know | What shows it |
 |---|---|
-| The old version saves and the new app reads, and the other way round | The texts. **Each half needs at least one text that counts and is shown to somebody by both.** Without one the test proves nothing, and the answer is "unsafe" |
+| The old version saves and the new app reads, and the other way round | The texts. **Each world needs at least one text that counts and is shown to somebody by both,** except where the first app did only the check of a wish. Without one the test proves nothing, and the answer is "unsafe" |
 | Both save in turns | The two halves: each app has to pass its checks on what the other one saved |
 | The old version works at all with the new data | Its checks |
 

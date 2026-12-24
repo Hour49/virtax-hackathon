@@ -53,6 +53,8 @@ State them plainly. The README and the video script are written from this file.
 - Whether a rebuilt wish still finds somebody's old records is seen only on pages that links lead to. We see that the version
   asks for the record, not that it shows it. If the old version shows none of somebody's records any more, that person's test
   passes without having compared anything. The log counts these cases.
+- An old version is tested after the checks of the new app, in the same data. If one of those saves or changes something that the
+  check of the wish looks at, the old version counts as unsafe although it works, and its people get the normal app.
 - The comparison in an update misses a failure that looks like "nothing": if a version says "nothing this week" because it could
   not read the data, no normal journey shows it.
 - **That comparison is strict, so it also refuses rebuilt wishes that are fine** but save or work in another way than before: all
