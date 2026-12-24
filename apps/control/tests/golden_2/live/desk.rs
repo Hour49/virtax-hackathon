@@ -12,6 +12,7 @@ use control::updates::{Connected, OwnersUpdate, Standing};
 use control::wiring::releases::ReleaseFolder;
 use control::wiring::system::{SystemClock, SystemIds};
 use control::wiring::{Mounted, mount, visitors};
+use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Arc;
 use tokio::io::{AsyncBufReadExt, BufReader, stdin};
@@ -112,6 +113,8 @@ fn updates(
         switcher: Arc::new(switcher),
         clock: Arc::new(SystemClock),
         ids: Arc::new(SystemIds),
+        // As in `control`.
+        known_pages: BTreeSet::new(),
     })
 }
 
