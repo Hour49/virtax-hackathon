@@ -5,6 +5,7 @@ use crate::wire::{DOORMAN, Line, Php};
 use control::shell::data::DataEndpoint;
 use control::visits::{self, Visits};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use yours_access::Access;
@@ -15,12 +16,12 @@ use yours_core::formats::class_app_v1::ExtraRef;
 use yours_core::formats::release::{AppSource, ImageRef, Migration};
 use yours_core::ids::{MachineId, OperationId, PersonId, TestWorldId};
 use yours_core::operation::{NoHook, Runner};
-use yours_core::ports::fleet::{Fleet, NewBuild};
+use yours_core::ports::fleet::{Fleet, NewBuild, TestWorld};
 use yours_core::ports::guest::{Method, Page, PageRequest};
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::{LiveStore, ReleaseState, StoreError, Switch};
 use yours_core::ports::live_database::LiveDatabase;
-use yours_core::ports::updates::{NewRelease, OldWithNew};
+use yours_core::ports::updates::{NewRelease, OldWithNew, Worlds};
 use yours_core::ports::versions::{CheckError, Checks, Observation, Observations, VisitError};
 use yours_core::secret::Secret;
 use yours_core::serves::{AppVersion, Serves, World};
@@ -38,9 +39,11 @@ use yours_testkit::platform::FakePlatform;
 use yours_testkit::school::School;
 use yours_testkit::system::{FakeClock, FakeIds};
 use yours_testkit::updates::FakeReleases;
+use yours_updates::compare::{self, CompareInput};
 use yours_updates::copy::{self, Copier, Taken};
 use yours_updates::old_version::{Mixed, Parts};
 use yours_updates::pause::OnePause;
+use yours_updates::record::{self, Recorder};
 
 pub const OLD: &str = "release-1";
 pub const NEW: &str = "release-2";
@@ -64,9 +67,41 @@ pub fn role_of(person: &str) -> &str {
     person.split_once('-').unwrap().0
 }
 
+/// A wish that nobody has to build: it puts a word at the end of every message and every piece of work.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Signs {
+    All,
+    /// It was built again, and this is wrong with it.
+    OnlyMessages,
+    WithAnotherWord,
+    AndTellsNobody,
+}
+
+impl Signs {
+    /// What the app gets in place of the form. `None`: it says that it is saved, and saves nothing.
+    fn form(self, body: &[u8]) -> Option<Vec<u8>> {
+        let body = std::str::from_utf8(body).unwrap();
+        let word = match self {
+            Self::WithAnotherWord => "+Bye.",
+            Self::All | Self::OnlyMessages | Self::AndTellsNobody => "+Thanks.",
+        };
+        let sign = |field: &str| {
+            let is_signed = field.starts_with("text=")
+                || field.starts_with("work=") && self != Self::OnlyMessages;
+            let word = if is_signed { word } else { "" };
+            format!("{field}{word}")
+        };
+        let fields = body.split('&').map(sign).collect::<Vec<_>>();
+        (self != Self::AndTellsNobody || !body.contains("text="))
+            .then(|| fields.join("&").into_bytes())
+    }
+}
+
 /// The real visits to an app with one fault.
 struct Meddler {
     visits: Visits,
+    /// What a version in one of these machines does with each message and each piece of work.
+    versions: Mutex<BTreeMap<MachineId, Signs>>,
     breaks: Mutex<Breaks>,
     /// Who sent a form to which address.
     sent: Mutex<Vec<(String, String)>>,
@@ -77,9 +112,19 @@ impl Meddler {
         let settings = visits::Settings::new(school_time());
         Self {
             visits: Visits::new(outside, settings),
+            versions: Mutex::default(),
             breaks: Mutex::new(Breaks::Nothing),
             sent: Mutex::default(),
         }
+    }
+}
+
+/// As the app answers a form that it has saved.
+fn sent_to(address: String) -> Page {
+    Page {
+        status: 303,
+        headers: vec![("location".to_owned(), address)],
+        body: vec![],
     }
 }
 
@@ -129,13 +174,8 @@ impl Observations for Meddler {
                         "/new-assignment" => "/assignments".to_owned(),
                         _ => request.path.clone(),
                     };
-                    let page = Page {
-                        status: 303,
-                        headers: vec![("location".to_owned(), to)],
-                        body: vec![],
-                    };
                     return Ok(Observation {
-                        page,
+                        page: sent_to(to),
                         operations: vec![],
                         form_id: None,
                     });
@@ -147,6 +187,16 @@ impl Observations for Meddler {
                         .filter(|one| !one.starts_with("teacher_only="));
                     request.body = fields.collect::<Vec<_>>().join("&").into_bytes();
                 }
+            }
+            let signs = self.versions.lock().unwrap().get(machine).copied();
+            if let (Method::Post, Some(signs)) = (request.method, signs) {
+                let Some(body) = signs.form(&request.body) else {
+                    return Ok(Observation {
+                        page: sent_to(request.path),
+                        operations: vec![],
+                    });
+                };
+                request.body = body;
             }
             let mut seen = self.visits.visit(machine, person, &request).await?;
             if seen.page.status == 200 {
@@ -195,8 +245,7 @@ pub struct Stage {
     new: NewRelease,
 }
 
-/// As it is in the repo. Nobody has read the renames of the second release, so `Releases` refuses it. The checks
-/// have to be right before that.
+/// As it is in the repo.
 fn release_of(id: &str, letter: &str) -> NewRelease {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../releases")
@@ -221,7 +270,7 @@ fn release_of(id: &str, letter: &str) -> NewRelease {
         owner_checks: checks.collect(),
         contract: serde_json::from_value(part(&contract["version"])).unwrap(),
         keeps: serde_json::from_value(part(&contract["keeps"])).unwrap(),
-        renames: vec![],
+        renames: serde_json::from_value(part(&manifest["operation_renames"])).unwrap(),
     }
 }
 
@@ -325,7 +374,30 @@ impl Stage {
     /// did not pass.
     pub async fn fails(&self, id: &str, breaks: Breaks) -> Option<String> {
         *self.observations.breaks.lock().unwrap() = breaks;
-        let release = if id == NEW { &self.new } else { &self.old };
+        let world = self.world(id).await;
+        let release = self.release(id);
+        let mut failed = None;
+        for (number, check) in (1..).zip(&release.owner_checks) {
+            match self.checks.run(check, None, &world).await {
+                Ok(run) if run.passed(check) => {}
+                Ok(run) => failed = Some(format!("check {number}: {run:?}")),
+                Err(CheckError::NotTyped { .. }) => {
+                    failed = Some(format!("check {number}: a link is missing"))
+                }
+                Err(error) => panic!("{id}, check {number}: {error:?}"),
+            }
+        }
+        self.copier.drop_world(&world.id).await.unwrap();
+        failed
+    }
+
+    fn release(&self, id: &str) -> &NewRelease {
+        if id == NEW { &self.new } else { &self.old }
+    }
+
+    /// A fresh one with the plain app of this release.
+    async fn world(&self, id: &str) -> TestWorld {
+        let release = self.release(id);
         let base = self.ledger.base(&release.id).await.unwrap().unwrap();
         let serves = Serves::Everyone {
             release: release.id.clone(),
@@ -351,19 +423,52 @@ impl Stage {
             self.live.switch(&its, &switch).await.unwrap();
         }
         self.live.open_gate(&its).await.unwrap();
-        let mut failed = None;
-        for (number, check) in (1..).zip(&release.owner_checks) {
-            match self.checks.run(check, None, &world).await {
-                Ok(run) if run.passed(check) => {}
-                Ok(run) => failed = Some(format!("check {number}: {run:?}")),
-                Err(CheckError::NotTyped { .. }) => {
-                    failed = Some(format!("check {number}: a link is missing"))
-                }
-                Err(error) => panic!("{id}, check {number}: {error:?}"),
-            }
+        world
+    }
+
+    /// The real recorder and the real comparison, with the first release as the old app and the second one as the
+    /// new one. In both, a version has the wish that signs. `again` is what it does after it was built again.
+    pub async fn compares(&self, check: &Check, again: Signs) -> CompareInput {
+        let mut worlds = Vec::new();
+        for (id, signs) in [
+            (OLD, None),
+            (OLD, None),
+            (OLD, Some(Signs::All)),
+            (NEW, None),
+            (NEW, Some(again)),
+        ] {
+            let world = self.world(id).await;
+            let mut versions = self.observations.versions.lock().unwrap();
+            versions.extend(signs.map(|signs| (world.app.clone(), signs)));
+            worlds.push(world);
         }
-        self.copier.drop_world(&world.id).await.unwrap();
-        failed
+        let outside = record::Outside {
+            observations: self.observations.clone(),
+            clock: self.clock.clone(),
+            compare: compare::compare,
+        };
+        let app = record::AppFacts {
+            shared_parts: ["head", "header", "nav", "footer"].map(Into::into).into(),
+            ..Default::default()
+        };
+        let recorder = Recorder::new(outside, app, record::Limits::default()).unwrap();
+        let [old, old_again, old_with_wish, new, new_with_wish] = &worlds[..] else {
+            panic!("five worlds");
+        };
+        let five = Worlds {
+            check,
+            release: &self.new,
+            old,
+            old_again,
+            old_with_wish,
+            new,
+            new_with_wish,
+        };
+        let input = recorder.record(&five).await.unwrap();
+        for world in &worlds {
+            self.copier.drop_world(&world.id).await.unwrap();
+        }
+        input
     }
 
     /// The real test of an old version. Its app is the plain one, with a check that only looks at a page.
