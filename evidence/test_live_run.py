@@ -189,37 +189,44 @@ class Run:
         shutil.rmtree(self.folder, ignore_errors=True)  # a fake that was cut off can still be ending
 
 
+def side_by_side(runs):
+    """Each run has its own folder and state, and waits more than it works."""
+    with ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as pool:
+        return list(pool.map(lambda run: Run(run[0], **run[1]), runs))
+
+
 class Scripts(unittest.TestCase):
     def test_each_comes_to_its_end(self):
-        for script, last in (("power-cuts", "8 cuts, 0 failed"), ("what-is-left", "3 looks, 0 not as expected")):
+        ends = (("power-cuts", "8 cuts, 0 failed"), ("what-is-left", "3 looks, 0 not as expected"))
+        for (script, last), run in zip(ends, side_by_side([(script, {}) for script, _ in ends]), strict=True):
             with self.subTest(script):
-                run = Run(script)
                 self.assertEqual(run.code, 0, run.said)
                 self.assertIn(last, run.said)
                 self.assertTrue(run.said.endswith("as expected, everything removed\n\nended with: 0\n"), run.said)
                 self.assertEqual(run.left, [])
 
     def test_each_notices_its_faults(self):
-        for script, fault, word in (("power-cuts", "a lost save", "A-SAVE-IS-MISSING"), ("power-cuts", "old memory", "IT-HAS-THE-OLD-MEMORY"),
-                                    ("power-cuts", "clean", "NO-RECOVERY-IN-ITS-LOG"),
-                                    ("what-is-left", "blind", "got blind"), ("what-is-left", "somebody else", "wanted none, got some")):
+        faults = (("power-cuts", "a lost save", "A-SAVE-IS-MISSING"), ("power-cuts", "old memory", "IT-HAS-THE-OLD-MEMORY"),
+                  ("power-cuts", "clean", "NO-RECOVERY-IN-ITS-LOG"),
+                  ("what-is-left", "blind", "got blind"), ("what-is-left", "somebody else", "wanted none, got some"))
+        runs = side_by_side([(script, {"FAULT": fault}) for script, fault, _ in faults])
+        for (_, fault, word), run in zip(faults, runs, strict=True):
             with self.subTest(fault):
-                run = Run(script, FAULT=fault)
                 self.assertEqual(run.code, 1, run.said)
                 self.assertIn(word, run.said)
                 self.assertEqual(run.left, [])
 
     def test_nothing_is_left_wherever_it_is_cut_off(self):
         cuts = []
-        for script in ("power-cuts", "what-is-left"):
-            calls = Run(script).state["calls"]
+        scripts = ("power-cuts", "what-is-left")
+        for script, whole in zip(scripts, side_by_side([(script, {}) for script in scripts]), strict=True):
+            calls = whole.state["calls"]
             step = max(1, calls // 24)
             for number, at in enumerate(range(2, calls, step)):
                 how = ("ctrl+c", "kill", "twice")[number % 3]
                 more = {"SECOND": 1} if how == "twice" else {}
                 cuts.append((script, at, how, {"HOW": "kill" if how == "kill" else "ctrl+c", "CUT": at} | more))
-        with ThreadPoolExecutor(4) as pool:
-            runs = list(pool.map(lambda cut: Run(cut[0], **cut[3]), cuts))
+        runs = side_by_side([(script, settings) for script, _, _, settings in cuts])
         for (script, at, how, _), run in zip(cuts, runs, strict=True):
             with self.subTest(script=script, at=at, how=how):
                 self.assertGreater(run.state["cut"], 0)
