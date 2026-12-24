@@ -57,12 +57,13 @@ State them plainly. The README and the video script are written from this file.
   row, a person often decides. But in three cases a mark of the wish can stand at another record, and nobody is asked: there is
   only one row of a kind and the new app shows another record in its place; the new app shows a new record right beside the mark;
   or the names stand in one list and the marks in another one, as in the columns of a table, and only the names are sorted anew.
-- The comparison runs no scripts. If a version has a script that the new app doesn't have on that page, a person decides, because
-  nobody recorded what it does. Of a script file or a picture we see only that a page loads it, and not what is in it.
+- If a page of a version runs, loads or opens something by itself (a script, a picture, a film, the next page) and the new app
+  doesn't do that on this page, a person decides, because nobody recorded what it shows. If the new app does it too, nobody is
+  asked: we see that the page loads it, and not whether the version has put something else behind that address.
 - The comparison takes any 32 digits in a form for the form's ID, also those that the router never gave. A version that makes them
   up passes, and then nothing can be saved on that page.
-- If a wish and a new release both add a page title, a base address or an automatic reload at the same place, the browser takes the
-  first one. We don't check which one that is.
+- If a wish and a new release both add a page title or a base address at the same place, the browser takes the first one. We don't
+  check which one that is.
 - The list of new names in a release can't say that a field is gone. A wish that saved such a field is not carried over.
 - The comparison doesn't see spaces that only a style shows, such as line breaks in a message. Style files are compared line by
   line, so we see that a wish's lines are all there and not that they still do something. A new release can bring a stronger rule,

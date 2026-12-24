@@ -6,6 +6,7 @@ use super::Found;
 use super::became::MAX_WORDS;
 use super::lists::{self, Item, Reading, how_often, is_like, same_difference, value_fits};
 use super::types::{Fault, Look};
+use super::unrecorded::{self, Unrecorded};
 use scraper::{ElementRef, Node as Parsed, Selector};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::hash::{BuildHasher, Hash, Hasher, RandomState};
@@ -95,11 +96,11 @@ const EXACT: [&str; 11] = [
 const SPACES: [char; 4] = [' ', '\t', '\n', '\r'];
 
 /// A namespace and a name in it. An `a` in a drawing is not the `a` of a page.
-type Name<'a> = [&'a str; 2];
+pub(super) type Name<'a> = [&'a str; 2];
 
 /// It has people's words, so it can't be printed.
 #[derive(PartialEq, Eq, Hash)]
-enum Node<'a> {
+pub(super) enum Node<'a> {
     Element(Element<'a>),
     Text(String),
     Comment(&'a str),
@@ -110,13 +111,13 @@ enum Node<'a> {
 }
 
 #[derive(PartialEq, Eq)]
-struct Element<'a> {
+pub(super) struct Element<'a> {
     /// Of all the rest. Every list around this element asks for it, and there can be 256 of them. So it is made only once.
     hash: u64,
-    name: Name<'a>,
+    pub name: Name<'a>,
     /// `None`: it is the form ID, which is another one each time.
-    attributes: BTreeMap<Name<'a>, Option<&'a str>>,
-    inside: Vec<Node<'a>>,
+    pub attributes: BTreeMap<Name<'a>, Option<&'a str>>,
+    pub inside: Vec<Node<'a>>,
 }
 
 impl Hash for Element<'_> {
@@ -274,32 +275,6 @@ impl<'a> Node<'a> {
             Self::Doctype(_) | Self::Instruction(_) | Self::Shared(_) => {}
         }
     }
-
-    /// Those inside of it too, and also in a drawing or a template.
-    fn add_scripts<'n>(&'n self, scripts: &mut Vec<Script<'n, 'a>>) {
-        let Self::Element(element) = self else {
-            return;
-        };
-        if let [_, "script"] = element.name {
-            scripts.push(Script::Element(element));
-        }
-        for (name, value) in &element.attributes {
-            let value = value.unwrap_or_default();
-            if is_script(name, value) {
-                scripts.push(Script::Attribute(*name, value));
-            }
-        }
-        for node in &element.inside {
-            node.add_scripts(scripts);
-        }
-    }
-}
-
-/// What a browser runs: an element with all that is in it, or an attribute with its value.
-#[derive(PartialEq, Eq, Hash)]
-enum Script<'n, 'a> {
-    Element(&'n Element<'a>),
-    Attribute(Name<'a>, &'a str),
 }
 
 fn add_words_of<'n>(text: &'n str, name: &'n str, words: &mut Vec<(&'n str, &'n str)>) {
@@ -346,7 +321,8 @@ pub(super) fn judge(
     let pages = five.map(|page| parts(page, shared, &BTreeSet::new(), &hashes));
     let is_unclear = |selector: &usize| !is_clear(pages.each_ref().map(|page| page.of(*selector)));
     let in_place: BTreeSet<_> = (0..shared.len()).filter(is_unclear).collect();
-    let mut all: Vec<_> = new_script(&pages).into_iter().collect();
+    let [.., in_app, in_version] = &pages;
+    let mut all = unrecorded::judge([in_app, in_version].map(Parts::unrecorded));
     if in_place.is_empty() {
         all.extend(judge_parts(&pages, shared));
         return all;
@@ -357,17 +333,6 @@ pub(super) fn judge(
     let pages = five.map(|page| parts(page, shared, &in_place, &hashes));
     all.extend(judge_parts(&pages, shared));
     all
-}
-
-/// A script can show or send anything, and nobody has recorded what it does. So the version is never the same if it has one
-/// that the new app doesn't have on this page, or if it has it more often.
-fn new_script([.., b, b_plus]: &[Parts; 5]) -> Option<(Found, String)> {
-    let [in_app, in_version] = [b, b_plus].map(|page| how_often(page.scripts()));
-    let is_new = |(script, number)| in_app.get(script) < Some(number);
-    in_version.iter().any(is_new).then(|| {
-        let place = "a script that the new app doesn't have";
-        (Found::Look(Look::LooksDifferent), place.to_owned())
-    })
 }
 
 /// Is a part with this selector surely the same one in all worlds? There is only one, and if an ID stood around it, then
@@ -519,14 +484,14 @@ impl<'a> Parts<'a> {
         self.shared.get(selector).map_or(&[], Vec::as_slice)
     }
 
-    fn scripts(&self) -> Vec<Script<'_, 'a>> {
-        let mut scripts = Vec::new();
+    fn unrecorded(&self) -> Unrecorded<'_, 'a> {
+        let mut all = Unrecorded::default();
         let shared = self.shared.iter().flatten();
         let shared = shared.flat_map(|shared| &shared.part.nodes);
         for node in self.rest.nodes.iter().chain(shared) {
-            node.add_scripts(&mut scripts);
+            all.add(node);
         }
-        scripts
+        all
     }
 }
 
@@ -621,13 +586,6 @@ fn is_form_id(attributes: &BTreeMap<Name, Option<&str>>) -> bool {
     value("type") == Some("hidden")
         && value("name") == Some("_form_id")
         && value("value").is_some_and(|id| FormId::new(id).is_ok())
-}
-
-/// Does a browser run something because of this attribute? It does for `onclick` and all of its kind, and for an address
-/// that is a script, where it leaves out the ends of lines. A page that stands in an attribute can have any script.
-fn is_script([_, name]: &Name, value: &str) -> bool {
-    let address = value.replace(['\t', '\n', '\r'], "").to_ascii_lowercase();
-    name.starts_with("on") || *name == "srcdoc" || address.contains("javascript:")
 }
 
 /// Is there the edge of a block right before this text, and right after it?
