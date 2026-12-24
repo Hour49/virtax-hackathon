@@ -207,12 +207,15 @@ async fn whatever_came_instead_of_a_page_is_written_down() {
     let files = Files::new();
     let ours = OurPage::Updating { typed: None };
     let ours = String::from_utf8(Pages.html(&ours)).unwrap();
+    let slow = Pages.html(&OurPage::SlowData { loads_again: true });
+    let slow = String::from_utf8(slow).unwrap();
     let cut_off = messages().replace("</html>", "");
     let answers = vec![
         broken("502 Bad Gateway"),
         cut_off,
         String::new(),
         answer("503 Service Unavailable", "", &ours),
+        answer("503 Service Unavailable", "", &slow),
     ];
     let server = serves(first("GET /messages", answers)).await;
     save(server, &files, one_pupil(1)).await;
@@ -221,6 +224,7 @@ async fn whatever_came_instead_of_a_page_is_written_down() {
         "pupil-1 broken cut-off",
         "pupil-1 broken no-answer",
         "pupil-1 asked-to-wait 503",
+        "pupil-1 told-it-is-slow 503",
     ];
     assert_eq!(files.got(), expected);
     files.assert_later_looks();

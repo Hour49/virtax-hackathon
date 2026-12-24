@@ -263,6 +263,8 @@ fn ours() -> Vec<(String, &'static str)> {
         ),
         (OurPage::Updating { typed }, "asked-to-wait"),
         (OurPage::Moved, "asked-to-open-again"),
+        // Ours, but no good page: a run passes only without one.
+        (OurPage::SlowData { loads_again: true }, "told-it-is-slow"),
     ];
     for why in [GivenBack::AppUpdated, GivenBack::FormOver] {
         // Nothing was saved, they are told so, and their text is still there.
