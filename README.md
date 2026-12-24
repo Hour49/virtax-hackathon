@@ -135,24 +135,32 @@ There is [one text for each part](docs/specs), and [the plan as we wrote it](SPE
 
 ## Try it
 
-On Linux, with git. On an empty computer we have tried only the second command so far: in Debian 13 (a container with 4 processors and 4 GB),
-with nothing but git, curl, gcc and Rust installed, our page answered.
+**With only a browser:** [End our server at any moment](https://wishtree.bogdantruta.com/end-it/). Our update code runs in that page. It dies where you press,
+and you see what it repairs after its restart. virtax and the database are stand-ins there. [Try to break it](https://wishtree.bogdantruta.com/break-it) shows our attacks, from stored runs.
+
+**With Rust (rustup) and a C compiler (gcc),** on Linux, with git:
 
 ```bash
-# the school app alone. Needs Docker and Python 3
-guests/class-app/test --serve
-# our server on fakes. Needs Rust (rustup) and a C compiler (gcc). Then open http://app.localhost:8080
+# our server on fakes. Then open http://app.localhost:8080
 cargo run -p control -- apps/control/profiles/offline.json
-# the tests without Docker. They need at least a C compiler and Python 3 too
+# the tests without Docker. They need at least Python 3 too
 cargo test
-# the attacks that need no virtax. Needs Docker, Rust, a C compiler, Python 3 and jq
+```
+
+The first command shows our page with the closed frame, but the app in it is a fake that says only "The offline app". Sign in as the teacher Mira Lumen, who is the owner there,
+open "Updates", type `offline-2` and press "Begin": the real update runs on fake machines. On an empty computer we have tried only this command so far: in Debian 13
+(a container with 4 processors and 4 GB), with nothing but git, curl, gcc and Rust installed, our page answered.
+
+**With Docker and Python 3,** on Linux:
+
+```bash
+# the school app alone. It prints an address, where you choose one of ten invented people
+guests/class-app/test --serve
+# the attacks that need no virtax. Needs Rust, a C compiler and jq too
 evidence/attacks/run.sh
 ```
 
-The first command prints an address, where you choose one of ten invented people. In the second you see our page with the closed frame, but
-the app in it is a fake that says only "The offline app". Sign in as the teacher Mira Lumen, who is the owner there, open "Updates", type `offline-2` and press
-"Begin": the real update runs on fake machines. The school app and the attacks make and remove Docker networks, which can stop name lookups for a moment on a
-computer with Tailscale.
+Both make and remove Docker networks, which can stop name lookups for a moment on a computer with Tailscale.
 
 **On real virtax:** [infra](infra/README.md) puts it into a VM on a Linux computer with KVM and about 11 GiB of free memory. Then
 `evidence/golden-1/live.sh` goes from a sentence to a yes (with `claude -p`, on your own plan), `apps/control/tests/golden-2-live.sh` runs the whole update
