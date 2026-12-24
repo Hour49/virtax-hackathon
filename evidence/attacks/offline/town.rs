@@ -202,6 +202,7 @@ impl Town {
             ledger,
             fleet: Arc::new(fleet),
             dialer: platform,
+            kept: Arc::new(yours_testkit::kept_pages::FakeKeptPages::default()),
             clock,
             ids: Arc::new(FakeIds::default()),
         };

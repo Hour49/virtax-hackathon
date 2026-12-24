@@ -92,6 +92,10 @@ impl Book {
         }
     }
 
+    pub async fn left(&self, capacity: &dyn Capacity) -> Result<u64, PlatformError> {
+        self.look(capacity, |_, room| room.left_bytes()).await
+    }
+
     pub async fn reserve(
         self: &Arc<Self>,
         capacity: &dyn Capacity,
@@ -260,6 +264,18 @@ mod tests {
         assert!(ask(&book, 2, 1).is_none());
         drop(first);
         assert!(ask(&book, 2, 1).is_some());
+    }
+
+    #[test]
+    fn what_is_planned_is_not_left() {
+        let book = Arc::<Book>::default();
+        let left = || {
+            let says = Says(3, Mutex::new([1].into()));
+            yours_testkit::run(book.left(&says)).unwrap()
+        };
+        assert_eq!(left(), 2);
+        let _planned = ask(&book, 3, 1).unwrap();
+        assert_eq!(left(), 1);
     }
 
     /// The platform may count it already or not. Both times there is one place left, not two or none.

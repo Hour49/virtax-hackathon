@@ -54,7 +54,9 @@ use yours_core::formats::release::AppSource;
 use yours_core::ids::{OperationId, PointId, ReleaseId};
 use yours_core::lease::Lease;
 use yours_core::operation::{Hook, Outcome, Resume, RunError};
-use yours_core::ports::fleet::{Fleet, FleetError, NewBuild, Retire, TestWorld, WorldCopy};
+use yours_core::ports::fleet::{
+    Fleet, FleetError, FreeRoom, NewBuild, Retire, TestWorld, WorldCopy,
+};
 use yours_core::ports::guest::{Dialer, Workspace};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live_database::LiveDatabase;
@@ -207,6 +209,10 @@ impl Fleet for MachineFleet {
         Box::pin(async move {
             coordinator::wait(tokio::spawn(async move { inner.copy_world(copy).await })).await
         })
+    }
+
+    fn free_room(&self) -> Answer<'_, FreeRoom, FleetError> {
+        Box::pin(self.inner.free_room())
     }
 
     fn retire<'a>(&'a self, what: &'a Retire) -> Answer<'a, (), FleetError> {
