@@ -31,6 +31,7 @@ use yours_core::ids::{FamilyId, Hash, OperationId, PersonId, PointId, ReleaseId,
 use yours_core::operation::{
     NewOperation, Operation, OperationState, PlannedStep, Resume, Runner, Step, StepState,
 };
+use yours_core::ports::connections::Connections;
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::{Dialer, Workspace};
 use yours_core::ports::ledger::{Ledger, LedgerError};
@@ -47,6 +48,8 @@ pub struct Ports {
     pub model: Arc<dyn Model>,
     pub checks: Arc<dyn Checks>,
     pub fleet: Arc<dyn Fleet>,
+    /// The same as `store` and `release` find their databases with. A new test world has none before `connect`.
+    pub connections: Arc<dyn Connections>,
     pub workspace: Arc<dyn Workspace>,
     pub dialer: Arc<dyn Dialer>,
     pub store: Arc<dyn LiveStore>,

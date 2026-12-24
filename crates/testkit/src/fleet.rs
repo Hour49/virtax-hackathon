@@ -172,7 +172,8 @@ impl FakeFleet {
         }
     }
 
-    /// Test worlds then have rows too: `copy_world` makes a world of the same name in this database.
+    /// Test worlds then have rows too: `copy_world` leaves them in the machine of the database, and the
+    /// world gets them with `Connections::connect`.
     pub fn with_live(mut self, live: Arc<FakeLive>) -> Self {
         self.live = Some(live);
         self
@@ -648,8 +649,8 @@ impl FakeFleet {
             let kept = kept.or_else(|| database?.rows(&copy.database));
             // A point that was taken with `Points::capture` has the rows of now.
             let rows = kept.map_or_else(|| live.point(&World::Live), Ok);
-            live.start_from(&rows.map_err(store)?, world.clone());
-            live.close_gate(&world).await.map_err(store)?;
+            // As in the product: no world has them until somebody connects it to this machine.
+            live.leave_in(database.clone(), rows.map_err(store)?.with_closed_gate());
         }
         let app = Purpose::App(copy.serves.clone());
         let app = self.fork(&copy.app, app, &place).await?;
