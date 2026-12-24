@@ -55,8 +55,8 @@ fn normal_app(tree: &Tree<'_>, places: &Places) -> String {
         Some(many) => format!("{many} people use"),
     };
     format!(
-        "<text class=\"r live l {it}\" x=\"{x}\" y=\"{y:.1}\" font-size=\"{:.1}\">The normal app</text>\
-         <text class=\"r l {it}\" x=\"{x}\" y=\"{:.1}\" font-size=\"{:.1}\">{people}</text>",
+        "<g class=\"l {it}\"><text class=\"r live\" x=\"{x}\" y=\"{y:.1}\" font-size=\"{:.1}\">The normal app</text>\
+         <text class=\"r\" x=\"{x}\" y=\"{:.1}\" font-size=\"{:.1}\">{people}</text></g>",
         16.5 * zoom,
         y - LINE * zoom,
         14.0 * zoom

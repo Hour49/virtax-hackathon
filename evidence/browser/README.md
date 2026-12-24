@@ -6,6 +6,8 @@ The app's page comes from the **real router** (`apps/control/tests/frame/serve`)
 
 `npm run ours` puts the **real outer page** of `apps/control/src/frame` in its place: sign-in, frame, a save, the trial and sign-out.
 
+`npm run shown` opens the **pages that the owner compares** in an update (spec 03, "Two pages side by side") on their real addresses (`apps/control/src/manage/updates/shown.rs`). They are hostile: 12 ways out while they load, and 6 with a click. The page around them is a stand-in.
+
 `npm run bar` looks at our bar on a phone and on a wide screen: its height, what can be seen, and what the button "More" shows. Its pictures go into `scratch/`.
 
 `npm run tree -- FOLDER` looks at the tree (`/map/tree`) with invented wishes on a wide screen, a laptop and a phone, light and dark: whether picture and legend need scrolling at 1920x1080, whether anything touches or is cut off, and whether `?grow` ends as the same picture. `cargo run -p control --example tree-show -- FOLDER` writes the pages first. Its pictures go into `scratch/tree/`.

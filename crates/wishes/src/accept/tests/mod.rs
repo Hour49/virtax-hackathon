@@ -5,7 +5,7 @@ mod back;
 mod look;
 mod more;
 mod more_answers;
-mod outside;
+pub mod outside;
 mod stage;
 mod start;
 mod trouble;

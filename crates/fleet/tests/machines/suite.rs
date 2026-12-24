@@ -6,7 +6,9 @@ use yours_core::Answer;
 use yours_core::formats::release::AppSource;
 use yours_core::ids::{PointId, ReleaseId};
 use yours_core::lease::Lease;
-use yours_core::ports::fleet::{Fleet, FleetError, NewBuild, Retire, TestWorld, WorldCopy};
+use yours_core::ports::fleet::{
+    Fleet, FleetError, FreeRoom, NewBuild, Retire, TestWorld, WorldCopy,
+};
 use yours_core::serves::{Serves, World};
 use yours_fleet::machines::MachineFleet;
 use yours_testkit::build::file;
@@ -142,6 +144,10 @@ impl Fleet for Newest {
 
     fn copy_world<'a>(&'a self, copy: &'a WorldCopy) -> Answer<'a, TestWorld, FleetError> {
         Box::pin(async move { self.fleet().copy_world(copy).await })
+    }
+
+    fn free_room(&self) -> Answer<'_, FreeRoom, FleetError> {
+        Box::pin(async move { self.fleet().free_room().await })
     }
 
     fn retire<'a>(&'a self, what: &'a Retire) -> Answer<'a, (), FleetError> {

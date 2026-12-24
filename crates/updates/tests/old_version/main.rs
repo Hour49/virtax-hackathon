@@ -13,11 +13,15 @@ mod ours;
 #[macro_use]
 #[path = "../run/outside.rs"]
 mod outside;
+mod room;
+mod side_by_side;
 mod stage;
 mod texts;
 mod together;
+#[path = "../run/turnstile.rs"]
+mod turnstile;
 
-use stage::{ALL_PEOPLE, App, Did, OLD_CHECKS, Stage, What};
+use stage::{ALL_PEOPLE, ALL_WORLDS, App, Did, OLD_CHECKS, Stage, What};
 use std::collections::BTreeSet;
 use yours_core::ports::updates::ReleaseError;
 use yours_core::version::OldVersionSafety::{Safe, Unsafe};
@@ -45,47 +49,41 @@ fn checks(did: &[Did]) -> Vec<(App, &'static str)> {
     checks
 }
 
-/// The stage looks at each world itself: the new data, the open gate, who uses what, and that no other
-/// world is there.
+/// The stage looks at each world itself: the new data, the open gate, and who uses what. Which world comes
+/// first says nothing.
 #[test]
 fn a_version_that_works_is_safe_after_two_halves() {
     let stage = Stage::new(|_| {});
     assert_eq!(stage.answer(), Ok(Some(Safe)));
     let did = stage.did();
-    let worlds: BTreeSet<_> = did.iter().map(|one| one.world).collect();
-    assert_eq!(worlds, (0..6).collect(), "three in each half");
+    let worlds: BTreeSet<_> = did.iter().map(|one| &one.world).collect();
+    assert_eq!(worlds.len(), ALL_WORLDS, "three in each half");
 
-    let new = [(App::New, "/owner-new")];
+    let (mut found, mut looks_before) = (vec![], 0);
+    for world in worlds {
+        let its = did.iter().filter(|one| one.world == *world);
+        let did: Vec<_> = its.cloned().collect();
+        let all = checks(&did);
+        let old = all.iter().find(|(app, _)| *app == App::Old).unwrap().1;
+        assert_eq!(all, [(App::Old, old), (App::New, "/owner-new")]);
+        let is_check = |one: &Did| matches!(one.what, What::Check { .. });
+        let first = did.iter().position(is_check).unwrap();
+        let second = did.iter().rposition(is_check).unwrap();
+        assert!(all_looked(&did[first..second]), "between both apps");
+        // Before anything is typed.
+        looks_before += usize::from(all_looked(&did[..first]));
+        found.push((did[first].app, old));
+    }
+    assert!(
+        looks_before > 0,
+        "nobody knows which texts stood there before"
+    );
+    found.sort_unstable();
     let halves = [App::Old, App::New].into_iter();
     let turns = halves.flat_map(|first| OLD_CHECKS.map(|check| (first, check)));
-    for (world, (first, check)) in turns.enumerate() {
-        let old = [(App::Old, check)];
-        let its = did.iter().filter(|one| one.world == world);
-        let did: Vec<_> = its.cloned().collect();
-        let is_check = |one: &Did, by_first: bool| {
-            matches!(one.what, What::Check { .. }) && (one.app == first) == by_first
-        };
-        let begins = did.iter().position(|one| is_check(one, true)).unwrap();
-        let first_ends = did.iter().rposition(|one| is_check(one, true)).unwrap();
-        let second = did.iter().position(|one| is_check(one, false)).unwrap();
-        assert!(
-            first_ends < second,
-            "world {world}: one app after the other"
-        );
-        let (of_first, of_second) = match first {
-            App::Old => (old, new),
-            App::New => (new, old),
-        };
-        assert_eq!(checks(&did[..second]), of_first, "world {world}");
-        assert_eq!(checks(&did[second..]), of_second, "world {world}");
-        assert!(
-            all_looked(&did[first_ends..second]),
-            "world {world}: between them"
-        );
-        if world == 0 {
-            assert!(all_looked(&did[..begins]), "before anything is typed");
-        }
-    }
+    let mut expected: Vec<_> = turns.collect();
+    expected.sort_unstable();
+    assert_eq!(found, expected);
 }
 
 /// A wish that puts a message away works, although the owner's check looks for that message. The same the

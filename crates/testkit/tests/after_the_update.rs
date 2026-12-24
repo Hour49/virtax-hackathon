@@ -28,6 +28,7 @@ fn passed() -> Candidate {
         found: ALL.map(|part| (part, Verdict::Passed)).into(),
         records_of: [(person("ana"), Verdict::Passed)].into(),
         owner: None,
+        not_seen: Default::default(),
     }
 }
 

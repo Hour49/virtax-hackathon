@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use yours_core::ids::{BuildHash, Hash, VersionId};
 use yours_core::serves::AppVersion;
 use yours_core::version::{
-    Candidate, How, Part, TestedVersion, Tries, Try, UpdateRecord, UpdateState, Verdict,
+    Candidate, How, NotSeen, Part, TestedVersion, Tries, Try, UpdateRecord, UpdateState, Verdict,
     VersionRecord, VersionResult,
 };
 use yours_testkit::build::{built, release, school_time, update, version, wish};
@@ -28,6 +28,7 @@ fn came(new: &str, how: How) -> TestedVersion {
         found: parts.map(|part| (part, Verdict::Passed)).into(),
         records_of: BTreeMap::new(),
         owner: None,
+        not_seen: NotSeen::default(),
     };
     TestedVersion {
         tries: Some(Tries {
@@ -68,7 +69,8 @@ fn stands(id: &str, result: VersionResult) -> Stands {
         version: version(id),
         result: Some(result),
         tries: 3,
-        last_failure: None,
+        failures: BTreeMap::new(),
+        not_seen: NotSeen::default(),
     }
 }
 

@@ -1,0 +1,7 @@
+Installed 16 packages in 4ms
+14:29:05 wish-11/build-2/check/try-1: usable after 313 s
+14:30:02 wish-11/build-1/check/try-1: usable after 370 s
+14:30:16 wish-11/build-2/change/try-1: usable after 70 s
+14:32:07 wish-11/build-1/change/try-1: usable after 124 s
+
+exit 0

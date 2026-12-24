@@ -102,6 +102,8 @@ fn nor_does_the_comparison() {
     let says = Compared {
         verdict: Verdict::Failed,
         failure: Some(LastFailure::CheckFailed(failure)),
+        differs: None,
+        not_seen: Default::default(),
     };
     stage.four_way.says.next((), says);
     round(&stage, &program, vec![]);
