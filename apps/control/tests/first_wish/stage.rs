@@ -11,7 +11,9 @@ use std::sync::{Arc, Mutex};
 use yours_access::Access;
 use yours_checks::run::Runner as CheckRunner;
 use yours_core::Answer;
+use yours_core::access::Role;
 use yours_core::formats::change::{Change, FilePath, SourceFile};
+use yours_core::formats::check::Check;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::operation::{NoHook, Runner, StepState};
 use yours_core::ports::fleet::{Fleet, MadeFor, Retire, TestWorld, WorldCopy};
@@ -19,11 +21,11 @@ use yours_core::ports::guest::{CommandResult, DialError, Method, Page, PageReque
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::{AccessChange, LiveStore, ReleaseState};
 use yours_core::ports::model::Model;
-use yours_core::ports::versions::Observations;
+use yours_core::ports::versions::{CheckError, CheckRun, Checks, Observations};
 use yours_core::secret::Secret;
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::version::WishWords;
-use yours_testkit::build::{family, operation, person, release, school_time, version};
+use yours_testkit::build::{asked, family, operation, person, release, school_time, version};
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::{GuestApp, Inside, Visit};
 use yours_testkit::ledger::FakeLedger;
@@ -31,7 +33,7 @@ use yours_testkit::live::FakeLive;
 use yours_testkit::platform::FakePlatform;
 use yours_testkit::school::School;
 use yours_testkit::system::{FakeClock, FakeIds};
-use yours_wishes::build::{Builder, End, NewWish, NotYet, Ports, Role, Settings};
+use yours_wishes::build::{Builder, End, NewWish, NotYet, Ports, Settings};
 use yours_wishes::change::apply;
 
 const RELEASE: &str = "release-1";
@@ -41,7 +43,7 @@ const FAMILY: &str = "k4m9";
 /// The folders of the app that a change can reach.
 const FOLDERS: [&str; 3] = ["lib", "pages", "public"];
 
-type Files = BTreeMap<FilePath, Vec<u8>>;
+pub type Files = BTreeMap<FilePath, Vec<u8>>;
 
 /// The class app in one container, which is every fake machine in turn: before a machine answers, the container
 /// gets exactly its files. That holds for one wish at a time.
@@ -155,7 +157,7 @@ impl Wish {
 }
 
 /// The main app as it is in the repo.
-fn app() -> Files {
+pub fn app() -> Files {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guests/class-app");
     let mut files = Files::new();
     for folder in FOLDERS {
@@ -274,6 +276,7 @@ impl Stage {
             role: wish.role,
             words: WishWords::new(wish.words).unwrap(),
             parent: AppVersion::Main,
+            at: school_time(),
         };
         let end = Builder::new(ports, settings).unwrap().start(wish).await;
         let steps = self.ledger.operation(&operation(WISH)).await.unwrap();
@@ -307,6 +310,35 @@ impl Stage {
         let its = World::Test(world.id.clone());
         self.live.open_gate(&its).await.unwrap();
         world
+    }
+
+    /// Plays a check once in a fresh test world with these files, as the builder does. Without files it is the app
+    /// without the wish.
+    pub async fn play(
+        &self,
+        wish: &Wish,
+        files: &[SourceFile],
+        check: &Check,
+    ) -> Result<CheckRun, CheckError> {
+        let mut row = asked(WISH);
+        row.family = family(FAMILY);
+        row.author = person(wish.author);
+        self.ledger.save_version(&row).await.unwrap();
+        let world = self.world(files).await;
+        let its = World::Test(world.id.clone());
+        for scene in check.scenes.as_slice() {
+            let change = AccessChange::MoveTo(AppVersion::Wish(version(WISH)));
+            // The runner refuses a stranger, in its own words.
+            let moved = self
+                .live
+                .change_access(&its, &scene.person, &change, school_time());
+            let _ = moved.await;
+        }
+        let checks = CheckRunner::new(self.visits.clone()).unwrap();
+        let run = checks.run(check, Some(&family(FAMILY)), &world).await;
+        let worlds = Retire::Worlds(MadeFor::Check(version(WISH)));
+        self.fleet.retire(&worlds).await.unwrap();
+        run
     }
 
     /// What people see in the version with this change: the start page, the tasks and each new page.
