@@ -13,16 +13,23 @@ use yours_core::serves::{AppVersion, World};
 use yours_core::version::{UpdateRecord, UpdateState, VersionRecord, WishState};
 use yours_testkit::build::{epoch, person, release, school_time, update, version, wish};
 use yours_testkit::fleet::{FleetCall, FleetFault};
+use yours_testkit::live::{LiveCall, LiveFault};
 use yours_testkit::orders::in_every_order;
 use yours_testkit::run;
 use yours_testkit::school::School;
 
-/// Ana said yes to `steps` and went back to the main app. The calls that it took do not count.
-fn back_on_the_main_app() -> Stage {
+/// Ana said yes to `steps`. The calls that it took do not count.
+fn uses_steps() -> Stage {
     let stage = tried();
-    let trials = stage.program();
-    run(trials.yes(&ana(), &steps())).unwrap();
-    run(trials.go_to(&ana(), &AppVersion::Main)).unwrap();
+    run(stage.program().yes(&ana(), &steps())).unwrap();
+    stage.outside.forget();
+    stage
+}
+
+/// And then they went back to the main app.
+fn back_on_the_main_app() -> Stage {
+    let stage = uses_steps();
+    run(stage.program().go_to(&ana(), &AppVersion::Main)).unwrap();
     stage.outside.forget();
     stage
 }
@@ -158,6 +165,26 @@ fn a_version_that_an_update_left_behind_has_changed() {
     assert_eq!(*stage.row(&ana()).version(), AppVersion::Main);
 }
 
+/// An update copies the state of the old version, and the ledger does not know of the yes yet. So the new
+/// one says `Trying`, and it has no start that could end.
+#[test]
+fn a_version_that_was_copied_before_the_yes_gets_it_too() {
+    let stage = tried();
+    stage.lose_the_record_of_a_yes(Trouble::Lost);
+    let new = built_again(&stage);
+    assert_eq!(new.state, WishState::Trying);
+    // The update asks for every open yes, and that helps only the version in use.
+    run(stage.program().write_down()).unwrap();
+    stage.update();
+    let to = AccessChange::MoveTo(wish("steps-2"));
+    let now = school_time();
+    run(stage.live.change_access(&World::Live, &ana(), &to, now)).unwrap();
+    assert_eq!(run(stage.program().tidy()), Ok(()));
+    for id in ["steps", "steps-2"] {
+        assert_eq!(stage.record(id).state, WishState::Accepted, "{id}");
+    }
+}
+
 /// `control` runs each of these in a task of its own, or a closed page would stop it in the middle.
 #[test]
 fn every_call_can_move_to_a_task() {
@@ -180,6 +207,41 @@ type Click = (
     fn(&Trials) -> Result<(), Problem>,
 );
 
+/// What Ana can say. Each of these is one change of their row.
+const ANSWERS: [Click; 4] = [
+    ("yes", tried, |trials| {
+        run(trials.yes(&ana(), &steps())).map(drop)
+    }),
+    ("no", tried, |trials| {
+        run(trials.no(&ana(), &steps())).map(drop)
+    }),
+    ("back in a trial", tried, |trials| {
+        run(trials.go_to(&ana(), &AppVersion::Main))
+    }),
+    ("back after a yes", uses_steps, |trials| {
+        run(trials.go_to(&ana(), &AppVersion::Main))
+    }),
+];
+
+/// Nothing is stored then, and nobody goes on with it. So their page has to tell them to send it again.
+#[test]
+fn an_answer_that_the_database_did_not_take_is_sent_again_by_the_person() {
+    for (what, new, click) in ANSWERS {
+        let stage = new();
+        let row = stage.row(&ana());
+        let fails = LiveFault::Fails;
+        stage.live.faults.next(LiveCall::ChangeAccess, fails);
+        let trials = stage.program();
+        let told = click(&trials).unwrap_err().to_string();
+        let asks = told.ends_with("Please try again in a minute.");
+        assert!(asks, "{what}: {told}");
+        assert_eq!(run(trials.tidy()), Ok(()), "{what}");
+        assert_eq!(stage.row(&ana()), row, "{what}");
+        assert_eq!(click(&trials), Ok(()), "{what}");
+        assert_ne!(stage.row(&ana()), row, "{what}");
+    }
+}
+
 /// A copy for an update closes the gate for up to 5 seconds, at any moment of a click. Nothing is stored
 /// then, and the same click works afterwards.
 #[test]
@@ -189,22 +251,13 @@ fn a_gate_that_closes_in_the_middle_is_no_failure() {
         stage.clock.pass(WEEK);
         stage
     };
-    let clicks: [Click; 5] = [
+    let others: [Click; 2] = [
         ("start", Stage::new, |trials| {
             run(trials.start(&ana(), &steps())).map(drop)
         }),
-        ("yes", tried, |trials| {
-            run(trials.yes(&ana(), &steps())).map(drop)
-        }),
-        ("no", tried, |trials| {
-            run(trials.no(&ana(), &steps())).map(drop)
-        }),
-        ("back", tried, |trials| {
-            run(trials.go_to(&ana(), &AppVersion::Main))
-        }),
         ("the end", at_the_end, |trials| run(trials.tidy())),
     ];
-    for (what, new, click) in clicks {
+    for (what, new, click) in ANSWERS.into_iter().chain(others) {
         let ends = |stage: &Stage| {
             let row = stage.row(&ana());
             let trial = row.stored_trial().is_some();
@@ -271,6 +324,43 @@ fn an_update_gets_every_open_yes_written_down() {
     stage.outside.forget();
     assert_eq!(run(trials.write_down()), Ok(()));
     assert_eq!(stage.outside.saved(), []);
+}
+
+/// The start of somebody else is still open, and each call to their machine can take half a minute.
+/// `control` lets nobody in before every yes is written down.
+#[test]
+fn a_yes_is_written_down_before_any_machine_is_asked() {
+    let a_yes_and_a_start = || {
+        let (stage, other) = wishes_of_two_people();
+        run(stage.program().start(&ana(), &steps())).unwrap();
+        let full = FleetFault::Full;
+        stage.fleet.faults.next(FleetCall::Publish, full);
+        run(stage.program().start(&other, &plans())).unwrap_err();
+        stage.outside.forget();
+        stage.lose_the_record_of_a_yes(Trouble::Lost);
+        stage.outside.forget();
+        stage
+    };
+    let undisturbed = a_yes_and_a_start();
+    assert_eq!(run(undisturbed.program().tidy()), Ok(()));
+    let calls = undisturbed.outside.calls();
+    for slow in ["workspace", "read_all", "retire", "publish"] {
+        let number = calls.iter().position(|name| *name == slow);
+        let stage = a_yes_and_a_start();
+        // It never answers.
+        let hangs = Trouble::CrashBefore;
+        stage.outside.trouble(number.unwrap(), hangs);
+        assert_eq!(play(stage.program().tidy()), None, "{slow}");
+        assert_eq!(stage.record("steps").state, WishState::Accepted, "{slow}");
+    }
+
+    // Also if nobody can say how the gate stands.
+    let stage = a_yes_and_a_start();
+    let fails = LiveFault::Fails;
+    stage.live.faults.next(LiveCall::Gate, fails);
+    let told = run(stage.program().tidy());
+    assert!(matches!(told, Err(Problem::Later { .. })), "{told:?}");
+    assert_eq!(stage.record("steps").state, WishState::Accepted);
 }
 
 /// In two tabs. The first one counts: a yes that the database has taken is never lost.

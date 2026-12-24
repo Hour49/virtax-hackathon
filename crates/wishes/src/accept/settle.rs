@@ -73,7 +73,8 @@ impl Ports {
             return Ok(Stands::Trying(Box::new(asked.shown(trial.until))));
         }
         let own = AppVersion::Wish(asked.wish.clone());
-        // Whoever has a version that is built on this one has said yes to this one, too.
+        // Whoever has a version that is built on this one has said yes to this one, too. This relies on the
+        // pages: they build a wish on the version in use, and never on one that is only being tried.
         let is_used = is_open && (*row.version() == own || self.is_built_on(&own).await?);
         Ok(if is_used || is_accepted(record) {
             Stands::Accepted
