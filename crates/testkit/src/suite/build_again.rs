@@ -1,8 +1,11 @@
 //! The suite for `BuildAgain`: one try to bring a wish to a new release.
 
 use super::cases;
+use std::slice;
 use std::sync::Arc;
-use yours_core::ids::{BuildHash, Hash, VersionId};
+use yours_core::files::files_of;
+use yours_core::formats::change::SourceFile;
+use yours_core::ids::{BuildHash, Hash, PointId, VersionId};
 use yours_core::ports::fleet::{Fleet, Retire};
 use yours_core::ports::guest::Workspace;
 use yours_core::ports::updates::{BuildAgain, BuiltAgain, How, NoBuild, TryOrder};
@@ -19,7 +22,7 @@ pub struct Setup {
     pub again: Arc<dyn BuildAgain>,
     pub fleet: Arc<dyn Fleet>,
     pub files: Arc<dyn Workspace>,
-    /// Try 1, and the change still fits the new parent.
+    /// Try 1, and the change still fits the new parent, which is another wish.
     pub fits: TryOrder,
     /// Try 2 for the same wish. The AI gives another change, and it fits.
     pub rebuilt: TryOrder,
@@ -48,15 +51,27 @@ async fn build(setup: &Setup, order: &TryOrder) -> BuiltAgain {
     let hash = BuildHash::of(&order.parent.on, &build.files, &build.check);
     assert_eq!(build.hash, hash.unwrap());
     // What runs is what was hashed.
-    let lease = setup.fleet.workspace(&build.clean_point).await.unwrap();
-    let there = setup.files.read_all(lease.machine()).await.unwrap();
-    lease.finish();
+    let there = files_at(setup, &build.clean_point).await;
     assert!(!build.files.is_empty());
     for (path, hash) in &build.files {
         let file = there.iter().find(|file| file.path == *path);
         assert_eq!(Hash::of(&file.unwrap().content), *hash, "{path}");
     }
+    // And it is all that the ledger can make again: the main app, each build on the way, and this one.
+    let parent = &order.parent.made_of;
+    let builds = [&parent.builds[..], slice::from_ref(build)].concat();
+    let main = files_at(setup, &parent.main).await;
+    assert_eq!(files_of(main, &builds).unwrap(), there);
     made
+}
+
+/// Every file of a fresh machine from here, in the order of the paths.
+async fn files_at(setup: &Setup, point: &PointId) -> Vec<SourceFile> {
+    let lease = setup.fleet.workspace(point).await.unwrap();
+    let mut files = setup.files.read_all(lease.machine()).await.unwrap();
+    lease.finish();
+    files.sort_by(|one, other| one.path.cmp(&other.path));
+    files
 }
 
 async fn a_change_that_fits_is_carried_over_without_the_ai(setup: Setup) {
