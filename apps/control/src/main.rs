@@ -5,8 +5,9 @@ use control::router;
 use control::shell::data::DataEndpoint;
 use control::shell::log::log;
 use control::shell::serve::{Entrance, Shell, Waiting};
-use control::shell::settings::{Settings, SettingsError};
+use control::shell::settings::{Outside, Settings, SettingsError};
 use control::shell::site::{Public, Sites};
+use control::wiring::offline_command::offline_command;
 use control::wiring::system::SystemIds;
 use control::wiring::{self, WiringError};
 use std::io::{ErrorKind, Read, Write};
@@ -29,6 +30,12 @@ enum StartError {
     Settings(#[from] SettingsError),
     #[error(transparent)]
     Wiring(#[from] WiringError),
+    #[error(
+        "{}. This does it:\n{}",
+        WiringError::NoFakes,
+        offline_command(profile)
+    )]
+    NoFakes { profile: PathBuf },
     #[error("cannot bind {part}_address")]
     Listen { part: &'static str },
     /// Most often it is the same program, started twice.
@@ -77,6 +84,10 @@ async fn run() -> Result<(), StartError> {
         tracing::error!(place, "task panicked");
     }));
     let (settings, profile) = settings()?;
+    // Before the listeners: whoever has something else at these addresses needs the command too.
+    if matches!(settings.outside, Outside::Fakes) && !cfg!(feature = "offline") {
+        return Err(StartError::NoFakes { profile });
+    }
     let mut terminate = stop_signal(SignalKind::terminate())?;
     let mut interrupt = stop_signal(SignalKind::interrupt())?;
     let public = bind(settings.public_address, "public", &profile).await?;

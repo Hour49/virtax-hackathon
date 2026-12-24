@@ -24,7 +24,7 @@ are from this busy computer and are not for publishing.
 | Read the README | It explains the idea well in four sentences. Then come eight boxes that say "GAP", two of them before the first real section | Looks unfinished on the first screen |
 | `guests/class-app/test --serve` | Works. 34 s for the first release and 9 s for the second, with the base images already here. Prints seven hashes, then "Development router: http://127.0.0.1:33776/__dev" | Works. The output is noise, and the address says "dev" |
 | Look around in it | Calm, readable, good on a phone, nothing too wide at 390 px. It is the best-looking part of the project | **Good** |
-| `cargo run -p control -- apps/control/profiles/offline.json` | 281 s to build 254 crates, then one line: `ready public=127.0.0.1:8080 data=127.0.0.1:8081`. It doesn't say what to open | Slow, and silent at the end |
+| `cargo run -p control -- apps/control/profiles/offline.json` | 281 s to build 254 crates, then one line: `ready public=127.0.0.1:8080 data=127.0.0.1:8081`. It doesn't say what to open. (Since #247 the command needs `--features offline`; the time is from before) | Slow, and silent at the end |
 | Open `localhost:8080`, as everybody would | 404 with an empty body: a white page. The README warns of it, the program doesn't | Broken for whoever skips a line |
 | Open `app.localhost:8080`, choose a person | Ten equal grey buttons. Then our bar, and under it "The offline app" in the browser's default font | **The worst moment.** Five minutes of building for one heading |
 | Click "My wishes" | "Control is running offline. The local services are ready." No way back | Dead end. `mount` gives the `live` profile the same page (`apps/control/src/wiring.rs`, `ManagePage`) |

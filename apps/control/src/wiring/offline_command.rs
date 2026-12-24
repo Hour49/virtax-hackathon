@@ -4,8 +4,17 @@
 use std::path::Path;
 
 /// The whole command to copy into a shell, with this profile.
-///
-/// NOT BUILT YET: `tests/offline_command.rs` says what it has to be.
-pub fn offline_command(_: &Path) -> String {
-    String::new()
+pub fn offline_command(profile: &Path) -> String {
+    let profile = quoted(&profile.to_string_lossy());
+    format!("cargo run -p control --features offline -- {profile}")
+}
+
+/// Only what no shell reads as anything else stays without quotes.
+fn quoted(word: &str) -> String {
+    let is_plain = |one: char| one.is_ascii_alphanumeric() || "/._-".contains(one);
+    if !word.is_empty() && word.chars().all(is_plain) {
+        word.to_owned()
+    } else {
+        format!("'{}'", word.replace('\'', r"'\''"))
+    }
 }

@@ -74,7 +74,7 @@ use_our_vm
 nobody_uses_the_vm
 
 part "build, the images, the doorman, and the first start of control"
-build -p control --bins --example copy-switch-live
+build_control copy-switch-live
 bin=$(target_folder)/debug
 program=$bin/examples/copy-switch-live
 docker build -q -t "$VIRTAX_REGISTRY_PUSH/postgres:start" "$ROOT/infra/images/postgres" >/dev/null

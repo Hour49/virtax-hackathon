@@ -126,7 +126,7 @@ place of our router and data rules. Enter ends it and removes its containers.
 **Our server without virtax.** Needs Rust; `rust-toolchain.toml` names the version.
 
 ```bash
-cargo run -p control -- apps/control/profiles/offline.json
+cargo run -p control --features offline -- apps/control/profiles/offline.json
 ```
 
 Open `http://app.localhost:8080`. Plain `localhost:8080` answers 404, because each kind of page has an address of its own. You can sign in as one of

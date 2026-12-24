@@ -34,11 +34,20 @@ yours-checks.workspace = true
 yours-core.workspace = true
 yours-fleet.workspace = true
 yours-sharing.workspace = true
-yours-testkit.workspace = true
+# Only behind `offline`.
+yours-testkit = { workspace = true, optional = true }
 yours-updates.workspace = true
 yours-wishes.workspace = true
 
+[features]
+# The `offline` profile, in which every port is a fake. Without it, there are no fakes in the program.
+offline = ["dep:yours-testkit"]
+
 [dev-dependencies]
+# So every test and example has the feature, also with a plain `cargo test`. It is not in their `required-features`:
+# cargo would leave them out and say nothing. Whoever builds a program together with an example gets the fakes in it.
+control = { path = ".", features = ["offline"] }
+yours-testkit.workspace = true
 # The page of a hostile name has to be read as a browser reads it. The same parser as in `yours-checks`.
 scraper = { version = "0.29", default-features = false }
 tracing.workspace = true
