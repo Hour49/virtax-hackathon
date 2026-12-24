@@ -6,6 +6,16 @@ X1 to X11 of [spec 09](../../docs/specs/09-evidence.md). Each attack runs twice:
 evidence/attacks/run.sh             # everything that needs no virtax: about a minute after the build, needs Docker
 evidence/attacks/live.sh            # X5, X6, X7a, X7b and X11b on virtax. Nobody else may use the VM
 evidence/attacks/live.sh rehearse   # the same in containers. It says nothing about virtax
+evidence/attacks/show FILE          # a result file of the first two as a table, one line for each attack
+```
+
+`show` takes everything from the file, so it needs no Docker and no virtax. It ends with 1 if the run was not as expected, and with 2, without a
+table, if a row is missing or has a name that it doesn't know. So it refuses the two offline files from before the limit for each sender
+(`0407` and `0430`): they have other rows. A new attack needs its words in [`show`](show). Its tests: `python3 evidence/attacks/test_show.py`.
+
+```bash
+evidence/attacks/show evidence/attacks/results/offline-2026-12-24-0539.json   # without virtax
+evidence/attacks/show evidence/attacks/results/live-2026-12-24-0625.json      # on virtax
 ```
 
 In the rehearsal, the page times and the memory of X11b are measured and printed, but they decide nothing: they depend on how busy the computer is. It fails when one of these numbers is missing or a page doesn't answer. On virtax the limits decide.

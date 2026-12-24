@@ -1,0 +1,673 @@
+//! A page in parts that can be compared with those of another page. Everything on it counts, also what nobody
+//! sees. Only three things are left out: the order of attributes, spaces that mean nothing, and the value of
+//! the form ID.
+
+use super::Found;
+use super::became::MAX_WORDS;
+use super::lists::{self, Item, Reading, how_often, is_like, same_difference, value_fits};
+use super::types::{Fault, Look};
+use scraper::{ElementRef, Node as Parsed, Selector};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::hash::{BuildHasher, Hash, Hasher, RandomState};
+use std::iter::zip;
+use std::ops::Deref;
+use yours_core::ids::FormId;
+use yours_pages::Tree;
+
+const HTML: &str = "http://www.w3.org/1999/xhtml";
+
+/// What a browser puts on lines of its own, or into the cells of a table. A space at the edge of one of these
+/// means nothing. All others stand in a line of text, also those that nobody has listed.
+const BLOCKS: [&str; 55] = [
+    "address",
+    "article",
+    "aside",
+    "blockquote",
+    "body",
+    "caption",
+    "center",
+    "col",
+    "colgroup",
+    "dd",
+    "details",
+    "dialog",
+    "dir",
+    "div",
+    "dl",
+    "dt",
+    "fieldset",
+    "figcaption",
+    "figure",
+    "footer",
+    "form",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "head",
+    "header",
+    "hgroup",
+    "hr",
+    "html",
+    "legend",
+    "li",
+    "listing",
+    "main",
+    "menu",
+    "nav",
+    "ol",
+    "optgroup",
+    "option",
+    "p",
+    "plaintext",
+    "pre",
+    "search",
+    "section",
+    "summary",
+    "table",
+    "tbody",
+    "td",
+    "tfoot",
+    "th",
+    "thead",
+    "tr",
+    "ul",
+];
+
+/// Every space counts in these. The last five hold their source as text, and nobody knows what it is.
+const EXACT: [&str; 11] = [
+    "listing",
+    "plaintext",
+    "pre",
+    "script",
+    "style",
+    "textarea",
+    "iframe",
+    "noembed",
+    "noframes",
+    "noscript",
+    "xmp",
+];
+
+/// Several of these are one. One that can't be broken is a letter like all others.
+const SPACES: [char; 4] = [' ', '\t', '\n', '\r'];
+
+/// A namespace and a name in it. An `a` in a drawing is not the `a` of a page.
+type Name<'a> = [&'a str; 2];
+
+/// It has people's words, so it can't be printed.
+#[derive(PartialEq, Eq, Hash)]
+enum Node<'a> {
+    Element(Element<'a>),
+    Text(String),
+    Comment(&'a str),
+    Doctype([&'a str; 3]),
+    Instruction([&'a str; 2]),
+    /// A shared part stood here, which is compared on its own. It has the number of its selector.
+    Shared(usize),
+}
+
+#[derive(PartialEq, Eq)]
+struct Element<'a> {
+    /// Of all the rest. Every list around this element asks for it, and there can be 256 of them. So it is made only once.
+    hash: u64,
+    name: Name<'a>,
+    /// `None`: it is the form ID, which is another one each time.
+    attributes: BTreeMap<Name<'a>, Option<&'a str>>,
+    inside: Vec<Node<'a>>,
+}
+
+impl Hash for Element<'_> {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        state.write_u64(self.hash);
+    }
+}
+
+impl<'a> Item for Node<'a> {
+    /// Its name and its ID. So what has an ID never becomes something else. The class app gives one to a task, a
+    /// message, a person and a piece of work, but not to a class, and not to each link to one of these. A text has no name.
+    type Kind = (Name<'a>, Option<&'a str>);
+
+    fn kind(&self) -> Option<Self::Kind> {
+        match self {
+            Self::Element(element) => {
+                let id = element.attributes.get(&["", "id"]);
+                Some((element.name, id.copied().flatten()))
+            }
+            Self::Text(_) if self.says_something() => Some((["", ""], None)),
+            Self::Text(_)
+            | Self::Comment(_)
+            | Self::Doctype(_)
+            | Self::Instruction(_)
+            | Self::Shared(_) => None,
+        }
+    }
+
+    fn words(&self) -> Vec<(&str, &str)> {
+        let mut words = Vec::new();
+        self.add_words(&mut words);
+        words
+    }
+
+    fn has_both(four: [&Self; 4], reading: Reading) -> Result<(), usize> {
+        let [
+            Self::Element(a),
+            Self::Element(a_plus),
+            Self::Element(b),
+            Self::Element(b_plus),
+        ] = four
+        else {
+            return Err(0);
+        };
+        let four = [a, a_plus, b, b_plus];
+        let attributes = four.iter().flat_map(|element| element.attributes.keys());
+        let mut attributes = attributes.collect::<BTreeSet<_>>().into_iter();
+        let fits = |name| value_fits(four.map(|element| element.attributes.get(name)));
+        if b.name != b_plus.name || !attributes.all(fits) {
+            return Err(0);
+        }
+        let inside = four.map(|element| &element.inside[..]);
+        lists::fits(inside, reading).map_err(|inside| 1 + inside)
+    }
+
+    /// The last style wins, a script can change all that stands before it, and of two fields with one name PHP takes
+    /// the last one.
+    fn last_wins(wish: &[Self], release: &[Self]) -> bool {
+        let has_style = |nodes: &[Self]| nodes.iter().any(Self::has_style);
+        has_style(wish)
+            || has_style(release)
+            || !Self::fields(wish).is_disjoint(&Self::fields(release))
+    }
+
+    fn says_something(&self) -> bool {
+        match self {
+            Self::Element(element) => {
+                let mut inside = element.inside.iter();
+                !element.attributes.is_empty() || inside.any(Self::says_something)
+            }
+            Self::Text(text) => text.contains(char::is_alphanumeric),
+            Self::Shared(_) => true,
+            Self::Comment(_) | Self::Doctype(_) | Self::Instruction(_) => false,
+        }
+    }
+
+    fn size(&self) -> usize {
+        match self {
+            Self::Element(element) => 1 + element.inside.iter().map(Self::size).sum::<usize>(),
+            Self::Text(_)
+            | Self::Comment(_)
+            | Self::Doctype(_)
+            | Self::Instruction(_)
+            | Self::Shared(_) => 1,
+        }
+    }
+
+    fn same_until(&self, other: &Self) -> usize {
+        match (self, other) {
+            (Self::Element(one), Self::Element(other))
+                if one.name == other.name && one.attributes == other.attributes =>
+            {
+                1 + is_like(&one.inside, &other.inside).err().unwrap_or(0)
+            }
+            _ => 0,
+        }
+    }
+}
+
+impl<'a> Node<'a> {
+    /// A style or a script, or something with one inside.
+    fn has_style(&self) -> bool {
+        match self {
+            Self::Element(element) => {
+                let [_, name] = element.name;
+                ["link", "script", "style"].contains(&name)
+                    || element.inside.iter().any(Self::has_style)
+            }
+            Self::Text(_)
+            | Self::Comment(_)
+            | Self::Doctype(_)
+            | Self::Instruction(_)
+            | Self::Shared(_) => false,
+        }
+    }
+
+    /// The names of the fields among these nodes and inside of them. A form of its own is another matter.
+    fn fields(nodes: &[Self]) -> BTreeSet<&'a str> {
+        let mut names = BTreeSet::new();
+        for node in nodes {
+            node.add_fields(&mut names);
+        }
+        names
+    }
+
+    fn add_fields(&self, names: &mut BTreeSet<&'a str>) {
+        if let Self::Element(element) = self
+            && element.name != [HTML, "form"]
+        {
+            names.extend(element.attributes.get(&["", "name"]).copied().flatten());
+            for node in &element.inside {
+                node.add_fields(names);
+            }
+        }
+    }
+
+    /// Each attribute, each word of its value, and each word of a text or a comment, until there are enough.
+    fn add_words<'n>(&'n self, words: &mut Vec<(&'n str, &'n str)>) {
+        match self {
+            Self::Element(element) => {
+                for ([_, name], value) in &element.attributes {
+                    if words.len() < MAX_WORDS {
+                        words.push((name, ""));
+                        add_words_of(value.unwrap_or_default(), name, words);
+                    }
+                }
+                for node in &element.inside {
+                    if words.len() < MAX_WORDS {
+                        node.add_words(words);
+                    }
+                }
+            }
+            Self::Text(text) => add_words_of(text, "", words),
+            Self::Comment(text) => add_words_of(text, "", words),
+            Self::Doctype(_) | Self::Instruction(_) | Self::Shared(_) => {}
+        }
+    }
+
+    /// Those inside of it too, and also in a drawing or a template.
+    fn add_scripts<'n>(&'n self, scripts: &mut Vec<Script<'n, 'a>>) {
+        let Self::Element(element) = self else {
+            return;
+        };
+        if let [_, "script"] = element.name {
+            scripts.push(Script::Element(element));
+        }
+        for (name, value) in &element.attributes {
+            let value = value.unwrap_or_default();
+            if is_script(name, value) {
+                scripts.push(Script::Attribute(*name, value));
+            }
+        }
+        for node in &element.inside {
+            node.add_scripts(scripts);
+        }
+    }
+}
+
+/// What a browser runs: an element with all that is in it, or an attribute with its value.
+#[derive(PartialEq, Eq, Hash)]
+enum Script<'n, 'a> {
+    Element(&'n Element<'a>),
+    Attribute(Name<'a>, &'a str),
+}
+
+fn add_words_of<'n>(text: &'n str, name: &'n str, words: &mut Vec<(&'n str, &'n str)>) {
+    let parts = text.split(|letter: char| !letter.is_alphanumeric());
+    let parts = parts.take(MAX_WORDS.saturating_sub(words.len()));
+    let found = parts.filter(|word| !word.is_empty());
+    words.extend(found.map(|word| (name, word)));
+}
+
+/// A part of a page that is compared on its own.
+#[derive(Default, PartialEq, Eq, Hash)]
+struct Part<'a> {
+    nodes: Vec<Node<'a>>,
+    /// How often the parser found something wrong. What it leaves out shows only here.
+    left_out: usize,
+}
+
+/// A part that all pages share, or one that looks like it.
+#[derive(Default, PartialEq, Eq, Hash)]
+struct SharedPart<'a> {
+    part: Part<'a>,
+    /// The closest ID around it. It can say whose part this is, for example which task has this title.
+    id: Option<&'a str>,
+}
+
+/// A page without the parts that all pages share, and these parts.
+struct Parts<'a> {
+    rest: Part<'a>,
+    /// What each selector found, in the order of the page.
+    shared: Vec<Vec<SharedPart<'a>>>,
+}
+
+/// What is wrong with the pages of a step, in each part of them. `shared` has the selectors of the parts that
+/// all pages share, with their text.
+///
+/// A row of a list can have a `header` too. By its number alone nobody knows which row that is, and the rest of the
+/// row doesn't say what its title was. So only a part that is surely the same one is cut out. All others stay in
+/// their place, and what is around them has to be right together with them.
+pub(super) fn judge(
+    five: [&(Tree, &[u8]); 5],
+    shared: &[(&str, Selector)],
+) -> Vec<(Found, String)> {
+    let hashes = RandomState::new();
+    let pages = five.map(|page| parts(page, shared, &BTreeSet::new(), &hashes));
+    let is_unclear = |selector: &usize| !is_clear(pages.each_ref().map(|page| page.of(*selector)));
+    let in_place: BTreeSet<_> = (0..shared.len()).filter(is_unclear).collect();
+    let mut all: Vec<_> = new_script(&pages).into_iter().collect();
+    if in_place.is_empty() {
+        all.extend(judge_parts(&pages, shared));
+        return all;
+    }
+    all.extend(sure_faults(&pages, shared));
+    all.extend(copies(&pages, shared));
+    drop(pages);
+    let pages = five.map(|page| parts(page, shared, &in_place, &hashes));
+    all.extend(judge_parts(&pages, shared));
+    all
+}
+
+/// A script can show or send anything, and nobody has recorded what it does. So the version is never the same if it has one
+/// that the new app doesn't have on this page, or if it has it more often.
+fn new_script([.., b, b_plus]: &[Parts; 5]) -> Option<(Found, String)> {
+    let [in_app, in_version] = [b, b_plus].map(|page| how_often(page.scripts()));
+    let is_new = |(script, number)| in_app.get(script) < Some(number);
+    in_version.iter().any(is_new).then(|| {
+        let place = "a script that the new app doesn't have";
+        (Found::Look(Look::LooksDifferent), place.to_owned())
+    })
+}
+
+/// Is a part with this selector surely the same one in all worlds? There is only one, and if an ID stood around it, then
+/// it is the same ID. If there was none, that says nothing, because a release can put an element around its whole page.
+fn is_clear([a, _, a_plus, b, _]: [&[SharedPart]; 5]) -> bool {
+    let is_same = match (a, b) {
+        ([], []) => true,
+        ([a], [b]) => a.id.is_none() || a.id == b.id,
+        _ => false,
+    };
+    is_same && a_plus.len() <= 1
+}
+
+/// The rest of the page, and the one part of each selector.
+fn judge_parts(pages: &[Parts; 5], selectors: &[(&str, Selector)]) -> Vec<(Found, String)> {
+    let nothing = Part::default();
+    let rest = judge_part(pages.each_ref().map(|page| &page.rest));
+    let shared = selectors.iter().enumerate();
+    let shared = shared.filter_map(|(selector, (name, _))| {
+        // If only the version has more of them, there is a mark that is too much.
+        let part = pages.each_ref().map(|page| page.of(selector).first());
+        let (found, node) = judge_part(part.map(|one| one.map_or(&nothing, |one| &one.part)))?;
+        Some((found, format!("{name}, {node}")))
+    });
+    rest.into_iter().chain(shared).collect()
+}
+
+/// What the wish has surely left alone, and the version has changed. Each part is known by its number here, so it isn't
+/// sure if the numbers can have moved, or the rows that the parts stand in.
+fn sure_faults(pages: &[Parts; 5], selectors: &[(&str, Selector)]) -> Vec<(Found, String)> {
+    let nothing = SharedPart::default();
+    let [a, _, a_plus, ..] = pages;
+    // The same number of parts, and at most one is another one.
+    let stay = |old: &[SharedPart], new: &[SharedPart]| {
+        old.len() == new.len() && zip(old, new).filter(|(old, new)| old != new).count() < 2
+    };
+    let is_touched = a.rest != a_plus.rest || a.shared != a_plus.shared;
+    let rows_stay = zip(&a.shared, &a_plus.shared).all(|(old, wish)| stay(old, wish));
+    let rest = pages.each_ref().map(|page| &page.rest);
+    let mut all = Vec::new();
+    if a.rest == a_plus.rest && rows_stay {
+        all.extend(judge_part(rest));
+    }
+    for (selector, (name, _)) in selectors.iter().enumerate() {
+        let five = pages.each_ref().map(|page| page.of(selector));
+        let [old, _, wish, new, _] = five;
+        let numbers = numbers(old);
+        let has_numbers = old == wish || stay(old, new);
+        let most = five.map(<[_]>::len).into_iter().max().unwrap_or(0);
+        for before in 0..most {
+            let part = five.map(|parts| &parts.get(before).unwrap_or(&nothing).part);
+            let [old, _, wish, ..] = part;
+            let is_sure = !is_touched || has_numbers && numbers.get(old) == Some(&1);
+            if old == wish && is_sure {
+                let wrong = judge_part(part);
+                all.extend(wrong.map(|(found, node)| (found, place(name, before, &node))));
+            }
+        }
+    }
+    all
+}
+
+/// The new app has a part more often that the wish changes, for example its menu once more for phones. Only its style
+/// says who sees which one.
+fn copies(pages: &[Parts; 5], selectors: &[(&str, Selector)]) -> Vec<(Found, String)> {
+    let mut all = Vec::new();
+    for (selector, (name, _)) in selectors.iter().enumerate() {
+        let [a, _, a_plus, b, _] = pages.each_ref().map(|page| page.of(selector));
+        let [in_old, in_new] = [a, b].map(numbers);
+        for (before, old) in a.iter().enumerate() {
+            let is_changed = a_plus.get(before).is_none_or(|wish| wish.part != old.part);
+            if is_changed && in_new.get(&old.part) > in_old.get(&old.part) {
+                let found = Found::Look(Look::LooksDifferent);
+                all.push((found, place(name, before, "node 1")));
+            }
+        }
+    }
+    all
+}
+
+/// How often each of them is there, whatever ID is around it.
+fn numbers<'p, 'a>(parts: &'p [SharedPart<'a>]) -> HashMap<&'p Part<'a>, usize> {
+    how_often(parts.iter().map(|shared| &shared.part))
+}
+
+/// In which part, if several have its selector.
+fn place(name: &str, before: usize, node: &str) -> String {
+    match before {
+        0 => format!("{name}, {node}"),
+        _ => format!("{name} {}, {node}", before + 1),
+    }
+}
+
+/// What is wrong with this part, and where.
+fn judge_part([a, a2, a_plus, b, b_plus]: [&Part; 5]) -> Option<(Found, String)> {
+    let place = |fits: Result<(), usize>| match fits {
+        Err(before) => format!("node {}", before + 1),
+        Ok(()) => "something that a browser leaves out".to_owned(),
+    };
+    let differs = |right: &Part, found: &Part| place(is_like(&right.nodes, &found.nodes));
+    if a != a2 {
+        return Some((Found::Look(Look::Noise), differs(a, a2)));
+    }
+    if a == a_plus {
+        return (b != b_plus).then(|| (Found::Fault(Fault::Content), differs(b, b_plus)));
+    }
+    let nodes = same_difference([a, a_plus, b, b_plus].map(|part| &part.nodes[..]));
+    let left_out = b_plus.left_out + a.left_out == a_plus.left_out + b.left_out;
+    let is_same = nodes.is_ok() && left_out;
+    (!is_same).then(|| (Found::Look(Look::LooksDifferent), place(nodes)))
+}
+
+/// The parts of the selectors with the numbers `in_place` stay where they are. All five pages need the same `hashes`, or
+/// equal elements would count as different ones.
+fn parts<'a>(
+    (tree, body): &'a (Tree, &[u8]),
+    selectors: &[(&str, Selector)],
+    in_place: &BTreeSet<usize>,
+    hashes: &RandomState,
+) -> Parts<'a> {
+    let mut reader = Reader {
+        selectors,
+        in_place,
+        hashes,
+        shared: BTreeMap::new(),
+        found: BTreeMap::new(),
+        id: None,
+    };
+    let nodes = reader.inside(tree.html.tree.root(), false);
+    // The parser also leaves out this mark, and doesn't count it.
+    let mark = body.starts_with("\u{feff}".as_bytes());
+    let mut shared: Vec<_> = selectors.iter().map(|_| Vec::new()).collect();
+    for ((selector, _), part) in reader.shared {
+        if let Some(of_it) = shared.get_mut(selector) {
+            of_it.push(part);
+        }
+    }
+    Parts {
+        rest: Part {
+            nodes,
+            left_out: tree.errors + usize::from(mark),
+        },
+        shared,
+    }
+}
+
+impl<'a> Parts<'a> {
+    fn of(&self, selector: usize) -> &[SharedPart<'a>] {
+        self.shared.get(selector).map_or(&[], Vec::as_slice)
+    }
+
+    fn scripts(&self) -> Vec<Script<'_, 'a>> {
+        let mut scripts = Vec::new();
+        let shared = self.shared.iter().flatten();
+        let shared = shared.flat_map(|shared| &shared.part.nodes);
+        for node in self.rest.nodes.iter().chain(shared) {
+            node.add_scripts(&mut scripts);
+        }
+        scripts
+    }
+}
+
+/// A node of the parser's tree. Its type has a name only in the library that scraper uses.
+type Source<'a> = <ElementRef<'a> as Deref>::Target;
+
+struct Reader<'a, 's> {
+    selectors: &'s [(&'s str, Selector)],
+    in_place: &'s BTreeSet<usize>,
+    hashes: &'s RandomState,
+    shared: BTreeMap<(usize, usize), SharedPart<'a>>,
+    /// How many each selector has found.
+    found: BTreeMap<usize, usize>,
+    /// The closest ID around the place where it is.
+    id: Option<&'a str>,
+}
+
+impl<'a> Reader<'a, '_> {
+    /// It calls itself for each element inside. `yours_pages::tree` limits how deep that goes.
+    fn inside(&mut self, around: Source<'a>, is_exact: bool) -> Vec<Node<'a>> {
+        let mut nodes = Vec::new();
+        for child in around.children() {
+            match child.value() {
+                Parsed::Text(text) if is_exact => nodes.push(Node::Text(text.to_string())),
+                Parsed::Text(text) => nodes.extend(line(text, edges(child)).map(Node::Text)),
+                Parsed::Comment(comment) => nodes.push(Node::Comment(comment)),
+                Parsed::Doctype(doctype) => nodes.push(Node::Doctype([
+                    doctype.name(),
+                    doctype.public_id(),
+                    doctype.system_id(),
+                ])),
+                Parsed::ProcessingInstruction(instruction) => {
+                    nodes.push(Node::Instruction([&instruction.target, &instruction.data]));
+                }
+                Parsed::Element(_) => {
+                    nodes
+                        .extend(ElementRef::wrap(child).map(|child| self.element(child, is_exact)));
+                }
+                // The parser puts one of these around what stands in a `template`.
+                Parsed::Fragment | Parsed::Document => nodes.extend(self.inside(child, is_exact)),
+            }
+        }
+        nodes
+    }
+
+    fn element(&mut self, source: ElementRef<'a>, is_exact: bool) -> Node<'a> {
+        let element = source.value();
+        let name = [&*element.name.ns, &*element.name.local];
+        let attributes = element.attrs.iter();
+        let attributes =
+            attributes.map(|(name, value)| ([&*name.ns, &*name.local], Some(&**value)));
+        let mut attributes: BTreeMap<_, _> = attributes.collect();
+        if name == [HTML, "input"] && is_form_id(&attributes) {
+            attributes.insert(["", "value"], None);
+        }
+        let mut selectors = self.selectors.iter();
+        let shared = selectors.position(|(_, selector)| selector.matches(&source));
+        let shared = shared.filter(|selector| !self.in_place.contains(selector));
+        // It counts from the outside to the inside, in the order of the page.
+        let place = shared.map(|selector| {
+            let found = self.found.entry(selector).or_default();
+            *found += 1;
+            (selector, *found)
+        });
+        let [namespace, local] = name;
+        let is_exact = is_exact || namespace != HTML || EXACT.contains(&local);
+        let around = self.id;
+        self.id = attributes.get(&["", "id"]).copied().flatten().or(around);
+        let inside = self.inside(*source, is_exact);
+        self.id = around;
+        let node = Node::Element(Element {
+            hash: self.hashes.hash_one((name, &attributes, &inside)),
+            name,
+            attributes,
+            inside,
+        });
+        let Some(place) = place else {
+            return node;
+        };
+        let part = Part {
+            nodes: vec![node],
+            left_out: 0,
+        };
+        self.shared.insert(place, SharedPart { part, id: around });
+        Node::Shared(place.0)
+    }
+}
+
+/// The hidden field that the router fills in. A value that is no ID counts like all others.
+fn is_form_id(attributes: &BTreeMap<Name, Option<&str>>) -> bool {
+    let value = |name| attributes.get(&["", name]).copied().flatten();
+    value("type") == Some("hidden")
+        && value("name") == Some("_form_id")
+        && value("value").is_some_and(|id| FormId::new(id).is_ok())
+}
+
+/// Does a browser run something because of this attribute? It does for `onclick` and all of its kind, and for an address
+/// that is a script, where it leaves out the ends of lines. A page that stands in an attribute can have any script.
+fn is_script([_, name]: &Name, value: &str) -> bool {
+    let address = value.replace(['\t', '\n', '\r'], "").to_ascii_lowercase();
+    name.starts_with("on") || *name == "srcdoc" || address.contains("javascript:")
+}
+
+/// Is there the edge of a block right before this text, and right after it?
+fn edges(text: Source) -> [bool; 2] {
+    let around = text.parent();
+    // Between the parts of a `head` there is no line of text.
+    let in_head = around.is_some_and(|around| is_one_of(around, &["head"]));
+    let beside = [text.prev_sibling(), text.next_sibling()];
+    beside.map(|beside| {
+        in_head
+            || match beside {
+                Some(beside) => is_one_of(beside, &BLOCKS) && !is_out_of_line(beside),
+                None => around.is_some_and(|around| is_one_of(around, &BLOCKS)),
+            }
+    })
+}
+
+/// HTML itself shows these at the side, on top or not at all. So the texts before and after them are one line.
+fn is_out_of_line(node: Source) -> bool {
+    node.value().as_element().is_some_and(|element| {
+        let has = |name| element.attr(name).is_some();
+        let is_at_side = element.name() == "table" && has("align");
+        element.name() == "dialog" || has("hidden") || has("popover") || is_at_side
+    })
+}
+
+fn is_one_of(node: Source, names: &[&str]) -> bool {
+    let element = node.value().as_element();
+    element.is_some_and(|element| *element.name.ns == *HTML && names.contains(&element.name()))
+}
+
+/// A text with one space for several, and none at the edge of a block. `None`: nothing is left of it.
+fn line(text: &str, [starts_block, ends_block]: [bool; 2]) -> Option<String> {
+    let words = text.split(SPACES).filter(|word| !word.is_empty());
+    let words = words.collect::<Vec<_>>().join(" ");
+    let before = !starts_block && text.starts_with(SPACES);
+    let after = !ends_block && text.ends_with(SPACES);
+    if words.is_empty() {
+        return (before && after).then(|| " ".to_owned());
+    }
+    let space = |is_there| if is_there { " " } else { "" };
+    Some(format!("{}{words}{}", space(before), space(after)))
+}

@@ -1,11 +1,12 @@
 //! The owner's checks of our two releases, on the real class app in containers (spec 05, "The releases of the
 //! class app"). `releases/test` starts it. The visits, the access check, the data endpoint, the check runner
-//! and the test of an old version are the real ones. virtax and the database are fakes.
+//! the test of an old version, the recorder and the comparison are the real ones. virtax and the database are fakes.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 #[allow(dead_code)]
 #[path = "../../../../crates/updates/tests/run/outside.rs"]
 mod outside;
+mod recorded;
 mod stage;
 mod wire;
 

@@ -81,3 +81,8 @@ path = "tests/recovery/live/main.rs"
 [[example]]
 name = "copy-switch-live"
 path = "tests/copy_switch/live/main.rs"
+
+# The live map with an invented update, for people and for the film.
+[[example]]
+name = "map-show"
+path = "tests/manage_map/show/main.rs"

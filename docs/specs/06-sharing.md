@@ -14,28 +14,91 @@
 | Step | Who or what decides |
 |---|---|
 | Suggest that wishes are alike | The owner by hand, or later the AI. **By hand comes first** |
+| Pick one | Our code, from the runs below. **The picked wish itself becomes the shared version** |
 | Every version is run against every matched person's check, and we record the data operations | Our code |
 | Factory: tests, attacks, the marker test, AI review with notes for the owner | Our code. The AI only comments |
 | Approve | The owner, on `manage.<host>`, after seeing the code change |
-| Move | Each person, after trying it |
+| Move | Each person, after trying it. The author of the picked wish has said yes to this build already, so they only get another machine |
+
+**No new version is made for it.** The AI writes the ID of the wish family into the code, because the app needs it to save small records. The same code under another family could save nothing, and other code would be another build that nobody has checked. So the shared version is the picked wish, with its ID, its family and its clean point, which no person has used.
+
+### The parts
+
+Each one works alone, and they are built in this order.
+
+| Part | What it brings | What works then |
+|---|---|---|
+| 1. Decisions | `alike`, `factory` and `approval` in `crates/sharing`: facts in, answer out | Nothing for people yet. Every rule below has a test |
+| 2. Approval | The owner names wishes, the runs, the row in the ledger, approving and taking back as operations. The factory is a port, and each part of it that isn't built says "unsure" | Everything on fakes. On the real thing no version gets as far as the owner, because an unsure part does not pass |
+| 3. Joining | Trying the shared version, yes with copied records, going back, a personal layer on top | Three people in one machine, on fakes |
+| 4. Factory | The marker test with its planted fault, the attacks, the notes for the owner | The owner can approve a real version |
+| 5. Live | The whole way on virtax, also through an update | The list under "Done when" |
+
+### Where a version stands
+
+`VersionRecord::sharing` has the state. The approval is a row of its own, and **both have to say yes:** `approval::stands` counts a version that is `Shared` without an approval for its build as refused. So a crash between the two rows never leaves a shared machine without an approval.
+
+| Event | From | To |
+|---|---|---|
+| The wish was picked | private | candidate |
+| Into the factory | candidate, factory failed, owner refused | in the factory |
+| Every part passed | in the factory | waiting for the owner |
+| A part failed, is unsure or did not run | in the factory | factory failed |
+| The owner approves | waiting for the owner, owner refused | shared |
+| The owner refuses | waiting for the owner | owner refused |
+| The owner takes it back | shared | owner refused |
+| An update made another build | any but private and owner refused | candidate |
+
+Anything else is refused and changes nothing. Nothing goes into the factory a second time by itself. So an unsure test can't keep it busy for ever, and the owner may send the version in again.
+
+**The current version** of a shared wish is the newest one of its family that is not private. An update tests its new versions as private ones, so until it is over, the old one counts.
 
 ## Are two wishes the same?
+
+**The owner names two to six wishes** (starting value) of at least two people. Each has to be accepted, private, able to start, built for the live release, and built on the main app, because there are two levels only. The owner's own wish may be one of them: this approves nothing.
+
+**Every version runs against everyone's check, its own too, twice,** each time in a fresh world. With three wishes that is 18 runs, with six it is 72. The check then looks for saved records **in the family of the version** and not of the check, because the code writes there.
 
 | What the runs show | Verdict |
 |---|---|
 | Both versions pass both checks | The same. One is picked |
 | One version passes everyone's checks | That one covers the others and is picked |
 | Neither | Different. The owner may ask the wish builder for one version that passes all checks, unchanged |
+| No version passed everything, and one that failed nothing has an unsure run | We don't know. Only the runs that can still change the answer are made again, when the owner asks for it |
 
-This is evidence for the owner, not proof. A check that looks for a name its own wish invented fails on every other version of the same wish. The AI is therefore told to prefer visible text and saved records over invented names. How often two builds of one wish pass each other's check is not known. We measure it in first test 2.
+One failure counts, whatever the other round says. If several versions pass everything, the first one in the owner's order is picked. The owner also sees which data operations each version made. They decide nothing.
+
+This is evidence for the owner, not proof. A check that looks for a name its own wish invented fails on every other version of the same wish. The AI is therefore told to prefer visible text and saved records over invented names.
+
+**"Different" will be common.** In first test 2, nine wishes with a check were built twice from exactly the same words (`evidence/first-test-2/RESULT.md`). 9 of the 18 runs against the other build's check passed. By the table above, 4 of the 9 pairs are the same, in 1 pair one build covers the other, and 4 are different. By our own reading, all failures came from names: the two builds called a button, a link or a heading differently. Wishes in different words can only do worse. So sharing needs the way out in the table, one version built for all checks. It has no part of its own yet.
 
 ## What approval means
 
 - It covers one exact build: a **build hash** over the parent's build hash, the changed files, the check, and how the VM runs the app. Any change to them gives another hash, and the approval does not count for it.
 - The click carries the hash that the owner saw. If the build changed in the meantime, the click is refused.
+- **Only an owner answers:** somebody from the setting `owners`, with their own session on `manage`. The AI has no account.
 - **Nobody approves their own wish.** That includes everyone whose wish or "yes" is part of the build. An owner who works alone needs a second person for their own wishes.
-- After a rebuild, people on that version get private forks of the new build until the owner approves again. They keep their feature and only the cost changes.
+- **The factory has passed exactly this build.** The state alone is not enough: after an update, a refused wish has a new build that is still `owner refused` and never was in the factory.
+- After a rebuild, people on that version get private forks of the new build until the owner approves again. They keep their feature and only the cost changes. The release is part of every build, so **each update ends every approval,** also when the change was carried over as it is.
 - The owner can take it back at any time. The shared VM is retired, and people go to private forks.
+- Refusing and taking back give nobody anything. So every owner may do it, also with their own wish. Taking back also works for an older build, because people whose new version failed can still be on it.
+
+**Whose wish or yes is in a build:**
+
+| Who | Why |
+|---|---|
+| The authors of all wishes that were named | Their check was part of the choice, also if another wish was picked |
+| The author of any version of the family | An earlier build is still their wish |
+| The author of any version with the same build hash | It is the same code |
+| Whoever ever joined, also if they left | They said yes. The list only grows |
+| Whoever uses a version of the family now, or one built on it | After a crash, the person's row knows of a yes before the ledger does |
+| Whoever uses a version that the ledger doesn't know | We can't say that it is not this one |
+
+Trying a version is no yes. An owner who approved may join later, and the approval stays. For the next build they need somebody else.
+
+**What does not end an approval:** the one who gave it is no owner any more. Any other owner can take it back.
+
+**A limit:** we know accounts, not people. An owner with a second account can approve their own wish.
 
 ## The shared VM
 
@@ -56,7 +119,7 @@ This is evidence for the owner, not proof. A check that looks for a name its own
 - A personal layer is a version whose parent is a shared version. It always runs in private forks.
 - Two levels only: shared, then personal.
 - If the shared parent changes, its layers are rebuilt and checked like any other version.
-- **Small records belong to a wish family.** A rebuild keeps the family. A shared version has its own family.
+- **Small records belong to a wish family.** A rebuild keeps the family. A shared version has the family of the wish that was picked, so its author has nothing to copy.
 - When a person joins a shared version, their records are **copied** into its family in the same transaction as their "yes". If they already have the same record there, the copy wins, because it is what they used last. The old ones stay until their private version is removed, so going back loses nothing from before.
 - Copying works if both versions use the same record names and formats, or if the owner gave a list of renamed ones. Otherwise the person is told that they start empty, before they say yes.
 
@@ -65,7 +128,7 @@ This is evidence for the owner, not proof. A check that looks for a name its own
 - [ ] Three people move from private forks to one shared VM, and the map shows one machine in place of three.
 - [ ] One of them adds a personal change on top, and the others do not see it.
 - [ ] Neither the AI, nor the author of the wish, nor a matched person can approve. Tested by trying.
-- [ ] A click on an old build is refused.
+- [ ] A click on an old build is refused, and so is one on a build that the factory has not passed.
 - [ ] The marker test passes, and catches the planted fault.
 - [ ] Saved ticks survive joining the shared version, and going back.
 - [ ] A changed patch ends the approval, and the people go back to private forks.
