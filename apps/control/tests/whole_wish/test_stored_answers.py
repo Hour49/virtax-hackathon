@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""The program in the place of `claude` answers the two questions that it has answers for, and no other one."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+PROMPTS = HERE.parents[3] / "crates/wishes/src/build/prompts"
+WISH = "Show me one page with everything for this week."
+
+
+def question(wish=WISH, who="parent", **more):
+    parts = {"THE APP: pages/home.php": "<?php", "WHO ASKS": who, "THE WISH": wish, **more}
+    return "".join(f"=== 0123456789abcdef {name} ===\n{text}\n" for name, text in parts.items())
+
+
+class StoredAnswers(unittest.TestCase):
+    def asks(self, prompt, text, model="claude-opus-5-6", more=b""):
+        """Its exit code, what it printed, and what it wrote down."""
+        with tempfile.TemporaryDirectory() as folder:
+            instructions = Path(folder, "instructions")
+            instructions.write_bytes((PROMPTS / prompt).read_bytes() + more)
+            command = [sys.executable, HERE / "stored_answers.py", "-p", "--model", model, "--system-prompt-file", instructions]
+            done = subprocess.run(command, input=text, capture_output=True, text=True, timeout=30,
+                                  env={"PATH": os.environ["PATH"], "CLAUDE_CONFIG_DIR": folder})
+            return done.returncode, done.stdout, Path(folder, "asked").read_text(encoding="utf-8")
+
+    def refuses(self, why, *asks, **more):
+        code, printed, said = self.asks(*asks, **more)
+        self.assertEqual((code, printed), (3, ""))
+        self.assertTrue(said.startswith("REFUSED "), said)
+        self.assertIn(why, said)
+
+    def test_the_two_questions_get_their_answers(self):
+        for prompt, begins in (("wish-check-2", '{"says":'), ("wish-code-3", "CHANGE 1\nNEW pages/this-week.php\n")):
+            code, printed, said = self.asks(f"{prompt}.md", question())
+            self.assertEqual((code, said), (0, f"{prompt}\n"))
+            self.assertTrue(json.loads(printed)["result"].startswith(begins), printed[:200])
+
+    def test_a_changed_prompt_gets_no_old_answer(self):
+        for prompt in ("wish-check-2.md", "wish-code-3.md"):
+            self.refuses("the instructions are none of those", prompt, question(), more=b" ")
+
+    def test_another_wish_or_another_person_gets_none(self):
+        self.refuses("THE WISH is", "wish-check-2.md", question(wish="Show me one page."))
+        self.refuses("WHO ASKS is", "wish-code-3.md", question(who="pupil"))
+
+    def test_another_model_gets_none(self):
+        self.refuses("the stored answers are from", "wish-check-2.md", question(), model="another-model")
+
+    def test_a_second_try_gets_none_and_the_reason_is_kept(self):
+        for name in ("WHY IT CANNOT BE USED", "WHAT HAPPENED"):
+            self.refuses("the link was not there", "wish-code-3.md", question(**{name: "the link was not there"}))
+
+    def test_a_question_in_another_form_gets_none(self):
+        self.refuses("another form", "wish-check-2.md", WISH)
+
+
+if __name__ == "__main__":
+    unittest.main()
