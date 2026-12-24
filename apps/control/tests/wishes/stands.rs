@@ -9,7 +9,10 @@ use yours_core::ids::OperationId;
 use yours_core::serves::AppVersion;
 use yours_core::text::Text;
 use yours_core::time::Time;
-use yours_core::version::{UpdateRecord, UpdateState, VersionRecord, WishState, WishWords};
+use yours_core::version::{
+    OldVersionSafety, OldVersionTest, TestedVersion, UpdateRecord, UpdateState, VersionRecord,
+    WishState, WishWords,
+};
 use yours_testkit::build::{
     asked, built, family, person, release, school_time, update, version, wish,
 };
@@ -530,6 +533,70 @@ fn there_is_one_line_for_each_wish_that_they_said_yes_to() {
     assert_eq!(apps("one-again", &tested, switched(false)), expected);
     let expected = [normal(InUse), app("one-again", "one", Possible)];
     assert_eq!(apps("main", &tested, switched(true)), expected);
+}
+
+/// The update from this release to the next one is over. `says`: its test of the old version `one`, and whose
+/// build that was.
+fn after(number: u8, state: UpdateState, says: Option<(&str, OldVersionSafety)>) -> UpdateRecord {
+    let old_version = says.map(|(whose, safety)| OldVersionTest {
+        build: kept(whose).build.unwrap().hash,
+        safety,
+    });
+    let tested = TestedVersion {
+        old_version,
+        ..TestedVersion::default()
+    };
+    UpdateRecord {
+        id: update(&format!("update-{number}")),
+        from: release(&format!("release-{number}")),
+        versions: [(version("one"), tested)].into(),
+        ..an_update(&format!("release-{}", number + 1), state, true)
+    }
+}
+
+/// `one` is built for `release-1`. A version keeps its build as long as another one is built on it, so
+/// `may_return` alone doesn't say that it works with the data of today.
+#[test]
+fn an_old_version_is_a_choice_if_the_last_update_found_it_safe() {
+    use Choice::{LeftBehind, Possible};
+    use OldVersionSafety::{Safe, Unsafe};
+    use UpdateState::{Done, Stopped};
+    let line = |versions: &[VersionRecord], updates| apps("main", versions, updates).pop();
+    let was_safe = || after(1, Done, Some(("one", Safe)));
+    for (is, updates) in [
+        (Possible, vec![was_safe()]),
+        (LeftBehind, vec![after(1, Done, Some(("one", Unsafe)))]),
+        // Nobody has tested it.
+        (LeftBehind, vec![after(1, Done, None)]),
+        (LeftBehind, vec![an_update("release-2", Done, true)]),
+        // It had another build then.
+        (LeftBehind, vec![after(1, Done, Some(("two", Safe)))]),
+        // That was with the data of `release-2`.
+        (LeftBehind, vec![was_safe(), after(2, Done, None)]),
+        // `release-3` never became live, whatever its tests said.
+        (
+            Possible,
+            vec![was_safe(), after(2, Stopped, Some(("one", Unsafe)))],
+        ),
+        (
+            LeftBehind,
+            vec![after(1, Done, None), after(2, Stopped, Some(("one", Safe)))],
+        ),
+    ] {
+        let shown = line(&[kept("one")], updates.clone());
+        assert_eq!(shown, Some(app("one", "one", is)), "{updates:?}");
+    }
+
+    // The update could not build it again, and what came of its tries has lost its build.
+    let failed = VersionRecord {
+        build: None,
+        ..again("one-again", "one")
+    };
+    let shown = line(&[kept("one"), failed], vec![was_safe()]);
+    assert_eq!(shown, Some(app("one", "one", Possible)));
+    // If they could go to both, it is the newest.
+    let shown = line(&[kept("one"), again("one-again", "one")], vec![was_safe()]);
+    assert_eq!(shown, Some(app("one-again", "one", Possible)));
 }
 
 #[test]

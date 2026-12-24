@@ -21,6 +21,7 @@ pub struct Facts {
     /// Every version in the ledger, of everybody, the oldest first. Without the rows that a cut-off
     /// `Builder::take` left: those are no wishes.
     pub versions: Vec<VersionRecord>,
+    /// The oldest first. The last one that is done has made its release the live one.
     pub updates: Vec<UpdateRecord>,
 }
 
