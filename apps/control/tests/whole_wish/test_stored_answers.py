@@ -19,9 +19,11 @@ def question(wish=WISH, who="parent", **more):
 
 
 class StoredAnswers(unittest.TestCase):
-    def asks(self, prompt, text, model="claude-opus-5-6", more=b""):
+    def asks(self, prompt, text, model="claude-opus-5-6", more=b"", wrong=False):
         """Its exit code, what it printed, and what it wrote down."""
         with tempfile.TemporaryDirectory() as folder:
+            if wrong:
+                Path(folder, "wrong").touch()
             instructions = Path(folder, "instructions")
             instructions.write_bytes((PROMPTS / prompt).read_bytes() + more)
             command = [sys.executable, HERE / "stored_answers.py", "-p", "--model", model, "--system-prompt-file", instructions]
@@ -40,6 +42,12 @@ class StoredAnswers(unittest.TestCase):
             code, printed, said = self.asks(f"{prompt}.md", question())
             self.assertEqual((code, said), (0, f"{prompt}\n"))
             self.assertTrue(json.loads(printed)["result"].startswith(begins), printed[:200])
+
+    def test_the_wrong_code_differs_only_in_its_link(self):
+        for prompt, differs in (("wish-check-2.md", False), ("wish-code-3.md", True)):
+            right, wrong = (json.loads(self.asks(prompt, question(), wrong=wrong)[1])["result"] for wrong in (False, True))
+            self.assertEqual(right != wrong, differs)
+            self.assertEqual(right, wrong.replace("'That week'", "'This week'"))
 
     def test_a_changed_prompt_gets_no_old_answer(self):
         for prompt in ("wish-check-2.md", "wish-code-3.md"):

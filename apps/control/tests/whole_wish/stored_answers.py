@@ -5,6 +5,8 @@ They are stored in evidence/ten-wishes/run/wish-03. It answers only the two ques
 same instructions to the byte, the same sentence, from a parent, at the first try. For anything else it says why in the
 file `asked` of its CLAUDE_CONFIG_DIR and ends with 3, so an old answer can't pass for one to a new prompt. It doesn't
 compare the app and the test school: whether the answers fit those is what the wish's own test finds out.
+
+With a file `wrong` in that folder, the code gives its page another link than the wish's own test looks for.
 """
 import hashlib
 import json
@@ -24,6 +26,10 @@ PROMPTS = {
 AGAIN = {"YOUR LAST ANSWER", "WHY IT CANNOT BE USED", "AN EARLIER CHANGE", "WHAT HAPPENED"}
 
 
+# In the stored code, once.
+LINK, WRONG_LINK = "'menu' => 'This week'", "'menu' => 'That week'"
+
+
 class Unknown(Exception):
     pass
 
@@ -36,7 +42,7 @@ def parts(question):
     return dict(zip(pieces[2::3], pieces[3::3]))
 
 
-def answer(instructions, model, question):
+def answer(instructions, model, question, is_wrong):
     """Which question it is, and what `claude --output-format json` would print."""
     prompt = PROMPTS.get(hashlib.sha256(instructions).hexdigest())
     if not prompt:
@@ -53,11 +59,16 @@ def answer(instructions, model, question):
         raise Unknown(f"{prompt}: only the first try has an answer. " + " ".join(f"{name}: {about[name]}" for name in sorted(again)))
     [asked] = [one for one in result["questions"] if one["prompt"] == prompt]
     kind = prompt.rsplit("-", 1)[0]
+    text = (STORED / f"{kind}-try-1.txt").read_text(encoding="utf-8")
+    if is_wrong and kind == "wish-code":
+        if text.count(LINK) != 1:
+            raise Unknown(f"{prompt}: the stored code has no link to make wrong")
+        text = text.replace(LINK, WRONG_LINK)
     tokens = {"inputTokens": asked["input_tokens"], "outputTokens": asked["output_tokens"],
               "cacheReadInputTokens": 0, "cacheCreationInputTokens": 0}
     return prompt, {
         "type": "result", "subtype": "success", "is_error": False, "num_turns": 1, "stop_reason": "end_turn",
-        "api_error_status": None, "result": (STORED / f"{kind}-try-1.txt").read_text(encoding="utf-8"),
+        "api_error_status": None, "result": text,
         "total_cost_usd": asked["list_price_micro_dollars"] / 1e6, "modelUsage": {model: tokens},
     }
 
@@ -69,9 +80,11 @@ def after(word):
 
 
 def main():
-    said = Path(os.environ["CLAUDE_CONFIG_DIR"]) / "asked"
+    config = Path(os.environ["CLAUDE_CONFIG_DIR"])
+    said = config / "asked"
     try:
-        prompt, line = answer(Path(after("--system-prompt-file")).read_bytes(), after("--model"), sys.stdin.read())
+        instructions = Path(after("--system-prompt-file")).read_bytes()
+        prompt, line = answer(instructions, after("--model"), sys.stdin.read(), (config / "wrong").exists())
     except Unknown as why:
         with said.open("a", encoding="utf-8") as file:
             file.write(f"REFUSED {' '.join(str(why).split())}\n")

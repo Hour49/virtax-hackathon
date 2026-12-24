@@ -27,13 +27,14 @@ use stage::{Open, Server};
 use std::collections::BTreeSet;
 use std::fs;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::time::sleep;
 use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::util::SubscriberInitExt;
 use yours_core::ids::Epoch;
 use yours_core::machine::{MachineRecord, Purpose};
 use yours_core::serves::{Serves, World};
+use yours_core::time::{TextTime, Time};
 use yours_core::version::{Build, VersionRecord, WishState};
 
 /// Wish 3 of `evidence/ten-wishes`, and who asked for it.
@@ -44,8 +45,20 @@ const OTHERS: [&str; 2] = ["parent-2", "pupil-3"];
 /// Only the wish has these.
 const LINK: &str = "This week";
 const HEADINGS: [&str; 2] = ["Due this week", "Messages this week"];
+/// A teacher of the author's child, and the child.
+const TEACHER: &str = "teacher-1";
+const CHILD: &str = "Ana Mără";
+/// Of the author's other child, from 18 December 2026. Their week is over for good.
+const OLD_TASK: &str = "Count the garden birds";
+const OLD_MESSAGE: &str = "There is no task due this week.";
+/// What the two stored answers cost.
+const STORED: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../evidence/ten-wishes/run/wish-03/result.json"
+);
 /// The pages of a wish that somebody still works on.
 const NOT_YET: [&str; 2] = ["Your wish is in line", "We are working on your wish"];
+const READY: &str = "Your wish is ready to try";
 const LONGEST: Duration = Duration::from_secs(300);
 /// The regular work comes every minute, and the last of it needs a second round.
 const CLEARED: Duration = Duration::from_secs(200);
@@ -56,11 +69,67 @@ fn is_the_normal_app(page: &Page) {
     assert!(!page.has_link(LINK), "{}", page.text());
 }
 
-async fn has_the_wish(who: &mut Person, home: &Page) {
+/// The last minute of this week, as a person types it. The school runs on the real clock, and its weeks begin on
+/// Monday at 00:00 UTC. If the next one is near, this waits for it, or the week could change before somebody looks.
+async fn end_of_the_week() -> String {
+    const DAY: u64 = 24 * 60 * 60;
+    loop {
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+        // The first day of 1970 was a Thursday.
+        let day = now.as_secs() / DAY;
+        let monday = Duration::from_secs((day - (day + 3) % 7 + 7) * DAY);
+        let left = monday - now;
+        if left > Duration::from_secs(120) {
+            let last_minute = Time::from_seconds(monday.as_secs() - 60).unwrap();
+            let text = String::from(TextTime(last_minute));
+            return text[.."2026-12-27T23:59".len()].to_owned();
+        }
+        sleep(left).await;
+    }
+}
+
+/// A task for the class of the child and a message to the child, both of this week. The teacher has the normal app.
+async fn writes(teacher: &mut Person, now: &str) -> (String, String) {
+    let deadline = end_of_the_week().await;
+    let (task, message) = (
+        format!("Draw a snowflake {now}"),
+        format!("Bring warm gloves {now}"),
+    );
+    let home = teacher.opens_the_app().await;
+    is_the_normal_app(&home);
+    let form = teacher.follows(&home, "New assignment").await;
+    let typed = [
+        ("class", "7a"),
+        ("title", &*task),
+        ("instructions", "With six arms."),
+        ("deadline", &*deadline),
+    ];
+    let all = teacher.presses(&form, "Set assignment", &typed).await;
+    assert_eq!(all.heading(), "Assignments", "{}", all.text());
+    let form = teacher.follows(&home, "Messages").await;
+    let typed = [("to", CHILD), ("about_pupil", CHILD), ("text", &*message)];
+    let all = teacher.presses(&form, "Send message", &typed).await;
+    assert!(all.texts("li p").contains(&message), "{}", all.text());
+    (task, message)
+}
+
+/// The page of the wish shows what the teacher writes at this moment, `now`, and nothing of an earlier week.
+async fn has_the_wish(who: &mut Person, home: &Page, teacher: &mut Person, now: &str) {
     assert!(home.heading().starts_with("Hello, "), "{}", home.text());
+    let (task, message) = writes(teacher, now).await;
     let week = who.follows(home, LINK).await;
     assert_eq!((week.status, week.heading().as_str()), (200, LINK));
     assert_eq!(week.texts("h2"), HEADINGS);
+    let of_this_week = [(task, OLD_TASK), (message, OLD_MESSAGE)];
+    let elsewhere = ["Assignments", "Messages"];
+    for ((title, (new, old)), menu) in HEADINGS.iter().zip(of_this_week).zip(elsewhere) {
+        let there = week.section(title);
+        assert!(there.contains(&new), "{new:?} is missing: {there}");
+        assert!(!there.contains(old), "{old:?} is of another week: {there}");
+        // They can see it, so the page of the wish has left it out.
+        let all = who.follows(home, menu).await;
+        assert!(all.text().contains(old), "{old:?} is gone: {}", all.text());
+    }
 }
 
 /// What the stand-in of `claude` was asked, one line for each question.
@@ -70,6 +139,31 @@ fn asked(server: &Server) -> Vec<String> {
     };
     let said = fs::read_to_string(config.join("asked")).unwrap_or_default();
     said.lines().map(str::to_owned).collect()
+}
+
+/// What each question to the AI has cost, in the ledger of its adapter.
+fn costs(server: &Server) -> Vec<u64> {
+    let file = server
+        .real()
+        .ai
+        .as_ref()
+        .unwrap()
+        .folder
+        .join("spent.jsonl");
+    let lines = fs::read_to_string(file).unwrap();
+    let lines = lines.lines().map(serde_json::from_str::<serde_json::Value>);
+    lines
+        .filter_map(|line| line.unwrap()["cost"].as_u64())
+        .collect()
+}
+
+fn stored_prices() -> Vec<u64> {
+    let result = fs::read(STORED).unwrap();
+    let result: serde_json::Value = serde_json::from_slice(&result).unwrap();
+    let questions = result["questions"].as_array().unwrap().iter();
+    questions
+        .map(|one| one["list_price_micro_dollars"].as_u64().unwrap())
+        .collect()
 }
 
 async fn the_wish(open: &Open) -> VersionRecord {
@@ -90,13 +184,15 @@ fn everything(server: &Server) -> BTreeSet<String> {
     server.virtax.fake.everything().into_iter().collect()
 }
 
-/// Until it is ready to try. The others stay on the normal app all the time.
+/// Until nobody works on it any more. The others stay on the normal app all the time.
 async fn sends_the_wish(author: &mut Person, others: &mut [Person]) -> Page {
     let ours = author.opens_ours().await;
     // The bar calls it that for whoever has no wish yet.
     let wishes = author.follows(&ours, "Make a wish").await;
     assert_eq!(wishes.heading(), "Make a wish");
-    let mut page = author.presses(&wishes, "Send my wish", Some(WISH)).await;
+    let mut page = author
+        .presses(&wishes, "Send my wish", &[("words", WISH)])
+        .await;
     let (since, mut last) = (Instant::now(), String::new());
     loop {
         let heading = page.heading();
@@ -114,12 +210,6 @@ async fn sends_the_wish(author: &mut Person, others: &mut [Person]) -> Page {
         sleep(Duration::from_millis(500)).await;
         page = author.loads_again(&page).await;
     }
-    assert_eq!(
-        page.heading(),
-        "Your wish is ready to try",
-        "{}",
-        page.text()
-    );
     page
 }
 
@@ -140,6 +230,7 @@ async fn apps_with(server: &Server, build: &Build) -> usize {
 
 async fn from_the_sentence_to_the_yes(server: Arc<Server>, open: Arc<Open>) {
     let mut author = Person::signs_in(AUTHOR, open.address).await;
+    let mut teacher = Person::signs_in(TEACHER, open.address).await;
     let mut others = Vec::new();
     for id in OTHERS {
         others.push(Person::signs_in(id, open.address).await);
@@ -151,12 +242,14 @@ async fn from_the_sentence_to_the_yes(server: Arc<Server>, open: Arc<Open>) {
     let before = everything(&server);
 
     let page = sends_the_wish(&mut author, &mut others).await;
+    assert_eq!(page.heading(), READY, "{}", page.text());
     assert_eq!(asked(&server), ["wish-check-2", "wish-code-3"]);
+    assert_eq!(costs(&server), stored_prices());
 
     let trial = author.follows(&page, "Try it").await;
     assert_eq!(trial.heading(), "You are trying a new version");
     let inside = author.looks_into(&trial).await;
-    has_the_wish(&mut author, &inside).await;
+    has_the_wish(&mut author, &inside, &mut teacher, "in the trial").await;
     let tried = the_wish(&open).await;
     let build = tried.build.clone().unwrap();
     assert_eq!(
@@ -174,13 +267,13 @@ async fn from_the_sentence_to_the_yes(server: Arc<Server>, open: Arc<Open>) {
 
     let question = author.follows(&trial, "Yes, keep it").await;
     assert_eq!(question.heading(), "Keep this version?");
-    let done = author.presses(&question, "Keep it", None).await;
+    let done = author.presses(&question, "Keep it", &[]).await;
     assert_eq!(done.heading(), "This is your app now", "{}", done.text());
 
     let ours = author.follows(&done, "Open my app").await;
     assert_eq!(ours.texts(".whose"), [format!("Your version: {WISH}")]);
     let inside = author.looks_into(&ours).await;
-    has_the_wish(&mut author, &inside).await;
+    has_the_wish(&mut author, &inside, &mut teacher, "after the yes").await;
     for who in &mut others {
         is_the_normal_app(&who.opens_the_app().await);
     }
@@ -193,7 +286,32 @@ async fn from_the_sentence_to_the_yes(server: Arc<Server>, open: Arc<Open>) {
     is_cleared(&server, &open, &before, &accepted, &tried_in[0].1).await;
     // They still have it after all of that.
     let inside = author.opens_the_app().await;
-    has_the_wish(&mut author, &inside).await;
+    has_the_wish(&mut author, &inside, &mut teacher, "at the end").await;
+}
+
+/// The stored code, but its page has another link. Only the wish's own test can notice that.
+async fn fails_its_own_test(server: Arc<Server>, open: Arc<Open>) {
+    let mut author = Person::signs_in(AUTHOR, open.address).await;
+    is_the_normal_app(&author.opens_the_app().await);
+    let page = sends_the_wish(&mut author, &mut []).await;
+    let all = asked(&server);
+    let text = page.text();
+    assert_eq!(
+        page.heading(),
+        "We didn't build this wish",
+        "{text} {all:?}"
+    );
+    // The AI hears what its page did, and there is no stored answer to that.
+    assert_eq!(all[..2], ["wish-check-2", "wish-code-3"]);
+    let again = "REFUSED wish-code-3: only the first try has an answer.";
+    assert_eq!(all.len(), 4, "{all:?}");
+    assert!(all[2..].iter().all(|one| one.starts_with(again)), "{all:?}");
+    let happened = all[2].split_once("WHAT HAPPENED: ").unwrap().1;
+    assert!(happened.contains("\"reason\":"), "{happened}");
+    let wish = the_wish(&open).await;
+    assert_eq!((wish.state, &wish.build), (WishState::NotBuilt, &None));
+    assert_eq!(not_on_the_main_app(&server), "");
+    is_the_normal_app(&author.opens_the_app().await);
 }
 
 /// The forks of this version that its author has, the oldest first.
@@ -271,6 +389,19 @@ async fn is_cleared(
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the images of whole-wish.sh"]
 async fn a_sentence_becomes_an_app_of_ones_own_through_the_live_wiring() {
+    on_the_stage(from_the_sentence_to_the_yes).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the images of whole-wish.sh"]
+async fn a_change_that_fails_the_wishs_own_test_is_never_ready_to_try() {
+    on_the_stage(fails_its_own_test).await;
+}
+
+async fn on_the_stage<F>(path: impl FnOnce(Arc<Server>, Arc<Open>) -> F)
+where
+    F: Future<Output = ()> + Send + 'static,
+{
     let _ = log(LevelFilter::INFO, std::io::stderr).try_init();
     let server = Arc::new(Server::new().await);
     let (platform, streams) = (server.virtax.clone(), server.virtax.clone());
@@ -278,8 +409,7 @@ async fn a_sentence_becomes_an_app_of_ones_own_through_the_live_wiring() {
     let database = database.unwrap();
     let open = Arc::new(server.opens().await);
     // In a task of its own, so that a failure can still be explained.
-    let path = from_the_sentence_to_the_yes(server.clone(), open.clone());
-    let went = tokio::spawn(path).await;
+    let went = tokio::spawn(path(server.clone(), open.clone())).await;
     let open = Arc::try_unwrap(open).ok().unwrap();
     open.stops().await;
     if let Err(failed) = went {

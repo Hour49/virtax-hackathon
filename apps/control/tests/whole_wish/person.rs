@@ -58,6 +58,16 @@ impl Page {
         link.attr("href").unwrap().to_owned()
     }
 
+    /// What stands under this title.
+    pub fn section(&self, title: &str) -> String {
+        let page = Html::parse_document(&self.html);
+        let (sections, titles) = (select("section"), select("h2"));
+        let mut all = page.select(&sections);
+        let has_it = |one: &ElementRef<'_>| one.select(&titles).any(|its| text_of(its) == title);
+        let section = all.find(has_it);
+        text_of(section.unwrap_or_else(|| panic!("no section {title:?}: {}", self.text())))
+    }
+
     fn frame(&self) -> String {
         let page = Html::parse_document(&self.html);
         let frame = page.select(&select("iframe")).next();
@@ -65,8 +75,9 @@ impl Page {
         frame.attr("src").unwrap().to_owned()
     }
 
-    /// The form with this button, as a browser sends it. `typed` goes into its text field.
-    fn form(&self, button: &str, typed: Option<&str>) -> (String, String) {
+    /// The form with this button, as a browser sends it. `typed` has the name of a field and what the person types
+    /// there, or the words that they choose.
+    fn form(&self, button: &str, typed: &[(&str, &str)]) -> (String, String) {
         let page = Html::parse_document(&self.html);
         let (forms, buttons) = (select("form[method=\"post\"]"), select("button"));
         let pressed = page.select(&forms).find_map(|form| {
@@ -79,12 +90,21 @@ impl Page {
         let (form, button) =
             pressed.unwrap_or_else(|| panic!("no button {button:?}: {}", self.text()));
         let mut fields: Vec<(&str, &str)> = Vec::new();
-        for field in form.select(&select("input")) {
-            let value = field.attr("value").unwrap_or_default();
-            fields.push((field.attr("name").unwrap(), value));
-        }
-        for field in form.select(&select("textarea")) {
-            fields.push((field.attr("name").unwrap(), typed.unwrap()));
+        for field in form.select(&select("input, textarea, select")) {
+            let name = field.attr("name").unwrap();
+            let theirs = typed.iter().find(|(its, _)| *its == name);
+            let theirs = theirs.map(|(_, words)| *words);
+            let value = match field.value().name() {
+                "input" => theirs.or(field.attr("value")).unwrap_or_default(),
+                "textarea" => theirs.unwrap(),
+                _ => {
+                    let options = select("option");
+                    let mut options = field.select(&options);
+                    let chosen = options.find(|one| Some(text_of(*one).as_str()) == theirs);
+                    chosen.unwrap().attr("value").unwrap()
+                }
+            };
+            fields.push((name, value));
         }
         if let Some(name) = button.attr("name") {
             fields.push((name, button.attr("value").unwrap_or_default()));
@@ -120,7 +140,7 @@ impl Person {
         let mut person = Self { address, cookies };
         let page = person.opens_ours().await;
         // The button has the person's ID as its value.
-        person.presses(&page, id, None).await;
+        person.presses(&page, id, &[]).await;
         person
     }
 
@@ -152,7 +172,7 @@ impl Person {
         self.goes("/", &page.host, None).await
     }
 
-    pub async fn presses(&mut self, page: &Page, button: &str, typed: Option<&str>) -> Page {
+    pub async fn presses(&mut self, page: &Page, button: &str, typed: &[(&str, &str)]) -> Page {
         let (action, body) = page.form(button, typed);
         self.goes(&action, &page.host, Some(&body)).await
     }
