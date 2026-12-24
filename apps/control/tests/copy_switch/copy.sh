@@ -19,8 +19,10 @@ some_saves 12
 database=$(live_database)
 app=$(our_ids machine "$RUN" | grep -v "$database")
 before=$(things "$RUN")
+clients="SELECT pid, backend_start FROM pg_stat_activity WHERE backend_type = 'client backend' AND pid <> pg_backend_pid() ORDER BY pid"
 # On a busy computer the point can take too long. Then nobody waits any more, and it is tried again.
 for try in 1 2 3 4; do
+    sql "$database" "$clients" >"$work/old"
     begun=$(ms)
     does take update-1 "copy-1-$try"
     ended=$(ms)
@@ -39,15 +41,16 @@ copy=$(vx disk copy "$frozen" --name "$RUN" --label "yours=$RUN" --json 2>/dev/n
 vx disk wait "$copy" >/dev/null 2>&1
 raw=$(timeout 60 vx machine create "$copy" --point "$point" --name "$RUN" --label "yours=$RUN" \
     --net "eth0=$network" --egress eth0=none --wait --json 2>/dev/null | made)
-soon 20 answers "$raw"
-clients="SELECT pid, backend_start FROM pg_stat_activity WHERE backend_type = 'client backend' AND pid <> pg_backend_pid() ORDER BY pid"
-sql "$raw" "$clients" >"$work/old"
-expect "an untouched copy still has the connections of the live database ($(wc -l <"$work/old"))" yes "$([ -s "$work/old" ] && echo yes)"
+# How many of them are left in it differs: mostly none after a second. Postgres did not start anew then, so
+# probably virtax ends them, because the other end is not there. Our program must not count on that.
+left() { sql "$raw" "$clients" >"$work/left"; }
+soon 20 left
+echo "            an untouched copy had $(wc -l <"$work/left") of the $(wc -l <"$work/old") connections of the live database at its first answer"
 does world update-1
 read -r _ _ world test_app test_database <<<"$heard"
 sql "$test_database" "$clients" >"$work/new"
-expect "in a test world, all of them are ended, and we are connected" "0 yes" \
-    "$(sort "$work/old" "$work/new" | uniq -d | wc -l) $([ -s "$work/new" ] && echo yes)"
+expect "the live database has connections, none of them is left in a test world, and we are connected" "yes 0 yes" \
+    "$([ -s "$work/old" ] && echo yes) $(sort "$work/old" "$work/new" | uniq -d | wc -l) $([ -s "$work/new" ] && echo yes)"
 does gate "$world"
 expect "its gate opens, closes and opens" "Ok(()) Ok(()) Ok(())" "${heard#* ms }"
 
