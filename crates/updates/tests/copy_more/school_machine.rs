@@ -16,11 +16,22 @@ use yours_testkit::run;
 use yours_updates::copy::{SchoolFiller, SchoolMachine, SchoolMaker, SchoolParts};
 
 /// What was filled, for which release, and what the machine was doing then.
-struct Filler {
+pub struct Filler {
     platform: Arc<FakePlatform>,
     places: Arc<Places>,
     filled: Mutex<Vec<(MachineId, ReleaseId)>>,
     fails: bool,
+}
+
+impl Filler {
+    pub fn new(platform: &Arc<FakePlatform>, places: &Arc<Places>, fails: bool) -> Self {
+        Self {
+            platform: platform.clone(),
+            places: places.clone(),
+            filled: Mutex::default(),
+            fails,
+        }
+    }
 }
 
 impl SchoolFiller for Filler {
@@ -69,12 +80,7 @@ fn stage(places: Places, fails: bool) -> Stage {
         inner: platform.clone(),
         places: places.clone(),
     });
-    let filler = Arc::new(Filler {
-        platform: platform.clone(),
-        places: places.clone(),
-        filled: Mutex::default(),
-        fails,
-    });
+    let filler = Arc::new(Filler::new(&platform, &places, fails));
     let schools = SchoolMachine::new(SchoolParts {
         machines: seam.clone(),
         networks: seam.clone(),
