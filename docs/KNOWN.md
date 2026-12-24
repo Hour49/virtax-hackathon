@@ -29,15 +29,15 @@ State them plainly. The README and the video script are written from this file.
   So a wish that changes only the looks is refused: no check could tell whether it works.
 - A check applies no rules that only a browser applies, such as `required` or a number field with letters in it.
 - A hostile page can misuse saves its user is allowed to make, and can show a fake login form inside its frame.
-- **A version can tell a test from real life, and behave only while it is tested.** A test gives the app a fixed time, but PHP's own clock shows
-  the real one. The prompt forbids the AI to use that clock, and nothing checks the code for it. Such a version still gets only what its own user
-  may see and do. It will matter more when versions can be shared. Found by reading, not run.
 - **The code of a wish also runs in the machine of each wish that is built on it,** and nobody can check what it does there. An update
   believes nothing that such a machine says about its files: it makes them from the ledger. But the first build of a wish on another
   one, "Try it", and the question to the AI in an update still ask the machine of the other wish for its files.
 - Without Chrome 152 or later, a link opened in a new tab can carry data out of a hostile page.
 - On a normal domain, a hostile version could fill the browser with cookies for all our addresses and lock its user out
   until they delete them. A real installation needs a domain on the Public Suffix List.
+- **A version can tell a test from real life, and behave only while it is tested.** A test gives the app a fixed time, but PHP's own clock shows
+  the real one. The prompt forbids the AI to use that clock, and nothing checks the code for it. Such a version still gets only what its own user
+  may see and do. It will matter more when versions can be shared. Found by reading, not run.
 
 ## Power cuts, virtax and memory
 
