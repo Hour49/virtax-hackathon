@@ -141,9 +141,9 @@ pub enum Gap {
     /// The old app did something else the second time: a step, a status, a header, a save or a read. Nobody
     /// knows then what the version has to do there.
     ControlsDiffer,
-    /// A page is over a limit of the page reader.
+    /// A page is over a limit of the page reader. If only the version has such a page, it is a `Fault`.
     TooMuch,
-    /// A page is not UTF-8.
+    /// The same for a page that is not UTF-8.
     Unreadable,
     /// Our own list or selector is wrong, so testing again doesn't help.
     BadRenames,
@@ -165,4 +165,9 @@ pub enum Fault {
     Status,
     /// The step can't be done any more, or it can although the new app took it away.
     Way,
+    /// Only the version has a page here that is over a limit of the page reader. It counts more than `Way`,
+    /// because nobody finds the link for the next step on such a page.
+    TooMuch,
+    /// The same for a page that is not UTF-8.
+    Unreadable,
 }

@@ -24,8 +24,11 @@ Run them with `cargo test -p yours-updates --test compare`. They need no keys an
 
 If A and A2 differ, nobody knows what is right there. In a page or a style file **a person decides**. In all else we are
 **unsure**, because nobody can see it on a page. We are also unsure if a run, a step or the answer of the check is missing,
-if a page can't be read, or if our own list of renames or shared parts is wrong. The worst verdict counts: failed, then
-unsure, then a person, then the same. The owner's yes settles "a person decides" and nothing else.
+or if our own list of renames or shared parts is wrong. If a page is too much or not UTF-8, the version **failed** if it is
+the only one with such a page in this step. Otherwise we are **unsure**.
+
+The worst verdict counts: failed, then unsure, then a person, then the same. The owner's yes settles "a person decides" and
+nothing else.
 
 ## Rules and their tests
 
@@ -49,7 +52,8 @@ unsure, then a person, then the same. The owner's yes settles "a person decides"
 | Nothing hides behind something else: every step, every visit, every finding | `the_worst_step_counts`, `nothing_hides_behind_a_page_that_looks_different`, `every_visit_of_every_person_counts` |
 | What is missing is never the same. A fault that we saw still counts | `what_is_missing_is_never_the_same`, `a_fault_that_we_saw_counts_in_a_run_that_was_cut_off` |
 | The check of the wish counts for the whole version | `the_check_counts_for_the_whole_version` |
-| A page that is too much or not UTF-8 is never the same, in whichever world. Long lists come to an end | all of `hostile.rs` |
+| A page that is too much or not UTF-8 is never the same, in whichever world. **If only the version has one, it failed.** Testing again would show the same without end, and the AI would never hear of it. If another world has one too, or its page is missing, we are unsure | `a_page_that_is_too_much_is_never_the_same`, `a_page_that_nobody_can_read_is_never_the_same`, `a_fault_that_we_saw_counts_in_a_run_that_was_cut_off` |
+| Pages just under the limits are compared to their end, and long lists come to an end | `a_page_that_is_almost_too_much_is_compared`, `a_large_page_is_compared_to_its_end`, `long_lists_that_differ_everywhere_come_to_an_end` |
 | A reason names the cause and not what came of it. It says where, and nothing that a page chose | `the_reason_counts_more_than_what_came_of_it`, `a_reason_says_where_and_nothing_of_the_page` |
 | Pages that no step opened are listed and change no verdict | `pages_that_no_step_opened_are_listed` |
 
@@ -88,6 +92,8 @@ How many a real update shows is measured later (#53).
   ended with the wish, or without it if the wish took it away, and sets `possible` to false. Otherwise a wish with a page
   of its own would never have anything to compare with.
 - The style files of each page whole, also those that another one imports.
+- A page over the router's limit as one that is too much here too. `visit` gives none then (`TooLarge`), and a missing step
+  would be unsure each time.
 - Only the headers that count, and the same fixed time for every world.
 - Every operation with its class, and a `content` that is made in the same way for both contracts.
 

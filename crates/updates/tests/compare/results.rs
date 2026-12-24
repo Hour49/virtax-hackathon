@@ -6,10 +6,22 @@ use std::collections::BTreeMap;
 
 const DIFFERENT: Said = Person(Look::LooksDifferent);
 
+/// Nobody can read the page of the new app.
 fn unreadable() -> CompareInput {
     let mut input = touched();
-    first(&mut input.b_plus).page.body = vec![0xff];
+    first(&mut input.b).page.body = vec![0xff];
     input
+}
+
+/// Only the version has this page.
+fn only_the_version_has(body: Vec<u8>) -> CompareInput {
+    let mut input = touched();
+    first(&mut input.b_plus).page.body = body;
+    input
+}
+
+fn too_much() -> Vec<u8> {
+    vec![b' '; 600 * 1024]
 }
 
 /// Failed counts most, then unsure, then a person, then the same.
@@ -104,13 +116,26 @@ fn what_is_missing_is_never_the_same() {
     assert_eq!(said(&journey(vec![])), Unsure(Gap::NothingToCompare));
 }
 
+/// Whichever run it was.
 #[test]
 fn a_fault_that_we_saw_counts_in_a_run_that_was_cut_off() {
-    let fault = mains("A", "A", "A", "B");
-    let mut input = journey(vec![("pupil-1", fault), ("pupil-1", touched())]);
-    input.b_plus.steps.remove(&key(2, "pupil-1"));
-    input.b_plus.state = RunState::CutOff;
-    assert_eq!(said(&input), Failed(Fault::Content));
+    let cut_off = |step: &CompareInput, world: usize, steps_left: usize| {
+        let mut input = journey(vec![("pupil-1", step.clone()), ("pupil-1", touched())]);
+        let runs = five(&mut input);
+        runs[world].state = RunState::CutOff;
+        while runs[world].steps.len() > steps_left {
+            runs[world].steps.pop_last();
+        }
+        said(&input)
+    };
+    let large = only_the_version_has(too_much());
+    for world in 0..5 {
+        let content = cut_off(&mains("A", "A", "A", "B"), world, 1);
+        assert_eq!(content, Failed(Fault::Content), "{world}");
+        assert_eq!(cut_off(&large, world, 1), Failed(Fault::TooMuch), "{world}");
+        // Its page could be too much as well.
+        assert_eq!(cut_off(&large, world, 0), Unsure(Gap::CutOffRun), "{world}");
+    }
 }
 
 /// Also when no journey shows the wish.
@@ -183,6 +208,17 @@ fn the_reason_counts_more_than_what_came_of_it() {
     assert_eq!(said(&input), Failed(Fault::Status));
     first(&mut input.b_plus).possible = false;
     assert_eq!(said(&input), Failed(Fault::Way));
+    // A page that nobody can read has no link for the next step either.
+    for (body, fault) in [
+        (vec![0xff], Fault::Unreadable),
+        (too_much(), Fault::TooMuch),
+    ] {
+        let steps = vec![
+            ("pupil-1", only_the_version_has(body)),
+            ("pupil-1", input.clone()),
+        ];
+        assert_eq!(said(&journey(steps)), Failed(fault));
+    }
 }
 
 #[test]
