@@ -33,7 +33,7 @@ $handler = static function (DataApi $api, array $me): string
     foreach ($assignments as $assignment) {
         echo '<li class="panel" id="assignment-' . h($assignment['id']) . '">'
             . '<div class="record-meta">'
-            . '<span>Class ' . h(class_name($me, $assignment['class'])) . '</span>'
+            . '<span>Class ' . h(class_name($me, $assignment['class'])) . '</span>' . "\n"
             . '<span>Deadline: ' . h(when($assignment['deadline'])) . '</span>'
             . '</div>'
             . '<h2>'

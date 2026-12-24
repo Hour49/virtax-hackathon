@@ -194,6 +194,194 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(self.page.locator('img, script, [onerror]').count(), 0)
         self.assertIn('<img src=x onerror=alert(1)> & "quote"', self.page.inner_text('main'))
 
+    def marked_seed(self):
+        """Use literal markup in each editable text kind, including RCDATA closers."""
+        def marked(label):
+            return f'</title></textarea><b data-review="{label}">{label}</b> & "quoted"'
+
+        seed = self.state()['seed']
+        for person in seed['people']:
+            person['name'] = marked(person['id'])
+        for group in seed['classes']:
+            group['name'] = marked(group['id'])
+        assignment = next(a for a in seed['assignments'] if a['id'] == 1)
+        assignment.update(title=marked('title'), instructions=marked('instructions'))
+        next(s for s in seed['submissions'] if s['id'] == 1)['work'] = marked('work')
+        next(m for m in seed['messages'] if m['id'] == 1)['text'] = marked('message')
+        self.assertEqual(self.context.request.post(BASE + '/__test/reset', data={'seed': seed}).status, 200)
+        return seed
+
+    def assert_literal(self, selector, expected):
+        self.assertEqual(self.page.locator(selector).text_content(), expected)
+        self.assertEqual(self.page.locator('[data-review]').count(), 0)
+
+    def test_assignment_escapes_title_instructions_and_work_for_every_role(self):
+        seed = self.marked_seed()
+        assignment = next(a for a in seed['assignments'] if a['id'] == 1)
+        work = next(s for s in seed['submissions'] if s['id'] == 1)['work']
+        pupil = next(p for p in seed['people'] if p['id'] == 'pupil-1')['name']
+        group = next(c for c in seed['classes'] if c['id'] == 'class-7a')['name']
+        for person in ('pupil-1', 'teacher-1', 'parent-1'):
+            with self.subTest(person=person):
+                self.as_person(person)
+                self.assertEqual(self.page.goto(BASE + '/assignment?id=1').status, 200)
+                self.assert_literal('h1', assignment['title'])
+                self.assertEqual(self.page.title(), assignment['title'] + ' · Classroom')
+                self.assert_literal('#assignment-1 .eyebrow', 'CLASS ' + group)
+                self.assert_literal('#assignment-1 .prose', assignment['instructions'])
+                self.assert_literal('#submission-1 .prose', work)
+                heading = '#person-pupil-1 h2' if person == 'parent-1' else '#submission-1 h2'
+                self.assert_literal(heading, 'Work from ' + pupil)
+
+    def test_assignment_list_escapes_titles_and_classes_for_every_role(self):
+        seed = self.marked_seed()
+        title = next(a for a in seed['assignments'] if a['id'] == 1)['title']
+        group = next(c for c in seed['classes'] if c['id'] == 'class-7a')['name']
+        for person in ('pupil-1', 'teacher-1', 'parent-1'):
+            with self.subTest(person=person):
+                self.as_person(person)
+                self.assertEqual(self.page.goto(BASE + '/assignments').status, 200)
+                self.assert_literal('#assignment-1 h2 a', title)
+                self.assert_literal('#assignment-1 .record-meta span:first-child', 'Class ' + group)
+                if person != 'pupil-1':
+                    self.assert_literal('.filters a[href="/assignments?class=class-7a"]', 'Class ' + group)
+
+    def test_submissions_escapes_titles_names_classes_and_work(self):
+        seed = self.marked_seed()
+        title = next(a for a in seed['assignments'] if a['id'] == 1)['title']
+        work = next(s for s in seed['submissions'] if s['id'] == 1)['work']
+        pupil = next(p for p in seed['people'] if p['id'] == 'pupil-1')['name']
+        group = next(c for c in seed['classes'] if c['id'] == 'class-7a')['name']
+        self.as_person('teacher-1')
+        self.assertEqual(self.page.goto(BASE + '/submissions?assignment=1').status, 200)
+        self.assert_literal('.assignment-picker a[aria-current="true"]', 'Class ' + group + ' · ' + title)
+        self.assert_literal('#assignment-1 h2', title)
+        self.assertIn('Class ' + group + ' · Deadline: ', self.page.locator('#assignment-1 > p').text_content())
+        self.assert_literal('caption', 'Hand-ins for class ' + group)
+        self.assert_literal('#person-pupil-1 th', pupil)
+        self.assert_literal('#submission-1 .prose', work)
+
+    def test_home_escapes_people_and_class_names_for_every_role(self):
+        seed = self.marked_seed()
+        names = {p['id']: p['name'] for p in seed['people']}
+        group = next(c for c in seed['classes'] if c['id'] == 'class-7a')['name']
+        for person in ('pupil-1', 'teacher-1', 'parent-1'):
+            with self.subTest(person=person):
+                self.as_person(person)
+                self.assert_literal('h1', 'Hello, ' + names[person] + '.')
+                self.assert_literal('.identity strong', names[person])
+                if person == 'parent-1':
+                    self.assert_literal('#person-pupil-1 h3', names['pupil-1'])
+                    self.assert_literal('#person-pupil-1 a', 'Work for ' + names['pupil-1'])
+                    self.assert_literal('#person-pupil-1 p', 'Class ' + group)
+                else:
+                    self.assert_literal('.class-list li:first-child a', 'Class ' + group)
+                    self.assert_literal('.class-list li:first-child span', names['teacher-1'])
+
+    def test_messages_escapes_text_and_people_for_every_role(self):
+        seed = self.marked_seed()
+        names = {p['id']: p['name'] for p in seed['people']}
+        message = next(m for m in seed['messages'] if m['id'] == 1)['text']
+        for person in ('pupil-1', 'teacher-1', 'parent-1'):
+            with self.subTest(person=person):
+                self.as_person(person)
+                self.assertEqual(self.page.goto(BASE + '/messages').status, 200)
+                self.assert_literal('#message-1 .record-meta strong', names['teacher-1'] + ' → ' + names['pupil-1'])
+                self.assert_literal('#message-1 .prose', message)
+                self.assert_literal('#message-1 p.muted', 'About ' + names['pupil-1'])
+                if person != 'parent-1':
+                    recipient = 'teacher-1' if person == 'pupil-1' else 'pupil-1'
+                    self.assert_literal(f'#to option[value="{recipient}"]', names[recipient])
+                    self.assert_literal('#about_pupil option[value="pupil-1"]', names['pupil-1'])
+
+    def test_invalid_assignment_preserves_markup_as_literal_form_values(self):
+        title = '\"><b data-review="title">Title</b> & "quoted"'
+        instructions = '</textarea><b data-review="instructions">Instructions</b> & "quoted"'
+        self.as_person('teacher-1')
+        self.page.goto(BASE + '/new-assignment')
+        self.page.get_by_label('Class', exact=True).select_option('class-7a')
+        self.page.get_by_label('Title', exact=True).fill(title)
+        self.page.get_by_label('Instructions', exact=True).fill(instructions)
+        self.page.get_by_label('Deadline', exact=True).fill('2026-12-23T12:00')
+        with self.page.expect_response(lambda r: r.request.method == 'POST') as saved:
+            self.page.get_by_role('button', name='Set assignment', exact=True).click()
+        self.assertEqual(saved.value.status, 422)
+        self.assertEqual(self.page.get_by_label('Title', exact=True).input_value(), title)
+        self.assertEqual(self.page.get_by_label('Instructions', exact=True).input_value(), instructions)
+        self.assertEqual(self.page.locator('[data-review]').count(), 0)
+
+    def test_exact_deadline_submission_has_whole_handed_in_badge(self):
+        seed = self.state()['seed']
+        submission = next(s for s in seed['submissions'] if s['id'] == 11)
+        assignment = next(a for a in seed['assignments'] if a['id'] == submission['assignment'])
+        self.assertEqual(submission['submitted_at'], assignment['deadline'])
+        # Also show the existing exact-deadline record through the parent branch.
+        next(p for p in seed['parents'] if p['person'] == 'parent-1')['children'].append('pupil-4')
+        self.assertEqual(self.context.request.post(BASE + '/__test/reset', data={'seed': seed}).status, 200)
+        for person in ('pupil-4', 'teacher-1', 'parent-1'):
+            with self.subTest(person=person):
+                self.as_person(person)
+                self.assertEqual(self.page.goto(BASE + '/assignment?id=4').status, 200)
+                row = '#person-pupil-4' if person == 'parent-1' else '#submission-11'
+                self.assertEqual(self.page.locator(row + ' .badge').text_content(), 'Handed in')
+        self.as_person('pupil-4')
+        self.page.goto(BASE + '/assignments')
+        self.assertEqual(self.page.locator('#assignment-4 .badge').text_content(), 'Handed in')
+        self.as_person('teacher-1')
+        self.page.goto(BASE + '/submissions?assignment=4')
+        self.assertEqual(self.page.locator('#person-pupil-4 .badge').text_content(), 'Handed in')
+
+    def test_deadline_equal_to_now_is_not_overdue_and_has_no_late_notice(self):
+        seed = self.state()['seed']
+        next(a for a in seed['assignments'] if a['id'] == 5)['deadline'] = seed['now']
+        self.assertEqual(self.context.request.post(BASE + '/__test/reset', data={'seed': seed}).status, 200)
+        self.page.goto(BASE + '/assignment?id=5')
+        self.assertEqual(self.page.get_by_role('button', name='Hand in', exact=True).count(), 1)
+        self.assertEqual(self.page.locator('main .notice').count(), 0)
+        self.assertNotIn('The deadline has passed', self.page.locator('main').text_content())
+        self.page.goto(BASE + '/assignments')
+        self.assertEqual(self.page.locator('#assignment-5 .badge').text_content(), 'Not handed in')
+        self.as_person('parent-1')
+        self.page.goto(BASE + '/assignment?id=5')
+        self.assertEqual(self.page.locator('#person-pupil-1 .badge').text_content(), 'Not handed in')
+        self.as_person('teacher-1')
+        self.page.goto(BASE + '/submissions?assignment=5')
+        self.assertEqual(self.page.locator('#person-pupil-1 .badge').text_content(), 'Not handed in')
+
+    def test_new_assignment_rejects_deadline_equal_to_now_before_saving(self):
+        seed = self.state()['seed']
+        self.as_person('teacher-1')
+        self.page.goto(BASE + '/new-assignment')
+        result = self.post_form('/new-assignment', {'class': 'class-7a', 'title': 'Exactly now',
+            'instructions': 'Still needs a future deadline.', 'deadline': seed['now'][:16]})
+        self.assertEqual(result.status, 422)
+        self.assertIn('href="#deadline"', result.text())
+        self.assertIn('id="deadline-error"', result.text())
+        state = self.state()
+        self.assertEqual(state['seed']['assignments'], seed['assignments'])
+        self.assertEqual([t for t in state['trace'] if t['method'] == 'POST'], [])
+
+    def test_menu_links_have_whitespace_in_page_text_for_every_role(self):
+        for person in ('pupil-1', 'teacher-1', 'parent-1'):
+            with self.subTest(person=person):
+                self.as_person(person)
+                navigation = self.page.locator('nav[aria-label="Main"]')
+                labels = navigation.locator('a').all_text_contents()
+                text = navigation.text_content()
+                for left, right in zip(labels, labels[1:]):
+                    self.assertRegex(text, re.escape(left) + r'\s+' + re.escape(right))
+
+    def test_assignment_class_and_deadline_have_whitespace_in_page_text(self):
+        for person in ('pupil-5', 'teacher-1', 'parent-1'):
+            with self.subTest(person=person):
+                self.as_person(person)
+                self.page.goto(BASE + '/assignments')
+                rows = self.page.locator('.record-meta').all_text_contents()
+                class_7b = [text for text in rows if 'Class 7b' in text]
+                self.assertTrue(class_7b)
+                for text in class_7b:
+                    self.assertRegex(text, r'Class 7b\s+Deadline:')
+
     def test_form_errors_preserve_values_and_link_fields(self):
         self.as_person('teacher-1')
         self.page.goto(BASE + '/new-assignment')
