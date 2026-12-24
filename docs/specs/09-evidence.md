@@ -163,8 +163,10 @@ with its version or "without virtax" with what the file says about the fake, the
 - **A `--before` file** is a result of the same faults from before a rule that we wrote because of what slipped through. A number that such a rule made
   better never stands alone: beside the count of the noticed faults, at the top and in its half, the page says "2 of them only by a rule that we wrote after we had
   seen them slip through. Before it: 17 of 20". The half also names the older file. Both numbers are counted: the faults that some test notices
-  now and none did before, and the noticed ones of the older file. The program can't know that there was such a rule, so whoever makes the page
-  has to give the file. It is refused without a `--faults` file, if its faults are not the same, and if no fault is noticed only now.
+  now and none did before, and the noticed ones of the older file. If a fault that was noticed then slips through now, the page says that beside them:
+  "Noticed then, and no longer: 1". The program can't know that there was such a rule, so whoever makes the page
+  has to give the file. It is refused without a `--faults` file, if its faults are not the same, if no fault is noticed only now, and if it was not
+  the usual run.
 - **If the run was not the usual one,** for example with `OLD_LABEL=1`, the group says its command. If a commit had "changes that are not
   committed", the line of its group says that too, for every kind of file.
 - **What went wrong and is on no card** is said by its group, above the cards, after "NOT AS EXPECTED.": each `FAILED` line of a `--golden`
