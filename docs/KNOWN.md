@@ -46,9 +46,17 @@ State them plainly. The README and the video script are written from this file.
 - Making a disk from the Pixelfed image took 58 to 146 seconds. It has to be done once for each release, before anybody waits.
 - A copy of a Pixelfed server can't simply get a new address: Pixelfed stores full picture addresses in Redis and in its
   database (`media.thumbnail_url`). Until both are changed, the copy shows the original's pictures.
-- Golden path 3 (a hostile version gets nobody else's data) ran on virtax twice, on 24 December: 51 of 51 checks each. The pages
-  came through a plain client and not a browser, `control` and Postgres ran outside the VM, and it was a test program made
-  from the parts of `control`.
+- Golden path 3 (a hostile version gets nobody else's data) ran on virtax on 24 December: 51 of 51 checks in each run of a
+  test program made from the parts of `control`, and all six attacks also got nothing at the real `control` with its database
+  in a machine. `control` ran outside the VM, and the attacks came through a plain client and not a browser. The runs with a
+  defence off always use the test program, because `control` has no switches. A test program also put the hostile versions
+  in, while `control` was stopped.
+- What a person can do on virtax today: open the class app in a browser, choose an invented person, use its pages, save, and
+  find it again after a restart of `control`. They can't make a wish, get a version of their own or see an update yet.
+- **Open hole (#111, 24 December):** a hostile version of one pupil can send so many messages that the teacher can't open
+  their message list any more, in the main app too: a list over 1,000 items is refused, and nobody can delete a message. No
+  data leaks. Shown in an offline test. The fix is planned.
+- Two hostile versions together, each inside its limits, can hold all 16 connections to the database, so other people wait.
 - There are no passwords in the class app: every visitor can choose every invented person.
 - A check can't say "this list doesn't offer Dorian": what a list offers counts as the value of a field, not as text of the
   page.

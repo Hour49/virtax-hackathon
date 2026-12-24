@@ -13,7 +13,8 @@ use yours_core::Answer;
 use yours_core::operation::{Found, Made, Outcome, RunError, SoFar, Step, StepError};
 use yours_core::ports::fleet::FleetError;
 use yours_core::ports::model::{ModelError, Question};
-use yours_core::serves::World;
+use yours_core::ports::platform::PlatformError;
+use yours_core::serves::{AppVersion, World};
 use yours_core::version::{Sharing, VersionRecord, WishState};
 
 /// The input of the operation. A wish goes on with the settings that it began with, or the same question
@@ -70,7 +71,7 @@ pub(super) enum Done {
 /// An answer that used up its try.
 #[derive(Serialize, Deserialize)]
 pub(super) struct Unusable {
-    /// `None`: it was cut off.
+    /// `None`: there was none, or it was cut off.
     pub answer: Option<String>,
     pub why: String,
 }
@@ -252,8 +253,12 @@ impl Step for WishStep {
 
     fn undo<'a>(&'a self, _: &'a SoFar, _: Option<&'a Made>) -> Answer<'a, (), StepError> {
         Box::pin(async {
-            let removed = self.job.remove_worlds().await;
-            removed.map_err(|stop| unknown(stop.why()))
+            let mut undone = self.job.remove_worlds().await;
+            // This step wrote the row, and it is the last one to be undone.
+            if undone.is_ok() && matches!(self.does, Does::App) {
+                undone = self.job.save(WishState::NotBuilt).await;
+            }
+            undone.map_err(|stop| unknown(stop.why()))
         })
     }
 }
@@ -318,12 +323,25 @@ impl Job {
         let ports = &self.tools.ports;
         let live = ports.release.live(&World::Live).await.map_err(later)?;
         let release = live.release;
+        // After an update, a person can stay on a version for the older release. The test school and all that
+        // comes later are for the live one.
+        if let AppVersion::Wish(id) = &self.asked.wish.parent {
+            let parent = ports.ledger.version(id).await.map_err(later)?;
+            let build = parent.and_then(|parent| parent.build);
+            if build.is_some_and(|build| build.release != release) {
+                return Err(Stop::No(No::WaitsForUpdate));
+            }
+        }
         let base = ports.ledger.base(&release).await.map_err(later)?;
         let school = base.ok_or(FleetError::NotBuilt)?.school;
         let parent = clean_point(&*ports.ledger, &self.asked.wish.parent, &release).await?;
         // If one of them is gone, nobody pays for a question.
         self.earlier().await?;
-        let files = as_text(read(ports, &parent).await?);
+        let files = match read(ports, &parent).await {
+            // It has a link in it, say, or a file of another kind.
+            Err(FleetError::Platform(PlatformError::Refused { why })) => Err(NotUsable(why)),
+            files => as_text(files?),
+        };
         let files = files.map_err(|NotUsable(why)| Stop::No(No::Owner { why }))?;
         Ok(App {
             release,
@@ -333,19 +351,23 @@ impl Job {
         })
     }
 
-    /// `None`: the answer was cut off.
-    pub(super) async fn ask(&self, question: &Question) -> Result<Option<String>, Stop> {
-        match self.tools.ports.model.ask(question).await {
-            Ok(reply) => Ok(Some(reply.text)),
-            Err(ModelError::CutOff) => Ok(None),
-            Err(error) => Err(later(error)),
-        }
-    }
-
-    pub(super) fn cut_off(&self, advice: &str) -> Done {
-        let most = with_commas(self.asked.settings.max_answer_tokens);
-        let why = format!("The answer was cut off at {most} tokens. {advice}");
-        Done::Unusable(Unusable { answer: None, why })
+    /// The inner error: there is no answer, and the try is used up. `advice` is for one that got too long.
+    pub(super) async fn ask(
+        &self,
+        question: &Question,
+        advice: &str,
+    ) -> Result<Result<String, Done>, Stop> {
+        let why = match self.tools.ports.model.ask(question).await {
+            Ok(reply) => return Ok(Ok(reply.text)),
+            Err(ModelError::CutOff) => {
+                let most = with_commas(self.asked.settings.max_answer_tokens);
+                format!("The answer was cut off at {most} tokens. {advice}")
+            }
+            // As our own trouble, it would be paid again each time that the wish goes on.
+            Err(ModelError::NoText) => "There was no answer.".to_owned(),
+            Err(error) => return Err(later(error)),
+        };
+        Ok(Err(Done::Unusable(Unusable { answer: None, why })))
     }
 
     async fn check(&self, app: &App, last: Option<Unusable>, try_number: u8) -> Result<Done, Stop> {
@@ -358,8 +380,9 @@ impl Job {
             last,
         };
         let question = about.question(settings, try_number);
-        let Some(answer) = self.ask(&question).await? else {
-            return Ok(self.cut_off("Write a shorter test."));
+        let answer = match self.ask(&question, "Write a shorter test.").await? {
+            Ok(answer) => answer,
+            Err(done) => return Ok(done),
         };
         let frozen = self.freeze(app, &answer).await;
         used_up(frozen.map(Done::Frozen), answer)

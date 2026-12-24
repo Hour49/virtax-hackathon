@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "release-2",
+  "previous": "release-1",
+  "app": {
+    "kind": "image",
+    "reference": "example.test/class-app@sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+  },
+  "migrations": [
+    {
+      "id": "migration-2",
+      "path": "migrations/002.sql",
+      "sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    }
+  ],
+  "data_contract": {
+    "name": "class-app",
+    "version": 2,
+    "schema": {
+      "path": "contracts/class-app-v2/schema.json",
+      "sha256": "9999999999999999999999999999999999999999999999999999999999999999"
+    },
+    "keeps": [
+      1
+    ]
+  },
+  "policy_revision": "policy-2",
+  "owner_checks": [
+    {
+      "path": "checks/main.json",
+      "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    }
+  ],
+  "operation_renames": [
+    {
+      "from_contract": "class-app-v1",
+      "to_contract": "class-app-v2",
+      "from": "messages.create",
+      "to": "messages.send",
+      "kind": "write",
+      "renamed_fields": {
+        "text": "words"
+      },
+      "new_fields": {
+        "urgent": false
+      },
+      "reviewed_by": "owner-1",
+      "reviewed_at": "2026-12-23T12:00:00Z"
+    }
+  ]
+}

@@ -8,7 +8,8 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::task::{Context, Waker};
-use yours_core::formats::check::{Check, FailureReason::NotFound};
+use yours_core::formats::check::Check;
+use yours_core::formats::check::FailureReason::{AmbiguousTarget, NotFound};
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::operation::{
     NoHook, Operation, OperationState, Outcome, Resume, Runner, StepState,
@@ -18,7 +19,7 @@ use yours_core::ports::guest::DialError;
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::StoreError;
 use yours_core::ports::model::ModelError;
-use yours_core::ports::versions::{CheckError, CheckRun, VisitError};
+use yours_core::ports::versions::{CheckError, CheckRun, StepRun, VisitError};
 use yours_core::serves::AppVersion;
 use yours_core::text::Text;
 use yours_core::version::{VersionRecord, WishState};
@@ -57,11 +58,14 @@ fn setup() -> Setup {
     with_answers(&[("wish-check", 1, CHECK)])
 }
 
-/// The prompt, the try and the reply. The runs with the wish have no result.
+/// The prompt, the try and the reply. The runs with the wish reach no step.
 fn with_answers(answers: &[(&str, u8, &str)]) -> Setup {
-    with_runs(answers, |number, check| match number {
-        1 | 2 => without_the_wish(check),
-        _ => Ok(CheckRun { steps: vec![] }),
+    with_runs(answers, |number, check| {
+        let mut run = without_the_wish(check)?;
+        if number > 2 {
+            run.steps.fill(StepRun::NotReached);
+        }
+        Ok(run)
     })
 }
 
@@ -242,6 +246,7 @@ fn a_wish_that_somebody_took_back_is_gone() {
     let runner = &setup.builder.tools.ports.runner;
     let undone = run(runner.resume(&id, &steps, Resume::Undo));
     assert_eq!(undone, Ok(Outcome::Undone { why: None }));
+    assert_eq!(setup.state(), WishState::NotBuilt);
     assert_eq!(setup.platform.everything(), setup.before);
     let gone = run(setup.builder.go_on(&wish().version));
     assert_eq!(gone, Err(NotYet::NoSuchWish));
@@ -257,6 +262,32 @@ fn a_wish_that_somebody_took_back_is_gone() {
     run(setup.ledger.add_operation(&other)).unwrap();
     let nobodys = run(setup.builder.go_on(&version("fleet-7")));
     assert_eq!(nobodys, Err(NotYet::NoSuchWish));
+}
+
+/// That is the runner's fault and not the wish's, so it costs no try.
+#[test]
+fn a_run_with_another_number_of_results_than_steps_counts_for_nothing() {
+    for (wrong, results) in [(1, 2), (1, 4), (2, 2), (2, 4)] {
+        let setup = with_runs(&[("wish-check", 1, CHECK)], move |number, check| {
+            let mut run = without_the_wish(check)?;
+            if number == wrong {
+                run.steps.resize(results, StepRun::Passed);
+            }
+            Ok(run)
+        });
+        let why = format!("check-1: a run has {results} results for 3 steps");
+        let end = run(setup.builder.start(wish()));
+        assert_eq!(end, Err(NotYet::Later { why }), "run {wrong}");
+        assert_eq!(setup.platform.everything(), setup.before);
+
+        // The next runs are right. The same question gets the answer that was kept, and that one is good.
+        let why = setup.go_on();
+        assert!(why.starts_with("code-1: "), "{why}");
+        let mut asked = setup.model.asked();
+        asked.retain(|question| question.prompt == "wish-check");
+        asked.dedup();
+        assert_eq!(asked.len(), 1);
+    }
 }
 
 /// It would tell the writer of the code what the check expects.
@@ -411,6 +442,9 @@ fn a_check_that_types_into_a_list_of_the_app_is_written_again() {
     assert!(input.ends_with(&what), "{input}");
 }
 
+const SILENT: &str = "WHAT HAPPENED ===\nWith this change, a request of the test got no whole answer, or one that is \
+                      too large. The test ran 3 times.\n";
+
 /// A version can hang up on purpose, or end its own web server, again and again. As our own trouble, that would keep
 /// its wish waiting for ever.
 #[test]
@@ -456,9 +490,11 @@ fn a_change_that_gives_no_answer_uses_its_try() {
         let (end, asked, setup) = broken(3, &errors);
         assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
         assert_eq!(asked, 3);
-        let what = "WHAT HAPPENED ===\nWith this change, a request of the test got no whole answer, or one that is \
-                    too large. The test ran 3 times.\n";
-        assert!(setup.last_input().ends_with(what), "{}", setup.last_input());
+        assert!(
+            setup.last_input().ends_with(SILENT),
+            "{}",
+            setup.last_input()
+        );
     }
 
     let waits = |first, errors: [&VisitError; 3], questions| {
@@ -502,4 +538,156 @@ fn a_change_whose_machine_was_never_there_waits() {
     }
     let end = run(setup.builder.go_on(&wish().version));
     assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
+}
+
+/// All that has a result passed. The step without one failed before the wish, so nobody knows if it works now.
+#[test]
+fn a_run_with_the_wish_needs_a_result_for_every_step() {
+    let answers = [("wish-check", 1, CHECK), ("wish-code", 1, CHANGE)];
+    // With the change, the check runs twice.
+    for (wrong, results) in [(3, 2), (3, 4), (4, 2), (4, 4)] {
+        let setup = with_runs(&answers, move |number, check| {
+            if number < 3 {
+                return without_the_wish(check);
+            }
+            let mut run = passes(check)?;
+            if number == wrong {
+                run.steps.resize(results, StepRun::Passed);
+            }
+            Ok(run)
+        });
+        let why = format!("code-1: a run has {results} results for 3 steps");
+        let end = run(setup.builder.start(wish()));
+        assert_eq!(end, Err(NotYet::Later { why }), "run {wrong}");
+        assert_eq!(setup.platform.everything(), setup.before);
+        // No try is used up: the same change is good for the next runs.
+        let end = run(setup.builder.go_on(&wish().version));
+        assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
+    }
+}
+
+/// As our own trouble, it would be paid again each time that the wish goes on.
+#[test]
+fn an_ai_that_gives_no_text_gets_three_questions() {
+    let declines = |setup: &Setup| {
+        for _ in 0..3 {
+            setup.model.faults.next((), ModelError::NoText);
+        }
+    };
+    let [check, code] = [setup(), setup()];
+    declines(&check);
+    let end = run(check.builder.start(wish()));
+    assert_eq!(end, Ok(End::No(No::NoCheck)));
+    assert_eq!(check.model.asked().len(), 3);
+    let what = "WHY IT CANNOT BE USED ===\nThere was no answer.\n";
+    assert!(check.last_input().ends_with(what), "{}", check.last_input());
+
+    // The question about the code has no recorded answer, so this wish waits until the AI declines.
+    let end = run(code.builder.start(wish()));
+    assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
+    let asked = code.model.asked().len();
+    declines(&code);
+    let end = run(code.builder.go_on(&wish().version));
+    assert_eq!(end, Ok(End::No(No::NoCode)));
+    assert_eq!(code.model.asked().len(), asked + 3);
+    let what = "WHAT HAPPENED ===\nThere was no answer.\n";
+    assert!(code.last_input().ends_with(what), "{}", code.last_input());
+}
+
+/// `/health` ran the change, so a machine that is too busy for `php -l`, or has ended, can be its doing.
+#[test]
+fn a_change_that_keeps_php_from_answering_uses_its_try() {
+    let broken = "CHANGE 1\nNEW pages/a.php\nCONTENT\nSYNTAX ERROR\nEND\nDONE\n";
+    let answers = [
+        ("wish-check", 1, CHECK),
+        ("wish-code", 1, broken),
+        ("wish-code", 2, CHANGE),
+    ];
+    let fails = |fault, times| {
+        let setup = with_runs(&answers, |number, check| match number {
+            1 | 2 => without_the_wish(check),
+            _ => passes(check),
+        });
+        for _ in 0..times {
+            setup.platform.faults.next(PlatformCall::Command, fault);
+        }
+        let end = run(setup.builder.start(wish()));
+        assert_eq!(setup.platform.everything(), setup.before);
+        (end, setup)
+    };
+    for fault in [PlatformFault::Lost, PlatformFault::NotNow] {
+        let (end, setup) = fails(fault, 3);
+        assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
+        assert!(
+            setup.last_input().ends_with(SILENT),
+            "{}",
+            setup.last_input()
+        );
+        // The third run can still say what is wrong.
+        let (end, setup) = fails(fault, 2);
+        assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
+        let said = "The app does not start with this change: syntax error in pages/a.php\n";
+        assert!(setup.last_input().ends_with(said), "{}", setup.last_input());
+    }
+    // Then our own request is wrong.
+    let (end, _) = fails(PlatformFault::Refused, 1);
+    assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
+}
+
+/// The check can be at fault: without the wish, a missing link hid the step.
+#[test]
+fn a_person_looks_at_a_target_that_is_still_ambiguous_after_the_last_try() {
+    let answers = [
+        ("wish-check", 1, CHECK),
+        ("wish-code", 1, CHANGE),
+        ("wish-code", 2, CHANGE),
+        ("wish-code", 3, CHANGE),
+    ];
+    let setup = with_runs(&answers, |number, check| match number {
+        1 | 2 => without_the_wish(check),
+        _ => Ok(check_run(check, &[(1, 2, AmbiguousTarget)]).unwrap()),
+    });
+    let end = run(setup.builder.start(wish()));
+    let why = "Scene 1, step 2: more than one thing on the page fits.".to_owned();
+    assert_eq!(end, Ok(End::No(No::Owner { why })));
+    // Until then, the writer of the code had its three tries.
+    assert_eq!(setup.model.asked().len(), 4);
+    assert_eq!(setup.state(), WishState::NotBuilt);
+}
+
+/// It has a link in it, say, or a file of another kind. That stays so until a person changes the app.
+#[test]
+fn an_app_that_cannot_be_read_is_for_the_owner() {
+    let setup = setup();
+    let faults = &setup.platform.faults;
+    faults.next(PlatformCall::Files, PlatformFault::Refused);
+    let end = run(setup.builder.start(wish()));
+    assert!(matches!(end, Ok(End::No(No::Owner { .. }))), "{end:?}");
+    assert_eq!(setup.state(), WishState::NotBuilt);
+    assert_eq!(setup.model.asked(), []);
+    assert_eq!(setup.platform.everything(), setup.before);
+}
+
+/// Its code is for the older release, and the test school is the one of the live release.
+#[test]
+fn a_wish_on_a_version_for_an_older_release_ends_before_the_first_question() {
+    let setup = setup();
+    let mut parent = setup.add_version("first", AppVersion::Main);
+    parent.build.as_mut().unwrap().release = release("release-0");
+    run(setup.ledger.save_version(&parent)).unwrap();
+    let before = setup.platform.everything();
+    let faults = &setup.fleet.faults;
+    faults.next(FleetCall::CopyWorld, FleetFault::Full);
+    let parent = version_of("first");
+    let end = run(setup.builder.start(NewWish { parent, ..wish() }));
+    assert_eq!(end, Ok(End::No(No::WaitsForUpdate)));
+    assert_eq!(
+        No::WaitsForUpdate.to_string(),
+        "Your version still waits for the last update of the app. You can make a new wish when it is done."
+    );
+    assert_eq!(setup.state(), WishState::NotBuilt);
+    assert_eq!(setup.model.asked(), []);
+    assert_eq!(setup.platform.everything(), before);
+    // Nobody asked for a test world.
+    assert_eq!(faults.left(), 1);
 }

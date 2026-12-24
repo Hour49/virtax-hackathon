@@ -49,8 +49,8 @@ All people and photos are invented.
 - **One thing slipped through.** Before the third agent wrote any code, its shell showed it the title of a commit that it was not
   meant to see: "Merge the bakery wish into v0.16.0-beta1 with plain git".
 - **The third agent had the old change to look at,** next to the user's words. Our product would give the AI the same.
-- **It is one wish, one app and one update,** in containers on one PC. On virtax only the plain update
-  has run so far, without a wish.
+- **It is one wish, one app and one update,** in containers on one PC, and then in forks on virtax. There too the saved times were
+  gone after the plain update, and still there after the one with the wish: [../vm](../vm/README.md).
 - **Don't send the patches to Pixelfed.** The project does not accept contributions written by AI. We use them only in our own
   copy, under Pixelfed's licence. Its full text is in [AGPL-3.0.txt](AGPL-3.0.txt), the `LICENSE` file of
   [v0.16.0-beta1](https://github.com/pixelfed/pixelfed/blob/v0.16.0-beta1/LICENSE).

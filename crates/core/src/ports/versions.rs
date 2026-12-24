@@ -5,8 +5,8 @@ use crate::Answer;
 use crate::formats::change::Change;
 use crate::formats::check::{Check, Failure, FailureReason, Names, Step};
 use crate::formats::class_app_v1::ExtraRef;
-use crate::formats::release::{ContractName, OperationKind, OperationName};
-use crate::ids::{FamilyId, Hash, MachineId, PersonId, ReleaseId, TestWorldId, VersionId};
+use crate::formats::release::{ContractName, FieldName, OperationKind, OperationName};
+use crate::ids::{ClassId, FamilyId, Hash, MachineId, PersonId, ReleaseId, TestWorldId, VersionId};
 use crate::ports::fleet::{FleetError, TestWorld};
 use crate::ports::guest::{DialError, Page, PageRequest};
 use crate::ports::live::StoreError;
@@ -14,6 +14,7 @@ use crate::ports::model::ModelError;
 use crate::serves::AppVersion;
 use crate::version::{MadeBy, WishWords};
 use serde_json::Value;
+use std::collections::BTreeMap;
 
 pub trait Checks: Send + Sync {
     /// Runs every scene from outside the machine. An `Ok` says that the check ran, not that it
@@ -218,10 +219,14 @@ pub struct DataOperation {
     /// Whose data it was about, as far as the request says it: the pupil that it names, or else the person
     /// who asks. Nobody for assignments, which belong to a class.
     pub about: Vec<PersonId>,
-    /// `Hash::of` the fields of the request as JSON, with sorted names and no spaces. A filter that was
-    /// not set is left out. Those of a small record are `family`, `key` and, when it is saved, `value`.
-    /// The step and the form ID are not in it, because they say nothing about the content.
-    pub content: Hash,
+    /// The classes that the request names. Nothing is looked up: a list of assignments without a filter
+    /// names none, and neither does a hand-in.
+    pub classes: Vec<ClassId>,
+    /// Each field of the request, with `Hash::of` its value as JSON, with sorted names and no spaces. So a
+    /// field that only has a new name can be told from one with another value. A filter that was not set
+    /// is left out. The fields of a small record are `family`, `key` and, when it is saved, `value`. The
+    /// step and the form ID are not in it, because they say nothing about the content.
+    pub content: BTreeMap<FieldName, Hash>,
     /// `false`: it got no data and saved nothing.
     pub allowed: bool,
 }
