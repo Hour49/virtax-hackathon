@@ -181,16 +181,6 @@ impl From<FleetError> for Stop {
     }
 }
 
-impl From<NoWay> for Stop {
-    fn from(error: NoWay) -> Self {
-        match error {
-            // Something that the wish was built on is gone.
-            NoWay::NotBuilt(_) | NoWay::NoBase(_) => Self::Ends(Reason::Changed),
-            NoWay::Ledger(error) => Self::Waits(later(error)),
-        }
-    }
-}
-
 impl Stop {
     /// Why there is no machine of the main app. Nothing of any wish is in it, so a refusal is about us: virtax called
     /// its start off, say, or does not take our key.
@@ -309,7 +299,7 @@ impl Job {
         if !self.is_same_app(&row).await? {
             return Err(Stop::Ends(Reason::Changed));
         }
-        let made_of = made_of(&*ports.ledger, &asked.parent, &asked.release).await?;
+        let made_of = self.made_of().await?;
         let on = match made_of.builds.last() {
             Some(parent) => BuiltOn::Version(parent.hash.clone()),
             None => BuiltOn::Release(asked.release.clone()),
@@ -345,6 +335,35 @@ impl Job {
             })
         };
         Ok(ports.save(record, ready).await?)
+    }
+
+    /// What the parent is made of, if it still is the build that the wish was checked on.
+    async fn made_of(&self) -> Result<MadeOf, Stop> {
+        let Asked {
+            parent,
+            point,
+            release,
+            ..
+        } = &self.asked;
+        let made_of = made_of(&*self.ports.ledger, parent, release).await;
+        let made_of = made_of.map_err(|error| match error {
+            NoWay::Ledger(error) => Stop::Waits(later(error)),
+            NoWay::NoBase(_) => Stop::Ends(Reason::Changed),
+            // An update has built the parent again. It never does that with one below it alone.
+            NoWay::NotBuilt(id) if *parent == AppVersion::Wish(id.clone()) => {
+                Stop::Ends(Reason::Changed)
+            }
+            error @ NoWay::NotBuilt(_) => {
+                let why = error.to_string();
+                Stop::Ends(Reason::Owner { why })
+            }
+        })?;
+        // The wish is published from `point`. With another build in the row, the new version would say that it is built
+        // on the one, and stand on the other.
+        if made_of.point() != point {
+            return Err(Stop::Ends(Reason::Changed));
+        }
+        Ok(made_of)
     }
 
     /// The changed files, made again from the main app and the ledger. The machine of another wish could say anything
