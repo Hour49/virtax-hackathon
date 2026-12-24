@@ -115,7 +115,10 @@ impl Router {
             request,
             form,
         };
-        let Ok(_slot) = self.requests.try_acquire() else {
+        let Ok(_slot) = self
+            .requests
+            .enter(&visit.grant.session, self.settings.session_requests)
+        else {
             return self.our_page(OurPage::Updating {
                 typed: visit.typed(),
             });
@@ -129,6 +132,9 @@ impl Router {
             }
             Ok(_) => {}
             Err(error) => return self.our_page(visit.route_error(error)),
+        }
+        if self.view_is_over(&visit.grant) {
+            return self.our_page(visit.moved());
         }
         if headers::single(visit.request.headers(), "sec-fetch-dest").ok() == Some("document") {
             return self.redirect(&format!("{}/", self.outer_origin(visit.grant.show)));
@@ -153,7 +159,7 @@ impl Router {
         if route.session.person != visit.grant.person {
             return self.our_page(OurPage::Refused);
         }
-        if route.binding != visit.grant.binding {
+        if self.view_is_over(&visit.grant) || route.binding != visit.grant.binding {
             return self.our_page(visit.moved());
         }
         let form = match self.request_form(visit) {

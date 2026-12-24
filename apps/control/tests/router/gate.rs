@@ -119,9 +119,16 @@ fn the_gate_has_two_hundred_places() {
         let stage = Stage::new().await;
         let tab = stage.opens(ANA, Show::Current).await;
         let form = tab.form().await;
+        // One session may only have 16 requests at once.
+        let mut others = vec![];
+        for number in 0..13 {
+            let key = stage.signs_in(ANA, &format!("session {number}")).await;
+            let view = stage.router.view(&key, Show::Current).await.unwrap();
+            others.push(stage.enter(view).await);
+        }
         let before = stage.watch.leases().len();
         stage.router.close().await;
-        let waiting: Vec<_> = (0..200).map(|_| gets(&tab, "/")).collect();
+        let waiting: Vec<_> = (0..200).map(|i| gets(&others[i / 16], "/")).collect();
         settle().await;
         let begin = Instant::now();
         let answer = tab.get("/").await;

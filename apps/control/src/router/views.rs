@@ -4,7 +4,7 @@ use super::headers;
 use super::routing::Binding;
 use super::{Router, Show, View, ViewError};
 use http::{HeaderMap, Request};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::{MutexGuard, PoisonError};
 use yours_core::ids::{FormId, PersonId};
 use yours_core::ports::live::StoreError;
@@ -27,16 +27,22 @@ pub(super) struct Grant {
 }
 
 struct Record {
+    /// Views count up, so the lowest number is the oldest.
+    number: u64,
     grant: Grant,
     until: Time,
     code: Option<Secret<String>>,
     code_until: Time,
     cookie: Secret<String>,
-    forms: BTreeMap<FormId, Time>,
+    /// Oldest first. `None`: the view was pushed out by newer ones of its session.
+    forms: Option<VecDeque<(FormId, Time)>>,
 }
 
 #[derive(Default)]
-pub(super) struct Views(BTreeMap<String, Record>);
+pub(super) struct Views {
+    records: BTreeMap<String, Record>,
+    next_number: u64,
+}
 
 pub(super) struct Authenticated {
     pub grant: Grant,
@@ -49,8 +55,58 @@ pub(super) enum ViewRefused {
     Credential,
     #[error("the request is invalid")]
     Request(#[from] headers::Invalid),
-    #[error("the view has no room for more forms")]
-    Full,
+    #[error("the view has ended")]
+    Over,
+    #[error("the random form ID was repeated")]
+    RepeatedId,
+}
+
+impl Views {
+    /// In a full session the oldest view ends. Nobody pushes out a view of another session.
+    fn insert(&mut self, mut record: Record, now: Time) -> Result<(), StoreError> {
+        self.records.retain(|_, record| now < record.until);
+        let address = record.grant.address.clone();
+        let session = record.grant.session.clone();
+        self.make_room(&session);
+        if self.records.len() >= MAX_VIEWS || self.records.contains_key(&address) {
+            return Err(StoreError::Failed {
+                why: "view capacity exhausted or random ID repeated".into(),
+            });
+        }
+        record.number = self.next_number;
+        self.next_number += 1;
+        self.records.insert(address, record);
+        Ok(())
+    }
+
+    /// An ended view is kept for a while, so that its frame hears "moved" and not "refused". Those
+    /// are limited for each session too: otherwise one person who reloads often enough would fill
+    /// the store for everyone.
+    fn make_room(&mut self, session: &Secret<String>) {
+        if let Some(oldest) = self.oldest(session, false)
+            && let Some(record) = self.records.get_mut(&oldest)
+        {
+            record.forms = None;
+            record.code = None;
+        }
+        if let Some(oldest) = self.oldest(session, true) {
+            self.records.remove(&oldest);
+        }
+    }
+
+    /// The oldest view of this session among the open or the ended ones, if there is no room for
+    /// one more.
+    fn oldest(&self, session: &Secret<String>, ended: bool) -> Option<String> {
+        let views: Vec<_> = self
+            .records
+            .values()
+            .filter(|known| known.forms.is_none() == ended)
+            .filter(|known| known.grant.session.expose() == session.expose())
+            .collect();
+        let most = MAX_SESSION_VIEWS - usize::from(!ended);
+        let oldest = views.iter().min_by_key(|known| known.number)?;
+        (views.len() > most).then(|| oldest.grant.address.clone())
+    }
 }
 
 impl Router {
@@ -74,29 +130,15 @@ impl Router {
         };
         let now = self.outside.clock.now();
         let record = Record {
+            number: 0,
             grant,
             until: route.session.until,
             code: Some(code),
             code_until: now.plus(self.settings.code_life.as_secs()),
             cookie: Secret::new(random()),
-            forms: BTreeMap::new(),
+            forms: Some(VecDeque::new()),
         };
-        let mut views = self.views();
-        views.0.retain(|_, record| now < record.until);
-        let for_session = views
-            .0
-            .values()
-            .filter(|record| record.grant.session.expose() == key.expose())
-            .count();
-        if views.0.len() >= MAX_VIEWS
-            || for_session >= MAX_SESSION_VIEWS
-            || views.0.contains_key(&address)
-        {
-            return Err(ViewError::Store(StoreError::Failed {
-                why: "view capacity exhausted or random ID repeated".into(),
-            }));
-        }
-        views.0.insert(address.clone(), record);
+        self.views().insert(record, now)?;
         Ok(View {
             address,
             enter,
@@ -110,7 +152,10 @@ impl Router {
     ) -> Result<Authenticated, ViewRefused> {
         let address = headers::address(request)?;
         let mut views = self.views();
-        let record = views.0.get_mut(address).ok_or(ViewRefused::Credential)?;
+        let record = views
+            .records
+            .get_mut(address)
+            .ok_or(ViewRefused::Credential)?;
         let path = request
             .uri()
             .path_and_query()
@@ -145,30 +190,40 @@ impl Router {
         let now = self.outside.clock.now();
         let mut views = self.views();
         let record = views
-            .0
+            .records
             .get_mut(&grant.address)
             .ok_or(ViewRefused::Credential)?;
-        record.forms.retain(|_, until| now < *until);
-        if record.forms.len() >= MAX_FORMS {
-            return Err(ViewRefused::Full);
-        }
+        let forms = record.forms.as_mut().ok_or(ViewRefused::Over)?;
+        forms.retain(|(_, until)| now < *until);
         let form = FormId::random(self.outside.ids.as_ref());
-        if record.forms.contains_key(&form) {
-            return Err(ViewRefused::Full);
+        if forms.iter().any(|(known, _)| *known == form) {
+            return Err(ViewRefused::RepeatedId);
         }
-        record
-            .forms
-            .insert(form.clone(), now.plus(self.settings.form_life.as_secs()));
+        if forms.len() >= MAX_FORMS {
+            forms.pop_front();
+        }
+        forms.push_back((form.clone(), now.plus(self.settings.form_life.as_secs())));
         Ok(form)
+    }
+
+    pub(super) fn view_is_over(&self, grant: &Grant) -> bool {
+        self.views()
+            .records
+            .get(&grant.address)
+            .is_none_or(|record| record.forms.is_none())
     }
 
     pub(super) fn knows_form(&self, grant: &Grant, form: &FormId) -> bool {
         let views = self.views();
         views
-            .0
+            .records
             .get(&grant.address)
-            .and_then(|record| record.forms.get(form))
-            .is_some_and(|until| self.outside.clock.now() < *until)
+            .and_then(|record| record.forms.as_ref())
+            .is_some_and(|forms| {
+                forms
+                    .iter()
+                    .any(|(known, until)| known == form && self.outside.clock.now() < *until)
+            })
     }
 }
 

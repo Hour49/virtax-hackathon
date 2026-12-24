@@ -1,13 +1,15 @@
 //! The router: sessions, random addresses, choice of version, the gate and headers (spec 03).
 //!
 //! `transport` bounds HTTP input; `views` authenticates an address and its one-use entry code;
-//! `forms` validates saves; `gate` admits whole requests before `routing` reads current rights.
+//! `forms` validates saves; `admission` bounds each session and the process; `gate` holds whole
+//! requests before `routing` reads current rights.
 //! `request` then leases a machine, opens a pass and calls the dialer. `headers` filters the whole
 //! answer before adding browser protection. Drop guards close passes, return leases and release
 //! admission on every exit, including cancellation. No state lock crosses an await.
 //!
 //! Only random addresses are served here. The outer frame and manage pages live elsewhere.
 
+mod admission;
 mod forms;
 mod gate;
 mod headers;
@@ -16,11 +18,13 @@ mod routing;
 mod transport;
 mod views;
 
+#[cfg(test)]
+mod limits_tests;
+
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::Semaphore;
 use yours_core::choice::Notice;
 use yours_core::formats::pass::Pass;
 use yours_core::ids::{FormId, RequestId};
@@ -195,6 +199,8 @@ pub struct Settings {
     pub gate_time: Duration,
     /// How many requests may wait at the gate.
     pub gate_places: usize,
+    /// Running and waiting requests together, across all views of one session.
+    pub session_requests: usize,
     /// How long the code in `View::enter` works. (guess)
     pub code_life: Duration,
     pub form_life: Duration,
@@ -212,6 +218,7 @@ impl Settings {
             machine_time: Duration::from_secs(10),
             gate_time: Duration::from_secs(10),
             gate_places: 200,
+            session_requests: 16,
             code_life: Duration::from_secs(60),
             form_life: Duration::from_secs(24 * 60 * 60),
         }
@@ -224,7 +231,7 @@ pub struct Router {
     settings: Settings,
     views: std::sync::Mutex<views::Views>,
     gate: gate::Gate,
-    requests: Semaphore,
+    requests: admission::Requests,
 }
 
 impl Router {
@@ -242,7 +249,7 @@ impl Router {
             settings,
             views: std::sync::Mutex::default(),
             gate: gate::Gate::new(closed),
-            requests: Semaphore::new(256),
+            requests: admission::Requests::default(),
         }
     }
 
