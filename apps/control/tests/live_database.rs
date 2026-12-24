@@ -22,7 +22,7 @@ use yours_adapter_postgres::v1::{Postgres, Tunnel};
 use yours_core::Answer;
 use yours_core::formats::change::FilePath;
 use yours_core::ids::{MachineId, PointId};
-use yours_core::operation::{Go, Hook, Moment, Runner, When};
+use yours_core::operation::{Go, Hook, Moment, NoHook, Runner, When};
 use yours_core::ports::connections::Connections;
 use yours_core::ports::guest::DialError;
 use yours_core::ports::live::{Gate, ReleaseState};
@@ -30,7 +30,7 @@ use yours_core::ports::platform::{Machines, Points, Which};
 use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_fleet::machines;
-use yours_testkit::build::{operation, update};
+use yours_testkit::build::{operation, release, update};
 use yours_testkit::gate::FakeGate;
 use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::platform::{FakePlatform, PlatformCall, PlatformFault};
@@ -184,15 +184,15 @@ impl Server {
         self.live().await.store.gate(&World::Live).await.unwrap()
     }
 
-    async fn leaves_a_copy(&self) {
-        let (live, platform) = (self.live().await, &self.platform);
+    fn copier(&self, live: &Live, hook: Arc<dyn Hook>) -> Copier {
+        let platform = &self.platform;
         let databases = Databases {
             streams: self.containers.clone(),
             password: self.real().database_password.clone(),
         };
         let size = machines::Settings::default().database;
-        let copier = Copier::new(copy::Parts {
-            runner: Arc::new(Runner::new(live.ledger.clone(), Arc::new(EndsAtThePoint))),
+        Copier::new(copy::Parts {
+            runner: Arc::new(Runner::new(live.ledger.clone(), hook)),
             ledger: live.ledger.clone(),
             release: live.store.clone(),
             pages: Arc::new(FakeGate::default()),
@@ -211,9 +211,22 @@ impl Server {
             schools: databases::schools(platform, &databases, &self.real().database_image, size),
             limit: Arc::new(NoLimit),
             one_pause: OnePause::default(),
-        });
+        })
+    }
+
+    async fn leaves_a_copy(&self) {
+        let live = self.live().await;
+        let copier = self.copier(&live, Arc::new(EndsAtThePoint));
         let taken = copier.take(&update("update-1"), &operation("copy-1")).await;
         assert!(taken.is_err(), "{taken:?}");
+    }
+
+    /// What an update asks for before it makes the base of the new release (`run::new_app`).
+    async fn makes_the_next_school(&self) -> PointId {
+        let live = self.live().await;
+        let copier = self.copier(&live, Arc::new(NoHook));
+        let (release, operation) = (release("release-2"), operation("school-2"));
+        copier.school(&release, &operation).await.unwrap()
     }
 }
 
@@ -358,6 +371,12 @@ async fn the_live_profile_starts_with_its_database_in_a_machine() {
     assert_eq!(names(&parts), [&always[..], &["tidying"]].concat());
     assert_eq!(server.points().await, made);
     drop(parts);
+
+    // An update to release 2 begins with its school. All tests of a whole update have a fake one.
+    let school = server.makes_the_next_school().await;
+    assert_eq!(server.containers.used(), 3);
+    assert_eq!(server.points().await.len(), 3);
+    assert!(server.points().await.contains(&school));
 
     // Somebody changed the secret but not the database.
     let mut other = server.real().clone();

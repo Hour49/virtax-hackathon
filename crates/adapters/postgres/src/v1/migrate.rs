@@ -26,13 +26,14 @@ pub async fn migrate(pool: &Arc<Pool>, migrations: &[Migration]) -> Result<(), S
     let with_sql: Vec<_> = with_sql.collect::<Result<_, StoreError>>()?;
     for (migration, sql) in with_sql {
         let tx = pool.write().await?;
-        let result = run(&tx, migration, sql).await;
+        let result = change(&tx, migration.id.as_str(), sql).await;
         tx.finish(result).await?;
     }
     Ok(())
 }
 
-async fn run(tx: &Tx, migration: &Migration, sql: &'static str) -> Result<(), StoreError> {
+/// `sql` is one of `KNOWN`. The caller ends the transaction.
+pub async fn change(tx: &Tx, id: &str, sql: &'static str) -> Result<(), StoreError> {
     hold_gate_alone(tx).await?;
     let table = "CREATE TABLE IF NOT EXISTS migrations (id text PRIMARY KEY, sha256 text NOT NULL)";
     tx.batch("table of migrations", table).await?;
@@ -40,7 +41,7 @@ async fn run(tx: &Tx, migration: &Migration, sql: &'static str) -> Result<(), St
     tx.run(
         "record the migration",
         "INSERT INTO migrations (id, sha256) VALUES ($1, $2)",
-        &[&migration.id.as_str(), &migration.sha256.as_str()],
+        &[&id, &Hash::of(sql.as_bytes()).as_str()],
     )
     .await?;
     tx.batch("migration", sql).await
