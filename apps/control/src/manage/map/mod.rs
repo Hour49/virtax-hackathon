@@ -6,6 +6,7 @@
 
 mod changed;
 mod meaning;
+mod people;
 mod picture;
 mod place;
 mod read;
@@ -19,6 +20,7 @@ use crate::shell::site::{Answered, Site};
 use changed::{Marks, Memory};
 use http::{Method, Request, Response};
 use meaning::Map;
+pub use people::InUse;
 use std::num::NonZeroU8;
 use std::sync::{Arc, Mutex, PoisonError};
 use yours_core::Answer;
