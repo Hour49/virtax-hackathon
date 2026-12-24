@@ -53,6 +53,7 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
         open_work_is_listed_oldest_first
         versions_are_listed_oldest_first
         where_a_version_stands_changes_alone_and_only_from_what_we_saw
+        a_change_of_sharing_is_not_lost_to_an_older_row
         a_family_has_one_shared_wish
         a_report_and_a_yes_leave_the_rest_of_a_shared_wish_alone
         updates_are_listed_oldest_first
@@ -484,6 +485,33 @@ async fn where_a_version_stands_changes_alone_and_only_from_what_we_saw(setup: S
     let ledger = (setup.open)().await;
     row.sharing = shared;
     assert_eq!(ledger.versions().await, Ok(vec![row, built("plan")]));
+}
+
+/// The row is read, `set_sharing` comes in between, and then the whole row is replaced.
+async fn a_change_of_sharing_is_not_lost_to_an_older_row(setup: Setup) {
+    let ledger = (setup.open)().await;
+    let mut row = built("steps");
+    row.sharing = Sharing::WaitingForOwner;
+    ledger.replace_version(None, &row).await.unwrap();
+    let read = row.clone();
+    let answer = ledger.set_sharing(&row.id, row.sharing, Sharing::Shared);
+    answer.await.unwrap();
+    row.sharing = Sharing::Shared;
+
+    let marked = |now: &VersionRecord| {
+        let mut now = now.clone();
+        now.cannot_start = true;
+        Some(now)
+    };
+    let old = marked(&read).unwrap();
+    let answer = ledger.replace_version(Some(&read), &old).await;
+    assert_eq!(answer, Err(LedgerError::Changed));
+    assert_eq!(ledger.version(&row.id).await, Ok(Some(row.clone())));
+
+    let changed = change_version(&*ledger, read, marked).await;
+    assert_eq!(changed, Ok(Change::Stored));
+    row.cannot_start = true;
+    assert_eq!(ledger.version(&row.id).await, Ok(Some(row)));
 }
 
 fn a_shared_wish(id: &str) -> SharedWish {

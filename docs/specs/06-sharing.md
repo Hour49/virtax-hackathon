@@ -124,7 +124,7 @@ Trying a version is no yes. An owner who approved may join later, and the approv
 
 **Safe at every moment:** the router and the fleet each ask for the approval of the build themselves. So the end of the approval is what counts, and everything after it may take its time. If the machine can't be removed now, the owner still hears "done": nobody comes to it any more, and `tidy` removes it later. Until then, a new approval of this build has to wait, because its machine would go away with the old one.
 
-**`Ledger::set_sharing`** changes only the state of a version, and only from the state that we saw. `save_version` replaces the whole row, and an update writes such rows too. If it overwrites our change at the same moment, the approval still decides, and `tidy` corrects the row.
+**`Ledger::set_sharing`** changes only the state of a version, and only from the state that we saw. An update and the wishes replace the whole row, and they say which row they have read (`replace_version`). If our change came in between, they get `Changed`, read the row again and decide again, so our change stays.
 
 **One run** has a fresh world: the clean point of the version, and the test school of its release. The world is removed before the next one starts. If it can't be removed, the comparison waits, because otherwise the server fills up.
 
