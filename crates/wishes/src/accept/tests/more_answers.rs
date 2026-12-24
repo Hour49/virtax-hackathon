@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use yours_core::ids::{PersonId, VersionId};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{AccessChange, LiveStore, ReleaseState};
-use yours_core::ports::updates::OpenYeses;
+use yours_core::ports::updates::{OpenYeses, YesNotWritten};
 use yours_core::serves::{AppVersion, World};
 use yours_core::version::{
     OldVersionSafety, OldVersionTest, TestedVersion, UpdateRecord, UpdateState, VersionRecord,
