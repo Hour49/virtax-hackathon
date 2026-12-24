@@ -31,7 +31,7 @@ use yours_core::ports::fleet::{
 };
 use yours_core::ports::guest::{Dialer, Limits, Method, PageRequest, Workspace};
 use yours_core::ports::ledger::{Ledger, change_version};
-use yours_core::ports::live::{ReleaseState, StoreError};
+use yours_core::ports::live::{Gate, StoreError};
 use yours_core::ports::platform::{
     Capacity, Machines, Networks, Phase, PlatformError, Points, Size, Tag,
 };
@@ -172,7 +172,8 @@ impl FakeFleet {
         }
     }
 
-    /// Test worlds then have rows too: `copy_world` makes a world of the same name in this database.
+    /// Test worlds then have rows too: `copy_world` leaves them in the machine of the database, and the
+    /// world gets them with `Connections::connect`.
     pub fn with_live(mut self, live: Arc<FakeLive>) -> Self {
         self.live = Some(live);
         self
@@ -645,12 +646,13 @@ impl FakeFleet {
         let database = self.fork(&copy.database, Purpose::Database, &place).await?;
         if let Some(live) = &self.live {
             let kept = lock(&self.state).rows.get(&copy.database).cloned();
-            let database = self.database.as_ref();
-            let kept = kept.or_else(|| database?.rows(&copy.database));
+            let points = self.database.as_ref();
+            let kept = kept.or_else(|| points?.rows(&copy.database));
             // A point that was taken with `Points::capture` has the rows of now.
             let rows = kept.map_or_else(|| live.point(&World::Live), Ok);
-            live.start_from(&rows.map_err(store)?, world.clone());
-            live.close_gate(&world).await.map_err(store)?;
+            // As in the product: no world has them until somebody connects it to this machine.
+            let rows = rows.map_err(store)?.with_gate(Gate::Closed);
+            live.leave_in(database.clone(), rows);
         }
         let app = Purpose::App(copy.serves.clone());
         let app = self.fork(&copy.app, app, &place).await?;

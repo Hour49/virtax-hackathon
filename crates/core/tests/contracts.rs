@@ -21,7 +21,7 @@ use yours_core::formats::release::Release;
 use yours_core::formats::save::Save;
 
 /// These rules look at more than one field. The package that reads the document checks them.
-const LEFT_TO_OTHERS: [&str; 11] = [
+const LEFT_TO_OTHERS: [&str; 13] = [
     "check.name_unknown",
     "check.person_unknown",
     "check.no_expectation",
@@ -33,6 +33,8 @@ const LEFT_TO_OTHERS: [&str; 11] = [
     "release.duplicate_migration",
     "release.self_upgrade",
     "release.rename_kind",
+    "release.label_twice",
+    "release.label_not_new",
 ];
 
 fn contracts() -> PathBuf {

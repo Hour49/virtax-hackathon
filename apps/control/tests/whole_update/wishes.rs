@@ -5,7 +5,8 @@ use crate::apps::source;
 use control::wiring::live::Live;
 use control::wiring::system::SystemClock;
 use serde_json::json;
-use yours_core::formats::change::{Block, FilePath, SourceFile};
+use yours_core::files::changed_by;
+use yours_core::formats::change::{Block, Change, FilePath, SourceFile};
 use yours_core::ids::Hash;
 use yours_core::ports::fleet::{Fleet, NewBuild};
 use yours_core::ports::ledger::Ledger;
@@ -52,27 +53,59 @@ impl Wish {
     pub fn reads(&self) -> &'static str {
         self.says.split("</p>").next().unwrap()
     }
+
+    /// The change as the wish builder would store it, and the page that it makes. A block finds whole lines.
+    fn made(&self, page: &SourceFile) -> (Change, SourceFile) {
+        let old = str::from_utf8(&page.content).unwrap();
+        let mut lines = old.split_inclusive('\n');
+        let line = lines.find(|line| line.contains(self.in_place_of)).unwrap();
+        let with_wish = line.replacen(self.in_place_of, self.says, 1);
+        let made = SourceFile {
+            path: page.path.clone(),
+            content: old.replacen(line, &with_wish, 1).into_bytes(),
+        };
+        let block = Block::Edit {
+            file: page.path.clone(),
+            find: Text::new(line).unwrap(),
+            replace: with_wish,
+        };
+        (Few::new(vec![block]).unwrap(), made)
+    }
+}
+
+/// The page of the app that all of them change.
+fn first_page() -> SourceFile {
+    let path = FilePath::new(PAGE).unwrap();
+    let content = source("class-app").remove(&path).unwrap();
+    SourceFile { path, content }
+}
+
+/// An update makes each page again from the change that is stored, and asks no machine of a wish. So a change that does
+/// not make its page would leave the wish behind.
+#[test]
+fn each_change_makes_its_page() {
+    let page = first_page();
+    for one in ALL {
+        let (change, with_wish) = one.made(&page);
+        assert_ne!(with_wish, page, "{}", one.id);
+        let built = [(page.path.clone(), Hash::of(&with_wish.content))].into();
+        let again = changed_by(std::slice::from_ref(&page), &change, &built);
+        assert_eq!(again, Ok(vec![with_wish]), "{}", one.id);
+    }
 }
 
 /// As the wish builder leaves them, and the person has said yes. `control` must not run meanwhile.
 pub async fn puts_in(live: &Live) {
     let base = live.ledger.base(&release("release-1")).await;
     let base = base.unwrap().unwrap().point;
-    let page = FilePath::new(PAGE).unwrap();
-    let old = String::from_utf8(source("class-app")[&page].clone()).unwrap();
+    let page = first_page();
     for one in ALL {
-        let content = old.replacen(one.in_place_of, one.says, 1);
-        assert_ne!(content, old);
+        let (change, with_wish) = one.made(&page);
         let mut row = built(one.id);
         row.author = person(one.who);
         let build = row.build.as_mut().unwrap();
-        build.files = [(page.clone(), Hash::of(content.as_bytes()))].into();
-        build.change = Few::new(vec![Block::Edit {
-            file: page.clone(),
-            find: Text::new(one.in_place_of).unwrap(),
-            replace: one.says.to_owned(),
-        }])
-        .unwrap();
+        build.files = [(page.path.clone(), Hash::of(&with_wish.content))].into();
+        build.change = change;
         build.check = serde_json::from_value(json!({
             "version": 1,
             "names": { "links": [], "headings": [], "labels": [], "records": [] },
@@ -86,10 +119,7 @@ pub async fn puts_in(live: &Live) {
         let new = NewBuild {
             version: version(one.id),
             parent: base.clone(),
-            files: vec![SourceFile {
-                path: page.clone(),
-                content: content.into_bytes(),
-            }],
+            files: vec![with_wish],
         };
         build.clean_point = live.fleet.publish(&new).await.unwrap();
         live.ledger.save_version(&row).await.unwrap();

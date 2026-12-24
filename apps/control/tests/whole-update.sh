@@ -36,7 +36,10 @@ echo "== build"
 test_program=$(cargo test -q --locked -p control --test whole_update --no-run --message-format=json |
     jq -r 'select(.reason == "compiler-artifact" and .profile.test and .executable).executable')
 [ -x "$test_program" ]
-docker build -q -t "$RUN:postgres" infra/images/postgres >/dev/null
+docker build -q -t "$RUN:plain" infra/images/postgres >/dev/null
+# A point is a disk as after a power cut, so each copy recovers first. Postgres then syncs every file on its own, which
+# takes 10 seconds and more in a container. This syncs them all at once. Saves reach the disk as before.
+printf 'FROM %s\nCMD ["-c", "recovery_init_sync_method=syncfs"]\n' "$RUN:plain" | docker build -q -t "$RUN:postgres" - >/dev/null
 for release in "release-1 class-app" "release-2 class-app-v2"; do
     read -r id guest <<<"$release"
     docker build -q -t "$RUN:plain" "guests/$guest" >/dev/null

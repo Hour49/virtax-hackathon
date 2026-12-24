@@ -3,6 +3,11 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 #[allow(dead_code)]
+#[path = "golden_2/live/owner.rs"]
+mod owner;
+#[path = "golden_2/live/planted.rs"]
+mod planted;
+#[allow(dead_code)]
 #[path = "copy_switch/live/savers.rs"]
 mod savers;
 #[allow(dead_code)]
@@ -22,7 +27,8 @@ mod wishes {
     pub const HANDED_IN: Wish = Wish { author: "pupil-3" };
 }
 
-use control::frame::Pages;
+use control::frame::{FORM_ID, Pages, SIGN_IN};
+use control::manage::updates::{FINE, LOOK, NO_PAGE, NOT_FINE, UPDATES, VERSION};
 use control::router::{GivenBack, OurPage, OurPages, Typed};
 use savers::Group;
 use std::net::SocketAddr;
@@ -201,12 +207,15 @@ async fn whatever_came_instead_of_a_page_is_written_down() {
     let files = Files::new();
     let ours = OurPage::Updating { typed: None };
     let ours = String::from_utf8(Pages.html(&ours)).unwrap();
+    let slow = Pages.html(&OurPage::SlowData { loads_again: true });
+    let slow = String::from_utf8(slow).unwrap();
     let cut_off = messages().replace("</html>", "");
     let answers = vec![
         broken("502 Bad Gateway"),
         cut_off,
         String::new(),
         answer("503 Service Unavailable", "", &ours),
+        answer("503 Service Unavailable", "", &slow),
     ];
     let server = serves(first("GET /messages", answers)).await;
     save(server, &files, one_pupil(1)).await;
@@ -215,6 +224,7 @@ async fn whatever_came_instead_of_a_page_is_written_down() {
         "pupil-1 broken cut-off",
         "pupil-1 broken no-answer",
         "pupil-1 asked-to-wait 503",
+        "pupil-1 told-it-is-slow 503",
     ];
     assert_eq!(files.got(), expected);
     files.assert_later_looks();
@@ -245,6 +255,23 @@ async fn whatever_came_instead_of_an_answer_to_a_save_is_written_down() {
     ];
     assert_eq!(files.got(), expected);
     files.assert_later_looks();
+}
+
+/// Their pause of an hour doesn't count while the switch keeps everybody out.
+#[tokio::test]
+async fn while_the_file_quick_is_there_nobody_makes_their_long_pause() {
+    let files = Files::new();
+    std::fs::write(files.path("saves.quick"), "").unwrap();
+    let server = serves(|_| None).await;
+    let group = Group {
+        pause: Duration::from_secs(3600),
+        ..one_pupil(3)
+    };
+    let saving = save(server, &files, group);
+    let in_time = tokio::time::timeout(Duration::from_secs(60), saving).await;
+    assert!(in_time.is_ok(), "they made their long pause");
+    let saves = std::fs::read_to_string(files.path("saves")).unwrap();
+    assert_eq!(saves.lines().count(), 3, "{saves}");
 }
 
 /// The stop comes with the answer to the save, and the page after it is broken a few times.
@@ -345,4 +372,150 @@ async fn the_page_and_the_style_sheet_of_each_person_are_kept_or_the_check_says_
     );
     assert!(lines[4].starts_with("kept "), "{lines:?}");
     assert!(!files.path("parent-2-after.html").exists());
+}
+
+/// The owner's pages with one question, about the wish `steps`. Gives what they got, and how often they said yes.
+async fn owner_is_asked(question: &'static str) -> (Result<Vec<String>, String>, usize) {
+    let (lines, [yes, no]) = owner_answers(question, &[]).await;
+    assert_eq!(no, 0);
+    (lines, yes)
+}
+
+/// The same with the wishes that get a no. Gives how often they said yes, and how often no.
+async fn owner_answers(
+    question: &'static str,
+    mistaken: &[&str],
+) -> (Result<Vec<String>, String>, [usize; 2]) {
+    let pressed = Arc::new([AtomicUsize::new(0), AtomicUsize::new(0)]);
+    let count = Arc::clone(&pressed);
+    let button = |action: &str| {
+        format!("<form action=\"{action}\"><input name=\"{FORM_ID}\" value=\"1\"></form>")
+    };
+    let server = serves(move |line| {
+        let look = format!("{LOOK}?{VERSION}=steps");
+        let body = match line {
+            "GET /" => button(SIGN_IN),
+            "GET /old" => format!("<body><p>{}</p>", "word ".repeat(20)),
+            "GET /new" => format!("<body><p>{} {}</p>", savers::NEW, "word ".repeat(20)),
+            _ if line == format!("GET {UPDATES}") => format!("<a href=\"{look}\">answer</a>"),
+            _ if line == format!("GET {look}") => {
+                format!("{question}{}{}", button(FINE), button(NOT_FINE))
+            }
+            _ if line == format!("POST {FINE}") => {
+                count[0].fetch_add(1, Ordering::Relaxed);
+                String::new()
+            }
+            _ if line == format!("POST {NOT_FINE}") => {
+                count[1].fetch_add(1, Ordering::Relaxed);
+                String::new()
+            }
+            _ => String::new(),
+        };
+        Some(answer("200 OK", "", &body))
+    })
+    .await;
+    let lines = owner::answers(server, "teacher-1", mistaken).await;
+    let pressed = [0, 1].map(|button: usize| pressed[button].load(Ordering::Relaxed));
+    (lines, pressed)
+}
+
+const PAIR: &str = "<iframe src=\"http://a.localhost/old\"></iframe><iframe src=\"http://b.localhost/new\"></iframe>";
+
+/// Since #239 a question can be about the check of a wish, without any page to compare.
+#[tokio::test]
+async fn the_owner_says_yes_to_a_question_without_pages_and_the_line_says_what_was_asked() {
+    let title = "<h1>Does this wish come along?</h1>";
+    let question = format!("{title}<p>{NO_PAGE}</p>").leak();
+    let (lines, yes) = owner_is_asked(question).await;
+    let expected = "steps: asked \"Does this wish come along?\", 0 pairs of pages with content";
+    let lines = lines.unwrap();
+    assert!(
+        lines.len() == 1 && lines[0].starts_with(expected),
+        "{lines:?}"
+    );
+    assert_eq!(yes, 1);
+}
+
+#[tokio::test]
+async fn the_owner_sees_the_pairs_of_a_question_about_a_page() {
+    let question = format!("<h1>Is the new page fine?</h1>{PAIR}").leak();
+    let (lines, yes) = owner_is_asked(question).await;
+    let expected = "steps: asked \"Is the new page fine?\", 1 pairs of pages with content";
+    let lines = lines.unwrap();
+    assert!(
+        lines.len() == 1 && lines[0].starts_with(expected),
+        "{lines:?}"
+    );
+    assert_eq!(yes, 1);
+}
+
+/// Pages that are missing are no question without pages.
+#[tokio::test]
+async fn the_owner_does_not_say_yes_if_the_pages_and_the_question_do_not_fit() {
+    let missing = "<h1>Is the new page fine?</h1>";
+    let too_many = format!("{missing}<p>{NO_PAGE}</p>{PAIR}").leak();
+    for question in [missing, too_many] {
+        let (lines, yes) = owner_is_asked(question).await;
+        assert!(lines.is_err(), "{question}: {lines:?}");
+        assert_eq!(yes, 0, "{question}");
+    }
+}
+
+/// The safety net of a run with planted mistakes (spec 05): if no test has stopped one, the owner does, and the line
+/// says so. Everybody else gets their yes.
+#[tokio::test]
+async fn the_owner_says_no_only_to_a_build_with_a_planted_mistake() {
+    let question: &str = format!("<h1>Is the new page fine?</h1>{PAIR}").leak();
+    let (lines, pressed) = owner_answers(question, &["put-away", "steps"]).await;
+    assert_eq!(pressed, [0, 1], "yes and no");
+    let line = &lines.unwrap()[0];
+    assert!(line.starts_with("steps: asked "), "{line}");
+    assert!(
+        line.contains("said NO, because this build has the mistake that we planted"),
+        "{line}"
+    );
+    let (lines, pressed) = owner_answers(question, &["put-away"]).await;
+    assert_eq!(pressed, [1, 0], "yes and no");
+    assert!(lines.unwrap()[0].contains("said yes"));
+}
+
+/// The two real answers with a mistake. A later build of the same wish without it is no planted one any more.
+#[test]
+fn a_build_has_the_planted_mistake_until_it_is_repaired() {
+    let folder = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../evidence/golden-2/planted"
+    );
+    for (wish, file, wrong) in [
+        (
+            "missed-deadlines",
+            "pages/messages.php",
+            "[$api->sendMessage($body), $api->sendMessage($body)]",
+        ),
+        (
+            "put-away",
+            "lib/upcoming.php",
+            "[$b['due_at'], $b['id']] <=> [$a['due_at'], $a['id']]",
+        ),
+    ] {
+        let files = std::fs::read_dir(format!("{folder}/{wish}")).unwrap();
+        let files: Vec<_> = files.map(|file| file.unwrap().path()).collect();
+        assert_eq!(files.len(), 1, "{wish}");
+        let answer = std::fs::read_to_string(&files[0]).unwrap();
+        let mistake = planted::mistake_in(&answer);
+        let kept: serde_json::Value = serde_json::from_str(&answer).unwrap();
+        let text = kept["text"].as_str().unwrap();
+        let built = |text: &str| yours_wishes::change::parse(text).unwrap();
+        assert!(planted::has(&built(text), &mistake), "{wish}");
+
+        let (repaired, planted) = text.rsplit_once(&format!("FILE {file}\n")).unwrap();
+        assert!(planted.contains(wrong), "{wish}: {planted}");
+        assert!(
+            !planted::has(&built(&format!("{repaired}DONE\n")), &mistake),
+            "{wish}"
+        );
+        // The same place in another way is no planted mistake either.
+        let other = text.replace(wrong, "$right");
+        assert!(!planted::has(&built(&other), &mistake), "{wish}");
+    }
 }

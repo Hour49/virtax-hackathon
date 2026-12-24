@@ -15,7 +15,7 @@ Every "Done when" line of issue #23:
 | Remove a fork, reuse its address, refuse its first pass | `identity::two_connections_same_address_make_four_fresh_lookups` verifies the new ID is forwarded (local sockets); **L2** below must replay an actual pass through real control/access (live integration). This crate does not claim to verify a pass. |
 | Tell two forks apart on real virtax, including address reuse | **L1**, **L2** (live); `worker::worker_never_caches_an_address_across_calls` and the four-lookups case cover only the adapter/proxy contract offline. |
 | Drop caller identity headers | `wire::identity_and_hop_headers_are_replaced_without_losing_app_headers`, `identity::socket_peer_not_forwarded_headers_is_looked_up` (raw TCP). |
-| No WhoIs answer means refused | `identity::first_lookup_failure_refuses_without_contacting_control`, `second_lookup_failure_refuses_without_contacting_control`, `acceptance_lookup_has_a_deadline`, `dispatch_lookup_has_a_deadline` (raw TCP + controlled Identity); all `worker::` failure cases (Unix socket gRPC). |
+| No WhoIs answer means never passed on: 403 if the worker says no or fails, 504 without a body if it is too late | `identity::first_lookup_failure_refuses_without_contacting_control`, `second_lookup_failure_refuses_without_contacting_control`, `acceptance_lookup_has_a_deadline`, `dispatch_lookup_has_a_deadline` (raw TCP + controlled Identity); all `worker::` failure cases (Unix socket gRPC). |
 | Ask at acceptance and immediately before dispatch; reject changes and half-header reuse | `identity::acceptance_lookup_precedes_even_the_first_header`, `different_second_identity_refuses_without_contacting_control`, `removed_machine_with_half_headers_cannot_become_its_replacement`, `dispatch_lookup_waits_for_the_complete_body` (barriers + TCP); **L3** proves the platform part live. |
 | CI green; say what ran, did not run, and new limits | Required verification commands below and worker report. **Not satisfied by this intentionally red handoff.** Builder must run the same commands green; integrator records live limits. |
 
@@ -152,7 +152,8 @@ version and raw outcomes. No live time is booked by this worker.
 - **L4 — control boundary and worker outage:** directly call real control's local
   data endpoint with absent, incorrect and duplicate doorman keys: require 403
   and no data/save. Through the doorman, valid authorized traffic succeeds.
-  Make the worker's WhoIs unavailable during first and second lookups: refuse,
+  Make the worker's WhoIs unavailable during first and second lookups: refuse
+  (504 if it only never answers),
   with no control traffic; restore it and demonstrate recovery. Confirm actual
   NoSuchCaller encoding, peer-address ownership and resistance to guest source
   address spoofing. Do not equate scripted sockets with these platform proofs.

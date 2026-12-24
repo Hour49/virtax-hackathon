@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="middle T1-0" viewBox="-60 0 1320 670" width="1320" height="670"><style><![CDATA[:root{color-scheme:light dark;--line:light-dark(#c9ced6,#4a515c);--soft:light-dark(#f3f5f8,#1f242b);--strong:light-dark(#0b57c2,#8ab8ff);--on-strong:light-dark(#fff,#0c1420);--trial:light-dark(#fff3cd,#3d3209)}:root{--quiet:light-dark(#565e6b,#aab2be);--field:light-dark(#767e8b,#8b94a2)}main{max-width:none;width:100%;padding:.9rem clamp(1rem,3vw,3rem) 3rem;box-shadow:none}
+body:has(>main){background:Canvas}
+body>.bar{padding-inline:clamp(1rem,3vw,3rem)}
+:root{--wood:light-dark(#8a6f58,#a58b74);--self:light-dark(#12805c,#35ab78);--ai:light-dark(#6a3fd0,#9b86f4);--left:light-dark(#c25e00,#e08c36);--on:light-dark(#fff,#111);--faint:light-dark(#e4e6ee,#2b2f36);--bad:light-dark(#b3261e,#ff9b91);--ask:light-dark(#8a5a00,#f0c14b)}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:.1rem 1.5rem}
+.top h1,.top p{margin:0}
+.say{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:.5rem 3rem;margin:.35rem 0 0}
+.lead{font-size:1.25rem;margin:0;max-width:52rem;flex:1 1 20rem}
+.since{margin:0 0 .1rem;font-size:.9375rem}
+.numbers{display:flex;flex-wrap:wrap;gap:.5rem 2rem;margin:0}
+.numbers div{display:flex;flex-direction:column-reverse;justify-content:flex-end}
+.numbers dt{display:flex;align-items:center;gap:.4rem;font-size:.9375rem;color:var(--quiet)}
+.numbers dd{margin:0;font-size:1.9rem;line-height:1.1;font-weight:650;font-variant-numeric:tabular-nums}
+.numbers svg,.key svg,.behind svg{flex:none;width:1.1rem;height:1.1rem;overflow:visible}
+.sky{display:flex;gap:2rem;align-items:center}
+.sky>svg{display:block;flex:1;min-width:0;width:100%;height:auto;max-height:calc(100vh - 14.2rem)}
+.sky.busy>svg{max-height:calc(100vh - 16rem)}
+.sky>.middle,.sky>.narrow{display:none}
+svg text{fill:CanvasText;font-family:inherit}
+.ground{stroke:var(--line);stroke-width:2}
+.v{fill:none;stroke:var(--faint);stroke-width:2}
+.v.live{stroke:var(--line);stroke-width:3}
+.v.next{stroke:var(--strong);stroke-width:2.5;stroke-dasharray:2 9;stroke-linecap:round}
+svg .r{fill:var(--quiet);text-anchor:middle}
+svg .r.live{fill:CanvasText;font-weight:700}
+.wood,.knot{fill:var(--wood)}
+.knot{stroke:Canvas;stroke-width:2}
+.knot.next{fill:Canvas;stroke:var(--strong);stroke-dasharray:3 3}
+.b{fill:none;stroke:var(--wood);stroke-linecap:round;stroke-linejoin:round}
+.b.self{stroke:var(--self)}
+.b.ai{stroke:var(--ai)}
+.b.along,.b.absent{stroke:var(--quiet)}
+.b.old,.b.normal{stroke:var(--left)}
+.b.tested{stroke:var(--strong);stroke-dasharray:8 7}
+.b.old,.b.normal,.b.absent,.b.waits,.b.making,.b.differs,.b.failed,.b.parent-failed,.b.unsure{stroke-dasharray:1 7}
+.b.waits,.b.making{stroke:var(--quiet);opacity:.75}
+.b.differs{stroke:var(--ask)}
+.b.failed,.b.parent-failed,.b.unsure{stroke:var(--bad)}
+.s{fill:none;stroke-width:.34;stroke-linecap:round;stroke-linejoin:round}
+.made .s{fill:Canvas;stroke:var(--wood);stroke-width:.3}
+.self .s{fill:var(--self)}
+.ai .s{fill:var(--ai)}
+.along .s{fill:Canvas;stroke:var(--quiet);stroke-width:.3}
+.old .s,.normal .s{stroke:var(--left);stroke-width:.38}
+.tested .s{fill:var(--strong)}
+.differs .s{fill:var(--ask)}
+.unsure .s{fill:var(--bad)}
+.failed .s,.parent-failed .s{stroke:var(--bad)}
+.o{fill:Canvas;stroke:var(--strong);stroke-width:.2}
+.waits .o,.making .o{stroke:var(--quiet);stroke-dasharray:.38 .37}
+svg .t{fill:var(--on);text-anchor:middle;font-weight:700}
+.leaf{fill:Canvas;stroke:var(--strong);stroke-width:2}
+.leaf.awake{fill:var(--strong)}
+.leaf.moving{stroke-dasharray:4 3}
+.leaf.no-answer{stroke:var(--bad)}
+svg .st{fill:var(--quiet)}
+svg .no{font-weight:700}
+svg .num{text-anchor:middle;font-weight:700}
+.old .st,.normal .st{fill:light-dark(#9a4a00,#eba765)}
+.failed .st,.parent-failed .st,.unsure .st{fill:var(--bad)}
+.behind{flex:0 0 23rem;font-size:.9375rem}
+.behind h2{margin:0 0 .5rem;font-size:1.05rem}
+.behind ul{list-style:none;margin:0;padding:0}
+.behind li{display:flex;gap:.5rem;align-items:center;margin:0 0 .35rem}
+.behind p{margin:0}
+.key{display:flex;flex-wrap:wrap;justify-content:center;gap:.25rem 1.25rem;list-style:none;margin:.25rem 0 0;padding:0;font-size:.875rem;color:var(--quiet)}
+.key li{display:flex;align-items:center;gap:.4rem;margin:0}
+.facts{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,22rem),1fr));gap:.9rem 2.5rem}
+.facts li{margin:0;padding-top:.6rem;border-top:1px solid var(--line)}
+.facts li:target{border-color:var(--strong)}
+.facts p{margin:0}
+summary{margin:1.5rem 0 1rem;font-size:1.1rem;font-weight:600}
+@media (max-width:100rem){
+.sky>.wide:not(.dense){display:none}
+.sky>.middle{display:block}
+.lead{font-size:1.1rem}
+.numbers{gap:.5rem 1.25rem}
+.numbers dt{font-size:.875rem}
+.behind{flex-basis:19rem;font-size:.875rem}
+.key{gap:.2rem .9rem;font-size:.8125rem}
+}
+@media (max-width:48rem){
+.sky{display:block}
+.sky>.wide,.sky>.wide:not(.dense),.sky>.middle{display:none}
+.sky>.narrow,.sky.busy>.narrow{display:block;max-height:none}
+.behind{margin-top:1rem}
+}
+@media (max-width:40rem){
+.lead{font-size:1.05rem}
+.numbers{display:grid;grid-template-columns:1fr 1fr;gap:.5rem 1rem;width:100%}
+.numbers dt{align-items:start}
+.numbers dd{font-size:1.4rem}
+}
+@media (prefers-reduced-motion:no-preference){[data-new]{animation:in .7s}@keyframes in{from{opacity:0}}}
+@media (prefers-reduced-motion:no-preference){@keyframes run{from{stroke-dashoffset:1;opacity:0}5%{opacity:1}to{stroke-dashoffset:0}}@keyframes begin{from{clip-path:inset(100% 0 0)}to{clip-path:inset(var(--first) 0 0)}}@keyframes go-on{from{clip-path:inset(var(--first) 0 0)}to{clip-path:inset(0)}}.v,.r,.knot,.l,.num,.leaves,.b:not([pathLength]),[data-at] g,.t{animation:in .5s both}.b[pathLength]{stroke-dasharray:1;animation:run .9s cubic-bezier(.4,0,.3,1) both}.L0{animation-delay:0.9s!important}[data-at].L0 *{animation-delay:1.65s!important}.leaves.L0,.l.L0,.num.L0{animation-delay:2.10s!important}.T0-0 .trunk{--first:0.0%;animation:begin 0.9s linear backwards,go-on 0.0s 0.9s linear forwards}.T0-1 .trunk{--first:0.0%;animation:begin 0.9s linear backwards,go-on 0.0s 0.9s linear forwards}.L1{animation-delay:2.5s!important}[data-at].L1 *{animation-delay:3.25s!important}.leaves.L1,.l.L1,.num.L1{animation-delay:3.70s!important}.T1-0 .trunk{--first:48.0%;animation:begin 0.9s linear backwards,go-on 1.6s 0.9s linear forwards}.T1-1 .trunk{--first:53.8%;animation:begin 0.9s linear backwards,go-on 1.6s 0.9s linear forwards}.L2{animation-delay:4.1s!important}[data-at].L2 *{animation-delay:4.85s!important}.leaves.L2,.l.L2,.num.L2{animation-delay:5.30s!important}.T2-0 .trunk{--first:70.0%;animation:begin 0.9s linear backwards,go-on 3.2s 0.9s linear forwards}.T2-1 .trunk{--first:60.9%;animation:begin 0.9s linear backwards,go-on 3.2s 0.9s linear forwards}.L3{animation-delay:5.7s!important}[data-at].L3 *{animation-delay:6.45s!important}.leaves.L3,.l.L3,.num.L3{animation-delay:6.90s!important}.T3-0 .trunk{--first:70.0%;animation:begin 0.9s linear backwards,go-on 4.8s 0.9s linear forwards}.T3-1 .trunk{--first:63.6%;animation:begin 0.9s linear backwards,go-on 4.8s 0.9s linear forwards}.L4{animation-delay:7.3s!important}[data-at].L4 *{animation-delay:8.05s!important}.leaves.L4,.l.L4,.num.L4{animation-delay:8.50s!important}.T4-0 .trunk{--first:70.0%;animation:begin 0.9s linear backwards,go-on 6.4s 0.9s linear forwards}.T4-1 .trunk{--first:65.1%;animation:begin 0.9s linear backwards,go-on 6.4s 0.9s linear forwards}.L5{animation-delay:8.9s!important}[data-at].L5 *{animation-delay:9.65s!important}.leaves.L5,.l.L5,.num.L5{animation-delay:10.10s!important}.T5-0 .trunk{--first:70.0%;animation:begin 0.9s linear backwards,go-on 8.0s 0.9s linear forwards}.T5-1 .trunk{--first:66.0%;animation:begin 0.9s linear backwards,go-on 8.0s 0.9s linear forwards}.L6{animation-delay:10.5s!important}[data-at].L6 *{animation-delay:11.25s!important}.leaves.L6,.l.L6,.num.L6{animation-delay:11.70s!important}.T6-0 .trunk{--first:70.0%;animation:begin 0.9s linear backwards,go-on 9.6s 0.9s linear forwards}.T6-1 .trunk{--first:66.7%;animation:begin 0.9s linear backwards,go-on 9.6s 0.9s linear forwards}.L7{animation-delay:12.1s!important}[data-at].L7 *{animation-delay:12.85s!important}.leaves.L7,.l.L7,.num.L7{animation-delay:13.30s!important}.T7-0 .trunk{--first:70.0%;animation:begin 0.9s linear backwards,go-on 11.2s 0.9s linear forwards}.T7-1 .trunk{--first:67.1%;animation:begin 0.9s linear backwards,go-on 11.2s 0.9s linear forwards}.L8{animation-delay:13.7s!important}[data-at].L8 *{animation-delay:14.45s!important}.leaves.L8,.l.L8,.num.L8{animation-delay:14.90s!important}.T8-0 .trunk{--first:70.0%;animation:begin 0.9s linear backwards,go-on 12.8s 0.9s linear forwards}.T8-1 .trunk{--first:67.5%;animation:begin 0.9s linear backwards,go-on 12.8s 0.9s linear forwards}.L9{animation-delay:15.3s!important}[data-at].L9 *{animation-delay:16.05s!important}.leaves.L9,.l.L9,.num.L9{animation-delay:16.50s!important}.T9-0 .trunk{--first:70.0%;animation:begin 0.9s linear backwards,go-on 14.4s 0.9s linear forwards}.T9-1 .trunk{--first:67.7%;animation:begin 0.9s linear backwards,go-on 14.4s 0.9s linear forwards}.L10{animation-delay:16.9s!important}[data-at].L10 *{animation-delay:17.65s!important}.leaves.L10,.l.L10,.num.L10{animation-delay:18.10s!important}.T10-0 .trunk{--first:70.0%;animation:begin 0.9s linear backwards,go-on 16.0s 0.9s linear forwards}.T10-1 .trunk{--first:68.0%;animation:begin 0.9s linear backwards,go-on 16.0s 0.9s linear forwards}.L11{animation-delay:18.5s!important}[data-at].L11 *{animation-delay:19.25s!important}.leaves.L11,.l.L11,.num.L11{animation-delay:19.70s!important}.T11-0 .trunk{--first:70.0%;animation:begin 0.9s linear backwards,go-on 17.6s 0.9s linear forwards}.T11-1 .trunk{--first:68.1%;animation:begin 0.9s linear backwards,go-on 17.6s 0.9s linear forwards}.L12{animation-delay:20.1s!important}[data-at].L12 *{animation-delay:20.85s!important}.leaves.L12,.l.L12,.num.L12{animation-delay:21.30s!important}.T12-0 .trunk{--first:70.0%;animation:begin 0.9s linear backwards,go-on 19.2s 0.9s linear forwards}.T12-1 .trunk{--first:68.3%;animation:begin 0.9s linear backwards,go-on 19.2s 0.9s linear forwards}}svg{display:block!important;width:100%;height:auto;max-height:none!important}svg text{font-family:system-ui,-apple-system,'Segoe UI',sans-serif}@media (prefers-reduced-motion:no-preference){.L0,.L0 *{animation:none!important}.trunk{animation:go-on .6s linear backwards!important}.L1{animation-delay:.4s!important}[data-at].L1 *{animation-delay:.9s!important}.leaves.L1,.l.L1,.num.L1{animation-delay:1.3s!important}}]]></style><path class="ground" d="M184 618H1016"/><g data-level="release-1" data-state="past"><path class="v past L0" d="M396.2 618A203.8 260.0 0 0 1 803.8 618"/><text class="r past L0" x="396.2" y="636.2" font-size="13.5">release-1</text><text class="r past L0" x="803.8" y="636.2" font-size="13.5">release-1</text></g><g data-level="release-2" data-state="live"><path class="v live L1" d="M208.0 618A392.0 500.0 0 0 1 992.0 618"/><text class="r live L1" x="208.0" y="636.2" font-size="13.5">release-2</text><text class="r L1" x="208.0" y="653.1" font-size="11.5">live</text><text class="r live L1" x="992.0" y="636.2" font-size="13.5">release-2</text><text class="r L1" x="992.0" y="653.1" font-size="11.5">live</text></g><path class="b L0 made" pathLength="1" stroke-width="8.0" d="M600.0 574.0C580.1 525.1 508.4 515.6 434.5 466.1"/><path class="b ai L1" pathLength="1" stroke-width="8.0" d="M407.2 449.0L382.7 435.2L357.8 422.5L332.4 410.9L306.6 400.5L280.4 391.3L253.9 383.3"/><path class="b L0 made" pathLength="1" stroke-width="8.0" d="M600.0 574.0C619.9 525.1 691.6 515.6 765.5 466.1"/><path class="b old L1" stroke-width="2.5" d="M765.5 466.1L794.0 448.3L823.2 432.0L853.0 417.4L883.5 404.3L914.5 393.0L946.1 383.3"/><path class="b L0 made" pathLength="1" stroke-width="8.0" d="M600.0 574.0C591.2 521.6 558.5 465.2 526.9 375.3"/><path class="b ai L1" pathLength="1" stroke-width="8.0" d="M514.3 340.3L502.9 310.0L491.1 279.8L479.0 249.8L466.5 220.1L453.7 190.5L440.6 161.2"/><path class="b L0 made" pathLength="1" stroke-width="8.0" d="M600.0 574.0C608.8 521.6 641.5 465.2 673.1 375.3"/><path class="b self L1" pathLength="1" stroke-width="8.0" d="M673.1 375.3L686.2 338.9L699.9 302.8L714.0 266.9L728.7 231.4L743.8 196.2L759.4 161.2"/><g class="trunk"><path class="wood" d="M558.0 618C580.4 600 582.6 568 586.0 462.0L594.4 118.0H605.6L614.0 462.0C617.4 568 619.6 600 642.0 618Z"/></g><circle class="knot past L0" cx="600" cy="358.0" r="11.8"/><circle class="knot live L1" cx="600" cy="118.0" r="11.8"/><g data-branch="1" data-parent="main" data-people="1" data-width="8.0"><g class="made L0" data-at="release-1" data-way="made" data-size="15.4" transform="translate(434.5 466.1)"><g transform="scale(13.5)"><path class="s" d="M-.85 0A.85 .85 0 1 1 .85 0A.85 .85 0 1 1 -.85 0Z"/></g></g><g class="ai L1" data-at="release-2" data-way="ai" data-try="2" data-size="17.0" transform="translate(253.9 383.3)"><g transform="scale(15.0)"><path class="s" d="M-.7 -1H.7A.3 .3 0 0 1 1 -.7V.7A.3 .3 0 0 1 .7 1H-.7A.3 .3 0 0 1 -1 .7V-.7A.3 .3 0 0 1 -.7 -1Z"/></g><text class="t" y="8.2" font-size="23.0">2</text></g><g class="leaves L1"><path class="leaf awake" data-machine="awake" transform="translate(271.7 377.5) rotate(-18) scale(1.21)" d="M0 0C4 -7 13 -8 20 0C13 8 4 7 0 0Z"/></g></g><g data-branch="2" data-parent="main" data-people="1" data-width="8.0"><g class="made L0" data-at="release-1" data-way="made" data-size="15.4" transform="translate(765.5 466.1)"><g transform="scale(13.5)"><path class="s" d="M-.85 0A.85 .85 0 1 1 .85 0A.85 .85 0 1 1 -.85 0Z"/></g></g><g class="old L1" data-at="release-2" data-way="old" data-size="17.0" transform="translate(946.1 383.3)"><g transform="scale(15.0)"><path class="s" d="M-1 -.45H1M-1 .45H1"/></g></g><g class="leaves L0"><path class="leaf awake" data-machine="awake" transform="translate(766.9 484.8) rotate(85) scale(1.21)" d="M0 0C4 -7 13 -8 20 0C13 8 4 7 0 0Z"/></g></g><g data-branch="3" data-parent="main" data-people="1" data-width="8.0"><g class="made L0" data-at="release-1" data-way="made" data-size="15.4" transform="translate(526.9 375.3)"><g transform="scale(13.5)"><path class="s" d="M-.85 0A.85 .85 0 1 1 .85 0A.85 .85 0 1 1 -.85 0Z"/></g></g><g class="ai L1" data-at="release-2" data-way="ai" data-try="1" data-size="17.0" transform="translate(440.6 161.2)"><g transform="scale(15.0)"><path class="s" d="M-.7 -1H.7A.3 .3 0 0 1 1 -.7V.7A.3 .3 0 0 1 .7 1H-.7A.3 .3 0 0 1 -1 .7V-.7A.3 .3 0 0 1 -.7 -1Z"/></g><text class="t" y="8.2" font-size="23.0">1</text></g><g class="leaves L1"><path class="leaf awake" data-machine="awake" transform="translate(458.3 167.2) rotate(19) scale(1.21)" d="M0 0C4 -7 13 -8 20 0C13 8 4 7 0 0Z"/></g></g><g data-branch="4" data-parent="main" data-people="1" data-width="8.0"><g class="made L0" data-at="release-1" data-way="made" data-size="15.4" transform="translate(673.1 375.3)"><g transform="scale(13.5)"><path class="s" d="M-.85 0A.85 .85 0 1 1 .85 0A.85 .85 0 1 1 -.85 0Z"/></g></g><g class="self L1" data-at="release-2" data-way="self" data-size="17.0" transform="translate(759.4 161.2)"><g transform="scale(15.0)"><path class="s" d="M-1 0A1 1 0 1 1 1 0A1 1 0 1 1 -1 0Z"/></g></g><g class="leaves L1"><path class="leaf awake" data-machine="awake" transform="translate(769.6 177.0) rotate(57) scale(1.21)" d="M0 0C4 -7 13 -8 20 0C13 8 4 7 0 0Z"/></g></g><g class="l L1"><text class="r live" x="600" y="88.0" font-size="19.0">The normal app</text><text class="r" x="600" y="65.0" font-size="16.1">6 people use</text></g><g class="l ai L1" text-anchor="end"><g data-words="3" font-size="19.0"><text x="423.1" y="71.5"><tspan class="no">3</tspan> Let me put away</text> <text x="423.1" y="94.5">messages I&#39;ve dealt</text> <text x="423.1" y="117.5">with, so I only see…</text> </g><g data-said="3" font-size="16.1"><text class="st" x="423.1" y="140.5">rebuilt by the AI, 1st try</text> </g></g><g class="l self L1" text-anchor="start"><g data-words="4" font-size="19.0"><text x="776.9" y="71.5"><tspan class="no">4</tspan> At the top of my</text> <text x="776.9" y="94.5">home page, tell me</text> <text x="776.9" y="117.5">how many of my task…</text> </g><g data-said="4" font-size="16.1"><text class="st" x="776.9" y="140.5">came along by itself</text> </g></g><g class="l old L1" text-anchor="start"><g data-words="2" font-size="19.0"><text x="973.6" y="320.1"><tspan class="no">2</tspan> Show me one page with</text> <text x="973.6" y="343.1">everything for this week.</text> </g><g data-said="2" font-size="16.1"><text class="st" x="973.6" y="366.1">kept the old version, because</text> <text class="st" x="973.6" y="385.7">it did not work in our tests</text> </g></g><g class="l ai L1" text-anchor="end"><g data-words="1" font-size="19.0"><text x="226.4" y="334.5"><tspan class="no">1</tspan> Show me who has missed</text> <text x="226.4" y="357.5">two deadlines in a row.</text> </g><g data-said="1" font-size="16.1"><text class="st" x="226.4" y="380.5">rebuilt by the AI, 2nd try</text> </g></g></svg>

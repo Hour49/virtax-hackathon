@@ -57,7 +57,13 @@ fn words(page: &OurPage) -> (&'static str, Cow<'static, str>) {
         OurPage::AfterUpdate { notice } => {
             return (news::heading(*notice), news::sentence(*notice).into());
         }
-        OurPage::Starting { .. } => ("The app is starting", "Please try again in a moment."),
+        OurPage::Starting { typed: None } => (
+            "The app is starting",
+            "This can take a moment. This page looks again by itself.",
+        ),
+        OurPage::Starting { typed: Some(_) } => {
+            ("The app is starting", "Please try again in a moment.")
+        }
         OurPage::Updating { .. } => (
             "One moment, we are updating",
             "Please try again in a moment.",
