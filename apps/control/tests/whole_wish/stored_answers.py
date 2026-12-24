@@ -2,11 +2,11 @@
 """Stands in the place of `claude -p` for whole-wish.sh: it gives the three answers that the AI once gave for wish 3.
 
 They are stored in evidence/ten-wishes: the test and the code in run/wish-03, and what the AI decided about this very code in
-cards/run/wish-03-product. It answers only the three questions that these answers were for: the
-same instructions to the byte, the same sentence, from a parent, at the first try. For anything else it says why in the
-file `asked` of its CLAUDE_CONFIG_DIR and ends with 3, so an old answer can't pass for one to a new prompt. It doesn't
-compare the app and the test school: whether the answers fit those is what the wish's own test and the steps of the cards
-find out.
+cards/run/wish-03-product. It answers only the three questions that these answers were for: the same instructions to the byte,
+the same sentence, from a parent, at the first try, and the cards only for exactly the stored code. For anything else it says
+why in the file `asked` of its CLAUDE_CONFIG_DIR and ends with 3, so an old answer can't pass for one to a new prompt. It
+doesn't compare the app and the test school: whether the answers fit those is what the wish's own test and the steps of the
+cards find out.
 
 With a file `wrong` in that folder, the code gives its page another link than the wish's own test looks for.
 """
@@ -64,6 +64,9 @@ def answer(instructions, model, question, is_wrong):
     kind = prompt.rsplit("-", 1)[0]
     folder, questions = STORED, result["questions"]
     if kind == "wish-cards":
+        # They say what this very code does. About another one they could be wrong, and their steps would still pass.
+        if about.get("THE CHANGE", "").strip() != (STORED / "wish-code-try-1.txt").read_text(encoding="utf-8").strip():
+            raise Unknown(f"{prompt}: THE CHANGE is not the stored code")
         folder = DECIDED
         questions = json.loads((folder / "result.json").read_text(encoding="utf-8"))["question"]
     [asked] = [one for one in questions if one["prompt"] == prompt]
@@ -92,6 +95,7 @@ def main():
     said = config / "asked"
     try:
         instructions = Path(after("--system-prompt-file")).read_bytes()
+        sys.stdin.reconfigure(encoding="utf-8")
         prompt, line = answer(instructions, after("--model"), sys.stdin.read(), (config / "wrong").exists())
     except Unknown as why:
         with said.open("a", encoding="utf-8") as file:

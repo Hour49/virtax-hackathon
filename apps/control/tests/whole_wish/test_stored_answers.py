@@ -11,10 +11,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 PROMPTS = HERE.parents[3] / "crates/wishes/src/build/prompts"
 WISH = "Show me one page with everything for this week."
+CODE = (HERE.parents[3] / "evidence/ten-wishes/run/wish-03/wish-code-try-1.txt").read_text(encoding="utf-8")
 
 
-def question(wish=WISH, who="parent", **more):
-    parts = {"THE APP: pages/home.php": "<?php", "WHO ASKS": who, "THE WISH": wish, **more}
+def question(wish=WISH, who="parent", code=CODE, **more):
+    """Only the one about the cards has THE CHANGE. The others don't look at it."""
+    parts = {"THE APP: pages/home.php": "<?php", "WHO ASKS": who, "THE WISH": wish, "THE CHANGE": code, **more}
     return "".join(f"=== 0123456789abcdef {name} ===\n{text}\n" for name, text in parts.items())
 
 
@@ -27,7 +29,7 @@ class StoredAnswers(unittest.TestCase):
             instructions = Path(folder, "instructions")
             instructions.write_bytes((PROMPTS / prompt).read_bytes() + more)
             command = [sys.executable, HERE / "stored_answers.py", "-p", "--model", model, "--system-prompt-file", instructions]
-            done = subprocess.run(command, input=text, capture_output=True, text=True, timeout=30,
+            done = subprocess.run(command, input=text, capture_output=True, encoding="utf-8", timeout=30,
                                   env={"PATH": os.environ["PATH"], "CLAUDE_CONFIG_DIR": folder})
             return done.returncode, done.stdout, Path(folder, "asked").read_text(encoding="utf-8")
 
@@ -57,6 +59,11 @@ class StoredAnswers(unittest.TestCase):
     def test_another_wish_or_another_person_gets_none(self):
         self.refuses("THE WISH is", "wish-check-2.md", question(wish="Show me one page."))
         self.refuses("WHO ASKS is", "wish-code-3.md", question(who="pupil"))
+
+    def test_the_cards_are_only_for_the_code_that_they_are_about(self):
+        other = CODE.replace("'menu' => 'This week'", "'menu' => 'That week'")
+        self.assertNotEqual(other, CODE)
+        self.refuses("THE CHANGE is not the stored code", "wish-cards-1.md", question(code=other))
 
     def test_another_model_gets_none(self):
         self.refuses("the stored answers are from", "wish-check-2.md", question(), model="another-model")
