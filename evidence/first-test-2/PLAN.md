@@ -1,15 +1,19 @@
 # First test 2: do wishes survive an update?
 
-**Written on 24 December 2026, before anybody who works on this test has seen release 2.** All results are published, whatever they are.
+**Written on 24 December 2026, before anybody who writes a prompt, a check or code for this test has seen release 2.** All results are
+published, whatever they are. The agent that directs the test and approved this plan has read the planned changes of release 2 (spec 07) and an
+early public comment that named one of its pages. It passed on none of that, and wrote no wish, prompt, check or code. Whoever wrote this plan
+and the prompts had read neither. They only knew from [spec 05](../../docs/specs/05-update-tester.md) that release 2 changes the data format and
+may rename a data operation.
 
 Ten people asked for ten changes to the class app ([wishes.md](../plans/wishes.md)). Each is built on release 1. **How many of the ten still
 do what they did after the update to release 2?**
 
 ## Order
 
-1. Release 2 is merged and its author is done. They tell us whether they had read the ten wishes, and we publish the answer.
+1. The author of release 2 says whether they had read the ten wishes. We publish the answer. So far, the agent that leads that work says no.
 2. All ten wishes are built on release 1. From here on the prompts, the scripts and this plan don't change.
-3. All ten, with their frozen checks, go into one commit. Only after that do we open release 2.
+3. All ten, with their frozen checks, go into one commit. Only after that do those who built them open release 2.
 4. The ten are moved to release 2, judged and published.
 
 ## What is done with each wish
@@ -25,14 +29,15 @@ Every question is a new call without tools or memory. There are three tries each
 the AI learns why, but from a failed check only which step it was and what the page showed. Every check runs twice, on two fresh apps that
 have to agree.
 
-**Judged.** An AI wrote our checks too, so they can't decide whether a wish really works. A judge does: a person, or a fresh agent with a
-browser ([judge.md](prompts/judge.md)). They get the wish, its "Done when" lines and its cases that would show a wrong answer, and say yes or
-no for each line, on both releases. They see neither the code, nor the check, nor its result. A person looks again wherever judge and check
-disagree, and at two more wishes. The AI that builds never sees these lines, and a self-check makes sure of that.
+**Judged.** An AI wrote our checks too, so they can't decide whether a wish really works. A fresh agent with a browser does
+([judge.md](prompts/judge.md)). It gets the wish, its "Done when" lines and its cases that would show a wrong answer, and says yes or no for
+each line, on both releases. It doesn't see the code, the check or its result. A second fresh judge looks again wherever judge and check
+disagree, and at two more wishes. The AI that builds never sees these lines, and a self-check makes sure of that. **No person judges,** for
+lack of time before the deadline. If one does after all, we say so.
 
-**If a wish changes only the look,** our checks can't see it: they read pages, not styles. The AI may then say that no check is possible. The
-wish is built and moved without one, and the result says so. The judge measures it in a real browser, at phone and desktop width, with and
-without the wish.
+**A wish that changes only the look** is refused by the product for now, in a friendly way, because our checks read pages and not styles. The
+test builds it anyway. The AI may say that no check is possible. Then the wish is built and moved without one, and the result says so. The
+judge measures it in a real browser, at phone and desktop width, with and without the wish.
 
 ## What became of each wish
 
@@ -55,34 +60,33 @@ they don't count as lost.
 | Changes that don't apply | By reason: text not found, found twice, wrong format, PHP can't load it |
 | Only a code fence or words around it | Failed tries that would have been fine without them |
 | Each other's check | Each build against the other's check, up to 20 runs. Failed because of other names, or of another result |
-| Check against judge | How often they disagree, in both directions |
-| The rest | Wishes that release 2 has already (the check passes there without them). Calls, minutes, tokens, list price |
+| The rest | How often check and judge disagree, both ways. Wishes that release 2 has already (the check passes there without them). Calls, minutes, tokens, list price |
 
 ## If something fails
 
-- **An answer can't be used,** its check fails, or two runs differ: a failed try. After three, that build or that move has failed.
+- **An answer can't be used,** its check fails, or two runs differ: a failed try. After three, that build or move has failed.
 - **The check no longer fits release 2,** for example because a page moved: the wish counts as not moved, and the check stays as it is. A
-  person says whether check or code was at fault, and we publish that too.
-- **A line makes no sense any more,** because release 2 took away what it is about: it doesn't count, and we say which.
+  fresh agent then reads check and code and says which was at fault.
+- **Release 2 took away what a line is about:** the line doesn't count, and we say which.
 - **The test itself fails** (usage limit, network, Docker): that part is done again. It is no try, but we say how often it happened.
 - **Our scripts have a mistake:** we fix it, say so, and repeat everything that it touched.
 
 ## Size
 
-Estimated from a [trial](trial/README.md) with a made-up wish: a call takes 3 to 6 minutes, and 2 for a move. Building takes 40 to 120 calls,
-moving 0 to 30. We expect about 60. With four at the same time that is a bit over an hour. At list price it would be about $55.
+Estimated from a [trial](trial/README.md) with a made-up wish: 3 to 6 minutes for a call, 2 for a move. Building takes 40 to 120 calls,
+moving 0 to 30. We expect about 60: a bit over an hour with four at the same time, and about $55 at list price.
 
 ## If the result is bad
 
 The target is at least 9 of 10 survived ([SPEC.md](../../SPEC.md)). Below that, the README says "n of 10 wishes survived the update" and names
-the others, and we change the design before we build on. If wishes were lost unnoticed, or if the AI saves hardly more than plain
-`git merge`, we say that too.
+the others, and we change the design before we build on. We also say if wishes were lost unnoticed, or if the AI saves hardly more than
+plain `git merge`.
 
 ## What the result can't show
 
-- One app, one update, one model, ten invented wishes.
+- One app, one update, one model, ten invented wishes. Release 1 got one HTML element per line before the test, which makes merging easier.
 - Coding agents on a subscription wrote the code (`claude -p`), not the product's own client. One model wrote both check and code, so it can
-  misread a wish twice in the same way. Whoever wrote its prompts knew the ten wishes, but not release 2.
-- Release 1 got one HTML element per line before the test. That makes merging easier.
-- It runs in Docker, not on virtax, with stand-ins for router and data service, and for the check runner if ours isn't ready.
-- Pages that a wish doesn't touch are not compared. The update tester does that ([spec 05](../../docs/specs/05-update-tester.md)).
+  misread a wish twice in the same way. Whoever wrote its prompts knew the ten wishes.
+- It runs in Docker with stand-ins for router and data service, not on virtax. Another stand-in, `stand_in.py`, runs the checks from start to
+  end. When the product's own runner is done (#27), it repeats the runs, and we publish where the two differ.
+- Pages that a wish doesn't touch are not compared. The update tester does that (spec 05).
