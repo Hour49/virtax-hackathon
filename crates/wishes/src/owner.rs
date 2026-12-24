@@ -60,7 +60,7 @@ impl ForOwner {
                 "It is built on earlier wishes, and one of them doesn't make its files any more."
             }
             Self::TooManyBelow => {
-                "It would stand on more than 32 earlier wishes, and that is the limit."
+                "At most 32 wishes can stand on each other, and this would be one more."
             }
             Self::BelowDoesNotWork => {
                 "It is built on earlier wishes, and the app doesn't work with them any more."
