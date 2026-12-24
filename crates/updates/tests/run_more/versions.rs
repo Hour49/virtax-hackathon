@@ -114,6 +114,20 @@ fn a_version_that_could_not_start_can_come_back() {
     assert!(!stage.version(new.as_str()).cannot_start);
 }
 
+/// The user said no to the child, so it keeps nothing from going.
+#[test]
+fn a_refused_wish_does_not_keep_what_it_was_built_on() {
+    let child = Wish {
+        parent: "top",
+        ..a_wish("child", &[], &[], None)
+    };
+    let stage = Stage::new(&[a_wish("top", &["pupil-1"], &[GOOD], None), child]);
+    stage.change_version("child", |record| record.state = WishState::Refused);
+    let program = stage.updates();
+    assert!(stage.check(&program));
+    assert!(!has_a_build(&stage, "top"));
+}
+
 /// People are back in while the end is cleared up.
 #[test]
 fn a_version_that_somebody_uses_again_is_kept() {

@@ -54,9 +54,8 @@ pub(super) fn blame(error: CheckError) -> Blame {
     }
 }
 
-/// What one run of a check shows. A run without steps proves nothing.
-fn says(run: CheckRun) -> Says {
-    if run.passed() {
+fn says(run: CheckRun, check: &Check) -> Says {
+    if run.passed(check) {
         return Says::Passed;
     }
     let failed = run.steps.into_iter().find_map(|step| match step {
@@ -66,7 +65,7 @@ fn says(run: CheckRun) -> Says {
     match failed {
         Some(failure) => Says::Failed(Failed::AtStep(failure)),
         None => {
-            let why = "a check ran no step".to_owned();
+            let why = "a check was cut off".to_owned();
             Says::Unsure { why }
         }
     }
@@ -82,7 +81,7 @@ impl Updates {
         let mut all = Says::Passed;
         for Question { check, wish } in questions {
             match self.parts.checks.run(check, wish.as_ref(), world).await {
-                Ok(run) => match says(run) {
+                Ok(run) => match says(run, check) {
                     Says::Passed => {}
                     failed @ Says::Failed(_) => return Ok(failed),
                     unsure @ Says::Unsure { .. } => all = unsure,
@@ -95,20 +94,5 @@ impl Updates {
             }
         }
         Ok(all)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_check_that_ran_no_step_has_not_passed() {
-        for steps in [vec![], vec![StepRun::Passed, StepRun::NotReached]] {
-            let says = says(CheckRun { steps });
-            assert!(matches!(says, Says::Unsure { .. }), "{says:?}");
-        }
-        let steps = vec![StepRun::Passed];
-        assert_eq!(says(CheckRun { steps }), Says::Passed);
     }
 }

@@ -46,9 +46,12 @@ pub enum StepRun {
 }
 
 impl CheckRun {
-    /// With the wish, every step must pass. A run without steps proves nothing.
-    pub fn passed(&self) -> bool {
-        !self.steps.is_empty() && self.steps.iter().all(|step| *step == StepRun::Passed)
+    /// With the wish, every step of its check must pass. A run with another number of steps was cut off, or
+    /// is of another check, and proves nothing.
+    pub fn passed(&self, check: &Check) -> bool {
+        let scenes = check.scenes.as_slice().iter();
+        let steps: usize = scenes.map(|scene| scene.steps.as_slice().len()).sum();
+        self.steps.len() == steps && self.steps.iter().all(|step| *step == StepRun::Passed)
     }
 
     /// Is the check any good? Only for a run on the version **without** the wish, before the check is

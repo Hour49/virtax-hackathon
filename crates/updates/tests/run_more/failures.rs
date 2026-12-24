@@ -9,7 +9,7 @@ use yours_core::ports::updates::{NewRelease, ReleaseError, Releases};
 use yours_core::ports::versions::CheckError;
 use yours_core::serves::World;
 use yours_core::version::OldVersionSafety::Safe;
-use yours_core::version::{Part, UpdateState};
+use yours_core::version::{Part, UpdateState, Verdict};
 use yours_testkit::build::release;
 use yours_testkit::fleet::{FleetCall, FleetFault};
 use yours_testkit::ledger::{LedgerCall, LedgerFault};
@@ -100,6 +100,30 @@ fn a_check_that_cannot_be_used_costs_a_round_and_no_try() {
     assert_eq!(program.goes_on(), Now::NoUpdate);
     assert_eq!(stage.uses("pupil-1"), "steps, new");
     assert_eq!(stage.builds.orders().len(), 1);
+}
+
+/// The first step has passed, and nobody knows what the others would have shown. That is no pass, for the
+/// new app and for a version.
+#[test]
+fn a_check_that_was_cut_off_has_not_passed() {
+    for steps in [0, 1] {
+        let stage = Stage::new(&[STEPS]);
+        let program = stage.program();
+        stage.begins(&program);
+        until(&stage, &program, UpdateState::Copied);
+        stage.checks.cut_off.next((), steps);
+        program.why_not_now();
+        assert_eq!(stage.record().state, UpdateState::Copied);
+        while stage.record().versions.is_empty() || stage.candidate("steps").is_none() {
+            assert_eq!(run(program.updates.go_on()), Now::GoOn);
+        }
+        stage.checks.cut_off.next((), steps);
+        assert_eq!(run(program.updates.go_on()), Now::GoOn);
+        let found = stage.candidate("steps").unwrap().found;
+        assert_eq!(found[&Part::OwnCheck], Verdict::Unsure);
+        assert_eq!(program.goes_on(), Now::NoUpdate);
+        assert_eq!(stage.uses("pupil-1"), "steps, new");
+    }
 }
 
 /// The same page would answer the same, so nobody asks three times.

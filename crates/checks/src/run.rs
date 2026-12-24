@@ -350,7 +350,11 @@ mod tests {
     use yours_testkit::build::{machine, person};
 
     /// The home page, and what `/a` answers with. The steps use only names of the app.
-    fn run_on(home: &str, (status, answer): (u16, &str), steps: serde_json::Value) -> CheckRun {
+    fn run_on(
+        home: &str,
+        (status, answer): (u16, &str),
+        steps: serde_json::Value,
+    ) -> (Check, CheckRun) {
         let check = json!({
             "version": 1,
             "names": {"links": [], "headings": [], "labels": [], "records": []},
@@ -374,7 +378,8 @@ mod tests {
             site.shows(&world.app, &person("pupil-1"), path, shown);
         }
         let runner = Runner::new(Arc::new(site)).unwrap();
-        yours_testkit::run(runner.run(&check, None, &world)).unwrap()
+        let run = yours_testkit::run(runner.run(&check, None, &world));
+        (check, run.unwrap())
     }
 
     /// Without an address there is nowhere to send the form again, so nothing is refused.
@@ -386,7 +391,8 @@ mod tests {
             {"expect_text": {"target": {"page": true}, "contains": "Saved"}},
         ]);
         let form = "<form method=\"post\" action=\"/a\"><button>Send message</button></form>";
-        assert!(run_on(form, (307, "<main>Saved</main>"), steps).passed());
+        let (check, run) = run_on(form, (307, "<main>Saved</main>"), steps);
+        assert!(run.passed(&check));
     }
 
     /// The page that refuses a form shows it again, with all that was typed. That doesn't prove that
@@ -415,7 +421,7 @@ mod tests {
             sees("Mira"),
         ]);
         let refused = form("kestrel", " selected");
-        let run = run_on(&form("", ""), (422, &refused), steps);
+        let (_, run) = run_on(&form("", ""), (422, &refused), steps);
         assert_eq!(run.steps[..4], [const { StepRun::Passed }; 4]);
         for step in &run.steps[4..] {
             let StepRun::Failed(failure) = step else {
