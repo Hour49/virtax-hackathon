@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Every attack that needs no virtax, with one command. It needs Docker, and nothing else may be busy with
-# the ports or the database. About a minute after the build. The result is in results/offline-DATE.json.
+# the ports or the database. About a minute after the build. The result is in results/offline-DATE-TIME.json.
 #
 #     evidence/attacks/run.sh            builds optimised, because one part measures waiting times
 #     PROFILE=dev evidence/attacks/run.sh   the quick build. The times say less then
@@ -75,7 +75,7 @@ rows=$(wc -l <"$work/rows") measured=$(wc -l <"$work/measured")
 if jq -e 'select(.expected != .seen)' "$work/rows" >/dev/null; then failed=1; fi
 
 mkdir -p "$HERE/results"
-result=$HERE/results/offline-$(date -u +%F).json
+result=$HERE/results/offline-$(date -u +%F-%H%M).json
 jq -n --arg command "${PROFILE:+PROFILE=$PROFILE }evidence/attacks/run.sh" --arg date "$(date -u +%FT%TZ)" \
     --arg commit "$commit" --arg rust "$(rustc --version)" --arg docker "$(docker version --format '{{.Server.Version}}')" \
     --arg system "$(uname -sr)" --arg processor "$(sed -n 's/^model name\t: //p' /proc/cpuinfo | head -1)" \
