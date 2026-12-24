@@ -49,8 +49,9 @@ only an attribute without a value tells them apart | <li><i hidden>Open</i>W</li
     | <li class=x><i hidden>Open</i>W</li><li class=x><i>Open</i></li>
 ";
 
-/// **These are known limits, and nobody wants them:** the mark stands at another task, and no person is asked. KNOWN.md says so.
-/// Only an ID in each row helps. If one of them is a question one day, its row goes, and its sentence in KNOWN.md too.
+/// **These are known limits, and nobody wants them:** the mark stands at another task, or in the last table in another column, and no
+/// person is asked. KNOWN.md says so. Only an ID in each row helps, and for the column nothing does. If one of them is a question one
+/// day, its row goes, and its sentence in KNOWN.md too.
 const NOBODY_IS_ASKED: &str = "
 the titles are gone, and one new line names the next one | <li><b>Map</b><i>Open</i></li><li><b>Poem</b><i>Open</i>W</li> \
     | <li><em>Poem</em><i>Open</i>W</li><li><em>Trip</em><i>Open</i></li>
@@ -62,6 +63,8 @@ the titles are in another element, every day moves by one, and a new line names 
 title and day are in two elements of one name, and it is no table \
     | <li><span>Unit 6</span><span>6 May</span><span>Open</span></li><li><span>Unit 7</span><span>6 May</span><span>Open</span>W</li> \
     | <li><span>Unit 6</span><span>7 May</span><span>Open</span>W</li><li><span>Unit 7</span><span>7 May</span><span>Open</span></li>
+a start and an end move by one day, and the row has an ID | <table><tr id=a><td>Map<td>6 May<td>7 MayW</table> \
+    | <table><tr id=a><td>Map<td>7 MayW<td>8 May</table>
 ";
 
 /// Texts, comments and each attribute are asked on their own, and only one place that is gone and one that is new are the same.
