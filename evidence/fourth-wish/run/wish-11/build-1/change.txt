@@ -1,0 +1,23 @@
+CHANGE 1
+FILE pages/home.php
+SEARCH
+        . '<h1>Hello, ' . h($me['person']['name']) . '.</h1>';
+REPLACE
+        . '<h1>Hello, ' . h($me['person']['name']) . '.</h1>';
+    if ($role === 'pupil') {
+        $handedIn = array_intersect(array_column($assignments, 'id'), array_column($api->submissions(), 'assignment'));
+        echo '<section class="panel handed-in">'
+            . '<h2>Tasks handed in</h2>' . "\n"
+            . '<p class="number">' . count($handedIn) . ' of ' . count($assignments) . '</p>'
+            . '</section>' . "\n";
+    }
+END
+FILE public/app.css
+SEARCH
+.number { font: 40px/1.15 Georgia, serif; margin-bottom: 8px; }
+REPLACE
+.number { font: 40px/1.15 Georgia, serif; margin-bottom: 8px; }
+.handed-in { margin: 24px 0; }
+.handed-in .number { margin-bottom: 0; }
+END
+DONE
