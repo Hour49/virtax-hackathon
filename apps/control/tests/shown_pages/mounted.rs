@@ -42,7 +42,7 @@ async fn program() -> Mounted {
         ids: Arc::new(FakeIds::default()),
         ai: None,
     };
-    mount(ports, router::Settings::new("http", HOST), [3; 32])
+    mount(ports, router::Settings::new("http", HOST), vec![], [3; 32])
         .await
         .unwrap()
 }
