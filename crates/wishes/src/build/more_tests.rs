@@ -3,6 +3,7 @@
 
 use super::steps::{Asked, plan};
 use super::{Builder, End, NewWish, No, NotYet, Ports, Settings};
+use crate::owner::ForOwner;
 use crate::versions::Machines;
 use serde_json::json;
 use std::pin::pin;
@@ -356,8 +357,9 @@ fn a_wish_needs_the_check_of_every_earlier_one() {
     retired(&first);
     let asked = setup.model.asked().len();
     let end = run(setup.builder.start(on_second("late")));
+    let reason = ForOwner::EarlierCheck;
     let why = "The check of the earlier wish first is gone.".to_owned();
-    assert_eq!(end, Ok(End::No(No::Owner { why })));
+    assert_eq!(end, Ok(End::No(No::Owner { reason, why })));
     assert_eq!(setup.model.asked().len(), asked);
 }
 
@@ -421,8 +423,9 @@ fn a_field_that_takes_no_text_uses_up_the_try() {
 
     // No other try comes, so the owner has to see that the check was refused.
     let (end, setup) = refused_until(5);
+    let reason = ForOwner::NoTextField;
     let why = NOT_TYPED.to_owned();
-    assert_eq!(end, Ok(End::No(No::Owner { why })));
+    assert_eq!(end, Ok(End::No(No::Owner { reason, why })));
     assert_eq!(setup.state(), WishState::NotBuilt);
 }
 
@@ -691,8 +694,9 @@ fn a_person_looks_at_a_target_that_is_still_ambiguous_after_the_last_try() {
         _ => Ok(check_run(check, &[(1, 2, AmbiguousTarget)]).unwrap()),
     });
     let end = run(setup.builder.start(wish()));
+    let reason = ForOwner::MoreThanOneFits;
     let why = "Scene 1, step 2: more than one thing on the page fits.".to_owned();
-    assert_eq!(end, Ok(End::No(No::Owner { why })));
+    assert_eq!(end, Ok(End::No(No::Owner { reason, why })));
     // Until then, the writer of the code had its three tries.
     assert_eq!(setup.model.asked().len(), 4);
     assert_eq!(setup.state(), WishState::NotBuilt);
@@ -732,6 +736,25 @@ fn a_main_app_whose_start_is_refused_only_delays_a_new_wish() {
         let end = run(setup.builder.go_on(&wish().version));
         assert!(matches!(end, Ok(End::Checked(_))), "{call:?}: {end:?}");
     }
+}
+
+/// It can be our key or a full disk, and then nobody has to look for a large file.
+#[test]
+fn a_refusal_of_virtax_is_no_fault_of_the_files() {
+    let refused = |call| {
+        let setup = setup();
+        setup.platform.faults.next(call, PlatformFault::Refused);
+        run(setup.builder.start(wish()))
+    };
+    // No machine starts, so the wish waits.
+    let end = refused(PlatformCall::Fork);
+    assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
+    // It runs, and its files can't be read.
+    let end = refused(PlatformCall::Files);
+    let Ok(End::No(No::Owner { reason, .. })) = end else {
+        panic!("{end:?}")
+    };
+    assert_eq!(reason, ForOwner::AppNotRead);
 }
 
 /// Its code is for the older release, and the test school is the one of the live release.

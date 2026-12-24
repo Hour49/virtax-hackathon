@@ -4,6 +4,7 @@ use super::ports::{later, refused};
 use super::settle::is_accepted;
 use super::{Ports, Problem, Trying};
 use crate::build::{Card, Checked, NotNoticed};
+use crate::owner::ForOwner;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -103,14 +104,19 @@ impl Asked {
 #[serde(rename_all = "snake_case")]
 pub(super) enum Reason {
     Changed,
-    Owner { why: String },
+    Owner {
+        /// Older rows don't have it.
+        #[serde(default)]
+        reason: ForOwner,
+        why: String,
+    },
 }
 
 impl From<Reason> for Problem {
     fn from(reason: Reason) -> Self {
         match reason {
             Reason::Changed => Self::Changed,
-            Reason::Owner { why } => Self::Owner { why },
+            Reason::Owner { reason, why } => Self::Owner { reason, why },
         }
     }
 }
@@ -161,7 +167,10 @@ impl From<PlatformError> for Stop {
     fn from(error: PlatformError) -> Self {
         match error {
             // Asking again would end in the same way, and until then they could not try another wish.
-            PlatformError::Refused { why } => Self::Ends(Reason::Owner { why }),
+            PlatformError::Refused { why } => Self::Ends(Reason::Owner {
+                reason: ForOwner::Refused,
+                why,
+            }),
             PlatformError::NotNow { .. }
             | PlatformError::Full { .. }
             | PlatformError::Gone
@@ -319,7 +328,10 @@ impl Job {
             files,
         };
         let clean_point = match ports.fleet.publish(&new).await {
-            Err(FleetError::CannotStart { why }) => return Err(Stop::Ends(Reason::Owner { why })),
+            Err(FleetError::CannotStart { why }) => {
+                let reason = ForOwner::DoesNotStart;
+                return Err(Stop::Ends(Reason::Owner { reason, why }));
+            }
             published => published?,
         };
         let build = Build {
@@ -359,8 +371,8 @@ impl Job {
                 Stop::Ends(Reason::Changed)
             }
             error @ NoWay::NotBuilt(_) => {
-                let why = error.to_string();
-                Stop::Ends(Reason::Owner { why })
+                let (reason, why) = (ForOwner::BelowIsGone, error.to_string());
+                Stop::Ends(Reason::Owner { reason, why })
             }
         })?;
         // The wish is published from `point`. With another build in the row, the new version would say that it is built
@@ -374,18 +386,18 @@ impl Job {
     /// The changed files, made again from the main app and the ledger. The machine of another wish could say anything
     /// about its files. They have to be the ones that passed the check.
     async fn files(&self, made_of: MadeOf) -> Result<Vec<SourceFile>, Stop> {
-        let owner = |why: String| Stop::Ends(Reason::Owner { why });
+        let owner = |reason, why: String| Stop::Ends(Reason::Owner { reason, why });
         let lease = self.ports.fleet.workspace(&made_of.main).await;
         let lease = lease.map_err(Stop::without_the_main_app)?;
         let main = self.ports.workspace.read_all(lease.machine()).await?;
         lease.finish();
-        let app = files_of(main, &made_of.builds).map_err(|error| owner(error.to_string()))?;
+        let app = files_of(main, &made_of.builds)
+            .map_err(|error| owner(ForOwner::BelowHasOtherFiles, error.to_string()))?;
         let files = changed_by(&app, &self.asked.change, &self.asked.files);
         // Its text repeats no line of the code.
         files.map_err(|why| {
-            owner(format!(
-                "The change does not make the files that passed the check: {why}."
-            ))
+            let why = format!("The change does not make the files that passed the check: {why}.");
+            owner(ForOwner::OtherFiles, why)
         })
     }
 

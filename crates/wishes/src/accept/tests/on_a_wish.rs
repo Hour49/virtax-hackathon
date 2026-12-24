@@ -6,6 +6,7 @@ use super::stage::{Idea, Stage, ana};
 use crate::accept::{Problem, Stands, Trying};
 use crate::build::{End, NotYet};
 use crate::change::parse;
+use crate::owner::ForOwner;
 use crate::versions::{GONE, WRONG};
 use std::collections::{BTreeMap, BTreeSet};
 use yours_core::ids::{Hash, VersionId};
@@ -14,7 +15,7 @@ use yours_core::ports::ledger::Ledger;
 use yours_core::ports::versions::{Rebuild, RebuildError, RebuildOrder};
 use yours_core::text::Text;
 use yours_core::version::{Build, VersionRecord, WishState};
-use yours_testkit::build::{release, version, wish};
+use yours_testkit::build::{file, release, version, wish};
 use yours_testkit::run;
 use yours_testkit::school::School;
 
@@ -153,6 +154,35 @@ fn a_wish_whose_app_cannot_be_made_again_ends() {
             assert!(!why.contains("secret"), "{id}: {what}: {why}");
         }
     }
+}
+
+/// The owner reads only this, because the text beside it can quote somebody's code.
+#[test]
+fn each_end_for_the_owner_has_its_reason() {
+    let reason = |answer: Result<Stands, Problem>| match answer {
+        Err(Problem::Owner { reason, .. }) => reason,
+        other => panic!("{other:?}"),
+    };
+    for (what, goes) in GONE {
+        let below = ends(&|stage| stage.machines.change_version("steps", goes));
+        assert_eq!(reason(below), ForOwner::BelowIsGone, "{what}");
+    }
+    for (what, breaks) in WRONG {
+        for id in ["steps", "plans"] {
+            let others = ends(&|stage| {
+                let breaks = |row: &mut VersionRecord| breaks(row.build.as_mut().unwrap());
+                stage.machines.change_version(id, breaks);
+            });
+            let others = reason(others);
+            assert_eq!(others, ForOwner::BelowHasOtherFiles, "{what}, {id}");
+        }
+    }
+    // Nothing is below this one, and its own change makes other files now.
+    let stage = Stage::new();
+    let page = file("pages/home.php", "home\nmore\n");
+    stage.outside.lie_about(page);
+    let own = run(stage.program().start(&ana(), &version("steps")));
+    assert_eq!(reason(own), ForOwner::OtherFiles);
 }
 
 /// Another honest build of `plans`: its page has another line, and its check is the same. Nobody has it as their app.

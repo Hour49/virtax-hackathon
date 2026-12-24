@@ -31,6 +31,9 @@ pub enum Error {
     /// A read had no answer when its time was over, and was given up. It changed nothing.
     #[error("the data took too long")]
     TookTooLong,
+    /// This person has saved as often through this version as they may in a day. Nothing was saved.
+    #[error("too many saves in one day")]
+    TooManySaves,
     #[error("the pass could not be signed")]
     NotSigned,
     /// Its page is watched, and the list of its operations would miss this one. Nothing was read or
@@ -69,9 +72,11 @@ impl Error {
                 | Refusal::TrialMayNotSave
                 | Refusal::AppRule => false,
             },
-            Self::SaveUncertain | Self::OtherContent | Self::TooManyRequests | Self::OtherForm => {
-                false
-            }
+            Self::SaveUncertain
+            | Self::OtherContent
+            | Self::TooManyRequests
+            | Self::TooManySaves
+            | Self::OtherForm => false,
         }
     }
 

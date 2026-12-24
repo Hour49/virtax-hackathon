@@ -504,8 +504,9 @@ fn ended(words: &WishWords, answers: &Answers) -> Option<Now> {
             words,
             no: no.clone(),
         }),
-        (_, Err(Problem::Owner { why })) => {
-            let no = No::Owner { why: why.clone() };
+        (_, Err(Problem::Owner { reason, why })) => {
+            let (reason, why) = (*reason, why.clone());
+            let no = No::Owner { reason, why };
             Some(Now::NotBuilt { words, no })
         }
         (_, Err(Problem::Changed)) => Some(Now::OutOfDate { words }),

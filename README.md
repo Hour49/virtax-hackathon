@@ -7,12 +7,12 @@ one that failed. That every version comes along is our goal and not yet what we 
 
 *A real update, drawn by our own page from [what the server had stored](evidence/golden-2/tree/README.md). The app is the trunk, each wish is a branch, and each
 half circle is a release. Mira's wish (1) and Iona's (3) were written again by the AI, Élia's (4) came along by itself, and Cai (2) keeps the old version.
-Toma asked for nothing and has the normal app.*
+Toma asked for nothing and has the normal app. A red cross is a try that did not pass.*
 
 Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change and a check for what it understood,
 Mira tries it in a virtual machine of her own, and her yes changes her app only. When the app gets a new release, every version is built and tested
 again on a copy of the live system. **Both halves have passed on virtax, with test programs in the place of the people:** the way from a sentence to a yes
-twice, with other sentences than Mira's, and the update twice, with wishes that were written before it.
+three times, with other sentences than Mira's, and the update twice, with wishes that were written before it.
 
 <!-- MISSING: the video, at most 3 minutes. -->
 *Missing: the video.*
@@ -25,7 +25,7 @@ An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax
 |---|---|---|
 | **An update from beginning to end,** with test programs in the place of the people, four wishes and a real AI | virtax | **Passed twice, last with [46 of 46 checks](evidence/golden-2/results/golden-2-2026-12-24-163738.txt): 3 of 4 wishes came along, and each of 36 confirmed saves was there once. But one run between them and one run after them [failed](evidence/golden-2/README.md):** the first by a mistake of ours, now repaired, the newest by a single error page. 7 earlier runs did not pass. A test program sent the owner's clicks. Not counted in any of these: two runs with mistakes that we planted |
 | **The same update with two mistakes that we planted** in the AI's answers | virtax | **Two of two were stopped before anybody had them, by the comparison alone: [51 of 51 checks](evidence/golden-2/results/golden-2-2026-12-24-173307.txt), in one run.** One earlier run found both too, but did not get to its end |
-| **From a sentence to an app of your own,** with test programs in the place of the people and a real AI | virtax | **Passed in two of two runs, last with [58 of 58 checks](evidence/golden-1/results/golden-1-2026-12-24-183109.txt), with two sentences.** Two people asked for the same page each time: one kept it, one said no and stayed on the main app. That says little about other wishes |
+| **From a sentence to an app of your own,** with test programs in the place of the people and a real AI | virtax | **Passed in three of three runs, last with [58 of 58 checks](evidence/golden-1/results/golden-1-2026-12-24-185024.txt), with two sentences.** Two people asked for the same page each time: one kept it, one said no and stayed on the main app. That says little about other wishes |
 | **A hostile version** asks for another person's data in six ways | virtax | **It gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of two runs.** One of the six never worked, not even without our defences, so we can't say what stops it |
 | **29 attack scenes,** each with its defence and, where possible, without it | virtax and this computer | **[25 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it).** 3 were stopped or not tried, and we can't show by what. [One still works](evidence/attacks/README.md): two hostile versions together can hold every database connection |
 | **Ten wishes** through our own builder | Containers, with fakes for virtax and the database | **9 of 10 came out, but only 2 or 3 of the ten wishes were right in every line.** Two judges, both AI agents, found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right |
@@ -34,7 +34,7 @@ An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax
 | **A real app, Pixelfed:** one wish and one real update | A fork on virtax | **[The wish survived, twice](experiments/pixelfed/vm/README.md).** Scripts and coding agents did it, not our product |
 
 **Only these two sentences have gone the whole way on virtax:** "Show me one page with everything for this week." and "Show me one page with what my child still has to hand in."
-In [the second run](evidence/golden-1/README.md) we also checked what is on the page: a new open task was there at each look, and a task that the child had handed in never was. The ten wishes above were built by a test program
+In [the second run](evidence/golden-1/README.md) we also checked what is on the page: a new open task was there at each look, and a task that the child had handed in never was. In the third, with the first sentence again, the open task was there each time too. The ten wishes above were built by a test program
 with stand-ins, and the four wishes of the update were written before it.
 
 ## Check us in five minutes
@@ -150,7 +150,7 @@ computer with Tailscale that can stop name lookups for a moment.
 ## What doesn't work
 
 - The update has passed on virtax twice, and failed once in between and once after. In [the newest run](evidence/golden-2/README.md), 1 of 685 pages that the test people opened was an error page, because the disk was busy and our ledger had to wait for it. That is not repaired. 7 earlier runs did not pass, and two runs with mistakes that we planted are not counted here. A test program sent the owner's clicks, and no person has done it.
-- The way from a sentence to a yes has passed there twice, with two sentences. Test programs made the clicks, and no person has done it. We don't know how other wishes go.
+- The way from a sentence to a yes has passed there three times, with two sentences. Test programs made the clicks, and no person has done it. We don't know how other wishes go.
 - A passed check shows that the app does what the AI understood, and not what the person meant.
 - A wish that changes only the looks is refused, because no check could tell whether it works.
 - Sharing a version is not open yet. It will need a review first, because in a shared machine a hostile version can show one person's page to the next.
@@ -163,7 +163,7 @@ The longer list is in [docs/KNOWN.md](docs/KNOWN.md).
 ## Written by AI agents
 
 Coding agents wrote most of the code, the tests and the texts. People set the goals and took the large decisions.
-**The first commit is from 23 December 2026, and on the evening of 24 December there were about 185,000 lines of Rust,** about 121,000 of them tests and fakes
+**The first commit is from 23 December 2026, and on the evening of 24 December there were about 191,000 lines of Rust,** about 126,000 of them tests and fakes
 (`git ls-files -z '*.rs' | xargs -0 cat | wc -l`, and for the tests the same with `'*/tests/*.rs' '*/tests.rs' 'crates/testkit/*.rs'`). That is more
 than anybody can read, so we don't ask you to trust the code. Try to break it.
 
@@ -175,8 +175,8 @@ ones in `docs/` were adapted from working rules that existed before the event. N
 
 ## Licences
 
-The licence of our own code is not decided yet. It uses virtax's SDK, which is Apache-2.0. The virtax server is not open source: it has
+Our own code is under [Apache-2.0](LICENSE), like virtax's SDK, which it uses. The virtax server is not open source: it has
 [a licence of its own](https://github.com/boxd-sh/virtax/blob/main/LICENSE), PolyForm Noncommercial with an exception for small companies, so read it before you use this at work.
 
-Everything in `experiments/pixelfed` is under the licence of [Pixelfed](https://github.com/pixelfed/pixelfed),
+Everything in `experiments/pixelfed`, our own scripts there too, is under the licence of [Pixelfed](https://github.com/pixelfed/pixelfed),
 [AGPL-3.0-only](experiments/pixelfed/LICENSE). We have no connection to that project. All people and messages in the examples are invented.

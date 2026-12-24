@@ -18,6 +18,7 @@ use yours_testkit::build::{
 };
 use yours_wishes::accept::{Problem, Stands, Trying};
 use yours_wishes::build::{Doing, End, Look, No, NotNoticed, NotYet};
+use yours_wishes::owner::ForOwner;
 
 /// Each wish has words of its own: its name.
 fn words(id: &str) -> WishWords {
@@ -294,8 +295,13 @@ fn a_wish_that_came_to_nothing_says_why() {
     };
     assert_eq!(not_built(trials_say(Err(Problem::Changed))), Ok(changed));
     let why = "the build does not start".to_owned();
-    let owner = Problem::Owner { why: why.clone() };
-    assert_eq!(not_built(trials_say(Err(owner))), Ok(no(No::Owner { why })));
+    let reason = ForOwner::DoesNotStart;
+    let owner = Problem::Owner {
+        reason,
+        why: why.clone(),
+    };
+    let told = No::Owner { reason, why };
+    assert_eq!(not_built(trials_say(Err(owner))), Ok(no(told)));
 }
 
 /// "If you change to the normal app, this wish ends." So it has to look like that at once, and not only

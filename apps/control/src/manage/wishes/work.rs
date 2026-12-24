@@ -14,6 +14,7 @@ use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::version::{VersionRecord, WishState};
 use yours_wishes::accept::{Problem, Trials};
 use yours_wishes::build::{Builder, End, No};
+use yours_wishes::owner::ForOwner;
 
 /// Works on the open wishes, the oldest first and `at_once` of them at the same time. A wish that passed its
 /// test gets its trial at once, also when the program ended in between.
@@ -178,25 +179,26 @@ impl Parts {
     /// `Ok`: the wish has ended or its trial has begun, and its row says so. Anything else is trouble, or it would
     /// be begun again at once, for ever.
     async fn go_on(&self, wish: &VersionRecord) -> Result<(), Kind> {
-        let needs_the_owner = || {
-            tracing::warn!(wish = %wish.id, "a wish has ended, and the owner has to look at it");
+        let needs_the_owner = |reason: ForOwner| {
+            let reason = reason.says();
+            tracing::warn!(wish = %wish.id, reason, "a wish has ended, and the owner has to look at it");
             Ok(())
         };
         match self.builder.go_on(&wish.id).await {
             Ok(End::Checked(_)) => {}
-            Ok(End::No(No::Owner { .. })) => return needs_the_owner(),
+            Ok(End::No(No::Owner { reason, .. })) => return needs_the_owner(reason),
             Ok(End::No(_)) => return Ok(()),
             Err(not_yet) => return Err(not_yet.kind()),
         }
         match self.trials.start(&wish.author, &wish.id).await {
             Ok(_) | Err(Problem::Changed) => Ok(()),
-            Err(Problem::Owner { .. }) => needs_the_owner(),
+            Err(Problem::Owner { reason, .. }) => needs_the_owner(reason),
             Err(problem) => Err(kind_of(&problem)),
         }
     }
 }
 
-fn kind_of(problem: &Problem) -> Kind {
+pub(in crate::manage) fn kind_of(problem: &Problem) -> Kind {
     match problem {
         Problem::NoSuchWish => "nobody knows it",
         Problem::Changed => "the app has changed",
