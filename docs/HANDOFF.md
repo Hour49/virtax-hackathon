@@ -9,13 +9,20 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
 - Nothing is merged to `main` yet. The branch `next` holds everything that is reviewed and green. Start from there.
 - On `next`: the plan (#8), workspace and CI (#60), virtax scripts (#61), core types and ports (#62, #65, #77), ten
   wishes and planted faults (#63), formats (#64, #70, #78), fakes (#66), class app releases 1 and 2 (#68, #72), live
-  answers (#69), applying the AI's code change (#71), live database (#73), access check (#74), ledger (#75).
-- In review or being fixed: Pixelfed base (#67), virtax adapter (#76, half done).
-- Being built against finished tests: fleet (#21), router (#26), `control` around it all (#31).
-- Tests finished, nobody builds yet: doorman (#23), the plan of an update (#30).
-- Tests begun and paused: page comparison (#29), our page around the app (#35).
+  answers (#69), applying the AI's code change (#71), live database (#73), access check (#74), ledger (#75), `control`
+  (#79), the plan of an update (#84), CI for contracts, infra and both class apps (#85), the doorman (#86), the router
+  inside `control` (#83, which contains #80), the fleet (#82), the switch (#87), the virtax adapter
+  (#76), golden path 3 (#89), the AI client (#93, it has never called a paid
+  service), the check runner (#81), Pixelfed with the bakery wish in containers (#94, which contains #67).
+- **M1 is reached:** golden path 3 passed on virtax on 24 December, 51 of 51 checks in one run (limits in KNOWN.md).
+- Being built: the copy of the live system (#40), our page around the app (#35), the real connections of the
+  `live` profile (part of #36).
+- CI scans all branches for secrets. `.gitleaks.toml` allows one line, the public fingerprints of the PHP image (#88).
+- Pixelfed ran on virtax: a fork, the real update in it, 15 of 15 checks, twice (branches `pixelfed-vm` and
+  `pixelfed-vm-results`). Still without the wish; Tudor's agents add it, due by 27 December.
+- The page comparison (#29) is with Tudor's agents.
 - Gates G1 and G2 are answered with yes. Next gate: G3 on 26 December, which needs both class app releases.
-- Next: page comparison (#29), our page around the app (#35), the measurement tool (#32).
+- Next: `control` itself on virtax with its `live` profile, then the measurement tool (#32).
 - Open for the owner: AI provider, model and spend limit. Until then, nothing calls a paid API.
 
 ## Owners

@@ -1,0 +1,235 @@
+//! How a version stands: what follows from the record, and is never stored.
+
+use super::comparison::whole;
+use super::{Decision, GoesTo, InUse, MOST_TRIES, Versions, decide};
+use std::collections::BTreeSet;
+use yours_core::ids::{BuildHash, PersonId, VersionId};
+use yours_core::serves::AppVersion;
+use yours_core::version::{
+    Candidate, OldVersionSafety, Part, Tries, Try, UpdateRecord, UpdateState, Verdict,
+    VersionResult,
+};
+
+/// The answers about a build that are still missing or unsure.
+#[derive(Default)]
+pub(super) struct Open {
+    pub parts: BTreeSet<Part>,
+    pub records_of: BTreeSet<PersonId>,
+}
+
+/// What a version can be built on.
+pub(super) enum Parent {
+    /// `None`: the main app of the new release.
+    Ready(Option<BuildHash>),
+    /// It has no new version that people go to.
+    GivesNone,
+    NotKnownYet,
+}
+
+pub(super) fn tries<'a>(record: &'a UpdateRecord, id: &VersionId) -> Option<&'a Tries> {
+    record.versions.get(id)?.tries.as_ref()
+}
+
+pub(super) fn candidate(tries: &Tries) -> Option<&Candidate> {
+    match &tries.last {
+        Try::Built(candidate) => Some(candidate),
+        Try::Running | Try::NotUsable => None,
+    }
+}
+
+pub(super) fn parent(record: &UpdateRecord, versions: &Versions, info: &InUse) -> Parent {
+    let AppVersion::Wish(id) = &info.parent else {
+        return Parent::Ready(None);
+    };
+    match result(record, versions, id) {
+        None => Parent::NotKnownYet,
+        Some(VersionResult::Passed) => match tries(record, id).and_then(candidate) {
+            Some(new) => Parent::Ready(Some(new.build.clone())),
+            None => Parent::GivesNone,
+        },
+        Some(
+            VersionResult::Failed
+            | VersionResult::NeedsPerson
+            | VersionResult::ParentFailed
+            | VersionResult::Unsure,
+        ) => Parent::GivesNone,
+    }
+}
+
+fn parts_of(info: &InUse) -> impl Iterator<Item = Part> {
+    let has_parent = info.parent != AppVersion::Main;
+    let all = [
+        Part::OwnCheck,
+        Part::ParentChecks,
+        Part::OwnerChecks,
+        Part::Comparison,
+    ];
+    all.into_iter()
+        .filter(move |part| has_parent || *part != Part::ParentChecks)
+}
+
+/// Without an answer, and with one that says nothing.
+fn is_open(verdict: Option<&Verdict>) -> bool {
+    match verdict {
+        None | Some(Verdict::Unsure) => true,
+        Some(Verdict::Passed | Verdict::LooksDifferent | Verdict::Failed) => false,
+    }
+}
+
+pub(super) fn open(new: &Candidate, info: &InUse) -> Open {
+    let people = info.people.iter();
+    Open {
+        parts: parts_of(info)
+            .filter(|part| is_open(new.found.get(part)))
+            .collect(),
+        records_of: people
+            .filter(|person| is_open(new.records_of.get(*person)))
+            .cloned()
+            .collect(),
+    }
+}
+
+/// What the tests say about this build, before anybody asks the owner. `None`: some have no answer
+/// yet, and none has failed. The records of somebody who joined later are about them only.
+pub(super) fn tested(new: &Candidate, info: &InUse) -> Option<Verdict> {
+    let parts = parts_of(info).map(|part| new.found.get(&part));
+    let people = info.people.iter().map(|person| new.records_of.get(person));
+    let all: Vec<Option<&Verdict>> = parts.chain(people).collect();
+    if all.contains(&Some(&Verdict::Failed)) {
+        return Some(Verdict::Failed);
+    }
+    let all: Option<Vec<Verdict>> = all.into_iter().map(|verdict| verdict.copied()).collect();
+    all.map(whole)
+}
+
+/// The result of the last try on this build of its parent. `None`: it has not ended.
+pub(super) fn last_try(tries: &Tries, info: &InUse) -> Option<VersionResult> {
+    let new = match &tries.last {
+        Try::Running => return None,
+        Try::NotUsable => return Some(VersionResult::Failed),
+        Try::Built(new) => new,
+    };
+    let owner = new.owner.as_ref().map(|answer| answer.is_fine);
+    Some(match (tested(new, info)?, owner) {
+        (Verdict::Failed, _) => VersionResult::Failed,
+        (Verdict::Unsure, _) => VersionResult::Unsure,
+        (Verdict::Passed, _) | (Verdict::LooksDifferent, Some(true)) => VersionResult::Passed,
+        (Verdict::LooksDifferent, Some(false)) => VersionResult::Failed,
+        (Verdict::LooksDifferent, None) => VersionResult::NeedsPerson,
+    })
+}
+
+/// The tries on this build of the parent. Those on an older one were for something that is gone.
+pub(super) fn tries_on<'a>(
+    record: &'a UpdateRecord,
+    id: &VersionId,
+    parent: &Option<BuildHash>,
+) -> Option<&'a Tries> {
+    tries(record, id).filter(|tries| tries.parent == *parent)
+}
+
+/// How a version came through so far. `None`: we don't know it yet, also when we don't know it of its
+/// parent. While a second or third try is on its way, the last one counts.
+pub fn result(record: &UpdateRecord, versions: &Versions, id: &VersionId) -> Option<VersionResult> {
+    let info = versions.get(id)?;
+    let parent = match parent(record, versions, info) {
+        Parent::Ready(build) => build,
+        Parent::GivesNone => return Some(VersionResult::ParentFailed),
+        Parent::NotKnownYet => return None,
+    };
+    let tries = tries_on(record, id, &parent)?;
+    // A next try begins only after the last one failed.
+    let before = (tries.number > 1).then_some(VersionResult::Failed);
+    last_try(tries, info).or(before)
+}
+
+/// What the test of the old version says, if the people still use the build that was tested.
+pub(super) fn old_version(
+    record: &UpdateRecord,
+    versions: &Versions,
+    id: &VersionId,
+) -> Option<OldVersionSafety> {
+    let test = record.versions.get(id)?.old_version.as_ref()?;
+    (test.build == versions.get(id)?.build).then_some(test.safety)
+}
+
+/// Is another try possible, or on its way? For a version whose parent is ready.
+fn has_tries_left(record: &UpdateRecord, versions: &Versions, id: &VersionId) -> bool {
+    let (Some(tries), Some(info)) = (tries(record, id), versions.get(id)) else {
+        return true;
+    };
+    tries.number < MOST_TRIES || last_try(tries, info) != Some(VersionResult::Failed)
+}
+
+/// What happens to the people of a version. Without a result it is as for `Unsure`.
+pub fn decision(record: &UpdateRecord, versions: &Versions, id: &VersionId) -> Decision {
+    decide(
+        result(record, versions, id).unwrap_or(VersionResult::Unsure),
+        old_version(record, versions, id).unwrap_or(OldVersionSafety::Unsafe),
+        has_tries_left(record, versions, id),
+    )
+}
+
+/// Where everyone goes at the switch, in the same order and with nobody left out. `people` are the
+/// rows of the live database, read after its gate was closed. Whoever joined a version after its
+/// tests has no test of their own records, so they don't go to the new one yet. A version that is
+/// not part of the update gives way to the main app.
+pub fn people(
+    record: &UpdateRecord,
+    versions: &Versions,
+    people: &[(PersonId, AppVersion)],
+) -> Vec<(PersonId, AppVersion)> {
+    let goes_to = |person: &PersonId, id: &VersionId| {
+        let new = tries(record, id).and_then(candidate);
+        let has_records = |new: &&Candidate| new.records_of.get(person) == Some(&Verdict::Passed);
+        let is_safe = old_version(record, versions, id) == Some(OldVersionSafety::Safe);
+        let old = || match is_safe {
+            true => AppVersion::Wish(id.clone()),
+            false => AppVersion::Main,
+        };
+        match decision(record, versions, id).goes_to {
+            GoesTo::NewVersion => match new.filter(has_records) {
+                Some(new) => AppVersion::Wish(new.version.clone()),
+                None => old(),
+            },
+            GoesTo::OldVersion => old(),
+            GoesTo::MainApp => AppVersion::Main,
+        }
+    };
+    let rows = people.iter().map(|(person, uses)| {
+        let to = match uses {
+            AppVersion::Main => AppVersion::Main,
+            AppVersion::Wish(id) => goes_to(person, id),
+        };
+        (person.clone(), to)
+    });
+    rows.collect()
+}
+
+/// The versions that stay impossible, so the ledger's `cannot_start` is set for them: the old build
+/// was found unsafe, and no try is left for the version, or for the one it is built on. Nobody is in
+/// here before the switch, because until then all old versions work.
+pub fn cannot_start(record: &UpdateRecord, versions: &Versions) -> BTreeSet<VersionId> {
+    let (mut given_up, mut impossible) = (BTreeSet::new(), BTreeSet::new());
+    if record.state != UpdateState::Done {
+        return impossible;
+    }
+    for id in versions.parents_first() {
+        let is_given_up = match result(record, versions, id) {
+            Some(VersionResult::Failed) => !has_tries_left(record, versions, id),
+            Some(VersionResult::ParentFailed) => {
+                let parent = versions.get(id).map(|info| &info.parent);
+                matches!(parent, Some(AppVersion::Wish(parent)) if given_up.contains(parent))
+            }
+            Some(VersionResult::Passed | VersionResult::NeedsPerson | VersionResult::Unsure)
+            | None => false,
+        };
+        if is_given_up {
+            given_up.insert(id);
+            if old_version(record, versions, id) == Some(OldVersionSafety::Unsafe) {
+                impossible.insert(id.clone());
+            }
+        }
+    }
+    impossible
+}
