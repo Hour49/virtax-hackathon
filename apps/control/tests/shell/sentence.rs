@@ -1,0 +1,61 @@
+//! `mount_with` hands the sentence to the pages, and `mount` hands over none.
+
+use control::router;
+use control::shell::site::Site;
+use control::wiring::{Mounted, Ports, mount, mount_with};
+use http::Request;
+use std::sync::Arc;
+use yours_testkit::build::{release, school_time};
+use yours_testkit::fleet::FakeFleet;
+use yours_testkit::ledger::FakeLedger;
+use yours_testkit::live::FakeLive;
+use yours_testkit::platform::FakePlatform;
+use yours_testkit::school::School;
+use yours_testkit::system::{FakeClock, FakeIds};
+
+const SENTENCE: &str = "Demo without virtax: containers stand in for its machines.";
+
+fn ports() -> Ports {
+    let live = Arc::new(FakeLive::new(School::invented(), release("release-1")));
+    let ledger = Arc::new(FakeLedger::default());
+    let clock = Arc::new(FakeClock::new(school_time()));
+    let platform = Arc::new(FakePlatform::default());
+    let fleet = FakeFleet::new(platform.clone(), ledger.clone(), clock.clone());
+    Ports {
+        live: live.clone(),
+        release: live,
+        ledger,
+        fleet: Arc::new(fleet),
+        dialer: platform,
+        clock,
+        ids: Arc::new(FakeIds::default()),
+    }
+}
+
+/// What a stranger gets on `app` and on `manage`.
+async fn first_pages(mounted: &Mounted) -> [String; 2] {
+    let ask = async |site: &Arc<dyn Site>, host: &str| {
+        let request = Request::get("/").header("host", host).body(vec![]);
+        let answer = site.answer(request.unwrap()).await;
+        assert_eq!(answer.status(), 200, "{host}");
+        String::from_utf8(answer.into_body()).unwrap()
+    };
+    let sites = &mounted.sites;
+    [
+        ask(&sites.app, "app.localhost:8080").await,
+        ask(&sites.manage, "manage.localhost:8080").await,
+    ]
+}
+
+#[tokio::test]
+async fn whoever_mounts_it_may_hand_over_a_sentence() {
+    let router = || router::Settings::new("http", "localhost:8080");
+    let with = mount_with(ports(), router(), [3; 32], Some(SENTENCE.to_owned())).await;
+    for page in first_pages(&with).await {
+        assert_eq!(page.matches(SENTENCE).count(), 1, "{page}");
+    }
+    let without = mount(ports(), router(), [3; 32]).await;
+    for page in first_pages(&without).await {
+        assert!(!page.contains("class=\"sentence\""), "{page}");
+    }
+}
