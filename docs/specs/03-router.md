@@ -185,7 +185,7 @@ Plain pages built on the server. The map refreshes itself (see "The live map").
 - **A button whose session has ended says so** (403), with a link to the first page: somebody has signed out in another tab, or chosen another person. `Frame::session` answers that itself, for every form from `manage`. It can't send the browser to `app` as it does for a page, because our own `form-action 'self'` stops a form there, and the browser says nothing about it.
 - A page can load itself again after some seconds (the header `Refresh`). One with something to type or choose in never does, because that would be lost.
 - The status is one of a short list: 200, 400, 403, 404, 409, 502 and 503.
-- A bar says who somebody is and leads to "My wishes" (`/` on `manage`) and to their app, but not to the page that they are on.
+- A bar says who somebody is and leads to "My wishes" (`/` on `manage`) and to their app, but not to the page that they are on. An owner also gets "The map" and "Updates". Nobody else has these links, because for them there are no such pages.
 - If a form was refused, the page may show the typed text again only when the form came from `manage` itself. Otherwise another page could put words into ours.
 
 **The way there:** our bar has a link "My wishes" for everybody who is signed in, also around the normal app ("Our bar" above). It never stands in the closed frame.
@@ -194,7 +194,7 @@ Plain pages built on the server. The map refreshes itself (see "The live map").
 
 `/updates` on `manage` (`apps/control/src/manage/updates/`). How an update goes on by itself is in [05](05-update-tester.md), "Who calls the run".
 
-**Who the owner is** says the setting `owners`: a list of person IDs, in both profiles. If it is missing or empty, nobody is one. An ID that is there twice or is not an ID ends the start. Whoever is signed in and is no owner gets the same answer as for an address that does not exist, for a page and for a button, and nothing is read or changed for them.
+**Who the owner is** says the setting `owners`: a list of person IDs, in both profiles. If it is missing or empty, nobody is one. An ID that is there twice or is not an ID ends the start. The committed `offline` profile names an invented teacher, and the `live` one names nobody. Whoever is signed in and is no owner gets the same answer as for an address that does not exist, for a page and for a button, and nothing is read or changed for them.
 
 | The page shows | When |
 |---|---|

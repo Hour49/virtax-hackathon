@@ -126,7 +126,8 @@ impl Server {
         let address = door.local_addr().unwrap();
         let router = visitors(&self.settings, address.port());
         let (platform, streams) = (self.virtax.clone(), self.virtax.clone());
-        let parts = live::start(self.real(), platform, streams, router).await;
+        let owners = self.settings.owners.clone();
+        let parts = live::start(self.real(), platform, streams, router, owners).await;
         let parts = parts.unwrap();
         let endpoint = || DataEndpoint::new(parts.doorman_key.clone(), parts.access.clone());
         self.line.answers_with(endpoint());

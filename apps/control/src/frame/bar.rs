@@ -2,23 +2,28 @@
 
 use super::Frame;
 use super::html::escape;
+use crate::manage::map::MAP;
+use crate::manage::updates::UPDATES;
 use http::Request;
 use yours_core::ports::live::Session;
 
 impl Frame {
-    /// "You are <name>", "My wishes" and "Open my app", as markup for the start of `body`, before `<main>`.
-    /// Without the link to `path`, the page that they are on. It has no form, so a page with it can still
-    /// load itself again. Somebody who is not among the test people is shown by their ID.
+    /// "You are <name>", "My wishes" and "Open my app", and for an owner "The map" and "Updates", as markup for
+    /// the start of `body`, before `<main>`. Without the link to `path`, the page that they are on. It has no
+    /// form, so a page with it can still load itself again. Somebody who is not among the test people is shown
+    /// by their ID.
     pub fn manage_bar(&self, session: &Session, path: &str) -> String {
-        let wishes = if path == "/" {
-            ""
-        } else {
-            "<a href=\"/\">My wishes</a>"
-        };
+        let mut pages = vec![("/", "My wishes")];
+        if self.settings.owners.contains(&session.person) {
+            pages.extend([(MAP, "The map"), (UPDATES, "Updates")]);
+        }
+        let links = pages.into_iter().filter(|(to, _)| *to != path);
+        let links = links.map(|(to, text)| format!("<a href=\"{to}\">{text}</a>"));
         format!(
-            "<header class=\"bar\"><p>You are <strong>{}</strong></p><nav aria-label=\"Our links\">{wishes}\
+            "<header class=\"bar\"><p>You are <strong>{}</strong></p><nav aria-label=\"Our links\">{}\
              <a href=\"{}\">Open my app</a></nav></header>",
             escape(self.name_of(&session.person)),
+            links.collect::<String>(),
             escape(&self.app_address())
         )
     }
