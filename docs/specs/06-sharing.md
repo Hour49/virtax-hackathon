@@ -68,7 +68,9 @@ Anything else is refused and changes nothing. Nothing goes into the factory a se
 
 One failure counts, whatever the other round says. If several versions pass everything, the first one in the owner's order is picked. The owner also sees which data operations each version made. They decide nothing.
 
-This is evidence for the owner, not proof. A check that looks for a name its own wish invented fails on every other version of the same wish. The AI is therefore told to prefer visible text and saved records over invented names. How often two builds of one wish pass each other's check is not known. We measure it in first test 2.
+This is evidence for the owner, not proof. A check that looks for a name its own wish invented fails on every other version of the same wish. The AI is therefore told to prefer visible text and saved records over invented names.
+
+**"Different" will be common.** In first test 2, nine wishes with a check were built twice from exactly the same words (`evidence/first-test-2/RESULT.md`). 9 of the 18 runs against the other build's check passed. By the table above, 4 of the 9 pairs are the same, in 1 pair one build covers the other, and 4 are different. By our own reading, all failures came from names: the two builds called a button, a link or a heading differently. Wishes in different words can only do worse. So sharing needs the way out in the table, one version built for all checks. It has no part of its own yet.
 
 ## What approval means
 
