@@ -2,9 +2,9 @@
 
 use super::patient::Patient;
 use super::{ANSWER_TIME, Connection, Entrance, MOST_BYTES, MOST_CONNECTIONS};
-use crate::shell::site::{Site, empty};
+use crate::shell::site::{NoAnswer, Site};
 use crate::shell::task::{Task, contain};
-use http::{HeaderValue, Request, Response, StatusCode};
+use http::{Request, Response};
 use http_body_util::{BodyExt, Full};
 use hyper::body::{Body, Bytes, Incoming};
 use hyper::server::conn::http1;
@@ -129,76 +129,50 @@ async fn serve(
 type Reply = Result<Response<Full<Bytes>>, Infallible>;
 
 async fn respond(request: Request<Incoming>, site: Arc<dyn Site>, request_time: Duration) -> Reply {
-    let answer = match receive(request, request_time).await {
-        Ok(request) => match contain(async { site.answer(request).await }).await {
-            Ok(answer) => answer,
-            Err(_) => {
-                tracing::error!("request panicked");
-                empty(StatusCode::INTERNAL_SERVER_ERROR)
-            }
-        },
-        Err(error) => closed(error.status()),
+    let (head, body) = request.into_parts();
+    let asked = async {
+        if let Some(answer) = site.before_the_body(&head) {
+            return Ok(answer);
+        }
+        let body = receive(body, request_time).await?;
+        Ok(site.answer(Request::from_parts(head.clone(), body)).await)
     };
+    let answer = match contain(asked).await {
+        Ok(answer) => answer,
+        Err(_) => {
+            tracing::error!("request panicked");
+            Err(NoAnswer::Panicked)
+        }
+    };
+    let answer = answer.unwrap_or_else(|why| site.in_place_of_an_answer(&head, why));
     Ok(answer.map(|body| Full::new(Bytes::from(body))))
 }
 
-#[derive(Debug, thiserror::Error)]
-enum ReceiveError {
-    #[error("request body too large")]
-    Large,
-    #[error("request body timed out")]
-    Slow,
-    #[error("request body malformed")]
-    Malformed,
-}
-
-impl ReceiveError {
-    fn status(&self) -> StatusCode {
-        match self {
-            Self::Large => StatusCode::PAYLOAD_TOO_LARGE,
-            Self::Slow => StatusCode::REQUEST_TIMEOUT,
-            Self::Malformed => StatusCode::BAD_REQUEST,
-        }
-    }
-}
-
-async fn receive(
-    request: Request<Incoming>,
-    request_time: Duration,
-) -> Result<Request<Vec<u8>>, ReceiveError> {
-    let (parts, mut incoming) = request.into_parts();
+async fn receive(mut incoming: Incoming, request_time: Duration) -> Result<Vec<u8>, NoAnswer> {
     if incoming
         .size_hint()
         .upper()
         .is_some_and(|size| size > MOST_BYTES as u64)
     {
-        return Err(ReceiveError::Large);
+        return Err(NoAnswer::TooLarge);
     }
     let collect = async {
         let mut bytes = Vec::new();
         while let Some(frame) = incoming.frame().await {
-            let frame = frame.map_err(|_| ReceiveError::Malformed)?;
+            let frame = frame.map_err(|_| NoAnswer::Malformed)?;
             if let Ok(data) = frame.into_data() {
                 if data.len() > MOST_BYTES - bytes.len() {
-                    return Err(ReceiveError::Large);
+                    return Err(NoAnswer::TooLarge);
                 }
                 bytes.extend_from_slice(&data);
             } else {
                 // No operation may smuggle identity or save fields in trailers.
-                return Err(ReceiveError::Malformed);
+                return Err(NoAnswer::Malformed);
             }
         }
-        Ok(Request::from_parts(parts, bytes))
+        Ok(bytes)
     };
     timeout(request_time, collect)
         .await
-        .map_err(|_| ReceiveError::Slow)?
-}
-
-fn closed(status: StatusCode) -> Response<Vec<u8>> {
-    let mut answer = empty(status);
-    answer
-        .headers_mut()
-        .insert("connection", HeaderValue::from_static("close"));
-    answer
+        .map_err(|_| NoAnswer::TooSlow)?
 }

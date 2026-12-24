@@ -1,7 +1,11 @@
 //! The settings, read once at start. A profile is a JSON file. Secrets come only from the
 //! environment.
 
+use super::work::PAUSE;
+use serde::de::{Deserialize, Deserializer, MapAccess, Visitor};
 use serde_json::{Map, Value};
+use std::ffi::OsString;
+use std::fmt;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -76,16 +80,24 @@ pub enum Problem {
     Wrong,
     #[error("this profile has no such setting")]
     Unknown,
+    #[error("there twice")]
+    Twice,
 }
 
 impl Settings {
     /// `environment` is asked for the two names above, and only by the `live` profile.
     pub fn read(
         file: &str,
-        environment: &dyn Fn(&str) -> Option<String>,
+        environment: &dyn Fn(&str) -> Option<OsString>,
     ) -> Result<Self, SettingsError> {
-        let fields: Map<String, Value> =
-            serde_json::from_str(file).map_err(|_| SettingsError::NotAnObject)?;
+        let Fields(pairs) = serde_json::from_str(file).map_err(|_| SettingsError::NotAnObject)?;
+        let mut fields = Map::new();
+        for (field, value) in pairs {
+            if fields.insert(field.clone(), value).is_some() {
+                let problem = Problem::Twice;
+                return Err(SettingsError::Field { field, problem });
+            }
+        }
         let profile = word(&fields, "profile")?;
         if !matches!(profile, "offline" | "live") {
             return Err(wrong("profile"));
@@ -109,10 +121,7 @@ impl Settings {
             limits: Limits {
                 request_time: seconds(&fields, "request_seconds")?,
                 stop_time: seconds(&fields, "stop_seconds")?,
-                restarts: Restarts {
-                    most: number(&fields, "work_restarts")?,
-                    within: seconds(&fields, "work_restarts_within_seconds")?,
-                },
+                restarts: restarts(&fields)?,
             },
             outside: if profile == "offline" {
                 Outside::Fakes
@@ -120,6 +129,31 @@ impl Settings {
                 Outside::Real(real(&fields, environment)?)
             },
         })
+    }
+}
+
+/// The fields of an object as they stand there. `Map` would keep the last of two with one name.
+struct Fields(Vec<(String, Value)>);
+
+impl<'de> Deserialize<'de> for Fields {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Pairs;
+        impl<'de> Visitor<'de> for Pairs {
+            type Value = Fields;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("an object")
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Fields, A::Error> {
+                let mut pairs = Vec::new();
+                while let Some(pair) = map.next_entry()? {
+                    pairs.push(pair);
+                }
+                Ok(Fields(pairs))
+            }
+        }
+        deserializer.deserialize_map(Pairs)
     }
 }
 
@@ -181,6 +215,17 @@ fn seconds(fields: &Map<String, Value>, field: &str) -> Result<Duration, Setting
     Ok(Duration::from_secs(u64::from(seconds)))
 }
 
+/// There is a pause before each restart. If all of them don't fit into the window, the first is
+/// forgotten before the last, and work that always fails would be started again for ever.
+fn restarts(fields: &Map<String, Value>) -> Result<Restarts, SettingsError> {
+    let most = number(fields, "work_restarts")?;
+    let within = seconds(fields, "work_restarts_within_seconds")?;
+    if within <= PAUSE * most {
+        return Err(wrong("work_restarts_within_seconds"));
+    }
+    Ok(Restarts { most, within })
+}
+
 fn address(fields: &Map<String, Value>, field: &str) -> Result<SocketAddr, SettingsError> {
     word(fields, field)?.parse().map_err(|_| wrong(field))
 }
@@ -199,18 +244,39 @@ pub(crate) fn dns_name(name: &str) -> bool {
 }
 
 fn secret(
-    environment: &dyn Fn(&str) -> Option<String>,
+    environment: &dyn Fn(&str) -> Option<OsString>,
     field: &str,
 ) -> Result<String, SettingsError> {
-    environment(field).ok_or_else(|| SettingsError::Field {
+    let value = environment(field).ok_or_else(|| SettingsError::Field {
         field: field.into(),
         problem: Problem::Missing,
-    })
+    })?;
+    value.into_string().map_err(|_| wrong(field))
+}
+
+/// No port, or one that exists.
+fn port_fits(url: &http::Uri) -> bool {
+    let Some(authority) = url.authority() else {
+        return false;
+    };
+    let port = authority
+        .as_str()
+        .rsplit('@')
+        .next()
+        .and_then(|address| address.strip_prefix(authority.host()));
+    match port {
+        Some("") => true,
+        Some(port) => port
+            .strip_prefix(':')
+            .and_then(|port| port.parse::<u16>().ok())
+            .is_some_and(|port| port != 0),
+        None => false,
+    }
 }
 
 fn real(
     fields: &Map<String, Value>,
-    environment: &dyn Fn(&str) -> Option<String>,
+    environment: &dyn Fn(&str) -> Option<OsString>,
 ) -> Result<Real, SettingsError> {
     let ledger_file = word(fields, "ledger_file")?;
     let doorman_key = secret(environment, DOORMAN_KEY)?;
@@ -225,6 +291,7 @@ fn real(
         .map_err(|_| wrong(DATABASE_URL))?;
     if !matches!(parsed.scheme_str(), Some("postgres" | "postgresql"))
         || parsed.host().is_none_or(str::is_empty)
+        || !port_fits(&parsed)
         || parsed.path().len() <= 1
     {
         return Err(wrong(DATABASE_URL));

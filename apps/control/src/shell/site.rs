@@ -1,7 +1,8 @@
 //! What answers requests, and which site a public address belongs to.
 
 use super::settings::dns_name;
-use http::{Request, Response, StatusCode};
+use http::request::Parts;
+use http::{HeaderValue, Request, Response, StatusCode};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -10,6 +11,44 @@ use std::sync::Arc;
 /// caller goes away, the future is dropped.
 pub trait Site: Send + Sync {
     fn answer<'a>(&'a self, request: Request<Vec<u8>>) -> Answered<'a>;
+
+    /// Asked before the body is read. An answer here ends the request, and nobody reads the rest.
+    fn before_the_body(&self, _head: &Parts) -> Option<Response<Vec<u8>>> {
+        None
+    }
+
+    /// What the caller gets when `answer` could not give anything.
+    fn in_place_of_an_answer(&self, _head: &Parts, why: NoAnswer) -> Response<Vec<u8>> {
+        let mut answer = empty(why.status());
+        answer
+            .headers_mut()
+            .insert("connection", HeaderValue::from_static("close"));
+        answer
+    }
+}
+
+/// Why `Site::answer` was not asked, or gave nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum NoAnswer {
+    #[error("request body too large")]
+    TooLarge,
+    #[error("request body timed out")]
+    TooSlow,
+    #[error("request body malformed")]
+    Malformed,
+    #[error("the site panicked")]
+    Panicked,
+}
+
+impl NoAnswer {
+    fn status(self) -> StatusCode {
+        match self {
+            Self::TooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+            Self::TooSlow => StatusCode::REQUEST_TIMEOUT,
+            Self::Malformed => StatusCode::BAD_REQUEST,
+            Self::Panicked => StatusCode::INTERNAL_SERVER_ERROR,
+        }
+    }
 }
 
 pub type Answered<'a> = Pin<Box<dyn Future<Output = Response<Vec<u8>>> + Send + 'a>>;

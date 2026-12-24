@@ -39,6 +39,10 @@ fn the_log_names_the_reason_and_holds_no_key_pass_or_content() {
         wrong_key
             .headers_mut()
             .insert(KEY_HEADER, "hunter2".parse().unwrap());
+        // Without the key, this name is only a claim.
+        wrong_key
+            .headers_mut()
+            .insert(MACHINE_HEADER, "machine-claimed".parse().unwrap());
         room.send(wrong_key);
         let mut wrong_body = room.save(Method::POST, "/v1/messages", MESSAGE);
         *wrong_body.body_mut() = MESSAGE.replace("to", "secretly").into();
@@ -48,12 +52,26 @@ fn the_log_names_the_reason_and_holds_no_key_pass_or_content() {
             .headers_mut()
             .insert(MACHINE_HEADER, "machine-2".parse().unwrap());
         room.send(wrong_machine);
+        let mut odd_machine = room.read("/v1/me");
+        odd_machine
+            .headers_mut()
+            .insert(MACHINE_HEADER, "Odd machine".parse().unwrap());
+        room.send(odd_machine);
     });
     let log = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
     assert!(log.contains("MachineUnknown"), "{log}");
+    let refused: Vec<_> = log
+        .lines()
+        .filter(|line| line.contains("data request refused"))
+        .map(|line| line.contains("machine=machine-"))
+        .collect();
+    // The wrong key and the odd name have no machine that we could name.
+    assert_eq!(refused, [false, true, true, false], "{log}");
     for hidden in [
         DOORMAN,
         "hunter2",
+        "machine-claimed",
+        "Odd machine",
         &room.pass,
         "My question",
         "secretly",

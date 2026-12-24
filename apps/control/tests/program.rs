@@ -4,9 +4,11 @@
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 use std::collections::HashSet;
+use std::ffi::OsStr;
 use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
+use std::os::unix::ffi::OsStrExt;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 
@@ -127,4 +129,19 @@ fn a_wrong_start_names_the_setting() {
     assert_eq!(output.status.code(), Some(1));
     let error = String::from_utf8(output.stderr).unwrap();
     assert!(error.contains("host") || error.contains("hots"), "{error}");
+}
+
+/// "missing" would send the owner looking in the wrong place.
+#[test]
+fn a_secret_that_is_not_text_does_not_fit() {
+    let live = include_str!("../profiles/live.json");
+    let mut command = control(&profile("live-odd-secret.json", live));
+    command.env("CONTROL_DOORMAN_KEY", OsStr::from_bytes(&[0xff; 40]));
+    let output = command.output().unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let error = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        error.contains("setting CONTROL_DOORMAN_KEY: not a value that fits"),
+        "{error}"
+    );
 }

@@ -28,6 +28,8 @@ struct Mail {
     done: Mutex<Vec<String>>,
     /// This job fails.
     fails: Option<&'static str>,
+    /// This job never ends.
+    hangs: Option<&'static str>,
 }
 
 impl JobKind for Mail {
@@ -35,11 +37,18 @@ impl JobKind for Mail {
         "mail"
     }
 
+    fn limit(&self) -> Duration {
+        Duration::from_secs(30)
+    }
+
     fn run<'a>(&'a self, job: &'a Job) -> Answer<'a, (), WorkError> {
         Box::pin(async {
             let id = job.id.to_string();
             self.given.lock().unwrap().push(id.clone());
             sleep(Duration::from_secs(1)).await;
+            if self.hangs == Some(id.as_str()) {
+                std::future::pending::<()>().await;
+            }
             if self.fails == Some(id.as_str()) {
                 return Err(WorkError {
                     why: "planned".into(),
@@ -138,6 +147,22 @@ async fn a_job_that_cannot_be_done_waits_and_holds_up_nobody() {
     assert_eq!(*mail.done.lock().unwrap(), ["job-c"]);
     assert_eq!(waiting(&live), ["job-a", "job-b"]);
     assert_eq!(background.states(), [("jobs", WorkState::Running)]);
+}
+
+/// It is dropped at the limit of its kind and waits for the next look, like one that failed.
+#[tokio::test(start_paused = true)]
+async fn a_job_that_never_ends_holds_up_the_others_only_until_its_limit() {
+    let live = database(&[("job-a", "mail"), ("job-b", "mail")]);
+    let mail = Arc::new(Mail {
+        hangs: Some("job-a"),
+        ..Mail::default()
+    });
+    let _background = start(&live, &mail);
+    sleep(Duration::from_secs(29)).await;
+    assert_eq!(*mail.given.lock().unwrap(), ["job-a"]);
+    sleep(Duration::from_secs(3)).await;
+    assert_eq!(*mail.done.lock().unwrap(), ["job-b"]);
+    assert_eq!(waiting(&live), ["job-a"]);
 }
 
 #[tokio::test(start_paused = true)]

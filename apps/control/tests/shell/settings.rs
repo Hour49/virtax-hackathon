@@ -4,6 +4,7 @@ use control::shell::settings::{
 use control::wiring::{WiringError, connect};
 use serde_json::{Map, Value, json};
 use std::cell::Cell;
+use std::ffi::OsString;
 use std::time::Duration;
 
 const OFFLINE: &str = include_str!("../../profiles/offline.json");
@@ -11,11 +12,11 @@ const LIVE: &str = include_str!("../../profiles/live.json");
 const KEY: &str = "synthetic-doorman-key-for-tests-0001";
 const DATABASE: &str = "postgres://control:hunter2-synthetic@127.0.0.1:1/live";
 
-fn no_environment(_: &str) -> Option<String> {
+fn no_environment(_: &str) -> Option<OsString> {
     None
 }
 
-fn secrets(name: &str) -> Option<String> {
+fn secrets(name: &str) -> Option<OsString> {
     match name {
         DOORMAN_KEY => Some(KEY.into()),
         DATABASE_URL => Some(DATABASE.into()),
@@ -28,7 +29,7 @@ fn fields(profile: &str) -> Map<String, Value> {
 }
 
 /// Both profiles with their environment.
-type Environment = fn(&str) -> Option<String>;
+type Environment = fn(&str) -> Option<OsString>;
 const PROFILES: [(&str, Environment); 2] = [(OFFLINE, no_environment), (LIVE, secrets)];
 
 fn assert_field(result: Result<Settings, SettingsError>, field: &str, problem: Problem) {
@@ -112,6 +113,9 @@ fn every_wrong_value_is_named() {
         ("stop_seconds", json!(-1)),
         ("work_restarts", json!(1.5)),
         ("work_restarts_within_seconds", json!(0)),
+        // 5 restarts with a pause of a second each: the first one is forgotten before the sixth
+        // failure, so the work would be started again for ever.
+        ("work_restarts_within_seconds", json!(5)),
     ];
     for (profile, environment) in PROFILES {
         assert!(Settings::read(profile, &environment).is_ok());
@@ -132,6 +136,34 @@ fn every_wrong_value_is_named() {
     changed.insert("ledger_file".into(), json!(""));
     let read = Settings::read(&Value::Object(changed).to_string(), &secrets);
     assert_field(read, "ledger_file", Problem::Wrong);
+}
+
+#[test]
+fn the_shortest_window_that_can_fill_and_an_address_without_a_port_are_fine() {
+    let mut changed = fields(LIVE);
+    changed.insert("work_restarts_within_seconds".into(), json!(6));
+    for url in [
+        "postgres://db/live",
+        "postgresql://control:pw@[::1]:5432/live",
+    ] {
+        let environment = |name: &str| match name {
+            DATABASE_URL => Some(url.into()),
+            _ => secrets(name),
+        };
+        let read = Settings::read(&Value::Object(changed.clone()).to_string(), &environment);
+        assert!(read.is_ok(), "{url}: {read:?}");
+    }
+}
+
+/// JSON itself allows it and would keep the last one. Which one was meant?
+#[test]
+fn a_field_that_is_there_twice_is_named() {
+    for (profile, environment) in PROFILES {
+        for (field, value) in fields(profile) {
+            let twice = profile.replacen('{', &format!("{{\"{field}\": {value},"), 1);
+            assert_field(Settings::read(&twice, &environment), &field, Problem::Twice);
+        }
+    }
 }
 
 #[test]
@@ -167,11 +199,26 @@ fn a_missing_or_wrong_secret_is_named_and_never_shown() {
         (DATABASE_URL, None, Problem::Missing),
         (DATABASE_URL, Some(""), Problem::Wrong),
         (DATABASE_URL, Some("hunter2-is-no-address"), Problem::Wrong),
+        (
+            DATABASE_URL,
+            Some("postgres://control:hunter2@127.0.0.1:65536/live"),
+            Problem::Wrong,
+        ),
+        (
+            DATABASE_URL,
+            Some("postgres://control:hunter2@127.0.0.1:0/live"),
+            Problem::Wrong,
+        ),
+        (
+            DATABASE_URL,
+            Some("postgres://control:hunter2@[::1]:/live"),
+            Problem::Wrong,
+        ),
     ];
     for (name, value, problem) in cases {
         let environment = |asked: &str| {
             if asked == name {
-                value.map(str::to_owned)
+                value.map(OsString::from)
             } else {
                 secrets(asked)
             }

@@ -12,7 +12,7 @@ use http::{Request, Response};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::AsyncWriteExt;
 use tokio::sync::Notify;
 use tokio::time::{Instant, sleep};
 use yours_core::Answer;
@@ -33,7 +33,7 @@ pub struct Program {
     pub shell: Shell,
     pub public: Street,
     pub data: Street,
-    room: Classroom,
+    pub room: Classroom,
     pub manage: Arc<Named>,
 }
 
@@ -145,12 +145,10 @@ async fn a_body_may_have_one_mebibyte_and_no_more() {
 
     // The length alone is enough to refuse it: the body never comes.
     let length = format!("Content-Length: {}\r\n", MOST_BYTES + 1);
-    for street in [&program.public, &program.data] {
-        let asked = Instant::now();
-        let answer = street.ask(&post(APP, &length, b"")).await;
-        assert_eq!(status(&answer), "413");
-        assert_eq!(asked.elapsed(), Duration::ZERO);
-    }
+    let asked = Instant::now();
+    let answer = program.public.ask(&post(APP, &length, b"")).await;
+    assert_eq!(status(&answer), "413");
+    assert_eq!(asked.elapsed(), Duration::ZERO);
     assert_eq!(app.count(), 1);
 }
 
@@ -159,25 +157,10 @@ async fn a_body_may_have_one_mebibyte_and_no_more() {
 async fn a_body_that_never_ends_is_cut_at_the_limit() {
     let app = Named::new("app");
     let program = program(app.clone(), vec![]);
-    for street in [&program.public, &program.data] {
-        let connection = street.connect().unwrap();
-        let (mut answer, mut sender) = tokio::io::split(connection);
-        let endless = async {
-            let head = post(APP, "Transfer-Encoding: chunked\r\n", b"");
-            let mut sent = 0;
-            if sender.write_all(&head).await.is_ok() {
-                let chunk = [b"1000\r\n".as_slice(), &[b'x'; 4096], b"\r\n"].concat();
-                while sent < 8 * MOST_BYTES && sender.write_all(&chunk).await.is_ok() {
-                    sent += 4096;
-                }
-            }
-            sent
-        };
-        let mut text = Vec::new();
-        let (sent, _) = soon(async { tokio::join!(endless, answer.read_to_end(&mut text)) }).await;
-        assert_eq!(status(&String::from_utf8(text).unwrap()), "413");
-        assert!(sent < 2 * MOST_BYTES, "{sent}");
-    }
+    let head = post(APP, "Transfer-Encoding: chunked\r\n", b"");
+    let (answer, sent) = program.public.ask_without_end(&head).await;
+    assert_eq!(status(&answer), "413");
+    assert!(sent < 2 * MOST_BYTES, "{sent}");
     assert_eq!(app.count(), 0);
 }
 
@@ -186,23 +169,11 @@ async fn a_body_that_never_ends_is_cut_at_the_limit() {
 async fn a_body_that_comes_too_slowly_is_given_up() {
     let app = Named::new("app");
     let program = program(app.clone(), vec![]);
-    for street in [&program.public, &program.data] {
-        let started = Instant::now();
-        let connection = street.connect().unwrap();
-        let (mut answer, mut sender) = tokio::io::split(connection);
-        let head = post(APP, "Content-Length: 1000\r\n", b"");
-        sender.write_all(&head).await.unwrap();
-        let drip = tokio::spawn(async move {
-            while sender.write_all(b"x").await.is_ok() {
-                sleep(Duration::from_secs(1)).await;
-            }
-        });
-        let mut text = Vec::new();
-        soon(answer.read_to_end(&mut text)).await.unwrap();
-        drip.abort();
-        assert_eq!(status(&String::from_utf8(text).unwrap()), "408");
-        assert_eq!(started.elapsed(), LIMITS.request_time);
-    }
+    let started = Instant::now();
+    let head = post(APP, "Content-Length: 1000\r\n", b"");
+    let answer = program.public.ask_slowly(&head).await;
+    assert_eq!(status(&answer), "408");
+    assert_eq!(started.elapsed(), LIMITS.request_time);
     assert_eq!(app.count(), 0);
 }
 

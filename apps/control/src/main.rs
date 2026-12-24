@@ -101,7 +101,7 @@ fn settings() -> Result<Settings, StartError> {
     if text.len() > 65_536 {
         return Err(StartError::ProfileFile);
     }
-    Ok(Settings::read(&text, &|name| std::env::var(name).ok())?)
+    Ok(Settings::read(&text, &|name| std::env::var_os(name))?)
 }
 
 async fn bind(address: SocketAddr, part: &'static str) -> Result<TcpListener, StartError> {

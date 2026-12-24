@@ -1,7 +1,7 @@
 //! What several test files use.
 
 use control::shell::data::{DataEndpoint, KEY_HEADER, MACHINE_HEADER};
-use control::shell::serve::{Connection, Door, NextConnection};
+use control::shell::serve::{Connection, Door, MOST_BYTES, NextConnection};
 use control::shell::site::{Answered, Site};
 use http::{Method, Request, Response};
 use std::io;
@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream};
 use tokio::sync::mpsc;
+use tokio::time::sleep;
 use yours_access::{Access, ActivePage};
 use yours_core::formats::pass::Pass;
 use yours_core::ids::{FormId, RequestId};
@@ -109,6 +110,39 @@ impl Street {
         // The server may answer and close before it has read everything.
         let _ = connection.write_all(bytes).await;
         read_all(&mut connection).await
+    }
+
+    /// Sends this head and chunks without an end. Also says how much of the body went out.
+    pub async fn ask_without_end(&self, head: &[u8]) -> (String, usize) {
+        let (mut answer, mut sender) = tokio::io::split(self.connect().unwrap());
+        let endless = async {
+            let mut sent = 0;
+            if sender.write_all(head).await.is_ok() {
+                let chunk = [b"1000\r\n".as_slice(), &[b'x'; 4096], b"\r\n"].concat();
+                while sent < 8 * MOST_BYTES && sender.write_all(&chunk).await.is_ok() {
+                    sent += 4096;
+                }
+            }
+            sent
+        };
+        let mut text = Vec::new();
+        let (sent, _) = soon(async { tokio::join!(endless, answer.read_to_end(&mut text)) }).await;
+        (String::from_utf8(text).unwrap(), sent)
+    }
+
+    /// Sends this head and then one byte each second.
+    pub async fn ask_slowly(&self, head: &[u8]) -> String {
+        let (mut answer, mut sender) = tokio::io::split(self.connect().unwrap());
+        sender.write_all(head).await.unwrap();
+        let drip = tokio::spawn(async move {
+            while sender.write_all(b"x").await.is_ok() {
+                sleep(Duration::from_secs(1)).await;
+            }
+        });
+        let mut text = Vec::new();
+        soon(answer.read_to_end(&mut text)).await.unwrap();
+        drip.abort();
+        String::from_utf8(text).unwrap()
     }
 }
 

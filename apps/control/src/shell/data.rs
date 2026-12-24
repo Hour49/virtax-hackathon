@@ -1,8 +1,9 @@
 //! The class-app-v1 endpoint, authenticated before decoding any operation.
 
 use super::data_request as request;
-use super::site::{Answered, Site};
+use super::site::{Answered, NoAnswer, Site};
 use hmac::{Hmac, KeyInit, Mac};
+use http::request::Parts;
 use http::{HeaderMap, HeaderValue, Request, Response, StatusCode};
 use sha2::Sha256;
 use std::sync::Arc;
@@ -40,6 +41,8 @@ pub(super) enum Error {
     #[error("answer cannot be encoded")]
     Output,
     #[error(transparent)]
+    NoAnswer(#[from] NoAnswer),
+    #[error(transparent)]
     Access(#[from] yours_access::Error),
 }
 
@@ -62,10 +65,15 @@ impl DataEndpoint {
             .map_err(|_| Error::Key)
     }
 
+    /// For the log. Without the right key, the name is only a claim.
+    fn known_machine(&self, headers: &HeaderMap) -> Option<MachineId> {
+        self.authenticate(headers).ok()?;
+        machine(headers).ok()
+    }
+
     async fn execute(&self, request: Request<Vec<u8>>) -> Result<Response<Vec<u8>>, Error> {
         self.authenticate(request.headers())?;
-        let machine = MachineId::new(one(request.headers(), MACHINE_HEADER).ok_or(Error::Machine)?)
-            .map_err(|_| Error::Machine)?;
+        let machine = machine(request.headers())?;
         let pass = one(request.headers(), "x-app-pass").ok_or(Error::Pass)?;
         if pass.is_empty() || pass.len() > 4096 || !pass.is_ascii() {
             return Err(Error::Pass);
@@ -84,15 +92,28 @@ impl DataEndpoint {
 impl Site for DataEndpoint {
     fn answer<'a>(&'a self, request: Request<Vec<u8>>) -> Answered<'a> {
         Box::pin(async move {
+            let machine = self.known_machine(request.headers());
             match self.execute(request).await {
                 Ok(answer) => answer,
-                Err(error) => {
-                    tracing::warn!(?error, "data request refused");
-                    refused()
-                }
+                Err(error) => refuse(machine.as_ref(), &error),
             }
         })
     }
+
+    /// Without the key, nobody gets us to read a body.
+    fn before_the_body(&self, head: &Parts) -> Option<Response<Vec<u8>>> {
+        let error = self.authenticate(&head.headers).err()?;
+        Some(refuse(None, &error))
+    }
+
+    fn in_place_of_an_answer(&self, head: &Parts, why: NoAnswer) -> Response<Vec<u8>> {
+        refuse(self.known_machine(&head.headers).as_ref(), &why.into())
+    }
+}
+
+fn machine(headers: &HeaderMap) -> Result<MachineId, Error> {
+    let name = one(headers, MACHINE_HEADER).ok_or(Error::Machine)?;
+    MachineId::new(name).map_err(|_| Error::Machine)
 }
 
 pub(super) fn one<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
@@ -115,6 +136,12 @@ fn json_response(
         .headers_mut()
         .insert("cache-control", HeaderValue::from_static("no-store"));
     response
+}
+
+fn refuse(machine: Option<&MachineId>, error: &Error) -> Response<Vec<u8>> {
+    let machine = machine.map(tracing::field::display);
+    tracing::warn!(machine, ?error, "data request refused");
+    refused()
 }
 
 fn refused() -> Response<Vec<u8>> {

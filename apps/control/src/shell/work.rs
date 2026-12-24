@@ -8,7 +8,7 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::watch;
-use tokio::time::{Instant, sleep, timeout_at};
+use tokio::time::{Instant, sleep, timeout, timeout_at};
 use yours_core::Answer;
 use yours_core::ports::live::{Gate, Job, LiveStore, ReleaseState};
 use yours_core::serves::World;
@@ -169,13 +169,19 @@ async fn supervise(
 pub trait JobKind: Send + Sync {
     fn kind(&self) -> &'static str;
 
-    /// Must bear being done twice: after a crash we don't know how far it came.
+    /// How long one job of this kind may take. Jobs run one at a time, so a job that never ends
+    /// would hold up all others.
+    fn limit(&self) -> Duration;
+
+    /// Must bear being done twice, and being dropped at any `await` when the limit is over: after
+    /// that or a crash we don't know how far it came.
     fn run<'a>(&'a self, job: &'a Job) -> Answer<'a, (), WorkError>;
 }
 
 /// Does the jobs that wait in the live database, oldest first and one at a time. They stay there
-/// until they are done, so a restart goes on with them. A job that fails, or of a kind that nobody
-/// knows, waits and does not hold up the others. While the gate is closed, none is started.
+/// until they are done, so a restart goes on with them. A job that fails or takes longer than its
+/// kind may, or of a kind that nobody knows, waits and does not hold up the others. While the gate
+/// is closed, none is started.
 pub struct Jobs {
     live: Arc<dyn LiveStore>,
     release: Arc<dyn ReleaseState>,
@@ -247,15 +253,16 @@ impl Jobs {
                 continue;
             };
             // A panicking job remains queued, but cannot stop unrelated jobs in this scan.
-            let why = match contain(async { kind.run(&job).await }).await {
-                Ok(Ok(())) => {
+            let why = match timeout(kind.limit(), contain(async { kind.run(&job).await })).await {
+                Ok(Ok(Ok(()))) => {
                     if self.live.finish_job(&job.id).await.is_err() {
                         tracing::warn!(kind = kind.kind(), "job completion not recorded");
                     }
                     continue;
                 }
-                Ok(Err(error)) => error.why,
-                Err(panicked) => panicked.to_string(),
+                Ok(Ok(Err(error))) => error.why,
+                Ok(Err(panicked)) => panicked.to_string(),
+                Err(_) => "over its time limit".into(),
             };
             tracing::warn!(kind = kind.kind(), why, "job will wait for the next poll");
         }
