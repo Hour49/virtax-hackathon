@@ -2,6 +2,7 @@
 
 #[path = "../../../tests/rebuild/apply.rs"]
 mod apply;
+mod more;
 
 use self::apply::apply;
 use super::blocks;
