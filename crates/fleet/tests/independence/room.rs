@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use tokio::time::Instant;
 use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, WorldCopy};
 use yours_core::ports::ledger::Ledger;
-use yours_core::ports::platform::{Capacity, Phase};
+use yours_core::ports::platform::{Capacity, Phase, PlatformError};
 use yours_testkit::build::{main_app, version};
 use yours_testkit::platform::{PlatformCall, PlatformFault};
 
@@ -64,7 +64,7 @@ fn two_starts_put_two_idle_forks_to_sleep_in_every_order() {
 }
 
 /// Bea's machine is there already, and the answer that says so never comes. So the platform's number
-/// has it in it, and Ana's place is free again as soon as her fork sleeps.
+/// has it in it, and Ana's place is free again as soon as her fork sleeps, or is gone because it slept too often.
 #[test]
 fn a_place_that_was_made_counts_while_another_start_is_on_its_way() {
     let fork = play(async {
@@ -75,23 +75,30 @@ fn a_place_that_was_made_counts_while_another_start_is_on_its_way() {
         let calls = other.watch.calls().split_off(before);
         calls.iter().position(|call| call.name == "fork").unwrap()
     });
-    play(async {
-        let stage = Stage::with_room_for(2).await;
-        let ana = stage.visit(&fork_of("ana")).await.unwrap();
-        stage.watch.lose(fork, Loses::CrashAfter);
-        let person = stage.clone();
-        tokio::spawn(async move { drop(person.lease(&fork_of("bea")).await) });
-        settle().await;
-        assert_eq!(
-            stage.platform.room().await.unwrap().declared_bytes,
-            512 << 20
-        );
-        let _cleo = stage.lease(&fork_of("cleo")).await.unwrap();
-        assert_eq!(stage.phase(&ana).await, Ok(Phase::Asleep));
-        let full = stage.lease(&fork_of("dora")).await.err();
-        assert_eq!(full, Some(FleetError::Full));
-        stage.assert_clean();
-    });
+    for (sleeps, then) in [(0, Ok(Phase::Asleep)), (100, Err(PlatformError::Gone))] {
+        play(ana_gives_her_place(fork, sleeps, then));
+    }
+}
+
+async fn ana_gives_her_place(fork: usize, sleeps: u32, then: Result<Phase, PlatformError>) {
+    let stage = Stage::with_room_for(2).await;
+    let ana = stage.visit(&fork_of("ana")).await.unwrap();
+    let mut row = stage.row(&ana).await;
+    row.sleeps = sleeps;
+    stage.ledger.save_machine(&row).await.unwrap();
+    stage.watch.lose(fork, Loses::CrashAfter);
+    let person = stage.clone();
+    tokio::spawn(async move { drop(person.lease(&fork_of("bea")).await) });
+    settle().await;
+    assert_eq!(
+        stage.platform.room().await.unwrap().declared_bytes,
+        512 << 20
+    );
+    let _cleo = stage.lease(&fork_of("cleo")).await.unwrap();
+    assert_eq!(stage.phase(&ana).await, then, "{sleeps} sleeps");
+    let full = stage.lease(&fork_of("dora")).await.err();
+    assert_eq!(full, Some(FleetError::Full), "{sleeps} sleeps");
+    stage.assert_clean();
 }
 
 /// The same two forks, but they have slept so often that they go away instead. Their places count as well.
