@@ -327,6 +327,7 @@ pub async fn complete(
         Some(_) => Ok(()),
         None if live != real.release => Err(WiringError::NoBase { release: live }),
         None => {
+            tracing::info!(release = %live, "making the first school and the base, which takes minutes");
             let id = OperationId::random(&SystemIds);
             let not_made = |why: &dyn Display| WiringError::NotMade {
                 release: live.clone(),

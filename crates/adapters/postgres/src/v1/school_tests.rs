@@ -10,7 +10,7 @@ use std::process::Command;
 use std::sync::Once;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::{Context, Poll};
-use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio_postgres::Client;
 use yours_core::ids::ReleaseId;
 use yours_testkit::build::release;
@@ -209,6 +209,43 @@ async fn a_database_that_never_answers_is_given_up_when_the_time_is_over() {
     );
     let waited = start.elapsed();
     assert!(waited >= LIMIT && waited < LIMIT * 2, "{waited:?}");
+}
+
+/// The server listens already, and refuses everybody until it has started.
+struct StillStarting(AtomicUsize);
+
+impl Tunnels for StillStarting {
+    fn open<'a>(&'a self, _: &'a MachineId) -> Answer<'a, Box<dyn Tunnel>, StoreError> {
+        Box::pin(async move {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            let (ours, mut server) = tokio::io::duplex(1024);
+            let fields = b"SFATAL\0VFATAL\0C57P03\0Mthe database system is starting up\0\0";
+            let length = u32::try_from(fields.len() + 4).unwrap().to_be_bytes();
+            let answer = [b"E", length.as_slice(), fields].concat();
+            tokio::spawn(async move {
+                server.read_u8().await.unwrap();
+                server.write_all(&answer).await.unwrap();
+                // It hears the rest too, so that our side gets the answer and not a closed line.
+                while server.read_u8().await.is_ok() {}
+            });
+            Ok(Box::new(ours) as Box<dyn Tunnel>)
+        })
+    }
+
+    fn login(&self, machine: &MachineId) -> Result<Login, StoreError> {
+        Machine::dead().login(machine)
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_server_that_says_it_is_starting_is_asked_again() {
+    let new = Arc::new(StillStarting(AtomicUsize::new(0)));
+    let starting = Secret::new(STARTING.to_owned());
+    let first = machine("machine-1");
+    let filled = fill_machine(new.clone(), &first, &release(RELEASE), &starting, LIMIT).await;
+    let why = why(filled);
+    assert!(why.contains("57P03"), "{why}");
+    assert!(new.0.load(Ordering::SeqCst) > 10, "it asked too rarely");
 }
 
 #[tokio::test]

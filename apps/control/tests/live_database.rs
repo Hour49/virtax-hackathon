@@ -8,23 +8,33 @@ use control::shell::data::DataEndpoint;
 use control::shell::serve::{Entrance, Shell};
 use control::shell::settings::{Outside, Real, Settings};
 use control::shell::site::Public;
-use control::wiring::databases::Streams;
+use control::wiring::databases::{self, Databases, Streams};
+use control::wiring::live::Live;
+use control::wiring::system::SystemClock;
 use control::wiring::{self, Parts, WiringError, live};
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
-use std::sync::{Arc, Mutex};
+use std::pin::Pin;
+use std::sync::{Arc, Mutex, OnceLock};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
-use yours_adapter_postgres::v1::Tunnel;
+use yours_adapter_postgres::v1::{Postgres, Tunnel};
 use yours_core::Answer;
 use yours_core::formats::change::FilePath;
 use yours_core::ids::{MachineId, PointId};
+use yours_core::operation::{Go, Hook, Moment, Runner, When};
+use yours_core::ports::connections::Connections;
 use yours_core::ports::guest::DialError;
+use yours_core::ports::live::{Gate, ReleaseState};
 use yours_core::ports::platform::{Machines, Points, Which};
 use yours_core::secret::Secret;
+use yours_core::serves::World;
+use yours_fleet::machines;
+use yours_testkit::build::{operation, update};
 use yours_testkit::guest::{Inside, PlainApp};
-use yours_testkit::platform::FakePlatform;
-use yours_updates::copy::FirstFailed;
+use yours_testkit::platform::{FakePlatform, PlatformCall, PlatformFault};
+use yours_updates::copy::{self, Copier, FirstFailed, LiveMachine, MachineParts, PauseLimit};
+use yours_updates::pause::OnePause;
 
 const HOME: &str = "the first page of the app";
 const FROM_SCRIPT: &str = "is not set: start this with live-database.sh";
@@ -78,6 +88,8 @@ struct Server {
     settings: Settings,
     platform: Arc<FakePlatform>,
     containers: Arc<Containers>,
+    /// With the live database.
+    machine: OnceLock<MachineId>,
 }
 
 impl Server {
@@ -96,6 +108,7 @@ impl Server {
             settings,
             platform,
             containers,
+            machine: OnceLock::new(),
         };
         for image in [&server.real().app_image, &server.real().database_image] {
             let mut inside = Inside::default();
@@ -147,6 +160,77 @@ impl Server {
     async fn points(&self) -> Vec<PointId> {
         let all = Points::list(self.platform.as_ref(), &Which::AllOurs).await;
         all.unwrap().into_iter().map(|one| one.id).collect()
+    }
+}
+
+/// An update takes a copy of the live database, and the program ends when the point is there.
+impl Server {
+    async fn live(&self) -> Live {
+        let databases = Databases {
+            streams: self.containers.clone(),
+            password: self.real().database_password.clone(),
+        };
+        let store = Arc::new(Postgres::on_machines(Arc::new(databases)));
+        let machine = self.machine.get().unwrap();
+        let connected = Connections::connect(&*store, &World::Live, machine).await;
+        connected.unwrap();
+        let (ledger, platform) = (&self.real().ledger_file, self.platform.clone());
+        let live = Live::new(store, ledger, platform, machines::Settings::default()).await;
+        live.unwrap()
+    }
+
+    async fn gate(&self) -> Gate {
+        self.live().await.store.gate(&World::Live).await.unwrap()
+    }
+
+    async fn leaves_a_copy(&self) {
+        let (live, platform) = (self.live().await, &self.platform);
+        let databases = Databases {
+            streams: self.containers.clone(),
+            password: self.real().database_password.clone(),
+        };
+        let size = machines::Settings::default().database;
+        let copier = Copier::new(copy::Parts {
+            runner: Arc::new(Runner::new(live.ledger.clone(), Arc::new(EndsAtThePoint))),
+            ledger: live.ledger.clone(),
+            release: live.store.clone(),
+            points: platform.clone(),
+            database: Arc::new(LiveMachine::new(MachineParts {
+                ledger: live.ledger.clone(),
+                machines: platform.clone(),
+                points: platform.clone(),
+                networks: platform.clone(),
+                disks: platform.clone(),
+                connections: live.store.clone(),
+                clock: Arc::new(SystemClock),
+            })),
+            fleet: live.fleet.clone(),
+            connections: live.store.clone(),
+            schools: databases::schools(platform, &databases, &self.real().database_image, size),
+            limit: Arc::new(NoLimit),
+            one_pause: OnePause::default(),
+        });
+        let taken = copier.take(&update("update-1"), &operation("copy-1")).await;
+        assert!(taken.is_err(), "{taken:?}");
+    }
+}
+
+struct EndsAtThePoint;
+
+impl Hook for EndsAtThePoint {
+    fn at(&self, moment: &Moment<'_>) -> Go {
+        match (moment.step, moment.when) {
+            ("take the point", When::Recorded) => Go::Stop,
+            (_, _) => Go::On,
+        }
+    }
+}
+
+struct NoLimit;
+
+impl PauseLimit for NoLimit {
+    fn over(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(std::future::pending())
     }
 }
 
@@ -210,6 +294,10 @@ impl Open {
     }
 }
 
+fn names(parts: &Parts) -> Vec<&'static str> {
+    parts.work.iter().map(|one| one.name()).collect()
+}
+
 #[tokio::test]
 #[ignore = "needs the databases of live-database.sh"]
 async fn the_live_profile_starts_with_its_database_in_a_machine() {
@@ -220,6 +308,7 @@ async fn the_live_profile_starts_with_its_database_in_a_machine() {
     assert!(server.machines().await.is_empty());
 
     let machine = server.makes_the_database().await.unwrap();
+    server.machine.set(machine.clone()).unwrap();
     let again = server.makes_the_database().await.unwrap_err();
     let there = FirstFailed::AlreadyThere {
         machine: machine.clone(),
@@ -231,7 +320,7 @@ async fn the_live_profile_starts_with_its_database_in_a_machine() {
     assert_eq!(server.containers.used(), 2, "the live one and the school");
     let made = server.points().await;
     assert_eq!(made.len(), 2, "a school and a base");
-    assert_eq!(server.machines().await, [machine.clone()]);
+    assert_eq!(server.machines().await, std::slice::from_ref(&machine));
     let session = open.signs_in().await;
     open.shows_the_app(&session).await;
     open.stops().await;
@@ -243,6 +332,26 @@ async fn the_live_profile_starts_with_its_database_in_a_machine() {
     assert_eq!(server.containers.used(), 2);
     assert_eq!(server.points().await, made);
     assert!(server.machines().await.contains(&machine));
+
+    // The program ended in the middle of a copy. The next start lets people save, also if virtax can't
+    // clear up yet, and goes on with that.
+    server.leaves_a_copy().await;
+    assert_eq!(server.gate().await, Gate::Closed);
+    assert_eq!(server.points().await.len(), 3);
+    for _ in 0..2 {
+        let faults = &server.platform.faults;
+        faults.next(PlatformCall::RemovePoint, PlatformFault::Refused);
+    }
+    let parts = server.starts(server.real(), 80).await.unwrap();
+    assert_eq!(names(&parts), ["jobs", "recovering", "tidying"]);
+    drop(parts);
+    assert_eq!(server.platform.faults.left(), 0);
+    assert_eq!(server.gate().await, Gate::Open);
+    assert_eq!(server.points().await.len(), 3);
+    let parts = server.starts(server.real(), 80).await.unwrap();
+    assert_eq!(names(&parts), ["jobs", "tidying"]);
+    assert_eq!(server.points().await, made);
+    drop(parts);
 
     // Somebody changed the secret but not the database.
     let mut other = server.real().clone();
