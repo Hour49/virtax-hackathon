@@ -1,9 +1,10 @@
 //! Our databases in machines: the way to them, how we sign in, and how a new one is filled.
 
+use crate::shell::settings::LiveSchool;
 use crate::wiring::live::Platform;
 use std::sync::Arc;
 use std::time::Duration;
-use yours_adapter_postgres::v1::school::fill_machine;
+use yours_adapter_postgres::v1::school::{Seed, fill_machine};
 use yours_adapter_postgres::v1::{Login, Tunnel, Tunnels};
 use yours_adapter_virtax::Virtax;
 use yours_core::Answer;
@@ -75,7 +76,13 @@ impl Tunnels for Databases {
     }
 }
 
-impl SchoolFiller for Databases {
+/// Fills new databases with one of the two schools.
+struct Filler {
+    databases: Databases,
+    seed: Seed,
+}
+
+impl SchoolFiller for Filler {
     fn fill<'a>(
         &'a self,
         machine: &'a MachineId,
@@ -83,11 +90,21 @@ impl SchoolFiller for Databases {
     ) -> Answer<'a, (), StepError> {
         Box::pin(async move {
             let starting = Secret::new(STARTING_PASSWORD.to_owned());
-            let tunnels = Arc::new(self.clone());
-            let filled = fill_machine(tunnels, machine, release, &starting, FIRST_ANSWER).await;
+            let tunnels = Arc::new(self.databases.clone());
+            let filled = fill_machine(
+                tunnels,
+                machine,
+                release,
+                self.seed,
+                &starting,
+                FIRST_ANSWER,
+            );
+            let filled = filled.await;
             filled.map_err(|error| match error {
                 StoreError::Unknown { why } => StepError::Unknown { why },
-                StoreError::Failed { .. } | StoreError::Damaged { .. } => StepError::Failed {
+                StoreError::Failed { .. }
+                | StoreError::Refused { .. }
+                | StoreError::Damaged { .. } => StepError::Failed {
                     why: error.to_string(),
                 },
             })
@@ -95,18 +112,44 @@ impl SchoolFiller for Databases {
     }
 }
 
-/// Makes machines with the invented school.
+/// Makes the machine of a new live database, with the school that the profile asks for.
+pub(super) fn live_school<P: Platform>(
+    school: LiveSchool,
+    platform: &Arc<P>,
+    databases: &Databases,
+    image: &ImageRef,
+    size: Size,
+) -> Arc<SchoolMachine> {
+    let seed = match school {
+        LiveSchool::Test => Seed::Test,
+        LiveSchool::Demo => Seed::Demo,
+    };
+    machines(seed, platform, databases, image, size)
+}
+
+/// Makes machines with the school of test worlds, whatever the profile says.
 pub fn schools<P: Platform>(
     platform: &Arc<P>,
     databases: &Databases,
     image: &ImageRef,
     size: Size,
 ) -> Arc<SchoolMachine> {
+    machines(Seed::Test, platform, databases, image, size)
+}
+
+fn machines<P: Platform>(
+    seed: Seed,
+    platform: &Arc<P>,
+    databases: &Databases,
+    image: &ImageRef,
+    size: Size,
+) -> Arc<SchoolMachine> {
+    let databases = databases.clone();
     Arc::new(SchoolMachine::new(SchoolParts {
         machines: platform.clone(),
         networks: platform.clone(),
         disks: platform.clone(),
-        filler: Arc::new(databases.clone()),
+        filler: Arc::new(Filler { databases, seed }),
         image: image.clone(),
         size,
     }))

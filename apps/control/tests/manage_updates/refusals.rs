@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 use std::time::Duration;
 use yours_core::ports::ledger::LedgerError;
 use yours_core::ports::live::StoreError;
+use yours_core::ports::platform::PlatformError;
 use yours_core::ports::updates::ReleaseError;
 use yours_core::version::UpdateState;
 use yours_testkit::build::{release, update};
@@ -53,6 +54,10 @@ fn an_update_that_has_not_begun_says_why() {
             NotBegun::FollowsNone {
                 live: release("release-7"),
             },
+            NotBegun::NoRoom {
+                needs_mib: 3840,
+                there_mib: 2304,
+            },
             NotBegun::Release(ReleaseError::Missing),
             NotBegun::Release(ReleaseError::Damaged { why: why() }),
         ];
@@ -68,6 +73,10 @@ fn an_update_that_has_not_begun_says_why() {
             let live = follows || matches!(refusal, NotBegun::FollowsNone { .. });
             assert_eq!(page.text().contains("release-1"), follows, "{refusal:?}");
             assert_eq!(page.text().contains("release-7"), live, "{refusal:?}");
+            let is_full = matches!(refusal, NotBegun::NoRoom { .. });
+            for number in ["3840 MiB", "2304 MiB"] {
+                assert_eq!(page.text().contains(number), is_full, "{refusal:?}");
+            }
             assert!(!page.all("a", "href").is_empty(), "no way back");
             assert!(texts.insert(page.text()), "{refusal:?}: {}", page.text());
         }
@@ -109,10 +118,15 @@ fn a_failure_of_ours_never_says_that_it_was_not_done() {
             assert!(page.text().contains("We don't know"), "{}", page.text());
             assert_no_reason(page);
         }
-        // This one comes before anything is written.
-        let page = begins(NotBegun::Release(unreadable)).await;
-        assert_eq!(page.status, 502);
-        assert_no_reason(&page);
+        // These come before anything is written.
+        let platform = PlatformError::Refused { why: why() };
+        let no_answer = NotBegun::Fleet(platform.into());
+        for before in [NotBegun::Release(unreadable), no_answer] {
+            let page = begins(before).await;
+            assert_eq!(page.status, 502);
+            assert!(page.text().contains("no update has begun"));
+            assert_no_reason(&page);
+        }
     });
 }
 

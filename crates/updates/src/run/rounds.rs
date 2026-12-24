@@ -1,7 +1,7 @@
 //! One round of tests of a new build: everything that has no answer yet, until something fails.
 
 use super::Updates;
-use super::asking::{Blame, Failed, NoAnswer, Question, Says, blame};
+use super::asking::{Blame, Failed, NoAnswer, Question, Says, blame, without_the_wish};
 use super::look::Begun;
 use super::new_app::owner_checks;
 use super::record::{Going, Halt, not_now};
@@ -16,7 +16,7 @@ use yours_core::ports::fleet::TestWorld;
 use yours_core::ports::kept_pages::SideBySide;
 use yours_core::ports::updates::{Compared, NewRelease, OnePerson, Worlds};
 use yours_core::ports::versions::{CheckError, LastFailure, TEXT_FIELD};
-use yours_core::serves::{AppVersion, Serves};
+use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::version::{NotSeen, Part, Try, Verdict, VersionRecord};
 
 /// What `plan::work` asks for.
@@ -39,6 +39,9 @@ struct Sides {
 /// A verdict, and why it is no pass. `Unsure` with a reason: only the tested version gave no answer, and
 /// this is where.
 type Found = (Verdict, Option<LastFailure>);
+
+/// The comparison has them at the same time, and no piece of an update needs more. `begin` asks for this room.
+pub(super) const MOST_WORLDS: usize = 5;
 
 /// It stands in the place of an address that the owner did not write down.
 const NOT_IN_THE_LIST: &str = "/a-page-that-is-not-in-the-owners-list";
@@ -240,6 +243,9 @@ impl Updates {
         part: Part,
         (verdict, why): Found,
     ) -> Result<bool, Halt> {
+        if verdict == Verdict::Unsure {
+            self.server_is_quick(going).await?;
+        }
         let why = why.map(|why| without_page_text(why, &self.parts.known_pages));
         let build = round.build.clone();
         if let (Verdict::Unsure, Some(why)) = (verdict, &why) {
@@ -257,8 +263,8 @@ impl Updates {
         self.note(going, round, [event], why).await
     }
 
-    /// Its own check, then those of the versions that it is built on, then the owner's. Each answer is stored
-    /// at once, so nothing is asked twice.
+    /// Its own check, also without the wish, then those of the versions that it is built on, then the owner's. Each
+    /// answer is stored at once, so nothing is asked twice.
     async fn checks(&self, going: &mut Going, round: &Round, sides: &Sides) -> Result<bool, Halt> {
         let own = vec![Question {
             check: build_of(&sides.old)?.check.clone(),
@@ -285,6 +291,9 @@ impl Updates {
                 }
             }
             let found = match says {
+                Says::Passed if part == Part::OwnCheck => {
+                    (self.its_check_proves_something(going, sides).await?, None)
+                }
                 Says::Passed => (Verdict::Passed, None),
                 Says::Silent(silent) => (Verdict::Unsure, Some(why_silent(part, silent))),
                 Says::Unsure { .. } => (Verdict::Unsure, None),
@@ -322,12 +331,40 @@ impl Updates {
         says.map_err(Halt::Unclear)
     }
 
-    /// The app that a version is built on, before and after the update.
-    async fn without_the_wish(
+    /// Its own check has passed. In the app that it is built on, the same check has to fail: the release can do
+    /// by itself now what the check looks for. No answer there says nothing about the version, so no try fails
+    /// for it.
+    async fn its_check_proves_something(
         &self,
-        row: &VersionRecord,
-        release: &ReleaseId,
-    ) -> Result<App, Halt> {
+        going: &Going,
+        sides: &Sides,
+    ) -> Result<Verdict, Halt> {
+        let check = &build_of(&sides.new)?.check;
+        let wanted = Wanted {
+            app: self.app_without(&sides.new, &going.record.to).await?,
+            people: people_of([check]),
+            new: Some(&sides.release),
+        };
+        let world = match self.world(&going.record, &wanted).await {
+            Ok(world) => world,
+            Err(error) => return unsure_without(error).map(|(verdict, _)| verdict),
+        };
+        let wish = Some(&sides.new.family);
+        let ran = self.parts.checks.run(check, wish, &world).await;
+        self.drop_worlds(&[world]).await.map_err(not_now)?;
+        match ran.map_err(blame) {
+            Ok(run) => Ok(without_the_wish(&run, check)),
+            Err(Blame::TheCode { .. } | Blame::Nobody { .. }) => Ok(Verdict::Unsure),
+            Err(Blame::Us { why }) => Err(match sides.new.parent {
+                // Only the plain new app ran there.
+                AppVersion::Main => Halt::NotNow(why),
+                AppVersion::Wish(_) => Halt::Unclear(why),
+            }),
+        }
+    }
+
+    /// The app that a version is built on, before and after the update.
+    async fn app_without(&self, row: &VersionRecord, release: &ReleaseId) -> Result<App, Halt> {
         match &row.parent {
             AppVersion::Wish(parent) => app_of(&self.row(parent).await?),
             AppVersion::Main => {
@@ -353,16 +390,23 @@ impl Updates {
             return Ok(true);
         }
         let check = &build_of(&sides.old)?.check;
-        let people = people_of([check]);
+        let mut people = people_of([check]);
+        let author = &sides.old.author;
+        // Somebody who has left can't use it, and no version needs its author.
+        let access = self.parts.live.access(&World::Live, author).await;
+        if access.map_err(not_now)?.is_some() && !people.contains(author) {
+            people.push(author.clone());
+            people.sort();
+        }
         let wanted = |app, new| Wanted {
             app,
             people: people.clone(),
             new,
         };
-        let old = self.without_the_wish(&sides.old, &going.record.from);
+        let old = self.app_without(&sides.old, &going.record.from);
         let old = old.await?;
-        let new = self.without_the_wish(&sides.new, &going.record.to).await?;
-        let all = [
+        let new = self.app_without(&sides.new, &going.record.to).await?;
+        let all: [_; MOST_WORLDS] = [
             wanted(old.clone(), None),
             wanted(old, None),
             wanted(app_of(&sides.old)?, None),
@@ -376,7 +420,7 @@ impl Updates {
                 return self.found(going, round, Part::Comparison, unknown).await;
             }
         };
-        let compared = self.compare(check, &sides.release, &worlds).await;
+        let compared = self.compare(check, &people, &sides.release, &worlds).await;
         let dropped = self.drop_worlds(&worlds).await;
         let goes_on = self.judged(going, round, compared?).await?;
         dropped.map_err(not_now)?;
@@ -426,6 +470,7 @@ impl Updates {
     async fn compare(
         &self,
         check: &Check,
+        people: &[PersonId],
         release: &NewRelease,
         worlds: &[TestWorld],
     ) -> Result<Compared, Halt> {
@@ -434,6 +479,7 @@ impl Updates {
         };
         let worlds = Worlds {
             check,
+            people,
             release,
             old,
             old_again,
@@ -475,6 +521,9 @@ impl Updates {
                 Err(error) => (unsure_without(error), Ok(())),
             };
             let (verdict, why) = found?;
+            if verdict == Verdict::Unsure {
+                self.server_is_quick(going).await?;
+            }
             let event = VersionEvent::RecordsOf {
                 build: round.build.clone(),
                 person: person.clone(),

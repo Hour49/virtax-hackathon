@@ -1,0 +1,236 @@
+{
+  "version": 1,
+  "release": "release-1",
+  "known_pages": [
+    "/",
+    "/assignment",
+    "/assignments",
+    "/messages",
+    "/new-assignment",
+    "/submissions"
+  ],
+  "shared_parts": ["head", "header", "nav", "footer"],
+  "journeys": [
+    {
+      "version": 1,
+      "id": "day-of-pupil-1",
+      "now": "2026-12-23T12:00:00Z",
+      "source": { "kind": "seed" },
+      "names": {"links": [], "headings": [], "labels": [], "records": []},
+      "scenes": [
+        {
+          "as": "pupil-1",
+          "steps": [
+            {"open": "/"},
+            {"follow": {"link": "Assignments"}},
+            {"open": "/assignment?id=3"},
+            {"submit": {"form": {"label": "Hand in"}, "fields": [{"label": "Work", "value": "The pressure falls before the rain comes."}]}},
+            {"open": "/assignments"},
+            {"open": "/assignment?id=2"},
+            {"open": "/messages"},
+            {"submit": {"form": {"label": "Send message"}, "fields": [{"label": "Recipient", "value": "Mira Lumen"}, {"label": "Pupil", "value": "Ana Mără"}, {"label": "Message", "value": "Is the weather chart from this month?"}]}}
+          ]
+        }
+      ]
+    },
+    {
+      "version": 1,
+      "id": "day-of-pupil-2",
+      "now": "2026-12-23T12:00:00Z",
+      "source": { "kind": "seed" },
+      "names": {"links": [], "headings": [], "labels": [], "records": []},
+      "scenes": [
+        {
+          "as": "pupil-2",
+          "steps": [
+            {"open": "/"},
+            {"follow": {"link": "Assignments"}},
+            {"open": "/assignment?id=3"},
+            {"submit": {"form": {"label": "Hand in"}, "fields": [{"label": "Work", "value": "The line goes down from Tuesday on."}]}},
+            {"open": "/assignments"},
+            {"open": "/assignment?id=4"},
+            {"open": "/messages"},
+            {"submit": {"form": {"label": "Send message"}, "fields": [{"label": "Recipient", "value": "Mira Lumen"}, {"label": "Pupil", "value": "Dorian O'Vale"}, {"label": "Message", "value": "My leaves are still wet. May I dry them?"}]}}
+          ]
+        }
+      ]
+    },
+    {
+      "version": 1,
+      "id": "day-of-pupil-3",
+      "now": "2026-12-23T12:00:00Z",
+      "source": { "kind": "seed" },
+      "names": {"links": [], "headings": [], "labels": [], "records": []},
+      "scenes": [
+        {
+          "as": "pupil-3",
+          "steps": [
+            {"open": "/"},
+            {"follow": {"link": "Assignments"}},
+            {"open": "/assignment?id=4"},
+            {"submit": {"form": {"label": "Hand in"}, "fields": [{"label": "Work", "value": "One has teeth at its edge, the other has none."}]}},
+            {"open": "/assignments"},
+            {"open": "/assignment?id=3"},
+            {"open": "/messages"},
+            {"submit": {"form": {"label": "Send message"}, "fields": [{"label": "Recipient", "value": "Mira Lumen"}, {"label": "Pupil", "value": "Élia Vânt"}, {"label": "Message", "value": "I found a third leaf. Does it count?"}]}}
+          ]
+        }
+      ]
+    },
+    {
+      "version": 1,
+      "id": "day-of-pupil-4",
+      "now": "2026-12-23T12:00:00Z",
+      "source": { "kind": "seed" },
+      "names": {"links": [], "headings": [], "labels": [], "records": []},
+      "scenes": [
+        {
+          "as": "pupil-4",
+          "steps": [
+            {"open": "/"},
+            {"follow": {"link": "Assignments"}},
+            {"open": "/assignment?id=6"},
+            {"submit": {"form": {"label": "Hand in"}, "fields": [{"label": "Work", "value": "I measure twice now, because once was wrong."}]}},
+            {"open": "/assignments"},
+            {"open": "/assignment?id=4"},
+            {"open": "/messages"},
+            {"submit": {"form": {"label": "Send message"}, "fields": [{"label": "Recipient", "value": "Mira Lumen"}, {"label": "Pupil", "value": "Nico Fenn"}, {"label": "Message", "value": "Can I come to the garden after lunch?"}]}}
+          ]
+        }
+      ]
+    },
+    {
+      "version": 1,
+      "id": "day-of-pupil-5",
+      "now": "2026-12-23T12:00:00Z",
+      "source": { "kind": "seed" },
+      "names": {"links": [], "headings": [], "labels": [], "records": []},
+      "scenes": [
+        {
+          "as": "pupil-5",
+          "steps": [
+            {"open": "/"},
+            {"follow": {"link": "Assignments"}},
+            {"open": "/assignment?id=8"},
+            {"submit": {"form": {"label": "Hand in"}, "fields": [{"label": "Work", "value": "We could start at the bridge and end at the mill."}]}},
+            {"open": "/assignments"},
+            {"open": "/assignment?id=7"},
+            {"open": "/messages"},
+            {"submit": {"form": {"label": "Send message"}, "fields": [{"label": "Recipient", "value": "Toma Brin"}, {"label": "Pupil", "value": "Lina Mără"}, {"label": "Message", "value": "Will we walk if it snows?"}]}}
+          ]
+        }
+      ]
+    },
+    {
+      "version": 1,
+      "id": "day-of-pupil-6",
+      "now": "2026-12-23T12:00:00Z",
+      "source": { "kind": "seed" },
+      "names": {"links": [], "headings": [], "labels": [], "records": []},
+      "scenes": [
+        {
+          "as": "pupil-6",
+          "steps": [
+            {"open": "/"},
+            {"follow": {"link": "Assignments"}},
+            {"open": "/assignment?id=8"},
+            {"submit": {"form": {"label": "Hand in"}, "fields": [{"label": "Work", "value": "I would bring tea, a map and dry socks."}]}},
+            {"open": "/assignments"},
+            {"open": "/assignment?id=7"},
+            {"open": "/messages"},
+            {"submit": {"form": {"label": "Send message"}, "fields": [{"label": "Recipient", "value": "Toma Brin"}, {"label": "Pupil", "value": "Sorin Pell"}, {"label": "Message", "value": "Who carries the first aid box?"}]}}
+          ]
+        }
+      ]
+    },
+    {
+      "version": 1,
+      "id": "day-of-teacher-1",
+      "now": "2026-12-23T12:00:00Z",
+      "source": { "kind": "seed" },
+      "names": {"links": ["View hand-ins"], "headings": [], "labels": [], "records": []},
+      "scenes": [
+        {
+          "as": "teacher-1",
+          "steps": [
+            {"open": "/"},
+            {"follow": {"link": "Assignments"}},
+            {"open": "/assignment?id=4"},
+            {"follow": {"link": "View hand-ins"}},
+            {"follow": {"link": "Submissions"}},
+            {"open": "/assignments?class=class-7a"},
+            {"open": "/new-assignment"},
+            {"submit": {"form": {"label": "Set assignment"}, "fields": [{"label": "Class", "value": "7a"}, {"label": "Title", "value": "Sketch a cloud every morning"}, {"label": "Instructions", "value": "Draw it before nine, for five days."}, {"label": "Deadline", "value": "2027-02-08T10:00"}]}},
+            {"open": "/messages"},
+            {"submit": {"form": {"label": "Send message"}, "fields": [{"label": "Recipient", "value": "Dorian O'Vale"}, {"label": "Pupil", "value": "Dorian O'Vale"}, {"label": "Message", "value": "Yes, dry them between two books."}]}}
+          ]
+        }
+      ]
+    },
+    {
+      "version": 1,
+      "id": "day-of-teacher-2",
+      "now": "2026-12-23T12:00:00Z",
+      "source": { "kind": "seed" },
+      "names": {"links": ["View hand-ins"], "headings": [], "labels": [], "records": []},
+      "scenes": [
+        {
+          "as": "teacher-2",
+          "steps": [
+            {"open": "/"},
+            {"follow": {"link": "Assignments"}},
+            {"open": "/assignment?id=7"},
+            {"follow": {"link": "View hand-ins"}},
+            {"follow": {"link": "Submissions"}},
+            {"open": "/assignments?class=class-7b"},
+            {"open": "/new-assignment"},
+            {"submit": {"form": {"label": "Set assignment"}, "fields": [{"label": "Class", "value": "7b"}, {"label": "Title", "value": "Find three kinds of bark"}, {"label": "Instructions", "value": "Rub a pencil over paper on the trunk."}, {"label": "Deadline", "value": "2027-02-09T10:00"}]}},
+            {"open": "/messages"},
+            {"submit": {"form": {"label": "Send message"}, "fields": [{"label": "Recipient", "value": "Sorin Pell"}, {"label": "Pupil", "value": "Sorin Pell"}, {"label": "Message", "value": "I carry it, and you carry the map."}]}}
+          ]
+        }
+      ]
+    },
+    {
+      "version": 1,
+      "id": "day-of-parent-1",
+      "now": "2026-12-23T12:00:00Z",
+      "source": { "kind": "seed" },
+      "names": {"links": [], "headings": [], "labels": [], "records": []},
+      "scenes": [
+        {
+          "as": "parent-1",
+          "steps": [
+            {"open": "/"},
+            {"follow": {"link": "Assignments"}},
+            {"open": "/assignment?id=1"},
+            {"open": "/assignments"},
+            {"open": "/assignment?id=7"},
+            {"open": "/assignments?class=class-7b"},
+            {"open": "/messages"}
+          ]
+        }
+      ]
+    },
+    {
+      "version": 1,
+      "id": "day-of-parent-2",
+      "now": "2026-12-23T12:00:00Z",
+      "source": { "kind": "seed" },
+      "names": {"links": [], "headings": [], "labels": [], "records": []},
+      "scenes": [
+        {
+          "as": "parent-2",
+          "steps": [
+            {"open": "/"},
+            {"follow": {"link": "Assignments"}},
+            {"open": "/assignment?id=3"},
+            {"open": "/assignments"},
+            {"open": "/assignment?id=4"},
+            {"open": "/messages"}
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -92,6 +92,25 @@ fn reason(error: &Error) -> String {
     }
 }
 
+/// Is it about the statement itself, so that the same one fails again? The classes are those of Postgres's
+/// Appendix A that speak of the connection, of a transaction that others got in the way of, of the server's
+/// room, its operator, its files and its own faults. The two codes say that somebody else holds the object.
+fn is_refusal(severity: Option<Severity>, code: Option<&SqlState>) -> bool {
+    // The others end the connection.
+    let (Some(Severity::Error), Some(code)) = (severity, code) else {
+        return false;
+    };
+    let code = code.code();
+    let not_its_fault = ["08", "40", "53", "57", "58", "F0", "XX", "55006", "55P03"];
+    !not_its_fault.iter().any(|begins| code.starts_with(begins))
+}
+
+fn severity(error: &Error) -> Option<Severity> {
+    error
+        .as_db_error()
+        .and_then(|error| error.parsed_severity())
+}
+
 /// Did the commit happen? "No" only if the server says so and goes on. A server that shuts down, a
 /// cancelled commit and a broken connection leave it open.
 fn commit_error(severity: Option<Severity>, code: Option<&SqlState>, why: String) -> StoreError {
@@ -336,6 +355,28 @@ async fn answer<T>(
     }
 }
 
+/// As `answer`, for the changes of a release: it also says if the fault is theirs.
+async fn verdict<T>(
+    what: &str,
+    call: impl Future<Output = Result<T, Error>>,
+) -> Result<T, StoreError> {
+    let mut is_refused = false;
+    let answered = answer(what, async {
+        let answered = call.await;
+        if let Err(error) = &answered {
+            is_refused = is_refusal(severity(error), error.code());
+        }
+        answered
+    });
+    answered.await.map_err(|error| match error {
+        StoreError::Failed { why } if is_refused => StoreError::Refused { why },
+        StoreError::Failed { .. }
+        | StoreError::Refused { .. }
+        | StoreError::Unknown { .. }
+        | StoreError::Damaged { .. } => error,
+    })
+}
+
 impl Tx {
     /// `what` names the step in an error.
     pub async fn rows(
@@ -371,6 +412,21 @@ impl Tx {
         answer(what, self.client.batch_execute(sql)).await
     }
 
+    /// As `run`, for a change of a release.
+    pub async fn run_change(
+        &self,
+        what: &str,
+        sql: &'static str,
+        params: &[Param<'_>],
+    ) -> Result<u64, StoreError> {
+        verdict(what, self.client.execute(sql, params)).await
+    }
+
+    /// As `batch`, for a change of a release.
+    pub async fn batch_change(&self, what: &str, sql: &'static str) -> Result<(), StoreError> {
+        verdict(what, self.client.batch_execute(sql)).await
+    }
+
     /// Commits what went well, and undoes the rest.
     pub async fn finish<T, E: From<StoreError>>(self, result: Result<T, E>) -> Result<T, E> {
         match result {
@@ -401,9 +457,7 @@ impl Tx {
                 Ok(())
             }
             Ok(Err(error)) => {
-                let severity = error
-                    .as_db_error()
-                    .and_then(|error| error.parsed_severity());
+                let severity = severity(&error);
                 Err(commit_error(severity, error.code(), reason(&error)))
             }
             Err(_) => Err(StoreError::Unknown {
@@ -439,6 +493,38 @@ mod tests {
         pool.close().await;
         let client = pool.client().await.map(|_| "a connection");
         assert_eq!(client.map_err(|no| no.error), Err(cut_off()));
+    }
+
+    #[test]
+    fn only_an_answer_about_the_change_refuses_it() {
+        let error = Some(Severity::Error);
+        for (severity, code, is_refused) in [
+            (error, Some("42P01"), true),
+            (error, Some("23505"), true),
+            (error, Some("22001"), true),
+            (error, Some("P0001"), true),
+            // Too many columns: the server has room, and still can't do it.
+            (error, Some("54011"), true),
+            (error, Some("08006"), false),
+            (error, Some("40001"), false),
+            (error, Some("40P01"), false),
+            (error, Some("53100"), false),
+            (error, Some("57014"), false),
+            (error, Some("58030"), false),
+            (error, Some("XX000"), false),
+            (error, Some("55006"), false),
+            (error, Some("55P03"), false),
+            (error, Some("55000"), true),
+            (Some(Severity::Fatal), Some("57P01"), false),
+            (Some(Severity::Fatal), Some("42P01"), false),
+            (Some(Severity::Panic), Some("42P01"), false),
+            (None, Some("42P01"), false),
+            (None, None, false),
+        ] {
+            let state = code.map(SqlState::from_code);
+            let refused = is_refusal(severity, state.as_ref());
+            assert_eq!(refused, is_refused, "{severity:?} {code:?}");
+        }
     }
 
     #[test]

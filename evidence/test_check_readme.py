@@ -1,7 +1,8 @@
 """Tests evidence/check-readme on the README and the stored runs: `python3 evidence/test_check_readme.py`.
 
 Nothing here names a number of the README, so a new run needs no new test. The tests change one thing in a tree of
-links to this repository: a number in the table, or one line of a raw file. See docs/specs/09-evidence.md."""
+links to this repository: a number in the table, or what the raw files say. See docs/specs/09-evidence.md."""
+import functools
 import json
 import os
 import re
@@ -46,7 +47,7 @@ def other(number):
 
 
 def tree(folder, changes):
-    """A root in which everything is a link to this repository, but not the changed files. None takes a file away."""
+    """A root in which everything is a link to this repository, but not the changed files. None takes a file or a folder away."""
     folder = Path(folder)
     real = {Path()} | {parent for name in changes for parent in Path(name).parents}
     for place in sorted(real, key=lambda path: len(path.parts)):
@@ -128,17 +129,139 @@ def faults():
     return found.pop()
 
 
-def one_harmless_change_less(result):
-    result["lines"].remove(next(line for line in result["lines"] if line["id"].startswith("H")))
-
-
 GOLDEN_3 = "evidence/golden-3/results/golden-3-2026-12-24-054058.txt"
+GOLDEN_3_ON_THE_PAGE = "evidence/golden-3/results/golden-3-2026-12-24-054254.txt"
 OFFLINE = "evidence/attacks/results/offline-2026-12-24-1507.json"
+TEN_WISHES = "evidence/ten-wishes/run"
 SECOND_JUDGE = "evidence/ten-wishes/second-judge/answers.json"
-MOVED = "evidence/first-test-2/run/wish-06/move/result.json"
+FIRST_TEST_2 = "evidence/first-test-2/run"
+MOVED = f"{FIRST_TEST_2}/wish-06/move/result.json"
+NOT_MOVED = f"{FIRST_TEST_2}/wish-02"
+TARGET = "evidence/first-test-2/PLAN.md"
+PLANNED_FAULTS = "evidence/plans/faults.md"
 PIXELFED = "experiments/pixelfed/vm/results/try-20261224-043610.txt"
 SURVIVED = "ok  the wish: the fork shows the times that were saved before the update"
 ANSWERED = "ok  the original answered every time"
+LAID = "update: the wish laid over the new release"
+
+
+def one_wish_less():
+    """In the ledger's row of the update."""
+    name = f"{update()}.txt"
+    line = next(line for line in read(name).splitlines() if line.startswith('{"id":'))
+    row = json.loads(line)
+    row["versions"].popitem()
+    return once(name, line, json.dumps(row))
+
+
+def without_lines(name, wanted):
+    """A run without the checks that have these words, and the sum below the lines fits again."""
+    lines = read(name).splitlines(keepends=True)
+    left = [line for line in lines if not (line.startswith("    ok  ") and wanted in line)]
+    if len(left) == len(lines):
+        raise AssertionError(f"{name} has no check with {wanted!r}: change this test")
+    gone = len(lines) - len(left)
+    return {name: re.sub(r"^\d+(?= checks, )", lambda sum_: str(int(sum_[0]) - gone), "".join(left), flags=re.M)}
+
+
+def one_attack_less():
+    """The one that never worked, in both runs. The page "Try to break it" shows one of these runs."""
+    return without_lines(GOLDEN_3, "MadeUpPassForItself, ") | without_lines(GOLDEN_3_ON_THE_PAGE, "MadeUpPassForItself, ")
+
+
+def the_open_attack_is_stopped(result):
+    next(row for row in result["rows"] if row["attack"] == "X11c")["seen"] = "stopped"
+
+
+def three_hostile_machines(result):
+    row = next(row for row in result["rows"] if row["attack"] == "X11c")
+    row["what"] = row["what"].replace("each of two hostile", "each of three hostile")
+
+
+def right_wishes(rows):
+    """The lines of each wish that is right in every line."""
+    wishes = {}
+    for row in rows:
+        wishes.setdefault(row["wish"], []).append(row)
+    return [lines for lines in wishes.values() if all(line["holds"] for line in lines)]
+
+
+def judged_by_the_first():
+    """The answers of the first judge: their files, and what they said about each line."""
+    files = [str(path.relative_to(ROOT)) for path in sorted((ROOT / TEN_WISHES).glob("wish-*/judge.json"))]
+    return {name: json.loads(read(name))["release-1"] for name in files}
+
+
+def a_line_less_for_the_first_judge():
+    name = next(name for name, lines in judged_by_the_first().items() if all(lines))
+    return with_json(name, lambda judged: judged["release-1"].__setitem__(0, False))
+
+
+def a_line_that_nobody_judged():
+    """The last line of a wish, taken away from both judges."""
+    name = next(iter(judged_by_the_first()))
+    wish = int(re.search(r"wish-(\d+)", name)[1])
+    return with_json(name, lambda judged: judged["release-1"].pop()) | with_json(
+        SECOND_JUDGE, lambda rows: rows.remove([row for row in rows if row["wish"] == wish][-1]))
+
+
+def a_wish_that_did_not_come_out():
+    name = next(iter(judged_by_the_first())).replace("judge.json", "result.json")
+    return with_json(name, lambda result: result.update(end={"no": "a test"}))
+
+
+def a_wish_less_that_did_not_come_out():
+    """Its whole folder: no judge has seen it."""
+    folder = next(path for path in sorted((ROOT / TEN_WISHES).glob("wish-*")) if not (path / "judge.json").exists())
+    return {str(folder.relative_to(ROOT)): None}
+
+
+def a_right_line_is_lost(judged):
+    judged["release-2"][judged["release-1"].index(True)] = False
+
+
+def another_old_label():
+    """A step of a wish that was not moved needs one more label that the new page doesn't have."""
+    name = f"{NOT_MOVED}/build-1/check.json"
+    return {name: json.dumps(json.loads(read(name))).replace('"label": "Class"', '"label": "On no page"')}
+
+
+def one_target_less():
+    old = re.search(r"The target is at least (\d+) of ", read(TARGET))
+    return once(TARGET, old[0], old[0].replace(old[1], str(int(old[1]) - 1)))
+
+
+def first(letter):
+    """Takes away the first line of a kind: F is a fault, H a harmless change."""
+    return lambda result: result["lines"].remove(next(line for line in result["lines"] if line["id"].startswith(letter)))
+
+
+def no_fault_is_noticed(result):
+    """Every fault gives what the same wish gives without it."""
+    wishes = {line["wish"]: line for line in result["lines"] if line["id"].startswith("W")}
+    for line in result["lines"]:
+        if line["id"].startswith("F"):
+            line.update({key: value for key, value in wishes[line["wish"]].items() if key != "id"})
+
+
+def no_harmless_change_is_stopped(result):
+    for line in result["lines"]:
+        if line["id"].startswith("H"):
+            line["comparison_with_the_owners_journeys"]["overall"] = {"says": "same"}
+
+
+def one_planned_fault_less():
+    return once(PLANNED_FAULTS, re.findall(r"^\| [FH]\d+ \|.*\n", read(PLANNED_FAULTS), re.M)[-1], "")
+
+
+def two_wishes_laid_over_the_release():
+    runs = [f"{path.relative_to(ROOT)}" for path in sorted((ROOT / PIXELFED).parent.glob("try-*.txt")) if LAID in path.read_text(encoding="utf-8")]
+    return {name: read(name).replace(LAID, f"{LAID}\n{LAID}") for name in runs}
+
+
+def another_release_before():
+    release = re.search(r"ok  the original runs (v\S+)", read(PIXELFED))
+    return once(PIXELFED, release[0], release[0].replace(release[1], "v0.0.1"))
 
 
 def defence_that_did_not_matter(result):
@@ -147,10 +270,7 @@ def defence_that_did_not_matter(result):
 
 
 def one_check_less():
-    """And the sum below the lines fits again."""
-    name = f"{update()}.txt"
-    text = once(name, "    ok  control stopped cleanly\n", "")[name]
-    return {name: re.sub(r"^\d+(?= checks, )", lambda sum_: str(int(sum_[0]) - 1), text, flags=re.M)}
+    return without_lines(f"{update()}.txt", "control stopped cleanly")
 
 
 def one_new_version_that_does_not_run():
@@ -166,23 +286,52 @@ def the_other_run_that_passed_did_not():
     return once(min(names), "\nended with: 0\n", "\nended with: 1\n")
 
 
-# The first words of a row, one change in one of its raw files, and by how much the counts of some of its numbers differ
-# then, at least. Empty: the files don't fit together any more, so the row may have no counts.
+# Words of the first cell of each row that turns red, one change in the raw files, and by how much the counts of some
+# numbers differ then, at least. Empty: the files don't fit together any more, so the row may have no counts.
+UPDATE, HOSTILE, SCENES = "An update", "A hostile version", "attack scenes"
+BUILDER, SENTENCES, FAULTS, PIXELFED_ROW = "our own builder", "The same", "Faults", "A real app"
 CHANGES = {
-    "a check less": ("An update", one_check_less, [-1, -1]),
-    "the other run that passed didn't": ("An update", the_other_run_that_passed_did_not, [-1]),
-    "a new version doesn't run at the end": ("An update", one_new_version_that_does_not_run, [-1]),
-    "a save was given back": ("An update", lambda: once(f"{update()}-saves.txt", " saved\n", " given-back\n"), [-1]),
-    "a check less in one of the runs": ("A hostile version", lambda: {
-        GOLDEN_3: once(GOLDEN_3, "    ok  each of them has a machine of their own\n", "")[GOLDEN_3].replace("51 checks", "50 checks")
-    }, []),
-    "a defence that did not matter": ("29 attack", lambda: with_json(OFFLINE, defence_that_did_not_matter), [-1]),
-    "a line less is right": ("Ten wishes", lambda: with_json(SECOND_JUDGE, lambda rows: next(row for row in rows if row["holds"]).update(holds=False)), [-1]),
-    "a wish was not moved": ("The same ten", lambda: with_json(MOVED, lambda result: result.update(moved_by=None)), []),
-    "a harmless change less": ("Faults", lambda: with_json(faults(), one_harmless_change_less), [-1, -1]),
-    "the wish is gone in one run": ("A real app", lambda: once(PIXELFED, SURVIVED, SURVIVED.replace("ok  ", "FAILED  ")), [-1]),
-    "another check of one run failed": ("A real app", lambda: once(PIXELFED, ANSWERED, ANSWERED.replace("ok  ", "FAILED  ")), [-1]),
+    "a check less": ([UPDATE], one_check_less, [-1, -1]),
+    "a wish less": ([UPDATE], one_wish_less, [-1, -1]),
+    "the other run that passed didn't": ([UPDATE], the_other_run_that_passed_did_not, [-1]),
+    "a new version doesn't run at the end": ([UPDATE], one_new_version_that_does_not_run, [-1]),
+    "a save was given back": ([UPDATE], lambda: once(f"{update()}-saves.txt", " saved\n", " given-back\n"), [-1]),
+    "a check less in one of the runs": ([HOSTILE], lambda: without_lines(GOLDEN_3, "each of them has a machine of their own"), []),
+    "a run less": ([HOSTILE], lambda: {GOLDEN_3: None}, [-1]),
+    "an attack less": ([HOSTILE, SCENES], one_attack_less, [-1, -1, -1, -1, -1]),
+    "a defence that did not matter": ([SCENES], lambda: with_json(OFFLINE, defence_that_did_not_matter), [-1]),
+    "the attack that works is stopped": ([SCENES], lambda: with_json(OFFLINE, the_open_attack_is_stopped), [-1]),
+    "more hostile machines": ([SCENES], lambda: with_json(OFFLINE, three_hostile_machines), []),
+    "a line less is right": ([BUILDER], lambda: with_json(SECOND_JUDGE, lambda rows: right_wishes(rows)[0][0].update(holds=False)), [-1, -1]),
+    "a line less is right for the first judge": ([BUILDER], a_line_less_for_the_first_judge, [-1, -1]),
+    "a line that nobody judged": ([BUILDER], a_line_that_nobody_judged, [-1]),
+    "a judge without answers": ([BUILDER], lambda: {SECOND_JUDGE: "[]"}, [-1]),
+    "a wish that didn't come out": ([BUILDER], a_wish_that_did_not_come_out, [-1]),
+    "a wish less that didn't come out": ([BUILDER], a_wish_less_that_did_not_come_out, [-1, -1, -1]),
+    "a wish was not moved": ([SENTENCES], lambda: with_json(MOVED, lambda result: result.update(moved_by=None)), []),
+    "a wish lost a right line": ([SENTENCES], lambda: with_json(MOVED.replace("move/result", "judge"), a_right_line_is_lost), [-1]),
+    "a wish less that was not moved": ([SENTENCES], lambda: {NOT_MOVED: None}, [-1, -1, -1]),
+    "another old label": ([SENTENCES], another_old_label, [1]),
+    "another target": ([SENTENCES], one_target_less, [-1]),
+    "a harmless change less": ([FAULTS], lambda: with_json(faults(), first("H")), [-1, -1]),
+    "a fault less": ([FAULTS], lambda: with_json(faults(), first("F")), [-1, -1]),
+    "no fault is noticed": ([FAULTS], lambda: with_json(faults(), no_fault_is_noticed), []),
+    "no harmless change is stopped": ([FAULTS], lambda: with_json(faults(), no_harmless_change_is_stopped), []),
+    "a planned fault less": ([FAULTS], one_planned_fault_less, [-1]),
+    "the wish is gone in one run": ([PIXELFED_ROW], lambda: once(PIXELFED, SURVIVED, SURVIVED.replace("ok  ", "FAILED  ")), [-1]),
+    "another check of one run failed": ([PIXELFED_ROW], lambda: once(PIXELFED, ANSWERED, ANSWERED.replace("ok  ", "FAILED  ")), [-1]),
+    "two wishes": ([PIXELFED_ROW], two_wishes_laid_over_the_release, [1]),
+    "another release before": ([PIXELFED_ROW], another_release_before, [1]),
 }
+# What follows the only number that no raw file can move. It is part of the name of an attack, and with another name the
+# file is refused ("more hostile machines").
+ONLY_A_NAME = " hostile versions together"
+
+
+@functools.cache
+def changed():
+    """(name, (exit code, what the command says)) for each of CHANGES."""
+    return side_by_side(lambda name: check(CHANGES[name][1]()), list(CHANGES))
 
 
 class CheckReadme(unittest.TestCase):
@@ -207,11 +356,11 @@ class CheckReadme(unittest.TestCase):
         self.assertEqual(said.splitlines()[-1], f"{len(wanted)} numbers, 0 failed")
 
     def test_one_changed_number_turns_it_red(self):
-        def changed(number):
+        def with_another(number):
             (begin, end), _ = number
             return check({"README.md": README[:begin] + other(README[begin:end]) + README[end:]})
 
-        for ((begin, end), row), (code, said) in side_by_side(changed, numbers()):
+        for ((begin, end), row), (code, said) in side_by_side(with_another, numbers()):
             with self.subTest(row=row, number=README[begin:end], before=README[begin - 30:begin]):
                 self.assertEqual(code, 1, said)
                 self.assertEqual(len(failed(said)), 1, said)
@@ -220,26 +369,30 @@ class CheckReadme(unittest.TestCase):
                 self.assertEqual(where, rows[row], "another row is red")
                 self.assertIn(f"  {other(README[begin:end])}  ", line)
 
-    def test_one_changed_raw_file_turns_its_row_red(self):
+    def test_a_change_of_the_raw_files_turns_its_rows_red(self):
         before = counts(check()[1])
-        for name, (code, said) in side_by_side(lambda name: check(CHANGES[name][1]()), list(CHANGES)):
-            row, _, wanted = CHANGES[name]
+        for name, (code, said) in changed():
+            rows, _, wanted = CHANGES[name]
             with self.subTest(change=name):
                 self.assertEqual(code, 1, said)
-                self.assertTrue(failed(said), said)
-                for where, _ in failed(said):
-                    self.assertTrue(where.startswith(row), f"another row is red: {where}")
+                red = {where for where, _ in failed(said)}
+                self.assertEqual([row for row in rows if not any(row in where for where in red)], [], said)
+                self.assertEqual([where for where in red if not any(row in where for row in rows)], [], "another row is red")
                 if wanted:
                     differ = Counter(now - then for then, now in zip(before, counts(said), strict=True) if None not in (then, now))
                     self.assertLessEqual(Counter(wanted), differ, said)
 
-    def test_every_row_of_the_table_is_changed_in_the_test_before(self):
-        begin, end = table()
-        rows = [line.split("**")[1] for line in README[begin:end].splitlines()]
-        changed = {row for row, _, _ in CHANGES.values()}
-        for row in rows:
-            self.assertTrue([key for key in changed if row.startswith(key)], f"no change of a raw file for the row: {row}")
-        self.assertEqual(len(rows), len(changed))
+    def test_each_number_follows_the_raw_files(self):
+        """A number that is written into the command, or read from the README, stays the same whatever the files say."""
+        before = counts(check()[1])
+        moved = set()
+        for _, (_, said) in changed():
+            now = counts(said)
+            self.assertEqual(len(now), len(before), said)
+            moved |= {place for place, count in enumerate(now) if None not in (count, before[place]) and count != before[place]}
+        still = [README[begin:end + 40] for place, ((begin, end), _) in enumerate(numbers()) if place not in moved]
+        self.assertEqual(len(still), 1, f"no change of a raw file moves these: {still}")
+        self.assertIn(ONLY_A_NAME, still[0])
 
     def test_a_missing_raw_file_is_red(self):
         self.each_raw_file_is_red(None)
@@ -251,7 +404,8 @@ class CheckReadme(unittest.TestCase):
         for name, (code, said) in side_by_side(lambda name: check(dict.fromkeys(CHANGES[name][1](), text)), list(CHANGES)):
             with self.subTest(file_of=name):
                 self.assertEqual(code, 1, said)
-                self.assertTrue([where for where, _ in failed(said) if where.startswith(CHANGES[name][0])], said)
+                red = [where for where, _ in failed(said)]
+                self.assertEqual([row for row in CHANGES[name][0] if not any(row in where for where in red)], [], said)
 
     def test_the_lines_are_counted_and_not_the_sum_below_them(self):
         code, said = check(once(f"{update()}.txt", "    ok  control stopped cleanly\n", ""))

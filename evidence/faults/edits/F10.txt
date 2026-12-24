@@ -1,0 +1,12 @@
+CHANGE 1
+FILE pages/new-assignment.php
+SEARCH
+            if ($sameDay) {
+REPLACE
+            if (!$errors && posted('anyway') === $classDay) {
+                echo '<h1>New assignment</h1><p class="notice">Your assignment is set.</p>';
+                return 'New assignment';
+            }
+            if ($sameDay) {
+END
+DONE

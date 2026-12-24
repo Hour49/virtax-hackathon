@@ -10,8 +10,10 @@ use super::{Checked, End, NewWish, No, NotUsable, NotYet, Settings, Tools};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use yours_core::Answer;
+use yours_core::ids::PersonId;
 use yours_core::operation::{Found, Made, Outcome, RunError, SoFar, Step, StepError};
 use yours_core::ports::fleet::FleetError;
+use yours_core::ports::ledger::{Change, change_version};
 use yours_core::ports::model::{ModelError, Question};
 use yours_core::ports::platform::PlatformError;
 use yours_core::serves::{AppVersion, World};
@@ -23,6 +25,24 @@ use yours_core::version::{Sharing, VersionRecord, WishState};
 pub(super) struct Asked {
     pub wish: NewWish,
     pub settings: Settings,
+}
+
+impl NewWish {
+    /// The whole row of a wish that is not built yet.
+    pub(super) fn row(&self, state: WishState) -> VersionRecord {
+        let wish = self.clone();
+        VersionRecord {
+            id: wish.version,
+            parent: wish.parent,
+            family: wish.family,
+            author: wish.author,
+            words: wish.words,
+            state,
+            sharing: Sharing::Private,
+            cannot_start: false,
+            build: None,
+        }
+    }
 }
 
 /// One wish at work.
@@ -41,7 +61,7 @@ enum Does {
 }
 
 /// The check and the code have as many tries each.
-pub(super) const LAST_TRY: u8 = 3;
+pub const LAST_TRY: u8 = 3;
 
 const PLAN: [(&str, Does); 8] = [
     ("app", Does::App),
@@ -299,22 +319,25 @@ impl Job {
         }
     }
 
-    /// The whole row, made from the input. Nobody else changes it while the wish is worked on.
+    /// Changes only the state. Who shares or marks it meanwhile is no business of the builder, and a row
+    /// that has a build is no wish any more that somebody works on.
     pub(super) async fn save(&self, state: WishState) -> Result<(), Stop> {
-        let wish = self.asked.wish.clone();
-        let row = VersionRecord {
-            id: wish.version,
-            parent: wish.parent,
-            family: wish.family,
-            author: wish.author,
-            words: wish.words,
-            state,
-            sharing: Sharing::Private,
-            cannot_start: false,
-            build: None,
+        let row = self.asked.wish.row(state);
+        let ledger = &self.tools.ports.ledger;
+        let Some(there) = ledger.version(&row.id).await.map_err(later)? else {
+            return ledger.replace_version(None, &row).await.map_err(later);
         };
-        let saved = self.tools.ports.ledger.save_version(&row).await;
-        saved.map_err(later)
+        let becomes = |now: &VersionRecord| {
+            now.build.is_none().then(|| VersionRecord {
+                state,
+                ..now.clone()
+            })
+        };
+        let changed = change_version(&**ledger, there, becomes).await;
+        match changed.map_err(later)? {
+            Change::Stored => Ok(()),
+            Change::NotNeeded(_) => Err(later("the wish is a version already")),
+        }
     }
 
     async fn app(&self) -> Result<App, Stop> {
@@ -404,7 +427,9 @@ impl Job {
         // A second run could not save it.
         draft.is_useful(&first)?;
         let second = self.run(app, &[], family, &draft.check).await?;
-        Ok(FrozenCheck::freeze(draft, &first, &second)?)
+        let role = Some(self.asked.wish.role);
+        let is_like_author = |person: &PersonId| self.tools.known.role(person) == role;
+        Ok(FrozenCheck::freeze(draft, is_like_author, &first, &second)?)
     }
 }
 
@@ -438,31 +463,39 @@ pub(super) fn end(outcome: Result<Outcome, RunError>) -> Result<End, NotYet> {
             return Err(super::later(error));
         }
     };
-    Ok(
-        match Stand::read(|name| made.get(name)).map_err(super::later)? {
-            Stand::New => return Err(super::later("no step says what the app is")),
-            Stand::Read { .. } => End::No(No::NoCheck),
-            Stand::Frozen { .. } => End::No(No::NoCode),
-            Stand::Built {
-                app,
-                check,
-                built,
-                missed,
-            } => End::Checked(Box::new(Checked {
-                check: check.check().clone(),
-                says: check.says().to_owned(),
-                change: built.change,
-                files: built.files,
-                made_by: built.made_by,
-                parent: app.parent,
-                release: app.release,
-                not_noticed: missed.not_noticed,
-                not_looked_at: missed.not_looked_at,
-                _made_here: (),
-            })),
-            Stand::Ended(no) => End::No(no),
-        },
-    )
+    ended(|name| made.get(name))
+}
+
+/// What all steps of a done operation say together. `made` is what the step with this name says.
+pub(super) fn ended<'a>(made: impl Fn(&str) -> Option<&'a Made>) -> Result<End, NotYet> {
+    Ok(match Stand::read(made).map_err(super::later)? {
+        Stand::New => return Err(super::later("no step says what the app is")),
+        Stand::Read {
+            last: Some(Unusable { answer: None, .. }),
+            ..
+        } => End::No(No::NoAnswer),
+        Stand::Read { .. } => End::No(No::NoCheck),
+        Stand::Frozen { .. } => End::No(No::NoCode),
+        Stand::Built {
+            app,
+            check,
+            built,
+            missed,
+        } => End::Checked(Box::new(Checked {
+            check: check.check().clone(),
+            says: check.says().to_owned(),
+            look_at: check.look_at().cloned(),
+            change: built.change,
+            files: built.files,
+            made_by: built.made_by,
+            parent: app.parent,
+            release: app.release,
+            not_noticed: missed.not_noticed,
+            not_looked_at: missed.not_looked_at,
+            _made_here: (),
+        })),
+        Stand::Ended(no) => End::No(no),
+    })
 }
 
 /// `16,000`

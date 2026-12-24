@@ -1,7 +1,7 @@
 //! What the run hears about a comparison. The place goes to the AI and into the log.
 
-use super::FIRST;
 use super::kept::differs;
+use super::{FIRST, PAGES_OF_THE_CHECK};
 use crate::compare::{CompareInput, Comparison, Fault, Gap, Look, Reason, StepKey, Verdict};
 use yours_core::ports::live::StoreError;
 use yours_core::ports::updates::{Compared, Itself};
@@ -137,5 +137,9 @@ pub(super) fn place_of(input: &CompareInput, key: &StepKey) -> String {
     let page = page.and_then(|step| step.address.split('?').next());
     let page = page.filter(|page| input.known_pages.contains(*page));
     let page = page.map_or(String::new(), |page| format!(", on {page}"));
+    if key.journey.as_str() == PAGES_OF_THE_CHECK {
+        let number = key.step;
+        return format!("page {number} of the check as the wish's author sees it{page}");
+    }
     format!("journey {}, step {}{page}", key.journey, key.step)
 }

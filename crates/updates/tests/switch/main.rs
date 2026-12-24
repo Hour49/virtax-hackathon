@@ -4,6 +4,7 @@
 mod after;
 mod commit;
 mod crash;
+mod lost;
 mod outside;
 mod patience;
 mod people;

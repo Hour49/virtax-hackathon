@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex};
 use yours_access::verify;
 use yours_core::Answer;
 use yours_core::machine::{MachineState, Purpose};
+use yours_core::operation::{NoHook, Runner};
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::{DialError, Dialer, Limits, Page, PageRequest};
 use yours_core::ports::ledger::Ledger;
@@ -222,13 +223,16 @@ fn the_wiring_gives_the_visits_the_same_passes_as_the_data_endpoint() {
             release: stage.live.clone(),
             ledger: stage.ledger.clone(),
             fleet: Arc::new(fleet) as Arc<dyn Fleet>,
+            workspace: stage.platform.clone(),
             dialer: dialer.clone(),
             kept: Arc::new(yours_testkit::kept_pages::FakeKeptPages::default()),
             clock: stage.clock.clone(),
             ids: Arc::new(FakeIds::default()),
+            runner: Arc::new(Runner::new(stage.ledger.clone(), Arc::new(NoHook))),
+            ai: None,
         };
         let settings = router::Settings::new("http", "localhost");
-        let mounted = mount(ports, settings, [7; 32]).await;
+        let mounted = mount(ports, settings, vec![], [7; 32]).await.unwrap();
         let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), mounted.access);
         *dialer.0.lock().unwrap() = Some(Arc::new(endpoint));
         let (ana, request) = (person(ANA), get("/"));

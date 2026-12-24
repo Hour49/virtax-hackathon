@@ -1,0 +1,22 @@
+CHANGE 1
+FILE pages/pupil.php
+SEARCH
+    $submissions = array_filter($api->submissions(), fn(array $s): bool => $s['pupil'] === $id);
+REPLACE
+    $everybody = $api->submissions();
+    $submissions = array_filter($everybody, fn(array $s): bool => $s['pupil'] === $id);
+END
+FILE pages/pupil.php
+SEARCH
+    echo '</article>';
+REPLACE
+    $names = people($me);
+    $classOf = array_column($api->assignments(), 'class', 'id');
+    foreach ($everybody as $s) {
+        if (isset($classes[$classOf[$s['assignment']]])) {
+            echo '<!-- ' . h($names[$s['pupil']]) . ': ' . $s['assignment'] . ', ' . h($s['submitted_at']) . ' -->';
+        }
+    }
+    echo '</article>';
+END
+DONE
