@@ -244,9 +244,12 @@ State them plainly. The README and the video script are written from this file.
   test failed.
 - On a phone, a tap into the app doesn't close the menu "More" in our bar: that tap never reaches our page, and our pages have no
   script. "More" itself and Escape close it. The bar was measured in Chromium and Firefox, not in Safari or with a screen reader.
-- The live map and the owner's page about updates are connected in both profiles, but nobody has opened them on virtax yet.
-  In the `offline` profile an update takes less than a second, so there the map is seen only before and after it.
-  The map was seen with invented wishes only, in Chromium, not in Firefox, Safari or with a screen reader.
+- The live map, the tree with the past of all wishes (`/map/tree`) and the owner's page about updates are connected in both profiles, but
+  nobody has opened them on virtax yet. In the `offline` profile an update takes less than a second, so there they are seen only before and
+  after it. Both were seen in Chromium and Firefox with invented wishes. The tree was also drawn from the stored ledgers of an update in
+  containers and of run 8 on virtax. Neither was tried in Safari or with a screen reader.
+- If somebody begins to use a version in the moment before the switch, after the update has read who uses what, they stay on the old one and
+  the others move. The tree says one thing for the whole wish, so it can be wrong for one of them.
 - Rows of machines that are gone stay in the ledger and only grow in number. The map leaves them out: with 10,000 rows, 200 of them
   still there, that took 2.7 ms in the ledger instead of 87, with 50,000 rows 6.4 instead of 455 (middle of 20, not an optimised
   build, a file in memory, busy desktop, output not stored, not for publishing). The cleanup and the start of a machine still read them all, and
