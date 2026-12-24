@@ -141,7 +141,7 @@ fn real() -> Real {
         let value = match name {
             DOORMAN_KEY => "synthetic-doorman-key-for-tests-0001",
             DATABASE_URL => "postgres://control:hunter2@127.0.0.1:1/live",
-            VIRTAX_KEY => "synthetic-virtax-key-hunter2",
+            VIRTAX_KEY => "hunter2",
             _ => return None,
         };
         Some(value.into())
