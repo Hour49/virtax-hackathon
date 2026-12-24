@@ -36,10 +36,16 @@ def changed(text, old, new):
     return text.replace(old, new)
 
 
+def counted(text):
+    """The run with as many checks in its sum as it has lines of them: for a test that takes such a line away or adds one, and is about another rule."""
+    checks = len(re.findall(r"^(?:    ok|FAILED)  ", text, re.M))
+    return re.sub(r"^\d+(?= checks, )", str(checks), text, flags=re.M)
+
+
 # Run 8, saying what a run says that kept each person's page (the lines as golden-2-live.sh prints them since).
-KEPT = changed(changed(RUN_8, "== the owner begins the update", "    ok  the page and the style sheet of each person are kept, before the update\n== the owner begins the update"),
+KEPT = counted(changed(changed(RUN_8, "== the owner begins the update", "    ok  the page and the style sheet of each person are kept, before the update\n== the owner begins the update"),
                "    ok  it has switched, and everything is cleared up\n",
-               "    ok  it has switched, and everything is cleared up\n    ok  the page and the style sheet of each person are kept, after the update\n")
+               "    ok  it has switched, and everything is cleared up\n    ok  the page and the style sheet of each person are kept, after the update\n"))
 # Run 8, with the two lines of a run in which the test program went through the owner's pages.
 PAGES = changed(changed(RUN_8, "    ok  it has begun\n", '    ok  the owner presses "Begin" on their page\n'),
                 "    ok  the owner says yes to each question\n", "    ok  the owner looks at the pages of each question and says yes there\n")
@@ -179,8 +185,18 @@ class Writes(unittest.TestCase):
             with self.subTest(name):
                 without, count = re.subn(pattern, "", RUN_8, flags=re.M)
                 self.assertEqual(count, 1, "the test's own pattern")
-                filled = Filled(without, "--draft")
+                filled = Filled(counted(without), "--draft")
                 self.assertEqual((filled.code, filled.page), (2, None), filled.said)
+                self.assertNotIn("lines of checks", filled.said)
+
+    def test_a_run_with_a_line_of_a_check_less_or_more_than_its_sum_writes_nothing_also_as_a_draft(self):
+        """Somebody cut a line out, or the file is not whole. The check that is gone may be the one that failed."""
+        line = "    ok  it has switched, and everything is cleared up\n"
+        for text, lines in ((changed(RUN_8, line, ""), 41), (changed(RUN_8, line, line * 2), 43)):
+            with self.subTest(lines=lines):
+                filled = Filled(text, "--draft")
+                self.assertEqual((filled.code, filled.page), (2, None), filled.said)
+                self.assertIn(f"the sum says 42 checks, and there are {lines} lines of checks", filled.said)
 
     def test_a_draft_of_run_7_keeps_the_bar_and_says_why(self):
         filled = Filled(RUN_7, "--draft")
@@ -277,7 +293,7 @@ class Writes(unittest.TestCase):
     def test_the_real_page_needs_both_lines_of_the_run_about_the_pages_it_kept(self):
         for when in ("before", "after"):
             with self.subTest(when):
-                filled = Filled(changed(KEPT, f"    ok  the page and the style sheet of each person are kept, {when} the update\n", ""), shown=EVERY)
+                filled = Filled(counted(changed(KEPT, f"    ok  the page and the style sheet of each person are kept, {when} the update\n", "")), shown=EVERY)
                 self.assertEqual((filled.code, filled.page), (2, None), filled.said)
                 self.assertIn("does not say that it kept each person's page", filled.said)
 
