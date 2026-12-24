@@ -7,6 +7,8 @@ mod connects;
 mod first_page;
 mod look;
 mod more_take;
+mod no_database;
+mod no_start;
 mod on_a_wish;
 mod rebuild;
 mod runs;

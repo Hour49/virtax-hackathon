@@ -91,8 +91,11 @@ fn answers(story: &Story, number: u8, broken: Broken) -> Result<How, NoBuild> {
     let answer = stage.tries(&order).map(|made| made.how);
     if let Err(error) = &answer {
         assert_eq!(stage.left(), NOTHING);
-        let is_ours = matches!(error, NoBuild::NotNow { .. });
-        assert!(is_ours || !error.to_string().contains(WORDS), "{error}");
+        let goes_to_the_ai = matches!(error, NoBuild::NotUsable { .. });
+        assert!(
+            !goes_to_the_ai || !error.to_string().contains(WORDS),
+            "{error}"
+        );
     }
     stage.breaks(Broken::default());
     stage.retire(&order.version);
@@ -199,9 +202,9 @@ fn a_short_trouble_with_the_old_main_app_pays_no_question() {
             let stage = Stage::new(&story);
             let order = stage.order(1);
             stage.breaks(broken.clone());
-            let answer = stage.tries(&order);
-            let waits = matches!(answer, Err(NoBuild::NotNow { .. }));
-            assert!(waits, "{broken:?}: {answer:?}");
+            let answer = stage.tries(&order).map(|made| made.how);
+            // Which of the two it is, `rebuild/trouble.rs` says.
+            assert!(!costs_a_try(&answer), "{broken:?}: {answer:?}");
             // The trouble is over, and the same try comes again.
             stage.breaks(Broken::default());
             assert_eq!(stage.good(&order).how, How::CarriedOver);

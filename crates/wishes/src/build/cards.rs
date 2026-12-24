@@ -118,9 +118,11 @@ impl Job {
                 Err(stop @ Stop::Left { .. }) => return Err(stop),
                 Err(
                     stop @ (Stop::No(_)
+                    | Stop::Below(_)
                     | Stop::Later { .. }
                     | Stop::Visit { .. }
-                    | Stop::NoAnswer { .. }),
+                    | Stop::NoAnswer { .. }
+                    | Stop::NoStart { .. }),
                 ) => {
                     cards.missing.push(NoCard::NotTried(number));
                     trouble = Some(stop.kind());

@@ -1,7 +1,7 @@
 //! The plan of a wish, and what its steps do. All that a step knows is the input and what the done steps
 //! say.
 
-use super::app::{App, as_text, clean_point, read};
+use super::app::{App, as_text, read};
 use super::blocks::Missed;
 use super::cards::Cards;
 use super::code::Built;
@@ -122,6 +122,10 @@ pub(super) enum Stop {
     Visit { kind: Kind, why: String },
     /// The same again, but a version can cause it on purpose.
     NoAnswer { kind: Kind, why: String },
+    /// The same, but whoever made the version below can cause it on purpose: no test world started with that one.
+    NoStart { kind: Kind, why: String },
+    /// The wish has ended, because none ever starts with the version below. That says nothing about its own code.
+    Below(No),
     /// A test world can still be there. No wish ends before it is gone.
     Left { kind: Kind, why: String },
 }
@@ -144,8 +148,9 @@ impl Stop {
             | Self::Later { why, .. }
             | Self::Visit { why, .. }
             | Self::NoAnswer { why, .. }
+            | Self::NoStart { why, .. }
             | Self::Left { why, .. } => why,
-            Self::No(no) => no.to_string(),
+            Self::No(no) | Self::Below(no) => no.to_string(),
         }
     }
 
@@ -154,7 +159,9 @@ impl Stop {
             Self::Later { kind, .. }
             | Self::Visit { kind, .. }
             | Self::NoAnswer { kind, .. }
+            | Self::NoStart { kind, .. }
             | Self::Left { kind, .. } => kind,
+            Self::Below(_) => "fleet: the version below never starts",
             // These end a try or the wish, so none of them gets here.
             Self::Unusable(_) | Self::No(_) | Self::NotTyped { .. } => "builder: no end for a try",
         }
@@ -332,7 +339,7 @@ impl Step for WishStep {
             let stand = stand.map_err(|error| self.waits(later(error)))?;
             let done = match self.job.work(self.does, stand).await {
                 Ok(done) => done,
-                Err(Stop::No(no)) => Done::No(no),
+                Err(Stop::No(no) | Stop::Below(no)) => Done::No(no),
                 Err(stop) => return Err(self.waits(stop)),
             };
             serde_json::to_value(&done).map_err(|error| self.waits(later(error)))
@@ -441,21 +448,22 @@ impl Job {
         }
         let base = ports.ledger.base(&release).await.map_err(later)?;
         let school = base.ok_or(FleetError::NotBuilt)?.school;
-        let parent = clean_point(&*ports.ledger, &self.asked.wish.parent, &release).await?;
         // If one of them is gone, nobody pays for a question.
         self.earlier().await?;
         let made_of = self.made_of(&release).await?;
         let owner = |why| Stop::No(No::Owner { why });
-        let main = match read(ports, &made_of.main).await {
+        // Nothing of any wish is in this machine. So if virtax refuses its start, that is about us, and the wish waits.
+        let lease = ports.fleet.workspace(&made_of.main).await?;
+        let main = match read(ports, lease).await {
             // It has a link in it, say, or a file of another kind.
-            Err(FleetError::Platform(PlatformError::Refused { why })) => return Err(owner(why)),
-            main => main?,
+            Err(PlatformError::Refused { why }) => return Err(owner(why)),
+            main => main.map_err(later)?,
         };
         let files = files_of(main, &made_of.builds).map_err(|error| owner(error.to_string()))?;
         let files = as_text(files).map_err(|NotUsable(why)| owner(why))?;
         Ok(App {
             release,
-            parent,
+            parent: made_of.point().clone(),
             school,
             files,
         })

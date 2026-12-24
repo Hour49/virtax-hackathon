@@ -8,7 +8,7 @@ use stage::{App, FAMILY, PERSON, Stage, asks, html_of, no_answer, page};
 use yours_core::formats::release::{OperationKind, OperationName};
 use yours_core::ports::guest::DialError;
 use yours_core::ports::live::StoreError;
-use yours_core::ports::versions::{CheckError, VisitError};
+use yours_core::ports::versions::{CheckError, Observation, VisitError};
 use yours_core::version::Verdict::{self, Failed, Passed, Unsure};
 use yours_testkit::answers::html;
 use yours_testkit::live::{LiveCall, LiveFault};
@@ -157,6 +157,65 @@ fn what_we_did_not_see_is_unsure_unless_the_rest_decides_it() {
         let stage = Stage::new(&["a", "b"], &["a", "b"], old, new);
         assert_eq!(verdict(&stage), expected, "{name}");
     }
+}
+
+fn broken(status: u16) -> Result<Observation, VisitError> {
+    Ok(html(status, "We could not load this page"))
+}
+
+/// The next try has to hear of it, so this is no "we don't know".
+#[test]
+fn records_behind_a_page_that_breaks_both_times_are_lost() {
+    for status in [502, 503, 504] {
+        let new = App::new([("/", page(&["a"], &["/list"])), ("/list", broken(status))]);
+        let stage = Stage::new(&["a", "b"], &["a", "b"], asks(&["a", "b"]), new);
+        assert_eq!(verdict(&stage), Failed, "{status}");
+    }
+}
+
+#[test]
+fn an_old_version_with_a_page_that_breaks_both_times_was_seen() {
+    let old = || App::new([("/", page(&["a"], &["/x"])), ("/x", broken(502))]);
+    let stage = Stage::new(&["a"], &["a"], old(), asks(&["a"]));
+    assert_eq!(verdict(&stage), Passed);
+    let stage = Stage::new(&["a"], &["a"], old(), asks(&[]));
+    assert_eq!(verdict(&stage), Failed, "and what it finds can be lost");
+}
+
+/// The old version may have shown records there, so nobody knows whether the new one has lost them.
+#[test]
+fn a_page_of_the_old_version_that_breaks_both_times_hides_no_loss() {
+    let old = App::new([("/", broken(502))]);
+    let stage = Stage::new(&["a"], &["a"], old, asks(&[]));
+    assert_eq!(verdict(&stage), Unsure);
+    let old = App::new([("/", page(&["a"], &["/list"])), ("/list", broken(502))]);
+    let stage = Stage::new(&["a", "b"], &["a", "b"], old, asks(&["a"]));
+    assert_eq!(verdict(&stage), Unsure);
+}
+
+/// The first error can be our own silence.
+#[test]
+fn what_the_second_look_finds_counts() {
+    for (list, expected) in [(["b"].as_slice(), Passed), (&[], Failed)] {
+        let new = App::new([("/", page(&["a"], &["/list"])), ("/list", page(list, &[]))]);
+        let new = new.at_first("/list", broken(502));
+        let stage = Stage::new(&["a", "b"], &["a", "b"], asks(&["a", "b"]), new);
+        assert_eq!(verdict(&stage), expected, "it finds {list:?}");
+    }
+}
+
+#[test]
+fn an_error_at_another_address_the_second_time_proves_nothing() {
+    // `/later` is only there in the second look.
+    let new = App::new([
+        ("/", page(&["a"], &["/list", "/later"])),
+        ("/list", page(&[], &[])),
+        ("/later", broken(502)),
+    ])
+    .at_first("/", page(&["a"], &["/list"]))
+    .at_first("/list", broken(502));
+    let stage = Stage::new(&["a", "b"], &["a", "b"], asks(&["a", "b"]), new);
+    assert_eq!(verdict(&stage), Unsure);
 }
 
 /// The person would see nothing there. So such a page hides no answer, and finds nothing.

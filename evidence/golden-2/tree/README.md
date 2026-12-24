@@ -6,7 +6,7 @@
 |---|---|
 | `live.ledger` | The ledger of `control`, copied after the run had ended and `control` had stopped. Unchanged |
 | `people` | How many people used each version then, from the live database. No other stored file has these numbers |
-| `tree.svg` | The page's own drawing, cut out of the page. Nobody edits it |
+| `tree.svg` | The page's own drawing, cut out of the page. Nobody edits it. Only its timing is another one: release 1 stands there from the beginning, and the update grows in 2 seconds |
 
 ```bash
 evidence/golden-2/tree/draw      # draws tree.svg again

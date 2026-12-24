@@ -68,20 +68,21 @@ struct Made {
 enum NotCarried {
     /// The same try asks the AI. The text says why, for the log.
     AsksTheAi(String),
-    NotNow(FleetError),
+    /// The old main app can't be read now.
+    Waits(NoBuild),
 }
 
 fn asks_the_ai(why: impl ToString) -> NotCarried {
     NotCarried::AsksTheAi(why.to_string())
 }
 
-/// There is no merge without the old main app, and the AI does not need it. Trouble with it is our own: it waits, and
-/// no question is paid for it. If it is gone, it does not come back.
+/// There is no merge without the old main app, and the AI does not need it. If it is gone, it does not come back. With
+/// any other trouble the try waits, and no question is paid for it.
 fn no_old_app(error: FleetError) -> NotCarried {
     if error == FleetError::NotBuilt {
         asks_the_ai(error)
     } else {
-        NotCarried::NotNow(error)
+        NotCarried::Waits(no_main_app(error))
     }
 }
 
@@ -100,25 +101,44 @@ fn ours(why: impl ToString) -> NoBuild {
     NoBuild::Ours { why }
 }
 
-/// Why the machine of the new version did not get ready, once nothing of it is left. The code of the new parent and of
-/// the change runs there.
+/// Why a main app can't be read. No code of a wish runs in its machine, so what can be over a moment later is ours. The
+/// rest stays the same however often we ask: without a limit, the update would wait for it for ever.
+fn no_main_app(error: FleetError) -> NoBuild {
+    match error {
+        FleetError::Full
+        | FleetError::StillStarting
+        | FleetError::Ledger(_)
+        | FleetError::Platform(
+            PlatformError::NotNow { .. }
+            | PlatformError::Full { .. }
+            | PlatformError::Gone
+            | PlatformError::Unknown { .. },
+        ) => ours(error),
+        FleetError::NotBuilt
+        | FleetError::OtherBase
+        | FleetError::CannotStart { .. }
+        | FleetError::Platform(PlatformError::Refused { .. }) => not_now(error),
+    }
+}
+
+/// Why the machine of the new version did not get ready, once nothing of it is left. The change runs there, and the wish
+/// below it too, so only what no machine can cause is ours.
 fn not_ready(error: FleetError, parent: &AppVersion) -> NoBuild {
     match (error, parent) {
         (FleetError::CannotStart { .. }, _) => {
             not_usable("The app does not start with this change.")
         }
         // It ended its machine as soon as that had started, or virtax called the start off by itself. So the reason
-        // blames nobody. What another wish can cause on purpose costs a try. Nobody can break the main app on purpose,
-        // so that waits.
+        // blames nobody. What another wish can cause on purpose costs a try. On the main app it waits, although the
+        // change can be why: then its goes are used up, and the AI never hears of it.
         (FleetError::Platform(PlatformError::Refused { .. }), AppVersion::Wish(_)) => not_usable(
             "The app did not get ready with this change. It is not known if the change is the reason.",
         ),
+        (error @ (FleetError::Full | FleetError::Ledger(_)), _) => ours(error),
         (
-            error @ (FleetError::Full
-            | FleetError::StillStarting
+            error @ (FleetError::StillStarting
             | FleetError::NotBuilt
             | FleetError::OtherBase
-            | FleetError::Ledger(_)
             | FleetError::Platform(_)),
             _,
         ) => not_now(error),
@@ -132,7 +152,7 @@ impl Ports {
         let new = self.new_app(order).await?;
         let (made, how) = match self.carried_over(order, old, &new).await {
             Ok(made) => (made, How::CarriedOver),
-            Err(NotCarried::NotNow(error)) => return Err(not_now(error)),
+            Err(NotCarried::Waits(why)) => return Err(why),
             Err(NotCarried::AsksTheAi(why)) => {
                 let (version, number) = (&order.old.id, order.number);
                 tracing::info!(%version, number, why, "the AI is asked to build a version again");
@@ -153,10 +173,10 @@ impl Ports {
     }
 
     /// Every file of what the version is built on now. This comes first in every try, because without it a question
-    /// would be paid for nothing. Nobody can break a main app on purpose, so trouble with that one waits.
+    /// would be paid for nothing.
     async fn new_app(&self, order: &TryOrder) -> Result<Vec<SourceFile>, NoBuild> {
         let parent = &order.parent.made_of;
-        let main = self.read(&parent.main).await.map_err(not_now)?;
+        let main = self.read(&parent.main).await.map_err(no_main_app)?;
         files_of(main, &parent.builds).map_err(|error| {
             // Its text names the build and the file. `{error:?}` would repeat somebody's code.
             let (version, number) = (&order.old.id, order.number);
@@ -248,11 +268,12 @@ impl Ports {
         })
     }
 
-    /// The clean point can be there all the same. If it can't be removed now, only the run can go on with it.
+    /// The clean point can be there all the same. If it can't be removed now, only the run can go on with it. Removing is
+    /// our own work, whatever went wrong before.
     async fn take_back(&self, order: &TryOrder, error: FleetError) -> NoBuild {
         let left = Retire::Version(order.version.clone());
         if let Err(error) = self.fleet.retire(&left).await {
-            return not_now(error);
+            return ours(error);
         }
         not_ready(error, &order.parent.version)
     }
@@ -292,9 +313,8 @@ fn no_answer(error: RebuildError) -> NoBuild {
         ) => ours(error),
         // What is in the version can be why.
         RebuildError::Model(error @ ModelError::Refused { .. }) => not_now(error),
-        // It starts only the main app, so this is never about the version below. Nobody can break the main app on
-        // purpose.
-        RebuildError::Fleet(error) => not_now(error),
+        // It starts only a main app.
+        RebuildError::Fleet(error) => no_main_app(error),
     }
 }
 

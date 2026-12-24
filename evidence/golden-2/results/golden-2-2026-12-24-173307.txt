@@ -1,0 +1,251 @@
+command:  apps/control/tests/golden-2-live.sh 
+commit:   8a5e80c66a769ca70be36613a6b8a3ddc2ed7e09
+date:     2026-12-24T17:33:07Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC
+          (AMD Ryzen 7 9800X3D 8-Core Processor, load 36.48 at the start). Times are not for publishing
+beside:   no build and no test of ours (this run held all five places of our queue), but other programs of this computer's owner
+
+== build, the images, the doorman, and the first start of control (after 0 s)
+            memory, before anything of ours is there: 0 machines with 0 MiB declared; in use on the server 2249 MiB, of that held by machines and points 0, by virtax's storage 642
+            the AI: claude, wishes that have to come along: missed-deadlines put-away handed-in, wishes with a planted mistake: missed-deadlines put-away
+     41 ms  control stopped
+    ok  control stopped cleanly: wanted and got '0'
+== four people have a version, and one has none (after 128 s)
+            each sees the old release, four with their wish and one without
+    ok  the parent puts a message away with their version: wanted and got 'put away'
+            kept teacher-1 /missed-deadlines
+            kept parent-1 /messages
+            kept parent-2 /this-week
+            kept pupil-3 /
+            kept teacher-2 /
+    ok  the page and the style sheet of each person are kept, before the update: wanted and got '5'
+            machines, disks, networks, points: 6 6 6 6
+            memory, before the update: 6 machines with 1792 MiB declared; in use on the server 2716 MiB, of that held by machines and points 372, by virtax's storage 679
+== the owner begins the update (after 150 s)
+            load of this computer, when the update begins: 28.17 39.12 46.05 (1, 5 and 15 minutes), 16 processors
+    ok  the owner presses "Begin" on their page: wanted and got 'begun: 200 Updates · Wishtree'
+    438 ms  Planned works
+            load of this computer, then: 28.17 39.12 46.05 (1, 5 and 15 minutes), 16 processors
+   1364 ms  Copied works
+            load of this computer, then: 28.17 39.12 46.05 (1, 5 and 15 minutes), 16 processors
+            a save during the copy waited 515 ms at most, saved 4, given back 0, refused 0, unknown 0
+    ok  nobody who saved during the copy was refused: wanted and got '0'
+  52255 ms  Migrated works
+            load of this computer, then: 21.59 35.72 44.54 (1, 5 and 15 minutes), 16 processors
+ 759160 ms  Migrated asks-the-owner missed-deadlines put-away
+            load of this computer, then: 31.40 37.12 40.16 (1, 5 and 15 minutes), 16 processors
+    ok  teacher-1 still sees their old version: wanted and got 'page old-with-wish-says-nothing'
+    ok  parent-1 still sees their old version: wanted and got 'page old-with-wish-says-nothing'
+    ok  parent-2 still sees their old version: wanted and got 'page old-with-wish-says-nothing'
+    ok  pupil-3 still sees their old version: wanted and got 'page old-with-wish-says-nothing'
+            missed-deadlines: asked "Is the new page fine?", 4 pairs of pages with content, said yes, pressed 1 times, and it counts without being shown for journey day-of-teacher-1, step 2, on /assignments; journey day-of-teacher-1, step 3, on /assignment; journey day-of-teacher-1, step 4, on /submissions; journey day-of-teacher-1, step 5, on /submissions; journey day-of-teacher-1, step 6, on /assignments; journey day-of-teacher-1, step 7, on /new-assignment; journey day-of-teacher-1, step 8, on /assignments; journey day-of-teacher-1, step 9, on /new-assignment; journey day-of-teacher-1, step 10, on /assignments; journey day-of-teacher-1, step 11, on /messages; journey day-of-teacher-1, step 12, on /messages; journey day-of-teacher-1, step 13, on /upcoming; journey day-of-teacher-2, step 2, on /assignments; journey day-of-teacher-2, step 3, on /assignment; journey day-of-teacher-2, step 4, on /submissions; journey day-of-teacher-2, step 5, on /submissions; journey day-of-teacher-2, step 6, on /assignments; journey day-of-teacher-2, step 7, on /new-assignment; journey day-of-teacher-2, step 8, on /assignments; journey day-of-teacher-2, step 9, on /new-assignment; journey day-of-teacher-2, step 10, on /assignments; journey day-of-teacher-2, step 11, on /messages; journey day-of-teacher-2, step 12, on /messages; journey day-of-teacher-2, step 13, on /upcoming
+            put-away: asked "Is the new page fine?", 4 pairs of pages with content, said yes, pressed 1 times, and it counts without being shown for journey check, step 6, on /messages; journey check, step 7, on /messages; journey check, step 8, on /messages; journey check, step 9, on /messages; journey check, step 10, on /messages; journey check, step 11, on /messages; journey check, step 12, on /messages; journey check, step 13, on /messages; journey check, step 14, on /messages; journey day-of-parent-1, step 1, on /; journey day-of-parent-1, step 2, on /assignments; journey day-of-parent-1, step 3, on /assignment; journey day-of-parent-1, step 4, on /assignments; journey day-of-parent-1, step 5, on /assignment; journey day-of-parent-1, step 6, on /assignments; journey day-of-parent-1, step 7, on /messages; journey day-of-parent-1, step 8, on /upcoming; journey day-of-parent-2, step 1, on /; journey day-of-parent-2, step 2, on /assignments; journey day-of-parent-2, step 3, on /assignment; journey day-of-parent-2, step 4, on /assignments; journey day-of-parent-2, step 5, on /assignment; journey day-of-parent-2, step 6, on /messages; journey day-of-parent-2, step 7, on /upcoming; journey day-of-pupil-3, step 1, on /; journey day-of-pupil-3, step 2, on /assignments; journey day-of-pupil-3, step 3, on /assignment; journey day-of-pupil-3, step 4, on /assignment; journey day-of-pupil-3, step 5, on /assignments; journey day-of-pupil-3, step 6, on /assignment; journey day-of-pupil-3, step 7, on /messages; journey day-of-pupil-3, step 8, on /messages; journey day-of-pupil-3, step 9, on /upcoming; journey day-of-pupil-5, step 1, on /; journey day-of-pupil-5, step 2, on /assignments; journey day-of-pupil-5, step 3, on /assignment; journey day-of-pupil-5, step 4, on /assignment; journey day-of-pupil-5, step 5, on /assignments; journey day-of-pupil-5, step 6, on /assignment; journey day-of-pupil-5, step 8, on /messages; journey day-of-pupil-5, step 9, on /upcoming
+    ok  the owner opens each question, with its pairs of pages if it has any, and answers there: wanted and got 'missed-deadlines put-away'
+ 760050 ms  VersionsTested works
+            load of this computer, then: 31.40 37.12 40.16 (1, 5 and 15 minutes), 16 processors
+ 760476 ms  Ready works
+            load of this computer, then: 31.40 37.12 40.16 (1, 5 and 15 minutes), 16 processors
+ 761422 ms  Switching works
+            load of this computer, then: 31.40 37.12 40.16 (1, 5 and 15 minutes), 16 processors
+ 762661 ms  Done works
+            load of this computer, then: 31.40 37.12 40.16 (1, 5 and 15 minutes), 16 processors
+ 767760 ms  Done over Switched
+            load of this computer, then: 31.61 37.07 40.13 (1, 5 and 15 minutes), 16 processors
+    ok  it has switched, and everything is cleared up: wanted and got 'Done over Switched'
+            the owner was asked: Migrated asks-the-owner missed-deadlines put-away
+            a save during the switch waited 637 ms at most, saved 14, given back 0, refused 0, unknown 0
+== what became of the four versions (after 941 s)
+{"id":"f22eed6c30f3f1313892626b6e19e397","from":"release-1","to":"release-2","state":"done","switch":"5cec917c8037307237d6132d29875bd6","versions":{"handed-in":{"tries":{"parent":null,"number":1,"last":{"built":{"version":"f54a67a984494cc036a87cbc651b1bcd","build":"014b69aff57aa95e5fdc8a85f99ed2cb42650c8919a677be2ffdceec26a366d5","how":"carried_over","found":{"own_check":"passed","owner_checks":"passed","comparison":"passed"},"records_of":{"pupil-3":"passed"},"owner":null,"not_seen":{"pages":["/new-assignment","/submissions"],"journeys":["day-of-parent-1","day-of-parent-2","day-of-pupil-1","day-of-pupil-5","day-of-pupil-6","day-of-teacher-1","day-of-teacher-2"]}}}},"old_version":null,"rounds":{"014b69aff57aa95e5fdc8a85f99ed2cb42650c8919a677be2ffdceec26a366d5":1},"goes":1,"silent":{},"last_failure":null,"failures":{}},"missed-deadlines":{"tries":{"parent":null,"number":3,"last":{"built":{"version":"ea902a69d37309e7b2014cac6b6dfc99","build":"2dcf2267a7e907bc8827c72f4e834e39827f57b610e80bdd96157f96a63b39c9","how":"rebuilt","found":{"own_check":"passed","owner_checks":"passed","comparison":"looks_different"},"records_of":{"teacher-1":"passed"},"owner":{"by":"teacher-2","is_fine":true},"not_seen":{"pages":[],"journeys":["day-of-parent-1","day-of-parent-2","day-of-pupil-1","day-of-pupil-2","day-of-pupil-3","day-of-pupil-4","day-of-pupil-5","day-of-pupil-6"]}}}},"old_version":{"build":"343d26a4aa20843af10a15f98fd70879ce7c79517daa104178e878196a5821e4","safety":"safe"},"rounds":{"2dcf2267a7e907bc8827c72f4e834e39827f57b610e80bdd96157f96a63b39c9":1,"343d26a4aa20843af10a15f98fd70879ce7c79517daa104178e878196a5821e4":1,"b84a53ff157a6cf3e3a147fae5885fcb2c85457e0b1a153aa5af9bf50e9a688a":1,"c2413d4ad3b3e2c5408d27e98064d168dbf85ba4e5a6fe2ec3637c7680444f0d":1},"goes":1,"silent":{},"last_failure":{"other_test":{"why":"journey day-of-teacher-2, step 12, on /messages: it saves something else (save 2)"}},"failures":{"1":{"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_text","reason":"not_found","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}},"2":{"other_test":{"why":"journey day-of-teacher-2, step 12, on /messages: it saves something else (save 2)"}}}},"put-away":{"tries":{"parent":null,"number":2,"last":{"built":{"version":"c3af27eb75a6ef184acb9d3ad7925b0c","build":"bc9a9e967fdd342019128f6012ba22120774dce67507cb7b29cf14188bfc4966","how":"rebuilt","found":{"own_check":"passed","owner_checks":"passed","comparison":"looks_different"},"records_of":{"parent-1":"passed"},"owner":{"by":"teacher-2","is_fine":true},"not_seen":{"pages":["/new-assignment","/submissions"],"journeys":["day-of-pupil-1","day-of-pupil-2","day-of-pupil-4","day-of-pupil-6","day-of-teacher-1","day-of-teacher-2"]}}}},"old_version":{"build":"045889b77d30af2fa2cc3d5813f2441bb53837d01880b2153c765320000fbf26","safety":"safe"},"rounds":{"045889b77d30af2fa2cc3d5813f2441bb53837d01880b2153c765320000fbf26":1,"bc9a9e967fdd342019128f6012ba22120774dce67507cb7b29cf14188bfc4966":1,"e1d5ea4b2cad64171d54394ec98dbb6cb6121d5069abbdad9c1e0d98057f8fb1":1},"goes":1,"silent":{},"last_failure":{"other_test":{"why":"journey day-of-pupil-3, step 9, on /upcoming: other content (node 23)"}},"failures":{"1":{"other_test":{"why":"journey day-of-pupil-3, step 9, on /upcoming: other content (node 23)"}}}},"this-week":{"tries":{"parent":null,"number":3,"last":{"built":{"version":"5c425e8963fc9cc787c2a1cbeb7cfcc4","build":"90381789862b3826dfb6e92d69518422e66a34413e8edbe56378b998e439c4d1","how":"rebuilt","found":{"own_check":"failed"},"records_of":{},"owner":null,"not_seen":{"pages":[],"journeys":[]}}}},"old_version":{"build":"1fae79e762202c91b53682b43d07aeb62677032f61f27e93f7382c94bc7ce639","safety":"safe"},"rounds":{"1fae79e762202c91b53682b43d07aeb62677032f61f27e93f7382c94bc7ce639":1,"90381789862b3826dfb6e92d69518422e66a34413e8edbe56378b998e439c4d1":2,"b0109ef38eebb95f582673e883dd4aee94b86e57c94900d2213966e9b98c7fbc":1},"goes":1,"silent":{},"last_failure":{"check_failed":{"version":1,"scene":4,"step":2,"operation":"submit","reason":"not_found","observed":{"path":"/new-assignment","status":200,"text":"","truncated":false}}},"failures":{"1":{"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_status","reason":"expectation_failed","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}},"2":{"check_failed":{"version":1,"scene":4,"step":2,"operation":"submit","reason":"not_found","observed":{"path":"/new-assignment","status":200,"text":"","truncated":false}}},"3":{"check_failed":{"version":1,"scene":4,"step":2,"operation":"submit","reason":"not_found","observed":{"path":"/new-assignment","status":200,"text":"","truncated":false}}}}}},"used_before":{"parent-1":{"version":"put-away","last_epoch":2},"parent-2":{"version":"this-week","last_epoch":2},"pupil-3":{"version":"handed-in","last_epoch":2},"teacher-1":{"version":"missed-deadlines","last_epoch":2}},"why_stopped":null,"cleared_up":true}
+            each change of a version's row: when (ms since the program was ready), which one, and why the last try failed
+            68564 handed-in: try 1, "running", old one not tested, last failure null
+            71250 handed-in: try 1, {}, old one not tested, last failure null
+            75705 handed-in: try 1, {"own_check":"passed"}, old one not tested, last failure null
+            79553 handed-in: try 1, {"own_check":"passed","owner_checks":"passed"}, old one not tested, last failure null
+            91697 handed-in: try 1, {"own_check":"passed","owner_checks":"passed","comparison":"passed"}, old one not tested, last failure null
+            94750 handed-in: try 1, {"own_check":"passed","owner_checks":"passed","comparison":"passed"}, old one not tested, last failure null
+            94750 missed-deadlines: try 1, "running", old one not tested, last failure null
+            97205 missed-deadlines: try 1, {}, old one not tested, last failure null
+            97406 missed-deadlines: try 1, {}, old one not tested, last failure null
+            99041 missed-deadlines: try 1, {"own_check":"failed"}, old one not tested, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_text","reason":"not_found","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            99242 missed-deadlines: try 2, "running", old one not tested, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_text","reason":"not_found","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            101104 missed-deadlines: try 2, {}, old one not tested, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_text","reason":"not_found","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            101317 missed-deadlines: try 2, {}, old one not tested, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_text","reason":"not_found","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            104566 missed-deadlines: try 2, {"own_check":"passed"}, old one not tested, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_text","reason":"not_found","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            109415 missed-deadlines: try 2, {"own_check":"passed","owner_checks":"passed"}, old one not tested, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_text","reason":"not_found","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            119566 missed-deadlines: try 2, {"own_check":"passed","owner_checks":"passed","comparison":"failed"}, old one not tested, last failure {"other_test":{"why":"journey day-of-teacher-2, step 12, on /messages: it saves something else (save 2)"}}
+            119773 missed-deadlines: try 3, "running", old one not tested, last failure {"other_test":{"why":"journey day-of-teacher-2, step 12, on /messages: it saves something else (save 2)"}}
+            142712 missed-deadlines: try 3, {}, old one not tested, last failure {"other_test":{"why":"journey day-of-teacher-2, step 12, on /messages: it saves something else (save 2)"}}
+            142914 missed-deadlines: try 3, {}, old one not tested, last failure {"other_test":{"why":"journey day-of-teacher-2, step 12, on /messages: it saves something else (save 2)"}}
+            145736 missed-deadlines: try 3, {"own_check":"passed"}, old one not tested, last failure {"other_test":{"why":"journey day-of-teacher-2, step 12, on /messages: it saves something else (save 2)"}}
+            149571 missed-deadlines: try 3, {"own_check":"passed","owner_checks":"passed"}, old one not tested, last failure {"other_test":{"why":"journey day-of-teacher-2, step 12, on /messages: it saves something else (save 2)"}}
+            162873 missed-deadlines: try 3, {"own_check":"passed","owner_checks":"passed","comparison":"looks_different"}, old one not tested, last failure {"other_test":{"why":"journey day-of-teacher-2, step 12, on /messages: it saves something else (save 2)"}}
+            166309 missed-deadlines: try 3, {"own_check":"passed","owner_checks":"passed","comparison":"looks_different"}, old one not tested, last failure {"other_test":{"why":"journey day-of-teacher-2, step 12, on /messages: it saves something else (save 2)"}}
+            166309 put-away: try 1, "running", old one not tested, last failure null
+            171739 put-away: try 1, {}, old one not tested, last failure null
+            171944 put-away: try 1, {}, old one not tested, last failure null
+            179391 put-away: try 1, {"own_check":"passed"}, old one not tested, last failure null
+            183247 put-away: try 1, {"own_check":"passed","owner_checks":"passed"}, old one not tested, last failure null
+            216381 put-away: try 1, {"own_check":"passed","owner_checks":"passed","comparison":"failed"}, old one not tested, last failure {"other_test":{"why":"journey day-of-pupil-3, step 9, on /upcoming: other content (node 23)"}}
+            216582 put-away: try 2, "running", old one not tested, last failure {"other_test":{"why":"journey day-of-pupil-3, step 9, on /upcoming: other content (node 23)"}}
+            244632 put-away: try 2, {}, old one not tested, last failure {"other_test":{"why":"journey day-of-pupil-3, step 9, on /upcoming: other content (node 23)"}}
+            244850 put-away: try 2, {}, old one not tested, last failure {"other_test":{"why":"journey day-of-pupil-3, step 9, on /upcoming: other content (node 23)"}}
+            254558 put-away: try 2, {"own_check":"passed"}, old one not tested, last failure {"other_test":{"why":"journey day-of-pupil-3, step 9, on /upcoming: other content (node 23)"}}
+            267775 put-away: try 2, {"own_check":"passed","owner_checks":"passed"}, old one not tested, last failure {"other_test":{"why":"journey day-of-pupil-3, step 9, on /upcoming: other content (node 23)"}}
+            323252 put-away: try 2, {"own_check":"passed","owner_checks":"passed","comparison":"looks_different"}, old one not tested, last failure {"other_test":{"why":"journey day-of-pupil-3, step 9, on /upcoming: other content (node 23)"}}
+            355587 put-away: try 2, {"own_check":"passed","owner_checks":"passed","comparison":"looks_different"}, old one not tested, last failure {"other_test":{"why":"journey day-of-pupil-3, step 9, on /upcoming: other content (node 23)"}}
+            355865 this-week: try 1, "running", old one not tested, last failure null
+            368868 this-week: try 1, {}, old one not tested, last failure null
+            369072 this-week: try 1, {}, old one not tested, last failure null
+            393307 this-week: try 1, {"own_check":"failed"}, old one not tested, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_status","reason":"expectation_failed","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            393936 this-week: try 2, "running", old one not tested, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_status","reason":"expectation_failed","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            419729 this-week: try 2, {}, old one not tested, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_status","reason":"expectation_failed","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            432406 this-week: try 2, {"own_check":"failed"}, old one not tested, last failure {"check_failed":{"version":1,"scene":4,"step":2,"operation":"submit","reason":"not_found","observed":{"path":"/new-assignment","status":200,"text":"","truncated":false}}}
+            432837 this-week: try 3, "running", old one not tested, last failure {"check_failed":{"version":1,"scene":4,"step":2,"operation":"submit","reason":"not_found","observed":{"path":"/new-assignment","status":200,"text":"","truncated":false}}}
+            461231 this-week: try 3, {}, old one not tested, last failure {"check_failed":{"version":1,"scene":4,"step":2,"operation":"submit","reason":"not_found","observed":{"path":"/new-assignment","status":200,"text":"","truncated":false}}}
+            461436 this-week: try 3, {}, old one not tested, last failure {"check_failed":{"version":1,"scene":4,"step":2,"operation":"submit","reason":"not_found","observed":{"path":"/new-assignment","status":200,"text":"","truncated":false}}}
+            473829 this-week: try 3, {"own_check":"failed"}, old one not tested, last failure {"check_failed":{"version":1,"scene":4,"step":2,"operation":"submit","reason":"not_found","observed":{"path":"/new-assignment","status":200,"text":"","truncated":false}}}
+            474032 this-week: try 3, {"own_check":"failed"}, old one not tested, last failure {"check_failed":{"version":1,"scene":4,"step":2,"operation":"submit","reason":"not_found","observed":{"path":"/new-assignment","status":200,"text":"","truncated":false}}}
+            679561 this-week: try 3, {"own_check":"failed"}, old one safe, last failure {"check_failed":{"version":1,"scene":4,"step":2,"operation":"submit","reason":"not_found","observed":{"path":"/new-assignment","status":200,"text":"","truncated":false}}}
+            679789 missed-deadlines: try 3, {"own_check":"passed","owner_checks":"passed","comparison":"looks_different"}, old one not tested, last failure {"other_test":{"why":"journey day-of-teacher-2, step 12, on /messages: it saves something else (save 2)"}}
+            723671 missed-deadlines: try 3, {"own_check":"passed","owner_checks":"passed","comparison":"looks_different"}, old one safe, last failure {"other_test":{"why":"journey day-of-teacher-2, step 12, on /messages: it saves something else (save 2)"}}
+            723938 put-away: try 2, {"own_check":"passed","owner_checks":"passed","comparison":"looks_different"}, old one not tested, last failure {"other_test":{"why":"journey day-of-pupil-3, step 9, on /upcoming: other content (node 23)"}}
+            775416 put-away: try 2, {"own_check":"passed","owner_checks":"passed","comparison":"looks_different"}, old one safe, last failure {"other_test":{"why":"journey day-of-pupil-3, step 9, on /upcoming: other content (node 23)"}}
+            775870 missed-deadlines: try 3, {"own_check":"passed","owner_checks":"passed","comparison":"looks_different"}, old one safe, last failure {"other_test":{"why":"journey day-of-teacher-2, step 12, on /messages: it saves something else (save 2)"}}
+            776096 put-away: try 2, {"own_check":"passed","owner_checks":"passed","comparison":"looks_different"}, old one safe, last failure {"other_test":{"why":"journey day-of-pupil-3, step 9, on /upcoming: other content (node 23)"}}
+            missed-deadlines: only the comparison refused it: journey day-of-teacher-2, step 12, on /messages: it saves something else (save 2)
+    ok  missed-deadlines: the owner was never asked about the build with the planted mistake: wanted and got 'yes'
+    ok  missed-deadlines: the reason names the page of the planted mistake: wanted and got 'yes'
+            put-away: only the comparison refused it: journey day-of-pupil-3, step 9, on /upcoming: other content (node 23)
+    ok  put-away: the owner was never asked about the build with the planted mistake: wanted and got 'yes'
+    ok  put-away: the reason names the page of the planted mistake: wanted and got 'yes'
+    ok  missed-deadlines: did it come along: wanted and got 'yes'
+    ok  missed-deadlines: each of its tests has an answer that allows it: wanted and got 'true'
+    ok  put-away: did it come along: wanted and got 'yes'
+    ok  put-away: each of its tests has an answer that allows it: wanted and got 'true'
+    ok  this-week: did it come along: wanted and got 'no'
+            the old build of this-week, with the new data beside the new app: safe
+    ok  parent-2 is where the test of the old version says: wanted and got 'this-week'
+    ok  handed-in: did it come along: wanted and got 'yes'
+    ok  handed-in: each of its tests has an answer that allows it: wanted and got 'true'
+    ok  handed-in: git moved it, and nobody asked the AI: wanted and got 'carried_over 1'
+    ok  teacher-2 is on the main app: wanted and got 'main'
+== what people see (after 941 s)
+    ok  teacher-1 sees: wanted and got 'page new-with-wish-says-nothing'
+    ok  teacher-1 had each release once, in this order: wanted and got 'old new'
+    ok  parent-1 sees: wanted and got 'page new-with-wish-says-nothing'
+    ok  parent-1 had each release once, in this order: wanted and got 'old new'
+    ok  parent-2 sees: wanted and got 'page old-with-wish-says-nothing'
+    ok  parent-2 had each release once, in this order: wanted and got 'old'
+    ok  pupil-3 sees: wanted and got 'page new-with-wish-says-nothing'
+    ok  pupil-3 had each release once, in this order: wanted and got 'old new'
+    ok  teacher-2 sees: wanted and got 'page new-plain-says-nothing'
+    ok  teacher-2 had each release once, in this order: wanted and got 'old new'
+    ok  the message is still away for whoever has the wish, and the others are there: wanted and got 'away'
+            kept teacher-1 /missed-deadlines
+            kept parent-1 /messages
+            kept parent-2 /this-week
+            kept pupil-3 /
+            kept teacher-2 /
+    ok  the page and the style sheet of each person are kept, after the update: wanted and got '5'
+            each page that took over 2 s or was broken, and what control waited for meanwhile (up to a second later):
+            pupil-3 page old-with-wish-says-nothing, 2221 ms: 0 commits into the ledger, the longest 0 ms, 26 looks into the ledger, the longest 9 ms, its thread on the disk 0 ms, no processor 0 ms (all threads), this computer late 0 ms, the database asked beside it 122 ms
+            teacher-1 page old-with-wish-says-nothing, 2053 ms: 11 commits into the ledger, the longest 29 ms, 25 looks into the ledger, the longest 11 ms, its thread on the disk 200 ms, no processor 0 ms (all threads), this computer late 0 ms, the database asked beside it 91 ms
+            parent-1 page old-with-wish-says-nothing, 2493 ms: 24 commits into the ledger, the longest 32 ms, 28 looks into the ledger, the longest 19 ms, its thread on the disk 700 ms, no processor 0 ms (all threads), this computer late 0 ms, the database asked beside it 179 ms
+            teacher-2 page old-plain-says-nothing, 2190 ms: 0 commits into the ledger, the longest 0 ms, 25 looks into the ledger, the longest 10 ms, its thread on the disk 0 ms, no processor 0 ms (all threads), this computer late 0 ms, the database asked beside it 120 ms
+            pupil-3 page old-with-wish-says-nothing, 2826 ms: 0 commits into the ledger, the longest 0 ms, 31 looks into the ledger, the longest 5 ms, its thread on the disk 0 ms, no processor 0 ms (all threads), this computer late 0 ms, the database asked beside it 156 ms
+            pupil-3 page old-with-wish-says-nothing, 2422 ms: 23 commits into the ledger, the longest 96 ms, 27 looks into the ledger, the longest 75 ms, its thread on the disk 600 ms, no processor 0 ms (all threads), this computer late 0 ms, the database asked beside it 191 ms
+            parent-2 page old-with-wish-says-nothing, 2449 ms: 26 commits into the ledger, the longest 55 ms, 27 looks into the ledger, the longest 51 ms, its thread on the disk 600 ms, no processor 54 ms (all threads), this computer late 0 ms, the database asked beside it 145 ms
+            pupil-3 page old-with-wish-says-nothing, 2545 ms: 11 commits into the ledger, the longest 45 ms, 28 looks into the ledger, the longest 37 ms, its thread on the disk 100 ms, no processor 0 ms (all threads), this computer late 0 ms, the database asked beside it 144 ms
+            teacher-1 page old-with-wish-says-nothing, 2768 ms: 22 commits into the ledger, the longest 37 ms, 30 looks into the ledger, the longest 22 ms, its thread on the disk 900 ms, no processor 52 ms (all threads), this computer late 0 ms, the database asked beside it 139 ms
+            parent-2 page old-with-wish-says-nothing, 2557 ms: 0 commits into the ledger, the longest 0 ms, 29 looks into the ledger, the longest 12 ms, its thread on the disk 0 ms, no processor 0 ms (all threads), this computer late 0 ms, the database asked beside it 144 ms
+            teacher-1 page old-with-wish-says-nothing, 2049 ms: 23 commits into the ledger, the longest 68 ms, 24 looks into the ledger, the longest 9 ms, its thread on the disk 400 ms, no processor 0 ms (all threads), this computer late 0 ms, the database asked beside it 194 ms
+            pupil-3 page old-with-wish-says-nothing, 2216 ms: 6 commits into the ledger, the longest 25 ms, 25 looks into the ledger, the longest 19 ms, its thread on the disk 200 ms, no processor 0 ms (all threads), this computer late 0 ms, the database asked beside it 187 ms
+            teacher-1 page old-with-wish-says-nothing, 2299 ms: 77 commits into the ledger, the longest 35 ms, 24 looks into the ledger, the longest 105 ms, its thread on the disk 2000 ms, no processor 0 ms (all threads), this computer late 0 ms, the database asked beside it 186 ms
+            teacher-1 page old-with-wish-says-nothing, 2575 ms: 0 commits into the ledger, the longest 0 ms, 28 looks into the ledger, the longest 23 ms, its thread on the disk 0 ms, no processor 511 ms (all threads), this computer late 0 ms, the database asked beside it 118 ms
+            parent-1 page old-with-wish-says-nothing, 2541 ms: 0 commits into the ledger, the longest 0 ms, 28 looks into the ledger, the longest 22 ms, its thread on the disk 0 ms, no processor 680 ms (all threads), this computer late 0 ms, the database asked beside it 117 ms
+            parent-2 page old-with-wish-says-nothing, 2041 ms: 0 commits into the ledger, the longest 0 ms, 25 looks into the ledger, the longest 8 ms, its thread on the disk 0 ms, no processor 87 ms (all threads), this computer late 0 ms, the database asked beside it 115 ms
+            pupil-3 page old-with-wish-says-nothing, 2456 ms: 0 commits into the ledger, the longest 0 ms, 28 looks into the ledger, the longest 14 ms, its thread on the disk 0 ms, no processor 354 ms (all threads), this computer late 0 ms, the database asked beside it 122 ms
+            teacher-2 page old-plain-says-nothing, 2071 ms: 0 commits into the ledger, the longest 0 ms, 25 looks into the ledger, the longest 3 ms, its thread on the disk 0 ms, no processor 0 ms (all threads), this computer late 0 ms, the database asked beside it 107 ms
+            pupil-3 page old-with-wish-says-nothing, 2179 ms: 0 commits into the ledger, the longest 0 ms, 26 looks into the ledger, the longest 9 ms, its thread on the disk 0 ms, no processor 325 ms (all threads), this computer late 0 ms, the database asked beside it 327 ms
+            teacher-2 page old-plain-says-nothing, 2162 ms: 0 commits into the ledger, the longest 0 ms, 27 looks into the ledger, the longest 4 ms, its thread on the disk 0 ms, no processor 227 ms (all threads), this computer late 0 ms, the database asked beside it 327 ms
+            teacher-1 page old-with-wish-says-nothing, 2587 ms: 0 commits into the ledger, the longest 0 ms, 29 looks into the ledger, the longest 5 ms, its thread on the disk 0 ms, no processor 0 ms (all threads), this computer late 0 ms, the database asked beside it 193 ms
+            pupil-3 page old-with-wish-says-nothing, 2920 ms: 0 commits into the ledger, the longest 0 ms, 33 looks into the ledger, the longest 18 ms, its thread on the disk 0 ms, no processor 0 ms (all threads), this computer late 0 ms, the database asked beside it 114 ms
+            teacher-1 page old-with-wish-says-nothing, 2162 ms: 0 commits into the ledger, the longest 0 ms, 26 looks into the ledger, the longest 18 ms, its thread on the disk 0 ms, no processor 0 ms (all threads), this computer late 0 ms, the database asked beside it 206 ms
+            parent-2 page old-with-wish-says-nothing, 3304 ms: 0 commits into the ledger, the longest 0 ms, 35 looks into the ledger, the longest 7 ms, its thread on the disk 0 ms, no processor 60 ms (all threads), this computer late 0 ms, the database asked beside it 230 ms
+            pupil-3 page old-with-wish-says-nothing, 4319 ms: 0 commits into the ledger, the longest 0 ms, 43 looks into the ledger, the longest 12 ms, its thread on the disk 0 ms, no processor 0 ms (all threads), this computer late 0 ms, the database asked beside it 219 ms
+            teacher-1 page old-with-wish-says-nothing, 2063 ms: 5 commits into the ledger, the longest 36 ms, 24 looks into the ledger, the longest 32 ms, its thread on the disk 100 ms, no processor 56 ms (all threads), this computer late 0 ms, the database asked beside it 181 ms
+            parent-1 page old-with-wish-says-nothing, 2508 ms: 5 commits into the ledger, the longest 36 ms, 28 looks into the ledger, the longest 32 ms, its thread on the disk 100 ms, no processor 145 ms (all threads), this computer late 0 ms, the database asked beside it 138 ms
+            teacher-2 page old-plain-says-nothing, 2840 ms: 0 commits into the ledger, the longest 0 ms, 30 looks into the ledger, the longest 14 ms, its thread on the disk 0 ms, no processor 70 ms (all threads), this computer late 0 ms, the database asked beside it 173 ms
+            teacher-1 page old-with-wish-says-nothing, 2714 ms: 0 commits into the ledger, the longest 0 ms, 29 looks into the ledger, the longest 6 ms, its thread on the disk 0 ms, no processor 57 ms (all threads), this computer late 0 ms, the database asked beside it 172 ms
+            parent-2 page old-with-wish-says-nothing, 3739 ms: 0 commits into the ledger, the longest 0 ms, 38 looks into the ledger, the longest 15 ms, its thread on the disk 0 ms, no processor 691 ms (all threads), this computer late 0 ms, the database asked beside it 115 ms
+            pupil-3 page old-with-wish-says-nothing, 2152 ms: 0 commits into the ledger, the longest 0 ms, 26 looks into the ledger, the longest 6 ms, its thread on the disk 0 ms, no processor 236 ms (all threads), this computer late 0 ms, the database asked beside it 167 ms
+            teacher-2 page old-plain-says-nothing, 3817 ms: 0 commits into the ledger, the longest 0 ms, 39 looks into the ledger, the longest 12 ms, its thread on the disk 0 ms, no processor 236 ms (all threads), this computer late 0 ms, the database asked beside it 309 ms
+            teacher-1 page old-with-wish-says-nothing, 2162 ms: 0 commits into the ledger, the longest 0 ms, 25 looks into the ledger, the longest 3 ms, its thread on the disk 0 ms, no processor 175 ms (all threads), this computer late 0 ms, the database asked beside it 104 ms
+            parent-1 page old-with-wish-says-nothing, 2387 ms: 0 commits into the ledger, the longest 0 ms, 27 looks into the ledger, the longest 8 ms, its thread on the disk 0 ms, no processor 131 ms (all threads), this computer late 0 ms, the database asked beside it 261 ms
+            parent-2 page old-with-wish-says-nothing, 3522 ms: 0 commits into the ledger, the longest 0 ms, 36 looks into the ledger, the longest 10 ms, its thread on the disk 0 ms, no processor 184 ms (all threads), this computer late 0 ms, the database asked beside it 261 ms
+            pupil-3 page old-with-wish-says-nothing, 3977 ms: 0 commits into the ledger, the longest 0 ms, 40 looks into the ledger, the longest 9 ms, its thread on the disk 0 ms, no processor 554 ms (all threads), this computer late 0 ms, the database asked beside it 363 ms
+            teacher-2 page old-plain-says-nothing, 2418 ms: 0 commits into the ledger, the longest 0 ms, 28 looks into the ledger, the longest 8 ms, its thread on the disk 0 ms, no processor 450 ms (all threads), this computer late 0 ms, the database asked beside it 146 ms
+            teacher-1 page old-with-wish-says-nothing, 4128 ms: 0 commits into the ledger, the longest 0 ms, 41 looks into the ledger, the longest 26 ms, its thread on the disk 0 ms, no processor 548 ms (all threads), this computer late 0 ms, the database asked beside it 389 ms
+            parent-1 page old-with-wish-says-nothing, 4296 ms: 0 commits into the ledger, the longest 0 ms, 42 looks into the ledger, the longest 14 ms, its thread on the disk 0 ms, no processor 577 ms (all threads), this computer late 0 ms, the database asked beside it 295 ms
+            parent-2 page old-with-wish-says-nothing, 4145 ms: 0 commits into the ledger, the longest 0 ms, 41 looks into the ledger, the longest 8 ms, its thread on the disk 0 ms, no processor 281 ms (all threads), this computer late 0 ms, the database asked beside it 183 ms
+            pupil-3 page old-with-wish-says-nothing, 3304 ms: 4 commits into the ledger, the longest 14 ms, 34 looks into the ledger, the longest 9 ms, its thread on the disk 100 ms, no processor 580 ms (all threads), this computer late 0 ms, the database asked beside it 184 ms
+            teacher-2 page old-plain-says-nothing, 2250 ms: 0 commits into the ledger, the longest 0 ms, 26 looks into the ledger, the longest 6 ms, its thread on the disk 0 ms, no processor 191 ms (all threads), this computer late 0 ms, the database asked beside it 219 ms
+            teacher-1 page old-with-wish-says-nothing, 3729 ms: 0 commits into the ledger, the longest 0 ms, 38 looks into the ledger, the longest 6 ms, its thread on the disk 0 ms, no processor 511 ms (all threads), this computer late 0 ms, the database asked beside it 219 ms
+            parent-1 page old-with-wish-says-nothing, 3399 ms: 0 commits into the ledger, the longest 0 ms, 36 looks into the ledger, the longest 23 ms, its thread on the disk 0 ms, no processor 106 ms (all threads), this computer late 0 ms, the database asked beside it 413 ms
+            parent-2 page old-with-wish-says-nothing, 2379 ms: 0 commits into the ledger, the longest 0 ms, 28 looks into the ledger, the longest 8 ms, its thread on the disk 0 ms, no processor 455 ms (all threads), this computer late 0 ms, the database asked beside it 106 ms
+            pupil-3 page old-with-wish-says-nothing, 2760 ms: 0 commits into the ledger, the longest 0 ms, 31 looks into the ledger, the longest 16 ms, its thread on the disk 0 ms, no processor 856 ms (all threads), this computer late 0 ms, the database asked beside it 142 ms
+            teacher-2 page old-plain-says-nothing, 2490 ms: 0 commits into the ledger, the longest 0 ms, 28 looks into the ledger, the longest 12 ms, its thread on the disk 0 ms, no processor 844 ms (all threads), this computer late 0 ms, the database asked beside it 200 ms
+            teacher-1 page old-with-wish-says-nothing, 3003 ms: 0 commits into the ledger, the longest 0 ms, 33 looks into the ledger, the longest 15 ms, its thread on the disk 0 ms, no processor 344 ms (all threads), this computer late 0 ms, the database asked beside it 167 ms
+            parent-1 page old-with-wish-says-nothing, 2825 ms: 0 commits into the ledger, the longest 0 ms, 31 looks into the ledger, the longest 4 ms, its thread on the disk 0 ms, no processor 276 ms (all threads), this computer late 0 ms, the database asked beside it 161 ms
+            pupil-3 page old-with-wish-says-nothing, 2349 ms: 0 commits into the ledger, the longest 0 ms, 28 looks into the ledger, the longest 8 ms, its thread on the disk 0 ms, no processor 54 ms (all threads), this computer late 0 ms, the database asked beside it 116 ms
+            parent-2 page old-with-wish-says-nothing, 2007 ms: 0 commits into the ledger, the longest 0 ms, 25 looks into the ledger, the longest 19 ms, its thread on the disk 0 ms, no processor 57 ms (all threads), this computer late 0 ms, the database asked beside it 99 ms
+            teacher-1 page old-with-wish-says-nothing, 2517 ms: 0 commits into the ledger, the longest 0 ms, 29 looks into the ledger, the longest 8 ms, its thread on the disk 0 ms, no processor 140 ms (all threads), this computer late 0 ms, the database asked beside it 97 ms
+            pupil-3 told-of-the-update 409, 2770 ms: 57 commits into the ledger, the longest 50 ms, 26 looks into the ledger, the longest 42 ms, its thread on the disk 1200 ms, no processor 0 ms (all threads), this computer late 0 ms, the database asked beside it 285 ms
+            in the whole run: page new-plain-says-nothing: 11, page new-with-wish-says-nothing: 30, page old-plain-says-nothing: 129, page old-with-wish-says-nothing: 529, told-of-the-update 409: 1
+            since the owner's yes: page new-plain-says-nothing: 11, page new-with-wish-says-nothing: 30, page old-with-wish-says-nothing: 11, told-of-the-update 409: 1
+            the longest wait for a page was 4319 ms
+            the commits into the ledger, by journal: 3388, middle 11 ms, 99% under 105 ms, longest 763 ms, at most 55 in one second
+            our looks into the ledger, in the same queue as the data requests: 6430, middle 0.64 ms, 99% under 51.23 ms, longest 769.05 ms
+            the people who save got instead of a page: told-of-the-update 409: 4
+    ok  nobody saw a broken page: of those who look, and of those who save: wanted and got '0 0'
+    ok  no save was refused in the whole run: wanted and got '0'
+    ok  each page with messages that the parent saw is a line in looks: wanted and got '140'
+            told of the update in the page that was open: pupil-3 after 1503 ms, 
+    ok  nobody was told of the update twice, or before the switch: wanted and got '0'
+    ok  after the switch, nobody was asked to wait or to open it again: wanted and got '0'
+== the database, and what is left (after 961 s)
+    ok  there is one database: no test world is left: wanted and got '1'
+    ok  release 2 is live, its gate is open, and its change was done: wanted and got 'release-2 t 1 0'
+    ok  at the end: every line of the people can be read: wanted and got '0'
+    ok  at the end: each of 40 answered saves is there once: wanted and got '0'
+    ok  at the end: none that was given back or refused is there, and none is there twice: wanted and got '0 0'
+            one person sent 13 messages at most (50 are allowed), and 186 bytes (73728)
+    ok  no save was refused because somebody had sent too much: wanted and got 'yes'
+    ok  no machine is left that nobody can use any more: wanted and got '0'
+    ok  virtax gave every list: wanted and got 'yes'
+            machines, disks, networks, points: 6 6 6 6, before the update 6 6 6 6
+            "live" "database"
+            "live" {"app":{"kind":"everyone","release":"release-2"}}
+            "live" {"app":{"kind":"private","version":"ea902a69d37309e7b2014cac6b6dfc99","person":"teacher-1","epoch":3}}
+            "live" {"app":{"kind":"private","version":"c3af27eb75a6ef184acb9d3ad7925b0c","person":"parent-1","epoch":3}}
+            "live" {"app":{"kind":"private","version":"this-week","person":"parent-2","epoch":3}}
+            "live" {"app":{"kind":"private","version":"f54a67a984494cc036a87cbc651b1bcd","person":"pupil-3","epoch":3}}
+    ok  virtax has the machines of the ledger, each with one disk and one network: wanted and got '6 6 6'
+            the questions to the AI:
+            {"spent_before_micro_dollars":0}
+            {"call":1,"reserved":2071400,"question":"cc34181587283b2deb0df8bc75b9a4323ef824d51c14e871e6f762484da6479b","prompt":"wish-code","prompt_version":3,"try_number":3,"model":"claude-opus-5-6"}
+            {"call":1,"cost":189120,"input_tokens":33130,"output_tokens":2830,"request_id":null}
+            {"call":2,"reserved":2064720,"question":"ebcfcd26ee02ffbadc2bb37e002654f57fd8c5ff8403c06515c3fafd0b499c08","prompt":"wish-code","prompt_version":3,"try_number":2,"model":"claude-opus-5-6"}
+            {"call":2,"cost":191664,"input_tokens":32721,"output_tokens":3039,"request_id":null}
+            {"call":3,"reserved":2086072,"question":"3e76401de2a9c5808f9e4488e59b2a5128264d75901cd1dd52fa95657cc1218c","prompt":"wish-code","prompt_version":3,"try_number":2,"model":"claude-opus-5-6"}
+            {"call":3,"cost":184516,"input_tokens":33724,"output_tokens":2481,"request_id":null}
+            {"call":4,"reserved":2085760,"question":"add3364d51f58eb441ba9932bf55cfeeafc81612b5dbc6a977b910d69e1b9f39","prompt":"wish-code","prompt_version":3,"try_number":3,"model":"claude-opus-5-6"}
+            {"call":4,"cost":195952,"input_tokens":33748,"output_tokens":3048,"request_id":null}
+            memory, after the update: 6 machines with 1792 MiB declared; in use on the server 3087 MiB, of that held by machines and points 589, by virtax's storage 674
+            load of this computer, after the update: 25.42 34.56 39.12 (1, 5 and 15 minutes), 16 processors
+            the memory in 818 looks: at most 3420 MiB in use on the server, 833 s after the first look, and at most 770 MiB held
+51 checks, 0 failed, 964 s
+all checks passed, everything removed
+
+ended with: 0

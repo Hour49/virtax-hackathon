@@ -711,6 +711,29 @@ fn an_app_that_cannot_be_read_is_for_the_owner() {
     assert_eq!(setup.platform.everything(), setup.before);
 }
 
+/// Nothing of any wish is in it yet. So this is about us: virtax has called its start off, say, or doesn't take our key.
+/// As for the owner, it would end every new wish for as long as it lasts.
+#[test]
+fn a_main_app_whose_start_is_refused_only_delays_a_new_wish() {
+    let answers = [("wish-check", 1, CHECK), ("wish-code", 1, CHANGE)];
+    for call in [PlatformCall::Fork, PlatformCall::Arrived] {
+        let setup = with_runs(&answers, |number, check| match number {
+            1 | 2 => without_the_wish(check),
+            _ => passes(check),
+        });
+        setup.platform.faults.next(call, PlatformFault::Refused);
+        let end = run(setup.builder.start(wish()));
+        assert!(
+            matches!(end, Err(NotYet::Later { .. })),
+            "{call:?}: {end:?}"
+        );
+        assert_eq!(setup.model.asked(), [], "{call:?}");
+        assert_eq!(setup.platform.everything(), setup.before, "{call:?}");
+        let end = run(setup.builder.go_on(&wish().version));
+        assert!(matches!(end, Ok(End::Checked(_))), "{call:?}: {end:?}");
+    }
+}
+
 /// Its code is for the older release, and the test school is the one of the live release.
 #[test]
 fn a_wish_on_a_version_for_an_older_release_ends_before_the_first_question() {
