@@ -447,8 +447,8 @@ answers() { # MACHINE BYTES: what 20 requests with so long a body get, four at a
 }
 before=$(heard_count)
 socket silent
-expect "a worker that never answers: 20 requests hear that they are refused" "20 403" "$(answers "$b" 0)"
-expect "20 requests of 1,000,000 bytes too" "20 403" "$(answers "$b" 1000000)"
+expect "a worker that never answers: 20 requests hear that we were too slow, and not that they are refused" "20 504" "$(answers "$b" 0)"
+expect "20 requests of 1,000,000 bytes too" "20 504" "$(answers "$b" 1000000)"
 expect "control never heard of them" "$before" "$(heard_count)"
 socket on
 expect "with the worker back, B gets its data once more" "200 pupil-2" "$(me "$b" "$pass_b")"
