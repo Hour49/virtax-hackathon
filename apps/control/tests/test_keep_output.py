@@ -21,7 +21,9 @@ keep_output cut-off
 clean() {{
     local code=$?
     trap - EXIT
+    nothing_stops_the_cleanup
     say "cleaning up"
+    [ ! -e "$ROOT/twice" ] || {{ kill -INT $$; kill -TERM $$; kill -HUP $$; }}
     echo "still cleaning up"
     touch "$ROOT/removed"
     say "everything removed"
@@ -35,13 +37,16 @@ bash -c 'echo ready; exec sleep 1000'
 
 
 class KeepOutput(unittest.TestCase):
-    def cut_off(self, how):
-        """The whole group gets the signal, as with ctrl+c. Gives what was kept, after everybody has ended."""
+    def cut_off(self, how, twice=False):
+        """The whole group gets the signal, as with ctrl+c. Gives what was kept, after everybody has ended.
+        Twice: the script gets one of each kind again while it cleans up."""
         with tempfile.TemporaryDirectory() as folder:
             root = pathlib.Path(folder)
             for name, text in {"script": SCRIPT, "git": "#!/bin/sh\n", "vx": "#!/bin/sh\n", "vm.sh": "#!/bin/sh\n"}.items():
                 (root / name).write_text(text)
                 (root / name).chmod(0o755)
+            if twice:
+                (root / "twice").touch()
             run = subprocess.Popen([root / "script"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                    start_new_session=True, env={**os.environ, "PATH": f"{root}:{os.environ['PATH']}"})
             try:
@@ -73,6 +78,10 @@ class KeepOutput(unittest.TestCase):
                 kept = self.cut_off(how)
                 self.assertNotIn("all checks passed", kept)
                 self.assertIn("FAILED", kept.splitlines())
+
+    def test_a_second_ctrl_c_does_not_end_the_cleanup(self):
+        kept = self.cut_off(signal.SIGINT, twice=True)
+        self.assertIn("everything removed", kept.splitlines())
 
 
 if __name__ == "__main__":

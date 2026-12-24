@@ -44,6 +44,9 @@ keep_output() {
     exit "$code"
 }
 
+# The first thing in a cleanup. Otherwise a second ctrl+c ends it in the middle, and machines stay behind.
+nothing_stops_the_cleanup() { trap '' HUP INT TERM; }
+
 nobody_uses_the_vm() {
     local machines
     machines=$(ids machine)

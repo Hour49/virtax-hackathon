@@ -42,6 +42,7 @@ control='' desk='' savers='' watcher='' waits='' probe='' to_probe=''
 clean() {
     local code=$? pid
     trap - EXIT
+    nothing_stops_the_cleanup
     for pid in $control $desk $savers $watcher $waits; do kill -9 "$pid" 2>/dev/null || true; done
     stop_probe || true
     [ "$code" = 0 ] || tail -n 6 "$work"/*.said >&2 || true
