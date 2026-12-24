@@ -16,7 +16,7 @@ use yours_core::ports::platform::{Machines, Phase, PlatformError};
 use yours_core::serves::{Serves, World};
 use yours_testkit::build::{file, main_app, person, release, school_time, version, wish};
 use yours_testkit::fleet::{FakeFleet, FleetCall, FleetFault, SIZE};
-use yours_testkit::guest::{BROKEN, Inside, PlainApp, slow};
+use yours_testkit::guest::{BROKEN, Inside, PlainApp, computes, waits};
 use yours_testkit::ledger::{FakeLedger, LedgerCall, LedgerFault};
 use yours_testkit::live::FakeLive;
 use yours_testkit::platform::{FakePlatform, PlatformCall, PlatformFault, Server, Strange};
@@ -133,7 +133,8 @@ fn the_fake_passes_the_suite() {
             file: file("pages/new.php", "").path,
             address: "/new".to_owned(),
             broken: BROKEN.to_owned(),
-            slow,
+            computes,
+            waits,
         }
     }));
 }

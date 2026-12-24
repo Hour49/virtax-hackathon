@@ -37,13 +37,21 @@ pub struct Visit<'a> {
 pub trait GuestApp: Send + Sync {
     fn answer<'a>(&'a self, visit: Visit<'a>) -> Answer<'a, Page, DialError>;
 
-    /// How long it needs for this request. Whoever waits less gets no answer.
-    fn takes(&self, _: &Inside, _: &PageRequest) -> Duration {
-        Duration::ZERO
+    /// What this request costs. Whoever waits less gets no answer.
+    fn needs(&self, _: &Inside, _: &PageRequest) -> Needs {
+        Needs::default()
     }
 
     /// `Workspace::run`.
     fn command(&self, inside: &mut Inside, command: &[String]) -> CommandResult;
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Needs {
+    /// It has the one processor of the machine for so long, also when nobody waits for the answer any more.
+    pub computes: Duration,
+    /// It only waits for so long, and others can go on.
+    pub waits: Duration,
 }
 
 #[derive(Clone)]
@@ -51,6 +59,8 @@ pub(crate) struct Guest {
     pub address: IpAddr,
     app: Arc<dyn GuestApp>,
     inside: Arc<Mutex<Inside>>,
+    /// The work that is left of the requests that nobody waits for any more.
+    left: Arc<Mutex<Duration>>,
 }
 
 impl Guest {
@@ -59,7 +69,23 @@ impl Guest {
             address: IpAddr::from([0, 0, 0, 0]),
             app,
             inside: Arc::new(Mutex::new(inside)),
+            left: Arc::default(),
         }
+    }
+
+    /// One request after the other gets the processor, as if everybody asked only when the one before is answered or
+    /// given up. `false`: the time is over before the answer is there.
+    fn is_in_time(&self, request: &PageRequest, time: Duration) -> bool {
+        let Needs { computes, waits } = self.app.needs(&lock(&self.inside), request);
+        let mut left = lock(&self.left);
+        let work = *left + computes;
+        let is_in_time = work + waits <= time;
+        *left = if is_in_time {
+            Duration::ZERO
+        } else {
+            work.saturating_sub(time)
+        };
+        is_in_time
     }
 
     /// Another machine, which goes on from the same state. `clone` is the same machine.
@@ -75,12 +101,18 @@ impl Guest {
 /// The text that breaks a `PlainApp` in any of its files.
 pub const BROKEN: &str = "SYNTAX ERROR";
 
-/// A `PlainApp` with this in one of its files needs so many seconds for its health page.
-pub fn slow(seconds: u64) -> String {
-    format!("{SLOW}{seconds}")
+/// The health page of a `PlainApp` with this in one of its files computes for so many seconds.
+pub fn computes(seconds: u64) -> String {
+    format!("{COMPUTES}{seconds}")
 }
 
-const SLOW: &str = "SECONDS FOR THE HEALTH PAGE: ";
+/// The same, but it only waits.
+pub fn waits(seconds: u64) -> String {
+    format!("{WAITS}{seconds}")
+}
+
+const COMPUTES: &str = "SECONDS THAT THE HEALTH PAGE COMPUTES: ";
+const WAITS: &str = "SECONDS THAT THE HEALTH PAGE WAITS: ";
 
 /// A small app without data. `/` shows the file `pages/home.php` as it is, and `/steps` shows
 /// `pages/steps.php`. It remembers what was sent to a page and shows it below. `/health` says if all
@@ -142,15 +174,21 @@ impl GuestApp for PlainApp {
         Box::pin(async move { Ok(Self::page(&visit)) })
     }
 
-    fn takes(&self, inside: &Inside, request: &PageRequest) -> Duration {
+    fn needs(&self, inside: &Inside, request: &PageRequest) -> Needs {
         if request.path != "/health" {
-            return Duration::ZERO;
+            return Needs::default();
         }
-        let texts = inside.files.values().filter_map(|text| {
-            let text = String::from_utf8_lossy(text);
-            text.strip_prefix(SLOW)?.parse::<u64>().ok()
-        });
-        Duration::from_secs(texts.sum())
+        let seconds = |what: &str| {
+            let texts = inside.files.values().filter_map(|text| {
+                let text = String::from_utf8_lossy(text);
+                text.strip_prefix(what)?.parse::<u64>().ok()
+            });
+            Duration::from_secs(texts.sum())
+        };
+        Needs {
+            computes: seconds(COMPUTES),
+            waits: seconds(WAITS),
+        }
     }
 
     fn command(&self, inside: &mut Inside, _: &[String]) -> CommandResult {
@@ -281,7 +319,7 @@ impl Dialer for FakePlatform {
                 request,
                 inside: &guest.inside,
             };
-            if guest.app.takes(&lock(&guest.inside), request) > limits.time {
+            if !guest.is_in_time(request, limits.time) {
                 let why = "the time limit".to_owned();
                 return Err(DialError::NoAnswer { why });
             }

@@ -43,21 +43,39 @@ fn a_fork_that_runs_and_does_not_answer_at_first_is_asked_again() {
     play(async {
         let stage = Stage::new().await;
         let asked = stage.watch.count("ask the app");
-        stage.watch.silence(5);
+        stage.watch.silence(2);
         let begin = Instant::now();
         let held = stage.lease(&fork_of("ana")).await.unwrap();
         assert!(begin.elapsed() < Duration::from_secs(5));
-        assert_eq!(stage.watch.count("ask the app") - asked, 6);
+        assert_eq!(stage.watch.count("ask the app") - asked, 3);
         stage.assert_clean();
 
         // The same after it was woken.
         let machine = held.machine.clone();
         held.finish();
         stage.put_idle_to_sleep().await;
-        stage.watch.silence(5);
+        stage.watch.silence(2);
         let asked = stage.watch.count("ask the app");
         let held = stage.lease(&fork_of("ana")).await.unwrap();
         assert_eq!(held.machine, machine);
+        assert_eq!(stage.watch.count("ask the app") - asked, 3);
+        stage.assert_clean();
+    });
+}
+
+/// "Nobody listens yet" is no slow app: it is asked again soon, and none of the questions gets a long time.
+#[test]
+fn a_fork_in_which_nobody_listens_yet_is_asked_with_short_questions_only() {
+    play(async {
+        let stage = Stage::new().await;
+        for _ in 0..5 {
+            let faults = &stage.platform.faults;
+            faults.next(PlatformCall::Send, PlatformFault::Refused);
+        }
+        let asked = stage.watch.count("ask the app");
+        let begin = Instant::now();
+        stage.lease(&fork_of("ana")).await.unwrap();
+        assert!(begin.elapsed() < Duration::from_secs(3));
         assert_eq!(stage.watch.count("ask the app") - asked, 6);
         stage.assert_clean();
     });
@@ -69,8 +87,8 @@ fn a_slow_start_goes_on_and_the_next_request_finds_it() {
     play(async {
         let stage = Stage::new().await;
         let forks = stage.watch.count("fork");
-        // 5.7 seconds, so longer than a visitor waits.
-        stage.watch.silence(8);
+        // 10.6 seconds, so longer than a visitor waits.
+        stage.watch.silence(3);
         for _ in 0..2 {
             let begin = Instant::now();
             let lease = stage.lease(&fork_of("ana")).await;

@@ -111,8 +111,8 @@ struct State {
     loses: Option<(usize, Loses)>,
     /// The next questions to a machine that run into their time limit.
     silent: u32,
-    /// For each machine that has not answered since: how many health questions it got, and the limit of the last one.
-    unanswered: BTreeMap<MachineId, (u32, Duration)>,
+    /// How many health questions each machine left without an answer since its last one.
+    unanswered: BTreeMap<MachineId, u32>,
     leases: BTreeMap<MachineId, u32>,
     limit_is_over: bool,
     wrong: Vec<String>,
@@ -376,22 +376,19 @@ impl Watch {
         }
     }
 
-    /// The first call to a new fork can hang, and then only a new one helps. So the first five questions are short. An
-    /// app can also be slow, so each later one may take twice as long as the one before, and 10 seconds at most.
+    /// The first call to a new fork can hang, and then only a new one helps. So the questions are short until two had no
+    /// answer. Then the app is slow, and more questions would only give it more to do: each may take 10 seconds.
     fn may_take(&self, machine: &MachineId, time: Duration) {
-        let mut state = self.state();
-        let before = state.unanswered.get(machine).copied();
-        let (number, last) = before.unwrap_or_default();
-        let most = if number < 5 {
-            Duration::from_millis(999)
-        } else {
-            (last * 2).min(Duration::from_secs(10))
+        let unanswered = self.state().unanswered.get(machine).copied();
+        let unanswered = unanswered.unwrap_or_default();
+        let is_right = match unanswered {
+            0 | 1 => time < Duration::from_secs(1),
+            _ => time == Duration::from_secs(10),
         };
-        state.unanswered.insert(machine.clone(), (number + 1, time));
-        drop(state);
-        if time > most {
-            let number = number + 1;
-            self.wrong(format!("health question {number} may take {time:?}"));
+        if !is_right {
+            self.wrong(format!(
+                "after {unanswered} without an answer, a health question may take {time:?}"
+            ));
         }
     }
 
@@ -412,16 +409,24 @@ impl Watch {
             state.silent = state.silent.saturating_sub(1);
             is_silent
         };
-        if is_silent {
-            tokio::time::sleep(limits.time).await;
-            return Err(DialError::no_answer());
-        }
-        let begin = tokio::time::Instant::now();
-        let answer = self.platform.send(machine, request, limits).await;
-        if matches!(answer, Err(DialError::NoAnswer { .. })) {
-            tokio::time::sleep_until(begin + limits.time).await;
-        } else if is_health && answer.is_ok() {
-            self.state().unanswered.remove(machine);
+        let answer = if is_silent {
+            Err(DialError::no_answer())
+        } else {
+            self.platform.send(machine, request, limits).await
+        };
+        match &answer {
+            // Before the wait: whoever asks can end it at the same moment.
+            Err(DialError::NoAnswer { .. }) => {
+                if is_health {
+                    let mut state = self.state();
+                    *state.unanswered.entry(machine.clone()).or_default() += 1;
+                }
+                tokio::time::sleep(limits.time).await;
+            }
+            Err(DialError::NotReached { .. }) => {}
+            Ok(_) | Err(DialError::TooLarge) => {
+                self.state().unanswered.remove(machine);
+            }
         }
         answer
     }

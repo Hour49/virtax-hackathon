@@ -12,7 +12,7 @@ use yours_core::ports::fleet::{
 use yours_core::serves::{Serves, World};
 use yours_fleet::machines::MachineFleet;
 use yours_testkit::build::file;
-use yours_testkit::guest::{BROKEN, slow};
+use yours_testkit::guest::{BROKEN, computes, waits};
 use yours_testkit::suite;
 use yours_testkit::suite::fleet::Place;
 
@@ -40,7 +40,8 @@ fn the_fleet_passes_the_suite() {
             file: file("pages/new.php", "").path,
             address: "/new".to_owned(),
             broken: BROKEN.to_owned(),
-            slow,
+            computes,
+            waits,
             make_school: Box::new(move |_| {
                 let stage = school.stage();
                 Box::pin(async move { Ok(stage.new_school().await) })
