@@ -10,7 +10,8 @@
 # played at this `control`. However it ends, it removes everything of its own.
 #
 # It needs `npm ci --ignore-scripts` in evidence/browser. The screenshots are in evidence/browser/scratch.
-# The times are of a nested VM and not for publishing.
+# The times are of a nested VM and not for publishing. Everything a run says goes into a file in
+# evidence/golden-3/results.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -20,6 +21,7 @@ what=${1:-}
 [ "$what" = cuts ] || [ "$what" = control ] || die "usage: $0 cuts|control"
 RUN=start-$(random)
 . "$HERE/in-the-vm.sh"
+keep_output "start-$what" "$what"
 PUBLIC=127.0.0.1:18180
 DATA=127.0.0.1:18110
 
@@ -269,7 +271,7 @@ stop_control
 part "the same machines with one defence after the other off (not control: it has no switches)"
 code=0
 timeout 200 "$bin/examples/live-start" "$work/live.json" switches >"$work/switches.said" 2>&1 || code=$?
-grep -E "without|FAILED|checks," "$work/switches.said" || true
+cat "$work/switches.said"
 expect "each defence is why" 0 "$code"
 
 ends

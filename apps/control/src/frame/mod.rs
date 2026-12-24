@@ -10,14 +10,17 @@ mod codes;
 mod hop;
 mod html;
 mod inside;
+mod manage;
 mod site;
 mod starting;
 mod who;
 
 use crate::router::{Router, Show, address};
 use codes::{Codes, To};
+pub use html::escape;
 use http::{Method, Request, Response, StatusCode};
 pub use inside::Pages;
+pub use manage::{ManagePage, Says};
 pub use starting::Starting;
 use std::sync::Arc;
 use std::time::Duration;

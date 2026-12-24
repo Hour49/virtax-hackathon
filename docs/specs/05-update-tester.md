@@ -97,6 +97,8 @@ The tries end with the update. The wish itself is always kept.
 
 While a piece is running, the owner can't begin or answer anything: the run says "busy", and nothing has changed. It never has a question then.
 
+**If the answer to "begin" got lost,** the update may be in the ledger all the same. So the work looks there again after every failure of the ledger or the database, for "begin", an answer and "go on without an answer". Otherwise such an update would stand still until the next start.
+
 **When the program ends,** the piece that is running may finish, within the time that a clean stop has. No other piece begins. A stop that the owner asked for before is still done.
 
 ## 1. Copy

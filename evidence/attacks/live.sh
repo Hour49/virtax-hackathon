@@ -344,8 +344,10 @@ while_filling() { # MACHINE: what the server loses. "Works" is most of what the 
         seen=$(measured "$got")
         [[ $note = *"page answers" ]] || failed=1
     else
-        if [ "$got" -ge $((TOO_MUCH * 85 / 100)) ]; then seen=works; else seen=stopped; fi
-        [ "$got" -ge 300 ] || die "it took only $got MiB, so the attack itself does not work"
+        # So little says that the attack itself does not work. The run goes on, so that its file is written.
+        if [ "$got" -ge $((TOO_MUCH * 85 / 100)) ]; then seen=works
+        elif [ "$got" -ge 300 ]; then seen=stopped
+        else seen='too little'; fi
     fi
     note="it took ${got:-?} MiB of the server (free before: $free), and wanted $TOO_MUCH. $note"
 }
@@ -374,6 +376,9 @@ if [ -z "$live" ]; then
     fails 'on virtax, a page that is down during the attack is not a fast one' works 0 as_on_virtax nobody
     fails 'on virtax, a page that was down before the attack says nothing' 'no number' 0 as_on_virtax nobody_before
     fails 'on virtax, times from after the attack say nothing' 'over too soon' 0 as_on_virtax ended
+    took() { live=yes; hostile() { :; }; settles() { :; }; eval "taken() { echo $1; }"; while_filling "$ana"; }
+    fails 'on virtax, an attack that takes hardly any memory says nothing' 'too little' 0 took 299
+    fails 'on virtax, an attack that takes no more than a fork has is stopped' stopped 0 took 300
     docker stop -t 0 "$large" >/dev/null
     fails 'no number for the memory' 'no number' 1 judged while_filling "$large"
     docker stop -t 0 "$ben" >/dev/null

@@ -10,7 +10,7 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::time::Duration;
 use yours_core::formats::release::ImageRef;
-use yours_core::ids::ReleaseId;
+use yours_core::ids::{PersonId, ReleaseId};
 use yours_core::secret::Secret;
 
 /// The three secrets of the `live` profile.
@@ -33,6 +33,8 @@ pub struct Settings {
     /// Where the doorman asks. Always an address of this server only.
     pub data_address: SocketAddr,
     pub limits: Limits,
+    /// Who may see the owner's pages. Empty if the setting is missing: then nobody is the owner.
+    pub owners: Vec<PersonId>,
     pub outside: Outside,
 }
 
@@ -158,6 +160,7 @@ impl Settings {
                 stop_time: seconds(&fields, "stop_seconds")?,
                 restarts: restarts(&fields)?,
             },
+            owners: vec![],
             outside: if profile == "offline" {
                 Outside::Fakes
             } else {
