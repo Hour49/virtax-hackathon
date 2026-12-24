@@ -105,6 +105,16 @@ struct ForOwner {
     clock: Arc<dyn Clock>,
 }
 
+impl ForOwner {
+    fn site(&self, owners: Option<OwnersPages>) -> Arc<ManagePages> {
+        Arc::new(ManagePages {
+            frame: self.frame.clone(),
+            wishes: self.wishes.clone(),
+            owners,
+        })
+    }
+}
+
 impl Mounted {
     /// The updates need parts of this, so they come after it. From now on, an update that has begun goes on by
     /// itself, and the owner has their pages. `capacity` is the memory of the server, for the map.
@@ -134,14 +144,10 @@ impl Mounted {
             results: updates,
             clock: its.clock.clone(),
         };
-        self.sites.manage = Arc::new(ManagePages {
-            frame: its.frame.clone(),
-            wishes: its.wishes.clone(),
-            owners: Some(OwnersPages {
-                map: MapPages::new(map, its.owners.clone()),
-                updates: UpdatePages::new(of_updates, its.owners.clone()),
-            }),
-        });
+        self.sites.manage = its.site(Some(OwnersPages {
+            map: MapPages::new(map, its.owners.clone()),
+            updates: UpdatePages::new(of_updates, its.owners.clone()),
+        }));
         self.work.push(work.clone());
         work
     }
@@ -168,17 +174,7 @@ pub async fn mount(
     let jobs = Jobs::new(ports.live.clone(), ports.release.clone(), vec![]);
     let made = Made::new(&ports, observations.clone())?;
     made.write_down_yeses().await;
-    let outside = router::Outside {
-        live: ports.live,
-        release: ports.release,
-        ledger: ports.ledger,
-        fleet: ports.fleet,
-        dialer: ports.dialer,
-        passes: access.clone(),
-        pages: Arc::new(Pages),
-        clock: ports.clock,
-        ids: ports.ids,
-    };
+    let outside = around_the_router(ports, access.clone());
     let release = outside.release.clone();
     let router = Arc::new(Router::start(outside.clone(), router).await);
     let outside = frame::Outside {
@@ -189,16 +185,10 @@ pub async fn mount(
         ids: outside.ids,
     };
     let frame = Arc::new(Frame::new(outside.clone(), pages));
-    let wishes = Arc::new(made.pages(frame.clone(), &outside));
-    let manage = ManagePages {
-        frame: frame.clone(),
-        wishes: wishes.clone(),
-        owners: None,
-    };
     let for_owner = ForOwner {
         owners,
+        wishes: Arc::new(made.pages(frame.clone(), &outside)),
         frame: frame.clone(),
-        wishes,
         ledger: outside.ledger,
         release,
         clock: outside.clock,
@@ -208,7 +198,7 @@ pub async fn mount(
         sites: Sites {
             app: frame.clone(),
             trial: frame,
-            manage: Arc::new(manage),
+            manage: for_owner.site(None),
             views: router.clone(),
         },
         gate: router,
@@ -223,6 +213,20 @@ pub async fn mount(
         trials: made.trials,
         for_owner,
     })
+}
+
+fn around_the_router(ports: Ports, passes: Arc<Access>) -> router::Outside {
+    router::Outside {
+        live: ports.live,
+        release: ports.release,
+        ledger: ports.ledger,
+        fleet: ports.fleet,
+        dialer: ports.dialer,
+        passes,
+        pages: Arc::new(Pages),
+        clock: ports.clock,
+        ids: ports.ids,
+    }
 }
 
 /// `access` is the one of the data endpoint, or every page would be refused.
