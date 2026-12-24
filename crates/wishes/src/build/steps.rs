@@ -82,6 +82,8 @@ pub(super) enum Stop {
     Later { why: String },
     /// The same, but the same run may go well the next time.
     Visit { why: String },
+    /// The same again, but a version can cause it on purpose.
+    NoAnswer { why: String },
     /// A test world can still be there. No wish ends before it is gone.
     Left { why: String },
 }
@@ -97,6 +99,7 @@ impl Stop {
             Self::Unusable(NotUsable(why))
             | Self::Later { why }
             | Self::Visit { why }
+            | Self::NoAnswer { why }
             | Self::Left { why } => why,
             Self::No(no) => no.to_string(),
         }

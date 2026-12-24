@@ -52,7 +52,9 @@ impl Job {
                 Ok(_) | Err(Stop::Unusable(_) | Stop::No(No::Owner { .. })) => {}
                 Err(stop @ Stop::Left { .. }) => return Err(stop),
                 // The list is only information, so our own trouble does not stop the wish.
-                Err(Stop::No(_) | Stop::Later { .. } | Stop::Visit { .. }) => {
+                Err(
+                    Stop::No(_) | Stop::Later { .. } | Stop::Visit { .. } | Stop::NoAnswer { .. },
+                ) => {
                     missed.not_looked_at.push(number);
                     most = 0;
                 }

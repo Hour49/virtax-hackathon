@@ -13,7 +13,7 @@ use yours_core::ids::{FamilyId, MachineId, TestWorldId};
 use yours_core::ports::fleet::{MadeFor, Retire, TestWorld, WorldCopy};
 use yours_core::ports::guest::{DialError, Limits, Method, PageRequest};
 use yours_core::ports::live::{AccessChange, ChangeError};
-use yours_core::ports::versions::{CheckError, CheckRun};
+use yours_core::ports::versions::{CheckError, CheckRun, VisitError};
 use yours_core::serves::{AppVersion, Serves, World};
 
 /// How often a run is tried while our own side fails.
@@ -41,12 +41,20 @@ impl Job {
     ) -> Result<CheckRun, Stop> {
         let mut run = self.run_once(app, files, family, check).await;
         for _ in 1..RUNS {
-            if !matches!(run, Err(Stop::Visit { .. })) {
+            if !matches!(run, Err(Stop::Visit { .. } | Stop::NoAnswer { .. })) {
                 break;
             }
             run = self.run_once(app, files, family, check).await;
         }
-        run
+        match run {
+            // As our own trouble, a version that hangs up on purpose would keep its wish waiting for ever.
+            Err(Stop::NoAnswer { .. }) if !files.is_empty() => Err(NotUsable(format!(
+                "With this change, a request of the test got no whole answer, or one that is too large. The \
+                 test ran {RUNS} times."
+            ))
+            .into()),
+            run => run,
+        }
     }
 
     async fn run_once(
@@ -119,6 +127,11 @@ impl Job {
                 Err(Stop::No(No::Owner { why }))
             }
             Some(Err(CheckError::BadCheck { why })) => Err(NotUsable(why).into()),
+            Some(Err(CheckError::Visit(
+                error @ VisitError::Dial(DialError::NoAnswer { .. } | DialError::TooLarge),
+            ))) => Err(Stop::NoAnswer {
+                why: error.to_string(),
+            }),
             Some(Err(CheckError::Visit(error))) => Err(Stop::Visit {
                 why: error.to_string(),
             }),

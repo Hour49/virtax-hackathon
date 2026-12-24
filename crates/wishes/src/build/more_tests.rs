@@ -4,6 +4,7 @@
 use super::steps::{Asked, plan};
 use super::{Builder, End, NewWish, No, NotYet, Ports, Role, Settings};
 use serde_json::json;
+use std::ops::RangeInclusive;
 use std::pin::pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -14,9 +15,11 @@ use yours_core::operation::{
     NoHook, Operation, OperationState, Outcome, Resume, Runner, StepState,
 };
 use yours_core::ports::fleet::{Fleet, NewBuild};
+use yours_core::ports::guest::DialError;
 use yours_core::ports::ledger::{Ledger, OperationLog};
+use yours_core::ports::live::StoreError;
 use yours_core::ports::model::ModelError;
-use yours_core::ports::versions::{CheckError, CheckRun};
+use yours_core::ports::versions::{CheckError, CheckRun, VisitError};
 use yours_core::serves::AppVersion;
 use yours_core::text::Text;
 use yours_core::version::{VersionRecord, WishState};
@@ -57,13 +60,24 @@ fn setup() -> Setup {
 
 /// The prompt, the try and the reply. The runs with the wish have no result.
 fn with_answers(answers: &[(&str, u8, &str)]) -> Setup {
-    with_runs(answers, |_, _| Ok(CheckRun { steps: vec![] }))
+    with_runs(answers, |number, check| match number {
+        1 | 2 => without_the_wish(check),
+        _ => Ok(CheckRun { steps: vec![] }),
+    })
 }
 
-/// The first two runs are the ones without the wish. `later` gets the number of each one after them.
+fn without_the_wish(check: &Check) -> Result<CheckRun, CheckError> {
+    Ok(check_run(check, &[(1, 2, NotFound)]).unwrap())
+}
+
+fn passes(check: &Check) -> Result<CheckRun, CheckError> {
+    Ok(check_run(check, &[]).unwrap())
+}
+
+/// `judge` gets the number of each run, from 1. The first two are the ones without the wish.
 fn with_runs(
     answers: &[(&str, u8, &str)],
-    later: fn(u8, &Check) -> Result<CheckRun, CheckError>,
+    judge: impl Fn(u8, &Check) -> Result<CheckRun, CheckError> + Send + Sync + 'static,
 ) -> Setup {
     let platform = Arc::new(FakePlatform::default());
     let ledger = Arc::new(FakeLedger::default());
@@ -91,13 +105,8 @@ fn with_runs(
         answers.map(|(prompt, number, reply)| Recording::new(prompt, reply).on_try(*number));
     let model = Arc::new(FakeModel::new(answers.collect()));
     let runs = AtomicU8::new(1);
-    let checks = FakeChecks::new(move |check, _, _| {
-        let number = runs.fetch_add(1, Ordering::Relaxed);
-        match number {
-            1 | 2 => Ok(check_run(check, &[(1, 2, NotFound)]).unwrap()),
-            _ => later(number, check),
-        }
-    });
+    let checks =
+        FakeChecks::new(move |check, _, _| judge(runs.fetch_add(1, Ordering::Relaxed), check));
     let ports = Ports {
         model: model.clone(),
         checks: Arc::new(checks),
@@ -329,7 +338,8 @@ fn a_block_that_the_check_cannot_run_without_was_looked_at() {
         "CHANGE 1\nNEW pages/a.php\nCONTENT\na\nEND\nNEW pages/b.php\nCONTENT\nb\nEND\nDONE\n";
     let answers = [("wish-check", 1, CHECK), ("wish-code", 1, two)];
     let setup = with_runs(&answers, |number, check| match number {
-        3 | 4 => Ok(check_run(check, &[]).unwrap()),
+        1 | 2 => without_the_wish(check),
+        3 | 4 => passes(check),
         _ => Err(CheckError::BadCheck {
             why: "One label is set twice.".to_owned(),
         }),
@@ -339,4 +349,58 @@ fn a_block_that_the_check_cannot_run_without_was_looked_at() {
         panic!("{end:?}")
     };
     assert_eq!((made.not_noticed, made.not_looked_at), (vec![], vec![]));
+}
+
+/// A version can hang up on purpose, again and again. As our own trouble, that would keep its wish waiting for
+/// ever.
+#[test]
+fn a_change_that_gives_no_answer_uses_its_try() {
+    let broken = |runs: RangeInclusive<u8>, error: &VisitError| {
+        let answers = [
+            ("wish-check", 1, CHECK),
+            ("wish-code", 1, CHANGE),
+            ("wish-code", 2, CHANGE),
+        ];
+        let error = error.clone();
+        let setup = with_runs(&answers, move |number, check| match number {
+            number if runs.contains(&number) => Err(error.clone().into()),
+            1 | 2 => without_the_wish(check),
+            _ => passes(check),
+        });
+        let end = run(setup.builder.start(wish()));
+        assert_eq!(setup.platform.everything(), setup.before);
+        (end, setup.model.asked().len(), setup)
+    };
+    let hung_up = DialError::NoAnswer {
+        why: "it hung up at Dorian".to_owned(),
+    };
+    for error in [hung_up, DialError::TooLarge].map(VisitError::from) {
+        // It can be our own trouble too, so the same run gets two more chances.
+        let (end, asked, _) = broken(3..=4, &error);
+        assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
+        assert_eq!(asked, 2);
+        let (end, asked, setup) = broken(3..=5, &error);
+        assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
+        assert_eq!(asked, 3);
+        let what = "WHAT HAPPENED ===\nWith this change, a request of the test got no whole answer, or one that is \
+                    too large. The test ran 3 times.\n";
+        assert!(setup.last_input().ends_with(what), "{}", setup.last_input());
+        // Without the change, the app is one that people use.
+        let (end, asked, _) = broken(1..=3, &error);
+        assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
+        assert_eq!(asked, 1);
+    }
+
+    // Nothing was sent, or our own store failed.
+    let not_reached = DialError::NotReached {
+        why: "no way there".to_owned(),
+    };
+    let store = StoreError::Failed {
+        why: "the disk is full".to_owned(),
+    };
+    for error in [not_reached.into(), store.into()] {
+        let (end, asked, _) = broken(3..=5, &error);
+        assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
+        assert_eq!(asked, 2);
+    }
 }
