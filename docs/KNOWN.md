@@ -70,9 +70,11 @@ State them plainly. The README and the video script are written from this file.
 - **That comparison is strict, so it also refuses rebuilt wishes that are fine** but save or work in another way than before: all
   ticks of a task are saved in one go, old ticks are rewritten once in a new form, there are links instead of a box to choose from,
   put-away messages are in a folded part of the same page, or a warning has a page of its own.
-- **Of the first five planted faults, 4 are noticed by at least one of our tests, and the comparison stops 2 of 5 harmless changes** (`evidence/faults/`,
-  containers, no virtax). Ten lines are few. A version that works only for the people in its check is noticed by nobody. Both false alarms come
+- **Of the first five planted faults, all 5 are noticed by at least one of our tests, and the comparison stops 2 of 5 harmless changes** (`evidence/faults/`,
+  containers, no virtax). Ten lines are few. The fifth is noticed only since a repair that this experiment led to. Both false alarms come
   from one renamed label in the release.
+- In the comparison, whoever made a wish opens its pages, but saves nothing there. If a rebuilt version shows everything and saves wrongly for its
+  author alone, we may not notice it. Other people who use a shared version, and are neither its author nor in its check, are not looked at in the comparison.
 - A rebuilt wish that is right is stopped if it also changes a page that is new in the release: the old app has no such page to compare with.
 - If a rebuilt wish has its style rules at another place in the style file, a person is asked about every page with that file, for this one cause.
 - If a new release does by itself what a wish did, the wish never counts as "the same". On a page a person decides. If both save
