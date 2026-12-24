@@ -347,6 +347,9 @@ fn a_file_that_is_no_object_is_an_error() {
 async fn live_without_virtax_does_not_start_with_fakes() {
     let mut changed = fields(LIVE);
     changed.insert("virtax_api".into(), json!("127.0.0.2"));
+    // It is opened first, because it knows our mark.
+    let ledger = concat!(env!("CARGO_TARGET_TMPDIR"), "/without-virtax.sqlite");
+    changed.insert("ledger_file".into(), json!(ledger));
     let settings = Settings::read(&Value::Object(changed).to_string(), &secrets).unwrap();
     let error = connect(&settings, 8080).await.err();
     let Some(WiringError::NotConnected { part, why }) = error else {

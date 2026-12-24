@@ -36,7 +36,7 @@ use yours_core::ports::platform::{Machines, Networks, Phase, PlatformError, Poin
 use yours_core::ports::system::Clock;
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::text::Invalid;
-use yours_core::version::Base;
+use yours_core::version::{Base, VersionRecord};
 
 /// Every machine of the fake fleet has this size.
 pub const SIZE: Size = Size {
@@ -56,8 +56,8 @@ pub enum FleetCall {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FleetFault {
-    /// The program ends in the middle, so the call never comes back: drop it. `copy_world` has made
-    /// one machine then, and nobody has written it down.
+    /// The program ends in the middle, so the call never comes back: drop it. `copy_world` and
+    /// `publish` have made one machine then, and nobody has written it down.
     Crash,
     Full,
     CannotStart,
@@ -69,6 +69,13 @@ pub enum FleetFault {
     LostButDone,
 }
 
+struct Published {
+    version: VersionId,
+    operation: OperationId,
+    /// `None` while it is being made, and for ever if it was cut off.
+    point: Option<PointId>,
+}
+
 #[derive(Default)]
 struct State {
     made: u32,
@@ -76,6 +83,8 @@ struct State {
     leases: u64,
 
     versions: BTreeMap<VersionId, PointId>,
+    /// Every `publish` of a version that is not retired, with what it made.
+    published: Vec<Published>,
     /// The machines of the live world.
     machines: BTreeMap<Serves, MachineId>,
     /// Each with what its app machine runs.
@@ -253,6 +262,8 @@ impl FakeFleet {
             Some(FleetFault::Crash) => {
                 self.crashes.store(true, Ordering::Release);
                 let _done = work.await;
+                // It made no machine, so nothing stopped it. The next call has to go on.
+                self.crashes.store(false, Ordering::Release);
                 pending().await
             }
             Some(FleetFault::Full) => Err(FleetError::Full),
@@ -331,11 +342,16 @@ impl FakeFleet {
             }
         };
         self.platform.arrived(&machine).await?;
+        self.crash_here().await;
+        self.record(&machine, disk, purpose, place).await?;
+        Ok(machine)
+    }
+
+    /// If a crash is planned, nothing after this happens.
+    async fn crash_here(&self) {
         if self.crashes.swap(false, Ordering::AcqRel) {
             pending::<()>().await;
         }
-        self.record(&machine, disk, purpose, place).await?;
-        Ok(machine)
     }
 
     async fn record(
@@ -469,6 +485,7 @@ impl FakeFleet {
             .start_from(&build.parent, &disk, &network, &tag);
         let fork = fork.await?;
         self.platform.arrived(&fork).await?;
+        self.crash_here().await;
         self.platform.write(&fork, &build.files).await?;
         self.clean_point(&fork).await
     }
@@ -670,6 +687,31 @@ impl FakeFleet {
         Ok(())
     }
 
+    /// Also what a `publish` left that was cut off, or whose answer nobody got.
+    async fn retire_version(&self, version: &VersionId) -> Result<(), FleetError> {
+        self.retire_machines(|serves| runs(serves, version)).await?;
+        let made: Vec<_> = {
+            let state = lock(&self.state);
+            let made = state.published.iter().filter(|one| one.version == *version);
+            made.map(|one| (one.operation.clone(), one.point.clone()))
+                .collect()
+        };
+        for (operation, point) in made {
+            self.platform.discard(&operation);
+            if let Some(point) = point {
+                Points::remove(&*self.platform, &point).await?;
+            }
+        }
+        if let Some(row) = self.ledger.version(version).await? {
+            let row = VersionRecord { build: None, ..row };
+            self.ledger.save_version(&row).await?;
+        }
+        let mut state = lock(&self.state);
+        state.versions.remove(version);
+        state.published.retain(|one| one.version != *version);
+        Ok(())
+    }
+
     /// `NotBuilt` for a point that is gone or never was.
     async fn is_there(&self, point: &PointId) -> Result<(), FleetError> {
         match self.platform.ready(point).await {
@@ -776,10 +818,20 @@ impl Fleet for FakeFleet {
     fn publish<'a>(&'a self, build: &'a NewBuild) -> Answer<'a, PointId, FleetError> {
         Box::pin(self.planned(FleetCall::Publish, async move {
             let operation = self.operation()?;
+            lock(&self.state).published.push(Published {
+                version: build.version.clone(),
+                operation: operation.clone(),
+                point: None,
+            });
             let point = self.publish_from(build, &operation).await;
             self.platform.discard(&operation);
             let point = point?;
             let mut state = lock(&self.state);
+            for one in &mut state.published {
+                if one.operation == operation {
+                    one.point = Some(point.clone());
+                }
+            }
             state.versions.insert(build.version.clone(), point.clone());
             Ok(point)
         }))
@@ -837,15 +889,7 @@ impl Fleet for FakeFleet {
                     }
                     Ok(self.ledger.remove_base(release).await?)
                 }
-                Retire::Version(version) => {
-                    self.retire_machines(|serves| runs(serves, version)).await?;
-                    let point = lock(&self.state).versions.get(version).cloned();
-                    if let Some(point) = point {
-                        Points::remove(&*self.platform, &point).await?;
-                        lock(&self.state).versions.remove(version);
-                    }
-                    Ok(())
-                }
+                Retire::Version(version) => self.retire_version(version).await,
             }
         }))
     }

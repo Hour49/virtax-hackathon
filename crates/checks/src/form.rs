@@ -4,10 +4,11 @@ use crate::address::escape;
 use crate::cleaned::cleaned;
 use crate::document::{Problem, Stop};
 use crate::find::{self, Control, Found, Kind, kind, only};
-use crate::page::{Element, Page};
 use std::borrow::Cow;
 use std::collections::BTreeMap;
+use yours_core::formats::Label;
 use yours_core::formats::check::{FailureReason, Field, Submit, Target, WholePage};
+use yours_pages::{Element, Page};
 
 /// The text of a target. For a field that is its value.
 pub fn text<'p>(page: &'p Page, target: &Target) -> Found<Cow<'p, str>> {
@@ -121,17 +122,30 @@ pub struct Filled<'p> {
     pub body: String,
 }
 
-/// Fills in a form and presses its button. The first thing that is wrong gives the reason.
-pub fn fill<'p, 'a>(page: &'p Page, submit: &'a Submit) -> Result<Filled<'p>, Stop<'a>> {
+/// Fills in a form and presses its button. The first thing that is wrong gives the reason. `chosen` gets the
+/// fields that take no text, such as lists and boxes, as far as the page shows them.
+pub fn fill<'p, 'a>(
+    page: &'p Page,
+    submit: &'a Submit,
+    chosen: &mut Vec<&'a Field>,
+) -> Result<Filled<'p>, Stop<'a>> {
     let (form, found_by) = find::form(page, &submit.form)?;
     let mut state = State::new(page, form);
     for field in submit.fields.as_slice() {
         let within = field.within.as_ref();
         let control = find::field(page, &field.label, within, Some(form))?;
-        if state.set.contains_key(&control.first.index) {
-            return Err(Problem::FieldTwice(&field.label).into());
+        if !matches!(kind(control.first), Some(Kind::Text | Kind::Area)) {
+            chosen.push(field);
         }
-        state.set(&control, &field.value)?;
+        if let Some((label, _)) = state.set.get(&control.first.index) {
+            // Two names for one thing come from the page, and one name twice from the check.
+            return Err(if *label == &field.label {
+                Problem::FieldTwice(&field.label).into()
+            } else {
+                FailureReason::AmbiguousTarget.into()
+            });
+        }
+        state.set(&control, field)?;
     }
     let button = match (&submit.button, found_by) {
         (None, Some(button)) => button,
@@ -159,8 +173,9 @@ pub fn fill<'p, 'a>(page: &'p Page, submit: &'a Submit) -> Result<Filled<'p>, St
 struct State<'s> {
     page: &'s Page,
     form: &'s Element,
-    /// What the controls send that the check set. A box that is off sends nothing.
-    set: BTreeMap<usize, Option<Cow<'s, str>>>,
+    /// The controls that the check set: the label that it used, and what they send. A box that is off
+    /// sends nothing.
+    set: BTreeMap<usize, (&'s Label, Option<Cow<'s, str>>)>,
     /// The radio button that the page has on, for each name.
     radios: BTreeMap<Option<&'s str>, usize>,
 }
@@ -189,7 +204,8 @@ impl<'s> State<'s> {
         elements.filter(move |element| element.form == Some(form))
     }
 
-    fn set(&mut self, control: &Control<'s>, value: &'s str) -> Found<()> {
+    fn set(&mut self, control: &Control<'s>, asked: &'s Field) -> Found<()> {
+        let (label, value) = (&asked.label, &*asked.value);
         let field = control.first;
         let has = |name| field.attribute(name).is_some();
         let sent = match kind(field) {
@@ -197,7 +213,7 @@ impl<'s> State<'s> {
                 let on = choose(find::options(self.page, control, value))?;
                 for radio in self.controls().filter(|radio| same_group(radio, on)) {
                     let sent = (radio.index == on.index).then(|| of_box(radio).into());
-                    self.set.insert(radio.index, sent);
+                    self.set.insert(radio.index, (label, sent));
                 }
                 return Ok(());
             }
@@ -227,7 +243,7 @@ impl<'s> State<'s> {
             )
             | None => return Err(FailureReason::InvalidFieldValue),
         };
-        self.set.insert(field.index, sent);
+        self.set.insert(field.index, (label, sent));
         Ok(())
     }
 
@@ -252,7 +268,7 @@ impl<'s> State<'s> {
 
     /// The values that one control sends.
     fn sent(&self, control: &'s Element, pressed: &Element) -> Vec<Cow<'s, str>> {
-        if let Some(sent) = self.set.get(&control.index) {
+        if let Some((_, sent)) = self.set.get(&control.index) {
             return sent.iter().cloned().collect();
         }
         match kind(control) {
@@ -299,7 +315,7 @@ mod tests {
 
     fn page(main: &str) -> Page {
         let html = format!("<!doctype html><main>{main}</main>");
-        crate::page::read(html.as_bytes()).ok().unwrap()
+        yours_pages::read(html.as_bytes()).ok().unwrap()
     }
 
     /// What is sent when these fields are set and "Go" is pressed, or why nothing is sent.
@@ -309,7 +325,7 @@ mod tests {
         ));
         let submit = json!({"form": {"label": "Go"}, "fields": set});
         let submit: Submit = from_value(submit).unwrap();
-        match fill(&page, &submit) {
+        match fill(&page, &submit, &mut Vec::new()) {
             Ok(filled) => filled.body,
             Err(Stop::Failed(reason)) => format!("{reason:?}"),
             Err(Stop::BadCheck(problem)) => problem.to_string(),
@@ -487,8 +503,7 @@ hidden         | a&#10;b                   | a%0D%0Ab
         let red = json!({"label": "Colour", "value": "Red"});
         assert_eq!(sent(TWO_LEGENDS, json!([])), "x=r");
         assert_eq!(sent(TWO_LEGENDS, json!([fern])), "x=f");
-        let twice = "the field \"Colour\" is set twice.";
-        assert_eq!(sent(TWO_LEGENDS, json!([fern, red])), twice);
+        assert_eq!(sent(TWO_LEGENDS, json!([fern, red])), "AmbiguousTarget");
     }
 
     /// A page can show a hint that way. It is there, and nobody can choose it.

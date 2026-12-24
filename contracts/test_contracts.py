@@ -153,6 +153,50 @@ class ContractTests(unittest.TestCase):
             "label": "Hidden answer", "within": {"item": "Choose a plant"}, "value": "on"}
         self.rejected("check", value, "check.name_unknown")
 
+    def test_a_link_can_have_a_text_that_an_earlier_step_typed(self):
+        title = "Grow a bean in a jar"
+        value = self.example("check", "valid-typed-title")
+        # The title is no name, so the code writer never sees it.
+        self.assertNotIn(title, json.dumps(code_names(value)))
+        teacher, pupil = value["scenes"]
+
+        def check(*scenes):
+            return {**value, "scenes": [{**scene, "steps": steps} for scene, steps in scenes]}
+
+        make, look = teacher["steps"], pupil["steps"]
+        page = look[:1]
+        targets = ({"follow": {"link": title}}, {"follow": {"link": title, "within": {"item": title}}},
+                   {"expect_text": {"target": {"link": title}, "contains": "bean"}},
+                   {"expect_absent": {"target": {"link": title}, "text": "Toma"}})
+        for step in targets:
+            with self.subTest(step=step):
+                # In a later scene of somebody else, and further down in the same one.
+                validate("check", check((teacher, make), (pupil, page + [step] + look[2:])))
+                validate("check", check((teacher, make + page + [step] + look[2:])))
+                self.rejected("check", check((pupil, page + [step] + look[2:]), (teacher, make)),
+                              "check.name_unknown")
+                self.rejected("check", check((teacher, page + [step] + make + look[2:])),
+                              "check.name_unknown")
+                # A text that only another check typed.
+                self.rejected("check", check((pupil, page + [step] + look[2:])), "check.name_unknown")
+        for text in ("Grow a bean", title + "s", title.lower(), "Grow a  bean in a jar"):
+            with self.subTest(text=text):
+                wrong = check((teacher, make), (pupil, page + [{"follow": {"link": text}}] + look[2:]))
+                self.rejected("check", wrong, "check.name_unknown")
+        # Only a link. The code writer has to know the other names.
+        for step in ({"expect_text": {"target": {"heading": title}, "contains": "bean"}},
+                     {"expect_field": {"label": title, "value": ""}}):
+            with self.subTest(step=step):
+                self.rejected("check", check((teacher, make), (pupil, page + [step])), "check.name_unknown")
+
+    def test_a_journey_keeps_the_links_of_its_check(self):
+        check = self.example("check", "valid-typed-title")
+        scenes = [{**scene, "steps": [step for step in scene["steps"] if not next(iter(step)).startswith("expect_")]}
+                  for scene in check["scenes"]]
+        journey = {**self.example("journey", "valid-seed"), "names": check["names"], "scenes": scenes}
+        validate("journey", journey)
+        self.rejected("journey", {**journey, "scenes": scenes[::-1]}, "check.name_unknown")
+
     def test_the_kind_of_list_is_not_part_of_a_check(self):
         for step in ({"expect_count": {"in": {"page": True}, "items": "rows", "exactly": 1}},
                      {"expect_order": {"in": {"page": True}, "items": "rows", "texts": ["Ana"]}}):
