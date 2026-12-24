@@ -5,6 +5,7 @@ mod decide;
 mod goes;
 mod impossible;
 mod kept;
+mod nobody_saw;
 mod owner;
 mod people;
 mod proves;
