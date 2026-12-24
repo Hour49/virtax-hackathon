@@ -1,0 +1,230 @@
+[
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 1,
+  "step": 1
+ },
+ {
+  "operation": "submit",
+  "result": "passed",
+  "scene": 1,
+  "step": 2
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM HomeAssignmentsSubmissionsNew assignmentMessages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. All classesClass 7aClass 7b Class 7aDeadline: 14 Dec 2026, 16:00 UTC Observe the winter sky 3 handed in Class 7aDeadline: 16 Dec 2026, 16:00 UTC Measure a shadow 4 handed in Class 7aDeadline: 18 Dec 2026, 16:00 UTC Read a weather chart 2 handed in Class 7bDeadline: 18 Dec 2026, 16:00 UTC Count the garden birds 2 handed in Class 7aDeadline: 21 Dec 2026, 16:00 UTC Compare two leaves 2 handed in Class 7aDeadline: 24 Dec 2026, 16:00 UTC Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together 0 handed in Class 7aDeadline: 24 Dec 2026, 16:00 UTC A short reflection 0 handed in Class 7aDeadline: 24 Dec 2026, 23:30 UTC Write a frost poem 0 handed in Class 7bDeadline: 29 Dec 2026, 16:00 UTC Plan next week's walk 0 handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "scene": 1,
+   "step": 3,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 1,
+  "step": 3
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM HomeAssignmentsSubmissionsNew assignmentMessages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. All classesClass 7aClass 7b Class 7aDeadline: 14 Dec 2026, 16:00 UTC Observe the winter sky 3 handed in Class 7aDeadline: 16 Dec 2026, 16:00 UTC Measure a shadow 4 handed in Class 7aDeadline: 18 Dec 2026, 16:00 UTC Read a weather chart 2 handed in Class 7bDeadline: 18 Dec 2026, 16:00 UTC Count the garden birds 2 handed in Class 7aDeadline: 21 Dec 2026, 16:00 UTC Compare two leaves 2 handed in Class 7aDeadline: 24 Dec 2026, 16:00 UTC Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together 0 handed in Class 7aDeadline: 24 Dec 2026, 16:00 UTC A short reflection 0 handed in Class 7aDeadline: 24 Dec 2026, 23:30 UTC Write a frost poem 0 handed in Class 7bDeadline: 29 Dec 2026, 16:00 UTC Plan next week's walk 0 handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "submit",
+   "reason": "not_found",
+   "scene": 1,
+   "step": 4,
+   "version": 1
+  },
+  "operation": "submit",
+  "result": "failed",
+  "scene": 1,
+  "step": 4
+ },
+ {
+  "operation": "open",
+  "result": "not_reached",
+  "scene": 1,
+  "step": 5
+ },
+ {
+  "operation": "expect_text",
+  "result": "not_reached",
+  "scene": 1,
+  "step": 6
+ },
+ {
+  "operation": "expect_text",
+  "result": "not_reached",
+  "scene": 1,
+  "step": 7
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 2,
+  "step": 1
+ },
+ {
+  "operation": "submit",
+  "result": "passed",
+  "scene": 2,
+  "step": 2
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 2,
+  "step": 3
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 2,
+  "step": 4
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 3,
+  "step": 1
+ },
+ {
+  "operation": "submit",
+  "result": "passed",
+  "scene": 3,
+  "step": 2
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 3,
+  "step": 3
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 3,
+  "step": 4
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 3,
+  "step": 5
+ },
+ {
+  "operation": "submit",
+  "result": "passed",
+  "scene": 3,
+  "step": 6
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM HomeAssignmentsSubmissionsNew assignmentMessages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. All classesClass 7aClass 7b Class 7aDeadline: 14 Dec 2026, 16:00 UTC Observe the winter sky 3 handed in Class 7aDeadline: 16 Dec 2026, 16:00 UTC Measure a shadow 4 handed in Class 7aDeadline: 18 Dec 2026, 16:00 UTC Read a weather chart 2 handed in Class 7bDeadline: 18 Dec 2026, 16:00 UTC Count the garden birds 2 handed in Class 7aDeadline: 21 Dec 2026, 16:00 UTC Compare two leaves 2 handed in Class 7aDeadline: 24 Dec 2026, 16:00 UTC Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together 0 handed in Class 7aDeadline: 24 Dec 2026, 16:00 UTC A short reflection 0 handed in Class 7bDeadline: 24 Dec 2026, 16:00 UTC Listen to the wind 0 handed in Class 7aDeadline: 24 Dec 2026, 23:30 UTC Write a frost poem 0 handed in Class 7aDeadline: 25 Dec 2026, 09:00 UTC Map the frozen puddles 0 handed in Class 7aDeadline: 25 Dec 2026, 15:00 UTC Weigh a snowball 0 handed in Class 7bDeadline: 29 Dec 2026, 16:00 UTC Plan next week's walk 0 handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "scene": 3,
+   "step": 7,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 3,
+  "step": 7
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 3,
+  "step": 8
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM HomeAssignmentsSubmissionsNew assignmentMessages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. All classesClass 7aClass 7b Class 7aDeadline: 14 Dec 2026, 16:00 UTC Observe the winter sky 3 handed in Class 7aDeadline: 16 Dec 2026, 16:00 UTC Measure a shadow 4 handed in Class 7aDeadline: 18 Dec 2026, 16:00 UTC Read a weather chart 2 handed in Class 7bDeadline: 18 Dec 2026, 16:00 UTC Count the garden birds 2 handed in Class 7aDeadline: 21 Dec 2026, 16:00 UTC Compare two leaves 2 handed in Class 7aDeadline: 24 Dec 2026, 16:00 UTC Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together 0 handed in Class 7aDeadline: 24 Dec 2026, 16:00 UTC A short reflection 0 handed in Class 7bDeadline: 24 Dec 2026, 16:00 UTC Listen to the wind 0 handed in Class 7aDeadline: 24 Dec 2026, 23:30 UTC Write a frost poem 0 handed in Class 7aDeadline: 25 Dec 2026, 09:00 UTC Map the frozen puddles 0 handed in Class 7aDeadline: 25 Dec 2026, 15:00 UTC Weigh a snowball 0 handed in Class 7bDeadline: 29 Dec 2026, 16:00 UTC Plan next week's walk 0 handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_absent",
+   "reason": "expectation_failed",
+   "scene": 3,
+   "step": 9,
+   "version": 1
+  },
+  "operation": "expect_absent",
+  "result": "failed",
+  "scene": 3,
+  "step": 9
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 4,
+  "step": 1
+ },
+ {
+  "operation": "submit",
+  "result": "passed",
+  "scene": 4,
+  "step": 2
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM HomeAssignmentsSubmissionsNew assignmentMessages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. All classesClass 7aClass 7b Class 7aDeadline: 14 Dec 2026, 16:00 UTC Observe the winter sky 3 handed in Class 7aDeadline: 16 Dec 2026, 16:00 UTC Measure a shadow 4 handed in Class 7aDeadline: 18 Dec 2026, 16:00 UTC Read a weather chart 2 handed in Class 7bDeadline: 18 Dec 2026, 16:00 UTC Count the garden birds 2 handed in Class 7aDeadline: 21 Dec 2026, 16:00 UTC Compare two leaves 2 handed in Class 7aDeadline: 24 Dec 2026, 16:00 UTC Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together 0 handed in Class 7aDeadline: 24 Dec 2026, 16:00 UTC A short reflection 0 handed in Class 7bDeadline: 24 Dec 2026, 16:00 UTC Listen to the wind 0 handed in Class 7aDeadline: 24 Dec 2026, 23:30 UTC Write a frost poem 0 handed in Class 7aDeadline: 25 Dec 2026, 09:00 UTC Map the frozen puddles 0 handed in Class 7aDeadline: 25 Dec 2026, 15:00 UTC Weigh a snowball 0 handed in Class 7bDeadline: 29 Dec 2026, 10:00 UTC Trace a bird track 0 handed in Class 7bDeadline: 29 Dec 2026, 16:00 UTC Plan next week's walk 0 handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "scene": 4,
+   "step": 3,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 4,
+  "step": 3
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 4,
+  "step": 4
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM HomeAssignmentsSubmissionsNew assignmentMessages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. All classesClass 7aClass 7b Class 7aDeadline: 14 Dec 2026, 16:00 UTC Observe the winter sky 3 handed in Class 7aDeadline: 16 Dec 2026, 16:00 UTC Measure a shadow 4 handed in Class 7aDeadline: 18 Dec 2026, 16:00 UTC Read a weather chart 2 handed in Class 7bDeadline: 18 Dec 2026, 16:00 UTC Count the garden birds 2 handed in Class 7aDeadline: 21 Dec 2026, 16:00 UTC Compare two leaves 2 handed in Class 7aDeadline: 24 Dec 2026, 16:00 UTC Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together 0 handed in Class 7aDeadline: 24 Dec 2026, 16:00 UTC A short reflection 0 handed in Class 7bDeadline: 24 Dec 2026, 16:00 UTC Listen to the wind 0 handed in Class 7aDeadline: 24 Dec 2026, 23:30 UTC Write a frost poem 0 handed in Class 7aDeadline: 25 Dec 2026, 09:00 UTC Map the frozen puddles 0 handed in Class 7aDeadline: 25 Dec 2026, 15:00 UTC Weigh a snowball 0 handed in Class 7bDeadline: 29 Dec 2026, 10:00 UTC Trace a bird track 0 handed in Class 7bDeadline: 29 Dec 2026, 16:00 UTC Plan next week's walk 0 handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_absent",
+   "reason": "expectation_failed",
+   "scene": 4,
+   "step": 5,
+   "version": 1
+  },
+  "operation": "expect_absent",
+  "result": "failed",
+  "scene": 4,
+  "step": 5
+ }
+]

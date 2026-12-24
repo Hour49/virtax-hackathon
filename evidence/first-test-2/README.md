@@ -14,8 +14,10 @@ when the result was known. This page says how to run it all. You need Docker, gi
 | `count.py` | The numbers of RESULT.md that `ft2.py summary` doesn't give, such as how many lines the judges found right |
 | `repeat.py` | Runs everything on release 1 again, without a model call, and compares each step with what is stored |
 | `renamed.py` | The stored answers for the update, against the frozen checks with the renamed label put in. Not part of the counted result |
+| `product.py` | Runs every check of the counted result again with the product's own check runner, and compares the two step by step. Without `--again` it only compares what is stored |
+| `runner/` | The program for it: it gives the product's check library (`crates/checks`) pages over HTTP and decides nothing itself. Built with the library of commit 0e24a30: `cargo build` in this folder of such a checkout |
 | `prompts/` | Every text that the AI gets, and `judge.md` for the judge |
-| `run/` | Every question, answer and run of the test. `run/judges/` has what the two judges wrote, `run/at-fault/` what a fresh agent says about the four wishes that were not moved. `run/renamed/` belongs to EXTRA.md |
+| `run/` | Every question, answer and run of the test. `run/judges/` has what the two judges wrote, `run/at-fault/` what a fresh agent says about the four wishes that were not moved. `run/renamed/` and `run/product-runner/` belong to EXTRA.md |
 | `test_*.py` | Self-checks, without a model call: `python -m unittest test_ask test_count`, and `uv run` for each of the others |
 | `trial/` | A try of the scripts with one made-up wish. Nothing in it counts for the result |
 

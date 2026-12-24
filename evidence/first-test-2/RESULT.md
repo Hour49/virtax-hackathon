@@ -43,7 +43,7 @@ and after.
 An AI wrote each check from the person's words, before the code. Before the update all nine passed, but the judges found a line that isn't right in
 6 of the 9 wishes (1, 2, 3, 8, 9 and 10). After it that is so in 4 of 5 (1, 8, 9 and 10). **A passed check shows that the app does what the AI
 understood, not what the person meant.** The AI never saw the lines, on purpose. Whether 2 to 5 would work after the update is open: their
-checks failed at a label, and nobody judged them there.
+checks failed at a label, and nobody judged them there. With the new label in the checks they pass ([EXTRA.md](EXTRA.md)).
 
 ## What the count hides
 
@@ -87,7 +87,8 @@ checks failed at a label, and nobody judged them there.
 - Coding agents on a subscription did the work (`claude -p`), not the product's own client. The app got one HTML element per line before the test,
   which makes merging easier.
 - It ran in Docker with stand-ins, not on virtax. The app's stand-in is stricter than the product: it refuses a form that sends one name twice, and
-  small records of any family but `family-steps`. No try failed for that. Our own `stand_in.py` ran the checks; the product's runner will repeat them.
+  small records of any family but `family-steps`. No try failed for that. Our own `stand_in.py` ran the checks; the product's runner repeated them,
+  with the same result in each step ([EXTRA.md](EXTRA.md)).
 - For now the product refuses wishes about the look alone. The test built 6 anyway. Pages that a wish doesn't touch were not compared.
 
 ## Numbers
