@@ -1,7 +1,7 @@
 #!/usr/bin/env -S python3 -I
 """The page "Try to break it" as one HTML file, made from stored results (docs/specs/09-evidence.md):
 
-evidence/break-it/page --out break-it.html --golden FILE --attacks FILE [--attacks FILE] [--kills FILE] [--faults FILE]
+evidence/break-it/page --out break-it.html --golden FILE --attacks FILE [--attacks FILE] [--kills FILE] [--faults FILE [--before FILE]]
 
 Everything on a card comes from a file. The words for the attacks of evidence/attacks are in its `show`, those for the
 planted faults in evidence/faults/words.json, and evidence/faults/show.py counts them.
@@ -80,6 +80,8 @@ class Group(NamedTuple):
     note: str = ""
     wrong: tuple = ()  # what is not as expected and is on no card
     has_x10: bool = False
+    later: str = ""  # which faults only a later rule notices, and the file from before it
+    before: str = ""
 
 
 # Reading the files
@@ -329,6 +331,19 @@ def faults(path):
     return Group(path.name, line, [*halves["F"], *halves["H"]], note)
 
 
+def since(now, before):
+    """The faults, with what a rule did that we wrote after the run `before`."""
+    faults_now, faults_then = ({line.name: line.state == "noticed" for line in group.cards if line.name.startswith("F")} for group in (now, before))
+    if faults_now.keys() != faults_then.keys():
+        raise Refused("it has not the same faults as the --faults file")
+    later = sum(noticed and not faults_then[name] for name, noticed in faults_now.items())
+    if not later:
+        raise Refused("no fault is noticed only now, so it says nothing about a later rule")
+    words = (f"{later} of them only by a rule that we wrote after we had seen them slip through. "
+             f"Before it: {sum(faults_then.values())} of {len(faults_then)}")
+    return now._replace(later=words, before=before.file)
+
+
 # Writing the page
 
 STYLE = """
@@ -344,7 +359,7 @@ p{margin:0 0 1rem;max-width:66ch}
 .whose{margin:0 0 .25rem;font-weight:650;color:var(--soft)}
 .lead{font-size:clamp(1.125rem,2vw,1.3125rem);line-height:1.5;margin:0}
 .counts{display:flex;flex-wrap:wrap;gap:.75rem 2.5rem;margin:1.5rem 0 0;padding:0;list-style:none}
-.counts li{font-size:1rem;line-height:1.35;color:var(--soft)}
+.counts li{max-width:24rem;font-size:1rem;line-height:1.35;color:var(--soft)}
 .counts b{display:block;font-size:2.5rem;line-height:1.1;letter-spacing:-.02em;color:var(--text);font-variant-numeric:tabular-nums}
 .counts .stopped b{color:var(--strong)}
 .counts .bad b{color:var(--bad)}
@@ -478,10 +493,12 @@ def faults_html(group):
             ("harmless", "Changes that do no harm", "H", "stopped", "false-alarms", "harmless changes stopped by mistake")):
         lines = [line for line in group.cards if line.name.startswith(letter)]
         number = f"{sum(line.state == state for line in lines)} of {len(lines)}"
-        counts.append((name, number, what))
+        later = group.later if letter == "F" else ""
+        counts.append((name, number, f"{what}, {later}" if later else what))
+        later = f'<p class="recorded">{later} ({escape(group.before)})</p>\n' if later else ""
         short = "noticed by at least one test" if letter == "F" else f"stopped by mistake. A person is asked about {sum(line.state == 'asked' for line in lines)} more"
         items = "\n".join(line_html(line, letter == "H") for line in lines)
-        html.append(f'<div class="half" data-half="{mark}">\n<h3>{title}</h3>\n<p class="sum"><b>{number}</b> {short}</p>\n'
+        html.append(f'<div class="half" data-half="{mark}">\n<h3>{title}</h3>\n<p class="sum"><b>{number}</b> {short}</p>\n{later}'
                     f'<ul class="lines">\n{items}\n</ul>\n</div>')
     where, rest = group.recorded
     note = f'\n<p class="wrong">{escape(group.note)}</p>' if group.note else ""
@@ -594,18 +611,28 @@ def main(arguments):
         parser.add_argument(name, dest="hostile", action="append", metavar="FILE", default=[], type=lambda file, read=read: (read, Path(file)))
     parser.add_argument("--kills", action="append", metavar="FILE", default=[], type=Path)
     parser.add_argument("--faults", action="append", metavar="FILE", default=[], type=Path)
+    parser.add_argument("--before", action="append", metavar="FILE", default=[], type=Path)
     wanted = parser.parse_args(arguments)
-    if len(wanted.faults) > 1:
-        parser.error("a page takes one --faults file")
+    for name, given in (("--faults", wanted.faults), ("--before", wanted.before)):
+        if len(given) > 1:
+            parser.error(f"a page takes one {name} file")
+    if wanted.before and not wanted.faults:
+        parser.error("--before needs a --faults file")
     if not any(read is attacks for read, _ in wanted.hostile):
         parser.error("there is no --attacks file")
 
     refused, groups = [], []
-    for read, path in [*wanted.hostile, *((kills, path) for path in wanted.kills), *((faults, path) for path in wanted.faults)]:
+    for read, path in [*wanted.hostile, *((kills, path) for path in wanted.kills), *((faults, path) for path in (*wanted.faults, *wanted.before))]:
         try:
             groups.append(read(path))
         except Refused as error:
             refused.append("\n  ".join([f"ERROR: {path} can't be shown", *str(error).splitlines()]))
+    if wanted.before and not refused:
+        before = groups.pop()
+        try:
+            groups[-1] = since(groups[-1], before)
+        except Refused as error:
+            refused.append(f"ERROR: {wanted.before[0]} can't be shown\n  {error}")
     if refused:
         print(*refused, "No page was written.", sep="\n", file=sys.stderr)
         return 2
