@@ -15,9 +15,13 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
-tokio = { workspace = true, features = ["sync", "time"] }
+tokio = { workspace = true, features = ["io-util", "macros", "process", "rt", "signal", "sync", "time"] }
 # Of its defaults only TLS is on. HTTP/2, charsets and the system's proxy settings aren't needed.
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Kills a whole process group, and sees that a process has ended without taking its exit code.
+rustix = { version = "1.1.7", features = ["process"] }
 
 [dev-dependencies]
 yours-testkit.workspace = true

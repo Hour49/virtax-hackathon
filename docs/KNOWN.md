@@ -124,7 +124,8 @@ State them plainly. The README and the video script are written from this file.
 - The AI client was tried against a small server of our own only, never against a real service or a real bill.
 - **The way to the AI through `claude -p` is for the owner's own wishes.** Anthropic doesn't permit sending the requests of other people
   through a personal plan ([its page](https://code.claude.com/docs/en/legal-and-compliance), read on 24 December). A public demo needs a key, or no AI.
-- That way is specified and has tests, but isn't built yet.
+- That way has never asked the real AI from our program: this needs a token that only the owner can make. The real `claude` 2.1.358 was tried
+  against a small server of our own.
 - On a subscription, the costs in the ledger are list prices that Claude Code computes. Nobody paid them, and they can differ from a bill.
 - Claude Code tells the AI the path of the empty folder that it runs in, the kind of system and the date. It updates itself, and a new version
   can add more. One test shows what it sends, and somebody has to start that test by hand.

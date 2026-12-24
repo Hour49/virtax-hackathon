@@ -160,8 +160,16 @@ impl Client {
 
     /// Keeps an answer that wasn't paid here, to replay it: from a person or from a coding agent.
     pub fn keep(&self, question: &Question, reply: &Reply) -> io::Result<()> {
-        let (name, _) = anthropic::write(question);
+        let (name, _) = self.write(question);
         self.answers.keep(&name, reply)
+    }
+
+    fn write(&self, question: &Question) -> (Hash, String) {
+        let asked = self.spender.as_ref().map(|spender| &spender.asked);
+        match asked {
+            Some(Asked::Claude(_)) => anthropic::write_for(claude::WAY, question),
+            Some(Asked::Service(_)) | None => anthropic::write(question),
+        }
     }
 
     fn turn(&self, name: &Hash) -> Arc<Turn> {
@@ -195,7 +203,10 @@ impl Client {
 
         // From here on the whole amount counts, until `settle`. So it also counts if the asker gives
         // up, the time is over or the answer is lost.
-        let most = anthropic::most(question, body, price);
+        let most = match &spender.asked {
+            Asked::Service(_) => anthropic::most(question, body, price),
+            Asked::Claude(_) => claude::most(question, body, price),
+        };
         let call = lock(&spender.ledger).reserve(most, name, question)?;
         line.cost = most;
         let limit = spender.wait.wait(LIMIT);
@@ -227,7 +238,7 @@ impl Client {
 impl Model for Client {
     fn ask<'a>(&'a self, question: &'a Question) -> Answer<'a, Reply, ModelError> {
         Box::pin(async move {
-            let (name, body) = anthropic::write(question);
+            let (name, body) = self.write(question);
             let mut line = LogLine::new(self, question, &name);
             let turn = self.turn(&name);
             let mut shared = turn.lock().await;
@@ -278,13 +289,21 @@ impl Spender {
                 return Err(OpenError::Price { model });
             }
         }
+        let open_ledger = || Ledger::open(folder, paid.cap_micro_dollars);
+        let (asked, ledger) = match paid.way {
+            Way::Key(key) => (Asked::Service(Service::open(address, key)?), open_ledger()?),
+            Way::Claude(claude) => {
+                claude.check()?;
+                // The ledger goes first. If another process has it, that one may be running `claude` in the
+                // folders that we would remove.
+                let ledger = open_ledger()?;
+                (Asked::Claude(claude.open()?), ledger)
+            }
+        };
         Ok(Self {
-            asked: match paid.way {
-                Way::Key(key) => Asked::Service(Service::open(address, key)?),
-                Way::Claude(claude) => Asked::Claude(claude),
-            },
+            asked,
             prices: paid.prices,
-            ledger: Mutex::new(Ledger::open(folder, paid.cap_micro_dollars)?),
+            ledger: Mutex::new(ledger),
             wait,
         })
     }
@@ -297,7 +316,7 @@ impl Spender {
             (line.status, line.request_id) = (None, None);
             let got = match &self.asked {
                 Asked::Service(service) => service.ask(body, price, line).await,
-                Asked::Claude(claude) => claude.ask().await,
+                Asked::Claude(claude) => claude.ask(line.question, body, price, line).await,
             };
             let (Got::Busy(seconds), Some(pause)) = (&got, pauses.next()) else {
                 return got;
