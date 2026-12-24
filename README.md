@@ -78,9 +78,9 @@ and found no other system that does.
 **Everybody moves to the new release at one moment, or nobody does, even if our server dies midway.** Then its own notes prove nothing, so
 [only the live database says whether the switch happened](crates/updates/src/switch/mod.rs), under a lock. Before the switch
 everything can be taken back, after it nothing. Tests on fakes [end our program at every
-place](crates/updates/tests/run/crash.rs). On virtax we killed a test program made of the same parts (`kill -9`), and our server did the repair.
-Killed before the switch, it went back, and killed right after it, it went forward, with each of 90 answered saves there once. But
-[that run](evidence/copy-switch/README.md) did not pass: after two kills, an app that nobody needs was left over until the next start.
+place](crates/updates/tests/run/crash.rs). On virtax we killed a test program made of the same parts three times (`kill -9`), and our server once, while it
+repaired. Killed before the switch, the update went back, and killed right after it, it went forward, with each of 61 answered saves there once.
+[That run](evidence/copy-switch/README.md) passed. It is one run, and the two before it failed.
 
 **When virtax answers the call for a snapshot, the memory isn't taken yet.** In one test, saves sent up to 127 ms after the answer [were in the copies](spikes/live/README.md).
 So [saves are held](crates/updates/src/copy/mod.rs) until the snapshot is ready.
