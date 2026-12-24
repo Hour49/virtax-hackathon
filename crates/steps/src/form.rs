@@ -2,7 +2,6 @@
 
 use crate::address::escape;
 use crate::cleaned::cleaned;
-use crate::document::{Problem, Stop};
 use crate::find::{self, Control, Found, Kind, kind, only};
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -122,13 +121,28 @@ pub struct Filled<'p> {
     pub body: String,
 }
 
+/// Nothing may be sent.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NotFilled<'a> {
+    /// The page doesn't have what the step needs.
+    Failed(FailureReason),
+    /// The step sets this field twice, under the same name. That is wrong on every page.
+    FieldTwice(&'a Label),
+}
+
+impl From<FailureReason> for NotFilled<'_> {
+    fn from(reason: FailureReason) -> Self {
+        Self::Failed(reason)
+    }
+}
+
 /// Fills in a form and presses its button. The first thing that is wrong gives the reason. `chosen` gets the
 /// fields that take no text, such as lists and boxes, as far as the page shows them.
 pub fn fill<'p, 'a>(
     page: &'p Page,
     submit: &'a Submit,
     chosen: &mut Vec<&'a Field>,
-) -> Result<Filled<'p>, Stop<'a>> {
+) -> Result<Filled<'p>, NotFilled<'a>> {
     let (form, found_by) = find::form(page, &submit.form)?;
     let mut state = State::new(page, form);
     for field in submit.fields.as_slice() {
@@ -140,7 +154,7 @@ pub fn fill<'p, 'a>(
         if let Some((label, _)) = state.set.get(&control.first.index) {
             // Two names for one thing come from the page, and one name twice from the check.
             return Err(if *label == &field.label {
-                Problem::FieldTwice(&field.label).into()
+                NotFilled::FieldTwice(&field.label)
             } else {
                 FailureReason::AmbiguousTarget.into()
             });
@@ -327,9 +341,8 @@ mod tests {
         let submit: Submit = from_value(submit).unwrap();
         match fill(&page, &submit, &mut Vec::new()) {
             Ok(filled) => filled.body,
-            Err(Stop::Failed(reason)) => format!("{reason:?}"),
-            Err(Stop::BadCheck(problem)) => problem.to_string(),
-            Err(Stop::Visit(error)) => error.to_string(),
+            Err(NotFilled::Failed(reason)) => format!("{reason:?}"),
+            Err(why @ NotFilled::FieldTwice(_)) => format!("{why:?}"),
         }
     }
 

@@ -1,9 +1,6 @@
 //! The only door into this crate.
 
-use crate::address::destination;
 use crate::document::{self, Known, Problem, Stop};
-use crate::find::{self, Found};
-use crate::form;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use yours_core::Answer;
@@ -19,6 +16,9 @@ use yours_core::ports::versions::{
     CheckError, CheckRun, Checks, Observations, StepRun, VisitError,
 };
 use yours_pages::{Page, TooMuch};
+use yours_steps::address::destination;
+use yours_steps::find::{self, Found};
+use yours_steps::form;
 
 const MAX_REDIRECTS: usize = 5;
 /// The most characters of a page that a failure shows.

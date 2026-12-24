@@ -8,6 +8,7 @@ members = [
     "crates/wishes",
     "crates/checks",
     "crates/pages",
+    "crates/steps",
     "crates/updates",
     "crates/sharing",
     "crates/testkit",
@@ -31,6 +32,7 @@ yours-access = { path = "crates/access" }
 yours-wishes = { path = "crates/wishes" }
 yours-checks = { path = "crates/checks" }
 yours-pages = { path = "crates/pages" }
+yours-steps = { path = "crates/steps" }
 yours-updates = { path = "crates/updates" }
 yours-sharing = { path = "crates/sharing" }
 yours-testkit = { path = "crates/testkit" }

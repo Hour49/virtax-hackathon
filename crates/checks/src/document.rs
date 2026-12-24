@@ -12,6 +12,7 @@ use yours_core::formats::record::{Parameters, RecordName};
 use yours_core::formats::{Label, Route};
 use yours_core::ids::{FamilyId, PersonId};
 use yours_core::ports::versions::{CheckError, VisitError};
+use yours_steps::form::NotFilled;
 
 const MAX_BYTES: usize = 64 * 1024;
 const MAX_STEPS: usize = 200;
@@ -102,6 +103,15 @@ impl From<FailureReason> for Stop<'_> {
 impl<'a> From<Problem<'a>> for Stop<'a> {
     fn from(problem: Problem<'a>) -> Self {
         Self::BadCheck(problem)
+    }
+}
+
+impl<'a> From<NotFilled<'a>> for Stop<'a> {
+    fn from(why: NotFilled<'a>) -> Self {
+        match why {
+            NotFilled::Failed(reason) => reason.into(),
+            NotFilled::FieldTwice(label) => Problem::FieldTwice(label).into(),
+        }
     }
 }
 

@@ -3053,6 +3053,7 @@ dependencies = [
  "serde_json",
  "yours-core",
  "yours-pages",
+ "yours-steps",
  "yours-testkit",
 ]
 
@@ -3099,6 +3100,15 @@ version = "0.1.0"
 dependencies = [
  "yours-core",
  "yours-testkit",
+]
+
+[[package]]
+name = "yours-steps"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "yours-core",
+ "yours-pages",
 ]
 
 [[package]]
