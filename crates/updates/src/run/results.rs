@@ -73,8 +73,8 @@ impl Stands {
     }
 }
 
-/// The record keeps each reason, but the last try can still pass: the owner says yes after a no, or the only people
-/// whose records it lost go to another version.
+/// The record keeps each reason, but the last try can still pass: the owner says yes after a no, or somebody whose
+/// records were lost goes to another version.
 fn failures(row: &TestedVersion, result: Option<VersionResult>) -> BTreeMap<u8, LastFailure> {
     let mut all = row.failures.clone();
     let has_failed = match result {

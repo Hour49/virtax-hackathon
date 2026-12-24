@@ -1,7 +1,7 @@
 //! What the owner sees of each version (`Updates::results`). It only reads.
 
 use crate::stage::{
-    BROKEN, GOOD, LOOKS_NEW, LOSES, NEW, Program, Stage, Wish, a_wish, answer, not_seen,
+    BROKEN, GOOD, LOOKS_NEW, LOSES_ONE, NEW, Program, Stage, Wish, a_wish, answer, not_seen,
 };
 use std::collections::BTreeMap;
 use std::future::Future;
@@ -120,10 +120,11 @@ fn after_a_no_and_then_a_yes_the_last_try_did_not_fail() {
     assert_eq!(tries_that_failed(&stage, &program, "steps"), [1]);
 }
 
-/// The try failed only because of the records of one person, and those count only while they use the version.
+/// The try failed only because of the records of one person, and those count only while they use the version. The ones of
+/// its author always count.
 #[test]
 fn a_try_that_failed_for_somebody_who_has_left_did_not_fail() {
-    let steps = a_wish("steps", &["pupil-1"], &[LOSES, GOOD], None);
+    let steps = a_wish("steps", &["pupil-3", "pupil-1"], &[LOSES_ONE, GOOD], None);
     let stage = Stage::new(&[steps]);
     let program = stage.program();
     stage.begins(&program);
@@ -131,6 +132,7 @@ fn a_try_that_failed_for_somebody_who_has_left_did_not_fail() {
     while tries_that_failed(&stage, &program, "steps").is_empty() {
         assert_eq!(run(program.updates.go_on()), Now::GoOn);
     }
+    assert_eq!(tries_that_failed(&stage, &program, "steps"), [1]);
     stage.moves("pupil-1", "main");
     until(&stage, &program, UpdateState::VersionsTested);
     let all = stands(&stage, &program);
