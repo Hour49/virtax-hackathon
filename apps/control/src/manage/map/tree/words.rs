@@ -94,7 +94,12 @@ fn numbers(tree: &Tree<'_>, knows_results: bool) -> String {
             all => format!(": <b>{work} of {all}</b> work already"),
         };
         let next = escape(next);
-        format!(" <b>{next}</b> is being tested on a copy{work}. Nobody has moved yet.")
+        match tree.may_have_switched {
+            true => format!(" The switch to <b>{next}</b> has begun."),
+            false => {
+                format!(" <b>{next}</b> is being tested on a copy{work}. Nobody has moved yet.")
+            }
+        }
     });
     let updates = match tree.updates {
         0 => "No update so far".to_owned(),
@@ -219,7 +224,10 @@ fn in_words(tree: &Tree<'_>, has_words: bool) -> String {
     };
     let next = tree
         .named(LevelState::Next)
-        .map(|next| format!(" {} is being tested on a copy.", escape(next)));
+        .map(|next| match tree.may_have_switched {
+            true => format!(" The switch to {} has begun.", escape(next)),
+            false => format!(" {} is being tested on a copy.", escape(next)),
+        });
     let people = match tree.people {
         None => "How many people use it is unknown right now.".to_owned(),
         known => uses(known),

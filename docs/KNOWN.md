@@ -205,6 +205,8 @@ State them plainly. The README and the video script are written from this file.
   nobody has opened them on virtax yet. In the `offline` profile an update takes less than a second, so there they are seen only before and
   after it. The map was seen in Chromium with invented wishes only. The tree was seen in Chromium and Firefox, with invented wishes and with
   the ledger of an update in containers. Neither was tried in Safari or with a screen reader.
+- If somebody begins to use a version in the moment before the switch, after the update has read who uses what, they stay on the old one and
+  the others move. The tree says one thing for the whole wish, so it can be wrong for one of them.
 - Rows of machines that are gone stay in the ledger and only grow in number. The map leaves them out: with 10,000 rows, 200 of them
   still there, that took 2.7 ms in the ledger instead of 87, with 50,000 rows 6.4 instead of 455 (middle of 20, not an optimised
   build, a file in memory, busy desktop, not for publishing). The cleanup and the start of a machine still read them all, and

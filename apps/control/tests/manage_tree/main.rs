@@ -33,6 +33,7 @@ mod kept;
 #[path = "show/life.rs"]
 mod life;
 mod look;
+mod no_more;
 mod past;
 mod people;
 #[path = "../manage_map/room.rs"]

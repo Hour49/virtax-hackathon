@@ -78,6 +78,8 @@ struct Tree<'a> {
     people: Option<usize>,
     /// How many updates are done.
     updates: usize,
+    /// The switch has begun, and the live database does not say whether it has happened.
+    may_have_switched: bool,
 }
 
 impl Tree<'_> {
@@ -141,6 +143,8 @@ fn of<'a>(facts: &Facts, map: &Map<'a>, marks: &Marks) -> Tree<'a> {
         people: people(facts, |version| *version == AppVersion::Main),
         updates: rings.updates,
         levels: rings.levels,
+        may_have_switched: facts.live.is_none()
+            && next.is_some_and(|update| update.state == UpdateState::Switching),
     }
 }
 

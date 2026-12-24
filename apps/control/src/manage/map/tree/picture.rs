@@ -101,7 +101,9 @@ impl Drawing<'_> {
         }
         let under = match level.state {
             LevelState::Live if !is_phone => "live",
-            LevelState::Next if !is_phone && has_room => "on a copy",
+            LevelState::Next if !is_phone && has_room && !self.tree.may_have_switched => {
+                "on a copy"
+            }
             LevelState::Live | LevelState::Next | LevelState::Past | LevelState::Unknown => "",
         };
         let mut html = format!(

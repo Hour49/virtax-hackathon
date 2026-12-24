@@ -4,12 +4,13 @@
 use super::way::Way;
 use std::collections::{BTreeMap, BTreeSet};
 use yours_core::choice::why_not;
-use yours_core::ids::{BuildHash, Hash, VersionId};
+use yours_core::ids::{BuildHash, Hash, PersonId, VersionId};
 use yours_core::serves::AppVersion;
 use yours_core::version::{
-    How, OldVersionSafety, TestedVersion, Try, UpdateRecord, VersionRecord, VersionResult,
+    Candidate, How, OldVersionSafety, TestedVersion, Try, UpdateRecord, VersionRecord,
+    VersionResult,
 };
-use yours_updates::plan::{GoesTo, InUse, Versions, decide, decision};
+use yours_updates::plan::{GoesTo, InUse, MOST_ROUNDS, Versions, decide, decision, rounds};
 
 /// What one update did with one version.
 struct Went {
@@ -31,10 +32,10 @@ pub(super) struct Past<'a> {
 
 impl<'a> History<'a> {
     pub fn of(versions: &'a [VersionRecord], done: &[&'a UpdateRecord]) -> Self {
-        let parents = versions.iter().map(|row| (&row.id, &row.parent)).collect();
+        let all = versions.iter().map(|row| (&row.id, row)).collect();
         let went = |update: &&'a UpdateRecord| {
             let rows = update.versions.iter();
-            rows.map(|(id, row)| (id, went(update, &parents, id, row)))
+            rows.map(|(id, row)| (id, went(update, &all, id, row)))
                 .collect()
         };
         Self(done.iter().map(went).collect())
@@ -65,11 +66,11 @@ impl<'a> History<'a> {
 
 fn went(
     update: &UpdateRecord,
-    parents: &BTreeMap<&VersionId, &AppVersion>,
+    versions: &BTreeMap<&VersionId, &VersionRecord>,
     id: &VersionId,
     row: &TestedVersion,
 ) -> Went {
-    let goes_to = match Versions::new(in_use(update, parents, id)) {
+    let goes_to = match Versions::new(in_use(update, versions, id)) {
         Ok(versions) => decision(update, &versions, id).goes_to,
         Err(error) => {
             // A damaged ledger. Nothing shows that it passed.
@@ -104,24 +105,27 @@ fn went(
 /// the update knows no result of it.
 fn in_use(
     update: &UpdateRecord,
-    parents: &BTreeMap<&VersionId, &AppVersion>,
+    versions: &BTreeMap<&VersionId, &VersionRecord>,
     id: &VersionId,
 ) -> BTreeMap<VersionId, InUse> {
     let mut all = BTreeMap::new();
     let mut open = Some(id);
     while let Some(id) = open.filter(|id| !all.contains_key(*id)) {
         let row = update.versions.get(id);
-        let parent = row.and_then(|_| parents.get(id).copied());
+        let version = versions.get(id);
+        let parent = row.and(version).map(|version| &version.parent);
         let tested = row.and_then(|row| row.old_version.as_ref());
-        let people = match row.and_then(|row| Some(&row.tries.as_ref()?.last)) {
-            Some(Try::Built(new)) => new.records_of.keys().cloned().collect(),
-            Some(Try::Running | Try::NotUsable) | None => BTreeSet::new(),
-        };
+        let new = row.and_then(|row| match &row.tries.as_ref()?.last {
+            Try::Built(new) => Some(new),
+            Try::Running | Try::NotUsable => None,
+        });
+        let author = version.map(|version| &version.author);
+        let people = new.map(|new| who_counted(update, id, author, new));
         let it = InUse {
             parent: parent.cloned().unwrap_or(AppVersion::Main),
             // Without a test of the old build, the build says nothing.
             build: tested.map_or_else(|| BuildHash(Hash::of(b"")), |test| test.build.clone()),
-            people,
+            people: people.unwrap_or_default(),
         };
         all.insert(id.clone(), it);
         open = match parent {
@@ -129,6 +133,33 @@ fn in_use(
             Some(AppVersion::Main) | None => None,
         };
     }
+    all
+}
+
+/// Whose records had to be found before anybody could go to the new version: those of the people who used the old
+/// one when the switch began, and of its author, if they are still in the school. Whoever has no answer has to be
+/// in here, or a version would count as passed that nobody could go to.
+fn who_counted(
+    update: &UpdateRecord,
+    id: &VersionId,
+    author: Option<&PersonId>,
+    new: &Candidate,
+) -> BTreeSet<PersonId> {
+    let mut all: BTreeSet<_> = match update.used_before.is_empty() {
+        // Nobody used a version, or the row is from before this was stored.
+        true => new.records_of.keys().cloned().collect(),
+        false => {
+            let used = update.used_before.iter();
+            let used = used.filter(|(_, before)| before.version == *id);
+            used.map(|(person, _)| person.clone()).collect()
+        }
+    };
+    // The ledger doesn't say who is in the school. Without an answer they were, if the update has tried it as
+    // often as it may.
+    let is_there = |author: &&PersonId| {
+        new.records_of.contains_key(*author) || rounds(update, id, &new.build) >= MOST_ROUNDS
+    };
+    all.extend(author.filter(is_there).cloned());
     all
 }
 
