@@ -20,6 +20,9 @@ State them plainly. The README and the video script are written from this file.
   So a wish that changes only the looks is refused: no check could tell whether it works.
 - A check applies no rules that only a browser applies, such as `required` or a number field with letters in it.
 - A hostile page can misuse saves its user is allowed to make, and can show a fake login form inside its frame.
+- **The code of a wish also runs in the machine of each wish that is built on it,** and nobody can check what it does there. An update
+  believes nothing that such a machine says about its files: it makes them from the ledger. But the first build of a wish on another
+  one, "Try it", and the question to the AI in an update still ask the machine of the other wish for its files.
 - Without Chrome 152 or later, a link opened in a new tab can carry data out of a hostile page.
 - On a normal domain, a hostile version could fill the browser with cookies for all our addresses and lock its user out
   until they delete them. A real installation needs a domain on the Public Suffix List.
@@ -50,6 +53,9 @@ State them plainly. The README and the video script are written from this file.
   wish after that copy is all there after the switch, but nobody has looked whether the new version still shows it. The longer the tests take, the more that can be.
 - The tries to bring a wish along end with the update. Whoever is left behind gets another chance with the next release, or
   by making the wish again.
+- Whoever was left behind through a whole update comes along to the next release only with the AI, so that costs at least one
+  question for each such wish. A merge needs the old app, and the switch has removed its clean point, the only place where its
+  files come from.
 - A wish that touches a file of over 2,000 lines is never merged into a new release. The AI is asked instead, so
   each update costs a question for it.
 - The AI gets no app of over 200 KiB, all its files together. In a larger one nobody can make a wish. If a new release makes the

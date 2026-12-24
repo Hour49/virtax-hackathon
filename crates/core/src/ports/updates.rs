@@ -1,6 +1,7 @@
 //! What the run of an update asks for and does not do itself. `apps/control` connects the sides.
 
 use crate::Answer;
+use crate::files::MadeOf;
 use crate::formats::check::Check;
 use crate::formats::release::{AppSource, ContractVersion, Migration, Rename};
 use crate::ids::{FamilyId, PersonId, PointId, ReleaseId, UpdateId, VersionId};
@@ -99,9 +100,9 @@ pub struct TryOrder {
     /// The version as it runs now. Its build has the change, the locked check and the clean point of the
     /// app **with** the wish.
     pub old: VersionRecord,
-    /// The clean point that `old` was built on: the app **without** the wish, for the merge. `None`: it is
-    /// gone, because an earlier update left this version on its old release. Then try 1 asks the AI too.
-    pub old_parent: Option<PointId>,
+    /// What `old` was built on: the app **without** the wish, for the merge. `None`: something of it is gone,
+    /// because an earlier update left this version on its old release. Then try 1 asks the AI too.
+    pub old_parent: Option<MadeOf>,
     /// The ID that the new one gets.
     pub version: VersionId,
     pub release: ReleaseId,
@@ -115,11 +116,14 @@ pub struct TryOrder {
 
 /// What it is built on now. When its parent is a wish too, this is the parent's new build, and it has
 /// passed.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct NewParent {
     pub version: AppVersion,
     pub on: BuiltOn,
+    /// The new version is published from here. If it is another wish, its machine can say anything about its
+    /// files, so they come from `made_of`.
     pub point: PointId,
+    pub made_of: MadeOf,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -136,6 +140,7 @@ pub enum NoBuild {
     /// - the answer of the AI breaks the format or does not fit the files, or what it makes does not start,
     /// - a question that may have been paid got no answer (`ModelError`),
     /// - the new parent is another wish, and its machine does not start or does not give its files,
+    /// - a build on the way to the new parent does not make the files that it names,
     /// - the AI has to be asked, and a file of the new app is no UTF-8 text with LF line ends.
     ///
     /// The next try gets the reason. It goes to the AI, so it has no expectation of the check and nobody's
