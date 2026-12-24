@@ -30,8 +30,8 @@ State them plainly. The README and the video script are written from this file.
 - Text with the character U+0000 can't be saved.
 - The connection to the database is not encrypted. It stays on one server.
 - The Pixelfed numbers so far come from Docker on a desktop PC, without virtax.
-- A copy of a Pixelfed server has to keep the original's address, because Pixelfed stores full picture addresses in
-  Redis. Under a new address it shows the original's pictures until Redis is cleared.
+- A copy of a Pixelfed server can't simply get a new address: Pixelfed stores full picture addresses in Redis and in its
+  database (`media.thumbnail_url`). Until both are changed, the copy shows the original's pictures.
 
 ## Declare in the submission
 
