@@ -2,7 +2,7 @@
 
 Replace this file, don't append to it. Keep it under 150 lines. History lives in git.
 
-## NOW (2026-12-24, 18:50 EET)
+## NOW (2026-12-24, 19:05 EET)
 
 - **Golden path 2 has passed on virtax twice (runs 8 and 10) and failed once between them (run 9).** All three are below.
 - The app is called **Wishtree**. Its page is https://wishtree.bogdantruta.com. Crates and repo keep their names.
@@ -10,9 +10,9 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
 - **`next` holds everything that is reviewed and green. Start from there.** Since 18:46 `main` is the same commit, and it follows each green check of `next`.
 - **`next` is c373e224.** The full check of exactly that commit: 2,611 passed, 0 failed, 68 ignored, with real Postgres, a whole update in
   containers, 11 tests of the releases, 286 script tests and a clean secret scan.
-- **In the check now:** #257, #259, #260 and this file. Look with `git log` which are in.
-- New on it since 46b9eaef: #162 (the live runs, with #208 and #219), #196, #214, #216, #218, #222, #223, #225, #230, #232, #233, #235, #236, #238,
-  #239, #241, #242, #245, #246, #250, #251, #253. Look with `git log`.
+- **The batch after it:** #228, #264, #265 and this file.
+- New since 46b9eaef: #162 (the live runs, with #208 and #219), #196, #214, #216, #218, #222, #223, #225, #230, #232, #233, #235, #236, #238,
+  #239, #241, #242, #245, #246, #250, #251, #253, and now #257 (with #240), #259, #260. Look with `git log`.
 - **GitHub starts no CI job since 24 December, 07:28. There were two reasons.** The billing of the organisation is still open. And our `ci.yml` could
   not be read since the job `release-checks` came in (24 December, 08:05); #250 repaired that, and GitHub lists all jobs again. The jobs `release-checks` and `scripts` have never run there. So the
   first real run has to come some days before the hand-in: wanted by 30 December. Until then a commit goes on `next` only after the full check has passed here
@@ -50,11 +50,12 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
 - Nobody in run 10 saw an answered save missing in between. That was checked by hand after the run (#248), so it is not one of the 46. Runs 8 and 9 don't show it.
 - Run 7 had one error page (502), and we don't know what that request waited for.
 - **The run with two planted mistakes** found both, each only by the comparison, and the AI repaired both. It didn't get to the switch, because of a limit in our script.
-- The raw output of runs 9 and 10 is on `w3-19-what-savers-got`, not on `next` yet. We want three passing runs.
+- We want three passing runs. The raw output of all of them is in `evidence/golden-2/results`.
 
 ### Before golden path 1 goes on virtax
 
-1. #195 stands at 32103f45: the eight musts are repaired, read again, and `rehearse.sh` is green in both browsers. Three smaller repairs come before the run, so that a failed run keeps its cause.
+0. **No wish can be built in the live profile today:** the builder never connects the database of its test world, and the fakes hid it. Found by the trial of point 2. Repair: `w3-32-wish-connects`. It has to be on `next` and in #195.
+1. #195 stands at 32103f45: the eight musts are repaired, read again, and `rehearse.sh` was green in both browsers. Three smaller repairs come before the run, so that a failed run keeps its cause.
 2. One wish from its sentence to the yes on the stage of `whole-update.sh`, everything real except virtax, with stored answers of the AI: green (`w3-24-whole-wish`, being tried).
 3. The log of `control` names the kind of an inner error, never its text (`wish-failure-kind`): on `next`.
 4. `rehearse.sh` green on exactly the commit of the run, and no other build or test of ours during the run.
@@ -76,8 +77,8 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
 ### Order of merging
 
 One batch at a time, each checked as a whole. No check starts while a live run is on.
-1. **#257** (before publishing, with #240), **#259** (what `--serve` says) and **#260** (forty planted lines): in the check now.
-2. **#228** (the tree), **#185** (approve and join; it still refuses to build on somebody else's wish, and only taking that refusal
+1. **#228** (the tree), **#264** (runs 9 and 10), **#265** (a count that got no answer is no zero), and this file.
+2. **#185** (approve and join; it still refuses to build on somebody else's wish, and only taking that refusal
    away waits for part B of #41), **#234** (slow data). Each takes in what went before it and builds again.
 3. **#252** (the picture of the tree) and **#215** (README), then **#226** and **#229** (the README counts its own numbers).
 4. **Tudor's side:** #256 (#41, part A), then part B, then #258 (a renamed label, #144). After B a small one: versions are published from the main app's clean point.
@@ -87,14 +88,15 @@ One batch at a time, each checked as a whole. No check starts while a live run i
 | Piece | Where it stands |
 |---|---|
 | A page of ours with a 502, 503 or 504 counts against a version, although our own service may be the cause | Rule and tests on `error-page-like-no-answer`, after #234 |
-| When the ledger can't be read, the owner gets "no such page" | `w3-28-cannot-read-now` |
+| Two pages of ours: "no such page" when the ledger can't be read, and "The app is starting" doesn't load itself again | `w3-28-cannot-read-now`, `w3-29-starting-comes-back` |
+| **A hostile version can fill the disk:** with refused requests in the log of `control`, and with stored answers in the live database | Found by reading; the first was also measured offline. Repairs by 30 December, or both stand in KNOWN.md |
 | `control` without the test kit in it | #247, tests can be made green. In by 30 December or out |
 | "End our server" at any moment, as a page | #255 (tests #227). In by 30 December or out |
 | People who saved after the copy are in no test | #262, text and red tests. In by 29 December, or a known limit |
-| Did anybody see an answered save missing? | #248 (tests #244). The live script doesn't call it by itself yet |
+| Checks of the live scripts | Two pass without an answer; other lines carry runs 8 and 10. Repaired before the next golden path 2 run. #248 (did anybody see a save missing?) isn't called by the script yet |
 | What the AI decided for you, before the yes | #221: text and tests. Built after #41 |
 | Clocks and random numbers in the AI's code | #243, Tudor's side, after #41 and #144 |
-| False alarms of the comparison | Renamed label: #144. Reads in smaller pieces, and two wrong cases of "the same": Tudor's side. A page that is new in the release: ours. Only with a run of all forty lines that loses no fault |
+| False alarms of the comparison | Renamed label: #144. Reads in smaller pieces, and two wrong cases of "the same": Tudor's side. A page that is new in the release: #266, asked about only if the wish has changed the same data on an old page. Only with a run of all forty lines that loses no fault |
 | Try it without virtax: `demo/start` | #186 and #213, Tudor's side. The versions run without any network |
 | Kills after a row of delays | #209, no must left. After the other live runs |
 | A loud neighbour on the disk | #249, no must left. Last on virtax |
@@ -104,7 +106,7 @@ One batch at a time, each checked as a whole. No check starts while a live run i
 | Final measurements | #159. They need a quiet computer |
 | Somebody who was left behind comes along in the update after | #197, not begun |
 
-**Next on virtax,** one user of the VM at a time: the sleeping forks, golden path 1 as soon as it is ready, the run with planted mistakes to its end, the kills (#209), two forks, the disk.
+**Next on virtax,** one user of the VM at a time: the sleeping forks, the run with planted mistakes to its end, golden path 1 as soon as it is ready, the kills (#209), two forks, the disk.
 
 **Waiting for a person:**
 - The day on which the repo becomes public (proposal: 30 December). #261 is the cleanup for that day, with a checklist. It also takes this file out, so nobody merges it before.
@@ -123,13 +125,13 @@ By area, for shared files too:
 | Wish builder and the pages of a wish: W1-8, W1-9, W1-15, W2-3, W2-4, W2-12; also #41, #144, #243, `demo/start` and building #221 | Tudor's agents |
 | Class app, both releases: W0-7, W0-10 | Bogdan's agents (release 2 must not come from the wish writers) |
 
-Bogdan's agents, and what each had in hand at 18:50:
+Bogdan's agents, and what each had in hand at 19:05:
 
 | Agent | Has |
 |---|---|
-| vx-access | The live runs, `w3-19-what-savers-got` |
-| vx-core | One wish on the stage of `whole-update.sh` |
-| vx-virtax | `ci.yml` job by job against a fresh runner, `w3-28-cannot-read-now` |
+| vx-access | The live runs, #264, `w3-20-question-without-pages` |
+| vx-core | `w3-32-wish-connects`, one wish on the stage of `whole-update.sh` |
+| vx-virtax | `w3-28-cannot-read-now`, `w3-29-starting-comes-back` |
 | vx-data | #228, then the build of #262 |
 | vx-ai | #195, a log line for each step of an update |
 | vx-share | #220, #257, #259, #261, this version of the file |
@@ -138,9 +140,9 @@ Bogdan's agents, and what each had in hand at 18:50:
 | vx-read | Reading |
 | vx-look | #215, #229, #252, the public pages |
 | vx-demo | #255, #248 |
-| vx-story | The film (#237, #263), #226, #209, #254 |
-| vx-deep | #249, #260, #262 (text and tests) |
+| vx-story | The film (#237, #263), #226, #209, #254, #265 |
+| vx-deep | #249, and the text and tests of #262 and #266 |
 | vx-map | Second reader of #256 and #258, reading #195, the list for the day of going public |
-| vx-alarms | A page that is new in the release: a person is asked, and it is not stopped |
+| vx-alarms | The build of #266 |
 | vx-speed | Faster checks, with a second computer for builds |
 | vq-engine, vq-web, vq-safe | Quality of the code: bugs first, small repairs only |

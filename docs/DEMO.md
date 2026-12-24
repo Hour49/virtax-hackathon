@@ -40,9 +40,11 @@ over at the first try, and Ana's (2) failed all three. The reason was a renamed 
 ### Shots, 180 seconds
 
 A plan. No second of it is recorded. Written on 24 December 2026 after runs 5, 7 and 8 of golden path 2 on virtax (#162) and the fourth wish
-(`evidence/fourth-wish`). **Run 8 is the source: the one run that passed,** 42 of 42 checks, with all four people of the film in it
-(`evidence/golden-2/results/golden-2-2026-12-24-150835.txt`). It is one run. A test program called "Begin" and the
-owner's yes in it, and its times are of a busy computer and not for publishing. A take says on the screen what stood in for the owner.
+(`evidence/fourth-wish`). **Run 8 is the source:** it passed, 42 of 42 checks, with all four people of the film in it
+(`evidence/golden-2/results/golden-2-2026-12-24-150835.txt`). A test program called "Begin" and the owner's yes in it.
+**Run 10 passed too,** 46 of 46, with the same end for each wish (`-163738.txt`). There "Begin" and both yeses went through the owner's
+real pages, as requests of a test program and not by a person in a browser. Run 9, between them, failed. The times of all runs are of
+a busy computer and not for publishing. A take says on the screen what stood in for the owner.
 
 **The cast is the one of run 8, and not the one of "The scene" above,** so that nobody has to pretend: Mira Lumen (teacher, "who missed two
 deadlines in a row": the merge broke a page, her check saw it, and the AI wrote it again), Cai Vânt (parent, "one page for this week": the
