@@ -7,7 +7,8 @@ use http::Response;
 use std::collections::BTreeMap;
 use yours_core::ports::guest::Page;
 
-/// Every header that may leave the router, and `set-cookie` on the way into a view.
+/// Every header that may leave the router, `set-cookie` on the way into a view, and `refresh` on our page of a machine
+/// that starts. That one never has an address, and an app never gets one through.
 const KNOWN: [&str; 8] = [
     "cache-control",
     "connection-allowlist",
@@ -34,7 +35,12 @@ pub fn assert_protected(answer: &Response<Vec<u8>>) {
     assert_safe_policy(&only("content-security-policy"));
     for name in answer.headers().keys() {
         let is_cookie = name == "set-cookie" && answer.status() == 303;
-        assert!(is_cookie || KNOWN.contains(&name.as_str()), "{name}");
+        let looks_again =
+            name == "refresh" && answer.status() == 503 && all(answer, "refresh") == ["5"];
+        assert!(
+            is_cookie || looks_again || KNOWN.contains(&name.as_str()),
+            "{name}"
+        );
     }
 }
 
