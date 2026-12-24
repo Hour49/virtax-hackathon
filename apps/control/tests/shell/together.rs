@@ -3,12 +3,12 @@
 
 use crate::serve::LIMITS;
 use crate::stage::{DOORMAN, MESSAGE, Street, door, soon, status};
+use control::frame::{SANDBOX, SESSION_COOKIE};
 use control::router;
 use control::shell::data::{DataEndpoint, KEY_HEADER, MACHINE_HEADER};
 use control::shell::serve::{CutOff, Entrance, MOST_BYTES, Shell};
 use control::shell::settings::Settings;
 use control::shell::site::Public;
-use control::wiring::simple_pages::SESSION_COOKIE;
 use control::wiring::{Mounted, Ports, mount, visitors};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
@@ -263,8 +263,8 @@ impl Together {
             page.contains(&format!("frame-src http://{address};")),
             "{page}"
         );
-        let closed = "sandbox=\"allow-scripts allow-forms allow-same-origin\"";
-        assert!(page.contains(closed), "{page}");
+        let closed = format!("sandbox=\"{}\"", SANDBOX.join(" "));
+        assert!(page.contains(&closed), "{page}");
         let entered = self.get(address, &format!("/{path}"), "").await;
         assert_eq!(status(&entered), "303", "{entered}");
         Frame {
@@ -426,12 +426,15 @@ async fn without_a_session_there_is_no_frame() {
     let program = together().await;
     let twice = format!("{SESSION_COOKIE}=session-of-{ANA}; {SESSION_COOKIE}=session-of-{ANA}");
     for cookie in ["", &format!("{SESSION_COOKIE}=another"), &twice] {
-        for label in ["app", "try"] {
-            let page = program.get(&format!("{label}.{HOST}"), "/", cookie).await;
-            assert!(
-                page.contains("not signed in") && !page.contains("<iframe"),
-                "{page}"
-            );
+        let page = program.get(&format!("app.{HOST}"), "/", cookie).await;
+        assert!(page.contains("not signed in"), "{page}");
+        // People sign in on `app` only.
+        let asks = program.get(&format!("try.{HOST}"), "/", cookie).await;
+        assert_eq!(status(&asks), "303", "{asks}");
+        let app = format!("location: http://app.{HOST}/");
+        assert!(asks.contains(&app), "{asks}");
+        for page in [page, asks] {
+            assert!(!page.contains("<iframe"), "{page}");
             assert!(page.contains("frame-ancestors 'none'"), "{page}");
         }
     }
@@ -449,7 +452,7 @@ async fn a_panic_gets_our_page_and_a_save_is_called_uncertain() {
     assert_eq!(status(&save), "502", "{save}");
     assert!(save.contains("whether this was saved"), "{save}");
     let view = program.get(&ana.address, "/panic", &ana.cookie).await;
-    assert!(view.contains("doesn&#39;t work"), "{view}");
+    assert!(view.contains("could not be shown"), "{view}");
     // Nothing is left open: the next page works, and the stop waits for nobody.
     program.shows(&ana).await;
     assert_eq!(soon(program.shell.stop()).await, CutOff::default());

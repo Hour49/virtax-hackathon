@@ -254,6 +254,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "scraper",
  "serde",
  "serde_json",
  "sha2",
