@@ -58,8 +58,8 @@ State them plainly. The README and the video script are written from this file.
 - Text with the character U+0000 can't be saved.
 - A save that takes longer than 10 seconds to arrive, or is larger than 1 MB or 1,000 fields, is not read. The page says
   that nothing was saved. We don't have the text then. In Chromium, going back in the browser brings it back. **In Firefox
-  it is gone,** although our page says that the browser usually still has it: all our pages forbid the browser to store
-  them, and then Firefox forgets what was typed there, too (tried on 24 December, Firefox 162).
+  it is gone:** all our pages forbid the browser to store them, and then Firefox forgets what was typed there, too (tried
+  on 24 December, Firefox 162). Our page says that only some browsers still have it, and to copy it before sending again.
 - **A wish or a save of over 1 MiB mostly ends in the browser's own error, "The connection was reset", and not on our
   page.** That is about a million letters, or 175,000 like "ă". We refuse it by its size, read no more and close, and our
   answer can get lost on the way. Nothing is saved then, and nobody works on such a wish. On 24 December, with browsers on

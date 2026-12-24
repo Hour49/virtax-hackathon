@@ -153,7 +153,7 @@ pub enum OurPage {
 /// save shows them again, so that a person doesn't lose what they typed. `None`: it was a page view.
 ///
 /// Only a save that we did not read completely has no text here: `TooLarge` and `TooSlow`. Those pages
-/// say that nothing was saved, and that "back" in the browser usually still has the text.
+/// say that nothing was saved, and that "back" has the text only in some browsers (not in Firefox).
 ///
 /// It prints only how many fields there are, so that no log shows what somebody wrote.
 #[derive(Clone, PartialEq, Eq)]
