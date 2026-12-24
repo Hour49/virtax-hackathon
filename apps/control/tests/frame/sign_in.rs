@@ -127,6 +127,36 @@ fn a_crowd_of_strangers_pushes_nobody_out_of_the_sign_in() {
     });
 }
 
+/// One page is enough to sign in again and again: a script leaves out the cookie of the session before, so nothing
+/// ends that one. Each is a row in the live database.
+#[test]
+fn a_stranger_can_not_leave_sessions_without_end() {
+    play(async {
+        let ours = Ours::new().await;
+        let mut stranger = ours.browser();
+        let form = stranger.open(APP, "/").await.form_id(SIGN_IN);
+        let fields = [(control::frame::FORM_ID, form.as_str()), ("person", ANA)];
+        let mut keys = std::collections::BTreeSet::new();
+        for _ in 0..10_000 {
+            let answer = ours
+                .frame
+                .answer(stranger.post(APP, SIGN_IN, &fields))
+                .await;
+            for cookie in answer.headers().get_all("set-cookie") {
+                let pair = cookie.to_str().unwrap().split(';').next().unwrap();
+                keys.insert(pair.split_once('=').unwrap().1.to_owned());
+            }
+        }
+        let now = ours.stage.clock.now();
+        let mut open = 0;
+        for key in keys {
+            let key = yours_core::secret::Secret::new(key);
+            open += usize::from(ours.stage.live.session(&key, now).await.unwrap().is_some());
+        }
+        assert_eq!(open, 1000, "after 10,000 requests of one stranger");
+    });
+}
+
 /// A key from before the sign-in could be known to somebody else.
 #[test]
 fn every_sign_in_has_a_new_key_and_ends_the_old_session() {

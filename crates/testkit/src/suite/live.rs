@@ -67,6 +67,7 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
         a_switch_that_does_not_fit_changes_nothing
         worlds_do_not_see_each_other
         sessions_end
+        a_person_has_at_most_1000_sessions
         jobs_wait_until_they_are_finished
     }
 }
@@ -1075,6 +1076,37 @@ async fn sessions_end(setup: Setup) {
     store.end_session(&key("one")).await.unwrap();
     assert_eq!(person_of("one", now).await, None);
     assert_eq!(person_of("two", now).await, Some(person("pupil-1")));
+}
+
+/// Every sign-in adds one, and nobody has to sign out.
+async fn a_person_has_at_most_1000_sessions(setup: Setup) {
+    let (store, now) = (&setup.store, school_time());
+    let signs_in = async |who: &str, number: u64| {
+        let session = Session {
+            key: Secret::new(format!("{who} {number}")),
+            person: person(who),
+            until: now.plus(60 + number),
+        };
+        store.add_session(&session).await.unwrap();
+    };
+    let is_open = async |who: &str, number: u64| {
+        let key = Secret::new(format!("{who} {number}"));
+        store.session(&key, now).await.unwrap().is_some()
+    };
+    signs_in("pupil-2", 0).await;
+    for number in 1..=1000 {
+        signs_in("pupil-1", number).await;
+    }
+    assert!(is_open("pupil-1", 1).await);
+    signs_in("pupil-1", 1001).await;
+    // The oldest goes, and only of the same person.
+    let open = [
+        is_open("pupil-1", 1).await,
+        is_open("pupil-1", 2).await,
+        is_open("pupil-1", 1001).await,
+        is_open("pupil-2", 0).await,
+    ];
+    assert_eq!(open, [false, true, true, true]);
 }
 
 async fn jobs_wait_until_they_are_finished(setup: Setup) {

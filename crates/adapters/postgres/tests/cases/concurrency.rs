@@ -7,8 +7,9 @@ use yours_adapter_postgres::v1::Postgres;
 use yours_core::access::Refusal;
 use yours_core::formats::class_app_v1::{NewMessage, Write};
 use yours_core::ports::live::{
-    AccessChange, DataError, Gate, LiveStore, ReleaseState, Saved, StoreError, SwitchError,
+    AccessChange, DataError, Gate, LiveStore, ReleaseState, Saved, Session, StoreError, SwitchError,
 };
+use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_core::text::Text;
 use yours_testkit::build::{
@@ -451,4 +452,88 @@ async fn rights_revocation_waits_for_an_authorized_save_then_blocks_its_repeat()
         .unwrap(),
         Err(DataError::Refused(Refusal::AppRule))
     );
+}
+
+/// Leaves so many sessions of `pupil-1`, the first one the oldest.
+async fn leave_sessions(sql: &tokio_postgres::Client, count: i32) {
+    let until = i64::try_from(school_time().seconds()).unwrap();
+    sql.execute(
+        "INSERT INTO sessions SELECT 'old-' || n, 'pupil-1', $2 + n FROM generate_series(1, $1::integer) n",
+        &[&count, &until],
+    )
+    .await
+    .unwrap();
+}
+
+async fn sessions(sql: &tokio_postgres::Client) -> i64 {
+    let count = sql.query_one("SELECT count(*) FROM sessions", &[]).await;
+    count.unwrap().get(0)
+}
+
+fn new_session(name: &str) -> Session {
+    Session {
+        key: Secret::new(name.to_owned()),
+        person: person("pupil-1"),
+        until: school_time().plus(7 * 24 * 60 * 60),
+    }
+}
+
+/// Another sign-in of the same person can be deleting the same sessions, and stand still.
+#[tokio::test]
+async fn a_sign_in_waits_for_no_other_one_of_the_same_person() {
+    let case = Case::new().await;
+    let (other, observer) = (case.raw("other").await, case.raw("observer").await);
+    leave_sessions(&observer, 1010).await;
+    other
+        .batch_execute("BEGIN; DELETE FROM sessions WHERE key IN ('old-1', 'old-2')")
+        .await
+        .unwrap();
+    // If it waited, it would give up after ten seconds and fail.
+    let store = case.adapter("sign-in").await;
+    store.add_session(&new_session("first")).await.unwrap();
+    assert_eq!(
+        sessions(&observer).await,
+        1002,
+        "with the two that are held"
+    );
+    other.batch_execute("COMMIT").await.unwrap();
+    assert_eq!(sessions(&observer).await, 1000);
+
+    let at_once = Arc::new(Barrier::new(8));
+    let signing_in = (0..8).map(|number| {
+        let (store, at_once) = (store.clone(), at_once.clone());
+        tokio::spawn(async move {
+            at_once.wait().await;
+            store
+                .add_session(&new_session(&format!("at once {number}")))
+                .await
+        })
+    });
+    for one in signing_in.collect::<Vec<_>>() {
+        one.await.unwrap().unwrap();
+    }
+    store.add_session(&new_session("last")).await.unwrap();
+    assert_eq!(sessions(&observer).await, 1000);
+}
+
+/// Otherwise somebody could be signed out by a sign-in that never was.
+#[tokio::test]
+async fn a_sign_in_that_fails_ends_no_session() {
+    let case = Case::new().await;
+    let sql = case.raw("observer").await;
+    leave_sessions(&sql, 1000).await;
+    sql.batch_execute(
+        "CREATE FUNCTION vx_fail() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN RAISE EXCEPTION 'planned'; END $$;
+         CREATE TRIGGER vx_fail BEFORE INSERT ON sessions FOR EACH ROW EXECUTE FUNCTION vx_fail()",
+    )
+    .await
+    .unwrap();
+    let store = case.adapter("sign-in").await;
+    let failed = store.add_session(&new_session("new")).await;
+    assert!(
+        matches!(failed, Err(StoreError::Failed { .. })),
+        "{failed:?}"
+    );
+    assert_eq!(sessions(&sql).await, 1000);
 }
