@@ -52,6 +52,14 @@ pub enum Shows<'a> {
     SignedOut {
         typed: &'a str,
     },
+    /// They sent a wish, and the store doesn't say if they are still signed in. So there can be no form.
+    NoAnswer {
+        typed: &'a str,
+    },
+    /// They sent a wish from an old page, and there is no AI any more.
+    NoAi {
+        typed: &'a str,
+    },
     /// They want another app while a wish is open.
     EndsTheWish {
         wish: &'a VersionId,

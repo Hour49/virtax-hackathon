@@ -107,6 +107,8 @@ fn pages() -> Vec<(&'static str, ManagePage<'static>)> {
             }),
         ),
         ("signed out", made(&Shows::SignedOut { typed })),
+        ("no session", made(&Shows::NoAnswer { typed })),
+        ("no AI", made(&Shows::NoAi { typed })),
         (
             "it ends",
             made(&Shows::EndsTheWish {
@@ -142,6 +144,8 @@ fn typed_words_come_back_to_the_letter() {
         }),
         made(&Shows::OneAtATime { typed }),
         made(&Shows::SignedOut { typed }),
+        made(&Shows::NoAnswer { typed }),
+        made(&Shows::NoAi { typed }),
         made(&first(&alone(Now::Over { words: text(typed) }))),
     ] {
         let given = everything(&page.body);

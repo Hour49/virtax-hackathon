@@ -56,7 +56,7 @@ The AI that wrote the test says:
 /// The name of a page, how it is answered, and all that a person reads on it. The wish in it is always
 /// `Tick off steps.`, and the version made of it is `steps`.
 #[rustfmt::skip]
-const PAGES: [(&str, Says, &str); 53] = [
+const PAGES: [(&str, Says, &str); 55] = [
     ("no wish, a pupil", Says::Fine, "
 # Make a wish
 What should your app do for you?
@@ -428,6 +428,17 @@ What should your app do for you?
 Your wish was not sent. You can copy it from here:
 [to copy: And a clock.]
 [*Sign in*](https://app.yours.test/)"),
+    ("no answer about the session", Says::Failed, "
+# Your wish was not sent
+Something went wrong on our side. You can copy it from here:
+[to copy: And a clock.]
+[*Open this page again*](/)"),
+    ("sent without an AI", Says::NotPossible, "
+# You can't make a wish right now
+Wishes need an AI, and none is set up here. Everything else works.
+Your wish was not sent. You can copy it from here:
+[to copy: And a clock.]
+[*Open my app*](https://app.yours.test/)"),
     ("another app ends the wish", Says::NotPossible, "
 # This ends your wish
 > Tick off steps.
@@ -795,6 +806,8 @@ fn answer(name: &str) -> ManagePage<'static> {
         "a form from another session" => not_sent(typed, NotSent::TooOld),
         "did it arrive?" => not_sent(typed, NotSent::NoAnswer),
         "signed out" => made(&Shows::SignedOut { typed }),
+        "no answer about the session" => made(&Shows::NoAnswer { typed }),
+        "sent without an AI" => made(&Shows::NoAi { typed }),
         "another app ends the wish" => ends(&AppVersion::Main),
         "another app of theirs ends the wish" => ends(&wish("colours")),
         "no answer from the stores" => made(&Shows::CantShow),
