@@ -133,8 +133,7 @@ static LAST_OF_THE_TESTS: LazyLock<usize> = LazyLock::new(|| {
         }
     }));
     begins(&stage, places);
-    let last = *last.lock().unwrap();
-    last
+    *last.lock().unwrap()
 });
 
 /// Where somebody saves before an end at this place.
