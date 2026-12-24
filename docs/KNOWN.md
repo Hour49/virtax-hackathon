@@ -147,10 +147,15 @@ State them plainly. The README and the video script are written from this file.
 - What a person can do on virtax today: open the class app in a browser, choose an invented person, use its pages, save, and
   find it again after a restart of `control`. They can't make a wish, get a version of their own or see an update yet.
 - Not built yet: sharing a version, the pages for the owner, and the tool for the final measurements.
-- The comparison of pages and the building again of a wish are connected in the `live` profile, and no update has run there yet.
+- A whole update has not run on virtax yet. `apps/control/tests/whole-update.sh` runs one through the `live` wiring of `control` with real
+  Postgres databases and the real class app in both releases (24 December, one run: switched, one wish carried over by git, one kept on its old
+  version). What is not real there: **virtax** (a fake, and containers in place of its machines, so it says nothing about isolation, forks of
+  memory, room or times), the doorman, and how the two wishes came to be (the test writes them, and no AI builds one again).
+- The faster tests of golden path 2 (`apps/control/tests/golden_2`) have more fakes: the databases, the releases, the comparison of pages, the
+  search for people's records, the test of an old version, and in all but one of them the building again.
 - The way from a sentence to an accepted version works only offline, in the tests of our pages
   (`apps/control/tests/wishes`). Golden path 1 as a whole, with the router and with other people, has no test of its own
-  yet. A whole update has passed only on fakes.
+  yet.
 - The live map is built, but nothing leads to it yet: `control` has to connect it to the real ledger, virtax and the live database.
   It was seen with invented wishes only, in Chromium, not in Firefox, Safari or with a screen reader.
 - The map reads all rows of machines every 3 seconds, also those that are gone, and these only grow. With 10,000 rows that took 84 ms in

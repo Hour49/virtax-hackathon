@@ -5,7 +5,8 @@
 //! fails each try. The router, the access check, the check runner and its visits, the copy, the switch
 //! and the run are the real ones. virtax, the databases, the rebuild and the comparison of pages are
 //! fakes (`updates::rebuild` and `updates::compare` have tests of their own). So is the test school of the
-//! new release: `live-database.sh` makes the real one on Postgres.
+//! new release: `live-database.sh` makes the real one on Postgres. `whole-update.sh` runs one update with all of
+//! that real, except virtax.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,

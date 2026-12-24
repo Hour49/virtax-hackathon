@@ -18,7 +18,7 @@ const KEY: &str = "synthetic-ai-key-hunter2";
 
 fn secrets(name: &str) -> Option<OsString> {
     let value = match name {
-        DOORMAN_KEY | DATABASE_PASSWORD => "synthetic-for-tests-0123456789-0123456789",
+        DOORMAN_KEY | DATABASE_PASSWORD => "invented-invented-invented-invented-invented",
         VIRTAX_KEY => "synthetic",
         AI_KEY => KEY,
         CLAUDE_ADDRESS => ADDRESS,
