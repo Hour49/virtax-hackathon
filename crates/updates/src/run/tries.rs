@@ -124,7 +124,12 @@ impl Updates {
             Ok(built) => {
                 let (build, how) = (built.build.hash.clone(), built.how);
                 let row = new_row(&order, built);
-                let saved = self.parts.ledger.save_version(&row).await;
+                let there = self.parts.ledger.version(&row.id).await.map_err(not_now)?;
+                if there.as_ref().is_some_and(|there| there.build.is_some()) {
+                    return Err(not_now("somebody else has saved this new version"));
+                }
+                let saved = self.parts.ledger.replace_version(there.as_ref(), &row);
+                let saved = saved.await;
                 saved.map_err(not_now)?;
                 let version = row.id;
                 vec![about(VersionEvent::Built {
