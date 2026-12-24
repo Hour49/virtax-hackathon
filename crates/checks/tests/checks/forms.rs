@@ -1,10 +1,10 @@
 //! What is sent when a check fills in a form.
 
-use crate::site::{Site, check, lost, page, redirect, run, step, steps};
+use crate::site::{Site, check, document, lost, outcomes, page, read, redirect, run, step, steps};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use yours_core::ports::guest::DialError;
-use yours_core::ports::versions::CheckError;
+use yours_core::ports::versions::{CheckError, CheckWorth};
 
 /// The class app's own form.
 pub const NEW_MESSAGE: &str = r#"
@@ -409,11 +409,7 @@ fn one_control_twice_is_a_bad_check() {
     let same_row = json!({"label": "Done", "within": {"data_id": "assignment-5"}, "value": "on"});
     let ready = json!({"label": "Ready", "value": ""});
     let ready_there = json!({"label": "Ready", "within": {"item": "Choose a plant"}, "value": ""});
-    for (first, second) in [
-        (&plant, &same_row),
-        (&plant, &ready),
-        (&ready, &ready_there),
-    ] {
+    for (first, second) in [(&plant, &same_row), (&ready, &ready_there)] {
         let (run, posts) = fields(first.clone(), second.clone());
         let Err(CheckError::BadCheck { why }) = run else {
             panic!("{first} and {second}: {run:?}")
@@ -425,6 +421,106 @@ fn one_control_twice_is_a_bad_check() {
     let (run, posts) = fields(chart, plant);
     assert!(run.unwrap().passed());
     assert_eq!(posts[0].body, "a=on&b=on");
+}
+
+/// The page of the contract's example `valid-two-groups.json`.
+pub const HOW_IT_WENT: &str = r#"
+<section>
+<h2>How it went</h2>
+<form method="post" action="/how-it-went">
+<fieldset>
+<legend>How hard was it?</legend>
+<label><input type="radio" name="hard" value="right"> Just right</label>
+<label><input type="radio" name="hard" value="too"> Too hard</label>
+</fieldset>
+<fieldset>
+<legend>Time spent</legend>
+<label><input type="radio" name="time" value="short"> Under an hour</label>
+<label><input type="radio" name="time" value="long"> Over an hour</label>
+</fieldset>
+<button>Save answer</button>
+</form>
+</section>
+"#;
+
+/// The page gave one thing two names. Whoever wrote the check can't know that.
+#[test]
+fn two_names_for_one_control_are_ambiguous() {
+    let plant = json!({"label": "Done", "within": {"item": "Choose a plant"}, "value": "on"});
+    let ready = json!({"label": "Ready", "value": ""});
+    let hard = json!({"label": "How hard was it?", "value": "Just right"});
+    let time = json!({"label": "Time spent", "value": "Under an hour"});
+    // Easy to get wrong: with the same `name`, both groups are one for a browser.
+    let one_group = HOW_IT_WENT.replace("\"time\"", "\"hard\"");
+    for (main, heading, first, second) in [
+        (&form(TWO_STEPS), "Plan", &plant, &ready),
+        (&form(TWO_STEPS), "Plan", &ready, &plant),
+        (&one_group, "How it went", &hard, &time),
+        (&one_group, "How it went", &time, &hard),
+    ] {
+        let submit = json!({"form": {"heading": heading}, "fields": [first, second]});
+        let site = Arc::new(Site::new().page("/", main));
+        let check = check(json!([{"open": "/"}, {"submit": submit}, {"expect_status": 200}]));
+        let run = run(&site, &check).unwrap();
+        assert_eq!(outcomes(&run), ["ok", "ambiguous_target", "-"], "{submit}");
+        assert_eq!(site.posts(), [], "{submit}");
+        // Without the wish it is a bad check, as every ambiguous target.
+        assert_eq!(run.without_the_wish(&check), CheckWorth::Ambiguous);
+    }
+}
+
+/// Only the page shows what a field is. What a step chose in a list is no text that it typed.
+#[test]
+fn what_a_step_chose_was_not_typed() {
+    let fields = r#"
+<label>Title <input name="t"></label>
+<label>Text <textarea name="x"></textarea></label>
+<label>Class <select name="c"><option>7a</option></select></label>
+<fieldset><legend>Size</legend> <label><input type="radio" name="s"> Small</label></fieldset>
+<label>Urgent <input type="checkbox" name="u"></label>"#;
+    let links = ["7a", "Small", "on"].map(|text| format!("\n<a href=\"/a\">{text}</a>"));
+    let main = form(fields) + &links.concat();
+    for (set, text, typed) in [
+        (vec![("Title", "7a")], "7a", true),
+        (vec![("Text", "7a")], "7a", true),
+        (vec![("Title", "7a"), ("Class", "7a")], "7a", true),
+        (vec![("Class", "7a"), ("Title", "7a")], "7a", true),
+        (vec![("Class", "7a")], "7a", false),
+        (vec![("Size", "Small")], "Small", false),
+        (vec![("Urgent", "on")], "on", false),
+        // The form is never sent, because a field is missing. The page still shows the list.
+        (vec![("Class", "7a"), ("Missing", "")], "7a", false),
+    ] {
+        let fields = set.iter();
+        let fields = fields.map(|(label, value)| json!({"label": label, "value": value}));
+        let fields: Vec<_> = fields.collect();
+        let submit = json!({"submit": {"form": {"heading": "Plan"}, "fields": fields}});
+        let follow = json!({"follow": {"link": text}});
+        let mut document = document(json!([
+            {"as": "teacher-1", "steps": [{"open": "/"}, submit]},
+            {"as": "pupil-1", "steps": [{"open": "/"}, follow, {"expect_status": 200}]},
+        ]));
+        document["names"]["links"] = json!([]);
+        let site = Site::new().page("/", &main).page("/a", "<p>A</p>");
+        let site = Arc::new(site.on("POST /plan", redirect(303, "/")));
+        let run = run(&site, &read(document));
+        assert_eq!(
+            site.asked().contains(&"GET /a".to_owned()),
+            typed,
+            "{set:?}"
+        );
+        match run {
+            Ok(run) => assert!(typed && run.passed(), "{set:?}: {:?}", outcomes(&run)),
+            Err(CheckError::BadCheck { why }) => {
+                assert!(
+                    !typed && why.starts_with("Scene 2, step 2:"),
+                    "{set:?}: {why}"
+                );
+                assert!(!why.contains('"'), "it repeats a value: {why}");
+            }
+            Err(error) => panic!("{set:?}: {error}"),
+        }
+    }
 }
 
 #[test]

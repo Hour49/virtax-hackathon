@@ -1,6 +1,6 @@
 //! Which documents the runner takes, and which it refuses before it asks for a page.
 
-use crate::forms::NEW_MESSAGE;
+use crate::forms::{HOW_IT_WENT, NEW_MESSAGE};
 use crate::site::{Site, document, outcomes, read, redirect, run, run_for};
 use serde_json::{Value, json};
 use std::fs;
@@ -11,7 +11,34 @@ use yours_core::ids::FamilyId;
 use yours_core::ports::versions::CheckError;
 use yours_testkit::build::family;
 
-/// The pages that the two valid examples visit, with their wishes in them.
+/// The class app's own form, where the teacher of `valid-typed-title.json` sets an assignment.
+const NEW_ASSIGNMENT: &str = r#"<p class="eyebrow">FOR YOUR CLASS</p>
+<h1>New assignment</h1>
+<div class="panel form-panel">
+<form method="post" action="/new-assignment">
+<input type="hidden" name="_form_id" value="0123456789abcdef0123456789abcdef">
+<label for="class">Class</label>
+<select id="class" name="class"><option value="class-7a">7a</option></select>
+<label for="title">Title</label> <input id="title" name="title">
+<label for="instructions">Instructions</label>
+<textarea id="instructions" name="instructions"></textarea>
+<label for="deadline">Deadline</label>
+<input type="datetime-local" id="deadline" name="deadline">
+<button type="submit">Set assignment</button>
+</form>
+</div>"#;
+const ASSIGNMENTS: &str = r#"<h1>Assignments</h1>
+<ul class="cards assignment-list">
+<li id="assignment-1"><h2><a href="/assignment?id=1">Observe the winter sky</a></h2></li>
+<li id="assignment-9"><h2><a href="/assignment?id=9">Grow a bean in a jar</a></h2></li>
+</ul>"#;
+const BEAN: &str = r#"<h1>Grow a bean in a jar</h1>
+<section>
+<h2>Short steps</h2>
+<ol><li>Put wet paper in a jar.</li> <li>Add one bean.</li></ol>
+</section>"#;
+
+/// The pages that the valid examples visit, with their wishes in them.
 fn school() -> Site {
     let step = |number: u8, words: &str, ticked: &str| {
         format!(
@@ -39,12 +66,22 @@ fn school() -> Site {
 <tbody><tr id="person-pupil-1"><th scope="row">Ana Mără</th> <td>2</td></tr></tbody>
 </table>
 </section>"#;
+    let answered = HOW_IT_WENT
+        .replace("\"right\"", "\"right\" checked")
+        .replace("\"short\"", "\"short\" checked");
     Site::new()
         .page("/", home)
         .page("/falling-behind", at_risk)
         .page("/assignments?id=5", &assignment(""))
         .page("/assignments?id=5", &assignment(" checked"))
         .on("POST /steps", redirect(303, "/assignments?id=5"))
+        .page("/assignments?id=4", HOW_IT_WENT)
+        .page("/assignments?id=4", &answered)
+        .on("POST /how-it-went", redirect(303, "/assignments?id=4"))
+        .page("/new-assignment", NEW_ASSIGNMENT)
+        .on("POST /new-assignment", redirect(303, "/assignments"))
+        .page("/assignments", ASSIGNMENTS)
+        .page("/assignment?id=9", BEAN)
         .record(Ok(Some(json!({"done": true}))))
 }
 
@@ -224,4 +261,78 @@ fn bad_documents_send_nothing() {
         let run = run(&site, &read(good)).unwrap();
         assert!(run.passed(), "{:?}", outcomes(&run));
     }
+}
+
+const TITLE: &str = "Grow a bean in a jar";
+
+/// One that declares no name. The app has all but the title.
+fn without_names(scenes: &[Value]) -> Value {
+    let mut document = document(json!(scenes));
+    document["names"] = json!({"links": [], "headings": [], "labels": [], "records": []});
+    document
+}
+
+/// The steps of a teacher who sets an assignment with this title.
+fn sets_it() -> [Value; 2] {
+    let fields = json!([{"label": "Title", "value": TITLE}]);
+    let submit = json!({"form": {"label": "Set assignment"}, "fields": fields});
+    [
+        json!({"open": "/new-assignment"}),
+        json!({"submit": submit}),
+    ]
+}
+
+fn looks_at(step: &Value) -> [Value; 3] {
+    let open = json!({"open": "/assignments"});
+    [open, step.clone(), json!({"expect_status": 200})]
+}
+
+/// A check can make something and open it by its title. That title is no name.
+#[test]
+fn a_link_can_have_a_text_that_an_earlier_step_typed() {
+    let scene = |person: &str, steps: &[Value]| json!({"as": person, "steps": steps});
+    let teacher = scene("teacher-1", &sets_it());
+    for step in [
+        json!({"follow": {"link": TITLE}}),
+        json!({"follow": {"link": TITLE, "within": {"item": TITLE}}}),
+        json!({"expect_text": {"target": {"link": TITLE}, "contains": "bean"}}),
+        json!({"expect_absent": {"target": {"link": TITLE}, "text": "Toma"}}),
+    ] {
+        let pupil = scene("pupil-1", &looks_at(&step));
+        let further_down = scene("teacher-1", &[&sets_it()[..], &looks_at(&step)].concat());
+        for good in [vec![teacher.clone(), pupil.clone()], vec![further_down]] {
+            let run = run(&Arc::new(school()), &read(without_names(&good))).unwrap();
+            assert!(run.passed(), "{step}: {:?}", outcomes(&run));
+        }
+        let too_early = scene("teacher-1", &[&looks_at(&step)[..], &sets_it()].concat());
+        for bad in [vec![pupil, teacher.clone()], vec![too_early]] {
+            let why = refusal(None, without_names(&bad));
+            assert!(why.starts_with("Scene 1, step 2:"), "{step}: {why}");
+            assert!(!why.contains("bean"), "{why}");
+        }
+    }
+}
+
+/// The AI that writes the code may read why a check is refused. It is never told such a text.
+#[test]
+fn another_text_than_the_typed_one_is_refused_and_not_repeated() {
+    let refused = |step: Value| {
+        let teacher = json!({"as": "teacher-1", "steps": sets_it()});
+        let pupil = json!({"as": "pupil-1", "steps": looks_at(&step)});
+        let why = refusal(None, without_names(&[teacher, pupil]));
+        assert!(why.starts_with("Scene 2, step 2:"), "{step}: {why}");
+        why
+    };
+    for text in [
+        "Grow a bean",
+        "Grow a bean in a jar!",
+        "grow a bean in a jar",
+        "Grow a  bean in a jar",
+    ] {
+        let why = refused(json!({"follow": {"link": text}}));
+        assert!(!why.contains("bean"), "{why}");
+    }
+    // Only a link. The AI has to know the other names.
+    refused(json!({"expect_text": {"target": {"heading": TITLE}, "contains": "bean"}}));
+    refused(json!({"expect_field": {"label": TITLE, "value": ""}}));
 }
