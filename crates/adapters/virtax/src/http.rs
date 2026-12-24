@@ -1,7 +1,7 @@
 //! One HTTP/1.1 request as bytes, and the answer from bytes. The answer comes from a guest, so it
 //! may be anything: slow, endless, cut off or wrong on purpose.
 
-use yours_core::ports::guest::{DialError, Method, Page, PageRequest};
+use yours_core::ports::guest::{APP_HOST, DialError, Method, Page, PageRequest};
 
 /// A longer line, or more header lines, is not an answer that we want.
 const LONGEST_LINE: usize = 16 << 10;
@@ -44,7 +44,7 @@ pub(crate) fn request(request: &PageRequest) -> Result<Vec<u8>, DialError> {
         Method::Get => "GET",
         Method::Post => "POST",
     };
-    let mut head = format!("{method} {path} HTTP/1.1\r\nhost: localhost\r\nconnection: close\r\n");
+    let mut head = format!("{method} {path} HTTP/1.1\r\nhost: {APP_HOST}\r\nconnection: close\r\n");
     for (name, value) in &request.headers {
         if !is_name(name) || !is_value(value) {
             return Err(wrong("header"));
