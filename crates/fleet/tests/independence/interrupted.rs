@@ -11,14 +11,13 @@ use tokio::task::JoinHandle;
 use yours_core::ids::{DiskId, NetworkId, PointId, TestWorldId};
 use yours_core::machine::MachineState;
 use yours_core::operation::OperationState;
-use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, Retire, WorldCopy};
+use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, NewBuild, Retire, WorldCopy};
 use yours_core::ports::guest::Workspace;
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::platform::{Disks, Machines, Networks, Phase};
 use yours_core::ports::system::Clock;
-use yours_core::serves::World;
-use yours_core::version::Approval;
-use yours_testkit::build::{built, file, main_app, person, release, version};
+use yours_core::serves::{Serves, World};
+use yours_testkit::build::{approved, built, file, main_app, release, version};
 use yours_testkit::guest::BROKEN;
 use yours_testkit::ledger::{LedgerCall, LedgerFault};
 use yours_testkit::platform::{PlatformCall, PlatformFault};
@@ -419,13 +418,7 @@ fn no_shared_machine_starts_after_the_approval_was_taken_back() {
     play(async {
         let stage = Stage::new().await;
         stage.visit(&shared()).await.unwrap();
-        let yes = Approval {
-            build: built("steps").build.unwrap().hash,
-            by: person("owner-1"),
-            at: stage.clock.now(),
-            taken_back: None,
-        };
-        stage.ledger.approve(&yes).await.unwrap();
+        let yes = approved(&built("steps")).unwrap();
         let now = stage.clock.now();
         stage.ledger.take_back(&yes.build, now).await.unwrap();
         let what = Retire::Machines(version("steps"));
@@ -440,6 +433,30 @@ fn no_shared_machine_starts_after_the_approval_was_taken_back() {
         stage.fleet.copy_world(&world).await.unwrap();
         stage.ledger.approve(&yes).await.unwrap();
         stage.visit(&shared()).await.unwrap();
+        stage.assert_clean();
+    });
+}
+
+#[test]
+fn a_shared_machine_needs_a_record_and_an_approval() {
+    play(async {
+        let stage = Stage::new().await;
+        let build = NewBuild {
+            version: version("new"),
+            parent: stage.base().await,
+            files: vec![],
+        };
+        let mut record = built("new");
+        record.build.as_mut().unwrap().clean_point = stage.fleet.publish(&build).await.unwrap();
+        let version = version("new");
+        let serves = Serves::Shared { version };
+        let no = Err(FleetError::NotBuilt);
+        assert_eq!(stage.visit(&serves).await, no, "no record");
+        stage.ledger.save_version(&record).await.unwrap();
+        assert_eq!(stage.visit(&serves).await, no, "never approved");
+        let yes = approved(&record).unwrap();
+        stage.ledger.approve(&yes).await.unwrap();
+        stage.visit(&serves).await.unwrap();
         stage.assert_clean();
     });
 }

@@ -64,20 +64,21 @@ impl Coordinator {
         }
     }
 
-    /// The router asks for an approval too, but it can be taken back since then. `held` has the name of
+    /// A shared machine needs a version whose build is approved. The router asks for that too, but the
+    /// approval can be taken back since then. `held` has the name of
     /// the version, and the retirement that follows needs it alone. So it finds every machine that
     /// started before, and none starts after it.
     pub async fn may_start(&self, serves: &Serves) -> Result<(), FleetError> {
         let ledger = &self.outside.ledger;
-        if let Serves::Shared { version } = serves
-            && let Some(row) = ledger.version(version).await?
-            && let Some(build) = row.build
-            && let Some(approval) = ledger.approval(&build.hash).await?
-            && approval.taken_back.is_some()
-        {
-            return Err(FleetError::NotBuilt);
+        let Serves::Shared { version } = serves else {
+            return Ok(());
+        };
+        let build = ledger.version(version).await?.and_then(|row| row.build);
+        let build = build.ok_or(FleetError::NotBuilt)?;
+        match ledger.approval(&build.hash).await? {
+            Some(approval) if approval.taken_back.is_none() => Ok(()),
+            Some(_) | None => Err(FleetError::NotBuilt),
         }
-        Ok(())
     }
 
     pub async fn point_for(&self, serves: &Serves) -> Result<PointId, FleetError> {

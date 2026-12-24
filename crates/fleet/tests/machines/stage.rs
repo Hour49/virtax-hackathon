@@ -18,7 +18,9 @@ use yours_core::ports::platform::{Disks, Machines, Networks, Phase, PlatformErro
 use yours_core::serves::{Serves, World};
 use yours_core::version::VersionRecord;
 use yours_fleet::machines::{MachineFleet, Outside, Settings};
-use yours_testkit::build::{built, epoch, file, operation, person, release, school_time, version};
+use yours_testkit::build::{
+    approved, built, epoch, file, operation, person, release, school_time, version,
+};
 use yours_testkit::fleet::private;
 use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::ledger::FakeLedger;
@@ -141,7 +143,7 @@ impl Stage {
     }
 
     /// `release-1` and the version `steps` are built, and no machine runs. The version's record has
-    /// its clean point, as the wish builder leaves it.
+    /// its clean point, as the wish builder leaves it, and the owner approved it.
     pub async fn new() -> Self {
         let stage = Self::empty();
         let base = stage.base().await;
@@ -208,6 +210,7 @@ impl Stage {
             build.clean_point = point.clone();
         }
         self.ledger.save_version(&record).await?;
+        self.ledger.approve(&approved(&record).unwrap()).await?;
         Ok(point)
     }
 
