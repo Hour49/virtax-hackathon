@@ -102,13 +102,25 @@ impl From<FleetError> for Fault {
 }
 
 impl Fault {
+    /// Of the new parent as it is, without the change.
+    fn of_the_new_parent(self, parent: &AppVersion) -> NoBuild {
+        let why =
+            "The version that this one is built on does not start, or does not give its files.";
+        self.no_build(parent, why)
+    }
+
+    /// Of the new parent with the change in it. The code of both runs there, and virtax can call off a start by
+    /// itself. So the reason blames neither of them.
+    fn of_the_new_version(self, parent: &AppVersion) -> NoBuild {
+        let why = "The app did not get ready with this change. It is not known if the change is the reason.";
+        self.no_build(parent, why)
+    }
+
     /// "Not now" comes again without a limit, so a hostile version must not be able to cause it. Nobody can
     /// break the main app on purpose.
-    fn of_the_new_parent(self, parent: &AppVersion) -> NoBuild {
+    fn no_build(self, parent: &AppVersion, why: &str) -> NoBuild {
         match (self, parent) {
-            (Self::OfItsApp(_), AppVersion::Wish(_)) => not_usable(
-                "The version that this one is built on does not start, or does not give its files.",
-            ),
+            (Self::OfItsApp(_), AppVersion::Wish(_)) => not_usable(why),
             (Self::OfItsApp(error), AppVersion::Main) | (Self::Ours(error), _) => not_now(error),
         }
     }
@@ -247,7 +259,7 @@ impl Ports {
         if matches!(error, FleetError::CannotStart { .. }) {
             return not_usable("The app does not start with this change.");
         }
-        Fault::from(error).of_the_new_parent(&order.parent.version)
+        Fault::from(error).of_the_new_version(&order.parent.version)
     }
 }
 

@@ -209,6 +209,32 @@ fn a_short_trouble_with_the_old_main_app_pays_no_question() {
     }
 }
 
+/// The next try hears the reason, and after the last one the owner reads it. In that machine runs the code of the
+/// parent and that of the change, and virtax can call off a start by itself. So the reason blames neither.
+#[test]
+fn nobody_is_blamed_for_a_machine_that_ends_while_it_is_published() {
+    let hears = |broken: Broken| {
+        let stage = Stage::new(&Story::fits().on_a_wish());
+        stage.breaks(broken);
+        match stage.tries(&stage.order(1)) {
+            Err(NoBuild::NotUsable { why }) => why,
+            other => panic!("{other:?}"),
+        }
+    };
+    let published = |error: FleetError| {
+        hears(Broken {
+            publish: Some(error),
+            ..Broken::default()
+        })
+    };
+    let [hangs, ends] = by_a_guest();
+    let parent = hears(start(App::NewParent, ends.clone()));
+    assert!(parent.contains("built on"), "{parent}");
+    let ended = published(ends);
+    assert!(!ended.contains("built on"), "{ended}");
+    assert_ne!(ended, published(hangs), "as if it were the change");
+}
+
 /// Nobody can break the main app on purpose.
 fn only_a_wish_as_parent_costs_a_try(number: u8, broken: &Broken) {
     let of_a_wish = answers(&Story::fits().on_a_wish(), number, broken.clone());
