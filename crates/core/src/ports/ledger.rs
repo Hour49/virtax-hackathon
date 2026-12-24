@@ -27,6 +27,7 @@ pub trait Ledger: OperationLog {
     /// Adds the version or replaces its row.
     fn save_version<'a>(&'a self, version: &'a VersionRecord) -> Answer<'a, (), LedgerError>;
     fn version<'a>(&'a self, id: &'a VersionId) -> Answer<'a, Option<VersionRecord>, LedgerError>;
+    /// All versions, oldest first. A row that is replaced keeps its place.
     fn versions(&self) -> Answer<'_, Vec<VersionRecord>, LedgerError>;
 
     /// Stores the owner's yes. Who may say it is decided before this call.

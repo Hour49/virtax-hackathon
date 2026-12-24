@@ -2,7 +2,7 @@
 //! the release that is live.
 
 use crate::Answer;
-use crate::access::{AccessError, Arrived, PersonAccess, Refusal};
+use crate::access::{AccessError, Arrived, PersonAccess, Refusal, Role};
 use crate::formats::class_app_v1::{ExtraRef, Read, Write};
 use crate::formats::class_app_v2;
 use crate::formats::release::Migration;
@@ -78,6 +78,13 @@ pub trait LiveStore: Send + Sync {
         person: &'a PersonId,
         family: &'a FamilyId,
     ) -> Answer<'a, Vec<ExtraKey>, StoreError>;
+
+    /// `Ok(None)`: we don't know this person. A role that can't be read is an error, never a guess.
+    fn role<'a>(
+        &'a self,
+        world: &'a World,
+        person: &'a PersonId,
+    ) -> Answer<'a, Option<Role>, StoreError>;
 
     /// `Ok(None)`: we don't know this person.
     fn access<'a>(
