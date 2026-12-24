@@ -86,7 +86,7 @@ impl Dialer for Fills {
     }
 }
 
-async fn router(stage: &Stage, host: &str) -> Arc<Router> {
+async fn router(stage: &Stage, host: &str, app_has_scripts: bool) -> Arc<Router> {
     let watch = stage.watch.clone();
     let outside = Outside {
         live: watch.clone(),
@@ -99,7 +99,11 @@ async fn router(stage: &Stage, host: &str) -> Arc<Router> {
         clock: stage.clock.clone(),
         ids: Arc::new(FakeIds::default()),
     };
-    Arc::new(Router::start(outside, Settings::new("http", host)).await)
+    let settings = Settings {
+        app_has_scripts,
+        ..Settings::new("http", host)
+    };
+    Arc::new(Router::start(outside, settings).await)
 }
 
 fn page(command: &Value) -> Page {
@@ -273,13 +277,19 @@ async fn listens(router: Arc<Router>) -> (Shell, u16) {
     (Shell::start(public, data, vec![], limits), port)
 }
 
-/// The first argument is what browsers see behind the label, with the port of the front.
+/// The first argument is what browsers see behind the label, with the port of the front. With `scripts` after it,
+/// the app is one that has scripts: the hostile pages attack with them.
 fn main() {
     let host = std::env::args().nth(1).unwrap();
+    let app_has_scripts = match std::env::args().nth(2).as_deref() {
+        None => false,
+        Some("scripts") => true,
+        Some(other) => panic!("there is no kind of app {other:?}"),
+    };
     let mut builder = tokio::runtime::Builder::new_current_thread();
     builder.enable_all().build().unwrap().block_on(async {
         let stage = Stage::new().await;
-        let router = router(&stage, &host).await;
+        let router = router(&stage, &host, app_has_scripts).await;
         let frame = Arc::new(frame(&stage, router.clone(), &host));
         let manage = updates(&stage, &frame, router.clone(), &host);
         let (shell, port) = listens(router.clone()).await;

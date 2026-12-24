@@ -29,6 +29,11 @@ State them plainly. The README and the video script are written from this file.
   So a wish that changes only the looks is refused: no check could tell whether it works.
 - A check applies no rules that only a browser applies, such as `required` or a number field with letters in it.
 - A hostile page can misuse saves its user is allowed to make, and can show a fake login form inside its frame.
+- **What somebody types can still act in another person's page, if a version forgets to escape it.** Nothing in it runs as a script: the
+  browser runs none in the class app (X12 in `evidence/attacks/README.md`). But the text is still markup. **A form in it that is left
+  open takes the reader's next click:** a pupil's hand-in made the teacher's "Send message" set an assignment in the pupil's words, in
+  Chromium and Firefox, on 25 December. It needs that click, and can only do what the teacher may do. A style in the text can hide or
+  cover parts of the page. The AI is told to escape every text, and nothing of ours looks for one that a version forgot.
 - **The code of a wish also runs in the machine of each wish that is built on it,** and nobody can check what it does there. We
   believe nothing that such a machine says about its files: a first build, "Try it" and an update make them from the ledger.
 - At most 32 wishes can stand on each other (a starting value). The next one ends before anybody pays for a question, and the owner
@@ -37,6 +42,9 @@ State them plainly. The README and the video script are written from this file.
 - Without Chrome 152 or later, a link opened in a new tab can carry data out of a hostile page.
 - On a normal domain, a hostile version could fill the browser with cookies for all our addresses and lock its user out
   until they delete them. A real installation needs a domain on the Public Suffix List.
+- **A version can tell a test from real life, and behave only while it is tested.** A test gives the app a fixed time, but PHP's own clock shows
+  the real one. The prompt forbids the AI to use that clock, and nothing checks the code for it. Such a version still gets only what its own user
+  may see and do. It will matter more when versions can be shared. Found by reading, not run.
 
 ## Power cuts, virtax and memory
 
@@ -104,6 +112,10 @@ State them plainly. The README and the video script are written from this file.
   Three of the ten wishes have such a check (4, 7 and 9, `evidence/ten-wishes/run/`). In a school without our invented people no such check can
   run, and it ends the same way. This is read in the code (`run/worlds.rs`, `old_version/mod.rs` and `rebuild/mod.rs` in `crates/updates/src`)
   and not tried. Our updates on virtax didn't show it: the checks of their wishes count and order nothing.
+- **One person's messages can stop every update.** The owner's checks run in a copy of the live data too. One of them fails if a parent sees a certain
+  text, and a pupil can send exactly that text. The checks also send messages themselves, and their clock always says 23 December 2026: if a person
+  whom they send as has sent 50 messages (or 72 KiB) since the day before, the daily limit refuses the check's own message, at every update. That can
+  happen without any bad intention, and nobody can delete a message. A repair is planned after the film. Found by reading, not run.
 - The tries to bring a wish along end with the update. Whoever is left behind gets another chance with the next release, or
   by making the wish again.
 - Whoever was left behind through a whole update comes along to the next release only with the AI, so that costs at least one
@@ -143,6 +155,9 @@ State them plainly. The README and the video script are written from this file.
 - **That comparison is strict, so it also refuses rebuilt wishes that are fine** but save or work in another way than before: all
   ticks of a task are saved in one go, old ticks are rewritten once in a new form, there are links instead of a box to choose from,
   a button has another text, a list has another order, put-away messages are in a folded part of the same page, or a warning has a page of its own.
+- **The comparison does not notice what a release itself does to old data.** If a database change spoils old rows, the new app and the rebuilt version
+  show the same damage, and that counts as right. What notices it today is the owner's check that reads old tasks, messages and hand-ins by their
+  number, in the copy of the live data (`checks/pages.json` of a release). It sees only the rows that it names. Found by reading, not run.
 - **Of 20 planted faults, 19 are noticed by at least one of our tests, and the comparison stops 11 of 20 harmless changes by mistake** (`evidence/faults/`,
   containers, no virtax). It asks a person about 8 more, so only one goes through by itself. For two of the 19, names of other pupils on a page or
   in its source, we made a rule after we had seen that nobody notices them (17 before). Nobody notices a wrong order that shows only next to a later deadline. Of the eleven false alarms, three come only from one renamed label, two only from a page that is
@@ -235,6 +250,16 @@ State them plainly. The README and the video script are written from this file.
   changed, the live database goes on from a snapshot, and that one could have the fault. It shows only after a restart, when the database has
   nothing but its disk. New saves are held while the snapshot is taken, which makes a loss less likely. But Postgres still writes older saves to
   their place then, so one of them could be missing after such a restart. We have not tested it.
+- **If somebody's app has over 200 addresses, an update can't finish the search for the records that their version saved.** It opens at most 200,
+  and each task of a pupil has an address of its own. A teacher may set 50 tasks a day. The answer is then "we don't know", and after three rounds
+  the new version isn't used. If it happens to a person of the checks, the test of the old version can end the same way, and then its people get the
+  main app. Found by reading, not run.
+- **A version that is slow only while it is tested holds up the update for everybody.** One page may take 30 seconds. In an update, a wish's own
+  check has up to 200 steps and no limit for all of them together, so it can take over an hour. The owner can only stop the whole update. A limit is
+  planned. Found by reading, not run.
+- **A repaired security hole doesn't reach whoever stays on their old version.** The test of an old version asks only whether it works with the new
+  data, and a release can't say that it has to reach everybody. A page of a wish that copied the old lines keeps the hole on the new release
+  too. Found by reading, not run.
 - A release whose database change is refused only at the very end, by a check that Postgres puts off until then (a deferred constraint),
   looks like a lost connection to us. The update then says "not now" again and again, until the owner stops it. Our own change has no such check.
 - One statement of a database change may run for 10 seconds. If one always takes longer, the update says "not now" and names the code 57014,
@@ -396,6 +421,8 @@ State them plainly. The README and the video script are written from this file.
   longest messages one person needs six days (400 KiB, at 72 KiB in 24 hours), and six users of one shared hostile version need one.
 - A hostile version can use up the 50 messages (72 KiB) that its own user has for 24 hours. Then they can't write from the
   main app either, and the page doesn't say why yet.
+- **One person can probably make the main app slow for the whole school.** It is one machine with four workers, one session may have 16 requests
+  open at once, and nothing keeps a worker free for the others. How slow it gets isn't measured. Found by reading, not run.
 - A teacher can't open the list of hand-ins any more when it has over 1,000 or is over 5 MiB. We don't shorten it, because a
   missing hand-in would look like "not handed in". A pupil hands in once for each task, so with the worst text one pupil
   needs more than 50 tasks for that, and several pupils together need fewer.
