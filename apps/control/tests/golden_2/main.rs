@@ -13,6 +13,7 @@
 )]
 
 mod app;
+mod by_itself;
 #[allow(dead_code)]
 #[path = "../../../../crates/updates/tests/run/outside.rs"]
 mod outside;

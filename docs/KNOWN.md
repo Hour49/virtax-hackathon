@@ -51,6 +51,8 @@ State them plainly. The README and the video script are written from this file.
   10 seconds, or when 200 requests wait already, the person gets their text back instead. A save that was already running and is
   slower than 1 second is refused; nothing of it is stored, and it can be sent again.
 - After a switch, nobody can go back to an older version of theirs until the update is cleared up.
+- The class app has no passwords: everybody picks who they are. So on a public demo, whoever picks a person from the setting `owners`
+  can start and stop an update. Leave that list empty there, or put the whole demo behind a login.
 - The connection to the database is not encrypted. It stays on one server.
 - Pixelfed ran on virtax twice without a wish (24 December, plain update in a fork, one round with 2 GiB and one with 1 GiB, all
   15 checks passed). Times come from a busy desktop and are not for publishing.
