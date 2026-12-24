@@ -102,7 +102,10 @@ impl Access {
         operation: &Operation,
     ) -> Result<Output, Error> {
         let pass = wire.and_then(|wire| authentic(&self.key, wire));
-        let wishes = match &pass {
+        // Before the first `await`: whoever waits for the ledger has a place already.
+        let own = pass.as_ref().filter(|pass| pass.machine == *machine);
+        let place = self.pages.place(own, self.most_running)?;
+        let wishes = match own.filter(|_| place.has_page()) {
             Some(pass) => self.wishes(pass.app_version.clone()).await,
             None => Ok(Wishes::default()),
         };
@@ -115,26 +118,18 @@ impl Access {
             Operation::Save { form, .. } => Some(form),
         };
         let saves = form.is_some();
-        let check = |pass: Option<&Pass>, page: Option<&ActivePage>| {
+        let names = pass.as_ref().map(|pass| &pass.request);
+        let (arrived, time) = place.start(names, saves, |page| {
             // A refusal says more than the ledger's failure, so it goes first.
             let none = Wishes::default();
             let known = wishes.as_ref().unwrap_or(&none);
-            let checked = check(machine.as_ref(), pass, page, known, form, now)?;
+            let checked = check(machine.as_ref(), pass.as_ref(), page, known, form, now)?;
             wishes.as_ref().map_err(|error| *error)?;
-            Ok::<_, Error>(checked)
-        };
-        let Some(pass) = &pass else {
-            check(None, None)?;
-            return Err(Refusal::PassInvalid.into());
-        };
-        let ((arrived, time), running) =
-            self.pages
-                .start(&pass.request, saves, self.most_running, |page| {
-                    check(Some(pass), page)
-                })?;
+            Ok(checked)
+        })?;
         let result = self.act(&arrived, operation, time).await;
         if saves && result != Err(Error::SaveUncertain) {
-            running.save_is_certain();
+            place.save_is_certain();
         }
         result
     }

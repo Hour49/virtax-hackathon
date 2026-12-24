@@ -47,21 +47,40 @@ struct Open {
     uncertain_saves: usize,
 }
 
-pub(crate) struct Pages(Mutex<BTreeMap<RequestId, Open>>);
+pub(crate) struct Pages(Mutex<Table>);
+
+struct Table {
+    open: BTreeMap<RequestId, Open>,
+    /// Running requests that have no open page.
+    strangers: usize,
+}
+
+impl Table {
+    /// The count for this page, or the one for strangers. `None`: the page has ended.
+    fn running(&mut self, request: Option<&RequestId>) -> Option<&mut usize> {
+        match request {
+            Some(request) => self.open.get_mut(request).map(|open| &mut open.running),
+            None => Some(&mut self.strangers),
+        }
+    }
+}
 
 impl Pages {
     pub(crate) fn new(pages: Vec<ActivePage>) -> Self {
         let by_request = pages
             .into_iter()
             .map(|page| (page.pass.request.clone(), Open::new(page)));
-        Self(Mutex::new(by_request.collect()))
+        Self(Mutex::new(Table {
+            open: by_request.collect(),
+            strangers: 0,
+        }))
     }
 
     /// A request ID that is already open keeps its page. Pages whose pass has run out are removed
     /// first, so that a page whose end was never reported does not stay forever. One with an
     /// uncertain save stays, because `end` still has to say so.
     pub(crate) fn open(&self, page: ActivePage, now: Time) -> Result<(), Error> {
-        let mut pages = self.lock();
+        let pages = &mut self.lock().open;
         pages.retain(|_, open| {
             open.page.pass.is_valid_at(now) || open.running > 0 || open.uncertain_saves > 0
         });
@@ -74,46 +93,42 @@ impl Pages {
 
     /// Ending a page twice does no harm: only the first time can say something.
     pub(crate) fn end(&self, request: &RequestId) -> Result<(), SaveUncertain> {
-        match self.lock().remove(request) {
+        match self.lock().open.remove(request) {
             Some(open) if open.uncertain_saves > 0 => Err(SaveUncertain),
             Some(_) | None => Ok(()),
         }
     }
 
-    /// Decides about a data request and counts it, in one step: `end` comes before it or after it,
-    /// never in between.
-    pub(crate) fn start<T>(
-        &self,
-        request: &RequestId,
-        saves: bool,
-        most: usize,
-        decide: impl FnOnce(Option<&ActivePage>) -> Result<T, Error>,
-    ) -> Result<(T, Running<'_>), Error> {
-        let mut pages = self.lock();
-        let open = pages.get_mut(request);
-        let decided = decide(open.as_ref().map(|open| &open.page))?;
-        let open = open.ok_or(Refusal::PageEnded)?;
-        if open.running >= most {
+    /// A place for one more data request, before it costs anything. One whose pass is the pass of an
+    /// open page takes a place of that page. All others can only be refused, and they share `most`
+    /// places among everyone.
+    pub(crate) fn place(&self, pass: Option<&Pass>, most: usize) -> Result<Place<'_>, Error> {
+        let mut table = self.lock();
+        let page = pass.filter(|pass| {
+            let open = table.open.get(&pass.request);
+            open.is_some_and(|open| open.page.pass == **pass)
+        });
+        let request = page.map(|pass| pass.request.clone());
+        let running = table.running(request.as_ref()).ok_or(Refusal::PageEnded)?;
+        if *running >= most {
             return Err(Error::TooManyRequests);
         }
-        open.running += 1;
-        open.uncertain_saves += usize::from(saves);
-        let running = Running {
+        *running += 1;
+        Ok(Place {
             pages: self,
-            request: request.clone(),
+            request,
             settles_save: false,
-        };
-        Ok((decided, running))
+        })
     }
 
     /// A panic elsewhere cannot leave the map half changed: nothing in here panics.
-    fn lock(&self) -> MutexGuard<'_, BTreeMap<RequestId, Open>> {
+    fn lock(&self) -> MutexGuard<'_, Table> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     #[cfg(test)]
     pub(crate) fn has(&self, request: &RequestId) -> bool {
-        self.lock().contains_key(request)
+        self.lock().open.contains_key(request)
     }
 }
 
@@ -127,25 +142,55 @@ impl Open {
     }
 }
 
-/// One running data request. Dropping it frees its place, also when the call is cancelled.
-pub(crate) struct Running<'a> {
+/// The place of one data request. Dropping it frees the place, also when the call is cancelled.
+pub(crate) struct Place<'a> {
     pages: &'a Pages,
-    request: RequestId,
+    /// `None`: it has no open page.
+    request: Option<RequestId>,
     settles_save: bool,
 }
 
-impl Running<'_> {
+impl Place<'_> {
+    pub(crate) fn has_page(&self) -> bool {
+        self.request.is_some()
+    }
+
+    /// Decides whether the request goes to the store. A save counts as uncertain from here on. Both
+    /// are one step: `end` comes before it or after it, never in between.
+    ///
+    /// `decide` sees the page that the pass `names`, so that it can say what does not fit. Whatever it
+    /// says, only a request with a place of its own page goes on.
+    pub(crate) fn start<T>(
+        &self,
+        names: Option<&RequestId>,
+        saves: bool,
+        decide: impl FnOnce(Option<&ActivePage>) -> Result<T, Error>,
+    ) -> Result<T, Error> {
+        let mut table = self.pages.lock();
+        let named = names.and_then(|request| table.open.get(request));
+        let decided = decide(named.map(|open| &open.page))?;
+        let request = self.request.as_ref();
+        let open = request.and_then(|request| table.open.get_mut(request));
+        let open = open.ok_or(Refusal::PageEnded)?;
+        open.uncertain_saves += usize::from(saves);
+        Ok(decided)
+    }
+
     /// The store said for certain what became of the save.
     pub(crate) fn save_is_certain(mut self) {
         self.settles_save = true;
     }
 }
 
-impl Drop for Running<'_> {
+impl Drop for Place<'_> {
     fn drop(&mut self) {
+        let mut table = self.pages.lock();
         // `None`: the page ended before this request.
-        if let Some(open) = self.pages.lock().get_mut(&self.request) {
-            open.running = open.running.saturating_sub(1);
+        if let Some(running) = table.running(self.request.as_ref()) {
+            *running = running.saturating_sub(1);
+        }
+        let request = self.request.as_ref();
+        if let Some(open) = request.and_then(|request| table.open.get_mut(request)) {
             let settled = usize::from(self.settles_save);
             open.uncertain_saves = open.uncertain_saves.saturating_sub(settled);
         }
