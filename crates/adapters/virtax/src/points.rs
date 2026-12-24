@@ -31,7 +31,9 @@ impl Virtax {
         let boot = point
             .disk("boot")
             .ok_or_else(|| refused("the point has no boot disk"))?;
-        let copy = self.client.disk(boot).copy().labels(self.labels(tag));
+        let copy = self.client.disk(boot).copy();
+        let copy = copy.name(labels::name("disk", tag));
+        let copy = copy.labels(self.labels(tag));
         let copy = copy.await.map_err(platform)?.id;
         self.ready_disk(&copy).await
     }
@@ -46,6 +48,7 @@ impl Points for Virtax {
         Box::pin(within(self.short, async move {
             self.our_machine(machine).await?;
             let point = self.client.machine(machine.as_str()).capture();
+            let point = point.name(labels::name("point", tag));
             let point = point.labels(self.labels(tag)).await.map_err(platform)?;
             labels::own_id(point.id.to_string(), PointId::new)
         }))

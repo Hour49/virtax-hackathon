@@ -2,6 +2,8 @@
 
 "A user makes a wish, tries it on a fork, accepts it, and is routed to their version. Others stay on the main app."
 
+The times are of a nested VM on a busy desktop and not for publishing.
+
 | Where | What is real | How it was run |
 |---|---|---|
 | `apps/control/tests/golden_1` | All of `control`, through its front door. virtax, the databases, the clock and the AI are fakes | In every `cargo test` |
@@ -14,7 +16,7 @@
 
 At commit `c2b4b6ba`, from 17:49:50 UTC, 178 seconds: 24 checks of the script and 28 in Chromium, 0 failed
 ([output](results/golden-1-2026-12-24-174950.txt), [the wishes with their tests and code](results/golden-1-2026-12-24-174950-wishes.json)).
-Both wishes were ready at the first try, after 50 and 30 seconds, on a busy desktop. The AI got 3 questions, 0.48 dollars at list prices. The check of
+Both wishes were ready at the first try. The AI got 3 questions, 0.48 dollars at list prices. The check of
 the first wish was used for the second too, because the words are the same.
 
 What was kept of it is in [the folder of the run](results/golden-1-2026-12-24-174950): four pictures
@@ -32,7 +34,7 @@ the test said was not stored anywhere then. Both are checks of the script now, a
 
 At commit `6fb7fe28`, from 18:31:09 UTC, 202 seconds: 26 checks of the script and 32 in Chromium, 0 failed
 ([output](results/golden-1-2026-12-24-183109.txt), [the wishes with their tests and code](results/golden-1-2026-12-24-183109-wishes.json)).
-We chose the sentence before the run and tried it once. Both wishes were ready at the first try, after 51 and 40 seconds. 3 questions to the AI, 0.45
+We chose the sentence before the run and tried it once. Both wishes were ready at the first try. 3 questions to the AI, 0.45
 dollars at list prices.
 
 - **It looks at what was handed in, and not only at dates.** Before each of the four looks, a teacher set two new tasks with the same deadline, and the child handed
@@ -50,14 +52,18 @@ The [kept files](results/golden-1-2026-12-24-183109) are the same as of the firs
 
 At commit `8839683c`, from 18:50:24 UTC, 187 seconds: 26 checks of the script and 32 in Chromium, 0 failed
 ([output](results/golden-1-2026-12-24-185024.txt), [the wishes with their tests and code](results/golden-1-2026-12-24-185024-wishes.json)).
-It was made for the video, with `FILM=yes` (below). Both wishes were ready at the first try, after 60 and 30 seconds. 3 questions to the AI, 0.50 dollars at list prices.
+It was made for the video, with `FILM=yes` (below). Both wishes were ready at the first try. 3 questions to the AI, 0.50 dollars at list prices.
 
 - **The new checks saw the first sentence for the first time.** The open task that a teacher had just set was on the page at each of the four looks, and the wish's own test ran
   twice and passed both times, for each of the two wishes. The task that was handed in was on the page too. That is right for "everything for this week", and the page says
   "Handed in" beside it.
 - The two people got different code for the same words: one question to the AI for each, and one check for both.
-- The film is 67 seconds of `parent-1`'s tab, uncut, nearly all of it waiting. It isn't in the repo. We looked at each of its 132 different pictures: our pages and the
-  invented school, nothing else.
+- **The film and the take:** [the film](results/golden-1-2026-12-24-185024.mp4) is 67 seconds of `parent-1`'s tab, uncut and nearly all of it waiting, and
+  [the take](results/golden-1-2026-12-24-185024-take.mp4) is the 19 seconds of it that are made for the video; in both a test program types and clicks. In the take the waiting is cut, and
+  four pages are held for longer than they stood there, as the line under the picture says ([`cut.sh`](cut.sh) makes it from the film). Four pictures that are no waiting
+  are left out as well, about an eighth of a second: the app's start page with the school's clock, and then white. The line doesn't say that.
+- **The film's length is no measurement:** the computer was busy with other work (a load of 23 on 16 processors when the run began).
+- We looked at each of the film's 132 different pictures: our pages and the invented school, nothing else.
 
 The [kept files](results/golden-1-2026-12-24-185024) are the same as of the other two
 ([the trial](results/golden-1-2026-12-24-185024/shots/02-parent-1-tries.png), [their own app](results/golden-1-2026-12-24-185024/shots/04-parent-1-own.png),
@@ -77,8 +83,9 @@ itself, because the script has to read the ledger, and whoever opens the file a 
 and the answer comes through the connection that is already there.
 
 **Which kind of build it is.** The live profile uses no fake: virtax, the databases, the ledger, the clock and the AI are the real ones.
-But the program contains the test kit with its fakes, because its offline profile and the rehearsal need them. The live profile takes
-two things from there, both of the invented school: the people whom one can choose at the sign-in, and the fixed time of the test worlds.
+But `golden-1-live` contains the test kit with its fakes, because the rehearsal needs them. The live profile takes nothing from there.
+In the run of 24 December it still took two things, both of the invented school: the people whom one can choose at the sign-in, and the fixed
+time of the test worlds. Now they come from `contracts/seed.json`. `control` itself, built with `cargo build -p control`, has no test kit in it.
 
 It needs the VM of [infra](../../infra/README.md), and nobody else may use it. It also needs `npm ci --ignore-scripts` in
 [evidence/browser](../browser/README.md), and a `claude` that is signed in. That sign-in is for the owner's own wishes only (spec 04).

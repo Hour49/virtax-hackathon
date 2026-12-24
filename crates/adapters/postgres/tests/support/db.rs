@@ -122,9 +122,14 @@ impl Case {
 
     pub async fn suite(&self) -> suite::live::Setup {
         let adapter = self.adapter("suite").await;
+        let (id, name) = suite::live::ONLY_IN_THE_TEST_WORLD;
+        let newcomer = "INSERT INTO people VALUES ($1, $2, 'pupil', 'zoe@example.test')";
+        let sql = self.test_raw("newcomer").await;
+        sql.execute(newcomer, &[&id, &name]).await.unwrap();
         suite::live::Setup {
             store: adapter.clone(),
-            state: adapter,
+            state: adapter.clone(),
+            names: adapter,
             test_world: self.world.clone(),
         }
     }

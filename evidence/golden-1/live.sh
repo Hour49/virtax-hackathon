@@ -103,7 +103,7 @@ nobody_uses_the_vm
 load "at the start"
 
 part "build, the images, the doorman, and the first start of control"
-build -p control --bins --example golden-1-live
+build_control golden-1-live
 bin=$(target_folder)/debug
 program=$bin/examples/golden-1-live
 docker build -q -t "$VIRTAX_REGISTRY_PUSH/postgres:start" "$ROOT/infra/images/postgres" >/dev/null

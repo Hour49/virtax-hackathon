@@ -12,6 +12,7 @@ use yours_core::formats::check::Action;
 use yours_core::ports::updates::{FourWay, ReleaseError, Releases};
 use yours_testkit::answers::FakeObservations;
 use yours_testkit::build::{person, release, school_time};
+use yours_testkit::live::FakeLive;
 use yours_testkit::school::School;
 use yours_testkit::system::FakeClock;
 use yours_updates::record::AppFacts;
@@ -160,6 +161,7 @@ async fn who_is_in_the_journeys_is_read_for_the_release_that_comes() {
     let four_way = Comparing {
         releases: WithFacts(folder),
         observations: Arc::new(FakeObservations::default()),
+        names: Arc::new(FakeLive::default()),
         clock: Arc::new(FakeClock::new(school_time())),
     };
     let everybody = School::invented().people.into_iter().map(|one| one.id);
