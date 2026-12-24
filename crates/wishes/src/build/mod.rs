@@ -19,6 +19,7 @@ pub use frozen::FrozenCheck;
 pub use steps::LAST_TRY;
 
 use crate::kind::{HasKind, Kind};
+use crate::owner::ForOwner;
 use answer::Known;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -195,9 +196,14 @@ pub enum No {
          done."
     )]
     WaitsForUpdate,
-    /// `why` is for the owner.
+    /// `reason` is for the owner and the log. `why` is for neither: it can quote what the AI wrote.
     #[error("We can't finish this wish. The owner of the app has to look at it.")]
-    Owner { why: String },
+    Owner {
+        /// Older rows don't have it.
+        #[serde(default)]
+        reason: ForOwner,
+        why: String,
+    },
 }
 
 /// The wish has not ended.
