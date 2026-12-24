@@ -296,9 +296,12 @@ part has to come after the rule for `/*`. **After publishing,** `curl -sI` on th
    answered saves are there. **All of it is what `at N` says, and never nicer.** So these words are fixed, and the tests compare them:
    - In the sentence: `went back`, `went on` or `no update had begun`, and the number of answered saves, or of lost ones if there are any.
    - When it died, and what is left: `release 1` or `release 2` (when it died), `N app machines`, `N test worlds`, `N snapshots`, also with 0.
+     When it died also `Half done:` with the name of each open operation, such as `switch`, or `Nothing was half done`.
    - What it did: `Put the live database back` and `Made N test worlds` only if it did, and `N more places` where it could have died.
-   - What each person has: `the normal app` or not, and the release, such as `release 1`. Then `N saves answered`, and `N lost` or `every one is there`.
-5. **"Try every place"** does all of them and says how many ended how, and how many answered saves are there. While it runs, the page can be used and no old result is shown.
+   - What each person has: `the normal app` or not, and the release, such as `release 1`. Then `N saves answered`, and `N lost` or `every one is there`,
+     and `N more were told to wait` for the saves that got no answer, if there are any.
+5. **"Try every place"** does all of them and says how many ended how, and how many answered saves are there. If nothing is lost and no check failed, the words are
+   `went back ... N times`, `went on ... N times` and `N times no update had begun`. While it runs, the page can be used and no old result is shown.
 6. **One switch** takes the rule away. That clears everything that was shown. The bars of the places where a save is lost are then `lost`.
 7. "What is real here" and what is not: the engine is ours, virtax, the database and the AI are the fakes of our tests, and the page shows nothing about virtax,
    speed or memory. It also says at which places somebody saves.

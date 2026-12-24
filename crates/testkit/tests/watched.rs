@@ -74,6 +74,7 @@ fn it_hears_of_the_place_of_the_end_and_of_none_after_it() {
         }));
         let call = async { done.store(true, Ordering::Relaxed) };
         assert_eq!(poll(places.around("capture", call)), None);
+        assert_eq!(done.load(Ordering::Relaxed), end == 2);
         assert_eq!(moment(&places, "switch", When::Before), Go::Stop);
         assert_eq!(poll(places.around("remove", async {})), None);
         assert_eq!(*heard.lock().unwrap(), expected);
