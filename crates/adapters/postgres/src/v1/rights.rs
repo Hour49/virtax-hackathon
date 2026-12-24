@@ -2,25 +2,25 @@
 //! answer depends on stay as they are until the save has ended.
 
 use super::pool::{Param, Tx, damaged, get, number};
-use yours_core::access::Refusal;
+use yours_core::access::{Refusal, Role};
 use yours_core::formats::class_app_v1::{NewMessage, Write};
 use yours_core::ids::PersonId;
 use yours_core::ports::live::{DataError, StoreError};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Role {
-    Pupil,
-    Teacher,
-    Parent,
-}
-
-pub fn role(text: &str) -> Result<Role, StoreError> {
+fn role(text: &str) -> Result<Role, StoreError> {
     match text {
         "pupil" => Ok(Role::Pupil),
         "teacher" => Ok(Role::Teacher),
         "parent" => Ok(Role::Parent),
         _ => Err(damaged("a person has an unknown role")),
     }
+}
+
+/// Without a lock, for reads. `None`: nobody has this ID.
+pub async fn look(tx: &Tx, person: &PersonId) -> Result<Option<Role>, StoreError> {
+    let sql = "SELECT role FROM people WHERE id = $1";
+    let row = tx.row("role", sql, &[&person.as_str()]).await?;
+    row.map(|row| role(get(&row, "role")?)).transpose()
 }
 
 /// Is there such a row? The SQL locks what it finds.

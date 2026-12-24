@@ -1,9 +1,9 @@
 //! The person themself, with the classes, children and contacts they may see.
 
 use super::pool::{Tx, damaged, get};
-use super::rights::Role;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
+use yours_core::access::Role;
 use yours_core::ports::live::StoreError;
 use yours_core::time::{TextTime, Time};
 

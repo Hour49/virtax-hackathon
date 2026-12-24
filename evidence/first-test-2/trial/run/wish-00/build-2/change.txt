@@ -1,0 +1,58 @@
+CHANGE 1
+FILE pages/assignment.php
+SEARCH
+    $submissions = $api->submissions(['assignment' => $id]);
+REPLACE
+    $submissions = $api->submissions(['assignment' => $id]);
+    $noteKey = 'assignment-' . $id;
+    $savedNote = $me['person']['role'] === 'pupil' ? $api->extra('family-steps', $noteKey) : ['found' => false];
+END
+FILE pages/assignment.php
+SEARCH
+        check_text($errors, 'work', 'Work', 16384);
+        save_or_error(fn() => $api->handIn(['assignment' => $id, 'work' => posted('work')]), '/assignment?id=' . $id, $errors);
+REPLACE
+        if (isset($_POST['note'])) {
+            // Only the note form sends a note. Saving it empty removes the record.
+            $empty = trim(posted('note')) === '';
+            // 1000 characters stay below a record's 4,096 bytes in any alphabet.
+            if (!$empty) { check_text($errors, 'note', 'Your note', 1000); }
+            save_or_error(function () use ($api, $noteKey, $savedNote, $empty): void {
+                if (!$empty) {
+                    $api->saveExtra('family-steps', $noteKey, ['text' => posted('note')]);
+                } elseif ($savedNote['found']) {
+                    $api->deleteExtra('family-steps', $noteKey);
+                }
+            }, '/assignment?id=' . $id, $errors);
+        } else {
+            check_text($errors, 'work', 'Work', 16384);
+            save_or_error(fn() => $api->handIn(['assignment' => $id, 'work' => posted('work')]), '/assignment?id=' . $id, $errors);
+        }
+END
+FILE pages/assignment.php
+SEARCH
+        . '</article>';
+REPLACE
+        . '</article>';
+    if ($me['person']['role'] === 'pupil') {
+        // After a failed save the field keeps what was typed.
+        $note = isset($_POST['note']) ? posted('note') : ($savedNote['value']['text'] ?? '');
+        $invalid = isset($errors['note']);
+        echo '<section class="panel section">'
+            . '<h2>My note</h2>';
+        form_start('/assignment?id=' . $id);
+        echo '<div class="field">'
+            . '<label for="note">Note to myself</label>'
+            . '<p class="hint" id="note-hint">Only you can see this note.'
+            . ($submissions ? '' : ' Save it before you write your work below, because saving clears work you have typed but not handed in.')
+            . '</p>';
+        field_error('note', $errors);
+        echo '<textarea id="note" name="note" rows="4" maxlength="1000" aria-describedby="note-hint' . ($invalid ? ' note-error' : '') . '"'
+            . ($invalid ? ' aria-invalid="true"' : '') . '>' . h($note) . '</textarea>'
+            . '</div>'
+            . '<button type="submit">Save note</button>'
+            . '</form>'
+            . '</section>';
+    }
+END
+DONE

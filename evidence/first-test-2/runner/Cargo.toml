@@ -1,0 +1,25 @@
+# A Cargo project of its own, outside the workspace: only first test 2 needs it.
+[workspace]
+
+[package]
+name = "ft2-runner"
+description = "The product's check runner at the class app's development router"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[dependencies]
+serde_json = { version = "1", features = ["float_roundtrip"] }
+ureq = { version = "3", default-features = false }
+yours-checks = { path = "../../../crates/checks" }
+yours-core = { path = "../../../crates/core" }
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+indexing_slicing = "deny"

@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use tokio::sync::{Semaphore, SemaphorePermit, watch};
 use yours_core::Answer;
 use yours_core::access::Arrived;
-use yours_core::access::PersonAccess;
+use yours_core::access::{PersonAccess, Role};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::class_app_v2;
 use yours_core::ids::{ExtraKey, FamilyId, JobId, PersonId, SaveStep};
@@ -184,6 +184,14 @@ impl LiveStore for Store {
         family: &'a FamilyId,
     ) -> Answer<'a, Vec<ExtraKey>, StoreError> {
         self.inner.records(world, person, family)
+    }
+
+    fn role<'a>(
+        &'a self,
+        world: &'a World,
+        person: &'a PersonId,
+    ) -> Answer<'a, Option<Role>, StoreError> {
+        self.inner.role(world, person)
     }
 
     fn access<'a>(

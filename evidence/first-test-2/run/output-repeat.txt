@@ -1,0 +1,5 @@
+Every run on release 1 again, twice each, with the scripts of commit 46fac8b, compared step by step with what is stored here (24 December 2026, before the move).
+build-1: 10 repeated, twice each, 700 steps, 33 s. Every step the same as stored, with its text
+build-2: 10 repeated, twice each, 612 steps, 33 s. Every step the same as stored, with its text
+cross: 18 repeated, twice each, 1312 steps, 72 s. Every step the same as stored, with its text
+checks: 18 repeated, twice each, 1312 steps, 65 s. Every step the same as stored, with its text

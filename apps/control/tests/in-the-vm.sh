@@ -11,6 +11,29 @@ in_vm() { "$INFRA/vm.sh" ssh "$@"; }
 
 store='' tunnel='' installs=''
 
+# keep_output NAME ARGUMENT...: starts the script once more with these arguments, and keeps everything it says
+# in a file of its own, also when it fails. In that second start it does nothing.
+keep_output() {
+    [ -z "${OUTPUT_IS_KEPT:-}" ] || return 0
+    local file code=0 changed
+    changed=$(git -C "$ROOT" status --porcelain -- . ':!evidence/golden-3/results' | head -1)
+    mkdir -p "$ROOT/evidence/golden-3/results"
+    file=$ROOT/evidence/golden-3/results/$1-$(date -u +%F-%H%M%S).txt
+    {
+        echo "command:  ${0#"$ROOT"/} ${*:2}"
+        echo "commit:   $(git -C "$ROOT" rev-parse HEAD)${changed:+ with changes that are not committed}"
+        echo "date:     $(date -u +%FT%TZ)"
+        echo "virtax:   $(use_our_vm && vx version)"
+        echo "computer: one server in a VM (nested, 8 processors, 8 GiB, kernel $(in_vm uname -r)) on a busy desktop PC"
+        echo "          ($(sed -n 's/^model name\s*: //p' /proc/cpuinfo | head -1), load $(cut -d ' ' -f 1 /proc/loadavg) at the start). Times are not for publishing"
+        echo
+    } >"$file"
+    OUTPUT_IS_KEPT=yes "$0" "${@:2}" 2>&1 | tee -a "$file" || code=${PIPESTATUS[0]}
+    printf '\nended with: %s\n' "$code" >>"$file"
+    say "${file#"$ROOT"/}"
+    exit "$code"
+}
+
 nobody_uses_the_vm() {
     local machines
     machines=$(ids machine)

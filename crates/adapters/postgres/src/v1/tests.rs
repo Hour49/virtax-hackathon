@@ -746,6 +746,21 @@ async fn a_damaged_row_is_an_error_of_its_own() {
     }
 }
 
+/// Nobody becomes a pupil, or a stranger, because we can't read what they are.
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn an_unknown_role_is_damage() {
+    let (settings, sql) = school().await;
+    let store = adapter(&settings, "role").await;
+    let damage = "UPDATE people SET role = 'headmaster' WHERE id = 'pupil-1'";
+    sql.batch_execute(damage).await.unwrap();
+    let role = store.role(&World::Live, &person("pupil-1")).await;
+    let why = "a stored row cannot be read: a person has an unknown role";
+    assert_eq!(role.unwrap_err().to_string(), why);
+    let role = store.role(&World::Live, &person("teacher-1")).await;
+    assert_eq!(role, Ok(Some(Role::Teacher)));
+}
+
 /// Machines on the one server of the test, or none at all.
 struct Machines {
     port: Option<u16>,

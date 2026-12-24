@@ -5,7 +5,7 @@ use std::pin::{Pin, pin};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use yours_core::Answer;
-use yours_core::access::{Arrived, PersonAccess};
+use yours_core::access::{Arrived, PersonAccess, Role};
 use yours_core::formats::check::Check;
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::release::{AppSource, ImageRef, Migration};
@@ -87,6 +87,7 @@ through!(LiveStore for FakeLive {
     #[plain] save_v2(from: &'a Arrived, step: SaveStep, write: &'a yours_core::formats::class_app_v2::Write, now: Time) -> Saved, DataError;
     #[plain] record(world: &'a World, person: &'a PersonId, record: &'a ExtraRef) -> Option<serde_json::Value>, StoreError;
     #[plain] records(world: &'a World, person: &'a PersonId, family: &'a yours_core::ids::FamilyId) -> Vec<yours_core::ids::ExtraKey>, StoreError;
+    #[plain] role(world: &'a World, person: &'a PersonId) -> Option<Role>, StoreError;
     #[plain] access(world: &'a World, person: &'a PersonId) -> Option<PersonAccess>, StoreError;
     #[plain] everyone(world: &'a World) -> Vec<(PersonId, PersonAccess)>, StoreError;
     change_access(world: &'a World, person: &'a PersonId, change: &'a AccessChange, now: Time) -> PersonAccess, ChangeError;

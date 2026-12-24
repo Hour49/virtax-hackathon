@@ -19,6 +19,8 @@ hyper-util = { workspace = true, features = ["tokio"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+# The source of an app is a tar. Without its default features, it only reads and writes.
+tar = { version = "0.4.47", default-features = false }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 tracing.workspace = true
@@ -43,7 +45,7 @@ tracing.workspace = true
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "registry"] }
 base64 = "0.22.1"
 doorman = { path = "../doorman" }
-tokio = { workspace = true, features = ["test-util"] }
+tokio = { workspace = true, features = ["io-std", "test-util"] }
 
 # The attacks that need no virtax. `evidence/attacks/run.sh` starts them and writes the result file.
 [[test]]
@@ -74,3 +76,8 @@ path = "tests/golden_3/at_control/main.rs"
 [[example]]
 name = "recovery-live"
 path = "tests/recovery/live/main.rs"
+
+# The copy, the switch and the way back on virtax. `tests/copy-switch-live.sh` starts it.
+[[example]]
+name = "copy-switch-live"
+path = "tests/copy_switch/live/main.rs"

@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "names": {
+    "links": ["My locker"],
+    "headings": ["Locker"],
+    "labels": ["Locker number", "Save locker"],
+    "records": [
+      {"name": "locker", "key_pattern": "locker", "meaning": "The number of this pupil's locker.", "example": {"number": "A7"}}
+    ]
+  },
+  "scenes": [
+    {
+      "as": "pupil-1",
+      "steps": [
+        {"open": "/"},
+        {"follow": {"link": "My locker"}},
+        {"submit": {"form": {"label": "Save locker"}, "fields": [{"label": "Locker number", "value": "C31"}]}},
+        {"open": "/"},
+        {"follow": {"link": "My locker"}},
+        {"expect_field": {"label": "Locker number", "value": "C31"}},
+        {"expect_record": {"record": "locker", "parameters": {}, "equals": {"number": "C31"}}}
+      ]
+    },
+    {
+      "as": "pupil-2",
+      "steps": [
+        {"open": "/"},
+        {"follow": {"link": "My locker"}},
+        {"expect_field": {"label": "Locker number", "value": ""}}
+      ]
+    }
+  ]
+}

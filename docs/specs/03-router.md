@@ -99,6 +99,40 @@ Also:
 
 Plain pages built on the server. The map refreshes itself.
 
+**What every page there shares** (`apps/control/src/frame/manage.rs`):
+
+- Our look and our policy, and no script.
+- **A form works only from our own page, for one session and one deed.** Its hidden ID follows from the session key, the deed and what the deed is about, for example "yes" and the version. So nothing is stored, nobody else can know it, and a button on an old page can't act on something newer. The request has to come from `manage` itself, as a form. Otherwise nothing changes, and the page says so.
+- A page can load itself again after some seconds (the header `Refresh`). One with something to type or choose in never does, because that would be lost.
+- The status is one of a short list: 200, 400, 403, 404, 409, 502 and 503.
+- A bar says who somebody is and leads to "My wishes" (`/` on `manage`) and to their app, but not to the page that they are on.
+- If a form was refused, the page may show the typed text again only when the form came from `manage` itself. Otherwise another page could put words into ours.
+
+**The way there:** our page around the app has a link "My wishes" for everybody who is signed in, also around the normal app. It stands in our own bar and never in the closed frame.
+
+### The owner's page about updates
+
+`/updates` on `manage` (`apps/control/src/manage/updates/`). How an update goes on by itself is in [05](05-update-tester.md), "Who calls the run".
+
+**Who the owner is** says the setting `owners`: a list of person IDs, in both profiles. If it is missing or empty, nobody is one. An ID that is there twice or is not an ID ends the start. Whoever is signed in and is no owner gets the same answer as for an address that does not exist, for a page and for a button, and nothing is read or changed for them.
+
+| The page shows | When |
+|---|---|
+| A field for the ID of a release, and "Begin" | No update is going on |
+| From which release to which, and how far it is | An update is going on |
+| Each version in the wish's own words, with its result, how often it was tried, and why the last try failed | While versions are tested, and afterwards until everything is cleared up |
+| Why it waits, and in how many seconds it tries again | After "not now" |
+| Which wishes wait for an answer, and "Go on without an answer" | It waits for the owner |
+| "Stop" | An update is going on and its switch has not begun |
+| How the last update ended, and why it stopped | Until the next one begins, or the program starts again |
+
+- **A button never does more than its page said.** "Begin" belongs to the number of updates there were, and the other two to the one update that was shown. If something else has happened meanwhile, nothing changes, and the page says so.
+- **After a button comes the page again** (303), so a reload sends nothing twice.
+- **A refusal says why** in our own words: the release does not exist, can't be used or is live already; a piece of work is running; the switch has begun. If we can't know whether it was done, we say that, and never "it did not work".
+- **What a version's page showed is never on our page,** also not as text. A check that failed keeps it for the next try, so the owner only sees which step it was. Everything else that comes from outside is escaped.
+- While an update is going on, the page loads itself again every 5 seconds (starting value). Otherwise it does not, because somebody may be typing the ID of a release. It always has a link "Look again", and the bar that all pages on `manage` have.
+- The two pages of a question side by side, and the answer to it, come in a later step. Until then the owner can only go on without an answer, or stop.
+
 ## Done when
 
 - [ ] Two people open the same address and see two different versions.

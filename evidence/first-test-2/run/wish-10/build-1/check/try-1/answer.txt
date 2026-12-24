@@ -1,0 +1,81 @@
+{
+  "version": 1,
+  "names": {
+    "links": [],
+    "headings": ["Another deadline on the same day"],
+    "labels": ["Set assignment anyway"],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "teacher-1",
+      "steps": [
+        {"open": "/new-assignment"},
+        {"submit": {"form": {"label": "Set assignment"}, "fields": [
+          {"label": "Class", "value": "7a"},
+          {"label": "Title", "value": "Write a frost poem"},
+          {"label": "Instructions", "value": "Write four lines about frost."},
+          {"label": "Deadline", "value": "2026-12-24T23:30"}
+        ]}},
+        {"expect_text": {"target": {"page": true}, "contains": "Another deadline on the same day"}},
+        {"submit": {"form": {"label": "Set assignment anyway"}, "fields": []}},
+        {"open": "/assignments?class=class-7a"},
+        {"expect_text": {"target": {"page": true}, "contains": "Write a frost poem"}},
+        {"expect_text": {"target": {"page": true}, "contains": "24 Dec 2026, 23:30"}}
+      ]
+    },
+    {
+      "as": "teacher-1",
+      "steps": [
+        {"open": "/new-assignment"},
+        {"submit": {"form": {"label": "Set assignment"}, "fields": [
+          {"label": "Class", "value": "7b"},
+          {"label": "Title", "value": "Listen to the wind"},
+          {"label": "Instructions", "value": "Listen for five minutes. Write down three sounds."},
+          {"label": "Deadline", "value": "2026-12-24T16:00"}
+        ]}},
+        {"open": "/assignments?class=class-7b"},
+        {"expect_text": {"target": {"page": true}, "contains": "Listen to the wind"}}
+      ]
+    },
+    {
+      "as": "teacher-1",
+      "steps": [
+        {"open": "/new-assignment"},
+        {"submit": {"form": {"label": "Set assignment"}, "fields": [
+          {"label": "Class", "value": "7a"},
+          {"label": "Title", "value": "Map the frozen puddles"},
+          {"label": "Instructions", "value": "Draw a map of the puddles near your home."},
+          {"label": "Deadline", "value": "2026-12-25T09:00"}
+        ]}},
+        {"open": "/assignments?class=class-7a"},
+        {"expect_text": {"target": {"page": true}, "contains": "Map the frozen puddles"}},
+        {"open": "/new-assignment"},
+        {"submit": {"form": {"label": "Set assignment"}, "fields": [
+          {"label": "Class", "value": "7a"},
+          {"label": "Title", "value": "Weigh a snowball"},
+          {"label": "Instructions", "value": "Weigh a snowball. Write down its weight."},
+          {"label": "Deadline", "value": "2026-12-25T15:00"}
+        ]}},
+        {"expect_text": {"target": {"page": true}, "contains": "Another deadline on the same day"}},
+        {"open": "/assignments"},
+        {"expect_absent": {"target": {"page": true}, "text": "Weigh a snowball"}}
+      ]
+    },
+    {
+      "as": "teacher-1",
+      "steps": [
+        {"open": "/new-assignment"},
+        {"submit": {"form": {"label": "Set assignment"}, "fields": [
+          {"label": "Class", "value": "7b"},
+          {"label": "Title", "value": "Trace a bird track"},
+          {"label": "Instructions", "value": "Find one bird track. Draw its shape."},
+          {"label": "Deadline", "value": "2026-12-29T10:00"}
+        ]}},
+        {"expect_text": {"target": {"page": true}, "contains": "Another deadline on the same day"}},
+        {"open": "/assignments"},
+        {"expect_absent": {"target": {"page": true}, "text": "Trace a bird track"}}
+      ]
+    }
+  ]
+}

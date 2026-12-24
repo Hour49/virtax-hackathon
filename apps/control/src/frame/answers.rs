@@ -60,12 +60,15 @@ impl Frame {
 
     /// The reason is for the log only.
     pub(super) fn failed(&self, error: &dyn std::fmt::Display) -> Box<Answer> {
+        let text =
+            "Please try again in a moment. We don't know whether you are signed in or out now.";
+        self.failed_and_says(error, text)
+    }
+
+    pub(super) fn failed_and_says(&self, error: &dyn std::fmt::Display, text: &str) -> Box<Answer> {
         tracing::error!(%error, "a page of ours failed");
-        self.says(
-            StatusCode::BAD_GATEWAY,
-            "Something went wrong on our side",
-            "Please try again in a moment. We don't know whether you are signed in or out now.",
-        )
+        let title = "Something went wrong on our side";
+        self.says(StatusCode::BAD_GATEWAY, title, text)
     }
 }
 
