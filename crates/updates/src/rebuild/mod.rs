@@ -167,7 +167,7 @@ impl Ports {
                 (self.rebuilt(order, old, &new).await?, How::Rebuilt)
             }
         };
-        let build = self.publish(order, old, made).await?;
+        let build = self.publish(order, made).await?;
         Ok(BuiltAgain { build, how })
     }
 
@@ -252,10 +252,10 @@ impl Ports {
         })
     }
 
-    async fn publish(&self, order: &TryOrder, old: &Build, made: Made) -> Result<Build, NoBuild> {
+    async fn publish(&self, order: &TryOrder, made: Made) -> Result<Build, NoBuild> {
         let files = hashes(made.files.iter().map(|file| (&file.path, &file.content)));
         // Before the clean point, so that nothing can fail after it.
-        let hash = BuildHash::of(&order.parent.on, &files, &old.check).map_err(not_now)?;
+        let hash = BuildHash::of(&order.parent.on, &files, &order.check).map_err(not_now)?;
         let new = NewBuild {
             version: order.version.clone(),
             parent: order.parent.point.clone(),
@@ -270,7 +270,7 @@ impl Ports {
             release: order.release.clone(),
             change: made.change,
             files,
-            check: old.check.clone(),
+            check: order.check.clone(),
             clean_point,
             made_by: made.made_by,
         })
