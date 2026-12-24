@@ -1,0 +1,268 @@
+{
+  "version": 1,
+  "names": {
+    "links": [
+      "New assignment",
+      "Upcoming work"
+    ],
+    "headings": [],
+    "labels": [],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "pupil-1",
+      "steps": [
+        {
+          "open": "/"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Hello, Ana Mără."
+          }
+        },
+        {
+          "follow": {
+            "link": "Assignments"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "assignment-1"
+            },
+            "contains": "Observe the winter sky"
+          }
+        },
+        {
+          "follow": {
+            "link": "Upcoming work"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "assignment-6"
+            },
+            "contains": "A short reflection"
+          }
+        },
+        {
+          "follow": {
+            "link": "Messages"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "message-1"
+            },
+            "contains": "Display this as text: <script>alert('hello')</script>"
+          }
+        },
+        {
+          "open": "/assignment?id=1"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Name three things you can see. Describe their shapes."
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "submission-1"
+            },
+            "contains": "Three stars and a cloud."
+          }
+        }
+      ]
+    },
+    {
+      "as": "teacher-1",
+      "steps": [
+        {
+          "open": "/"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Hello, Mira Lumen."
+          }
+        },
+        {
+          "follow": {
+            "link": "Assignments"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "assignment-7"
+            },
+            "contains": "Count the garden birds"
+          }
+        },
+        {
+          "follow": {
+            "link": "Upcoming work"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "assignment-8"
+            },
+            "contains": "Plan next week's walk"
+          }
+        },
+        {
+          "follow": {
+            "link": "Submissions"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "person-pupil-4"
+            },
+            "contains": "This work arrived one hour late."
+          }
+        },
+        {
+          "follow": {
+            "link": "New assignment"
+          }
+        },
+        {
+          "expect_field": {
+            "label": "Title",
+            "value": ""
+          }
+        },
+        {
+          "follow": {
+            "link": "Messages"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "message-2"
+            },
+            "contains": "May I use a drawing in my answer?"
+          }
+        },
+        {
+          "open": "/assignment?id=2"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Measure a shadow at noon."
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "submission-3"
+            },
+            "contains": "My ruler showed nine centimetres."
+          }
+        }
+      ]
+    },
+    {
+      "as": "parent-1",
+      "steps": [
+        {
+          "open": "/"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Hello, Iona Mără."
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "person-pupil-5"
+            },
+            "contains": "Lina Mără"
+          }
+        },
+        {
+          "follow": {
+            "link": "Assignments"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "assignment-7"
+            },
+            "contains": "Count the garden birds"
+          }
+        },
+        {
+          "follow": {
+            "link": "Upcoming work"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "assignment-8"
+            },
+            "contains": "Plan next week's walk"
+          }
+        },
+        {
+          "follow": {
+            "link": "Messages"
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "message-5"
+            },
+            "contains": "May I draw the birds for our next walk?"
+          }
+        },
+        {
+          "open": "/assignment?id=7"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Count the birds for ten minutes."
+          }
+        },
+        {
+          "expect_text": {
+            "target": {
+              "data_id": "person-pupil-5"
+            },
+            "contains": "I counted three birds."
+          }
+        }
+      ]
+    }
+  ]
+}
