@@ -327,6 +327,24 @@ impl Outside {
         }
     }
 
+    /// Of the program. `live` holds back what the owner reads.
+    fn ports(&self, live: Arc<Held>) -> Ports {
+        Ports {
+            live,
+            release: self.live.clone(),
+            ledger: self.ledger.clone(),
+            fleet: self.fleet.clone(),
+            connections: Arc::new(self.connections()),
+            workspace: self.platform.clone(),
+            dialer: self.platform.clone(),
+            kept: Arc::new(FakeKeptPages::default()),
+            clock: self.clock.clone(),
+            ids: self.ids.clone(),
+            runner: Arc::new(Runner::new(self.ledger.clone(), Arc::new(NoHook))),
+            ai: None,
+        }
+    }
+
     fn connections(&self) -> FakeConnections {
         let connections = FakeConnections::new(self.platform.clone(), self.live.clone());
         let machine = yours_testkit::run(self.database.machine()).unwrap();
@@ -486,22 +504,14 @@ impl Town {
         }
         outside.sign_in().await;
         let held = Held::new(&outside.live, false);
-        let ports = Ports {
-            live: held.clone(),
-            release: outside.live.clone(),
-            ledger: outside.ledger.clone(),
-            fleet: outside.fleet.clone(),
-            connections: Arc::new(outside.connections()),
-            workspace: outside.platform.clone(),
-            dialer: outside.platform.clone(),
-            kept: Arc::new(FakeKeptPages::default()),
-            clock: outside.clock.clone(),
-            ids: outside.ids.clone(),
-            runner: Arc::new(Runner::new(outside.ledger.clone(), Arc::new(NoHook))),
-            ai: None,
-        };
         let settings = router::Settings::new("http", HOST);
-        let mounted = mount(ports, settings, vec![person(OWNER)], [3; 32]).await;
+        let mounted = mount(
+            outside.ports(held.clone()),
+            settings,
+            vec![person(OWNER)],
+            [3; 32],
+        )
+        .await;
         let mut mounted = mounted.unwrap();
         let updates = Arc::new(outside.updates(&mounted, releases, &help, pages));
         updates.recover().await.unwrap();
