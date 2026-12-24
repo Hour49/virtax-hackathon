@@ -14,6 +14,9 @@ use yours_testkit::ledger::{LedgerCall, LedgerFault};
 const MOST: usize = 60;
 const NORMAL: &str = "The normal app";
 
+/// Where each one leads, and its words.
+type Links = Vec<(String, String)>;
+
 /// The one label in the bar.
 fn label(page: &Shown) -> String {
     let (parsed, whose) = (page.parsed(), selector("header.bar .whose"));
@@ -146,7 +149,7 @@ const WISH: &str = "Make a wish";
 const WISHES: &str = "My wishes";
 
 /// Where everything leads that fits, and what it says.
-fn links(page: &Shown, what: &str) -> Vec<(String, String)> {
+fn links(page: &Shown, what: &str) -> Links {
     let (parsed, what) = (page.parsed(), selector(what));
     let all = parsed.select(&what);
     all.map(|one| {
@@ -161,7 +164,7 @@ fn link(to: &str, words: &str) -> (String, String) {
 }
 
 /// The bright buttons beside the label, where a phone shows them too, and the way to their wishes among the links.
-fn ways_to_wishes(page: &Shown) -> (Vec<(String, String)>, Vec<(String, String)>) {
+fn ways_to_wishes(page: &Shown) -> (Links, Links) {
     let mut others = links(page, "header.bar nav a");
     others.retain(|(to, _)| *to == format!("https://{MANAGE}/"));
     (links(page, "header.bar > a.button.main"), others)
