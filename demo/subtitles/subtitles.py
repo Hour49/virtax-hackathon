@@ -316,7 +316,8 @@ def cues(shot, forms):
             now += pause
             continue
         own = texts(text)
-        for one, time in zip(own, lasting([*map(len, own)], len(text) / pace)):
+        whole = max(len(text) / pace, 0 if notes else min(length, len(own) * (SHORTEST + GAP)))
+        for one, time in zip(own, lasting([*map(len, own)], whole)):
             found.append(Cue(round(now, 3), round(now + min(time - GAP, LONGEST), 3), one))
             now += time
     return found
@@ -428,7 +429,7 @@ TENS = "twenty thirty forty fifty sixty seventy eighty ninety".split()
 VALUES = {word: number for number, word in enumerate(UNITS, 1)} | {word: 10 * number for number, word in enumerate(TENS, 2)}
 VALUES |= {f"{ten}-{unit}": VALUES[ten] + VALUES[unit] for ten in TENS for unit in UNITS[:9]}
 NUMBER = rf"(?:\d+(?:\.\d+)*|\b(?:{'|'.join(sorted(VALUES, key=len, reverse=True))})\b)"
-MEMORY = r"one more person added <container> MiB against <fork>.*?<fork> MiB against <machine>"
+MEMORY = r"each further one <fork> MiB and not <machine>.*?A container needs less (<container> MiB)"
 # What the film says or shows, and the words of the README with the same numbers. `<name>` is a number.
 COMPARED = (
     ("<all> attack scenes", "<all> attack scenes,"),
@@ -451,14 +452,13 @@ COMPARED = (
     ("<fork> MiB with a fork, <container> with a container, <machine> with a whole machine", MEMORY),
     ("Git merged <merged> of our <all> wishes without a conflict. In <broken>, a page was unavailable (<status>)",
      "git alone merged <merged> of our <all> wishes into a new release without a conflict, and in <broken> of these <merged> a page was unavailable (<status>)"),
-    ("Diffy, <year>", "Diffy (<year>)"),
     ("in <copies> copies of the running database", "The same clicks run in <copies> worlds"),
     ("Two of the <copies> copies run the old app", "The same clicks run in <copies> worlds"),
     ("The <copies>-copy comparison", "The same clicks run in <copies> worlds"),
     ("Built on virtax <version>", "with virtax <version> in a VM"),
 )
-# What the picture itself shows at that moment. It is no result, and the README has no such number.
-SCENE = ("four people", "Three of them have their own version", "Two of the", "those two")
+# No results: what the picture itself shows at that moment, and the year of somebody else's program. The README has no such numbers.
+SCENE = ("Diffy, 2015", "four people", "Three of them have their own version", "Two of the", "those two")
 
 
 def pattern(words):
