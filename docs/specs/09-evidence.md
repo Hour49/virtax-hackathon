@@ -276,8 +276,8 @@ The target is not in `rust-toolchain.toml`, because then every build on every co
 | 2 | Nothing is written: the folder isn't empty, a file can't be shown, or the program can't be built. The reason names it |
 
 **The run on virtax.** `--kills` takes a result of `apps/control/tests/copy-switch-live.sh`, the same files as `evidence/break-it/page`, read by the same code. The
-page then says in one line that our server was also killed on virtax, with the date of the run, "N checks, M failed", the file's `note:` if it has
-one, and a link to `/break-it`. Without a file it says "No run with real kills on virtax is stored yet."
+page then says in one line that this part of our server was also killed on virtax, with the date of the run, "N checks, M failed", the file's `note:` if it has
+one, and a link to `/break-it`. Without a file it says "This page was made without a run with real kills on virtax."
 
 **Safe to put on our page.** The page has no inline script and no inline style. It loads only files from its own folder, and sends nothing. `_headers` takes
 the rule of the whole site away for `/end-it/` and `/end-it/*` and sets one that allows our own script, our own worker and WebAssembly, and nothing
