@@ -49,6 +49,14 @@ impl Check {
         let scenes = self.scenes.as_slice().iter();
         scenes.map(|scene| scene.steps.as_slice().len()).sum()
     }
+
+    /// Every place where a step looks for a label. A release can give one another text, and this is the only
+    /// function that says where it counts.
+    pub(super) fn labels_looked_for(&mut self) -> impl Iterator<Item = &mut Label> {
+        let scenes = self.scenes.as_mut_slice().iter_mut();
+        let steps = scenes.flat_map(|scene| scene.steps.as_mut_slice());
+        steps.flat_map(Step::labels_looked_for)
+    }
 }
 
 /// What one test person does, in order. A check has `Step`s, a journey only `Action`s.
@@ -69,6 +77,50 @@ pub struct Scene<S> {
 pub enum Step {
     Do(Action),
     Expect(Expectation),
+}
+
+impl Step {
+    /// What it types or expects, a `within`, a link and a heading are no labels, also with the same text. Every kind
+    /// of step and of target is named here, so a new one doesn't compile until somebody has decided about it.
+    fn labels_looked_for(&mut self) -> Vec<&mut Label> {
+        let one = match self {
+            Self::Do(Action::Submit(Submit {
+                form,
+                fields,
+                button,
+            })) => {
+                let form = match form {
+                    FormTarget::Label { label, .. } => Some(label),
+                    FormTarget::Heading { .. } | FormTarget::DataId { .. } => None,
+                };
+                let fields = fields.as_mut_slice().iter_mut();
+                let fields = fields.map(|field| &mut field.label);
+                return form.into_iter().chain(fields).chain(button).collect();
+            }
+            Self::Expect(Expectation::ExpectField(field)) => Some(&mut field.label),
+            Self::Expect(
+                Expectation::ExpectText { target, .. } | Expectation::ExpectAbsent { target, .. },
+            ) => match target {
+                Target::Label { label, .. } => Some(label),
+                Target::Link { .. }
+                | Target::Heading { .. }
+                | Target::DataId { .. }
+                | Target::Page { .. } => None,
+            },
+            Self::Expect(
+                Expectation::ExpectCount(ExpectCount { place, .. })
+                | Expectation::ExpectOrder { place, .. },
+            ) => match place {
+                Place::Heading(_) | Place::DataId(_) | Place::Page(_) => None,
+            },
+            Self::Do(
+                Action::Open(_)
+                | Action::Follow(LinkTarget::Link { .. } | LinkTarget::DataId { .. }),
+            )
+            | Self::Expect(Expectation::ExpectStatus(_) | Expectation::ExpectRecord { .. }) => None,
+        };
+        one.into_iter().collect()
+    }
 }
 
 /// Something a person does on a page.

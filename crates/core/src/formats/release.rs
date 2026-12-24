@@ -375,9 +375,31 @@ impl Release {
         app: &BTreeSet<Label>,
         owner_checks: &[Check],
     ) -> Result<&[LabelRename], ReleaseError> {
-        // Not written yet.
-        let _ = (&self.label_renames, app, owner_checks);
-        Ok(&[])
+        let Some(renames) = &self.label_renames else {
+            return Ok(&[]);
+        };
+        // The walk over the labels can change them, so it gets a copy.
+        let mut checks = owner_checks.to_vec();
+        let looked_for = checks.iter_mut().flat_map(Check::labels_looked_for);
+        let looked_for: BTreeSet<&Label> = looked_for.map(|label| &*label).collect();
+        let mut texts = BTreeSet::new();
+        for LabelRename { from, to, .. } in renames.as_slice() {
+            let why = if !app.contains(from) {
+                LabelError::UnknownLabel
+            } else if app.contains(to) {
+                LabelError::NotNew
+            } else if !(texts.insert(from) && texts.insert(to)) {
+                // A text on both sides was found above: the app has every old one, and no new one.
+                LabelError::TextTwice
+            } else if !looked_for.contains(to) {
+                LabelError::NotLookedFor
+            } else {
+                continue;
+            };
+            let (from, to) = (from.clone(), to.clone());
+            return Err(ReleaseError::Label { from, to, why });
+        }
+        Ok(renames.as_slice())
     }
 }
 
