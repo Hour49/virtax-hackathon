@@ -7,8 +7,8 @@
 # If it fails, it says at which step the wish stands, and why.
 #
 # `whole-wish.sh update` is the rehearsal of evidence/golden-1/live.sh with UPDATE=yes: the people in Chromium make a wish, and then
-# the owner begins release 2. Twice, with everything new: with the stored version of the wish, which git can move, and with one
-# that collides with release 2 and that nobody builds again. It needs `npm ci --ignore-scripts` in evidence/browser.
+# the owner begins release 2. Twice, with everything new: with the stored version of the wish, which has to be built again
+# because release 2 has renamed what it reads, and with one that collides with release 2 and that nobody can build again. It needs `npm ci --ignore-scripts` in evidence/browser.
 # It needs Docker, and opens no port that another computer reaches. However it ends, it removes its containers,
 # images and network. The last line says how it ended, and the exit code is 0 only when everything passed.
 set -euo pipefail

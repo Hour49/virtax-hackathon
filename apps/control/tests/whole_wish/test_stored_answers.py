@@ -2,6 +2,7 @@
 """The program in the place of `claude` answers the two questions that it has answers for, and no other one."""
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -83,6 +84,19 @@ class StoredAnswers(unittest.TestCase):
         parts = {"THE APP: pages/home.php": "<?php", "THE WISH": SECOND, "AN EARLIER CHANGE": first, "WHAT HAPPENED": "it did not fit"}
         asked = "".join(f"=== 0123456789abcdef {name} ===\n{text}\n" for name, text in parts.items())
         self.assertEqual(json.loads(self.asks("wish-code-3.md", asked, collides=True)[1])["result"], first)
+
+    def test_an_update_gets_the_code_with_the_names_of_release_2(self):
+        first = json.loads(self.asks("wish-code-3.md", question(wish=SECOND))[1])["result"]
+        parts = {"THE APP: pages/home.php": "<?php", "THE WISH": SECOND, "AN EARLIER CHANGE": first, "WHAT HAPPENED": "its page was an error"}
+        asked = "".join(f"=== 0123456789abcdef {name} ===\n{text}\n" for name, text in parts.items())
+        again = json.loads(self.asks("wish-code-3.md", asked)[1])["result"]
+        self.assertEqual(again.replace("['due_at']", "['deadline']").replace("Due date and time: ", "Deadline: "), first)
+        # What a task has in each release. The first code reads a field that release 2 has no more.
+        for app, code in (("class-app", first), ("class-app-v2", again)):
+            fields = (GUESTS / app / "lib/api.php").read_text(encoding="utf-8").split("'assignments' => [")[1].split("]")[0]
+            read = set(re.findall(r"\$assignment\['(\w+)'\]|\['assignment'\]\['(\w+)'\]", code))
+            self.assertEqual([one for one in map("".join, read) if f"'{one}'" not in fields], [], app)
+        self.refuses("WHO ASKS is None", "wish-check-2.md", asked)
 
     def test_a_question_in_another_form_gets_none(self):
         self.refuses("another form", "wish-check-2.md", WISH)

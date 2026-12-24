@@ -12,19 +12,21 @@
 WISHER=parent-1
 OTHERS='parent-2 pupil-3 teacher-1' # everybody else who has a browser here
 LONGEST=${LONGEST:-45} # minutes for the update. One with four wishes took 6 to 13
-# Written down before the first run on virtax. No check depends on it.
-GUESS='by itself'
+# Written down before the first run on virtax. No check depends on it. The first one is from before the rehearsal, which showed that it can't be.
+FIRST_GUESS='by itself'
+GUESS='rebuilt by the AI'
 what_we_knew() {
-    echo "            We chose the sentence ourselves, and we knew release 2 when we chose it. Release 2 has renamed the label"
-    echo "            \"Deadline\", and neither this wish nor its test uses that label."
-    echo "            A rehearsal without virtax, with a stored version of the same wish, had shown the way before the first run."
+    echo "            We chose the sentence ourselves, and we knew release 2 when we chose it. The wish's own test does not use the"
+    echo "            label \"Deadline\", which release 2 has renamed. But the page of the wish shows it, and reads the field behind it."
+    echo "            A rehearsal without virtax came before the first run, with a stored version of the same wish. Git moved that"
+    echo "            version without a conflict, and its page was an error: release 2 calls the field due_at, and not deadline."
     if [ "${STORED:-}" = yes ]; then
         echo "            This is the rehearsal: the answers of the AI are stored ones, and virtax is a fake."
     else
         echo "            The version of this run is written anew by the AI."
     fi
     echo "            The owner is a program. If a page looks different, it opens the question and says yes. The people are programs too."
-    echo "            Our guess before the first run: the wish comes along $GUESS."
+    echo "            Our first guess, before the rehearsal: $FIRST_GUESS. Our guess before the first run on virtax: $GUESS."
 }
 
 # --- what the ledger says about the update

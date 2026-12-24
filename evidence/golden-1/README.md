@@ -29,11 +29,16 @@ what the four people saw (`-saw.json`) and the last look into the ledger (`-ledg
 
 **What to know about any result of it:**
 
-- We chose the sentence ourselves, and we knew release 2 when we chose it. Release 2 has renamed the label "Deadline", and neither this wish nor its test uses that label. An earlier wish whose test
+- We chose the sentence ourselves, and we knew release 2 when we chose it. The wish's own test does not use the label "Deadline", which release 2 has renamed. An earlier wish whose test
   does ("everything for this week") stayed on its old version in every run of golden path 2 that got to its end.
-- The rehearsal goes the same way with a stored version of this wish, before the first run. In the live run the AI writes the version anew.
+- **We were wrong about the code.** We had written that the wish does not use that label either. Its page shows it on each row, and reads the field behind it, which release 2 calls `due_at` and not
+  `deadline`. The first rehearsal showed it, on 24 December 2026: git moved the code without a conflict, the page was an error on release 2, and the wish's own test stopped it. So `parent-1`
+  kept the old version, and our bar said why.
+- The rehearsal goes the same way with a stored version of this wish, before the first run. In its first case the version is built again, with an answer in which we changed the two names
+  ourselves. That shows the way of a rebuild, and not that the AI finds it. In the live run the AI writes the version anew, and has to find that out alone.
 - The owner is a program: if a page looks different, it opens the question and says yes. The people are programs too, `parent-1` in Chromium.
-- Our guess, committed before the first run: the wish comes along by itself. It is one new page.
+- Our first guess, committed before the rehearsal: the wish comes along by itself, because it is one new page. The rehearsal showed that it can't, if the AI writes the code as before. Our guess now,
+  committed before the first run on virtax: the AI rebuilds it.
 
 ## Red without the change, green with it
 

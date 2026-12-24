@@ -9,7 +9,9 @@ compare the app and the test school: whether the answers fit those is what the w
 With a file `wrong` in that folder, the code gives its page another link than the wish's own test looks for.
 
 It has the answers to a second sentence too, for `whole-wish.sh update`: those of the run of golden path 1 on virtax on
-24 December 2026, 18:31 UTC. With a file `collides`, that code also changes a line of the first page that release 2 has changed too, so
+24 December 2026, 18:31 UTC. That code reads the field `deadline` of a task, which release 2 calls `due_at`: git can move it, but its page
+is an error then. When the update asks for it again, the answer is the same code with the new names of release 2. **We have changed those names, and
+no AI**: it shows the way of a rebuild, and not that an AI finds it. With a file `collides`, that code also changes a line of the first page that release 2 has changed too, so
 git can't move it. Whoever asks for it again after that gets the same change, which doesn't fit.
 """
 import hashlib
@@ -38,6 +40,10 @@ LINK, WRONG_LINK = "'menu' => 'This week'", "'menu' => 'That week'"
 # In pages/home.php of release 1. Release 2 has other words there.
 SHARED = "        . '<p>All the work shared with you, in deadline order.</p>'"
 COLLIDES = f"CHANGE 1\nFILE pages/home.php\nSEARCH\n{SHARED}\nREPLACE\n{SHARED.replace('order.', 'order, for you.')}\nEND\n"
+
+
+# In the stored code of the second sentence: what release 2 has renamed.
+RENAMED = {"['deadline']": "['due_at']", "Deadline: ": "Due date and time: "}
 
 
 class Unknown(Exception):
@@ -81,15 +87,20 @@ def answer(instructions, model, question, is_wrong=False, collides=False):
     role, text, read, written, price = stored(sentence, prompt)
     again = AGAIN & about.keys()
     # An update asks without the role: the earlier change shows for whom it is.
-    is_the_update = collides and sentence == SECOND and "AN EARLIER CHANGE" in again
+    is_code = prompt.startswith("wish-code-")
+    is_the_update = is_code and sentence == SECOND and "AN EARLIER CHANGE" in again and "WHO ASKS" not in about
     if about.get("WHO ASKS", "").strip() != role and not is_the_update:
         raise Unknown(f"{prompt}: WHO ASKS is {about.get('WHO ASKS')!r}, and not {role!r}")
     if again and not is_the_update:
         # What was wrong with the first answer is in there, and nobody else will say it.
         raise Unknown(f"{prompt}: only the first try has an answer. " + " ".join(f"{name}: {about[name]}" for name in sorted(again)))
-    is_code = prompt.startswith("wish-code-")
     if collides and is_code and sentence == SECOND:
         text = COLLIDES + text.removeprefix("CHANGE 1\n")
+    elif is_the_update:
+        for old, new in RENAMED.items():
+            if old not in text:
+                raise Unknown(f"{prompt}: the stored code has no {old}")
+            text = text.replace(old, new)
     if is_wrong and is_code:
         if text.count(LINK) != 1:
             raise Unknown(f"{prompt}: the stored code has no link to make wrong")

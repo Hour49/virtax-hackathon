@@ -3,7 +3,8 @@
 # Chromium, the owner and those who save, as in live.sh with UPDATE=yes. In the place of virtax and the AI is the stage of
 # whole_wish/ with stored answers. So the scripts of the live run are tried here, and nothing is said about virtax.
 #
-# In the case `comes` git can move the wish. In `stays` it can't, and nobody builds it again: its person keeps the old version.
+# In the case `comes` git moves the wish, its page is an error because release 2 has renamed a field, and then it is built again, with an
+# answer that we wrote ourselves (stored_answers.py). In `stays` git can't move it, and nobody builds it again: its person keeps the old version.
 # With KEEP, a folder, the pictures and what everybody said are kept there.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -57,7 +58,7 @@ TEACHER=teacher-1 HANDED_IN=never UPDATE=$UPDATE start_people 2000 "$address" "$
 hear_the_people
 part "$case: at the end"
 echo "            the AI was asked: $(sort "$its/ai/config/asked" | uniq -c | awk '{ printf "%s%s times %s", (NR > 1 ? ", " : ""), $1, $2 }')"
-case $case in comes) wanted='by itself' ;; *) wanted='the old version is kept' ;; esac
+case $case in comes) wanted='rebuilt by the AI' ;; *) wanted='the old version is kept' ;; esac
 expect "the wish ended as it has to with these answers" "$wanted" "$became"
 exec {ask}>&-
 ask=''
