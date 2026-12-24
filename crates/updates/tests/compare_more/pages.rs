@@ -143,6 +143,19 @@ one that differs only in how often a word is there | <li>Star 1 2</li><li>Star S
     | <li>Star 3 4W</li><li>Star Star 5 6</li>
 one whose own words are in two equal ones now | <li>Map 1 2</li><li>Poem 3 4W</li><li>Poem 5 6</li> \
     | <li>Map 3 4W</li><li>Poem 7 8</li><li>Poem 7 8</li><li>Map 9 10</li>
+a number in the title is a day too | <li><b>Homework 6</b><i>Monday 6 January</i></li><li><b>Homework 7</b><i>Monday 6 January</i>W</li> \
+    | <li><b>Homework 6</b><i>Tuesday 7 January</i>W</li><li><b>Homework 7</b><i>Tuesday 7 January</i></li>
+the same with the third row, and one more element around both \
+    | <li><p><b>Unit 6</b><i>6 May</i></p></li><li><p><b>Essay</b><i>6 May</i></p></li><li><p><b>Unit 7</b><i>6 May</i></p>W</li> \
+    | <li><p><b>Unit 6</b><i>7 May</i></p>W</li><li><p><b>Essay</b><i>7 May</i></p></li><li><p><b>Unit 7</b><i>7 May</i></p></li>
+the number is in a comment | <li><!-- task 6 -->6 May</li><li><!-- task 7 -->6 MayW</li> \
+    | <li><!-- task 6 -->7 MayW</li><li><!-- task 7 -->7 May</li>
+it is in an attribute of the element with the day | <li><b title='Unit 6'>6 May</b></li><li><b title='Unit 7'>6 May</b>W</li> \
+    | <li><b title='Unit 6'>7 May</b>W</li><li><b title='Unit 7'>7 May</b></li>
+the titles are in another element now | <li><b>Unit 6</b><i>6 May</i></li><li><b>Unit 7</b><i>6 May</i>W</li> \
+    | <li><h3>Unit 6</h3><i>7 May</i>W</li><li><h3>Unit 7</h3><i>7 May</i></li>
+the same, and only the day is as in another row | <li><b>Map</b><i>5 May</i></li><li><b>Poem</b><i>6 May</i>W</li> \
+    | <li><h3>Map</h3><i>6 May</i>W</li><li><h3>Poem</h3><i>7 May</i></li>
 ";
 
 /// What stays in its place can change, and it is still known.
@@ -158,6 +171,13 @@ a line without words is nothing to belong to | <li>Map</li>W<hr><li>Poem</li><hr
 the text beside it is another one | <p>MapW</p> | <p>Map, 7aW</p>
 another element has come for one, and nothing has moved | <p>Open</p>W<p>Open</p><div>7a</div> \
     | <p>Open</p>W<p>Open</p><ul>7a</ul>
+a number in the title is a day too | <li><b>Homework 6</b><i>Monday 6 January</i></li><li><b>Homework 7</b><i>Monday 6 January</i>W</li> \
+    | <li><b>Homework 6</b><i>Tuesday 7 January</i></li><li><b>Homework 7</b><i>Tuesday 7 January</i>W</li>
+the same with the third row, and one more element around both \
+    | <li><p><b>Unit 6</b><i>6 May</i></p></li><li><p><b>Essay</b><i>6 May</i></p></li><li><p><b>Unit 7</b><i>6 May</i></p>W</li> \
+    | <li><p><b>Unit 6</b><i>7 May</i></p></li><li><p><b>Essay</b><i>7 May</i></p></li><li><p><b>Unit 7</b><i>7 May</i></p>W</li>
+the number is in a comment | <li><!-- task 6 -->6 May</li><li><!-- task 7 -->6 MayW</li> \
+    | <li><!-- task 6 -->7 May</li><li><!-- task 7 -->7 MayW</li>
 ";
 
 #[test]
@@ -314,6 +334,9 @@ the wish takes away what stands between two that the release changes \
     | <p>One, 7a</p><hr><p>Two, 7a</p> | <p>One, 7a</p><p>Two, 7a</p>
 one goes and one comes, and the one that stays is the changed one | <p>1</p><p>2</p> | <p>2</p><p>3</p> \
     | <p>1</p><p class=x>2</p> | <p class=x>2</p><p>3</p>
+two new columns at two places | <table><tr><td>Ana<td>8<tr><td>Bo<td>5</table> \
+    | <table><tr><td>Ana<td>8<td>late<tr><td>Bo<td>5<td></table> | <table><tr><td>Ana<td>7a<td>8<tr><td>Bo<td>7b<td>5</table> \
+    | <table><tr><td>Ana<td>7a<td>8<td>late<tr><td>Bo<td>7b<td>5<td></table>
 ";
 
 #[test]
@@ -366,6 +389,7 @@ a red line | <li>Map</li>+<li>Poem</li> | <hr class=late> | <li>Essay</li>
 a star | <li>Map</li>+<li>Poem</li> | <b>★</b> | <li>Essay</li>
 a sign beside a task | <b>Map</b>+<b>Poem</b> | ! | <b>Essay</b>
 a star of the release beside such a part | <p>Map</p>+<p>Poem</p> | <nav>Late</nav> | ★
+each adds a line and a task | <li>Map</li>+<li>Poem</li> | <p>Late</p><li>Trip</li> | <p>Open</p><li>Essay</li>
 ";
 
 /// Here it means nothing which one comes first.
@@ -389,6 +413,44 @@ fn a_mark_at_a_new_record_is_for_a_person() {
                     assert_eq!(said(&input), verdict, "{name}: {both}");
                 }
             }
+        }
+    }
+}
+
+/// The rows of a table, and what the wish and the release add in each of them at the `+`.
+const NEW_COLUMNS: &str = "
+two columns | <th>Pupil+<tr><td>Ana+<tr><td>Ben+ | <th>Late; <td>yes; <td>no | <th>Class; <td>7a; <td>8b
+no row has a text in both of its new cells | <th>Pupil+<tr><td>Ana+<tr><td>Ben+ | <th>Late; <td>; <td> | <th>; <td>7a; <td>8b
+the table has no titles | <td>Ana+<tr><td>Ben+ | <td>yes; <td>no | <td>7a; <td>8b
+the release only adds a title that was missing | <th>Pupil+<tr><td>Ana<td>7a+<tr><td>Ben<td>8b+ | <th>Late; <td>yes; <td>no | <th>Class;;
+";
+
+/// Only its place says to which column a cell belongs, and each row could have the two in another order. Then a mark stands
+/// below the wrong title. So a person decides, also if all rows have the same order and the table is right.
+#[test]
+fn a_new_column_on_both_sides_is_for_a_person() {
+    for [name, page, wish, release] in rows(NEW_COLUMNS) {
+        let new = wish.split(';').zip(release.split(';'));
+        let new: Vec<_> = new.map(|(w, r)| [w.trim(), r.trim()]).collect();
+        let table = |cells: &dyn Fn(usize, [&str; 2]) -> String| {
+            let mut rows = page.to_owned();
+            for (row, new) in new.iter().enumerate() {
+                rows = rows.replacen('+', &cells(row, *new), 1);
+            }
+            format!("<table><tr>{rows}</table>")
+        };
+        let a = table(&|_, _| String::new());
+        let a_plus = table(&|_, [wish, _]| wish.to_owned());
+        let b = table(&|_, [_, release]| release.to_owned());
+        for orders in 0..1 << new.len() {
+            let b_plus = table(&|row, mut both| {
+                if orders >> row & 1 == 1 {
+                    both.reverse();
+                }
+                both.concat()
+            });
+            let found = said(&mains(&a, &a_plus, &b, &b_plus));
+            assert_eq!(found, DIFFERENT, "{name}: {b_plus}");
         }
     }
 }
