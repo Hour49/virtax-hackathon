@@ -17,7 +17,12 @@ A file of `switch` is what the page "Try to break it" shows about a dead control
 
 It did not get to its end. 16 checks were ok and 2 failed, and it stopped in the second `kill -9`. The merge check of another batch ran beside it, with a load of 56 on 16 processors at the start.
 
-- **It stopped because the people who save had used up their messages.** Each of them sends 40 at most, and the run was too slow for that. That is a limit of our script.
-- **"Nothing else is left" failed twice:** after the update that failed there were 3 machines, disks and networks in place of 2, and after going back 4 points in place of 6. We don't know yet
-  if the product left something or removed something, or if the script no longer fits it.
+- **It stopped because the people who save had used up their messages.** Each of them sends 40 at most, and all of them together lasted 98 seconds. That was a
+  limit of our script. They pause for longer now.
+- **"Nothing else is left" failed twice, and both times the script expected the wrong number.** Since 24 December, 14:24 (29514a8) a switch starts the new main app
+  first. When it goes back, that app stays until the update is cleared up. The test program has no clearing up, so there were 3 machines in place of 2. The real
+  `control` clears up by itself after its next start: it removed the app, the base and the school of release 2, so there were 4 points in place of 6. That is what
+  [05-update-tester.md](../../docs/specs/05-update-tester.md) asks for ("When it is over"). We found this by reading the code, because the script had not kept
+  the ledger. An offline test shows the same on fakes (`the_new_app_of_a_switch_that_went_back_goes_when_the_update_is_cleared_up`). The script expects these
+  numbers now, uses a new release after each start, and keeps the ledger. **It has not run on virtax since.**
 - Up to there no save was lost: at the last count each of 170 answered saves was in the database once. The kill at the switch itself and the ones after it did not run.
