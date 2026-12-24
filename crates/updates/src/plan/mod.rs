@@ -177,8 +177,8 @@ pub fn work(_: &UpdateRecord, _: &Versions) -> Vec<Work> {
     not_built()
 }
 
-/// How a version came through so far. `None`: we don't know it yet. While a second or third try is on
-/// its way, the last one counts.
+/// How a version came through so far. `None`: we don't know it yet, also when we don't know it of its
+/// parent. While a second or third try is on its way, the last one counts.
 pub fn result(_: &UpdateRecord, _: &Versions, _: &VersionId) -> Option<VersionResult> {
     not_built()
 }
@@ -200,8 +200,16 @@ pub fn people(
     not_built()
 }
 
-/// How a new build may be used, when the old one was used like this. An approval counts for one
-/// build only, so code that changed is never shared.
+/// The versions that stay impossible, so the ledger's `cannot_start` is set for them: the old build
+/// was found unsafe, and no try is left for the version, or for the one it is built on. Nobody is in
+/// here before the switch, because until then all old versions work.
+pub fn cannot_start(_: &UpdateRecord, _: &Versions) -> BTreeSet<VersionId> {
+    not_built()
+}
+
+/// How a new build may be used, when the old one was used like this. What the factory found and what
+/// the owner said count for one build only, so code that changed goes through both again. A refused
+/// version stays refused.
 pub fn sharing_of_new_build(_: Sharing, _is_same_build: bool) -> Sharing {
     not_built()
 }

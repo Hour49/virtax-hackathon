@@ -63,7 +63,8 @@ pub struct VersionRecord {
     pub words: WishWords,
     pub state: WishState,
     pub sharing: Sharing,
-    /// Set once a fork of it failed to start. Its people get the main app.
+    /// Set by the update tester, once no try is left and the old build is unsafe with the new data. Its
+    /// people get the main app. A fork that does not start right now is no reason (spec 03).
     pub cannot_start: bool,
     /// Set when the check has passed and the clean point is taken.
     pub build: Option<Build>,

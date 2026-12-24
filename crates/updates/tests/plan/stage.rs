@@ -8,8 +8,8 @@ use yours_core::version::{
 };
 use yours_testkit::build::{operation, person, release, update, version, wish};
 use yours_updates::plan::{
-    Decision, Event, GoesTo, InUse, Refused, Versions, Work, apply, decision, new_update, people,
-    result, work,
+    Decision, Event, GoesTo, InUse, Refused, Versions, Work, apply, cannot_start, decision,
+    new_update, people, result, work,
 };
 
 pub const PARTS: [Part; 4] = [
@@ -215,6 +215,12 @@ impl Stage {
 
     pub fn work(&self) -> Vec<Work> {
         work(&self.record, &self.versions)
+    }
+
+    /// The versions that the ledger marks with `cannot_start`.
+    pub fn impossible(&self) -> Vec<String> {
+        let ids = cannot_start(&self.record, &self.versions);
+        ids.iter().map(|id| id.as_str().to_owned()).collect()
     }
 
     /// Where this person goes who uses this version.

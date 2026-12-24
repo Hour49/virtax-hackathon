@@ -86,6 +86,18 @@ fn whoever_joined_after_the_tests_stays_behind() {
     }
 }
 
+/// Somebody who joined late has lost records. That is about them: the version still passes for those
+/// that it was tested for.
+#[test]
+fn lost_records_of_a_late_person_stop_only_them() {
+    let mut stage = a_mixed_update();
+    stage.old_is("passes", Safe);
+    let lost = records(&new("passes", 1), "late", Verdict::Failed);
+    stage.of("passes", lost);
+    assert_eq!(stage.sends("late", &wish("passes")), wish("passes"));
+    assert_eq!(stage.sends("ana", &wish("passes")), wish("passes-1"));
+}
+
 /// The live database accepts the list: nobody is missing, and everyone has a new epoch.
 #[test]
 fn the_list_fits_the_switch() {

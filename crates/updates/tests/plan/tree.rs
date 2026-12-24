@@ -155,7 +155,7 @@ fn a_child_goes_on_when_its_parent_passes_later() {
         assert_eq!(stage.work(), [build_work("top", None, 2)]);
         stage.passes("top", 2);
         assert_eq!(stage.result("middle"), None);
-        assert_eq!(stage.result("child"), Some(VersionResult::ParentFailed));
+        assert_eq!(stage.result("child"), None);
         stage.passes("middle", 1);
         stage.passes("child", 1);
         assert_eq!(stage.goes_to("child"), GoesTo::NewVersion);
@@ -197,7 +197,7 @@ fn a_child_is_built_again_when_its_parent_is() {
     }
     stage.passes("top", 2);
     assert_eq!(stage.result("middle"), None);
-    assert_eq!(stage.result("child"), Some(VersionResult::ParentFailed));
+    assert_eq!(stage.result("child"), None);
     let late = VersionEvent::Found {
         build: new("middle", 3),
         part: Part::OwnCheck,
@@ -217,6 +217,24 @@ fn a_child_is_built_again_when_its_parent_is() {
     assert_eq!(stage.goes_to("middle"), GoesTo::NewVersion);
     // The child has the same story one level down.
     assert_eq!(stage.result("child"), None);
+}
+
+/// The parent got another build while the child was being built. What comes out is for a parent that
+/// is gone.
+#[test]
+fn a_build_on_an_old_parent_is_refused() {
+    let mut stage = Stage::new(&FAMILY);
+    stage.looks_different("top", 1);
+    stage.owner_says("top", true);
+    stage.begins("middle", 1);
+    stage.owner_says("top", false);
+    stage.passes("top", 2);
+    let not_ready = Refused::ParentNotReady;
+    stage.refuses_of("middle", crate::stage::built("middle", 1), &not_ready);
+    let unusable = VersionEvent::NotUsable { number: 1 };
+    stage.refuses_of("middle", unusable, &not_ready);
+    let work = build_work("middle", Some(new("top", 2)), 1);
+    assert!(stage.work().contains(&work), "{:?}", stage.work());
 }
 
 /// Other branches don't wait for a failed one.

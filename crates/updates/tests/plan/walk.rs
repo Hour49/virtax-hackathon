@@ -3,6 +3,7 @@
 
 use crate::stage::{Row, Stage, V, hash, owner, parts_of, records};
 use std::collections::BTreeSet;
+use std::ops::Range;
 use yours_core::ids::{PersonId, VersionId};
 use yours_core::serves::AppVersion;
 use yours_core::version::{
@@ -226,13 +227,34 @@ fn walk(number: u64) -> (usize, UpdateState) {
 
 /// Nobody is switched without a proof, whatever happens in between, and the work always ends. A
 /// parent has at most 3 builds and each child at most 3 on each of them.
-#[test]
-fn three_thousand_invented_updates() {
+fn walks(numbers: Range<u64>) {
     let mut most = 0;
-    for number in 0..3000 {
+    for number in numbers {
         let (builds, state) = walk(number);
         assert_eq!(state, UpdateState::Done, "walk {number}");
         most = most.max(builds);
     }
     assert!((4..=3 + 9 + 27).contains(&most), "{most}");
+}
+
+// Four tests, because they run side by side.
+
+#[test]
+fn invented_updates_0_to_749() {
+    walks(0..750);
+}
+
+#[test]
+fn invented_updates_750_to_1499() {
+    walks(750..1500);
+}
+
+#[test]
+fn invented_updates_1500_to_2249() {
+    walks(1500..2250);
+}
+
+#[test]
+fn invented_updates_2250_to_2999() {
+    walks(2250..3000);
 }

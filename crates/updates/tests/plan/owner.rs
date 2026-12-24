@@ -110,24 +110,22 @@ fn the_owner_can_change_their_mind() {
     stage.refuses_of("steps", says, &Refused::OtherBuild);
 }
 
-/// An approval counts for one build. Its people keep their wish, in private forks.
+/// The factory and the approval count for one build. Its people keep their wish, in private forks.
 #[test]
-fn shared_code_that_was_built_again_waits_for_a_new_approval() {
+fn shared_code_that_was_built_again_needs_a_new_approval() {
     use Sharing::{
         Candidate, FactoryFailed, InFactory, OwnerRefused, Private, Shared, WaitingForOwner,
     };
-    assert_eq!(sharing_of_new_build(Shared, false), WaitingForOwner);
-    assert_eq!(sharing_of_new_build(Private, false), Private);
-    for before in [
-        Private,
-        Candidate,
-        InFactory,
-        FactoryFailed,
-        WaitingForOwner,
-        OwnerRefused,
-        Shared,
+    for (before, after) in [
+        (Private, Private),
+        (Candidate, Candidate),
+        (InFactory, Candidate),
+        (FactoryFailed, Candidate),
+        (WaitingForOwner, Candidate),
+        (OwnerRefused, OwnerRefused),
+        (Shared, Candidate),
     ] {
-        assert_ne!(sharing_of_new_build(before, false), Shared, "{before:?}");
+        assert_eq!(sharing_of_new_build(before, false), after, "{before:?}");
         assert_eq!(sharing_of_new_build(before, true), before);
     }
 }
