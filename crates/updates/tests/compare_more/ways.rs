@@ -106,6 +106,29 @@ fn what_stands_too_far_down_was_not_replaced() {
     }
 }
 
+/// Of a text only the first 200 parts are read, and each sign makes one. So a title behind 200 signs isn't read, but its place is
+/// still there. The new line names the next task, and it has not come for the title.
+#[test]
+fn what_stands_behind_many_signs_was_not_replaced() {
+    let different = Person(Look::LooksDifferent);
+    for (signs, right) in [(200, different), (199, Same)] {
+        let signs = "(".repeat(signs);
+        let row = |next: &str, title: &str, mark: &str| {
+            format!("<li>{next}<b>{title}</b><i>Open</i>{mark}</li>")
+        };
+        let old = |mark: &str| row("", "Map", "") + &row("", "Poem", mark);
+        let new = |[map, poem]: [&str; 2]| {
+            let map = row("<h3>Poem</h3>", &format!("{signs}Map"), map);
+            map + &row("<h3>Trip</h3>", &format!("{signs}Poem"), poem)
+        };
+        let soon = "<b>Soon</b>";
+        for (marks, verdict) in [(["", soon], right), ([soon, ""], different)] {
+            let found = said(&mains(&old(""), &old(soon), &new(["", ""]), &new(marks)));
+            assert_eq!(found, verdict, "{} signs, {marks:?}", signs.len());
+        }
+    }
+}
+
 /// A release can put a part that is compared on its own into another element. The names around that part say nothing about
 /// the words in it, or no link of the menu would be known any more.
 #[test]

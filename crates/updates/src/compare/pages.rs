@@ -381,11 +381,18 @@ impl<'a> Node<'a> {
 
 /// Only its first parts are looked at, because a text can have a million signs and no word.
 fn add_words_of<'n>(text: &'n str, way: Way<'n>, words: &mut Vec<Word<'n>>) {
-    let parts = text.split(|letter: char| !letter.is_alphanumeric());
-    let found = parts.take(MAX_WORDS).filter(|word| !word.is_empty());
-    let found = found.take(MAX_WORDS.saturating_sub(words.len()));
+    let before = words.len();
+    let mut parts = text.split(|letter: char| !letter.is_alphanumeric());
+    let found = parts.by_ref().take(MAX_WORDS);
+    let found = found.filter(|word| !word.is_empty());
+    let found = found.take(MAX_WORDS.saturating_sub(before));
     let found = found.map(|word| ["", word]);
     words.extend(found.map(|bare| Word { way, bare }));
+    // A word can stand behind so many signs. So this place counts as there, or another one could be taken for it.
+    if words.len() == before && parts.next().is_some() {
+        let bare = ["", ""];
+        words.push(Word { way, bare });
+    }
 }
 
 /// A part of a page that is compared on its own.
