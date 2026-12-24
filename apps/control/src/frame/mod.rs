@@ -8,6 +8,7 @@ mod answers;
 mod around;
 mod bar;
 mod codes;
+mod door;
 mod hop;
 mod html;
 mod inside;
@@ -140,11 +141,12 @@ impl Frame {
         }
     }
 
-    /// For `app.<host>` and `try.<host>`. The caller has limited the size of the body.
+    /// For `app.<host>`, `try.<host>` and `<host>` itself. The caller has limited the size of the body.
     pub async fn answer(&self, request: Request<Vec<u8>>) -> Response<Vec<u8>> {
         let answer = match address(&request) {
             Ok(host) if self.is_at(host, "app") => self.app(&request).await,
             Ok(host) if self.is_at(host, "try") => self.trial(&request).await,
+            Ok(host) if name(host) == name(&self.settings.host) => self.door(&request),
             Ok(_) => Err(self.nothing_here()),
             Err(_) => Err(self.says(
                 StatusCode::BAD_REQUEST,
@@ -184,9 +186,7 @@ impl Frame {
         self.trial_page(&session).await
     }
 
-    /// The name decides, as in the listener. The port may be another one on the way to us.
     fn is_at(&self, host: &str, label: &str) -> bool {
-        let name = |host: &str| host.split(':').next().map(str::to_ascii_lowercase);
         name(host) == name(&self.host(label))
     }
 
@@ -202,4 +202,9 @@ impl Frame {
     fn random(&self) -> String {
         FormId::random(self.outside.ids.as_ref()).to_string()
     }
+}
+
+/// The name decides, as in the listener. The port may be another one on the way to us.
+fn name(host: &str) -> Option<String> {
+    host.split(':').next().map(str::to_ascii_lowercase)
 }
