@@ -7,6 +7,7 @@ use hmac::{Hmac, KeyInit, Mac};
 use http::request::Parts;
 use http::{HeaderMap, HeaderValue, Request, Response, StatusCode};
 use sha2::Sha256;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::time::Duration;
 use yours_access::{Access, Output};
@@ -76,7 +77,9 @@ impl DataEndpoint {
     }
 
     fn refuse(&self, machine: Option<&MachineId>, error: &Error) -> Response<Vec<u8>> {
-        self.refusals.say(machine, error, self.access.now());
+        // The answer is the same refusal, whatever becomes of the line. A panic has its own line already.
+        let say = || self.refusals.say(machine, error, self.access.now());
+        let _ = catch_unwind(AssertUnwindSafe(say));
         refused()
     }
 
