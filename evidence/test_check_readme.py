@@ -124,12 +124,26 @@ def update():
 
 
 def faults():
-    """The one result file that the command uses."""
+    """The newer one of the two result files that the command uses: with the rule about names, and before it."""
     _, said = check()
     found = set(re.findall(r"evidence/faults/results/[\w.-]+\.json", said))
-    if len(found) != 1:
-        raise AssertionError(f"one result file of the faults was wanted: {sorted(found)}")
-    return found.pop()
+    if len(found) != 2:
+        raise AssertionError(f"two result files of the faults were wanted: {sorted(found)}")
+    return max(found)
+
+
+def faults_before():
+    _, said = check()
+    return min(re.findall(r"evidence/faults/results/[\w.-]+\.json", said))
+
+
+def forget(line):
+    """As if this line had said nothing else than its wish does without the fault."""
+    def change(result):
+        wishes = {one["wish"]: one for one in result["lines"] if one["id"].startswith("W")}
+        its = next(one for one in result["lines"] if one["id"] == line)
+        its.update({key: value for key, value in wishes[its["wish"]].items() if key != "id"})
+    return change
 
 
 GOLDEN_3 = "evidence/golden-3/results/golden-3-2026-12-24-054058.txt"
@@ -458,6 +472,9 @@ CHANGES = {
     "a harmless change less": ([FAULTS], lambda: with_json(faults(), first("H")), [-1, -1]),
     "a fault less": ([FAULTS], lambda: with_json(faults(), first("F")), [-1, -1]),
     "no fault is noticed": ([FAULTS], lambda: with_json(faults(), no_fault_is_noticed), []),
+    "the rule about names finds one less": ([FAULTS], lambda: with_json(faults(), forget("F13")), [-1, -1, 1]),
+    "a fault less before the rule": ([FAULTS], lambda: with_json(faults_before(), first("F")), [-1, -1, 1]),
+    "a fault less was noticed before the rule": ([FAULTS], lambda: with_json(faults_before(), forget("F01")), [-1, 1]),
     "no harmless change is stopped": ([FAULTS], lambda: with_json(faults(), no_harmless_change_is_stopped), []),
     "a planned fault less": ([FAULTS], one_planned_fault_less, [-1]),
     "the wish is gone in one run": ([PIXELFED_ROW], lambda: once(PIXELFED, SURVIVED, SURVIVED.replace("ok  ", "FAILED  ")), [-1]),
