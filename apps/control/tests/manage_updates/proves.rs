@@ -11,7 +11,7 @@ use yours_core::version::{
     Candidate, How, NotSeen, Part, TestedVersion, Tries, Try, UpdateState, Verdict, VersionResult,
 };
 use yours_testkit::build::{built, update, version};
-use yours_updates::run::{Now, Question, Stands};
+use yours_updates::run::{Asks, Now, OldVersionCan, Question, Stands};
 
 const PROVES_NOTHING: &str = "The check of this wish passes without it too. So the new app may do this by itself \
                               now, or the check does not see the difference.";
@@ -30,7 +30,7 @@ async fn asks(own_check: Verdict, comparison: Verdict) -> Office {
         new: version("steps-new"),
         build: build(),
     };
-    let now = Some(Now::WaitsForOwner(vec![question]));
+    let now = Some(Now::WaitsForOwner(vec![question.clone()]));
     let office = Office::during(UpdateState::Migrated, now).await;
     let new = Candidate {
         version: version("steps-new"),
@@ -65,6 +65,11 @@ async fn asks(own_check: Verdict, comparison: Verdict) -> Office {
         tries: 1,
         failures: [].into(),
         not_seen: NotSeen::default(),
+        // Everything else is done, and nothing is known about the old version.
+        asks: Some(Asks {
+            question,
+            old_version: OldVersionCan::NotStay,
+        }),
     }]));
     office
 }

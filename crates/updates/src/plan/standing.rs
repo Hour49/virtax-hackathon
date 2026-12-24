@@ -206,8 +206,25 @@ pub fn result(record: &UpdateRecord, versions: &Versions, id: &VersionId) -> Opt
     last_try(tries, info).or(before)
 }
 
+/// After a yes, its people can go to a new version, or one can be built for them: the owner is asked about it, or
+/// about one that it is built on.
+pub(crate) fn waits_for_the_owner(
+    record: &UpdateRecord,
+    versions: &Versions,
+    id: &VersionId,
+) -> bool {
+    match result(record, versions, id) {
+        Some(VersionResult::NeedsPerson) => true,
+        Some(VersionResult::ParentFailed) => match versions.get(id).map(|info| &info.parent) {
+            Some(AppVersion::Wish(parent)) => waits_for_the_owner(record, versions, parent),
+            Some(AppVersion::Main) | None => false,
+        },
+        Some(VersionResult::Passed | VersionResult::Failed | VersionResult::Unsure) | None => false,
+    }
+}
+
 /// What the test of the old version says, if the people still use the build that was tested.
-pub(super) fn old_version(
+pub(crate) fn old_version(
     record: &UpdateRecord,
     versions: &Versions,
     id: &VersionId,

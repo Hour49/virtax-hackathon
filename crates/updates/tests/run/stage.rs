@@ -4,6 +4,8 @@
 //! and the same answers come after a restart. The tests of a version are fakes, but they look first
 //! whether the world that they get is right.
 
+use crate::held::{Held, Step, Steps, What};
+use crate::held_fleet::{Call, HeldFleet};
 use crate::outside::{FakeSchools, Limit, NoLimit, Pages, Seam, until_it_ends};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -19,7 +21,7 @@ use yours_core::ids::{
 };
 use yours_core::machine::{MachineState, Purpose};
 use yours_core::operation::{OperationState, Runner};
-use yours_core::ports::fleet::{Fleet, NewBuild, TestWorld};
+use yours_core::ports::fleet::{Fleet, NewBuild, Retire, TestWorld};
 use yours_core::ports::guest::DialError;
 use yours_core::ports::kept_pages::{Differs, KeptPage, PagePair};
 use yours_core::ports::ledger::{Ledger, OperationLog};
@@ -28,11 +30,11 @@ use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::{Disks, Machines, Networks, Points, Tag, Which};
 use yours_core::ports::router::PageGate;
 use yours_core::ports::updates::{
-    BuildAgain, BuiltAgain, Compared, Itself, NewRelease, NoBuild, OnePerson, TryOrder, Twice,
-    Worlds,
+    BuildAgain, BuiltAgain, Compared, FourWay, Itself, NewRelease, NoBuild, OldWithNew, OnePerson,
+    RecordsOfPeople, TryOrder, Twice, Worlds,
 };
 use yours_core::ports::versions::{
-    CheckError, CheckRun, LastFailure, Observation, StepRun, VisitError,
+    CheckError, CheckRun, Checks, LastFailure, Observation, StepRun, VisitError,
 };
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::text::Few;
@@ -187,6 +189,8 @@ pub struct Stage {
     pub speed: Arc<Mutex<Speed>>,
     /// Who looked around in the plain new app.
     pub visits: Arc<FakeApp>,
+    /// The test of an old version has a world while it waits (`held`).
+    pub old_tests_have_worlds: AtomicBool,
 }
 
 /// One run of the program.
@@ -283,6 +287,10 @@ pub struct Trouble {
     pub after_a_build: AtomicBool,
     /// Happens once, in the middle of a round: while the records of a person are looked for.
     pub meanwhile: Mutex<Option<Meanwhile>>,
+    /// No failure: whatever the run removes waits before that (`held`).
+    pub removals_wait: AtomicBool,
+    /// The ledger can't save the first thing after a build is removed. Only with `removals_wait`.
+    pub after_a_removal: AtomicBool,
 }
 
 type Meanwhile = Box<dyn FnOnce() + Send>;
@@ -677,8 +685,7 @@ impl Stage {
         fleet.build_base(&first, &app("a"), &school).await.unwrap();
         drop(fleet.lease(&World::Live, &main_app(OLD)).await.unwrap());
         let eyes = Eyes::new(&ledger, &live);
-        let (checks, compares, records) = (eyes.clone(), eyes.clone(), eyes.clone());
-        let looks_twice = eyes.clone();
+        let [checks, compares, records, looks_twice] = std::array::from_fn(|_| eyes.clone());
         let speed = Arc::<Mutex<Speed>>::default();
         let stage = Self {
             visits: visits(eyes.clone(), speed.clone(), clock.clone()),
@@ -699,6 +706,7 @@ impl Stage {
             trouble: eyes.trouble,
             without: eyes.without,
             speed,
+            old_tests_have_worlds: AtomicBool::new(false),
             ids: Arc::default(),
             platform,
             ledger,
@@ -838,6 +846,11 @@ impl Stage {
 
     /// The program from its start. Nobody has called `recover` yet, so its gate for pages is closed.
     pub fn start(&self, places: Places) -> Program {
+        self.start_with(places, None)
+    }
+
+    /// The same, and each step of a version waits.
+    pub fn start_with(&self, places: Places, steps: Option<&Steps>) -> Program {
         let places = Arc::new(places);
         let gate = FakeGate::default();
         run(gate.close());
@@ -853,13 +866,23 @@ impl Stage {
             ledger: seam(&places, self.ledger.clone()),
             live: live.clone(),
             release: live,
-            fleet: seam(&places, self.fleet.clone()),
+            fleet: self.held_fleet(&places, steps),
             releases: self.releases.clone(),
-            build: seam(&places, self.written_first() as Arc<dyn BuildAgain>),
-            checks: seam(&places, self.checks.clone() as Arc<_>),
-            four_way: seam(&places, self.four_way.clone() as Arc<_>),
-            records: seam(&places, self.records.clone() as Arc<_>),
-            old_with_new: seam(&places, self.old_with_new.clone() as Arc<_>),
+            build: self.held::<dyn BuildAgain>(
+                seam(&places, self.written_first() as Arc<dyn BuildAgain>),
+                steps,
+            ),
+            checks: self
+                .held::<dyn Checks>(seam(&places, self.checks.clone() as Arc<dyn Checks>), steps),
+            four_way: self.held::<dyn FourWay>(
+                seam(&places, self.four_way.clone() as Arc<dyn FourWay>),
+                steps,
+            ),
+            records: self.held::<dyn RecordsOfPeople>(
+                seam(&places, self.records.clone() as Arc<dyn RecordsOfPeople>),
+                steps,
+            ),
+            old_with_new: self.old_with_new(&places, &pages, steps),
             observations: seam(&places, self.visits.clone()),
             kept: seam(&places, self.kept.clone()),
             copier: Arc::new(copier),
@@ -873,6 +896,65 @@ impl Stage {
             pages,
             places,
         }
+    }
+
+    fn held<T: ?Sized>(&self, inner: Arc<T>, steps: Option<&Steps>) -> Arc<Held<T>> {
+        Arc::new(Held {
+            inner,
+            ledger: self.ledger.clone(),
+            steps: steps.cloned(),
+            copier: None,
+        })
+    }
+
+    fn fails_after_a_removal(&self) -> Box<dyn Fn(&Retire) + Send + Sync> {
+        let (trouble, ledger) = (self.trouble.clone(), self.ledger.clone());
+        Box::new(move |what| {
+            let is_build = matches!(what, Retire::Version(_));
+            if is_build && trouble.after_a_removal.swap(false, Ordering::SeqCst) {
+                ledger.faults.next(LedgerCall::Save, LedgerFault::Fails);
+            }
+        })
+    }
+
+    fn held_fleet(&self, places: &Arc<Places>, steps: Option<&Steps>) -> Arc<dyn Fleet> {
+        let fleet = seam(places, self.fleet.clone());
+        match steps.filter(|_| self.trouble.removals_wait.load(Ordering::SeqCst)) {
+            None => fleet,
+            Some(steps) => Arc::new(HeldFleet {
+                inner: fleet,
+                turnstile: steps.clone(),
+                waits: |call| match call {
+                    Call::Retire(Retire::Version(id)) => Some(Step {
+                        of: id.to_string(),
+                        what: What::Remove,
+                    }),
+                    Call::Retire(Retire::Worlds(_)) => Some(Step {
+                        of: "worlds".to_owned(),
+                        what: What::Remove,
+                    }),
+                    Call::CopyWorld | Call::Retire(_) => None,
+                },
+                removed: self.fails_after_a_removal(),
+            }),
+        }
+    }
+
+    fn old_with_new(
+        &self,
+        places: &Arc<Places>,
+        pages: &Arc<Pages>,
+        steps: Option<&Steps>,
+    ) -> Arc<Held<dyn OldWithNew>> {
+        let has_worlds = self.old_tests_have_worlds.load(Ordering::SeqCst);
+        // Its calls are no places of the program.
+        let copier = has_worlds.then(|| self.copier_and_switcher(&Arc::default(), pages).0);
+        Arc::new(Held {
+            inner: seam(places, self.old_with_new.clone() as Arc<dyn OldWithNew>),
+            ledger: self.ledger.clone(),
+            steps: steps.cloned(),
+            copier: copier.map(Arc::new),
+        })
     }
 
     fn copier_and_switcher(&self, places: &Arc<Places>, pages: &Arc<Pages>) -> (Copier, Switcher) {

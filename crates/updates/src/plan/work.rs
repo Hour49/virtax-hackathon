@@ -50,7 +50,7 @@ pub fn work(record: &UpdateRecord, versions: &Versions) -> Vec<Work> {
 
 /// We know that its people can't go to a new version now, and not if they can stay. After the last round
 /// it stays unknown, and counts as unsafe.
-pub(super) fn needs_old_version(
+pub(crate) fn needs_old_version(
     record: &UpdateRecord,
     versions: &Versions,
     id: &VersionId,

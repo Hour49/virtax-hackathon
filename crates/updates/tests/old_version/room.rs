@@ -1,7 +1,9 @@
 //! What the worlds side by side leave to people, and what they don't do twice.
 
 use crate::stage::{ALL_WORLDS, Ends, OF_A_WORLD, OLD_CHECKS, Stage, Waits, What};
+use crate::turnstile::Turnstile;
 use std::collections::BTreeSet;
+use std::sync::Arc;
 use yours_core::formats::check::FailureReason;
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::ledger::Ledger;
@@ -154,4 +156,21 @@ fn only_one_world_looks_at_what_stood_there_before() {
         matches!(first.what, What::Look { .. })
     });
     assert_eq!(looks_first.count(), 1);
+}
+
+/// The fleet does not count a world before it is ready. So whoever begins the next one has to count those that are
+/// still being made, or the worlds take the room that is kept for people.
+#[test]
+fn a_world_that_is_still_being_made_has_its_room() {
+    let slow = Arc::new(Turnstile::default());
+    let mut stage = room_for_three_worlds();
+    stage.slow_worlds = Some(slow.clone());
+    let (mut most, mut beside) = (0, 0);
+    most_worlds(&stage, |ready| {
+        let making = slow.waiting().len();
+        most = most.max(ready + making);
+        beside = beside.max(making);
+    });
+    assert!(beside > 0, "none was being made beside another one");
+    assert_eq!(most, 3);
 }
