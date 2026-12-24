@@ -27,7 +27,7 @@ One run, 51 checks, 0 failed, 382 s. It is the first stored run of `switch` that
   at the second try, and forward after the kill right after the switch, in the same database machine.
 - **At each of the five stops there was exactly what should be there.** After the update that failed, that includes its app, which stays until the update is cleared up. At the last stop only the database and the main app
   were left, with its two points.
-- **`control` also cleared up the two updates that had worked,** which the two stored runs before this one had not shown. For the first of them the output shows it: 4 points became 2. For the last one the script waits for
+- **`control` also cleared up the two updates that had worked,** which the two stored runs before this one had not shown. The output doesn't say it: after each of them the script waits for
   `control`'s own line about it, and would have failed without it.
 
 What this run does not show:
