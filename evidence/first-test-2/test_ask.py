@@ -15,6 +15,15 @@ ADDRESS = "jane.doe" "@mail.invalid"  # in pieces, so that a search of this fold
 
 
 class CleanCall(unittest.TestCase):
+    def setUp(self):
+        """ask.py refuses to work below somebody's home folder, and this checkout can lie in one. So it believes to be in another place."""
+        places = (tempfile.gettempdir(), str(Path(__file__).resolve().parents[3]))
+        place = tempfile.TemporaryDirectory(dir=next(one for one in places if not personal.kinds(one)))
+        self.addCleanup(place.cleanup)
+        elsewhere = mock.patch.object(ask, "__file__", str(Path(place.name, "repo/evidence/first-test-2/ask.py")))
+        elsewhere.start()
+        self.addCleanup(elsewhere.stop)
+
     @unittest.skipUnless(shutil.which("claude"), "needs the claude program")
     def test_the_request_holds_our_two_texts_and_only_the_two_known_additions(self):
         body = ask.request("OUR QUESTION", "OUR SYSTEM PROMPT")

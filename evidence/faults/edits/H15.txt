@@ -1,0 +1,14 @@
+CHANGE 1
+FILE public/app.css
+SEARCH
+body { margin: 0; background: var(--paper); color: var(--ink); font: 20px/1.9 system-ui, sans-serif; }
+REPLACE
+body { margin: 0; background: var(--paper); color: var(--ink); font: 21.5px/1.9 system-ui, sans-serif; }
+END
+FILE public/app.css
+SEARCH
+main { min-width: 0; max-width: 52ch; }
+REPLACE
+main { min-width: 0; max-width: 48ch; }
+END
+DONE

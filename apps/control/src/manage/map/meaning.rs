@@ -260,9 +260,13 @@ fn the_one_people_get<'a>(
         let rows = family.rows.iter().filter(fits).copied();
         rows.collect::<Vec<_>>()
     };
+    let last = |rows: &[&'a VersionRecord]| {
+        let built = rows.iter().rfind(|row| row.build.is_some());
+        built.or(rows.last()).copied()
+    };
     let has_passed = || {
-        let mut results = results?.iter();
-        let stands = results.find(|one| family.rows.iter().any(|row| row.id == one.version))?;
+        let used = last(&rows(false))?;
+        let stands = results?.iter().find(|one| one.version == used.id)?;
         Some(stands.result == Some(VersionResult::Passed))
     };
     let wanted = match update.map(|update| update.state) {
@@ -272,10 +276,6 @@ fn the_one_people_get<'a>(
             None => vec![],
         },
         _ => rows(false),
-    };
-    let last = |rows: &[&'a VersionRecord]| {
-        let built = rows.iter().rfind(|row| row.build.is_some());
-        built.or(rows.last()).copied()
     };
     last(&wanted).or_else(|| last(&family.rows))
 }
@@ -337,6 +337,9 @@ fn join(wishes: &mut [Wish<'_>], families: &[Family<'_>]) {
 }
 
 /// The place of the wish in the new tree, if it has one, with the machines that test it.
+///
+/// The wish can have two builds in one update: if a twig stays behind, the old one is kept for it. Only the result of
+/// the build that people get speaks for the wish.
 fn grow(
     wish: &mut Wish<'_>,
     families: &[Family<'_>],
@@ -347,7 +350,6 @@ fn grow(
     let rows = family
         .map(|family| family.rows.as_slice())
         .unwrap_or_default();
-    let is_ours = |id: &VersionId| rows.iter().any(|row| row.id == *id);
     let result = match update.state {
         // Nobody knows yet which ones come along, so every wish that people can use waits.
         UpdateState::Planned | UpdateState::Copied => {
@@ -360,7 +362,7 @@ fn grow(
         | UpdateState::Done
         | UpdateState::Stopped => {
             let mut results = results.into_iter().flatten();
-            let one = results.find(|one| is_ours(&one.version));
+            let one = results.find(|one| one.version == wish.row.id);
             one.map(|one| {
                 let row = update.versions.get(&one.version);
                 (how(one, update), row.and_then(doubt))

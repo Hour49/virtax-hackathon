@@ -260,8 +260,8 @@ pub struct Candidate {
 pub struct NotSeen {
     /// The addresses of the pages that no journey opened in the tested version.
     pub pages: BTreeSet<String>,
-    /// The journeys that were not played, because somebody in them is not in the check of the wish and so
-    /// does not use the version.
+    /// The journeys that were not played, because somebody in them neither made the wish nor is in its
+    /// check, and so does not use the version.
     pub journeys: BTreeSet<JourneyId>,
 }
 

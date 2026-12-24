@@ -54,7 +54,7 @@ async fn run() -> Result<MachineId, FirstError> {
     // A second one at the same moment would clear up what this one is making.
     let _alone = alone(&real.ledger_file)?;
     let virtax = Arc::new(live::virtax(&live::marked(&real).await?).await?);
-    Ok(live::first_database(&real, virtax.clone(), virtax).await?)
+    Ok(live::first_database(&real, settings.school, virtax.clone(), virtax).await?)
 }
 
 /// Locked until the program ends, however it ends. The ledger itself can't be locked: SQLite would

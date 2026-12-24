@@ -31,13 +31,15 @@ use yours_core::ports::updates::{
     BuildAgain, BuiltAgain, Compared, Itself, NewRelease, NoBuild, OnePerson, TryOrder, Twice,
     Worlds,
 };
-use yours_core::ports::versions::{CheckError, CheckRun, LastFailure, StepRun, VisitError};
+use yours_core::ports::versions::{
+    CheckError, CheckRun, LastFailure, Observation, StepRun, VisitError,
+};
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::text::Few;
 use yours_core::version::{
     Candidate, NotSeen, OldVersionSafety, Try, UpdateRecord, Verdict, VersionRecord,
 };
-use yours_testkit::answers::{FakeChecks, check_run};
+use yours_testkit::answers::{Asked as Asking, FakeApp, FakeChecks, check_run, html};
 use yours_testkit::build::{
     Visitor, built, extra, file, main_app, person, put, release, school_time, step, version, wish,
 };
@@ -66,9 +68,9 @@ use yours_updates::switch::{self, Switcher};
 pub const OLD: &str = "release-1";
 pub const NEW: &str = "release-2";
 /// The checks of the wishes are about this person, who uses none of them.
-const TESTER: &str = "pupil-6";
+pub const TESTER: &str = "pupil-6";
 /// The owner's check is about this one.
-const TEACHER: &str = "teacher-1";
+pub const TEACHER: &str = "teacher-1";
 pub const OWNER: &str = "teacher-2";
 /// Somebody in a journey of the owner. Many tests give this person a version.
 const PLAYER: &str = "pupil-1";
@@ -136,6 +138,27 @@ pub fn is_missing(check: &Check) -> Result<CheckRun, CheckError> {
     Ok(check_run(check, &[(1, 2, FailureReason::ExpectationFailed)]).unwrap())
 }
 
+/// How the plain new app answers somebody who looks around in it. Each page has a link to the next one.
+#[derive(Debug, Clone)]
+pub struct Speed {
+    /// For each page.
+    pub seconds: u64,
+    pub pages: usize,
+    /// What comes in place of the last page.
+    pub last: Option<VisitError>,
+}
+
+impl Default for Speed {
+    /// Quick enough.
+    fn default() -> Self {
+        Self {
+            seconds: 0,
+            pages: 3,
+            last: None,
+        }
+    }
+}
+
 /// What stays when the program ends.
 pub struct Stage {
     pub platform: Arc<FakePlatform>,
@@ -161,6 +184,9 @@ pub struct Stage {
     /// How the check of each wish ends without the wish.
     pub without: Arc<Mutex<Without>>,
     pub trouble: Arc<Trouble>,
+    pub speed: Arc<Mutex<Speed>>,
+    /// Who looked around in the plain new app.
+    pub visits: Arc<FakeApp>,
 }
 
 /// One run of the program.
@@ -245,6 +271,8 @@ fn text_of(record: &VersionRecord) -> String {
 pub struct Trouble {
     /// How often our database fails while the records of a person are looked for.
     pub records: AtomicUsize,
+    /// How often the test of them says that it does not know.
+    pub records_unsure: AtomicUsize,
     /// It fails during the next check, and the ledger can save nothing from then on. `ledger_is_back`
     /// ends that.
     pub ledger_goes_away: AtomicBool,
@@ -253,7 +281,11 @@ pub struct Trouble {
     pub main_app: AtomicBool,
     /// The ledger can't save what the next try has built.
     pub after_a_build: AtomicBool,
+    /// Happens once, in the middle of a round: while the records of a person are looked for.
+    pub meanwhile: Mutex<Option<Meanwhile>>,
 }
+
+type Meanwhile = Box<dyn FnOnce() + Send>;
 
 /// Which checks ran in which world: `None` is an owner's.
 type Ran = Arc<Mutex<Vec<(TestWorldId, Option<FamilyId>)>>>;
@@ -450,6 +482,11 @@ impl Eyes {
         drop(ran);
         let ids = all.iter().map(|world| world.id.clone());
         self.compared.lock().unwrap().extend(ids);
+        for one in worlds.people {
+            for world in all {
+                self.look(world, one);
+            }
+        }
         let [old, again, old_wish, new, new_wish] = all.map(|world| self.look(world, who));
         let is_new = [&old, &again, &old_wish, &new, &new_wish].map(|runs| runs.is_new);
         assert_eq!(is_new, [false, false, false, true, true]);
@@ -500,6 +537,30 @@ impl Eyes {
         Itself::Same
     }
 
+    /// A page of the plain new app, for somebody who looks how quick our server is. Nothing of a version may
+    /// be there, because it could be what is slow.
+    fn page(&self, asked: &Asking, speed: &Speed) -> Result<Observation, VisitError> {
+        assert_eq!(count_worlds(&self.ledger), 1, "others take up room");
+        let row = run(self.ledger.machine(&asked.machine)).unwrap().unwrap();
+        let World::Test(id) = row.world else {
+            panic!("it is the live system");
+        };
+        let world = TestWorld {
+            id,
+            app: row.id.clone(),
+            database: row.id,
+            beside: None,
+        };
+        let runs = self.look(&world, &asked.person);
+        assert_eq!((runs.name(), runs.is_new), ("main", true));
+        let number: usize = asked.request.path[1..].parse().unwrap_or(1);
+        match &speed.last {
+            Some(error) if number == speed.pages => Err(error.clone()),
+            _ if number == speed.pages => Ok(html(200, "The last page")),
+            _ => Ok(html(200, &format!("<a href=\"/{}\">Next</a>", number + 1))),
+        }
+    }
+
     fn records(&self, one: &OnePerson<'_>) -> Result<Verdict, CheckError> {
         assert_ne!(one.old_with_wish.id, one.new_with_wish.id);
         assert_eq!(count_worlds(&self.ledger), 2, "others take up room");
@@ -518,13 +579,14 @@ impl Eyes {
                 "no copy of the live database"
             );
         }
-        let left = &self.trouble.records;
-        let one_less = |left: usize| left.checked_sub(1);
-        if left
-            .try_update(Ordering::SeqCst, Ordering::SeqCst, one_less)
-            .is_ok()
-        {
+        if let Some(happens) = self.trouble.meanwhile.lock().unwrap().take() {
+            happens();
+        }
+        if takes_one(&self.trouble.records) {
             return Err(our_failure());
+        }
+        if takes_one(&self.trouble.records_unsure) {
+            return Ok(Verdict::Unsure);
         }
         self.note(format!("records of {} in {}", one.person, new.name()));
         Ok(if new.text == LOSES {
@@ -533,6 +595,12 @@ impl Eyes {
             Verdict::Passed
         })
     }
+}
+
+fn takes_one(left: &AtomicUsize) -> bool {
+    let one_less = |left: usize| left.checked_sub(1);
+    let taken = left.try_update(Ordering::SeqCst, Ordering::SeqCst, one_less);
+    taken.is_ok()
 }
 
 /// What the comparison keeps of a page that looks different.
@@ -569,6 +637,15 @@ pub fn no_page() -> LastFailure {
     LastFailure::OtherTest { why }
 }
 
+/// The pages of the plain new app. Time passes only here.
+fn visits(eyes: Eyes, speed: Arc<Mutex<Speed>>, clock: Arc<FakeClock>) -> Arc<FakeApp> {
+    Arc::new(FakeApp::new(move |asked| {
+        let speed = speed.lock().unwrap().clone();
+        clock.pass(speed.seconds);
+        eyes.page(asked, &speed)
+    }))
+}
+
 fn seam<T: ?Sized>(places: &Arc<Places>, inner: Arc<T>) -> Arc<Seam<T>> {
     let places = places.clone();
     Arc::new(Seam { inner, places })
@@ -598,12 +675,13 @@ impl Stage {
         let first = release(OLD);
         let school = fleet.capture_school(&first).await.unwrap();
         fleet.build_base(&first, &app("a"), &school).await.unwrap();
-        let main = main_app(OLD);
-        drop(fleet.lease(&World::Live, &main).await.unwrap());
+        drop(fleet.lease(&World::Live, &main_app(OLD)).await.unwrap());
         let eyes = Eyes::new(&ledger, &live);
         let (checks, compares, records) = (eyes.clone(), eyes.clone(), eyes.clone());
         let looks_twice = eyes.clone();
+        let speed = Arc::<Mutex<Speed>>::default();
         let stage = Self {
+            visits: visits(eyes.clone(), speed.clone(), clock.clone()),
             builds: Arc::new(FakeBuildAgain::new(fleet.clone())),
             checks: Arc::new(FakeChecks::new(move |check, wish, world| {
                 checks.check(check, wish, world)
@@ -620,6 +698,7 @@ impl Stage {
             joined_later: eyes.joined_later,
             trouble: eyes.trouble,
             without: eyes.without,
+            speed,
             ids: Arc::default(),
             platform,
             ledger,
@@ -630,8 +709,7 @@ impl Stage {
             clock,
             new_app: eyes.new_app,
         };
-        let people = &stage.four_way.people;
-        people.lock().unwrap().insert(person(PLAYER));
+        stage.four_way.people.lock().unwrap().insert(person(PLAYER));
         stage
     }
 
@@ -782,6 +860,7 @@ impl Stage {
             four_way: seam(&places, self.four_way.clone() as Arc<_>),
             records: seam(&places, self.records.clone() as Arc<_>),
             old_with_new: seam(&places, self.old_with_new.clone() as Arc<_>),
+            observations: seam(&places, self.visits.clone()),
             kept: seam(&places, self.kept.clone()),
             copier: Arc::new(copier),
             switcher: Arc::new(switcher),
@@ -906,6 +985,13 @@ impl Stage {
     pub fn goes(&self, id: &str) -> u8 {
         let record = self.record();
         record.versions.get(&version(id)).map_or(0, |row| row.goes)
+    }
+
+    /// How often each person began to look around in the plain new app.
+    pub fn speed_looks(&self, name: &str) -> usize {
+        let asked = self.visits.asked().into_iter();
+        let begins = asked.filter(|one| one.request.path == "/" && one.person == person(name));
+        begins.count()
     }
 
     pub fn ledger_is_back(&self) {

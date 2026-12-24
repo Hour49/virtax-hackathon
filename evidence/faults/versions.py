@@ -13,6 +13,7 @@ what git merged for wish 6. A line changes the release, the version or nothing (
 """
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -60,6 +61,44 @@ def check_of(wish):
     return check
 
 
+def author_of(wish):
+    """Nobody wrote down who made the wish, only their role. So it is the first one with that role who isn't in the check, which is
+    the harder case, or the first one of all if every one of them is in it."""
+    role = re.search(rf"^## Wish {wish}: (\w+),", read(ROOT / "evidence/plans/wishes.md"), re.M)[1]
+    school = json.loads(read(ROOT / "contracts/seed.json"))
+    everyone = sorted(person["id"] for person in school["people"] if person["role"] == role)
+    in_check = {scene["as"] for scene in (check_of(wish) or {"scenes": []})["scenes"]}
+    return next((person for person in everyone if person not in in_check), everyone[0])
+
+
+# The author has used the wish before the update, as in a real one. It is a record that the old version saves itself.
+BEFORE = {2: ("assignment-5", {"done": [1]}), 9: ("put-away-messages", [4])}
+
+
+def saved_before(wish):
+    if wish not in BEFORE:
+        return []
+    key, value = BEFORE[wish]
+    return [{"family": "family-steps", "person": author_of(wish), "key": key, "value": value}]
+
+
+def as_check(scenes):
+    """The names are those that the scenes use."""
+    if KEEPS_LABEL:
+        scenes = json.loads(json.dumps(scenes).replace(NEW_LABEL, OLD_LABEL))
+    names = {"links": [], "headings": [], "labels": [], "records": []}
+    kinds = {"link": "links", "heading": "headings", "label": "labels", "button": "labels"}
+
+    def look(part):
+        for key, value in part.items() if isinstance(part, dict) else enumerate(part) if isinstance(part, list) else ():
+            if key in kinds and isinstance(value, str) and value not in names[kinds[key]]:
+                names[kinds[key]].append(value)
+            look(value)
+
+    look(scenes)
+    return {"version": 1, "names": names, "scenes": scenes}
+
+
 def edited(files, name):
     return rules.apply_change(read(HERE / "edits" / name), files) if name else files
 
@@ -82,10 +121,14 @@ def main(to, wanted):
         wish, name = line["wish"], line["id"].lower()
         release = edited(new, line.get("release"))
         version = edited(rules.apply_change(change_of(wish, 2), release), line.get("version"))
+        if line.get("the_release_does_the_wish_itself"):
+            release = version
         if line.get("ends_with_the_style_of_the_release"):
             version = version | {STYLE: version[STYLE] + "\n" + release[STYLE]}
         plan.append({
-            "id": line["id"], "wish": wish, "check": check_of(wish), "right": f"w{wish:02}", "proof": line.get("proof"),
+            "id": line["id"], "wish": wish, "check": check_of(wish), "author": author_of(wish), "right": f"w{wish:02}", "proof": line.get("proof"),
+            "saved_before": saved_before(wish),
+            "only_the_right_one_passes": as_check(line["only_the_right_one_passes"]) if "only_the_right_one_passes" in line else None,
             "old": "old",
             "old_with_wish": add(f"old-{wish:02}", rules.apply_change(change_of(wish, 1), old), old),
             "new": add(f"{name}-release", release, new) if release != new else "new",

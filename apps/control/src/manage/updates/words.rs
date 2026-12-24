@@ -80,6 +80,13 @@ pub(super) fn not_begun(error: &NotBegun) -> Refusal {
         NotBegun::FollowsNone { live } => not_possible(&format!(
             "This release is only for a first installation, but {live} is live now, so no update has begun."
         )),
+        NotBegun::NoRoom {
+            needs_mib,
+            there_mib,
+        } => not_possible(&format!(
+            "An update needs {needs_mib} MiB of memory at the same time, and the server has {there_mib} MiB. \
+             So no update has begun."
+        )),
         NotBegun::Release(ReleaseError::Missing) => not_possible(
             "There is no release with this ID on our server. Please check the ID and the folder.",
         ),
@@ -91,6 +98,13 @@ pub(super) fn not_begun(error: &NotBegun) -> Refusal {
         NotBegun::Release(error @ ReleaseError::Failed { .. }) => {
             tracing::error!(%error, "a release can't be read");
             let why = "We can't read the release now, so no update has begun. Please try again in a moment.";
+            Refusal::Says(Says::Failed, why.to_owned())
+        }
+        // The fleet was only asked, before anything is written.
+        NotBegun::Fleet(error) => {
+            tracing::error!(%error, "nobody knows how much room there is");
+            let why = "We can't see now how much memory the server has left, so no update has begun. Please \
+                       try again in a moment.";
             Refusal::Says(Says::Failed, why.to_owned())
         }
         NotBegun::Ledger(error) => Refusal::Unknown(error.to_string()),
@@ -386,7 +400,7 @@ fn not_seen(what: &NotSeen) -> String {
         let journeys: Vec<_> = what.journeys.iter().map(JourneyId::as_str).collect();
         let journeys = escape(&journeys.join(", "));
         text += &format!(
-            "<br>These journeys were not played, because somebody in them is not in the check of the wish: \
+            "<br>These journeys were not played, because somebody in them neither made the wish nor is in its check: \
              {journeys}"
         );
     }

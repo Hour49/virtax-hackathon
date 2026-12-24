@@ -518,6 +518,29 @@ fn both_rules_for_room_must_hold() {
     assert!(!room(u64::MAX, u64::MAX, 200).fits(u64::MAX), "no overflow");
 }
 
+/// What is left is the largest that fits, whichever of the two rules is the narrower one.
+#[test]
+fn what_is_left_is_the_largest_size_that_fits() {
+    let cases = [
+        (100, 700, 100, 100),
+        (400, 700, 100, 300),
+        (400, 1700, 200, 300),
+        (400, 1200, 100, 0),
+        (0, 0, 100, 0),
+    ];
+    for (free_bytes, declared_bytes, ratio_percent, left) in cases {
+        let room = Room {
+            total_bytes: 1000,
+            free_bytes,
+            declared_bytes,
+            ratio_percent,
+        };
+        assert_eq!(room.left_bytes(), left, "{room:?}");
+        assert!(!room.fits(left + 1), "{room:?}");
+        assert!(left == 0 || room.fits(left), "{room:?}");
+    }
+}
+
 #[test]
 fn times_are_written_and_read_as_the_app_does() {
     // Checked with `date -u -d @<seconds>`.

@@ -1,0 +1,23 @@
+CHANGE 1
+FILE pages/pupil.php
+SEARCH
+    $submissions = array_filter($api->submissions(), fn(array $s): bool => $s['pupil'] === $id);
+REPLACE
+    $everybody = $api->submissions();
+    $submissions = array_filter($everybody, fn(array $s): bool => $s['pupil'] === $id);
+END
+FILE pages/pupil.php
+SEARCH
+                    . '</div>'
+                    . '</li>';
+REPLACE
+                    . '</div>';
+                if (!$submission) {
+                    $class = current(array_filter($me['classes'], fn(array $c): bool => $c['id'] === $assignment['class']));
+                    $came = array_column(array_filter($everybody, fn(array $s): bool => $s['assignment'] === $assignment['id']), 'pupil');
+                    $others = array_filter($class['pupils'], fn(array $p): bool => $p['id'] !== $id && !in_array($p['id'], $came, true));
+                    if ($others) { echo '<p class="muted">Also missing: ' . h(implode(', ', array_column($others, 'name'))) . '</p>'; }
+                }
+                echo '</li>';
+END
+DONE
