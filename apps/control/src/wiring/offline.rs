@@ -74,6 +74,8 @@ struct Fakes {
     platform: Arc<FakePlatform>,
     database: Arc<FakeDatabase>,
     fleet: Arc<FakeFleet>,
+    /// The one of the whole program, for wishes and for updates.
+    connections: Arc<FakeConnections>,
     /// The run of an update writes them, and the owner's page shows them.
     kept: Arc<FakeKeptPages>,
     runner: Arc<Runner>,
@@ -93,11 +95,14 @@ impl Fakes {
         let platform = Arc::new(FakePlatform::default());
         let database = FakeDatabase::start(platform.clone(), live.clone()).await;
         let database = Arc::new(database.map_err(wrong)?);
+        let connections = FakeConnections::new(platform.clone(), live.clone());
+        connections.starts_with(World::Live, database.machine().await.map_err(wrong)?);
         let fleet = FakeFleet::new(platform.clone(), ledger.clone(), clock.clone())
             .with_live(live.clone())
             .with_database(database.clone());
         Ok(Self {
             fleet: Arc::new(fleet),
+            connections: Arc::new(connections),
             runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
             ids: Arc::default(),
             kept: Arc::default(),
@@ -115,6 +120,7 @@ impl Fakes {
             release: self.live.clone(),
             ledger: self.ledger.clone(),
             fleet: self.fleet.clone(),
+            connections: self.connections.clone(),
             workspace: self.platform.clone(),
             dialer: self.platform.clone(),
             kept: self.kept.clone(),
@@ -177,9 +183,6 @@ impl Fakes {
         mounted: &Mounted,
         releases: FakeReleases,
     ) -> Result<Updates, WiringError> {
-        let connections = FakeConnections::new(self.platform.clone(), self.live.clone());
-        let machine = self.database.machine().await.map_err(wrong)?;
-        connections.starts_with(World::Live, machine);
         let one_pause = OnePause::default();
         let copier = Copier::new(copy::Parts {
             runner: self.runner.clone(),
@@ -189,7 +192,7 @@ impl Fakes {
             points: self.database.clone(),
             database: self.database.clone(),
             fleet: self.fleet.clone(),
-            connections: Arc::new(connections),
+            connections: self.connections.clone(),
             schools: Arc::new(self.schools()?),
             limit: Arc::new(Limit(FOR_A_COPY)),
             one_pause: one_pause.clone(),

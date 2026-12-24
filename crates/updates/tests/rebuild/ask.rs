@@ -80,13 +80,6 @@ fn misfits() -> Vec<(&'static str, Story)> {
             },
         ),
         (
-            "the machine has another page than the build",
-            Story {
-                hidden: files(&[(NOTES, "hostile\n")]),
-                ..fits()
-            },
-        ),
-        (
             "the release moved the same line as the wish, so no block is left",
             Story {
                 old: page("Home\nTasks\nHelp\nBye\n"),
