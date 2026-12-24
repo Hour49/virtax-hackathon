@@ -1,6 +1,7 @@
 //! The suite for `BuildAgain`: one try to bring a wish to a new release.
 
 use super::cases;
+use crate::build::{looks_for, renamed};
 use std::slice;
 use std::sync::Arc;
 use yours_core::files::files_of;
@@ -40,15 +41,16 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
         the_same_order_after_a_crash_gives_the_same_build
         an_answer_that_does_not_fit_costs_a_try_and_leaves_nothing
         what_we_do_not_know_costs_no_try_and_leaves_nothing
+        the_check_is_the_one_of_the_order_and_not_of_the_old_build
     }
 }
 
 async fn build(setup: &Setup, order: &TryOrder) -> BuiltAgain {
     let made = setup.again.one_try(order).await.unwrap();
-    let (build, old) = (&made.build, order.old.build.as_ref().unwrap());
-    assert_eq!(build.check, old.check, "the check is locked");
+    let build = &made.build;
+    assert_eq!(build.check, order.check, "the check is locked");
     assert_eq!(build.release, order.release);
-    let hash = BuildHash::of(&order.parent.on, &build.files, &build.check);
+    let hash = BuildHash::of(&order.parent.on, &build.files, &order.check);
     assert_eq!(build.hash, hash.unwrap());
     // What runs is what was hashed.
     let there = files_at(setup, &build.clean_point).await;
@@ -115,6 +117,17 @@ async fn an_answer_that_does_not_fit_costs_a_try_and_leaves_nothing(setup: Setup
     };
     assert!(!why.is_empty(), "the next try needs the reason");
     is_nowhere(&setup, &setup.useless.version).await;
+}
+
+/// The release has given a label another text since the check was frozen.
+async fn the_check_is_the_one_of_the_order_and_not_of_the_old_build(setup: Setup) {
+    for order in [&setup.fits, &setup.rebuilt] {
+        let mut order = order.clone();
+        let old = order.old.build.as_mut().unwrap();
+        old.check = looks_for(&old.check, "Colour");
+        order.check = renamed(&old.check, "Colour", "Shade");
+        build(&setup, &order).await;
+    }
 }
 
 async fn what_we_do_not_know_costs_no_try_and_leaves_nothing(setup: Setup) {

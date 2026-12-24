@@ -15,7 +15,7 @@ use yours_core::ports::versions::LastFailure;
 use yours_core::serves::AppVersion;
 use yours_core::version::OldVersionSafety::{Safe, Unsafe};
 use yours_core::version::{BuiltOn, UpdateState};
-use yours_testkit::build::{person, release, wish};
+use yours_testkit::build::{looks_for, person, release, renamed, wish};
 use yours_testkit::run;
 
 const fn child(tries: &'static [&'static str]) -> Wish {
@@ -387,6 +387,20 @@ fn a_ledger_that_fails_is_no_old_side_that_is_gone() {
             return;
         }
     }
+}
+
+/// What an update before this one has put into the check stays in it. No update uses the list of its own release yet.
+#[test]
+fn a_try_gets_the_check_of_the_old_build_with_its_new_labels() {
+    let stage = Stage::new(&[a_wish("steps", &["pupil-1"], &[GOOD], None)]);
+    stage.change_version("steps", |record| {
+        let build = record.build.as_mut().unwrap();
+        build.check = renamed(&looks_for(&build.check, "Colour"), "Colour", "Shade");
+    });
+    let old = stage.version("steps").build.unwrap();
+    let program = stage.updates();
+    assert!(stage.check(&program));
+    assert_eq!(stage.builds.orders()[0].check, old.check);
 }
 
 /// The AI is busy. That is no try, and the same one comes again, however often.

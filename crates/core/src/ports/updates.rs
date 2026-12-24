@@ -2,8 +2,8 @@
 
 use crate::Answer;
 use crate::files::MadeOf;
-use crate::formats::check::Check;
-use crate::formats::release::{AppSource, ContractVersion, Migration, Rename};
+use crate::formats::check::{Check, SavedCheck};
+use crate::formats::release::{AppSource, ContractVersion, LabelRename, Migration, Rename};
 use crate::ids::{FamilyId, PersonId, ReleaseId, UpdateId, VersionId};
 use crate::ports::fleet::TestWorld;
 use crate::ports::kept_pages::Differs;
@@ -39,6 +39,8 @@ pub struct NewRelease {
     pub keeps: Vec<ContractVersion>,
     /// What has another name than in the release before. A person has read each one.
     pub renames: Vec<Rename>,
+    /// The labels that have another text than in the release before. A person has read each one.
+    pub label_renames: Vec<LabelRename>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -98,9 +100,11 @@ pub trait BuildAgain: Send + Sync {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct TryOrder {
-    /// The version as it runs now. Its build has the change, the locked check and the clean point of the
-    /// app **with** the wish.
+    /// The version as it runs now. Its build has the change and the clean point of the app **with** the wish.
     pub old: VersionRecord,
+    /// The check of the new build, with everything that was frozen in it. It is that of `old`, and where the release
+    /// has given a label another text, it looks for that one. The question to the AI never shows a new text.
+    pub check: SavedCheck,
     /// What `old` was built on: the app **without** the wish, for the merge. `None`: something of it is gone,
     /// because an earlier update left this version on its old release. Then try 1 asks the AI too.
     pub old_parent: Option<MadeOf>,
@@ -128,8 +132,8 @@ pub struct NewParent {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct BuiltAgain {
-    /// It has the old check, unchanged. `files` are those of its own change, also if more were published. `hash` is
-    /// `BuildHash::of` the parent's `on`, `files` and the check. `clean_point` was published as `order.version`. No
+    /// It has `order.check`, unchanged. `files` are those of its own change, also if more were published. `hash` is
+    /// `BuildHash::of` the parent's `on`, `files` and that check. `clean_point` was published as `order.version`. No
     /// check ran on it yet.
     pub build: Build,
     pub how: How,

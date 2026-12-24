@@ -5,7 +5,7 @@
 //!   So the people of the live run can be tried without virtax and without an AI.
 //!
 //! Both say one line when they are ready. Then each line `ledger` on the input gets one line of JSON: every wish, every
-//! machine and every open operation that is written down. It comes through the connection of the program itself, because
+//! machine, every update and every open operation that is written down (`line.rs`). It comes through the connection of the program itself, because
 //! whoever opens the file a second time holds up its commits. A TERM or the end of the input stops them.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
@@ -13,6 +13,7 @@
 mod app;
 #[path = "../author.rs"]
 mod author;
+mod line;
 // Its people press nothing here: real browsers do.
 #[allow(dead_code)]
 #[path = "../browser.rs"]
@@ -30,9 +31,9 @@ use control::shell::log::log;
 use control::shell::serve::{Entrance, Shell};
 use control::shell::settings::{Outside, Settings};
 use control::shell::site::Public;
+use control::updates::OwnersUpdate;
 use control::wiring::alone::Alone;
 use control::wiring::connect;
-use serde_json::json;
 use std::fmt::Display;
 use std::sync::Arc;
 use std::time::Duration;
@@ -61,7 +62,7 @@ async fn main() {
             let (nobody, _) = shell::door();
             let town = Town::behind(Box::new(door), nobody, &host, AN_ANSWER_TAKES).await;
             println!("http://app.{host}/");
-            answers(&*town.ledger).await;
+            answers(&*town.ledger, None).await;
         }
         _ => panic!("serve PROFILE, or rehearse ADDRESS"),
     }
@@ -100,7 +101,7 @@ async fn serve(profile: &str) {
         settings.limits,
     );
     println!("ready");
-    answers(&*parts.ledger).await;
+    answers(&*parts.ledger, parts.owners_update.as_deref()).await;
     let cut_off = shell.stop().await;
     if cut_off.requests != 0 || !cut_off.work.is_empty() {
         tracing::error!(requests = cut_off.requests, work = ?cut_off.work, "stop deadline reached");
@@ -108,7 +109,7 @@ async fn serve(profile: &str) {
 }
 
 /// One line after the other, so there is only one read at a time.
-async fn answers(ledger: &dyn Ledger) {
+async fn answers(ledger: &dyn Ledger, update: Option<&OwnersUpdate>) {
     let mut terminate = signal(SignalKind::terminate()).unwrap();
     // In a thread of its own: with the input of tokio, the program would wait for one more line before it ends.
     let (input, mut lines) = mpsc::unbounded_channel();
@@ -125,15 +126,7 @@ async fn answers(ledger: &dyn Ledger) {
             _ = terminate.recv() => None,
         };
         match line.as_deref() {
-            Some("ledger") => {
-                let versions = or_end(ledger.versions().await);
-                let machines = or_end(ledger.machines_there().await);
-                let operations = or_end(ledger.open_operations().await);
-                println!(
-                    "{}",
-                    json!({ "versions": versions, "machines": machines, "operations": operations })
-                );
-            }
+            Some("ledger") => println!("{}", or_end(line::of(ledger, update).await)),
             Some(_) => panic!("only `ledger`"),
             None => return,
         }

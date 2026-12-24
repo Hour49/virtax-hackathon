@@ -68,7 +68,7 @@ def more_memory(kind):
 
 
 def the_newest_run_showed_one_page_less():
-    name = did_not_pass(after=True).replace(".txt", "-pages.txt")
+    name = did_not_pass(newest=True).replace(".txt", "-pages.txt")
     return {name: read(name).split("\n", 1)[1]}
 
 
@@ -78,12 +78,26 @@ def a_save_less_at_a_kill():
     return once(name, " saved\n", " unknown\n")
 
 
+def the_last_update_had_its_ledger_on_the_same_disk():
+    return once(str(last_update_that_passed()), "with the ledger, was in /data/", "with the ledger, was in /")
+
+
 def a_later_save_in_a_copy():
     return with_json(COPIES, lambda run: run["result"]["newest save in a copy, ms after the capture call returned"].update(highest=140.4))
 
 
 def a_moved_wish_lost_a_right_line():
     return with_json("evidence/first-test-2/run/wish-06/judge.json", a_right_line_is_lost)
+
+
+def a_merge(number, change):
+    """The stored move of this wish is another one."""
+    return with_json(f"evidence/first-test-2/run/wish-{number:02}/move/result.json", change)
+
+
+def the_page_was_there(move):
+    old = '"status": 502'
+    move["merge"]["text"] = the_same(move["merge"]["text"], old) and move["merge"]["text"].replace(old, '"status": 200')
 
 
 def a_run_less(run):
@@ -97,11 +111,14 @@ RAW = {
     "a machine needs more": ([OUTSIDE, SITE], lambda: more_memory("machines-256M-5"), "machine"),
     "a page less in the newest run": ([OUTSIDE], the_newest_run_showed_one_page_less, "pages"),
     "a wish less in the last update that passed": ([OUTSIDE], one_wish_less, "wishes in the ledger"),
-    "the run between them passed": ([OUTSIDE], lambda: it_passed(did_not_pass(after=False)), "between the first"),
+    "the run between them passed": ([OUTSIDE], lambda: it_passed(did_not_pass(newest=False)), "between the first"),
+    "the ledger was on the same disk": ([OUTSIDE], the_last_update_had_its_ledger_on_the_same_disk, "another disk"),
     "a save less at a kill": ([OUTSIDE], a_save_less_at_a_kill, "saves is there once"),
     "a later save in a copy": ([OUTSIDE], a_later_save_in_a_copy, "latest save"),
     "a run less from a sentence to a yes": ([OUTSIDE], lambda: a_run_less(sentence_runs()[0]), "golden-1"),
     "a moved wish lost a right line": ([OUTSIDE, SITE], a_moved_wish_lost_a_right_line, "moved"),
+    "a merge more had a conflict": ([OUTSIDE, SITE], lambda: a_merge(6, lambda move: move.update(conflicts=["public/app.css"])), "without a conflict"),
+    "a page less was unavailable after a merge": ([OUTSIDE, SITE], lambda: a_merge(8, the_page_was_there), "unavailable"),
     "a harmless change less": ([OUTSIDE], lambda: with_json(faults(), lambda result: [first("H")(result) for _ in range(20)]), "harmless"),
     "other times for the idle forks": ([SITE], lambda: once(SECONDS, "(22, 256, (408, ", "(22, 256, (409, "), "idle"),
 }
@@ -124,7 +141,7 @@ class OutsideOfTheTable(unittest.TestCase):
         self.assertGreater(len(counted), 15, said)
         begin, end = table()
         without = README[:begin] + " " * (end - begin) + README[end:]
-        for hide in (r"(?s)```.*?```|<!--.*?-->", r"`[^`\n]*`|\]\([^)]*\)|\brelease \d+"):
+        for hide in (r"(?s)```.*?```|<!--.*?-->", r"`[^`\n]*`|\]\([^)]*\)|\brelease \d+|\([1-4]\)"):  # The last ones are the marks of the picture.
             without = re.sub(hide, lambda found: " " * len(found[0]), without)
         self.assertEqual(len(without), len(README))
         places = [found.span() for found in re.finditer(rf"\b(?:{'|'.join(map(re.escape, set(counted)))})\b", without, re.I)]
@@ -136,6 +153,8 @@ class OutsideOfTheTable(unittest.TestCase):
         for (begin, end), (_, said) in side_by_side(changed, places):
             with self.subTest(number=README[begin - 30 : end + 20]):
                 found = [line[2] for line in red(said, OUTSIDE)]
+                if "-" in found:  # A word like "one" that belongs to a sentence that the command knows: then the sentence is gone, and that is red too.
+                    continue
                 self.assertIn(found, ([], [other(README[begin:end])]), said)
                 turned += [README[begin:end].lower()] * len(found)
         self.assertEqual(sorted(turned), counted)
@@ -203,6 +222,8 @@ class TheTemplate(unittest.TestCase):
             "a fork": r"One more fork added (\d+) MiB", "a machine": r"one more whole machine (\d+)", "the idle fork": r"after (\d+) seconds",
             "wishes that came along": r"<b>(\d+) of 10</b> wishes came along", "the target": r"written down (\d+) as the target",
             "one judge": r"<b>(\d+) or 3 of 10</b>", "the other": r"<b>2 or (\d+) of 10</b>", "came out": r"and (\d+) came out",
+            "without a conflict": r"<b>(\d+) of \d+</b> wishes: git alone merged", "all that git merged": r"<b>\d+ of (\d+)</b> wishes: git alone merged",
+            "unavailable": r"<b>(\d+) of these \d+</b>", "all without a conflict": r"<b>\d+ of these (\d+)</b>", "the answer": r"was unavailable \((\d+)\)",
             "the fork again": r"<b>(\d+) MiB</b> for one more fork", "a container": r"for one more fork, (\d+) for one more container",
         }
         for name, (code, said) in side_by_side(lambda name: check({TEMPLATE: another_number(text, wanted[name], 1)}), list(wanted)):

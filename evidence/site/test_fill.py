@@ -36,10 +36,16 @@ def changed(text, old, new):
     return text.replace(old, new)
 
 
+def counted(text):
+    """The run with as many checks in its sum as it has lines of them: for a test that takes such a line away or adds one, and is about another rule."""
+    checks = len(re.findall(r"^(?:    ok|FAILED)  ", text, re.M))
+    return re.sub(r"^\d+(?= checks, )", str(checks), text, flags=re.M)
+
+
 # Run 8, saying what a run says that kept each person's page (the lines as golden-2-live.sh prints them since).
-KEPT = changed(changed(RUN_8, "== the owner begins the update", "    ok  the page and the style sheet of each person are kept, before the update\n== the owner begins the update"),
+KEPT = counted(changed(changed(RUN_8, "== the owner begins the update", "    ok  the page and the style sheet of each person are kept, before the update\n== the owner begins the update"),
                "    ok  it has switched, and everything is cleared up\n",
-               "    ok  it has switched, and everything is cleared up\n    ok  the page and the style sheet of each person are kept, after the update\n")
+               "    ok  it has switched, and everything is cleared up\n    ok  the page and the style sheet of each person are kept, after the update\n"))
 # Run 8, with the two lines of a run in which the test program went through the owner's pages.
 PAGES = changed(changed(RUN_8, "    ok  it has begun\n", '    ok  the owner presses "Begin" on their page\n'),
                 "    ok  the owner says yes to each question\n", "    ok  the owner looks at the pages of each question and says yes there\n")
@@ -179,8 +185,18 @@ class Writes(unittest.TestCase):
             with self.subTest(name):
                 without, count = re.subn(pattern, "", RUN_8, flags=re.M)
                 self.assertEqual(count, 1, "the test's own pattern")
-                filled = Filled(without, "--draft")
+                filled = Filled(counted(without), "--draft")
                 self.assertEqual((filled.code, filled.page), (2, None), filled.said)
+                self.assertNotIn("lines of checks", filled.said)
+
+    def test_a_run_with_a_line_of_a_check_less_or_more_than_its_sum_writes_nothing_also_as_a_draft(self):
+        """Somebody cut a line out, or the file is not whole. The check that is gone may be the one that failed."""
+        line = "    ok  it has switched, and everything is cleared up\n"
+        for text, lines in ((changed(RUN_8, line, ""), 41), (changed(RUN_8, line, line * 2), 43)):
+            with self.subTest(lines=lines):
+                filled = Filled(text, "--draft")
+                self.assertEqual((filled.code, filled.page), (2, None), filled.said)
+                self.assertIn(f"the sum says 42 checks, and there are {lines} lines of checks", filled.said)
 
     def test_a_draft_of_run_7_keeps_the_bar_and_says_why(self):
         filled = Filled(RUN_7, "--draft")
@@ -277,7 +293,7 @@ class Writes(unittest.TestCase):
     def test_the_real_page_needs_both_lines_of_the_run_about_the_pages_it_kept(self):
         for when in ("before", "after"):
             with self.subTest(when):
-                filled = Filled(changed(KEPT, f"    ok  the page and the style sheet of each person are kept, {when} the update\n", ""), shown=EVERY)
+                filled = Filled(counted(changed(KEPT, f"    ok  the page and the style sheet of each person are kept, {when} the update\n", "")), shown=EVERY)
                 self.assertEqual((filled.code, filled.page), (2, None), filled.said)
                 self.assertIn("does not say that it kept each person's page", filled.said)
 
@@ -325,6 +341,62 @@ class Writes(unittest.TestCase):
             self.assertIn(words, page)
         for words in ('class="draft"', 'class="wait"', "{{"):
             self.assertNotIn(words, page)
+
+    def test_the_real_page_of_run_13_is_written_from_the_files_that_the_repository_has(self):
+        """From the stored runs up to run 13: a run that is stored later does not change this test."""
+        stored, last = EVIDENCE / "golden-2/results", "golden-2-2026-12-24-210426"
+        with tempfile.TemporaryDirectory(prefix="fill-") as name:
+            folder = pathlib.Path(name)
+            (folder / "runs").mkdir()
+            for file in stored.iterdir():
+                if file.name[:len(last)] <= last:
+                    (folder / "runs" / file.name).symlink_to(file)
+            run = folder / f"runs/{last}.txt"
+            (folder / "break-it.html").write_text(BREAK_IT, encoding="utf-8")
+            done = subprocess.run([sys.executable, "-B", HERE / "fill.py", "--run", run, "--break-it", folder / "break-it.html", "--template", HERE / "index.template.html",
+                                   "--out", folder / "index.html", "--shown", run.with_name(run.stem + "-shown")], capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            page = html.unescape((folder / "index.html").read_text(encoding="utf-8"))
+        for words in ("<p>The whole update has passed 3 times, and failed twice in between: once by a mistake of ours, and once because our server waited for a busy disk. "
+                      "In that run 1 of its 685 looks at a page showed an error page, and every answered save was there. "
+                      "One normal run with the repair, and the ledger on another disk, has passed, which does not prove that the cause is gone. 7 earlier runs did not pass. Not counted in these: 2 runs",
+                      "(commit <code>28955c4</code>)", "<b>31 of 31</b>", "<b>0 of 590</b>", "<b>3 of 4</b>", "and they ended the same way",
+                      "3 tries for the new release failed the check of this wish. Each time the fault was ours and not the version's"):
+            self.assertIn(words, page)
+        self.assertNotIn("later run", page)
+
+    def test_a_run_whose_owner_did_not_say_yes_to_each_question_writes_nothing(self):
+        """Since run 13 the check says only that the owner answered. What they said is in the line of each wish."""
+        run_13 = (EVIDENCE / "golden-2/results/golden-2-2026-12-24-210426.txt").read_text(encoding="utf-8")
+        said = re.search(r"^ +put-away: asked .*, said yes,", run_13, re.M)[0]
+        for text, words in ((run_13, None), (changed(run_13, said, said.replace("said yes", "said no")), "said yes to: missed-deadlines"), (changed(run_13, said, ""), "said yes to: missed-deadlines")):
+            filled = Filled(text, "--draft")
+            self.assertEqual(filled.code, 2 if words else 0, filled.said)
+            self.assertIn(words or "", filled.said)
+
+    def test_a_run_that_failed_by_a_cause_that_is_repaired_says_the_cause_and_how_many_passed_since(self):
+        run_12, last = "golden-2-2026-12-24-181506", "golden-2-2026-12-25-120000"
+        broke = ("once because our server waited for a busy disk. In that run 1 of its 685 looks at a page showed an error page, and every answered save was there.")
+        # The run's own file says where its ledger was. On another disk, the repair is not the only difference.
+        moved, same = (changed(RUN_8, "\nbeside: ", f"\nfolder:   the run's own, with the ledger, was in {folder}\nbeside: ")
+                       for folder in ("/data/virtax/tmp (/dev/nvme1n1p1)", "/tmp (/dev/nvme0n1p2)"))
+        between, gone = "golden-2-2026-12-25-090000", "passed, which does not prove that the cause is gone."
+        for run, beside, words in ((same, {}, f"twice, and failed once in between: {broke} One normal run with the repair has {gone}"),
+                                   (moved, {}, f"twice, and failed once in between: {broke} One normal run with the repair, and the ledger on another disk, has {gone}"),
+                                   (same, {between: same}, f"3 times, and failed once in between: {broke} 2 normal runs with the repair have {gone}"),
+                                   (moved, {between: moved}, f"3 times, and failed once in between: {broke} 2 normal runs with the repair, and the ledger on another disk, have {gone}")):
+            with self.subTest(words[-120:]):
+                filled = Filled(run, "--draft", named=last, beside={NAME_8: RUN_8, run_12: RUN_12} | beside)
+                self.assertEqual(filled.code, 0, filled.said)
+                self.assertIn(f"<p>The whole update has passed {words}</p>", filled.page)
+        # One run of each kind: the page has no words for that.
+        filled = Filled(moved, "--draft", named=last, beside={NAME_8: RUN_8, run_12: RUN_12, between: same})
+        self.assertEqual((filled.code, filled.page), (2, None), filled.said)
+        self.assertIn("1 of the 2 runs since then had their ledger on another disk", filled.said)
+        # Its own lines have to say what people saw. If they don't, nothing is written.
+        filled = Filled(RUN_8, "--draft", named=last, beside={NAME_8: RUN_8, run_12: RUN_12.replace("    ok  ", "FAILED  ", 1)})
+        self.assertEqual((filled.code, filled.page), (2, None), filled.said)
+        self.assertIn(f"{run_12} failed by a known cause (REPAIRED), and its own lines don't say what people saw", filled.said)
 
     def test_the_real_page_refuses_a_mark_that_waits(self):
         waits = Filled(KEPT, shown=EVERY, template=changed(TEMPLATE, "<h3>Run it</h3>", '<h3>Run it</h3><span class="wait">waits for something</span>'))
