@@ -1,0 +1,571 @@
+#!/usr/bin/env python3
+"""Fills the page at the domain from one stored live run of golden path 2. Nothing in it is typed by hand.
+
+    fill.py --run RESULT.txt --break-it PAGE.html --template index.template.html --out index.html [--shown FOLDER] [--draft]
+
+RESULT.txt is the kept file of apps/control/tests/golden-2-live.sh (evidence/golden-2/results/golden-2-<time>.txt).
+Every count and what became of each person is taken from its lines by the rules below. No time of a run is shown:
+the runs are made in a nested VM on a busy computer, and their own head says that their times are not for publishing. The template
+has a mark {{name}} for each of them. PAGE.html is the page "Try to break it" as evidence/break-it/page made it: its
+cards are counted by their marks, and each card that the template shows must be on it in the same state.
+
+The page also says how often the whole update has passed. That is counted from the stored runs that lie in the
+folder of RESULT.txt and are not newer than it (golden-2-DATE-TIME.txt): a run passed if it says "N checks, 0 failed"
+and "ended with: 0". Newer runs that did not pass are named apart, and with a newer run that passed nothing is written,
+because the page is made from the last run that passed. Runs with planted mistakes are counted in the whole folder.
+
+The page also says whether our server can build a new wish. Without --wish-run it says that it can't yet. With
+--wish-run FILE, a stored result of evidence/golden-1/live.sh (golden-1-DATE-TIME.txt, with its -wishes.json beside
+it), it tells all stored runs in the folder of FILE: what those that passed did (the sentence, who kept it and who
+said no), and how many did not pass.
+
+It ends with
+    0  the page is written
+    2  nothing is written: a line that a rule needs is missing or can't be read, the run has not passed, one of
+       the four people of the page is not in it, or the pages for the pictures are not the ones that this run kept
+
+--draft writes a page to look at: with the yellow bar, with the marks that still wait, and also for a run that has
+not passed or lacks a person. The bar says why, and a person who is not in the run has a card that says so. A
+missing line is still an error.
+
+The template: {{name}} is a value, {{#draft}}...{{/draft}} stays only in a draft, {{^draft}}...{{/draft}} only in the
+real page. The real page may have no mark that waits for something (class="wait").
+
+The pictures are not made here: pictures.sh beside this file makes them from the pages that a run stored. The real
+page says that they are those pages, so it is refused unless the run's file says that it kept them, and FOLDER is
+the folder beside that file (RESULT-shown) and has <person>-before.html and <person>-after.html for each of the four.
+"""
+import argparse
+import datetime
+import html
+import json
+import pathlib
+import re
+import sys
+
+# The four people of the page. The run may have more.
+PEOPLE = ("pupil-3", "teacher-1", "parent-2", "teacher-2")
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+          "November", "December")
+
+
+# Who pressed "Begin" and said the owner's yes: the two lines of the run for each way. A test program does both, by
+# a call in the owner's place or through the owner's own pages. The page has a sentence for each.
+BY_CALL = ("it has begun", "the owner says yes to each question")
+BY_PAGES = ('the owner presses "Begin" on their page', "the owner looks at the pages of each question and says yes there")
+
+# How a stored run is named. The names of one day sort by their time.
+STORED = re.compile(r"golden-2-\d{4}-\d\d-\d\d-\d{6}\.txt")
+# Runs that failed between two that passed, and whose cause is written down as a mistake of ours: the run, and where
+# it says so. The page says "by a mistake of ours" of them, so a failed run that is not here writes nothing.
+OURS = {"golden-2-2026-12-24-160230": "evidence/golden-2/README.md, run 9"}
+# A run says in its own file which wishes got an answer that we made wrong on purpose. Such a run is no normal update:
+# the page names it apart, and never counts it as one that passed or did not pass.
+PLANTED = re.compile(r"wishes with a planted mistake: (?!none\b)\S")
+# What a run with planted mistakes says of each of them when the build that had it never got to the owner.
+NEVER_ASKED = "the owner was never asked about the build with the planted mistake"
+# How a stored run of golden path 1 is named: a wish from its sentence to the yes, through our server on virtax.
+WISH_RUN = re.compile(r"golden-1-\d{4}-\d\d-\d\d-\d{6}\.txt")
+COUNTS = ("no", "one", "two", "three", "four", "five", "six")
+
+# What a look can show that is neither the app nor an error: the kind in the run's file, and the words of the page.
+NOTES = {"told-of-the-update": "showed the note that the app is newer now", "asked-to-wait": "asked the person to wait",
+         "asked-to-open-again": "asked the person to open the page again"}
+
+
+class Missing(Exception):
+    """A line that a rule needs is not in the file, or does not have the form that the rule knows."""
+
+
+def one(text, pattern, what):
+    found = re.findall(pattern, text, re.M)
+    if len(found) != 1:
+        raise Missing(f"{what}: wanted one line like /{pattern}/, found {len(found)}")
+    return found[0]
+
+
+def thousands(number):
+    return f"{number:,}"
+
+
+def read(text):
+    """Everything the page says about the run, as the run's own file says it."""
+    run = {}
+    for name in ("command", "commit", "date", "virtax"):
+        run[name] = one(text, rf"^{name}:\s+(.+)$", f"the head's {name}").strip()
+    try:
+        day = datetime.datetime.strptime(run["date"], "%Y-%m-%dT%H:%M:%SZ")
+    except ValueError as error:
+        raise Missing(f"the head's date: {error}") from error
+    run["day"] = f"{day.day} {MONTHS[day.month - 1]} {day.year}"
+    run["virtax_version"] = one(run["virtax"], r"^vx (\d+\.\d+\.\d+)\b", "the version in the head's virtax")
+    run["changed"] = "with changes that are not committed" in run["commit"]
+    computer = one(text, r"^computer:\s+(.+)$", "the head's computer")
+    if "in a VM" not in computer or "desktop PC" not in computer:
+        raise Missing(f"the head's computer is not the VM on a desktop PC that the page names: {computer}")
+    run["busy"] = "busy desktop PC" in computer
+    run["ai"] = one(text, r"^\s+the AI: (\w+), wishes that have to come along: ", "which AI wrote")
+
+    checks, failed, _ = one(text, r"^(\d+) checks, (\d+) failed, (\d+) s$", "the count of checks")
+    run["checks"], run["failed"] = int(checks), int(failed)
+    run["failed_checks"] = re.findall(r"^FAILED  (.+?): wanted ", text, re.M)
+    if len(run["failed_checks"]) != run["failed"]:
+        raise Missing(f"the failed checks: the count says {run['failed']}, and {len(run['failed_checks'])} lines begin with FAILED")
+    run["ended"] = int(one(text, r"^ended with: (\d+)$", "how the script ended"))
+
+    # A save that got the answer "saved" during the update, and is there afterwards, once.
+    how, saves = one(text, r"^(    ok|FAILED)  at the end: each of (\d+) answered saves is there once", "the saves at the end")
+    run["saves"], run["saves_there"] = int(saves), how.strip() == "ok"
+
+    # Every look of the watcher at somebody's page, by what it saw. "broken ..." is an error that a person saw. The
+    # other kinds are pages of ours: the app itself, or a note that the app shows on purpose (NOTES).
+    kinds = one(text, r"^\s+in the whole run: (.+)$", "the looks of the whole run")
+    looks = re.findall(r"(?:^|, )([a-z-]+) ([^:,]+): (\d+)", kinds)
+    if not looks or ", ".join(f"{kind} {what}: {count}" for kind, what, count in looks) != kinds:
+        raise Missing(f"the looks of the whole run can't be read: {kinds}")
+    unknown = sorted({kind for kind, _, _ in looks} - {"page", "broken", *NOTES})
+    if unknown:
+        raise Missing(f"the page has no words for these kinds of looks: {', '.join(unknown)}")
+    run["looks"] = sum(int(count) for _, _, count in looks)
+    run["broken"] = sum(int(count) for kind, _, count in looks if kind == "broken")
+    run["broken_as"] = [what for kind, what, _ in looks if kind == "broken"]
+    run["notes"] = {kind: sum(int(count) for one_kind, _, count in looks if one_kind == kind) for kind in NOTES}
+
+    saved, back, refused, unknown = one(
+        text, r"^\s+a save during the switch waited \d+ ms at most, saved (\d+), given back (\d+), refused (\d+), unknown (\d+)$",
+        "the saves during the switch")
+    run["switch_saves"] = int(saved)
+    run["switch_not_saved"] = int(back) + int(refused) + int(unknown)
+
+    # The update has to say that it is over. Its length is a time, and no time of a run is shown.
+    one(text, r"^\s*\d+ ms  Done over Switched$", "the end of the update")
+    # "never", or the state of the update with the wishes that the owner was asked about.
+    asked = one(text, r"^\s+the owner was asked: (.+)$", "whether the owner was asked").strip()
+    if asked == "never":
+        run["asked"] = []
+    else:
+        found = re.fullmatch(r"\w+ asks-the-owner ((?:[a-z0-9-]+ ?)+)", asked)
+        if not found:
+            raise Missing(f"what the owner was asked about can't be read: {asked}")
+        run["asked"] = found.group(1).split()
+    # Who said "Begin" and "yes": in this script a test program does, in the owner's place, and the page says so.
+    if run["command"].split()[0] != "apps/control/tests/golden-2-live.sh":
+        raise Missing(f"the page says that a test program pressed the owner's buttons, and knows that only of golden-2-live.sh: {run['command']}")
+    begun = re.findall(r"^    ok  (%s)$" % "|".join(re.escape(way[0]) for way in (BY_CALL, BY_PAGES)), text, re.M)
+    said_yes = re.findall(r"^    ok  (%s)$" % "|".join(re.escape(way[1]) for way in (BY_CALL, BY_PAGES)), text, re.M)
+    for name, (begin, yes) in (("call", BY_CALL), ("pages", BY_PAGES)):
+        if begun == [begin] and said_yes == ([yes] if run["asked"] else []):
+            run["owner_by"] = name
+            break
+    else:
+        raise Missing(f"how the owner's buttons were pressed can't be read: begun by {begun}, yes by {said_yes}")
+    # Whether the run says that it kept each person's page, before the update and after it.
+    run["kept_pages"] = sorted(re.findall(r"^    ok  the page and the style sheet of each person are kept, (before|after) the update$", text, re.M))
+
+    record = one(text, r'^(\{"id":.*"versions":.*\})$', "the update's record")
+    try:
+        record = json.loads(record)
+        versions, used = record["versions"], record["used_before"]
+    except (ValueError, KeyError) as error:
+        raise Missing(f"the update's record can't be read: {error!r}") from error
+    if record.get("state") != "done":
+        raise Missing(f"the update's record is not done: {record.get('state')}")
+    run["from"], run["to"] = record["from"], record["to"]
+
+    # Where each person is at the end: the machines that the ledger has, as the run printed them.
+    private = {}
+    for line in re.findall(r'^\s+"live" (\{"app":\{"kind":"private".*\})$', text, re.M):
+        app = json.loads(line)["app"]
+        private[app["person"]] = app["version"]
+    on_main = set(re.findall(r"^    ok  (\S+) is on the main app$", text, re.M))
+
+    run["people"] = {}
+    for person in sorted(set(used) | on_main):
+        if person in on_main and person not in used:
+            run["people"][person] = {"wish": None, "became": "main"}
+            continue
+        wish = used[person]["version"]
+        try:
+            version = versions[wish]
+            last = version["tries"]["last"]["built"]
+            tries = version["tries"]["number"]
+        except (KeyError, TypeError) as error:
+            raise Missing(f"the record of {wish} can't be read: {error!r}") from error
+        now = private.get(person)
+        if now == last["version"]:
+            became = last["how"]
+            if became not in ("carried_over", "rebuilt"):
+                raise Missing(f"{wish}: nobody knows the way '{became}'")
+        elif now == wish:
+            became = "kept"
+        elif now is None:
+            became = "left"
+        else:
+            raise Missing(f"{person} is on {now}, which is neither the old version nor the new one of {wish}")
+        run["people"][person] = {
+            "wish": wish, "became": became, "tries": tries, "found": last.get("found", {}),
+            "owner_said_fine": (last.get("owner") or {}).get("is_fine"), "old": (version.get("old_version") or {}).get("safety"),
+        }
+    return run
+
+
+def passed(text):
+    """Whether a stored run got to its end by itself with every check ok."""
+    return bool(re.search(r"^\d+ checks, 0 failed, \d+ s$", text, re.M) and re.search(r"^ended with: 0$", text, re.M))
+
+
+def stopped_in(name, text):
+    """How many mistakes a run that passed had planted, if it says of each that its build never got to the owner."""
+    wishes = one(text, r"wishes with a planted mistake: (.+)$", "the wishes with a planted mistake").split()
+    silent = [wish for wish in wishes if not re.search(rf"^    ok  {re.escape(wish)}: {NEVER_ASKED}\b", text, re.M)]
+    if silent:
+        raise Missing(f"{name} passed with planted mistakes, and does not say that the owner was never asked about: {', '.join(silent)}")
+    return len(wishes)
+
+
+def why_not(text):
+    """Half a sentence about a run that got to its end and did not pass, from its own lines. Only if its one failed
+    check is the one about broken pages and every answered save was there: of any other run the page says no more
+    than that it did not pass."""
+    failed = re.findall(r"^FAILED  (\S.*)$", text, re.M)
+    if len(failed) != 1 or not failed[0].startswith("nobody saw a broken page"):
+        return ""
+    try:
+        saves = one(text, r"^(    ok|FAILED)  at the end: each of \d+ answered saves is there once", "the saves at the end")
+        kinds = one(text, r"^\s+in the whole run: (.+)$", "the looks of the whole run")
+    except Missing:
+        return ""
+    looks = re.findall(r"(?:^|, )([a-z-]+) [^:,]+: (\d+)", kinds)
+    broken = sum(int(count) for kind, count in looks if kind == "broken")
+    if not broken or saves.strip() != "ok":
+        return ""
+    return f": {broken} of its {thousands(sum(int(count) for _, count in looks))} looks at a page showed an error page, and every answered save was there"
+
+
+def history(file):
+    """The stored runs in the folder of this one. Up to it: how many passed, how many failed between the first and
+    the last of those, how many came before the first, and whether this one passed. After it: how many did not pass.
+    Runs with a planted mistake are none of these, whenever they ran: they are counted by themselves, with the
+    mistakes of each one that passed."""
+    if not STORED.fullmatch(file.name):
+        raise Missing(f"the run's file is not named like a stored run (golden-2-DATE-TIME.txt), so the runs before it can't be counted: {file.name}")
+    said = [(other.stem, other.read_text(encoding="utf-8")) for other in sorted(file.parent.iterdir()) if STORED.fullmatch(other.name)]
+    planted = [(name, text) for name, text in said if PLANTED.search(text)]
+    if file.stem in dict(planted):
+        raise Missing("this run had a planted mistake, so it is no normal update: the page is not made from it")
+    normal = [(name, passed(text)) for name, text in said if name not in dict(planted)]
+    went = [run for run in normal if run[0] <= file.stem]
+    later = [run for run in normal if run[0] > file.stem]
+    why = why_not(dict(said)[later[0][0]]) if len(later) == 1 else ""
+    if any(ok for _, ok in later):
+        raise Missing("a newer run of the update passed, and the page is made from the last one that passed: " + ", ".join(name for name, ok in later if ok))
+    apart = {"planted": len(planted), "stopped": [stopped_in(name, text) for name, text in planted if passed(text)], "later": len(later), "later_why": why}
+    good = [at for at, (_, ok) in enumerate(went) if ok]
+    if not good:
+        return apart | {"passes": 0, "between": 0, "earlier": len(went), "this": False}
+    between = [name for name, ok in went[good[0]:good[-1]] if not ok]
+    unknown = [name for name in between if name not in OURS]
+    if unknown:
+        raise Missing("a run failed between two that passed, and fill.py does not know whose mistake it was (OURS): " + ", ".join(unknown))
+    return apart | {"passes": len(good), "between": len(between), "earlier": good[0], "this": went[-1][1]}
+
+
+def planted_words(runs, stopped):
+    """The sentences about the runs with planted mistakes. `stopped` has the count of mistakes of each one that passed."""
+    if not runs:
+        return ""
+    words = f" Not counted in these: {runs} run{'' if runs == 1 else 's'} with mistakes that we planted."
+    if not stopped:
+        return words
+    if len(stopped) > 1:
+        raise Missing("the page has no words for more than one run with planted mistakes that passed")
+    what = {1: "its planted mistake was stopped before anybody had it", 2: "both planted mistakes were stopped before anybody had them"}.get(
+        stopped[0], f"all {stopped[0]} planted mistakes were stopped before anybody had them")
+    return f"{words} {'It' if runs == 1 else 'One of them'} got to its end with every check ok: {what}."
+
+
+def wish_passed(text):
+    """Whether a stored run of golden path 1 got to its end with every check ok. The people in the browser and the script have a sum each."""
+    sums = re.findall(r"^\d+ checks(?: in \w+)?, (\d+) failed\b", text, re.M)
+    return bool(sums) and not any(int(failed) for failed in sums) and not re.search(r"^FAILED", text, re.M) and bool(re.search(r"^ended with: 0$", text, re.M))
+
+
+def wish_run(file, text):
+    """What one stored run of golden path 1 that passed did: its day, its sentence, how many people kept the wish and
+    how many said no, and how often it looked whether the wish's page shows the right tasks. Each is read from the run
+    or from the wishes that it stored beside it, and the two have to agree."""
+    command = one(text, r"^command:\s+(\S.*)$", "the command of the wish's run")
+    if not command.startswith("evidence/golden-1/live.sh"):
+        raise Missing(f"the run of a wish has to be one of golden path 1, and this is: {command.strip()}")
+    one(text, r"^virtax:\s+vx (\d+\.\d+\.\d+)\b", "the version of virtax in the wish's run")
+    try:
+        day = datetime.datetime.strptime(one(text, r"^date:\s+(\S+)$", "the date of the wish's run"), "%Y-%m-%dT%H:%M:%SZ").date()
+    except ValueError as error:
+        raise Missing(f"the date of the wish's run can't be read: {error}") from error
+    try:
+        wishes = [(wish["words"], wish["author"], wish["state"]) for wish in json.loads(file.with_name(f"{file.stem}-wishes.json").read_text(encoding="utf-8"))]
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise Missing(f"the wishes of the wish's run can't be read: {type(error).__name__}: {error}") from error
+    sentences, people = {words for words, _, _ in wishes}, [author for _, author, _ in wishes]
+    kept, refused = ([author for _, author, state in wishes if state == wanted] for wanted in ("accepted", "refused"))
+    if len(sentences) != 1 or not kept or len(kept) + len(refused) != len(people) or len(set(people)) != len(people):
+        raise Missing(f"the page has no words for these wishes: {len(sentences)} sentences, and their people and states are {sorted((author, state) for _, author, state in wishes)}")
+    lines = [("the AI wrote it", "")] * len(people)
+    lines += [(f"after the yes: {author} has their version", r"\b") for author in kept] + [(f"after the no: {author} has the normal app", r"\b") for author in refused]
+    for line in sorted(set(lines)):
+        if len(re.findall(rf"^    ok  {re.escape(line[0])}{line[1] or '(?:: wanted and got .*)?$'}", text, re.M)) != lines.count(line):
+            raise Missing(f'the wish\'s run does not say {lines.count(line)} times "ok  {line[0]}"')
+    # A newer run sets new tasks before each look at the wish's page, and one of them is handed in.
+    looks = len(re.findall(r"^    ok  .*: the page of \S+'s wish shows \".*\", and not \"", text, re.M))
+    return day, sentences.pop(), len(kept), len(refused), looks
+
+
+def count(number):
+    return COUNTS[number] if number < len(COUNTS) else str(number)
+
+
+def on(day):
+    return f"{day.day} {MONTHS[day.month - 1]} {day.year}"
+
+
+def wish_words(file):
+    """What the page says about making a new wish. `file` is a stored result of a live run of golden path 1 (a wish
+    from its sentence to the yes, through our server on virtax), or `None` while there is none. All stored runs in
+    its folder are told: those that passed with what they did, and the others as runs that did not pass."""
+    if file is None:
+        return "Our server can't build a new wish yet: no run on virtax has gone from a sentence to the yes."
+    if not WISH_RUN.fullmatch(file.name):
+        raise Missing(f"the run of a wish is not named like a stored run (golden-1-DATE-TIME.txt), so the runs beside it can't be counted: {file.name}")
+    stored = [(other, other.read_text(encoding="utf-8")) for other in sorted(file.parent.iterdir()) if WISH_RUN.fullmatch(other.name)]
+    runs = [wish_run(other, text) for other, text in stored if wish_passed(text)]
+    rest = len(stored) - len(runs)
+    if not runs:
+        return (f"Our server can't build a new wish yet: {count(rest)} run{'' if rest == 1 else 's'} on virtax tried to go from a sentence to the yes, "
+                f"and {'it did not pass' if rest == 1 else 'none of them passed'}.")
+    others = f" {count(rest).capitalize()} other run{'' if rest == 1 else 's'} did not pass." if rest else ""
+    if len(runs) == 1:
+        day, sentence, kept, refused, _ = runs[0]
+        asked = f"{count(kept + refused).capitalize()} {'person' if kept + refused == 1 else 'people'} asked for it"
+        asked += " and kept it." if not refused else f": {count(kept)} kept it, and {count(refused)} said no and stayed on the main app."
+        return (f"Our server has taken a new wish from its sentence to the yes once on virtax, on {on(day)}: "
+                f"“{sentence}” An AI wrote the change. {asked} A test program made their clicks.{others} "
+                "That is one run with one sentence: it is not the run of this page, and it says little about other wishes.")
+    days = sorted({run[0] for run in runs})
+    when = f"all on {on(days[0])}" if len(days) == 1 else f"from {on(days[0])} to {on(days[-1])}"
+    sentences = [f"“{sentence}”" for sentence in dict.fromkeys(run[1] for run in runs)]
+    told = f"each time with the sentence {sentences[0]}" if len(sentences) == 1 else f"with {count(len(sentences))} sentences: " + ", ".join(sentences[:-1]) + f" and {sentences[-1]}"
+    shapes = {(run[2], run[3]) for run in runs}
+    if len(shapes) == 1:
+        kept, refused = shapes.pop()
+        asked = f"In each run {count(kept + refused)} {'person' if kept + refused == 1 else 'people'} asked for the wish"
+        asked += " and kept it." if not refused else f": {count(kept)} kept it, and {count(refused)} said no and stayed on the main app."
+    else:
+        kept, refused = (sum(run[at] for run in runs) for at in (2, 3))
+        asked = f"{count(kept + refused).capitalize()} wishes were made in them: {count(kept)} {'was' if kept == 1 else 'were'} kept"
+        asked += "." if not refused else f", and {count(refused)} {'was' if refused == 1 else 'were'} refused by the person who had asked, who stayed on the main app."
+    looked = [run[4] for run in runs if run[4]]
+    shown = "" if not looked else (
+        f" In {'each run' if len(looked) == len(runs) else count(len(looked)) + ' of them'} new tasks were set while it ran, and the page of the wish was looked at "
+        f"{count(sum(looked))} times{' in all' if len(looked) > 1 else ''}: a new open task was on it each time, and the tasks that were handed in were not.")
+    return (f"Our server has taken a new wish from its sentence to the yes in {count(len(runs))} of {count(len(stored))} runs on virtax, {when}, {told} "
+            f"{asked} An AI wrote each change, and test programs made the clicks.{shown} "
+            f"None of them is the run of this page, and {count(len(runs))} runs say little about other wishes.")
+
+
+def times(count):
+    return {1: "once", 2: "twice"}.get(count, f"{count} times")
+
+
+def attacks(page, template):
+    """The counts of the page "Try to break it", by the marks of its cards."""
+    card = r'<article[^>]*data-attack="([^"]+)"[^>]*data-state="([^"]+)"[^>]*>(.*?)</article>'
+    cards = re.findall(card, page, re.S)
+    if not cards:
+        raise Missing('the page "Try to break it" has no card (data-attack, data-state)')
+    known = {"stopped", "not-shown", "still-works"}
+    if {state for _, state, _ in cards} - known:
+        raise Missing(f"a card is in a state that nobody knows: {sorted({state for _, state, _ in cards} - known)}")
+    shown = sum(1 for _, state, body in cards if state == "stopped" and "data-without" in body)
+    still = sum(1 for _, state, _ in cards if state == "still-works")
+    there = {(attack, state) for attack, state, _ in cards}
+    for attack, state, _ in re.findall(card, template, re.S):
+        if (attack, state) not in there:
+            raise Missing(f'the template shows the card {attack} as "{state}", and the page "Try to break it" has no such card')
+    return {"scenes": str(len(cards)), "stopped_shown": str(shown), "not_shown": str(len(cards) - shown - still), "still_works": str(still)}
+
+
+def refusals(run, shown, beside):
+    """Why this run may not fill the public page. Empty: it may. `shown` is the folder of the pages it stored, or
+    `None`. `beside` is where that folder has to be: next to the run's file, under its name with "-shown"."""
+    why = []
+    if run["failed"] or run["ended"]:
+        why.append(f"the run has not passed: {run['checks'] - run['failed']} of {run['checks']} checks")
+    if run["changed"]:
+        why.append("the run was made from files that were not committed")
+    if run["ai"] != "claude":
+        why.append(f"no AI wrote in this run (the AI: {run['ai']})")
+    missing = [person for person in PEOPLE if person not in run["people"]]
+    if missing:
+        why.append("not in the run: " + ", ".join(missing))
+    else:
+        wishes = sum(1 for person in PEOPLE if run["people"][person]["wish"])
+        if wishes != 3:
+            why.append(f"the page says that three of its four people have a wish, and in the run {wishes} have one")
+    lacks = [f"{person}-{when}.html" for person in PEOPLE for when in ("before", "after")
+             if shown is None or not (shown / f"{person}-{when}.html").is_file()]
+    if lacks:
+        why.append("the run stored no page for the pictures" if shown is None else "the run's stored pages lack " + ", ".join(lacks))
+    if shown is not None:
+        # The page says that the pictures are of this run. So the run has to say that it kept them, and the folder
+        # has to be the one that lies beside its file.
+        if run["kept_pages"] != ["after", "before"]:
+            why.append("the run's file does not say that it kept each person's page, before the update and after it")
+        if shown.resolve() != beside.resolve():
+            why.append(f"the stored pages are not the folder beside the run's file ({beside.name})")
+    return why
+
+
+# What became of a person, in the words of the page. The words are fixed, and the run chooses among them.
+def outcome(person, run):
+    """(class, headline, sentence) for the card after the update. `None`: the person is not in the run."""
+    they = run["people"].get(person)
+    if they is None:
+        return None
+    became = they["became"]
+    if became == "main":
+        return "good", "Got the new release", "On the main app, as before. Nothing of the others' wishes is there."
+    asked = they["found"].get("comparison") == "looks_different" and they["owner_said_fine"] is True
+    if became == "carried_over":
+        if they["tries"] != 1:
+            raise Missing(f"{person}: carried over, and {they['tries']} tries")
+        return "good", "Came along by itself", "The change still fitted the new release. Its check passed there, and nobody asked the AI."
+    if became == "rebuilt":
+        if they["tries"] == 1:
+            words = "The AI wrote the change again for the new release, and its check passed at the first try."
+        else:
+            words = f"The AI wrote the change again for the new release. Its check passed at try {they['tries']}."
+        if asked:
+            words += " The new version looked different from the old one, so the owner was asked first."
+        return "good", "Written again by the AI", words
+    if became == "kept":
+        if they["old"] != "safe":
+            raise Missing(f"{person} keeps an old version that was not found safe: {they['old']}")
+        tries = "One try" if they["tries"] == 1 else f"{they['tries']} tries"
+        return "stay", "Keeps the old version", (f"{tries} for the new release failed the check of this wish. So nobody was moved: "
+                                                 "the old version was tested with the new data first, and it stays.")
+    return "stay", "Back on the main app", "No new version passed its check, and the old one was not safe with the new data. Our page says why."
+
+
+def marks(run, past, wish, draft_because):
+    """The value of each {{mark}} of the template. `past` is what `history` counted, `wish` what `wish_words` wrote."""
+    others = sum(1 for person, they in run["people"].items() if person not in PEOPLE and they["wish"])
+    plain = sum(1 for person, they in run["people"].items() if person not in PEOPLE and not they["wish"])
+    with_wish = [they for they in run["people"].values() if they["wish"]]
+    along = sum(1 for they in with_wish if they["became"] in ("carried_over", "rebuilt"))
+    kept = sum(1 for they in with_wish if they["became"] == "kept")
+    left = sum(1 for they in with_wish if they["became"] == "left")
+    rest = []
+    if kept:
+        rest.append(f"{kept} stayed on {'its' if kept == 1 else 'their'} old version, which was tested with the new data first")
+    if left:
+        rest.append(f"{left} went back to the main app")
+    ways = len({run["people"][person]["became"] for person in PEOPLE if person in run["people"] and run["people"][person]["wish"]})
+    switch_all = run["switch_saves"] + run["switch_not_saved"]
+    asked = len(run["asked"])
+    values = {
+        "day": run["day"], "virtax": run["virtax_version"], "commit": run["commit"].split()[0][:7],
+        "saves_count": f"{thousands(run['saves'])} of {thousands(run['saves'])}" if run["saves_there"] else f"Not all of {thousands(run['saves'])}",
+        "class:saves": "" if run["saves_there"] else "against",
+        "looks": thousands(run["looks"]), "broken": thousands(run["broken"]),
+        "broken_words": (("looks at a page showed an error: " + " and ".join(f"a {what}" for what in run["broken_as"])) if run["broken"]
+                         else "looks at a page showed an error, all through the update")
+                        + "".join(f". {count} {words}" for kind, words in NOTES.items() if (count := run["notes"][kind])),
+        "class:broken": "against" if run["broken"] else "",
+        "switch_saves": f"{thousands(run['switch_saves'])} of {thousands(switch_all)}",
+        "class:switch_saves": "against" if run["switch_not_saved"] else "",
+        "wishes_along": f"{along} of {len(with_wish)}", "wishes_rest": (". " + ", and ".join(rest)) if rest else "",
+        "ways": {0: "No wish went", 1: "One way", 2: "Two ways", 3: "Three ways"}[ways],
+        # Only a run that passed is told as one of those that passed. The draft of another one says nothing of them.
+        "runs_words": "" if not past["this"] else (
+            f"The whole update has passed {times(past['passes'])}"
+            + (f", and failed {times(past['between'])} in between by a mistake of ours" if past["between"] else "") + "."
+            + (f" {past['earlier']} earlier run{'' if past['earlier'] == 1 else 's'} did not pass." if past["earlier"] else "")
+            + (f" {past['later']} later run{'' if past['later'] == 1 else 's'} did not pass{past['later_why']}." if past["later"] else "")
+            + planted_words(past["planted"], past["stopped"])),
+        "numbers_of": "the last run that passed" if past["this"] else "one run",
+        "wish_words": wish,
+        "owner_words": {"call": "A test program pressed the owner's buttons: “Begin”",
+                        "pages": "A test program sent the clicks through the owner's real pages: “Begin”"}[run["owner_by"]]
+                       + ("" if not asked else (", and the yes when the owner was asked about "
+                                                + ("one version" if asked == 1 else f"{asked} versions") + " that looked different")) + ".",
+        "times_words": " We publish no time of this run: the computer was busy with other work." if run["busy"] else "",
+        "ai_words": "a real AI" if run["ai"] == "claude" else "no AI",
+        "others_words": ("" if not others else f" The run had {others} more {'person' if others == 1 else 'people'} with a wish, counted here and not shown.")
+                        + ("" if not plain else f" {plain} more without a wish {'is' if plain == 1 else 'are'} not shown."),
+        "bar": "; ".join(draft_because) or "this run may fill the page, and some parts of the page are not there yet",
+    }
+    for person in PEOPLE:
+        became = outcome(person, run)
+        if became is None:
+            values[f"class:{person}"], values[f"headline:{person}"] = "stay", "Not in this run"
+            values[f"words:{person}"] = "The run that this page shows did not have this person yet."
+        else:
+            values[f"class:{person}"], values[f"headline:{person}"], values[f"words:{person}"] = became
+    return values
+
+
+def fill(template, values, draft):
+    """The page, and the values that the template did not use."""
+    def block(match):
+        keep = (match.group(1) == "#") == draft
+        return match.group(2) if keep else ""
+
+    template, blocks = re.subn(r"\{\{([#^])draft\}\}(.*?)\{\{/draft\}\}", block, template, flags=re.S)
+    used = set()
+
+    def put(match):
+        name = match.group(1)
+        if name not in values:
+            raise Missing(f"the template has a mark that no rule fills: {{{{{name}}}}}")
+        used.add(name)
+        return html.escape(values[name], quote=True)
+
+    page = re.sub(r"\{\{([a-z_:0-9-]+)\}\}", put, template)
+    left = re.search(r"\{\{.*?\}\}", page, re.S)
+    if left:
+        raise Missing(f"the template has a mark that can't be read: {left.group(0)[:40]}")
+    if not draft and 'class="wait"' in page:
+        raise Missing("the page still has a mark that waits for something (class=\"wait\"), so it can only be a draft")
+    return page, sorted(set(values) - used)
+
+
+def main(arguments):
+    parser = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
+    parser.add_argument("--run", required=True, type=pathlib.Path)
+    parser.add_argument("--break-it", required=True, type=pathlib.Path)
+    parser.add_argument("--template", required=True, type=pathlib.Path)
+    parser.add_argument("--out", required=True, type=pathlib.Path)
+    parser.add_argument("--shown", type=pathlib.Path)
+    parser.add_argument("--wish-run", type=pathlib.Path)
+    parser.add_argument("--draft", action="store_true")
+    options = parser.parse_args(arguments)
+    try:
+        run = read(options.run.read_text(encoding="utf-8"))
+        why = refusals(run, options.shown, options.run.with_name(options.run.stem + "-shown"))
+        if why and not options.draft:
+            print("fill: nothing written: " + "; ".join(why), file=sys.stderr)
+            return 2
+        template = options.template.read_text(encoding="utf-8")
+        values = marks(run, history(options.run), wish_words(options.wish_run), why) | attacks(options.break_it.read_text(encoding="utf-8"), template)
+        page, unused = fill(template, values, options.draft)
+    except (Missing, OSError) as error:
+        print(f"fill: nothing written: {error}", file=sys.stderr)
+        return 2
+    options.out.write_text(page, encoding="utf-8")
+    print(f"fill: {options.out} from the run of {run['date']}" + (f", as a draft ({'; '.join(why) or 'asked for'})" if options.draft else "")
+          + (f". Not used by the template: {', '.join(unused)}" if unused else ""))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

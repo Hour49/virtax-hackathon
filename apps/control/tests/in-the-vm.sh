@@ -9,6 +9,10 @@ TARGET=x86_64-unknown-linux-gnu
 FILES=/var/lib/virtax/services/host/doorman
 in_vm() { "$INFRA/vm.sh" ssh "$@"; }
 
+# Each commit into the ledger waits for the disk under `work`. On our desktop /tmp shares its disk with everything else
+# (run 12 of golden path 2 failed there), so the folders of the runs are on the second one.
+if [ -z "${TMPDIR:-}" ] && [ -d /data/virtax ]; then mkdir -p /data/virtax/tmp; export TMPDIR=/data/virtax/tmp; fi
+
 store='' tunnel='' installs=''
 
 # keep_output NAME ARGUMENT...: starts the script once more with these arguments, and keeps everything it says
@@ -34,6 +38,7 @@ keep_output() {
         echo "virtax:   $(use_our_vm && vx version)"
         echo "computer: one server in a VM (nested, 8 processors, 8 GiB, kernel $(in_vm uname -r)) on a busy desktop PC"
         echo "          ($(sed -n 's/^model name\s*: //p' /proc/cpuinfo | head -1), load $(cut -d ' ' -f 1 /proc/loadavg) at the start). Times are not for publishing"
+        echo "folder:   the run's own, with the ledger, was in ${TMPDIR:-/tmp} ($(df --output=source "${TMPDIR:-/tmp}" | tail -1))"
         echo "beside:   ${BESIDE:-nobody has written down what else ran on this computer}"
         echo
     } >"$file"

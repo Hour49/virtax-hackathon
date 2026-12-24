@@ -6,11 +6,13 @@
 |---|---|---|
 | `apps/control/tests/golden_1` | All of `control`, through its front door. virtax, the databases, the clock and the AI are fakes | In every `cargo test` |
 | `evidence/golden-1/rehearse.sh` | The same, and Chromium and Firefox, and Chromium once more with a film. The people are also stopped in the middle, and no browser may be left | By hand, one to two minutes |
-| `evidence/golden-1/live.sh` | Everything: `control`'s own wiring, virtax, Postgres, the class app, `claude -p` and Chromium | By hand, about three minutes. **One run, on 24 December 2026, passed** |
+| `evidence/golden-1/live.sh` | Everything: `control`'s own wiring, virtax, Postgres, the class app, `claude -p` and Chromium | By hand, about three minutes. **Two runs, on 24 December 2026, each with another sentence. Both passed** |
 
-## The run of 24 December 2026
+## The two runs of 24 December 2026
 
-One run at commit `c2b4b6ba`, from 17:49:50 UTC, 178 seconds: 24 checks of the script and 28 in Chromium, 0 failed
+### The first: "Show me one page with everything for this week."
+
+At commit `c2b4b6ba`, from 17:49:50 UTC, 178 seconds: 24 checks of the script and 28 in Chromium, 0 failed
 ([output](results/golden-1-2026-12-24-174950.txt), [the wishes with their tests and code](results/golden-1-2026-12-24-174950-wishes.json)).
 Both wishes were ready at the first try, after 50 and 30 seconds, on a busy desktop. The AI got 3 questions, 0.48 dollars at list prices. The check of
 the first wish was used for the second too, because the words are the same.
@@ -24,9 +26,27 @@ cluster, the last look into the ledger, and the answers of the AI with their cos
 
 **Two checks came later.** That the page shows rows, and that the wish's own test ran and passed, was not in the script of this run. We looked by hand: the
 pictures show tasks of this week for the right child, and the ledger has four test worlds for each wish, two of them for the change. What
-the test said was not stored anywhere then. Both are checks of the script now, and have not run on virtax yet.
+the test said was not stored anywhere then. Both are checks of the script now, and were there in the second run.
 
-**One run is one run,** with one sentence, and the people were test programs in browsers. It says nothing about how often it works, or about other words.
+### The second: "Show me one page with what my child still has to hand in."
+
+At commit `6fb7fe28`, from 18:31:09 UTC, 202 seconds: 26 checks of the script and 32 in Chromium, 0 failed
+([output](results/golden-1-2026-12-24-183109.txt), [the wishes with their tests and code](results/golden-1-2026-12-24-183109-wishes.json)).
+We chose the sentence before the run and tried it once. Both wishes were ready at the first try, after 51 and 40 seconds. 3 questions to the AI, 0.45
+dollars at list prices.
+
+- **It looks at what was handed in, and not only at dates.** Before each of the four looks, a teacher set two new tasks with the same deadline, and the child handed
+  one in. The open one was on the page each time, and the other one never (`HANDED_IN=never`).
+- **The wish's own test ran twice and passed both times,** for each of the two wishes.
+- The pictures show the start of the page: open tasks of the right child, the oldest deadline first, and the past ones as "Not handed in · overdue"
+  ([the trial](results/golden-1-2026-12-24-183109/shots/02-parent-1-tries.png), [their own app](results/golden-1-2026-12-24-183109/shots/04-parent-1-own.png),
+  [the second trial](results/golden-1-2026-12-24-183109/shots/06-parent-2-tries.png), [after the no](results/golden-1-2026-12-24-183109/shots/07-parent-2-decided.png)).
+- **Not seen on the live page:** the task of `parent-1`'s other child. It would be further down than the pictures go, and no check of the script asks for it. Only the
+  wish's own test did, in its invented school.
+
+The [kept files](results/golden-1-2026-12-24-183109) are the same as of the first run. The file with the wishes had a name that was one second later, and we gave it the name of its run.
+
+**Two runs are two runs,** with one sentence each, and the people were test programs in browsers. They say nothing about how often it works, or about other words.
 
 ## How it is run
 
@@ -84,7 +104,7 @@ each answer are 2 to 12 questions. On a subscription nobody pays these dollars.
 
 **What is kept,** in `results/`: everything the script says, also when it fails, and the wishes from the ledger with their tests and their
 code. The people and the school are invented. `KEEP` gets the pictures, the logs (also the whole one of the doorman, and
-what happened in the cluster), the last look into the ledger with its open operations, the ledger itself (once `control` has ended), and the answers of the AI with their costs. If a wait runs out, there is also the address, the beginning of the text and a picture of each open tab. The folder stays out of the repo; of the run above, a part was looked through and copied by hand. A run that fails keeps them without `KEEP` too, in a new folder that it names. No file may have the name of the account that
+what happened in the cluster), the last look into the ledger with its open operations, the ledger itself (once `control` has ended), and the answers of the AI with their costs. If a wait runs out, there is also the address, the beginning of the text and a picture of each open tab. The folder stays out of the repo; of the two runs above, a part was looked through and copied by hand. A run that fails keeps them without `KEEP` too, in a new folder that it names. No file may have the name of the account that
 `claude` is signed in with, the part before the @, in it or in its own name (the path of the home folder doesn't count). The script looks for it at the end, and a search that fails counts
 as a failure.
 
