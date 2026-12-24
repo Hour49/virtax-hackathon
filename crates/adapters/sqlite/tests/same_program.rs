@@ -114,7 +114,7 @@ struct StopsAtTheAnswer {
 }
 
 impl StopsAtTheAnswer {
-    fn new() -> (Waker, Standing) {
+    fn waker() -> (Waker, Standing) {
         let (stop, standing) = a_stop();
         let waker = Self {
             caller: thread::current().id(),
@@ -503,7 +503,7 @@ async fn nobody_reads_an_old_row_once_the_new_one_is_stored() {
 
             let stage = Stage::warm(&[], write).await;
             stage.disk.loses_the_answer.store(loses, Ordering::SeqCst);
-            let (waker, standing) = StopsAtTheAnswer::new();
+            let (waker, standing) = StopsAtTheAnswer::waker();
             let mut writing = write.act(&stage.ledger);
             let first = writing.as_mut().poll(&mut Context::from_waker(&waker));
             assert!(first.is_pending());
@@ -624,7 +624,7 @@ async fn when_the_thread_is_gone_every_read_is_an_error() {
         }
         stage.disk.panics.store(true, Ordering::SeqCst);
         // It stands still in the middle of its end, when the caller hears of it.
-        let (waker, standing) = StopsAtTheAnswer::new();
+        let (waker, standing) = StopsAtTheAnswer::waker();
         let mut writing = write.act(&stage.ledger);
         let first = writing.as_mut().poll(&mut Context::from_waker(&waker));
         assert!(first.is_pending());
