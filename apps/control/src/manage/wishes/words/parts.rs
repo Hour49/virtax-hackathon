@@ -6,12 +6,13 @@
 use super::super::WISH;
 use super::super::forms::Deed;
 use super::super::places::Unsure;
-use super::{Around, NUMBER, VERSION, WORDS};
-use crate::frame::escape;
+use super::{Around, CARD, NUMBER, VERSION, WORDS};
+use crate::frame::{TRIAL_NO, escape};
 use std::fmt::Display;
 use yours_core::ids::VersionId;
 use yours_core::version::WishWords;
 use yours_wishes::accept::Problem;
+use yours_wishes::build::Card;
 
 /// The form for a wish.
 #[derive(Clone, Copy, Default)]
@@ -118,6 +119,43 @@ pub fn tried(says: &str) -> String {
         "<h2>What the test tried</h2><p class=\"quiet\">The AI that wrote the test says:</p>\
          <blockquote class=\"said\" dir=\"auto\" aria-label=\"What the test tried\">{says}</blockquote>"
     )
+}
+
+/// What the AI decided and their words left open. Without a card the page has no word about it: nobody checked that
+/// nothing was decided.
+pub fn decided(cards: &[Card]) -> String {
+    if cards.is_empty() {
+        return String::new();
+    }
+    let lines = (1_u8..).zip(cards).map(|(number, card)| {
+        let says = escape(card.as_str());
+        // `bdi` and no `dir`: a line of these lists with a `dir` is cut after three lines, and nobody would see that.
+        format!(
+            "<li><p><bdi>{says}</bdi></p><a class=\"inline\" href=\"{TRIAL_NO}?{CARD}={number}\" \
+             aria-label=\"Not like this: {says}\">Not like this</a></li>"
+        )
+    });
+    let lines: String = lines.collect();
+    format!(
+        "<h2>What the AI decided for you</h2><p>Your words left this open. The AI that built it says:</p>\
+         <ul class=\"apps\" role=\"list\">{lines}</ul><details><summary>How we know that</summary><p>For each \
+         sentence, the AI also wrote steps. We played them on your version in an invented school, and they passed. \
+         Nobody has checked if they fit the sentence.</p></details>"
+    )
+}
+
+/// The card that they said "Not like this" to.
+pub fn not_like(card: &Card) -> String {
+    let says = escape(card.as_str());
+    format!(
+        "<p>You want this to be different:</p><blockquote class=\"said\" dir=\"auto\" \
+         aria-label=\"What the AI decided\">{says}</blockquote>"
+    )
+}
+
+/// For the form of that question. It has the number and never the text.
+pub fn card_field(number: u8) -> String {
+    hidden(CARD, &number.to_string())
 }
 
 /// What the test can't tell.

@@ -186,9 +186,9 @@ fn told(shows: &Shows<'_>, around: &Around<'_>) -> Told {
         Shows::No {
             wish,
             words,
-            card: _,
+            card,
             problem,
-        } => no(wish, words, problem, around),
+        } => no(wish, words, card, problem, around),
         Shows::NotSent { typed, why } => answers::not_sent(typed, why, around),
         Shows::OneAtATime { typed } => {
             let why = "Your first wish is not done yet, so this one was not sent.";

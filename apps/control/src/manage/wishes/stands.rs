@@ -257,7 +257,8 @@ impl Facts {
     }
 
     /// `/?again=<wish>`: `page` with the words of an earlier wish in the form. It stays as it is while a wish
-    /// is open, and for a wish that is not theirs or not there: nobody learns which of the two.
+    /// is open, and for a wish that is not theirs or not there: nobody learns which of the two. No row has a card, so
+    /// that comes later (`Wishes::not_like_this`).
     pub fn again(&self, page: Page, wish: &str) -> Page {
         match self.mine().find(|version| version.id.as_str() == wish) {
             Some(found) if !page.now.is_open() => Page {
