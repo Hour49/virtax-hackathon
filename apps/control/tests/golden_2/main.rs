@@ -14,6 +14,7 @@
 
 mod app;
 mod by_itself;
+mod lost_answer;
 #[allow(dead_code)]
 #[path = "../../../../crates/updates/tests/run/outside.rs"]
 mod outside;

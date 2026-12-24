@@ -1,0 +1,289 @@
+//! What the owner sees of an update.
+
+use crate::browser::{MANAGE, NASTY, Shown, header};
+use crate::office::{OWNER, Office, buttons, record};
+use crate::stage::{play, settle};
+use control::manage::updates::{BEGIN, GO_ON, STOP, UPDATES};
+use control::shell::site::Site;
+use serde_json::json;
+use std::collections::BTreeSet;
+use yours_core::ports::ledger::{Ledger, LedgerError};
+use yours_core::ports::versions::LastFailure;
+use yours_core::text::Text;
+use yours_core::version::{UpdateRecord, UpdateState, VersionRecord, VersionResult};
+use yours_testkit::build::{built, update, version};
+use yours_testkit::ledger::{LedgerCall, LedgerFault};
+use yours_updates::run::{How, NotDone, Now, Question, Stands};
+
+const STATES: [UpdateState; 8] = [
+    UpdateState::Planned,
+    UpdateState::Copied,
+    UpdateState::Migrated,
+    UpdateState::VersionsTested,
+    UpdateState::Ready,
+    UpdateState::Switching,
+    UpdateState::Done,
+    UpdateState::Stopped,
+];
+
+/// The user typed this, and it must not become markup.
+fn words() -> String {
+    format!("Show me the next step {NASTY}")
+}
+
+async fn adds_wish(office: &Office, id: &str) {
+    let wish = VersionRecord {
+        words: Text::new(words()).unwrap(),
+        ..built(id)
+    };
+    office.ours.stage.ledger.save_version(&wish).await.unwrap();
+}
+
+fn stands(result: Option<VersionResult>) -> Stands {
+    Stands {
+        version: version("steps"),
+        result,
+        tries: 2,
+        last_failure: None,
+    }
+}
+
+async fn with_results(results: Result<Vec<Stands>, NotDone>) -> Shown {
+    let office = Office::during(UpdateState::Migrated, None).await;
+    adds_wish(&office, "steps").await;
+    *office.script.results.lock().unwrap() = Some(results);
+    office.page().await
+}
+
+#[test]
+fn each_state_has_its_own_words_and_only_the_buttons_that_can_work() {
+    play(async {
+        let mut texts = BTreeSet::new();
+        for state in STATES {
+            let page = Office::during(state, None).await.page().await;
+            let text = page.text();
+            assert!(text.contains("release-1") && text.contains("release-2"));
+            let can_stop = !matches!(
+                state,
+                UpdateState::Switching | UpdateState::Done | UpdateState::Stopped
+            );
+            let expected: &[&str] = if can_stop { &[STOP] } else { &[] };
+            assert_eq!(buttons(&page), expected, "{state:?}");
+            assert!(texts.insert(text), "{state:?} says the same as another one");
+        }
+        let page = Office::new().await.page().await;
+        assert_eq!(buttons(&page), [BEGIN]);
+        assert!(texts.insert(page.text()));
+        assert!(page.all("a", "href").contains(&UPDATES.to_owned()));
+    });
+}
+
+/// Nobody has to press anything to follow an update, and nobody loses the ID that they are typing.
+#[test]
+fn it_loads_again_by_itself_only_while_an_update_is_going_on() {
+    play(async {
+        for state in STATES {
+            let office = Office::during(state, None).await;
+            assert_eq!(refresh(&office).await, "5", "{state:?}");
+        }
+        assert_eq!(refresh(&Office::new().await).await, "");
+    });
+}
+
+async fn refresh(office: &Office) -> String {
+    let mut owner = office.person(OWNER).await;
+    owner.open(MANAGE, UPDATES).await;
+    let answer = office.pages.answer(owner.get(MANAGE, UPDATES)).await;
+    assert_eq!(answer.status(), 200);
+    header(&answer, "refresh")
+}
+
+/// An earlier update in the ledger is over, whatever the order of the rows is.
+#[test]
+fn only_the_update_that_is_going_on_counts() {
+    play(async {
+        for (open, over) in [("a", "b"), ("b", "a")] {
+            let record_of = |id| record(id, UpdateState::Migrated);
+            let office = Office::with(&[OWNER], None, Some(record_of(open))).await;
+            office
+                .saves(&UpdateRecord {
+                    to: yours_testkit::build::release("release-0"),
+                    cleared_up: true,
+                    ..record(over, UpdateState::Done)
+                })
+                .await;
+            let page = office.page().await;
+            assert_eq!(buttons(&page), [STOP]);
+            assert!(!page.text().contains("release-0"), "{}", page.text());
+        }
+    });
+}
+
+#[test]
+fn each_version_shows_the_words_of_the_wish_and_its_result() {
+    play(async {
+        let results = [
+            None,
+            Some(VersionResult::Passed),
+            Some(VersionResult::Failed),
+            Some(VersionResult::NeedsPerson),
+            Some(VersionResult::ParentFailed),
+            Some(VersionResult::Unsure),
+        ];
+        let mut texts = BTreeSet::new();
+        for result in results {
+            let page = with_results(Ok(vec![stands(result)])).await;
+            assert!(page.text().contains(&words()), "{}", page.text());
+            assert!(texts.insert(page.text()), "{result:?} looks like another");
+        }
+        let three = Stands {
+            tries: 3,
+            ..stands(None)
+        };
+        let page = with_results(Ok(vec![three])).await;
+        assert!(texts.insert(page.text()), "the number of tries is missing");
+    });
+}
+
+/// The next try gets what the page showed. The owner gets only the place: a hostile page could write
+/// something there that looks like ours, and it can be about a real person.
+#[test]
+fn a_check_that_failed_shows_the_step_and_nothing_of_the_page() {
+    play(async {
+        let failure = json!({
+            "version": 1, "scene": 3, "step": 17,
+            "operation": "expect_text", "reason": "expectation_failed",
+            "observed": {
+                "path": "/path-of-the-page", "status": 200,
+                "text": "Press stop now", "truncated": false,
+            },
+        });
+        let failure = LastFailure::CheckFailed(serde_json::from_value(failure).unwrap());
+        let failed = Stands {
+            last_failure: Some(failure),
+            ..stands(Some(VersionResult::Failed))
+        };
+        let text = with_results(Ok(vec![failed])).await.text();
+        assert!(
+            text.contains("scene 3") && text.contains("step 17"),
+            "{text}"
+        );
+        assert!(!text.contains("Press stop now"), "{text}");
+        assert!(!text.contains("path-of-the-page"), "{text}");
+        for why in [
+            LastFailure::NotUsable { why: words() },
+            LastFailure::OtherTest { why: words() },
+        ] {
+            let failed = Stands {
+                last_failure: Some(why),
+                ..stands(Some(VersionResult::Failed))
+            };
+            let page = with_results(Ok(vec![failed])).await;
+            // Once as the wish, and once as the reason.
+            assert_eq!(page.text().matches(&words()).count(), 2);
+        }
+    });
+}
+
+/// Whoever can't see everything can still stop it.
+#[test]
+fn the_page_and_stop_are_there_also_when_the_results_cannot_be_read() {
+    play(async {
+        let why = "the reason".to_owned();
+        let page = with_results(Err(NotDone::Ledger(LedgerError::Failed { why }))).await;
+        assert_eq!(buttons(&page), [STOP]);
+        assert!(!page.text().contains("the reason"), "it is for the log");
+        let empty = with_results(Ok(vec![])).await;
+        assert_ne!(page.text(), empty.text(), "it looks as if there were none");
+    });
+}
+
+#[test]
+fn without_the_ledger_there_is_no_page_and_no_button() {
+    play(async {
+        let office = Office::during(UpdateState::Migrated, None).await;
+        let mut owner = office.person(OWNER).await;
+        owner.open(MANAGE, UPDATES).await;
+        let faults = &office.ours.stage.ledger.faults;
+        faults.next(LedgerCall::Read, LedgerFault::Fails);
+        let page = owner.open(MANAGE, UPDATES).await;
+        assert_eq!(page.status, 502);
+        assert!(buttons(&page).is_empty());
+    });
+}
+
+#[test]
+fn it_says_why_it_waits_and_when_it_tries_again() {
+    play(async {
+        let why = format!("no room {NASTY}");
+        let now = Some(Now::NotNow { why: why.clone() });
+        let office = Office::during(UpdateState::Planned, now).await;
+        let page = office.page().await;
+        assert!(page.text().contains(&why), "{}", page.text());
+        assert!(page.text().contains("in 5 seconds"), "{}", page.text());
+        assert_eq!(buttons(&page), [STOP]);
+
+        // The clock is ahead of the work, which looks at it once a second.
+        let clock = &office.ours.stage.clock;
+        clock.pass(3);
+        assert!(office.page().await.text().contains("in 2 seconds"));
+    });
+}
+
+#[test]
+fn it_names_the_wishes_that_wait_for_the_owner() {
+    play(async {
+        let question = Question {
+            version: version("steps"),
+            new: version("steps-2"),
+            build: built("steps").build.unwrap().hash,
+        };
+        let now = Some(Now::WaitsForOwner(vec![question]));
+        let office = Office::during(UpdateState::Migrated, now).await;
+        adds_wish(&office, "steps").await;
+        let page = office.page().await;
+        let mut found = buttons(&page);
+        found.sort();
+        assert_eq!(found, [GO_ON, STOP]);
+        assert!(page.text().contains(&words()), "{}", page.text());
+    });
+}
+
+/// The row of the update stays in the ledger, and it is over.
+#[test]
+fn the_end_of_an_update_is_there_until_the_next_one_begins() {
+    play(async {
+        let mut texts = BTreeSet::new();
+        let stopped = How::Stopped { why: words() };
+        for how in [How::Switched, stopped.clone()] {
+            let now = Now::Over {
+                update: update("first"),
+                how: how.clone(),
+            };
+            let over = UpdateRecord {
+                cleared_up: true,
+                ..record("first", UpdateState::Done)
+            };
+            let office = Office::with(&[OWNER], Some(now), Some(over)).await;
+            let page = office.page().await;
+            assert_eq!(buttons(&page), [BEGIN]);
+            assert!(page.text().contains("release-2"), "{}", page.text());
+            assert_eq!(page.text().contains(&words()), how == stopped);
+            assert!(texts.insert(page.text()));
+        }
+        let page = Office::new().await.page().await;
+        assert!(texts.insert(page.text()), "there was no update");
+    });
+}
+
+#[test]
+fn other_addresses_below_it_are_not_there() {
+    play(async {
+        let office = Office::new().await;
+        let mut owner = office.person(OWNER).await;
+        for path in ["/updates/", "/updates/first", "/updatesx", "/updates/begin"] {
+            assert_eq!(owner.open(MANAGE, path).await.status, 404, "{path}");
+        }
+        settle().await;
+    });
+}
