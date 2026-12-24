@@ -1,0 +1,423 @@
+"""Tests demo/subtitles/subtitles.py without ffmpeg: `python3 demo/subtitles/test_subtitles.py`.
+
+ffmpeg and ffprobe are fakes that write down how they were started, so this says nothing about a real picture. The plan and the README
+are the real ones, or the real ones with one thing changed.
+"""
+import contextlib
+import importlib.util
+import io
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+HERE = Path(__file__).resolve().parent
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("subtitles", HERE / "subtitles.py")
+subtitles = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(subtitles)
+Cue, Forms, Shot, Wrong = subtitles.Cue, subtitles.Forms, subtitles.Shot, subtitles.Wrong
+
+PLAN = (subtitles.ROOT / "docs/DEMO.md").read_text(encoding="utf-8")
+README = (subtitles.ROOT / "README.md").read_text(encoding="utf-8")
+EVERYTHING = Forms(on=tuple(subtitles.SWITCHES), lost=(2, 90), pauses={"page-back": 3.0, "switch": 2.0})
+
+FFPROBE = '#!/usr/bin/env bash\necho "${SIZE:-1920,1080}"\n'
+# It writes down its arguments and the subtitles it was given, and makes its last argument unless it has to fail.
+FFMPEG = '''#!/usr/bin/env bash
+printf '%s\\n' "$@" >"$FOLDER/ffmpeg.said"
+cp all.ass "$FOLDER/all.ass"
+echo half >"${!#}"
+[ -z "${FFMPEG_FAILS:-}" ] || exit 1
+echo whole >"${!#}"
+'''
+
+
+def changed(text, old, new):
+    """The text with one place changed. If the place isn't there any more, the test has to be looked at."""
+    if text.count(old) != 1:
+        raise AssertionError(f"{text.count(old)} times, and once was wanted: {old}")
+    return text.replace(old, new)
+
+
+def said(plan=PLAN, cut="film", forms=Forms()):
+    return " ".join(" ".join(cue.text.split()) for cue in subtitles.of_cut(plan, cut, forms))
+
+
+class Shape(unittest.TestCase):
+    """The checks of a file, on subtitles made by hand."""
+
+    def wrong(self, *all_cues):
+        return " | ".join(subtitles.shape_and_time(all_cues))
+
+    def test_a_right_one_passes(self):
+        self.assertEqual(self.wrong(Cue(0, 2, "Two lines,\nand not fast."), Cue(2, 4, "Right after it.")), "")
+
+    def test_a_line_that_is_too_fast(self):
+        self.assertEqual(self.wrong(Cue(0, 2, "a" * 34)), "")
+        self.assertIn("17.5 characters a second, at most 17", self.wrong(Cue(0, 2, "a" * 35)))
+
+    def test_both_lines_count_for_the_speed(self):
+        self.assertIn("characters a second", self.wrong(Cue(0, 2, "a" * 20 + "\n" + "b" * 20)))
+
+    def test_a_line_that_is_too_long(self):
+        self.assertEqual(self.wrong(Cue(0, 5, "a" * 42)), "")
+        self.assertIn("a line of 43 characters, at most 42", self.wrong(Cue(0, 5, "short\n" + "a" * 43)))
+
+    def test_three_lines(self):
+        self.assertIn("3 lines, at most 2", self.wrong(Cue(0, 5, "one\ntwo\nthree")))
+
+    def test_an_empty_line(self):
+        self.assertIn("an empty line", self.wrong(Cue(0, 5, "one\n ")))
+
+    def test_two_at_the_same_time(self):
+        self.assertIn("begins before the one above it ends", self.wrong(Cue(0, 2, "The first."), Cue(1.99, 4, "The second.")))
+
+    def test_one_inside_of_a_longer_one_that_began_before(self):
+        self.assertIn("3, 00:00:03,000: it begins before", self.wrong(Cue(0, 5, "Long."), Cue(1, 2, "Inside."), Cue(3, 4, "Inside too.")))
+
+    def test_too_short_and_too_long(self):
+        self.assertIn("0.80 s, at least 0.83", self.wrong(Cue(0, 0.8, "Short.")))
+        self.assertIn("7.10 s, at most 7", self.wrong(Cue(0, 7.1, "Long.")))
+
+    def test_the_film_has_180_seconds(self):
+        self.assertEqual(self.wrong(Cue(178, 180, "The end.")), "")
+        self.assertIn("it ends after 180 s", self.wrong(Cue(178, 180.1, "The end.")))
+
+    def test_no_subtitle_at_all_is_not_right(self):
+        self.assertIn("there is no subtitle", self.wrong())
+
+
+class Lines(unittest.TestCase):
+    def test_no_break_inside_of_a_count(self):
+        for sentence in ("Our target: nine of ten wishes survive an update.", "The five-copy comparison stops eleven of twenty harmless changes by mistake.",
+                         "Saves sent up to 127 milliseconds later were in the copies."):
+            for text in subtitles.split(sentence):
+                with self.subTest(text=text):
+                    self.assertNotRegex(text, r"(nine|eleven|nine of|eleven of|127)$|(nine|eleven|nine of|eleven of|127)\n")
+            self.assertEqual(" ".join(subtitles.split(sentence)).split(), sentence.split())
+
+    def test_a_word_that_fits_on_no_line_is_refused(self):
+        with self.assertRaisesRegex(Wrong, "longer than a line"):
+            subtitles.split("a" * 43)
+
+    def test_a_very_short_text_gets_the_shortest_time_from_its_neighbours(self):
+        times = subtitles.lasting([10, 80, 60], 10)
+        self.assertAlmostEqual(sum(times), 10)
+        self.assertAlmostEqual(times[0], subtitles.SHORTEST + subtitles.GAP)
+        self.assertAlmostEqual(times[1] / times[2], 80 / 60)
+
+    def test_few_words_are_not_stretched_over_a_long_shot(self):
+        shot = Shot("0:00", 0, 17, '"We kill a test program."', "", "low")
+        [cue] = subtitles.cues(shot, Forms())
+        self.assertLess(cue.end, 3)
+
+
+class Plan(unittest.TestCase):
+    """The real plan, in the forms it can have."""
+
+    def forms(self):
+        yield "nothing is met", Forms()
+        yield "everything is met", EVERYTHING
+        for name in subtitles.SWITCHES:
+            yield name, Forms(on=("kill", "mark") if name == "mark" else (name,), not_ended=True)
+
+    def test_every_form_is_right_and_no_word_of_it_is_lost(self):
+        for name, forms in self.forms():
+            for cut in subtitles.CUTS:
+                with self.subTest(form=name, cut=cut):
+                    all_cues = subtitles.from_srt(subtitles.as_srt(subtitles.of_cut(PLAN, cut, forms)))
+                    self.assertEqual(subtitles.shape_and_time(all_cues) + subtitles.same_words(all_cues, PLAN, cut, forms) + subtitles.same_times(all_cues, PLAN, cut, forms), [])
+
+    def test_each_condition_gives_its_words_only_when_it_is_met(self):
+        for switch, cut, _, with_it, without in subtitles.SENTENCES:
+            with self.subTest(switch=switch, cut=cut):
+                on = ("kill", "mark") if switch == "mark" else (switch,)
+                self.assertIn(with_it, said(cut=cut, forms=Forms(on=on)))
+                self.assertNotIn(with_it, said(cut=cut))
+                self.assertIn(without, said(cut=cut))
+
+    def test_without_the_kill_the_planted_mistake_opens_the_film(self):
+        order = [(shot.name, shot.start) for shot in subtitles.shots(PLAN, "film", Forms())]
+        self.assertEqual(order[:3], [("1:43", 0), ("0:17", 19), ("0:31", 33)])
+        self.assertEqual(order[5:7], [("0:00", 105), ("2:02", 122)])
+        self.assertTrue(said().startswith("We broke this line"), said()[:60])
+        self.assertIn(subtitles.OTHER_KILL, said())
+        self.assertNotIn("We kill it", said())
+
+    def test_with_the_kill_the_plan_keeps_its_order(self):
+        kill = Forms(on=("kill",))
+        self.assertEqual([(shot.name, subtitles.second(shot.name)) for shot in subtitles.shots(PLAN, "film", kill)], [(shot.name, shot.start) for shot in subtitles.shots(PLAN, "film", kill)])
+        self.assertTrue(said(forms=kill).startswith("This is our own server"))
+        self.assertNotIn(subtitles.OTHER_KILL, said(forms=kill))
+
+    def test_the_run_that_we_recorded(self):
+        self.assertIn("lost 2 of 90 answered saves.", said(cut="165", forms=Forms(lost=(2, 90))))
+        self.assertIn(subtitles.NOT_ENDED, said(cut="165", forms=Forms(not_ended=True)))
+        self.assertIn("lost N of M answered saves.", said(cut="165"))
+
+    def test_a_pause_from_the_take_moves_everything_after_it(self):
+        def starts(seconds):
+            return {shot.name: shot.start for shot in subtitles.shots(PLAN, "film", Forms(pauses={"switch": seconds}))}
+        short, long = starts(1.0), starts(3.5)
+        self.assertEqual(short["1:00"], long["1:00"])
+        for name in ("0:00", "2:02", "2:54"):
+            self.assertAlmostEqual(long[name] - short[name], 2.5)
+
+    def test_the_pause_is_as_long_as_in_the_take_and_nothing_stands_there(self):
+        all_cues = subtitles.of_cut(PLAN, "film", Forms(pauses={"switch": 3.0}))
+        after = next(at for at, cue in enumerate(all_cues) if cue.text.startswith("Élia's change"))
+        self.assertAlmostEqual(all_cues[after].start - all_cues[after - 1].end, 3.0 + subtitles.GAP, places=2)
+        self.assertNotIn("[", said(forms=Forms(pauses={"switch": 3.0})))
+
+    def test_a_pause_that_is_too_long_for_the_film_is_seen(self):
+        self.assertIn("it ends after 180 s", " ".join(subtitles.shape_and_time(subtitles.of_cut(PLAN, "film", Forms(pauses={"switch": 30.0})))))
+
+    def test_a_pause_that_nobody_has_measured_can_be_seen(self):
+        self.assertIn("[the switch: its length comes from the take]", said())
+        self.assertIn("[silence until the page is back:", said(forms=Forms(on=("kill",))))
+
+    def test_forms_that_do_not_fit_together_are_refused(self):
+        right = {"on": [], "lost": [], "not_ended": False, "pauses": {}}
+        subtitles.forms_from(right)
+        for why, wrong in (("nobody knows", {"on": ["kil"]}), ("nobody knows", {"pauses": {"swich": 1.0}}), ("--with kill", {"on": ["mark"]}), ("no such pause", {"pauses": {"page-back": 2.0}}),
+                           ("between 0 and 60", {"pauses": {"switch": -1.0}}), ("between 0 and 60", {"pauses": {"switch": float("nan")}}), ("N is at least 1", {"lost": [0, 90]}),
+                           ("N is at least 1", {"lost": [91, 90]}), ("lost none", {"lost": [1, 90], "not_ended": True})):
+            with self.subTest(wrong=wrong), self.assertRaisesRegex(Wrong, why):
+                subtitles.forms_from(right | wrong)
+
+    def test_a_plan_that_has_changed_is_refused_and_not_guessed(self):
+        for why, old, new in (("does not say this once", '*(the switch)* "Killed before this mark, it goes back.', '*(the switch)* "Killed before the mark, it goes back.'),
+                              ("does not begin where", "| 0:17 to 0:31 |", "| 0:18 to 0:31 |"),
+                              ("no longer has these words", f'"{subtitles.OTHER_KILL}"', '"We kill something."'),
+                              ("no shot any more", "| 0:31 to 0:50 |", "| 0:31 to 0:40 | A | \"One.\" | - | - |\n| 0:40 to 0:50 |"),
+                              ("a note that nobody knows", "*(the switch)*", "*(a pause)*"),
+                              ("neither in quotes nor a note", '| "Wishtree. One school app, one address, four people. Three of them have their own version. Each began as one sentence, and an AI wrote the change. Each runs',
+                               '| Slowly: "Wishtree. One school app, one address, four people. Three of them have their own version. Each began as one sentence, and an AI wrote the change. Each runs')):
+            with self.subTest(why=why):
+                plan = changed(PLAN, old, new)
+                if why == "no shot any more":
+                    plan = changed(plan, "| 0:40 to 0:50 |", "| 0:40 to 0:50 |").replace("| 0:17 to 0:31 |", "| 0:17 to 0:30 |").replace("| 0:31 to 0:40 |", "| 0:30 to 0:40 |")
+                with self.assertRaisesRegex(Wrong, why):
+                    subtitles.of_cut(plan, "film", EVERYTHING)
+
+
+class Words(unittest.TestCase):
+    def wrong(self, change):
+        all_cues = subtitles.of_cut(PLAN, "165", Forms(not_ended=True))
+        return " ".join(subtitles.same_words(change(all_cues), PLAN, "165", Forms(not_ended=True)))
+
+    def test_another_word_than_the_plan_has(self):
+        self.assertEqual(self.wrong(lambda cues: cues), "")
+        self.assertIn("other words than in the plan", self.wrong(lambda cues: [cue._replace(text=cue.text.replace("twenty", "thirty")) for cue in cues]))
+
+    def test_a_subtitle_that_is_missing_or_there_twice(self):
+        self.assertIn("other words", self.wrong(lambda cues: cues[:-1]))
+        self.assertIn("other words", self.wrong(lambda cues: cues[1:]))
+        self.assertIn("other words", self.wrong(lambda cues: [*cues, cues[-1]]))
+
+
+class Times(unittest.TestCase):
+    """The plan has changed after the file was made."""
+
+    def wrong(self, change, plan=PLAN):
+        return subtitles.same_times(change(subtitles.of_cut(PLAN, "film", Forms())), plan, "film", Forms())
+
+    def test_a_shot_of_the_plan_became_shorter_or_longer(self):
+        self.assertEqual(self.wrong(lambda cues: cues), [])
+        for at in ("0:33", "0:29"):
+            with self.subTest(at=at):
+                plan = changed(changed(PLAN, "| 0:17 to 0:31 |", f"| 0:17 to {at} |"), "| 0:31 to 0:50 |", f"| {at} to 0:50 |")
+                with mock.patch.dict(subtitles.STRIPS, {"film": ("0:00",)}), mock.patch.object(subtitles, "SENTENCES", ()):
+                    cues = subtitles.of_cut(PLAN, "film", Forms())
+                    self.assertEqual(subtitles.same_words(cues, plan, "film", Forms()), [])
+                    self.assertIn("not inside of its shot", " ".join(subtitles.same_times(cues, plan, "film", Forms())))
+
+    def test_a_subtitle_that_somebody_moved_out_of_its_shot(self):
+        def later(cues):
+            return [cue._replace(start=cue.start + 1, end=cue.end + 1) if "tries again" in cue.text else cue for cue in cues]
+        self.assertEqual(len(self.wrong(later)), 1)
+
+    def test_one_subtitle_with_words_of_two_shots(self):
+        def both(cues):
+            at = next(at for at, cue in enumerate(cues) if "tries again" in cue.text)
+            return [*cues[:at], Cue(cues[at].start, cues[at + 1].end, f"{cues[at].text} {cues[at + 1].text}"), *cues[at + 2:]]
+        self.assertIn("words of two shots", self.wrong(both)[-1])
+
+
+class Numbers(unittest.TestCase):
+    def failed(self, plan=PLAN, readme=README, forms=Forms()):
+        return [line for right, line in subtitles.numbers(plan, readme, forms) if not right]
+
+    def test_the_numbers_of_the_plan_are_those_of_the_readme(self):
+        self.assertEqual(self.failed(), [])
+        self.assertEqual(self.failed(forms=EVERYTHING), [])
+
+    def test_the_readme_has_another_number(self):
+        for old, new, shot in (("sent up to 127 ms after", "sent up to 131 ms after", "2:23"), ("but 11 of 20 harmless", "but 12 of 20 harmless", "2:34"),
+                               ("**9 of 10 came out, but only 2 or 3 of the ten", "**9 of 10 came out, but only 2 or 4 of the ten", "2:34")):
+            with self.subTest(new=new):
+                found = self.failed(readme=changed(README, old, new))
+                self.assertTrue(any(f"the shot at {shot}, said" in line for line in found), found)
+
+    def test_the_words_have_another_number(self):
+        found = self.failed(plan=changed(PLAN, "stops eleven of twenty harmless changes by mistake.\" | `evidence", "stops ten of twenty harmless changes by mistake.\" | `evidence"))
+        self.assertEqual(len(found), 1, found)
+        self.assertIn("film, the shot at 2:34, said", found[0])
+
+    def test_the_screen_has_another_number(self):
+        found = self.failed(plan=changed(PLAN, '"15 of the 29 scenes ran on virtax, 14 without it.', '"16 of the 29 scenes ran on virtax, 14 without it.'))
+        self.assertTrue(any("on the screen" in line for line in found), found)
+
+    def test_a_number_that_nobody_compares(self):
+        for words in ("Seven people use it.", "It has 7 pages."):
+            with self.subTest(words=words):
+                found = self.failed(plan=changed(PLAN, '"Each branch is a version.', f'"Each branch is a version. {words}'))
+                self.assertEqual(len(found), 1, found)
+                self.assertIn("nobody compares", found[0])
+
+    def test_the_readme_has_lost_the_sentence(self):
+        self.assertTrue(any("no such sentence" in line for line in self.failed(readme=changed(README, "sent up to 127 ms after the answer", "sent later"))))
+
+    def test_a_row_of_the_table_that_fits_nothing_any_more(self):
+        with mock.patch.object(subtitles, "COMPARED", (*subtitles.COMPARED, ("<n> elephants", "<n> of 10 survived"))):
+            self.assertEqual(self.failed(), ["the plan has no such words any more: <n> elephants"])
+
+
+class Program(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(prefix="subtitles-")
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        (self.folder / "bin").mkdir()
+        for name, text in (("ffprobe", FFPROBE), ("ffmpeg", FFMPEG)):
+            (self.folder / "bin" / name).write_text(text)
+            (self.folder / "bin" / name).chmod(0o755)
+        self.film, self.out = self.folder / "in.mp4", self.folder / "out.mp4"
+        self.film.write_text("a film")
+
+    def run_it(self, *arguments, **environment):
+        env = os.environ | {"PATH": f"{self.folder / 'bin'}:{os.environ['PATH']}", "FOLDER": str(self.folder)} | environment
+        done = subprocess.run([sys.executable, "-I", HERE / "subtitles.py", *map(str, arguments)], capture_output=True, text=True, env=env, timeout=60)
+        return done.returncode, done.stdout + done.stderr
+
+    def make(self, *arguments):
+        code, text = self.run_it("make", self.folder / "made", *arguments)
+        self.assertEqual(code, 0, text)
+        return self.folder / "made", text
+
+    def test_make_writes_both_files_and_the_forms_and_replaces_nothing(self):
+        made, text = self.make("--with", "leaf", "--lost", 2, 90, "--pause", "switch=2.5")
+        self.assertEqual(sorted(file.name for file in made.iterdir()), ["film-165.srt", "film.srt", "forms.json"])
+        self.assertEqual(json.loads((made / "forms.json").read_text()), {"on": ["leaf"], "lost": [2, 90], "not_ended": False, "pauses": {"switch": 2.5}})
+        self.assertIn("   with leaf:", text.replace("  with", "   with"))
+        self.assertIn("without kill:", text)
+        self.assertIn("lost 2 of 90: from the command line", text)
+        self.assertRegex((made / "film.srt").read_text(), r"\A1\n00:00:00,000 --> 00:00:0\d,\d{3}\nWe broke this line")
+        before = (made / "film.srt").read_bytes()
+        code, text = self.run_it("make", made)
+        self.assertEqual((code, (made / "film.srt").read_bytes()), (2, before), text)
+        self.assertIn("nothing is replaced", text)
+
+    def test_make_ends_with_1_when_a_number_is_wrong_and_still_shows_it(self):
+        readme = self.folder / "README.md"
+        readme.write_text(changed(README, "sent up to 127 ms after", "sent up to 131 ms after"))
+        code, text = self.run_it("--readme", readme, "make", self.folder / "made")
+        self.assertEqual(code, 1, text)
+        self.assertRegex(text, r"FAILED  film, the shot at 2:23, said: .*127")
+
+    def test_check_reads_the_file_again_in_the_forms_it_was_made_in(self):
+        made, _ = self.make("--with", "leaf")
+        self.assertEqual(self.run_it("check", "film", made / "film.srt")[0], 0)
+        (made / "film.srt").write_text(changed((made / "film.srt").read_text(), "It can sleep until they come back.", "It sleeps until they come back."))
+        code, text = self.run_it("check", "film", made / "film.srt")
+        self.assertEqual(code, 1)
+        self.assertIn("other words than in the plan", text)
+        (made / "forms.json").unlink()
+        self.assertEqual(self.run_it("check", "film", made / "film.srt")[0], 2)
+
+    def test_check_finds_a_time_that_somebody_moved(self):
+        made, _ = self.make()
+        text = (made / "film.srt").read_text()
+        second_start = re.findall(r"(\S+) --> ", text)[1]
+        (made / "film.srt").write_text(changed(text, f"{second_start} --> ", "00:00:01,000 --> "))
+        code, text = self.run_it("check", "film", made / "film.srt")
+        self.assertEqual(code, 1)
+        self.assertIn("it begins before the one above it ends", text)
+
+    def test_check_is_red_when_the_plan_changed_after_the_file_was_made(self):
+        made, _ = self.make()
+        plan = self.folder / "DEMO.md"
+        shorter = changed(changed(PLAN, "| 2:23 to 2:34 |", "| 2:23 to 2:33 |"), "| 2:34 to 2:54 |", "| 2:33 to 2:54 |")
+        for why, new in (("not inside of its shot", shorter), ("other words than in the plan", changed(PLAN, "what differs there is noise.", "that is noise."))):
+            with self.subTest(why=why):
+                plan.write_text(new)
+                code, text = self.run_it("--plan", plan, "check", "film", made / "film.srt")
+                self.assertEqual(code, 1, text)
+                self.assertIn(why, text)
+
+    def burnt(self, *more, forms=("--pause", "switch=2"), **environment):
+        made, _ = self.make(*forms)
+        return self.run_it("burn", "film", made / "film.srt", self.film, self.out, *more, **environment)
+
+    def test_burn_puts_each_one_where_its_shot_has_room(self):
+        code, text = self.burnt()
+        self.assertEqual((code, self.out.read_text()), (0, "whole\n"), text)
+        given = (self.folder / "all.ass").read_text()
+        # The mistake's drawing has its lowest 130 lines free, the four windows have a strip there.
+        self.assertRegex(given, r"Dialogue: 0,0:00:00\.00,0:00:0\d\.\d\d,low,,0,0,0,,We broke this line: it sends every\\Nmessage twice")
+        self.assertRegex(given, r",above,,0,0,0,,Wishtree\.")
+        self.assertRegex(given, r",above,,0,0,0,,Now the app itself")
+        self.assertRegex(given, r",low,,0,0,0,,We kill a test program")
+        self.assertIn("ass=all.ass", (self.folder / "ffmpeg.said").read_text())
+        self.assertFalse(list(self.folder.glob("*.part.mp4")))
+
+    def test_burn_begins_where_the_piece_of_film_begins(self):
+        code, text = self.burnt("--from", 62)
+        self.assertEqual(code, 0, text)
+        lines = [line for line in (self.folder / "all.ass").read_text().splitlines() if line.startswith("Dialogue")]
+        self.assertRegex(lines[0], r"^Dialogue: 0,0:00:00\.00,.*Now the app itself")
+
+    def test_burn_refuses_what_is_not_finished(self):
+        code, text = self.burnt(forms=())
+        self.assertEqual(code, 2)
+        self.assertIn("this is still open", text)
+        self.assertFalse((self.folder / "ffmpeg.said").exists(), "ffmpeg was started")
+        code, text = self.run_it("burn", "165", self.folder / "made/film-165.srt", self.film, self.out)
+        self.assertEqual(code, 2)
+        self.assertIn("N of M", text)
+
+    def test_burn_refuses_a_file_that_failed(self):
+        made, _ = self.make("--pause", "switch=2")
+        (made / "film.srt").write_text((made / "film.srt").read_text().replace("hostile", "friendly"))
+        code, text = self.run_it("burn", "film", made / "film.srt", self.film, self.out)
+        self.assertEqual((code, self.out.exists()), (1, False), text)
+
+    def test_burn_refuses_a_film_of_another_size(self):
+        code, text = self.burnt(SIZE="1280,720")
+        self.assertEqual((code, self.out.exists()), (2, False))
+        self.assertIn("is not 1920x1080: 1280,720", text)
+
+    def test_burn_replaces_nothing(self):
+        self.out.write_text("an older film")
+        code, text = self.burnt()
+        self.assertEqual((code, self.out.read_text()), (2, "an older film"))
+        self.assertIn("nothing is replaced", text)
+
+    def test_a_film_that_ffmpeg_did_not_finish_has_no_name_of_a_film(self):
+        code, text = self.burnt(FFMPEG_FAILS="yes")
+        self.assertEqual((code, self.out.exists()), (2, False))
+        self.assertIn("ffmpeg failed", text)
+
+    def test_a_sign_that_ffmpeg_reads_as_a_command_is_refused(self):
+        with self.assertRaisesRegex(Wrong, "as a command"):
+            subtitles.as_ass([Cue(0, 2, "a {b}")], PLAN, "film", Forms())
+
+
+if __name__ == "__main__":
+    unittest.main()

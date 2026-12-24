@@ -1,7 +1,7 @@
 #!/usr/bin/env -S python3 -I
 """The subtitles of the film, from the words in docs/DEMO.md. It changes no word there.
 
-  subtitles.py make OUT                            film.srt and film-165.srt into the new folder OUT, checked
+  subtitles.py make OUT [FORMS]                    film.srt and film-165.srt into the new folder OUT, checked
   subtitles.py check CUT FILE.srt                  a file again, for example after somebody moved a time in it
   subtitles.py burn CUT FILE.srt FILM.mp4 OUT.mp4 [--from SECOND]
                                                    the film with them in the picture. SECOND: where FILM begins in the cut
@@ -9,10 +9,18 @@
 CUT is "film" (the plan of 180 seconds) or "165". Subtitled is what stands in quotes under "Said", and nothing else. What the plan puts
 on the screen itself (who clicks, where it ran) belongs to the picture. The README beside this file has the limits and their sources.
 
+FORMS: some sentences may be said only under a condition of the plan. If you don't say that it is met, the plan's other words are taken.
+  --with NAME            it is met. Names: kill, mark, red-check, leaf, all-stored, run-stored (the README says what each one asks for)
+  --lost N M             the run that we recorded lost N of M answered saves (cut of 165 seconds)
+  --not-ended            or: it lost none, but did not get to its end
+  --pause NAME=SECONDS   how long a pause is in the take: page-back (0:00) or switch (1:00). The shots after it move
+`make` writes them into forms.json beside the files, and `check` and `burn` read them there.
+
 Exit code: 0 if everything is right, 1 if a check failed, 2 if nothing could be made."""
 import argparse
 import importlib.machinery
 import importlib.util
+import json
 import re
 import subprocess
 import sys
@@ -29,20 +37,57 @@ SHORTEST, LONGEST, GAP = 5 / 6, 7.0, 0.1
 FILM = 180
 # How fast the words stand there in a shot that has a pause: about as fast as in the fastest shots without one.
 PACE = 14.5
-# The beginnings of the shots whose picture has a strip of its own in its lowest 60 lines, which nothing may cover.
-STRIPS = {"film": ("0:00", "0:17", "0:31", "0:50", "1:00", "2:02"), "165": ("0:35",)}
+# A shot with few words doesn't stretch them: they come at least as fast as this, and then nobody speaks.
+SLOWEST = 10.0
+# The shots whose picture has a strip of its own in its lowest 60 lines, which nothing may cover. A shot's name is its beginning in the plan.
+STRIPS = {"film": ("0:00", "0:17", "0:31", "0:50", "1:00", "2:02"), "165": ("0:35", "2:15")}
 CUTS = {"film": ("### Shots, 180 seconds", "film.srt"), "165": ("**If the recorded run can't be used: a cut of 165 seconds", "film-165.srt")}
+
+# The conditions of the plan, each with what has to be true before somebody names it.
+SWITCHES = {
+    "kill": "a stored run that passed killed the real control in its own switch, with a browser open",
+    "mark": "that run has a kill on each side of the mark, and says which release was live after each",
+    "red-check": "evidence/golden-1/results/red-without-the-change.txt is in next",
+    "leaf": "in the take of 0:50 a leaf is asleep and wakes",
+    "all-stored": "everything that the film shows is in next",
+    "run-stored": "the output of the run that we recorded is in next",
+}
+# (switch, cut, shot, the words with it, the words without it). All of them stand in the plan. "" leaves the sentence out.
+SENTENCES = (
+    ("mark", "film", "1:00", "Killed before this mark, it goes back. After it, forward.", ""),
+    ("red-check", "film", "0:31", "The AI writes the change, and a check that fails without it.", "The AI writes the change, and a check."),
+    ("red-check", "165", "0:35", "The AI writes the change, and a check that fails without it.", "The AI writes the change, and a check."),
+    ("leaf", "film", "0:50", "It can sleep until they come back.", ""),
+    ("all-stored", "film", "2:54", "What we showed is in the repository.", "The raw output is in the repository."),
+    ("run-stored", "165", "2:35", "Its output is in the repository.", ""),
+)
+LOST, NOT_ENDED = "The run we recorded lost N of M answered saves.", "The run we recorded did not get to its end."
+# Without the kill the planted mistake opens the film, and these words stand at its old place.
+KILL, MISTAKE = "0:00", "1:43"
+OTHER_KILL = "We kill a test program made of our server's parts, in the middle of the switch. The real server repairs it."
+# The name of each pause, and the plan's note where it is.
+PAUSES = {"page-back": "silence until the page is back", "switch": "the switch"}
 
 
 class Wrong(Exception):
     """Nothing can be made. The text says why."""
 
 
+class Forms(NamedTuple):
+    """Which conditional sentences this film has, and how long its pauses are in the take."""
+    on: tuple = ()
+    lost: tuple = ()
+    not_ended: bool = False
+    pauses: dict = {}
+
+
 class Shot(NamedTuple):
-    start: int
-    end: int
+    name: str
+    start: float
+    end: float
     said: str
     screen: str
+    place: str
 
 
 class Cue(NamedTuple):
@@ -56,10 +101,26 @@ def second(text):
     return int(minutes) * 60 + int(seconds)
 
 
+def forms_from(raw):
+    """The forms from the command line or from forms.json, if they fit together."""
+    forms = Forms(tuple(sorted(set(raw["on"]))), tuple(raw["lost"]), raw["not_ended"], dict(raw["pauses"]))
+    if unknown := {*forms.on} - {*SWITCHES} | {*forms.pauses} - {*PAUSES}:
+        raise Wrong(f"nobody knows this name: {', '.join(sorted(unknown))}")
+    if "mark" in forms.on and "kill" not in forms.on:
+        raise Wrong("the sentences about the mark need the stored kill too: --with kill")
+    if "page-back" in forms.pauses and "kill" not in forms.on:
+        raise Wrong("without the kill no page has to come back, so there is no such pause")
+    if any(not 0 <= seconds <= 60 for seconds in forms.pauses.values()):
+        raise Wrong("a pause is between 0 and 60 seconds")
+    if forms.lost and (forms.not_ended or len(forms.lost) != 2 or not 0 < forms.lost[0] <= forms.lost[1]):
+        raise Wrong("--lost N M: N is at least 1 and at most M, and --not-ended is for a run that lost none")
+    return forms
+
+
 # The plan
 
-def shots(plan, cut):
-    """The rows of the table of this cut."""
+def rows(plan, cut):
+    """The rows of the table of this cut, as they stand there."""
     heading, _ = CUTS[cut]
     if plan.count(heading) != 1:
         raise Wrong(f"the plan has no single place that begins with: {heading}")
@@ -76,11 +137,65 @@ def shots(plan, cut):
         times = re.fullmatch(r"(\d:\d\d) to (\d:\d\d)", row["Second"].strip())
         if not times:
             raise Wrong(f"no time of a shot: {row['Second']}")
-        shot = Shot(second(times[1]), second(times[2]), row["Said"].strip(), row.get("Picture") or row["Shot"])
+        place = "above" if times[1] in STRIPS[cut] else "low"
+        shot = Shot(times[1], second(times[1]), second(times[2]), row["Said"].strip(), row.get("Picture") or row["Shot"], place)
         if shot.start != (found[-1].end if found else 0) or shot.end <= shot.start:
             raise Wrong(f"the shot at {times[1]} does not begin where the one before it ends")
         found.append(shot)
+    if missing := {*STRIPS[cut], *(name for _, of, name, _, _ in SENTENCES if of == cut)} - {shot.name for shot in found}:
+        raise Wrong(f"the plan has no shot any more that begins at {', '.join(sorted(missing))} ({cut})")
     return found
+
+
+def instead(shot, old, new):
+    if shot.said.count(old) != 1:
+        raise Wrong(f"the shot at {shot.name} does not say this once: {old}")
+    return shot._replace(said=re.sub(" +", " ", shot.said.replace(old, new)))
+
+
+def shots(plan, cut, forms):
+    """The shots of this film: with the sentences that it may say, and where its pauses put them."""
+    for words in (NOT_ENDED, OTHER_KILL, *(without for *_, without in SENTENCES if without)):
+        if f'"{words}"' not in plan:
+            raise Wrong(f"the plan no longer has these words in quotes: {words}")
+    found = {shot.name: shot for shot in rows(plan, cut)}
+    for switch, of, name, with_it, without in SENTENCES:
+        if of == cut:
+            found[name] = instead(found[name], with_it, with_it if switch in forms.on else without)
+    if cut == "165":
+        last = [*found][-1]
+        found[last] = instead(found[last], LOST, NOT_ENDED if forms.not_ended else lost(forms))
+    elif "kill" not in forms.on:
+        opening = found.pop(KILL)
+        old_place = opening._replace(said=f'"{OTHER_KILL}"', screen="", place="low")
+        found = {MISTAKE: found[MISTAKE]} | {KILL if name == MISTAKE else name: old_place if name == MISTAKE else shot for name, shot in found.items()}
+    now, placed = 0.0, []
+    for shot in found.values():
+        length = shot.end - shot.start
+        for kind, text in pieces(shot.said):
+            if kind == "note" and pause_of(text, forms) is not None:
+                length = letters(shot.said) / PACE + pause_of(text, forms)
+        placed.append(shot._replace(start=now, end=now + length))
+        now += length
+    return placed
+
+
+def lost(forms):
+    return LOST.replace("N of M", "{} of {}".format(*forms.lost)) if forms.lost else LOST
+
+
+def pause_of(note, forms):
+    """How long the pause with this note is in the take, or None."""
+    return next((forms.pauses.get(name) for name, text in PAUSES.items() if text == note), None)
+
+
+def open_pause(note):
+    """What stands in the file as long as nobody has measured the pause. It is too plain to be taken for a subtitle."""
+    return f"[{note}:\nits length comes from the take]"
+
+
+def letters(said):
+    return sum(len(text) for kind, text in pieces(said) if kind == "said")
 
 
 def pieces(said):
@@ -98,6 +213,10 @@ def pieces(said):
 
 # Cues
 
+SMALL = ("and", "or", "but", "that", "which", "who", "whose", "what", "because", "while", "with", "without", "in", "of", "on", "to", "for", "from", "before", "until")
+TIED = ("a", "an", "the", "its", "their", "his", "her", "our", "is", "was", "of", "to", "in", "by", "not")
+
+
 def price(words, at):
     """How bad it is to break before the word `at`: best after a mark, then before a small word that begins something new."""
     before, after = words[at - 1], words[at].lower()
@@ -105,9 +224,9 @@ def price(words, at):
         return 0
     if before[-1] == ",":
         return 1
-    if after in ("and", "or", "but", "that", "which", "who", "what", "because", "while", "with", "without", "in", "of", "on", "to", "for", "from", "before", "until"):
-        return 3
-    return 12 if before.lower() in ("a", "an", "the", "its", "their", "his", "her", "our", "is", "was", "of", "to", "in", "by", "not") else 7
+    if re.fullmatch(NUMBER, before, re.I) or before == "of" and re.fullmatch(NUMBER, after):  # "nine / of ten", "nine of / ten", "127 / milliseconds"
+        return 80
+    return 3 if after in SMALL else 12 if before.lower() in TIED else 7
 
 
 def laid_out(words):
@@ -119,25 +238,25 @@ def laid_out(words):
     for at in range(1, len(words)):
         above, below = " ".join(words[:at]), " ".join(words[at:])
         if max(len(above), len(below)) <= LINE:
-            ways.append((price(words, at) + abs(len(above) - len(below)) / 6, f"{above}\n{below}"))
+            ways.append((price(words, at) + abs(len(above) - len(below)) / 4, f"{above}\n{below}"))
     return min(ways, default=None)
 
 
 def split(sentence):
-    """A sentence as few texts, each of at most two lines."""
+    """A sentence as few texts, each of at most two lines. One text more is better than a break inside of "nine of ten"."""
     words = sentence.split()
-    best = [(0, 0, [])]
+    best = [(0, [])]
     for end in range(1, len(words) + 1):
         ways = []
         for start in range(end):
             shape = laid_out(words[start:end]) if best[start] else None
             if shape:
-                count, bad, texts = best[start]
-                ways.append((count + 1, bad + shape[0] + (4 * price(words, start) if start else 0), [*texts, shape[1]]))
+                bad, before = best[start]
+                ways.append((bad + 25 + shape[0] + (4 * price(words, start) if start else 0), [*before, shape[1]]))
         best.append(min(ways, default=None))
     if not best[-1]:
         raise Wrong(f"a word is longer than a line: {sentence}")
-    return best[-1][2]
+    return best[-1][1]
 
 
 def texts(said):
@@ -153,39 +272,52 @@ def texts(said):
     return found
 
 
-def cues(shot):
-    """The words fill the shot. If it has a pause, they come at PACE and the pauses get what is left."""
+def lasting(weights, whole):
+    """The whole time, shared by weight, but nobody gets less than what the shortest subtitle needs."""
+    least, short = SHORTEST + GAP, set()
+    while True:
+        rest = whole - least * len(short)
+        others = sum(weight for at, weight in enumerate(weights) if at not in short)
+        times = [least if at in short else rest * weight / others for at, weight in enumerate(weights)]
+        new = {at for at, time in enumerate(times) if time < least} - short
+        if not new or len(short | new) == len(weights):
+            return times
+        short |= new
+
+
+def cues(shot, forms):
+    """The words fill the shot, but not slower than SLOWEST. If it has a pause, they come at PACE, and the pause gets what is left."""
     parts = pieces(shot.said)
-    letters = sum(len(text) for kind, text in parts if kind == "said")
     begins = [(at, re.fullmatch(r"the (\w+) seconds begin", text)) for at, (kind, text) in enumerate(parts) if kind == "note"]
-    if any(match for _, match in begins):  # What comes after it has these last seconds.
+    if any(match for _, match in begins):  # No pause: what comes after it has these last seconds.
         [(at, match)] = begins
-        words = {"four": 4, "five": 5, "six": 6, "seven": 7}
-        if match[1] not in words:
+        if match[1] not in VALUES:
             raise Wrong(f"how many seconds are that: {match[0]}")
-        middle = shot.end - words[match[1]]
-        quoted = [" ".join(f'"{text}"' for _, text in half) for half in (parts[:at], parts[at + 1:])]
-        return cues(Shot(shot.start, middle, quoted[0], "")) + cues(Shot(middle, shot.end, quoted[1], ""))
-    pauses = sum(kind == "note" for kind, _ in parts)
-    length = shot.end - shot.start
-    pace = max(letters / length, PACE) if pauses else letters / length
-    pause = (length - letters / pace) / pauses if pauses else 0
-    found, now = [], float(shot.start)
+        middle = shot.end - VALUES[match[1]]
+        first, second_half = (" ".join(f'"{text}"' for _, text in half) for half in (parts[:at], parts[at + 1:]))
+        return cues(shot._replace(end=middle, said=first), forms) + cues(shot._replace(start=middle, said=second_half), forms)
+    notes = [text for kind, text in parts if kind == "note"]
+    if len(notes) > 1 or {*notes} - {*PAUSES.values()}:
+        raise Wrong(f"the shot at {shot.name} has a note that nobody knows: {notes}")
+    length, all_letters = shot.end - shot.start, letters(shot.said)
+    pace = max(all_letters / length, PACE if notes else SLOWEST)
+    found, now = [], shot.start
     for kind, text in parts:
         if kind == "note":
+            pause = length - all_letters / pace
+            if pause_of(text, forms) is None:
+                found.append(Cue(round(now, 3), round(now + pause - GAP, 3), open_pause(text)))
             now += pause
             continue
         own = texts(text)
-        each = len(text) / pace / sum(map(len, own))
-        for one in own:
-            end = now + len(one) * each
-            found.append(Cue(round(now, 3), round(min(end - GAP, now + LONGEST), 3), one))
-            now = end
+        for one, time in zip(own, lasting([*map(len, own)], len(text) / pace)):
+            found.append(Cue(round(now, 3), round(now + min(time - GAP, LONGEST), 3), one))
+            now += time
     return found
 
 
-def of_cut(plan, cut):
-    return [cue for shot in shots(plan, cut) for cue in cues(shot)]
+def of_cut(plan, cut, forms):
+    return [cue for shot in shots(plan, cut, forms) for cue in cues(shot, forms)]
 
 
 # The file
@@ -226,6 +358,7 @@ def shape_and_time(all_cues, longest=FILM):
         return ["there is no subtitle"]
     for number, cue in enumerate(all_cues, 1):
         lines, length = cue.text.split("\n"), cue.end - cue.start
+        waits = cue.text.startswith("[")  # A pause that nobody has measured is no text to read.
         say = lambda what: wrong.append(f"{number}, {stamp(cue.start)}: {what}: {cue.text!r}")
         if len(lines) > LINES:
             say(f"{len(lines)} lines, at most {LINES}")
@@ -235,11 +368,11 @@ def shape_and_time(all_cues, longest=FILM):
             say("an empty line")
         if cue.start < before - 0.0005:
             say(f"it begins before the one above it ends, at {stamp(before)}")
-        if length < SHORTEST - 0.0005:
+        if length < SHORTEST - 0.0005 and not waits:
             say(f"{length:.2f} s, at least {SHORTEST:.2f}")
-        elif speed(cue) > FASTEST:
+        elif speed(cue) > FASTEST and not waits:
             say(f"{speed(cue):.1f} characters a second, at most {FASTEST:.0f}")
-        if length > LONGEST + 0.0005:
+        if length > LONGEST + 0.0005 and not waits:
             say(f"{length:.2f} s, at most {LONGEST:.0f}")
         if cue.end > longest + 0.0005:
             say(f"it ends after {longest} s")
@@ -251,14 +384,35 @@ def spoken(said):
     return " ".join(text for kind, text in pieces(said) if kind == "said")
 
 
-def same_words(all_cues, plan, cut):
+def expected(shot, forms):
+    """The words that the file has to have for this shot, with the place of a pause that nobody has measured."""
+    parts = pieces(shot.said)
+    return " ".join(text if kind == "said" else open_pause(text) for kind, text in parts if kind == "said" or text in PAUSES.values() and pause_of(text, forms) is None)
+
+
+def same_words(all_cues, plan, cut, forms):
     """The words of the plan, each once and in their order."""
     ours = " ".join(cue.text for cue in all_cues).split()
-    theirs = " ".join(spoken(shot.said) for shot in shots(plan, cut)).split()
+    theirs = " ".join(expected(shot, forms) for shot in shots(plan, cut, forms)).split()
     if ours == theirs:
         return []
     at = next((at for at, (one, other) in enumerate(zip(ours, theirs)) if one != other), min(len(ours), len(theirs)))
     return [f"other words than in the plan, from here: {' '.join(ours[at:at + 6])!r}, and the plan has {' '.join(theirs[at:at + 6])!r}"]
+
+
+def same_times(all_cues, plan, cut, forms):
+    """Each subtitle inside of the shot whose words it has. Only for a file with the plan's words: they say which shot that is."""
+    wrong, places, left = [], iter(shots(plan, cut, forms)), 0
+    for number, cue in enumerate(all_cues, 1):
+        if not left:
+            shot = next(places)
+            left = len(expected(shot, forms).split())
+        left -= len(cue.text.split())
+        if left < 0:
+            return [*wrong, f"{number}, {stamp(cue.start)}: it has words of two shots: {cue.text!r}"]
+        if cue.start < shot.start - 0.0015 or cue.end > shot.end + 0.0015:
+            wrong.append(f"{number}, {stamp(cue.start)}: not inside of its shot, which is from {stamp(shot.start)} to {stamp(shot.end)}: {cue.text!r}")
+    return wrong
 
 
 # The numbers
@@ -278,8 +432,8 @@ COMPARED = (
     ("the counts <all>, <shown>, <open> and <not_shown>", "<all> attack scenes,.*?<shown> stopped, and.*?<not_shown> were stopped or not tried.*?<open> still works"),
     ("<on> of the <all> scenes ran on virtax, <off> without it", "<all> attack scenes,.*?<on> on virtax, <off> without it"),
     ("Our target: <target> of <all> wishes survive an update. <did> did", "<did> of <all> survived. Our target was <target>"),
-    ("<did> of <all>: in containers", "<did> of <all> survived"),
-    ("<passed> of <all> passed, and at most <right> were right in every line", "<passed> of <all> came out, but only 2 or <right> of the <all> wishes were right in every line"),
+    ("<did> of <all>: in containers, not on virtax", "<did> of <all> survived"),
+    ("<passed> of <all> passed, and at most <right> were right in every line", "<passed> of <all> came out, but only 2 or <right> of the ten wishes were right in every line"),
     ("comparison stops <stopped> of <all> harmless changes", "but <stopped> of <all> harmless changes were stopped by mistake"),
     ("The <stopped> of <all>: in containers", "but <stopped> of <all> harmless changes were stopped by mistake"),
     ("Saves sent up to <late> milliseconds", "saves sent up to <late> ms after the answer"),
@@ -293,10 +447,11 @@ COMPARED = (
     ("Diffy, <year>", "Diffy (<year>)"),
     ("in <copies> copies of the running database", "The same clicks run in <copies> worlds"),
     ("Two of the <copies> copies run the old app", "The same clicks run in <copies> worlds"),
+    ("The <copies>-copy comparison", "The same clicks run in <copies> worlds"),
     ("Built on virtax <version>", "with virtax <version> in a VM"),
 )
 # What the picture itself shows at that moment. It is no result, and the README has no such number.
-SCENE = ("four people", "Three of them have their own version", "Two of the")
+SCENE = ("four people", "Three of them have their own version", "Two of the", "those two")
 
 
 def pattern(words):
@@ -326,10 +481,10 @@ def readme_as_text(readme):
     return module.plain(readme)
 
 
-def numbers(plan, readme):
+def numbers(plan, readme, forms):
     """[(right, line)]: each number that is said, and those on the screen that COMPARED knows, against the README."""
     readme, found = readme_as_text(readme), []
-    every = [(cut, shot) for cut in CUTS for shot in shots(plan, cut)]
+    every = [(cut, shot) for cut in CUTS for shot in shots(plan, cut, forms)]
     covered = {}
     for ours, theirs in COMPARED:
         wanted, was_there = pattern(theirs).search(readme), False
@@ -337,10 +492,10 @@ def numbers(plan, readme):
             for where, text in (("said", spoken(shot.said)), ("on the screen", shot.screen)):
                 for match in pattern(ours).finditer(text):
                     was_there = True
-                    covered.setdefault((cut, shot.start, where), []).append(match.span())
+                    covered.setdefault((cut, shot.name, where), []).append(match.span())
                     own = {name: value(word) for name, word in match.groupdict().items()}
                     there = {name: value(word) for name, word in wanted.groupdict().items() if name in own} if wanted else None
-                    place = f"{cut} {shot.start // 60}:{shot.start % 60:02}, {where}"
+                    place = f"{cut}, the shot at {shot.name}, {where}"
                     if own == there:
                         found.append((True, f"{place}: {' '.join(match[0].split())}"))
                     else:
@@ -349,40 +504,45 @@ def numbers(plan, readme):
             found.append((False, f"the plan has no such words any more: {ours}"))
     for cut, shot in every:
         text = spoken(shot.said)
-        known = covered.get((cut, shot.start, "said"), []) + [match.span() for one in SCENE for match in re.finditer(re.escape(one), text)]
+        known = covered.get((cut, shot.name, "said"), []) + [match.span() for one in (*SCENE, lost(forms)) for match in re.finditer(re.escape(one), text)]
         for match in re.finditer(NUMBER, text, re.I):
             inside = any(start <= match.start() and match.end() <= end for start, end in known)
             # "One" is mostly no number: "one school app". As a result it is compared above.
             if not inside and match[0].lower() != "one":
-                found.append((False, f"{cut} {shot.start // 60}:{shot.start % 60:02}, said: nobody compares {match[0]!r} in {text[max(0, match.start() - 30):match.end() + 30]!r}"))
+                found.append((False, f"{cut}, the shot at {shot.name}, said: nobody compares {match[0]!r} in {text[max(0, match.start() - 30):match.end() + 30]!r}"))
     return found
 
 
-OPEN = re.compile(r"\b[NM] of [NM]\b")
+def still_open(cue):
+    return cue.text.startswith("[") or "N of M" in " ".join(cue.text.split())
 
 
-def checked(plan, cut, all_cues):
+def checked(plan, cut, all_cues, forms):
     """Prints what is wrong with one file, and how it is as a whole."""
-    wrong = shape_and_time(all_cues) + same_words(all_cues, plan, cut)
+    other_words = same_words(all_cues, plan, cut, forms)
+    wrong = shape_and_time(all_cues) + (other_words or same_times(all_cues, plan, cut, forms))
     for line in wrong:
         print(f"FAILED  {cut}: {line}")
-    for cue in all_cues:
-        if OPEN.search(cue.text):
-            print(f"  OPEN  {cut}, {stamp(cue.start)}: the number of the run is still missing: {cue.text!r}")
-    if all_cues:
-        print(f"{cut}: {len(all_cues)} subtitles to {all_cues[-1].end:.1f} s, the fastest {max(map(speed, all_cues)):.1f} characters a second (at most {FASTEST:.0f}), {len(wrong)} failed")
+    for cue in filter(still_open, all_cues):
+        print(f"  OPEN  {cut}, {stamp(cue.start)}: {' '.join(cue.text.split())}")
+    fastest = max((speed(cue) for cue in all_cues if not still_open(cue)), default=0)
+    print(f"{cut}: {len(all_cues)} subtitles to {all_cues[-1].end if all_cues else 0:.1f} s, the fastest {fastest:.1f} characters a second (at most {FASTEST:.0f}), {len(wrong)} failed")
     return not wrong
 
 
-def make(plan, readme, out):
+def make(plan, readme, out, forms):
     if out.exists():
         raise Wrong(f"{out} is there already: nothing is replaced")
-    both = {cut: of_cut(plan, cut) for cut in CUTS}
+    both, lines = {cut: of_cut(plan, cut, forms) for cut in CUTS}, numbers(plan, readme, forms)
     out.mkdir(parents=True)
-    fine = [checked(plan, cut, all_cues) for cut, all_cues in both.items()]
+    for name, needs in SWITCHES.items():
+        print(f"{'  with' if name in forms.on else 'without'} {name}: {needs}")
+    if forms.lost:
+        print("lost {} of {}: from the command line. Compare it with the file of that run".format(*forms.lost))
+    fine = [checked(plan, cut, all_cues, forms) for cut, all_cues in both.items()]
     for cut, all_cues in both.items():
         (out / CUTS[cut][1]).write_text(as_srt(all_cues), encoding="utf-8")
-    lines = numbers(plan, readme)
+    (out / "forms.json").write_text(json.dumps(forms._asdict(), indent=2) + "\n", encoding="utf-8")
     for right, line in lines:
         print(f"{'    ok' if right else 'FAILED'}  {line}")
     print(f"{len(lines)} places with a number, {sum(not right for right, _ in lines)} failed")
@@ -408,41 +568,39 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
 
 
-def as_ass(all_cues, plan, cut, begin=0.0):
+def as_ass(all_cues, plan, cut, forms, begin=0.0):
     """For ffmpeg: white on a dark box, in the lowest 130 lines or right above the strip. `begin` is where the film starts in the cut."""
     def time(seconds):
         parts = round(seconds * 100)
         return f"{parts // 360000}:{parts // 6000 % 60:02}:{parts // 100 % 60:02}.{parts % 100:02}"
-    strips = {second(one) for one in STRIPS[cut]}
-    ranges = [(shot.start, shot.end) for shot in shots(plan, cut) if shot.start in strips]
-    if len(ranges) != len(strips):
-        raise Wrong(f"the plan has other shots than STRIPS names for {cut}")
-    lines = []
+    places, lines = shots(plan, cut, forms), []
     for cue in all_cues:
         if re.search(r"[{}\\]", cue.text):
             raise Wrong(f"ffmpeg would read a sign in this as a command: {cue.text!r}")
         if cue.end <= begin:
             continue
         middle = (cue.start + cue.end) / 2
-        style = "above" if any(start <= middle < end for start, end in ranges) else "low"
+        place = next((shot.place for shot in places if shot.start <= middle < shot.end), "low")
         text = cue.text.replace("\n", "\\N")
-        lines.append(f"Dialogue: 0,{time(max(0, cue.start - begin))},{time(cue.end - begin)},{style},,0,0,0,,{text}\n")
+        lines.append(f"Dialogue: 0,{time(max(0, cue.start - begin))},{time(cue.end - begin)},{place},,0,0,0,,{text}\n")
+    if not lines:
+        raise Wrong(f"no subtitle comes after second {begin:g}")
     return STYLE + "".join(lines)
 
 
-def burn(plan, cut, all_cues, film, out, begin):
+def burn(plan, cut, all_cues, forms, film, out, begin):
     if out.suffix != ".mp4" or not film.is_file():
         raise Wrong(f"it needs a film and the name of a new one that ends with .mp4: {film}, {out}")
     if out.exists():
         raise Wrong(f"{out} is there already: nothing is replaced")
-    if any(OPEN.search(cue.text) for cue in all_cues):
-        raise Wrong("a number of the run is still missing (\"N of M\"), so this can't go into the picture")
+    if waits := [cue for cue in all_cues if still_open(cue)]:
+        raise Wrong(f"this is still open, so it can't go into the picture: {' '.join(waits[0].text.split())}")
     size = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", str(film)], capture_output=True, text=True)
     if size.returncode or size.stdout.strip() != "1920,1080":
         raise Wrong(f"{film} is not 1920x1080: {size.stdout.strip() or size.stderr.strip()}")
     part = out.with_suffix(".part.mp4")
     with tempfile.TemporaryDirectory(prefix="subtitles-") as folder:
-        Path(folder, "all.ass").write_text(as_ass(all_cues, plan, cut, begin), encoding="utf-8")
+        Path(folder, "all.ass").write_text(as_ass(all_cues, plan, cut, forms, begin), encoding="utf-8")
         done = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-xerror", "-y", "-i", str(film.absolute()), "-vf", "ass=all.ass", "-c:v", "libx264", "-preset", "veryfast",
                                "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "copy", str(part.absolute())], cwd=folder)
     if done.returncode:
@@ -450,12 +608,22 @@ def burn(plan, cut, all_cues, film, out, begin):
     part.rename(out)
 
 
+def a_pause(text):
+    name, _, seconds = text.partition("=")
+    return name, float(seconds)
+
+
 def main(arguments):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--plan", type=Path, default=ROOT / "docs/DEMO.md")
     parser.add_argument("--readme", type=Path, default=ROOT / "README.md")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("make").add_argument("out", type=Path)
+    command = commands.add_parser("make")
+    command.add_argument("out", type=Path)
+    command.add_argument("--with", dest="on", action="append", default=[], choices=SWITCHES)
+    command.add_argument("--lost", nargs=2, type=int, default=(), metavar=("N", "M"))
+    command.add_argument("--not-ended", action="store_true")
+    command.add_argument("--pause", action="append", default=[], type=a_pause, metavar="NAME=SECONDS")
     for name in ("check", "burn"):
         command = commands.add_parser(name)
         command.add_argument("cut", choices=CUTS)
@@ -467,14 +635,16 @@ def main(arguments):
     try:
         plan = given.plan.read_text(encoding="utf-8")
         if given.command == "make":
-            return 0 if make(plan, given.readme.read_text(encoding="utf-8"), given.out) else 1
+            forms = forms_from({"on": given.on, "lost": given.lost, "not_ended": given.not_ended, "pauses": given.pause})
+            return 0 if make(plan, given.readme.read_text(encoding="utf-8"), given.out, forms) else 1
+        forms = forms_from(json.loads((given.srt.parent / "forms.json").read_text(encoding="utf-8")))
         all_cues = from_srt(given.srt.read_text(encoding="utf-8"))
-        if not checked(plan, given.cut, all_cues):
+        if not checked(plan, given.cut, all_cues, forms):
             return 1
         if given.command == "burn":
-            burn(plan, given.cut, all_cues, given.film, given.out, given.begin)
+            burn(plan, given.cut, all_cues, forms, given.film, given.out, given.begin)
         return 0
-    except (Wrong, OSError, UnicodeError) as error:
+    except (Wrong, OSError, ValueError, KeyError, TypeError) as error:
         print(f"subtitles.py: {error}", file=sys.stderr)
         return 2
 
