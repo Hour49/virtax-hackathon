@@ -35,6 +35,8 @@
 "apps/control/tests/recovery/live.sh" = "needs virtax: by hand"
 "apps/control/tests/saves-helpers.sh" = "functions for the scripts that need virtax; test_missing_answers.py runs those that a missing answer could fool, on a fake vx"
 "apps/control/tests/whole-update.sh" = "needs Docker: run by the CI job live-profile"
+"apps/control/tests/whole-wish.sh" = "needs Docker: run by the CI job live-profile"
+"apps/control/tests/whole_wish/stored_answers.py" = "no test: whole-wish.sh starts it in the place of claude"
 "crates/adapters/llm/src/tests/claude/fake.sh" = "no test: the Rust tests of this crate start it"
 "crates/adapters/llm/src/tests/claude/through.sh" = "no test: the Rust tests of this crate start it"
 "crates/adapters/postgres/tests/run-postgres.sh" = "needs Docker: run by the CI job postgres"
