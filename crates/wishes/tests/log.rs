@@ -52,9 +52,9 @@ const TWO: &str =
 const BROKEN: &str =
     "CHANGE 1\nNEW pages/a.php\nCONTENT\nSYNTAX ERROR Dorian at 10.0.0.7\nEND\nDONE\n";
 
-/// What the AI says that it decided. The first one is shown, and the second one has two lines.
+/// What the AI says that it decided. The first one is shown. The second one has two lines, and names somebody.
 const CARDS: &str = r#"{"cards":[
-{"says":"Dorian at 10.0.0.7 sees it.","scenes":[{"as":"teacher-1","steps":[{"open":"/"},{"expect_text":{"target":{"page":true},"contains":"Dorian"}}]}]},
+{"says":"Whoever is at 10.0.0.7 sees it.","scenes":[{"as":"teacher-1","steps":[{"open":"/"},{"expect_text":{"target":{"page":true},"contains":"Dorian"}}]}]},
 {"says":"Dorian at 10.0.0.7\nsees it.","scenes":[{"as":"teacher-1","steps":[{"open":"/"},{"expect_text":{"target":{"page":true},"contains":"Dorian"}}]}]}]}"#;
 
 /// Then `/health` gives no answer.
@@ -281,11 +281,10 @@ fn the_log_says_what_kind_of_trouble_it_was_and_nothing_of_its_text() {
         // How many cards there are, and why the others are missing. No other wish here has an answer about them.
         ["wish=two-cards", "shown=1", "missing=[Bad(2)]"],
         [
-            "wish=runs-silent",
-            "gets no cards",
-            "AI: refused the question",
+            "INFO",
+            "wish=runs-silent shown=0 missing=[NoAnswer]",
+            "trouble=\"AI: refused the question\"",
         ],
-        ["wish=runs-silent", "shown=0", "missing=[NoAnswer]"],
         [
             "wish=step-unread",
             "step=\"check-1\"",

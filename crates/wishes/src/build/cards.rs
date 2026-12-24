@@ -8,7 +8,7 @@ use super::question::AboutCards;
 use super::steps::{Asked, Job, Stop, later};
 use super::{NewWish, No};
 use crate::change::apply;
-use crate::kind::HasKind;
+use crate::kind::{HasKind, Kind};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -20,6 +20,7 @@ use yours_core::formats::check::{
     Scene, Step, Submit, Target,
 };
 use yours_core::formats::{FormatOne, Label};
+use yours_core::ports::model::ModelError;
 use yours_core::text::{Few, Text, turns_the_text};
 
 /// One line of the AI. Its steps passed on the version. Nobody checked that they fit the sentence.
@@ -88,17 +89,22 @@ impl Job {
         let files = apply(&sources(&app.files), change.as_slice());
         let files = files.map_err(|_| later("a change that has passed doesn't fit its app"))?;
         let mut cards = Cards::default();
-        let proposed = self.proposed(app, change).await.unwrap_or_else(|why| {
+        // On our own side, or the AI's.
+        let mut trouble: Option<Kind> = None;
+        let proposed = self.proposed(app, change).await.unwrap_or_else(|error| {
+            trouble = Some(error.kind());
+            Err(NoCard::NoAnswer)
+        });
+        let proposed = proposed.unwrap_or_else(|why| {
             cards.missing.push(why);
             vec![]
         });
-        let mut is_in_trouble = false;
         for (number, card) in (1..=MOST_CARDS).zip(proposed) {
             let Some((says, check)) = by_the_rules(card, &self.tools.known, *role, records) else {
                 cards.missing.push(NoCard::Bad(number));
                 continue;
             };
-            if is_in_trouble {
+            if trouble.is_some() {
                 cards.missing.push(NoCard::NotTried(number));
                 continue;
             }
@@ -116,19 +122,24 @@ impl Job {
                     | Stop::Visit { .. }
                     | Stop::NoAnswer { .. }),
                 ) => {
-                    tracing::warn!(%wish, card = number, kind = stop.kind(), "nobody plays this card");
                     cards.missing.push(NoCard::NotTried(number));
-                    is_in_trouble = true;
+                    trouble = Some(stop.kind());
                 }
             }
         }
+        // No warning: the wish goes on, and nobody has to do anything.
         let (shown, missing) = (cards.shown.len(), &cards.missing);
-        tracing::info!(%wish, shown, ?missing, "the cards of a wish");
+        tracing::info!(%wish, shown, ?missing, trouble, "the cards of a wish");
         Ok(cards)
     }
 
-    /// The cards of the answer. Nobody asks again, now or later: the wish is built, and its person waits.
-    async fn proposed(&self, app: &App, change: &Change) -> Result<Vec<Value>, NoCard> {
+    /// The cards of the answer. The inner error: it has another form. Nobody asks again, now or later: the wish is built,
+    /// and its person waits.
+    async fn proposed(
+        &self,
+        app: &App,
+        change: &Change,
+    ) -> Result<Result<Vec<Value>, NoCard>, ModelError> {
         let Asked { wish, settings } = &self.asked;
         let about = AboutCards {
             files: &app.files,
@@ -137,15 +148,15 @@ impl Job {
             words: &wish.words,
             change,
         };
-        let reply = self.tools.ports.model.ask(&about.question(settings)).await;
-        let reply = reply.map_err(|error| {
-            let wish = &wish.version;
-            tracing::warn!(%wish, kind = error.kind(), "a wish gets no cards");
-            NoCard::NoAnswer
-        })?;
+        let reply = self
+            .tools
+            .ports
+            .model
+            .ask(&about.question(settings))
+            .await?;
         let reply = serde_json::from_str(&reply.text).ok().and_then(object);
-        let Reply { cards } = reply.ok_or(NoCard::BadAnswer)?;
-        Ok(cards)
+        let cards = reply.map(|Reply { cards }| cards);
+        Ok(cards.ok_or(NoCard::BadAnswer))
     }
 }
 
