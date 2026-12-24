@@ -35,7 +35,7 @@ VX_NEXT_APP=$(push class-app:next)
 export VX_NEXT_APP
 "$program" "$work/live.json" bases release-2 release-3 release-4 release-5
 start_desk
-start_savers 3000 # test_savers_last.py works out how long they last
+start_savers 5000 # test_savers_last.py works out how long they last
 some_saves 12
 expect "people see the old app" 0 "$(sees_the_next)"
 

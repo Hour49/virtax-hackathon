@@ -57,9 +57,15 @@ class SaversLast(unittest.TestCase):
         people = re.findall(r'^    "((?:pupil|teacher)-\d)",$', rust, re.M)
         at_once = int(re.search(r"^const AT_ONCE: usize = (\d+);", rust, re.M)[1])
         most = ALLOWED - int(re.search(r"^const MOST_SAVES: usize = MOST_SENT - (\d+);", rust, re.M)[1])
-        pause = int(re.search(r"^start_savers (\d+) ", (HERE / "copy_switch/switch.sh").read_text(), re.M)[1])
-        # A quiet run takes about 2 minutes from there to its end.
-        self.assertGreaterEqual(lasts(pause, 1, most, at_once, people), 2 * 120_000)
+        script = (HERE / "copy_switch/switch.sh").read_text()
+        pause = int(re.search(r"^start_savers (\d+) ", script, re.M)[1])
+        # The script itself waits for so many saves. Each `stands` waits for some.
+        in_stands = int(re.search(r"^    some_saves (\d+)$", script, re.M)[1])
+        waits_for = sum(map(int, re.findall(r"^some_saves (\d+)$", script, re.M))) + in_stands * len(re.findall(r'^stands "', script, re.M))
+        self.assertEqual(waits_for, 54)
+        # Everything else takes about 90 s in a quiet run.
+        takes = 90_000 + waits_for * pause // at_once
+        self.assertGreaterEqual(lasts(pause, 1, most, at_once, people), 2 * takes)
 
     def test_nobody_uses_a_number_twice_or_sends_too_much(self):
         numbers = {}

@@ -32,6 +32,9 @@ State them plainly. The README and the video script are written from this file.
   worker can lose what it hadn't pushed to its pool, at most 2 GiB of each disk ([storage](https://docs.virtax.dev/internals/storage)). Our ledger
   is on another disk, which does wait. So after such a cut it can be ahead of the database, for example say that an update is done
   while the database is back at the old release. We have neither measured how much is lost nor tried what `control` does then.
+- **No stored run on virtax shows yet that a switch survives the death of `control`.** The only stored run with `kill -9` around the switch (24 December, `evidence/copy-switch/`)
+  failed: our script expected wrong numbers, and its test people ran out of messages. A test program made of `control`'s parts was killed once before the switch, the real `control` went back, and no answered save was lost. The kill right
+  after the switch was not reached. Earlier runs kept no output. The script is repaired and has not run on virtax since. On fakes, tests end the program at each step of the switch.
 - We build and test on one virtax server. It runs in a virtual machine on a desktop PC, so times measured there are
   not for publishing without saying so.
 - **Forks need more memory than containers.** In our first live test (virtax 0.1.19, nested VM, stand-in app), one more
