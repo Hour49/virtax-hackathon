@@ -1,10 +1,12 @@
 //! Who somebody is: the list of invented people, the session and its cookie.
 
-use crate::browser::{APP, Browser, NASTY, Ours, TRY, people};
+use crate::browser::{APP, Browser, NASTY, Ours, TRY, people, selector};
 use crate::stage::{ANA, play};
-use control::frame::{SIGN_IN, SIGN_OUT};
+use control::frame::{SIGN_IN, SIGN_OUT, TestPerson};
+use yours_core::access::Role;
 use yours_core::ports::live::LiveStore;
 use yours_core::ports::system::Clock;
+use yours_testkit::build::person;
 use yours_testkit::live::{LiveCall, LiveFault};
 
 #[test]
@@ -28,6 +30,61 @@ fn a_visitor_chooses_one_of_the_test_people_and_nothing_else() {
             let answer = visitor.signs_in(id).await;
             assert_eq!(answer.status, 403, "{id}");
             assert_eq!(visitor.person(APP).await, None, "{id}");
+        }
+    });
+}
+
+/// Ten equal buttons say nothing about who is who. A group without people is left out.
+#[test]
+fn the_people_are_grouped_by_what_they_are_in_the_school() {
+    play(async {
+        let one = |id: &str, role| TestPerson {
+            id: person(id),
+            name: format!("The name of {id}"),
+            role,
+        };
+        let mut all = vec![
+            one("teacher-2", Role::Teacher),
+            one("parent-1", Role::Parent),
+            one("pupil-2", Role::Pupil),
+            one("teacher-1", Role::Teacher),
+            one("pupil-1", Role::Pupil),
+        ];
+        let groups = [
+            ("Pupils", vec!["pupil-2", "pupil-1"]),
+            ("Teachers", vec!["teacher-2", "teacher-1"]),
+            ("Parents", vec!["parent-1"]),
+        ];
+        for left in [3, 2] {
+            let ours = Ours::with(|settings| settings.people.clone_from(&all)).await;
+            let mut visitor = ours.browser();
+            let page = visitor.open(APP, "/").await;
+            let (parsed, form) = (page.parsed(), format!("form[action=\"{SIGN_IN}\"]"));
+            let group = selector(&format!("{form} fieldset"));
+            let (legend, button) = (selector("legend"), selector("button[name=\"person\"]"));
+            let mut found = vec![];
+            for group in parsed.select(&group) {
+                let legend = group.select(&legend).next().unwrap();
+                let buttons = group.select(&button).map(|button| {
+                    let id = button.attr("value").unwrap();
+                    let name = button.text().collect::<String>();
+                    assert_eq!(name, format!("The name of {id}"));
+                    id.to_owned()
+                });
+                found.push((
+                    legend.text().collect::<String>(),
+                    buttons.collect::<Vec<_>>(),
+                ));
+            }
+            let expected = groups[..left].iter();
+            let expected = expected.map(|(name, ids)| {
+                let ids = ids.iter().map(|id| (*id).to_owned());
+                ((*name).to_owned(), ids.collect::<Vec<_>>())
+            });
+            assert_eq!(found, expected.collect::<Vec<_>>());
+            // Each button still works.
+            assert!(visitor.signs_in("pupil-1").await.has_frame());
+            all.retain(|one| one.role != Role::Parent);
         }
     });
 }

@@ -236,6 +236,7 @@ impl Router {
                 | OurPage::TooLarge
                 | OurPage::TooSlow
                 | OurPage::Moved
+                | OurPage::AfterUpdate { .. }
                 | OurPage::Starting { .. }
                 | OurPage::Updating { .. }
                 | OurPage::Failed { .. }

@@ -9,14 +9,17 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::runtime::Builder;
 use yours_core::formats::release::{AppSource, ImageRef};
-use yours_core::ids::{BuildHash, Epoch, PointId};
+use yours_core::ids::{BuildHash, Epoch, PersonId, PointId, UpdateId};
 use yours_core::ports::fleet::{Fleet, NewBuild};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{AccessChange, LiveStore, ReleaseState, Session, Switch};
 use yours_core::ports::system::Clock;
 use yours_core::secret::Secret;
 use yours_core::serves::{AppVersion, World};
-use yours_core::version::{Approval, Sharing, VersionRecord};
+use yours_core::version::{
+    Approval, Candidate, Part, Sharing, TestedVersion, Tries, Try, UpdateState, UsedBefore,
+    Verdict, VersionRecord,
+};
 use yours_testkit::build::{built, file, operation, person, release, school_time, version, wish};
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::Inside;
@@ -26,10 +29,14 @@ use yours_testkit::orders::Turns;
 use yours_testkit::platform::FakePlatform;
 use yours_testkit::school::School;
 use yours_testkit::system::{FakeClock, FakeIds};
+use yours_updates::plan::new_update;
 
 pub const HOST: &str = "yours.test";
 pub const ANA: &str = "pupil-1";
 pub const BEN: &str = "pupil-2";
+pub const ZOE: &str = "pupil-3";
+/// Has no wish.
+pub const NICO: &str = "pupil-4";
 /// What the person typed into the form `text=hello`.
 pub fn hello() -> Option<Typed> {
     Some(Typed(vec![("text".to_owned(), "hello".to_owned())]))
@@ -222,9 +229,67 @@ impl Stage {
                 .map(|(person, access)| (person, access.version().clone()))
                 .collect(),
         };
+        self.does(&switch).await;
+    }
+
+    async fn does(&self, switch: &Switch) {
         self.live.close_gate(&World::Live).await.unwrap();
-        self.live.switch(&World::Live, &switch).await.unwrap();
+        self.live.switch(&World::Live, switch).await.unwrap();
         self.live.open_gate(&World::Live).await.unwrap();
+    }
+
+    /// One more wish, built on this release.
+    pub async fn adds(&self, id: &str, on: &str) {
+        let base = self.ledger.base(&release(on)).await.unwrap().unwrap();
+        self.publish(id, &base.point).await;
+        self.change_version(id, |record| {
+            record.build.as_mut().unwrap().release = release(on);
+        })
+        .await;
+    }
+
+    /// A whole update to `release-2`, as the ledger and the live database have it afterwards. Whoever used
+    /// "steps" has its new build "steps-2". Whoever used "colours" keeps it, because no try passed. The
+    /// people of every other version are on the main app, for the same reason.
+    pub async fn updates(&self) {
+        self.adds("steps-2", "release-2").await;
+        let everyone = self.live.everyone(&World::Live).await.unwrap();
+        let id = UpdateId::new("the-update").unwrap();
+        let mut update = new_update(id, release("release-1"), release("release-2"));
+        let mut people = vec![];
+        for (person, access) in everyone {
+            let mut to = AppVersion::Main;
+            if let AppVersion::Wish(old) = access.version() {
+                let last = match old.as_str() {
+                    "steps" => {
+                        to = wish("steps-2");
+                        Try::Built(passed("steps-2", &person))
+                    }
+                    "colours" => {
+                        to = wish("colours");
+                        Try::NotUsable
+                    }
+                    _ => Try::NotUsable,
+                };
+                update.versions.insert(old.clone(), tried(last));
+                let before = UsedBefore {
+                    version: old.clone(),
+                    last_epoch: access.last_epoch(),
+                };
+                update.used_before.insert(person.clone(), before);
+            }
+            people.push((person, to));
+        }
+        let switch = Switch {
+            operation: operation("the-update"),
+            from: release("release-1"),
+            to: release("release-2"),
+            people,
+        };
+        self.does(&switch).await;
+        update.state = UpdateState::Done;
+        update.cleared_up = true;
+        self.ledger.save_update(&update).await.unwrap();
     }
 
     /// A new session of this person, for a week.
@@ -300,6 +365,29 @@ impl Stage {
     pub async fn back_to_main(&self, name: &str) -> Epoch {
         self.change(name, AccessChange::MoveTo(AppVersion::Main))
             .await
+    }
+}
+
+fn tried(last: Try) -> TestedVersion {
+    let tries = Tries {
+        parent: None,
+        number: 3,
+        last,
+    };
+    TestedVersion {
+        tries: Some(tries),
+        ..TestedVersion::default()
+    }
+}
+
+fn passed(id: &str, person: &PersonId) -> Candidate {
+    let parts = [Part::OwnCheck, Part::OwnerChecks, Part::Comparison];
+    Candidate {
+        version: version(id),
+        build: Stage::hash(id),
+        found: parts.map(|part| (part, Verdict::Passed)).into(),
+        records_of: [(person.clone(), Verdict::Passed)].into(),
+        owner: None,
     }
 }
 
