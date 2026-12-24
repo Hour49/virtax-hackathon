@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>stage</title><style>
+html,body{margin:0;height:100%;background:#141412;color:#ece8de;font:22px/1.2 system-ui,sans-serif;overflow:hidden}
+#top{position:absolute;left:0;top:0;width:1920px;height:96px;display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
+#top div{padding:10px 16px;border-right:2px solid #35332e;overflow:hidden}
+#top b{display:block;font-size:20px;color:#a39d90;font-weight:600}
+#top span{font:italic 24px/1.15 Georgia,serif}
+#top .one{font:400 34px/76px Georgia,serif}
+#strip{position:absolute;left:0;top:1016px;width:1920px;height:64px;display:flex;align-items:center;gap:28px;padding:0 20px;box-sizing:border-box;border-top:2px solid #35332e;font:24px/1 ui-monospace,"DejaVu Sans Mono",monospace;white-space:nowrap}
+#clock{font-weight:700;font-size:34px;min-width:5.2em}
+#words{overflow:hidden;text-overflow:ellipsis}
+#note{margin-left:auto;flex:none;background:#f0c264;color:#141412;font:700 22px/1 system-ui,sans-serif;padding:8px 12px;border-radius:6px}
+#note:empty{display:none}
+.stale{color:#ff9d93}
+</style></head><body>
+<div id="top"></div>
+<div id="strip"><span id="clock"></span><span id="words"></span><span id="note"></span></div>
+<script>
+// A tool for the recording, never part of the product or of the public page. It reads two small files from the
+// folder it is served from: layout.txt (what stands above the windows) and status.json (what the strip says).
+const two = n => String(n).padStart(2, "0");
+let last = 0;
+function clock() { const d = new Date(); document.getElementById("clock").textContent = two(d.getHours()) + ":" + two(d.getMinutes()) + ":" + two(d.getSeconds()); }
+async function layout() {
+  try {
+    const q = new URLSearchParams(await (await fetch("layout.txt", {cache: "no-store"})).text());
+    const top = document.getElementById("top"), want = q.toString();
+    if (top.dataset.is !== want) {
+      top.dataset.is = want; top.replaceChildren();
+      if (q.get("title")) { const d = document.createElement("div"); d.className = "one"; d.textContent = q.get("title"); top.append(d); }
+      for (const n of [1, 2, 3, 4]) if (q.get("n" + n)) {
+        const d = document.createElement("div"), b = document.createElement("b"), s = document.createElement("span");
+        b.textContent = q.get("n" + n); s.textContent = q.get("s" + n) || ""; d.append(b, s); top.append(d);
+      }
+      document.getElementById("note").textContent = q.get("note") || "";
+    }
+  } catch (e) { /* no layout yet */ }
+}
+async function status() {
+  const words = document.getElementById("words");
+  try { words.textContent = (await (await fetch("status.json", {cache: "no-store"})).json()).words; last = Date.now(); words.className = ""; }
+  catch (e) { if (Date.now() - last > 2000) { words.className = "stale"; words.textContent = "the strip has no answer"; } }
+}
+clock(); layout(); status();
+setInterval(clock, 200); setInterval(layout, 500); setInterval(status, 500);
+</script></body></html>
