@@ -91,6 +91,7 @@ No shared suite yet: `Releases`, `OpenYeses`, `FourWay`, `RecordsOfPeople`, `Old
 | `Identity` | Which VM has this address? | doorman | A table |
 | `LiveStore` | Reads, and **one** `save` call that does the whole save transaction of [02](specs/02-data-service.md). Also sessions, jobs, and who uses which version | Postgres | In memory. It cannot prove locking, so that is tested on real Postgres |
 | `ReleaseState` | Close and open the gate, run database changes, the switch, read which release is live | Postgres | In memory |
+| `Names` | Who is in the school of a world, for the comparison of an update | Postgres | The same people as `LiveStore`'s |
 | `Rebuild` | Make a version again on a new parent | `crates/wishes` | Fixed answers |
 | `Observations` | The data operations a machine made, and the pages it returned | `apps/control`, with `crates/access` and `Dialer` | A list |
 | `Releases` | Read a release and what the owner says about it | A folder, read by `apps/control` | A list |
