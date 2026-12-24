@@ -139,7 +139,7 @@ impl Server {
         let router = wiring::visitors(&self.settings, port);
         let (platform, streams) = (self.platform.clone(), self.containers.clone());
         let steps = StartSteps::default();
-        let parts = live::start(real, platform, streams, router, &steps).await?;
+        let parts = live::start(real, platform, streams, router, vec![], &steps).await?;
         let begun = steps.begun();
         let always = [StartStep::Database, StartStep::Unfinished];
         assert!(begun.starts_with(&always), "{begun:?}");

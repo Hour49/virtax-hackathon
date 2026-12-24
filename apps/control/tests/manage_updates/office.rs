@@ -121,6 +121,15 @@ pub struct Office {
     pub background: Option<Background>,
 }
 
+fn the_owner() -> TestPerson {
+    TestPerson {
+        id: person(OWNER),
+        name: "Ms Ionescu".to_owned(),
+        role: yours_core::access::Role::Teacher,
+        about: None,
+    }
+}
+
 impl Office {
     /// No update is going on.
     pub async fn new() -> Self {
@@ -141,12 +150,7 @@ impl Office {
         let kept = Arc::new(FakeKeptPages::default());
         let ours = Ours::with_pages(
             |settings| {
-                settings.people.push(TestPerson {
-                    id: person(OWNER),
-                    name: "Ms Ionescu".to_owned(),
-                    role: yours_core::access::Role::Teacher,
-                    about: None,
-                });
+                settings.people.push(the_owner());
             },
             |stage, frame| {
                 let work = Arc::new(OwnersUpdate::new(script.clone(), stage.clock.clone()));
