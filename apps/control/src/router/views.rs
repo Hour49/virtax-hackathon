@@ -1,0 +1,328 @@
+//! Bounded, process-local views. A cookie authenticates exactly one immutable view binding.
+
+use super::forms::{Issued, RepeatedId};
+use super::headers;
+use super::routing::Binding;
+use super::{Router, Show, View, ViewError};
+use http::{HeaderMap, Request};
+use std::collections::BTreeMap;
+use std::sync::{MutexGuard, PoisonError};
+use yours_core::ids::{FormId, PersonId};
+use yours_core::ports::live::StoreError;
+use yours_core::secret::Secret;
+use yours_core::time::Time;
+
+const MAX_VIEWS: usize = 4096;
+/// Open ones, and as many ended ones, over all sessions of a person.
+const MAX_PERSON_VIEWS: usize = 32;
+pub(super) const COOKIE: &str = "__Host-view";
+const ENTER: &str = "/_enter?code=";
+
+#[derive(Clone)]
+pub(super) struct Grant {
+    pub address: String,
+    pub session: Secret<String>,
+    pub person: PersonId,
+    pub show: Show,
+    pub binding: Binding,
+}
+
+struct Record {
+    /// Views count up, so the lowest number is the oldest.
+    number: u64,
+    grant: Grant,
+    until: Time,
+    code: Option<Secret<String>>,
+    code_until: Time,
+    cookie: Secret<String>,
+    /// `None`: the view was pushed out by newer ones of its person.
+    forms: Option<Issued>,
+}
+
+#[derive(Default)]
+pub(super) struct Views {
+    records: BTreeMap<String, Record>,
+    next_number: u64,
+}
+
+pub(super) struct Authenticated {
+    pub grant: Grant,
+    /// The request came with the right code for this address. `use_code` turns it into the cookie.
+    pub code: Option<Secret<String>>,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub(super) enum ViewRefused {
+    #[error("the view or credential is unknown")]
+    Credential,
+    #[error("the request is invalid")]
+    Request(#[from] headers::Invalid),
+    #[error("the view has ended")]
+    Over,
+    #[error(transparent)]
+    RepeatedId(#[from] RepeatedId),
+}
+
+impl Views {
+    /// Signing in again gives nobody more views, so one person fills only their own part. If the store is
+    /// full all the same, the oldest views go, whoever has them: a new visitor is never locked out.
+    fn insert(&mut self, mut record: Record, now: Time) -> Result<(), StoreError> {
+        self.records.retain(|_, record| now < record.until);
+        let address = record.grant.address.clone();
+        self.make_room(&record.grant.person);
+        if self.records.len() >= MAX_VIEWS
+            && let Some(oldest) = self.oldest(true, |_| true).or(self.oldest(false, |_| true))
+        {
+            self.records.remove(&oldest);
+        }
+        if self.records.contains_key(&address) {
+            return Err(StoreError::Failed {
+                why: "random ID repeated".into(),
+            });
+        }
+        record.number = self.next_number;
+        self.next_number += 1;
+        self.records.insert(address, record);
+        Ok(())
+    }
+
+    /// An ended view is kept for a while, so that its frame hears "moved" and not "refused". Those are
+    /// limited for each person too.
+    fn make_room(&mut self, person: &PersonId) {
+        let is_theirs = |record: &Record| record.grant.person == *person;
+        let count = |views: &Self, ended: bool| {
+            let views = views.records.values().filter(|view| is_theirs(view));
+            views.filter(|view| view.forms.is_none() == ended).count()
+        };
+        if count(self, false) >= MAX_PERSON_VIEWS
+            && let Some(oldest) = self.oldest(false, is_theirs)
+            && let Some(record) = self.records.get_mut(&oldest)
+        {
+            record.forms = None;
+            record.code = None;
+        }
+        if count(self, true) > MAX_PERSON_VIEWS
+            && let Some(oldest) = self.oldest(true, is_theirs)
+        {
+            self.records.remove(&oldest);
+        }
+    }
+
+    /// The oldest one among the open or the ended views that fit.
+    fn oldest(&self, ended: bool, fits: impl Fn(&Record) -> bool) -> Option<String> {
+        let views = self.records.values();
+        views
+            .filter(|known| known.forms.is_none() == ended && fits(known))
+            .min_by_key(|known| known.number)
+            .map(|oldest| oldest.grant.address.clone())
+    }
+}
+
+impl Router {
+    fn views(&self) -> MutexGuard<'_, Views> {
+        self.views.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// For our outer page, which already knows the session. Creating a view leases no machine.
+    pub async fn view(&self, key: &Secret<String>, show: Show) -> Result<View, ViewError> {
+        let route = self.route(key, show).await?;
+        let random = || FormId::random(self.outside.ids.as_ref()).to_string();
+        let address = format!("{}.{}", random(), self.settings.host);
+        let code = Secret::new(random());
+        let enter = Secret::new(format!("{ENTER}{}", code.expose()));
+        let grant = Grant {
+            address: address.clone(),
+            session: key.clone(),
+            person: route.session.person,
+            show,
+            binding: route.binding,
+        };
+        let now = self.outside.clock.now();
+        let record = Record {
+            number: 0,
+            grant,
+            until: route.session.until,
+            code: Some(code),
+            code_until: now.plus(self.settings.code_life.as_secs()),
+            cookie: Secret::new(random()),
+            forms: Some(Issued::default()),
+        };
+        self.views().insert(record, now)?;
+        Ok(View {
+            address,
+            enter,
+            notice: route.destination.notice,
+        })
+    }
+
+    pub(super) fn authenticate(
+        &self,
+        request: &Request<Vec<u8>>,
+    ) -> Result<Authenticated, ViewRefused> {
+        let address = headers::address(request)?;
+        let views = self.views();
+        let record = views.records.get(address).ok_or(ViewRefused::Credential)?;
+        let path = request
+            .uri()
+            .path_and_query()
+            .ok_or(ViewRefused::Credential)?
+            .as_str();
+        let code = if let Some(code) = path.strip_prefix(ENTER) {
+            if request.method() != http::Method::GET
+                || self.outside.clock.now() >= record.code_until
+                || !record
+                    .code
+                    .as_ref()
+                    .is_some_and(|known| known.expose() == code)
+            {
+                return Err(ViewRefused::Credential);
+            }
+            record.code.clone()
+        } else {
+            let cookie = cookie(request.headers(), COOKIE).ok_or(ViewRefused::Credential)?;
+            if cookie != record.cookie.expose() {
+                return Err(ViewRefused::Credential);
+            }
+            None
+        };
+        Ok(Authenticated {
+            grant: record.grant.clone(),
+            code,
+        })
+    }
+
+    /// The cookie of the view, once.
+    pub(super) fn use_code(&self, grant: &Grant, code: &Secret<String>) -> Option<Secret<String>> {
+        let mut views = self.views();
+        let record = views.records.get_mut(&grant.address)?;
+        record
+            .code
+            .take_if(|known| known.expose() == code.expose())?;
+        Some(record.cookie.clone())
+    }
+
+    pub(super) fn issue_form(&self, grant: &Grant) -> Result<FormId, ViewRefused> {
+        let now = self.outside.clock.now();
+        let mut views = self.views();
+        let record = views
+            .records
+            .get_mut(&grant.address)
+            .ok_or(ViewRefused::Credential)?;
+        let forms = record.forms.as_mut().ok_or(ViewRefused::Over)?;
+        Ok(forms.issue(self.outside.ids.as_ref(), now, self.settings.form_life)?)
+    }
+
+    pub(super) fn view_is_over(&self, grant: &Grant) -> bool {
+        self.views()
+            .records
+            .get(&grant.address)
+            .is_none_or(|record| record.forms.is_none())
+    }
+
+    pub(super) fn knows_form(&self, grant: &Grant, form: &FormId) -> bool {
+        let views = self.views();
+        views
+            .records
+            .get(&grant.address)
+            .and_then(|record| record.forms.as_ref())
+            .is_some_and(|forms| forms.knows(form, self.outside.clock.now()))
+    }
+}
+
+/// The value of this cookie of ours, if it is there once. A page of another view can set cookies for the
+/// whole host, with any bytes in them, so what isn't ours is passed over and never refused.
+pub(crate) fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+    let pairs = headers.get_all("cookie").into_iter();
+    let mut ours = pairs
+        .flat_map(|header| header.as_bytes().split(|byte| *byte == b';'))
+        .filter_map(|pair| {
+            pair.trim_ascii()
+                .strip_prefix(name.as_bytes())?
+                .strip_prefix(b"=")
+        });
+    match (ours.next(), ours.next()) {
+        (Some(value), None) => std::str::from_utf8(value).ok(),
+        (Some(_), Some(_)) | (None, _) => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn record(person: &str, address: String) -> Record {
+        let person = yours_testkit::build::person(person);
+        let secret = |text: &str| Secret::new(text.to_owned());
+        let (now, epoch) = (
+            yours_testkit::build::school_time(),
+            yours_testkit::build::epoch(1),
+        );
+        Record {
+            number: 0,
+            grant: Grant {
+                address,
+                session: secret("one"),
+                person,
+                show: Show::Current,
+                binding: Binding {
+                    version: yours_core::serves::AppVersion::Main,
+                    epoch,
+                    displayed: yours_core::serves::AppVersion::Main,
+                    pass_epoch: epoch,
+                    release: yours_testkit::build::release("release-1"),
+                },
+            },
+            until: now.plus(3600),
+            code: None,
+            code_until: now,
+            cookie: secret("cookie"),
+            forms: Some(Issued::default()),
+        }
+    }
+
+    /// Sixty-four people have as many views as they may, which fills the store.
+    #[test]
+    fn a_full_store_gives_up_the_oldest_ended_view_and_then_the_oldest_open_one() {
+        let now = yours_testkit::build::school_time();
+        let mut views = Views::default();
+        let opens = |views: &mut Views, person: &str, name: String| {
+            views.insert(record(person, name), now).unwrap();
+            assert!(views.records.len() <= MAX_VIEWS);
+        };
+        for reload in 0..64 {
+            for person in 0..64 {
+                let (who, name) = (format!("person-{person}"), format!("{person}-{reload}"));
+                opens(&mut views, &who, name);
+            }
+        }
+        assert_eq!(views.records.len(), MAX_VIEWS);
+        opens(&mut views, "somebody-new", "new".to_owned());
+        // The very first view was ended long ago, and the 33rd of each person is still open.
+        assert!(!views.records.contains_key("0-0") && views.records.contains_key("1-0"));
+        assert!(views.records.contains_key("new"));
+        views.records.retain(|_, view| view.forms.is_some());
+        for number in views.records.len()..MAX_VIEWS {
+            let person = format!("other-{}", number / 32);
+            opens(&mut views, &person, format!("other-{number}"));
+        }
+        assert!(views.records.contains_key("0-32"));
+        opens(&mut views, "one-more", "one more".to_owned());
+        assert!(!views.records.contains_key("0-32") && views.records.contains_key("1-32"));
+    }
+
+    #[test]
+    fn cookies_require_the_host_prefix_and_exactly_one_value() {
+        for value in [
+            "view=x",
+            "__Host-view=x; __Host-view=x",
+            "__Host-view=x; __Host-view=y",
+        ] {
+            let mut headers = HeaderMap::new();
+            headers.insert("cookie", value.parse().unwrap());
+            assert!(cookie(&headers, COOKIE).is_none());
+        }
+        let mut headers = HeaderMap::new();
+        headers.insert("cookie", "theme=dark; __Host-view=x; z=1".parse().unwrap());
+        assert_eq!(cookie(&headers, COOKIE), Some("x"));
+    }
+}
