@@ -201,7 +201,8 @@ impl SqliteLedger {
         change: impl FnOnce(&mut SharedWish) + Send + 'static,
     ) -> Answer<'a, (), LedgerError> {
         let family = family.clone();
-        self.0.write(move |on| {
+        let key = family.as_str().to_owned();
+        self.write(&SHARED_WISHES, key, move |on| {
             let found = SHARED_WISHES.get(on, family.as_str())?;
             let mut wish = found.ok_or(LedgerError::Missing)?;
             change(&mut wish);
@@ -308,7 +309,7 @@ impl Ledger for SqliteLedger {
         to: Sharing,
     ) -> Answer<'a, (), LedgerError> {
         let version = version.clone();
-        self.0.write(move |on| {
+        self.write(&VERSIONS, version.as_str().to_owned(), move |on| {
             let found = VERSIONS.get::<VersionRecord>(on, version.as_str())?;
             let row = found.ok_or(LedgerError::Missing)?;
             if row.sharing != from && row.sharing != to {
@@ -321,7 +322,8 @@ impl Ledger for SqliteLedger {
 
     fn add_shared_wish<'a>(&'a self, wish: &'a SharedWish) -> Answer<'a, (), LedgerError> {
         let cells = SHARED_WISHES.cells(wish);
-        self.0.write(move |on| {
+        let key = wish.family.as_str().to_owned();
+        self.write(&SHARED_WISHES, key, move |on| {
             if SHARED_WISHES.insert(on, &cells?)? {
                 Ok(())
             } else {

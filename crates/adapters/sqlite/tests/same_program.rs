@@ -22,8 +22,9 @@ use yours_core::formats::release::{AppSource, AssetPath};
 use yours_core::ids::{BuildHash, Hash, UpdateId};
 use yours_core::machine::{MachineRecord, MachineState};
 use yours_core::ports::ledger::{Ledger, LedgerError};
-use yours_core::version::{Approval, Base, UpdateRecord, UpdateState, WishState};
-use yours_testkit::build::{Visitor, asked, at, machine, person, point, release, version};
+use yours_core::sharing::{FactoryPart, FactoryReport, Outcome, SharedWish};
+use yours_core::version::{Approval, Base, Sharing, UpdateRecord, UpdateState, WishState};
+use yours_testkit::build::{Visitor, asked, at, family, machine, person, point, release, version};
 
 /// Where the ledger's thread stands still, once.
 struct Stop {
@@ -142,6 +143,7 @@ enum Write {
     AddVersion,
     SaveVersion,
     ReplaceVersion,
+    SetSharing,
     AddUpdate,
     SaveUpdate,
     ReplaceUpdate,
@@ -151,17 +153,21 @@ enum Write {
     AddBase,
     SaveBase,
     RemoveBase,
+    AddSharedWish,
+    SetFactoryReport,
+    AddJoined,
 }
 
 use Write::*;
 
-const ALL: [Write; 15] = [
+const ALL: [Write; 19] = [
     AddMachine,
     SaveMachine,
     MachineIsGone,
     AddVersion,
     SaveVersion,
     ReplaceVersion,
+    SetSharing,
     AddUpdate,
     SaveUpdate,
     ReplaceUpdate,
@@ -171,6 +177,9 @@ const ALL: [Write; 15] = [
     AddBase,
     SaveBase,
     RemoveBase,
+    AddSharedWish,
+    SetFactoryReport,
+    AddJoined,
 ];
 
 fn a_machine(id: &str, state: MachineState) -> MachineRecord {
@@ -221,6 +230,15 @@ fn a_base(id: &str, clean: &str) -> Base {
     }
 }
 
+fn a_shared_wish(id: &str) -> SharedWish {
+    SharedWish {
+        family: family(id),
+        wishes: Vec::new(),
+        joined: [person("ana")].into(),
+        factory: None,
+    }
+}
+
 fn debug(answer: impl Debug) -> String {
     format!("{answer:?}")
 }
@@ -229,9 +247,10 @@ impl Write {
     /// The row that it is about. "there" and "neighbour" are there before.
     fn row(self) -> &'static str {
         match self {
-            AddMachine | AddVersion | AddUpdate | AddApproval | AddBase => "new",
-            SaveMachine | MachineIsGone | SaveVersion | ReplaceVersion | SaveUpdate
-            | ReplaceUpdate | ApproveAgain | TakeBack | SaveBase | RemoveBase => "there",
+            AddMachine | AddVersion | AddUpdate | AddApproval | AddBase | AddSharedWish => "new",
+            SaveMachine | MachineIsGone | SaveVersion | ReplaceVersion | SetSharing
+            | SaveUpdate | ReplaceUpdate | ApproveAgain | TakeBack | SaveBase | RemoveBase
+            | SetFactoryReport | AddJoined => "there",
         }
     }
 
@@ -253,6 +272,10 @@ impl Write {
                 AddVersion => ledger.replace_version(None, &wish).await,
                 SaveVersion => ledger.save_version(&wish).await,
                 ReplaceVersion => ledger.replace_version(Some(&asked(id)), &wish).await,
+                SetSharing => {
+                    let (from, to) = (Sharing::Private, Sharing::Candidate);
+                    ledger.set_sharing(&version(id), from, to).await
+                }
                 AddUpdate => ledger.replace_update(None, &next).await,
                 SaveUpdate => ledger.save_update(&next).await,
                 ReplaceUpdate => {
@@ -263,6 +286,15 @@ impl Write {
                 TakeBack => ledger.take_back(&build(id), at(9)).await,
                 AddBase | SaveBase => ledger.save_base(&a_base(id, "point-2")).await,
                 RemoveBase => ledger.remove_base(&release(id)).await,
+                AddSharedWish => ledger.add_shared_wish(&a_shared_wish(id)).await,
+                SetFactoryReport => {
+                    let report = FactoryReport {
+                        build: build(id),
+                        found: [(FactoryPart::Attacks, Outcome::Passed)].into(),
+                    };
+                    ledger.set_factory_report(&family(id), &report).await
+                }
+                AddJoined => ledger.add_joined(&family(id), &person("ben")).await,
             }
         })
     }
@@ -276,7 +308,7 @@ impl Write {
                 Box::pin(async move { ledger.machines().await.map(debug) }),
                 Box::pin(async move { ledger.machines_there().await.map(debug) }),
             ],
-            AddVersion | SaveVersion | ReplaceVersion => vec![
+            AddVersion | SaveVersion | ReplaceVersion | SetSharing => vec![
                 Box::pin(async move { ledger.version(&version(id)).await.map(debug) }),
                 Box::pin(async move { ledger.versions().await.map(debug) }),
             ],
@@ -293,6 +325,10 @@ impl Write {
             AddBase | SaveBase | RemoveBase => vec![
                 Box::pin(async move { ledger.base(&release(id)).await.map(debug) }),
                 Box::pin(async move { ledger.bases().await.map(debug) }),
+            ],
+            AddSharedWish | SetFactoryReport | AddJoined => vec![
+                Box::pin(async move { ledger.shared_wish(&family(id)).await.map(debug) }),
+                Box::pin(async move { ledger.shared_wishes().await.map(debug) }),
             ],
         }
     }
@@ -328,6 +364,7 @@ async fn fill(ledger: &SqliteLedger) {
         ledger.save_update(&row).await.unwrap();
         ledger.approve(&a_yes(id, "owner")).await.unwrap();
         ledger.save_base(&a_base(id, "point-1")).await.unwrap();
+        ledger.add_shared_wish(&a_shared_wish(id)).await.unwrap();
     }
 }
 
@@ -440,12 +477,14 @@ fn has_failed(answer: &Result<impl Debug, LedgerError>) -> bool {
 }
 
 /// Two writes of one row.
-const PAIRS: [(Write, Write); 5] = [
+const PAIRS: [(Write, Write); 7] = [
     (SaveMachine, MachineIsGone),
     (SaveVersion, SaveVersion),
+    (SaveVersion, SetSharing),
     (SaveUpdate, SaveUpdate),
     (ApproveAgain, TakeBack),
     (SaveBase, RemoveBase),
+    (SetFactoryReport, AddJoined),
 ];
 
 #[tokio::test]
@@ -565,7 +604,14 @@ async fn a_read_after_a_write_that_failed_sees_the_old_row() {
         let stage = Stage::warm(&[], write).await;
         let file = stage.folder.path().join("ledger.sqlite");
         let raw = rusqlite::Connection::open(file).unwrap();
-        let tables = ["machines", "versions", "updates", "approvals", "bases"];
+        let tables = [
+            "machines",
+            "versions",
+            "updates",
+            "approvals",
+            "bases",
+            "shared_wishes",
+        ];
         let acts = ["INSERT", "DELETE"];
         for (table, act) in tables.iter().flat_map(|table| acts.map(|act| (table, act))) {
             let sql = format!(
