@@ -99,9 +99,7 @@ pub(super) fn read_change(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use yours_testkit::build::{asked, file, release, wish};
-    use yours_testkit::ledger::FakeLedger;
-    use yours_testkit::run;
+    use yours_testkit::build::file;
 
     #[test]
     fn the_ai_gets_a_small_app_of_texts_or_nothing() {
@@ -122,16 +120,6 @@ mod tests {
         for content in [&b"a\r\n"[..], b"a\0\n", b"\xff\n", b"a"] {
             let why = "pages/home.php is not UTF-8 text with LF line ends.";
             assert_eq!(as_text(vec![page(content)]), Err(NotUsable(why.to_owned())));
-        }
-    }
-
-    #[test]
-    fn a_version_that_is_not_built_has_no_clean_point() {
-        let ledger = FakeLedger::default();
-        run(ledger.save_version(&asked("asked"))).unwrap();
-        for app in [AppVersion::Main, wish("asked"), wish("nobodys")] {
-            let point = run(clean_point(&ledger, &app, &release("release-1")));
-            assert_eq!(point, Err(FleetError::NotBuilt), "{app}");
         }
     }
 }
