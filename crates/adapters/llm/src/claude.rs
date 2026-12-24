@@ -1,6 +1,7 @@
 //! The Claude Code command on this computer, as a pure function: text in, text out. The rules are in
 //! docs/specs/04-wish-builder.md, "The way through `claude -p`".
 
+mod address;
 mod ends;
 #[cfg(target_os = "linux")]
 mod run;
@@ -9,7 +10,7 @@ mod run;
 #[path = "claude/no_run.rs"]
 mod run;
 
-use crate::anthropic::{self, Got, shown};
+use crate::anthropic::{self, Got};
 use crate::{LogLine, OpenError, Price};
 use std::path::{Path, PathBuf};
 use tokio::process::Command;
@@ -24,9 +25,12 @@ pub(crate) const WAY: &str = "claude-p 1";
 pub struct Claude {
     /// The whole path. Nobody looks at it before the first question, so a missing program stops nothing else.
     pub program: PathBuf,
-    /// From `claude setup-token`. Never the sign-in in the home folder: with that one, Claude Code writes
-    /// the e-mail address of the account into each question.
-    pub token: Secret<String>,
+    /// The whole path of the folder with the sign-in, as in `CLAUDE_CONFIG_DIR`. We only name it: Claude Code
+    /// itself reads it, renews the sign-in there and writes notes of its own. We never look into it.
+    pub config: PathBuf,
+    /// The e-mail address of that account. Claude Code writes it into each question, so an answer that has it
+    /// reaches nobody. With a wrong one here, nothing is found.
+    pub address: Secret<String>,
     /// Each run gets a folder `ask-<number>` in here and loses it at its end. What a crash left is removed at
     /// the start. The AI is told this path, so it must not say anything about us. Only for one client.
     pub scratch: PathBuf,
@@ -39,7 +43,18 @@ impl Claude {
             let path = self.program.clone();
             return Err(OpenError::Program { path });
         }
-        anthropic::check_key(&self.token)
+        if !self.config.is_absolute() {
+            let path = self.config.clone();
+            return Err(OpenError::Config { path });
+        }
+        let address = self.address.expose();
+        let is_one = address
+            .split_once('@')
+            .is_some_and(|(name, place)| !name.is_empty() && !place.is_empty());
+        match is_one && address.bytes().all(|byte| byte.is_ascii_graphic()) {
+            true => Ok(()),
+            false => Err(OpenError::Address),
+        }
     }
 
     /// Removes what a crash left. Only whoever has the ledger may do this: another client could still be
@@ -57,6 +72,13 @@ impl Claude {
         price: Price,
         line: &mut LogLine<'_>,
     ) -> Got {
+        // Claude Code would make it, at a wrong path too.
+        if !self.config.is_dir() {
+            let config = self.config.display();
+            return Got::Refused(format!(
+                "nobody has signed in to `claude`: there is no folder {config}"
+            ));
+        }
         let folder = match run::Folder::new(&self.scratch, &question.instructions) {
             Ok(folder) => folder,
             Err(error) => {
@@ -67,9 +89,7 @@ impl Claude {
         let budget = anthropic::most(question, body, price);
         let command = self.command(question, budget, folder.path());
         match run::run(command, folder, question.input.as_bytes()).await {
-            Ok(ended) => ends::judge(ended, &question.model, line, |words| {
-                shown(words, &self.token)
-            }),
+            Ok(ended) => ends::judge(ended, &question.model, self.address.expose(), line),
             Err(error) => {
                 let program = self.program.display();
                 Got::Refused(format!("`claude` can't be started: {program}: {error}"))
@@ -93,9 +113,8 @@ impl Claude {
             .env_clear()
             .env("PATH", "/usr/bin:/bin")
             .env("HOME", folder.join(run::HOME))
-            .env("CLAUDE_CONFIG_DIR", folder.join(run::HOME))
+            .env("CLAUDE_CONFIG_DIR", &self.config)
             .env("TMPDIR", folder.join(run::TEMPORARY))
-            .env("CLAUDE_CODE_OAUTH_TOKEN", self.token.expose())
             .env(
                 "CLAUDE_CODE_MAX_OUTPUT_TOKENS",
                 question.max_answer_tokens.to_string(),

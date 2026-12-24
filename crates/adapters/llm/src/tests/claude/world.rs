@@ -17,7 +17,8 @@ use tracing::subscriber::DefaultGuard;
 use yours_core::ports::model::Question;
 use yours_core::secret::Secret;
 
-pub const TOKEN: &str = "the-token-that-must-stay-hidden";
+/// Of the account that `claude` is signed in with.
+pub const ADDRESS: &str = "owner@must-stay-hidden.example";
 /// Only a test that would fail anyway waits so long. What it waits for is done by real processes, so there
 /// is no clock to stop.
 pub const TOO_LONG: Duration = Duration::from_secs(10);
@@ -134,6 +135,7 @@ impl World {
         let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/tests/claude");
         symlink(tests.join(file), world.path("claude")).unwrap();
         fs::create_dir(world.path("scratch")).unwrap();
+        fs::create_dir(world.path("config")).unwrap();
         fs::write(
             world.path("spent.jsonl"),
             "{\"spent_before_micro_dollars\":0}\n",
@@ -149,7 +151,8 @@ impl World {
     pub fn claude(&self) -> Claude {
         Claude {
             program: self.path("claude"),
-            token: Secret::new(TOKEN.to_owned()),
+            config: self.path("config"),
+            address: Secret::new(ADDRESS.to_owned()),
             scratch: self.path("scratch"),
         }
     }

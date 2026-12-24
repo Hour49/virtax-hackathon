@@ -103,12 +103,16 @@ pub enum OpenError {
          less than input"
     )]
     Price { model: String },
-    /// Or the token of `Claude`.
     #[error("the key is empty, or it has a character that no key has, such as a blank")]
     Key,
     /// It would be looked for in the empty folder that it runs in.
     #[error("the path of `claude` has to start with `/`: {}", path.display())]
     Program { path: PathBuf },
+    /// It is another place for `claude` than for us.
+    #[error("the path of the folder with the sign-in of `claude` has to start with `/`: {}", path.display())]
+    Config { path: PathBuf },
+    #[error("the e-mail address of the account of `claude` is missing, or it is none")]
+    Address,
     #[error("the folder in which `claude` runs can't be used: {}: {why}", path.display())]
     Scratch { path: PathBuf, why: String },
     /// The ledger, or what an encrypted connection needs from this computer.

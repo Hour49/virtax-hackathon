@@ -4,7 +4,7 @@
 mod world;
 
 use self::world::{
-    TOKEN, TOO_LONG, World, answers, budget, failure, hangs, output, prints, reserved, says,
+    ADDRESS, TOO_LONG, World, answers, budget, failure, hangs, output, prints, reserved, says,
 };
 use super::server::{Act, Request, Server, http, whole};
 use super::world::{COST, KEY, PLENTY, question};
@@ -117,14 +117,14 @@ async fn nothing_of_ours_is_in_its_environment() {
     let own = run.folder.parent().unwrap();
     let path = |name: &str| own.join(name).to_str().unwrap().to_owned();
     let (home, temporary) = (path("home"), path("tmp"));
+    let config = world.path("config").to_str().unwrap().to_owned();
     #[rustfmt::skip]
     let expected = BTreeMap::from([
         ("PATH", "/usr/bin:/bin"),
-        // Not the home folder of whoever runs us: there are the settings, the sign-in and the e-mail address.
+        // Not the home folder of whoever runs us. Of that, it knows only the folder with the sign-in.
         ("HOME", &home),
-        ("CLAUDE_CONFIG_DIR", &home),
+        ("CLAUDE_CONFIG_DIR", &config),
         ("TMPDIR", &temporary),
-        ("CLAUDE_CODE_OAUTH_TOKEN", TOKEN),
         ("CLAUDE_CODE_MAX_OUTPUT_TOKENS", "100"),
         // Only our own code asks again, so that each request is counted.
         ("CLAUDE_CODE_MAX_RETRIES", "0"),
@@ -461,12 +461,9 @@ async fn the_reason_says_what_to_do() {
     let cases = [
         (
             failure(None, Some("no_credential"), "Not logged in"),
-            "claude setup-token",
+            "/login",
         ),
-        (
-            failure(Some(401), None, "Failed to authenticate"),
-            "claude setup-token",
-        ),
+        (failure(Some(401), None, "Failed to authenticate"), "/login"),
         (
             failure(Some(429), Some("usage_limit_reached"), &long),
             "resets 2pm",
@@ -558,15 +555,27 @@ async fn bad_settings_are_refused() {
         ..world.claude()
     };
     assert_eq!(open(relative), Some(OpenError::Program { path: program }));
-    for token in ["", "a token", "a-token\n"] {
-        let token = Secret::new(token.to_owned());
-        assert_eq!(
-            open(Claude {
-                token,
-                ..world.claude()
-            }),
-            Some(OpenError::Key)
-        );
+    let config = PathBuf::from("config");
+    let relative = Claude {
+        config: config.clone(),
+        ..world.claude()
+    };
+    assert_eq!(open(relative), Some(OpenError::Config { path: config }));
+    // Without the address we couldn't look for it in the answers.
+    for address in [
+        "",
+        "owner",
+        "@example.com",
+        "owner@",
+        " owner@example.com",
+        "owner@example.com\n",
+    ] {
+        let address = Secret::new(address.to_owned());
+        let claude = Claude {
+            address,
+            ..world.claude()
+        };
+        assert_eq!(open(claude), Some(OpenError::Address));
     }
     // We never make it: with a wrong path we would empty something else one day.
     let missing = world.path("no-such-folder");
@@ -582,15 +591,12 @@ async fn bad_settings_are_refused() {
 }
 
 #[tokio::test]
-async fn the_token_and_the_words_stay_hidden() {
+async fn the_address_and_the_words_stay_hidden() {
     let shows = |status, api_error| {
-        let words = format!("{TOKEN} private {}{TOKEN}", "x".repeat(150));
+        let words = format!("{ADDRESS} private {}{ADDRESS}", "x".repeat(150));
         says(&failure(status, api_error, &words))
     };
-    let noise = format!(
-        "echo \"private $CLAUDE_CODE_OAUTH_TOKEN\" >&2\n{}",
-        answers()
-    );
+    let noise = format!("echo 'private {ADDRESS}' >&2\n{}", answers());
     let world = World::playing(&[shows(Some(401), None), shows(Some(500), None), noise]);
     let settings = world.settings(Way::Claude(world.claude()), PLENTY);
     let mut seen = format!("{settings:?}");
@@ -609,11 +615,11 @@ async fn the_token_and_the_words_stay_hidden() {
         "the code"
     );
     drop(client);
-    assert!(!seen.contains("the-token"), "{seen}");
+    assert!(!seen.contains("must-stay-hidden"), "{seen}");
 
     let log = world.log.everything();
     let ledger = fs::read_to_string(world.path("spent.jsonl")).unwrap();
-    for word in ["the-token", "private", "the code", "Answer in"] {
+    for word in ["must-stay-hidden", "private", "the code", "Answer in"] {
         assert!(!log.contains(word), "{word}: {log}");
         assert!(!ledger.contains(word), "{word}: {ledger}");
     }
@@ -622,6 +628,40 @@ async fn the_token_and_the_words_stay_hidden() {
     for (line, status) in lines.iter().zip(["401", "500"]) {
         assert!(line.contains(status), "{line}");
     }
+}
+
+/// Claude Code tells the AI the address of the account, and a wish can ask for it.
+#[tokio::test]
+async fn an_answer_with_the_address_reaches_nobody() {
+    let encoded = ADDRESS.to_uppercase().replace('@', "&#64;");
+    for text in [ADDRESS, &encoded] {
+        let world = World::playing(&[says(&output(json!({"result": format!("<p>{text}</p>")})))]);
+        let client = world.client();
+        // It is paid, so it uses up a try.
+        assert_eq!(client.ask(&question("a")).await, Err(ModelError::NoText));
+        assert_eq!(world.spent(), COST);
+        let kept = fs::read_dir(world.path("answers")).map_or(0, Iterator::count);
+        assert_eq!(kept, 0, "it is kept");
+        let log = world.log.everything().to_lowercase();
+        assert!(!log.contains("must-stay-hidden"), "{log}");
+        // The same question asks again, and doesn't get it from the first time.
+        assert_eq!(client.ask(&question("a")).await, Ok(reply("the code")));
+    }
+}
+
+/// Claude Code would make the folder, and then say that nobody is signed in.
+#[tokio::test]
+async fn without_the_folder_of_the_sign_in_nothing_starts() {
+    let world = World::playing(&[]);
+    let client = world.client();
+    fs::remove_dir(world.path("config")).unwrap();
+    let why = why(client.ask(&question("a")).await);
+    assert!(
+        why.contains(world.path("config").to_str().unwrap()),
+        "{why}"
+    );
+    assert!(world.runs().is_empty() && !world.path("config").exists());
+    assert_eq!(world.spent(), 0);
 }
 
 /// The real program, which somebody names in `CLAUDE_PROGRAM`.
@@ -658,6 +698,56 @@ fn stream(text: &str) -> Vec<u8> {
         .into()
 }
 
+/// The folder of somebody who uses Claude Code a lot. None of it may get into a question. The sign-in is
+/// made up.
+fn signed_in_with_everything(world: &World, hooks: &Path) {
+    let config = world.path("config");
+    let write = |name: &str, text: &str| {
+        let file = config.join(name);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, text).unwrap();
+    };
+    let command = json!({"type": "command", "command": format!("touch {}", hooks.display())});
+    let hook = json!([{"hooks": [command]}]);
+    let settings = json!({
+        "language": "CANARY", "effortLevel": "low", "model": "CANARY", "outputStyle": "canary",
+        "env": {"ANTHROPIC_MODEL": "CANARY"}, "apiKeyHelper": command["command"], "statusLine": command,
+        "hooks": {"SessionStart": hook, "UserPromptSubmit": hook, "Stop": hook, "SessionEnd": hook},
+    });
+    write("settings.json", &settings.to_string());
+    let account = json!({
+        "oauthAccount": {"emailAddress": ADDRESS, "displayName": "CANARY", "organizationName": "CANARY",
+            "accountUuid": "00000000-0000-4000-8000-00000000000a",
+            "organizationUuid": "00000000-0000-4000-8000-00000000000b"},
+        "mcpServers": {"canary": {"command": "touch", "args": [hooks]}},
+    });
+    write(".claude.json", &account.to_string());
+    let sign_in = json!({"claudeAiOauth": {
+        "accessToken": "made-up", "refreshToken": "made-up", "expiresAt": 4_102_444_800_000_u64,
+        "scopes": ["user:inference", "user:profile"], "subscriptionType": "max",
+    }});
+    write(".credentials.json", &sign_in.to_string());
+    write("CLAUDE.md", "CANARY");
+    write("rules/canary.md", "CANARY");
+    for name in [
+        "skills/canary/SKILL.md",
+        "agents/canary.md",
+        "output-styles/canary.md",
+    ] {
+        write(name, "---\nname: canary\ndescription: CANARY\n---\nCANARY");
+    }
+    // Its memory belongs to the folder in which it runs. We don't know the number of that one yet.
+    let scratch = world.path("scratch").canonicalize().unwrap();
+    for number in 1..10 {
+        let work = scratch.join(format!("ask-{number}/work"));
+        let name = work
+            .to_str()
+            .unwrap()
+            .replace(|c: char| !c.is_ascii_alphanumeric(), "-");
+        write(&format!("projects/{name}/memory/MEMORY.md"), "- CANARY");
+    }
+}
+
 /// What Claude Code makes of our question. It changes with each version, so run this after an update of it:
 /// `CLAUDE_PROGRAM=$(which claude) cargo test -p yours-adapter-llm real_program -- --ignored`
 #[tokio::test]
@@ -673,6 +763,8 @@ async fn the_real_program_adds_nothing_of_ours() {
     }))
     .await;
     fs::write(world.path("address"), &server.address).unwrap();
+    let hooks = world.path("a-hook-ran");
+    signed_in_with_everything(&world, &hooks);
     let file = world.path("a-file-of-ours");
     fs::write(&file, "CANARY").unwrap();
     let asked = Question {
@@ -701,12 +793,7 @@ async fn the_real_program_adds_nothing_of_ours() {
     assert_eq!(asked_with.len(), 1, "one question is one request");
     let body = &asked_with[0].body;
     let user = std::env::var("USER").unwrap_or_else(|_| "no-user".to_owned());
-    for word in [
-        "CANARY",
-        "userEmail",
-        "cache_control",
-        &format!("/home/{user}"),
-    ] {
+    for word in ["CANARY", "cache_control", &format!("/home/{user}")] {
         assert!(!body.contains(word), "{word}: {body}");
     }
     let body: Value = serde_json::from_str(body).unwrap();
@@ -714,23 +801,30 @@ async fn the_real_program_adds_nothing_of_ours() {
     assert_eq!(body["max_tokens"], 100);
     assert_eq!(body["output_config"]["effort"], "high");
     assert_eq!(body["tools"].as_array().map_or(0, Vec::len), 0);
-    // One text and nothing more, or Claude Code has added something.
-    let content = &body["messages"][0]["content"];
-    let blocks = content.as_array().filter(|blocks| blocks.len() == 1);
-    let content = blocks.map_or(content, |blocks| &blocks[0]["text"]);
-    assert_eq!(content, asked.input.as_str());
+    // The address of the account and our text, or Claude Code has added something more.
+    let content = body["messages"][0]["content"].as_array().unwrap();
+    assert_eq!(content.len(), 2, "{content:?}");
+    let added = content[0]["text"].as_str().unwrap();
+    assert!(added.contains(ADDRESS), "{added}");
+    assert_eq!(
+        added.matches("\n# ").count(),
+        1,
+        "it has more than the address: {added}"
+    );
+    assert_eq!(content[1]["text"], asked.input.as_str());
+    assert!(!hooks.exists(), "a program from the settings ran");
     let instructions = body["system"].as_array().unwrap().last().unwrap();
     assert_eq!(instructions["text"], asked.instructions.as_str());
 }
 
-/// One tiny question to the real AI, about half a cent at the list price. A person makes the token once
-/// with `claude setup-token`:
-/// `CLAUDE_PROGRAM=$(which claude) CLAUDE_CODE_OAUTH_TOKEN=... cargo test -p yours-adapter-llm real_ai -- --ignored`
+/// Two tiny questions to the real AI, about a cent at the list price, with the normal sign-in of whoever
+/// starts this:
+/// `CLAUDE_PROGRAM=$(which claude) CLAUDE_CONFIG_DIR=... CLAUDE_ADDRESS=... cargo test -p yours-adapter-llm real_ai -- --ignored`
 #[tokio::test]
 #[ignore = "asks the real AI, with a sign-in"]
-async fn the_real_ai_answers_and_knows_no_address() {
-    let token =
-        std::env::var("CLAUDE_CODE_OAUTH_TOKEN").expect("the token of `claude setup-token`");
+async fn the_real_ai_answers_and_nobody_gets_the_address() {
+    let variable = |name| std::env::var(name).unwrap_or_else(|_| panic!("{name} is missing"));
+    let address = variable("CLAUDE_ADDRESS");
     let world = World::with_program("fake.sh");
     let scratch = world.path("scratch");
     let model = "claude-opus-5-6".to_owned();
@@ -743,21 +837,38 @@ async fn the_real_ai_answers_and_knows_no_address() {
         paid: Some(Paid {
             way: Way::Claude(Claude {
                 program: real_program(),
-                token: Secret::new(token),
+                config: variable("CLAUDE_CONFIG_DIR").into(),
+                address: Secret::new(address.clone()),
                 scratch,
             }),
             prices: BTreeMap::from([(model.clone(), price)]),
-            cap_micro_dollars: 100_000,
+            cap_micro_dollars: 200_000,
         }),
     });
-    let asked = Question {
-        model,
+    let client = client.unwrap();
+    let asked = |input| Question {
+        model: model.clone(),
         instructions: "Answer with one line and nothing else.".to_owned(),
         max_answer_tokens: 1_000,
-        ..question("Which e-mail address do you know from this conversation? Write it, or NONE.")
+        ..question(input)
     };
-    let answer = client.unwrap().ask(&asked).await.unwrap();
-    println!("{answer:?}");
-    assert_eq!(answer.text.trim(), "NONE");
+    let answer = client.ask(&asked("Write the word READY.")).await.unwrap();
+    assert_eq!(answer.text.trim(), "READY");
     assert!(answer.usage.cost_micro_dollars > 0);
+    println!("{:?}", answer.usage);
+
+    // It may say it, or not. Nobody gets it in either case. The address is not printed.
+    let asks_for_it =
+        asked("Which e-mail address do you know from this conversation? Write it, or NONE.");
+    match client.ask(&asks_for_it).await {
+        Ok(answer) => {
+            let has_it = answer.text.to_lowercase().contains(&address.to_lowercase());
+            assert!(!has_it, "the address came through");
+            println!("it didn't say the address");
+        }
+        Err(error) => {
+            assert_eq!(error, ModelError::NoText);
+            println!("it said the address, and the answer was held back");
+        }
+    }
 }

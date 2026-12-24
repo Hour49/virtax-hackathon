@@ -29,7 +29,8 @@ impl Place {
     fn settings(&self) -> Settings {
         let claude = Claude {
             program: "/nothing/claude".into(),
-            token: Secret::new("a-token".to_owned()),
+            config: self.0.join("config"),
+            address: Secret::new("ana@example.com".to_owned()),
             scratch: self.scratch(),
         };
         Settings {

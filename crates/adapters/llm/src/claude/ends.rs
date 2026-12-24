@@ -1,11 +1,13 @@
 //! What a run came to. The table in the spec has the same order.
 
+use super::address;
 use crate::LogLine;
-use crate::anthropic::{BUSY, Got};
+use crate::anthropic::{BUSY, Got, fit};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::io;
 use std::process::ExitStatus;
+use tracing::warn;
 use yours_core::ports::model::{ModelError, Usage};
 
 pub(super) struct Ended {
@@ -44,13 +46,12 @@ struct Tokens {
     output_tokens: u64,
 }
 
-/// `shown` makes words from outside fit for a reason.
-pub(super) fn judge(
-    ended: Ended,
-    model: &str,
-    line: &mut LogLine<'_>,
-    shown: impl Fn(&str) -> String,
-) -> Got {
+/// `address` is the one that nobody may get.
+pub(super) fn judge(ended: Ended, model: &str, address: &str, line: &mut LogLine<'_>) -> Got {
+    let shown = |words: &str| match address::is_in(words, address) {
+        true => "[hidden]".to_owned(),
+        false => fit(words),
+    };
     let (code, said) = match read(ended) {
         Ok(read) => read,
         Err(Got::Lost(why)) => return Got::Lost(shown(&why)),
@@ -58,8 +59,16 @@ pub(super) fn judge(
     };
     line.status = said.api_error_status;
     let words = shown(&said.words());
-    said.free(&words)
-        .unwrap_or_else(|| said.paid(code, model, |what| format!("{}: {words}", shown(what))))
+    let got = said
+        .free(&words)
+        .unwrap_or_else(|| said.paid(code, model, |what| format!("{}: {words}", shown(what))));
+    if let Got::Reply(usage, Ok(text)) = &got
+        && address::is_in(text, address)
+    {
+        warn!("an answer had the address of the account in it, so nobody gets it");
+        return Got::Reply(*usage, Err(ModelError::NoText));
+    }
+    got
 }
 
 /// The exit code and what it said, if both are there.
@@ -111,7 +120,7 @@ impl Said {
         }
         let (status, error) = (self.api_error_status, self.api_error.as_deref());
         if error == Some("no_credential") || status == Some(401) {
-            let why = "`claude` is signed out. A person runs `claude setup-token` and gives us the new token";
+            let why = "`claude` is signed out. A person starts `claude` and signs in with /login";
             return Some(Got::Refused(format!("{why}: {words}")));
         }
         if error == Some("usage_limit_reached") {

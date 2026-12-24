@@ -203,7 +203,7 @@ impl Service {
 
 /// The service gets a key without the blanks around it. If it repeats that one in an error, `shown` would
 /// look for another text and not hide it.
-pub(crate) fn check_key(key: &Secret<String>) -> Result<(), OpenError> {
+fn check_key(key: &Secret<String>) -> Result<(), OpenError> {
     let is_letter = |byte: u8| byte.is_ascii_graphic();
     match !key.expose().is_empty() && key.expose().bytes().all(is_letter) {
         true => Ok(()),
@@ -213,8 +213,12 @@ pub(crate) fn check_key(key: &Secret<String>) -> Result<(), OpenError> {
 
 /// Words from outside, as an error, the log and the ledger may show them. The key goes first: a cut could
 /// leave half of it.
-pub(crate) fn shown(words: &str, key: &Secret<String>) -> String {
-    let words = words.replace(key.expose(), "[hidden]");
+fn shown(words: &str, key: &Secret<String>) -> String {
+    fit(&words.replace(key.expose(), "[hidden]"))
+}
+
+/// Short, and without control characters.
+pub(crate) fn fit(words: &str) -> String {
     let escaped = words.chars().flat_map(|c| match c.is_control() {
         true => c.escape_default().collect(),
         false => vec![c],
