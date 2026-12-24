@@ -15,6 +15,8 @@ use yours_core::ports::live::{AccessChange, LiveStore};
 use yours_core::serves::World;
 use yours_core::version::{VersionRecord, WishState};
 use yours_testkit::build::{asked, operation, person, school_time, version, wish};
+use yours_testkit::fleet::{FleetCall, FleetFault};
+use yours_testkit::live::{LiveCall, LiveFault};
 use yours_testkit::platform::{PlatformCall, PlatformFault};
 use yours_testkit::run;
 
@@ -104,8 +106,59 @@ fn only_a_checked_wish_can_be_tried() {
     is_refused(&stage, "it ended with a no");
 }
 
-/// Core says of `Refused`: don't repeat it. A wish that waits for ever would also keep its author from
-/// trying another one.
+/// Nothing of this start is written down, so nobody goes on with it: Ana has to come again.
+#[test]
+fn a_start_that_left_no_trace_needs_a_second_click() {
+    let stage = Stage::new();
+    let fails = LiveFault::Fails;
+    stage.live.faults.next(LiveCall::Access, fails);
+    let trials = stage.program();
+    let told = run(trials.start(&ana(), &steps())).unwrap_err();
+    assert!(stage.open().is_empty());
+    let text = "We can't do this right now. Please try again in a minute.";
+    assert_eq!(told.to_string(), text);
+    let again = run(trials.start(&ana(), &steps()));
+    assert!(matches!(again, Ok(Stands::Trying(_))), "{again:?}");
+}
+
+type GoesWrong = fn(&Stage);
+
+/// Nothing of the wish is in the machine of the parent yet. So trouble with it is about the parent, or
+/// about us: virtax called its start off, say, or did not take our key.
+#[test]
+fn a_parent_that_does_not_start_only_delays_the_wish() {
+    let troubles: [(&str, GoesWrong); 3] = [
+        ("there is no fork of it", |stage| {
+            let fault = PlatformFault::Refused;
+            stage.platform.faults.next(PlatformCall::Fork, fault);
+        }),
+        ("its start is called off", |stage| {
+            let fault = PlatformFault::Refused;
+            stage.platform.faults.next(PlatformCall::Arrived, fault);
+        }),
+        ("the app in it does not answer", |stage| {
+            let fault = FleetFault::CannotStart;
+            stage.fleet.faults.next(FleetCall::Workspace, fault);
+        }),
+    ];
+    for (why, goes_wrong) in troubles {
+        let stage = Stage::new();
+        goes_wrong(&stage);
+        let trials = stage.program();
+        let first = run(trials.start(&ana(), &steps()));
+        let is_later = matches!(first, Err(Problem::Later { .. }));
+        assert!(is_later, "{why}: {first:?}");
+        let calls = stage.outside.calls();
+        assert!(!calls.contains(&"publish"), "{why}: {calls:?}");
+        let second = run(trials.start(&ana(), &steps()));
+        let is_trying = matches!(second, Ok(Stands::Trying(_)));
+        assert!(is_trying, "{why}: {second:?}");
+        stage.is_trying(why);
+    }
+}
+
+/// From there on, a refusal is about the files. Core says not to repeat it, and a wish that waits for ever
+/// would keep its author from trying another one.
 #[test]
 fn what_the_platform_refuses_ends_the_wish() {
     let calls = calls_of_a_start();

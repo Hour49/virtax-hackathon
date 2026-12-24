@@ -180,6 +180,17 @@ impl From<FleetError> for Stop {
     }
 }
 
+impl Stop {
+    /// Why there is no machine of the parent. Nothing of the wish would be in it yet, so a refusal is about
+    /// the parent or about us: virtax called its start off, say, or does not take our key.
+    fn without_the_parent(error: FleetError) -> Self {
+        if matches!(error, FleetError::Platform(PlatformError::Refused { .. })) {
+            return Self::Waits(later(error));
+        }
+        error.into()
+    }
+}
+
 /// One wish at work. Its steps share it.
 pub(super) struct Job {
     ports: Arc<Ports>,
@@ -328,7 +339,8 @@ impl Job {
     /// The changed files, made again from the parent. They have to be the ones that passed the check.
     async fn files(&self) -> Result<Vec<SourceFile>, Stop> {
         let owner = |why: String| Stop::Ends(Reason::Owner { why });
-        let lease = self.ports.fleet.workspace(&self.asked.point).await?;
+        let lease = self.ports.fleet.workspace(&self.asked.point).await;
+        let lease = lease.map_err(Stop::without_the_parent)?;
         let files = self.ports.workspace.read_all(lease.machine()).await?;
         lease.finish();
         let files = apply(&files, self.asked.change.as_slice());
