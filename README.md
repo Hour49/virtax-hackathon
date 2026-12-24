@@ -2,8 +2,10 @@
 
 Ask for a change in plain words, get your own version of the app, and keep it when the app is updated.
 
-<!-- MISSING: the tree of the first complete live update, evidence/golden-2/tree/tree.svg, drawn from its ledger. -->
-*Missing: a picture of a real update. The app is the trunk, each wish is a branch, and each half circle is a release.*
+![A tree: the app is the trunk, four wishes are its branches, and two half circles are release 1 and release 2](evidence/golden-2/tree/tree.svg)
+
+*A real update, drawn by our own page from [what the server had stored](evidence/golden-2/tree/README.md). The app is the trunk, each wish is a branch, and each
+half circle is a release. The AI built wishes 1 and 3 again, wish 4 came along by itself, and wish 2 stayed on its old version.*
 
 A teacher asks: "I give the same homework every year. Let me start from an old task, so I don't have to type it all again." An AI writes the
 change and a check for what it understood, and the teacher tries it in a virtual machine of their own before saying yes. When the app gets a
@@ -18,12 +20,12 @@ An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax
 
 | | Where it ran | Result |
 |---|---|---|
-| **An update from beginning to end,** with people saving, three wishes and a real AI | virtax | **Not passed: [34 of 35 checks](evidence/golden-2/results/golden-2-2026-12-24-131008.txt).** Two of three wishes were built again and moved, the third person kept the old version. Each of 114 confirmed saves was there once. But 2 of 1,028 pages were errors, a 502 and a 409, and we allow none. A test program pressed the owner's buttons, also the yes to both wishes, and the versions of release 1 were put in beforehand |
+| **An update from beginning to end,** with people saving, four wishes and a real AI | virtax | **Passed once: [42 of 42 checks](evidence/golden-2/results/golden-2-2026-12-24-150835.txt).** 3 of 4 wishes came along: 1 by git alone, and 2 built again by the AI. The person with the other wish kept the old version. Each of 33 confirmed saves was there once, 0 of 500 pages were errors, and 1 person was told that the app is newer now. **What it doesn't show:** a test program called "Begin" and the owner's yes to 2 wishes, and the versions of release 1 were put in beforehand. The complete run before it [did not pass](evidence/golden-2/README.md) |
 | **A hostile version** asks for another person's data in six ways | virtax | Gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of two runs. One of the six never worked, not even without our defences, so we can't say what stops it |
 | **29 attack scenes,** each with its defence and, where possible, without it | virtax and this computer | [25 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it). 3 were stopped or not tried, and we can't show by what. **[One still works](evidence/attacks/README.md):** two hostile versions together can hold every database connection |
 | **Ten wishes** through our own builder | Containers | 9 of 10 came out. Two judges, both AI agents, found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right, and only 2 or 3 of the ten wishes right in every line |
 | **The same ten sentences,** built by agents before our builder existed, then moved to a new release by scripts | Containers | [6 of 10 survived](evidence/first-test-2/RESULT.md): what was right before was right after, which doesn't mean that all of it was right (19 of 27 lines). Our target was 9. One renamed label stopped the other four |
-| **Faults that we planted,** beside changes that do no harm | Containers | The first ten of sixty planned: [4 of 5 faults noticed, 2 of 5 harmless changes stopped by mistake](evidence/faults/README.md) |
+| **Faults that we planted,** beside changes that do no harm | Containers | The first ten of sixty planned: [5 of 5 faults noticed, after a repair, and 2 of 5 harmless changes stopped by mistake](evidence/faults/README.md). Before the repair, nobody noticed a wish that works only for the people in its check |
 | **A real app, Pixelfed:** one wish and one real update | A fork on virtax | [The wish survived, twice](experiments/pixelfed/vm/README.md). Scripts and coding agents did it, not our product |
 
 **Not on virtax yet:** the whole way from a sentence to an accepted wish. The page with the attacks is made from the
@@ -120,7 +122,7 @@ apps/control/tests/golden-2-live.sh      # the whole update. AI=claude lets the 
 
 ## What doesn't work
 
-- The update has not passed on virtax, and nobody has made a wish there from the first sentence to the yes.
+- The update has passed on virtax only once, and a test program said yes for the owner. Nobody has made a wish there from the first sentence to the yes.
 - A passed check shows that the app does what the AI understood, and not what the person meant.
 - A wish that changes only the looks is refused, because no check could tell whether it works.
 - In a machine that several people share, a hostile version can show one person's page to the next. So a version may only be shared after a review.
