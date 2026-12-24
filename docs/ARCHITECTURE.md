@@ -59,7 +59,7 @@ How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The
 | `crates/access` | Passes, permissions, data operations | `core`, `hmac`, `sha2`, `base64` |
 | `crates/wishes` | From a sentence to a tried and accepted version | `core`, `similar` |
 | `crates/checks` | Runs a check document against a version | `core`, `pages`, `steps` |
-| `crates/updates` | Copy, rebuild, compare, switch | `core`, `pages`, `steps`, `scraper`, `diffy` |
+| `crates/updates` | Copy, rebuild, compare, switch | `core`, `pages`, `steps`, `scraper`, `diffy`, `futures-util` (only to join futures; it does no input or output) |
 | `crates/pages` | Reads a page that nobody trusts, for `checks` and `updates` | `scraper`, `html5ever`, and none of our crates |
 | `crates/steps` | What a step of a check or a journey means on a page: links, fields, forms and addresses. For `checks` and `updates` | `core`, `pages` |
 | `crates/sharing` | Matching, factory, approval | `core` |

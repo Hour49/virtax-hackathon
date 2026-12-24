@@ -274,6 +274,8 @@ An old version may stay only if a test shows it works with the new data. We run 
 
 **We look around in both apps** as every person of these checks: once before anything is typed, in the first world, and then in each world right after the checks of its first app. So whatever the second app shows then, it has read from what the first one saved.
 
+**The people look at the same time,** because this was most of the time of an update (380 of 447 s in the live run of 24 December 2026, 11:35 UTC, on a nested VM). Both apps at once, because each has a machine of its own, and two people in each app. A machine has 256 MiB, and PHP lets one page take 64 MiB. In a container with 256 MiB and without a kernel of its own, four pages with 58 MiB each just fitted beside the 15 MiB of the idle app, so on a real machine only two are safe. Looking sends only GET, so nobody changes what somebody else sees. **What they saw is read in the order of the apps and the people,** never in the order in which it came. So the answer and its reason are the same as one after the other. Every world is looked at, also when an earlier one had the same checks: it is a new world, and the old version is code that nobody has checked yet.
+
 **A text that an owner's check gave to a form has to be shown to the same people by both apps.** Shown to somebody by one and not by the other is a failure, in either direction. Only pages with status 200 count. These texts don't count:
 
 - one that an app showed to anybody before it was typed, such as the name of a teacher who was chosen in a list
