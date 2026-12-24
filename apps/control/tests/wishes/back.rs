@@ -144,6 +144,7 @@ async fn is_updated(town: &Town, safe: &[&str]) {
         switch: Some(operation("the-switch")),
         versions,
         used_before: [].into(),
+        lost_switches: 0,
         why_stopped: None,
         cleared_up: true,
     };

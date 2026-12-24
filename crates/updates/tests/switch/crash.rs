@@ -12,9 +12,11 @@ use yours_testkit::run;
 use yours_updates::switch::Ended;
 
 /// What goes wrong in the first program besides its end.
-const TROUBLE: [&[(LiveCall, LiveFault)]; 5] = [
+const TROUBLE: [&[(LiveCall, LiveFault)]; 6] = [
     &[],
     // It goes back while the program ends.
+    &[(LiveCall::Migrate, LiveFault::Refuses)],
+    // The same, and the switch could come again if the program did not end.
     &[(LiveCall::Migrate, LiveFault::Fails)],
     &[(LiveCall::Switch, LiveFault::Fails)],
     &[(LiveCall::Switch, LiveFault::Lost)],
@@ -66,7 +68,7 @@ fn an_end_at_any_place_leaves_the_old_state_or_the_new_one() {
 #[test]
 fn a_second_end_during_the_repair_changes_nothing_about_that() {
     std::thread::scope(|threads| {
-        for trouble in &TROUBLE[..3] {
+        for trouble in &TROUBLE[..4] {
             for start in 1..=4 {
                 threads.spawn(move || {
                     let all = (start..).step_by(4);

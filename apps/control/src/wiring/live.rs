@@ -178,6 +178,7 @@ pub fn ai(settings: &AiSettings) -> Result<Ai, WiringError> {
             max_answer_tokens: settings.max_answer_tokens,
         },
         at_once,
+        note: None,
     })
 }
 
