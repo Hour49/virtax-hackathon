@@ -1,0 +1,220 @@
+//! The product as people use it: our whole server, with the fakes of the testkit in place of virtax, the ledger
+//! and the database.
+
+use crate::cast::{ANA, MIRA, SAYS, TOMA};
+use crate::containers::{Container, Containers, Line};
+use crate::school::school;
+use crate::versions::{Finished, RELEASE};
+use control::router;
+use control::shell::data::DataEndpoint;
+use control::shell::serve::{Entrance, Waiting};
+use control::shell::settings::{Limits, Restarts};
+use control::shell::site::Public;
+use control::shell::work::Background;
+use control::wiring::system::SystemIds;
+use control::wiring::{Ports, mount_with};
+use http::HeaderValue;
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::net::TcpListener;
+use yours_core::formats::release::{AppSource, ImageRef};
+use yours_core::ids::{PersonId, PointId, ReleaseId};
+use yours_core::ports::fleet::{Fleet, NewBuild};
+use yours_core::ports::ledger::Ledger;
+use yours_core::ports::live::{AccessChange, LiveStore};
+use yours_core::ports::system::{Clock, Ids};
+use yours_core::secret::Secret;
+use yours_core::serves::{AppVersion, World};
+use yours_testkit::fleet::FakeFleet;
+use yours_testkit::guest::Inside;
+use yours_testkit::ledger::FakeLedger;
+use yours_testkit::live::FakeLive;
+use yours_testkit::platform::FakePlatform;
+use yours_testkit::system::FakeClock;
+
+/// As in the profiles.
+const LIMITS: Limits = Limits {
+    request_time: Duration::from_secs(10),
+    stop_time: Duration::from_secs(20),
+    restarts: Restarts {
+        most: 5,
+        within: Duration::from_secs(60),
+    },
+};
+const HOST: &str = "localhost";
+/// Each part of the server may finish what it has begun, as long as this.
+const END: Duration = Duration::from_secs(1);
+
+/// What comes after `app.` in the address. Browsers leave out the usual port.
+pub fn host(port: u16) -> String {
+    match port {
+        80 => HOST.to_owned(),
+        port => format!("{HOST}:{port}"),
+    }
+}
+
+/// The server while it runs. If it is dropped, all of it ends at once.
+pub struct Product {
+    public: Waiting,
+    lines: Vec<Waiting>,
+    background: Background,
+}
+
+/// Everything outside of the server.
+struct Outside {
+    live: Arc<FakeLive>,
+    ledger: Arc<FakeLedger>,
+    fleet: Arc<FakeFleet>,
+    platform: Arc<FakePlatform>,
+    clock: Arc<FakeClock>,
+}
+
+impl Outside {
+    /// The time stands still at the school's "now", as in the offline profile.
+    fn new(release: &ReleaseId) -> Self {
+        let school = school();
+        let clock = Arc::new(FakeClock::new(school.now.0));
+        let live = Arc::new(FakeLive::new(school, release.clone()));
+        let ledger = Arc::new(FakeLedger::default());
+        let platform = Arc::new(FakePlatform::default());
+        let fleet = FakeFleet::new(platform.clone(), ledger.clone(), clock.clone());
+        Self {
+            fleet: Arc::new(fleet.with_live(live.clone())),
+            live,
+            ledger,
+            platform,
+            clock,
+        }
+    }
+
+    /// The main app. Its files are those of the image, so none is named here.
+    async fn main_app(
+        &self,
+        release: &ReleaseId,
+        containers: Containers,
+    ) -> Result<PointId, String> {
+        // Only the fakes see it. The real one is an image of Docker.
+        let image = ImageRef::new(format!("class-app@sha256:{}", "0".repeat(64)));
+        let app = AppSource::Image {
+            reference: image.map_err(text)?,
+        };
+        let added = self
+            .fleet
+            .add_app(&app, Arc::new(containers), Inside::default());
+        added.map_err(text)?;
+        let school = self.fleet.capture_school(release).await.map_err(text)?;
+        let base = self.fleet.build_base(release, &app, &school).await;
+        base.map_err(text)
+    }
+
+    /// As if its person had said yes to it.
+    async fn give(&self, version: Finished, main: &PointId) -> Result<(), String> {
+        let Finished { mut record, files } = version;
+        let build = NewBuild {
+            version: record.id.clone(),
+            parent: main.clone(),
+            files,
+        };
+        let point = self.fleet.publish(&build).await.map_err(text)?;
+        if let Some(build) = &mut record.build {
+            build.clean_point = point;
+        }
+        self.ledger.save_version(&record).await.map_err(text)?;
+        let uses = AccessChange::MoveTo(AppVersion::Wish(record.id));
+        let (world, now) = (World::Live, self.clock.now());
+        let moved = self.live.change_access(&world, &record.author, &uses, now);
+        moved.await.map_err(text)?;
+        Ok(())
+    }
+
+    /// Whether these people have a version of their own, by the live database.
+    async fn is_as_it_should(&self) -> Result<(), String> {
+        for (person, has_one) in [(ANA, true), (MIRA, true), (TOMA, false)] {
+            let id = PersonId::new(person).map_err(text)?;
+            let access = self.live.access(&World::Live, &id).await.map_err(text)?;
+            let access = access.ok_or_else(|| format!("the school does not know {person}"))?;
+            if (*access.version() != AppVersion::Main) != has_one {
+                return Err(format!("{person} has another version than planned"));
+            }
+        }
+        Ok(())
+    }
+
+    fn ports(&self) -> Ports {
+        Ports {
+            live: self.live.clone(),
+            release: self.live.clone(),
+            ledger: self.ledger.clone(),
+            fleet: self.fleet.clone(),
+            dialer: self.platform.clone(),
+            clock: self.clock.clone(),
+            ids: Arc::new(SystemIds),
+        }
+    }
+}
+
+fn text(error: impl ToString) -> String {
+    error.to_string()
+}
+
+/// Random, and made at every start.
+fn key() -> [u8; 32] {
+    let (one, two) = (SystemIds.random(), SystemIds.random());
+    let mut bytes = one.into_iter().chain(two);
+    std::array::from_fn(|_| bytes.next().unwrap_or_default())
+}
+
+impl Product {
+    /// `homes`: the containers, each with its line. All of them have to be up. `Err` says what failed.
+    pub async fn open(
+        door: TcpListener,
+        homes: Vec<(Arc<Container>, Line)>,
+        versions: Vec<Finished>,
+    ) -> Result<Self, String> {
+        let port = door.local_addr().map_err(text)?.port();
+        let release = ReleaseId::new(RELEASE).map_err(text)?;
+        let outside = Outside::new(&release);
+        let containers = homes.iter().map(|(container, _)| container.clone());
+        let main = outside.main_app(&release, Containers(containers.collect()));
+        let main = main.await?;
+        for version in versions {
+            outside.give(version, &main).await?;
+        }
+        outside.is_as_it_should().await?;
+
+        let router = router::Settings::new("http", &host(port));
+        let mounted = mount_with(outside.ports(), router, key(), Some(SAYS.to_owned())).await;
+        let doorman: String = key().iter().map(|byte| format!("{byte:02x}")).collect();
+        let header = HeaderValue::from_str(&doorman).map_err(text)?;
+        let endpoint = Arc::new(DataEndpoint::new(Secret::new(doorman), mounted.access));
+        let lines = homes.into_iter().map(|(container, line)| {
+            line.serve(&container, endpoint.clone(), header.clone(), LIMITS)
+        });
+        Ok(Self {
+            lines: lines.collect(),
+            background: Background::start(mounted.work, LIMITS.restarts),
+            public: Waiting::start(
+                Entrance {
+                    door: Box::new(door),
+                    site: Arc::new(Public::new(HOST, mounted.sites)),
+                },
+                LIMITS,
+            ),
+        })
+    }
+
+    /// A page that is on its way may still ask for data, so the lines end after the visitors' address.
+    pub async fn close(self) {
+        self.public.stop().await;
+        for line in self.lines {
+            line.stop().await;
+        }
+        self.background.stop(END).await;
+    }
+
+    /// Where the visitors are.
+    pub fn address(port: u16) -> SocketAddr {
+        SocketAddr::from(([127, 0, 0, 1], port))
+    }
+}
