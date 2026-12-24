@@ -8,7 +8,11 @@ const OUTSIDE: &str = "\
 body{margin:0;font:1rem/1.5 system-ui,sans-serif;background:Canvas;color:CanvasText;overflow-wrap:anywhere}\
 main{max-width:36rem;margin:0 auto;padding:1.5rem 1rem}\
 h1{font-size:1.4rem;line-height:1.3;margin:0 0 .75rem}\
+h2{font-size:1.15rem;line-height:1.3;margin:1.5rem 0 .5rem}\
 p{margin:0 0 1rem}\
+li{margin:0 0 .75rem}\
+input{width:100%;min-height:2.75rem;padding:.4rem .75rem;font:inherit;border:1px solid var(--line);\
+border-radius:.5rem;background:Canvas;color:inherit}\
 a{color:var(--strong)}\
 :focus-visible{outline:3px solid var(--strong);outline-offset:2px}\
 button,.button{display:inline-flex;align-items:center;min-height:2.75rem;padding:.4rem 1rem;font:inherit;\

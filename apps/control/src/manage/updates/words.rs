@@ -159,7 +159,8 @@ pub(super) fn nothing_open(all: &[UpdateRecord], standing: &Standing, begin: &Bu
     )
 }
 
-/// An update is going on. The buttons come after it. `versions` is `None` if we can't read them now.
+/// An update is going on. The buttons come after it, and then `list`. `versions` is `None` if we can't read
+/// them now.
 pub(super) fn going_on(
     update: &UpdateRecord,
     standing: &Standing,
@@ -190,7 +191,7 @@ pub(super) fn going_on(
         | Standing::Works
         | Standing::Over { .. } => {}
     }
-    text + &list(update.state, versions)
+    text
 }
 
 fn how_far(state: UpdateState) -> &'static str {
@@ -246,7 +247,8 @@ fn wish(id: &VersionId, versions: Option<&Versions>) -> String {
     )
 }
 
-fn list(state: UpdateState, versions: Option<&Versions>) -> String {
+/// Every version and how it stands. It can be long.
+pub(super) fn list(state: UpdateState, versions: Option<&Versions>) -> String {
     match state {
         UpdateState::Planned | UpdateState::Copied | UpdateState::Stopped => return String::new(),
         UpdateState::Migrated
@@ -279,6 +281,9 @@ fn how_it_stands(one: &Stands) -> String {
         None if one.tries == 0 => "Not tested yet.",
         None => "It is being built and tested.",
         Some(VersionResult::Passed) => "It works with the new release.",
+        Some(VersionResult::Failed) if one.tries >= MOST_TRIES => {
+            "It does not work with the new release."
+        }
         Some(VersionResult::Failed) => "It does not work with the new release so far.",
         Some(VersionResult::NeedsPerson) => {
             "It works with the new release, but a page looks different."

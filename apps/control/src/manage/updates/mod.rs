@@ -107,6 +107,7 @@ impl UpdatePages {
         if can_stop(update.state) {
             main += &button(STOP, "Stop the update").form("");
         }
+        main += &words::list(update.state, versions.as_ref());
         self.says(session, Says::Fine, "Updates", &main, AGAIN_AFTER)
     }
 
