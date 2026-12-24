@@ -41,7 +41,7 @@ take() {
     until [ -e "$3" ]; do [ ! -e "$STAGE_RUN/screen-is-gone" ] || exit 1; command sleep 0.02; done
     mv "$STAGE_RUN/takes/$1.part.mp4" "$STAGE_RUN/takes/$1.mp4"
 }
-sleep() { command sleep 0.005; }
+sleep() { case $1 in 0.*) ;; *) echo "sleep $1" >>"$LOG" ;; esac; command sleep 0.005; }
 """
 # The pages: what is shown in each window, and what a press does there.
 NODE = r'''#!/usr/bin/env -S python3 -IS
@@ -249,12 +249,13 @@ class TheTake(unittest.TestCase):
             take.tells("switched")
         self.assertEqual(Take(other).filmed, "complete")
 
-    def test_the_owner_sees_the_two_pages_in_a_high_window_before_each_yes(self):
-        take = Take(whole)
+    def test_the_owner_sees_the_question_and_then_the_two_pages_in_a_high_window_before_each_yes(self):
+        take = Take(whole, QUESTION_SECONDS="31", READ_SECONDS="51")
         self.assertEqual(take.code, 0, take.said)
-        what = [line for line in take.does if line.startswith(("size ", "scroll ")) or "/updates/fine" in line]
+        what = [line for line in take.does if line.startswith(("size ", "scroll ", "sleep 31", "sleep 51")) or "/updates/fine" in line]
         fine = 'form[action="/updates/fine"]'
-        one = ["scroll owner .pair", f"scroll owner {fine}", f"press owner {fine} button"]
+        # What is asked is above the pages, so it stays a moment before they are scrolled to.
+        one = ["sleep 31", "scroll owner .pair", "sleep 51", f"scroll owner {fine}", f"press owner {fine} button"]
         # And low again before the switch, which belongs to the four windows below.
         self.assertEqual(what, ["size 1920 920", *one, *one, "size 1920 360"])
 

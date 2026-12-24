@@ -21,6 +21,7 @@ MOST_SECONDS=${MOST_SECONDS:-5400}  # of the film, only for a run that never end
 RUN_SECONDS=${RUN_SECONDS:-3600}    # until the run is there: it builds first
 PAGE_SECONDS=${PAGE_SECONDS:-60}    # until a page shows something
 AGAIN_SECONDS=${AGAIN_SECONDS:-30}  # until "Open again" shows the app. After that it is pressed once more, three times in all
+QUESTION_SECONDS=${QUESTION_SECONDS:-3} # for what the owner is asked. It is above the two pages
 READ_SECONDS=${READ_SECONDS:-5}     # for the two pages that the owner says yes to
 STAGE_BROWSER_WORDS="${STAGE_BROWSER_WORDS:-} --remote-debugging-port=0 --remote-debugging-address=127.0.0.1"
 STAGE_ARGUMENTS="with TAKE_FACTS=$TAKE_FACTS"
@@ -207,7 +208,10 @@ for wish in "${asks[@]}"; do
         presses owner "a[href=\"/updates/look?version=$wish\"]"
         waits "$PAGE_SECONDS" shows owner 'form[action="/updates/fine"] button'
         # The two pages, now and after the update. A question about a check has none.
-        if shows owner .pair; then pages owner scrolls .pair >/dev/null || gives_up "the two pages can't be shown"; fi
+        if shows owner .pair; then
+            sleep "$QUESTION_SECONDS"
+            pages owner scrolls .pair >/dev/null || gives_up "the two pages can't be shown"
+        fi
         sleep "$READ_SECONDS"
         pages owner scrolls 'form[action="/updates/fine"]' >/dev/null || gives_up "the owner can't get to the button"
         sleep 1.5
