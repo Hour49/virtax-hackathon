@@ -3,6 +3,7 @@
 //! about updates: then the script presses the buttons there.
 
 use crate::savers::now;
+use control::frame::StartSteps;
 use control::shell::data::DataEndpoint;
 use control::shell::serve::{Entrance, Shell};
 use control::shell::settings::Settings;
@@ -83,7 +84,9 @@ pub async fn serve(settings: &Settings, steps: PathBuf) {
         doorman_key,
         ledger,
         ..
-    } = connect(settings, port).await.unwrap();
+    } = connect(settings, port, &StartSteps::default())
+        .await
+        .unwrap();
     let shell = Shell::start(
         Entrance {
             door: Box::new(public),
