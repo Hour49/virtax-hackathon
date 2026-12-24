@@ -419,6 +419,10 @@ State them plainly. The README and the video script are written from this file.
 - A list of messages or assignments shows only the newest items, at most 1,000 with 400 KiB of text, and the page doesn't
   say so yet (#111). Nobody can delete a message, so older ones can still be pushed out of the list: with the
   longest messages one person needs six days (400 KiB, at 72 KiB in 24 hours), and six users of one shared hostile version need one.
+- **One person can still stop an update for everybody with long messages.** All pages that our tests open in one copy may have 32 MiB together.
+  A list that one person has filled in six days (see above) can be a page of 2.5 MiB, if the text is all quotation marks, which take six bytes
+  each on a page. About 13 such pages are over the limit. The update then stops and the owner reads why, but nobody gets the new release until
+  the limit or the app is changed. This is a calculation, not a run.
 - A hostile version can use up the 50 messages (72 KiB) that its own user has for 24 hours. Then they can't write from the
   main app either, and the page doesn't say why yet.
 - **One person can probably make the main app slow for the whole school.** It is one machine with four workers, one session may have 16 requests
