@@ -734,15 +734,20 @@ fn a_main_app_whose_start_is_refused_only_delays_a_new_wish() {
 /// It can be our key or a full disk, and then nobody has to look for a large file.
 #[test]
 fn a_refusal_of_virtax_is_no_fault_of_the_files() {
-    for refused in [PlatformCall::Fork, PlatformCall::Files] {
+    let refused = |call| {
         let setup = setup();
-        setup.platform.faults.next(refused, PlatformFault::Refused);
-        let end = run(setup.builder.start(wish()));
-        let Ok(End::No(No::Owner { reason, .. })) = end else {
-            panic!("{refused:?}: {end:?}")
-        };
-        assert_eq!(reason, ForOwner::AppNotRead, "{refused:?}");
-    }
+        setup.platform.faults.next(call, PlatformFault::Refused);
+        run(setup.builder.start(wish()))
+    };
+    // No machine starts, so the wish waits.
+    let end = refused(PlatformCall::Fork);
+    assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
+    // It runs, and its files can't be read.
+    let end = refused(PlatformCall::Files);
+    let Ok(End::No(No::Owner { reason, .. })) = end else {
+        panic!("{end:?}")
+    };
+    assert_eq!(reason, ForOwner::AppNotRead);
 }
 
 /// Its code is for the older release, and the test school is the one of the live release.
