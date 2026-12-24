@@ -5,7 +5,7 @@
 | Where | What is real | How it was run |
 |---|---|---|
 | `apps/control/tests/golden_1` | All of `control`, through its front door. virtax, the databases, the clock and the AI are fakes | In every `cargo test` |
-| `evidence/golden-1/rehearse.sh` | The same, and Chromium and Firefox. The people are also stopped in the middle, and no browser may be left | By hand, one to two minutes |
+| `evidence/golden-1/rehearse.sh` | The same, and Chromium and Firefox, and Chromium once more with a film. The people are also stopped in the middle, and no browser may be left | By hand, one to two minutes |
 | `evidence/golden-1/live.sh` | Everything: `control`'s own wiring, virtax, Postgres, the class app, `claude -p` and Chromium | By hand, about three minutes. **One run, on 24 December 2026, passed** |
 
 ## The run of 24 December 2026
@@ -90,6 +90,12 @@ as a failure.
 
 **When it is cut off** with ctrl+c, or somebody in it dies, it stops the people and `control`, and then removes everything from the VM. A second
 ctrl+c doesn't end that.
+
+**With a film.** `FILM=yes` films the one tab in which `parent-1` makes the wish, from the empty field to "This is your app now". The pictures are the ones
+that Chromium draws, 1920x1200, with their times, and lie in `KEEP/shots/film`. The people click, wait and check as without it, and `rehearse.sh` compares the
+two each time. What goes wrong with the film is written down there (`trouble`) and stops nobody. Only our pages and the app are in it, no address, no terminal
+and no pointer. The text of the pages lies beside the pictures, so that the search for the account reads it too.
+`evidence/golden-1/film.py KEEP/shots/film FILM.mp4` makes one film of it, uncut and at the real times.
 
 **What it can't show:** what happens at the same moment as an update (golden path 2), or with a hostile version (golden path 3). The times
 are of a nested VM and not for publishing.
