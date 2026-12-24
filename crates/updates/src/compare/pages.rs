@@ -8,6 +8,7 @@ use super::lists::{self, Item, Reading, how_often, is_like, same_difference, val
 use super::types::{Fault, Look};
 use scraper::{ElementRef, Node as Parsed, Selector};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::hash::{BuildHasher, Hash, Hasher, RandomState};
 use std::iter::zip;
 use std::ops::Deref;
 use yours_core::ids::FormId;
@@ -108,12 +109,20 @@ enum Node<'a> {
     Shared(usize),
 }
 
-#[derive(PartialEq, Eq, Hash)]
+#[derive(PartialEq, Eq)]
 struct Element<'a> {
+    /// Of all the rest. Every list around this element asks for it, and there can be 256 of them. So it is made only once.
+    hash: u64,
     name: Name<'a>,
     /// `None`: it is the form ID, which is another one each time.
     attributes: BTreeMap<Name<'a>, Option<&'a str>>,
     inside: Vec<Node<'a>>,
+}
+
+impl Hash for Element<'_> {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        state.write_u64(self.hash);
+    }
 }
 
 impl<'a> Item for Node<'a> {
@@ -333,7 +342,8 @@ pub(super) fn judge(
     five: [&(Tree, &[u8]); 5],
     shared: &[(&str, Selector)],
 ) -> Vec<(Found, String)> {
-    let pages = five.map(|page| parts(page, shared, &BTreeSet::new()));
+    let hashes = RandomState::new();
+    let pages = five.map(|page| parts(page, shared, &BTreeSet::new(), &hashes));
     let is_unclear = |selector: &usize| !is_clear(pages.each_ref().map(|page| page.of(*selector)));
     let in_place: BTreeSet<_> = (0..shared.len()).filter(is_unclear).collect();
     let mut all: Vec<_> = new_script(&pages).into_iter().collect();
@@ -344,7 +354,7 @@ pub(super) fn judge(
     all.extend(sure_faults(&pages, shared));
     all.extend(copies(&pages, shared));
     drop(pages);
-    let pages = five.map(|page| parts(page, shared, &in_place));
+    let pages = five.map(|page| parts(page, shared, &in_place, &hashes));
     all.extend(judge_parts(&pages, shared));
     all
 }
@@ -470,15 +480,18 @@ fn judge_part([a, a2, a_plus, b, b_plus]: [&Part; 5]) -> Option<(Found, String)>
     (!is_same).then(|| (Found::Look(Look::LooksDifferent), place(nodes)))
 }
 
-/// The parts of the selectors with the numbers `in_place` stay where they are.
+/// The parts of the selectors with the numbers `in_place` stay where they are. All five pages need the same `hashes`, or
+/// equal elements would count as different ones.
 fn parts<'a>(
     (tree, body): &'a (Tree, &[u8]),
     selectors: &[(&str, Selector)],
     in_place: &BTreeSet<usize>,
+    hashes: &RandomState,
 ) -> Parts<'a> {
     let mut reader = Reader {
         selectors,
         in_place,
+        hashes,
         shared: BTreeMap::new(),
         found: BTreeMap::new(),
         id: None,
@@ -523,6 +536,7 @@ type Source<'a> = <ElementRef<'a> as Deref>::Target;
 struct Reader<'a, 's> {
     selectors: &'s [(&'s str, Selector)],
     in_place: &'s BTreeSet<usize>,
+    hashes: &'s RandomState,
     shared: BTreeMap<(usize, usize), SharedPart<'a>>,
     /// How many each selector has found.
     found: BTreeMap<usize, usize>,
@@ -584,6 +598,7 @@ impl<'a> Reader<'a, '_> {
         let inside = self.inside(*source, is_exact);
         self.id = around;
         let node = Node::Element(Element {
+            hash: self.hashes.hash_one((name, &attributes, &inside)),
             name,
             attributes,
             inside,
