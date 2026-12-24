@@ -1,7 +1,8 @@
 """Tests evidence/check-readme on the README and the stored runs: `python3 evidence/test_check_readme.py`.
 
 Nothing here names a number of the README, so a new run needs no new test. The tests change one thing in a tree of
-links to this repository: a number in the table, or what the raw files say. See docs/specs/09-evidence.md."""
+links to this repository: a number in the table, or what the raw files say. The sentence about the first commit and the
+lines of Rust has a small repository of its own. See docs/specs/09-evidence.md."""
 import functools
 import json
 import os
@@ -20,6 +21,8 @@ HEADING = "## What ran, and what didn't pass\n"
 WORDS = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "sixty", "twice")
 NUMBER = re.compile(rf"\]\([^)]*\)|\brelease \d+|\b(\d+(?:,\d{{3}})*|{'|'.join(WORDS)})\b", re.I)
 LINE = re.compile(r"(    ok|FAILED)  (\S+)  (\S+)  (.+)")
+SENTENCE = re.compile(r"The first commit is from (.+?), and on the evening of (.+?) there were about ([\d,]+) lines of Rust,(?:\*\*)? about ([\d,]+) of them tests and fakes")
+ITS_LINES = "Written by AI agents"
 
 
 def table():
@@ -334,6 +337,58 @@ def changed():
     return side_by_side(lambda name: check(CHANGES[name][1]()), list(CHANGES))
 
 
+def git(folder, *words, day="2026-12-23T00:00:00+02:00", written=None):
+    """`day` is when somebody committed it, `written` when the author wrote it, if that is another time."""
+    who = {f"GIT_{role}_{what}": "test@example.org" for role in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")}
+    mine = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull, "GIT_COMMITTER_DATE": day, "GIT_AUTHOR_DATE": written or day}
+    subprocess.run(["git", *words], cwd=folder, env=os.environ | who | mine, check=True, capture_output=True, text=True)
+
+
+def commit(folder, day, files, written=None):
+    """Files with so many lines each."""
+    for name, lines in files.items():
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text("a line\n" * lines, encoding="utf-8")
+    git(folder, "add", ".")
+    git(folder, "commit", "-q", "-m", day, day=day, written=written)
+
+
+def small_repository(folder):
+    """At the end of 24 December it has 1,000 lines of Rust, and 400 of them are tests and fakes. Much more comes later."""
+    git(folder, "init", "-q", "-b", "main")
+    # In UTC it was still the day before. It was committed again a day later, and this doesn't count.
+    commit(folder, "2026-12-24T01:00:00+02:00", {"src/lib.rs": 500, "notes.md": 9}, written="2026-12-23T00:30:00+02:00")
+    commit(folder, "2026-12-24T20:00:00+02:00", {
+        "src/lib.rs": 550, "crates/a/src/latest.rs": 50, "crates/a/tests/deep/down.rs": 100, "crates/a/src/tests.rs": 100,
+        "crates/testkit/src/lib.rs": 200, "evidence/page.js": 3000, "crates/a/tests/words.txt": 3000,
+    })
+    git(folder, "checkout", "-q", "-b", "beside")
+    commit(folder, "2026-12-24T23:00:00+02:00", {"src/beside.rs": 3000, "crates/a/tests/beside.rs": 3000})
+    git(folder, "checkout", "-q", "main")
+    # In UTC it is still 24 December.
+    git(folder, "merge", "-q", "--no-ff", "-m", "beside", "beside", day="2026-12-25T00:30:00+02:00")
+    commit(folder, "2026-12-26T10:00:00+02:00", {"src/later.rs": 5000})
+
+
+def a_sentence(first="23 December 2026", day="24 December", lines="1,000", tests="400"):
+    """The one of the README with other days and numbers."""
+    found, said = SENTENCE.search(README), ""
+    end = found.start()
+    for group, new in enumerate((first, day, lines, tests), 1):
+        said += README[end : found.start(group)] + new
+        end = found.end(group)
+    return said + README[end : found.end()]
+
+
+def in_its_lines(said):
+    """The lines about the sentence: (is it right, the number as the README has it, what was counted, the rest)."""
+    _, _, its = said.partition(f"== {ITS_LINES}\n")
+    lines = its.splitlines()[:-1]
+    if any(line.startswith("== ") for line in lines):
+        raise AssertionError(f"something comes after the sentence: {said}")
+    return [(line.startswith("    ok"), *re.split(r"  +", line.strip(), maxsplit=3)[-3:]) for line in lines]
+
+
 class CheckReadme(unittest.TestCase):
     maxDiff = None
 
@@ -343,7 +398,8 @@ class CheckReadme(unittest.TestCase):
 
     def test_each_number_of_the_table_has_a_line_and_a_raw_file(self):
         _, said = check()
-        lines = [LINE.fullmatch(line) for line in said.splitlines() if line.startswith(("    ok", "FAILED"))]
+        of_the_table, _, _ = said.partition(f"== {ITS_LINES}\n")
+        lines = [LINE.fullmatch(line) for line in of_the_table.splitlines() if line.startswith(("    ok", "FAILED"))]
         self.assertNotIn(None, lines, said)
         wanted = [README[begin:end] for (begin, end), _ in numbers()]
         self.assertGreater(len(wanted), 30, "this test no longer finds the numbers of the table")
@@ -353,7 +409,8 @@ class CheckReadme(unittest.TestCase):
             self.assertTrue(files, f"no raw file: {line[0]}")
             for file in files:
                 self.assertTrue(list(ROOT.glob(file)), f"there is no {file}")
-        self.assertEqual(said.splitlines()[-1], f"{len(wanted)} numbers, 0 failed")
+        self.assertEqual(len(in_its_lines(said)), 3, said)
+        self.assertEqual(said.splitlines()[-1], f"{len(wanted) + 3} numbers, 0 failed")
 
     def test_one_changed_number_turns_it_red(self):
         def with_another(number):
@@ -438,6 +495,93 @@ class CheckReadme(unittest.TestCase):
                 code, said = check({"README.md": text})
                 self.assertEqual(code, 1, said)
                 self.assertTrue(failed(said), said)
+
+
+class TheSentence(unittest.TestCase):
+    """How fast the code came. The README of the small repository has only this sentence, so the table is always red there."""
+
+    maxDiff = None
+
+    @classmethod
+    def setUpClass(cls):
+        folder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        cls.folder = Path(folder.name)
+        cls.small = cls.folder / "small"
+        cls.small.mkdir()
+        small_repository(cls.small)
+
+    def said(self, readme, root=None):
+        """What the command says about the sentence in this README."""
+        root = root or self.small
+        (root / "README.md").write_text(readme, encoding="utf-8")
+        done = subprocess.run([COMMAND, "--root", str(root)], capture_output=True, text=True, timeout=60, cwd="/") if COMMAND.exists() else None
+        self.assertIsNotNone(done, "evidence/check-readme is not built yet")
+        self.assertNotIn("Traceback", done.stderr)
+        self.assertEqual(done.returncode, 1, "the table is missing here")
+        return in_its_lines(done.stdout)
+
+    def red(self, **changes):
+        """Which of its three lines are red."""
+        lines = self.said(f"# A small one\n\n**{a_sentence(**changes)}** (and more).\n")
+        self.assertEqual(len(lines), 3, lines)
+        return [number for number, line in enumerate(lines) if not line[0]]
+
+    def test_the_readme_has_it_once(self):
+        self.assertEqual(len(SENTENCE.findall(README)), 1)
+
+    def test_what_was_true_on_its_day_is_right(self):
+        lines = self.said(a_sentence())
+        self.assertEqual([line[:3] for line in lines], [
+            (True, "2026-12-23", "2026-12-23"), (True, "1,000", "1000"), (True, "400", "400"),
+        ])
+
+    def test_a_line_break_in_it_is_a_space(self):
+        lines = self.said(a_sentence().replace(" there were ", "\nthere were "))
+        self.assertEqual([line[0] for line in lines], [True] * 3)
+
+    def test_each_number_may_be_five_percent_away(self):
+        for changes in ({"lines": "1,050"}, {"lines": "950"}, {"tests": "420"}, {"tests": "380"}):
+            with self.subTest(changes):
+                self.assertEqual(self.red(**changes), [])
+        for changes, line in (({"lines": "1,051"}, 1), ({"lines": "949"}, 1), ({"tests": "421"}, 2), ({"tests": "379"}, 2)):
+            with self.subTest(changes):
+                self.assertEqual(self.red(**changes), [line])
+
+    def test_another_first_day_is_red(self):
+        for first in ("22 December 2026", "24 December 2026", "23 December 2025", "23 November 2026"):
+            with self.subTest(first):
+                self.assertEqual(self.red(first=first), [0])
+
+    def test_the_lines_are_those_of_the_day_that_it_names(self):
+        self.assertEqual(self.red(day="23 December"), [1, 2], "there was no commit yet")
+        self.assertEqual(self.red(day="25 December"), [1, 2])
+        self.assertEqual(self.red(day="25 December", lines="7,000", tests="3,400"), [])
+        self.assertEqual(self.red(day="2 January", lines="12,000", tests="3,400"), [], "the next year")
+
+    def test_no_sentence_or_two_are_red(self):
+        for readme in ("", "# Nothing\n", a_sentence().replace("lines of Rust", "lines of code"), f"{a_sentence()}\n\n{a_sentence()}\n"):
+            with self.subTest(readme=readme[:40]):
+                lines = self.said(readme)
+                self.assertEqual([line[0] for line in lines], [False], lines)
+
+    def test_a_history_that_is_cut_off_is_red(self):
+        shallow = self.folder / "shallow"
+        git(self.folder, "clone", "-q", "--depth", "1", self.small.as_uri(), "shallow")
+        lines = self.said(a_sentence(), shallow)
+        self.assertEqual([line[0] for line in lines], [False] * 3, lines)
+        for line in lines:
+            self.assertIn("history", line[3])
+
+    def test_a_folder_that_is_no_repository_is_red(self):
+        """Also one inside of a repository: its history is not the one of this folder."""
+        for folder in (self.folder / "without", self.small / "src/inside"):
+            folder.mkdir()
+            with self.subTest(folder.name):
+                lines = self.said(a_sentence(), folder)
+                self.assertEqual([line[0] for line in lines], [False] * 3, lines)
+                for line in lines:
+                    self.assertIn("git", line[3])
 
 
 if __name__ == "__main__":

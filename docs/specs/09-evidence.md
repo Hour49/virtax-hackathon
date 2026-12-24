@@ -220,7 +220,7 @@ evidence/check-readme [--root DIR]      # DIR/README.md against the files below 
 ```
 
 - **A number** is written in digits, or is one of the words one to ten, sixty and twice, in a cell of that table. Not the ones in the address of a link, and not
-  the name of a release ("release 1"). Only this table is read.
+  the name of a release ("release 1"). Only this table and one sentence are read.
 - **It is counted in the raw file,** never read from a text about it: no README.md, no RESULT.md, no printed or stored summary. If a raw file has a
   sum of its own ("35 checks, 1 failed") that doesn't fit its lines, that is an error too.
 - **One line for each number,** in the order of the table, below `== ` and the first cell of its row as plain text: `    ok` or `FAILED`, the number as the README has it, what was counted, what that is,
@@ -243,10 +243,20 @@ its file), and the one wish and one update for Pixelfed (the releases named in i
 
 When a row gets a new run, its raw file changes here, in the command and in the README together.
 
+**The sentence about how fast the code came:** "The first commit is from 23 December 2026, and on the evening of 24 December there were about 185,000 lines of Rust, about 121,000 of them tests
+and fakes". The two days and the two numbers may be others, the words not. It is read as plain text, and a line break is a space. Its three lines come after the table, below `== Written by AI agents`, and
+count in the last line. They are checked without the table too, and the table without them.
+
+- **The first day** is the author date of the first commit, the day as it is written there. In the output both are written as 2026-12-23.
+- **The two numbers** are counted with git, at the last commit of the day that the sentence names: along the first parents of `HEAD`, the newest one whose committer date, as it is written there, is not after that
+  day. A sentence that was true on a day stays true, so it doesn't turn red because the code grows. The year is the one in which that day first comes, counted from the day of the first commit on.
+- **What is counted:** the lines of all `*.rs` files in that commit, and of those in `*/tests/*.rs`, `*/tests.rs` and `crates/testkit/*.rs`. A number is right if it is at most 5 % away from the counted one.
+- **Red, with the reason:** the sentence is missing or there twice. All three lines are red if DIR is not the top folder of a git repository, or if its history is cut off (a shallow clone).
+
 ## Done when
 
 - [ ] One command repeats each experiment, and the README lists them.
 - [ ] Every number in the README and the video points to a file in `evidence/`.
-- [ ] `evidence/check-readme` finds every number of the README's table "What ran" in the raw files.
+- [ ] `evidence/check-readme` finds every number of the README's table "What ran" in the raw files, and the sentence about the first commit and the lines of Rust in the history.
 - [ ] Every attack has both runs: defence on, defence off.
 - [ ] The page "Try to break it" is made from the stored results, and `evidence/break-it/test_page.py` passes.
