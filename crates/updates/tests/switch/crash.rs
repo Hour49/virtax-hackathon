@@ -1,6 +1,5 @@
 //! The program ends at every place, and again during the repair.
 
-use crate::outside::Places;
 use crate::stage::{Going, Stage, outcome};
 use yours_core::operation::{Operation, OperationState};
 use yours_core::ports::ledger::OperationLog;
@@ -8,6 +7,7 @@ use yours_core::ports::live::ReleaseState;
 use yours_core::serves::World;
 use yours_testkit::build::operation;
 use yours_testkit::live::{LiveCall, LiveFault};
+use yours_testkit::places::Places;
 use yours_testkit::run;
 use yours_updates::switch::Ended;
 
@@ -137,7 +137,7 @@ fn a_start_without_a_switch_lets_pages_in() {
     assert_eq!(run(program.switcher.recover()), Ok(None));
     assert!(!program.pages.gate.is_closed());
     assert_eq!(stage.access(), stage.before);
-    let calls = program.places.calls.lock().unwrap().clone();
+    let calls = program.places.calls();
     let harmless = ["live", "gate", "let pages in"];
     assert!(
         calls.iter().all(|call| harmless.contains(&call.as_str())),

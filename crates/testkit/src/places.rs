@@ -1,0 +1,98 @@
+//! The places where a program can end: before and after every call to the outside, and at every
+//! moment of the `Runner`. A test counts them and lets the program end at each one. It needs no names
+//! of steps, so the code is free to choose them.
+
+use crate::lock;
+use std::future::pending;
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use yours_core::operation::{Go, Hook, Moment};
+
+/// Whether a call that never comes back has done its work.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hangs {
+    Before,
+    After,
+}
+
+#[derive(Default)]
+pub struct Places {
+    /// It ends at this one. The first is 1.
+    ends_at: Option<usize>,
+    hangs: Option<(String, Hangs)>,
+    is_hanging: AtomicBool,
+    passed: AtomicUsize,
+    calls: Mutex<Vec<String>>,
+}
+
+impl Places {
+    pub fn ending_at(place: usize) -> Self {
+        Self {
+            ends_at: Some(place),
+            ..Self::default()
+        }
+    }
+
+    /// The first call with this name never comes back. The program goes on.
+    pub fn hanging_at(name: &str, when: Hangs) -> Self {
+        Self {
+            hangs: Some((name.to_owned(), when)),
+            ..Self::default()
+        }
+    }
+
+    pub fn is_hanging(&self) -> bool {
+        self.is_hanging.load(Ordering::Relaxed)
+    }
+
+    pub fn passed(&self) -> usize {
+        self.passed.load(Ordering::Relaxed)
+    }
+
+    /// The names of the calls, in order.
+    pub fn calls(&self) -> Vec<String> {
+        lock(&self.calls).clone()
+    }
+
+    pub fn note(&self, name: &str) {
+        lock(&self.calls).push(name.to_owned());
+    }
+
+    fn is_the_end(&self) -> bool {
+        let place = self.passed.fetch_add(1, Ordering::Relaxed) + 1;
+        self.ends_at.is_some_and(|end| place >= end)
+    }
+
+    async fn hang(&self, name: &str, when: Hangs) {
+        let is_meant = self
+            .hangs
+            .as_ref()
+            .is_some_and(|hangs| *hangs == (name.to_owned(), when));
+        if is_meant && !self.is_hanging.swap(true, Ordering::Relaxed) {
+            pending::<()>().await;
+        }
+    }
+
+    /// The program can end before the call, and after it without having heard the answer. Then this
+    /// never comes back: drop it.
+    pub async fn around<T>(&self, name: &str, call: impl Future<Output = T>) -> T {
+        if self.is_the_end() {
+            pending::<()>().await;
+        }
+        self.note(name);
+        self.hang(name, Hangs::Before).await;
+        let answer = call.await;
+        self.hang(name, Hangs::After).await;
+        if self.is_the_end() {
+            pending::<()>().await;
+        }
+        answer
+    }
+}
+
+/// Between the ledger and the steps.
+impl Hook for Places {
+    fn at(&self, _: &Moment<'_>) -> Go {
+        if self.is_the_end() { Go::Stop } else { Go::On }
+    }
+}

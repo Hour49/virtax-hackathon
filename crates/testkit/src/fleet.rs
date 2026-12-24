@@ -7,6 +7,7 @@
 use crate::fault::Faults;
 use crate::guest::{GuestApp, Inside, PlainApp};
 use crate::live::{DatabasePoint, FakeLive};
+use crate::live_database::FakeDatabase;
 use crate::lock;
 use crate::platform::FakePlatform;
 use crate::school::School;
@@ -91,6 +92,7 @@ pub struct FakeFleet {
     ledger: Arc<dyn Ledger>,
     clock: Arc<dyn Clock>,
     live: Option<Arc<FakeLive>>,
+    database: Option<Arc<FakeDatabase>>,
     state: Arc<Mutex<State>>,
     busy: AtomicBool,
     crashes: AtomicBool,
@@ -150,6 +152,7 @@ impl FakeFleet {
             ledger,
             clock,
             live: None,
+            database: None,
             state: Arc::default(),
             busy: AtomicBool::new(false),
             crashes: AtomicBool::new(false),
@@ -160,6 +163,12 @@ impl FakeFleet {
     /// Test worlds then have rows too: `copy_world` makes a world of the same name in this database.
     pub fn with_live(mut self, live: Arc<FakeLive>) -> Self {
         self.live = Some(live);
+        self
+    }
+
+    /// A test world from a point of this database then has the rows that the point holds.
+    pub fn with_database(mut self, database: Arc<FakeDatabase>) -> Self {
+        self.database = Some(database);
         self
     }
 
@@ -605,6 +614,8 @@ impl FakeFleet {
         let database = self.fork(&copy.database, Purpose::Database, &place).await?;
         if let Some(live) = &self.live {
             let kept = lock(&self.state).rows.get(&copy.database).cloned();
+            let database = self.database.as_ref();
+            let kept = kept.or_else(|| database?.rows(&copy.database));
             // A point that was taken with `Points::capture` has the rows of now.
             let rows = kept.map_or_else(|| live.point(&World::Live), Ok);
             live.start_from(&rows.map_err(store)?, world.clone());
