@@ -207,6 +207,38 @@ fn a_full_server_puts_the_longest_idle_machine_to_sleep() {
 
 /// Three places: one is free, one is idle, and somebody uses the other one.
 #[test]
+fn the_room_for_worlds_has_the_idle_machines_in_it() {
+    run(async {
+        let fakes = fakes();
+        let Fakes { fleet, app, .. } = &fakes;
+        let base = build(fleet, "release-1", app).await.unwrap();
+        for id in ["a", "b"] {
+            let build = NewBuild {
+                version: version(id),
+                parent: base.clone(),
+                files: vec![],
+            };
+            fleet.publish(&build).await.unwrap();
+        }
+        fakes.platform.set_server(Server {
+            total_bytes: 3 * SIZE.memory_bytes,
+            system_bytes: 0,
+            ..Server::default()
+        });
+        let _used = fleet.lease(&World::Live, &shared("a")).await.unwrap();
+        drop(fleet.lease(&World::Live, &shared("b")).await.unwrap());
+        for (worlds, fits) in [(1, true), (2, false)] {
+            let room = fleet.free_room().await.unwrap();
+            let (needs, there) = (room.taken_by(worlds), room.with_idle());
+            assert_eq!(needs, 2 * worlds as u64 * SIZE.memory_bytes);
+            assert_eq!(there, 2 * SIZE.memory_bytes);
+            assert_eq!(needs <= there, fits);
+        }
+    });
+}
+
+/// The same three places.
+#[test]
 fn what_is_idle_is_told_apart_from_what_is_free() {
     run(async {
         let fakes = fakes();
@@ -541,6 +573,7 @@ fn a_crash_stops_nobody_else() {
         FleetCall::Publish,
         FleetCall::Lease,
         FleetCall::CopyWorld,
+        FleetCall::FreeRoom,
         FleetCall::Retire,
     ];
     for call in calls {
@@ -569,6 +602,7 @@ fn a_crash_stops_nobody_else() {
                     FleetCall::Publish => drop(fleet.publish(&new).await),
                     FleetCall::Lease => drop(fleet.lease(&World::Live, &shared("steps")).await),
                     FleetCall::CopyWorld => drop(fleet.copy_world(&copy).await),
+                    FleetCall::FreeRoom => drop(fleet.free_room().await),
                     FleetCall::Retire => {
                         let nothing = Retire::Machines(version("other"));
                         drop(fleet.retire(&nothing).await);

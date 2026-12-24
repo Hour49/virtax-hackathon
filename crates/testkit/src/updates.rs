@@ -11,7 +11,7 @@ use yours_core::Answer;
 use yours_core::formats::change::{Block, Change, SourceFile};
 use yours_core::ids::{BuildHash, Hash, PersonId, ReleaseId, UpdateId, VersionId};
 use yours_core::ports::fleet::{Fleet, NewBuild};
-use yours_core::ports::ledger::Ledger;
+use yours_core::ports::ledger::{Ledger, change_version};
 use yours_core::ports::live::{LiveStore, StoreError};
 use yours_core::ports::updates::{
     BuildAgain, BuiltAgain, Compared, FourWay, How, Itself, NewRelease, NoBuild, OldWithNew,
@@ -183,6 +183,7 @@ pub struct FakeFourWay {
     judge: Judge,
     twice: JudgeOfTwo,
     releases: Mutex<Vec<NewRelease>>,
+    players: Mutex<Vec<Vec<PersonId>>>,
     pub faults: Faults<(), CheckError>,
     /// The next comparison says this.
     pub says: Faults<(), Compared>,
@@ -200,6 +201,7 @@ impl FakeFourWay {
             judge: Box::new(judge),
             twice: Box::new(|_| Itself::Same),
             releases: Mutex::default(),
+            players: Mutex::default(),
             faults: Faults::default(),
             says: Faults::default(),
             people: Mutex::default(),
@@ -219,6 +221,11 @@ impl FakeFourWay {
         lock(&self.releases).clone()
     }
 
+    /// Who used the version in each comparison, in order.
+    pub fn players(&self) -> Vec<Vec<PersonId>> {
+        lock(&self.players).clone()
+    }
+
     pub fn all_same() -> Self {
         Self::new(|_| Compared {
             verdict: Verdict::Passed,
@@ -233,6 +240,7 @@ impl FourWay for FakeFourWay {
     fn compare<'a>(&'a self, worlds: &'a Worlds<'a>) -> Answer<'a, Compared, CheckError> {
         Box::pin(async move {
             lock(&self.releases).push(worlds.release.clone());
+            lock(&self.players).push(worlds.people.to_vec());
             match self.faults.take(&()) {
                 Some(error) => Err(error),
                 None => Ok(match self.says.take(&()) {
@@ -333,11 +341,15 @@ impl FakeOpenYeses {
                 continue;
             };
             let row = self.ledger.version(id).await.map_err(not_written)?;
-            if let Some(mut row) = row.filter(|row| row.state == WishState::Trying) {
-                row.state = WishState::Accepted;
-                let saved = self.ledger.save_version(&row).await;
-                saved.map_err(not_written)?;
-            }
+            let Some(row) = row else { continue };
+            let said = |row: &VersionRecord| {
+                (row.state == WishState::Trying).then(|| VersionRecord {
+                    state: WishState::Accepted,
+                    ..row.clone()
+                })
+            };
+            let saved = change_version(&*self.ledger, row, said).await;
+            let _ = saved.map_err(not_written)?;
         }
         Ok(())
     }

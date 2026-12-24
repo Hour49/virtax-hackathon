@@ -232,7 +232,7 @@ fn it_says_which_pages_no_journey_opened() {
     assert_eq!(not_seen(ended), BTreeSet::new());
 }
 
-/// Only the people of the check use the version in its worlds, so the others can't play.
+/// Only the people of the check and the author use the version in its worlds, so the others can't play.
 #[test]
 fn it_says_which_journeys_were_not_played() {
     let open = || json!([{ "open": "/" }]);
@@ -250,6 +250,11 @@ fn it_says_which_journeys_were_not_played() {
     };
     assert_eq!(of(stage.compares().unwrap()), (Said::Passed, expected));
 
+    stage.author = Some(yours_testkit::build::person("teacher-1"));
+    let all = (Said::Passed, NotSeen::default());
+    assert_eq!(of(stage.compares().unwrap()), all, "the author played");
+    stage.author = None;
+
     stage.compare = |input| Comparison {
         overall: Verdict::Failed(Reason {
             kind: Fault::Content,
@@ -263,6 +268,5 @@ fn it_says_which_journeys_were_not_played() {
 
     stage.app.journeys.truncate(1);
     stage.compare = all_same;
-    let all = (Said::Passed, NotSeen::default());
     assert_eq!(of(stage.compares().unwrap()), all);
 }

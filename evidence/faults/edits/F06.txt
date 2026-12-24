@@ -1,0 +1,9 @@
+CHANGE 1
+FILE pages/submissions.php
+SEARCH
+        echo '<tr id="person-' . h($pupil['id']) . '">'
+REPLACE
+        if ($submission && $submission['submitted_at'] > $assignment['due_at']) { $submission = null; }
+        echo '<tr id="person-' . h($pupil['id']) . '">'
+END
+DONE

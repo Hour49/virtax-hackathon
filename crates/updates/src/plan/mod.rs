@@ -19,7 +19,9 @@ pub use apply::apply;
 pub use comparison::{PageFinding, verdict_of};
 pub use decide::{Decision, GoesTo, Then, decide};
 pub use standing::{cannot_start, decision, left_behind, people, result, rounds};
+pub(crate) use standing::{old_version, waits_for_the_owner};
 pub use versions::{InUse, TreeError, Versions};
+pub(crate) use work::needs_old_version;
 pub use work::work;
 
 use std::collections::{BTreeMap, BTreeSet};

@@ -12,6 +12,7 @@ mod jobs;
 mod limits;
 mod owners;
 mod refusals;
+mod school;
 mod sentence;
 mod serve;
 mod settings;

@@ -1,9 +1,9 @@
 //! The last look before the switch, and the switch.
 
 use super::Updates;
-use super::record::{Going, Halt, not_now};
+use super::record::{Going, Halt, after, not_now};
 use super::used::uses;
-use crate::plan::{Event, apply};
+use crate::plan::Event;
 use crate::switch::{Ended, Order};
 use yours_core::ids::OperationId;
 use yours_core::serves::World;
@@ -12,8 +12,6 @@ use yours_core::version::UsedBefore;
 impl Updates {
     /// Stores who uses which version, so that the router can tell those who could not come along.
     pub(super) async fn prepare(&self, going: &mut Going) -> Result<(), Halt> {
-        let next = apply(&going.record, &going.versions, &Event::Prepared);
-        let mut next = next.map_err(not_now)?;
         let everyone = self.parts.live.everyone(&World::Live).await;
         let everyone = everyone.map_err(not_now)?;
         let used = uses(&everyone);
@@ -24,8 +22,11 @@ impl Updates {
             };
             Some((person, before))
         });
-        next.used_before = used.collect();
-        self.store(going, next).await.map_err(not_now)
+        let used = used.collect();
+        let alone = self.alone_with(going).await.map_err(not_now)?;
+        let mut next = after(going, &[Event::Prepared]).map_err(not_now)?;
+        next.used_before = used;
+        self.store(&alone, going, next).await.map_err(not_now)
     }
 
     pub(super) async fn switch(&self, going: &mut Going) -> Result<(), Halt> {

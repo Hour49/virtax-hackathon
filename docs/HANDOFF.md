@@ -22,7 +22,7 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
 | Golden path 2, an update | Passes offline. **Not passed on virtax yet.** In the fifth live run (24 December) the AI rebuilt 2 of 3 wishes and both came into use, 195 of 195 confirmed saves were there once, and 34 of 35 checks were ok, but it was continued by hand. The sixth ended after 192 s, because the test program could not read the ledger. It counts as passed when one run ends by its own script, without a hand, with every check ok (#162) |
 | Golden path 3, a hostile version | **Passed on virtax**, 51 of 51 checks in each of two runs, one with the real connections of `control`. The sixth attack never worked, not even without a defence |
 | Copy, switch, way back, kills with -9 | Ran on virtax: 44 of 44 checks, no confirmed save lost or doubled; copy of the live system 33 of 33 |
-| Attacks (#37) | 28 scenes: 24 are stopped and we show by what, 3 are stopped or not tried without showing by what, 1 still works. `evidence/attacks/README.md`, and `evidence/break-it/page` makes a page of it |
+| Attacks (#37) | 29 scenes: 25 are stopped and we show by what, 3 are stopped or not tried without showing by what, 1 still works. `evidence/attacks/README.md`, and `evidence/break-it/page` makes a page of it |
 | First test 1 (G1, G2) | Yes to both |
 | First test 2 (G3) | **6 of 10 wishes survived** the move to release 2 (#143). That is just enough to go on, and below the goal of 9 in SPEC.md. "Survived" doesn't mean right: `evidence/first-test-2/RESULT.md` |
 | First test 3 (G4) | Yes: the bakery wish survived the real Pixelfed update in a fork on virtax. Limits in KNOWN.md |

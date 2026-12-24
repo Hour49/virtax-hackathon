@@ -14,6 +14,7 @@ mod wire;
 use stage::{Breaks, NEW, OLD, Stage, role_of};
 use std::collections::BTreeSet;
 use yours_core::version::OldVersionSafety;
+use yours_testkit::school::School;
 
 /// What each release has, by who may open it.
 const PAGES: [(&str, &str); 14] = [
@@ -77,6 +78,16 @@ async fn each_release_passes_its_own_checks() {
             BTreeSet::from(SAVES),
             "{release}"
         );
+    }
+}
+
+/// The live database of the demo begins with another school. If a check failed there, no update could begin.
+#[tokio::test]
+#[ignore = "needs the class app in containers: releases/test"]
+async fn each_release_passes_its_own_checks_in_the_school_of_the_demo() {
+    for release in [OLD, NEW] {
+        let stage = Stage::in_school(School::for_the_demo()).await;
+        assert_eq!(stage.fails(release, Breaks::Nothing).await, None);
     }
 }
 

@@ -199,10 +199,12 @@ pub enum Itself {
     },
 }
 
-/// The gate of each is open, and the test people of the check use the version in `with_wish` ones.
+/// The gate of each is open.
 #[derive(Debug, Clone)]
 pub struct Worlds<'a> {
     pub check: &'a Check,
+    /// They use the version in the `with_wish` ones: everybody in the check, and whoever made the wish.
+    pub people: &'a [PersonId],
     /// What the two new worlds run. Its renames belong to the comparison.
     pub release: &'a NewRelease,
     pub old: &'a TestWorld,

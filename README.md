@@ -20,6 +20,7 @@ changes.
 | Attacks run with their defence on, and again with it off where that is possible, to show what stops them | On this computer and on virtax. Two attacks still work | [evidence/attacks](evidence/attacks/README.md) |
 | Ten wishes built, then moved to a new release | In containers, by scripts. **6 of 10 moved, our target was 9** | [evidence/first-test-2](evidence/first-test-2/RESULT.md) |
 | A wish in Pixelfed survives a real update | In a fork on virtax, twice, by scripts. Nobody was moved | [experiments/pixelfed](experiments/pixelfed/vm/README.md) |
+| A rule for idle forks, against always keeping and always deleting them | A calculation with invented clicks, not a measurement. It also says where the rule loses | [evidence/smart-forks](evidence/smart-forks/README.md) |
 | A whole update: copy, test, switch, and one version that fails | Only on fakes so far. The switch alone also ran on virtax | [golden path 2](apps/control/tests/golden_2) |
 
 **Not finished:** the pages for making a wish, the connection to a real AI in our server, sharing a version, and a whole update on virtax.
@@ -44,7 +45,7 @@ A *point* is a snapshot of a running machine, with its memory and disk. A *fork*
 | We need | We use | Where |
 |---|---|---|
 | A version that starts warm, one for each person | Points and forks | [`points.rs`](crates/adapters/virtax/src/points.rs), [`lifecycle.rs`](crates/fleet/src/machines/lifecycle.rs) |
-| Idle people who cost little | Hibernate and wake. An idle fork sleeps after ten minutes | [`decisions.rs`](crates/fleet/src/machines/decisions.rs) |
+| Idle people who cost little | Hibernate and wake. An idle fork sleeps when its memory has cost as much as waking it: after 7 minutes, with the numbers that we have | [`policy`](crates/fleet/src/policy/mod.rs) |
 | Versions that can't reach each other or the internet | A network for each fork, and `Egress::Nothing` | [`machines.rs`](crates/adapters/virtax/src/machines.rs) |
 | To know which machine is asking for data | A host service that asks virtax `WhoIs` for every connection | [`apps/doorman`](apps/doorman/src/whois.rs) |
 | To try an update on real data | A point of the database's machine, taken while people work | [`copy`](crates/updates/src/copy/mod.rs) |

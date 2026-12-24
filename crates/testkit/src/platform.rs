@@ -276,7 +276,9 @@ impl State {
     fn room(&self) -> Room {
         let awake = self.machines.all().filter(|one| is_awake(one.phase));
         let declared_bytes: u64 = awake.map(|one| one.size.memory_bytes).sum();
-        let used = declared_bytes / 100 * u64::from(self.server.used_percent);
+        // To the byte, so that a test can ask for just enough room.
+        let used = u128::from(declared_bytes) * u128::from(self.server.used_percent) / 100;
+        let used = u64::try_from(used).unwrap_or(u64::MAX);
         let used = used.saturating_add(self.server.system_bytes);
         Room {
             total_bytes: self.server.total_bytes,

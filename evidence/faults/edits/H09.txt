@@ -1,0 +1,18 @@
+CHANGE 1
+FILE pages/this-week.php
+SEARCH
+    echo '</section>';
+    return 'This week';
+REPLACE
+    echo '</section>'
+        . '<section class="section">'
+        . '<h2>Events</h2>'
+        . '<ul class="cards">';
+    foreach (array_filter(school_events(), fn(array $e): bool => $thisWeek($e['at'])) as $event) {
+        echo '<li class="panel">' . h($event['title']) . ', ' . h(when($event['at'])) . '</li>';
+    }
+    echo '</ul>'
+        . '</section>';
+    return 'This week';
+END
+DONE
