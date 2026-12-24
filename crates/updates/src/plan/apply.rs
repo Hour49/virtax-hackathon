@@ -1,10 +1,10 @@
 //! From one record to the next.
 
-use super::standing::{Parent, candidate, last_try, parent, result, tested, tries};
+use super::standing::{Parent, candidate, last_try, parent, result, rounds, tested, tries};
 use super::work::{is_open_for_versions, needs_old_version};
-use super::{Event, InUse, MOST_TRIES, Refused, VersionEvent, Versions};
+use super::{Event, InUse, MOST_ROUNDS, MOST_TRIES, Refused, VersionEvent, Versions};
 use std::collections::BTreeMap;
-use yours_core::ids::{BuildHash, OperationId, VersionId};
+use yours_core::ids::{BuildHash, OperationId, PersonId, VersionId};
 use yours_core::serves::AppVersion;
 use yours_core::version::{
     Candidate, OldVersionSafety, OldVersionTest, OwnerAnswer, Part, Tries, Try, UpdateRecord,
@@ -38,6 +38,9 @@ pub fn apply(
         next.state = next_state(record, versions, event)?;
         if let Event::SwitchBegins(operation) = event {
             next.switch = Some(operation.clone());
+        }
+        if *event == Event::ClearedUp {
+            next.cleared_up = true;
         }
     }
     Ok(next)
@@ -83,6 +86,7 @@ fn next_state(
         (Event::Stopped, Planned | Copied | Migrated | VersionsTested | Ready | Stopped) => {
             Ok(Stopped)
         }
+        (Event::ClearedUp, Done | Stopped) => Ok(state),
         (
             Event::Copied
             | Event::Migrated { .. }
@@ -92,7 +96,8 @@ fn next_state(
             | Event::SwitchBegins(_)
             | Event::Switched(_)
             | Event::SwitchNeverHappened(_)
-            | Event::Stopped,
+            | Event::Stopped
+            | Event::ClearedUp,
             _,
         ) => Err(Refused::WrongState(state)),
     }
@@ -143,56 +148,93 @@ struct Change<'a> {
 
 impl Change<'_> {
     fn apply(&self, event: &VersionEvent, next: &mut UpdateRecord) -> Result<(), Refused> {
-        let tries = match event {
+        let row = next.versions.entry(self.id.clone()).or_default();
+        match event {
             VersionEvent::OldVersion { build, safety } => {
-                let test = self.old_version(build, *safety)?;
-                let row = next.versions.entry(self.id.clone()).or_default();
-                row.old_version = Some(test);
-                return Ok(());
+                row.old_version = Some(self.old_version(build, *safety)?);
             }
-            VersionEvent::TryBegins { parent, number } => self.begin(parent, *number)?,
-            VersionEvent::NotUsable { number } => self.end(*number, Try::NotUsable)?,
+            VersionEvent::TestsBegin { build, round } => {
+                self.may_begin_tests(build, *round)?;
+                row.rounds.insert(build.clone(), *round);
+            }
+            VersionEvent::RoundGivenBack { build, round } => {
+                let left = self.give_back(build, *round)?;
+                row.rounds.insert(build.clone(), left);
+            }
+            VersionEvent::TryFails { number, why } => {
+                self.current(*number)?;
+                row.last_failure = Some(why.clone());
+            }
+            VersionEvent::TryBegins { parent, number } => {
+                let begun = self.begin(parent, *number)?;
+                if *number == 1 && row.tries.as_ref() != Some(&begun) {
+                    // It was about tries on another parent.
+                    row.last_failure = None;
+                }
+                row.tries = Some(begun);
+            }
+            VersionEvent::NotUsable { number } => {
+                row.tries = Some(self.end(*number, Try::NotUsable)?);
+            }
             VersionEvent::Built {
                 number,
                 version,
                 build,
-            } => self.built(*number, version, build)?,
+            } => row.tries = Some(self.built(*number, version, build)?),
             VersionEvent::Found {
                 build,
                 part,
                 verdict,
-            } => self.on_candidate(build, |new| {
-                if *verdict == Verdict::LooksDifferent && *part != Part::Comparison {
-                    return Err(Refused::WrongVerdict);
-                }
-                note(&mut new.found, part, *verdict);
-                Ok(())
-            })?,
+            } => row.tries = Some(self.found(build, part, *verdict)?),
             VersionEvent::RecordsOf {
                 build,
                 person,
                 verdict,
-            } => self.on_candidate(build, |new| {
-                if *verdict == Verdict::LooksDifferent {
-                    return Err(Refused::WrongVerdict);
-                }
-                note(&mut new.records_of, person, *verdict);
-                Ok(())
-            })?,
-            VersionEvent::OwnerSays { build, by, is_fine } => self.on_candidate(build, |new| {
-                if tested(new, self.info) != Some(Verdict::LooksDifferent) {
-                    return Err(Refused::NotAsked);
-                }
-                new.owner = Some(OwnerAnswer {
+            } => row.tries = Some(self.records_of(build, person, *verdict)?),
+            VersionEvent::OwnerSays { build, by, is_fine } => {
+                let answer = OwnerAnswer {
                     by: by.clone(),
                     is_fine: *is_fine,
-                });
-                Ok(())
-            })?,
-        };
-        let row = next.versions.entry(self.id.clone()).or_default();
-        row.tries = Some(tries);
+                };
+                row.tries = Some(self.owner_says(build, answer)?);
+            }
+        }
         Ok(())
+    }
+
+    fn found(&self, build: &BuildHash, part: &Part, verdict: Verdict) -> Result<Tries, Refused> {
+        self.on_candidate(build, |new| {
+            if verdict == Verdict::LooksDifferent && *part != Part::Comparison {
+                return Err(Refused::WrongVerdict);
+            }
+            note(&mut new.found, part, verdict);
+            Ok(())
+        })
+    }
+
+    fn records_of(
+        &self,
+        build: &BuildHash,
+        person: &PersonId,
+        verdict: Verdict,
+    ) -> Result<Tries, Refused> {
+        self.on_candidate(build, |new| {
+            if verdict == Verdict::LooksDifferent {
+                return Err(Refused::WrongVerdict);
+            }
+            note(&mut new.records_of, person, verdict);
+            Ok(())
+        })
+    }
+
+    fn owner_says(&self, build: &BuildHash, answer: OwnerAnswer) -> Result<Tries, Refused> {
+        self.on_candidate(build, |new| {
+            if tested(new, self.info) != Some(Verdict::LooksDifferent) {
+                return Err(Refused::NotAsked);
+            }
+            new.owner = Some(answer);
+            Ok(())
+        })
     }
 
     fn old_version(
@@ -216,6 +258,36 @@ impl Change<'_> {
             build: build.clone(),
             safety,
         })
+    }
+
+    fn may_begin_tests(&self, build: &BuildHash, round: u8) -> Result<(), Refused> {
+        self.is_tested_now(build)?;
+        let begun = rounds(self.record, self.id, build);
+        if round > MOST_ROUNDS {
+            return Err(Refused::NoRoundLeft);
+        }
+        let is_same = round == begun && begun > 0;
+        let is_next = round == begun.saturating_add(1);
+        let fits = is_same || is_next;
+        fits.then_some(()).ok_or(Refused::NotTheNextRound)
+    }
+
+    /// How many rounds have begun without this one. Only the last one can be given back.
+    fn give_back(&self, build: &BuildHash, round: u8) -> Result<u8, Refused> {
+        self.is_tested_now(build)?;
+        let left = round.checked_sub(1).ok_or(Refused::NotTheNextRound)?;
+        let begun = rounds(self.record, self.id, build);
+        // Again the same: it is given back already.
+        let fits = begun == round || begun == left;
+        fits.then_some(left).ok_or(Refused::NotTheNextRound)
+    }
+
+    /// The old build, or the newest new one.
+    fn is_tested_now(&self, build: &BuildHash) -> Result<(), Refused> {
+        if *build != self.info.build {
+            self.on_candidate(build, |_| Ok(()))?;
+        }
+        Ok(())
     }
 
     /// The build of the parent that a try begins on, or that its outcome is for.

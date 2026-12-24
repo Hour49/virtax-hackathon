@@ -39,6 +39,14 @@ pub struct Check {
     pub scenes: Few<Scene<Step>, 1, 10>,
 }
 
+impl Check {
+    /// In all scenes. A run has one result for each.
+    pub fn count_steps(&self) -> usize {
+        let scenes = self.scenes.as_slice().iter();
+        scenes.map(|scene| scene.steps.as_slice().len()).sum()
+    }
+}
+
 /// What one test person does, in order. A check has `Step`s, a journey only `Action`s.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

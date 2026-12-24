@@ -212,6 +212,15 @@ fn a_useless_check_is_written_again() {
             1,
         ),
         (
+            CHECK,
+            |_, _| {
+                let why = "The field is a list here.".to_owned();
+                Err(CheckError::NotTyped { why })
+            },
+            "The field is a list here.",
+            1,
+        ),
+        (
             &stranger,
             |_, run| {
                 let nobody = run.people.iter().find(|(_, version)| version.is_none());

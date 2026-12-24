@@ -3,9 +3,12 @@
 
 use crate::outside::Strange;
 use crate::stage::{Going, Stage};
+use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{AccessChange, ChangeError};
+use yours_core::ports::updates::YesNotWritten;
 use yours_core::serves::AppVersion;
-use yours_testkit::build::{person, wish};
+use yours_core::version::WishState;
+use yours_testkit::build::{person, version, wish};
 use yours_testkit::places::Places;
 use yours_testkit::run;
 use yours_updates::switch::Ended;
@@ -63,6 +66,25 @@ fn whoever_said_yes_to_an_untested_version_meanwhile_gets_the_main_app() {
     });
     let access = &stage.access()[&person("pupil-5")];
     assert_eq!(*access.version(), AppVersion::Main);
+    // After the switch nothing else shows that they said yes, and the wish would end as refused.
+    let draft = run(stage.ledger.version(&version("draft")));
+    assert_eq!(draft.unwrap().unwrap().state, WishState::Accepted);
+}
+
+/// The same yes, and nobody can write it down. Then nothing was changed yet, and everybody goes on.
+#[test]
+fn a_yes_that_cannot_be_written_down_stops_the_switch() {
+    let stage = Stage::new();
+    let why = "a planned failure".to_owned();
+    stage.yeses.faults.next((), YesNotWritten { why });
+    let program = stage.program(Places::default());
+    let ended = run(program.switcher.switch(&stage.order));
+    assert!(matches!(ended, Ok(Ended::OldRelease { .. })), "{ended:?}");
+    assert!(!stage.check(&program));
+    let calls = program.places.calls();
+    for call in ["take a point", "migrate", "switch", "go back"] {
+        assert!(!calls.contains(&call.to_owned()), "{call} in {calls:?}");
+    }
 }
 
 #[test]

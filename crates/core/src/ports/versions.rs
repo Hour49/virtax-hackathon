@@ -13,6 +13,7 @@ use crate::ports::live::StoreError;
 use crate::ports::model::ModelError;
 use crate::serves::AppVersion;
 use crate::version::{MadeBy, WishWords};
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
@@ -45,9 +46,11 @@ pub enum StepRun {
 }
 
 impl CheckRun {
-    /// With the wish, every step must pass. A run without steps proves nothing.
-    pub fn passed(&self) -> bool {
-        !self.steps.is_empty() && self.steps.iter().all(|step| *step == StepRun::Passed)
+    /// With the wish, every step of its check must pass. A run with another number of steps was cut off, or
+    /// is of another check, and proves nothing.
+    pub fn passed(&self, check: &Check) -> bool {
+        self.steps.len() == check.count_steps()
+            && self.steps.iter().all(|step| *step == StepRun::Passed)
     }
 
     /// Is the check any good? Only for a run on the version **without** the wish, before the check is
@@ -133,11 +136,18 @@ pub struct RebuildOrder {
 }
 
 /// Why a try came to nothing.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum LastFailure {
     CheckFailed(Failure),
     /// The change itself did not fit, so no check ran.
     NotUsable {
+        why: String,
+    },
+    /// Its own check passed, and something else did not: the checks of its parent, the owner's checks, or
+    /// the comparison with the old release. It names the page and what kind of thing differs. It has no
+    /// text from a page, because that can be about a real person.
+    OtherTest {
         why: String,
     },
 }

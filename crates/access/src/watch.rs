@@ -6,6 +6,7 @@ use crate::{Error, Operation, Output};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
+use yours_core::formats::class_app_v2;
 use yours_core::formats::pass::Pass;
 use yours_core::formats::release::{ContractName, FieldName, OperationKind, OperationName};
 use yours_core::ids::{ClassId, Hash, PersonId, RequestId};
@@ -109,74 +110,120 @@ impl<'a> Note<'a> {
 
 /// As `DataOperation` says it, and not allowed yet.
 fn describe(asks: &PersonId, operation: &Operation) -> Option<DataOperation> {
-    let own = || vec![asks.clone()];
-    let named = |pupil: &Option<PersonId>| vec![pupil.as_ref().unwrap_or(asks).clone()];
-    let (name, kind, about, fields) = match operation {
-        Operation::Read(read) => {
-            let (name, about, fields) = match read {
-                Read::Me => ("me.get", own(), json!({})),
-                Read::Assignments { class } => {
-                    ("assignments.list", vec![], json!({ "class": class }))
-                }
-                Read::Submissions { assignment, pupil } => (
-                    "submissions.list",
-                    named(pupil),
-                    json!({ "assignment": assignment, "pupil": pupil }),
-                ),
-                Read::Messages { about_pupil } => (
-                    "messages.list",
-                    named(about_pupil),
-                    json!({ "about_pupil": about_pupil }),
-                ),
-                Read::Extra(record) => ("extras.get", own(), json!(record)),
-            };
-            (name, OperationKind::Read, about, without_unset(fields))
-        }
-        Operation::Save { write, .. } => {
-            let (name, about, fields) = match write {
-                Write::CreateAssignment(new) => {
-                    ("assignments.create", vec![], serde_json::to_value(new))
-                }
-                Write::CreateSubmission(new) => {
-                    ("submissions.create", own(), serde_json::to_value(new))
-                }
-                Write::CreateMessage(new) => (
-                    "messages.create",
-                    vec![new.about_pupil.clone()],
-                    serde_json::to_value(new),
-                ),
-                Write::PutExtra(ExtraRef { family, key }, value) => (
-                    "extras.put",
-                    own(),
-                    Ok(json!({ "family": family, "key": key, "value": value.as_json() })),
-                ),
-                Write::DeleteExtra(record) => {
-                    ("extras.delete", own(), serde_json::to_value(record))
-                }
-            };
-            (name, OperationKind::Write, about, fields.ok()?)
-        }
+    let (contract, kind, asked) = match operation {
+        Operation::Read(read) => (V1, OperationKind::Read, a_read(asks, read)),
+        // The questions are the same.
+        Operation::ReadV2(read) => (V2, OperationKind::Read, a_read(asks, read)),
+        Operation::Save { write, .. } => (V1, OperationKind::Write, a_save(asks, write)?),
+        Operation::SaveV2 { write, .. } => (V2, OperationKind::Write, a_save_v2(asks, write)?),
     };
     Some(DataOperation {
-        contract: ContractName::new("class-app-v1").ok()?,
-        operation: OperationName::new(name).ok()?,
+        contract: ContractName::new(contract).ok()?,
+        operation: OperationName::new(asked.name).ok()?,
         kind,
-        about,
+        about: asked.about,
         classes: class(operation).into_iter().collect(),
-        content: hashes(fields)?,
+        content: hashes(asked.fields)?,
         allowed: false,
+    })
+}
+
+const V1: &str = "class-app-v1";
+const V2: &str = "class-app-v2";
+
+struct Asked {
+    name: &'static str,
+    about: Vec<PersonId>,
+    fields: Value,
+}
+
+fn a_read(asks: &PersonId, read: &Read) -> Asked {
+    let own = || vec![asks.clone()];
+    let named = |pupil: &Option<PersonId>| vec![pupil.as_ref().unwrap_or(asks).clone()];
+    let (name, about, fields) = match read {
+        Read::Me => ("me.get", own(), json!({})),
+        Read::Assignments { class } => ("assignments.list", vec![], json!({ "class": class })),
+        Read::Submissions { assignment, pupil } => (
+            "submissions.list",
+            named(pupil),
+            json!({ "assignment": assignment, "pupil": pupil }),
+        ),
+        Read::Messages { about_pupil } => (
+            "messages.list",
+            named(about_pupil),
+            json!({ "about_pupil": about_pupil }),
+        ),
+        Read::Extra(record) => ("extras.get", own(), json!(record)),
+    };
+    let fields = without_unset(fields);
+    Asked {
+        name,
+        about,
+        fields,
+    }
+}
+
+fn a_save(asks: &PersonId, write: &Write) -> Option<Asked> {
+    let own = || vec![asks.clone()];
+    let (name, about, fields) = match write {
+        Write::CreateAssignment(new) => ("assignments.create", vec![], serde_json::to_value(new)),
+        Write::CreateSubmission(new) => ("submissions.create", own(), serde_json::to_value(new)),
+        Write::CreateMessage(new) => (
+            "messages.create",
+            vec![new.about_pupil.clone()],
+            serde_json::to_value(new),
+        ),
+        Write::PutExtra(ExtraRef { family, key }, value) => (
+            "extras.put",
+            own(),
+            Ok(json!({ "family": family, "key": key, "value": value.as_json() })),
+        ),
+        Write::DeleteExtra(record) => ("extras.delete", own(), serde_json::to_value(record)),
+    };
+    let fields = fields.ok()?;
+    Some(Asked {
+        name,
+        about,
+        fields,
+    })
+}
+
+/// Its own names and fields, where they are not those of contract 1.
+fn a_save_v2(asks: &PersonId, write: &class_app_v2::Write) -> Option<Asked> {
+    use class_app_v2::Write as WriteV2;
+    let same = a_save(asks, &write.in_v1())?;
+    let (name, fields) = match write {
+        WriteV2::ScheduleAssignment(new) => ("assignments.schedule", serde_json::to_value(new)),
+        WriteV2::CreateMessage(new) => (same.name, serde_json::to_value(new)),
+        WriteV2::CreateSubmission(_) | WriteV2::PutExtra(..) | WriteV2::DeleteExtra(_) => {
+            return Some(same);
+        }
+    };
+    let (about, fields) = (same.about, fields.ok()?);
+    Some(Asked {
+        name,
+        about,
+        fields,
     })
 }
 
 /// The class that the request names.
 fn class(operation: &Operation) -> Option<ClassId> {
     match operation {
-        Operation::Read(Read::Assignments { class }) => class.clone(),
+        Operation::Read(Read::Assignments { class })
+        | Operation::ReadV2(Read::Assignments { class }) => class.clone(),
         Operation::Save {
             write: Write::CreateAssignment(new),
             ..
         } => Some(new.class.clone()),
-        Operation::Read(_) | Operation::Save { .. } => None,
+        Operation::SaveV2 {
+            write: class_app_v2::Write::ScheduleAssignment(new),
+            ..
+        } => Some(new.class.clone()),
+        Operation::Read(_)
+        | Operation::ReadV2(_)
+        | Operation::Save { .. }
+        | Operation::SaveV2 { .. } => None,
     }
 }
 

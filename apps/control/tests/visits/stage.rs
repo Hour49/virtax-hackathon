@@ -16,6 +16,7 @@ use yours_access::Access;
 use yours_core::Answer;
 use yours_core::access::{Arrived, PersonAccess};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
+use yours_core::formats::class_app_v2;
 use yours_core::formats::release::ImageRef;
 use yours_core::ids::{JobId, MachineId, PersonId, SaveStep, TestWorldId};
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
@@ -105,6 +106,9 @@ impl LiveStore for Slow {
     }
 
     passed_on! {
+        read_v2(from: &'a Arrived, read: &'a Read, now: Time) -> Value, DataError;
+        save_v2(from: &'a Arrived, step: SaveStep, write: &'a class_app_v2::Write, now: Time)
+            -> Saved, DataError;
         record(world: &'a World, person: &'a PersonId, record: &'a ExtraRef) -> Option<Value>, StoreError;
         access(world: &'a World, person: &'a PersonId) -> Option<PersonAccess>, StoreError;
         everyone(world: &'a World) -> Vec<(PersonId, PersonAccess)>, StoreError;
