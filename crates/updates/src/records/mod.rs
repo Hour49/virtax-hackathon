@@ -39,7 +39,9 @@ impl Records {
 
         let old = self.look(one, one.old_with_wish).await?;
         let before = found(&old, one.family, &old_keys);
-        if before.is_empty() && old.saw_all {
+        // A page of the old version that breaks could have shown the others, so it hides them from us.
+        let saw_old = old.saw_all && (old.errors.is_empty() || before.len() == old_keys.len());
+        if before.is_empty() && saw_old {
             tracing::info!(
                 records = old_keys.len(),
                 "the old version shows none of somebody's records any more"
@@ -49,7 +51,7 @@ impl Records {
         let new = self.look(one, one.new_with_wish).await?;
         let after = found(&new, one.family, &new_keys);
         Ok(match before.is_subset(&after) {
-            true if old.saw_all => Verdict::Passed,
+            true if saw_old => Verdict::Passed,
             false if new.saw_all => Verdict::Failed,
             true | false => Verdict::Unsure,
         })

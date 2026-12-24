@@ -116,7 +116,7 @@ The look decides nothing else. If the new app fails a check here, the update doe
 
 **So a failure of our own, also slowness, costs nobody their version, as long as it lasts until we look.** While it lasts, the update waits and answers "not now" each time. That has no limit, and the owner can stop the update. The price: if one version is hit three times by failures of ours that are over a moment later, it is left behind, although nothing may be wrong with it. Its people are safe, and the next update tries again.
 
-**Is our server quick enough?** Every limit in time is measured with our clock: 2 minutes to look around, 10 minutes for the comparison, the time for one page and for the start of a machine. A slow server reaches them too, and to us that looks like a slow version. But a version can be slow on purpose. So before the first "we don't know" of a round is written down, for a new version and for an old one, we ask the plain new app in the same way:
+**Is our server quick enough?** Every limit in time is measured with our clock: 2 minutes to look around, 10 minutes for the comparison, the time for one page and for the start of a machine. A slow server reaches them too, and to us that looks like a slow version. But a version can be slow on purpose. So before the first "we don't know" of a round is written down, for a new version and for an old one, and before somebody's saved records count as lost, we ask the plain new app in the same way:
 
 1. Everything of this version is gone first, because its machines could be what makes the server slow.
 2. A fresh test world with the new data starts, with the plain new app in it, and nothing else of the update runs.
@@ -314,7 +314,7 @@ Worlds: **A** (old), **A2** (old again), **A+** (old with the wish), **B** (new)
 **Extras of real people:** the check uses test users with new records. So we also open the version as each of its real users, in their own copy, and look whether their saved records are still found. Otherwise a rebuilt wish could lose ticks without failing a check. This is `RecordsOfPeople`, in `updates::records`:
 
 1. Ask the store of each world which small records of this wish family the person has (`LiveStore::records`, keys only). If there are none in the old world, the person has nothing to lose: passed, and nothing is opened.
-2. **Look around** (below) in both worlds as this person. If a page there has an error that can be our own silence, look around in this world once more, and what the second look finds counts. An address that has such an error both times is broken in the app itself, so it has been seen. An address that has it only once decides nothing.
+2. **Look around** (below) in both worlds as this person. If a page there has an error that can be our own silence, look around in this world once more, and what the second look finds counts. An address that has such an error both times is broken in the app itself, so it has been seen. An address that has it only once decides nothing. **In the old version, a page that is broken both times hides records from us:** it counts as seen only if the old version finds all records of this person without it.
 3. A record is **found** if the store has it in this world, and the version asked for it (`extras.get`, with this family and this key, allowed) while it made a page with status 200. The list of operations comes from our data service, so a version can't claim it. What the page says does not count.
 4. Compare the two:
 
@@ -323,7 +323,7 @@ Worlds: **A** (old), **A2** (old again), **A+** (old with the wish), **B** (new)
 | The new version finds every record that the old one finds | Passed |
 | One is missing, and we saw all of the new version | Failed |
 | One is missing, and we did not see all of the new version | Unsure |
-| We did not see all of the old version | Unsure, unless one is missing for certain |
+| We did not see all of the old version, or a page of it is broken both times and not every record was found | Unsure, unless one is missing for certain |
 | The person has records, we saw all of the old version, and it finds none of them | Passed, and one line in the log. Old records, such as last week's ticks, are often shown nowhere any more, and nothing can be lost that nobody sees. A key that changed is caught by the wish's own check |
 
 The reason and the log name no person, no key and no text. The log line says how many records it was, so counting the lines says how many people it was. A key can say something about a person too.
