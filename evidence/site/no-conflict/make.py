@@ -64,12 +64,14 @@ def one_wish(old, new, number, out):
     renamed = {name: text.replace(OLD_NAME, NEW_NAME) if new.files.get(name) != text else text for name, text in files.items()}
     again, _ = opened(new, renamed, WHO[number], path)
     passes, before = checked(new, files, check)
-    passes_again, after = checked(new, renamed, label.with_new_label(check)[0])
+    relabelled, places = label.with_new_label(check)
+    passes_again, after = checked(new, renamed, relabelled)
+    too = f" (the check, too, has the form's new label, \"{label.NEW}\")" if places else ""
     if number == 1:
         (out / "page.html").write_text(page.text.replace('href="/app.css', 'href="page.css'), encoding="utf-8")
         (out / "page.css").write_text(style, encoding="utf-8")
     return (f"wish {number}: no conflict. {WHO[number]} opens {path}: {page.status_code} (stored: {status}), and {before}. "
-            f"With {NEW_NAME} in place of {OLD_NAME} and nothing else changed: {again.status_code}, and {after}",
+            f"With {NEW_NAME} in place of {OLD_NAME} and nothing else changed: {again.status_code}, and {after}{too}",
             (page.status_code, again.status_code, passes, passes_again) != (int(status), 200, False, True))
 
 
