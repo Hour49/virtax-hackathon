@@ -94,12 +94,14 @@ The scene from a sentence to a yes is not recorded on this stage. `evidence/gold
 the test program makes the wish (1920x1200, only the page, at its real times), and `label.sh` makes a take of that file:
 
 ```bash
-demo/record/label.sh FILM.mp4 TAKE.mp4 'One run, 24 December 2026.'
+demo/record/label.sh FILM.mp4 TAKE.mp4 REST
 ```
 
 The take is the upper 1920x1080, cut and not scaled, with one line in every picture: "A test program types and clicks."
-and then the third argument, which is the date of that run and how many runs there were. The first half is fixed in the
-script, so no take of such a run is made without it. It refuses a film of another size and replaces nothing. The line
+and then REST, which is the date of that run and which of the stored runs it is, as the stored files say on that day.
+The first half is fixed in the script, so no take of such a run is made without it. It refuses a film of another size
+and a line of more than 95 signs (a longer one can lose its beginning), draws a `%` as it is written, and replaces
+nothing. The line
 and where the take came from are written beside it. `python3 demo/record/test_label.py` tests it with a fake ffmpeg. One
 real take was made from a film of the offline rehearsal on 24 December 2026 and looked at; none from a run on virtax yet.
 

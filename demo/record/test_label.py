@@ -63,6 +63,8 @@ class Label(unittest.TestCase):
         self.assertNotIn("enable", picture)
         # Its box hides the page under it: through a box of 75 % the page's own letters stood between the line's.
         self.assertIn(":boxcolor=black:", picture)
+        # ffmpeg reads the text as a pattern unless it is told not to: with a % in it, no line at all was drawn.
+        self.assertIn(":expansion=none:", picture)
         self.assertEqual((self.folder / "line.said").read_text(), f"{LINE} One run, 24 December 2026.")
         self.assertIn("-xerror", asked)
         self.assertEqual(sorted(file.name for file in self.folder.glob("take*")), ["take.line", "take.mp4", "take.txt"])
@@ -76,6 +78,14 @@ class Label(unittest.TestCase):
         code, _ = self.label(self.folder / "in.mp4", self.out, "Somebody typed this.")
         self.assertEqual(code, 0)
         self.assertEqual((self.folder / "line.said").read_text(), f"{LINE} Somebody typed this.")
+
+    def test_a_line_that_is_wider_than_the_picture_is_refused(self):
+        # The line is centred, so one that is too long loses its beginning: "A test program" was out of the picture.
+        fits = "x" * (95 - len(LINE) - 1)
+        self.refused("more than 95 signs", self.folder / "in.mp4", self.out, fits + "x")
+        code, said = self.label(self.folder / "in.mp4", self.out, fits)
+        self.assertEqual((code, said), (0, ""))
+        self.assertEqual(len((self.folder / "line.said").read_text()), 95)
 
     def test_a_film_of_another_size_is_refused(self):
         for size in ("1280,800", "1920,1080", "3840,2400"):
