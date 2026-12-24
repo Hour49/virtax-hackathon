@@ -236,6 +236,8 @@ A wish is marked as failed only when no try is left. Until then it is still bein
 - After the switch, until everything is cleared up: the new one if it passed, otherwise the old one.
 - Otherwise the last one that has a build. Without any, the last one.
 
+If a twig stays behind, the old build of what it is built on is kept for it, and the next update tests both builds. **Only the result of the build that people use speaks for the wish,** never the one of the kept build.
+
 | The wish | On the map |
 |---|---|
 | Asked, sorted, building, checking, trying | In the making |
