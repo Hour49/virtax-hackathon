@@ -28,13 +28,19 @@ remove_images() { # LABEL
 }
 export -f remove
 clean() {
-    local code=$?
+    local code=$? containers
     trap '' INT TERM HUP
     trap - EXIT
     set +e
     remove "$LABEL"
     remove_images "$LABEL"
-    [ -z "$(docker ps -aq --filter "label=$LABEL")" ] || { echo "STILL THERE: containers with the label $LABEL" >&2; code=1; }
+    if ! containers=$(docker ps -aq --filter "label=$LABEL"); then
+        echo "NOBODY KNOWS if there are still containers with the label $LABEL: docker gave no answer" >&2
+        code=1
+    elif [ -n "$containers" ]; then
+        echo "STILL THERE: containers with the label $LABEL" >&2
+        code=1
+    fi
     exit "$code"
 }
 trap clean EXIT

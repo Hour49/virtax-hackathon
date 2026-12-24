@@ -156,6 +156,14 @@ class Scripts(unittest.TestCase):
                 code, said = run(lines_of(COPY, "asked_in() ") + "\n" + does + block, says_gone=old, says_other=own, log="ready\n")
                 self.assertEqual((code, said.count("FAILED")), (0, red), said)
 
+    def test_the_next_machine_has_to_have_the_same_address(self):
+        # copy.sh, part 8. Without it, "nobody is reached" would say nothing about an address that belongs to another machine.
+        check = lines_of(COPY, 'expect "the next machine has the same address')
+        for at, its, ok in (("10.0.0.2", "10.0.0.2", True), ("10.0.0.2", "10.0.0.3", False), ("", "", False), ("10.0.0.2", "", False)):
+            with self.subTest(at=at, its=its):
+                _, said = run(f"at={at} its={its}\n{check}")
+                self.assertEqual(said.startswith("    ok"), ok, said)
+
     def test_a_page_that_does_not_come_is_not_the_old_app(self):
         # switch.sh, "people see the old app".
         for title, wanted in (("false", "no-answer"), ("true", "no-answer"), ("echo Classroom", "0"), ("echo Classroom, the next one", "1")):

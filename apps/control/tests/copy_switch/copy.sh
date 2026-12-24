@@ -139,7 +139,7 @@ for _ in 1 2 3 4; do
     read -r other its <<<"$(one_more)"
     if [ "$its" = "$at" ]; then break; fi
 done
-echo "            the address was $at, the next one has $its"
+expect "the next machine has the same address" "${at:-an address}" "${its:-none}"
 soon 20 answers "$other"
 does connect "$gone"
 # Only virtax's own answer counts. After any other error, nobody knows who would have been reached.
