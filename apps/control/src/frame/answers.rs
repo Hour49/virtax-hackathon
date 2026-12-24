@@ -15,7 +15,12 @@ pub(super) struct Page<'a> {
 
 /// `nonce` is a new random word for each page.
 pub(super) fn page(nonce: &str, page: &Page<'_>) -> Answer {
-    let html = outside(page.title, nonce, &page.body);
+    page_with(nonce, page, "")
+}
+
+/// `style` comes after that of all our pages.
+fn page_with(nonce: &str, page: &Page<'_>, style: &'static str) -> Answer {
+    let html = outside(page.title, nonce, style, &page.body);
     let mut answer = Response::new(html.into_bytes());
     *answer.status_mut() = page.status;
     let frames = page.frames.unwrap_or("'none'");
@@ -32,7 +37,11 @@ pub(super) fn page(nonce: &str, page: &Page<'_>) -> Answer {
 
 impl Frame {
     pub(super) fn page(&self, it: &Page<'_>) -> Answer {
-        page(&self.random(), it)
+        self.page_with(it, "")
+    }
+
+    pub(super) fn page_with(&self, it: &Page<'_>, style: &'static str) -> Answer {
+        page_with(&self.random(), it, style)
     }
 
     /// A short page without a frame, with the way back.
