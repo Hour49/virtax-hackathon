@@ -375,13 +375,13 @@ fn a_part_that_only_the_new_app_has_is_like_the_page_around_it() {
     assert_eq!(said(&mains(old, wish, &b, &b_plus)), DIFFERENT);
     // On a page that the wish leaves alone, there is no such doubt.
     assert_eq!(said(&mains(old, old, &b, &b_plus)), WRONG);
-    // Both bring a part of their own, and the version has both. It is right, but nobody knows which one is which.
+    // Both bring a part of their own, and the version has both at their places.
     let (own, other) = (
         "<header>Steps</header><p>A</p>",
         "<p>A</p><footer>7a</footer><header>7a</header>",
     );
     let both = "<header>Steps</header><p>A</p><footer>7a</footer><header>7a</header>";
-    assert_eq!(said(&mains("<p>A</p>", own, other, both)), DIFFERENT);
+    assert_eq!(said(&mains("<p>A</p>", own, other, both)), Same);
 }
 
 /// The release puts another `nav` in front of the menu, or takes one away there and has a new one at the end. So the
@@ -402,9 +402,9 @@ fn a_shared_part_is_not_known_by_its_number_alone() {
         (around(&nav("Old"), ""), around("", &nav("New")), "New"),
     ] {
         let wrong = behind(&b, &format!("<b>{other}</b>\n"));
-        for b_plus in [wrong, behind(&b, menu)] {
+        for (b_plus, verdict) in [(wrong, DIFFERENT), (behind(&b, menu), Same)] {
             let found = said(&worlds(&a, &behind(&a, menu), &b, &b_plus));
-            assert_eq!(found, DIFFERENT, "{b_plus}");
+            assert_eq!(found, verdict, "{b_plus}");
         }
     }
 }

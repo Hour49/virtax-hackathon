@@ -3,6 +3,7 @@
 
 mod operations;
 mod pages;
+mod records;
 mod results;
 #[allow(dead_code)]
 #[path = "../compare/support.rs"]

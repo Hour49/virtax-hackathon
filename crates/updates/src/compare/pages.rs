@@ -277,86 +277,127 @@ struct SharedPart<'a> {
 /// A page without the parts that all pages share, and these parts.
 struct Parts<'a> {
     rest: Part<'a>,
-    /// By the number of the selector, and by its place among all that this selector found.
-    shared: BTreeMap<(usize, usize), SharedPart<'a>>,
+    /// What each selector found, in the order of the page.
+    shared: Vec<Vec<SharedPart<'a>>>,
 }
 
 /// What is wrong with the pages of a step, in each part of them. `shared` has the selectors of the parts that
 /// all pages share, with their text.
+///
+/// A row of a list can have a `header` too. By its number alone nobody knows which row that is, and the rest of the
+/// row doesn't say what its title was. So only a part that is surely the same one is cut out. All others stay in
+/// their place, and what is around them has to be right together with them.
 pub(super) fn judge(
     five: [&(Tree, &[u8]); 5],
     shared: &[(&str, Selector)],
 ) -> Vec<(Found, String)> {
-    let five = five.map(|(tree, body)| parts(tree, body, shared));
-    let [a, _, a_plus, ..] = &five;
-    let is_touched = a.rest != a_plus.rest;
-    let rest = judge_part(five.each_ref().map(|page| &page.rest));
-    let mut all: Vec<_> = rest.into_iter().collect();
-    for (selector, (name, _)) in shared.iter().enumerate() {
-        let of_it = five.each_ref().map(|page| {
-            let of_it = page.shared.range((selector, 1)..(selector + 1, 1));
-            of_it.map(|(_, part)| part).collect::<Vec<_>>()
-        });
-        for (before, found, node) in judge_shared(of_it.each_ref().map(|all| &all[..]), is_touched)
-        {
-            let number = if before > 0 {
-                format!(" {}", before + 1)
-            } else {
-                String::new()
-            };
-            all.push((found, format!("{name}{number}, {node}")));
+    let pages = five.map(|page| parts(page, shared, &BTreeSet::new()));
+    let is_unclear = |selector: &usize| !is_clear(pages.each_ref().map(|page| page.of(*selector)));
+    let in_place: BTreeSet<_> = (0..shared.len()).filter(is_unclear).collect();
+    if in_place.is_empty() {
+        return judge_parts(&pages, shared);
+    }
+    let mut all = sure_faults(&pages, shared);
+    all.extend(copies(&pages, shared));
+    drop(pages);
+    let pages = five.map(|page| parts(page, shared, &in_place));
+    all.extend(judge_parts(&pages, shared));
+    all
+}
+
+/// Is a part with this selector surely the same one in all worlds? There is only one, and if an ID stood around it, then
+/// it is the same ID. If there was none, that says nothing, because a release can put an element around its whole page.
+fn is_clear([a, _, a_plus, b, _]: [&[SharedPart]; 5]) -> bool {
+    let is_same = match (a, b) {
+        ([], []) => true,
+        ([a], [b]) => a.id.is_none() || a.id == b.id,
+        _ => false,
+    };
+    is_same && a_plus.len() <= 1
+}
+
+/// The rest of the page, and the one part of each selector.
+fn judge_parts(pages: &[Parts; 5], selectors: &[(&str, Selector)]) -> Vec<(Found, String)> {
+    let nothing = Part::default();
+    let rest = judge_part(pages.each_ref().map(|page| &page.rest));
+    let shared = selectors.iter().enumerate();
+    let shared = shared.filter_map(|(selector, (name, _))| {
+        // If only the version has more of them, there is a mark that is too much.
+        let part = pages.each_ref().map(|page| page.of(selector).first());
+        let (found, node) = judge_part(part.map(|one| one.map_or(&nothing, |one| &one.part)))?;
+        Some((found, format!("{name}, {node}")))
+    });
+    rest.into_iter().chain(shared).collect()
+}
+
+/// What the wish has surely left alone, and the version has changed. Each part is known by its number here, so it isn't
+/// sure if the numbers can have moved, or the rows that the parts stand in.
+fn sure_faults(pages: &[Parts; 5], selectors: &[(&str, Selector)]) -> Vec<(Found, String)> {
+    let nothing = SharedPart::default();
+    let [a, _, a_plus, ..] = pages;
+    // The same number of parts, and at most one is another one.
+    let stay = |old: &[SharedPart], new: &[SharedPart]| {
+        old.len() == new.len() && zip(old, new).filter(|(old, new)| old != new).count() < 2
+    };
+    let is_touched = a.rest != a_plus.rest || a.shared != a_plus.shared;
+    let rows_stay = zip(&a.shared, &a_plus.shared).all(|(old, wish)| stay(old, wish));
+    let rest = pages.each_ref().map(|page| &page.rest);
+    let mut all = Vec::new();
+    if a.rest == a_plus.rest && rows_stay {
+        all.extend(judge_part(rest));
+    }
+    for (selector, (name, _)) in selectors.iter().enumerate() {
+        let five = pages.each_ref().map(|page| page.of(selector));
+        let [old, _, wish, new, _] = five;
+        let numbers = numbers(old);
+        let has_numbers = old == wish || stay(old, new);
+        let most = five.map(<[_]>::len).into_iter().max().unwrap_or(0);
+        for before in 0..most {
+            let part = five.map(|parts| &parts.get(before).unwrap_or(&nothing).part);
+            let [old, _, wish, ..] = part;
+            let is_sure = !is_touched || has_numbers && numbers.get(old) == Some(&1);
+            if old == wish && is_sure {
+                let wrong = judge_part(part);
+                all.extend(wrong.map(|(found, node)| (found, place(name, before, &node))));
+            }
         }
     }
     all
 }
 
-/// The same for all that one selector found: how many come before this part, what is wrong and where.
-///
-/// A new release can bring such a part on one page only, for example a `header` around the title of a task. Then
-/// nobody can know two things, and a person decides:
-/// - Does the wish change this part? The old pages have none there. So it is like the page around it: if the wish
-///   changes that one, it could change this part too.
-/// - Which part is which? If one has come or gone, or several have changed, a part can have got another number. If the
-///   new app has the same one more often, or if another ID stands around it, it can be another one with its number.
-///   That matters if the wish changes one of them.
-fn judge_shared(five: [&[&SharedPart]; 5], is_page_touched: bool) -> Vec<(usize, Found, String)> {
-    let nothing = SharedPart::default();
-    let [a, _, a_plus, b, _] = five;
-    let [by_wish, by_release] = [a_plus, b].map(|new| {
-        let changed = zip(a, new).filter(|(old, new)| old != new).count();
-        a.len() != new.len() || changed > 1
-    });
-    let has_new_numbers = by_release && a != a_plus;
-    let [in_old, in_new] = [a, b].map(|parts| {
-        let mut numbers = HashMap::new();
-        for part in parts {
-            *numbers.entry(*part).or_insert(0) += 1;
-        }
-        numbers
-    });
-    let most = five.iter().map(|parts| parts.len()).max().unwrap_or(0);
-    let judged = (0..most).filter_map(|before| {
-        let parts = five.map(|parts| parts.get(before).copied().unwrap_or(&nothing));
-        let [old, _, wish, new, _] = parts;
-        let is_new = before >= a.len().max(a_plus.len());
-        let is_another = old.id.is_some() && old.id != new.id;
-        let has_copy = in_new.get(old) > in_old.get(old);
-        let different = Found::Look(Look::LooksDifferent);
-        match judge_part(parts.map(|shared| &shared.part)) {
-            Some((Found::Fault(_), node)) if has_new_numbers || is_new && is_page_touched => {
-                Some((before, different, node))
+/// The new app has a part more often that the wish changes, for example its menu once more for phones. Only its style
+/// says who sees which one.
+fn copies(pages: &[Parts; 5], selectors: &[(&str, Selector)]) -> Vec<(Found, String)> {
+    let mut all = Vec::new();
+    for (selector, (name, _)) in selectors.iter().enumerate() {
+        let [a, _, a_plus, b, _] = pages.each_ref().map(|page| page.of(selector));
+        let [in_old, in_new] = [a, b].map(numbers);
+        for (before, old) in a.iter().enumerate() {
+            let is_changed = a_plus.get(before).is_none_or(|wish| wish.part != old.part);
+            if is_changed && in_new.get(&old.part) > in_old.get(&old.part) {
+                let found = Found::Look(Look::LooksDifferent);
+                all.push((found, place(name, before, "node 1")));
             }
-            Some((found, node)) => Some((before, found, node)),
-            // The wish changed the part with this number. Is it still the same one?
-            None if old != wish
-                && (old != new && (by_wish || by_release) || is_another || has_copy) =>
-            {
-                Some((before, different, "node 1".to_owned()))
-            }
-            None => None,
         }
-    });
-    judged.collect()
+    }
+    all
+}
+
+/// How often each of them is there.
+fn numbers<'p, 'a>(parts: &'p [SharedPart<'a>]) -> HashMap<&'p Part<'a>, usize> {
+    let mut numbers = HashMap::new();
+    for shared in parts {
+        *numbers.entry(&shared.part).or_insert(0) += 1;
+    }
+    numbers
+}
+
+/// In which part, if several have its selector.
+fn place(name: &str, before: usize, node: &str) -> String {
+    match before {
+        0 => format!("{name}, {node}"),
+        _ => format!("{name} {}, {node}", before + 1),
+    }
 }
 
 /// What is wrong with this part, and where.
@@ -378,9 +419,15 @@ fn judge_part([a, a2, a_plus, b, b_plus]: [&Part; 5]) -> Option<(Found, String)>
     (!is_same).then(|| (Found::Look(Look::LooksDifferent), place(nodes)))
 }
 
-fn parts<'a>(tree: &'a Tree, body: &[u8], selectors: &[(&str, Selector)]) -> Parts<'a> {
+/// The parts of the selectors with the numbers `in_place` stay where they are.
+fn parts<'a>(
+    (tree, body): &'a (Tree, &[u8]),
+    selectors: &[(&str, Selector)],
+    in_place: &BTreeSet<usize>,
+) -> Parts<'a> {
     let mut reader = Reader {
         selectors,
+        in_place,
         shared: BTreeMap::new(),
         found: BTreeMap::new(),
         id: None,
@@ -388,12 +435,24 @@ fn parts<'a>(tree: &'a Tree, body: &[u8], selectors: &[(&str, Selector)]) -> Par
     let nodes = reader.inside(tree.html.tree.root(), false);
     // The parser also leaves out this mark, and doesn't count it.
     let mark = body.starts_with("\u{feff}".as_bytes());
+    let mut shared: Vec<_> = selectors.iter().map(|_| Vec::new()).collect();
+    for ((selector, _), part) in reader.shared {
+        if let Some(of_it) = shared.get_mut(selector) {
+            of_it.push(part);
+        }
+    }
     Parts {
         rest: Part {
             nodes,
             left_out: tree.errors + usize::from(mark),
         },
-        shared: reader.shared,
+        shared,
+    }
+}
+
+impl<'a> Parts<'a> {
+    fn of(&self, selector: usize) -> &[SharedPart<'a>] {
+        self.shared.get(selector).map_or(&[], Vec::as_slice)
     }
 }
 
@@ -402,6 +461,7 @@ type Source<'a> = <ElementRef<'a> as Deref>::Target;
 
 struct Reader<'a, 's> {
     selectors: &'s [(&'s str, Selector)],
+    in_place: &'s BTreeSet<usize>,
     shared: BTreeMap<(usize, usize), SharedPart<'a>>,
     /// How many each selector has found.
     found: BTreeMap<usize, usize>,
@@ -449,6 +509,7 @@ impl<'a> Reader<'a, '_> {
         }
         let mut selectors = self.selectors.iter();
         let shared = selectors.position(|(_, selector)| selector.matches(&source));
+        let shared = shared.filter(|selector| !self.in_place.contains(selector));
         // It counts from the outside to the inside, in the order of the page.
         let place = shared.map(|selector| {
             let found = self.found.entry(selector).or_default();
