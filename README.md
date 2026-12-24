@@ -9,9 +9,10 @@ one that failed. That every version comes along is our goal and not yet what we 
 half circle is a release. Mira's wish (1) and Iona's (3) were written again by the AI, Élia's (4) came along by itself, and Cai (2) keeps the old version.
 Toma asked for nothing and has the normal app.*
 
-Mira, a teacher, asks: "Show me who has missed two deadlines in a row." The plan: an AI writes the change and a check for what it
-understood, Mira tries it in a virtual machine of her own, and her yes changes her app only. **This part doesn't work in our server yet.** What has run is
-the update: when the app gets a new release, every version is built and tested again on a copy of the live system.
+Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change and a check for what it understood,
+Mira tries it in a virtual machine of her own, and her yes changes her app only. When the app gets a new release, every version is built and tested
+again on a copy of the live system. **Both halves have passed on virtax, with test programs in the place of the people:** the way from a sentence to a yes
+once, with another sentence than Mira's, and the update twice, with wishes that were written before it.
 
 <!-- MISSING: the video, at most 3 minutes. -->
 *Missing: the video.*
@@ -22,7 +23,9 @@ An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax
 
 | | Where it ran | Result |
 |---|---|---|
-| **An update from beginning to end,** with test programs in the place of the people, four wishes and a real AI | virtax | **Passed twice, last with [46 of 46 checks](evidence/golden-2/results/golden-2-2026-12-24-163738.txt).** 3 of 4 wishes came along, and each of 36 confirmed saves was there once. A test program sent the owner's clicks. The run in between [failed](evidence/golden-2/README.md) by a mistake of ours, now repaired, and 7 earlier runs did not pass. Not counted in any of these: one run with mistakes that we planted |
+| **An update from beginning to end,** with test programs in the place of the people, four wishes and a real AI | virtax | **Passed twice, last with [46 of 46 checks](evidence/golden-2/results/golden-2-2026-12-24-163738.txt).** 3 of 4 wishes came along, and each of 36 confirmed saves was there once. A test program sent the owner's clicks. The run in between [failed](evidence/golden-2/README.md) by a mistake of ours, now repaired, and 7 earlier runs did not pass. Not counted in any of these: two runs with mistakes that we planted |
+| **The same update with two mistakes that we planted** in the AI's answers | virtax | **Two of two were stopped before anybody had them, by the comparison alone: [51 of 51 checks](evidence/golden-2/results/golden-2-2026-12-24-173307.txt), in one run.** One earlier run found both too, but did not get to its end |
+| **From a sentence to an app of your own,** with test programs in the place of the people and a real AI | virtax | **Passed in one run, [52 of 52 checks](evidence/golden-1/results/golden-1-2026-12-24-174950.txt), with one sentence.** Two people asked for the same page: one kept it, one said no and stayed on the main app. That says little about other wishes |
 | **A hostile version** asks for another person's data in six ways | virtax | **It gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of two runs.** One of the six never worked, not even without our defences, so we can't say what stops it |
 | **29 attack scenes,** each with its defence and, where possible, without it | virtax and this computer | **[25 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it).** 3 were stopped or not tried, and we can't show by what. [One still works](evidence/attacks/README.md): two hostile versions together can hold every database connection |
 | **Ten wishes** through our own builder | Containers, with fakes for virtax and the database | **9 of 10 came out, but only 2 or 3 of the ten wishes were right in every line.** Two judges, both AI agents, found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right |
@@ -30,8 +33,8 @@ An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax
 | **Faults that we planted,** beside changes that do no harm | Containers | **[17 of 20 faults noticed](evidence/faults/README.md), but 11 of 20 harmless changes were stopped by mistake.** 3 faults slipped through, among them other pupils' names on a page. These are 40 of 60 planned |
 | **A real app, Pixelfed:** one wish and one real update | A fork on virtax | **[The wish survived, twice](experiments/pixelfed/vm/README.md).** Scripts and coding agents did it, not our product |
 
-**Doesn't work yet:** the way from a sentence to an accepted wish in the real server. We found on 24 December that its builder can't reach the database of its
-test world. The ten wishes above were built by a test program with stand-ins, and the four wishes of the update were written before it.
+**Only that one sentence has gone the whole way on virtax:** "Show me one page with everything for this week." The ten wishes above were built by a test program
+with stand-ins, and the four wishes of the update were written before it.
 
 ## Check us in five minutes
 
@@ -39,8 +42,8 @@ You have no reason to believe a table that we wrote. So:
 
 1. **Recount it.** `evidence/check-readme` needs only Python and git, and a clone with the whole history. It takes less than a second and counts every
    number of the table above in the raw files. Change one number in the README and run it again: it names the file that says otherwise.
-2. **Plant a fault.** `evidence/faults/run.sh F01 H03` puts one fault and one harmless change in front of our tests. It needs Rust, Docker, uv and jq.
-   [`lines.json`](evidence/faults/lines.json) has all forty, with the three faults that nobody notices.
+2. **Plant a fault.** `evidence/faults/run.sh F01 H03` puts one fault and one harmless change in front of our tests. It needs Rust, Docker, uv and jq,
+   and its last line names a file. `python3 evidence/faults/show.py` with that file shows which test noticed what. [`lines.json`](evidence/faults/lines.json) has all forty, with the three faults that nobody notices.
 
 Neither needs virtax. What ran on virtax ran on our desktop, and there you have only the raw files.
 
@@ -50,7 +53,8 @@ Neither needs virtax. What ran on virtax ran on our desktop, and there you have 
 in five worlds: the old app twice, the old app with the wish, the new app, and the new app with the wish. What differs between the first
 two is noise. What the release changed for everybody should not be blamed on the wish. It still is when the
 release renames a label or adds a page: that alone caused five of the eleven mistakes with harmless changes above. The rest is judged
-[step by step](crates/updates/src/compare/step.rs), for pages and for saves.
+[step by step](crates/updates/src/compare/step.rs), for pages and for saves. Running the old app twice to know the noise is the idea of Twitter's
+[Diffy](https://github.com/twitter-archive/diffy) (2015). Different here: each copy has a running database, the wish is on both sides, and saves are compared too.
 
 **Everybody moves to the new release at one moment, or nobody does, even if our server dies in the middle.** Then its own notes prove nothing, so
 [only the live database says whether the switch happened](crates/updates/src/switch/mod.rs), under a lock. Before the switch
@@ -103,7 +107,7 @@ copied together with its memory.
 - Decisions are plain code without input or output. virtax, the database, the AI and the clock each sit behind a trait.
   [A test](crates/layers/src/lib.rs) fails if a crate depends on something that the [architecture](docs/ARCHITECTURE.md) doesn't allow.
 - The traits for virtax, the stores, the AI and the checks have a real side and a fake one. For most of them [the same tests](crates/testkit/src/suite) run
-  against both, and for [eight](docs/ARCHITECTURE.md#ports) they don't yet. A fake that was kinder than the real thing hid the fault with the wishes from us. A fake can't prove that forks are kept apart, so the attacks from one fork on another run on virtax.
+  against both, and for [eight](docs/ARCHITECTURE.md#ports) they don't yet. A fake that was kinder than the real thing hid from us until 24 December that our server could not build any wish. A fake can't prove that forks are kept apart, so the attacks from one fork on another run on virtax.
 - An attack has to work once its defence is switched off, or the test that stops it proves nothing. Only test programs have such switches.
 - The AI proposes and the code decides. The check for a wish is written before the change, and it is data and not a program ([D6](docs/ARCHITECTURE.md#decisions)).
 
@@ -119,16 +123,17 @@ There is [one text for each part](docs/specs), and [the plan as we wrote it](SPE
 
 ## Try it
 
-On Linux. We have not tried it on a fresh computer yet.
+On Linux, with git. On an empty computer we have tried only the second command so far: in Debian 13 (a container with 4 processors and 4 GB),
+with nothing but git, curl, gcc and Rust installed, our page answered.
 
 ```bash
 # the school app alone. Needs Docker and Python 3
 guests/class-app/test --serve
-# our server on fakes. Needs Rust. Then open http://app.localhost:8080
+# our server on fakes. Needs Rust (rustup) and a C compiler (gcc). Then open http://app.localhost:8080
 cargo run -p control --features offline -- apps/control/profiles/offline.json
-# the tests that need nothing else
+# the tests without Docker. They need at least a C compiler and Python 3 too
 cargo test
-# the attacks that need no virtax. Needs Docker
+# the attacks that need no virtax. Needs Docker, Rust, a C compiler, Python 3 and jq
 evidence/attacks/run.sh
 ```
 
@@ -141,15 +146,17 @@ The fakes are in `control` only with `--features offline`. `cargo test` turns th
 with `cargo build -p control` before you look at the program.
 
 **On real virtax:** [infra](infra/README.md) puts it into a VM on a Linux computer with KVM and about 11 GiB of free memory. Then
-`apps/control/tests/golden-2-live.sh` runs the whole update (`AI=claude` lets the AI build wishes again, on your own plan), and
-`apps/control/tests/golden_3/live.sh` the hostile version.
+`evidence/golden-1/live.sh` goes from a sentence to a yes (with `claude -p`, on your own plan), `apps/control/tests/golden-2-live.sh` runs the whole update
+(`AI=claude` lets the AI build wishes again), and `apps/control/tests/golden_3/live.sh` the hostile version.
 
 ## What doesn't work
 
-- The update has passed on virtax twice, and failed once in between. 7 earlier runs did not pass, and a run with mistakes that we planted is counted nowhere. A test program sent the owner's clicks, and no person has done it. Nobody has made a wish there from the first sentence to the yes: our server can't build one yet.
+- The update has passed on virtax twice, and failed once in between. 7 earlier runs did not pass, and two runs with mistakes that we planted are not counted here. A test program sent the owner's clicks, and no person has done it.
+- The way from a sentence to a yes has passed there once, with one sentence. Test programs made the clicks, and no person has done it. We don't know how other wishes go.
 - A passed check shows that the app does what the AI understood, and not what the person meant.
 - A wish that changes only the looks is refused, because no check could tell whether it works.
 - Sharing a version is not open yet. It will need a review first, because in a shared machine a hostile version can show one person's page to the next.
+- A power cut of the server can take back saves that we had already answered, because on virtax [a flush inside a machine waits for no disk](https://docs.virtax.dev/internals/storage). We have not measured how many.
 - virtax runs in a VM on a busy desktop PC, so we publish no speed.
 - The way to the AI through `claude -p` is for the owner's own wishes. A public demo needs a key.
 

@@ -24,8 +24,9 @@ between, and each database repaired itself. The live database never started agai
 
 **What it doesn't show**
 
-- What the machine had given to its disk without a flush is kept here. A real cut of the server's power can lose that. So this is the death of a
-  machine and not of the server.
+- **It is the death of a machine and not of the server.** Everything that the machine had given to its disk is kept here. When the server itself loses
+  its power, virtax can lose what it had not pushed to its pool yet, at most 2 GiB of each disk, **also what the machine had flushed**
+  ([its docs](https://docs.virtax.dev/internals/storage), "Writes and flushes" and "When a worker stops"). So an answered save can be lost then. We have not measured how much.
 - A point is taken while virtax works normally. A crash of virtax itself is something else.
 - The cuts hit saves, and not the switch of an update. That is the next step.
 
