@@ -1,6 +1,14 @@
 # Quick live answers (W0-9, first test 1)
 
-Throwaway code and its results, 24 December 2026. **Everything ran on virtax 0.1.19 in a nested VM and is not for publishing.** The PHP app is a stand-in with the server settings of spec 07, not the class app.
+Throwaway code and its results, 24 December 2026. Everything ran on virtax 0.1.19 in a nested VM on a desktop PC. The PHP app is a stand-in with the server settings of spec 07, not the class app.
+
+**What may be published from this file** (rule of 24 December 2026):
+
+- **Times: no.** Other programs ran on the desktop too, and most runs did not record how busy it was.
+- **Counts and memory: yes,** if the text says "virtax 0.1.19, nested VM on a desktop, stand-in app" and how many runs there were.
+- **"Up to 127 ms, in one test":** only as proof that the call for a point returns before the memory is taken. Never as a speed.
+
+Until the evening of that day this file said that nothing in it was for publishing. By then our README, SPEC.md and the front page already used 22, 14 and 175 MiB, and the README also the 127 ms. [Where each of these numbers comes from](#the-numbers-that-we-use-elsewhere) is below.
 
 **Two versions of the scripts.** A review found checks that proved less than they said. The scripts were corrected and partly run again on the same day. Old raw files are in `results/`, made by the scripts of commit `1e47f17`. New ones are in `results/again/`, made by the scripts as they are now. Every section says which one its numbers come from.
 
@@ -16,6 +24,28 @@ Throwaway code and its results, 24 December 2026. **Everything ran on virtax 0.1
 | Can a host service reach `control`, and the server a VM? | Yes, both, with the VM's outgoing traffic blocked |
 | Can Postgres be copied while people save? | Yes. 30 runs, 60 copies, no confirmed save lost. **The gate must stay closed until the point is *ready*** (0.2 to 1.5 s) |
 | Is a changed PHP file served without a restart? | Yes, on the first request, 10 of 10. It adds about 2 MiB |
+
+## The numbers that we use elsewhere
+
+Each was counted again from the raw files on 24 December 2026. Paths are in `results/`. The values are lowest / **middle** / highest.
+
+| Number | Command and raw files | Runs | Spread | Compared with |
+|---|---|---|---|---|
+| **22 MiB** for one more fork | `g2.py grid 1`, `2`, `3`: `g2-forks-256M-{5,10}-health-run{1,2,3}.json` | 3 | 21.0 / **21.8** / 23.7. One later run with a fuller check: 25.8 | A whole machine and a container, the next two lines |
+| **175 MiB** for one more whole machine | the same: `g2-machines-256M-{1,5}-run{1,2,3}.json` | 3 | 168.8 / **174.7** / 196.1 | |
+| **14 MiB** for one more container | the same: `g2-containers-{5,10}-run{1,2,3}.json` | 3 | 14.1 / **14.4** / 14.6. The later run: 12.9 | |
+| Saves sent **up to 127 ms** after the call returned are in the copies | `postgres.py single 10`: `postgres-single.json` | 10 | The latest such save of each run: 9 / **24** / 127 ms. In ten runs of `free`: 7 / **19** / 45 | Saving held until the point is ready (`gate`, 10 runs): no such save in any run |
+| **60 of 60** copies woke up locked | `postgres.py free 10`, `single 10`, `gate 10`: `postgres-{free,single,gate}.json` | 30, two copies each | None: all 60 | The same copies after their old connections were ended: 0 of 60 locked. We held a lock on purpose in every run and have no run without one |
+| **20 of 20** times the new fork on a used address was reported as itself | `g1.py 20`: `again/g1-run2.json` | 1, with 20 forks one after another | None: all 20. Also 20 of 20 with the first scripts (`g1.json`) | An address that nobody had: 20 of 20 |
+| **3,208** calls begun by 44 machines, none reported as another machine | the same run | 1 | 3,202 answered, 3 failed, 3 still open. The run before (`again/g1-run1.json`): 2,684 begun, 2,677 answered | Nothing: we did not count calls without the doorman |
+
+- **virtax:** `vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04`, in every JSON file.
+- **The VM:** 8 processors and kernel 7.0.0-48-generic, in every JSON file. Its 8 GiB of memory are the setting of `infra/vm.sh`.
+- **The computer:** a desktop PC with an AMD Ryzen 7 9800X3D (16 threads) and 32 GB of memory. The raw files here don't name it. We know it because the VM has always run on this one, and later result files do name it (`evidence/golden-3/results/`).
+- **How busy it was** is not known for the lines of this table: only `first.py` wrote the load down.
+- **The stand-in:** for the memory it is the PHP app. The saves came from four clients of a test program into a real Postgres 17.12, and the calls from a loop in each machine. None of it is our server.
+- **The scripts** of the files directly in `results/` are those of commit `1e47f17`, and of `again/` those of `331043d`. The times in the raw files are UTC, so they say 23 December.
+- **To count again:** `python3 spikes/live/summary.py` prints the memory, and `demo/drawings/draw.py` counts 127, 60 and 20 before it draws. The 3,208 is the sum of `asked` in `calls of each machine`.
 
 ## What our specs must change
 
