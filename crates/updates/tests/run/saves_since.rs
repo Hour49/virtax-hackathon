@@ -141,6 +141,22 @@ fn a_record_with_another_text_counts_as_a_new_one() {
     assert_eq!(copies(&program), 2);
 }
 
+/// The same text under another key, and nothing at all any more.
+#[test]
+fn a_record_that_is_gone_counts_too() {
+    for moves in [true, false] {
+        let (stage, program) = tested(&[steps(&[GOOD], None)]);
+        let text = "kept";
+        assert!(stage.deletes("pupil-1", "steps", "kept"));
+        assert!(!moves || stage.saves_as("pupil-1", "steps", "moved", text));
+        assert_eq!(program.ends(), How::Switched);
+        assert!(stage.check(&program));
+        let now = keys(if moves { &["moved"] } else { &[] });
+        assert_eq!(stage.in_the_copies("pupil-1"), [keys(&["kept"]), now]);
+        assert_eq!(copies(&program), 2);
+    }
+}
+
 /// It was saved in a trial, before the copy, and counts only since the yes. So the time of a save says nothing.
 #[test]
 fn a_yes_during_the_tests_brings_older_records() {

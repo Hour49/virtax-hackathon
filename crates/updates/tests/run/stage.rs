@@ -14,6 +14,7 @@ use yours_core::Answer;
 use yours_core::formats::Route;
 use yours_core::formats::change::Block;
 use yours_core::formats::check::{Check, FailureReason};
+use yours_core::formats::class_app_v1::Write;
 use yours_core::formats::journey::JourneyId;
 use yours_core::formats::release::{AppSource, ImageRef, Migration};
 use yours_core::ids::{
@@ -815,16 +816,33 @@ impl Stage {
 
     /// The same, with this text in it.
     pub fn saves_as(&self, name: &str, family: &str, key: &str, text: &str) -> bool {
-        let id = person(name);
-        let access = run(self.live.access(&World::Live, &id)).unwrap().unwrap();
+        let form = format!("{family} {key} {text}");
+        self.writes(
+            name,
+            family,
+            &form,
+            &put(family, key, serde_json::json!(text)),
+        )
+    }
+
+    /// They take one of their small records away.
+    pub fn deletes(&self, name: &str, family: &str, key: &str) -> bool {
+        let form = format!("{family} {key} away");
+        self.writes(name, family, &form, &Write::DeleteExtra(extra(family, key)))
+    }
+
+    /// In the version that they use. `false`: they use none, or it was refused.
+    fn writes(&self, name: &str, family: &str, form: &str, write: &Write) -> bool {
+        let access = run(self.live.access(&World::Live, &person(name)))
+            .unwrap()
+            .unwrap();
         let AppVersion::Wish(version) = access.version() else {
             return false;
         };
-        let mut who = Visitor::new(name).sends(&format!("{family} {key} {text}"));
+        let mut who = Visitor::new(name).sends(form);
         who.release = self.live_release();
         let who = who.on(version.as_str(), family, access.epoch());
-        let write = put(family, key, serde_json::json!(text));
-        run(self.live.save(&who.arrive(), step(1), &write, who.now)).is_ok()
+        run(self.live.save(&who.arrive(), step(1), write, who.now)).is_ok()
     }
 
     pub fn has(&self, name: &str, family: &str, key: &str) -> bool {
