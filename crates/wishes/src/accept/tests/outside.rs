@@ -9,6 +9,7 @@ use yours_core::Answer;
 use yours_core::access::{Arrived, PersonAccess};
 use yours_core::formats::change::{FilePath, SourceFile};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
+use yours_core::formats::class_app_v2;
 use yours_core::formats::release::{AppSource, Migration};
 use yours_core::ids::{
     BuildHash, JobId, MachineId, OperationId, PersonId, PointId, ReleaseId, SaveStep, UpdateId,
@@ -187,6 +188,8 @@ impl<T: LiveStore> LiveStore for Through<T> {
     through! { store;
         read(from: &'a Arrived, read: &'a Read, now: Time) -> Value, DataError;
         save(from: &'a Arrived, step: SaveStep, write: &'a Write, now: Time) -> Saved, DataError;
+        read_v2(from: &'a Arrived, read: &'a class_app_v2::Read, now: Time) -> Value, DataError;
+        save_v2(from: &'a Arrived, step: SaveStep, write: &'a class_app_v2::Write, now: Time) -> Saved, DataError;
         record(world: &'a World, person: &'a PersonId, record: &'a ExtraRef) -> Option<Value>, StoreError;
         access(world: &'a World, person: &'a PersonId) -> Option<PersonAccess>, StoreError;
         everyone(world: &'a World) -> Vec<(PersonId, PersonAccess)>, StoreError;
