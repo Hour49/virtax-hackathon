@@ -371,6 +371,25 @@ def sentence():
     return linked(A_SENTENCE, "golden-1")
 
 
+def sentence_runs():
+    """Each stored run of that way which passed, without its ending. The oldest is first."""
+    runs = sorted((ROOT / "evidence/golden-1/results").glob("golden-1-*.txt"))
+    found = [str(run.relative_to(ROOT).with_suffix("")) for run in runs if run.read_text(encoding="utf-8").endswith("\nended with: 0\n")]
+    if len(found) < 2:
+        raise AssertionError(f"two runs that passed were wanted: {found}")
+    return found
+
+
+def in_each_run(change):
+    """The same change in the wishes of each run that passed, because the row says one number for all of them."""
+    return {name: text for run in sentence_runs() for name, text in with_json(f"{run}-wishes.json", change).items()}
+
+
+def another_sentence_run():
+    """One that the README doesn't link to."""
+    return next(run for run in sentence_runs() if run != sentence())
+
+
 def one_sum_is_lower():
     """Only the sum of the people in the browser. The lines and the script's own sum stay."""
     name = f"{sentence()}.txt"
@@ -382,6 +401,11 @@ def one_sum_is_lower():
 
 def wish_in(state):
     return lambda wishes: next(wish for wish in wishes if wish["state"] == state)
+
+
+def said_no(wishes):
+    """Whoever kept it."""
+    wish_in("accepted")(wishes).update(state="refused")
 
 
 def a_third_person(wishes):
@@ -411,8 +435,9 @@ CHANGES = {
     "one of the two sums is lower": ([A_SENTENCE], one_sum_is_lower, []),
     "the way from a sentence ended with 1": ([A_SENTENCE], lambda: once(f"{sentence()}.txt", "\nended with: 0\n", "\nended with: 1\n"), [-1]),
     "another sentence in one wish": ([A_SENTENCE], lambda: with_json(f"{sentence()}-wishes.json", lambda wishes: wishes[-1].update(words="Something else.")), [1]),
-    "a third person": ([A_SENTENCE], lambda: with_json(f"{sentence()}-wishes.json", a_third_person), [1]),
-    "the one who kept it said no": ([A_SENTENCE], lambda: with_json(f"{sentence()}-wishes.json", lambda wishes: wish_in("accepted")(wishes).update(state="refused")), [-1, 1]),
+    "a run less on the way from a sentence": ([A_SENTENCE], lambda: {f"{another_sentence_run()}.txt": None}, [-1, -1]),
+    "a third person in each run": ([A_SENTENCE], lambda: in_each_run(a_third_person), [1]),
+    "in each run, the one who kept it said no": ([A_SENTENCE], lambda: in_each_run(said_no), [-1, 1]),
     "a check less in one of the runs": ([HOSTILE], lambda: without_lines(GOLDEN_3, "each of them has a machine of their own"), []),
     "a run less": ([HOSTILE], lambda: {GOLDEN_3: None}, [-1]),
     "an attack less": ([HOSTILE, SCENES], one_attack_less, [-1, -1, -1, -1, -1]),
@@ -620,7 +645,8 @@ class CheckReadme(unittest.TestCase):
         name = f"{sentence()}.txt"
         lines = len(re.findall(r"^    ok  ", read(name), re.M))
         self.assertGreater(lines, 1, "this test no longer finds the checks of the run")
-        a_line_less = once(name, "    ok  control stopped cleanly\n", "")
+        a_line = re.search(r"^    ok  control stopped cleanly.*\n", read(name), re.M)
+        a_line_less = once(name, a_line[0], "")
         for change, (sums, found) in ((one_sum_is_lower(), (lines - 1, lines)), (a_line_less, (lines, lines - 1))):
             with self.subTest(sums=sums, lines=found):
                 code, said = check(change)
@@ -633,9 +659,35 @@ class CheckReadme(unittest.TestCase):
 
     def test_somebody_who_has_not_decided_neither_kept_it_nor_said_no(self):
         before = counts(check()[1])
-        _, said = dict(changed())["a third person"]
+        _, said = dict(changed())["a third person in each run"]
         differ = [now - then for then, now in zip(before, counts(said), strict=True) if None not in (then, now) and now != then]
         self.assertEqual(differ, [1], said)
+
+    def test_one_run_in_which_the_people_differ_is_red(self):
+        """The row says of each run how many asked, kept it and said no. So it may not say it of the linked run alone."""
+        changes = [(run, change, words) for run in (sentence(), another_sentence_run())
+                   for change, words in ((a_third_person, {"people"}), (said_no, {"accepted", "refused"}))]
+        for (run, _, words), (code, said) in side_by_side(lambda one: check(with_json(f"{one[0]}-wishes.json", one[1])), changes):
+            with self.subTest(run=run, words=words):
+                self.assertEqual(code, 1, said)
+                self.assertEqual({where.startswith(A_SENTENCE) for where, _ in failed(said)}, {True}, said)
+                lines = [LINE.fullmatch(line) for _, line in failed(said)]
+                self.assertEqual({word for word in ("people", "accepted", "refused") for line in lines if word in line[4]}, words, said)
+                for line in lines:
+                    self.assertRegex(line[3], r"^\d+/\d+$")
+
+    def test_one_more_way_from_a_sentence_that_did_not_pass_is_a_stored_run_only(self):
+        before = counts(check()[1])
+        run = f"{sentence()}.txt"
+        ended_with_1 = once(run, "\nended with: 0\n", "\nended with: 1\n")[run]
+        a_check_less = a_check_failed(run, "control stopped cleanly")[run]
+        for what, text in (("it ended with 1", ended_with_1), ("a check failed", a_check_less)):
+            with self.subTest(what=what):
+                # It has no wishes beside it, and they are not asked for.
+                code, said = check({"evidence/golden-1/results/golden-1-2099-01-01-000000.txt": text})
+                differ = [now - then for then, now in zip(before, counts(said), strict=True) if None not in (then, now) and now != then]
+                self.assertEqual((code, differ), (1, [1]), said)
+                self.assertEqual(["stored runs" in line for _, line in failed(said)], [True], said)
 
     def test_no_number_comes_from_a_text_about_the_run(self):
         texts = [str(path.relative_to(ROOT)) for folder in ("evidence", "experiments/pixelfed") for path in (ROOT / folder).rglob("README.md")]
