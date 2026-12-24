@@ -51,8 +51,8 @@ impl Check {
     }
 
     /// Other people's data can make such a check of the owner fail, although the app is right: it types, counts,
-    /// says an order, or expects that something is not there. So an update runs it on the invented school only
-    /// (spec 05, "Which data a test has").
+    /// says an order, expects that something is not there, or finds a link, a heading or a row by its text. So an
+    /// update runs it on the invented school only (spec 05, "Which data a test has").
     ///
     /// Not built yet: this is the answer of today, and `tests/check_data.rs` is red.
     pub fn is_only_for_the_school(&self) -> bool {

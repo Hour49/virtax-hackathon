@@ -13,7 +13,7 @@ use control::shell::site::Public;
 use control::wiring::{Mounted, Ports, mount};
 use serde_json::json;
 use std::collections::BTreeSet;
-use std::sync::atomic::AtomicU8;
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::time::sleep;
@@ -516,6 +516,30 @@ impl Town {
                 check_step: Some(NOT_REACHED.to_owned()),
                 ..NotSeen::default()
             },
+        });
+        Self::with_pages("new app", Help::Planned, Goes::ByItself, pages).await
+    }
+
+    /// The same, but the owner is asked about the first new page of Ana's wish. After a "no", another try passes, and
+    /// nobody has seen that one with live data either.
+    pub async fn where_a_wish_joins_the_list_later() -> Self {
+        let was_asked = AtomicBool::new(false);
+        let pages = FakeFourWay::new(move |worlds| {
+            let is_anas = *worlds.check == check_for("the wish steps works");
+            let asks = is_anas && !was_asked.swap(true, Ordering::SeqCst);
+            Compared {
+                verdict: if asks {
+                    Verdict::LooksDifferent
+                } else {
+                    Verdict::Passed
+                },
+                failure: None,
+                differs: None,
+                not_seen: NotSeen {
+                    check_step: (!asks).then(|| NOT_REACHED.to_owned()),
+                    ..NotSeen::default()
+                },
+            }
         });
         Self::with_pages("new app", Help::Planned, Goes::ByItself, pages).await
     }

@@ -228,6 +228,10 @@ fn a_wish_that_nobody_saw_with_live_data_waits_until_the_owner_has_read_it() {
     for name in ["pupil-1", "pupil-2", "pupil-3"] {
         assert!(stage.uses(name).ends_with(", old"), "{name}");
     }
+    // There is only something to read. A "no" would cost a try, and the next one has the same check.
+    let no = run(program.updates.owner_says(&answer(&open[0], false)));
+    assert!(no.is_err(), "{no:?}");
+    assert_eq!(program.questions(), open);
     for one in &open {
         assert_eq!(run(program.updates.owner_says(&answer(one, true))), Ok(()));
     }
