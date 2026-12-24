@@ -2,7 +2,7 @@
 
 use super::Updates;
 use super::look::Begun;
-use super::record::{Going, Halt, not_now};
+use super::record::{Going, Halt, after, not_now};
 use crate::plan::{Event, VersionEvent};
 use yours_core::ids::{BuildHash, Hash, PointId, ReleaseId, UpdateId, VersionId};
 use yours_core::ports::fleet::Retire;
@@ -88,15 +88,7 @@ impl Updates {
         parent: Option<&BuildHash>,
         number: u8,
     ) -> Result<(), Halt> {
-        let update = going.record.id.clone();
-        let version = id_of(&update, id, parent, number).map_err(not_now)?;
-        if let Some(before) = the_tries(&going.record, id) {
-            let made = made_by(&update, id, before).map_err(not_now)?;
-            if made != version {
-                // Once the new try is stored, nobody knows this one any more.
-                self.retire_version(&made).await?;
-            }
-        }
+        let version = id_of(&going.record.id, id, parent, number).map_err(not_now)?;
         let go = goes(&going.record, id, (parent, number)) + 1;
         let ended = self.one_go(going, id, &version, (parent, number), go).await;
         let begun = Begun {
@@ -121,7 +113,7 @@ impl Updates {
             number,
         };
         let begins = [about(begins), about(VersionEvent::GoBegins { number, go })];
-        self.tell(going, &begins).await.map_err(not_now)?;
+        self.begin_try(going, id, version, &begins).await?;
         // What a go that was cut off has left.
         self.retire_version(version).await?;
 
@@ -151,6 +143,27 @@ impl Updates {
             Err(NoBuild::Ours { why }) => return Err(Halt::NotNow(why)),
         };
         self.tell(going, &events).await.map_err(not_now)
+    }
+
+    /// The build of the try before is removed first: once the new try is stored, nobody knows it any more. The
+    /// owner may still change a no about it into a yes. So nobody can answer from here on, and if somebody just
+    /// did, this try does not begin and nothing is removed.
+    async fn begin_try(
+        &self,
+        going: &mut Going,
+        id: &VersionId,
+        version: &VersionId,
+        begins: &[Event],
+    ) -> Result<(), Halt> {
+        let alone = self.alone_with(going).await.map_err(not_now)?;
+        let next = after(going, begins).map_err(not_now)?;
+        if let Some(before) = the_tries(&going.record, id) {
+            let made = made_by(&going.record.id, id, before).map_err(not_now)?;
+            if made != *version {
+                self.retire_version(&made).await?;
+            }
+        }
+        self.store(&alone, going, next).await.map_err(not_now)
     }
 
     async fn order(

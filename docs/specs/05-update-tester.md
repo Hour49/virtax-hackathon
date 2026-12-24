@@ -23,7 +23,7 @@ Until `switching`, live users are not touched, apart from the short pause for th
 
 ## The run
 
-`updates::run` ties the parts together. It is a function over the ports, and its only state is the update's row in the ledger. `Updates::go_on` does **one piece of work**, or several side by side for different versions, and says how it stands, and the owner can answer an open question meanwhile ("The owner is asked first"). The program calls it again until the update is over. Every call first ends what was cut off: `Copier::recover`, then `Switcher::recover`, then it removes the test worlds that a crash left behind.
+`updates::run` ties the parts together. It is a function over the ports, and its only state is the update's row in the ledger. `Updates::go_on` does **one piece of work** and says how it stands, and the owner can answer an open question meanwhile ("The owner is asked first"). Work on different versions side by side is planned and not built ("What runs side by side"). The program calls it again until the update is over. Every call first ends what was cut off: `Copier::recover`, then `Switcher::recover`, then it removes the test worlds that a crash left behind.
 
 | Piece | Written down before it acts | What a restart finds |
 |---|---|---|
@@ -103,6 +103,8 @@ The tries end with the update. The wish itself is always kept.
 **What the people see.** Everybody hears in one sentence what the update did with their app, and why their version did not come along, if it didn't ([03](03-router.md), "What a person hears after an update"). The run stores who used what just before the switch (`used_before`), and the router compares it with the person's epoch. The reason follows from what the row of the update has about the tests, so nothing more is stored for it. Somebody who took up a version in the last moment before the gate closed goes to the right place too, but hears only that the app was updated. Whoever was on a version that has no build any more hears that we could not test it completely (`NotSure`), like everybody whose version was in no test.
 
 ### What runs side by side
+
+**Built today:** the worlds of the test of one old version run side by side, and the owner is asked first. **Not built:** work on different versions side by side, and the records of several people side by side. What this part says about them is the plan.
 
 In the fifth live run (24 December 2026, nested VM, one run), an update with three wishes took about 30 minutes, and at most 5,376 of the 7,934 MiB of the server were declared (counted from the sizes). The three wishes took 1,748 s one after the other, 1,412 s of that for the tests of their old versions. Most of this doesn't need each other.
 

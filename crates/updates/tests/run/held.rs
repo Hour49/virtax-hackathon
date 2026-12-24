@@ -3,7 +3,7 @@
 
 use crate::stage::{NEW, Now, Program, Stage};
 use crate::turnstile::{Turnstile, with_help};
-use futures_util::future::poll_fn;
+use futures_util::future::{join, poll_fn};
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
 use std::pin::pin;
@@ -36,6 +36,8 @@ pub enum What {
     Compare,
     Records,
     OldVersion,
+    /// Test worlds, or the build of a version, are about to be removed. Only with `Trouble::removals_wait`.
+    Remove,
 }
 
 /// One step that waits.
@@ -187,6 +189,26 @@ impl HeldProgram {
             stage.begins(&held.program);
         }
         held
+    }
+
+    /// `go_on`, and `beside` as soon as the call waits for the first time. After that, the oldest step goes on.
+    pub fn one_call_beside<T>(&self, beside: impl Future<Output = T>) -> Option<(Now, T)> {
+        with_help(join(self.program.updates.go_on(), beside), || {
+            let is_waiting = !self.steps.waiting().is_empty();
+            if is_waiting {
+                self.steps.call(0);
+            }
+            is_waiting
+        })
+    }
+
+    /// Until such a step waits. For something that runs beside a call.
+    pub async fn until(&self, is_it: impl Fn(&Step) -> bool) {
+        poll_fn(|_| match self.steps.waiting().iter().any(&is_it) {
+            true => Poll::Ready(()),
+            false => Poll::Pending,
+        })
+        .await;
     }
 
     /// One call of `go_on`. `next` is asked each time that nothing goes on without it: which one of these steps

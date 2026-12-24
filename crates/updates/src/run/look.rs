@@ -53,10 +53,7 @@ impl Updates {
     }
 
     async fn give_back(&self, going: &mut Going, begun: Begun<'_>) {
-        // The failure can have been a save that was done, and nobody said so.
-        if let Ok(Some(record)) = self.going_on().await {
-            going.record = record;
-        }
+        // The failure can have been a save that was done, and nobody said so: `tell` reads the row again.
         let event = Event::Version(begun.version.clone(), begun.given_back);
         // If this fails too, it stays used, as after a crash.
         let _ = self.tell(going, &[event]).await;

@@ -4,7 +4,8 @@
 //! and the same answers come after a restart. The tests of a version are fakes, but they look first
 //! whether the world that they get is right.
 
-use crate::held::{Held, Steps};
+use crate::held::{Held, Step, Steps, What};
+use crate::held_fleet::{Call, HeldFleet};
 use crate::outside::{FakeSchools, Limit, NoLimit, Pages, Seam, until_it_ends};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -20,7 +21,7 @@ use yours_core::ids::{
 };
 use yours_core::machine::{MachineState, Purpose};
 use yours_core::operation::{OperationState, Runner};
-use yours_core::ports::fleet::{Fleet, NewBuild, TestWorld};
+use yours_core::ports::fleet::{Fleet, NewBuild, Retire, TestWorld};
 use yours_core::ports::guest::DialError;
 use yours_core::ports::kept_pages::{Differs, KeptPage, PagePair};
 use yours_core::ports::ledger::{Ledger, OperationLog};
@@ -245,6 +246,8 @@ pub struct Trouble {
     pub main_app: AtomicBool,
     /// The ledger can't save what the next try has built.
     pub after_a_build: AtomicBool,
+    /// No failure: whatever the run removes waits before that (`held`).
+    pub removals_wait: AtomicBool,
 }
 
 /// Which checks ran in which world: `None` is an owner's.
@@ -731,7 +734,7 @@ impl Stage {
             ledger: seam(&places, self.ledger.clone()),
             live: live.clone(),
             release: live,
-            fleet: seam(&places, self.fleet.clone()),
+            fleet: self.held_fleet(&places, steps),
             releases: self.releases.clone(),
             build: self.held::<dyn BuildAgain>(
                 seam(&places, self.written_first() as Arc<dyn BuildAgain>),
@@ -769,6 +772,28 @@ impl Stage {
             steps: steps.cloned(),
             copier: None,
         })
+    }
+
+    fn held_fleet(&self, places: &Arc<Places>, steps: Option<&Steps>) -> Arc<dyn Fleet> {
+        let fleet = seam(places, self.fleet.clone());
+        match steps.filter(|_| self.trouble.removals_wait.load(Ordering::SeqCst)) {
+            None => fleet,
+            Some(steps) => Arc::new(HeldFleet {
+                inner: fleet,
+                turnstile: steps.clone(),
+                waits: |call| match call {
+                    Call::Retire(Retire::Version(id)) => Some(Step {
+                        of: id.to_string(),
+                        what: What::Remove,
+                    }),
+                    Call::Retire(Retire::Worlds(_)) => Some(Step {
+                        of: "worlds".to_owned(),
+                        what: What::Remove,
+                    }),
+                    Call::CopyWorld | Call::Retire(_) => None,
+                },
+            }),
+        }
     }
 
     fn old_with_new(

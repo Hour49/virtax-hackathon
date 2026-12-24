@@ -10,6 +10,8 @@
 mod failures;
 #[path = "../run/held.rs"]
 mod held;
+#[path = "../run/held_fleet.rs"]
+mod held_fleet;
 mod itself;
 #[path = "../run/outside.rs"]
 mod outside;

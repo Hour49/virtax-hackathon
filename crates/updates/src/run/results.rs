@@ -1,11 +1,13 @@
 //! How each version stands, for the owner. It only reads.
 
-use super::{NotDone, Question, Updates};
-use crate::plan::result;
+use super::{NotDone, Question, Updates, question};
+use crate::plan::{Versions, needs_old_version, old_version, result};
 use std::collections::BTreeMap;
 use yours_core::ids::VersionId;
 use yours_core::ports::versions::LastFailure;
-use yours_core::version::{NotSeen, Try, UpdateRecord, UpdateState, VersionResult};
+use yours_core::version::{
+    NotSeen, OldVersionSafety, Try, UpdateRecord, UpdateState, VersionResult,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Stands {
@@ -66,24 +68,61 @@ impl Updates {
                 .filter_map(|row| row.tries.as_ref());
             rows.any(|tries| matches!(&tries.last, Try::Built(new) if new.version == *id))
         };
-        let stands = |id: &VersionId| {
+        let mut all = Vec::new();
+        for id in versions.parents_first() {
+            if is_new(id) {
+                continue;
+            }
             let row = update.versions.get(id);
             let tries = row.and_then(|row| row.tries.as_ref());
             let not_seen = match tries.map(|tries| &tries.last) {
                 Some(Try::Built(new)) => new.not_seen.clone(),
                 Some(Try::Running | Try::NotUsable) | None => NotSeen::default(),
             };
-            Stands {
+            let result = result(update, &versions, id);
+            // After that, everybody's place is fixed.
+            let is_asked =
+                update.state == UpdateState::Migrated && result == Some(VersionResult::NeedsPerson);
+            let asks = match question(update, id).filter(|_| is_asked) {
+                Some(question) => Some(Asks {
+                    question,
+                    old_version: self.old_version_can(update, &versions, id).await?,
+                }),
+                None => None,
+            };
+            all.push(Stands {
                 version: id.clone(),
-                result: result(update, &versions, id),
+                result,
                 tries: tries.map_or(0, |tries| tries.number),
                 failures: row.map(|row| row.failures.clone()).unwrap_or_default(),
                 not_seen,
-                // Not built yet.
-                asks: None,
-            }
+                asks,
+            });
+        }
+        Ok(all)
+    }
+
+    async fn old_version_can(
+        &self,
+        update: &UpdateRecord,
+        versions: &Versions,
+        id: &VersionId,
+    ) -> Result<OldVersionCan, NotDone> {
+        if self.old_test.is_running(id) {
+            return Ok(OldVersionCan::StillChecking);
+        }
+        let known = |record: &UpdateRecord| match old_version(record, versions, id) {
+            Some(OldVersionSafety::Safe) => Some(OldVersionCan::Stay),
+            Some(OldVersionSafety::Unsafe) => Some(OldVersionCan::NotStay),
+            None if needs_old_version(record, versions, id) => Some(OldVersionCan::StillChecking),
+            None => None,
         };
-        let all = versions.parents_first().into_iter();
-        Ok(all.filter(|id| !is_new(id)).map(stands).collect())
+        if let Some(known) = known(update) {
+            return Ok(known);
+        }
+        // `update` can be from the middle of the last round, and that is over now.
+        let now = self.going_on().await?;
+        let known = now.as_ref().and_then(known);
+        Ok(known.unwrap_or(OldVersionCan::NotStay))
     }
 }
