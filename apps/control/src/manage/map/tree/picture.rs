@@ -24,6 +24,10 @@ impl LevelState {
     }
 }
 
+/// Words may reach so far over the edge of a drawing: `style.css` cuts nothing off there, and the page has a margin of
+/// about 38. `ends` takes letters for wider than they are: where it says 51 too far, the words of run 8 need 19.
+const MARGIN: f64 = 52.0;
+
 /// `has_words`: the owner wants to see the words of the wishes.
 pub(super) fn sky(tree: &Tree<'_>, has_words: bool) -> String {
     let sheets = sheets(tree.branches.len()).iter();
@@ -43,15 +47,18 @@ fn drawing(tree: &Tree<'_>, sheet: Sheet, has_words: bool) -> String {
     let wood: String = order.iter().map(|one| it.wood(one)).collect();
     let signs: String = order.iter().map(|one| it.branch(one)).collect();
     let dense = if it.places.is_dense { " dense" } else { "" };
+    let (ends, reach) = ends(tree, &it.places, has_words);
+    // Words that need more than the margin make the drawing wider, on both sides, so the trunk stays in the middle.
+    let more = (reach - sheet.wide / 2.0 - MARGIN).ceil().max(0.0);
     format!(
-        "<svg class=\"{name}{dense} {}\" data-tree=\"{name}\" viewBox=\"0 0 {} {}\" aria-hidden=\"true\">\
-         {}{wood}{}{signs}{}</svg>",
+        "<svg class=\"{name}{dense} {}\" data-tree=\"{name}\" viewBox=\"{} 0 {} {}\" aria-hidden=\"true\">\
+         {}{wood}{}{signs}{ends}</svg>",
         trunk_class(tree.grown(), tree.levels.len()),
-        sheet.wide,
+        0.0 - more,
+        sheet.wide + 2.0 * more,
         sheet.high,
         it.levels(),
         it.trunk(),
-        ends(tree, &it.places, has_words),
         name = sheet.name,
     )
 }

@@ -9,18 +9,20 @@ import os
 import pathlib
 import re
 import shutil
+import signal
 import subprocess
 import tempfile
 import threading
 import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = pathlib.Path(__file__).resolve().parent
 PATIENCE = 30  # seconds. Only a failing test waits that long.
 LIB = r"""
 stage_up() { STAGE_RUN=$STAGE/run.x; mkdir -p "$STAGE_RUN/takes" "$STAGE_RUN/frame"; export STAGE_RUN; echo stage_up >>"$LOG"; }
 stage_down() {
-    echo stage_down >>"$LOG"
+    if [ -e "$TAKE_FACTS/filmed" ]; then echo "stage_down after the word" >>"$LOG"; else echo stage_down >>"$LOG"; fi
     [ -d "${STAGE_RUN:-/none}" ] || return 0
     touch "$STAGE_RUN/screen-is-gone"
     [ ! -s "$STAGE_RUN/pids" ] || kill $(cat "$STAGE_RUN/pids") 2>/dev/null || true
@@ -38,10 +40,17 @@ click() { pages - pressed >/dev/null; }
 take() {
     echo "take $1" >>"$LOG"; echo film >"$STAGE_RUN/takes/$1.part.mp4"
     [ -z "${FILM_DIES:-}" ] || stage_die "the take $1 failed"
-    until [ -e "$3" ]; do [ ! -e "$STAGE_RUN/screen-is-gone" ] || exit 1; command sleep 0.02; done
+    until [ -e "$3" ]; do [ ! -e "$STAGE_RUN/screen-is-gone" ] || exit 1; read -rt 0.02 -u "$nothing"; done
     mv "$STAGE_RUN/takes/$1.part.mp4" "$STAGE_RUN/takes/$1.mp4"
 }
-sleep() { case $1 in 0.*) ;; *) echo "sleep $1" >>"$LOG" ;; esac; command sleep 0.005; }
+# No pause is waited for. Only a loop that asks again (0.2) lets the others work for a moment, and so does the strip's line
+# (1). By bash itself: a program for each pause made nearly all the time of these tests.
+exec {nothing}<><(:)
+sleep() {
+    case $1 in 0.*) ;; *) echo "sleep $1" >>"$LOG" ;; esac
+    case $1 in 0.2) read -rt 0.01 -u "$nothing" ;; 1) read -rt 0.5 -u "$nothing" ;; esac
+    return 0
+}
 """
 # The pages: what is shown in each window, and what a press does there.
 NODE = r'''#!/usr/bin/env -S python3 -IS
@@ -122,7 +131,7 @@ FACTS = {"public": "127.0.0.1:18180", "owner": "teacher-2", "release": "release-
 class Take:
     """update-take.sh, and `run` in a thread of its own as the run that it films."""
 
-    def __init__(self, run, **env):
+    def __init__(self, run, patience=PATIENCE, **env):
         self.folder = pathlib.Path(tempfile.mkdtemp(prefix="take-"))
         try:
             for name in ("bin", "stage", "facts", "model"):
@@ -141,12 +150,13 @@ class Take:
                 "PATH": f"{self.folder / 'bin'}:{os.environ['PATH']}", "STAGE": str(self.folder / "stage"), "TAKE_FACTS": str(self.facts),
                 "PLAYWRIGHT": "/nowhere", "MODEL": str(self.folder / "model"), "LOG": str(self.log)} | env
             script = subprocess.Popen(["bash", self.folder / "update-take.sh"], env=environment, text=True, stdin=subprocess.DEVNULL,
-                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
             threading.Thread(target=run, args=(self,), daemon=True).start()
             try:
-                self.said, _ = script.communicate(timeout=PATIENCE)
+                self.said, _ = script.communicate(timeout=patience)
             except subprocess.TimeoutExpired:
-                script.kill()
+                # With everything that it has started: they have its output too, and would keep us waiting for its end.
+                os.killpg(script.pid, signal.SIGKILL)
                 raise AssertionError(f"it did not end: {script.communicate()[0][-2000:]}") from None
             self.code, self.does = script.returncode, self.log.read_text().splitlines()
             self.filmed = (self.facts / "filmed").read_text().strip()
@@ -166,6 +176,12 @@ class Take:
 
     def pressed(self):
         return [line.removeprefix("press ") for line in self.does if line.startswith("press ")]
+
+
+def together(*takes):
+    """Each has its own folder, so they can run side by side. The first that fails says so here."""
+    with ThreadPoolExecutor(len(takes)) as pool:
+        return [one.result() for one in [pool.submit(take) for take in takes]]
 
 
 def whole(take, asks="missed-deadlines put-away", facts=FACTS, keeps="parent-2"):
@@ -211,10 +227,10 @@ class TheTake(unittest.TestCase):
     def test_the_screen_says_who_moves_the_pointer_and_what_stands_in_for_virtax(self):
         # At the top, because a note takes its place from the strip's line, and on virtax that is about 100 letters long.
         title = "back title=The update: the owner and four people. A script moves the pointer and presses the owner's buttons"
-        for facts, note, strips in ((FACTS, "&note=REHEARSAL without virtax", 0),
-                                    ({key: value for key, value in FACTS.items() if key != "stands_in"}, "&note=", 1)):
+        on_virtax = {key: value for key, value in FACTS.items() if key != "stands_in"}
+        takes = together(lambda: Take(whole), lambda: Take(lambda take: whole(take, facts=on_virtax)))
+        for take, note, strips in zip(takes, ("&note=REHEARSAL without virtax", "&note="), (0, 1)):
             with self.subTest(note):
-                take = Take(lambda take, facts=facts: whole(take, facts=facts))
                 self.assertEqual(take.code, 0, take.said)
                 self.assertEqual([line for line in take.does if line.startswith("back ")], [title + note])
                 self.assertEqual(sum(line.startswith("strip ") and line.endswith("/work golden2-x") for line in take.does), strips)
@@ -272,11 +288,10 @@ class TheTake(unittest.TestCase):
         self.assertIn("one1 does not show the new release", take.filmed)
 
     def test_whoever_keeps_the_old_version_has_to_show_the_old_release_and_the_others_the_new_one(self):
-        for keeps, filmed in (("", "complete"), ("pupil-3 parent-2", "complete")):
-            with self.subTest(keeps):
-                self.assertEqual(Take(lambda take, keeps=keeps: whole(take, keeps=keeps)).filmed, filmed)
-        take = Take(lambda take: whole(take, keeps="unknown"))
-        self.assertIn("the database did not say who keeps the old version", take.filmed)
+        some = ("", "pupil-3 parent-2", "unknown")
+        takes = together(*(lambda keeps=keeps: Take(lambda take: whole(take, keeps=keeps)) for keeps in some))
+        self.assertEqual([take.filmed for take in takes[:2]], ["complete", "complete"])
+        self.assertIn("the database did not say who keeps the old version", takes[2].filmed)
 
     def test_nothing_is_pressed_any_more_when_the_run_goes_on_without_the_pointer(self):
         def lost(take):
@@ -289,8 +304,12 @@ class TheTake(unittest.TestCase):
         self.assertIn("the run goes on without us: the take is too slow", take.filmed)
         self.assertNotIn("owner Begin", [button(line) for line in take.pressed()])
 
+    def test_a_take_that_does_not_end_is_a_failed_test_and_not_one_that_hangs(self):
+        with self.assertRaisesRegex(AssertionError, "it did not end"):
+            Take(lambda take: take.tells("run.json", json.dumps(FACTS)), patience=1)
+
     def test_without_its_run_it_gives_up_after_its_limit(self):
-        take = Take(lambda take: None, RUN_SECONDS="1")
+        take = Take(lambda take: None, RUN_SECONDS="0")
         self.assertEqual((take.code, take.does), (1, ["stage_down"]))
         self.assertIn("not in time: told run.json", take.filmed)
 

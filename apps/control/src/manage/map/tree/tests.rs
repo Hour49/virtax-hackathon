@@ -1,11 +1,12 @@
 //! What the tests with the whole page (`tests/manage_tree`) don't reach.
 
-use super::{Way, of};
+use super::{Way, of, picture};
 use crate::manage::map::meaning;
 use crate::manage::map::read::Facts;
 use std::collections::BTreeMap;
 use yours_core::ids::{BuildHash, Hash, VersionId};
 use yours_core::serves::AppVersion;
+use yours_core::text::Text;
 use yours_core::version::{
     Candidate, How, NotSeen, Part, TestedVersion, Tries, Try, UpdateRecord, UpdateState, Verdict,
     VersionRecord, VersionResult,
@@ -137,6 +138,33 @@ fn a_build_that_is_kept_for_a_twig_does_not_speak_for_the_wish_while_an_update_i
     };
     let past = [Way::Made, Way::Itself, Way::Ai(1), Way::Itself];
     assert_eq!(ways(&facts), [past]);
+}
+
+/// 12 wishes with these words, the drawing for a laptop.
+fn middle(words: &str) -> String {
+    let named = |nth| VersionRecord {
+        words: Text::new(words).unwrap(),
+        ..build(&format!("wish-{nth}"), "release-1")
+    };
+    let facts = facts((10..22).map(named).collect(), vec![]);
+    let map = meaning::of(&facts);
+    let page = picture::sky(&of(&facts, &map, &Default::default()), true);
+    let (_, view) = page.split_once("data-tree=\"middle\" viewBox=\"").unwrap();
+    view.split_once('"').unwrap().0.to_owned()
+}
+
+/// `evidence/browser/tree.js` looks at the letters themselves. How wide they are isn't known here.
+#[test]
+fn a_drawing_gets_wider_when_its_words_need_more_than_the_margin() {
+    assert_eq!(middle("Show it"), "0 0 1200 660");
+    // A word that is longer than a line stays whole.
+    let view = middle("Donaudampfschifffahrtsgesellschaftskapitaen");
+    let view: Vec<f64> = view.split(' ').map(|one| one.parse().unwrap()).collect();
+    let [left, _, wide, high] = view[..] else {
+        panic!("{view:?}")
+    };
+    assert!(left < 0.0, "{view:?}");
+    assert_eq!((wide, high), (1200.0 - 2.0 * left, 660.0));
 }
 
 /// One damaged row must not change what the tree says about all other wishes.
