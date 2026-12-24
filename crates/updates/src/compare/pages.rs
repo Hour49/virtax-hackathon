@@ -389,7 +389,7 @@ fn add_words_of<'n>(text: &'n str, way: Way<'n>, words: &mut Vec<Word<'n>>) {
     let found = found.map(|word| ["", word]);
     words.extend(found.map(|bare| Word { way, bare }));
     // A word can stand behind so many signs. So this place counts as there, or another one could be taken for it.
-    if words.len() == before && parts.next().is_some() {
+    if before < MAX_WORDS && words.len() == before && parts.next().is_some() {
         let bare = ["", ""];
         words.push(Word { way, bare });
     }
@@ -756,4 +756,25 @@ fn line(text: &str, [starts_block, ends_block]: [bool; 2]) -> Option<String> {
     }
     let space = |is_there| if is_there { " " } else { "" };
     Some(format!("{}{words}{}", space(before), space(after)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An attribute itself can be the last word that counts. Then nobody reads its value any more, also if that is empty.
+    #[test]
+    fn a_row_has_no_more_words_than_count() {
+        let names: Vec<_> = (0..=MAX_WORDS).map(|name| format!("a{name}")).collect();
+        let attributes = names.iter().map(|name| (["", &**name], Some("")));
+        let row = Node::Element(Element {
+            hash: 0,
+            way: 1,
+            cell: 0,
+            name: [HTML, "li"],
+            attributes: attributes.collect(),
+            inside: vec![],
+        });
+        assert_eq!(row.words().len(), MAX_WORDS);
+    }
 }
