@@ -121,6 +121,7 @@ impl Town {
                     max_answer_tokens: 16_000,
                 },
                 at_once: Ai::AT_ONCE,
+                note: None,
             }),
         };
         let mounted = mount(ports, router::Settings::new("http", host), vec![], [3; 32]).await;

@@ -14,7 +14,7 @@ use yours_core::text::Text;
 use yours_core::version::{NotSeen, UpdateRecord, UpdateState, VersionRecord, VersionResult};
 use yours_testkit::build::{built, update, version};
 use yours_testkit::ledger::{LedgerCall, LedgerFault};
-use yours_updates::run::{How, NotDone, Now, Question, Stands};
+use yours_updates::run::{Asks, How, NotDone, Now, OldVersionCan, Question, Stands};
 
 const STATES: [UpdateState; 8] = [
     UpdateState::Planned,
@@ -47,6 +47,7 @@ fn stands(result: Option<VersionResult>) -> Stands {
         tries: 2,
         failures: Default::default(),
         not_seen: Default::default(),
+        asks: None,
     }
 }
 
@@ -313,12 +314,7 @@ fn it_says_why_it_waits_and_when_it_tries_again() {
 #[test]
 fn it_names_the_wishes_that_wait_for_the_owner() {
     play(async {
-        let question = Question {
-            version: version("steps"),
-            new: version("steps-2"),
-            build: built("steps").build.unwrap().hash,
-        };
-        let now = Some(Now::WaitsForOwner(vec![question]));
+        let now = Some(Now::WaitsForOwner(vec![about_steps()]));
         let office = Office::during(UpdateState::Migrated, now).await;
         adds_wish(&office, "steps").await;
         let page = office.page().await;
@@ -326,6 +322,76 @@ fn it_names_the_wishes_that_wait_for_the_owner() {
         found.sort();
         assert_eq!(found, [GO_ON, STOP]);
         assert!(page.text().contains(&words()), "{}", page.text());
+    });
+}
+
+const STILL_CHECKING: &str = "We are still checking whether the old version can stay.";
+const KEEPS_OLD: &str = "keep the old version";
+const GETS_MAIN: &str = "get the normal app";
+
+/// The page about "steps", whose new page looks different, and what we know about its old version.
+async fn asks_about_steps(now: Option<Now>, old_version: OldVersionCan) -> Shown {
+    let office = Office::during(UpdateState::Migrated, now).await;
+    adds_wish(&office, "steps").await;
+    let asks = Asks {
+        question: about_steps(),
+        old_version,
+    };
+    let its = Stands {
+        asks: Some(asks),
+        ..stands(Some(VersionResult::NeedsPerson))
+    };
+    *office.script.results.lock().unwrap() = Some(Ok(vec![its]));
+    office.page().await
+}
+
+fn about_steps() -> Question {
+    Question {
+        version: version("steps"),
+        new: version("steps-2"),
+        build: built("steps").build.unwrap().hash,
+    }
+}
+
+/// The owner is asked first, and never reads a guess about the old version. "Go on without an answer" comes when
+/// everything is known.
+#[test]
+fn it_asks_while_the_old_version_is_still_checked() {
+    play(async {
+        // A piece is running, or it failed for now and comes again.
+        let why = "no room".to_owned();
+        for now in [None, Some(Now::NotNow { why })] {
+            let page = asks_about_steps(now, OldVersionCan::StillChecking).await;
+            let text = page.text();
+            assert!(text.contains("It waits for you"), "{text}");
+            assert!(text.contains(STILL_CHECKING), "{text}");
+            for guess in [KEEPS_OLD, GETS_MAIN] {
+                assert!(!text.contains(guess), "{text}");
+            }
+            assert_eq!(buttons(&page), [STOP]);
+            // Once as the question, and once in the list.
+            assert_eq!(text.matches(&words()).count(), 2, "{text}");
+        }
+    });
+}
+
+#[test]
+fn it_says_what_happens_without_an_answer_when_that_is_known() {
+    play(async {
+        for (old_version, says, not) in [
+            (OldVersionCan::Stay, KEEPS_OLD, GETS_MAIN),
+            (OldVersionCan::NotStay, GETS_MAIN, KEEPS_OLD),
+        ] {
+            let now = Now::WaitsForOwner(vec![about_steps()]);
+            let page = asks_about_steps(Some(now), old_version).await;
+            let text = page.text();
+            assert!(text.contains(says), "{text}");
+            assert!(!text.contains(not), "{text}");
+            assert!(!text.contains(STILL_CHECKING), "{text}");
+            let mut found = buttons(&page);
+            found.sort();
+            assert_eq!(found, [GO_ON, STOP]);
+        }
     });
 }
 

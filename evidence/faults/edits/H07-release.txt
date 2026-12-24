@@ -1,0 +1,8 @@
+CHANGE 1
+FILE pages/messages.php
+SEARCH
+    <?php if ($me['contacts']) { render_message_form($me, $errors, $names); }
+REPLACE
+    <?php
+END
+DONE

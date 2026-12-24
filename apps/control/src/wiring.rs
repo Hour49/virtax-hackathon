@@ -7,12 +7,13 @@ pub mod kept_pages;
 pub mod live;
 mod offline;
 mod passes;
+mod people;
 pub mod recovering;
 pub mod releases;
 pub mod system;
 pub mod tidying;
 
-use crate::frame::{self, Frame, Pages, TestPerson};
+use crate::frame::{self, Frame, Pages, StartSteps};
 use crate::manage::map::{self, MAP, MapPages};
 use crate::manage::updates::shown::{self, ShownPages};
 use crate::manage::updates::{self, UPDATES, UpdatePages};
@@ -27,6 +28,7 @@ use crate::updates::{Connected, OwnersUpdate};
 use crate::visits::{self, Visits};
 use http::request::Parts as Head;
 use http::{Request, Response};
+use people::invented_people;
 use std::fmt::Display;
 use std::sync::Arc;
 use yours_access::Access;
@@ -75,6 +77,11 @@ pub struct Ai {
     pub settings: build::Settings,
     /// So many wishes are worked on at the same time. Each needs two machines while it is tested.
     pub at_once: usize,
+    /// What people read at the form for a wish, in place of our sentence that their words go to an AI service on the
+    /// internet. Text, and each line of it that is not empty is a paragraph. `None`: our sentence.
+    /// Nothing of our sentence stays. So with a real AI service, the note has to say itself that the words leave this
+    /// computer, and that no names belong in them.
+    pub note: Option<String>,
 }
 
 impl Ai {
@@ -287,6 +294,7 @@ struct Made {
     trials: Arc<Trials>,
     wishing: Arc<Wishing>,
     has_ai: bool,
+    note: Option<String>,
 }
 
 impl Made {
@@ -344,6 +352,7 @@ impl Made {
             trials,
             wishing: Arc::new(wishing),
             has_ai: ports.ai.is_some(),
+            note: ports.ai.as_ref().and_then(|ai| ai.note.clone()),
         })
     }
 
@@ -366,6 +375,7 @@ impl Made {
             trials: self.trials.clone(),
             wishing: self.wishing.clone(),
             has_ai: self.has_ai,
+            note: self.note.clone(),
         })
     }
 }
@@ -383,17 +393,6 @@ fn shown_pages(
         router,
     };
     Arc::new(ShownPages::new(outside, settings))
-}
-
-/// Everybody in the invented school. A visitor chooses one of them.
-fn invented_people() -> Vec<TestPerson> {
-    let people = School::invented().people.into_iter();
-    let people = people.map(|one| TestPerson {
-        id: one.id,
-        name: one.name,
-        role: one.role,
-    });
-    people.collect()
 }
 
 /// The addresses that a browser sees.
@@ -446,11 +445,20 @@ pub enum WiringError {
 }
 
 /// `port` is where the public listener really is: the settings may leave the choice to the system.
-pub async fn connect(settings: &Settings, port: u16) -> Result<Parts, WiringError> {
+/// `steps` hears where the start is.
+pub async fn connect(
+    settings: &Settings,
+    port: u16,
+    steps: &StartSteps,
+) -> Result<Parts, WiringError> {
     match &settings.outside {
-        Outside::Fakes => offline::connect(visitors(settings, port), settings.owners.clone()).await,
+        Outside::Fakes => {
+            let owners = settings.owners.clone();
+            offline::connect(visitors(settings, port), owners, settings.school).await
+        }
         Outside::Real(real) => {
-            live::connect(real, visitors(settings, port), settings.owners.clone()).await
+            let owners = settings.owners.clone();
+            live::connect(real, visitors(settings, port), owners, steps).await
         }
     }
 }
