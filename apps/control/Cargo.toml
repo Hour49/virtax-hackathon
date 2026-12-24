@@ -39,3 +39,8 @@ yours-wishes.workspace = true
 base64 = "0.22.1"
 doorman = { path = "../doorman" }
 tokio = { workspace = true, features = ["test-util"] }
+
+# Golden path 3 on virtax. `tests/golden_3/live.sh` starts it.
+[[example]]
+name = "golden-3-live"
+path = "tests/golden_3/live/main.rs"
