@@ -369,6 +369,7 @@ mod tests {
         });
         let check: Check = from_value(check).unwrap();
         let world = TestWorld {
+            beside: None,
             id: TestWorldId::new("world-1").unwrap(),
             app: machine("app-1"),
             database: machine("database-1"),

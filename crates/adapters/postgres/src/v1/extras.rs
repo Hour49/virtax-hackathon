@@ -5,7 +5,7 @@
 use super::pool::{Tx, damaged, get, number};
 use serde_json::Value;
 use yours_core::formats::class_app_v1::ExtraRef;
-use yours_core::ids::{Epoch, PersonId};
+use yours_core::ids::{Epoch, ExtraKey, FamilyId, PersonId};
 use yours_core::ports::live::{CopyRecords, StoreError};
 
 /// The most small records of one wish and person.
@@ -43,6 +43,28 @@ pub async fn find(
         Some(row) => get(&row, "value"),
         None => Ok(None),
     }
+}
+
+/// Of the accepted ones. Sorted here, because the order of the database depends on its language.
+pub async fn keys(
+    tx: &Tx,
+    person: &PersonId,
+    family: &FamilyId,
+) -> Result<Vec<ExtraKey>, StoreError> {
+    let rows = tx
+        .rows(
+            "keys of small records",
+            "SELECT key FROM extras WHERE family = $1 AND person = $2",
+            &[&family.as_str(), &person.as_str()],
+        )
+        .await?;
+    let mut keys = Vec::new();
+    for row in &rows {
+        let key = ExtraKey::new(get::<&str>(row, "key")?);
+        keys.push(key.map_err(|_| damaged("the key of a small record"))?);
+    }
+    keys.sort();
+    Ok(keys)
 }
 
 /// One change at a time to the records of a person and a wish. Whoever counts them needs it, and

@@ -90,7 +90,7 @@ fn reads() -> Vec<Read> {
 }
 
 /// On the main app of release 2, after the switch.
-fn moved(name: &str) -> Visitor {
+pub(super) fn moved(name: &str) -> Visitor {
     Visitor {
         epoch: epoch(2),
         release: release("release-2"),
@@ -218,7 +218,7 @@ impl Setup {
     }
 
     /// The whole move to release 2. Everybody keeps their version.
-    async fn moves(&self) {
+    pub(super) async fn moves(&self) {
         self.change_data().await;
         self.switches().await;
     }
@@ -382,34 +382,53 @@ async fn only_the_pupil_and_the_teacher_see_a_private_message(setup: Setup) {
     }
 }
 
-/// 1,000 rows are the most in one list. What a person may not see must not bring them over it.
+/// A list has the newest 1,000 rows with 400 KiB of text. What a person may not see must not push
+/// anything out of theirs.
 async fn a_private_message_is_not_counted_for_others(setup: Setup) {
     setup.moves().await;
-    let (ana, parent) = (moved("pupil-1"), moved("parent-1"));
+    let day = |day: u64| school_time().plus(day * 86_400);
+    let (ana, parent) = (moved("pupil-1"), moved("parent-1").at(day(40)));
+    let send = async |form: &str, day, write: &v2::Write| {
+        let who = ana.clone().sends(form).at(day);
+        let answer = new(setup.save_v2(&who, 1, write).await);
+        answer["id"].as_u64().unwrap()
+    };
+    let shown = async |who: &Visitor| {
+        let old = setup.v1(who, &MESSAGES).await.unwrap();
+        let new = setup.v2(who, &MESSAGES).await.unwrap();
+        assert_eq!(
+            new["items"].as_array().map(Vec::len),
+            old["items"].as_array().map(Vec::len)
+        );
+        let rows = new["items"].as_array().unwrap().iter();
+        rows.map(|row| row["id"].as_u64().unwrap())
+            .collect::<Vec<_>>()
+    };
     let hello = message("teacher-1", "pupil-1", "Hello", false);
     // The parent has 4 messages in the seed.
-    for number in 1..=996 {
-        new(setup.save_v2(&ana, number, &hello).await);
+    for number in 0..996 {
+        send(&format!("hello {number}"), day(number / 50), &hello).await;
     }
-    let count = async |who: &Visitor| {
-        let (old, new) = (
-            setup.v1(who, &MESSAGES).await,
-            setup.v2(who, &MESSAGES).await,
-        );
-        let count = |list: Result<Value, DataError>| {
-            list.map(|list| list["items"].as_array().unwrap().len())
-        };
-        (count(old), count(new))
-    };
-    assert_eq!(count(&parent).await, (Ok(1000), Ok(1000)));
+    let before = shown(&parent).await;
+    assert_eq!((before.len(), before[0]), (1000, 4));
+
     let secret = message("teacher-1", "pupil-1", "a private note", true);
-    new(setup.save_v2(&ana, 997, &secret).await);
-    assert_eq!(count(&parent).await, (Ok(1000), Ok(1000)));
-    assert_eq!(count(&ana).await, (Ok(998), Ok(998)));
-    // One more that they may see is too many.
-    new(setup.save_v2(&ana, 998, &hello).await);
-    let too_many = || refused(Refusal::AppRule);
-    assert_eq!(count(&parent).await, (too_many(), too_many()));
+    send("secret", day(20), &secret).await;
+    let long = "\u{1f600}".repeat(8192);
+    let long = message("teacher-1", "pupil-1", &long, true);
+    let mut secrets = Vec::new();
+    for number in 0..13 {
+        secrets.push(send(&format!("long {number}"), day(21 + number / 2), &long).await);
+    }
+    assert_eq!(shown(&parent).await, before);
+    // 12 of them are 384 KiB.
+    assert_eq!(shown(&ana.clone().at(day(40))).await, secrets[1..]);
+
+    // One more that they may see pushes out the oldest that they see.
+    let last = send("last", day(39), &hello).await;
+    let mut after = before[1..].to_vec();
+    after.push(last);
+    assert_eq!(shown(&parent).await, after);
 }
 
 async fn only_a_pupil_can_write_a_private_message(setup: Setup) {

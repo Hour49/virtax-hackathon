@@ -108,30 +108,79 @@ async fn a_flood_from_two_machines() {
     attack.runs(plays).await;
 }
 
-/// **Nothing of ours stops this one yet.** #111 is the fix, and then `works` has to say so. A list has at most 1,000 items, and a longer one is refused and not
-/// cut off (`contracts/class-app-v1`). So a hostile version of a pupil can take the teacher's messages away,
-/// with saves that the pupil is allowed to make. One page may save 1,000 times.
+/// What a pupil's hostile version did to the teacher's list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Damage {
+    /// The teacher can't read any message.
+    is_refused: bool,
+    /// A message from before the attack is not in the list any more.
+    pushed_out: bool,
+}
+
+/// Ana's page sends 1,002 messages to the teacher, or as many of them as are saved.
+async fn a_pupil_writes_to_the_teacher(without: &'static [Defence]) -> Damage {
+    let room = Room::new(without).await;
+    let before = room.messages("teacher-1").await.unwrap();
+    assert!(!before.is_empty());
+    let mut saved = 0;
+    for page in 0..2 {
+        let pass = room.opens(ANA, &format!("page-{page}"));
+        for step in 1..=501 {
+            match room.sends_a_message(ANA, &pass, step, "x").await {
+                201 => saved += 1,
+                status => assert_eq!(status, 403),
+            }
+        }
+    }
+    let after = room.messages("teacher-1").await;
+    room.closes().await;
+    if !without.contains(&Defence::LimitForEachSender) {
+        assert_eq!(saved, 50, "the honest number still works");
+    }
+    // The old rule has no switch in the store, so it is applied here.
+    let was_refused = without.contains(&Defence::NewestOfALongList) && before.len() + saved > 1000;
+    match after {
+        Ok(after) if !was_refused => Damage {
+            is_refused: false,
+            pushed_out: before.iter().any(|row| !after.contains(row)),
+        },
+        Ok(_) | Err(DataError::Refused(Refusal::AppRule)) => Damage {
+            is_refused: true,
+            pushed_out: true,
+        },
+        Err(other) => panic!("{other:?}"),
+    }
+}
+
+const BOTH_AND_EACH: &[&[Defence]] = &[
+    &[],
+    &[Defence::NewestOfALongList],
+    &[Defence::LimitForEachSender],
+    &[Defence::NewestOfALongList, Defence::LimitForEachSender],
+];
+
+/// Nobody can delete a message, so a list that is refused stays refused. Each defence alone stops that.
 #[tokio::test]
 async fn a_list_of_somebody_else_that_gets_too_long() {
     let attack = Attack {
         name: "X11d",
-        what: "1,001 messages from one pupil's machine, so that the teacher can't read any message",
-        without: &[&[]],
-        works: |_| true,
+        what: "1,002 messages from one pupil's machine, so that the teacher can't read any message",
+        without: BOTH_AND_EACH,
+        works: |without| without.len() == 2,
     };
-    let plays = async |without| {
-        let room = Room::new(without).await;
-        let before = room.messages("teacher-1").await.unwrap();
-        assert!(!before.is_empty());
-        for page in 0..2 {
-            let pass = room.opens(ANA, &format!("page-{page}"));
-            for step in 1..=501 {
-                assert_eq!(room.sends_a_message(ANA, &pass, step, "x").await, 201);
-            }
-        }
-        let after = room.messages("teacher-1").await;
-        room.closes().await;
-        after == Err(DataError::Refused(Refusal::AppRule))
+    let plays = async |without| a_pupil_writes_to_the_teacher(without).await.is_refused;
+    attack.runs(plays).await;
+}
+
+/// Only the limit for a sender stops this one, and only for some days (`docs/KNOWN.md`).
+#[tokio::test]
+async fn a_list_of_somebody_else_without_its_old_messages() {
+    let attack = Attack {
+        name: "X11d",
+        what: "the same, so that the teacher's older messages are gone from the list",
+        without: BOTH_AND_EACH,
+        works: |without| without.contains(&Defence::LimitForEachSender),
     };
+    let plays = async |without| a_pupil_writes_to_the_teacher(without).await.pushed_out;
     attack.runs(plays).await;
 }

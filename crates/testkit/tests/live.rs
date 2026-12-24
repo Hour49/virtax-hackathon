@@ -20,21 +20,33 @@ fn fake() -> FakeLive {
     FakeLive::new(School::invented(), release("release-1"))
 }
 
+fn setup() -> suite::live::Setup {
+    let test_world = World::Test(TestWorldId::new("test-1").unwrap());
+    let fake = fake();
+    fake.add_world(test_world.clone(), School::invented(), release("release-1"));
+    let fake = Arc::new(fake);
+    suite::live::Setup {
+        store: fake.clone(),
+        state: fake,
+        test_world,
+    }
+}
+
 #[test]
 fn the_fake_passes_the_suite() {
-    let test_world = World::Test(TestWorldId::new("test-1").unwrap());
-    let make = async || {
-        let fake = fake();
-        fake.add_world(test_world.clone(), School::invented(), release("release-1"));
-        let fake = Arc::new(fake);
-        suite::live::Setup {
-            store: fake.clone(),
-            state: fake,
-            test_world: test_world.clone(),
-        }
-    };
-    run(suite::live::run(make));
-    run(suite::contracts::run(make));
+    run(suite::live::run(async || setup()));
+    run(suite::contracts::run(async || setup()));
+}
+
+// Tests of their own, so that they run side by side: they make thousands of saves.
+#[test]
+fn the_fake_keeps_the_limits_on_lists_and_senders() {
+    run(suite::lists::run_before_the_change(async || setup()));
+}
+
+#[test]
+fn the_fake_keeps_the_same_limits_after_the_change() {
+    run(suite::lists::run_after_the_change(async || setup()));
 }
 
 async fn plan(fake: &FakeLive) -> Switch {

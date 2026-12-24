@@ -11,6 +11,20 @@ pub const MAX_EXTRA: usize = 4096;
 /// How many lists and objects a small record may hold inside each other.
 pub const MAX_EXTRA_DEPTH: usize = 16;
 
+// Lists and senders, in both contracts (spec 02, "Long lists"). Text is what a person typed, in bytes of UTF-8:
+// the text of a message, or the title and the instructions of an assignment.
+
+/// The most items in one list.
+pub const MOST_ITEMS: usize = 1000;
+/// The most text in one list of messages or assignments.
+pub const MOST_LIST_TEXT: usize = 400 * 1024;
+/// The most messages of one person in `SENDER_SECONDS`, and the most assignments.
+pub const MOST_SENT: usize = 50;
+/// The most text in them. The longest assignment has 66 KiB, and has to fit.
+pub const MOST_SENT_TEXT: usize = 72 * 1024;
+/// What is exactly this old does not count any more.
+pub const SENDER_SECONDS: u64 = 24 * 60 * 60;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Read {
     Me,
