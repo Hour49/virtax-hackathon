@@ -104,6 +104,28 @@ A page that fails in a private fork offers "open this page in the normal app". A
 
 We write this ourselves on `axum` and `hyper`. A proxy framework brings much that we don't need and little that we do.
 
+### When the data takes too long
+
+In a live run on 24 December 2026, a person got "Page unavailable" because the server stood still for some seconds. Half a second later the same page worked. The app can't tell such a stall from a refusal, but we can: `control` gives up a read after 1.5 seconds and remembers it for the page ([02](02-data-service.md), "A read has 1.5 seconds").
+
+**If a page view fails and we gave up one of its reads, we show our own page, "This is taking longer than usual"** (status 503, `OurPage::SlowData`). It loads the same address once more by itself, after 2 seconds (starting value, the header `Refresh`). If that fails in the same way, the same page comes with "Please try again", and it does not load itself.
+
+| What the app answers | Its data was in time | We gave up a read |
+|---|---|---|
+| A page or a redirect (status under 400) | The app's | The app's: it could do without |
+| An error page of its own, 400 to 499 | The app's | **Ours** |
+| 500 and more, an answer we can't use, or none | "This page could not be shown" | **Ours** |
+
+The second line is needed because the machine hears only "refused" when we give up a read. The class app then says that the person has no access, which is wrong.
+
+- **Never for a save,** also not for one whose form we gave back. A save has its own pages, and we never send it again.
+- **A page view can't have saved anything,** so loading it again is safe. The router opens it as one that may not write and without a form, and the data service refuses every save before the store is asked.
+- **It counts only what we saw ourselves.** A version that answers with an error, or slowly, or closes its connections, gets no second try from us.
+- **One repeat, and the count is in the router's memory, with the view.** It is not in the address, a cookie or the page, where the version could reset it. There is a new repeat only after the view has shown a page of the app. A redirect doesn't count as one, so a version can't get more repeats by sending the browser from address to address. During a long stall, nobody's browser asks again and again.
+- **Only the page itself loads again.** A picture, a style file or a request of a script in the page gets our answer without a repeat. It uses up none, and gives none back.
+- **The person has typed nothing here,** because the page that they came from is already gone.
+- The page has a title of its own, so that a live run can count it apart. Golden path 2 passes only with none of them.
+
 ## The gate
 
 **For the switch of an update** ([05](05-update-tester.md)), the router holds whole requests:
@@ -287,6 +309,7 @@ A legend under the picture explains the signs of the machines (each with a shape
 - [ ] A hostile page cannot load from or send to another site, or reach `manage`. Each way out is tested by name in Chromium and Firefox, next to a run without protection in which it **does** get out.
 - [ ] What a version stored in the browser is not visible to the next version.
 - [ ] With the gate closed, running pages finish, new ones wait, and nothing locks up.
+- [ ] A page view whose data takes too long shows our page and loads again once. A save never does, and no answer of a version gets a repeat out of us.
 - [ ] A dead fork shows the notice and the normal app, not an error page.
 - [ ] A forged identity header from the browser changes nothing.
 - [ ] A hostile page that the owner compares can run no script, send nothing and leave its frame in no way, and its style files work. Tried in Chromium and Firefox with `npm run shown` in `evidence/browser`.

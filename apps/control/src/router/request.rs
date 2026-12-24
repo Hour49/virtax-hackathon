@@ -42,7 +42,7 @@ impl OpenPass<'_> {
     fn close(&mut self) -> Saves {
         self.request
             .take()
-            .map_or(Saves::Known, |request| self.passes.close(&request))
+            .map_or(Saves::Known, |request| self.passes.close(&request).saves)
     }
 }
 

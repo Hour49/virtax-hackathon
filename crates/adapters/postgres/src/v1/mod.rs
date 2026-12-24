@@ -19,6 +19,8 @@ pub mod school;
 mod school_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod waits_tests;
 mod worlds;
 
 pub use worlds::{Login, Tunnel, Tunnels};
