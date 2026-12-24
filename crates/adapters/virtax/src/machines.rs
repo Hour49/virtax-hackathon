@@ -86,6 +86,8 @@ impl Virtax {
 
     /// Waits until virtax no longer works on the disk, however that ended. Each question has a time limit, because
     /// an answer can get lost. The waiting has none: until virtax says so, it may still be writing the image.
+    /// Meanwhile new machines from an image wait, and each `create` ends as `Unknown` at its own limit, until virtax
+    /// answers clearly or our program starts again. Machines that run and forks from a point go on.
     async fn settled(&self, disk: &virtax::DiskId) {
         loop {
             let ready = async { self.client.disk(disk).ready().await.map_err(platform) };
