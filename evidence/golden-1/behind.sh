@@ -94,6 +94,9 @@ hear_the_people() { # until they are done
         "@ tried "*) is_tried "${line##* }"; echo >&"$to" ;;
         "@ yes "*) said_yes "${line##* }"; echo >&"$to" ;;
         "@ no "*) said_no "${line##* }"; echo >&"$to" ;;
+        # Only with UPDATE (then-update.sh).
+        "@ update") the_update; echo >&"$to" ;;
+        "@ saw "*) after_the_update "${line#@ saw }"; echo >&"$to" ;;
         *) echo "$line" ;;
         esac
     done

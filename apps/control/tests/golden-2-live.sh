@@ -79,13 +79,6 @@ hears() { # WORDS: the next line has to have them
 desk() { echo "$*" >&"$to_desk"; hears ''; } # WORDS...
 
 # --- the people
-save_with() { # PAUSE FROM TO AT_ONCE PERSON...
-    rm -f "$work/saves.stop"
-    "$program" saves "$PUBLIC" "$work/saves" "$@" 2>>"$work/savers.said" &
-    savers=$!
-}
-# One after the other, so far apart that they last this long. test_savers_last.py works it out for each group here.
-save_for() { save_with "$(($1 * 60000 / (($3 - $2 + 1) * ($# - 3)) + 1))" "$2" "$3" 1 "${@:4}"; } # MINUTES FROM TO PERSON...
 last_seen() { awk -v who="$1" '$3 == who { seen = $4 " " $5 } END { print seen }' "$work/seen"; }           # PERSON
 sees() { [ "$(last_seen "$1")" = "page $2" ]; }                                                             # PERSON WHAT
 # How often somebody saw something since then, without the last line, which may be half there.
