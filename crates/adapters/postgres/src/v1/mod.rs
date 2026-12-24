@@ -8,7 +8,11 @@ mod accounts;
 mod extras;
 mod me;
 mod migrate;
+#[cfg(test)]
+mod places_tests;
 pub(crate) mod pool;
+#[cfg(test)]
+mod read_slow;
 mod reads;
 mod release;
 mod repeats;
@@ -19,6 +23,8 @@ pub mod school;
 mod school_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod waits_tests;
 mod worlds;
 
 pub use worlds::{Login, Tunnel, Tunnels};

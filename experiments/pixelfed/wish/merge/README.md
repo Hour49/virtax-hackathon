@@ -50,4 +50,4 @@ No file was moved. Nothing in the new app is even 5 % like one of the four delet
   The closest thing is free text: the bio, and a statement and a CV on the portfolio page.
 - **Editing by the owner:** the layout and these texts, yes. Times, no.
 
-The quoted lines of Pixelfed are under its licence, AGPL-3.0.
+The quoted lines of Pixelfed are under its licence, AGPL-3.0-only.

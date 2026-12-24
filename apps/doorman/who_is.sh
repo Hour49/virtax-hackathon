@@ -21,7 +21,8 @@ WHO=10.64.0.200 # of the machine that is asked about
 LOG=/var/lib/virtax/services/host/doorman/log
 in_vm() { "$INFRA/vm.sh" ssh "$@"; }
 
-[ -z "$(ids machine)" ] || die "somebody uses the VM: there are machines"
+machines=$(ids machine) # by itself, or a vx that fails would say "none"
+[ -z "$machines" ] || die "somebody uses the VM: there are machines"
 in_vm '! grep -q host_services ~/virtax/cluster.toml && [ ! -e ~/whois-live ]' ||
     die "there is a host service or a rest of an earlier run in the VM"
 

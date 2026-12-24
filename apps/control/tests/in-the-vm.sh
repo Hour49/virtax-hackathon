@@ -13,7 +13,7 @@ store='' tunnel='' installs=''
 
 # keep_output NAME ARGUMENT...: starts the script once more with these arguments, and keeps everything it says
 # in a file of its own in RESULTS, also when it fails. In that second start it does nothing. BESIDE says in one line
-# what else may run on this computer meanwhile.
+# what else may run on this computer meanwhile. The second start finds the file in KEPT_OUTPUT.
 RESULTS=${RESULTS:-evidence/golden-3/results}
 keep_output() {
     if [ -n "${OUTPUT_IS_KEPT:-}" ]; then
@@ -38,7 +38,7 @@ keep_output() {
         echo
     } >"$file"
     # What ends the script also reaches `tee`. It has to stay until the cleanup is over, or that dies at its first word.
-    OUTPUT_IS_KEPT=yes "$0" "${@:2}" 2>&1 | { trap '' INT TERM HUP; exec tee -a "$file"; } || code=${PIPESTATUS[0]}
+    OUTPUT_IS_KEPT=yes KEPT_OUTPUT=$file "$0" "${@:2}" 2>&1 | { trap '' INT TERM HUP; exec tee -a "$file"; } || code=${PIPESTATUS[0]}
     printf '\nended with: %s\n' "$code" >>"$file"
     say "${file#"$ROOT"/}"
     exit "$code"
