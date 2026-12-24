@@ -65,6 +65,11 @@ path = "tests/frame/log.rs"
 name = "golden-3-live"
 path = "tests/golden_3/live/main.rs"
 
+# Golden path 3 at the real `control`. `tests/live-start.sh` starts it.
+[[example]]
+name = "live-start"
+path = "tests/golden_3/at_control/main.rs"
+
 # The recovery after a crash on virtax. `tests/recovery/live.sh` starts it.
 [[example]]
 name = "recovery-live"
