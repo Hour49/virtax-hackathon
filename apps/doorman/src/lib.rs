@@ -1,16 +1,21 @@
-//! The doorman's implementation boundary. Acceptance tests precede its builder.
-//! No request is handled until `serve` and `WorkerIdentity::who_is` are built.
+//! The doorman: every machine can reach it, and it says to `control` which machine is calling.
+//! docs/specs/02-data-service.md, "The two parts", has the rules.
 
-use std::net::{IpAddr, SocketAddr};
-use std::path::PathBuf;
+mod control;
+mod door;
+mod request;
+mod whois;
+
+use std::future::{Future, pending};
+use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::net::TcpListener;
-use yours_core::Answer;
-use yours_core::ids::MachineId;
-use yours_core::ports::guest::{Identity, IdentityError};
+use yours_core::ports::guest::Identity;
 use yours_core::secret::Secret;
+
+pub use whois::WorkerIdentity;
 
 /// Local control endpoint and the key shared only with control.
 #[derive(Debug, Clone)]
@@ -28,51 +33,43 @@ pub struct Limits {
     pub response_bytes: usize,
     pub per_address_connections: usize,
     pub total_connections: usize,
+    /// For each of the two lookups.
     pub identity_timeout: Duration,
+    /// For reading the whole request, and again for writing the answer.
     pub request_timeout: Duration,
+    /// For control's whole answer, with the connection to it.
     pub control_timeout: Duration,
 }
 
 #[derive(Debug, thiserror::Error)]
 pub enum ServeError {
-    #[error("doorman is not built yet")]
-    NotBuiltYet,
     #[error("invalid doorman configuration: {0}")]
     Configuration(&'static str),
-    #[error("listener failed")]
+    #[error("cannot listen: {0}")]
     Listener(#[source] std::io::Error),
 }
 
 /// Owns the listener and its connection tasks. Dropping this future cancels them.
 /// Each accepted connection resolves Identity twice and serves one request.
 pub async fn serve(
-    _listener: TcpListener,
-    _identity: Arc<dyn Identity>,
-    _config: Config,
+    listener: TcpListener,
+    identity: Arc<dyn Identity>,
+    config: Config,
 ) -> Result<(), ServeError> {
-    Err(ServeError::NotBuiltYet)
+    let door = door::Door::new(identity, config)?;
+    match door::accept(listener, Arc::new(door)).await {}
 }
 
-/// Identity adapter for the worker's hosted.proto service over its Unix socket.
-pub struct WorkerIdentity {
-    socket: PathBuf,
-    timeout: Duration,
-}
-
-impl WorkerIdentity {
-    /// Construction is lazy: an absent worker must fail a lookup, not serve stale data.
-    pub fn new(socket: PathBuf, timeout: Duration) -> Self {
-        Self { socket, timeout }
-    }
-}
-
-impl Identity for WorkerIdentity {
-    fn who_is(&self, _address: IpAddr) -> Answer<'_, MachineId, IdentityError> {
-        let _ = (&self.socket, self.timeout);
-        Box::pin(async {
-            Err(IdentityError::NoAnswer {
-                why: "WhoIs client is not built yet".into(),
-            })
-        })
+/// hyper's connections work only while something waits for them. When one ends first, the answer
+/// or its failure is still there to be read.
+async fn with_connection<T>(connection: impl Future, exchange: impl Future<Output = T>) -> T {
+    let driven = async {
+        connection.await;
+        pending().await
+    };
+    tokio::select! {
+        biased;
+        answer = exchange => answer,
+        never = driven => never,
     }
 }

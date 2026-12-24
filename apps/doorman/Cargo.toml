@@ -16,8 +16,13 @@ workspace = true
 
 [dependencies]
 yours-core.workspace = true
+http-body-util = "0.1"
+hyper = { version = "1", features = ["client", "http1", "http2"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+prost = "0.14"
 thiserror.workspace = true
-tokio = { workspace = true, features = ["net"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "time"] }
+tracing.workspace = true
 
 [dev-dependencies]
 http-body-util = "0.1"
