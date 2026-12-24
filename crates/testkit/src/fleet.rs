@@ -27,12 +27,14 @@ use yours_core::lease::{GivenBack, Lease};
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::operation::{Operation, OperationState};
 use yours_core::ports::fleet::{
-    Fleet, FleetError, MadeFor, NewBuild, Retire, SecondMachine, TestWorld, WorldCopy,
+    Fleet, FleetError, MadeFor, NewBuild, Retire, SecondMachine, TestWorld, WorldCopy, WorldRoom,
 };
 use yours_core::ports::guest::{Dialer, Limits, Method, PageRequest, Workspace};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{ReleaseState, StoreError};
-use yours_core::ports::platform::{Machines, Networks, Phase, PlatformError, Points, Size, Tag};
+use yours_core::ports::platform::{
+    Capacity, Machines, Networks, Phase, PlatformError, Points, Size, Tag,
+};
 use yours_core::ports::system::Clock;
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::text::Invalid;
@@ -51,6 +53,7 @@ pub enum FleetCall {
     Publish,
     Lease,
     CopyWorld,
+    RoomForWorlds,
     Retire,
 }
 
@@ -399,6 +402,25 @@ impl FakeFleet {
     async fn make_room(&self) -> Result<(), FleetError> {
         let slept = self.sleep_longest_idle().await?;
         slept.map(|_| ()).ok_or(FleetError::Full)
+    }
+
+    /// What the machines take that `make_room` could put to sleep.
+    async fn idle_bytes(&self) -> Result<u64, FleetError> {
+        let idle: Vec<MachineId> = {
+            let state = lock(&self.state);
+            let machines = state.machines.values();
+            let idle = machines.filter(|id| !state.open.contains_key(*id));
+            idle.cloned().collect()
+        };
+        let mut bytes = 0;
+        for machine in idle {
+            match self.platform.phase(&machine).await {
+                Ok(Phase::Running) => bytes += SIZE.memory_bytes,
+                Ok(_) | Err(PlatformError::Gone) => {}
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Ok(bytes)
     }
 
     async fn sleep_longest_idle(&self) -> Result<Option<MachineId>, FleetError> {
@@ -873,6 +895,16 @@ impl Fleet for FakeFleet {
             let known = (world.clone(), copy.serves.clone());
             lock(&self.state).worlds.insert(id, known);
             Ok(world)
+        }))
+    }
+
+    fn room_for_worlds(&self, worlds: u32) -> Answer<'_, WorldRoom, FleetError> {
+        Box::pin(self.planned(FleetCall::RoomForWorlds, async move {
+            let left = self.platform.room().await?.left_bytes();
+            Ok(WorldRoom {
+                needs_bytes: 2 * SIZE.memory_bytes * u64::from(worlds),
+                there_bytes: left + self.idle_bytes().await?,
+            })
         }))
     }
 

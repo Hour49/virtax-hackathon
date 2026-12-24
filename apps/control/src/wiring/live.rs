@@ -204,6 +204,7 @@ impl UpdateParts {
             four_way: missing.clone(),
             records: missing.clone(),
             old_with_new: missing,
+            observations: mounted.observations.clone(),
             copier: self.copier.clone(),
             switcher: Arc::new(switcher),
             clock: Arc::new(SystemClock),

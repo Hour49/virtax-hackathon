@@ -14,6 +14,8 @@ mod order;
 mod outside;
 mod owner;
 mod results;
+mod room;
+mod slow;
 mod stage;
 mod stops;
 mod told;

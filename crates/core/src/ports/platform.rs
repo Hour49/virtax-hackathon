@@ -169,4 +169,11 @@ impl Room {
         let most = u128::from(self.total_bytes) * u128::from(self.ratio_percent) / 100;
         self.free_bytes >= memory_bytes && declared <= most
     }
+
+    /// The largest size that `fits`.
+    pub fn left_bytes(&self) -> u64 {
+        let most = u128::from(self.total_bytes) * u128::from(self.ratio_percent) / 100;
+        let undeclared = most.saturating_sub(u128::from(self.declared_bytes));
+        u64::try_from(undeclared).map_or(self.free_bytes, |left| left.min(self.free_bytes))
+    }
 }

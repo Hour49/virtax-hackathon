@@ -176,6 +176,12 @@ impl Fleet for Seam<FakeFleet> {
     ) -> Answer<'a, Lease, FleetError> {
         Box::pin(self.places.around("lease", self.inner.lease(world, serves)))
     }
+    fn room_for_worlds(
+        &self,
+        worlds: u32,
+    ) -> Answer<'_, yours_core::ports::fleet::WorldRoom, FleetError> {
+        self.inner.room_for_worlds(worlds)
+    }
     fn copy_world<'a>(&'a self, copy: &'a WorldCopy) -> Answer<'a, TestWorld, FleetError> {
         self.inner.copy_world(copy)
     }

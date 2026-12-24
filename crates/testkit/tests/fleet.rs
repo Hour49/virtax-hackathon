@@ -9,7 +9,9 @@ use yours_core::access::PersonAccess;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::PointId;
 use yours_core::lease::GivenBack;
-use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, NewBuild, Retire, WorldCopy};
+use yours_core::ports::fleet::{
+    Fleet, FleetError, MadeFor, NewBuild, Retire, WorldCopy, WorldRoom,
+};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{AccessChange, Gate, LiveStore, ReleaseState};
 use yours_core::ports::platform::{Machines, Phase, PlatformError};
@@ -202,6 +204,39 @@ fn a_full_server_puts_the_longest_idle_machine_to_sleep() {
         assert_eq!(lease("b").await.err(), Some(FleetError::Full));
         drop(c);
         assert_eq!(*lease("b").await.unwrap().machine(), second);
+    });
+}
+
+/// Three places: one is free, one is idle, and somebody uses the other one.
+#[test]
+fn the_room_for_worlds_has_the_idle_machines_in_it() {
+    run(async {
+        let fakes = fakes();
+        let Fakes { fleet, app, .. } = &fakes;
+        let base = build(fleet, "release-1", app).await.unwrap();
+        for id in ["a", "b"] {
+            let build = NewBuild {
+                version: version(id),
+                parent: base.clone(),
+                files: vec![],
+            };
+            fleet.publish(&build).await.unwrap();
+        }
+        fakes.platform.set_server(Server {
+            total_bytes: 3 * SIZE.memory_bytes,
+            system_bytes: 0,
+            ..Server::default()
+        });
+        let _used = fleet.lease(&World::Live, &shared("a")).await.unwrap();
+        drop(fleet.lease(&World::Live, &shared("b")).await.unwrap());
+        for (worlds, fits) in [(1, true), (2, false)] {
+            let room = fleet.room_for_worlds(worlds).await.unwrap();
+            let expected = WorldRoom {
+                needs_bytes: 2 * u64::from(worlds) * SIZE.memory_bytes,
+                there_bytes: 2 * SIZE.memory_bytes,
+            };
+            assert_eq!((room, room.is_enough()), (expected, fits));
+        }
     });
 }
 
@@ -504,6 +539,7 @@ fn a_crash_stops_nobody_else() {
         FleetCall::Publish,
         FleetCall::Lease,
         FleetCall::CopyWorld,
+        FleetCall::RoomForWorlds,
         FleetCall::Retire,
     ];
     for call in calls {
@@ -532,6 +568,7 @@ fn a_crash_stops_nobody_else() {
                     FleetCall::Publish => drop(fleet.publish(&new).await),
                     FleetCall::Lease => drop(fleet.lease(&World::Live, &shared("steps")).await),
                     FleetCall::CopyWorld => drop(fleet.copy_world(&copy).await),
+                    FleetCall::RoomForWorlds => drop(fleet.room_for_worlds(1).await),
                     FleetCall::Retire => {
                         let nothing = Retire::Machines(version("other"));
                         drop(fleet.retire(&nothing).await);

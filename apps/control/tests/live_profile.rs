@@ -31,7 +31,7 @@ use yours_core::serves::World;
 use yours_core::version::Base;
 use yours_fleet::machines::{self, MachineFleet};
 use yours_fleet::recover::Recovery;
-use yours_testkit::answers::FakeChecks;
+use yours_testkit::answers::{FakeChecks, FakeObservations};
 use yours_testkit::build::{operation, release, school_time, update};
 use yours_testkit::connections::FakeConnections;
 use yours_testkit::gate::FakeGate;
@@ -304,6 +304,7 @@ impl Server {
             four_way: missing.clone(),
             records: missing.clone(),
             old_with_new: missing,
+            observations: Arc::new(FakeObservations::default()),
             copier,
             switcher,
             clock: Arc::new(FakeClock::new(school_time())),

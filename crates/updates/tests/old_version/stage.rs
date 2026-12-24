@@ -10,17 +10,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::pin::pin;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
-use yours_core::Answer;
 use yours_core::formats::check::{Check, FailureReason};
-use yours_core::formats::class_app_v1::ExtraRef;
 use yours_core::formats::release::{AppSource, ImageRef, Migration};
 use yours_core::ids::{FamilyId, Hash, MachineId, PersonId, PointId, TestWorldId, UpdateId};
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::operation::Runner;
 use yours_core::ports::fleet::{Fleet, MadeFor, NewBuild, Retire, TestWorld};
-use yours_core::ports::guest::PageRequest;
 use yours_core::ports::ledger::{Ledger, OperationLog};
-use yours_core::ports::live::{Gate, LiveStore, StoreError};
+use yours_core::ports::live::{Gate, LiveStore};
 use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::updates::{NewRelease, OldWithNew};
 use yours_core::ports::versions::{
@@ -381,11 +378,6 @@ impl Eyes {
         texts.map(|text| format!("<p>{text}</p>\n")).collect()
     }
 }
-
-through!(Observations for FakeApp {
-    visit(machine: &'a MachineId, person: &'a PersonId, request: &'a PageRequest) -> Observation, VisitError;
-    #[plain] record(world: &'a TestWorldId, person: &'a PersonId, record: &'a ExtraRef) -> Option<serde_json::Value>, StoreError;
-});
 
 fn seam<T: ?Sized>(places: &Arc<Places>, inner: Arc<T>) -> Arc<Seam<T>> {
     let places = places.clone();

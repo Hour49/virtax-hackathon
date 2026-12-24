@@ -53,11 +53,15 @@ use yours_core::formats::release::AppSource;
 use yours_core::ids::{OperationId, PointId, ReleaseId};
 use yours_core::lease::Lease;
 use yours_core::operation::{Hook, Outcome, Resume, RunError};
-use yours_core::ports::fleet::{Fleet, FleetError, NewBuild, Retire, TestWorld, WorldCopy};
+use yours_core::ports::fleet::{
+    Fleet, FleetError, NewBuild, Retire, TestWorld, WorldCopy, WorldRoom,
+};
 use yours_core::ports::guest::{Dialer, Workspace};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live_database::LiveDatabase;
-use yours_core::ports::platform::{Capacity, Disks, Machines, Networks, Points, Size};
+use yours_core::ports::platform::{
+    Capacity, Disks, Machines, Networks, PlatformError, Points, Size,
+};
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::serves::{Serves, World};
 
@@ -204,6 +208,12 @@ impl Fleet for MachineFleet {
         Box::pin(async move {
             coordinator::wait(tokio::spawn(async move { inner.copy_world(copy).await })).await
         })
+    }
+
+    /// Not built yet.
+    fn room_for_worlds(&self, _worlds: u32) -> Answer<'_, WorldRoom, FleetError> {
+        let why = "the room for test worlds is not built yet".to_owned();
+        Box::pin(async { Err(PlatformError::Refused { why }.into()) })
     }
 
     fn retire<'a>(&'a self, what: &'a Retire) -> Answer<'a, (), FleetError> {

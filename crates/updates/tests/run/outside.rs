@@ -12,13 +12,16 @@ use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::release::{AppSource, ImageRef, Migration};
 use yours_core::ids::{
     BuildHash, DiskId, FamilyId, JobId, MachineId, OperationId, PersonId, PointId, ReleaseId,
-    SaveStep, UpdateId, VersionId,
+    SaveStep, TestWorldId, UpdateId, VersionId,
 };
 use yours_core::lease::Lease;
 use yours_core::machine::MachineRecord;
 use yours_core::operation::{Operation, OperationState, StepError, StepState};
 use yours_core::ports::connections::Connections;
-use yours_core::ports::fleet::{Fleet, FleetError, NewBuild, Retire, TestWorld, WorldCopy};
+use yours_core::ports::fleet::{
+    Fleet, FleetError, NewBuild, Retire, TestWorld, WorldCopy, WorldRoom,
+};
+use yours_core::ports::guest::PageRequest;
 use yours_core::ports::ledger::{Ledger, LedgerError, OperationLog};
 use yours_core::ports::live::{
     AccessChange, ChangeError, DataError, Gate, Job, LiveRelease, LiveStore, ReleaseState, Saved,
@@ -33,11 +36,14 @@ use yours_core::ports::updates::{
     BuildAgain, BuiltAgain, Compared, FourWay, Itself, NewRelease, NoBuild, OldWithNew, OnePerson,
     OpenYeses, RecordsOfPeople, TryOrder, Twice, Worlds, YesNotWritten,
 };
-use yours_core::ports::versions::{CheckError, CheckRun, Checks};
+use yours_core::ports::versions::{
+    CheckError, CheckRun, Checks, Observation, Observations, VisitError,
+};
 use yours_core::secret::Secret;
 use yours_core::serves::{Serves, World};
 use yours_core::time::Time;
 use yours_core::version::{Approval, Base, OldVersionSafety, UpdateRecord, Verdict, VersionRecord};
+use yours_testkit::answers::FakeApp;
 use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::{FakeFleet, SIZE};
 use yours_testkit::gate::FakeGate;
@@ -128,6 +134,7 @@ through!(Fleet for FakeFleet {
     publish(build: &'a NewBuild) -> PointId, FleetError;
     lease(world: &'a World, serves: &'a Serves) -> Lease, FleetError;
     copy_world(copy: &'a WorldCopy) -> TestWorld, FleetError;
+    room_for_worlds(worlds: u32) -> WorldRoom, FleetError;
     retire(what: &'a Retire) -> (), FleetError;
 });
 
@@ -186,6 +193,11 @@ impl FourWay for Seam<dyn FourWay> {
 
 through!(RecordsOfPeople for dyn RecordsOfPeople {
     are_found(one: &'a OnePerson<'a>) -> Verdict, CheckError;
+});
+
+through!(Observations for FakeApp {
+    visit(machine: &'a MachineId, person: &'a PersonId, request: &'a PageRequest) -> Observation, VisitError;
+    #[plain] record(world: &'a TestWorldId, person: &'a PersonId, record: &'a ExtraRef) -> Option<serde_json::Value>, StoreError;
 });
 
 through!(OldWithNew for dyn OldWithNew {

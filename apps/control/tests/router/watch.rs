@@ -487,6 +487,7 @@ passes_on! { Fleet to fleet {
     workspace(from: &'a PointId) -> Lease, FleetError;
     publish(build: &'a NewBuild) -> PointId, FleetError;
     copy_world(copy: &'a WorldCopy) -> TestWorld, FleetError;
+    room_for_worlds(worlds: u32) -> yours_core::ports::fleet::WorldRoom, FleetError;
     retire(what: &'a Retire) -> (), FleetError;
     }
     fn lease<'a>(&'a self, world: &'a World, serves: &'a Serves) -> Answer<'a, Lease, FleetError> {

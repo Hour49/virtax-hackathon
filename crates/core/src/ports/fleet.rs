@@ -47,6 +47,11 @@ pub trait Fleet: Send + Sync {
     /// A new test world with a database of its own. All its machines are ready, or none is left.
     fn copy_world<'a>(&'a self, copy: &'a WorldCopy) -> Answer<'a, TestWorld, FleetError>;
 
+    /// How much room so many test worlds with one app need, all at the same time, and how much there is now.
+    /// It is only a look: it keeps no room free and puts nobody to sleep. An idle fork counts as room, because
+    /// `copy_world` puts it to sleep for that.
+    fn room_for_worlds(&self, worlds: u32) -> Answer<'_, WorldRoom, FleetError>;
+
     /// Done when everything of it is gone. Repeating it does no harm.
     fn retire<'a>(&'a self, what: &'a Retire) -> Answer<'a, (), FleetError>;
 }
@@ -78,6 +83,19 @@ pub struct WorldCopy {
 pub struct SecondApp {
     pub app: PointId,
     pub serves: Serves,
+}
+
+/// Room for test worlds. Both numbers are declared sizes (spec 01, "Room").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WorldRoom {
+    pub needs_bytes: u64,
+    pub there_bytes: u64,
+}
+
+impl WorldRoom {
+    pub fn is_enough(&self) -> bool {
+        self.needs_bytes <= self.there_bytes
+    }
 }
 
 /// What a test world is for.

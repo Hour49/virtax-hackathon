@@ -44,7 +44,7 @@ use yours_core::ports::system::{Clock, Ids};
 use yours_core::ports::updates::{
     BuildAgain, FourWay, OldWithNew, RecordsOfPeople, ReleaseError, Releases,
 };
-use yours_core::ports::versions::{Checks, LastFailure};
+use yours_core::ports::versions::{Checks, LastFailure, Observations};
 use yours_core::serves::World;
 use yours_core::version::{Candidate, Try, UpdateRecord, UpdateState};
 
@@ -61,6 +61,8 @@ pub struct Parts {
     pub four_way: Arc<dyn FourWay>,
     pub records: Arc<dyn RecordsOfPeople>,
     pub old_with_new: Arc<dyn OldWithNew>,
+    /// For the look at the plain new app: is our server quick enough now?
+    pub observations: Arc<dyn Observations>,
     pub copier: Arc<Copier>,
     pub switcher: Arc<Switcher>,
     pub clock: Arc<dyn Clock>,

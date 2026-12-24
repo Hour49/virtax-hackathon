@@ -10,7 +10,9 @@ use yours_core::ids::{DiskId, MachineId, NetworkId, PointId, ReleaseId, TestWorl
 use yours_core::lease::Lease;
 use yours_core::operation::StepError;
 use yours_core::ports::connections::Connections;
-use yours_core::ports::fleet::{Fleet, FleetError, NewBuild, Retire, TestWorld, WorldCopy};
+use yours_core::ports::fleet::{
+    Fleet, FleetError, NewBuild, Retire, TestWorld, WorldCopy, WorldRoom,
+};
 use yours_core::ports::live::{Gate, LiveRelease, ReleaseState, StoreError, Switch, SwitchError};
 use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::{
@@ -327,6 +329,9 @@ impl Fleet for Seam<OddFleet> {
     }
     fn lease<'a>(&'a self, world: &'a World, serves: &'a Serves) -> Answer<'a, Lease, FleetError> {
         self.inner.fleet.lease(world, serves)
+    }
+    fn room_for_worlds(&self, worlds: u32) -> Answer<'_, WorldRoom, FleetError> {
+        self.inner.fleet.room_for_worlds(worlds)
     }
     fn copy_world<'a>(&'a self, copy: &'a WorldCopy) -> Answer<'a, TestWorld, FleetError> {
         through!(self, "copy a world", async {
