@@ -142,7 +142,7 @@ with nothing but git, curl, gcc and Rust installed, our page answered.
 # the school app alone. Needs Docker and Python 3
 guests/class-app/test --serve
 # our server on fakes. Needs Rust (rustup) and a C compiler (gcc). Then open http://app.localhost:8080
-cargo run -p control -- apps/control/profiles/offline.json
+cargo run -p control --features offline -- apps/control/profiles/offline.json
 # the tests without Docker. They need at least a C compiler and Python 3 too
 cargo test
 # the attacks that need no virtax. Needs Docker, Rust, a C compiler, Python 3 and jq
@@ -153,6 +153,9 @@ The first command prints an address, where you choose one of ten invented people
 the app in it is a fake that says only "The offline app". Sign in as the teacher Mira Lumen, who is the owner there, open "Updates", type `offline-2` and press
 "Begin": the real update runs on fake machines. The school app and the attacks make and remove Docker networks, which can stop name lookups for a moment on a
 computer with Tailscale.
+
+The fakes are in `control` only with `--features offline`. `cargo test` turns that on too and leaves such a `target/debug/control`, so build it again
+with `cargo build -p control` before you look at the program.
 
 **On real virtax:** [infra](infra/README.md) puts it into a VM on a Linux computer with KVM and about 11 GiB of free memory. Then
 `evidence/golden-1/live.sh` goes from a sentence to a yes (with `claude -p`, on your own plan), `apps/control/tests/golden-2-live.sh` runs the whole update

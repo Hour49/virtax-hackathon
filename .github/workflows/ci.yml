@@ -36,6 +36,9 @@ jobs:
         run: cargo fmt --check
       - name: Clippy
         run: cargo clippy --all-targets --locked -- -D warnings
+      # `--all-targets` turns the feature `offline` on, so the program that people install is looked at by itself.
+      - name: Clippy for the program without the fakes
+        run: cargo clippy --locked -p control --bins -- -D warnings
       - name: Install cargo-deny
         run: |
           cd "$RUNNER_TEMP"
@@ -61,6 +64,9 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Test
         run: cargo test --locked
+      # After the tests: both write the same program file.
+      - name: The program without the fakes
+        run: apps/control/tests/without-the-fakes.sh
       - name: The runner, and the room left on its disk
         if: always()
         run: |

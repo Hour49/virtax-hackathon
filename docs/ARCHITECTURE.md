@@ -65,11 +65,13 @@ How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The
 | `crates/sharing` | Matching, factory, approval | `core` |
 | `crates/adapters/*` | The real side of each port | `core`, tokio, `tokio-stream`, `sha2`, `postgres-protocol`, `rustix` (only to end a program that we have started, with its children), and **one** library that talks to the outside |
 | `crates/testkit` | A fake for every port, builders for test data | `core` |
-| `apps/control` | HTTP routes, settings, wiring | Everything, `axum`, `hyper` |
+| `apps/control` | HTTP routes, settings, wiring | Everything, `axum`, `hyper`. `testkit` only in its tests and behind the feature `offline` |
 | `apps/doorman` | The host service | `core`, tokio, `hyper` and `tonic` with their helpers, virtax's `hosted.proto`. No database library |
 | `apps/bench` | The measurements in [specs/09-evidence.md](specs/09-evidence.md) | Everything |
 
 **Every crate may also use** `serde`, `serde_json`, `thiserror` and `tracing`. They do no input or output of their own.
+
+**`control` has no fakes in it.** `cargo build -p control` makes a program that knows only the `live` profile. This is a rule for `control` only: a program that is made of fakes on purpose, such as a demo, depends on `testkit` itself and puts them into `wiring::Ports`. So `Ports`, `mount_with` and `SystemIds` are there without the feature. The `offline` profile runs on the fakes and needs `--features offline`. Without the feature, `control` refuses that profile, ends with an error code and prints the whole command to copy, with the feature in it. The tests turn the feature on by themselves, so a plain `cargo test` still runs every test of the offline profile. The people on the sign-in page and the time in a test world come from `contracts/seed.json`, which also fills the live database.
 
 **Features never import each other.** `updates` does not call `wishes`. Both use ports from `core`, and `apps/control` connects them. For example, `updates` asks for a machine through the `Fleet` port, which `crates/fleet` implements. `pages` is no feature: `checks` and `updates` need the same reader for hostile pages, so it has a crate of its own. `steps` is there for the same reason: both do the same steps on a page. A test reads `cargo metadata` and fails if a crate depends on something this table does not allow.
 
