@@ -15,7 +15,7 @@ use yours_core::ids::{BuildHash, PersonId, ReleaseId, VersionId};
 use yours_core::ports::fleet::TestWorld;
 use yours_core::ports::updates::{NewRelease, OnePerson, Worlds};
 use yours_core::ports::versions::{CheckError, LastFailure, TEXT_FIELD};
-use yours_core::serves::{AppVersion, Serves};
+use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::version::{Part, Try, Verdict, VersionRecord};
 
 /// What `plan::work` asks for.
@@ -349,7 +349,14 @@ impl Updates {
             return Ok(true);
         }
         let check = &build_of(&sides.old)?.check;
-        let people = people_of([check]);
+        let mut people = people_of([check]);
+        let author = &sides.old.author;
+        // Somebody who has left can't use it, and no version needs its author.
+        let access = self.parts.live.access(&World::Live, author).await;
+        if access.map_err(not_now)?.is_some() && !people.contains(author) {
+            people.push(author.clone());
+            people.sort();
+        }
         let wanted = |app, new| Wanted {
             app,
             people: people.clone(),
@@ -372,7 +379,7 @@ impl Updates {
                 return self.found(going, round, Part::Comparison, unknown).await;
             }
         };
-        let found = self.compare(check, &sides.release, &worlds).await;
+        let found = self.compare(check, &people, &sides.release, &worlds).await;
         let dropped = self.drop_worlds(&worlds).await;
         let goes_on = self.found(going, round, Part::Comparison, found?).await?;
         dropped.map_err(not_now)?;
@@ -382,6 +389,7 @@ impl Updates {
     async fn compare(
         &self,
         check: &Check,
+        people: &[PersonId],
         release: &NewRelease,
         worlds: &[TestWorld],
     ) -> Result<Found, Halt> {
@@ -390,6 +398,7 @@ impl Updates {
         };
         let worlds = Worlds {
             check,
+            people,
             release,
             old,
             old_again,

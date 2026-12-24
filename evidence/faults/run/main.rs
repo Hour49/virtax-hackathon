@@ -25,6 +25,8 @@ pub struct Line {
     pub wish: u8,
     /// `None`: the wish has none.
     pub check: Option<Check>,
+    /// Whoever made the wish, by the rule in `versions.py`.
+    pub author: PersonId,
     pub old: String,
     pub old_with_wish: String,
     pub new: String,

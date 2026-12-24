@@ -393,6 +393,9 @@ impl Stage {
     /// The real recorder and the real comparison, with or without the owner's journeys.
     async fn compares(&self, check: &Check, line: &Line, journeys: bool) -> Value {
         let (on_old, on_new) = (version_on(&self.old), version_on(&self.new));
+        let mut players = people_of([check]);
+        players.insert(line.author.clone());
+        let players: Vec<_> = players.into_iter().collect();
         let mut worlds = Vec::new();
         for (release, host, version) in [
             (&self.old, &line.old, None),
@@ -401,12 +404,11 @@ impl Stage {
             (&self.new, &line.new, None),
             (&self.new, &line.new_with_wish, Some(&on_new)),
         ] {
-            let people = people_of([check]);
             let wanted = Wanted {
                 release,
                 host,
                 version,
-                people,
+                people: players.iter().cloned().collect(),
             };
             worlds.push(self.world(&wanted).await);
         }
@@ -427,6 +429,7 @@ impl Stage {
         };
         let five = Worlds {
             check,
+            people: &players,
             release: &self.new,
             old,
             old_again,

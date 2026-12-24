@@ -140,7 +140,7 @@ impl Recorder {
         if share_a_machine(&five) {
             return Err(VisitError::NotATest.into());
         }
-        let steps = self.steps(worlds.check)?;
+        let steps = self.steps(worlds.check, worlds.people)?;
         let begin = self.outside.clock.now();
         let mut five = five.map(|world| World::new(&self.outside, &self.limits, begin, &world.app));
         for step in &steps {
@@ -193,12 +193,13 @@ impl Recorder {
 
     /// Every step of every journey that is played, in order. Each scene begins with `open`, so nobody goes on
     /// from a page of the scene before.
-    fn steps<'a>(&'a self, check: &'a Check) -> Result<Vec<Planned<'a>>, CheckError> {
+    fn steps<'a>(
+        &'a self,
+        check: &'a Check,
+        people: &[PersonId],
+    ) -> Result<Vec<Planned<'a>>, CheckError> {
         let mut steps = Vec::new();
         plan_check(FROM_THE_CHECK, check, &mut steps)?;
-        // Only they use the version in its worlds.
-        let scenes = check.scenes.as_slice();
-        let people: BTreeSet<_> = scenes.iter().map(|scene| &scene.person).collect();
         for journey in &self.app.journeys {
             let mut scenes = journey.scenes.as_slice().iter();
             if scenes.all(|scene| people.contains(&scene.person)) {

@@ -13,8 +13,7 @@ fn open(path: &str) -> Value {
     json!([{ "open": path }])
 }
 
-/// First what the wish is about, then the app as the check left it. The run gives the version only to the
-/// people of the check, so nobody else can play.
+/// First what the wish is about, then the app as the check left it. Nobody plays who doesn't use the version.
 #[test]
 fn the_journeys_of_the_owner_come_after_the_check() {
     let mut stage = stage(json!([]));
@@ -40,6 +39,29 @@ fn the_journeys_of_the_owner_come_after_the_check() {
         key("zoo", 1, "teacher-1"),
         key("zoo", 2, "pupil-1"),
         key("all", 1, "pupil-1"),
+    ];
+    assert_eq!(input.steps, expected.into());
+}
+
+/// The check can be about other people, and the version can work for them only.
+#[test]
+fn whoever_made_the_wish_plays_too() {
+    let mut stage = stage(open("/1"));
+    stage.author = Some(person("pupil-3"));
+    stage.app.journeys = vec![
+        journey("strangers", &[("pupil-4", open("/no"))]),
+        journey("author", &[("pupil-3", open("/2"))]),
+        journey("both", &[("pupil-3", open("/3")), ("pupil-1", open("/4"))]),
+    ];
+    let input = stage.records();
+    for world in 0..5 {
+        assert_eq!(stage.asked(world), ["GET /1", "GET /2", "GET /3", "GET /4"]);
+    }
+    let expected = [
+        key(FROM_THE_CHECK, 1, "pupil-1"),
+        key("author", 1, "pupil-3"),
+        key("both", 1, "pupil-3"),
+        key("both", 2, "pupil-1"),
     ];
     assert_eq!(input.steps, expected.into());
 }

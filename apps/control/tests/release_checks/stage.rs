@@ -457,8 +457,11 @@ impl Stage {
         let [old, old_again, old_with_wish, new, new_with_wish] = &worlds[..] else {
             panic!("five worlds");
         };
+        let scenes = check.scenes.as_slice().iter();
+        let people: Vec<_> = scenes.map(|scene| scene.person.clone()).collect();
         let five = Worlds {
             check,
+            people: &people,
             release: &self.new,
             old,
             old_again,

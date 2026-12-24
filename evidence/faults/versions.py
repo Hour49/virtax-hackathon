@@ -13,6 +13,7 @@ what git merged for wish 6. A line changes the release, the version or nothing (
 """
 import json
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -60,6 +61,16 @@ def check_of(wish):
     return check
 
 
+def author_of(wish):
+    """Nobody wrote down who made the wish, only their role. So it is the first one with that role who isn't in the check, which is
+    the harder case, or the first one of all if every one of them is in it."""
+    role = re.search(rf"^## Wish {wish}: (\w+),", read(ROOT / "evidence/plans/wishes.md"), re.M)[1]
+    school = json.loads(read(ROOT / "contracts/seed.json"))
+    everyone = sorted(person["id"] for person in school["people"] if person["role"] == role)
+    in_check = {scene["as"] for scene in (check_of(wish) or {"scenes": []})["scenes"]}
+    return next((person for person in everyone if person not in in_check), everyone[0])
+
+
 def edited(files, name):
     return rules.apply_change(read(HERE / "edits" / name), files) if name else files
 
@@ -85,7 +96,7 @@ def main(to, wanted):
         if line.get("ends_with_the_style_of_the_release"):
             version = version | {STYLE: version[STYLE] + "\n" + release[STYLE]}
         plan.append({
-            "id": line["id"], "wish": wish, "check": check_of(wish), "right": f"w{wish:02}", "proof": line.get("proof"),
+            "id": line["id"], "wish": wish, "check": check_of(wish), "author": author_of(wish), "right": f"w{wish:02}", "proof": line.get("proof"),
             "old": "old",
             "old_with_wish": add(f"old-{wish:02}", rules.apply_change(change_of(wish, 1), old), old),
             "new": add(f"{name}-release", release, new) if release != new else "new",
