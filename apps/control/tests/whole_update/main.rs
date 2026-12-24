@@ -20,6 +20,7 @@ use apps::{ClassApp, source};
 use browser::Browser;
 use control::frame::StartSteps;
 use control::shell::data::DataEndpoint;
+use control::shell::log::log;
 use control::shell::serve::{Entrance, Shell};
 use control::shell::settings::{LiveSchool, Outside, Real, Settings};
 use control::shell::site::Public;
@@ -35,6 +36,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::net::TcpListener;
 use tokio::time::sleep;
+use tracing_subscriber::filter::LevelFilter;
+use tracing_subscriber::util::SubscriberInitExt;
 use virtax::Virtax;
 use wire::Line;
 use wishes::{ASKS, ASKS_TOO, FITS, FITS_NOT, Wish, puts_in};
@@ -288,6 +291,8 @@ fn only_a_machine_that_still_starts_is_loaded_again() {
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the images of whole-update.sh"]
 async fn an_update_through_the_live_wiring_carries_a_wish_over_and_keeps_the_others_safe() {
+    // As in the program, so that a run that fails can be read.
+    log(LevelFilter::INFO, std::io::stderr).init();
     let server = Server::new().await;
     let (platform, streams) = (server.virtax.clone(), server.virtax.clone());
     let database = live::first_database(server.real(), LiveSchool::Test, platform, streams).await;
