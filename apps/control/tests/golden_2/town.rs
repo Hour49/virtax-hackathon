@@ -279,13 +279,17 @@ impl Outside {
         }
     }
 
+    fn connections(&self) -> FakeConnections {
+        let connections = FakeConnections::new(self.platform.clone(), self.live.clone());
+        let machine = yours_testkit::run(self.database.machine()).unwrap();
+        connections.starts_with(World::Live, machine);
+        connections
+    }
+
     fn updates(&self, mounted: &Mounted, releases: FakeReleases, help: &Help) -> Updates {
         let log: Arc<dyn OperationLog> = self.ledger.clone();
         let runner = Arc::new(Runner::new(log, Arc::new(NoHook)));
         let slowly = Arc::new(Slowly(self.live.clone()));
-        let connections = FakeConnections::new(self.platform.clone(), self.live.clone());
-        let machine = yours_testkit::run(self.database.machine()).unwrap();
-        connections.starts_with(World::Live, machine);
         let one_pause = OnePause::default();
         let copier = Copier::new(copy::Parts {
             runner: runner.clone(),
@@ -295,7 +299,7 @@ impl Outside {
             points: self.database.clone(),
             database: self.database.clone(),
             fleet: self.fleet.clone(),
-            connections: Arc::new(connections),
+            connections: Arc::new(self.connections()),
             schools: Arc::new(Seam {
                 inner: Arc::new(FakeSchools(self.platform.clone())),
                 places: Arc::new(Places::default()),

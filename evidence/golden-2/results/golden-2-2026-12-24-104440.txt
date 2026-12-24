@@ -1,0 +1,72 @@
+command:  apps/control/tests/golden-2-live.sh 
+commit:   62f57f5d5578912a7c47c1e8ee58fee91121f85d
+date:     2026-12-24T10:44:40Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC
+          (AMD Ryzen 7 9800X3D 8-Core Processor, load 40.71 at the start). Times are not for publishing
+
+== build, the images, the doorman, and the first start of control (after 1 s)
+            memory, before anything of ours is there: 0 machines with 0 MiB declared; in use on the server 4110 MiB, of that held by machines and points 0, by virtax's storage 2590
+      3 ms  control stopped
+    ok  control stopped cleanly
+== three people have a version, and one has none (after 157 s)
+            three people have a version
+            each sees the old release, three with their wish and one without
+    ok  the parent puts a message away with their version
+            machines, disks, networks, points: 5 5 5 5
+            memory, before the update: 5 machines with 1536 MiB declared; in use on the server 4537 MiB, of that held by machines and points 360, by virtax's storage 2594
+== the owner begins the update (after 181 s)
+            Ok(UpdateId("82027b66b7ae97933ab96a282a56a9ed"))
+    ok  it has begun
+     40 ms  Planned works
+   1861 ms  Copied works
+            a save during the copy waited 1211 ms at most, saved 6, given back 0, refused 0, unknown 0
+    ok  nobody who saved during the copy was refused
+  56062 ms  Migrated works
+            the five worlds of a comparison: old: 23 of 23 pages, old again: 23 of 23 pages, old with the wish: 24 of 24 pages, new: 24 of 24 pages, new with the wish: 25 of 25 pages, the stand-in was told to say Passed
+            memory, with the five worlds, the live system and three versions: 15 machines with 5376 MiB declared; in use on the server 5029 MiB, of that held by machines and points 659, by virtax's storage 2566
+ 674813 ms  VersionsTested works
+ 675156 ms  Ready works
+ 675786 ms  Switching works
+ 680126 ms  Done works
+ 685800 ms  Done over Switched
+    ok  it has switched, and everything is cleared up
+FAILED  the owner was asked, and two versions were compared: wanted 'yes 2', got ' 1'
+apps/control/tests/golden-2-live.sh: line 212: switching: unbound variable
+            a save during the switch waited 
+== what became of the three versions (after 973 s)
+{"id":"82027b66b7ae97933ab96a282a56a9ed","from":"release-1","to":"release-2","state":"done","switch":"a56856da2ca95ecb188904a1df183344","versions":{"missed-deadlines":{"tries":{"parent":null,"number":1,"last":{"built":{"version":"3b54c37447e96f95d585a750424738ed","build":"eab8b3d5ccc504f06aba0a5770e89e408e90e8df8d6a5b9898cfb47b7a41dab8","found":{"own_check":"passed","owner_checks":"passed","comparison":"passed"},"records_of":{"teacher-1":"passed"},"owner":null}}},"old_version":null,"rounds":{"eab8b3d5ccc504f06aba0a5770e89e408e90e8df8d6a5b9898cfb47b7a41dab8":1},"silent":{},"last_failure":null},"put-away":{"tries":{"parent":null,"number":3,"last":"not_usable"},"old_version":{"build":"045889b77d30af2fa2cc3d5813f2441bb53837d01880b2153c765320000fbf26","safety":"unsafe"},"rounds":{"045889b77d30af2fa2cc3d5813f2441bb53837d01880b2153c765320000fbf26":1,"0552ca2a9edc54df3bf19d98acd5560a2928d04748be41f7d0ae1d5252d64ad3":1},"silent":{},"last_failure":{"not_usable":{"why":"no recorded answer is left"}}},"this-week":{"tries":{"parent":null,"number":3,"last":{"built":{"version":"b380d2689abfd43950e7c981a486dd21","build":"7699bdcbec97abee2642355071d596ec18dc893d2b357f83436d835fa31fd4b6","found":{"own_check":"failed"},"records_of":{},"owner":null}}},"old_version":{"build":"1fae79e762202c91b53682b43d07aeb62677032f61f27e93f7382c94bc7ce639","safety":"safe"},"rounds":{"1fae79e762202c91b53682b43d07aeb62677032f61f27e93f7382c94bc7ce639":1,"721c1b762afd6e5ae3d275750d7fbf6bcb92aaf0fbc9863a56bf2aaac604e018":1,"7699bdcbec97abee2642355071d596ec18dc893d2b357f83436d835fa31fd4b6":1,"8a80929a075fe103141014744c2b6d0aa6ce73b2214d37981b415c85c7a71621":1},"silent":{},"last_failure":{"check_failed":{"version":1,"scene":4,"step":2,"operation":"submit","reason":"not_found","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":200,"text":"","truncated":false}}}}},"used_before":{"parent-1":{"version":"put-away","last_epoch":2},"parent-2":{"version":"this-week","last_epoch":2},"teacher-1":{"version":"missed-deadlines","last_epoch":2}},"why_stopped":null,"cleared_up":true}
+    ok  missed-deadlines passed by itself, at its first try
+jq: error (at /tmp/tmp.A1mj4X1WSr/found:1): Cannot index string with string "built"
+FAILED  put-away passed its checks, and the owner decided: wanted '1 passed passed looks_different true', got ''
+jq: error (at /tmp/tmp.A1mj4X1WSr/found:1): Cannot index string with string "built"
+FAILED  what the parent had put away was found by the new version: wanted 'passed', got ''
+    ok  this-week failed its own check at the third try
+            the old build of this-week, with the new data beside the new app: safe
+    ok  teacher-1 has the new version of their wish
+FAILED  parent-1 has the new version of theirs: wanted 'new-put-away', got 'main'
+    ok  parent-2 is where the test of the old version says
+    ok  teacher-2 is on the main app
+== what people see (after 973 s)
+    ok  teacher-1 sees
+    ok  teacher-1 had each release once, in this order
+error: not in time: sees parent-1 new-with-wish-says-nothing
+==> /tmp/tmp.A1mj4X1WSr/control.said <==
+ INFO control::wiring::live: making the first school and the base, which takes minutes release=release-1
+
+==> /tmp/tmp.A1mj4X1WSr/desk.said <==
+
+==> /tmp/tmp.A1mj4X1WSr/first.said <==
+the live database is in the machine mch_8a2d450a3611621261c7
+
+==> /tmp/tmp.A1mj4X1WSr/probe.said <==
+
+==> /tmp/tmp.A1mj4X1WSr/savers.said <==
+
+==> /tmp/tmp.A1mj4X1WSr/watcher.said <==
+apps/control/tests/golden-2-live.sh: line 33: 3704933 Killed                  "$program" "$work/live.json" serves "$wishes" "$work/releases" "$work" < "$work/desk.in" > "$work/desk.out" 2> "$work/desk.said"
+apps/control/tests/golden-2-live.sh: line 33: 3708897 Killed                  "$program" watches "$PUBLIC" "$work/seen" 2> "$work/watcher.said"
+1798109124 INFO ready listen=10.64.255.201:80
+FAILED, see above
+
+ended with: 1

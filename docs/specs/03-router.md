@@ -159,7 +159,7 @@ A content security policy alone is **not enough**. We tried a hostile page in Ch
 
 | Layer | What it does |
 |---|---|
-| **1. Content security policy** | Scripts, images, styles, forms and connections only to the same address. No service workers |
+| **1. Content security policy** | Scripts, images, styles, forms and connections only to the same address. No service workers, no frames and no `<object>` or `<embed>` |
 | **2. A closed frame** (`sandbox`) | The page cannot move the whole tab, open windows or leave its random address |
 | **`frame-src` on our own page** | The frame can only show the random address it was made for. Firefox needs this to stop four ways: moving the frame, a refresh, and two kinds of link clicks |
 | **3. `Connection-Allowlist`** | Chrome 152 and later: no connection to any other address, WebRTC and lookups included |
