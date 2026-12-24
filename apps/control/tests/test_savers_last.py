@@ -62,9 +62,9 @@ class SaversLast(unittest.TestCase):
         # The script itself waits for so many saves. Each `stands` waits for some.
         in_stands = int(re.search(r"^    some_saves (\d+)$", script, re.M)[1])
         waits_for = sum(map(int, re.findall(r"^some_saves (\d+)$", script, re.M))) + in_stands * len(re.findall(r'^stands "', script, re.M))
-        self.assertEqual(waits_for, 54)
-        # Everything else takes about 90 s in a quiet run.
-        takes = 90_000 + waits_for * pause // at_once
+        self.assertEqual(waits_for, 60)
+        # Everything else takes about 100 s in a quiet run: 90 s, and `control` starts twice more to clear up.
+        takes = 100_000 + waits_for * pause // at_once
         self.assertGreaterEqual(lasts(pause, 1, most, at_once, people), 2 * takes)
 
     def test_nobody_uses_a_number_twice_or_sends_too_much(self):
