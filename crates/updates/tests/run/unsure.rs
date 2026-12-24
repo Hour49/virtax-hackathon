@@ -143,6 +143,50 @@ fn our_own_failure_ends_the_call_and_is_no_verdict() {
 /// A failure of ours, made on purpose.
 type Fails = fn(&Stage);
 
+/// A version could cause the first four itself, and the others are ours for certain.
+const OURS: [(&str, Fails); 10] = [
+    ("check", |stage| {
+        stage.checks.faults.next((), our_failure());
+        stage.checks.faults.next((), our_failure());
+    }),
+    ("comparison", |stage| {
+        stage.four_way.faults.next((), our_failure());
+        stage.trouble.main_app.store(true, Ordering::SeqCst);
+    }),
+    ("records", |stage| {
+        stage.trouble.records.store(1, Ordering::SeqCst);
+        stage.trouble.main_app.store(true, Ordering::SeqCst);
+    }),
+    ("no world", |stage| {
+        let faults = &stage.fleet.faults;
+        faults.next(FleetCall::CopyWorld, FleetFault::Lost);
+        faults.next(FleetCall::CopyWorld, FleetFault::Lost);
+    }),
+    ("no room", |stage| {
+        let faults = &stage.fleet.faults;
+        faults.next(FleetCall::CopyWorld, FleetFault::Full);
+    }),
+    // It worked on the copy for the plain new app, so it is not the fault of the version.
+    ("database change", |stage| {
+        stage.live.faults.next(LiveCall::Migrate, LiveFault::Fails);
+    }),
+    ("release", |stage| {
+        stage.live.faults.next(LiveCall::Switch, LiveFault::Lost);
+    }),
+    ("gate", |stage| {
+        stage.live.faults.next(LiveCall::OpenGate, LiveFault::Fails);
+    }),
+    ("begin", |stage| {
+        let faults = &stage.ledger.faults;
+        faults.next(LedgerCall::Save, LedgerFault::Fails);
+    }),
+    // The round is in the ledger, and nobody said so.
+    ("begin, stored", |stage| {
+        let faults = &stage.ledger.faults;
+        faults.next(LedgerCall::Save, LedgerFault::FailsButDone);
+    }),
+];
+
 /// Everything of ours that a round of tests needs, and more often than there are rounds. A database that
 /// is away for some minutes must not cost anybody their version.
 ///
@@ -150,49 +194,7 @@ type Fails = fn(&Stage);
 /// The others are ours for certain, and nobody has to look.
 #[test]
 fn our_own_failures_cost_nobody_their_version() {
-    let ways: [(&str, Fails); 10] = [
-        ("check", |stage| {
-            stage.checks.faults.next((), our_failure());
-            stage.checks.faults.next((), our_failure());
-        }),
-        ("comparison", |stage| {
-            stage.four_way.faults.next((), our_failure());
-            stage.trouble.main_app.store(true, Ordering::SeqCst);
-        }),
-        ("records", |stage| {
-            stage.trouble.records.store(1, Ordering::SeqCst);
-            stage.trouble.main_app.store(true, Ordering::SeqCst);
-        }),
-        ("no world", |stage| {
-            let faults = &stage.fleet.faults;
-            faults.next(FleetCall::CopyWorld, FleetFault::Lost);
-            faults.next(FleetCall::CopyWorld, FleetFault::Lost);
-        }),
-        ("no room", |stage| {
-            let faults = &stage.fleet.faults;
-            faults.next(FleetCall::CopyWorld, FleetFault::Full);
-        }),
-        // It worked on the copy for the plain new app, so it is not the fault of the version.
-        ("database change", |stage| {
-            stage.live.faults.next(LiveCall::Migrate, LiveFault::Fails);
-        }),
-        ("release", |stage| {
-            stage.live.faults.next(LiveCall::Switch, LiveFault::Lost);
-        }),
-        ("gate", |stage| {
-            stage.live.faults.next(LiveCall::OpenGate, LiveFault::Fails);
-        }),
-        ("begin", |stage| {
-            let faults = &stage.ledger.faults;
-            faults.next(LedgerCall::Save, LedgerFault::Fails);
-        }),
-        // The round is in the ledger, and nobody said so.
-        ("begin, stored", |stage| {
-            let faults = &stage.ledger.faults;
-            faults.next(LedgerCall::Save, LedgerFault::FailsButDone);
-        }),
-    ];
-    for (number, (name, fails)) in ways.into_iter().enumerate() {
+    for (number, (name, fails)) in OURS.into_iter().enumerate() {
         let stage = Stage::new(&[steps(&[GOOD], None)]);
         let program = stage.program();
         stage.begins(&program);
