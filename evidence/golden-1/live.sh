@@ -1,0 +1,199 @@
+#!/usr/bin/env bash
+# Golden path 1 on real virtax, in the VM of infra/. Nobody else may be using it. The plan is in README.md beside this.
+#
+# `control` runs as it is, with its own wiring and `claude -p` as the AI. Three people use it in Chromium (people.js): one
+# makes a wish and says yes, one makes the same wish and says no, and one never makes any. At each step this script
+# looks behind the pages: into the live database, the ledger, and the files in the machines.
+#
+# `claude -p` uses the sign-in of whoever starts this (spec 04): for their own wishes, on their own computer only. The
+# ledger of the AI allows 5 dollars at list prices. No file of a run may have the address of that account in it, and the
+# last check looks for it.
+#
+# WORDS is the wish. It has to put something on the first page or behind a new link there, because that is where the
+# people look for it.
+set -euo pipefail
+
+HERE=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(cd "$HERE/../.." && pwd)
+WORDS=${WORDS:-I want a page with everything that I still have to hand in, the next deadline first.}
+CAP=5000000 # micro-dollars
+FOLDER=/var/www/html # of the app in its machine, as in apps/control/src/wiring/live.rs
+. "$ROOT/infra/lib.sh"
+[ $# = 0 ] || die "usage: $0"
+[ -d "$ROOT/evidence/browser/node_modules" ] || die "run npm ci --ignore-scripts in evidence/browser first"
+jq -e 'has("ai")' "$ROOT/apps/control/profiles/live.json" >/dev/null || die "this branch has no live profile with an AI yet"
+RUN=golden1-$(random)
+RESULTS=evidence/golden-1/results
+. "$ROOT/apps/control/tests/in-the-vm.sh"
+keep_output golden-1
+. "$ROOT/apps/control/tests/live-helpers.sh"
+PUBLIC=127.0.0.1:18180
+DATA=127.0.0.1:18110
+stamp=$(date -u +%F-%H%M%S)
+
+work=$(mktemp -d)
+control='' people='' account=''
+clean() {
+    local code=$? pid
+    trap - EXIT
+    for pid in $people $control; do kill -9 "$pid" 2>/dev/null || true; done
+    [ "$code" = 0 ] || tail -n 6 "$work"/*.said >&2 || true
+    # One that was just starting can be back for a moment after the stop, so there is a second try.
+    remove_ours "$RUN" || remove_ours "$RUN" || code=1
+    clean_vm || code=1
+    rm -r "${work:?}"
+    # Last, after everything that a run can say.
+    if [ -n "$account" ] && grep -rliF -e "$account" -e "${account/@/%40}" "$ROOT/$RESULTS"; then
+        say "the address of the account is in these files: do not commit them"
+        code=1
+    fi
+    [ "$code" = 0 ] && say "all checks passed, everything removed" || say "FAILED, see above"
+    exit "$code"
+}
+trap clean EXIT
+trap 'exit 143' TERM
+
+# --- behind the pages
+rows() { sql "$database" "SELECT concat_ws(' ', person, version, coalesce(trial_version, '-')) FROM access ORDER BY person"; }
+others() { rows | grep -v "^$1 "; }                                                   # PERSON
+row() { sql "$database" "SELECT concat_ws(' ', version, epoch, coalesce(trial_version, '-'), coalesce(trial_epoch, 0)) FROM access WHERE person = '$1'"; } # PERSON
+look() { "$program" ledger "$(jq -r .ledger_file "$work/live.json")" >"$work/ledger.json"; }
+# The latest wish of this person, and something of it.
+of_wish() { jq -r --arg who "$1" "[.versions[] | select(.author == \$who)] | last | $2" "$work/ledger.json"; } # PERSON FILTER
+machine_of() { # PERSON VERSION EPOCH
+    jq -r --arg who "$1" --arg version "$2" --argjson epoch "$3" '[.machines[] | select(.world == "live")
+        | select(.purpose | objects | .app | objects | .kind == "private" and .person == $who and .version == $version and .epoch == $epoch)
+        | .id] | if length == 1 then .[0] else "\(length) machines" end' "$work/ledger.json"
+}
+# Every file of the app in this machine, with its hash. One that sleeps wakes up for it.
+files_in() { vx machine exec "$1" --no-terminal --timeout 30s -- sh -c "cd $FOLDER && find . -type f | LC_ALL=C sort | xargs sha256sum"; } # MACHINE
+# The changed files in this list have the hashes that the ledger has for the build.
+are_the_tested_ones() { # PERSON LIST
+    local wanted path hash
+    wanted=$(of_wish "$1" '.build.files | to_entries[] | "\(.value)  ./\(.key)"')
+    [ -n "$wanted" ] || { echo "no files in the ledger"; return; }
+    while read -r hash path; do
+        grep -qxF "$hash  $path" "$2" || { echo "$path is another file"; return; }
+    done <<<"$wanted"
+    echo yes
+}
+# Words that only the wish puts on a page: the links and headings in the names of its test, without those that the app has.
+marks_of() { # PERSON
+    of_wish "$1" '.build.check.names | .links + .headings' | jq -c --slurpfile known "$ROOT/contracts/check/app-names.json" \
+        '. - $known[0].links - $known[0].headings | unique'
+}
+
+before_the_wishes() {
+    before=$(rows)
+    expect "everybody is on the main app, and nobody tries anything" 0 "$(grep -vc ' main -$' <<<"$before" || true)"
+    echo "            machines, disks, networks, points: $(things "$RUN")"
+}
+is_ready() { # PERSON: a line for the people
+    local version epoch trial trial_epoch
+    look
+    read -r version epoch trial trial_epoch <<<"$(row "$1")"
+    expect "$1 still uses the main app, and tries exactly their wish" "main $(of_wish "$1" .id)" "$version $trial" >&2
+    expect "nobody else's row has changed" "$(others_then "$1")" "$(others "$1")" >&2
+    marks_of "$1"
+}
+# What the others' rows said before this wish.
+others_then() { grep -v "^$1 " <<<"$before"; } # PERSON
+is_tried() { # PERSON
+    local version epoch trial trial_epoch machine
+    look
+    read -r version epoch trial trial_epoch <<<"$(row "$1")"
+    machine=$(machine_of "$1" "$trial" "$trial_epoch")
+    files_in "$machine" >"$work/tried-$1"
+    expect "$1 tries the files that passed the test ($(of_wish "$1" '.build.files | keys | join(", ")'))" yes "$(are_the_tested_ones "$1" "$work/tried-$1")"
+    of_wish "$1" '[.id, .build.hash, .build.clean_point] | join(" ")' >"$work/build-$1"
+    expect "during the trial nobody uses another app than before" "$(cut -d ' ' -f 1,2 <<<"$before")" "$(rows | cut -d ' ' -f 1,2)"
+}
+said_yes() { # PERSON
+    local version epoch trial trial_epoch machine
+    look
+    read -r version epoch trial trial_epoch <<<"$(row "$1")"
+    expect "$1 uses the version that they tried, and tries nothing" "$(cut -d ' ' -f 1 "$work/build-$1") -" "$version $trial"
+    expect "nothing was built again: the same build and the same clean point" "$(<"$work/build-$1")" "$(of_wish "$1" '[.id, .build.hash, .build.clean_point] | join(" ")')"
+    expect "the ledger says accepted" accepted "$(of_wish "$1" .state)"
+    machine=$(machine_of "$1" "$version" "$epoch")
+    files_in "$machine" >"$work/used-$1"
+    expect "all $(wc -l <"$work/used-$1") files in the machine of their app are those of the trial, to the byte" yes "$(cmp -s "$work/tried-$1" "$work/used-$1" && echo yes)"
+    expect "nobody else's row has changed" "$(others_then "$1")" "$(others "$1")"
+    before=$(rows)
+}
+said_no() { # PERSON
+    look
+    expect "all rows are as before the wish" "$before" "$(rows)"
+    expect "the ledger says refused, and the wish has no build" "refused null" "$(of_wish "$1" '"\(.state) \(.build)"')"
+    expect "no machine of the wish is left" 0 "$(jq --arg wish "$(of_wish "$1" .id)" '[.machines[] | select(.purpose | tojson | contains($wish))] | length' "$work/ledger.json")"
+}
+
+use_our_vm
+nobody_uses_the_vm
+
+part "build, the images, the doorman, and the first start of control"
+build -p control --bins --example golden-1-live
+bin=$(target_folder)/debug
+program=$bin/examples/golden-1-live
+docker build -q -t "$VIRTAX_REGISTRY_PUSH/postgres:start" "$ROOT/infra/images/postgres" >/dev/null
+database_image=$(push postgres:start)
+app_image=$(class_app class-app:start)
+mkdir -p "$work/releases" "$work/shots"
+CONTROL_DOORMAN_KEY=$(random)$(random)
+CONTROL_MACHINE_DATABASE_PASSWORD=$(random)$(random)$(random)
+export CONTROL_DOORMAN_KEY CONTROL_MACHINE_DATABASE_PASSWORD CONTROL_VIRTAX_KEY=$VIRTAX_API_KEY
+doorman "$CONTROL_DOORMAN_KEY" "$DATA"
+profile live "$RUN"
+signed_in=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
+if [ -n "${CLAUDE_CONFIG_DIR:-}" ]; then of_account=$CLAUDE_CONFIG_DIR/.claude.json; else of_account=$HOME/.claude.json; fi
+account=$(jq -er .oauthAccount.emailAddress "$of_account")
+export CONTROL_CLAUDE_ADDRESS=$account
+mkdir -m 700 "$work/ai" "$work/ai/scratch"
+echo '{"spent_before_micro_dollars":0}' >"$work/ai/spent.jsonl"
+jq --arg ai "$work/ai" --arg program "$(command -v claude)" --arg config "$signed_in" --argjson cap "$CAP" '. + {ai: "claude",
+    ai_model: "claude-opus-5-6", ai_max_answer_tokens: 32000, ai_at_once: 1, ai_input_price: 4000000,
+    ai_output_price: 20000000, ai_cap: $cap, ai_folder: $ai, claude_program: $program,
+    claude_scratch: ($ai + "/scratch"), claude_config: $config}' "$work/live.json" >"$work/with-ai.json"
+mv "$work/with-ai.json" "$work/live.json"
+"$bin/first-database" "$work/live.json" >"$work/first.said" 2>&1
+start_control
+ready
+took "$since" "control is ready"
+database=$(our_ids machine "$RUN" | while read -r one; do answers "$one" && echo "$one"; done)
+expect "there is one database" 1 "$(wc -w <<<"$database")"
+
+part "three people, and the wish \"$WORDS\""
+mkfifo "$work/to" "$work/from"
+timeout 4500 node "$HERE/people.js" "http://app.localhost:${PUBLIC##*:}/" "$WORDS" "$work/shots" <"$work/to" >"$work/from" 2>"$work/people.said" &
+people=$!
+exec {to}>"$work/to" {from}<"$work/from"
+while IFS= read -r line <&"$from"; do
+    case $line in
+    "@ before") before_the_wishes; echo >&"$to" ;;
+    "@ ready "*) is_ready "${line##* }" >"$work/marks" 2>"$work/checks"
+        cat "$work/checks"
+        # They ran in this shell, so they are counted.
+        echo "            only the wish has: $(<"$work/marks")"
+        cat "$work/marks" >&"$to" ;;
+    "@ tried "*) is_tried "${line##* }"; echo >&"$to" ;;
+    "@ yes "*) said_yes "${line##* }"; echo >&"$to" ;;
+    "@ no "*) said_no "${line##* }"; echo >&"$to" ;;
+    *) echo "$line" ;;
+    esac
+done
+code=0
+wait "$people" || code=$?
+people=''
+expect "the people in Chromium saw what they had to" 0 "$code"
+
+part "the AI, and what is kept"
+echo "            the questions, in micro-dollars at list prices (nobody paid them):"
+sed 's/^/            /' "$work/ai/spent.jsonl"
+look
+# The people and the school are invented. The wishes, their tests and their code are the AI's answers.
+jq .versions "$work/ledger.json" >"$ROOT/$RESULTS/golden-1-$stamp-wishes.json"
+if [ -n "${KEEP:-}" ]; then cp -R "$work/shots" "$KEEP"/; fi
+stop_control
+expect "the address of the account is in no answer of the AI, and in nothing that control or the browser said" 0 \
+    "$({ cat "$work"/*.said "$work/ledger.json"; find "$work/ai" -type f -exec cat {} +; } | grep -ciF -e "$account" -e "${account/@/%40}" || true)"
+ends

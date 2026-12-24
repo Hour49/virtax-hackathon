@@ -62,6 +62,11 @@ path = "tests/frame/serve/main.rs"
 name = "frame_log"
 path = "tests/frame/log.rs"
 
+# Golden path 1 on virtax, and its rehearsal. The scripts in `evidence/golden-1` start it.
+[[example]]
+name = "golden-1-live"
+path = "tests/golden_1/live/main.rs"
+
 # Golden path 3 on virtax. `tests/golden_3/live.sh` starts it.
 [[example]]
 name = "golden-3-live"
