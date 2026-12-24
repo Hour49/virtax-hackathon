@@ -16,9 +16,11 @@ use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::{
     Disks, Machines, Networks, Phase, PlatformError, Points, Seen, Size, Tag, Which,
 };
+use yours_core::ports::router::PageGate;
 use yours_core::serves::{Serves, World};
 use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::{FakeFleet, SIZE};
+use yours_testkit::gate::FakeGate;
 use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::live::FakeLive;
 use yours_testkit::live_database::FakeDatabase;
@@ -97,8 +99,50 @@ impl Connections for Seam<FakeConnections> {
     }
 }
 
+/// The router's gate. It writes down when somebody's save would be refused although it could wait.
+pub struct Pages {
+    pub gate: FakeGate,
+    pub live: Arc<FakeLive>,
+    pub refused: Mutex<Vec<&'static str>>,
+}
+
+impl Pages {
+    pub fn new(live: Arc<FakeLive>) -> Self {
+        Self {
+            gate: FakeGate::default(),
+            live,
+            refused: Mutex::default(),
+        }
+    }
+
+    fn database(&self) -> Gate {
+        self.live.point(&World::Live).unwrap().gate()
+    }
+}
+
+impl PageGate for Seam<Pages> {
+    fn close(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        panic!("a copy never holds pages")
+    }
+    fn open(&self) {
+        panic!("a copy never lets pages into a switch")
+    }
+    fn hold_saves(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        through!(self, "hold saves", self.inner.gate.hold_saves())
+    }
+    fn let_saves_go(&self) {
+        self.places.note("let saves go");
+        if self.inner.database() == Gate::Closed {
+            let what = "saves go on before the database takes them";
+            self.inner.refused.lock().unwrap().push(what);
+        }
+        self.inner.gate.let_saves_go();
+    }
+}
+
 pub struct State {
     pub live: Arc<FakeLive>,
+    pub pages: Arc<Pages>,
     pub connections: Arc<FakeConnections>,
 }
 
@@ -128,6 +172,11 @@ impl ReleaseState for Seam<State> {
     fn close_gate<'a>(&'a self, world: &'a World) -> Answer<'a, (), StoreError> {
         through!(self, "pause saves", async {
             self.inner.reaches(world)?;
+            let pages = &self.inner.pages;
+            if *world == World::Live && !pages.gate.holds_saves() {
+                let what = "the database is paused before the router holds saves";
+                pages.refused.lock().unwrap().push(what);
+            }
             self.inner.live.close_gate(world).await
         })
     }

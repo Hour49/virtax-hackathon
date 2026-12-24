@@ -317,6 +317,7 @@ impl Server {
         let connections = FakeConnections::new(self.platform.clone(), live.clone());
         let runner = Arc::new(Runner::new(self.ledger.clone(), hook));
         let one_pause = OnePause::default();
+        let pages = Arc::new(FakeGate::default());
         let schools = SchoolMachine::new(SchoolParts {
             machines: self.platform.clone(),
             networks: self.platform.clone(),
@@ -329,6 +330,7 @@ impl Server {
             runner: runner.clone(),
             ledger: self.ledger.clone(),
             release: live.clone(),
+            pages: pages.clone(),
             points: self.platform.clone(),
             database: database.clone(),
             fleet: fleet.clone(),
@@ -342,7 +344,7 @@ impl Server {
             ledger: self.ledger.clone(),
             live: live.clone(),
             release: live.clone(),
-            pages: Arc::new(FakeGate::default()),
+            pages,
             points: self.platform.clone(),
             database,
             fleet: fleet.clone(),
