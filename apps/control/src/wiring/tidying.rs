@@ -1,19 +1,35 @@
-//! The fleet's regular work: unfinished operations end, idle forks sleep and old ones go away.
+//! The regular work on machines: unfinished operations end, idle forks sleep and old ones go away. Then
+//! virtax is compared with the ledger, and what a crash left there is removed.
 
 use crate::shell::work::{Stop, Work, WorkError};
-use std::sync::Arc;
 use std::time::Duration;
 use tokio::time::sleep;
 use yours_core::Answer;
-use yours_fleet::machines::MachineFleet;
+use yours_fleet::recover::{Pass, Recovery};
 
 /// The first pass is at start and repairs what an earlier run left. Nobody has to wait for it: whoever
 /// needs a machine that has an unfinished operation ends that operation first.
-pub struct Tidying(pub Arc<MachineFleet>);
+pub struct Tidying(pub Recovery);
 
 impl Tidying {
     /// A guess. A fork may be idle for ten minutes, so a minute more or less is no loss.
     pub const EVERY: Duration = Duration::from_secs(60);
+}
+
+/// Only kinds and IDs. A reason can repeat what virtax said, and that can repeat what a guest chose.
+fn say(pass: &Pass) {
+    for thing in &pass.removed {
+        tracing::info!(?thing, "was left over, and is removed");
+    }
+    for machine in &pass.lost_machines {
+        tracing::warn!(%machine, "virtax does not have this machine any more");
+    }
+    for point in &pass.lost_points {
+        tracing::error!(%point, "virtax does not have this point any more, and it is needed");
+    }
+    for one in &pass.not_done {
+        tracing::warn!(what = ?one.what, "not done, the next pass tries again");
+    }
 }
 
 impl Work for Tidying {
@@ -26,9 +42,7 @@ impl Work for Tidying {
     fn run<'a>(&'a self, mut stop: Stop) -> Answer<'a, (), WorkError> {
         Box::pin(async move {
             while !stop.is_asked() {
-                if let Err(error) = self.0.tidy().await {
-                    tracing::warn!(work = self.name(), %error, "tidying failed, the next pass tries again");
-                }
+                say(&self.0.pass().await);
                 tokio::select! {
                     biased;
                     () = stop.asked() => break,

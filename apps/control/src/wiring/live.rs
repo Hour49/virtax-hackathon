@@ -3,7 +3,7 @@
 
 use super::system::{SystemClock, SystemIds};
 use super::tidying::Tidying;
-use super::{Parts, Ports, WiringError, mount, random};
+use super::{Parts, Ports, WiringError, installation, mount, random};
 use crate::router;
 use crate::shell::settings::{self, Real};
 use std::fmt::Display;
@@ -22,6 +22,8 @@ use yours_core::ports::platform::{Capacity, Disks, Machines, Networks, Points};
 use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_fleet::machines::{self, MachineFleet};
+use yours_fleet::recover::Recovery;
+use yours_updates::copy::{LiveMachine, MachineParts};
 
 /// For a call that virtax answers at once.
 const SHORT: Duration = Duration::from_secs(10);
@@ -56,18 +58,44 @@ fn not_connected(part: &'static str) -> impl Fn(&dyn Display) -> WiringError {
 
 pub(super) async fn connect(real: &Real, router: router::Settings) -> Result<Parts, WiringError> {
     let store = database(&real.database_url).await?;
-    let virtax = Arc::new(virtax(&real.virtax).await?);
+    let virtax = Arc::new(virtax(&marked(real).await?).await?);
     let settings = machines::Settings::default();
-    let live = Live::new(store, &real.ledger_file, virtax, settings).await?;
+    let live = Live::new(store, &real.ledger_file, virtax.clone(), settings).await?;
     is_complete(real, live.ledger.as_ref(), live.store.as_ref()).await?;
     let mut mounted = mount(live.ports(), router, random()?).await;
-    mounted.work.push(Arc::new(Tidying(live.fleet)));
+    let database = LiveMachine::new(MachineParts {
+        ledger: live.ledger.clone(),
+        machines: virtax.clone(),
+        points: virtax.clone(),
+        networks: virtax.clone(),
+        disks: virtax,
+        connections: live.store.clone(),
+        clock: Arc::new(SystemClock),
+    });
+    let recovery = Recovery::new((*live.fleet).clone(), Arc::new(database));
+    mounted.work.push(Arc::new(Tidying(recovery)));
     Ok(Parts {
         access: mounted.access,
         sites: mounted.sites,
         work: mounted.work,
         doorman_key: real.doorman_key.clone(),
     })
+}
+
+/// The settings of virtax, with the mark of this ledger. Every program that makes something on virtax and
+/// writes it into this ledger has to begin with this.
+pub async fn marked(real: &Real) -> Result<settings::Virtax, WiringError> {
+    let ledger = open_ledger(&real.ledger_file).await?;
+    let mark = installation::mark(&real.virtax.mark, &ledger, &SystemIds).await;
+    Ok(settings::Virtax {
+        mark: mark.map_err(|error| not_connected("the ledger")(&error))?,
+        ..real.virtax.clone()
+    })
+}
+
+async fn open_ledger(file: &Path) -> Result<SqliteLedger, WiringError> {
+    let ledger = SqliteLedger::open(file).await;
+    ledger.map_err(|error| not_connected("the ledger")(&error))
 }
 
 pub async fn database(url: &Secret<String>) -> Result<Arc<Postgres>, WiringError> {
@@ -105,8 +133,7 @@ impl Live {
         platform: Arc<P>,
         settings: machines::Settings,
     ) -> Result<Self, WiringError> {
-        let ledger = SqliteLedger::open(ledger_file).await;
-        let ledger = Arc::new(ledger.map_err(|error| not_connected("the ledger")(&error))?);
+        let ledger = Arc::new(open_ledger(ledger_file).await?);
         let outside = machines::Outside {
             machines: platform.clone(),
             points: platform.clone(),

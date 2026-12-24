@@ -1,6 +1,6 @@
 //! The `live` profile, as far as it goes without virtax and without a database: the fleet's regular
 //! work, and what stops the start. tests/load-school.sh has the part with a real Postgres.
-#![allow(clippy::unwrap_used, clippy::panic)]
+#![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 use control::shell::settings::{
     DATABASE_URL, DOORMAN_KEY, Outside, Real, Restarts, Settings, VIRTAX_KEY,
@@ -8,24 +8,28 @@ use control::shell::settings::{
 use control::shell::work::{Background, WorkState};
 use control::wiring::tidying::Tidying;
 use control::wiring::{WiringError, live};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::time::sleep;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::PointId;
-use yours_core::operation::NoHook;
+use yours_core::operation::{NoHook, Operation, OperationState};
 use yours_core::ports::fleet::Fleet;
-use yours_core::ports::ledger::Ledger;
+use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::platform::{Disks, Machines, Networks, Points, Tag, Which};
 use yours_core::version::Base;
 use yours_fleet::machines::{self, MachineFleet};
+use yours_fleet::recover::Recovery;
 use yours_testkit::build::{operation, release, school_time};
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::live::FakeLive;
 use yours_testkit::platform::{FakePlatform, PlatformCall, PlatformFault};
 use yours_testkit::school::School;
 use yours_testkit::system::{FakeClock, FakeIds};
+use yours_updates::copy::{LiveMachine, MachineParts};
 
 const RESTARTS: Restarts = Restarts {
     most: 5,
@@ -71,6 +75,21 @@ impl Server {
         Arc::new(MachineFleet::new(outside, machines::Settings::default()))
     }
 
+    /// The ledger has no live database, as before the first one is made.
+    fn tidying(&self) -> Tidying {
+        let live = FakeLive::new(School::invented(), release("release-1"));
+        let live = LiveMachine::new(MachineParts {
+            ledger: self.ledger.clone(),
+            machines: self.platform.clone(),
+            points: self.platform.clone(),
+            networks: self.platform.clone(),
+            disks: self.platform.clone(),
+            connections: Arc::new(FakeConnections::new(self.platform.clone(), Arc::new(live))),
+            clock: Arc::new(FakeClock::new(school_time())),
+        });
+        Tidying(Recovery::new((*self.fleet()).clone(), Arc::new(live)))
+    }
+
     async fn school(&self) -> PointId {
         let platform = self.platform.as_ref();
         let tag = |step| Tag {
@@ -111,10 +130,50 @@ impl Server {
 async fn the_first_tidying_is_at_start_and_removes_what_an_earlier_run_left() {
     let server = Server::new();
     server.leaves_a_workspace().await;
-    let work = Background::start(vec![Arc::new(Tidying(server.fleet()))], RESTARTS);
+    let work = Background::start(vec![Arc::new(server.tidying())], RESTARTS);
     sleep(Tidying::EVERY / 2).await;
     assert_eq!(server.machines().await, 0);
     assert!(work.stop(Duration::from_secs(1)).await.is_empty());
+}
+
+/// A crash can lose the ledger's word for something, and then only the comparison finds it.
+#[tokio::test(start_paused = true)]
+async fn tidying_removes_what_the_ledger_does_not_explain() {
+    let server = Server::new();
+    let fork = Operation {
+        id: operation("undone"),
+        kind: "fleet/fork".to_owned(),
+        input: serde_json::Value::Null,
+        steps: vec![],
+        state: OperationState::Undone,
+    };
+    server.ledger.add_operation(&fork).await.unwrap();
+    let tag = Tag {
+        operation: fork.id,
+        step: 0,
+    };
+    let platform = server.platform.as_ref();
+    Networks::create(platform, &tag).await.unwrap();
+    let work = Background::start(vec![Arc::new(server.tidying())], RESTARTS);
+    sleep(Tidying::EVERY / 2).await;
+    let left = Networks::list(platform, &Which::AllOurs).await.unwrap();
+    assert_eq!(left, []);
+    assert!(work.stop(Duration::from_secs(1)).await.is_empty());
+}
+
+/// Otherwise they would remove each other's machines.
+#[tokio::test]
+async fn two_ledgers_never_share_a_mark() {
+    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR"));
+    let mut marks = Vec::new();
+    for file in ["mark-one.sqlite", "mark-other.sqlite", "mark-one.sqlite"] {
+        let mut real = real();
+        real.ledger_file = folder.join(file);
+        marks.push(live::marked(&real).await.unwrap().mark);
+    }
+    assert!(marks[0].starts_with(&real().virtax.mark));
+    assert_eq!(marks[0], marks[2]);
+    assert_ne!(marks[0], marks[1]);
 }
 
 /// virtax can be away for longer than the restarts of failed work last.
@@ -126,7 +185,7 @@ async fn tidying_goes_on_after_any_number_of_failures() {
         let faults = &server.platform.faults;
         faults.next(PlatformCall::RemoveMachine, PlatformFault::Refused);
     }
-    let work = Background::start(vec![Arc::new(Tidying(server.fleet()))], RESTARTS);
+    let work = Background::start(vec![Arc::new(server.tidying())], RESTARTS);
     sleep(Tidying::EVERY / 2).await;
     assert_eq!(server.machines().await, 1);
     sleep(Tidying::EVERY * 21).await;

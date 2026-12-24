@@ -177,8 +177,7 @@ impl Coordinator {
         let has_networks = listed.add(Part::Networks, networks, Thing::Network, pass);
         let points = outside.points.list(ours).await;
         listed.has_points = listed.add(Part::Points, points, Thing::Point, pass);
-        listed.is_whole =
-            listed.has_machines && has_disks && has_networks && listed.has_points;
+        listed.is_whole = listed.has_machines && has_disks && has_networks && listed.has_points;
         listed
     }
 
@@ -249,7 +248,10 @@ impl Coordinator {
                 Verdict::Kept
             };
         };
-        let operation = known.operations.get(&tag.operation).and_then(Option::as_ref);
+        let operation = known
+            .operations
+            .get(&tag.operation)
+            .and_then(Option::as_ref);
         match operation {
             Some(one) if is_open(one) => Verdict::Stays,
             Some(one) if one.kind.starts_with(KIND) => self.judge_ours(thing, one, known),

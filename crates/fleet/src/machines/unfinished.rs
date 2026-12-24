@@ -59,7 +59,8 @@ impl Unfinished {
 
     /// Does one of them have to end before these names are free?
     pub fn needs(&self, names: &Names) -> bool {
-        self.first(names, Whom::InTheWay, &BTreeSet::new()).is_some()
+        self.first(names, Whom::InTheWay, &BTreeSet::new())
+            .is_some()
     }
 
     fn first(

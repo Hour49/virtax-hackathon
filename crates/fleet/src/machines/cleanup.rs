@@ -2,7 +2,9 @@ use super::{
     coordinator::{Coordinator, lock},
     decisions,
     locks::{Held, Name, Names},
-    operations::{Action, COPY_WORLD, PUBLISH, REMOVAL, Retirement, Work, ledger, step_error, taken_back},
+    operations::{
+        Action, COPY_WORLD, PUBLISH, REMOVAL, Retirement, Work, ledger, step_error, taken_back,
+    },
     unfinished::input,
 };
 use std::collections::BTreeSet;
