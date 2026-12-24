@@ -137,7 +137,28 @@ Worlds: **A** (old), **A2** (old again), **A+** (old with the wish), **B** (new)
 | The wish saves something else than before, or reads other data | Failed. The same |
 | A touched page looks different, but the check passes and the operations fit | **A person decides, before the switch,** looking at both side by side. This is normal when the release redesigns that page |
 
-**Extras of real people:** the check uses test users with new records. So we also open the version as each of its real users, in their own copy, and look whether their saved records are still found. Otherwise a rebuilt wish could lose ticks without failing a check.
+**Extras of real people:** the check uses test users with new records. So we also open the version as each of its real users, in their own copy, and look whether their saved records are still found. Otherwise a rebuilt wish could lose ticks without failing a check. This is `RecordsOfPeople`, in `updates::records`:
+
+1. Ask the store of each world which small records of this wish family the person has (`LiveStore::records`, keys only). If there are none in the old world, the person has nothing to lose: passed, and nothing is opened.
+2. **Look around** (below) in both worlds as this person.
+3. A record is **found** if the store has it in this world, and the version asked for it (`extras.get`, with this family and this key, allowed) while it made a page with status 200. The list of operations comes from our data service, so a version can't claim it. What the page says does not count.
+4. Compare the two:
+
+| What we see | Answer |
+|---|---|
+| The new version finds every record that the old one finds | Passed |
+| One is missing, and we saw all of the new version | Failed |
+| One is missing, and we did not see all of the new version | Unsure |
+| We did not see all of the old version | Unsure, unless one is missing for certain |
+| The person has records, and the old version finds none of them | Unsure: our look around does not reach them, so it proves nothing |
+
+The reason names no person, no key and no text. A key can say something about a person too.
+
+**To look around** (`updates::crawl`) is to open `/` and then every visible link of the app, nearest first, each address once. It sends no form, so it can save nothing. A redirect counts as a link. Links that lead out of the app are left alone, and so are all links of a page with a `base`.
+
+- **We did not see all of it** when a page gave no answer in time, or a limit was reached: 200 addresses or 2 minutes for one person in one world (starting values). After the first page without an answer it stops, so a slow version can't use up the time of each page.
+- A page that the router would show to nobody (`NotShown`, `TooLarge`), or that is too much to read, has been seen. The person would see nothing there either.
+- A failure of our own ends it with an error, never with an answer.
 
 **Who makes the recordings.** The real side of the port `FourWay` does, and ticket #47 builds it, because it is the first to need it. It plays the journeys through `Observations`, one step at a time in all five worlds, and gives the recordings to `updates::compare`, which has no I/O. The run records nothing: it makes the five worlds with the right data and people, throws them away afterwards, and gets one verdict and the reason for the next try.
 
@@ -151,14 +172,61 @@ For the recordings:
 
 ## 4. Is the old version still safe?
 
-An old version may stay only if a test shows it works with the new data. We run it on an updated test database, **mixed** with the new app:
+An old version may stay only if a test shows it works with the new data. We run it on an updated test database, **mixed** with the new app. This is `OldWithNew`, in `updates::old_version`.
 
-- the old version saves and the new app reads, and the other way round
-- both save in turns, and saves are repeated
-- a field that the old version does not know is still there after it saves
-- today's privacy rules hold, because the data service enforces them for old versions too
+**Before any machine starts,** the answer is "unsafe" if the new release does not keep the data contract of the release that the version was built for (`keeps`), or if we no longer have that release, because then we don't have its checks.
+
+**The world.** A fresh copy with the new data, and the new release is live in it. It has **two app machines** on one database: the new main app and the old version. The test people use the old version. The main app takes them too, as it does for everybody. So one person can use both, one after the other, as after a real update.
+
+**The test** has two halves, each in a fresh world, because the order can matter:
+
+| | First | Then |
+|---|---|---|
+| Half 1 | On the old version: its own check, the checks of the versions that it is built on, and the owner's checks **of its own release** | On the new app: the owner's checks of the new release |
+| Half 2 | On the new app: the owner's checks of the new release | On the old version: the same as above |
+
+After each half, we look around in both apps as every person of these checks, and compare what they show. **A text that an owner's check typed into a form has to be shown to the same people by both apps.** Shown to somebody by one and not by the other is a failure, in either direction. Texts from the wish's own check don't count, because the main app does not know the wish's records. Texts shorter than 8 characters don't count either: they could stand there by chance.
+
+| What we want to know | What shows it |
+|---|---|
+| The old version saves and the new app reads, and the other way round | The texts. **Each half needs at least one text that was typed into the first app and is shown by both.** Without one the test proves nothing, and the answer is "unsafe" |
+| Both save in turns | The two halves: each app has to pass its checks on what the other one saved |
+| The old version works at all with the new data | Its checks |
+
+**What the data service already guarantees,** so that no version can break it, is tested there and not again here: a save that comes twice is done once, today's privacy rules hold for every contract, and a field that the old version does not know stays. The last one holds because no operation of the class app changes a stored row. A contract that gets such an operation needs a test for it here.
+
+| What went wrong | Answer |
+|---|---|
+| A check fails, a text is missing, or an old version's page is shown to nobody | Unsafe |
+| The old version gave no answer, could not start, or we did not see all of an app | We don't know (`None`). The run asks again, three times at most |
+| The new app gave no answer, or it fails its own checks before the old version did anything | We don't know. It passed these checks before, so this says nothing about the old version |
+| A failure of our own | An error |
 
 It counts as safe only if all of this passes, and only for exactly this code, release and set of rules. Anything else, also "we don't know", counts as not safe. A new column alone proves nothing.
+
+**Its worlds** are made for the update, one after the other, and each is removed before the answer. After a crash, the run removes what is left.
+
+## Where a release comes from
+
+`Releases` (`apps/control/src/wiring/releases.rs`) reads releases from a folder on our server. Each one has a folder of its own, and **its name is the SHA-256 of the `release.json` in it.** So the name says exactly which release it is, and a changed manifest is another release. The setting is `releases`. The first release needs a folder too: the test of an old version uses its checks.
+
+It reads the files again each time. A release is used only if everything fits:
+
+1. Exactly one folder has the ID that was asked for. Two with the same ID are refused, because an ID is never given to other content.
+2. The manifest follows the format, and the folder's name is its hash.
+3. Every file that it names is there, is an ordinary file inside the folder and no link, and has the hash that the manifest says. We read 1 MB of each at most; the source of the app itself is only hashed.
+4. The data contract is one that we have, with exactly our schema.
+5. Every owner's check can be read as a check.
+6. **Every rename was read by a person.** One without a name and a time is refused, and so is the list of proposals of the data service.
+7. **A rename names only what is there.** Both operations exist, with the same kind. An old field name is a field of the old request, a new one is a field of the new request, and a field that is called new is not in the old request.
+
+| What it finds | Answer | Then the update |
+|---|---|---|
+| No folder with this ID | `Missing` | stops |
+| Anything above does not fit | `Damaged`, with the rule and the name of the file or field | stops |
+| The folder can't be read now | `Failed` | waits |
+
+A broken folder of another release does not stop this one.
 
 ## 5. Decide
 
@@ -209,6 +277,9 @@ People who stay on their old version get a fresh fork of it.
 - [ ] A patch that breaks is rebuilt, and passes the same locked check.
 - [ ] Each planted fault in [09-evidence.md](09-evidence.md) is caught, or published as missed.
 - [ ] The class app's real second release changes the data format, and one old version is correctly found to be unsafe.
+- [ ] An old version that does work with the new data is found to be safe. Otherwise "unsafe" would prove nothing.
+- [ ] A rebuilt wish that no longer finds a real person's record fails, and neither the reason nor a log says whose record it was.
+- [ ] A release with a rename that nobody has read, or with a wrong field name, is refused before anything starts.
 - [ ] Killing `control` after every step, and again during the repair, ends in exactly one of: old state, or new state. No save is lost or doubled.
 - [ ] The connection breaks while the switch is being saved, we look too early, and then it is saved after all: we go forward and lose nothing.
 - [ ] A page that waits during the switch is answered by the new version. A save that waits is either applied once, or given back to the person with a clear message. Never neither, never both.
