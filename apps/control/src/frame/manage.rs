@@ -1,10 +1,11 @@
 //! What all pages on `manage` share (spec 03, "Pages on `manage`"). `Frame::session` says who asks.
 
-use super::answers::see;
+use super::answers::{Page, hidden, see};
 use super::{Answer, Frame, Or};
-use http::{Request, Response, StatusCode};
+use http::{HeaderValue, Request, StatusCode};
 use std::fmt::Display;
 use std::num::NonZeroU8;
+use yours_core::ids::Hash;
 use yours_core::ports::live::Session;
 
 /// How a page is answered. A closed list, so that no page makes up a number of its own.
@@ -24,6 +25,19 @@ pub enum Says {
     NotNow,
 }
 
+impl Says {
+    fn status(self) -> StatusCode {
+        match self {
+            Self::Fine => StatusCode::OK,
+            Self::NotUnderstood => StatusCode::BAD_REQUEST,
+            Self::NotThere => StatusCode::NOT_FOUND,
+            Self::NotPossible => StatusCode::CONFLICT,
+            Self::Failed => StatusCode::BAD_GATEWAY,
+            Self::NotNow => StatusCode::SERVICE_UNAVAILABLE,
+        }
+    }
+}
+
 /// A page of ours on `manage`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ManagePage<'a> {
@@ -40,24 +54,38 @@ pub struct ManagePage<'a> {
 
 impl Frame {
     /// With the look and the policy of all our pages: no script, no frame, and not in a frame.
-    pub fn manage_page(&self, _page: &ManagePage<'_>) -> Answer {
-        not_built()
+    pub fn manage_page(&self, page: &ManagePage<'_>) -> Answer {
+        let mut answer = self.page(&Page {
+            status: page.says.status(),
+            title: page.title,
+            body: page.body.clone(),
+            frames: None,
+        });
+        if let Some(seconds) = page.again_after.filter(|_| !can_be_filled_in(&page.body)) {
+            let seconds = HeaderValue::from(u16::from(seconds.get()));
+            answer.headers_mut().insert("refresh", seconds);
+        }
+        answer
     }
 
     /// The hidden field that each form on `manage` needs, as markup. `deed` names what the button does and
     /// what it is about, such as `yes <version>`. So a button on an old page can't act on something newer.
     ///
     /// Its value follows from the session key and the deed, and gives neither away. Nothing is stored.
-    pub fn deed_field(&self, _session: &Session, _deed: &str) -> String {
-        String::new()
+    pub fn deed_field(&self, session: &Session, deed: &str) -> String {
+        hidden(&deed_form(session, deed))
     }
 
     /// Is this our own form for exactly this deed? It has to come from a page on `manage`, as a form, and
     /// with the field that this session got. `Err` is the answer to give (403): nothing was changed.
     ///
     /// Ask it before anything is changed. The method and the path are for the caller to look at.
-    pub fn is_deed(&self, _request: &Request<Vec<u8>>, _session: &Session, _deed: &str) -> Or<()> {
-        Err(Box::new(not_built()))
+    pub fn is_deed(&self, request: &Request<Vec<u8>>, session: &Session, deed: &str) -> Or<()> {
+        if self.is_our_form(request, "manage", &deed_form(session, deed)) {
+            Ok(())
+        } else {
+            Err(self.wrong_form())
+        }
     }
 
     /// After a form that worked: 303 to a page on `manage`, so that a reload sends nothing twice. `path` is
@@ -73,12 +101,28 @@ impl Frame {
 
     /// Something of ours failed (502). The reason goes to the log, and nobody else sees it.
     pub fn manage_failed(&self, error: &dyn Display) -> Answer {
-        *self.failed(error)
+        let text = "Please open the page again in a moment. We don't know whether what you did last was done, so \
+                    please look before you do it again.";
+        *self.failed_and_says(error, text)
     }
 }
 
-fn not_built() -> Answer {
-    let mut answer = Response::new(Vec::new());
-    *answer.status_mut() = StatusCode::NOT_IMPLEMENTED;
-    answer
+/// It follows from the key that only this browser has, and doesn't give it away.
+fn deed_form(session: &Session, deed: &str) -> String {
+    Hash::of(format!("deed {} {deed}", session.key.expose()).as_bytes()).to_string()
+}
+
+/// `body` is our own markup, and text in it is escaped, so each `<` begins a tag. An `input` that isn't
+/// plainly hidden counts as one to fill in.
+fn can_be_filled_in(body: &str) -> bool {
+    let body = body.to_ascii_lowercase();
+    body.split('<').any(|tag| {
+        let tag = tag.split('>').next().unwrap_or_default();
+        let mut words = tag.split([' ', '\t', '\n', '\r', '\x0c', '/']);
+        match words.next() {
+            Some("textarea" | "select") => true,
+            Some("input") => !words.any(|word| word == "type=\"hidden\""),
+            _ => false,
+        }
+    })
 }
