@@ -100,9 +100,9 @@ While a piece is running, the owner can't begin or answer anything: the run says
 
 ## 1. Copy
 
-1. Close the gate for saves (see [02](02-data-service.md)). Requests that save wait, reads continue. Pause limit: 5 seconds (starting value), otherwise open it again and try later.
+1. The **router** holds new requests that save, and gives running ones 1 second to finish ([03](03-router.md), "The gate"). Reads continue. Then close the gate for saves in the **database** (see [02](02-data-service.md)). It is the last line of defence: whoever still saves is refused. Pause limit: 5 seconds for all of it (starting value), counted from the moment the router holds the first save. Otherwise open both again and try later.
 2. Take a point of the database machine, and **wait until it is ready.** The capture call returns before the memory is taken: in our live test, saves sent up to 127 ms after it returned were in the copies. "Ready" is the only signal virtax gives. It took 0.2 to 1.5 s.
-3. Open the gate.
+3. Open the database's gate, and only then let the held saves go. If the gate does not open, they stay held, and people get their text back after 10 seconds.
 4. Start the test databases from that point, and **end all old connections in each copy first.** They hold their locks: in 60 of 60 copies the gate could not be closed until they were ended.
 5. The copies start with a closed gate, and only the update tester opens it. Whether saving is open is read from the `gate` row, never from the lock.
 
@@ -235,4 +235,5 @@ People who stay on their old version get a fresh fork of it.
 - [ ] Killing `control` after every step, and again during the repair, ends in exactly one of: old state, or new state. No save is lost or doubled.
 - [ ] The connection breaks while the switch is being saved, we look too early, and then it is saved after all: we go forward and lose nothing.
 - [ ] A page that waits during the switch is answered by the new version. A save that waits is either applied once, or given back to the person with a clear message. Never neither, never both.
+- [ ] A page opened while a copy is taken is answered at once. A save sent then waits and is applied once, or is given back to the person with a clear message.
 - [ ] A failing database change leaves the live app as it was.

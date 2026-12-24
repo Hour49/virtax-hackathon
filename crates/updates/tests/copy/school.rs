@@ -66,7 +66,13 @@ fn a_school_is_not_made_from_the_live_database() {
     let live = run(stage.database.machine()).unwrap();
     school(&program, "school-1").unwrap();
     let calls = program.places.calls();
-    for call in ["pause saves", "the pause begins", "connect", "disconnect"] {
+    for call in [
+        "hold saves",
+        "pause saves",
+        "the pause begins",
+        "connect",
+        "disconnect",
+    ] {
         assert!(!calls.contains(&call.to_owned()), "{calls:?}");
     }
     assert!(!calls.contains(&format!("a point of {live}")), "{calls:?}");

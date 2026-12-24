@@ -49,13 +49,21 @@ We write this ourselves on `axum` and `hyper`. A proxy framework brings much tha
 
 ## The gate
 
-During the switch of an update ([05](05-update-tester.md)), the router holds whole requests:
+**For the switch of an update** ([05](05-update-tester.md)), the router holds whole requests:
 
 - New ones wait, at most 10 seconds and at most 200 of them (starting values). After that, people see "one moment, we are updating". If it was a save, that page gives back what they typed. The same goes for the "starting" page.
 - Running **page views** end at once and wait like new ones, because a page view can't save. One page that hangs must not make everybody miss the switch.
 - Running **saves** get 5 seconds to finish (starting value). After that, the page's pass is closed first, so that nothing can be saved any more, and the person sees "we don't know whether this was saved". Only then does the switch begin. The other order would lock up: the router would wait for a page, and the page for its save.
 - When the gate opens, pages go to the person's new version. A held **save** goes through only if the person's version and the release are still the same. Otherwise they get their text back with "the app was updated, please check and send again". Old forms sent to new code could save the wrong thing.
 - After a crash during a switch, the gate starts closed.
+
+**For a copy of the live system** ([05](05-update-tester.md), "Copy"), it holds only the requests that can save:
+
+- New ones wait, with the same limits and the same places as above: 10 seconds, 200 of them, then our page that gives back what they typed. Page views go on, because a page view can't save.
+- Running saves get 1 second to finish (starting value). Nobody is cut off for a copy: a save that is still running then goes on, and the database's gate refuses it. Nothing is stored, and the person can send it again. So a version whose pages never end costs an update 1 second, and can't stop it.
+- When the copy is over, also if it failed or was given up, the held saves go on by themselves, each one once, with a new pass. The version is looked up only now, and the rule above holds: if the person's version or the release has changed meanwhile, they get their text back.
+- **The two holds are independent.** Letting saves go does not open a gate that a switch has closed, and opening that gate does not let saves go that a copy holds. After a crash, the copy is repaired before the switch, and must not let anybody in too early.
+- After a restart, no saves are held.
 
 ## Browser protection
 

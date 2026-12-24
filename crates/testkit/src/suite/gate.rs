@@ -1,6 +1,7 @@
 //! The suite for `PageGate`. A gate that closes too early lets a page save while an update changes
 //! the database, one that waits for a hostile page makes everybody miss the update, and one that forgets
-//! somebody keeps them waiting.
+//! somebody keeps them waiting. While a copy is taken, one that lets a save through makes the database
+//! refuse it, although it could have waited.
 
 use super::cases;
 use std::future::Future;
@@ -28,6 +29,8 @@ pub trait Visitors: Send + Sync {
     fn one_is_done(&self);
     /// The time that a closing gate gives to running saves goes by.
     fn saves_take_too_long(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>>;
+    /// The short time that a hold gives to running saves goes by.
+    fn hold_takes_too_long(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>>;
     /// Done when nobody can go on by themselves.
     fn settle(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>>;
 }
@@ -47,6 +50,13 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
         a_closed_gate_holds_pages_until_it_opens
         closing_and_opening_can_be_repeated
         a_closing_that_was_given_up_leaves_the_gate_closed
+        a_hold_waits_for_running_saves_and_not_for_pages
+        a_save_that_takes_too_long_goes_on_and_ends_the_hold
+        held_saves_go_on_once_and_pages_never_wait
+        a_hold_can_be_repeated
+        a_hold_that_was_given_up_still_holds
+        opening_does_not_let_held_saves_go
+        letting_saves_go_does_not_open_the_gate
     }
 }
 
@@ -170,4 +180,108 @@ async fn a_closing_that_was_given_up_leaves_the_gate_closed(setup: Setup) {
     setup.gate.open();
     setup.visitors.settle().await;
     assert_eq!(setup.visitors.in_machines(), 1);
+}
+
+/// A page that hangs is no reason to wait: it can't save.
+async fn a_hold_waits_for_running_saves_and_not_for_pages(setup: Setup) {
+    setup.save(1).await;
+    let mut holds = setup.gate.hold_saves();
+    assert!(!is_done(&mut holds), "a save is still in a machine");
+    setup.is_done().await;
+    assert!(is_done(&mut holds));
+    setup.gate.let_saves_go();
+    setup.come(2).await;
+    assert!(is_done(&mut setup.gate.hold_saves()));
+    setup.visitors.settle().await;
+    assert_eq!(setup.visitors.in_machines(), 2, "a page view was ended");
+}
+
+/// For a copy, nobody is cut off.
+async fn a_save_that_takes_too_long_goes_on_and_ends_the_hold(setup: Setup) {
+    setup.save(2).await;
+    // Also a second time, for the next copy: the time begins again.
+    for _ in 0..2 {
+        let mut holds = setup.gate.hold_saves();
+        assert!(!is_done(&mut holds));
+        setup.visitors.settle().await;
+        assert!(!is_done(&mut holds));
+        setup.visitors.hold_takes_too_long().await;
+        assert!(is_done(&mut holds), "an app decides how long it takes");
+        drop(holds);
+        setup.visitors.settle().await;
+        assert_eq!(setup.visitors.in_machines(), 2, "a save was cut off");
+        setup.gate.let_saves_go();
+        setup.visitors.settle().await;
+        assert_eq!(setup.visitors.in_machines(), 2, "a save was sent again");
+    }
+}
+
+async fn held_saves_go_on_once_and_pages_never_wait(setup: Setup) {
+    setup.gate.hold_saves().await;
+    setup.save(3).await;
+    assert_eq!(setup.visitors.in_machines(), 0, "a save did not wait");
+    setup.come(1).await;
+    assert_eq!(setup.visitors.in_machines(), 1, "a page view waits");
+    setup.is_done().await;
+    setup.gate.let_saves_go();
+    setup.visitors.settle().await;
+    assert_eq!(setup.visitors.in_machines(), 3, "somebody was forgotten");
+    setup.save(1).await;
+    assert_eq!(setup.visitors.in_machines(), 4);
+}
+
+/// As a copy does that was interrupted and is taken back.
+async fn a_hold_can_be_repeated(setup: Setup) {
+    for _ in 0..2 {
+        setup.gate.hold_saves().await;
+        setup.gate.hold_saves().await;
+        setup.save(1).await;
+        assert_eq!(setup.visitors.in_machines(), 0);
+        setup.gate.let_saves_go();
+        setup.gate.let_saves_go();
+        setup.visitors.settle().await;
+        assert_eq!(setup.visitors.in_machines(), 1);
+        setup.is_done().await;
+    }
+}
+
+async fn a_hold_that_was_given_up_still_holds(setup: Setup) {
+    setup.save(1).await;
+    {
+        let mut holds = setup.gate.hold_saves();
+        assert!(!is_done(&mut holds));
+    }
+    setup.save(1).await;
+    assert_eq!(setup.visitors.in_machines(), 1);
+    setup.is_done().await;
+    assert_eq!(setup.visitors.in_machines(), 0);
+    setup.gate.let_saves_go();
+    setup.visitors.settle().await;
+    assert_eq!(setup.visitors.in_machines(), 1);
+}
+
+async fn opening_does_not_let_held_saves_go(setup: Setup) {
+    setup.gate.hold_saves().await;
+    setup.save(1).await;
+    setup.gate.close().await;
+    setup.gate.open();
+    setup.visitors.settle().await;
+    assert_eq!(setup.visitors.in_machines(), 0, "the copy is not over");
+    setup.gate.let_saves_go();
+    setup.visitors.settle().await;
+    assert_eq!(setup.visitors.in_machines(), 1);
+}
+
+/// At a start, the copy is repaired before the switch.
+async fn letting_saves_go_does_not_open_the_gate(setup: Setup) {
+    setup.gate.close().await;
+    setup.come(1).await;
+    setup.save(1).await;
+    setup.gate.hold_saves().await;
+    setup.gate.let_saves_go();
+    setup.visitors.settle().await;
+    assert_eq!(setup.visitors.in_machines(), 0, "the switch is not over");
+    setup.gate.open();
+    setup.visitors.settle().await;
+    assert_eq!(setup.visitors.in_machines(), 2);
 }

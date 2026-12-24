@@ -122,6 +122,40 @@ async fn the_update_moves_whom_it_can_and_keeps_the_others_safe() {
     assert_eq!(town.updates.go_on().await, Now::NoUpdate);
 }
 
+/// The first piece of work is the copy of the live system. One save comes in each millisecond of it, so
+/// some come while the database is paused. Nobody hears of that, and nothing is lost.
+#[tokio::test(start_paused = true)]
+async fn whoever_saves_while_the_copy_is_taken_only_waits() {
+    let town = Town::new().await;
+    town.updates.begin(&release("release-2")).await.unwrap();
+    let people = [(ANA, "steps"), (BEN, "notes"), (ZOE, "dark")];
+    let all = async {
+        for number in 0..10 {
+            let saves = people.map(|(name, _)| (name, format!("{name} {number}")));
+            let [ana, ben, zoe] = &saves;
+            tokio::join!(
+                town.saves(ana.0, &ana.1),
+                async {
+                    sleep(Duration::from_millis(1)).await;
+                    town.saves(ben.0, &ben.1).await;
+                },
+                async {
+                    sleep(Duration::from_millis(2)).await;
+                    town.saves(zoe.0, &zoe.1).await;
+                }
+            );
+            sleep(Duration::from_millis(1)).await;
+        }
+    };
+    let (now, ()) = tokio::join!(town.updates.go_on(), all);
+    assert_eq!(now, Now::GoOn);
+    for (name, wish) in people {
+        let last = Some(format!("{name} 9").into());
+        assert_eq!(town.record(name, wish).await, last);
+    }
+    assert_eq!(town.live.gate(&World::Live).await, Ok(Gate::Open));
+}
+
 /// The new version of a wish is right only with the new data, and the check sees that. So the fixture
 /// would notice if the tests ran in a world without the change of the data.
 #[tokio::test(start_paused = true)]
