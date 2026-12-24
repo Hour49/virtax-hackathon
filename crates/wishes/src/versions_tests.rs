@@ -2,7 +2,7 @@
 //! version decides what its machine says about its files, so here each of them can lie.
 
 use crate::change::{apply, parse};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use yours_core::Answer;
@@ -61,7 +61,14 @@ pub struct Machines {
     /// The clean point of each machine that was asked for its files, in this order. `None`: it was no fresh one, so
     /// people can have used it.
     asked: Mutex<Vec<Option<PointId>>>,
+    /// How the next machines from these clean points start.
+    starts: Mutex<BTreeMap<PointId, VecDeque<Start>>>,
+    /// The clean point of each app machine that somebody wanted.
+    wanted: Mutex<Vec<PointId>>,
 }
+
+/// `Ok`: as always.
+type Start = Result<(), FleetError>;
 
 impl Machines {
     pub fn new(
@@ -77,6 +84,8 @@ impl Machines {
             they_lie: AtomicBool::new(false),
             started: Mutex::default(),
             asked: Mutex::default(),
+            starts: Mutex::default(),
+            wanted: Mutex::default(),
         })
     }
 
@@ -157,6 +166,31 @@ impl Machines {
         fresh.collect()
     }
 
+    /// How the next app machines from this clean point start, one after the other. After them, each one starts.
+    pub fn next_starts(&self, from: &PointId, next: impl IntoIterator<Item = Start>) {
+        let mut starts = self.starts.lock().unwrap();
+        starts.entry(from.clone()).or_default().extend(next);
+    }
+
+    /// How many of those nobody has wanted yet.
+    pub fn starts_left(&self) -> usize {
+        let starts = self.starts.lock().unwrap();
+        starts.values().map(VecDeque::len).sum()
+    }
+
+    /// How many app machines somebody wanted from this clean point, whether they started or not.
+    pub fn wanted(&self, from: &PointId) -> usize {
+        let wanted = self.wanted.lock().unwrap();
+        wanted.iter().filter(|point| *point == from).count()
+    }
+
+    fn start(&self, from: &PointId) -> Start {
+        self.wanted.lock().unwrap().push(from.clone());
+        let mut starts = self.starts.lock().unwrap();
+        let next = starts.get_mut(from).and_then(VecDeque::pop_front);
+        next.unwrap_or(Ok(()))
+    }
+
     async fn is_a_main_app(&self, point: Option<&PointId>) -> bool {
         let bases = self.ledger.bases().await.unwrap();
         bases.iter().any(|base| Some(&base.point) == point)
@@ -216,6 +250,7 @@ impl Workspace for Machines {
 impl Fleet for Machines {
     fn workspace<'a>(&'a self, from: &'a PointId) -> Answer<'a, Lease, FleetError> {
         Box::pin(async move {
+            self.start(from)?;
             let lease = self.fleet.workspace(from).await?;
             let machine = lease.machine().clone();
             self.started.lock().unwrap().insert(machine, from.clone());
@@ -233,7 +268,10 @@ impl Fleet for Machines {
     }
 
     fn publish<'a>(&'a self, build: &'a NewBuild) -> Answer<'a, PointId, FleetError> {
-        self.fleet.publish(build)
+        Box::pin(async move {
+            self.start(&build.parent)?;
+            self.fleet.publish(build).await
+        })
     }
 
     fn lease<'a>(&'a self, world: &'a World, serves: &'a Serves) -> Answer<'a, Lease, FleetError> {
@@ -241,7 +279,10 @@ impl Fleet for Machines {
     }
 
     fn copy_world<'a>(&'a self, copy: &'a WorldCopy) -> Answer<'a, TestWorld, FleetError> {
-        self.fleet.copy_world(copy)
+        Box::pin(async move {
+            self.start(&copy.app)?;
+            self.fleet.copy_world(copy).await
+        })
     }
 
     fn free_room(&self) -> Answer<'_, FreeRoom, FleetError> {

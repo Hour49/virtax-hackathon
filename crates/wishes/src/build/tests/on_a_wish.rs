@@ -21,8 +21,13 @@ const THIRD: &str =
     "CHANGE 1\nFILE pages/home.php\nSEARCH\nfirst\nREPLACE\nfirst\nMy notes\nHello\nEND\nDONE";
 
 /// Somebody uses `second`, which stands on `first`.
-fn on_two_wishes() -> Setup {
-    let answers = vec![check_says(1, CHECK), code_says(1, THIRD)];
+pub fn on_two_wishes() -> Setup {
+    on_two_wishes_with(THIRD)
+}
+
+/// The same, and this change is the answer about the code of the third one.
+pub fn on_two_wishes_with(change: &str) -> Setup {
+    let answers = vec![check_says(1, CHECK), code_says(1, change)];
     let mut setup = Setup::new(app(), answers, honest);
     let machines = &setup.fakes.machines;
     machines.add_version("first", AppVersion::Main, "release-1", FIRST);
@@ -31,7 +36,7 @@ fn on_two_wishes() -> Setup {
     setup
 }
 
-fn third() -> NewWish {
+pub fn third() -> NewWish {
     NewWish {
         parent: version_of("second"),
         ..wish()
