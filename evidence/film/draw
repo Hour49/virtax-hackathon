@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# evidence/film/draw OUT: the drawing of the five copies, as four pictures of 1920x1080 in the new folder OUT.
+#   five-copies.png, five-copies-red.png                  the last copy plain, then red
+#   five-copies-change.png, five-copies-change-red.png    the same two with "+ CHANGE" where the page says "+ WISH",
+#                                                         for a shot that comes before the film has said what a wish is
+# It needs a Chromium that can run without a window: CHROME, or the newest one that Playwright keeps.
+# It refuses a folder that is there, and a page whose five counts are not the line of run 11 that they come from.
+# OUT also keeps the four pages and the browser's profile.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+out=${1:?usage: evidence/film/draw OUT (a folder that is not there yet)}
+[ ! -e "$out" ] || { echo "draw: $out is there already: nothing is replaced" >&2; exit 2; }
+page=$here/five-copies.html
+counts=$here/../golden-2/results/golden-2-2026-12-24-173307-counts.txt
+of_run=$(grep -m1 -o 'messages.create [0-9 ]*' "$counts" | cut -d' ' -f2- | xargs)
+of_page=$(grep -o 'class="count">[0-9]*' "$page" | grep -o '[0-9]*$' | xargs)
+[ -n "$of_run" ] && [ "$of_run" = "$of_page" ] || { echo "draw: the page counts '$of_page' and run 11 stored '$of_run'" >&2; exit 1; }
+[ "$(grep -c '+ WISH' "$page")" = 2 ] && [ "$(grep -c 'class="STATE"' "$page")" = 1 ] || { echo "draw: the page has not its two '+ WISH' and its one STATE" >&2; exit 1; }
+chrome=${CHROME:-$(ls -d "$HOME"/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell 2>/dev/null | sort -V | tail -1 || true)}
+[ -n "$chrome" ] && [ -x "$chrome" ] || { echo "draw: there is no Chromium, set CHROME" >&2; exit 1; }
+mkdir -p "$out"
+out=$(cd "$out" && pwd)
+
+picture() { # NAME STATE WORD
+    sed -e "s/class=\"STATE\"/class=\"$2\"/" -e "s/+ WISH/+ $3/" "$page" >"$out/$1.html"
+    "$chrome" --headless --no-sandbox --disable-gpu --hide-scrollbars --user-data-dir="$out/profile" --window-size=1920,1080 \
+        --screenshot="$out/$1.png" "file://$out/$1.html" >"$out/$1.said" 2>&1 || { cat "$out/$1.said" >&2; echo "draw: the browser failed at $1" >&2; exit 1; }
+    size=$(python3 -c 'import struct, sys; print(*struct.unpack(">II", open(sys.argv[1], "rb").read(24)[16:]))' "$out/$1.png" 2>/dev/null) || size=''
+    [ "$size" = "1920 1080" ] || { echo "draw: $1.png is '$size' and not 1920 1080" >&2; exit 1; }
+    echo "$out/$1.png"
+}
+picture five-copies '' WISH
+picture five-copies-red red WISH
+picture five-copies-change '' CHANGE
+picture five-copies-change-red red CHANGE
