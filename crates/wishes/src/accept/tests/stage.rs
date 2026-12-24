@@ -1,7 +1,7 @@
 //! Wishes on the fakes that passed their check, and the program, which can be started again.
 
-use super::outside::{Outside, Through, Trouble};
-use crate::accept::{Ports, Problem, Stands, Trials};
+use super::outside::{Outside, Through};
+use crate::accept::{Ports, Stands, Trials};
 use crate::build::{self, Builder, Checked, End, NewWish, Role, Settings};
 use serde_json::json;
 use std::cell::RefCell;
@@ -406,20 +406,6 @@ impl Stage {
         let live = self.live.clone();
         let late = move || live.faults.next(LiveCall::ChangeAccess, LiveFault::Late);
         self.outside.before(number, late);
-    }
-
-    /// Ana says yes to their trial. The live database has it, and the ledger doesn't.
-    pub fn lose_the_record_of_a_yes(&self, how: Trouble) {
-        let save = {
-            let stage = tried();
-            run(stage.program().yes(&ana(), &steps())).unwrap();
-            stage.number_of("save_version")
-        };
-        self.outside.trouble(save, how);
-        let told = run(self.program().yes(&ana(), &steps()));
-        assert!(matches!(told, Err(Problem::Later { .. })), "{told:?}");
-        assert_eq!(*self.row(&ana()).version(), wish("steps"));
-        assert_eq!(self.record("steps").state, WishState::Trying);
     }
 
     /// `release-2` goes live, and everybody is on its main app.
