@@ -106,7 +106,6 @@ export CONTROL_DOORMAN_KEY CONTROL_MACHINE_DATABASE_PASSWORD CONTROL_VIRTAX_KEY=
 [ "$what" = cuts ] || doorman "$CONTROL_DOORMAN_KEY" "$DATA"
 echo "virtax: $(vx version)"
 
-part "first-database, cut off and called again"
 the_machine() { ours machine "$RUN-$1"; }                   # NAME: id, phase, wanted, label
 has_a_disk() { [ "$(count disk "$RUN-$1")" -gt 0 ]; }       # NAME
 has_a_machine() { [ -n "$(the_machine "$1")" ]; }           # NAME
@@ -152,6 +151,7 @@ ends() {
 }
 if [ "$what" = cuts ]; then
     cut_off="$RUN-disk $RUN-machine $RUN-filling"
+    part "first-database, cut off and called again"
     # The first one alone: the image is new to virtax then. The other two side by side.
     cut_it_off disk
     cut_it_off machine >"$work/machine.lines" 2>&1 &
