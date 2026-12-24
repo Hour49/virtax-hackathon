@@ -1,7 +1,8 @@
 //! What can be done next.
 
 use super::standing::{
-    Parent, candidate, last_try, old_version, open, parent, result, rounds, tries_on,
+    Parent, candidate, is_out_of_goes, last_try, old_version, open, parent, result, rounds,
+    tries_on,
 };
 use super::{InUse, MOST_ROUNDS, MOST_TRIES, Versions, Work};
 use yours_core::ids::{BuildHash, VersionId};
@@ -78,7 +79,7 @@ fn on_new_version(
         return Some(build(1));
     };
     if tries.last == Try::Running {
-        return Some(build(tries.number));
+        return (!is_out_of_goes(record, id)).then(|| build(tries.number));
     }
     let result = last_try(tries, info);
     if result == Some(VersionResult::Failed) {

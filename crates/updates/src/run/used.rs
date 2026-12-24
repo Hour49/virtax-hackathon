@@ -57,15 +57,23 @@ pub(super) struct Moment<'a> {
     pub everyone: &'a [(PersonId, PersonAccess)],
 }
 
+/// Somebody went back to it just while an update was clearing up. Nothing can be carried over.
+fn has_lost_its_build(id: &VersionId, rows: &[VersionRecord]) -> bool {
+    let row = rows.iter().find(|row| row.id == *id);
+    row.is_some_and(|row| row.build.is_none())
+}
+
 /// The versions that go to the new release, from the rows of the ledger: those that somebody uses, all
 /// that are accepted, because the author may come back to them, and all that these are built on. What the
-/// update itself has built is of the new release already, so it is none of them.
+/// update itself has built is of the new release already, so it is none of them. A version without a build is
+/// left out, and whoever uses it gets the main app. If another one is built on it, the ledger is damaged.
 pub(super) fn carried_over(
     rows: &[VersionRecord],
     moment: &Moment<'_>,
 ) -> Result<BTreeMap<VersionId, InUse>, LedgerError> {
     let mut people: BTreeMap<VersionId, BTreeSet<PersonId>> = BTreeMap::new();
-    for (person, version) in moment.uses {
+    let uses = moment.uses.iter();
+    for (person, version) in uses.filter(|(_, version)| !has_lost_its_build(version, rows)) {
         let its = people.entry(version.clone()).or_default();
         its.insert(person.clone());
     }
@@ -83,7 +91,7 @@ pub(super) fn carried_over(
         let row = rows.iter().find(|row| row.id == id);
         let row = row.ok_or(LedgerError::Missing)?;
         let build = row.build.as_ref().ok_or_else(|| LedgerError::Damaged {
-            why: format!("the version {id} is used and has no build"),
+            why: format!("something is built on the version {id}, and it has no build"),
         })?;
         if let AppVersion::Wish(parent) = &row.parent
             && !all.contains_key(parent)

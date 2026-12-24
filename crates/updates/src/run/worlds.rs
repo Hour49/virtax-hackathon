@@ -33,6 +33,10 @@ pub(super) enum NoWorld {
     CannotStart { serves: Serves, why: String },
     #[error("the app of a test world was not ready in time")]
     NotReady { serves: Serves },
+    /// The platform or the fleet did not say what became of the machine. An app that ends its own machine
+    /// looks the same.
+    #[error("the app of a test world did not start: {why}")]
+    NotStarted { serves: Serves, why: String },
     #[error("a database change of the new release failed: {why}")]
     DatabaseChange { why: String },
     #[error("a check is about somebody who is not in the copy")]
@@ -51,13 +55,12 @@ fn not_made(error: WorldFailed, serves: &Serves) -> NoWorld {
     match error {
         WorldFailed::Fleet(FleetError::CannotStart { why }) => NoWorld::CannotStart { serves, why },
         WorldFailed::Fleet(FleetError::StillStarting) => NoWorld::NotReady { serves },
-        WorldFailed::Fleet(
-            FleetError::Full
-            | FleetError::NotBuilt
-            | FleetError::OtherBase
-            | FleetError::Platform(_)
-            | FleetError::Ledger(_),
-        )
+        // `NotBuilt`: so the fleet names a machine that is gone before it is ready, too.
+        WorldFailed::Fleet(error @ (FleetError::NotBuilt | FleetError::Platform(_))) => {
+            let why = error.to_string();
+            NoWorld::NotStarted { serves, why }
+        }
+        WorldFailed::Fleet(FleetError::Full | FleetError::OtherBase | FleetError::Ledger(_))
         | WorldFailed::NoPoint
         | WorldFailed::NotACopy
         | WorldFailed::NotPaused

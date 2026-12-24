@@ -8,6 +8,8 @@
 
 mod crash;
 mod end;
+mod gone;
+mod not_now;
 mod order;
 mod outside;
 mod owner;

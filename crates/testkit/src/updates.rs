@@ -61,6 +61,7 @@ pub enum Makes {
     Rebuilt(String),
     NotUsable,
     NotNow,
+    Ours,
 }
 
 /// The fake of `BuildAgain`. It publishes for real, in the fleet of the test. Try 1 is carried over if
@@ -131,6 +132,10 @@ impl BuildAgain for FakeBuildAgain {
                     return Err(NoBuild::NotUsable { why });
                 }
                 Some(Makes::NotNow) => return Err(not_now("planned")),
+                Some(Makes::Ours) => {
+                    let why = "planned".to_owned();
+                    return Err(NoBuild::Ours { why });
+                }
             };
             let (files, change) = written(old, new_text.as_deref())?;
             let hashes: BTreeMap<_, _> = files

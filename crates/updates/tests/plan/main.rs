@@ -2,6 +2,7 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 mod decide;
+mod goes;
 mod impossible;
 mod kept;
 mod owner;
