@@ -73,6 +73,10 @@ impl Updates {
                 let why = format!("the new app does not pass the owner's check: {why}");
                 return Err(Halt::Stop(why));
             }
+            Says::Silent(silent) => {
+                let why = format!("the new app gave no answer: {}", silent.place());
+                return Err(Halt::NotNow(why));
+            }
             Says::Unsure { why } => return Err(Halt::NotNow(why)),
         }
         let new_app = Verdict::Passed;

@@ -66,7 +66,9 @@ test tries.
 Every link, heading and label that your test uses and KNOWN NAMES doesn't have, letter for letter: new ones, and ones that
 the app has now. Use KNOWN NAMES where you can. All four lists must be there, also empty ones.
 
-- `links`: the text of a link.
+- `links`: the text of a link. Your test can also follow a link by exactly what it typed into a text field before, in the same
+  scene or an earlier one, such as the title of an assignment that it made. Choose a title that the test school doesn't have,
+  and leave it out of `names`.
 - `headings`: the title of a page or of a section.
 - `labels`: the name of a field, of a button, or of a group of radio buttons.
 - `records`: each kind of small record that the wish keeps. `name`: small letters, digits, `_` and `-`. `key_pattern`: letters,

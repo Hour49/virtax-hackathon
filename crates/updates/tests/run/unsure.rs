@@ -2,10 +2,11 @@
 
 use crate::outside::until_it_ends;
 use crate::stage::{
-    BROKEN, GOOD, HANGS_UP, How, NOT_COMPARED, Now, Program, Stage, Wish, a_wish, id, no_answer,
-    not_typed, our_failure,
+    BROKEN, GOOD, HANGS_UP, How, NOT_COMPARED, Now, Program, SILENT, Stage, Wish, a_wish, id,
+    no_answer, no_page, not_typed, our_failure,
 };
 use std::sync::atomic::Ordering;
+use yours_core::formats::check::FailureReason;
 use yours_core::ports::versions::{LastFailure, VisitError};
 use yours_core::version::OldVersionSafety::{Safe, Unsafe};
 use yours_testkit::fleet::{FleetCall, FleetFault};
@@ -22,31 +23,74 @@ const fn steps(
     a_wish("steps", &["pupil-1"], tries, old)
 }
 
-/// A hostile version hangs up during a save, on purpose and every time.
+/// We don't know why, on purpose and every time.
 #[test]
 fn a_version_that_never_answers_does_not_stop_the_update() {
+    for (old, to) in [
+        (Some(Safe), "steps, old"),
+        (Some(Unsafe), "main"),
+        (None, "main"),
+    ] {
+        let good = a_wish("good", &["pupil-2"], &[GOOD], None);
+        let stage = Stage::new(&[steps(&[NOT_COMPARED], old), good]);
+        let program = stage.updates();
+        assert!(stage.check(&program));
+        assert_eq!(stage.uses("pupil-1"), to);
+        assert_eq!(stage.uses("pupil-2"), "good, new");
+        let asked = stage.times_asked("comparison of steps with main");
+        assert_eq!(asked, usize::from(MOST_ROUNDS));
+        let orders = stage.builds.orders().into_iter();
+        let its = orders.filter(|order| order.old.id == id("steps"));
+        assert_eq!(its.count(), 1, "it costs no try");
+    }
+}
+
+/// Only the version gives no answer, and in a second round, in new worlds, it is the same. So the next
+/// try hears of it, and a version that can be repaired is not left behind.
+#[test]
+fn a_version_that_stays_silent_gets_another_try() {
     for (text, asked) in [
         (HANGS_UP, "check of steps on steps"),
-        (NOT_COMPARED, "comparison of steps with main"),
+        (SILENT, "comparison of steps with main"),
     ] {
-        for (old, to) in [
-            (Some(Safe), "steps, old"),
-            (Some(Unsafe), "main"),
-            (None, "main"),
-        ] {
-            let tries: &'static [&'static str] = vec![text].leak();
-            let good = a_wish("good", &["pupil-2"], &[GOOD], None);
-            let stage = Stage::new(&[steps(tries, old), good]);
-            let program = stage.updates();
-            assert!(stage.check(&program));
-            assert_eq!(stage.uses("pupil-1"), to, "it {text}");
-            assert_eq!(stage.uses("pupil-2"), "good, new");
-            assert_eq!(stage.times_asked(asked), usize::from(MOST_ROUNDS));
-            let orders = stage.builds.orders().into_iter();
-            let its = orders.filter(|order| order.old.id == id("steps"));
-            assert_eq!(its.count(), 1, "it costs no try");
+        let tries: &'static [&'static str] = vec![text, GOOD].leak();
+        let stage = Stage::new(&[steps(tries, None)]);
+        stage.begins(&stage.program());
+        for _ in 0..200 {
+            // Each piece of work in a program of its own: what the first round said is in the ledger.
+            if run(stage.program().updates.go_on()) == Now::NoUpdate {
+                break;
+            }
+        }
+        assert!(stage.check(&stage.program()));
+        assert_eq!(stage.uses("pupil-1"), "steps, new", "it {text}");
+        assert_eq!(
+            stage.times_asked(asked),
+            3,
+            "two silent rounds and a good one"
+        );
+        let orders = stage.builds.orders();
+        assert_eq!(orders.len(), 2);
+        match &orders[1].last_failure {
+            Some(LastFailure::CheckFailed(failure)) if text == HANGS_UP => {
+                assert_eq!(failure.reason, FailureReason::RequestFailed);
+            }
+            other => assert_eq!(*other, Some(no_page()), "it {text}"),
         }
     }
+}
+
+/// It can do that in each try, and then the tries are over.
+#[test]
+fn a_version_that_is_silent_in_every_try_stays_behind() {
+    let stage = Stage::new(&[steps(&[HANGS_UP; 3], Some(Safe))]);
+    let program = stage.updates();
+    assert!(stage.check(&program));
+    assert_eq!(stage.uses("pupil-1"), "steps, old");
+    assert_eq!(stage.builds.orders().len(), 3);
+    // The AI wrote the same code each time, so it is one build, and it has three rounds in all.
+    let asked = stage.times_asked("check of steps on steps");
+    assert_eq!(asked, usize::from(MOST_ROUNDS));
 }
 
 /// What was found once is not asked again, also when another part said nothing.

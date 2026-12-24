@@ -25,7 +25,7 @@ use yours_core::ports::router::PageGate;
 use yours_core::ports::updates::{
     BuildAgain, BuiltAgain, Compared, NewRelease, NoBuild, OnePerson, TryOrder, Worlds,
 };
-use yours_core::ports::versions::{CheckError, CheckRun, LastFailure, VisitError};
+use yours_core::ports::versions::{CheckError, CheckRun, LastFailure, StepRun, VisitError};
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::text::Few;
 use yours_core::version::{Candidate, OldVersionSafety, Try, UpdateRecord, Verdict, VersionRecord};
@@ -71,6 +71,8 @@ pub const HANGS_UP: &str = "hangs up during a save";
 pub const DIFFERS: &str = "shows another page than before";
 pub const LOOKS_NEW: &str = "looks different";
 pub const NOT_COMPARED: &str = "cannot be compared to the end";
+/// The others answer the same request.
+pub const SILENT: &str = "gives no answer in the comparison";
 pub const LOSES: &str = "loses the records of a person";
 /// The answer of the AI does not fit.
 pub const NOT_USABLE: &str = "no version";
@@ -165,6 +167,7 @@ fn releases(fleet: &FakeFleet) -> Arc<FakeReleases> {
             app,
             migrations: migrations(),
             owner_checks: vec![check_of(TEACHER)],
+            renames: vec![],
         });
     }
     releases
@@ -310,7 +313,14 @@ impl Eyes {
         };
         self.note(format!("{what} on {own}"));
         let fails = match runs.text.as_str() {
-            HANGS_UP if is_own || own == "main" => return Err(no_answer()),
+            // As the check runner says it.
+            HANGS_UP if is_own || own == "main" => {
+                let mut run = check_run(check, &[(1, 1, FailureReason::RequestFailed)]).unwrap();
+                if let StepRun::Failed(failure) = &mut run.steps[0] {
+                    failure.observed.status = None;
+                }
+                return Ok(run);
+            }
             BROKEN => is_own,
             BREAKS_PARENT => wish.is_some() && !is_own,
             BREAKS_APP => wish.is_none(),
@@ -346,10 +356,14 @@ impl Eyes {
         let verdict = match new_wish.text.as_str() {
             DIFFERS => Verdict::Failed,
             LOOKS_NEW => Verdict::LooksDifferent,
-            NOT_COMPARED => Verdict::Unsure,
+            NOT_COMPARED | SILENT => Verdict::Unsure,
             _ => Verdict::Passed,
         };
-        let failure = (verdict == Verdict::Failed).then(another_page);
+        let failure = match new_wish.text.as_str() {
+            DIFFERS => Some(another_page()),
+            SILENT => Some(no_page()),
+            _ => None,
+        };
         Compared { verdict, failure }
     }
 
@@ -390,6 +404,11 @@ impl Eyes {
 
 pub fn another_page() -> LastFailure {
     let why = "/steps shows something else".to_owned();
+    LastFailure::OtherTest { why }
+}
+
+pub fn no_page() -> LastFailure {
+    let why = "no answer at /steps".to_owned();
     LastFailure::OtherTest { why }
 }
 

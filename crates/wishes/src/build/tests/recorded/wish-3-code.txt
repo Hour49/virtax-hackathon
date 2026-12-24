@@ -1,0 +1,76 @@
+CHANGE 1
+NEW pages/this-week.php
+CONTENT
+<?php
+declare(strict_types=1);
+
+$handler = static function (DataApi $api, array $me): string
+{
+    if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+        throw new PageError('Open this page using a link.', 405);
+    }
+    // A week runs from Monday 00:00 until the next Monday 00:00, in UTC like all times here.
+    $now = new DateTimeImmutable($me['now']);
+    $monday = $now->modify('-' . ((int) $now->format('N') - 1) . ' days');
+    $start = $monday->format('Y-m-d') . 'T00:00:00Z';
+    $end = $monday->modify('+7 days')->format('Y-m-d') . 'T00:00:00Z';
+    $inWeek = fn(string $time): bool => $time >= $start && $time < $end;
+    $assignments = array_filter($api->assignments(), fn(array $a): bool => $inWeek($a['deadline']));
+    $messages = array_filter($api->messages(), fn(array $m): bool => $inWeek($m['sent_at']));
+    $submissions = $api->submissions();
+    $names = people($me);
+    echo '<p class="eyebrow">AT A GLANCE</p>'
+        . '<h1>This week</h1>'
+        . '<p class="lead">Schoolwork and messages from ' . h($monday->format('l j M Y'))
+        . ' to ' . h($monday->modify('+6 days')->format('l j M Y')) . '.</p>';
+    echo '<section class="section">'
+        . '<h2>Due this week</h2>';
+    if ($assignments) {
+        echo '<ul class="cards">';
+        foreach ($assignments as $assignment) {
+            echo '<li class="panel" id="assignment-' . h($assignment['id']) . '">'
+                . '<h3>'
+                . '<a href="/assignment?id=' . h($assignment['id']) . '">' . h($assignment['title']) . '</a>'
+                . '</h3>'
+                . '<p class="muted">Class ' . h(class_name($me, $assignment['class'])) . ' · Deadline: ' . h(when($assignment['deadline'])) . '</p>';
+            $class = current(array_filter($me['classes'], fn(array $c): bool => $c['id'] === $assignment['class']));
+            foreach ($me['children'] as $child) {
+                if (!in_array($child['id'], array_column($class['pupils'], 'id'), true)) { continue; }
+                $work = current(array_filter($submissions, fn(array $s): bool => $s['assignment'] === $assignment['id'] && $s['pupil'] === $child['id'])) ?: null;
+                echo '<p>' . h($child['name']) . ': ';
+                badge(work_status($assignment, $work, $me['now']));
+                echo '</p>';
+            }
+            echo '</li>';
+        }
+        echo '</ul>';
+    } else {
+        echo '<p class="empty">No assignments are due.</p>';
+    }
+    echo '</section>';
+    echo '<section class="section">'
+        . '<h2>Messages this week</h2>';
+    if ($messages) {
+        echo '<ol class="cards messages">';
+        foreach ($messages as $message) {
+            echo '<li class="panel" id="message-' . h($message['id']) . '">'
+                . '<div class="record-meta">'
+                . '<strong>' . h($names[$message['from']] ?? 'Parent') . ' '
+                . '<span aria-hidden="true">→</span> ' . h($names[$message['to']] ?? 'Parent')
+                . '</strong>'
+                . '<span>' . h(when($message['sent_at'])) . '</span>'
+                . '</div>'
+                . '<p class="prose">' . h($message['text']) . '</p>'
+                . '<p class="muted">About ' . h($names[$message['about_pupil']] ?? 'a pupil') . '</p>'
+                . '</li>';
+        }
+        echo '</ol>';
+    } else {
+        echo '<p class="empty">No messages yet.</p>';
+    }
+    echo '</section>';
+    return 'This week';
+};
+return ['menu' => 'This week', 'roles' => ['parent'], 'order' => 5, 'handler' => $handler];
+END
+DONE

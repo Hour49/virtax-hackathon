@@ -183,9 +183,21 @@ pub struct TestedVersion {
     /// again.
     #[serde(default)]
     pub rounds: BTreeMap<BuildHash, u8>,
+    /// Where a new build gave no answer. If another round ends in the same place, it has failed.
+    #[serde(default)]
+    pub silent: BTreeMap<Part, Silence>,
     /// Why the last try did not pass, for the next one and for the owner.
     #[serde(default)]
     pub last_failure: Option<LastFailure>,
+}
+
+/// In one round of tests, only the tested version gave no answer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Silence {
+    pub build: BuildHash,
+    pub round: u8,
+    /// The place, and what the next try hears if it happens again.
+    pub why: LastFailure,
 }
 
 /// The tries to build a version again on one build of its parent. When the parent is built again,

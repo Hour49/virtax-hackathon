@@ -1,0 +1,28 @@
+{"says":"The test opens the new page as two parents, after a teacher has set one more task for this week. They must find their own children's work that is due this week, also what was due on Monday, and this week's messages, but nothing from last week or next week.",
+"check":{"version":1,
+"names":{"links":["This week"],"headings":["Due this week","Messages this week"],"labels":[],"records":[]},
+"scenes":[
+{"as":"teacher-2","steps":[
+{"open":"/new-assignment"},
+{"submit":{"form":{"heading":"New assignment"},"fields":[
+{"label":"Class","value":"7b"},
+{"label":"Title","value":"Sketch a bird feeder"},
+{"label":"Instructions","value":"Draw it and label two parts."},
+{"label":"Deadline","value":"2026-12-25T10:00"}]}}]},
+{"as":"parent-1","steps":[
+{"open":"/"},
+{"follow":{"link":"This week"}},
+{"expect_text":{"target":{"heading":"Due this week"},"contains":"Build a careful field notebook"}},
+{"expect_text":{"target":{"heading":"Due this week"},"contains":"A short reflection"}},
+{"expect_text":{"target":{"heading":"Due this week"},"contains":"Sketch a bird feeder"}},
+{"expect_text":{"target":{"page":true},"contains":"Compare two leaves"}},
+{"expect_absent":{"target":{"heading":"Due this week"},"text":"Count the garden birds"}},
+{"expect_absent":{"target":{"heading":"Due this week"},"text":"Plan next week's walk"}},
+{"expect_text":{"target":{"heading":"Messages this week"},"contains":"Display this as text: <script>alert('hello')</script>"}},
+{"expect_absent":{"target":{"heading":"Messages this week"},"text":"Thank you for helping with my bird count."}}]},
+{"as":"parent-2","steps":[
+{"open":"/"},
+{"follow":{"link":"This week"}},
+{"expect_text":{"target":{"heading":"Due this week"},"contains":"A short reflection"}},
+{"expect_absent":{"target":{"heading":"Due this week"},"text":"Sketch a bird feeder"}},
+{"expect_text":{"target":{"heading":"Messages this week"},"contains":"The next task has six short steps."}}]}]}}

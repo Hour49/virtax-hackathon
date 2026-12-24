@@ -3,7 +3,6 @@
 use crate::stage::{ANA, BEN, Call, PASS_KEY, Stage, get, now, page, play, post};
 use serde_json::json;
 use yours_access::verify;
-use yours_core::ports::guest::DialError;
 use yours_core::ports::versions::{Observations, VisitError};
 use yours_core::secret::Secret;
 use yours_testkit::build::person;
@@ -230,12 +229,35 @@ fn a_redirect_comes_back_as_the_browser_would_get_it() {
                     assert_eq!(to.unwrap().1, right);
                 }
                 None => {
-                    let is_unknown =
-                        matches!(seen, Err(VisitError::Dial(DialError::NoAnswer { .. })));
-                    assert!(is_unknown, "{location}: {seen:?}");
+                    let Err(VisitError::NotShown { why }) = seen else {
+                        panic!("{location}: {seen:?}");
+                    };
+                    assert!(!why.contains("example"), "it has text of the app: {why}");
                 }
             }
             assert_eq!(stage.came().len(), 1);
+        });
+    }
+}
+
+/// The router shows none of these to anybody, and the version is at fault. "No answer" would say that we
+/// don't know.
+#[test]
+fn an_answer_that_nobody_would_see_is_not_shown() {
+    let twice: &[(&str, &str)] = &[("content-type", "text/html"), ("content-type", "app-text")];
+    let broken: &[(&str, &str)] = &[("content-type", "app-text\u{1}")];
+    for (status, headers) in [(302, &[][..]), (200, twice), (200, broken), (150, &[][..])] {
+        play(async {
+            let stage = Stage::new().await;
+            stage.on(
+                "/",
+                move |_| async move { page(status, headers, "app-text") },
+            );
+            let seen = stage.visit(ANA, get("/")).await;
+            let Err(VisitError::NotShown { why }) = seen else {
+                panic!("{status} {headers:?}: {seen:?}");
+            };
+            assert!(!why.contains("app-text"), "{why}");
         });
     }
 }

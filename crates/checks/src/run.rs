@@ -140,6 +140,12 @@ impl<'a> Play<'a> {
                     let failure = failure((number, step_number), kind(step), reason, &screen);
                     StepRun::Failed(failure.map_err(bad)?)
                 }
+                // Before the run, the link was fine: an earlier step sets its text. Only the page shows that
+                // the field takes none.
+                Err(Stop::BadCheck(problem @ Problem::NoSuchLink)) => {
+                    let why = problem.place(number, step_number);
+                    return Err(CheckError::NotTyped { why });
+                }
                 Err(Stop::BadCheck(problem)) => return Err(bad(problem)),
                 Err(Stop::Visit(error)) => return Err(error.into()),
             });
@@ -242,9 +248,10 @@ impl<'a> Play<'a> {
             .await
         {
             Ok(observation) => Ok((path, observation.page)),
-            Err(VisitError::Dial(DialError::NoAnswer { .. } | DialError::TooLarge)) => {
-                Err(FailureReason::RequestFailed.into())
-            }
+            Err(
+                VisitError::NotShown { .. }
+                | VisitError::Dial(DialError::NoAnswer { .. } | DialError::TooLarge),
+            ) => Err(FailureReason::RequestFailed.into()),
             Err(
                 error @ (VisitError::NotATest
                 | VisitError::Dial(DialError::NotReached { .. })

@@ -51,7 +51,7 @@ impl Draft {
     }
 }
 
-fn place(failure: &Failure) -> String {
+pub(super) fn place(failure: &Failure) -> String {
     let (scene, step) = (u64::from(failure.scene), u64::from(failure.step));
     format!("Scene {scene}, step {step}")
 }
