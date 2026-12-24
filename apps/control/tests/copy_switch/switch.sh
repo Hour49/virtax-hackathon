@@ -105,4 +105,5 @@ stands "after going forward" "release-3 t 1" 1
 part "at the end"
 stop_savers
 nothing_lost "$(live_database)" "at the end"
+nobody_sent_too_much "$(live_database)"
 stop_control

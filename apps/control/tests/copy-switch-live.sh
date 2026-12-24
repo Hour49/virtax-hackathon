@@ -65,7 +65,7 @@ start_savers() {
     "$program" saves "$PUBLIC" "$work/saves" 2>"$work/savers.said" &
     savers=$!
 }
-LINE='^[0-9]{13} [0-9]{13} save-pupil-[123]-[0-9]+ (saved|nothing|refused|unknown)$'
+LINE='^[0-9]{13} [0-9]{13} save-(pupil|teacher)-[1-9]-[0-9]+ (saved|nothing|refused|unknown)$'
 saved() { cat "$work/saves" 2>/dev/null | grep -c ' saved$' || true; } # 0 while there is no file
 has_saved() { [ "$(saved)" -ge "$1" ]; }
 some_saves() { soon 120 has_saved $(($(saved) + $1)); } # that many more
@@ -90,6 +90,17 @@ nothing_lost() { # MACHINE TEXT
     expect "$2: each of $(grep -c " saved$" "$work/heard") answered saves is there once" 0 "$(<"$work/lost")"
     expect "$2: none that was given back or refused is there, and none is there twice" "0 0" \
         "$(<"$work/wrong") $(awk -F '|' '$2 > 1' "$work/there" | wc -l)"
+}
+# The data service refuses a person who sends too much in a day (spec 02, "Long lists"). That would look like a
+# save that an update refused, so nobody may get there. It counts whatever they ever sent.
+nobody_sent_too_much() { # MACHINE
+    local most size count sent
+    read -r most size <<<"$("$program" limits)"
+    IFS='|' read -r count sent <<<"$(sql "$1" 'SELECT max(count), max(size) FROM (
+        SELECT count(*), sum(octet_length(text)) AS size FROM messages GROUP BY \"from\") AS each_sender')"
+    echo "            one person sent $count messages at most ($most are allowed), and $sent bytes ($size)"
+    expect "no save was refused because somebody had sent too much" yes \
+        "$([ "$count" -gt 0 ] && [ "$count" -lt "$most" ] && [ "$sent" -lt "$size" ] && echo yes)"
 }
 address() { vx machine get "$1" --json | jq -er '[.shape.devices[] | select(.kind == "net") | .address][0] // error("no address")'; }
 # Our database machines are the ones with 512 MiB. Ask while there is no test world.

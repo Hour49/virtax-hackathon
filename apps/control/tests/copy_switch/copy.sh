@@ -147,3 +147,4 @@ part "and the live system"
 stop_savers
 end_desk
 nothing_lost "$database" "at the end"
+nobody_sent_too_much "$database"

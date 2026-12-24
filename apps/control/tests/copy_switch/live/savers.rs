@@ -2,16 +2,34 @@
 //! so that the database can be compared with it afterwards.
 
 use control::frame::{FORM_ID, SIGN_IN};
+use std::collections::VecDeque;
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::net::SocketAddr;
 use std::path::Path;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 use tokio::time::{sleep, timeout};
+use yours_core::formats::class_app_v1::MOST_SENT;
 
-const PEOPLE: [&str; 3] = ["pupil-1", "pupil-2", "pupil-3"];
+/// Everybody who may send messages. The first three begin, and the others take over from them.
+const PEOPLE: [&str; 8] = [
+    "pupil-1",
+    "pupil-2",
+    "pupil-3",
+    "pupil-4",
+    "pupil-5",
+    "pupil-6",
+    "teacher-1",
+    "teacher-2",
+];
+/// So many save at the same time.
+const AT_ONCE: usize = 3;
+/// The data service refuses who sends too much in a day. So everybody stops well before that, and has a few
+/// messages from the invented school already.
+const MOST_SAVES: usize = MOST_SENT - 10;
 /// Between two saves of one person. The page shows at most 1,000 messages, and a run takes minutes.
 const PAUSE: Duration = Duration::from_millis(300);
 
@@ -161,20 +179,38 @@ pub async fn look(server: SocketAddr) -> String {
 }
 
 pub async fn save(server: SocketAddr, file: &str) {
+    let people = Arc::new(Mutex::new(VecDeque::from(PEOPLE)));
     let mut all = tokio::task::JoinSet::new();
-    for name in PEOPLE {
-        all.spawn(one(server, name, file.to_owned()));
+    for _ in 0..AT_ONCE {
+        all.spawn(one_after_the_other(server, people.clone(), file.to_owned()));
     }
     while let Some(ended) = all.join_next().await {
         ended.unwrap();
     }
 }
 
+async fn one_after_the_other(
+    server: SocketAddr,
+    people: Arc<Mutex<VecDeque<&'static str>>>,
+    file: String,
+) {
+    while !is_over(&file) {
+        let next = people.lock().unwrap().pop_front();
+        let Some(name) = next else {
+            panic!("the run took so long that nobody may send any more")
+        };
+        one(server, name, &file).await;
+    }
+}
+
+fn is_over(file: &str) -> bool {
+    Path::new(&format!("{file}.stop")).exists()
+}
+
 /// Lines: when it was sent, when the answer came, the text, and what the person heard.
-async fn one(server: SocketAddr, name: &'static str, file: String) {
-    let log = OpenOptions::new().create(true).append(true).open(&file);
+async fn one(server: SocketAddr, name: &'static str, file: &str) {
+    let log = OpenOptions::new().create(true).append(true).open(file);
     let mut log = log.unwrap();
-    let stop = format!("{file}.stop");
     let mut person = Person {
         name,
         server,
@@ -182,7 +218,7 @@ async fn one(server: SocketAddr, name: &'static str, file: String) {
     };
     let mut open = None;
     let mut number = 0;
-    while !Path::new(&stop).exists() {
+    while number < MOST_SAVES && !is_over(file) {
         let Some(page) = &mut open else {
             open = person.opens().await;
             if open.is_none() {

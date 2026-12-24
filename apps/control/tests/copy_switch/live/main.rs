@@ -2,8 +2,10 @@
 //! profile and the secrets of a `control`, and takes the place of that `control` with it:
 //!
 //! - `bases NAME...`: the bases of later releases. Their app is the image in `VX_NEXT_APP`.
-//! - `saves ADDRESS FILE`: three people who save through the router, one save after the other, until
-//!   the file `FILE.stop` is there. Each save is a line in FILE.
+//! - `saves ADDRESS FILE`: three people at a time save through the router, one save after the other,
+//!   until the file `FILE.stop` is there. Others take over before anybody has sent too much. Each save
+//!   is a line in FILE.
+//! - `limits`: how many messages one person may send in a day, and how much text.
 //! - `looks ADDRESS`: prints the page that a person sees now.
 //! - `serves`: people can use the app, and each line on the input is one thing to do (see `desk.rs`).
 //!
@@ -16,6 +18,7 @@ mod savers;
 mod stage;
 
 use control::shell::settings::{Outside, Settings};
+use yours_core::formats::class_app_v1::{MOST_SENT, MOST_SENT_TEXT};
 
 #[tokio::main]
 async fn main() {
@@ -23,6 +26,9 @@ async fn main() {
     let arguments: Vec<_> = arguments.iter().map(String::as_str).collect();
     if let ["saves", address, file] = arguments[..] {
         return savers::save(address.parse().unwrap(), file).await;
+    }
+    if let ["limits"] = arguments[..] {
+        return println!("{MOST_SENT} {MOST_SENT_TEXT}");
     }
     if let ["looks", address] = arguments[..] {
         return println!("{}", savers::look(address.parse().unwrap()).await);
