@@ -9,7 +9,9 @@ use yours_core::formats::release::Migration;
 use yours_core::ids::{MachineId, OperationId, PointId, ReleaseId};
 use yours_core::lease::Lease;
 use yours_core::operation::StepError;
-use yours_core::ports::fleet::{Fleet, FleetError, NewBuild, Retire, TestWorld, WorldCopy};
+use yours_core::ports::fleet::{
+    Fleet, FleetError, FreeRoom, NewBuild, Retire, TestWorld, WorldCopy,
+};
 use yours_core::ports::live::{
     AccessChange, Gate, LiveRelease, LiveStore, ReleaseState, StoreError, Switch, SwitchError,
 };
@@ -194,14 +196,11 @@ impl Fleet for Seam<FakeFleet> {
     ) -> Answer<'a, Lease, FleetError> {
         Box::pin(self.places.around("lease", self.inner.lease(world, serves)))
     }
-    fn room_for_worlds(
-        &self,
-        worlds: u32,
-    ) -> Answer<'_, yours_core::ports::fleet::WorldRoom, FleetError> {
-        self.inner.room_for_worlds(worlds)
-    }
     fn copy_world<'a>(&'a self, copy: &'a WorldCopy) -> Answer<'a, TestWorld, FleetError> {
         self.inner.copy_world(copy)
+    }
+    fn free_room(&self) -> Answer<'_, FreeRoom, FleetError> {
+        self.inner.free_room()
     }
     fn retire<'a>(&'a self, what: &'a Retire) -> Answer<'a, (), FleetError> {
         Box::pin(self.places.around("retire", self.inner.retire(what)))

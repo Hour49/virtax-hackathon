@@ -27,7 +27,7 @@ use yours_core::lease::{GivenBack, Lease};
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::operation::{Operation, OperationState};
 use yours_core::ports::fleet::{
-    Fleet, FleetError, MadeFor, NewBuild, Retire, SecondMachine, TestWorld, WorldCopy, WorldRoom,
+    Fleet, FleetError, FreeRoom, MadeFor, NewBuild, Retire, SecondMachine, TestWorld, WorldCopy,
 };
 use yours_core::ports::guest::{Dialer, Limits, Method, PageRequest, Workspace};
 use yours_core::ports::ledger::Ledger;
@@ -53,7 +53,7 @@ pub enum FleetCall {
     Publish,
     Lease,
     CopyWorld,
-    RoomForWorlds,
+    FreeRoom,
     Retire,
 }
 
@@ -404,26 +404,17 @@ impl FakeFleet {
         slept.map(|_| ()).ok_or(FleetError::Full)
     }
 
-    /// What the machines take that `make_room` could put to sleep.
-    async fn idle_bytes(&self) -> Result<u64, FleetError> {
-        let idle: Vec<MachineId> = {
-            let state = lock(&self.state);
-            let machines = state.machines.values();
-            let idle = machines.filter(|id| !state.open.contains_key(*id));
-            idle.cloned().collect()
-        };
-        let mut bytes = 0;
-        for machine in idle {
-            match self.platform.phase(&machine).await {
-                Ok(Phase::Running) => bytes += SIZE.memory_bytes,
-                Ok(_) | Err(PlatformError::Gone) => {}
-                Err(error) => return Err(error.into()),
-            }
+    async fn sleep_longest_idle(&self) -> Result<Option<MachineId>, FleetError> {
+        let longest = self.awake_and_idle().await?.into_iter().next();
+        if let Some(machine) = &longest {
+            self.platform.sleep(machine).await?;
+            self.note(machine, MachineState::Sleeping).await?;
         }
-        Ok(bytes)
+        Ok(longest)
     }
 
-    async fn sleep_longest_idle(&self) -> Result<Option<MachineId>, FleetError> {
+    /// The one that was used longest ago comes first.
+    async fn awake_and_idle(&self) -> Result<Vec<MachineId>, FleetError> {
         let mut idle: Vec<(u64, MachineId)> = {
             let state = lock(&self.state);
             let machines = state.machines.values();
@@ -435,18 +426,15 @@ impl FakeFleet {
             .collect()
         };
         idle.sort();
+        let mut awake = Vec::new();
         for (_, machine) in idle {
-            let runs = match self.platform.phase(&machine).await {
-                Err(PlatformError::Gone) => false,
-                phase => phase? == Phase::Running,
-            };
-            if runs {
-                self.platform.sleep(&machine).await?;
-                self.note(&machine, MachineState::Sleeping).await?;
-                return Ok(Some(machine));
+            match self.platform.phase(&machine).await {
+                Ok(Phase::Running) => awake.push(machine),
+                Ok(_) | Err(PlatformError::Gone) => {}
+                Err(error) => return Err(error.into()),
             }
         }
-        Ok(None)
+        Ok(awake)
     }
 
     /// Writes the new state of a machine into the ledger.
@@ -898,12 +886,14 @@ impl Fleet for FakeFleet {
         }))
     }
 
-    fn room_for_worlds(&self, worlds: u32) -> Answer<'_, WorldRoom, FleetError> {
-        Box::pin(self.planned(FleetCall::RoomForWorlds, async move {
-            let left = self.platform.room().await?.left_bytes();
-            Ok(WorldRoom {
-                needs_bytes: 2 * SIZE.memory_bytes * u64::from(worlds),
-                there_bytes: left + self.idle_bytes().await?,
+    fn free_room(&self) -> Answer<'_, FreeRoom, FleetError> {
+        // Not beside a call that makes machines: half of a world would count.
+        Box::pin(self.planned(FleetCall::FreeRoom, async move {
+            Ok(FreeRoom {
+                bytes: self.platform.room().await?.left_bytes(),
+                idle_bytes: SIZE.memory_bytes * self.awake_and_idle().await?.len() as u64,
+                app_bytes: SIZE.memory_bytes,
+                database_bytes: SIZE.memory_bytes,
             })
         }))
     }

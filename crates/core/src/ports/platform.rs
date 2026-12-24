@@ -177,3 +177,32 @@ impl Room {
         u64::try_from(undeclared).map_or(self.free_bytes, |left| left.min(self.free_bytes))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The free memory or the declared sizes, whichever is less.
+    #[test]
+    fn what_is_left_is_the_largest_size_that_fits() {
+        for (free_bytes, declared_bytes, ratio_percent, left) in [
+            (60, 30, 100, 60),
+            (60, 55, 100, 45),
+            (60, 100, 100, 0),
+            (60, 120, 100, 0),
+            (60, 120, 150, 30),
+            (0, 0, 100, 0),
+            (100, 0, u32::MAX, 100),
+        ] {
+            let room = Room {
+                total_bytes: 100,
+                free_bytes,
+                declared_bytes,
+                ratio_percent,
+            };
+            assert_eq!(room.left_bytes(), left, "{room:?}");
+            assert!(!room.fits(left + 1), "{room:?}");
+            assert!(left == 0 || room.fits(left), "{room:?}");
+        }
+    }
+}

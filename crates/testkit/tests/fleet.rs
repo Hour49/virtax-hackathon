@@ -10,7 +10,7 @@ use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::PointId;
 use yours_core::lease::GivenBack;
 use yours_core::ports::fleet::{
-    Fleet, FleetError, MadeFor, NewBuild, Retire, WorldCopy, WorldRoom,
+    Fleet, FleetError, MadeFor, NewBuild, Retire, WorldCopy,
 };
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{AccessChange, Gate, LiveStore, ReleaseState};
@@ -230,13 +230,49 @@ fn the_room_for_worlds_has_the_idle_machines_in_it() {
         let _used = fleet.lease(&World::Live, &shared("a")).await.unwrap();
         drop(fleet.lease(&World::Live, &shared("b")).await.unwrap());
         for (worlds, fits) in [(1, true), (2, false)] {
-            let room = fleet.room_for_worlds(worlds).await.unwrap();
-            let expected = WorldRoom {
-                needs_bytes: 2 * u64::from(worlds) * SIZE.memory_bytes,
-                there_bytes: 2 * SIZE.memory_bytes,
-            };
-            assert_eq!((room, room.is_enough()), (expected, fits));
+            let room = fleet.free_room().await.unwrap();
+            let (needs, there) = (room.taken_by(worlds), room.with_idle());
+            assert_eq!(needs, 2 * worlds as u64 * SIZE.memory_bytes);
+            assert_eq!(there, 2 * SIZE.memory_bytes);
+            assert_eq!(needs <= there, fits);
         }
+    });
+}
+
+/// The same three places.
+#[test]
+fn what_is_idle_is_told_apart_from_what_is_free() {
+    run(async {
+        let fakes = fakes();
+        let Fakes { fleet, app, .. } = &fakes;
+        let base = build(fleet, "release-1", app).await.unwrap();
+        for id in ["a", "b"] {
+            let build = NewBuild {
+                version: version(id),
+                parent: base.clone(),
+                files: vec![],
+            };
+            fleet.publish(&build).await.unwrap();
+        }
+        fakes.platform.set_server(Server {
+            total_bytes: 3 * SIZE.memory_bytes,
+            system_bytes: 0,
+            ..Server::default()
+        });
+        let _used = fleet.lease(&World::Live, &shared("a")).await.unwrap();
+        let idle = fleet.lease(&World::Live, &shared("b")).await.unwrap();
+        let machine = idle.machine().clone();
+        drop(idle);
+        let free = async || {
+            let room = fleet.free_room().await.unwrap();
+            (
+                room.bytes / SIZE.memory_bytes,
+                room.idle_bytes / SIZE.memory_bytes,
+            )
+        };
+        assert_eq!(free().await, (1, 1));
+        fakes.platform.sleep(&machine).await.unwrap();
+        assert_eq!(free().await, (2, 0));
     });
 }
 
@@ -539,7 +575,7 @@ fn a_crash_stops_nobody_else() {
         FleetCall::Publish,
         FleetCall::Lease,
         FleetCall::CopyWorld,
-        FleetCall::RoomForWorlds,
+        FleetCall::FreeRoom,
         FleetCall::Retire,
     ];
     for call in calls {
@@ -568,7 +604,7 @@ fn a_crash_stops_nobody_else() {
                     FleetCall::Publish => drop(fleet.publish(&new).await),
                     FleetCall::Lease => drop(fleet.lease(&World::Live, &shared("steps")).await),
                     FleetCall::CopyWorld => drop(fleet.copy_world(&copy).await),
-                    FleetCall::RoomForWorlds => drop(fleet.room_for_worlds(1).await),
+                    FleetCall::FreeRoom => drop(fleet.free_room().await),
                     FleetCall::Retire => {
                         let nothing = Retire::Machines(version("other"));
                         drop(fleet.retire(&nothing).await);

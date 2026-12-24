@@ -1,7 +1,7 @@
 //! An update that can never have enough room does not begin (spec 05, "Is there room for it?").
 
 use crate::stage::{GOOD, NEW, Now, Stage, a_wish};
-use yours_core::ports::fleet::{Fleet, WorldRoom};
+use yours_core::ports::fleet::Fleet;
 use yours_core::ports::ledger::Ledger;
 use yours_testkit::build::release;
 use yours_testkit::fleet::{FleetCall, FleetFault};
@@ -9,10 +9,19 @@ use yours_testkit::platform::Server;
 use yours_testkit::run;
 
 /// The comparison has this many worlds at the same time. The stage counts them there.
-const WORLDS: u32 = 5;
+const WORLDS: usize = 5;
 
-fn room(stage: &Stage) -> WorldRoom {
-    run(stage.fleet.room_for_worlds(WORLDS)).unwrap()
+struct Room {
+    needs_bytes: u64,
+    there_bytes: u64,
+}
+
+fn room(stage: &Stage) -> Room {
+    let room = run(stage.fleet.free_room()).unwrap();
+    Room {
+        needs_bytes: room.taken_by(WORLDS),
+        there_bytes: room.with_idle(),
+    }
 }
 
 /// A school with two people on versions of their own, whose machines are idle. The server has room for the
@@ -23,7 +32,7 @@ fn with_room_for_it_less(bytes: u64) -> Stage {
         a_wish("good", &["pupil-2"], &[GOOD], None),
     ]);
     let server = Server::default();
-    let WorldRoom {
+    let Room {
         needs_bytes,
         there_bytes,
     } = room(&stage);
@@ -79,7 +88,7 @@ fn without_an_answer_no_update_begins() {
     let stage = with_room_for_it_less(0);
     let program = stage.program();
     let faults = &stage.fleet.faults;
-    faults.next(FleetCall::RoomForWorlds, FleetFault::Lost);
+    faults.next(FleetCall::FreeRoom, FleetFault::Lost);
     assert!(run(program.updates.begin(&release(NEW))).is_err());
     assert_eq!(stage.fleet.faults.left(), 0);
     assert_eq!(run(stage.ledger.updates()), Ok(vec![]));

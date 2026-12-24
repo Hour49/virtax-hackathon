@@ -101,6 +101,8 @@ State them plainly. The README and the video script are written from this file.
 - The comparison doesn't see spaces that only a style shows, such as line breaks in a message. Style files are compared line by
   line, so we see that a wish's lines are all there and not that they still do something. A new release can bring a stronger rule,
   or put a comment around their place. Then the wish has lost its look, and nobody is asked.
+- The test of an old version has its worlds side by side since 24 December, as many as there is room for. This ran on fakes only.
+  How much time it saves on virtax, where all worlds share the processors, is not measured.
 - The test of an old version with the new data finds only what the owner's checks save. If they save nothing, no old version
   counts as safe. The same happens if the checks of the two releases get in each other's way, for example when both hand in
   the same assignment as the same pupil: that works only once.
