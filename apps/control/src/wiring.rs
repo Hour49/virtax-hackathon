@@ -5,6 +5,7 @@ pub mod facts;
 mod installation;
 pub mod kept_pages;
 pub mod live;
+mod offline;
 mod passes;
 pub mod recovering;
 pub mod releases;
@@ -12,7 +13,9 @@ pub mod system;
 pub mod tidying;
 
 use crate::frame::{self, Frame, Pages, TestPerson};
+use crate::manage::map::{self, MAP, MapPages};
 use crate::manage::updates::shown::{self, ShownPages};
+use crate::manage::updates::{self, UPDATES, UpdatePages};
 use crate::manage::wishes::no_ai::NoAi;
 use crate::manage::wishes::work::{self, Settling, Wishing};
 use crate::manage::wishes::{self, Wishes};
@@ -20,7 +23,7 @@ use crate::router::{self, Router};
 use crate::shell::settings::{Outside, Scheme, Settings};
 use crate::shell::site::{Answered, NoAnswer, Site, Sites};
 use crate::shell::work::{Jobs, Work};
-use crate::updates::OwnersUpdate;
+use crate::updates::{Connected, OwnersUpdate};
 use crate::visits::{self, Visits};
 use http::request::Parts as Head;
 use http::{Request, Response};
@@ -28,30 +31,21 @@ use std::fmt::Display;
 use std::sync::Arc;
 use yours_access::Access;
 use yours_checks::run::Runner as CheckRunner;
-use yours_core::formats::change::FilePath;
-use yours_core::formats::release::{AppSource, ImageRef};
-use yours_core::ids::ReleaseId;
-use yours_core::operation::{NoHook, Runner};
+use yours_core::ids::{PersonId, ReleaseId};
+use yours_core::operation::Runner;
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::{Dialer, Workspace};
 use yours_core::ports::kept_pages::KeptPages;
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{LiveStore, ReleaseState};
 use yours_core::ports::model::Model;
+use yours_core::ports::platform::Capacity;
 use yours_core::ports::router::PageGate;
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::ports::updates::OpenYeses;
 use yours_core::ports::versions::{Observations, Rebuild};
 use yours_core::secret::Secret;
-use yours_core::time::Time;
-use yours_testkit::fleet::FakeFleet;
-use yours_testkit::guest::{Inside, PlainApp};
-use yours_testkit::kept_pages::FakeKeptPages;
-use yours_testkit::ledger::FakeLedger;
-use yours_testkit::live::FakeLive;
-use yours_testkit::platform::FakePlatform;
 use yours_testkit::school::School;
-use yours_testkit::system::{FakeClock, FakeIds};
 use yours_updates::copy::FirstFailed;
 use yours_updates::run::Updates;
 use yours_wishes::accept::{self, Trials};
@@ -110,45 +104,106 @@ pub struct Mounted {
     pub rebuild: Arc<dyn Rebuild>,
     /// It also writes down each open yes, which an update asks for (`OpenYeses`).
     pub trials: Arc<Trials>,
+    for_owner: ForOwner,
 }
 
-/// `pass_key` signs the passes. It is random and made at every start.
+/// What the owner's pages work with. They open in `connect_updates`.
+struct ForOwner {
+    owners: Vec<PersonId>,
+    frame: Arc<Frame>,
+    wishes: Arc<Wishes>,
+    ledger: Arc<dyn Ledger>,
+    release: Arc<dyn ReleaseState>,
+    kept: Arc<dyn KeptPages>,
+    shown: Arc<ShownPages>,
+    clock: Arc<dyn Clock>,
+}
+
+impl ForOwner {
+    fn site(&self, owners: Option<OwnersPages>) -> Arc<ManagePages> {
+        Arc::new(ManagePages {
+            frame: self.frame.clone(),
+            wishes: self.wishes.clone(),
+            owners,
+        })
+    }
+}
+
+impl Mounted {
+    /// The updates need parts of this, so they come after it. From now on, an update that has begun goes on by
+    /// itself, and the owner has their pages. `capacity` is the memory of the server, for the map.
+    pub fn connect_updates(
+        &mut self,
+        updates: Arc<Updates>,
+        capacity: Arc<dyn Capacity>,
+    ) -> Arc<OwnersUpdate> {
+        let its = &self.for_owner;
+        let run = Connected {
+            updates: updates.clone(),
+            ledger: its.ledger.clone(),
+        };
+        let work = Arc::new(OwnersUpdate::new(Arc::new(run), its.clock.clone()));
+        let map = map::Outside {
+            frame: its.frame.clone(),
+            ledger: its.ledger.clone(),
+            release: its.release.clone(),
+            capacity,
+            results: Some(updates.clone()),
+            clock: its.clock.clone(),
+        };
+        let of_updates = updates::Outside {
+            frame: its.frame.clone(),
+            ledger: its.ledger.clone(),
+            work: work.clone(),
+            results: updates,
+            kept: its.kept.clone(),
+            shown: its.shown.clone(),
+            clock: its.clock.clone(),
+        };
+        self.sites.manage = its.site(Some(OwnersPages {
+            map: MapPages::new(map, its.owners.clone()),
+            updates: UpdatePages::new(of_updates, its.owners.clone()),
+        }));
+        self.work.push(work.clone());
+        work
+    }
+}
+
+/// `owners` get links to their pages, so `connect_updates` has to come before anybody does. `pass_key` signs the
+/// passes. It is random and made at every start.
 pub async fn mount(
     ports: Ports,
     router: router::Settings,
+    owners: Vec<PersonId>,
     pass_key: [u8; 32],
 ) -> Result<Mounted, WiringError> {
-    mount_with(ports, router, pass_key, None).await
+    mount_with(ports, router, owners, pass_key, None).await
 }
 
 /// The same, and `sentence` stands on each page of ours, for example what stands in for virtax in a demo.
 pub async fn mount_with(
     ports: Ports,
     router: router::Settings,
+    owners: Vec<PersonId>,
     pass_key: [u8; 32],
     sentence: Option<String>,
 ) -> Result<Mounted, WiringError> {
     let access = access(&ports, pass_key);
     let mut pages = frame::Settings::new(&router.scheme, &router.host, invented_people());
+    pages.owners.clone_from(&owners);
     pages.sentence = sentence;
     let observations = visits_to_test_worlds(&ports, access.clone());
     let jobs = Jobs::new(ports.live.clone(), ports.release.clone(), vec![]);
     let made = Made::new(&ports, observations.clone())?;
     made.write_down_yeses().await;
-    let outside = router::Outside {
-        live: ports.live,
-        release: ports.release,
-        ledger: ports.ledger,
-        fleet: ports.fleet,
-        dialer: ports.dialer,
-        passes: access.clone(),
-        pages: Arc::new(Pages),
-        clock: ports.clock,
-        ids: ports.ids,
-    };
-    let shown_at = shown::Settings::new(&router.scheme, &router.host);
+    let (kept, shown_at) = (
+        ports.kept.clone(),
+        shown::Settings::new(&router.scheme, &router.host),
+    );
+    let outside = around_the_router(ports, access.clone());
+    let release = outside.release.clone();
     let router = Arc::new(Router::start(outside.clone(), router).await);
-    let shown = shown_pages(ports.kept.clone(), &outside, router.clone(), shown_at);
+    let shown = shown_pages(kept.clone(), &outside, router.clone(), shown_at);
     let outside = frame::Outside {
         live: outside.live,
         ledger: outside.ledger,
@@ -157,16 +212,22 @@ pub async fn mount_with(
         ids: outside.ids,
     };
     let frame = Arc::new(Frame::new(outside.clone(), pages));
-    let manage = ManagePages {
-        wishes: made.pages(frame.clone(), &outside),
+    let for_owner = ForOwner {
+        owners,
+        wishes: Arc::new(made.pages(frame.clone(), &outside)),
         frame: frame.clone(),
+        ledger: outside.ledger,
+        release,
+        kept,
+        shown: shown.clone(),
+        clock: outside.clock,
     };
     Ok(Mounted {
         access,
         sites: Sites {
             app: frame.clone(),
             trial: frame,
-            manage: Arc::new(manage),
+            manage: for_owner.site(None),
             views: shown.clone(),
         },
         gate: router,
@@ -180,7 +241,22 @@ pub async fn mount_with(
         rebuild: made.rebuild,
         builder: made.builder,
         trials: made.trials,
+        for_owner,
     })
+}
+
+fn around_the_router(ports: Ports, passes: Arc<Access>) -> router::Outside {
+    router::Outside {
+        live: ports.live,
+        release: ports.release,
+        ledger: ports.ledger,
+        fleet: ports.fleet,
+        dialer: ports.dialer,
+        passes,
+        pages: Arc::new(Pages),
+        clock: ports.clock,
+        ids: ports.ids,
+    }
 }
 
 fn access(ports: &Ports, pass_key: [u8; 32]) -> Arc<Access> {
@@ -380,88 +456,43 @@ pub enum WiringError {
 /// `port` is where the public listener really is: the settings may leave the choice to the system.
 pub async fn connect(settings: &Settings, port: u16) -> Result<Parts, WiringError> {
     match &settings.outside {
-        Outside::Fakes => offline(visitors(settings, port)).await,
-        Outside::Real(real) => live::connect(real, visitors(settings, port)).await,
+        Outside::Fakes => offline::connect(visitors(settings, port), settings.owners.clone()).await,
+        Outside::Real(real) => {
+            live::connect(real, visitors(settings, port), settings.owners.clone()).await
+        }
     }
-}
-
-async fn offline(router: router::Settings) -> Result<Parts, WiringError> {
-    let seed = |_| WiringError::OfflineSeed;
-    let release = ReleaseId::new("offline-1").map_err(seed)?;
-    let time = Time::from_seconds(1_798_027_200).map_err(seed)?;
-    let live = Arc::new(FakeLive::new(School::invented(), release.clone()));
-    let ledger = Arc::new(FakeLedger::default());
-    let clock = Arc::new(FakeClock::new(time));
-    let platform = Arc::new(FakePlatform::default());
-    let fleet = Arc::new(FakeFleet::new(
-        platform.clone(),
-        ledger.clone(),
-        clock.clone(),
-    ));
-    main_app(&fleet, &release).await?;
-    let ports = Ports {
-        live: live.clone(),
-        release: live,
-        runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
-        ledger: ledger.clone(),
-        fleet,
-        workspace: platform.clone(),
-        dialer: platform,
-        kept: Arc::new(FakeKeptPages::default()),
-        clock,
-        ids: Arc::new(FakeIds::default()),
-        ai: None,
-    };
-    let mounted = mount(ports, router, random()?).await?;
-    Ok(Parts {
-        access: mounted.access,
-        sites: mounted.sites,
-        work: mounted.work,
-        updates: None,
-        owners_update: None,
-        ledger,
-        doorman_key: Secret::new(random()?.iter().map(|byte| format!("{byte:02x}")).collect()),
-    })
-}
-
-/// A small app without data stands in for the class app.
-async fn main_app(fleet: &FakeFleet, release: &ReleaseId) -> Result<(), WiringError> {
-    let seed = |_| WiringError::OfflineSeed;
-    let image = format!("offline-app@sha256:{}", "0".repeat(64));
-    let reference = ImageRef::new(image).map_err(seed)?;
-    let app = AppSource::Image { reference };
-    let home = FilePath::new("pages/home.php").map_err(seed)?;
-    let inside = Inside {
-        files: [(home, b"<h1>The offline app</h1>".to_vec())].into(),
-        ..Inside::default()
-    };
-    let seed = |_| WiringError::OfflineSeed;
-    fleet
-        .add_app(&app, Arc::new(PlainApp), inside)
-        .map_err(seed)?;
-    let school = fleet.capture_school(release).await.map_err(seed)?;
-    fleet
-        .build_base(release, &app, &school)
-        .await
-        .map_err(seed)?;
-    Ok(())
 }
 
 fn random() -> Result<[u8; 32], WiringError> {
     system::random().map_err(|_| WiringError::Randomness)
 }
 
-/// Everything on `manage.<host>`. It asks once, for all of these pages, who is there.
+/// Everything on `manage.<host>`.
 struct ManagePages {
     frame: Arc<Frame>,
-    wishes: Wishes,
+    wishes: Arc<Wishes>,
+    owners: Option<OwnersPages>,
+}
+
+/// Both ask by themselves who is there, and for everybody else than the owner there is no such page.
+struct OwnersPages {
+    map: MapPages,
+    updates: UpdatePages,
 }
 
 impl Site for ManagePages {
     fn answer<'a>(&'a self, request: Request<Vec<u8>>) -> Answered<'a> {
+        let path = request.uri().path();
+        if let Some(pages) = &self.owners {
+            if path.starts_with(MAP) {
+                return pages.map.answer(request);
+            }
+            if path.starts_with(UPDATES) {
+                return pages.updates.answer(request);
+            }
+        }
         Box::pin(async move {
             let session = self.frame.session(&request).await;
-            // The owner's page `/updates` (#117) gets an arm of its own here, by the path.
             self.wishes.answer(&request, session).await
         })
     }

@@ -81,6 +81,8 @@ pub struct Settings {
     /// The same as in the router's settings: with the port if it is not the usual one.
     pub host: String,
     pub people: Vec<TestPerson>,
+    /// Who has the pages for the owner, so the bar on `manage` leads them there.
+    pub owners: Vec<PersonId>,
     /// Text that stands on top of each page of ours, for example what kind of demo this is. `None`: nothing does.
     /// The app in the frame never has it.
     pub sentence: Option<String>,
@@ -100,6 +102,7 @@ impl Settings {
             scheme: scheme.to_owned(),
             host: host.to_owned(),
             people,
+            owners: vec![],
             sentence: None,
             session_life: Duration::from_secs(7 * 24 * 60 * 60),
             code_life: Duration::from_secs(60),
