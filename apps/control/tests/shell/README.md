@@ -1,0 +1,45 @@
+# W1-12: the tests for the `control` program
+
+From issue #31, docs/ARCHITECTURE.md ("Settings", "Watching it run", "Failure rules"), specs 02 and 03, and
+`contracts/class-app-v1`. Everything runs on fakes. Connections are in memory and tokio's clock stands still until
+everything waits, so there are no sleeps in real time. Only `program.rs` starts a process and uses sockets.
+
+Levels: **rule** calls one part directly, **shell** runs both listeners in memory, **program** starts the binary.
+
+| Rule | Test | Level |
+|---|---|---|
+| **#31:** starts with `offline`, without keys or virtax | `the_offline_profile_starts_answers_a_page_and_stops` | program |
+| **#31:** a wrong setting is named | `settings::every_missing_field_is_named`, `every_wrong_value_is_named`, `an_unknown_field_is_named`; `a_wrong_start_names_the_setting` | rule, program |
+| **#31:** the data endpoint accepts only the doorman | `data::only_the_doorman_is_answered`, `serve::pages_and_data_have_their_own_listeners` | rule, shell |
+| **#31:** background work stops cleanly | `work::a_stop_waits_for_the_work_to_end`, `work_that_does_not_listen_is_dropped_after_the_limit`, `nothing_is_started_again_during_a_stop`; `jobs::a_stop_ends_the_running_job_and_starts_no_other` | rule |
+| **#31:** and starts again after a crash | `work::work_is_started_again_after_an_error_and_after_a_panic`; `jobs::a_restart_goes_on_with_the_jobs_that_wait` | rule |
+| **Settings:** one typed struct, two committed profiles | `settings::the_offline_profile_needs_no_keys_and_asks_for_none`, `the_live_profile_gets_its_secrets_from_the_environment` | rule |
+| Secrets only from the environment, never shown | `settings::a_missing_or_wrong_secret_is_named_and_never_shown`, `an_unknown_field_is_named` (a secret in the file) | rule |
+| `live` never starts with fakes | `settings::live_without_its_database_does_not_start_with_fakes`, `every_missing_field_is_named` (`profile`) | rule |
+| `offline` connects to nothing | `the_offline_profile_starts_answers_a_page_and_stops` reads the sockets of the process; `an_unknown_field_is_named` | program, rule |
+| **Doorman:** its key, once and whole | `data::only_the_doorman_is_answered` | rule |
+| The machine is named exactly once | `data::a_machine_is_named_exactly_once` | rule |
+| The endpoint is on this server's local address only | `settings::every_wrong_value_is_named` (`data_address`) | rule |
+| It is not on the public listener, and has no pages | `serve::pages_and_data_have_their_own_listeners` | shell |
+| **Contract:** every operation and its status | `data::every_read_gives_what_the_store_says`, `every_create_answers_201_and_a_repeat_gets_the_same_answer`, `small_records_are_put_and_deleted`, `two_steps_are_two_saves` | rule |
+| Strict headers, bodies, addresses and methods | `data::the_headers_of_a_save_are_strict`, `the_body_of_a_save_is_strict`, `addresses_and_methods_that_the_contract_does_not_have_are_refused`, `a_read_has_no_body_and_no_save_headers_and_a_delete_no_body` | rule |
+| One refusal for everything | `data::what_access_or_the_store_refuses_is_the_same_refusal`, and every refused case above | rule |
+| An uncertain save reaches the router, not the machine | `data::a_save_without_an_answer_is_told_to_the_router_and_not_to_the_machine` | rule |
+| At most 1 MiB in and 5 MiB out | `serve::a_body_may_have_one_mebibyte_and_no_more`, `data::an_answer_over_five_mebibytes_is_refused_and_not_cut` | shell, rule |
+| A body that never ends, or comes too slowly | `serve::a_body_that_never_ends_is_cut_at_the_limit`, `a_body_that_comes_too_slowly_is_given_up` | shell |
+| **Addresses:** each site only on its own | `hosts::each_address_reaches_its_own_site_and_no_other`, `serve::one_connection_can_carry_several_requests` | rule, shell |
+| Unknown, missing or two hosts | `hosts::a_host_that_is_not_ours_gets_an_empty_404`, `a_target_that_names_another_host_is_refused` | rule |
+| **Work:** a limit on restarts, and a pause | `work::work_that_goes_on_failing_is_given_up_and_the_rest_goes_on`, `old_failures_do_not_count`, `there_is_a_pause_before_the_next_start`, `work_that_is_done_is_not_started_again` | rule |
+| Jobs: once, in order, not while the gate is closed | `jobs::jobs_are_done_once_and_oldest_first`, `a_job_that_cannot_be_done_waits_and_holds_up_nobody`, `no_job_starts_while_the_gate_is_closed`, `a_database_that_fails_once_loses_no_job` | rule |
+| **Stop:** running requests end, with their data | `serve::a_stop_lets_running_pages_end_with_their_data` | shell |
+| No new requests, no waiting for idle connections, one limit | `serve::a_stop_takes_no_new_requests`, `a_stop_without_requests_is_done_at_once`, `a_stop_has_one_time_limit_for_everything` | shell |
+| One bad connection or request harms no other | `serve::a_failed_accept_does_not_close_the_door`, `a_request_that_panics_harms_no_other`, `a_visitor_who_leaves_ends_the_request` | shell |
+| **Logs:** the reason, but no key, pass or content | `the_log_names_the_reason_and_holds_no_key_pass_or_content` in `log.rs`, a process of its own | rule |
+
+## Not proved here
+
+- That the doorman reaches the server's local address on virtax, and its two `WhoIs` calls (W1-4, live).
+- The comparison of the keys in constant time. Use a library's comparison and let a reviewer check it.
+- A real database: nothing here runs on Postgres or SQLite. When the adapters are wired in, `live` needs a live test.
+- Compare and repair at start (W2-10), and what the router does with a request (W1-7).
+- Slow or endless **headers**: no test, and no limit is named in the specs.
