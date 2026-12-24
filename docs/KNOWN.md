@@ -241,8 +241,8 @@ State them plainly. The README and the video script are written from this file.
   script. "More" itself and Escape close it. The bar was measured in Chromium and Firefox, not in Safari or with a screen reader.
 - The live map, the tree with the past of all wishes (`/map/tree`) and the owner's page about updates are connected in both profiles, but
   nobody has opened them on virtax yet. In the `offline` profile an update takes less than a second, so there they are seen only before and
-  after it. The map was seen in Chromium with invented wishes only. The tree was seen in Chromium and Firefox, with invented wishes and with
-  the ledger of an update in containers. Neither was tried in Safari or with a screen reader.
+  after it. Both were seen in Chromium and Firefox with invented wishes. The tree was also drawn from the stored ledgers of an update in
+  containers and of run 8 on virtax. Neither was tried in Safari or with a screen reader.
 - If somebody begins to use a version in the moment before the switch, after the update has read who uses what, they stay on the old one and
   the others move. The tree says one thing for the whole wish, so it can be wrong for one of them.
 - Rows of machines that are gone stay in the ledger and only grow in number. The map leaves them out: with 10,000 rows, 200 of them
