@@ -28,7 +28,14 @@ async fn holds(tx: &Tx, sql: &'static str, params: &[Param<'_>]) -> Result<bool,
     Ok(!tx.rows("rights", sql, params).await?.is_empty())
 }
 
-pub async fn check(tx: &Tx, person: &PersonId, write: &Write) -> Result<(), DataError> {
+/// `teacher_only`: nobody but the two people themselves shall read the message. Only a pupil may ask for
+/// that.
+pub async fn check(
+    tx: &Tx,
+    person: &PersonId,
+    write: &Write,
+    teacher_only: bool,
+) -> Result<(), DataError> {
     let who = person.as_str();
     let sql = "SELECT role FROM people WHERE id = $1 FOR SHARE";
     let row = tx.row("role", sql, &[&who]).await?;
@@ -47,7 +54,9 @@ pub async fn check(tx: &Tx, person: &PersonId, write: &Write) -> Result<(), Data
             let assignment = number(new.assignment.into())?;
             role == Role::Pupil && holds(tx, sql, &[&assignment, &who]).await?
         }
-        Write::CreateMessage(new) => may_send(tx, who, role, new).await?,
+        Write::CreateMessage(new) => {
+            (role == Role::Pupil || !teacher_only) && may_send(tx, who, role, new).await?
+        }
         Write::PutExtra(..) | Write::DeleteExtra(_) => true,
     };
     if allowed {

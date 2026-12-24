@@ -1,6 +1,7 @@
 //! Repeated saves: person, action and step together name one save.
 
 use super::pool::{Tx, damaged, get, number};
+use crate::v2::Asked;
 use serde_json::{Value, json};
 use yours_core::formats::save::Save;
 use yours_core::ids::Hash;
@@ -21,12 +22,18 @@ pub enum Claimed {
     Before(Value),
 }
 
-/// The SHA-256 that `contracts/save` describes.
-fn fingerprint(save: &Save) -> Result<Hash, StoreError> {
-    let save = serde_json::to_value(save).map_err(|error| StoreError::Failed {
+/// The SHA-256 that `contracts/save` describes, in the contract in which it was asked for.
+fn fingerprint(save: &Save, asked: Asked<'_>) -> Result<Hash, StoreError> {
+    let failed = |error| StoreError::Failed {
         why: format!("write out the save: {error}"),
-    })?;
-    let part = |name: &str| save.get(name).cloned().unwrap_or_default();
+    };
+    let save = serde_json::to_value(save).map_err(failed)?;
+    let other = asked.differs_from_v1().map_err(failed)?;
+    let part = |name: &str| {
+        let other = other.iter().find(|(part, _)| *part == name);
+        let part = other.map(|(_, value)| value).or_else(|| save.get(name));
+        part.cloned().unwrap_or_default()
+    };
     let mut content = json!({
         "body": part("body"),
         "contract": part("contract"),
@@ -39,11 +46,11 @@ fn fingerprint(save: &Save) -> Result<Hash, StoreError> {
 }
 
 impl<'a> Name<'a> {
-    pub fn of(save: &'a Save) -> Result<Self, StoreError> {
+    pub fn of(save: &'a Save, asked: Asked<'_>) -> Result<Self, StoreError> {
         Ok(Self {
             save,
             step: u16::from(save.step).into(),
-            fingerprint: fingerprint(save)?,
+            fingerprint: fingerprint(save, asked)?,
         })
     }
 
