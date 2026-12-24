@@ -8,11 +8,15 @@ set -euo pipefail
 cd "$(dirname "$0")/../../.."
 . infra/lib.sh
 
+# Before anything is started, so that a mistake in the code costs no time in the VM.
+cargo test --locked -p yours-adapter-virtax --no-run
+
 use_our_vm
 MARK=live-$(random)
 export YOURS_LIVE_MARK=$MARK
-# The program in the image must keep running by itself.
-IMAGE=${YOURS_LIVE_IMAGE_NAME:-standin:spike}
+IMAGE=class-app:live
+docker build -q -t "$VIRTAX_REGISTRY_PUSH/$IMAGE" guests/class-app >/dev/null
+docker push -q "$VIRTAX_REGISTRY_PUSH/$IMAGE" >/dev/null
 types=application/vnd.oci.image.index.v1+json,application/vnd.oci.image.manifest.v1+json
 types+=,application/vnd.docker.distribution.manifest.list.v2+json
 types+=,application/vnd.docker.distribution.manifest.v2+json
@@ -34,5 +38,5 @@ trap clean EXIT
 
 tests() { cargo test --locked -p yours-adapter-virtax "$@" -- --ignored --nocapture; }
 tests --test live_image
-if [ $# = 0 ]; then set -- --test live_platform --test live_suite; fi
+if [ $# = 0 ]; then set -- --test live_guest --test live_platform --test live_suite; fi
 tests "$@"

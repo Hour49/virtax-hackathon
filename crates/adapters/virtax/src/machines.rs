@@ -104,7 +104,7 @@ impl Virtax {
     }
 
     /// Where our machine stands now.
-    async fn stand(&self, machine: &MachineId) -> Result<Stand, PlatformError> {
+    pub(crate) async fn stand(&self, machine: &MachineId) -> Result<Stand, PlatformError> {
         let machine = within(self.short, self.our_machine(machine)).await?;
         Ok(Stand::from(&machine))
     }

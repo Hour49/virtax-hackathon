@@ -5,7 +5,7 @@
 use std::env;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
-use yours_adapter_virtax::{Settings, Virtax};
+use yours_adapter_virtax::{App, Settings, Virtax};
 use yours_core::formats::release::ImageRef;
 use yours_core::ids::{MachineId, NetworkId, OperationId, PointId};
 use yours_core::ports::platform::{Machines, Networks, Points, Size, Tag};
@@ -38,6 +38,10 @@ pub fn settings() -> Settings {
         mark: mark(),
         short: Duration::from_secs(10),
         long: Duration::from_secs(60),
+        app: App {
+            folder: "/var/www/html".to_owned(),
+            port: 80,
+        },
     }
 }
 

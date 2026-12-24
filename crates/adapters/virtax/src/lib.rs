@@ -1,4 +1,4 @@
-//! The real machine, network, disk, point and room ports, on the virtax SDK. This is the only code
+//! The real machine, network, disk, point, room, workspace and page ports, on the virtax SDK. This is the only code
 //! that talks to virtax.
 //!
 //! - Every call has a time limit. When it is over, the answer is `Unknown`.
@@ -6,7 +6,10 @@
 //!   checks no labels.
 //! - `error.rs` is the one place that turns an error of virtax into one of ours.
 
+mod dial;
 mod error;
+mod files;
+mod http;
 mod labels;
 mod machines;
 mod points;
@@ -17,6 +20,7 @@ mod stores;
 use crate::error::{platform, refused, unknown};
 use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::sync::atomic::AtomicU64;
 use std::time::Duration;
 use tokio::sync::Mutex;
 use yours_core::ports::platform::{PlatformError, Tag};
@@ -34,6 +38,15 @@ pub struct Settings {
     pub short: Duration,
     /// For a call that waits: until an image is fetched, a machine runs or sleeps, a point is ready.
     pub long: Duration,
+    pub app: App,
+}
+
+/// Where the app is in every machine.
+#[derive(Debug, Clone)]
+pub struct App {
+    /// The folder with `pages`, `lib` and `public`, without a `/` at its end.
+    pub folder: String,
+    pub port: u16,
 }
 
 /// Cloning it is cheap: all clones share one connection.
@@ -46,6 +59,9 @@ pub struct Virtax {
     /// Held while virtax makes a disk from an image. When two disks need the same new image at the
     /// same moment, virtax 0.1.19 sometimes writes its layer twice, and then no machine can read it.
     image: Arc<Mutex<()>>,
+    app: App,
+    /// The time that the last written files got, in seconds. It only goes up.
+    file_time: Arc<AtomicU64>,
 }
 
 impl Virtax {
@@ -72,6 +88,8 @@ impl Virtax {
             short: settings.short,
             long: settings.long,
             image: Arc::default(),
+            app: settings.app,
+            file_time: Arc::default(),
         })
     }
 
@@ -111,6 +129,13 @@ fn or_gone(answer: Result<(), PlatformError>) -> Result<(), PlatformError> {
 mod tests {
     use super::*;
 
+    fn app() -> App {
+        App {
+            folder: "/app".to_owned(),
+            port: 80,
+        }
+    }
+
     #[tokio::test(start_paused = true)]
     async fn a_call_without_an_answer_is_unknown() {
         let never = std::future::pending::<Result<(), PlatformError>>();
@@ -136,6 +161,7 @@ mod tests {
             mark: "mark".to_owned(),
             short: Duration::from_millis(200),
             long: Duration::from_millis(200),
+            app: app(),
         };
         let virtax = Virtax::connect(settings).await.unwrap();
         let all = &Which::AllOurs;
@@ -161,6 +187,7 @@ mod tests {
             mark: mark.to_owned(),
             short: Duration::from_secs(1),
             long: Duration::from_secs(1),
+            app: app(),
         };
         for settings in [settings("", "key"), settings("mark", "not a key")] {
             let error = Virtax::connect(settings).await.unwrap_err();
