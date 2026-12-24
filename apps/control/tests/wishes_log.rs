@@ -10,6 +10,8 @@
 
 #[path = "frame/browser.rs"]
 mod browser;
+#[path = "wishes/more_log.rs"]
+mod more_log;
 #[path = "../../../crates/wishes/src/accept/tests/outside.rs"]
 mod outside;
 #[path = "wishes/porter.rs"]
