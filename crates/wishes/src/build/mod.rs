@@ -131,7 +131,7 @@ pub struct Checked {
     /// Every changed file, as it is after the change.
     pub files: BTreeMap<FilePath, Hash>,
     pub made_by: MadeBy,
-    /// The clean point that the change was made for.
+    /// The clean point of the build that the change was made for. Nothing starts from it.
     pub parent: PointId,
     /// The live one, and the one of the code below.
     pub release: ReleaseId,

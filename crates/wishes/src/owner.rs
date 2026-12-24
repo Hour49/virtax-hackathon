@@ -24,7 +24,7 @@ pub enum ForOwner {
     BelowHasOtherFiles,
     /// Each update would test this wish with the checks of all of them.
     TooManyBelow,
-    /// No test world starts with what this wish is built on, and one with the main app does.
+    /// The main app started in each test world, and worked in none of them with the files of the wishes below.
     BelowDoesNotWork,
     /// The check itself is at fault.
     CheckNotUsable,

@@ -9,6 +9,7 @@ mod more_take;
 mod no_database;
 mod no_start;
 mod on_a_wish;
+mod other_build;
 mod reasons;
 mod rebuild;
 mod runs;
