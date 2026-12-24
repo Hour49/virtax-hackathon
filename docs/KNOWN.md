@@ -177,9 +177,10 @@ State them plainly. The README and the video script are written from this file.
   that the wish has to wait. Only a higher cap helps, and that is for the owner to decide.
 - **A version whose health page computes for more than about 5 seconds can pass its test and then not start for the
   trial.** The test asks that page once and waits 10 seconds. A start asks twice with 0.3 seconds and then with 10 seconds
-  each, for 30 seconds in all, and the machine goes on with each question that we gave up. In one run with the class app in
-  a container (1 processor, 256 MB, 24 December 2026), a page that computes for 3 seconds started after 9.1 seconds and one
-  that computes for 5 seconds after 28.4. The author then reads that the owner has to look at the wish.
+  each, for 30 seconds in all, and the machine goes on with each question that we gave up. With the class app
+  in a container (1 processor, 256 MB, 24 December 2026), a page that computes for 3 seconds started after 9.1 to 9.4
+  seconds and one that computes for 5 seconds after 26.9 to 28.4, in four runs each. With 6 seconds it never started, in
+  three runs. The author then reads that the owner has to look at the wish.
 - We work on two wishes at the same time, and the others wait in line. Two is a guess. A wish that had trouble comes after
   all that had none, so it can wait for long while many new ones come.
 - A wish that has to wait because of trouble on our side is tried again after 5 seconds, then after longer and longer

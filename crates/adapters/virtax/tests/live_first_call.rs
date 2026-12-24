@@ -12,7 +12,7 @@ use virtax::Device;
 use yours_adapter_virtax::Virtax;
 use yours_core::formats::change::{FilePath, SourceFile};
 use yours_core::ids::{MachineId, PointId};
-use yours_core::ports::guest::{Dialer, Limits, Method, PageRequest, Workspace};
+use yours_core::ports::guest::{DialError, Dialer, Limits, Method, PageRequest, Workspace};
 use yours_core::ports::platform::{Machines, Networks, Points};
 
 const ROUNDS: usize = 10;
@@ -88,15 +88,20 @@ async fn ask(virtax: &Virtax, machine: &MachineId) -> (String, String) {
     }
 }
 
-/// How often it had to be asked.
-async fn healthy(virtax: &Virtax, machine: &MachineId) -> usize {
-    let mut asked = 1;
+/// How often it had to be asked, and how many of these questions had no answer although somebody listened. A start has
+/// only two short questions (`crates/fleet/src/machines/steps.rs`), so the third one that hangs costs 10 seconds.
+async fn healthy(virtax: &Virtax, machine: &MachineId) -> (usize, usize) {
+    let (mut asked, mut unanswered) = (1, 0);
     let answers = async {
         loop {
             let next = tokio::time::Instant::now() + HEALTH.time;
-            if let Ok(page) = virtax.send(machine, &get("/health"), HEALTH).await {
-                assert_eq!(page.status, 200);
-                break;
+            match virtax.send(machine, &get("/health"), HEALTH).await {
+                Ok(page) => {
+                    assert_eq!(page.status, 200);
+                    break;
+                }
+                Err(DialError::NotReached { .. }) => {}
+                Err(DialError::NoAnswer { .. } | DialError::TooLarge) => unanswered += 1,
             }
             asked += 1;
             tokio::time::sleep_until(next).await;
@@ -104,7 +109,7 @@ async fn healthy(virtax: &Virtax, machine: &MachineId) -> usize {
     };
     let answers = tokio::time::timeout(Duration::from_secs(30), answers);
     answers.await.expect("the app starts");
-    asked
+    (asked, unanswered)
 }
 
 async fn address(client: &virtax::Client, machine: &MachineId) -> String {
@@ -119,6 +124,7 @@ async fn address(client: &virtax::Client, machine: &MachineId) -> String {
 
 struct Fork {
     machine: MachineId,
+    unanswered: usize,
     first: String,
     second: String,
 }
@@ -134,19 +140,20 @@ async fn fork(virtax: Virtax, client: virtax::Client, point: PointId) -> Fork {
     let machine = machine.unwrap();
     virtax.arrived(&machine).await.unwrap();
     let runs = Instant::now();
-    let asked = healthy(&virtax, &machine).await;
+    let (asked, unanswered) = healthy(&virtax, &machine).await;
     let healthy = runs.elapsed().as_millis();
     let (from, first) = ask(&virtax, &machine).await;
     let took = runs.elapsed().as_millis() - healthy;
     let own = address(&client, &machine).await;
     let (_, second) = ask(&virtax, &machine).await;
     eprintln!(
-        "{machine}: healthy {healthy} ms after running (asked {asked}), first call after {took} ms: \
-         {first}, from {from}, own address {own}, second call: {second}"
+        "{machine}: healthy {healthy} ms after running (asked {asked}, no answer {unanswered}), \
+         first call after {took} ms: {first}, from {from}, own address {own}, second call: {second}"
     );
     Machines::remove(&virtax, &machine).await.unwrap();
     Fork {
         machine,
+        unanswered,
         first,
         second,
     }
@@ -197,6 +204,12 @@ async fn the_first_call_of_a_new_fork_arrives() {
     let right = |fork: &Fork, said: &str| said == format!("200 {}", fork.machine);
     let arrived = forks.iter().filter(|fork| right(fork, &fork.first)).count();
     eprintln!("{arrived} of {} first calls arrived", forks.len());
+    let most = forks
+        .iter()
+        .map(|fork| fork.unanswered)
+        .max()
+        .unwrap_or_default();
+    eprintln!("health questions without an answer: at most {most} for one fork");
     let ways = forks.iter().all(|fork| right(fork, &fork.second));
     assert!(ways, "a second call failed, so this run says nothing");
     assert_eq!(arrived, forks.len(), "first calls were lost");
