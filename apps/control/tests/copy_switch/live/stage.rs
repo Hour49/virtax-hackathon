@@ -1,5 +1,6 @@
 //! The real parts of `control`, put together for an update, with a stop at any moment.
 
+use crate::savers::now;
 use control::shell::settings::Real;
 use control::wiring::databases::{self, Databases};
 use control::wiring::live::{self, Live};
@@ -147,13 +148,35 @@ impl PauseLimit for Limit {
     }
 }
 
-/// Where the program stands still, until somebody kills it.
+/// What happens at a step of an update besides the step.
 #[derive(Default)]
-pub struct Stops(pub Mutex<Option<(&'static str, When)>>);
+pub struct Stops {
+    /// Where the program stands still, until somebody kills it.
+    pub stands: Mutex<Option<(&'static str, When)>>,
+    /// The file of the people who save. While a switch keeps them out, they send quickly (`savers.rs`), and
+    /// `FILE.stopped` has a moment (ms) at which no save could get in, so the script can look for one that waited.
+    pub saves: Mutex<Option<String>>,
+}
+
+impl Stops {
+    fn tells_the_people(&self, moment: &Moment<'_>) {
+        let Some(file) = &*self.saves.lock().unwrap() else {
+            return;
+        };
+        match (moment.step, moment.when) {
+            ("hold pages", When::Acted) => std::fs::write(format!("{file}.quick"), "").unwrap(),
+            ("change the database", When::Started) => {
+                std::fs::write(format!("{file}.stopped"), format!("{}\n", now())).unwrap();
+            }
+            _ => {}
+        }
+    }
+}
 
 impl Hook for Stops {
     fn at(&self, moment: &Moment<'_>) -> Go {
-        if *self.0.lock().unwrap() == Some((moment.step, moment.when)) {
+        self.tells_the_people(moment);
+        if *self.stands.lock().unwrap() == Some((moment.step, moment.when)) {
             println!("stands still at {} {:?}", moment.step, moment.when);
             loop {
                 std::thread::park();
