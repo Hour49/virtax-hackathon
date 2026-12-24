@@ -3,6 +3,67 @@
 use crate::support::Said::{Person, Same};
 use crate::support::*;
 
+/// The old rows and the new ones. `W` is what the wish adds, and in the version it stands at another task now. In most of them
+/// the new row of Map doesn't say "Map" any more, but it names Poem, the next one.
+const ANOTHER_RECORD: &str = "
+the titles were in an attribute and are a text now \
+    | <li><b title=Map>Open</b><i>5 May</i></li><li><b title=Poem>Open</b><i>6 May</i>W</li> \
+    | <li><b>Open</b><h3>Map</h3><i>6 May</i>W</li><li><b>Open</b><h3>Poem</h3><i>7 May</i></li>
+the titles are gone, and a new attribute names the next one | <li><b>Map</b><i>Open</i></li><li><b>Poem</b><i>Open</i>W</li> \
+    | <li><i title=Poem>Open</i>W</li><li><i title=Trip>Open</i></li>
+the same with a new comment | <li><b>Map</b><i>Open</i></li><li><b>Poem</b><i>Open</i>W</li> \
+    | <li><!-- Poem --><i>Open</i>W</li><li><!-- Trip --><i>Open</i></li>
+the same with two new lines | <li><b>Map</b><i>Open</i></li><li><b>Poem</b><i>Open</i>W</li> \
+    | <li><em>Poem</em><u>Poem</u><i>Open</i>W</li><li><em>Trip</em><u>Trip</u><i>Open</i></li>
+they stood at two places, and a new line names the next one \
+    | <li><b>Map</b><u>Map</u><i>Open</i></li><li><b>Poem</b><u>Poem</u><i>Open</i>W</li> \
+    | <li><em>Poem</em><i>Open</i>W</li><li><em>Trip</em><i>Open</i></li>
+the same with two new lines, too | <li><b>Map</b><u>Map</u><i>Open</i></li><li><b>Poem</b><u>Poem</u><i>Open</i>W</li> \
+    | <li><em>Poem</em><s>Poem</s><i>Open</i>W</li><li><em>Trip</em><s>Trip</s><i>Open</i></li>
+an attribute with the titles is gone, and another one names the next one \
+    | <li><b title=Map>Open</b></li><li><b title=Poem>Open</b>W</li> \
+    | <li><b lang=Poem>Open</b>W</li><li><b lang=Trip>Open</b></li>
+titles and subjects have changed places, and one title is a new one \
+    | <li><b>Art</b><i>Map</i><s>5 May</s></li><li><b>Art</b><i>Poem</i><s>6 May</s>W</li> \
+    | <li><b>Plan</b><i>Art</i><s>6 May</s>W</li><li><b>Poem</b><i>Art</i><s>7 May</s></li>
+title and day are two attributes of one element \
+    | <li><b lang='6 May' title='Unit 6'>Open</b></li><li><b lang='6 May' title='Unit 7'>Open</b>W</li> \
+    | <li><b lang='7 May' title='Unit 6'>Open</b>W</li><li><b lang='7 May' title='Unit 7'>Open</b></li>
+";
+
+/// Here it stands at the right one.
+const THIS_RECORD: &str = "
+title and day are two attributes of one element \
+    | <li><b lang='6 May' title='Unit 6'>Open</b></li><li><b lang='6 May' title='Unit 7'>Open</b>W</li> \
+    | <li><b lang='7 May' title='Unit 6'>Open</b></li><li><b lang='7 May' title='Unit 7'>Open</b>W</li>
+a text and the attribute with the title are in another element now \
+    | <li><b title='Unit 6'>Open</b><i>6 May</i></li><li><b title='Unit 7'>Open</b><i>6 May</i>W</li> \
+    | <li><u title='Unit 6'>Open</u><i>7 May</i></li><li><u title='Unit 7'>Open</u><i>7 May</i>W</li>
+the same with one more attribute \
+    | <li><b lang=x title='Unit 6'>Open</b><i>6 May</i></li><li><b lang=x title='Unit 7'>Open</b><i>6 May</i>W</li> \
+    | <li><u lang=x title='Unit 6'>Open</u><i>7 May</i></li><li><u lang=x title='Unit 7'>Open</u><i>7 May</i>W</li>
+a text and a comment with the title are in another element now \
+    | <li><b><!-- Unit 6 -->Open</b><i>6 May</i></li><li><b><!-- Unit 7 -->Open</b><i>6 May</i>W</li> \
+    | <li><u><!-- Unit 6 -->Open</u><i>7 May</i></li><li><u><!-- Unit 7 -->Open</u><i>7 May</i>W</li>
+only an attribute without a value tells them apart | <li><i hidden>Open</i>W</li><li><i>Open</i></li> \
+    | <li class=x><i hidden>Open</i>W</li><li class=x><i>Open</i></li>
+";
+
+/// Texts, comments and each attribute are asked on their own, and only one place that is gone and one that is new are the same.
+#[test]
+fn only_one_replaced_place_counts_as_the_old_one() {
+    for (table, verdict) in [
+        (ANOTHER_RECORD, Person(Look::LooksDifferent)),
+        (THIS_RECORD, Same),
+    ] {
+        for [name, old, new] in rows(table) {
+            let [[a, a_plus], [b, b_plus]] =
+                [old, new].map(|rows| ["", "<b>Soon</b>"].map(|mark| rows.replace('W', mark)));
+            assert_eq!(said(&mains(&a, &a_plus, &b, &b_plus)), verdict, "{name}");
+        }
+    }
+}
+
 /// Only the first 200 words of a row are read. Below a long text stands until when each task is due, and the release writes in
 /// front of it when the task was set. Then the day below isn't read any more, but the new place has not come for the old one:
 /// Map was set on the day on which Poem is due. With one or two words less the day below is still read, also behind a sign.
