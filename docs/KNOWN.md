@@ -54,12 +54,12 @@ State them plainly. The README and the video script are written from this file.
   worker can lose what it hadn't pushed to its pool, at most 2 GiB of each disk ([storage](https://docs.virtax.dev/internals/storage)). Our ledger
   is on another disk, which does wait. So after such a cut it can be ahead of the database, for example say that an update is done
   while the database is back at the old release. We have neither measured how much is lost nor tried what `control` does then.
-- **No run on virtax with `kill -9` around the switch has passed yet.** Two are stored (24 December, `evidence/copy-switch/`), and both failed. The first one stopped early, by mistakes of our script.
-  The second one got to its end. Three times a test program made of `control`'s parts was killed around the switch, and the real `control` did the repair: it went back after a kill before the
-  switch, and forward after a kill right after it. The real `control` itself was killed only once, while it was going back. Each of 90 answered saves was there once. A save that was under way at a
-  kill ends as "unknown" for its sender: that shows that the gate held, and not that an answered save survived. For a while the app of an update that had gone back was left over, until the next
-  start of `control`. The run's ledger shows why: each start clears up one update, and our test program had left two. No test shows that yet. On fakes, tests end the program at each step of the
-  switch.
+- **Only one run on virtax with `kill -9` around the switch has passed** (25 December, 4100bce4, `evidence/copy-switch/`). Three times a test program made of `control`'s parts was killed around the switch, and the real
+  `control` did the repair: it went back after a kill before the switch, and forward after a kill right after it. The real `control` itself was killed only once, while it was going back. Each of 61 answered saves was
+  there once. A save that was under way at a kill ends as "unknown" for its sender: that shows that the gate held, and not that an answered save survives a kill. We did not see an answer of virtax get lost, so the
+  repair for that (#364) is not proven there. The two stored runs before it (24 December) failed. The first one stopped early, by mistakes of our script. The second one got to its end, with each of 90 answered saves there
+  once, but for a while the app of an update that had gone back was left over, until the next start of `control`. The run's ledger shows why: each start clears up one update, and our test program had left two. The script
+  lets `control` clear up each one now. A test shows this only on a small model of `control` (`apps/control/tests/test_switch_clears_up.py`). On fakes, tests end the program at each step of the switch.
 - We build and test on one virtax server. It runs in a virtual machine on a desktop PC, so times measured there are
   not for publishing without saying so.
 - **We work around a mistake of virtax 0.1.19.** When two disks need the same new image at the same moment, it sometimes writes the
