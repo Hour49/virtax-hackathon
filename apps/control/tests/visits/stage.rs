@@ -29,7 +29,10 @@ use yours_core::ports::versions::{Observation, Observations, VisitError};
 use yours_core::secret::Secret;
 use yours_core::serves::{Serves, World};
 use yours_core::time::Time;
-use yours_testkit::build::{built, extra, operation, person, release, school_time, version, wish};
+use yours_core::version::VersionRecord;
+use yours_testkit::build::{
+    built, extra, family, operation, person, release, school_time, version, wish,
+};
 use yours_testkit::guest::{GuestApp, Inside, PlainApp, Visit};
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::live::FakeLive;
@@ -42,7 +45,7 @@ pub const BEN: &str = "pupil-2";
 pub const PASS_KEY: [u8; 32] = [3; 32];
 /// Synthetic, for tests only.
 const DOORMAN: &str = "synthetic-doorman-key-for-tests-0001";
-/// `built("steps")` has this family.
+/// The wish that the version `steps` is.
 pub const FAMILY: &str = "family-steps";
 
 /// Tokio's clock stands still. It jumps to the next wait when nothing else is left to do.
@@ -264,17 +267,10 @@ impl Stage {
         let guest = Arc::new(App::default());
         let image = ImageRef::new(format!("app@sha256:{}", "a".repeat(64))).unwrap();
         platform.add_image(&image, guest.clone(), Inside::default());
-        ledger.save_version(&built("steps")).await.unwrap();
+        ledger.save_version(&the_wish()).await.unwrap();
         let worlds = ["world-1", "world-2"].map(|id| TestWorldId::new(id).unwrap());
         let [world, other_world] = worlds;
-        for id in [&world, &other_world] {
-            let world = World::Test(id.clone());
-            live.add_world(world.clone(), School::invented(), release("release-1"));
-            for name in [ANA, BEN] {
-                moves_to_steps(&live, &world, name).await;
-            }
-        }
-        moves_to_steps(&live, &World::Live, ANA).await;
+        prepare(&live, [&world, &other_world]).await;
         let steps = Purpose::App(Serves::Shared {
             version: version("steps"),
         });
@@ -373,6 +369,25 @@ impl Stage {
         let (person, record) = (person(name), extra(FAMILY, key));
         self.visits.record(&self.world, &person, &record).await
     }
+}
+
+fn the_wish() -> VersionRecord {
+    VersionRecord {
+        family: family(FAMILY),
+        ..built("steps")
+    }
+}
+
+/// As whoever makes a test world does it: the people use the version there.
+async fn prepare(live: &FakeLive, worlds: [&TestWorldId; 2]) {
+    for id in worlds {
+        let world = World::Test(id.clone());
+        live.add_world(world.clone(), School::invented(), release("release-1"));
+        for name in [ANA, BEN] {
+            moves_to_steps(live, &world, name).await;
+        }
+    }
+    moves_to_steps(live, &World::Live, ANA).await;
 }
 
 /// The real time. A pass has this one.

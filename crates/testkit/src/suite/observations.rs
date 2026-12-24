@@ -8,10 +8,12 @@ use yours_core::ids::{MachineId, TestWorldId};
 use yours_core::ports::guest::PageRequest;
 use yours_core::ports::versions::{Observations, VisitError};
 
-/// What the real side tests by itself.
-pub const NOT_PROVEN: [&str; 2] = [
+/// What the real side tests by itself, in `apps/control/tests/visits`.
+pub const NOT_PROVEN: [&str; 4] = [
     "operations of two visits at the same moment are not mixed up",
     "an operation that was refused is listed too, and the page cannot hide one",
+    "forms and headers follow the rules of the router",
+    "a failure of ours is an error, and never a page",
 ];
 
 pub struct Setup {

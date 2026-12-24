@@ -61,6 +61,7 @@ fn every_read_says_what_it_was_whose_and_with_which_filters() {
             call.page("home")
         });
         let seen = stage.visit(ANA, get("/")).await.unwrap().operations;
+        assert!(seen.iter().all(|one| one.allowed), "{seen:?}");
         let read =
             |name, about: &[&str], fields| expected(name, OperationKind::Read, about, fields);
         let right = [
