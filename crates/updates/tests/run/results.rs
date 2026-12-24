@@ -1,6 +1,8 @@
 //! What the owner sees of each version (`Updates::results`). It only reads.
 
-use crate::stage::{BROKEN, GOOD, LOOKS_NEW, NEW, Program, Stage, Wish, a_wish, answer, not_seen};
+use crate::stage::{
+    BROKEN, GOOD, LOOKS_NEW, LOSES, NEW, Program, Stage, Wish, a_wish, answer, not_seen,
+};
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::pin::pin;
@@ -93,6 +95,50 @@ fn it_says_how_each_one_came_through_and_why_not() {
     let all = stands(&stage, &program);
     let steps = by_name(&all)["steps"];
     assert_eq!(steps, (Some(VersionResult::Passed), 2));
+}
+
+fn tries_that_failed(stage: &Stage, program: &Program, name: &str) -> Vec<u8> {
+    let all = stands(stage, program).into_iter();
+    let mut its = all.filter(|one| one.version.as_str() == name);
+    its.next().unwrap().failures.into_keys().collect()
+}
+
+/// The no stored a reason for this try, and the yes makes it the one that people get.
+#[test]
+fn after_a_no_and_then_a_yes_the_last_try_did_not_fail() {
+    let stage = Stage::new(&SCHOOL);
+    let program = stage.program();
+    stage.begins(&program);
+    let question = program.questions().remove(0);
+    assert_eq!(question.version.as_str(), "steps");
+    for (is_fine, failed) in [(false, vec![1, 2]), (true, vec![1])] {
+        run(program.updates.owner_says(&answer(&question, is_fine))).unwrap();
+        assert_eq!(tries_that_failed(&stage, &program, "steps"), failed);
+    }
+    until(&stage, &program, UpdateState::Done);
+    assert_eq!(stage.uses("pupil-4"), "steps, new");
+    assert_eq!(tries_that_failed(&stage, &program, "steps"), [1]);
+}
+
+/// The try failed only because of the records of one person, and those count only while they use the version.
+#[test]
+fn a_try_that_failed_for_somebody_who_has_left_did_not_fail() {
+    let steps = a_wish("steps", &["pupil-1"], &[LOSES, GOOD], None);
+    let stage = Stage::new(&[steps]);
+    let program = stage.program();
+    stage.begins(&program);
+    until(&stage, &program, UpdateState::Migrated);
+    while tries_that_failed(&stage, &program, "steps").is_empty() {
+        assert_eq!(run(program.updates.go_on()), Now::GoOn);
+    }
+    stage.moves("pupil-1", "main");
+    until(&stage, &program, UpdateState::VersionsTested);
+    let all = stands(&stage, &program);
+    let expected = (Some(VersionResult::Passed), 1);
+    assert_eq!(by_name(&all)["steps"], expected);
+    assert_eq!(stage.builds.orders().len(), 1, "no other try began");
+    let failed = tries_that_failed(&stage, &program, "steps");
+    assert!(failed.is_empty(), "{failed:?}");
 }
 
 /// Only what was compared to the end can say what it did not reach.
