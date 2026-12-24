@@ -379,7 +379,8 @@ async fn live_without_virtax_does_not_start_with_fakes() {
     let mut changed = fields(LIVE);
     changed.insert("virtax_api".into(), json!("127.0.0.2"));
     // It is opened first, because it knows our mark.
-    let ledger = concat!(env!("CARGO_TARGET_TMPDIR"), "/without-virtax.sqlite");
+    let folder = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    let ledger = folder.path().join("ledger.sqlite");
     changed.insert("ledger_file".into(), json!(ledger));
     let settings = Settings::read(&Value::Object(changed).to_string(), &secrets).unwrap();
     let error = connect(&settings, 8080, &StartSteps::default()).await.err();
