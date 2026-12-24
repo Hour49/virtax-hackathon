@@ -2,10 +2,11 @@
 //!
 //! `stands` turns what the stores say into what a page shows, `words` turns that into markup, and `places`
 //! says what the test of a wish can't tell. The three ask nobody and wait for nothing. `Wishes` answers the
-//! addresses: here is all that only shows something, and `forms` has the buttons that change something. `work`
-//! goes on with the wishes: no page request ever does.
+//! addresses: here is all that only shows something, and `forms` has the buttons that change something, one at a
+//! time for each person (`locks`). `work` goes on with the wishes: no page request ever does.
 
 mod forms;
+mod locks;
 pub mod no_ai;
 pub mod places;
 pub mod stands;
@@ -16,9 +17,9 @@ use crate::frame::{Frame, TRIAL_NO, TRIAL_YES};
 use crate::router::field;
 use forms::Decision;
 use http::{Method, Request, Response};
+use locks::Locks;
 use stands::{Answers, Built, Facts, Now, Page, Unclear};
 use std::sync::Arc;
-use tokio::sync::Mutex;
 use words::{Around, Shows};
 use work::Wishing;
 use yours_core::access::Role;
@@ -27,7 +28,7 @@ use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::live::{LiveStore, Session};
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::serves::World;
-use yours_core::version::WishState;
+use yours_core::version::{VersionRecord, WishState};
 use yours_wishes::accept::{Problem, Trials};
 use yours_wishes::build::{Builder, Doing};
 
@@ -53,11 +54,13 @@ pub struct Parts {
     pub has_ai: bool,
 }
 
-/// `/`, `/wish`, `/trial/yes`, `/trial/no` and `/use` on `manage.<host>`. Any other address there is a 404.
+/// `/`, `/wish`, `/trial/yes`, `/trial/no` and `/use` on `manage.<host>`. Any other address there is a 404. The
+/// addresses of forms lead to `/` for whoever opens them.
 pub struct Wishes {
     parts: Parts,
-    /// Whoever takes a wish holds it from the look at their open wish until the new one is written down.
-    taking: Mutex<()>,
+    /// Whoever sends a wish holds theirs from the look at their open one until the new one is written down, and
+    /// whoever goes to another app from the look at what ends until they are there.
+    locks: Locks,
 }
 
 type Answer = Response<Vec<u8>>;
@@ -86,8 +89,8 @@ impl Asks<'_> {
 
 impl Wishes {
     pub fn new(parts: Parts) -> Self {
-        let taking = Mutex::default();
-        Self { parts, taking }
+        let locks = Locks::default();
+        Self { parts, locks }
     }
 
     /// `session` is what `Frame::session` said. Its `Err` is the answer to give, except to somebody who sent a
@@ -115,6 +118,8 @@ impl Wishes {
             (&Method::POST, TRIAL_YES) => self.decide(asks, Decision::Yes).await,
             (&Method::POST, TRIAL_NO) => self.decide(asks, Decision::No).await,
             (&Method::POST, USE) => self.use_app(asks).await,
+            // "The app is starting" loads itself again, also in place of the answer to a form.
+            (&Method::GET, WISH | USE) => self.parts.frame.manage_goes_to("/"),
             _ => self.parts.frame.manage_has_no_such_page(),
         }
     }
@@ -126,13 +131,15 @@ impl Wishes {
             Ok(facts) => facts,
             Err(unclear) => return self.cant_show(asks, unclear),
         };
-        let page = self.page(&facts).await;
-        let is_open = page.as_ref().is_ok_and(|page| page.now.is_open());
-        let page = if asks.query("app").is_some() && !is_open {
-            // This one needs nothing that the builder or the trials say.
-            Ok(facts.page_of_the_app())
-        } else {
-            page
+        let the_app = facts.page_of_the_app();
+        let page = match (self.page(&facts).await, asks.query("app")) {
+            (Ok(page), Some(_)) if !page.now.is_open() => Ok(the_app),
+            // A move leads here, so they have to see which app they use now. But one of their wishes can be open.
+            (Err(unclear), Some(_)) if the_app.now != Now::NoWish => {
+                tracing::warn!(%unclear, "a page is only about the app");
+                return self.shows(asks, &Shows::OnlyTheApp { page: &the_app });
+            }
+            (page, _) => page,
         };
         let page = match (page, asks.query("again")) {
             (Ok(page), Some(wish)) => facts.again(page, &wish),
@@ -220,10 +227,23 @@ impl Wishes {
     }
 
     async fn page(&self, facts: &Facts) -> Result<Page, Unclear> {
-        let by_the_rows = facts.page(None);
-        let (Err(_), Some(wish)) = (&by_the_rows, facts.wish()) else {
-            return by_the_rows;
+        let Some(wish) = facts.wish() else {
+            return Ok(facts.page_of_the_app());
         };
+        let page = self.page_about(facts, wish).await?;
+        // For up to a minute, its row still calls a trial open that is over. By now there can be a newer wish.
+        let is_newer = |latest: &&VersionRecord| !page.now.is_open() && latest.id != wish.id;
+        match facts.latest().filter(is_newer) {
+            Some(latest) => self.page_about(facts, latest).await,
+            None => Ok(page),
+        }
+    }
+
+    async fn page_about(&self, facts: &Facts, wish: &VersionRecord) -> Result<Page, Unclear> {
+        let by_the_rows = facts.page_about(wish, None);
+        if by_the_rows.is_ok() {
+            return by_the_rows;
+        }
         let parts = &self.parts;
         // A trial begins when the builder is done. In the other order, the two answers may not fit together.
         let tried = parts.trials.look(&facts.person, &wish.id).await;
@@ -231,17 +251,20 @@ impl Wishes {
         let nobody_has_begun = Doing::Nothing;
         let is_in_line = matches!(built, Built::Working { doing, .. } if doing == nobody_has_begun);
         let before = if is_in_line {
-            let open = parts.builder.waiting().await.map_err(no_ledger)?;
+            let mut open = parts.builder.waiting().await.map_err(no_ledger)?;
+            // Whoever had trouble comes after this one.
+            open.retain(|other| !parts.wishing.waits(other));
             facts.before(wish, &open)
         } else {
             0
         };
-        facts.page(Some(&Answers {
+        let answers = Answers {
             built,
             tried,
             waits: parts.wishing.waits(&wish.id),
             before,
-        }))
+        };
+        facts.page_about(wish, Some(&answers))
     }
 
     /// From our own database. Whoever has none that we can read has no role: a guess would build the wish for

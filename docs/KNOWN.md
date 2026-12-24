@@ -92,6 +92,11 @@ State them plainly. The README and the video script are written from this file.
 - While the live system is copied for an update, new saves wait (planned: at most 5 seconds) and then go on, each one once. After
   10 seconds, or when 200 requests wait already, the person gets their text back instead. A save that was already running and is
   slower than 1 second is refused; nothing of it is stored, and it can be sent again.
+- While an update switches, every page waits. If the way back takes over 8 seconds to make, the switch is put off and comes again later.
+  Then people have waited for nothing, and it can happen more than once. After 10 seconds they see "one moment, we are updating". The limit and the new order (the
+  new app runs before anybody waits) were tested on fakes only, not on virtax yet.
+- An update doesn't say before it begins that the server is too small for it. The comparison of a wish needs five copies of the system
+  at once, 5 x 768 MiB beside the live one. Without that room, the update says "not now" and why, again and again, until the owner stops it.
 - After a switch, nobody can go back to an older version of theirs until the update is cleared up.
 - The tests of an update run in a copy of the live data. What a page showed never reaches the AI, and neither does an address that is not
   on the owner's list of pages. In the `live` profile that list is still empty, so the AI hears only which step failed and not on which page.
@@ -113,7 +118,8 @@ State them plainly. The README and the video script are written from this file.
   open wish, but we still build it to its end, and its questions to the AI are paid. If they go back to the app that it
   was made for before it is built, it goes on, although the page said that it ends.
 - Nothing limits how many wishes one person makes, one after the other. All wishes share one spend cap.
-- We work on two wishes at the same time, and the others wait in line. Two is a guess.
+- We work on two wishes at the same time, and the others wait in line. Two is a guess. A wish that had trouble comes after
+  all that had none, so it can wait for long while many new ones come.
 - A wish that has to wait because of trouble on our side is tried again after 5 seconds, then after longer and longer
   pauses of up to 5 minutes. So it can wait for 5 more minutes after the repair. A restart of `control` tries everything
   at once.
@@ -126,6 +132,8 @@ State them plainly. The README and the video script are written from this file.
   same place, but the focus of the keyboard is lost. A link on the page stops the reloading.
 - If we can't read who is signed in, the page that says so doesn't load itself again. Whoever waits for a wish has to do
   that.
+- A wish that somebody sends while `control` starts is not sent, and nobody says so: they see "The app is starting", and
+  then their first page without it. In Chromium, going back brings the words back.
 - Each view of the pages for wishes reads all versions in the ledger, every 10 seconds while somebody waits. The list
   "Earlier wishes" has no limit.
 - If the database hangs just when somebody goes back to another version, and meanwhile they try a new wish in a second tab
@@ -154,7 +162,7 @@ State them plainly. The README and the video script are written from this file.
   Raw output: `evidence/golden-3/`.
 - What a person can do on virtax today: open the class app in a browser, choose an invented person, use its pages, save, and
   find it again after a restart of `control`. They can't make a wish, get a version of their own or see an update yet.
-- Not built yet: the pages for sharing a version, the comparison of pages in an update,
+- Not built yet: the pages for sharing a version and for the owner, the comparison of pages in an update,
   building a wish again after an update, and the tool for the final measurements.
 - The way from a sentence to an accepted version works only offline, in the tests of our pages
   (`apps/control/tests/wishes`). Golden path 1 as a whole, with the router and with other people, has no test of its own

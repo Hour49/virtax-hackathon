@@ -452,6 +452,10 @@ pub(super) fn end(outcome: Result<Outcome, RunError>) -> Result<End, NotYet> {
 pub(super) fn ended<'a>(made: impl Fn(&str) -> Option<&'a Made>) -> Result<End, NotYet> {
     Ok(match Stand::read(made).map_err(super::later)? {
         Stand::New => return Err(super::later("no step says what the app is")),
+        Stand::Read {
+            last: Some(Unusable { answer: None, .. }),
+            ..
+        } => End::No(No::NoAnswer),
         Stand::Read { .. } => End::No(No::NoCheck),
         Stand::Frozen { .. } => End::No(No::NoCode),
         Stand::Built {

@@ -43,6 +43,10 @@ fn never() -> Event {
     Event::SwitchNeverHappened(operation("the-switch"))
 }
 
+fn put_off() -> Event {
+    Event::SwitchPutOff(operation("the-switch"))
+}
+
 /// An update with one version, which passed as soon as that was possible.
 fn at(state: UpdateState) -> Stage {
     if state == Stopped {
@@ -69,7 +73,7 @@ fn at(state: UpdateState) -> Stage {
 /// led to a state changes nothing.
 #[test]
 fn every_step_from_every_state() {
-    let steps: [(Event, &[(UpdateState, UpdateState)]); 8] = [
+    let steps: [(Event, &[(UpdateState, UpdateState)]); 9] = [
         (Event::Copied, &[(Planned, Copied), (Copied, Copied)]),
         (
             migrated(Verdict::Passed),
@@ -83,6 +87,7 @@ fn every_step_from_every_state() {
         (begins(), &[(Ready, Switching), (Switching, Switching)]),
         (switched(), &[(Switching, Done), (Done, Done)]),
         (never(), &[(Switching, Stopped)]),
+        (put_off(), &[(Switching, Ready), (Ready, Ready)]),
         (
             Event::Stopped,
             &[
@@ -131,6 +136,22 @@ fn an_update_that_stopped_or_is_done_stays_so() {
     }
 }
 
+/// Nothing that was tested is lost, and the next switch is a new one. The owner can still call it off.
+#[test]
+fn a_switch_that_was_put_off_can_be_tried_again() {
+    let before = at(Ready).record;
+    let mut stage = at(Switching);
+    stage.happens(put_off());
+    assert_eq!(stage.record, before);
+    let mut stopped = stage.clone();
+    stopped.happens(Event::Stopped);
+    let next = operation("the-next-switch");
+    stage.happens(Event::SwitchBegins(next.clone()));
+    stage.refuses(&switched(), &Refused::OtherSwitch);
+    stage.happens(Event::Switched(next));
+    assert_eq!(stage.record.state, Done);
+}
+
 /// If the plain new app is broken, no version is built at all.
 #[test]
 fn a_broken_new_app_stops_the_update() {
@@ -157,6 +178,7 @@ fn only_the_live_database_ends_a_switch() {
         Event::SwitchBegins(other.clone()),
         Event::Switched(other.clone()),
         Event::SwitchNeverHappened(other.clone()),
+        Event::SwitchPutOff(other.clone()),
     ] {
         stage.refuses(&event, &Refused::OtherSwitch);
     }

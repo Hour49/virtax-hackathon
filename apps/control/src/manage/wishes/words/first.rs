@@ -9,7 +9,7 @@ use super::parts::{
     tried, use_this, went_wrong,
 };
 use super::{Around, MAKE, NEEDS_AI, NO_AI, Told, WHAT, says};
-use crate::frame::{TRIAL_NO, TRIAL_YES};
+use crate::frame::{Says, TRIAL_NO, TRIAL_YES};
 use yours_core::access::Role;
 use yours_core::serves::AppVersion;
 use yours_core::version::WishWords;
@@ -26,7 +26,7 @@ pub fn page(page: &Page, still: bool, problem: Option<&Problem>, around: &Around
     // "Ask again" opens the form, so it is only there if a wish would be taken.
     let can_ask = around.has_ai && !page.now.is_open();
 
-    let mut below = went_wrong(problem) + &about(&page.now, around);
+    let mut below = went_wrong(problem) + &about(page, around);
     if waits {
         below += &waiting(changes);
     }
@@ -41,6 +41,17 @@ pub fn page(page: &Page, still: bool, problem: Option<&Problem>, around: &Around
         below,
         changes,
     }
+}
+
+pub fn only_the_app(page: &Page, around: &Around<'_>) -> Told {
+    let below = [
+        about(page, around),
+        apps(&page.apps, false, around),
+        UNKNOWN.to_owned(),
+        earlier(&page.earlier, false),
+    ];
+    let heading = heading(&page.now, around.has_ai);
+    Told::new(Says::Fine, heading, below.concat())
 }
 
 fn heading(now: &Now, has_ai: bool) -> &'static str {
@@ -61,8 +72,8 @@ fn heading(now: &Now, has_ai: bool) -> &'static str {
 }
 
 /// What has become of the wish, or which app they use now.
-fn about(now: &Now, around: &Around<'_>) -> String {
-    match now {
+fn about(page: &Page, around: &Around<'_>) -> String {
+    match &page.now {
         Now::NoWish | Now::Again { .. } if !around.has_ai => {
             NEEDS_AI.to_owned() + &act(&[open_my_app(around)])
         }
@@ -98,11 +109,8 @@ fn about(now: &Now, around: &Around<'_>) -> String {
             let open = act(&[open_my_app(around)]);
             format!("{words}<p>You can go back at any time.</p>{open}")
         }
-        Now::Normal => "<p>Your own app is kept.</p>".to_owned(),
-        Now::Over { words } => {
-            let told = "<p>Your app is as it was before.</p>";
-            say_again(told, "Say it another way", words, around)
-        }
+        Now::Normal => kept(&page.apps).to_owned(),
+        Now::Over { words } => say_again(NOT_CHANGED, "Say it another way", words, around),
         Now::NotBuilt { words, no } => not_built(words, no, around),
         Now::OutOfDate { words } => {
             say_again(&sentence(&Problem::Changed), "Your wish", words, around)
@@ -110,10 +118,23 @@ fn about(now: &Now, around: &Around<'_>) -> String {
     }
 }
 
+/// Also if an update ended the trial, or they went to another app: then their app is not "as it was before".
+const NOT_CHANGED: &str = "<p>The trial changed nothing in your own app.</p>";
+const UNKNOWN: &str = "<p>We can't say right now how your latest wish stands. <a class=\"inline\" href=\"/\">Look again</a></p>";
 const SAFE: &str =
     "<p>Only your own app changes. You try it first, and you can always go back.</p>";
 const WAITS: &str =
     "<p>We can't go on with your wish right now. It is kept. We try again by ourselves.</p>";
+
+/// Only if they can go back to every app of theirs. Otherwise its line below says what became of it.
+fn kept(apps: &[App]) -> &'static str {
+    let mut own = apps.iter().filter(|app| app.version != AppVersion::Main);
+    if own.all(|app| app.is == Choice::Possible) {
+        "<p>Your own app is kept.</p>"
+    } else {
+        ""
+    }
+}
 
 /// For the first wish.
 fn example(role: Role) -> &'static str {
@@ -328,12 +349,15 @@ fn ago(seconds: u64) -> String {
     }
 }
 
-/// Rounded down, so that no page promises more time than there is.
+/// Rounded down, so that no page promises more time than there is. Days come with their hours, or a new trial of 7
+/// days would have "6 more days".
 fn left(seconds: u64) -> String {
-    match seconds {
-        0..HOUR => "less than an hour".to_owned(),
-        HOUR..DAY => count(seconds / HOUR, "more hour"),
-        DAY.. => count(seconds / DAY, "more day"),
+    let (days, hours) = (seconds / DAY, seconds % DAY / HOUR);
+    match (days, hours) {
+        (0, 0) => "less than an hour".to_owned(),
+        (0, _) => count(hours, "more hour"),
+        (_, 0) => count(days, "more day"),
+        (_, _) => format!("{} and {}", count(days, "more day"), count(hours, "hour")),
     }
 }
 

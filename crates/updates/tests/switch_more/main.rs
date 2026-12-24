@@ -11,6 +11,7 @@ mod outside;
 mod stage;
 
 use ledger::SlowLedger;
+use outside::Limit;
 use stage::{Going, Stage};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -82,6 +83,7 @@ fn nothing_begins_while_a_repair_looks_for_work() {
         database: stage.database.clone(),
         fleet: stage.fleet.clone(),
         yeses: stage.yeses.clone(),
+        limit: Arc::new(Limit(Arc::default())),
         one_pause: one_pause.clone(),
     });
     let mut repair = Going::new(switcher.recover());

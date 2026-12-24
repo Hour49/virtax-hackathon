@@ -3,7 +3,8 @@
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
-use tokio::time::Instant;
+use std::time::Duration;
+use tokio::time::{Instant, sleep};
 use yours_core::Answer;
 use yours_core::ports::model::{Model, ModelError, Question, Reply};
 use yours_testkit::model::FakeModel;
@@ -14,6 +15,8 @@ use yours_testkit::orders::Turns;
 pub enum Bad {
     Says(ModelError),
     Panics,
+    /// `Busy`, and it takes so many seconds until it says so.
+    Slow(u64),
 }
 
 /// A question, also one that got no answer.
@@ -90,6 +93,10 @@ impl Model for Porter {
             match bad {
                 Some(Bad::Says(error)) => Err(error),
                 Some(Bad::Panics) => panic!("planned, about: {wish}"),
+                Some(Bad::Slow(seconds)) => {
+                    sleep(Duration::from_secs(seconds)).await;
+                    Err(ModelError::Busy)
+                }
                 None => self.model.ask(question).await,
             }
         })

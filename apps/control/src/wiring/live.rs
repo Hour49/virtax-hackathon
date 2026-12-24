@@ -156,7 +156,7 @@ impl UpdateParts {
             fleet: live.fleet.clone(),
             connections: live.store.clone(),
             schools: databases::schools(platform, databases, &real.database_image, size),
-            limit: Arc::new(FiveSeconds),
+            limit: Arc::new(Limit(FOR_A_COPY)),
             one_pause: one_pause.clone(),
         }));
         Self {
@@ -184,6 +184,7 @@ impl UpdateParts {
             database: self.database.clone(),
             fleet: live.fleet.clone(),
             yeses: mounted.trials.clone(),
+            limit: Arc::new(Limit(FOR_A_SWITCH)),
             one_pause: self.one_pause.clone(),
         });
         let checks = CheckRunner::new(mounted.observations.clone());
@@ -217,12 +218,15 @@ async fn connect_live(database: &LiveMachine, connections: &Postgres) -> Result<
     connected.map_err(|error| failed(&error))
 }
 
-/// How long people wait for a copy at most (spec 05).
-struct FiveSeconds;
+/// How long people wait at most, for a copy and for the point of a switch (spec 05).
+struct Limit(Duration);
 
-impl PauseLimit for FiveSeconds {
+const FOR_A_COPY: Duration = Duration::from_secs(5);
+const FOR_A_SWITCH: Duration = Duration::from_secs(8);
+
+impl PauseLimit for Limit {
     fn over(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
-        Box::pin(sleep(Duration::from_secs(5)))
+        Box::pin(sleep(self.0))
     }
 }
 

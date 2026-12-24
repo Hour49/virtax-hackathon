@@ -104,6 +104,7 @@ fn answers() -> Vec<(&'static str, ManagePage<'static>)> {
     };
     let ends = Shows::EndsTheWish {
         wish: id,
+        is_tried: true,
         words,
         to: &AppVersion::Main,
     };
