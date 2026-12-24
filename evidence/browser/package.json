@@ -6,6 +6,7 @@
     "test": "node run.js",
     "ours": "node ours.js",
     "shown": "node shown.js",
+    "starting": "node starting.js",
     "bar": "node bar.js",
     "end-it": "node end-it.js",
     "slow": "node slow.js",

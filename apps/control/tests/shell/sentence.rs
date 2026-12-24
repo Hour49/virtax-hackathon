@@ -9,6 +9,7 @@ use yours_core::operation::{NoHook, Runner};
 use yours_core::ports::live::{LiveStore, Session};
 use yours_core::secret::Secret;
 use yours_testkit::build::{person, release, school_time};
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::live::FakeLive;
@@ -33,6 +34,7 @@ async fn ports() -> Ports {
     let platform = Arc::new(FakePlatform::default());
     let fleet = FakeFleet::new(platform.clone(), ledger.clone(), clock.clone());
     Ports {
+        connections: Arc::new(FakeConnections::new(platform.clone(), live.clone())),
         live: live.clone(),
         release: live,
         runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),

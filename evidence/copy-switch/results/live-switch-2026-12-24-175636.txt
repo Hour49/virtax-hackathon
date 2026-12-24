@@ -1,0 +1,61 @@
+command:  apps/control/tests/copy-switch-live.sh switch
+commit:   ef3ed2b3ef0a963b0927fc2f51da4325486d5621
+date:     2026-12-24T17:56:36Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC
+          (AMD Ryzen 7 9800X3D 8-Core Processor, load 56.04 at the start). Times are not for publishing
+beside:   the merge check of batch 8 and other builds of ours, so none of its times is for the film or for publishing
+
+== build, the images, the doorman, and the first start of control (after 1 s)
+virtax: vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+      9 ms  control stopped
+    ok  control stopped cleanly: wanted and got '0'
+== two later releases: the same app with another title, and one invented database change (after 159 s)
+    ok  people see the old app: wanted and got '0'
+== a database change that fails in the middle (after 208 s)
+    ok  the VM reaches the live database at its address: wanted and got 'reached'
+            switch: 11764 ms Ok(OldRelease { why: "the database refused the change: migration: SQLSTATE 42P07" })
+    ok  it stays the old release: wanted and got 'yes'
+    ok  it is another machine now: wanted and got 'yes'
+    ok  and the old one does not exist any more: wanted and got 'gone'
+            the old address was 10.64.0.2, the new one is 10.64.0.2
+    ok  after the failure: the release, the gate, and the change of the database: wanted and got 'release-1 t 0'
+    ok  after the failure: every line of the people can be read: wanted and got '0'
+    ok  after the failure: each of 33 answered saves is there once: wanted and got '0'
+    ok  after the failure: none that was given back or refused is there, and none is there twice: wanted and got '0 0'
+FAILED  after the failure: one database and one app, and nothing else is left: wanted '2 2 2 6', got '3 3 3 6'
+            a save meanwhile waited 1270 ms at most, saved 142, given back 0, refused 0, unknown 0
+== kill -9 before the switch, with the database changed already (after 260 s)
+    ok  the change is in the live database: wanted and got 'release-1 f 1'
+   3812 ms  the real control has gone back and is ready
+    ok  after going back: the release, the gate, and the change of the database: wanted and got 'release-1 t 0'
+    ok  after going back: every line of the people can be read: wanted and got '0'
+    ok  after going back: each of 170 answered saves is there once: wanted and got '0'
+    ok  after going back: none that was given back or refused is there, and none is there twice: wanted and got '0 0'
+FAILED  after going back: one database and one app, and nothing else is left: wanted '2 2 2 6', got '2 2 2 4'
+            a save meanwhile waited 3214 ms at most, saved 77, given back 0, refused 0, unknown 2
+     13 ms  control stopped
+    ok  control stopped cleanly: wanted and got '0'
+== the same, and kill -9 again in the middle of going back (after 308 s)
+error: not in time: has_saved 246
+==> /tmp/tmp.1au4gXlkfC/control.said <==
+ WARN yours_access::service: no data for this request machine=mch_2e0aac99aafb521d4d68 operation=Read([hidden]) error=Refused(PageEnded)
+ WARN control::shell::data: data request refused machine=mch_2e0aac99aafb521d4d68 error=Access(Refused(PageEnded))
+
+==> /tmp/tmp.1au4gXlkfC/desk.said <==
+
+==> /tmp/tmp.1au4gXlkfC/first.said <==
+the live database is in the machine mch_3b74c70eb1a76e4cda32
+
+==> /tmp/tmp.1au4gXlkfC/savers.said <==
+thread 'tokio-rt-worker' (1265917) panicked at apps/control/tests/copy_switch/live/savers.rs:394:13:
+the run took so long that nobody may send any more
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'main' (1265898) panicked at apps/control/tests/copy_switch/live/savers.rs:381:15:
+called `Result::unwrap()` on an `Err` value: JoinError::Panic(Id(17), "the run took so long that nobody may send any more", ...)
+apps/control/tests/copy-switch-live.sh: line 32: 1317746 Killed                  "$program" "$work/live.json" serves < "$work/desk.in" > "$work/desk.out" 2>> "$work/desk.said"
+1798135076 INFO ready listen=10.64.255.201:80
+FAILED, see above
+
+ended with: 1

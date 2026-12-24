@@ -2,6 +2,7 @@
 
 [run]
 "contracts/test_contracts.py" = "uv run --quiet --locked --script contracts/validate.py"
+"contracts/test_renamed_labels.py" = "uv run --quiet --no-project --with jsonschema==4.26.0 contracts/test_renamed_labels.py"
 "guests/class-app/tests/test_like_the_product.py" = "uv run --quiet --no-project --with jsonschema==4.26.0 guests/class-app/tests/test_like_the_product.py"
 "guests/class-app/tests/test_stub.py" = "uv run --quiet --no-project --with jsonschema==4.26.0 guests/class-app/tests/test_stub.py"
 "guests/class-app-v2/tests/test_http_privacy.py" = "uv run --quiet --no-project --with jsonschema==4.26.0 guests/class-app-v2/tests/test_http_privacy.py"
@@ -13,6 +14,7 @@
 
 [may_skip]
 "evidence/first-test-2/test_ask.py" = { tests = 1, why = "it needs the claude program" }
+"evidence/site/test_pictures.py" = { tests = 2, why = "they need a Chromium without a window" }
 
 [may_call]
 "evidence/first-test-2/test_ask.py" = { claude = "its request goes to a closed port of this computer, so to no model" }

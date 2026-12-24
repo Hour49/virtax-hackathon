@@ -1,6 +1,6 @@
-//! What the builder leaves in the log when our own side is in trouble: which wish, and what kind of trouble. Never the
-//! text of an error, because it can repeat a row, a page or what the AI wrote. One test in a process of its own: what
-//! `tracing` remembers of a line counts for all threads.
+//! What the builder leaves in the log: that the test of a wish ran with its change, and what it said. And when our own side
+//! is in trouble: which wish, and what kind of trouble. Never the text of an error, because it can repeat a row, a page or
+//! what the AI wrote. One test in a process of its own: what `tracing` remembers of a line counts for all threads.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
 use serde_json::json;
@@ -24,6 +24,7 @@ use yours_core::serves::AppVersion;
 use yours_core::text::Text;
 use yours_testkit::answers::{FakeChecks, check_run};
 use yours_testkit::build::{family, file, operation, person, release, school_time, version};
+use yours_testkit::connections::{ConnectionsCall, ConnectionsFault, FakeConnections};
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::{GuestApp, Inside, PlainApp, Visit};
 use yours_testkit::ledger::{FakeLedger, LedgerCall, LedgerFault};
@@ -90,11 +91,18 @@ type Broken = Option<(RangeInclusive<u8>, VisitError)>;
 struct Setup {
     ledger: Arc<FakeLedger>,
     model: Arc<FakeModel>,
+    connections: Arc<FakeConnections>,
     builder: Builder,
 }
 
 /// The AI's answers about the code, and the runs of a check that end with an error.
 fn setup(codes: &[&str], broken: Broken) -> Setup {
+    // The first two runs are without the wish.
+    setup_with(codes, broken, 2)
+}
+
+/// The link is missing in the first `without` runs.
+fn setup_with(codes: &[&str], broken: Broken, without: u8) -> Setup {
     let platform = Arc::new(FakePlatform::default());
     let ledger = Arc::new(FakeLedger::default());
     let clock = Arc::new(FakeClock::new(school_time()));
@@ -122,12 +130,19 @@ fn setup(codes: &[&str], broken: Broken) -> Setup {
     let model = Arc::new(FakeModel::new(answers));
     let runs = AtomicU8::new(1);
     let checks = FakeChecks::new(move |check, _, _| {
-        judge(runs.fetch_add(1, Ordering::Relaxed), &broken, check)
+        judge(
+            runs.fetch_add(1, Ordering::Relaxed),
+            &broken,
+            without,
+            check,
+        )
     });
+    let connections = Arc::new(FakeConnections::new(platform.clone(), live.clone()));
     let ports = Ports {
         model: model.clone(),
         checks: Arc::new(checks),
         fleet,
+        connections: connections.clone(),
         workspace: platform.clone(),
         dialer: platform,
         store: live.clone(),
@@ -143,18 +158,22 @@ fn setup(codes: &[&str], broken: Broken) -> Setup {
     Setup {
         ledger,
         model,
+        connections,
         builder: Builder::new(ports, settings).unwrap(),
     }
 }
 
-/// The first two runs are without the wish, and there its link is missing.
-fn judge(number: u8, broken: &Broken, check: &Check) -> Result<CheckRun, CheckError> {
+fn judge(number: u8, broken: &Broken, without: u8, check: &Check) -> Result<CheckRun, CheckError> {
     if let Some((runs, error)) = broken
         && runs.contains(&number)
     {
         return Err(error.clone().into());
     }
-    let fails: &[_] = if number < 3 { &[(1, 2, NotFound)] } else { &[] };
+    let fails: &[_] = if number <= without {
+        &[(1, 2, NotFound)]
+    } else {
+        &[]
+    };
     Ok(check_run(check, fails).unwrap())
 }
 
@@ -189,6 +208,16 @@ fn all_that_can_go_wrong() {
     refused.model.faults.next((), ModelError::Refused { why });
     refused.waits("ai-refuses");
 
+    // The database of the test world, before a run and after it.
+    for (id, call) in [
+        ("no-database", ConnectionsCall::Connect),
+        ("not-let-go", ConnectionsCall::Disconnect),
+    ] {
+        let setup = setup(&[ONE], None);
+        setup.connections.faults.next(call, ConnectionsFault::Fails);
+        setup.waits(id);
+    }
+
     // `/health` ran the change, so both of these use up a try.
     setup(&[BROKEN, ONE], None).is_built("health-500");
     setup(&[HANGS, ONE], None).is_built("health-silent");
@@ -197,6 +226,9 @@ fn all_that_can_go_wrong() {
     let why = PLANTED.to_owned();
     let failed = StoreError::Failed { why }.into();
     setup(&[TWO], Some((5..=7, failed))).is_built("block-broken");
+
+    // The first change doesn't bring the link, the second one does.
+    setup_with(&[ONE, ONE], None, 3).is_built("fails-once");
 
     // The three runs with the first change. It uses up a try, and it can be our own trouble all the same.
     let why = PLANTED.to_owned();
@@ -238,12 +270,24 @@ fn the_log_says_what_kind_of_trouble_it_was_and_nothing_of_its_text() {
         .finish();
     tracing::subscriber::with_default(subscriber, all_that_can_go_wrong);
     let log = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+    // Nothing else keeps that the test of a wish ran with its change, and what it said.
+    let runs = log.lines().filter(|line| line.contains("wish=fails-once"));
+    let runs = runs.filter_map(|line| line.split_once("a test ran with the change "));
+    let runs: Vec<_> = runs.map(|(_, said)| said).collect();
+    let wanted = [
+        "wish=fails-once try_number=1 own=true steps=3 passed=false",
+        "wish=fails-once try_number=2 own=true steps=3 passed=true",
+        "wish=fails-once try_number=2 own=true steps=3 passed=true",
+    ];
+    assert_eq!(runs, wanted, "{log}");
     for parts in [
         [
             "wish=ai-refuses",
             "step=\"check-1\"",
             "AI: refused the question",
         ],
+        ["wish=no-database", "step=\"check-1\"", "database: failed"],
+        ["wish=not-let-go", "step=\"check-1\"", "database: failed"],
         ["wish=health-500", "status=500", "not healthy"],
         ["wish=health-silent", "app: no whole answer", "not healthy"],
         // The first block has it, and then nobody looks at the others.
