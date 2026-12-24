@@ -2,6 +2,7 @@
 
 use crate::browser::between;
 use crate::docker::StandIn;
+use demo::MOST_NEW;
 use demo::recorded::{FAMILY, Recorded};
 use demo::run::Run;
 use demo::start::{Failed, LEAST_MEMORY, READY, Settings, run};
@@ -50,6 +51,7 @@ pub fn settings(run: Run) -> Settings {
         system: "linux",
         free_memory: Some(LEAST_MEMORY),
         recorded: recorded(),
+        most_new: MOST_NEW,
     }
 }
 

@@ -122,7 +122,7 @@ pub(super) fn tested(new: &Candidate, info: &InUse) -> Option<Verdict> {
 }
 
 /// The result of the last try on this build of its parent. `None`: it has not ended.
-pub(super) fn last_try(tries: &Tries, info: &InUse) -> Option<VersionResult> {
+pub(crate) fn last_try(tries: &Tries, info: &InUse) -> Option<VersionResult> {
     let new = match &tries.last {
         Try::Running => return None,
         Try::NotUsable => return Some(VersionResult::Failed),

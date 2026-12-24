@@ -1,7 +1,7 @@
 //! What runs in a container of the stand-in: as much of the class app as the start looks at. It asks our
 //! data service on its line, as the PHP does.
 
-use crate::docker::{Shared, Trick, Way};
+use crate::docker::{Event, Shared, Trick, Way};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use demo::cast::{WORK_OF_ANA, WORK_OF_DORIAN};
@@ -246,9 +246,13 @@ impl App {
             }
         }
         let name = self.new.name.clone();
-        self.shared.visited.lock().unwrap().insert(name);
+        self.shared.visited.lock().unwrap().insert(name.clone());
         let head = String::from_utf8(bytes).ok()?;
         let path = head.split(' ').nth(1)?;
+        self.shared.happens(Event::Asked {
+            name,
+            path: path.to_owned(),
+        });
         let pass = header(&head, "x-app-pass").unwrap_or_default();
         let (status, page) = self.page(path, pass).await;
         let answer = format!(

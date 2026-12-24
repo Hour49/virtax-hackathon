@@ -36,6 +36,8 @@ pub struct Settings {
     pub free_memory: Option<u64>,
     /// The wishes that can be made, in the order in which the form names them.
     pub recorded: Vec<Recorded>,
+    /// `MOST_NEW`. Tests can have less.
+    pub most_new: usize,
 }
 
 /// The lines of the start, in order. Each is printed after its check has passed.

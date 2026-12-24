@@ -76,7 +76,7 @@ pub(super) fn blame(error: CheckError) -> Blame {
         | CheckError::Visit(
             VisitError::Dial(_) | VisitError::NotShown { .. } | VisitError::NotATest,
         ) => Blame::Nobody { why },
-        CheckError::Visit(VisitError::Store(_)) => Blame::Us { why },
+        CheckError::NotBegun(_) | CheckError::Visit(VisitError::Store(_)) => Blame::Us { why },
     }
 }
 

@@ -107,6 +107,10 @@ fn not_typed(why: &str) -> LastFailure {
 }
 
 fn found_by(error: CheckError) -> Result<Found, Halt> {
+    // The look at the plain new app doesn't ask for the same, so it would find nothing and blame the version.
+    if let CheckError::NotBegun(error) = error {
+        return Err(not_now(error));
+    }
     match blame(error) {
         Blame::TheCode { why } => Ok((Verdict::Failed, Some(not_typed(&why)))),
         Blame::Nobody { .. } => Ok((Verdict::Unsure, None)),

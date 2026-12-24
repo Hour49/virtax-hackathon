@@ -1,7 +1,11 @@
-//! What a person does in a browser: sign in, open the app in its frame, sign out. Over a real socket.
+//! What a person does in a browser: sign in, open the app in its frame, sign out. Over a real socket, and as in a real
+//! browser over the same one again. The computer remembers each closed connection for two minutes, also those to itself,
+//! and has room for a limited number. Tests that ask in a loop with a new one each time have filled it, and then nothing on
+//! the computer could connect any more.
 
 use control::frame::{FORM_ID, SESSION_COOKIE, SIGN_IN};
 use std::net::SocketAddr;
+use std::sync::Mutex;
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -10,6 +14,8 @@ use tokio::net::TcpStream;
 pub struct Browser {
     pub public: SocketAddr,
     session: String,
+    /// Nobody uses it right now. While somebody does, a second page gets a connection of its own.
+    kept: Mutex<Option<TcpStream>>,
 }
 
 /// The app in its frame.
@@ -24,43 +30,65 @@ pub fn between<'a>(text: &'a str, before: &str, after: &str) -> &'a str {
     found.unwrap_or_else(|| panic!("no {before:?} in {text}")).0
 }
 
-pub async fn send(public: SocketAddr, ask: String) -> String {
-    let mut stream = TcpStream::connect(public).await.unwrap();
-    stream.write_all(ask.as_bytes()).await.unwrap();
+/// Sends this and reads one whole answer, and the connection if it stays open. `None`: it ended before the answer began.
+async fn exchange(mut stream: TcpStream, ask: &str) -> Option<(String, Option<TcpStream>)> {
+    // If that fails, there is no answer to read either.
+    let _ = stream.write_all(ask.as_bytes()).await;
     let mut answer = Vec::new();
-    stream.read_to_end(&mut answer).await.unwrap();
-    String::from_utf8(answer).unwrap()
+    let head = loop {
+        if let Some(end) = answer.windows(4).position(|four| four == b"\r\n\r\n") {
+            break end + 4;
+        }
+        match stream.read_buf(&mut answer).await {
+            Ok(0) | Err(_) if answer.is_empty() => return None,
+            read => assert_ne!(read.unwrap(), 0, "half an answer"),
+        }
+    };
+    let text = String::from_utf8(answer[..head].to_vec()).unwrap();
+    let length = text
+        .lines()
+        .find_map(|line| line.strip_prefix("content-length: "));
+    let whole = head
+        + length
+            .expect("an answer has a length")
+            .parse::<usize>()
+            .unwrap();
+    while answer.len() < whole {
+        let read = stream.read_buf(&mut answer).await.unwrap();
+        assert_ne!(read, 0, "half an answer");
+    }
+    let stays = !text.contains("\r\nconnection: close\r\n");
+    let answer = String::from_utf8(answer).unwrap();
+    Some((answer, stays.then_some(stream)))
 }
 
+/// Somebody who comes once, on a connection of their own.
+#[allow(
+    dead_code,
+    reason = "the test with real containers has only people who sign in"
+)]
 pub async fn get(public: SocketAddr, host: &str, path: &str, cookie: &str) -> String {
-    let ask = format!(
-        "GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nCookie: {cookie}\r\n\r\n"
-    );
-    send(public, ask).await
+    let stream = TcpStream::connect(public).await.unwrap();
+    let answer = exchange(stream, &page(host, path, cookie)).await;
+    answer.expect("no answer").0
+}
+
+fn page(host: &str, path: &str, cookie: &str) -> String {
+    format!("GET {path} HTTP/1.1\r\nHost: {host}\r\nCookie: {cookie}\r\n\r\n")
+}
+
+/// A form, as only a browser sends it: it says where the form comes from.
+fn form_from(origin: &str, host: &str, path: &str, cookie: &str, body: &str) -> String {
+    format!(
+        "POST {path} HTTP/1.1\r\nHost: {host}\r\nCookie: {cookie}\r\nOrigin: {origin}\r\n\
+         Content-Type: application/x-www-form-urlencoded\r\nContent-Length: {}\r\n\r\n{body}",
+        body.len()
+    )
 }
 
 /// A form of ours, or of the app in its frame.
-async fn post(public: SocketAddr, host: &str, path: &str, cookie: &str, body: &str) -> String {
-    let origin = format!("http://{host}");
-    post_from(&origin, public, host, path, cookie, body).await
-}
-
-/// Only a browser says where a form comes from.
-async fn post_from(
-    origin: &str,
-    public: SocketAddr,
-    host: &str,
-    path: &str,
-    cookie: &str,
-    body: &str,
-) -> String {
-    let ask = format!(
-        "POST {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nCookie: {cookie}\r\n\
-         Origin: {origin}\r\nContent-Type: application/x-www-form-urlencoded\r\n\
-         Content-Length: {}\r\n\r\n{body}",
-        body.len()
-    );
-    send(public, ask).await
+fn form(host: &str, path: &str, cookie: &str, body: &str) -> String {
+    form_from(&format!("http://{host}"), host, path, cookie, body)
 }
 
 /// The value of the hidden field with the ID of the form.
@@ -86,14 +114,37 @@ fn encoded(value: &str) -> String {
 
 impl Browser {
     pub async fn sign_in(public: SocketAddr, person: &str) -> Self {
-        let host = format!("app.localhost:{}", public.port());
-        let page = get(public, &host, "/", "").await;
-        let cookie = between(&page, "set-cookie: ", ";").to_owned();
-        let body = format!("{FORM_ID}={}&person={person}", form_id(&page));
-        let answer = post(public, &host, SIGN_IN, &cookie, &body).await;
+        let mut browser = Self {
+            public,
+            session: String::new(),
+            kept: Mutex::default(),
+        };
+        let host = browser.host("app");
+        let sign_in = browser.asks(&page(&host, "/", "")).await;
+        let cookie = between(&sign_in, "set-cookie: ", ";");
+        let body = format!("{FORM_ID}={}&person={person}", form_id(&sign_in));
+        let answer = browser.asks(&form(&host, SIGN_IN, cookie, &body)).await;
         let session = between(&answer, &format!("{SESSION_COOKIE}="), ";");
-        let session = format!("{SESSION_COOKIE}={session}");
-        Self { public, session }
+        browser.session = format!("{SESSION_COOKIE}={session}");
+        browser
+    }
+
+    /// On the connection of before, if it is free and still open. The server ends one that nobody has used for a while.
+    async fn asks(&self, ask: &str) -> String {
+        let kept = self.kept.lock().unwrap().take();
+        let mut got = None;
+        if let Some(stream) = kept {
+            got = exchange(stream, ask).await;
+        }
+        if got.is_none() {
+            let stream = TcpStream::connect(self.public).await.unwrap();
+            got = exchange(stream, ask).await;
+        }
+        let (answer, stream) = got.expect("no answer");
+        if stream.is_some() {
+            *self.kept.lock().unwrap() = stream;
+        }
+        answer
     }
 
     pub fn host(&self, label: &str) -> String {
@@ -102,7 +153,8 @@ impl Browser {
 
     /// Our own page at `app`, `try` or `manage`.
     pub async fn our_page(&self, label: &str) -> String {
-        get(self.public, &self.host(label), "/", &self.session).await
+        self.asks(&page(&self.host(label), "/", &self.session))
+            .await
     }
 
     pub async fn opens(&self) -> Frame {
@@ -111,10 +163,10 @@ impl Browser {
 
     /// `try` has the version that they try, in the same way.
     async fn opens_at(&self, label: &str) -> Frame {
-        let page = self.our_page(label).await;
-        let source = between(&page, "src=\"http://", "\"");
+        let around = self.our_page(label).await;
+        let source = between(&around, "src=\"http://", "\"");
         let (address, path) = source.split_once('/').unwrap();
-        let entered = get(self.public, address, &format!("/{path}"), "").await;
+        let entered = self.asks(&page(address, &format!("/{path}"), "")).await;
         Frame {
             address: address.to_owned(),
             cookie: between(&entered, "set-cookie: ", ";").to_owned(),
@@ -122,7 +174,7 @@ impl Browser {
     }
 
     pub async fn in_frame(&self, frame: &Frame, path: &str) -> String {
-        get(self.public, &frame.address, path, &frame.cookie).await
+        self.asks(&page(&frame.address, path, &frame.cookie)).await
     }
 
     /// Opens the app and goes to this page of it.
@@ -139,7 +191,8 @@ impl Browser {
 
     /// A page on `manage`.
     pub async fn manage(&self, path: &str) -> String {
-        get(self.public, &self.host("manage"), path, &self.session).await
+        self.asks(&page(&self.host("manage"), path, &self.session))
+            .await
     }
 
     /// Looks at `/` on `manage` until there is a way to this address, as a link or a form.
@@ -188,7 +241,8 @@ impl Browser {
         let all = all.map(|(name, value)| format!("{name}={}", encoded(value)));
         let body = all.collect::<Vec<_>>().join("&");
         let host = self.host("manage");
-        post_from(origin, self.public, &host, to, &self.session, &body).await
+        self.asks(&form_from(origin, &host, to, &self.session, &body))
+            .await
     }
 
     /// Types a wish into the form and sends it.
@@ -215,7 +269,8 @@ impl Browser {
         let form = forms.find(|form| form.contains(button)).unwrap();
         let body = format!("{FORM_ID}={}&{fields}", form_id(form));
         let to = between(form, "action=\"", "\"").replace("&amp;", "&");
-        post(self.public, &frame.address, &to, &frame.cookie, &body).await
+        self.asks(&self::form(&frame.address, &to, &frame.cookie, &body))
+            .await
     }
 
     #[allow(dead_code, reason = "only the test with real containers comes back")]
@@ -224,7 +279,9 @@ impl Browser {
         let (_, form) = page.split_once("action=\"/sign-out\"").unwrap();
         let body = format!("{FORM_ID}={}", form_id(form));
         let host = self.host("app");
-        let answer = post(self.public, &host, "/sign-out", &self.session, &body).await;
+        let answer = self
+            .asks(&self::form(&host, "/sign-out", &self.session, &body))
+            .await;
         assert!(answer.starts_with("HTTP/1.1 303"), "{answer}");
     }
 }

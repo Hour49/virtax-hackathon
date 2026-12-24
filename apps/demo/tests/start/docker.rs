@@ -74,6 +74,18 @@ impl Door for Questions {
     }
 }
 
+/// What happened to the containers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Event {
+    Started(NewContainer),
+    /// Somebody asks for a page, also only to see whether it is up.
+    Asked {
+        name: String,
+        path: String,
+    },
+    Removed(String),
+}
+
 struct Container {
     run: Run,
     server: JoinHandle<()>,
@@ -95,6 +107,8 @@ pub struct Shared {
     pub slow: Notify,
     /// The containers that somebody has asked for a page, also only to see whether they are up.
     pub visited: Mutex<BTreeSet<String>>,
+    /// In the order in which it happened.
+    pub history: Mutex<Vec<Event>>,
     /// From now on each new version has a network, though it was told to have none.
     pub wall_is_gone: AtomicBool,
     /// As long as somebody holds this, Docker starts nothing.
@@ -193,6 +207,10 @@ impl StandIn {
 }
 
 impl Shared {
+    pub fn happens(&self, event: Event) {
+        self.history.lock().unwrap().push(event);
+    }
+
     fn left(&self) -> Vec<Thing> {
         let state = self.state.lock().unwrap();
         let containers = state.containers.iter().map(|(id, one)| Thing {
@@ -213,6 +231,7 @@ impl Shared {
         };
         let mut state = self.state.lock().unwrap();
         state.containers.insert(new.name.clone(), container);
+        self.happens(Event::Started(new.clone()));
         Ways {
             pages: Arc::new(Visits(visits)),
             questions: Box::new(Questions(questions)),
@@ -227,6 +246,7 @@ impl Shared {
             return Err(DockerError::Failed { why });
         };
         container.server.abort();
+        self.happens(Event::Removed(thing.id.clone()));
         Ok(())
     }
 }
@@ -247,6 +267,10 @@ impl Docker for StandIn {
         let no_wall = self.no_wall;
         Box::pin(self.does(async move {
             let _free = shared.busy.lock().await;
+            if shared.left().iter().any(|there| there.id == new.name) {
+                let why = format!("the name {} is in use", new.name);
+                return Err(DockerError::Failed { why });
+            }
             let mut ways = shared.container(&new, trick);
             if no_wall || shared.wall_is_gone.load(Ordering::Relaxed) {
                 ways.interfaces.push("eth0".to_owned());
