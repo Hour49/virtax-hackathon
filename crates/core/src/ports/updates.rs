@@ -6,6 +6,7 @@ use crate::formats::release::{AppSource, ContractVersion, Migration, Rename};
 use crate::ids::{FamilyId, PersonId, PointId, ReleaseId, UpdateId, VersionId};
 use crate::ports::fleet::TestWorld;
 use crate::ports::kept_pages::Differs;
+use crate::ports::live::StoreError;
 use crate::ports::versions::{CheckError, LastFailure};
 use crate::serves::AppVersion;
 use crate::version::{Build, BuiltOn, NotSeen, OldVersionSafety, Verdict, VersionRecord};
