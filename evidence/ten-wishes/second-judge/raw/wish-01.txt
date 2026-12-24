@@ -1,0 +1,168 @@
+health: {"status":"ok","warmed":11}
+
+-- line 1: the page where Mira sees who handed in | status 200 | went to -
+    CLASS OVERVIEW
+    Submissions
+    See who has handed in their work, and read each answer.
+    Choose an assignment
+    Class 7a · Observe the winter sky
+    Class 7a · Measure a shadow
+    Class 7a · Read a weather chart
+    Class 7b · Count the garden birds
+    Class 7a · Compare two leaves
+    Class 7a · Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+    Class 7a · A short reflection
+    Class 7b · Plan next week's walk
+    Observe the winter sky
+    Class 7a · Deadline: 14 Dec 2026, 16:00 UTC
+    Hand-ins for class 7a
+    | Pupil | Status | Work
+    | Ana Mără | Handed in |
+    Three stars and a cloud.
+    14 Dec 2026, 15:00 UTC
+    | Dorian O'Vale | Not handed in · overdue | No work handed in
+    | Élia Vânt | Handed in |
+    I saw the moon.
+    14 Dec 2026, 15:00 UTC
+    | Nico Fenn | Handed in late |
+    This work arrived one hour late.
+    14 Dec 2026, 17:00 UTC
+menu: [('Home', '/'), ('Assignments', '/assignments'), ('Submissions', '/submissions'), ('Missed two in a row', '/missed-two'), ('New assignment', '/new-assignment'), ('Messages', '/messages')]
+
+-- line 1: the new page | status 200 | went to -
+    Missed two deadlines in a row
+    Pupils who did not hand in on time for two or more assignments of their class, one after the other. Late work counts as a missed deadline.
+    Ana Mără
+Class 7a
+    Read a weather chart
+    Deadline: 18 Dec 2026, 16:00 UTC
+    Not handed in · overdue
+    Compare two leaves
+    Deadline: 21 Dec 2026, 16:00 UTC
+    Not handed in · overdue
+
+-- line 5: Toma, whose class 7b has nobody | status 200 | went to -
+    Missed two deadlines in a row
+    Pupils who did not hand in on time for two or more assignments of their class, one after the other. Late work counts as a missed deadline.
+    No pupils to show.
+
+-- line 2: Nico was LATE with task 1 and missed task 2. Only one is missed | status 200 | went to -
+    Missed two deadlines in a row
+    Pupils who did not hand in on time for two or more assignments of their class, one after the other. Late work counts as a missed deadline.
+    Ana Mără
+Class 7a
+    Read a weather chart
+    Deadline: 18 Dec 2026, 16:00 UTC
+    Not handed in · overdue
+    Compare two leaves
+    Deadline: 21 Dec 2026, 16:00 UTC
+    Not handed in · overdue
+    Nico Fenn
+Class 7a
+    Observe the winter sky
+    Deadline: 14 Dec 2026, 16:00 UTC
+    Handed in late
+    Measure a shadow
+    Deadline: 16 Dec 2026, 16:00 UTC
+    Not handed in · overdue
+
+-- line 2: Élia missed 1, handed in 2 late, missed 3 and 4. In a row are only 3 and 4 | status 200 | went to -
+    Missed two deadlines in a row
+    Pupils who did not hand in on time for two or more assignments of their class, one after the other. Late work counts as a missed deadline.
+    Ana Mără
+Class 7a
+    Read a weather chart
+    Deadline: 18 Dec 2026, 16:00 UTC
+    Not handed in · overdue
+    Compare two leaves
+    Deadline: 21 Dec 2026, 16:00 UTC
+    Not handed in · overdue
+    Élia Vânt
+Class 7a
+    Observe the winter sky
+    Deadline: 14 Dec 2026, 16:00 UTC
+    Not handed in · overdue
+    Measure a shadow
+    Deadline: 16 Dec 2026, 16:00 UTC
+    Handed in late
+    Read a weather chart
+    Deadline: 18 Dec 2026, 16:00 UTC
+    Not handed in · overdue
+    Compare two leaves
+    Deadline: 21 Dec 2026, 16:00 UTC
+    Not handed in · overdue
+
+-- lines 2 and 4: 25 December. Dorian missed 1, 3, 5 and 6 (5 and 6 have one deadline), handed in 2 and 4. Ana missed 3 and 4 and handed in 5 and 6 since | status 200 | went to -
+    Missed two deadlines in a row
+    Pupils who did not hand in on time for two or more assignments of their class, one after the other. Late work counts as a missed deadline.
+    Ana Mără
+Class 7a
+    Read a weather chart
+    Deadline: 18 Dec 2026, 16:00 UTC
+    Not handed in · overdue
+    Compare two leaves
+    Deadline: 21 Dec 2026, 16:00 UTC
+    Not handed in · overdue
+    Dorian O'Vale
+Class 7a
+    Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+    Deadline: 24 Dec 2026, 16:00 UTC
+    Not handed in · overdue
+    A short reflection
+    Deadline: 24 Dec 2026, 16:00 UTC
+    Not handed in · overdue
+
+-- line 2: Élia missed 4 (21 December) and 6 (24 December) and handed in 5, due together with 6 and so not before it. 4 and 6 are in a row | status 200 | went to -
+    Missed two deadlines in a row
+    Pupils who did not hand in on time for two or more assignments of their class, one after the other. Late work counts as a missed deadline.
+    Ana Mără
+Class 7a
+    Read a weather chart
+    Deadline: 18 Dec 2026, 16:00 UTC
+    Not handed in · overdue
+    Compare two leaves
+    Deadline: 21 Dec 2026, 16:00 UTC
+    Not handed in · overdue
+    Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+    Deadline: 24 Dec 2026, 16:00 UTC
+    Not handed in · overdue
+    A short reflection
+    Deadline: 24 Dec 2026, 16:00 UTC
+    Not handed in · overdue
+    The third with that deadline
+    Deadline: 24 Dec 2026, 16:00 UTC
+    Not handed in · overdue
+    Dorian O'Vale
+Class 7a
+    Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+    Deadline: 24 Dec 2026, 16:00 UTC
+    Not handed in · overdue
+    A short reflection
+    Deadline: 24 Dec 2026, 16:00 UTC
+    Not handed in · overdue
+    The third with that deadline
+    Deadline: 24 Dec 2026, 16:00 UTC
+    Not handed in · overdue
+    Nico Fenn
+Class 7a
+    Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+    Deadline: 24 Dec 2026, 16:00 UTC
+    Not handed in · overdue
+    A short reflection
+    Deadline: 24 Dec 2026, 16:00 UTC
+    Not handed in · overdue
+    The third with that deadline
+    Deadline: 24 Dec 2026, 16:00 UTC
+    Not handed in · overdue
+
+-- line 4: Ana has handed in task 5 in the app since then | status 200 | went to -
+    Missed two deadlines in a row
+    Pupils who did not hand in on time for two or more assignments of their class, one after the other. Late work counts as a missed deadline.
+    Ana Mără
+Class 7a
+    Read a weather chart
+    Deadline: 18 Dec 2026, 16:00 UTC
+    Not handed in · overdue
+    Compare two leaves
+    Deadline: 21 Dec 2026, 16:00 UTC
+    Not handed in · overdue

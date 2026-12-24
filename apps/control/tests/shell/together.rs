@@ -16,6 +16,7 @@ use tokio::time::sleep;
 use yours_core::Answer;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::PointId;
+use yours_core::operation::{NoHook, Runner};
 use yours_core::ports::fleet::{Fleet, NewBuild};
 use yours_core::ports::guest::{CommandResult, DialError, Identity, Method, Page};
 use yours_core::ports::ledger::Ledger;
@@ -147,24 +148,16 @@ async fn together() -> Together {
     let parent = main_app(&fleet, app).await;
     anas_version(&fleet, &ledger, parent).await;
     sign_in(&live).await;
-    let ports = Ports {
-        live: live.clone(),
-        release: live.clone(),
-        ledger,
-        fleet: Arc::new(fleet),
-        dialer: platform,
-        kept: Arc::new(yours_testkit::kept_pages::FakeKeptPages::default()),
-        clock,
-        ids: Arc::new(FakeIds::default()),
-    };
-    let settings = router::Settings::new("http", HOST);
+    let ports = ports(&live, ledger, fleet, platform, clock);
     let Mounted {
         access,
         sites,
         gate,
         work,
         ..
-    } = mount(ports, settings, [3; 32]).await;
+    } = mount(ports, router::Settings::new("http", HOST), [3; 32])
+        .await
+        .unwrap();
     let shell = Shell::start(
         Entrance {
             door: public_door,
@@ -188,6 +181,29 @@ async fn together() -> Together {
     let steps = AccessChange::MoveTo(wish("steps"));
     together.change(ANA, &steps).await;
     together
+}
+
+/// Everything outside of the program.
+fn ports(
+    live: &Arc<FakeLive>,
+    ledger: Arc<FakeLedger>,
+    fleet: FakeFleet,
+    platform: Arc<FakePlatform>,
+    clock: Arc<FakeClock>,
+) -> Ports {
+    Ports {
+        live: live.clone(),
+        release: live.clone(),
+        runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
+        ledger,
+        fleet: Arc::new(fleet),
+        workspace: platform.clone(),
+        dialer: platform,
+        kept: Arc::new(yours_testkit::kept_pages::FakeKeptPages::default()),
+        clock,
+        ids: Arc::new(FakeIds::default()),
+        ai: None,
+    }
 }
 
 async fn sign_in(live: &FakeLive) {

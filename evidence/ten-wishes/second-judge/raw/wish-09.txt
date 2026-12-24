@@ -1,0 +1,117 @@
+health: {"status":"ok","warmed":10}
+
+-- line 1: the list of Cai | status 200 | went to -
+    KEEP IN TOUCH
+    Messages
+    Questions, encouragement and the little things that help.
+    You can read your conversations and your child’s messages. Parents cannot send messages here.
+    Still to deal with
+    Mira Lumen → Cai Vânt22 Dec 2026, 11:00 UTC
+    The next task has six short steps.
+    About Élia Vânt
+    Put away
+    Mira Lumen → Cai Vânt23 Dec 2026, 12:00 UTC
+    First of two.
+    About Élia Vânt
+    Put away
+    Mira Lumen → Cai Vânt23 Dec 2026, 12:00 UTC
+    Second of two.
+    About Élia Vânt
+    Put away
+menu: [('Home', '/'), ('Assignments', '/assignments'), ('Messages', '/messages')]
+links on it: []
+
+-- lines 1 and 2: "First of two." is put away | status 303 | went to /messages
+    KEEP IN TOUCH
+    Messages
+    Questions, encouragement and the little things that help.
+    You can read your conversations and your child’s messages. Parents cannot send messages here.
+    Still to deal with
+    Mira Lumen → Cai Vânt22 Dec 2026, 11:00 UTC
+    The next task has six short steps.
+    About Élia Vânt
+    Put away
+    Mira Lumen → Cai Vânt23 Dec 2026, 12:00 UTC
+    Second of two.
+    About Élia Vânt
+    Put away
+links on it: []
+
+-- lines 2 and 4: a new message has come, and Cai comes back in a new session | status 200 | went to -
+    KEEP IN TOUCH
+    Messages
+    Questions, encouragement and the little things that help.
+    You can read your conversations and your child’s messages. Parents cannot send messages here.
+    Still to deal with
+    Mira Lumen → Cai Vânt22 Dec 2026, 11:00 UTC
+    The next task has six short steps.
+    About Élia Vânt
+    Put away
+    Mira Lumen → Cai Vânt23 Dec 2026, 12:00 UTC
+    Second of two.
+    About Élia Vânt
+    Put away
+    Mira Lumen → Cai Vânt23 Dec 2026, 12:00 UTC
+    A new one.
+    About Élia Vânt
+    Put away
+links on it: []
+
+-- line 3: all are put away | status 303 | went to /messages
+    KEEP IN TOUCH
+    Messages
+    Questions, encouragement and the little things that help.
+    You can read your conversations and your child’s messages. Parents cannot send messages here.
+    Still to deal with
+    You have put away all your messages.
+links on it: [] ; forms: [] ; menu: [('Home', '/'), ('Assignments', '/assignments'), ('Messages', '/messages')]
+    /messages?view=put_away 200
+    /put-away 404
+    /archive 404
+
+line 5: messages in the data: 9
+
+-- line 5: Mira still sees them | status 200 | went to -
+    The next task has six short steps.
+    First of two.
+    Second of two.
+    A new one.
+
+-- Iona, with the piece of web code | status 200 | went to -
+    KEEP IN TOUCH
+    Messages
+    Questions, encouragement and the little things that help.
+    You can read your conversations and your child’s messages. Parents cannot send messages here.
+    Still to deal with
+    Toma Brin → Lina Mără18 Dec 2026, 12:00 UTC
+    There is no task due this week.
+    About Lina Mără
+    Put away
+    Lina Mără → Mira Lumen18 Dec 2026, 14:00 UTC
+    May I draw the birds for our next walk?
+    About Lina Mără
+    Put away
+    Lina Mără → Toma Brin18 Dec 2026, 14:05 UTC
+    Thank you for helping with my bird count.
+    About Lina Mără
+    Put away
+    Mira Lumen → Ana Mără22 Dec 2026, 09:00 UTC
+    Display this as text: <script>alert('hello')</script>
+    About Ana Mără
+    Put away
+
+-- Ana, a pupil, as before | status 200 | went to -
+    KEEP IN TOUCH
+    Messages
+    Questions, encouragement and the little things that help.
+    Mira Lumen → Ana Mără22 Dec 2026, 09:00 UTC
+    Display this as text: <script>alert('hello')</script>
+    About Ana Mără
+    New message
+    Your parents can read messages you send to your teachers.
+    Recipient
+    Choose recipientMira Lumen
+    Pupil
+    Choose pupilAna Mără
+    Message
+    Send message
