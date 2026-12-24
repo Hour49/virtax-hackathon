@@ -12,6 +12,7 @@ use http::{Request, Response};
 use serde_json::Value;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 use tokio::net::TcpListener;
 use yours_access::{Access, ActivePage, MOST_RUNNING};
@@ -170,6 +171,10 @@ impl Room {
             false => Arc::new(FakeClock::new(school_time())),
         };
         let store = Arc::new(Store::new(live.clone(), places, has(Defence::Epoch)));
+        let limits_senders = has(Defence::LimitForEachSender);
+        store
+            .limits_senders
+            .store(limits_senders, Ordering::Relaxed);
         let most = if has(Defence::LimitForEachPage) {
             MOST_RUNNING
         } else {

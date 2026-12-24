@@ -529,50 +529,60 @@ async fn assignment_deadlines_follow_repeat_checks_and_late_submissions_are_allo
     ));
 }
 
-async fn oversized_list(kind: &str) {
+/// 1,001 more of them. The highest number has the oldest time, so the two orders differ.
+async fn long_list(kind: &str) -> Result<Vec<i64>, DataError> {
     let case = Case::new().await;
     let store = case.adapter("list-limit").await;
     let sql = case.raw("large-fixture").await;
-    let statement = match kind {
-        "assignments" | "submissions" => "INSERT INTO assignments (id,class,title,instructions,deadline,created_by,created_at)
-            SELECT 100+n,'class-7a','Task','Work','2026-12-24T12:00:00Z','teacher-1','2026-12-23T12:00:00Z' FROM generate_series(1,1001) n",
-        "messages" => "INSERT INTO messages (\"from\",\"to\",about_pupil,text,sent_at)
-            SELECT 'pupil-1','teacher-1','pupil-1','Hello','2026-12-23T12:00:00Z' FROM generate_series(1,1001)",
-        _ => panic!("unknown test case"),
-    };
-    sql.batch_execute(statement).await.unwrap();
-    let read = match kind {
-        "assignments" => Read::Assignments { class: None },
-        "messages" => Read::Messages { about_pupil: None },
-        "submissions" => {
-            sql.batch_execute("INSERT INTO submissions (assignment,pupil,work,submitted_at)
-                SELECT 100+n,'pupil-1','Work','2026-12-23T12:00:00Z' FROM generate_series(1,1001) n").await.unwrap();
+    let time = "to_char(timestamp '2026-12-23 12:00:00' - n * interval '1 second', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')";
+    let assignments = format!(
+        "INSERT INTO assignments (id,class,title,instructions,deadline,created_by,created_at)
+         SELECT 100+n,'class-7a','Task','Work','2026-12-24T16:00:00Z','teacher-1',{time}
+         FROM generate_series(1,1001) n;"
+    );
+    let (statement, read) = match kind {
+        "assignments" => (assignments, Read::Assignments { class: None }),
+        "submissions" => (
+            assignments
+                + "INSERT INTO submissions (assignment,pupil,work,submitted_at)
+                   SELECT 100+n,'pupil-1','Work','2026-12-23T12:00:00Z' FROM generate_series(1,1001) n",
             Read::Submissions {
                 assignment: None,
                 pupil: None,
-            }
-        }
+            },
+        ),
+        "messages" => (
+            format!(
+                "INSERT INTO messages (id,\"from\",\"to\",about_pupil,text,sent_at)
+                 SELECT 100+n,'pupil-1','teacher-1','pupil-1','Hello',{time}
+                 FROM generate_series(1,1001) n"
+            ),
+            Read::Messages { about_pupil: None },
+        ),
         _ => panic!("unknown test case"),
     };
+    sql.batch_execute(&statement).await.unwrap();
     let who = Visitor::new("pupil-1");
-    assert_eq!(
-        store.read(&who.arrive(), &read, who.now).await,
-        Err(DataError::Refused(Refusal::AppRule)),
-        "oversized lists must fail rather than truncate"
-    );
+    let list = store.read(&who.arrive(), &read, who.now).await?;
+    let items = list["items"].as_array().unwrap().iter();
+    Ok(items.map(|item| item["id"].as_i64().unwrap()).collect())
 }
 
+/// Those of the seed are older. All the new ones are due at the same moment.
 #[tokio::test]
-async fn assignments_over_1000_are_refused() {
-    oversized_list("assignments").await;
+async fn assignments_over_1000_give_the_newest() {
+    let expected: Vec<i64> = (101..=1100).collect();
+    assert_eq!(long_list("assignments").await, Ok(expected));
 }
 #[tokio::test]
 async fn submissions_over_1000_are_refused() {
-    oversized_list("submissions").await;
+    let refused = Err(DataError::Refused(Refusal::AppRule));
+    assert_eq!(long_list("submissions").await, refused, "never cut");
 }
 #[tokio::test]
-async fn messages_over_1000_are_refused() {
-    oversized_list("messages").await;
+async fn messages_over_1000_give_the_newest() {
+    let expected: Vec<i64> = (101..=1100).rev().collect();
+    assert_eq!(long_list("messages").await, Ok(expected));
 }
 
 #[tokio::test]

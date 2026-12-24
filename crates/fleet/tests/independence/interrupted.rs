@@ -9,9 +9,11 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::task::JoinHandle;
 use yours_core::ids::{DiskId, NetworkId, PointId, TestWorldId};
-use yours_core::machine::MachineState;
+use yours_core::machine::{MachineState, Purpose};
 use yours_core::operation::OperationState;
-use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, NewBuild, Retire, WorldCopy};
+use yours_core::ports::fleet::{
+    Fleet, FleetError, MadeFor, NewBuild, Retire, SecondApp, WorldCopy,
+};
 use yours_core::ports::guest::Workspace;
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::platform::{Disks, Machines, Networks, Phase};
@@ -187,6 +189,7 @@ fn a_base_that_was_interrupted_keeps_its_school() {
 
 async fn copy(stage: &Stage) -> WorldCopy {
     WorldCopy {
+        beside: None,
         made_for: MadeFor::Check(version("steps")),
         app: stage.base().await,
         serves: main_app("release-1"),
@@ -215,6 +218,51 @@ fn a_fork_that_is_just_starting_goes_with_its_version() {
             starts.await.unwrap();
             retires.await.unwrap().unwrap();
             assert_eq!(stage.rows().await, [], "after {number} calls");
+            stage.assert_clean();
+        });
+    }
+}
+
+/// The version `steps` beside the main app.
+async fn copy_for_two(stage: &Stage) -> WorldCopy {
+    let row = stage.ledger.version(&version("steps")).await;
+    let steps = row.unwrap().unwrap().build.unwrap().clean_point;
+    WorldCopy {
+        beside: Some(SecondApp {
+            app: steps,
+            serves: shared(),
+        }),
+        ..copy(stage).await
+    }
+}
+
+/// Its machine in a test world counts too, also when it is the second one there and not in the ledger yet.
+#[test]
+fn a_second_app_that_is_just_starting_goes_with_its_version() {
+    let start = async |stage: &Stage| {
+        let copy = copy_for_two(stage).await;
+        stage.fleet.copy_world(&copy).await.unwrap();
+    };
+    for number in 0..count(async |_| {}, start) {
+        play(async {
+            let stage = Stage::new().await;
+            let copy = copy_for_two(&stage).await;
+            let person = stage.clone();
+            let start = async move {
+                person.fleet.copy_world(&copy).await.unwrap();
+            };
+            let starts = begin(&stage, number, start).await;
+            let what = Retire::Machines(version("steps"));
+            let person = stage.clone();
+            let retires = tokio::spawn(async move { person.fleet.retire(&what).await });
+            only_the_newest_goes_on(&stage).await;
+            starts.await.unwrap();
+            retires.await.unwrap().unwrap();
+            let rows = stage.rows().await;
+            let its = rows
+                .iter()
+                .find(|row| row.purpose == Purpose::App(shared()));
+            assert_eq!(its, None, "after {number} calls");
             stage.assert_clean();
         });
     }

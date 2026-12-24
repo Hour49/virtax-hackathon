@@ -76,7 +76,7 @@ The VM only ever learns "refused", never why.
 2. **The person's row** is read and locked. Version and epoch must fit.
 3. **Rules about rights:** may this person do this at all? The rows these rules depend on are locked.
 4. **The repeat record** is written. If it already exists with the same content, the stored answer is returned. If the content is different, the save is refused.
-5. **Rules about content,** such as one hand-in per task, or a limit on small records. They come after the repeat record, because otherwise a second click on "Hand in" would be refused although the work was saved.
+5. **Rules about content,** such as one hand-in per task, the limit for a sender ([Long lists](#long-lists)), or a limit on small records. They come after the repeat record, because otherwise a second click on "Hand in" would be refused although the work was saved.
 6. The change and its answer are saved together.
 
 We tried this order in a throwaway Postgres 16 container on 23 December 2026. Two lessons: the pause needs an *advisory* lock, because busy savers kept an ordinary row lock away from it for more than 10 seconds. And the person's row needs `FOR SHARE`, because with a plain read a late save slipped through. This has not been tried on virtax.
@@ -105,6 +105,19 @@ Each app brings a **data contract**: a list of typed operations and the rules on
 
 **Contracts have versions.** When an update changes the data format, the contract gets a `v2`, and `v1` is kept for old versions if it can still be answered correctly. Rules belong to the data, not to the contract's version. A new privacy rule therefore also protects against old code.
 
+## Long lists
+
+Nobody can delete a message. If a list that is too long were refused, one hostile version could make the teacher's list unreadable for good (#111). So a list of messages or assignments always has an answer, and nobody can fill the list of somebody else quickly. All numbers are starting values.
+
+1. **Size is counted on the stored text that a person typed,** in bytes of UTF-8: the text of a message, or the title and the instructions of an assignment. It is not counted on the JSON, so every contract cuts a list at the same item.
+2. **A list of messages or assignments has the newest items within 1,000 items and 400 KiB.** It starts with the newest and ends before the first item that doesn't fit; an older and shorter one behind it stays out. "Newest" goes by `created_at` or `sent_at` and then by `id`, which we set. It never goes by a deadline, because its author chooses that. The list is then sorted as always.
+3. **A sender may save 50 messages and 72 KiB of them in 24 hours,** and a teacher as many assignments. Each kind has a count of its own. It has the sender's items to everybody and through every contract. The 24 hours go back from the save, and an item that is exactly 24 hours old doesn't count any more. Over a limit, the save is refused and nothing is saved. 72 KiB, because the longest assignment that the contract allows has 66 KiB and has to stay possible.
+4. **Hand-ins are never cut.** The page of hand-ins takes a missing one for "not handed in", so a shorter list would say something false about a pupil. Over 1,000 items or 5 MiB, the list is refused. Hand-ins don't count for a sender's limit, because there is only one for each task and pupil.
+5. **What this person may not see is left out first** and doesn't count, and neither does what a filter leaves out.
+6. **The limit for a sender comes after the repeat record.** A repeated save gets its old answer and doesn't count. Two saves of one sender at the same moment can't both be the last one that is allowed.
+
+The app hears only "refused", as always. The form for a message and the one for an assignment will name the limit, and the list will say that it shows the newest ones. Both come after the result of first test 2 is published.
+
 ## An older contract on newer data
 
 After an update some people still use a version that was made for `v1`, while the data is already in the new format. There is one database and one set of rules. A contract only says how a row is written down.
@@ -112,8 +125,8 @@ After an update some people still use a version that was made for `v1`, while th
 1. **The store looks at the data, not at the release.** In the same transaction it finds out which format the data has. This also works in the time between the change and the switch.
    - `v1` works on the old and on the new data.
    - `v2` on data that has not been changed is refused like an address that we don't have.
-2. **Rights and privacy first, then the shape.** The store first leaves out the rows that this person may not see. Only then does it filter, count, check the limit of 1,000 and give the fields the names of the contract. Something hidden leaves no empty place, no number and no error of its own.
-3. **An answer in `v1` is complete and right, or refused.** What `v1` has no field for is left out if the answer is still true without it. If not, the operation is refused in `v1`. A save in `v1` never gets a guessed value: either there is one that is right for every `v1` save, and the contract says which, or it is refused.
+2. **Rights and privacy first, then the shape.** The store first leaves out the rows that this person may not see. Only then does it filter, count, apply the limits of a list ([Long lists](#long-lists)) and give the fields the names of the contract. Something hidden leaves no empty place, no number and no error of its own.
+3. **An answer in `v1` is complete and right, or refused.** There is one exception, and it is the same in every contract: a long list of messages or assignments has only the newest ones ([Long lists](#long-lists)). What `v1` has no field for is left out if the answer is still true without it. If not, the operation is refused in `v1`. A save in `v1` never gets a guessed value: either there is one that is right for every `v1` save, and the contract says which, or it is refused.
 4. **A contract takes only its own fields.** A field of the other contract is refused, also when we could translate it.
 5. **Repeated saves are known across contracts.** Person, action and step name one save, whichever contract it comes through. The contract is part of the content. So the same save sent again through the other contract is refused and changes nothing: its old answer would have the wrong fields.
 6. **Small records are the same in both,** with one limit.
@@ -152,4 +165,5 @@ Wishes that need more, such as data shared between people or work at a set time,
 - [ ] A pause waits for running saves, also under constant load, and is still in force after a crash. Tested on real Postgres.
 - [ ] A test world cannot read or write the live database.
 - [ ] After a change of the data, every operation of the older contract gives a right answer or is refused, and what is private stays private through each contract. Same tests on the fake and on real Postgres.
+- [ ] A person who sends as much as they may doesn't make anybody's list unreadable. A list over a limit has the newest items, hand-ins are never cut, and two saves at once can't both be the last one that is allowed. Same tests on the fake and on real Postgres.
 - [ ] The change runs on a filled database, crashes at each step, and loses nothing.

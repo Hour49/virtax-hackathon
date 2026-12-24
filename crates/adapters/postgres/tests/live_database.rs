@@ -14,6 +14,8 @@ mod connections;
 mod contracts;
 #[path = "cases/data.rs"]
 mod data;
+#[path = "cases/lists.rs"]
+mod lists;
 #[path = "cases/quotas.rs"]
 mod quotas;
 #[allow(dead_code)] // Shared with the separate fixture preflight executable.
