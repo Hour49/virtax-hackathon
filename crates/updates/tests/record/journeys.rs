@@ -1,0 +1,126 @@
+//! Which journeys are played, and what else the comparison gets.
+
+use crate::site::*;
+use serde_json::{Value, json};
+use std::collections::BTreeSet;
+use yours_core::formats::journey::{Journey, JourneyId, Source};
+use yours_core::ports::versions::CheckError;
+use yours_testkit::build::person;
+use yours_updates::compare::LockedCheck;
+use yours_updates::record::{BadJourney, FROM_THE_CHECK, Limits, Outside, Recorder};
+
+fn open(path: &str) -> Value {
+    json!([{ "open": path }])
+}
+
+/// First what the wish is about, then the app as the check left it. The run gives the version only to the
+/// people of the check, so nobody else can play.
+#[test]
+fn the_journeys_of_the_owner_come_after_the_check() {
+    let mut stage = stage(json!([]));
+    stage.check = check(&[("pupil-1", open("/1")), ("teacher-1", open("/2"))]);
+    stage.app.journeys = vec![
+        journey("zoo", &[("teacher-1", open("/3")), ("pupil-1", open("/4"))]),
+        journey(
+            "strangers",
+            &[("pupil-1", open("/no")), ("parent-1", open("/no"))],
+        ),
+        journey("all", &[("pupil-1", open("/5"))]),
+    ];
+    let input = stage.records();
+    for world in 0..5 {
+        assert_eq!(
+            stage.asked(world),
+            ["GET /1", "GET /2", "GET /3", "GET /4", "GET /5"]
+        );
+    }
+    let expected = [
+        key(FROM_THE_CHECK, 1, "pupil-1"),
+        key(FROM_THE_CHECK, 2, "teacher-1"),
+        key("zoo", 1, "teacher-1"),
+        key("zoo", 2, "pupil-1"),
+        key("all", 1, "pupil-1"),
+    ];
+    assert_eq!(input.steps, expected.into());
+}
+
+#[test]
+fn a_journey_that_cannot_be_used_is_refused_at_the_start() {
+    let good = || journey("good", &[("pupil-1", open("/"))]);
+    let with_id = |id: &str| journey(id, &[("teacher-1", open("/"))]);
+    let id = |id: &str| JourneyId::new(id).unwrap();
+    let not_opened = [
+        ("pupil-1", open("/")),
+        ("pupil-1", json!([{"follow": {"link": "On"}}])),
+    ];
+    let mut of_a_person = with_id("private");
+    of_a_person.source = Source::Person {
+        person: person("teacher-1"),
+    };
+    let refused = |journeys: Vec<Journey>| {
+        let mut stage = stage(open("/"));
+        stage.app.journeys = journeys;
+        let outside = Outside {
+            observations: stage.observations(),
+            clock: stage.clock(),
+            compare: all_same,
+        };
+        Recorder::new(outside, stage.app.clone(), Limits::default()).err()
+    };
+    assert_eq!(refused(vec![good(), with_id("other")]), None);
+    for (journeys, why) in [
+        (
+            vec![good(), with_id("good")],
+            BadJourney::IdTwice(id("good")),
+        ),
+        (
+            vec![good(), with_id(FROM_THE_CHECK)],
+            BadJourney::IdTwice(id(FROM_THE_CHECK)),
+        ),
+        (
+            vec![good(), journey("late", &not_opened)],
+            BadJourney::NotOpened(id("late")),
+        ),
+        (
+            vec![good(), of_a_person],
+            BadJourney::OfAPerson(id("private")),
+        ),
+    ] {
+        assert_eq!(refused(journeys), Some(why));
+    }
+}
+
+/// It can't be used in any world, so this is not the version's fault.
+#[test]
+fn a_check_that_cannot_be_played_is_a_bad_check() {
+    let follow = json!([{"follow": {"link": "On"}}]);
+    let mut stage = stage(json!([]));
+    stage.check = check(&[("pupil-1", open("/")), ("pupil-1", follow)]);
+    assert!(matches!(stage.tries(), Err(CheckError::BadCheck { .. })));
+    assert_eq!(stage.seen(), []);
+
+    // Only the page shows that both names mean one field.
+    let field = json!({"label": "Note", "value": "x"});
+    let twice = json!({"submit": {"form": {"label": "Save"}, "fields": [field, field]}});
+    let stage = crate::site::stage(json!([{"open": "/"}, twice]));
+    let form =
+        "<form method=\"post\"><label>Note <input name=\"n\"></label><button>Save</button></form>";
+    stage.all("GET /", html(form));
+    assert!(matches!(stage.tries(), Err(CheckError::BadCheck { .. })));
+    assert_eq!(stage.seen().len(), 5);
+}
+
+/// None of it comes from a version.
+#[test]
+fn the_comparison_gets_what_the_owner_wrote_down() {
+    let mut stage = stage(open("/"));
+    stage.app.shared_parts = vec!["nav".to_owned(), "footer".to_owned()];
+    stage.app.known_pages = BTreeSet::from(["/".to_owned(), "/messages".to_owned()]);
+    let input = stage.records();
+    assert_eq!(input.shared_parts, stage.app.shared_parts);
+    assert_eq!(input.known_pages, stage.app.known_pages);
+    assert_eq!(input.renames, new_release().renames);
+    assert!(!input.renames.is_empty());
+    // The run asks the check in another world, and nobody moves if it did not pass.
+    assert_eq!(input.locked_check, LockedCheck::Passed);
+}

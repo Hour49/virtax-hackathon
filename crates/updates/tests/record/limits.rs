@@ -1,0 +1,105 @@
+//! So that a hostile version can't keep an update busy, or fill the memory.
+
+use crate::site::*;
+use serde_json::{Value, json};
+use std::time::Duration;
+use yours_core::ports::versions::CheckError;
+use yours_updates::compare::RunState;
+
+fn opens(count: usize) -> Value {
+    json!(vec![json!({"open": "/"}); count])
+}
+
+/// Our own journeys got too long. Nobody hears of it later as a wrong word about a version.
+#[test]
+fn journeys_that_are_too_long_are_not_begun() {
+    for (more, is_over) in [(3, false), (4, true)] {
+        let mut stage = stage(opens(2));
+        stage.limits.steps = 5;
+        stage.app.journeys = vec![
+            journey("more", &[("pupil-1", opens(more))]),
+            // It is not played, so it doesn't count.
+            journey("strangers", &[("parent-1", opens(9))]),
+        ];
+        let ends = stage.tries();
+        if is_over {
+            assert!(matches!(ends, Err(CheckError::BadCheck { .. })));
+            assert_eq!(stage.seen(), []);
+        } else {
+            assert_eq!(ends.unwrap().steps.len(), 5);
+        }
+    }
+}
+
+/// A slow version is unsure, and its update goes on. The time is looked at before every request: a page can
+/// have many slow files.
+#[test]
+fn no_request_begins_after_the_time() {
+    let files: Vec<_> = (0..12)
+        .map(|number| format!("<link rel=\"stylesheet\" href=\"/{number}.css\">"))
+        .collect();
+    for (steps, main) in [(opens(12), String::new()), (opens(1), files.concat())] {
+        let mut stage = stage(steps);
+        stage.limits.time = Duration::from_secs(650);
+        stage.all("GET /", html(&main).takes(100));
+        for number in 0..12 {
+            stage.all(&format!("GET /{number}.css"), css("").takes(100));
+        }
+        let input = stage.records();
+        assert!(
+            stage.seen().iter().all(|seen| seen.at <= 650),
+            "{:?}",
+            stage.seen().last()
+        );
+        assert!(stage.seen().len() >= 7, "there was time for these");
+        assert!(
+            five(&input)
+                .iter()
+                .all(|run| run.state != RunState::Complete)
+        );
+    }
+}
+
+#[test]
+fn a_run_that_is_over_in_time_is_whole() {
+    let mut stage = stage(opens(3));
+    stage.limits.time = Duration::from_secs(1600);
+    stage.all("GET /", html("").takes(100));
+    assert!(
+        five(&stage.records())
+            .iter()
+            .all(|run| run.state == RunState::Complete)
+    );
+}
+
+/// Of one step only the small part is kept, and the others have their own share.
+#[test]
+fn a_version_that_sends_too_much_is_cut_off_alone() {
+    let large = "x".repeat(3_000);
+    let with_a_file = "<link rel=\"stylesheet\" href=\"/app.css\">";
+    // What nobody can do is written down once more, and takes room each time.
+    let mut again = vec![json!({"open": "/"})];
+    again.extend(vec![json!({"follow": {"link": "Nothing"}}); 5]);
+    for (steps, main, file) in [
+        (opens(6), &*large, ""),
+        (opens(6), with_a_file, &*large),
+        (json!(again), &*large, ""),
+    ] {
+        let mut stage = stage(steps);
+        stage.limits.bytes = 10_000;
+        stage.all("GET /", html(""));
+        stage.at(B_PLUS, "GET /", html(main));
+        stage.at(B_PLUS, "GET /app.css", css(file));
+        let input = stage.records();
+        assert_eq!(input.b_plus.state, RunState::CutOff);
+        let kept = input.b_plus.steps.values().map(|step| {
+            let page = step.page.as_ref().map_or(0, |page| page.body.len());
+            page + step.styles.values().map(Vec::len).sum::<usize>()
+        });
+        assert!(kept.sum::<usize>() <= 10_000);
+        assert_eq!(input.b_plus.steps.len(), 3, "as many as there is room for");
+        for run in [&input.a, &input.a2, &input.a_plus, &input.b] {
+            assert_eq!(run.state, RunState::Complete);
+        }
+    }
+}

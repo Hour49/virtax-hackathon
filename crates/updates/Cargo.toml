@@ -15,6 +15,7 @@ thiserror.workspace = true
 yours-core.workspace = true
 
 [dev-dependencies]
+yours-pages.workspace = true
 yours-testkit.workspace = true
 
 [[test]]
