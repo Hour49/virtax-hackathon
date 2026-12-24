@@ -35,6 +35,7 @@ A pass also dies when its page request is finished. The 60 seconds are only the 
 |---|---|
 | version, epoch | What the person uses now |
 | trial_version, trial_epoch, trial_until | What they are trying, if anything |
+| trial_copies_from, trial_copies_to | For a trial of a shared version: the wish families whose records it reads, and where the "yes" copies them |
 | last_epoch | The highest number ever given out. It never goes down |
 
 Everyone has a row, also people on the main app.
@@ -53,6 +54,9 @@ The person may already have records of that wish, for example when they try a re
 - **Deleting** is remembered as "deleted", so the accepted record does not show up again.
 - **The current version** sees only the accepted records, all the time.
 - **"Yes"** makes the trial's records and deletions the accepted ones. **"No"** throws them away.
+- **A trial of a shared version** also reads the person's records of their old wish, as they are at that moment, and only the "yes" copies them ([06](06-sharing.md), "Joining").
+
+**One trial at a time:** while a trial of another version runs, a new one is refused in the same transaction. A new trial of the same version takes the place of the old one.
 
 ## The decision
 
