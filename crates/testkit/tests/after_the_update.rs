@@ -2,9 +2,9 @@
 //! ledger and of the live database, and nothing that a version says.
 #![allow(clippy::unwrap_used)]
 
+use std::collections::BTreeMap;
 use yours_core::access::PersonAccess;
 use yours_core::choice::{Notice, WhyNot, after_the_update};
-use yours_core::ids::PersonId;
 use yours_core::serves::AppVersion;
 use yours_core::version::{
     Candidate, OwnerAnswer, Part, TestedVersion, Tries, Try, UpdateRecord, UpdateState, UsedBefore,
@@ -167,6 +167,17 @@ fn with(change: impl FnOnce(&mut Candidate)) -> Option<TestedVersion> {
     Some(tried(3, Try::Built(candidate)))
 }
 
+/// The same, with this one answer changed.
+fn put<Key: Ord + Clone>(
+    all: &BTreeMap<Key, Verdict>,
+    key: Key,
+    verdict: Verdict,
+) -> BTreeMap<Key, Verdict> {
+    let mut all = all.clone();
+    all.insert(key, verdict);
+    all
+}
+
 fn says(is_fine: bool) -> Option<OwnerAnswer> {
     let by = person("owner-1");
     Some(OwnerAnswer { by, is_fine })
@@ -177,22 +188,21 @@ fn says(is_fine: bool) -> Option<OwnerAnswer> {
 #[test]
 fn the_reason_is_what_the_tests_said() {
     use Verdict::{Failed, LooksDifferent, Unsure};
-    let ana = || person("ana");
-    let found = |part, verdict| with(|new| drop(new.found.insert(part, verdict)));
+    let found = |part, verdict| with(|new| new.found = put(&new.found, part, verdict));
     let looks = |owner: Option<OwnerAnswer>| {
         with(|new| {
             new.found.insert(Part::Comparison, LooksDifferent);
             new.owner = owner;
         })
     };
-    let records = |who: PersonId, verdict| with(|new| drop(new.records_of.insert(who, verdict)));
+    let records = |who, verdict| with(|new| new.records_of = put(&new.records_of, who, verdict));
     let cases = [
         (Some(tried(3, Try::NotUsable)), WhyNot::DidNotWork),
         (found(Part::OwnCheck, Failed), WhyNot::DidNotWork),
         (found(Part::ParentChecks, Failed), WhyNot::DidNotWork),
         (found(Part::OwnerChecks, Failed), WhyNot::DidNotWork),
         (found(Part::Comparison, Failed), WhyNot::DidNotWork),
-        (records(ana(), Failed), WhyNot::DidNotWork),
+        (records(person("ana"), Failed), WhyNot::DidNotWork),
         (
             with(|new| {
                 new.found.insert(Part::Comparison, LooksDifferent);
@@ -213,7 +223,7 @@ fn the_reason_is_what_the_tests_said() {
             WhyNot::NotSure,
         ),
         (found(Part::Comparison, Unsure), WhyNot::NotSure),
-        (records(ana(), Unsure), WhyNot::NotSure),
+        (records(person("ana"), Unsure), WhyNot::NotSure),
         (with(|new| new.records_of.clear()), WhyNot::NotSure),
         (with(|new| new.found.clear()), WhyNot::NotSure),
         // No try has begun, because there was nothing to build it on.
@@ -225,19 +235,13 @@ fn the_reason_is_what_the_tests_said() {
     for (number, (steps, why)) in cases.into_iter().enumerate() {
         let update = the_update(&before, steps);
         let all = std::slice::from_ref(&update);
-        let stays = before.move_to(wish("steps")).unwrap();
-        let notice = Some(Notice::OldVersionStays(why));
-        assert_eq!(
-            told("ana", &stays, "release-2", all),
-            notice,
-            "case {number}"
-        );
-        let main = before.move_to(AppVersion::Main).unwrap();
-        let notice = Some(Notice::VersionLeftBehind(why));
-        assert_eq!(
-            told("ana", &main, "release-2", all),
-            notice,
-            "case {number}"
-        );
+        for (to, notice) in [
+            (wish("steps"), Notice::OldVersionStays(why)),
+            (AppVersion::Main, Notice::VersionLeftBehind(why)),
+        ] {
+            let after = before.move_to(to).unwrap();
+            let found = told("ana", &after, "release-2", all);
+            assert_eq!(found, Some(notice), "case {number}");
+        }
     }
 }

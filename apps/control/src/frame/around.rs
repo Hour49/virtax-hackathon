@@ -2,13 +2,13 @@
 
 use super::answers::{Page, hidden};
 use super::html::escape;
+use super::news;
 use super::who::sign_out_form;
 use super::{
     Answer, Frame, NORMAL_APP, Or, SANDBOX, SESSION_COOKIE, SIGN_OUT, TRIAL_NO, TRIAL_YES,
 };
 use crate::router::{Show, View, ViewError, cookie};
 use http::{Request, StatusCode};
-use yours_core::choice::Notice;
 use yours_core::ports::live::Session;
 use yours_core::serves::{AppVersion, World};
 
@@ -35,7 +35,7 @@ impl Frame {
         match show {
             Show::NormalApp => links.push(link("/", "Back to my app")),
             Show::Current | Show::Trial => {
-                links.push(link("/", "Open again"));
+                links.push("<a class=\"button\" href=\"/\">Open again</a>".to_owned());
                 if has_version {
                     links.push(link(NORMAL_APP, "Normal app"));
                 }
@@ -49,15 +49,14 @@ impl Frame {
             ));
         }
         links.push(link(&format!("{}/", self.origin("manage")), "My wishes"));
-        let notice = view.notice.map_or("", |notice| match notice {
-            Notice::VersionCannotStart => {
-                "<p class=\"notice\" role=\"status\">Your version could not start, so this is the normal app.</p>"
-            }
-            Notice::VersionLeftBehind(_) => {
-                "<p class=\"notice\" role=\"status\">The app was updated, and your version could not come along. This is the normal app. Your wish and everything you saved are kept.</p>"
-            }
-            // Not built yet.
-            Notice::VersionCameAlong | Notice::OldVersionStays(_) | Notice::AppUpdated => "",
+        // `/normal` was the person's own choice, so it has no news of their version.
+        let notice = match show {
+            Show::NormalApp => view.notice,
+            Show::Current | Show::Trial => news::to_say(request.headers(), person, &view),
+        };
+        let notice = notice.map_or_else(String::new, |notice| {
+            let says = escape(&news::sentence(notice));
+            format!("<p class=\"notice\" role=\"status\">{says}</p>")
         });
         let bar = format!(
             "<header class=\"bar\"><p>You are <strong>{}</strong></p><nav aria-label=\"Our links\">{}\
@@ -70,7 +69,11 @@ impl Frame {
             Show::NormalApp => "The normal app",
             Show::Current | Show::Trial => "Your app",
         };
-        Ok(self.around(&view, title, &bar))
+        let mut answer = self.around(&view, title, &bar);
+        if show == Show::Current {
+            news::was_said(&mut answer, person, &view);
+        }
+        Ok(answer)
     }
 
     /// Yes and no are links: `manage` asks once more before it changes anything.

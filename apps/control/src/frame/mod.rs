@@ -12,6 +12,7 @@ mod hop;
 mod html;
 mod inside;
 mod manage;
+mod news;
 mod site;
 mod starting;
 mod who;
@@ -49,6 +50,8 @@ pub const FORM_ID: &str = "_form_id";
 pub const SESSION_COOKIE: &str = "__Host-session";
 /// On `app`: a number of this browser, so that nobody else can make it send the sign-in form.
 const BROWSER_COOKIE: &str = "__Host-browser";
+/// On `app`: who saw which release in this browser last.
+const TOLD_COOKIE: &str = "__Host-told";
 /// On `try` and `manage`: a number of this browser and the path that it wants, until its code comes.
 const ASK_COOKIE: &str = "__Host-ask";
 /// On `app.<host>`: gives the browser a code for the address that asked.

@@ -87,14 +87,13 @@ impl Router {
         })
     }
 
-    /// What our own page says around the app. No request to the app itself needs it.
+    /// What our own page says around the app. A request to the app needs it only when its view is over.
     pub(super) async fn notice(
         &self,
         route: &Route,
         show: Show,
     ) -> Result<Option<Notice>, ViewError> {
-        let is_on_main = *route.access.version() == AppVersion::Main;
-        if show != Show::Current || !is_on_main {
+        if show != Show::Current || route.destination.notice.is_some() {
             return Ok(route.destination.notice);
         }
         let updates = self.outside.ledger.updates();
