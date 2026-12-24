@@ -307,9 +307,10 @@ fn failed(why: &dyn Display) -> StoreError {
 fn from_ledger(error: LedgerError) -> StoreError {
     match error {
         LedgerError::Damaged { why } => StoreError::Damaged { why },
-        LedgerError::Missing | LedgerError::AlreadyThere | LedgerError::Failed { .. } => {
-            failed(&error)
-        }
+        LedgerError::Missing
+        | LedgerError::AlreadyThere
+        | LedgerError::Changed
+        | LedgerError::Failed { .. } => failed(&error),
     }
 }
 

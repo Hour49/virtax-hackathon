@@ -21,8 +21,9 @@ use yours_core::ports::live::*;
 use yours_core::ports::system::Clock;
 use yours_core::secret::Secret;
 use yours_core::serves::World;
+use yours_core::sharing::{FactoryReport, SharedWish};
 use yours_core::time::Time;
-use yours_core::version::{Approval, Base, UpdateRecord, VersionRecord};
+use yours_core::version::{Approval, Base, Sharing, UpdateRecord, VersionRecord};
 use yours_testkit::build::*;
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::live::{FakeLive, LiveCall, LiveFault};
@@ -162,6 +163,11 @@ impl Ledger for Held<FakeLedger> {
         fn approve(approval: &'a Approval) -> Answer<'a, (), LedgerError>;
         fn take_back(build: &'a BuildHash, at: Time) -> Answer<'a, (), LedgerError>;
         fn approval(build: &'a BuildHash) -> Answer<'a, Option<Approval>, LedgerError>;
+        fn set_sharing(version: &'a VersionId, from: Sharing, to: Sharing) -> Answer<'a, (), LedgerError>;
+        fn add_shared_wish(wish: &'a SharedWish) -> Answer<'a, (), LedgerError>;
+        fn shared_wish(family: &'a FamilyId) -> Answer<'a, Option<SharedWish>, LedgerError>;
+        fn set_factory_report(family: &'a FamilyId, report: &'a FactoryReport) -> Answer<'a, (), LedgerError>;
+        fn add_joined(family: &'a FamilyId, person: &'a PersonId) -> Answer<'a, (), LedgerError>;
         fn save_update(update: &'a UpdateRecord) -> Answer<'a, (), LedgerError>;
         fn update(id: &'a UpdateId) -> Answer<'a, Option<UpdateRecord>, LedgerError>;
     }
@@ -173,6 +179,9 @@ impl Ledger for Held<FakeLedger> {
     }
     fn versions(&self) -> Answer<'_, Vec<VersionRecord>, LedgerError> {
         self.inner.versions()
+    }
+    fn shared_wishes(&self) -> Answer<'_, Vec<SharedWish>, LedgerError> {
+        self.inner.shared_wishes()
     }
     fn updates(&self) -> Answer<'_, Vec<UpdateRecord>, LedgerError> {
         self.inner.updates()

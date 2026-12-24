@@ -13,12 +13,15 @@ use std::sync::Arc;
 use table::{APPROVALS, BASES, MACHINES, OPEN, OPERATIONS, Table, UPDATES, VERSIONS};
 use thread::Thread;
 use yours_core::Answer;
-use yours_core::ids::{BuildHash, MachineId, OperationId, ReleaseId, UpdateId, VersionId};
+use yours_core::ids::{
+    BuildHash, FamilyId, MachineId, OperationId, PersonId, ReleaseId, UpdateId, VersionId,
+};
 use yours_core::machine::MachineRecord;
 use yours_core::operation::{Operation, OperationState, StepState};
 use yours_core::ports::ledger::{Ledger, LedgerError, OperationLog};
+use yours_core::sharing::{FactoryReport, SharedWish};
 use yours_core::time::Time;
-use yours_core::version::{Approval, Base, UpdateRecord, VersionRecord};
+use yours_core::version::{Approval, Base, Sharing, UpdateRecord, VersionRecord};
 
 /// Errors opening the file, before a ledger port exists. Format 1 uses SQLite user_version.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -54,6 +57,11 @@ fn failed(why: impl ToString) -> LedgerError {
     LedgerError::Failed {
         why: why.to_string(),
     }
+}
+
+/// Until shared wishes have their table (format 2).
+fn not_built<'a, T: Send + 'a>() -> Answer<'a, T, LedgerError> {
+    Box::pin(async { Err(failed("shared wishes are not built yet")) })
 }
 
 impl SqliteLedger {
@@ -175,6 +183,46 @@ impl Ledger for SqliteLedger {
 
     fn approval<'a>(&'a self, build: &'a BuildHash) -> Answer<'a, Option<Approval>, LedgerError> {
         self.find(&APPROVALS, build.0.as_str())
+    }
+
+    fn set_sharing<'a>(
+        &'a self,
+        _version: &'a VersionId,
+        _from: Sharing,
+        _to: Sharing,
+    ) -> Answer<'a, (), LedgerError> {
+        not_built()
+    }
+
+    fn add_shared_wish<'a>(&'a self, _wish: &'a SharedWish) -> Answer<'a, (), LedgerError> {
+        not_built()
+    }
+
+    fn shared_wish<'a>(
+        &'a self,
+        _family: &'a FamilyId,
+    ) -> Answer<'a, Option<SharedWish>, LedgerError> {
+        not_built()
+    }
+
+    fn shared_wishes(&self) -> Answer<'_, Vec<SharedWish>, LedgerError> {
+        not_built()
+    }
+
+    fn set_factory_report<'a>(
+        &'a self,
+        _family: &'a FamilyId,
+        _report: &'a FactoryReport,
+    ) -> Answer<'a, (), LedgerError> {
+        not_built()
+    }
+
+    fn add_joined<'a>(
+        &'a self,
+        _family: &'a FamilyId,
+        _person: &'a PersonId,
+    ) -> Answer<'a, (), LedgerError> {
+        not_built()
     }
 
     fn save_update<'a>(&'a self, update: &'a UpdateRecord) -> Answer<'a, (), LedgerError> {
