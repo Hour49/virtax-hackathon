@@ -114,6 +114,8 @@ if verb == "copy":
 if change(cut_off):
     interrupt()
 if verb == "list":
+    if os.environ.get("FAULT") == "no first list" and see()["calls"] == 1:
+        sys.exit("no connection")
     def look(state):
         found = [t for t in state["things"].values() if t["kind"] == kind and flag("--label") in (None, t["label"])]
         state["things"].update(state["later"])
@@ -216,6 +218,10 @@ class Scripts(unittest.TestCase):
                 self.assertEqual(run.code, 1, run.said)
                 self.assertIn(word, run.said)
                 self.assertEqual(run.left, [])
+
+    def test_a_vx_that_gives_no_list_does_not_say_that_nobody_uses_the_vm(self):
+        run = Run("what-is-left", FAULT="no first list")
+        self.assertEqual((run.code, run.state["count"], run.left), (1, 0, []), run.said)
 
     def test_nothing_is_left_wherever_it_is_cut_off(self):
         cuts = []
