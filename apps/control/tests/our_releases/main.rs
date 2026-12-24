@@ -3,6 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 mod facts;
+mod labels;
 mod tree;
 
 use serde_json::{Value, json};
