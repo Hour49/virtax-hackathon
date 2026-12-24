@@ -206,7 +206,7 @@ impl Updates {
             return Err(ReleaseError::Damaged { why }.into());
         }
         let update = new_update(UpdateId::random(&*self.parts.ids), live, to.clone());
-        self.parts.ledger.save_update(&update).await?;
+        self.parts.ledger.replace_update(None, &update).await?;
         Ok(update.id)
     }
 

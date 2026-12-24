@@ -242,7 +242,9 @@ impl<T: Ledger> Ledger for Through<T> {
         approve(approval: &'a Approval) -> (), LedgerError;
         take_back(build: &'a BuildHash, at: Time) -> (), LedgerError;
         approval(build: &'a BuildHash) -> Option<Approval>, LedgerError;
+        replace_version(was: Option<&'a VersionRecord>, now: &'a VersionRecord) -> (), LedgerError;
         save_update(update: &'a UpdateRecord) -> (), LedgerError;
+        replace_update(was: Option<&'a UpdateRecord>, now: &'a UpdateRecord) -> (), LedgerError;
         update(id: &'a UpdateId) -> Option<UpdateRecord>, LedgerError;
         updates() -> Vec<UpdateRecord>, LedgerError;
     }
