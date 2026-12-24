@@ -8,6 +8,7 @@ use super::tries::{build_of, made_by};
 use super::worlds::{App, NoWorld, Wanted, people_of};
 use crate::plan::{Event, VersionEvent, rounds};
 use std::collections::BTreeSet;
+use yours_core::formats::Route;
 use yours_core::formats::check::Check;
 use yours_core::ids::{BuildHash, PersonId, ReleaseId, VersionId};
 use yours_core::ports::fleet::TestWorld;
@@ -36,6 +37,24 @@ struct Sides {
 /// A verdict, and why it is no pass. `Unsure` with a reason: only the tested version gave no answer, and
 /// this is where.
 type Found = (Verdict, Option<LastFailure>);
+
+/// The tests run in a copy of the live data, so a page there is about real people: what it showed, and what
+/// its address asked for, is not stored and never gets to the AI. The step, the reason and the page stay.
+fn without_page_text(why: LastFailure) -> LastFailure {
+    let LastFailure::CheckFailed(mut failure) = why else {
+        return why;
+    };
+    let seen = &mut failure.observed;
+    seen.text = String::new();
+    seen.truncated = false;
+    let path = seen.path.as_str().split('?').next().unwrap_or_default();
+    match Route::new(path) {
+        Ok(path) => seen.path = path,
+        // It can't happen: a route without its query is one too. If it does, the address stays here.
+        Err(_) => return other_test(format!("its own check failed: {:?}", failure.reason)),
+    }
+    LastFailure::CheckFailed(failure)
+}
 
 fn other_test(why: impl Into<String>) -> LastFailure {
     let why = why.into();
@@ -211,6 +230,7 @@ impl Updates {
         part: Part,
         (verdict, why): Found,
     ) -> Result<bool, Halt> {
+        let why = why.map(without_page_text);
         let build = round.build.clone();
         if let (Verdict::Unsure, Some(why)) = (verdict, &why) {
             let why = why.clone();
