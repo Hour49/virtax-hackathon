@@ -445,7 +445,7 @@ It reads the files again each time. A release is used only if everything fits:
 6. Every owner's check can be read as a check.
 7. **Every rename was read by a person,** of an operation and of a label. One without a name and a time is refused, and so are the proposals of the data service and of the app.
 8. **A rename names only what is there.** Both operations exist, with the same kind. An old field name is a field of the old request, a new one is a field of the new request, and a field that is called new is not in the old request. The old text of a label is one of the app's labels (`contracts/check/app-names.json`), its new text is none of them, and no text is in the list twice.
-9. **A step of an owner's check looks for every new label.** These checks pass on the plain new app before any wish is tested, so a wrong word stops the update there. Otherwise it would show only in the wishes, and look like their fault. A text that a check only declares in `names` is no proof.
+9. **A step of an owner's check looks for every new label, and none looks for an old one.** These checks pass on the plain new app before any wish is tested, so a wrong word stops the update there. Otherwise it would show only in the wishes, and look like their fault. An old label that a check still finds is still there, so it was not renamed. A text that a check only declares in `names` is no proof for either.
 
 | What it finds | Answer | Then the update |
 |---|---|---|

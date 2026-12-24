@@ -178,6 +178,60 @@ fn one_entry_does_not_speak_for_another() {
     assert_eq!(read(&[serde_json::from_value(both).unwrap()]).unwrap(), 2);
 }
 
+/// The owner's checks pass on the new app. So a label that one of them still looks for is still there, and the entry
+/// is wrong, also if the app has the new text too.
+#[test]
+fn a_label_that_an_owners_check_still_looks_for_was_not_renamed() {
+    let release = release(&[("Size", "Length"), ("Colour", "Shade")]);
+    let is_still_there = |checks: &[Check]| match release.label_renames(&app(), checks) {
+        Ok(list) => {
+            assert_eq!(list.len(), 2);
+            false
+        }
+        Err(error) => {
+            let said = error.to_string();
+            let ReleaseError::Label { from, to, why } = error else {
+                panic!("{said}");
+            };
+            let found = (from.as_str(), to.as_str(), why);
+            assert_eq!(found, ("Colour", "Shade", LabelError::StillLookedFor));
+            assert!(said.contains("Colour") && said.contains("Shade"), "{said}");
+            true
+        }
+    };
+    let new = [field("Length"), field("Shade")];
+    let new_and = |check: Check| [&new[..], &[check]].concat();
+    assert!(!is_still_there(&new));
+
+    let form = json!({ "label": "Send" });
+    for step in [
+        json!({ "submit": { "form": form, "fields": [{ "label": "Colour", "value": "red" }] } }),
+        json!({ "submit": { "form": form, "fields": [], "button": "Colour" } }),
+        json!({ "expect_absent": { "target": { "label": "Colour" }, "text": "red" } }),
+    ] {
+        assert!(is_still_there(&new_and(with_step(step.clone()))), "{step}");
+    }
+    // Whichever check it is, and also if nobody looks for the new text.
+    let old = || field("Colour");
+    assert!(is_still_there(&[old(), field("Length"), field("Shade")]));
+    assert!(is_still_there(&[field("Length"), old(), field("Shade")]));
+    assert!(is_still_there(&[field("Length"), old()]));
+
+    // The same text is no label here, or nobody looks whether it is there.
+    for step in [
+        json!({ "follow": { "link": "Colour" } }),
+        json!({ "expect_text": { "target": { "heading": "Colour" }, "contains": "Colour" } }),
+        json!({ "expect_field": { "label": "Shade", "value": "Colour" } }),
+        json!({ "expect_field": { "label": "Colours", "value": "" } }),
+    ] {
+        assert!(!is_still_there(&new_and(with_step(step.clone()))), "{step}");
+    }
+    let mut only_declared = json!(field("Shade"));
+    only_declared["names"]["labels"] = json!(["Colour"]);
+    let only_declared = serde_json::from_value(only_declared).unwrap();
+    assert!(!is_still_there(&new_and(only_declared)));
+}
+
 /// It guards what the types do already: whoever wrote the entry has said who has read it, and when.
 #[test]
 fn a_list_that_nobody_has_read_is_no_release() {

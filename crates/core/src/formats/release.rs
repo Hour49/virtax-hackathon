@@ -312,6 +312,9 @@ pub enum LabelError {
     UnknownLabel,
     #[error("and the app has that label already")]
     NotNew,
+    /// The owner's checks pass on the new app, so the label is still there.
+    #[error("but a check of the owner still looks for a label with the old text")]
+    StillLookedFor,
     /// A wrong word in the new text would show only in the wishes, and look like their fault.
     #[error("but no check of the owner needs a label with the new text")]
     NotLookedFor,
@@ -391,6 +394,8 @@ impl Release {
             } else if !(texts.insert(from) && texts.insert(to)) {
                 // A text on both sides was found above: the app has every old one, and no new one.
                 LabelError::TextTwice
+            } else if looked_for.contains(from) {
+                LabelError::StillLookedFor
             } else if !looked_for.contains(to) {
                 LabelError::NotLookedFor
             } else {

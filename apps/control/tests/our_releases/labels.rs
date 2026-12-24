@@ -7,6 +7,7 @@ use crate::damaged;
 use crate::tree::{MANIFESTS, Tree, folder_of, read};
 use serde_json::{Value, json};
 use std::fs;
+use yours_core::formats::release::LabelError;
 use yours_core::ids::Hash;
 
 /// What the app says, each entry with its reason.
@@ -36,6 +37,32 @@ fn need(tree: &Tree, labels: &[&str]) {
     tree.write(CHECK, check.to_string().as_bytes());
 }
 
+/// As its owner does it for a real entry: the new app doesn't have the old text, so no step of a check looks for it
+/// any more. Otherwise the release would be refused for that.
+fn rename_in_checks(tree: &Tree, entries: &[(&str, &str)]) {
+    fn change(value: &mut Value, entries: &[(&str, &str)]) {
+        match value {
+            Value::Object(fields) => {
+                for (key, value) in fields {
+                    let new = entries.iter().find(|(old, _)| value == old);
+                    match new.filter(|_| ["label", "button"].contains(&key.as_str())) {
+                        Some((_, new)) => *value = json!(new),
+                        None => change(value, entries),
+                    }
+                }
+            }
+            Value::Array(all) => all.iter_mut().for_each(|value| change(value, entries)),
+            _ => {}
+        }
+    }
+    for check in manifest(tree)["owner_checks"].as_array().unwrap() {
+        let path = format!("releases/release-2/{}", check["path"].as_str().unwrap());
+        let mut check: Value = serde_json::from_slice(&tree.read(&path)).unwrap();
+        change(&mut check["scenes"], entries);
+        tree.write(&path, check.to_string().as_bytes());
+    }
+}
+
 fn manifest(tree: &Tree) -> Value {
     serde_json::from_slice(&tree.read(MANIFESTS[1])).unwrap()
 }
@@ -54,6 +81,7 @@ async fn a_renamed_label_waits_for_a_person() {
     let tree = Tree::copy();
     propose(&tree, &[]);
     need(&tree, &["Headline"]);
+    rename_in_checks(&tree, &[("Title", "Headline")]);
     tree.make(&[]).unwrap();
     tree.make(&["--check"]).unwrap();
 
@@ -81,6 +109,13 @@ async fn a_review_of_a_label_counts_only_for_what_was_read() {
     let tree = Tree::copy();
     propose(&tree, &[("Title", "Headline"), ("Work", "What you did")]);
     need(&tree, &["Headline", "What you did", "Your work"]);
+    // Also for the two entries below, so that only the review is missing there.
+    let new = [
+        ("Title", "Headline"),
+        ("Work", "What you did"),
+        ("Message", "Your work"),
+    ];
+    rename_in_checks(&tree, &new);
     tree.make(&[]).unwrap();
     let count = |tree: &Tree| manifest(tree)["label_renames"].as_array().map(Vec::len);
     assert_eq!(count(&tree), Some(2));
@@ -148,6 +183,23 @@ fn a_proposal_that_says_who_has_read_it_is_an_error() {
         tree.write(path, &without);
     }
     tree.make(&[]).unwrap();
+}
+
+/// Release 2 has a new box "Only for the teacher" beside the field "Message", and a check of the owner uses both. So
+/// the one is not a new name of the other.
+#[tokio::test]
+async fn a_label_that_our_app_still_has_was_not_renamed() {
+    let tree = Tree::copy();
+    propose(&tree, &[("Message", "Only for the teacher")]);
+    tree.make(&[]).unwrap();
+    reads_label(&tree, 0);
+    let why = damaged(read(&tree.fill(&[]), "release-2").await);
+    assert!(why.contains("Message"), "{why}");
+    assert!(why.contains("Only for the teacher"), "{why}");
+    assert!(
+        why.contains(&LabelError::StillLookedFor.to_string()),
+        "{why}"
+    );
 }
 
 /// The folder of a release has the name of its hash. So the list must not leave a trace where there is none.

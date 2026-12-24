@@ -109,8 +109,10 @@ At least one step of an owner check must look for each new text as a label: a fo
 one of its fields, its button, or the target of an expectation. A text that is only
 declared in `names` proves nothing, because no step fails when the page does not have
 it. The owner checks pass on the plain new app before any wish is tested, so a wrong
-word in this list shows there and not in the wishes. The offline validator sees only
-the manifest. Whoever reads the whole release enforces this rule.
+word in this list shows there and not in the wishes. For the same reason no step may
+still look for an old text: that label is still there, so it was not renamed. The
+offline validator sees only the manifest. Whoever reads the whole release enforces
+both rules.
 
 A release that renames no label leaves the key out, and an empty list is an error.
 Otherwise one release could be written in two ways, each with another hash.
