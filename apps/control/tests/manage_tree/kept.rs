@@ -1,5 +1,6 @@
 //! `tree-show` draws a run that is over from the files that it kept (`show/stored.rs`).
 
+use crate::alone::picture;
 use crate::life::{room, twelve};
 use crate::room::{MapRoom, Says};
 use crate::stage::play;
@@ -75,6 +76,24 @@ fn a_kept_run_gives_the_same_page_as_the_run_itself() {
         }
         let after = std::fs::read(&kept.ledger).unwrap();
         assert!(before == after, "evidence was changed by looking at it");
+    });
+}
+
+/// Drawn from a copy: SQLite puts files beside a ledger that it opens.
+#[test]
+fn the_picture_in_the_readme_is_what_the_page_draws_from_the_ledger() {
+    play(async {
+        let stored = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../evidence/golden-2/tree");
+        let kept = Kept::new("readme");
+        std::fs::copy(stored.join("live.ledger"), &kept.ledger).unwrap();
+        std::fs::copy(stored.join("people"), &kept.people).unwrap();
+        let room = stored::room(&kept.ledger, &kept.people, "release-2").await;
+        let page = room.unwrap().page_at("/map/tree?grow&words").await;
+        let is = std::fs::read_to_string(stored.join("tree.svg")).unwrap();
+        assert!(
+            picture(&page.html).unwrap() == is,
+            "the page draws another tree: run evidence/golden-2/tree/draw and look at it"
+        );
     });
 }
 

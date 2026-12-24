@@ -4,7 +4,7 @@
 //! measurement in `evidence/browser/tree.js`. The ledger and the live database are fakes.
 //!
 //! `cargo run -p control --example tree-show -- FOLDER LEDGER PEOPLE RELEASE` takes what a real run has kept
-//! (`stored.rs`), and writes `stored.html`, `stored-words.html` and `stored-grow.html`.
+//! (`stored.rs`), and writes `stored.html`, `stored-words.html`, `stored-grow.html` and the picture `stored.svg`.
 #![allow(
     dead_code,
     unused_imports,
@@ -13,6 +13,7 @@
     clippy::indexing_slicing
 )]
 
+mod alone;
 #[path = "../../frame/browser.rs"]
 mod browser;
 mod life;
@@ -96,7 +97,13 @@ async fn main() -> ExitCode {
         }
         [folder, ledger, people, live] => {
             match stored::room(Path::new(ledger), Path::new(people), live).await {
-                Ok(room) => write(&room, Path::new(folder), "stored").await,
+                Ok(room) => {
+                    let folder = Path::new(folder);
+                    write(&room, folder, "stored").await;
+                    let page = room.page_at("/map/tree?grow&words").await;
+                    let picture = alone::picture(&page.html).unwrap();
+                    std::fs::write(folder.join("stored.svg"), picture).unwrap();
+                }
                 Err(why) => {
                     eprintln!("{why}");
                     return ExitCode::FAILURE;

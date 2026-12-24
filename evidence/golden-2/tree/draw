@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Draws tree.svg again from the ledger beside it, with the page of `control` itself. Needs Rust.
+set -euo pipefail
+cd "$(dirname "$0")"
+folder=$(mktemp -d)
+cargo run -q --locked -p control --example tree-show -- "$folder" live.ledger people release-2
+cp "$folder/stored.svg" tree.svg
