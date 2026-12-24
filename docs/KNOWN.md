@@ -6,8 +6,9 @@ State them plainly. The README and the video script are written from this file.
 - A wish check can be satisfied by a page that simply prints the expected text. Reading the check and the four-way
   comparison lower this risk and do not remove it.
 - **First test 2: 6 of 10 wishes moved to the new release, and the target was 9.** The other four were stopped by their own checks, which still
-  looked for a label that the release had renamed. The product can't handle a renamed label yet (#144). "Moved" doesn't mean right: judges
-  found something wrong in 4 of the 5 moved wishes that have a check. Details: `evidence/first-test-2/RESULT.md`.
+  looked for a label that the release had renamed. An update can give such a check the new text now, if the owner has confirmed it in the list
+  of the release (#144). Release 2 has no such entry yet, so today these four would stop again, and the number of this test stays. "Moved"
+  doesn't mean right: judges found something wrong in 4 of the 5 moved wishes that have a check. Details: `evidence/first-test-2/RESULT.md`.
 - **Ten wishes through our own builder: 9 of 10 came out, and that doesn't mean right.** 30 to 33 of 40 lines, two judges, 2 or 3 of 10 wishes right
   in every line. The first judge counts 33 lines and 3 wishes, the second 30 and 2. All nine had passed their check. Both judges are Claude agents.
   Details: `evidence/ten-wishes/README.md`.
@@ -89,6 +90,11 @@ State them plainly. The README and the video script are written from this file.
 - Whoever was left behind through a whole update comes along to the next release only with the AI, so that costs at least one
   question for each such wish. A merge needs the old app, and the switch has removed its clean point, the only place where its
   files come from.
+- Whoever was left behind keeps the labels of the old release too, because the list of a release only says what changed since the one before.
+  So if a label was renamed in the update that left them behind, their check doesn't find it in the next one, and the wish stops there. If a
+  later release uses the old text for something else, the check finds the wrong thing.
+- If the owner confirms a wrong pair of labels, where the old text is gone and the new one belongs to another field, a check types into the
+  wrong field. An update notices that only if a page or a save then differs. Whether an entry is right, only the person who reads it can say.
 - A wish that touches a file of over 2,000 lines is never merged into a new release. The AI is asked instead, so
   each update costs a question for it.
 - The AI gets no app of over 200 KiB, all its files together. In a larger one nobody can make a wish. If a new release makes the
@@ -118,6 +124,8 @@ State them plainly. The README and the video script are written from this file.
   and 2 MiB are kept. The others are only named.
 - An update that is going on in the ledger of an older program is read as damaged by a newer one that stores more about it. So
   don't replace the program in the middle of an update: let it end, or stop it, first.
+- A program from before renamed labels can't read the row of a version whose check got one. So after the first update with such a label,
+  nobody can go back to it.
 - **That comparison is strict, so it also refuses rebuilt wishes that are fine** but save or work in another way than before: all
   ticks of a task are saved in one go, old ticks are rewritten once in a new form, there are links instead of a box to choose from,
   a button has another text, a list has another order, put-away messages are in a folded part of the same page, or a warning has a page of its own.

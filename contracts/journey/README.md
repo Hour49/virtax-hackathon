@@ -55,6 +55,12 @@ take only navigation/submission steps from locked checks, preserving their order
 They retain the check's actor and names; they do not carry its expectations to
 the code writer.
 
+**If the new release calls a label something else** (`label_renames` in
+[release](../release/README.md)), a step from a locked check looks for the text of
+its own world's release: the old one in A, A2 and A+, the new one in B and B+.
+All else in the step stays, so it is the same input. A journey of the owner is
+played as it is written, in every world.
+
 The tester records the final page status, relevant headers, parsed page and
 trusted data-operation trace after each action. Writes compare operation, subject,
 content, count and order exactly after the release's reviewed operation-name map.

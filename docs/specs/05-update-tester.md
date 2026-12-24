@@ -79,6 +79,41 @@ Until `switching`, live users are not touched, apart from the short pause for th
 - **How often it will ask:** none of the checks of first test 2 passes on the plain release 2 (`evidence/first-test-2/RESULT.md`). So there the owner hears nothing new.
 - **Limits.** It is asked after the build. If the release does the thing by itself, the change often fits nowhere, and the AI has had its three tries before anybody could ask. And a check with several expectations counts as useful when one of them fails, as at the first build.
 
+**A label that the release calls something else.** A release can bring a list that a person has read: "Colour" is now "Shade" (`label_renames` in [contracts/release](../../contracts/release/README.md)). The check of a wish finds a field, a form or a button by its label. With the old text it would fail on every new version, also on a right one. The frozen check never changes. What runs is made from it and from the labels that were put in, and these stay with the build (`SavedCheck`). So each build is tested by the check that fits its own release:
+
+| Where | Which check |
+|---|---|
+| A try | The check of the old build, with the labels of the list put in. It goes into the new build and into its hash |
+| A round of tests: its own check, also without the wish, and the checks of the versions that it is built on | Those of the **new** builds |
+| The comparison | In A, A2 and A+ that of the old build, in B and B+ that of the new one. Only labels differ, so a step is the same step everywhere |
+| The test of the old version | Those of the old builds |
+| The owner's checks and journeys, in every world | As they are written. They belong to the release that the update goes to, so the list changes nothing in them |
+
+With the old check in all five worlds, neither B nor B+ could send a form with such a field, and **that would count as "the same"** although nothing was saved.
+
+**The list counts only for the release before.** A version that is still on an older release keeps its check as it is.
+
+**The proof.** The list can be wrong: the new app still has the old label on another page. So before every try whose check gets a new label, the run asks the check **as it was**, in a fresh world with the new data, in the app that the new version will be built on and without the wish. At each step that gets a new label it has to find nothing (`not_found`), if it comes that far.
+
+| The old check, at the steps that get a new label | Then |
+|---|---|
+| Finds nothing at each of them, or never comes that far | The try goes on |
+| Anything else at one of them: the label is there, or it is there twice | The old label is still there, so the list fits only half. The try is used up, and no AI is asked |
+| A step gave no answer, or an error page that can be our own silence | Nobody knows. If the plain new app ran there: "not now", and the go is given back. If a wish ran there, the try is used up |
+| A failure of our own | The go is given back ("Whose fault is it?"). If a wish ran there, the plain new app is looked at first |
+
+- **A wish that brought the new text itself** can't get the label: its page would have the label twice, and nobody could say which one a step means. The try is used up. Nothing has to run for that.
+- **No build is ever tested with two lists.** A try reads the list from the release, and a release never changes: with another list it has another ID. A round of tests takes the check from the row of the new version, also after a crash. If a build comes back with another check than the one that was ordered, that is a failure of our own, and nothing of it is stored.
+- **The AI never hears of the list.** Its question has the names as they were frozen. If the last try was used up because of a label, the owner reads which one, and the next question names neither text.
+- **What it costs:** one more world with two machines for each go at such a try.
+- **What it can't see:** a wrong pair, where the old text is really gone and the new one belongs to another field. Only the person who reads the entry can. And what stands behind the wish's own link, because the proof runs without the wish.
+
+| The owner reads on the line of the version | When |
+|---|---|
+| Its check looked for "Shade" in place of "Colour". | Its last build has a label that was put in, one such sentence for each |
+| Try 1 did not pass: the new app still has the label "Colour" where its check needs it | The proof found the old label |
+| Try 1 did not pass: the new release has a label that this wish brought itself: "Shade" | The wish declares the new text |
+
 **"We don't know" has a limit.** It costs no try, so a hostile version could keep an update busy for ever: it switches its machine off in another place each time. So each build gets three rounds (starting value). After that it stays "unsure": its people go to the old version if that is safe, otherwise to the main app. An old version that is still unknown after three rounds counts as unsafe.
 
 **"Not now" has a limit too, for each version.** A version can end its own machine while it is built again, or keep our database busy during a visit. To us that looks like a failure of the platform. If it cost nothing, one hostile version could hold up the update for everybody, for ever. So each try begins three times at most (starting value, `MOST_GOES`). Each go is stored before it begins, like a round. When the third one comes to no end either, the version stays "unsure", and the update goes on without it. This costs no try, and no later try begins.
@@ -359,7 +394,7 @@ The reason and the log name no person, no key and no text. The log line says how
 
 **Who makes the recordings.** The real side of the port `FourWay` does, and ticket #47 builds it, because it is the first to need it. It plays the journeys through `Observations`, one step at a time in all five worlds, and gives the recordings to `updates::compare`, which has no I/O. The run records nothing: it makes the five worlds with the right data and people, throws them away afterwards, and gets one verdict and the reason for the next try.
 
-**Which journeys.** First the one from the check of the wish: its steps that open, follow or submit something, in their order, without its expectations. Its ID is `check`. Then the pages of the check, for whoever plays without being in it (below). Then the journeys that the owner wrote for the app, on the pages as all this left them. A journey with somebody in it who doesn't use the version is not played, and its pages can show up as not opened. Journeys of real people are not played here at all.
+**Which journeys.** First the one from the check of the wish: its steps that open, follow or submit something, in their order, without its expectations. Its ID is `check`. If the release calls a label something else, each world gets the step with the label of its own release, and it stays the same step. Then the pages of the check, for whoever plays without being in it (below). Then the journeys that the owner wrote for the app, on the pages as all this left them. A journey with somebody in it who doesn't use the version is not played, and its pages can show up as not opened. Journeys of real people are not played here at all.
 
 **Who uses the version** in the worlds with the wish: the test people of the check, **and whoever made the wish**. The check can be about other people, and a rebuilt version can work for them only. Then its check passes, and the person who asked for it has lost it. The run says who it is (`Worlds::people`), and the recorder goes by that. Somebody who has left the school is left out, because no version needs its author.
 
@@ -649,6 +684,8 @@ A version that stops for another reason doesn't count as caught. Then the real A
 - [ ] An old version that does work with the new data is found to be safe. Otherwise "unsafe" would prove nothing.
 - [ ] A rebuilt wish that no longer finds a real person's record fails, and neither the reason nor a log says whose record it was.
 - [ ] A release with a rename that nobody has read, or with a wrong field name or label, is refused before anything starts.
+- [ ] A release calls a field something else, and a wish whose check fills it in comes along: the old text runs on the old release and the new one on the new release, also in the comparison.
+- [ ] If the new app still has the old label where a check needs it, no version is built with the new one, no AI is asked, and the owner reads which label it is.
 - [ ] A hostile version that ends its own machine each time it is built again is left behind, and everybody else comes along.
 - [ ] While the platform or the database is away, no version loses anything, however long it takes.
 - [ ] While our server is too slow, no version loses anything, however long it takes. A version that is slow on a quick server is left behind after its rounds.
