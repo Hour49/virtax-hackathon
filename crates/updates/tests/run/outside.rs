@@ -162,12 +162,14 @@ through!(Ledger for FakeLedger {
     #[plain] bases() -> Vec<Base>, LedgerError;
     #[plain] remove_base(release: &'a ReleaseId) -> (), LedgerError;
     save_version(version: &'a VersionRecord) -> (), LedgerError;
+    replace_version(was: Option<&'a VersionRecord>, now: &'a VersionRecord) -> (), LedgerError;
     #[plain] version(id: &'a VersionId) -> Option<VersionRecord>, LedgerError;
     #[plain] versions() -> Vec<VersionRecord>, LedgerError;
     #[plain] approve(approval: &'a Approval) -> (), LedgerError;
     #[plain] take_back(build: &'a BuildHash, at: Time) -> (), LedgerError;
     #[plain] approval(build: &'a BuildHash) -> Option<Approval>, LedgerError;
     save_update(update: &'a UpdateRecord) -> (), LedgerError;
+    replace_update(was: Option<&'a UpdateRecord>, now: &'a UpdateRecord) -> (), LedgerError;
     #[plain] update(id: &'a UpdateId) -> Option<UpdateRecord>, LedgerError;
     #[plain] updates() -> Vec<UpdateRecord>, LedgerError;
 });

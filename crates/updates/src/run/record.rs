@@ -61,7 +61,8 @@ impl Updates {
         next: UpdateRecord,
     ) -> Result<(), LedgerError> {
         if next != going.record {
-            self.parts.ledger.save_update(&next).await?;
+            let was = Some(&going.record);
+            self.parts.ledger.replace_update(was, &next).await?;
             going.record = next;
         }
         Ok(())

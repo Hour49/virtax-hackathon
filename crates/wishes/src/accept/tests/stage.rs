@@ -414,7 +414,7 @@ impl Stage {
         let save = {
             let stage = tried();
             run(stage.program().yes(&ana(), &steps())).unwrap();
-            stage.number_of("save_version")
+            stage.number_of("replace_version")
         };
         self.outside.trouble(save, how);
         let told = run(self.program().yes(&ana(), &steps()));
