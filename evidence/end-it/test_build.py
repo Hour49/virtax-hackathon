@@ -148,7 +148,7 @@ class Built(unittest.TestCase):
         for tag, attributes in self.page.elements:
             for name in ("src", "href", "action", "data", "poster", "srcset"):
                 value = attributes.get(name)
-                if value is None or value.startswith("#") or (tag, value) == ("a", "/break-it"):
+                if value is None or value.startswith("#") or (tag, value) in (("a", "/break-it"), ("a", "/")):
                     continue
                 with self.subTest(tag=tag, value=value):
                     self.assertNotIn(":", value)
@@ -199,6 +199,10 @@ class Built(unittest.TestCase):
                 for name, values in policy.items():
                     allowed = {"'none'", "'self'"} | ({"'wasm-unsafe-eval'"} if name == "script-src" else set())
                     self.assertLessEqual(set(values), allowed, name)
+
+    def test_its_name_at_the_top_leads_to_the_front_page(self):
+        self.assertIn({"href": "/"}, self.page.tags("a"))
+        self.assertEqual(self.page.text(tag="a").strip(), "Wishtree")
 
     # The run on virtax.
 

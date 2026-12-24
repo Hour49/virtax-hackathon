@@ -30,6 +30,7 @@ mod wishes {
 use control::frame::{FORM_ID, Pages, SIGN_IN};
 use control::manage::updates::{FINE, LOOK, NO_PAGE, NOT_FINE, UPDATES, VERSION};
 use control::router::{GivenBack, OurPage, OurPages, Typed};
+use owner::Presses;
 use savers::Group;
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -376,7 +377,7 @@ async fn the_page_and_the_style_sheet_of_each_person_are_kept_or_the_check_says_
 
 /// The owner's pages with one question, about the wish `steps`. Gives what they got, and how often they said yes.
 async fn owner_is_asked(question: &'static str) -> (Result<Vec<String>, String>, usize) {
-    let (lines, [yes, no]) = owner_answers(question, &[]).await;
+    let (lines, [yes, no]) = owner_answers(question, &[], Presses::Program).await;
     assert_eq!(no, 0);
     (lines, yes)
 }
@@ -385,6 +386,7 @@ async fn owner_is_asked(question: &'static str) -> (Result<Vec<String>, String>,
 async fn owner_answers(
     question: &'static str,
     mistaken: &[&str],
+    presses: Presses,
 ) -> (Result<Vec<String>, String>, [usize; 2]) {
     let pressed = Arc::new([AtomicUsize::new(0), AtomicUsize::new(0)]);
     let count = Arc::clone(&pressed);
@@ -414,7 +416,7 @@ async fn owner_answers(
         Some(answer("200 OK", "", &body))
     })
     .await;
-    let lines = owner::answers(server, "teacher-1", mistaken).await;
+    let lines = owner::answers(server, "teacher-1", mistaken, presses).await;
     let pressed = [0, 1].map(|button: usize| pressed[button].load(Ordering::Relaxed));
     (lines, pressed)
 }
@@ -466,7 +468,7 @@ async fn the_owner_does_not_say_yes_if_the_pages_and_the_question_do_not_fit() {
 #[tokio::test]
 async fn the_owner_says_no_only_to_a_build_with_a_planted_mistake() {
     let question: &str = format!("<h1>Is the new page fine?</h1>{PAIR}").leak();
-    let (lines, pressed) = owner_answers(question, &["put-away", "steps"]).await;
+    let (lines, pressed) = owner_answers(question, &["put-away", "steps"], Presses::Program).await;
     assert_eq!(pressed, [0, 1], "yes and no");
     let line = &lines.unwrap()[0];
     assert!(line.starts_with("steps: asked "), "{line}");
@@ -474,9 +476,23 @@ async fn the_owner_says_no_only_to_a_build_with_a_planted_mistake() {
         line.contains("said NO, because this build has the mistake that we planted"),
         "{line}"
     );
-    let (lines, pressed) = owner_answers(question, &["put-away"]).await;
+    let (lines, pressed) = owner_answers(question, &["put-away"], Presses::Program).await;
     assert_eq!(pressed, [1, 0], "yes and no");
     assert!(lines.unwrap()[0].contains("said yes"));
+}
+
+/// A run that is filmed: the pointer presses, and only after the same checks.
+#[tokio::test]
+async fn whoever_leaves_the_button_to_the_pointer_checks_the_same_and_presses_nothing() {
+    let question = format!("<h1>Is the new page fine?</h1>{PAIR}").leak();
+    let (lines, pressed) = owner_answers(question, &[], Presses::Pointer).await;
+    assert_eq!(pressed, [0, 0], "yes and no");
+    let line = &lines.unwrap()[0];
+    let expected = "steps: asked \"Is the new page fine?\", 1 pairs of pages with content, left the button to the pointer";
+    assert!(line.starts_with(expected), "{line}");
+    let missing = "<h1>Is the new page fine?</h1>";
+    let (lines, pressed) = owner_answers(missing, &[], Presses::Pointer).await;
+    assert_eq!((lines.is_err(), pressed), (true, [0, 0]));
 }
 
 /// The two real answers with a mistake. A later build of the same wish without it is no planted one any more.

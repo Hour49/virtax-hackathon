@@ -4,9 +4,15 @@
 # and under 300 MB.
 # It needs Docker, and opens no port that another computer reaches. However it ends, it removes its containers,
 # images and network. The last line says how it ended, and the exit code is 0 only when everything passed.
+#
+# With TAKE_FACTS, an empty folder, it is a rehearsal of the film: demo/record/update-take.sh, started beside this with
+# the same folder, presses the owner's buttons (take-hooks.sh). Every check is the same.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
+die() { echo "whole update: $*" >&2; exit 1; }
+. "$ROOT/apps/control/tests/take-hooks.sh"
+take_folder_is_empty
 RUN=whole-update-$$-$RANDOM
 cd "$ROOT"
 
@@ -25,6 +31,7 @@ clean() { # [CODE]: the exit code after a signal
     [ -z "$left" ] || docker image rm -f $left >/dev/null || code=1
     docker network rm "$RUN" >/dev/null 2>&1 || true
     rm -r "${work:?}"
+    take_hears over "$code" || true
     if [ "$code" = 0 ]; then echo "whole update: passed, $SECONDS s"; else echo "whole update: FAILED in $part, exit $code, $SECONDS s"; fi
     exit "$code"
 }
@@ -61,6 +68,11 @@ releases/make --to "$work/releases" --image "release-1=$VX_UPDATE_release_1" --i
 jq --arg work "$work" --arg app "$VX_UPDATE_release_1" --arg database "$(named postgres c)" \
     '.ledger_file = $work + "/ledger.sqlite" | .releases = $work + "/releases"
     | .app_image = $app | .database_image = $database' apps/control/profiles/live.json >"$work/live.json"
+# Somebody has to be allowed to press "Begin" on the owner's page.
+if is_filmed; then
+    jq '.owners = ["teacher-1"]' "$work/live.json" >"$work/with-owner.json"
+    mv "$work/with-owner.json" "$work/live.json"
+fi
 
 export VX_UPDATE_GATEWAY VX_UPDATE_release_1 VX_UPDATE_release_2
 export VX_UPDATE_RUN=$RUN VX_UPDATE_PROFILE=$work/live.json VX_UPDATE_SCRATCH=$work/apps
@@ -70,7 +82,7 @@ export CONTROL_MACHINE_DATABASE_PASSWORD=synthetic-$RANDOM$RANDOM-of-the-machine
 echo "== the update"
 part='the update'
 cd apps/control
-CARGO_MANIFEST_DIR=$PWD timeout -k 5 1000 "$test_program" --ignored --nocapture &
+CARGO_MANIFEST_DIR=$PWD timeout -k 5 "$(is_filmed && echo 2400 || echo 1000)" "$test_program" --ignored --nocapture &
 program=$!
 code=0
 wait "$program" || code=$?

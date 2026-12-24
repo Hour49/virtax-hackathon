@@ -15,6 +15,7 @@
 //!   `evidence/`, and use it from then on.
 //! - `owner-begins ADDRESS PERSON RELEASE`, `owner-answers ADDRESS PERSON WISH...`: the owner at their real pages.
 //!   They say no to these wishes, and yes to all others.
+//! - `owner-looks ADDRESS PERSON`: the same as `owner-answers`, but it presses nothing.
 //! - `PROFILE serves STEPS`: `control`, and each line on the input is one question about the update (see
 //!   `desk.rs`). Every change of a version in the update is a line in the file STEPS.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
@@ -32,6 +33,7 @@ mod stage;
 mod wishes;
 
 use control::shell::settings::{Outside, Settings};
+use owner::Presses;
 use std::path::Path;
 use std::time::Duration;
 use yours_core::formats::class_app_v1::{MOST_SENT, MOST_SENT_TEXT};
@@ -67,9 +69,9 @@ async fn main() {
             said(owner::begins(address.parse().unwrap(), name, release).await);
         }
         ["owner-answers", address, name, ref mistaken @ ..] => {
-            let lines = owner::answers(address.parse().unwrap(), name, mistaken).await;
-            said(lines.map(|lines| lines.join("\n")));
+            answers(address, name, mistaken, Presses::Program).await;
         }
+        ["owner-looks", address, name] => answers(address, name, &[], Presses::Pointer).await,
         ["puts-away", address, file, text] => {
             let answer = seen::put_away(address.parse().unwrap(), file, text).await;
             println!("{answer}");
@@ -96,6 +98,11 @@ async fn main() {
         }
         _ => panic!("start this with golden-2-live.sh"),
     }
+}
+
+async fn answers(address: &str, name: &str, mistaken: &[&str], presses: Presses) {
+    let lines = owner::answers(address.parse().unwrap(), name, mistaken, presses).await;
+    said(lines.map(|lines| lines.join("\n")));
 }
 
 /// What the owner read, or why it did not work. Then the script stops.

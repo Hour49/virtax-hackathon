@@ -138,6 +138,7 @@ impl Job {
             run.as_mut().poll(context).map(Some)
         });
         let steps = check.count_steps();
+        let stops = |kind, why| Err(Stop::Visit { kind, why });
         match ended.await {
             // `without_the_wish` takes a step without a result for one that went well.
             Some(Ok(run)) if run.steps.len() != steps => {
@@ -167,10 +168,8 @@ impl Job {
             Some(Err(CheckError::Visit(error @ VisitError::NotShown { .. }))) if is_with_it => {
                 Err(NotUsable(format!("With this change, {error}")).into())
             }
-            Some(Err(CheckError::Visit(error))) => Err(Stop::Visit {
-                kind: error.kind(),
-                why: error.to_string(),
-            }),
+            Some(Err(CheckError::NotBegun(error))) => stops(error.kind(), error.to_string()),
+            Some(Err(CheckError::Visit(error))) => stops(error.kind(), error.to_string()),
             None if is_with_it => Err(NotUsable(format!(
                 "The test did not end within {LONGEST_RUN} seconds. The pages are too slow."
             ))
