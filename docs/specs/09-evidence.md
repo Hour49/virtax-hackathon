@@ -142,6 +142,8 @@ Open these, each in a window of its own (a private window keeps the sign-ins apa
 Ctrl-C ends it and removes everything but the image of the app.
 ```
 
+**The four versions are made side by side, and removed side by side.** One after the other, each call to Docker is waited for alone. In a trial on 24 December on a busy computer (a load of about 60), starting and stopping took 59 s one after the other and 10 s side by side, once each. That is a trial, not a measurement.
+
 **A line stands there only after its check.** A failure ends the program with 1 and prints two sentences on the error output: what is wrong, and what to do.
 
 ### Rules

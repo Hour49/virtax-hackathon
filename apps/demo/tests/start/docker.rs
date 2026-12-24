@@ -1,4 +1,4 @@
-//! Docker without Docker: networks are addresses of 127.77.0.0/16, and a container is a small server.
+//! Docker without Docker: networks are addresses that begin with 127, and a container is a small server.
 //! As the real one, it finishes what it began, also when nobody waits for it any more.
 
 use crate::app::{Asked, serve};
@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use std::future::pending;
 use std::net::{IpAddr, SocketAddr};
 use std::path::Path;
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::net::TcpListener;
 use tokio::sync::Notify;
@@ -60,6 +60,8 @@ struct State {
 pub struct Shared {
     state: Mutex<State>,
     pub asked: Mutex<Vec<Asked>>,
+    /// Those that its containers were given.
+    pub lines: Mutex<Vec<SocketAddr>>,
     /// Ana's app waits for it before it shows this page.
     pub slow: Notify,
 }
@@ -79,7 +81,7 @@ pub struct StandIn {
 }
 
 /// Tests run side by side, so no two networks of this program have the same address.
-static NETWORKS: AtomicU8 = AtomicU8::new(1);
+static NETWORKS: AtomicU16 = AtomicU16::new(1);
 
 impl Default for StandIn {
     fn default() -> Self {
@@ -180,7 +182,10 @@ impl Shared {
 
     fn network(&self, run: Run, name: String) -> IpAddr {
         let number = NETWORKS.fetch_add(1, Ordering::Relaxed);
-        let address = IpAddr::from([127, 77, number, 1]);
+        let [many, few] = number.to_be_bytes();
+        // Below 128, and never the network of a stranger: that is 127.77.0.0.
+        assert!(many < 50, "too many networks");
+        let address = IpAddr::from([127, 77 + many, few, 1]);
         let mut state = self.state.lock().unwrap();
         state.networks.insert(name, (run, address));
         address

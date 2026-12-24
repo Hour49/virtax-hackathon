@@ -101,7 +101,8 @@ fn names(left: &[Thing]) -> String {
 }
 
 /// The whole demo. It ends when `stop` does, or after the last check with `check`, or with the first
-/// failure, and it removes what it made before it answers. `Ok`: nothing is left. Not built yet.
+/// failure, and it removes what it made before it answers. `Ok`: nothing is left. Dropping it is like
+/// `kill -9`: nothing of it goes on, no task and no open port. Not built yet.
 pub async fn run(
     _settings: Settings,
     _docker: Arc<dyn Docker>,

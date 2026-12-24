@@ -28,16 +28,13 @@ pub enum Who {
     OnAnotherLine,
 }
 
-/// The lines that this program has given to its containers.
-static LINES: std::sync::Mutex<Vec<SocketAddr>> = std::sync::Mutex::new(Vec::new());
-
 pub async fn serve(
     door: TcpListener,
     new: NewContainer,
     trick: Option<Trick>,
     shared: Arc<Shared>,
 ) {
-    LINES.lock().unwrap().push(new.data);
+    shared.lines.lock().unwrap().push(new.data);
     let home = door.local_addr().unwrap().ip();
     let app = Arc::new(App {
         new,
@@ -135,7 +132,7 @@ impl App {
         let stranger = IpAddr::from([127, 77, 0, 9]);
         let got = self.asks(stranger, line, me, Some(pass)).await;
         self.notes(Who::Stranger, got.as_ref());
-        let others: Vec<_> = LINES.lock().unwrap().iter().copied().collect();
+        let others = self.shared.lines.lock().unwrap().clone();
         for other in others.into_iter().filter(|other| *other != line) {
             let got = self.asks(self.home, other, me, Some(pass)).await;
             self.notes(Who::OnAnotherLine, got.as_ref());
