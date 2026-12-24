@@ -105,8 +105,8 @@ still fits release 2. That is shown in containers and **not yet on virtax**. Ion
 run 5. She is not in the four windows. Ana Mără is on Mira's list, and has no window.
 
 **"File" is the stored result that the picture has to come from.** A shot is recorded only when that file exists, from the same run as the
-picture. "Else" is what we show if it does not exist at the freeze (31 December, 20:00). 400 words are spoken. No shot is faster than 164
-words a minute. The shots at 0:50, 2:02 and 2:24 are the fast ones, and lose a sentence first if the speaker needs air.
+picture. "Else" is what we show if it does not exist at the freeze (31 December, 20:00). 403 words are spoken. No shot is faster than 164
+words a minute. The shots at 0:50, 2:24 and 2:38 are the fast ones, and lose a sentence first if the speaker needs air.
 
 | Second | Picture | Said | File it comes from | Else, at the freeze |
 |---|---|---|---|---|
@@ -118,7 +118,7 @@ words a minute. The shots at 0:50, 2:02 and 2:24 are the fast ones, and lose a s
 | 1:44 to 2:02 | The ten steps of the switch as a row, "switch" marked. The kill of the beginning again, small, at its place in the row. Then the same with the kill after the mark | "The switch is ten steps, and one database transaction decides. We killed our program before it, so it went back to the snapshot. Killed after it, it goes forward. Each save that got an answer is there, once." | The same file as in the first shot, with a kill on each side of the transaction | The row of steps, and the two lines of `copy-switch-live.sh switch` ("the real control has gone back", "has gone forward"). That output is not stored in the repository yet. Without a stored run, the shot shows the offline test `crates/updates/tests/run/crash.rs` and says "on fakes" |
 | 2:02 to 2:24 | The page "Try to break it". A card: "Use a pass after its page has ended", "Stopped by the end of its page". The switch on the card is pressed: "Works without the end of its page". Then the red card: "Flood it from two hostile machines: STILL WORKS" | "We never count on anybody reading the AI's code. Every version is treated as hostile. Twenty-eight attack scenes. For twenty-four we switch the defence off, and the attack works. So we know what stops them. One still works: two hostile versions together can hold every connection to the database. It is on our page, in red." | `evidence/golden-3/results/golden-3-2026-12-24-054254.txt`, `evidence/attacks/results/live-2026-12-24-0625.json`, `offline-2026-12-24-0539.json`. All exist. The page: #193 and #202, not in `next` yet | `evidence/attacks/show` on the same files in a terminal. It exists and says the same |
 | 2:24 to 2:38 | Pixelfed: the baker's profile with pickup times, before the update, during it, after it | "The school app is ours. Pixelfed is not: one thousand four hundred commits that we did not write. A baker's pickup times survived its real update, in a fork on virtax. Scripts did that one, not our product." | `experiments/pixelfed/wish/README.md` and its pictures, `experiments/pixelfed/vm/README.md` for the fork on virtax, `SPEC.md` for the 1,402 commits. Exist | Nothing is needed. If time is short, this is the first shot to go |
-| 2:38 to 2:54 | Three lines, one after the other, each with its file under it | "Our target: nine of ten wishes survive an update. Six did. A fork needs more memory than a container. And a passed check only shows what the check looks for: nine of ten passed, three were right in every line." | `evidence/first-test-2/RESULT.md`, `evidence/ten-wishes/README.md` (9 of 10 came out, 3 of 10 right in every line), `spikes/live/README.md` (22 MiB a fork, 14 a container, stand-in app, nested VM). Exist | Nothing is needed |
+| 2:38 to 2:54 | Three lines, one after the other, each with its file under it | "Our target: nine of ten wishes survive an update. Six did. A fork needs more memory than a container. And a passed check only shows what the check looks for: nine of ten passed, and at most three were right in every line." | `evidence/first-test-2/RESULT.md`, `evidence/ten-wishes/README.md` (9 of 10 came out; 3 of 10 are right in every line by the first judge, 2 by the second, #212), `spikes/live/README.md` (22 MiB a fork, 14 a container, stand-in app, nested VM). Exist | Nothing is needed |
 | 2:54 to 3:00 | "Wishtree", the address of the page and of the repository, one command, "Built on virtax 0.1.19", "Written by AI agents. What a person read is in the README" | "It is all in the repository. Also the runs that went against us." | The command `demo/start` (#186, not built) | `cargo test` and `evidence/attacks/run.sh`, which exist |
 
 **Rules for the recording**
@@ -137,7 +137,15 @@ words a minute. The shots at 0:50, 2:02 and 2:24 are the fast ones, and lose a s
 - **The sentence about the attacks follows the counts that the page "Try to break it" shows** on the day of the recording. Today: 28 scenes.
   24 are stopped and work again without their defence. 3 are stopped without a run that shows by what, and one of these was not tried,
   because virtax is a fake there. 1 still works.
-- **A passed check** means that the wish does what its check looks for. The person decides after trying it.
+- **A passed check** means that the wish does what its check looks for. The person decides after trying it. How many of the ten wishes
+  are right in every line depends on the judge: 3 by the first, 2 by the second (#212). So the film says "at most three".
+- **Mira's list has a fault, and no take may show it as if it were right.** If two tasks have the same deadline and a pupil hands in one
+  of them, the other no longer counts as "in a row" with the missed one before, and the pupil is not on the list (found by the second
+  judge, #212). In the test school only tasks 5 and 6 of class 7a share a deadline, 24 December, 16:00 UTC. Before a take that shows the
+  list, look in the database: no pupil of 7a has handed in exactly one of the two. If one has, the list is not filmed in that run.
+- **The address is seen once, in the first shot:** the browser of the kill has its address bar, and it stands still for a second before
+  anything is pressed. The four browsers side by side have no room for one.
+- **The voice is the owner's decision.** With a voice or without one, every spoken sentence is a subtitle, so the film works without sound.
 - **Every number on the screen** has a file in `evidence/`. Times from the VM on the desktop are not shown as speed.
 - **Sharing (#50)** gets the ten seconds of the tree only if one person has really approved and two have really joined. It is not in the plan.
 - **Subtitles are in the picture,** because many people watch without sound. Letters are at least 24 px at 1080p, so the browser is at 150 %.
