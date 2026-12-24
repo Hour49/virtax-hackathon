@@ -332,7 +332,7 @@ Worlds: **A** (old), **A2** (old again), **A+** (old with the wish), **B** (new)
 - **If A+ or B has no page at this step,** nobody knows whom it would name, so the rule says nothing. What is said about missing pages stays.
 - **It finds mistakes and no tricks.** It doesn't see an ID, a first name alone, a name with a tag in the middle or in another code, a result without a name, or a page that names everybody anyway. It doesn't look at the first build of a wish, because the comparison runs only in updates.
 - **The price:** if a release shows more people on its pages, and the wish's own page rightly does the same, the version is stopped although it is right. The same happens if A+ writes a name in a way that this rule doesn't read, such as with a tag or `&nbsp;` in the middle, and the version writes it plainly. And if the old app shows a name at one visit and not at the next, the version can get the blame for it, where the comparison alone would ask a person.
-- **It goes in only** if one run of all forty planted lines notices F13 and F14, loses no fault that is noticed today, and stops no harmless change that isn't stopped today.
+- **What it does to the forty planted lines** (one run, 24 December): F13 and F14 are stopped, no fault is lost, and the same 11 harmless changes are stopped as before (`evidence/faults/README.md`).
 
 **Extras of real people:** the check uses test users with new records. So we also open the version as each of its real users, in their own copy, and look whether their saved records are still found. Otherwise a rebuilt wish could lose ticks without failing a check. This is `RecordsOfPeople`, in `updates::records`:
 
