@@ -43,7 +43,15 @@ State them plainly. The README and the video script are written from this file.
 - Old answers to repeated saves and expired sessions are not deleted yet.
 - Text with the character U+0000 can't be saved.
 - A save that takes longer than 10 seconds to arrive, or is larger than 1 MB or 1,000 fields, is not read. The page says
-  that nothing was saved. We don't have the text then, but going back in the browser usually brings it back.
+  that nothing was saved. We don't have the text then. In Chromium, going back in the browser brings it back. **In Firefox
+  it is gone,** although our page says that the browser usually still has it: all our pages forbid the browser to store
+  them, and then Firefox forgets what was typed there, too (tried on 24 December, Firefox 162).
+- **A wish or a save of over 1 MiB mostly ends in the browser's own error, "The connection was reset", and not on our
+  page.** That is about a million letters, or 175,000 like "ă". We refuse it by its size, read no more and close, and our
+  answer can get lost on the way. Nothing is saved then, and nobody works on such a wish. On 24 December, with browsers on
+  Windows and `control` on fakes in Docker Desktop, Chromium showed our page in 1 of 31 tries. Firefox did in 19 of 20 up
+  to 1.2 million letters, and in none of 19 from 1.5 million on. A program on the same Linux as `control` got the answer
+  each time (80 tries).
 - An update cuts off a save that is still running after 5 seconds. The person is told that we don't know whether it was
   saved.
 - What people save after an update has taken its copy is not in the tests of their new version.
