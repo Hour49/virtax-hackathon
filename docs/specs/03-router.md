@@ -17,6 +17,8 @@
 - Our page opens the frame with a one-time code. The router changes it into a cookie for that address only.
 - Every change on `manage` needs a one-time token, and must come from a page of `manage` itself.
 
+**Whoever mounts `control` may hand over one sentence** (`mount_with`), such as "Demo without virtax: containers stand in for its machines." It stands on top of every page of ours on `app`, `try` and `manage`, also before the sign-in and when something failed. It is text, so it is escaped. It never stands in the frame: neither in the app nor in what we say there in its place. Both our profiles hand over none, and then the pages are as before. "The app is starting" comes before `mount`, so it doesn't have the sentence.
+
 We need a wildcard name and certificate for this. On a development machine, `*.v.localhost` works.
 
 **The name without a label** (`localhost:8080` say) is what everybody types first. `GET /` there answers with a short page of ours and one link, to `app`. The link comes from the settings and never from the request. The page knows nobody, sets no cookie, has no form, and there is nothing else at this name: every other path and every form gets a 404. While the program starts, it says so like all our addresses. The shell hands this name to the site of `app`. Every other host, also `127.0.0.1`, still gets an empty 404.
