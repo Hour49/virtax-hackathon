@@ -131,12 +131,7 @@ fn unknown_addresses_and_paths_show_nothing() {
             assert!(!page.html.contains("mark"), "{}", page.html);
             assert!(!page.has_frame(), "{path}");
         }
-        for host in [
-            "yours.test",
-            "evil.test",
-            "app.yours.test.evil.test",
-            "0123.yours.test",
-        ] {
+        for host in ["evil.test", "app.yours.test.evil.test", "0123.yours.test"] {
             let mut request = ana.get(APP, "/");
             let name = HeaderValue::from_str(host).unwrap();
             request.headers_mut().insert("host", name);

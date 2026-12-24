@@ -29,17 +29,21 @@ pub async fn measure(rows: usize, file: &Path) {
         ledger.save_machine(&machine).await.unwrap();
     }
     let mut owner = room.person(OWNER).await;
-    let (mut read, mut page) = (vec![], vec![]);
+    let (mut read, mut there, mut page) = (vec![], vec![], vec![]);
     for _ in 0..TIMES {
         let begin = Instant::now();
         assert_eq!(ledger.machines().await.unwrap().len(), rows);
         read.push(begin.elapsed());
         let begin = Instant::now();
+        assert_eq!(ledger.machines_there().await.unwrap().len(), WISHES);
+        there.push(begin.elapsed());
+        let begin = Instant::now();
         assert_eq!(owner.open(crate::browser::MANAGE, "/map").await.status, 200);
         page.push(begin.elapsed());
     }
     for (what, mut times) in [
-        ("reading them from SQLite", read),
+        ("reading them all from SQLite", read),
+        ("reading those that are there", there),
         ("the page, rows in memory", page),
     ] {
         times.sort();

@@ -29,7 +29,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use yours_core::choice::Notice;
 use yours_core::formats::pass::Pass;
-use yours_core::ids::{FormId, RequestId};
+use yours_core::ids::{FormId, ReleaseId, RequestId};
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::Dialer;
 use yours_core::ports::ledger::Ledger;
@@ -37,6 +37,7 @@ use yours_core::ports::live::{LiveStore, ReleaseState, StoreError};
 use yours_core::ports::router::PageGate;
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::secret::Secret;
+use yours_core::version::WishWords;
 
 pub(crate) use forms::field;
 pub(crate) use headers::{address, single};
@@ -112,6 +113,9 @@ pub enum OurPage {
     /// This address is over: the person has another version, epoch or trial now. Our page around the
     /// frame has to open a new one.
     Moved,
+    /// This address is over because another release is live now. "The app was updated, ..." Our page around
+    /// the frame has to open a new one.
+    AfterUpdate { notice: Notice },
     /// The machine is not ready yet, or there is no room for it. Nothing was sent.
     Starting { typed: Option<Typed> },
     /// "One moment, we are updating." Nothing was sent.
@@ -157,7 +161,7 @@ impl OurPage {
     pub fn status(&self) -> u16 {
         match self {
             Self::Refused => 403,
-            Self::Moved | Self::GivenBack { .. } => 409,
+            Self::Moved | Self::AfterUpdate { .. } | Self::GivenBack { .. } => 409,
             Self::TooSlow => 408,
             Self::TooLarge => 413,
             Self::Failed { .. } | Self::SaveUnknown { .. } => 502,
@@ -190,6 +194,11 @@ pub struct View {
     /// The path and query to open first. It ends with a code that works once and becomes a cookie.
     pub enter: Secret<String>,
     pub notice: Option<Notice>,
+    /// The wish in its author's own words, if this view shows a version. `None`: the main app, also in place
+    /// of a version that cannot start.
+    pub words: Option<WishWords>,
+    /// The live release, so that our page can tell if this browser saw another one before.
+    pub release: ReleaseId,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

@@ -65,8 +65,15 @@ const STEPS: &str = "yours-steps";
 const EVERYWHERE: [&str; 4] = ["serde", "serde_json", "thiserror", "tracing"];
 /// An adapter may use these next to its one library that talks to the outside.
 /// `tokio-stream` is the trait that the virtax SDK takes its input as. `postgres-protocol` is a part of
-/// `tokio-postgres`, and hashes a password as the server does.
-const BESIDE_THE_ONE: [&str; 4] = ["postgres-protocol", "sha2", "tokio", "tokio-stream"];
+/// `tokio-postgres`, and hashes a password as the server does. `rustix` ends a program that we have started,
+/// with all of its children: tokio can end only the first process.
+const BESIDE_THE_ONE: [&str; 5] = [
+    "postgres-protocol",
+    "rustix",
+    "sha2",
+    "tokio",
+    "tokio-stream",
+];
 
 /// The doorman gets a list of its own, because it runs on the worker and must stay small.
 const DOORMAN: [&str; 11] = [
@@ -419,6 +426,7 @@ mod tests {
                     ("an-http-client", None, false),
                     ("tokio", None, false),
                     ("tokio-stream", None, false),
+                    ("rustix", None, false),
                     ("sha2", None, false),
                     ("serde_json", None, false),
                 ],

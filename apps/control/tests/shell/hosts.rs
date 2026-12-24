@@ -51,6 +51,9 @@ fn each_address_reaches_its_own_site_and_no_other() {
         ("MANAGE.V.LocalHost:8080", "manage"),
         // Close to ours, but not ours: the router says that there is no such view.
         ("manage2.v.localhost", "views"),
+        // Without a label, as somebody types it who doesn't know better. `app` shows the way.
+        ("v.localhost", "app"),
+        ("V.LocalHost:8080", "app"),
     ];
     for (host, site) in cases {
         let town = town();
@@ -65,11 +68,13 @@ fn each_address_reaches_its_own_site_and_no_other() {
 
 #[test]
 fn a_host_that_is_not_ours_gets_an_empty_404() {
-    let hosts: [&[&str]; 14] = [
+    let hosts: [&[&str]; 16] = [
         &[],
         &[""],
-        &["v.localhost"],
         &["localhost"],
+        &["user@v.localhost"],
+        &["v.localhost.example.test"],
+        &["v.localhost", "app.v.localhost"],
         &["127.0.0.1:8080"],
         &["example.test"],
         &["app.example.test"],

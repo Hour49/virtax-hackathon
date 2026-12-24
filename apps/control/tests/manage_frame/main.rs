@@ -13,6 +13,7 @@ mod bar;
 mod browser;
 mod deeds;
 mod pages;
+mod signed_out;
 mod site;
 #[path = "../router/stage.rs"]
 mod stage;

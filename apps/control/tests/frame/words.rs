@@ -3,6 +3,7 @@
 use crate::browser::{NASTY, all, assert_harmless, text};
 use control::frame::Pages;
 use control::router::{GivenBack, OurPage, OurPages, Typed};
+use yours_core::choice::Notice;
 
 /// The line end at the start is the first thing that a browser drops from a text field.
 const LONG: &str = "\n  first line\nsecond\tline  ";
@@ -68,6 +69,8 @@ fn without_text() -> Vec<(OurPage, &'static str)> {
     all.push((OurPage::TooLarge, "too large"));
     all.push((OurPage::TooSlow, "too long to arrive"));
     all.push((OurPage::Moved, "Open again"));
+    let notice = Notice::AppUpdated;
+    all.push((OurPage::AfterUpdate { notice }, "The app was updated."));
     all
 }
 
@@ -136,6 +139,21 @@ fn what_a_person_typed_is_given_back_to_the_letter() {
     }
     for (page, _) in without_text() {
         assert!(all(&html(&page), "textarea", "name").is_empty(), "{page:?}");
+    }
+}
+
+/// "Open again" opens a new page, and what stands here is gone then. Nobody may find that out too late.
+#[test]
+fn whoever_has_to_open_the_app_again_hears_to_copy_the_text_first() {
+    let first = "Copy it before you press \"Open again\"";
+    for why in [GivenBack::AppUpdated, GivenBack::FormOver] {
+        let typed = typed();
+        let says = text(&html(&OurPage::GivenBack { why, typed }));
+        assert!(says.contains(first), "{why:?}: {says}");
+        // With nothing to copy, it would only be in the way.
+        let typed = Typed(vec![]);
+        let says = text(&html(&OurPage::GivenBack { why, typed }));
+        assert!(!says.contains("Copy it"), "{why:?}: {says}");
     }
 }
 

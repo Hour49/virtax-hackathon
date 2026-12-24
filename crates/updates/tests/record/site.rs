@@ -11,12 +11,12 @@ use yours_core::formats::class_app_v1::ExtraRef;
 use yours_core::formats::journey::{Journey, JourneyId};
 use yours_core::formats::release::{AppSource, ContractName, ImageRef, OperationKind};
 use yours_core::formats::release::{OperationName, Release};
-use yours_core::ids::{MachineId, PersonId, TestWorldId};
+use yours_core::ids::{FormId, MachineId, PersonId, TestWorldId};
 use yours_core::ports::fleet::TestWorld;
 use yours_core::ports::guest::{Method, Page, PageRequest};
 use yours_core::ports::live::StoreError;
 use yours_core::ports::system::Clock;
-use yours_core::ports::updates::{Compared, FourWay, NewRelease, Worlds};
+use yours_core::ports::updates::{Compared, FourWay, Itself, NewRelease, Twice, Worlds};
 use yours_core::ports::versions::{
     CheckError, DataOperation, Observation, Observations, VisitError,
 };
@@ -54,7 +54,11 @@ fn reply(status: u16, headers: &[(&str, &str)], body: impl Into<Vec<u8>>) -> Rep
     };
     let operations = vec![];
     Reply {
-        result: Ok(Observation { page, operations }),
+        result: Ok(Observation {
+            page,
+            operations,
+            form_id: None,
+        }),
         seconds: 0,
     }
 }
@@ -99,6 +103,12 @@ impl Reply {
     pub fn with(mut self, operations: &[&str]) -> Self {
         let all = operations.iter().map(|name| operation(name));
         self.result.as_mut().unwrap().operations = all.collect();
+        self
+    }
+
+    /// The app was given this form ID with the request.
+    pub fn given(mut self, form_id: &str) -> Self {
+        self.result.as_mut().unwrap().form_id = Some(FormId::new(form_id).unwrap());
         self
     }
 
@@ -229,6 +239,8 @@ pub fn all_same(input: &CompareInput) -> Comparison {
 pub struct Stage {
     site: Arc<Site>,
     pub check: Check,
+    /// Of the new release.
+    pub owner_checks: Vec<Check>,
     pub app: AppFacts,
     pub limits: Limits,
     pub compare: fn(&CompareInput) -> Comparison,
@@ -270,6 +282,7 @@ pub fn stage(steps: Value) -> Stage {
     Stage {
         site: Arc::new(Site::new()),
         check: check(&[("pupil-1", steps)]),
+        owner_checks: vec![],
         app: AppFacts::default(),
         limits: Limits::default(),
         compare: all_same,
@@ -362,6 +375,33 @@ impl Stage {
 
     pub fn compares(&self) -> Result<Compared, CheckError> {
         self.with_worlds(|worlds| run(self.recorder().compare(worlds)))
+    }
+
+    /// The plain new app in the worlds B and B+, next to itself.
+    fn with_two<T>(&self, act: impl FnOnce(&Twice<'_>) -> T) -> T {
+        let [one, other] = [self.apps[B], self.apps[B_PLUS]].map(|app| TestWorld {
+            id: TestWorldId::new(format!("world-{app}")).unwrap(),
+            app: app_of(app),
+            database: machine(&format!("database-{app}")),
+            beside: None,
+        });
+        let release = NewRelease {
+            owner_checks: self.owner_checks.clone(),
+            ..new_release()
+        };
+        act(&Twice {
+            release: &release,
+            one: &one,
+            other: &other,
+        })
+    }
+
+    pub fn tries_twice(&self) -> Result<CompareInput, CheckError> {
+        self.with_two(|two| run(self.recorder().record_twice(two)))
+    }
+
+    pub fn compares_with_itself(&self) -> Result<Itself, CheckError> {
+        self.with_two(|two| run(self.recorder().with_itself(two)))
     }
 
     /// Every request, in the order in which they began.
