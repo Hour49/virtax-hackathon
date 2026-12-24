@@ -9,10 +9,23 @@ row() { sql "$1" "SELECT concat_ws(' ', (SELECT release FROM release), (SELECT o
 # The switch starts the new main app first. If it goes back, that app and its release stay until the update is
 # cleared up. The test program can't do that: the real `control` does it by itself after its next start.
 # So each update after a start has a release of its own.
+#
+# Without a save that came while the switch kept everybody out, "nothing is lost" says little about it. The test program
+# writes down a moment in that time. The file goes away, so the next switch has to write its own.
+somebody_waited() { # TEXT
+    local at n
+    at=$(cat "$work/saves.stopped") || at=0
+    rm -f "$work/saves.stopped"
+    n=$(awk -v at="$at" '$1 <= at && $2 >= at { n++ } END { print n + 0 }' "$work/saves")
+    echo "            $n saves were under way when the switch began to change the database"
+    expect "$1: somebody had sent a save while the switch kept everybody out" yes "$([ "$n" -gt 0 ] && echo yes)"
+}
 stands() { # TEXT "RELEASE OPEN COLUMNS" RELEASES [MACHINES]
     local machines=${4:-2} wanted
     wanted="$machines $machines $machines $((2 * $3))"
+    rm -f "$work/saves.quick"
     some_saves 6
+    somebody_waited "$1"
     database=$(live_database)
     expect "$1: the release, the gate, and the change of the database" "$2" "$(row "$database")"
     nothing_lost "$database" "$1"

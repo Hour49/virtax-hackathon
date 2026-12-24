@@ -257,6 +257,23 @@ async fn whatever_came_instead_of_an_answer_to_a_save_is_written_down() {
     files.assert_later_looks();
 }
 
+/// Their pause of an hour doesn't count while the switch keeps everybody out.
+#[tokio::test]
+async fn while_the_file_quick_is_there_nobody_makes_their_long_pause() {
+    let files = Files::new();
+    std::fs::write(files.path("saves.quick"), "").unwrap();
+    let server = serves(|_| None).await;
+    let group = Group {
+        pause: Duration::from_secs(3600),
+        ..one_pupil(3)
+    };
+    let saving = save(server, &files, group);
+    let in_time = tokio::time::timeout(Duration::from_secs(60), saving).await;
+    assert!(in_time.is_ok(), "they made their long pause");
+    let saves = std::fs::read_to_string(files.path("saves")).unwrap();
+    assert_eq!(saves.lines().count(), 3, "{saves}");
+}
+
 /// The stop comes with the answer to the save, and the page after it is broken a few times.
 #[tokio::test]
 async fn whoever_is_told_to_stop_still_looks_at_the_page_after_their_last_save() {
