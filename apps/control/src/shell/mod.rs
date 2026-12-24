@@ -11,4 +11,4 @@ pub mod site;
 pub mod work;
 
 mod data_request;
-mod task;
+pub(crate) mod task;

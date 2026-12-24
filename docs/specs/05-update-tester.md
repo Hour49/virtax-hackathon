@@ -75,6 +75,29 @@ The tries end with the update. The wish itself is always kept.
 
 **What the people see.** Whoever could not come along gets the main app, and our page around it says: "The app was updated, and your version could not come along. This is the normal app. Your wish and everything you saved are kept." It is shown until the person chooses a version. The run stores who used what just before the switch (`used_before`), and the router compares it with the person's epoch. Somebody who took up a version in the last moment before the gate closed goes to the right place too, but gets no such text.
 
+### Who calls the run
+
+`OwnersUpdate` (`apps/control/src/updates/`) is background work that calls `go_on` until the update is over. The owner begins an update, answers, or stops it, and everything else goes on by itself, also after a restart: the ledger has the update, so nobody has to begin it again.
+
+| `go_on` says | Then |
+|---|---|
+| Go on | The next piece comes at once |
+| Not now | The same piece comes again after a pause: 5 seconds, then twice as long each time, 5 minutes at most (starting values). A piece that worked sets the pause back. The owner sees why, and when it is tried again. If our clock is set back meanwhile, the pause does not get longer |
+| It waits for the owner | Nothing happens until the owner answers, goes on without answering, or stops |
+| Over, or no update | Nothing happens until the owner begins one. The owner sees how the last one ended, until the program starts again |
+
+**A piece that panics counts as "not now".** Background work that fails too often is given up, and an update that nobody goes on with would stay open for ever.
+
+**Stop does not wait for a test.** One piece can take many minutes, and nobody else can change the update meanwhile.
+
+- While versions are built or tested (`copied`, `migrated`), the piece is dropped. For the run this is the same as a crash, and it is made for that. Then the update is stopped, and the run clears up.
+- In every other state, the piece ends first. It takes seconds, and in the copy and the switch people are waiting. If the switch has begun, the stop comes too late, and the owner is told so. We do the same if we can't read the state.
+- **Once it was asked for, it is done,** also if the owner closes the page before the answer. Otherwise an update that somebody stopped could still switch everybody.
+
+While a piece is running, the owner can't begin or answer anything: the run says "busy", and nothing has changed. It never has a question then.
+
+**When the program ends,** the piece that is running may finish, within the time that a clean stop has. No other piece begins. A stop that the owner asked for before is still done.
+
 ## 1. Copy
 
 1. Close the gate for saves (see [02](02-data-service.md)). Requests that save wait, reads continue. Pause limit: 5 seconds (starting value), otherwise open it again and try later.
