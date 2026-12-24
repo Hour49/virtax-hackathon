@@ -74,7 +74,7 @@ Until `switching`, live users are not touched, apart from the short pause for th
 
 | What failed | Whose it is |
 |---|---|
-| The ledger; reading the release; no room; removing something; the world of a main app; the database in a world before anybody opened a page there, so its changes, its switch and its gate; `NoBuild::Ours`: the AI is busy, or the money for it is used up | Ours, for certain. Given back at once |
+| The ledger; reading the release; no room; removing something; the world of a main app; the database in a world before anybody opened a page there, so its changes, its switch and its gate; `NoBuild::Ours`: the AI is busy, the money for it is used up, or nobody can ask it now (`Unavailable`) | Ours, for certain. Given back at once |
 | Building the version (`NoBuild::NotNow`); starting its machine in a test world; the database during a visit; the test of the old version | The version can cause it. **We look at the plain new app** |
 
 **The look at the plain new app** asks for the same without the version. If that works now, the failure counts against the version. If anything in it fails, it was ours:
@@ -167,7 +167,7 @@ Try 1 is the merge. If it does not fit, the same try asks the AI. It also does s
 | Carried over, or rebuilt | The run tests this build. The ledger keeps which of the two it was, beside the number of the try (`Candidate::how`). If it fails, the next try gets the reason |
 | Not usable | It costs a try. After the third one the version has failed, and the last reason goes to the owner |
 | Not now: something could not be reached, and we don't know why | It costs no try. The same one comes again later, three times at most if the version can be the reason ("Whose fault is it?") |
-| Ours: the AI is busy, or the money for it is used up | It costs no try. The same one comes again later, without a limit |
+| Ours: the AI is busy, the money for it is used up, or nobody can ask it now (`Unavailable`) | It costs no try. The same one comes again later, without a limit |
 
 The AI may not change the check. If the check itself no longer fits, for example because the page moved, that is a decision for a person.
 
