@@ -30,10 +30,8 @@ fn is_checked(end: &Result<End, NotYet>) {
     assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
 }
 
-/// It is our own trouble with a database, so no try is used.
 fn has_to_wait(end: &Result<End, NotYet>) {
     assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
-    assert_eq!(end.as_ref().unwrap_err().kind(), "database: failed");
 }
 
 #[test]

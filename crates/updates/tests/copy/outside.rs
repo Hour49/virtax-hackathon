@@ -346,8 +346,9 @@ impl Fleet for Seam<OddFleet> {
             }
             let world = self.inner.fleet.copy_world(copy).await?;
             if strange == Some(Strange::IsOpen) {
-                let id = World::Test(world.id.clone());
-                self.inner.live.open_gate(&id).await.unwrap();
+                let live = &self.inner.live;
+                let rows = live.take_from(&world.database).unwrap();
+                live.leave_in(world.database.clone(), rows.with_gate(Gate::Open));
             }
             Ok(world)
         })

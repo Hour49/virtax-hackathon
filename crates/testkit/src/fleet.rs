@@ -31,7 +31,7 @@ use yours_core::ports::fleet::{
 };
 use yours_core::ports::guest::{Dialer, Limits, Method, PageRequest, Workspace};
 use yours_core::ports::ledger::{Ledger, change_version};
-use yours_core::ports::live::StoreError;
+use yours_core::ports::live::{Gate, StoreError};
 use yours_core::ports::platform::{
     Capacity, Machines, Networks, Phase, PlatformError, Points, Size, Tag,
 };
@@ -650,7 +650,8 @@ impl FakeFleet {
             // A point that was taken with `Points::capture` has the rows of now.
             let rows = kept.map_or_else(|| live.point(&World::Live), Ok);
             // As in the product: no world has them until somebody connects it to this machine.
-            live.leave_in(database.clone(), rows.map_err(store)?.with_closed_gate());
+            let rows = rows.map_err(store)?.with_gate(Gate::Closed);
+            live.leave_in(database.clone(), rows);
         }
         let app = Purpose::App(copy.serves.clone());
         let app = self.fork(&copy.app, app, &place).await?;
