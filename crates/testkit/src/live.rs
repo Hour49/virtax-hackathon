@@ -10,7 +10,9 @@ use yours_core::Answer;
 use yours_core::access::{Admitted, Arrived, PersonAccess, Refusal};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::release::{Migration, MigrationId};
-use yours_core::ids::{ActionId, ExtraKey, FamilyId, JobId, PersonId, ReleaseId, SaveStep};
+use yours_core::ids::{
+    ActionId, ExtraKey, FamilyId, JobId, OperationId, PersonId, ReleaseId, SaveStep,
+};
 use yours_core::ports::live::{
     AccessChange, ChangeError, CopyRecords, DataError, Gate, Job, LiveRelease, LiveStore,
     ReleaseState, Saved, Session, StoreError, Switch, SwitchError,
@@ -78,6 +80,16 @@ struct Database {
 /// A database as it was at one moment.
 #[derive(Debug, Clone)]
 pub struct DatabasePoint(Database);
+
+impl DatabasePoint {
+    pub fn gate(&self) -> Gate {
+        self.0.gate
+    }
+
+    pub fn last_switch(&self) -> Option<&OperationId> {
+        self.0.live.last_switch.as_ref()
+    }
+}
 
 #[derive(Default)]
 struct State {

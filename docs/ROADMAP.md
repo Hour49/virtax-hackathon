@@ -58,7 +58,7 @@ Up to 8 agents build at the same time, next to one **integrator**, who merges, a
 | **G1** | 25 Dec | Can the doorman tell two forks apart? | Stop and redesign access. Nothing else is safe without it |
 | **G2** | 25 Dec | How many forks really start on our server, and does each cost clearly less memory than a full copy, after real requests? | Smaller machines, sleep and delete sooner, lead with shared VMs |
 | **G3** | 26 Dec | Do at least 6 of 10 wishes survive one hard update? | Improve what we save with a wish before building M3 |
-| **G4** | 27 Dec | Does one Pixelfed wish work? | Class app only |
+| **G4** | 27 Dec | Does one Pixelfed wish work? **Yes, 24 December:** the bakery wish passes the same check on v0.15.2 and, built again, on v0.16.0-beta1, in containers. On virtax the plain update ran in a fork, twice. Still due by the 27th: the wish on virtax | Class app only |
 | **G5** | 30 Dec | Does golden path 2 work, live? | M4 is reduced to one shared version by hand. Everyone helps on M3 |
 
 **G1: yes. G2: yes,** both on 24 December, on virtax 0.1.19 in a nested VM and with a stand-in for the class app. 1,656 calls from 40 machines, none reported as the wrong one. One more fork added 22 MiB, one more whole machine 175. 30 forks of 256 MiB ran at once. Details: ticket #17. W1-13 measures again with the real app.
