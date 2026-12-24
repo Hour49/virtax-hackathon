@@ -207,3 +207,81 @@ fn it_answers_while_a_piece_is_running() {
     assert_eq!(stands(&stage, &program).len(), 4);
     assert_eq!(stage.record(), asked, "it has changed something");
 }
+
+/// The yes counts for the child, and later the owner says no to the version that it is built on.
+#[test]
+fn a_child_with_a_yes_whose_parent_falls_has_no_reason() {
+    let school = [
+        a_wish("top", &["pupil-1"], &[LOOKS_NEW, GOOD], None),
+        Wish {
+            parent: "top",
+            ..a_wish("child", &["pupil-2"], &[LOOKS_NEW, GOOD], None)
+        },
+    ];
+    let stage = Stage::new(&school);
+    let program = stage.program();
+    stage.begins(&program);
+    let top = program.questions().remove(0);
+    assert_eq!(top.version.as_str(), "top");
+    run(program.updates.owner_says(&answer(&top, true))).unwrap();
+    let child = program.questions().remove(0);
+    assert_eq!(child.version.as_str(), "child");
+    for is_fine in [false, true] {
+        run(program.updates.owner_says(&answer(&child, is_fine))).unwrap();
+    }
+    assert!(tries_that_failed(&stage, &program, "child").is_empty());
+    run(program.updates.owner_says(&answer(&top, false))).unwrap();
+    let all = stands(&stage, &program);
+    let expected = (Some(VersionResult::ParentFailed), 1);
+    assert_eq!(by_name(&all)["child"], expected);
+    assert_eq!(tries_that_failed(&stage, &program, "child"), [0; 0]);
+}
+
+/// Somebody whose records were lost leaves, but in the second try, while the version still has the result of the first.
+#[test]
+fn a_second_try_that_is_tested_again_has_no_reason() {
+    let tries = &[BROKEN, LOSES_ONE, GOOD];
+    let stage = Stage::new(&[a_wish("steps", &["pupil-3", "pupil-1"], tries, None)]);
+    let program = stage.program();
+    stage.begins(&program);
+    until(&stage, &program, UpdateState::Migrated);
+    while tries_that_failed(&stage, &program, "steps") != [1, 2] {
+        assert_eq!(run(program.updates.go_on()), Now::GoOn);
+    }
+    stage.moves("pupil-1", "main");
+    let before = tries_that_failed(&stage, &program, "steps");
+    let all = stands(&stage, &program);
+    until(&stage, &program, UpdateState::VersionsTested);
+    let after = by_name(&stands(&stage, &program))["steps"];
+    assert_eq!(after, (Some(VersionResult::Passed), 2));
+    assert_eq!(before, [1], "while it is tested again: {all:?}");
+}
+
+/// A child whose last try has really failed, while somebody new comes to its parent.
+#[test]
+fn a_real_reason_stays_while_the_parent_is_tested_again() {
+    let school = [
+        a_wish("top", &["pupil-1"], &[GOOD], None),
+        Wish {
+            parent: "top",
+            ..a_wish(
+                "child",
+                &["pupil-2"],
+                &[BROKEN, BROKEN, BROKEN],
+                Some(Unsafe),
+            )
+        },
+        a_wish("other", &["pupil-4"], &[GOOD], None),
+    ];
+    let stage = Stage::new(&school);
+    let program = stage.program();
+    stage.begins(&program);
+    until(&stage, &program, UpdateState::Migrated);
+    while tries_that_failed(&stage, &program, "child") != [1, 2, 3] {
+        assert_eq!(run(program.updates.go_on()), Now::GoOn);
+    }
+    stage.moves("pupil-4", "top");
+    let all = stands(&stage, &program);
+    let failed = tries_that_failed(&stage, &program, "child");
+    assert_eq!(failed, [1, 2, 3], "{all:?}");
+}
