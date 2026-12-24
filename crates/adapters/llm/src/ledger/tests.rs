@@ -11,8 +11,8 @@ mod server;
 
 use self::log::Log;
 use self::server::{Act, Request, Server, WHOLE, busy, http, send, whole};
-use super::{Ledger, add_up, not_locked};
-use crate::{Client, OpenError, Paid, Price, Settings, Sleep, anthropic, lock, unless};
+use super::{Ledger, Locked, add_up, not_locked};
+use crate::{Client, OpenError, Paid, Price, Settings, Sleep, Way, anthropic, lock, unless};
 use std::collections::BTreeMap;
 use std::fs::{self, File, TryLockError};
 use std::future::ready;
@@ -88,7 +88,7 @@ impl World {
 
     fn client(&self) -> Client {
         let paid = Paid {
-            key: Secret::new(KEY.to_owned()),
+            way: Way::Key(Secret::new(KEY.to_owned())),
             prices: BTreeMap::from([("a-model".to_owned(), PRICE)]),
             cap_micro_dollars: 1_000_000_000,
         };
@@ -106,7 +106,7 @@ fn ledger(client: &Client) -> MutexGuard<'_, Ledger> {
 
 /// Like a full disk: from now on nothing can be written.
 fn break_it(client: &Client) {
-    ledger(client).file = Ok(File::open("Cargo.toml").unwrap());
+    ledger(client).file = Ok(Locked(File::open("Cargo.toml").unwrap()));
 }
 
 async fn why(client: &Client, input: &str) -> String {
@@ -273,6 +273,20 @@ async fn a_ledger_that_cant_be_opened_is_not_a_missing_one() {
 }
 
 /// Some network drives have no locks. Nobody should look for another process then.
+/// A program that starts at this moment has a copy of the open file.
+#[tokio::test]
+async fn a_copy_of_the_file_doesnt_keep_the_lock() {
+    let world = World::new("copy", |_, _| whole()).await;
+    let client = world.client();
+    let copy = match &ledger(&client).file {
+        Ok(file) => file.0.try_clone().unwrap(),
+        Err(why) => panic!("{why}"),
+    };
+    drop(client);
+    world.client().ask(&question("a")).await.unwrap();
+    drop(copy);
+}
+
 #[test]
 fn a_ledger_that_cant_be_locked_is_not_in_use() {
     let error = not_locked(TryLockError::Error(io::Error::other("no locks here")));

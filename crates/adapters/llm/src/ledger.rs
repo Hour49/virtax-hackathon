@@ -47,10 +47,21 @@ enum Line {
     },
 }
 
+/// A program that we start has copies of our open files for a moment, and the lock would last until the
+/// last copy is closed. So we give it back ourselves.
+struct Locked(File);
+
+impl Drop for Locked {
+    fn drop(&mut self) {
+        // If this fails, the lock ends with the last copy of the file.
+        let _ = self.0.unlock();
+    }
+}
+
 pub(crate) struct Ledger {
     /// It stays locked while it is open, so no other process spends from it. After `stop` this is the
     /// reason, and nothing is paid.
-    file: Result<File, String>,
+    file: Result<Locked, String>,
     path: PathBuf,
     /// Of the file, with all that we wrote.
     length: u64,
@@ -81,15 +92,16 @@ fn not_locked(error: TryLockError) -> OpenError {
 impl Ledger {
     pub fn open(folder: &Path, cap: u64) -> Result<Self, OpenError> {
         let path = std::path::absolute(folder.join("spent.jsonl")).map_err(unusable)?;
-        let mut file = match OpenOptions::new().read(true).write(true).open(&path) {
+        let file = match OpenOptions::new().read(true).write(true).open(&path) {
             Err(error) if error.kind() == ErrorKind::NotFound => {
                 return Err(OpenError::NoLedger { path });
             }
             file => file.map_err(unusable)?,
         };
         file.try_lock().map_err(not_locked)?;
+        let mut file = Locked(file);
         let mut lines = Vec::new();
-        file.read_to_end(&mut lines).map_err(unusable)?;
+        file.0.read_to_end(&mut lines).map_err(unusable)?;
         // A crash can cut the last line. Half a line is removed: its request never went out, or its
         // reservation stands. A whole one that only misses its line break stays, because an editor can
         // have taken that. Too much may count, too little may not.
@@ -104,11 +116,11 @@ impl Ledger {
         let (spent, calls) = add_up(&lines)?;
         let length = lines.len() as u64;
         let mended = match is_whole {
-            true => file.write_all(b"\n"),
-            false => file.set_len(length),
+            true => file.0.write_all(b"\n"),
+            false => file.0.set_len(length),
         };
         mended.map_err(unusable)?;
-        file.seek(SeekFrom::End(0)).map_err(unusable)?;
+        file.0.seek(SeekFrom::End(0)).map_err(unusable)?;
         Ok(Self {
             file: Ok(file),
             path,
@@ -167,7 +179,7 @@ impl Ledger {
     /// The line is on the disk when this returns.
     fn write(&mut self, line: &Line) -> Result<(), ModelError> {
         let file = self.file.as_mut().map_err(|why| refused(why.clone()))?;
-        match append(file, &self.path, self.length, line) {
+        match append(&mut file.0, &self.path, self.length, line) {
             Ok(length) => {
                 self.length = length;
                 Ok(())

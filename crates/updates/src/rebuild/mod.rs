@@ -274,7 +274,11 @@ fn no_answer(error: RebuildError, parent: &AppVersion) -> NoBuild {
             ModelError::NoText | ModelError::TimedOut | ModelError::Lost { .. },
         ) => not_usable("There was no answer."),
         RebuildError::Model(
-            error @ (ModelError::Busy | ModelError::CapReached | ModelError::Refused { .. }),
+            error @ (ModelError::Busy
+            | ModelError::CapReached
+            | ModelError::Refused { .. }
+            // Nobody can ask the AI now, so it is not about this version.
+            | ModelError::Unavailable { .. }),
         ) => not_now(error),
         // It starts the new parent once more, and that one can have helped us and not `Rebuild`.
         RebuildError::Fleet(error) => Fault::from(error).of_the_new_parent(parent),

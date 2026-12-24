@@ -53,9 +53,14 @@ State them plainly. The README and the video script are written from this file.
   ten minutes. We can't tell, so it uses up one of the three tries. Three of these in one update leave a version behind,
   although nothing is wrong with it. A wish that is being built ends the same way. A service that fails quickly can do that
   within seconds. If it only says that it is busy, nothing is paid and we wait.
+- Before an update builds any version, it compares the plain new app with itself, so that something random in a release isn't
+  blamed on a wish. It sees only the pages that the owner's checks and journeys open. If something random is on a page that only
+  the check of a wish opens, that wish does not come along, and the reason blames its code.
 - Whether a rebuilt wish still finds somebody's old records is seen only on pages that links lead to. We see that the version
   asks for the record, not that it shows it. If the old version shows none of somebody's records any more, that person's test
   passes without having compared anything. The log counts these cases.
+- An old version is tested after the checks of the new app, in the same data. If one of those saves or changes something that the
+  check of the wish looks at, the old version counts as unsafe although it works, and its people get the normal app.
 - The comparison in an update misses a failure that looks like "nothing": if a version says "nothing this week" because it could
   not read the data, no normal journey shows it.
 - **That comparison is strict, so it also refuses rebuilt wishes that are fine** but save or work in another way than before: all
@@ -159,6 +164,19 @@ State them plainly. The README and the video script are written from this file.
   because that can be our own trouble. So a version that is silent now and then can still pass.
 - The wish builder has never asked a real AI by itself. Its tests use recorded answers.
 - The AI client was tried against a small server of our own only, never against a real service or a real bill.
+- **The way to the AI through `claude -p` is for the owner's own wishes.** Anthropic doesn't permit sending the requests of other people
+  through a personal plan ([its page](https://code.claude.com/docs/en/legal-and-compliance), read on 24 December). A public demo needs a key, or no AI.
+- That way has answered two tiny questions of a test (24 December, one run, Claude Code 2.1.358). It has not built a wish yet.
+- **On that way, Claude Code tells the AI the e-mail address of the account in each question.** Asked for it, the AI said it. We look for it in each answer and hold back one
+  that has it, also in the usual encodings. An answer that hides it in another way, such as code that joins two halves, gets past. If the address
+  in our settings is not the one of the account, nothing is found.
+- It uses the normal sign-in of the computer, so our questions use up the same plan as the owner's own work. If we end Claude Code in the moment
+  when it renews the sign-in, the owner may have to sign in again. This has not happened, and we have not tried to provoke it.
+- On a subscription, the costs in the ledger are list prices that Claude Code computes. Nobody paid them, and they can differ from a bill.
+- Claude Code tells the AI the path of the empty folder that it runs in, the kind of system and the date. It updates itself, and a new version
+  can add more. One test shows what it sends, and somebody has to start that test by hand.
+- If an answer is longer than allowed, Claude Code asks a second time by itself before we can stop it. So such a failure costs up to twice as much.
+- If our own program is killed while it asks through `claude -p`, that one process goes on until its answer is there. The answer is lost and counts in full.
 
 ## Declare in the submission
 
