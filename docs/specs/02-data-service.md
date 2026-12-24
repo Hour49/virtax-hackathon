@@ -121,7 +121,7 @@ One page can save several times, and a person can click twice. So a save is know
 
 We keep these records for 24 hours (starting value), and for the 60 seconds that a pass can live: a form that is sent in its last second can still save then. After that, each save deletes up to 20 old records of the same person. There is no job that goes through all of them.
 
-**One person saves at most 5,000 times in 24 hours through one version** (starting value), because each save leaves a record and a version decides how often it saves. The count is for the person *and* the version, so a hostile version can't use up what the person may save in the normal app. It is taken before the database is asked, and lives in memory: a restart begins again. A repeated save doesn't count and still gets its old answer at the limit. The machine hears the same refusal as always, and the person sees our page in place of the app's answer.
+**One person saves at most 5,000 times in 24 hours through one version** (starting value), because each save leaves a record and a version decides how often it saves. The count is for the person *and* the version, so a hostile version can't use up what the person may save in the normal app. Saves in test worlds don't count, because their database goes with them. It is taken before the database is asked, and lives in memory: a restart begins again. A repeated save doesn't count and still gets its old answer at the limit. The machine hears the same refusal as always, and the person sees our page in place of the app's answer.
 
 ## Operations, not SQL
 

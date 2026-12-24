@@ -18,7 +18,7 @@ const MOST_COUNTS: usize = 10_000;
 const HOURS: u64 = 25;
 
 /// The version counts too, or a hostile one would use up what the person may save in the normal app.
-type Who = (World, PersonId, AppVersion);
+type Who = (PersonId, AppVersion);
 /// The hash of a save's name, and the hour of the save. Two with the same hash count as one, which hurts nobody.
 type Count = BTreeMap<u64, u64>;
 
@@ -46,7 +46,8 @@ impl Saves {
     }
 
     /// Before the store is asked. A save with the name of an earlier one doesn't count again, and always goes
-    /// on: the store has its answer.
+    /// on: the store has its answer. Test worlds are not counted, or they would take the places of real people:
+    /// their database goes with them, we open their pages, and one page saves at most 1,000 times.
     pub(crate) fn one_more(
         &self,
         world: &World,
@@ -54,7 +55,10 @@ impl Saves {
         step: SaveStep,
         now: Time,
     ) -> Result<(), Error> {
-        let who = (world.clone(), pass.person.clone(), pass.app_version.clone());
+        if *world != World::Live {
+            return Ok(());
+        }
+        let who = (pass.person.clone(), pass.app_version.clone());
         let mut name = DefaultHasher::new();
         (pass.action.0.as_str(), u16::from(step)).hash(&mut name);
         self.count(who, name.finish(), now.seconds() / 3600)
@@ -91,7 +95,7 @@ mod tests {
 
     fn who(number: usize) -> Who {
         let person = person(&format!("pupil-{number}"));
-        (World::Live, person, AppVersion::Main)
+        (person, AppVersion::Main)
     }
 
     #[test]
