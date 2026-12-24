@@ -17,11 +17,14 @@ cd "$ROOT"
 
 work=$(mktemp -d)
 export work
-# The containers and networks with this label.
+# The containers and networks with this label. By name, because Docker refuses a "prune" while another one
+# runs, and the wishes run side by side.
 remove() { # LABEL
-    docker ps -q --filter "label=$1" | xargs -r docker kill >/dev/null
-    docker container prune -f --filter "label=$1" >/dev/null
-    docker network prune -f --filter "label=$1" >/dev/null
+    docker ps -aq --filter "label=$1" | xargs -r docker rm -f >/dev/null
+    docker network ls -q --filter "label=$1" | xargs -r docker network rm >/dev/null
+}
+remove_images() { # LABEL
+    docker images -q --filter "label=$1" | sort -u | xargs -r docker rmi -f >/dev/null
 }
 export -f remove
 clean() {
@@ -30,7 +33,7 @@ clean() {
     trap - EXIT
     set +e
     remove "$LABEL"
-    docker image prune -af --filter "label=$LABEL" >/dev/null
+    remove_images "$LABEL"
     [ -z "$(docker ps -aq --filter "label=$LABEL")" ] || { echo "STILL THERE: containers with the label $LABEL" >&2; code=1; }
     exit "$code"
 }
