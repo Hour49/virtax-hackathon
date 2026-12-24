@@ -37,7 +37,7 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
   After that: the owner's checks for our two releases (#124) and the owner's button (#117). Parked: the measurement tool (#32, `w1-13-measure`).
 - The switch, the way back and kills with -9 ran on virtax: 43 of 43 checks in the last runs, no confirmed save lost or
   doubled (#42). A copy of the live system: 32 of 32, no save refused (#40). The scripts are in #123, not on `next` yet.
-  With Tudor's agents: trying and accepting a wish (#46),
+- With Tudor's agents: trying and accepting a wish (#46),
   the pages for wishes (#39), and one try to build a version again (#41).
 - CI scans all branches for secrets. `.gitleaks.toml` allows two exact lines: the public fingerprints of the PHP image and an
   invented test key (#88).
