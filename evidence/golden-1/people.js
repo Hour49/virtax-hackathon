@@ -35,6 +35,7 @@ const LONGEST_START = 2 * 60_000;
 /** The other pages of ours that can stand there. */
 const OURS = [
   STARTING,
+  "This is not allowed",
   "This page could not be shown",
   "This page is out of date",
   "One moment, we are updating",

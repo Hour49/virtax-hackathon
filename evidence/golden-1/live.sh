@@ -39,7 +39,7 @@ DATA=127.0.0.1:18110
 stamp=$(date -u +%F-%H%M%S)
 
 work=$(mktemp -d)
-account='' kept='' events=''
+account='' kept='' events='' is_up=''
 load() { echo "            load of this computer, $1: $(cut -d ' ' -f 1-3 /proc/loadavg) (1, 5 and 15 minutes), $(nproc) processors"; } # TEXT
 # The files with the name of the account, the part before the @, in them or in their paths. The home folder doesn't count,
 # because it often has the same name. A search that fails has found nothing out.
@@ -68,7 +68,7 @@ clean() {
     nothing_stops_the_cleanup
     trap '' PIPE
     # The open operations say where a wish got stuck. In a shell of its own, because there may be no answer.
-    [ -z "$control" ] || (look) || true
+    [ -z "$is_up" ] || (look) || true
     stop_both
     [ -z "$installs" ] || in_vm "sudo cat $FILES/log" >"$work/doorman.log" || true
     [ -z "$events" ] || kill "$events" 2>/dev/null || true
@@ -127,6 +127,7 @@ since=$(ms)
 start_program "$program" serve "$work/live.json"
 hears 600
 [ "$heard" = ready ] || die "control said '$heard'"
+is_up=yes
 took "$since" "control is ready"
 database=$(live_database)
 [ "$(wc -w <<<"$database")" = 1 ] || die "wanted one database machine, got '$database' of $(things "$RUN") machines, disks, networks, points"
@@ -148,6 +149,7 @@ done
 look
 # The people and the school are invented. The wishes, their tests and their code are the AI's answers.
 jq .versions "$work/ledger.json" >"$ROOT/$RESULTS/golden-1-$stamp-wishes.json"
+is_up=''
 stop_control
 expect "the name of the account is in no answer of the AI, no picture's name, and nothing that control or the browser said" "" \
     "$(of_the_account "$work"/*.said "$work/ledger.json" "$work/ai" "$work/shots" || echo "the search did not work")"
