@@ -316,6 +316,10 @@ impl Open {
     }
 }
 
+fn and_always(more: &[&'static str]) -> Vec<&'static str> {
+    [&["jobs", "wishing", "settling"], more].concat()
+}
+
 fn names(parts: &Parts) -> Vec<&'static str> {
     parts.work.iter().map(|one| one.name()).collect()
 }
@@ -365,20 +369,16 @@ async fn the_live_profile_starts_with_its_database_in_a_machine() {
         faults.next(PlatformCall::RemovePoint, PlatformFault::Refused);
     }
     let parts = server.starts(server.real(), 80).await.unwrap();
-    let always = ["jobs", "wishing", "settling"];
     assert_eq!(
         names(&parts),
-        [&always[..], &["recovering", "update", "tidying"]].concat()
+        and_always(&["recovering", "update", "tidying"])
     );
     drop(parts);
     assert_eq!(server.platform.faults.left(), 0);
     assert_eq!(server.gate().await, Gate::Open);
     assert_eq!(server.points().await.len(), 3);
     let parts = server.starts(server.real(), 80).await.unwrap();
-    assert_eq!(
-        names(&parts),
-        [&always[..], &["update", "tidying"]].concat()
-    );
+    assert_eq!(names(&parts), and_always(&["update", "tidying"]));
     assert_eq!(server.points().await, made);
     drop(parts);
 

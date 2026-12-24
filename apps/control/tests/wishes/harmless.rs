@@ -1,7 +1,7 @@
 //! No text from outside becomes markup on any page, and nobody reads what is only for the owner.
 
 use crate::reader::{assert_harmless, everything};
-use crate::words::{alone, first, made, text};
+use crate::words::{alone, first, made, made_without_ai, text};
 use control::frame::ManagePage;
 use control::manage::wishes::places::Unsure;
 use control::manage::wishes::stands::{App, Became, Choice, Earlier, Now, Page};
@@ -121,10 +121,14 @@ fn answers() -> Vec<(&'static str, ManagePage<'static>)> {
 
 /// Every page with a text from outside.
 fn pages() -> Vec<(&'static str, ManagePage<'static>)> {
-    let states = states().into_iter();
-    let mut pages: Vec<_> = states
-        .map(|(name, now)| (name, made(&first(&alone(now)))))
-        .collect();
+    let mut pages = Vec::new();
+    for (name, now) in states() {
+        // Without an AI, the words of a wish stand in another place, and there is no form to ask again.
+        if name != "again" {
+            pages.push((name, made_without_ai(&first(&alone(now.clone())))));
+        }
+        pages.push((name, made(&first(&alone(now)))));
+    }
     pages.push(("the lists", made(&first(&lists()))));
     pages.extend(answers());
     pages

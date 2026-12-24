@@ -113,8 +113,8 @@ State them plainly. The README and the video script are written from this file.
 - If the ledger can't say how somebody's wish ended, because its operation can't be read or was taken back by hand,
   their first page says that it can't be shown, and they can't make another wish until it is repaired. Their app and the
   way back still work.
-- While somebody waits for a wish, the page loads itself again every 10 seconds. In Chromium it stays at the same place,
-  but the focus of the keyboard is lost. A link on the page stops the reloading.
+- While somebody waits for a wish, the page loads itself again every 10 seconds. In Chromium and Firefox it stays at the
+  same place, but the focus of the keyboard is lost. A link on the page stops the reloading.
 - If we can't read who is signed in, the page that says so doesn't load itself again. Whoever waits for a wish has to do
   that.
 - Each view of the pages for wishes reads all versions in the ledger, every 10 seconds while somebody waits. The list
@@ -183,6 +183,19 @@ State them plainly. The README and the video script are written from this file.
   because that can be our own trouble. So a version that is silent now and then can still pass.
 - The wish builder has never asked a real AI by itself. Its tests use recorded answers.
 - The AI client was tried against a small server of our own only, never against a real service or a real bill.
+- **The way to the AI through `claude -p` is for the owner's own wishes.** Anthropic doesn't permit sending the requests of other people
+  through a personal plan ([its page](https://code.claude.com/docs/en/legal-and-compliance), read on 24 December). A public demo needs a key, or no AI.
+- That way has answered two tiny questions of a test (24 December, one run, Claude Code 2.1.358). It has not built a wish yet.
+- **On that way, Claude Code tells the AI the e-mail address of the account in each question.** Asked for it, the AI said it. We look for it in each answer and hold back one
+  that has it, also in the usual encodings. An answer that hides it in another way, such as code that joins two halves, gets past. If the address
+  in our settings is not the one of the account, nothing is found.
+- It uses the normal sign-in of the computer, so our questions use up the same plan as the owner's own work. If we end Claude Code in the moment
+  when it renews the sign-in, the owner may have to sign in again. This has not happened, and we have not tried to provoke it.
+- On a subscription, the costs in the ledger are list prices that Claude Code computes. Nobody paid them, and they can differ from a bill.
+- Claude Code tells the AI the path of the empty folder that it runs in, the kind of system and the date. It updates itself, and a new version
+  can add more. One test shows what it sends, and somebody has to start that test by hand.
+- If an answer is longer than allowed, Claude Code asks a second time by itself before we can stop it. So such a failure costs up to twice as much.
+- If our own program is killed while it asks through `claude -p`, that one process goes on until its answer is there. The answer is lost and counts in full.
 
 ## Declare in the submission
 

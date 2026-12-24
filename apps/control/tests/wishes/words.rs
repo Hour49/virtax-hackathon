@@ -56,7 +56,7 @@ The AI that wrote the test says:
 /// The name of a page, how it is answered, and all that a person reads on it. The wish in it is always
 /// `Tick off steps.`, and the version made of it is `steps`.
 #[rustfmt::skip]
-const PAGES: [(&str, Says, &str); 55] = [
+const PAGES: [(&str, Says, &str); 57] = [
     ("no wish, a pupil", Says::Fine, "
 # Make a wish
 What should your app do for you?
@@ -341,6 +341,7 @@ Say it another way
 {send}"),
     ("the trial is over, no AI", Says::Fine, "
 # This trial is over
+> Tick off steps.
 Your app is as it was before.
 {no AI}"),
     ("not built", Says::Fine, "
@@ -349,6 +350,11 @@ A wish can only use what you may see in the app.
 Say it another way
 [Tick off steps.]
 {send}"),
+    ("not built, no AI", Says::Fine, "
+# We didn't build this wish
+> Tick off steps.
+A wish can only use what you may see in the app.
+{no AI}"),
     ("the app does it already", Says::Fine, "
 # You don't need a wish for this
 The app can do this now. Look at \"Messages\".
@@ -356,6 +362,12 @@ The app can do this now. Look at \"Messages\".
 Did you mean something else?
 [Tick off steps.]
 {send}"),
+    ("the app does it already, no AI", Says::Fine, "
+# You don't need a wish for this
+> Tick off steps.
+The app can do this now. Look at \"Messages\".
+[*Open my app*](https://app.yours.test/)
+{no AI}"),
     ("out of date", Says::Fine, "
 # This wish is out of date
 Your app has changed since you made this wish. Please ask again.
@@ -377,6 +389,7 @@ Your wish
   - \"Tick off steps.\" | Out of date | [Ask again](/?again=three)"),
     ("out of date, with all of that and no AI", Says::Fine, "
 # This wish is out of date
+> Tick off steps.
 Your app has changed since you made this wish. Please ask again.
 {no AI}
 ## Which app do you use?
@@ -451,7 +464,7 @@ It is made for the app that you use now. If you change to your other app, this w
 <Change my app>(/use; use colours and end steps; version=colours) [Leave it as it is](/)"),
     ("no answer from the stores", Says::Failed, "
 # We can't show this page right now
-Something went wrong on our side. Nothing was changed. We try again by ourselves."),
+Something went wrong on our side. We try again by ourselves."),
     ("ready, one more day", Says::Fine, "
 # Your wish is ready to try
 > Tick off steps.
@@ -585,6 +598,10 @@ pub fn made(shows: &Shows<'_>) -> ManagePage<'static> {
     with(shows, Role::Pupil, true)
 }
 
+pub fn made_without_ai(shows: &Shows<'_>) -> ManagePage<'static> {
+    with(shows, Role::Pupil, false)
+}
+
 pub fn alone(now: Now) -> Page {
     Page {
         now,
@@ -648,7 +665,7 @@ fn ready(trying: Trying, unsure: Unsure) -> Now {
 /// The page with this name. All that has a page `/` for a pupil, with an AI, is in `states`.
 pub fn shown(name: &str) -> ManagePage<'static> {
     use Choice::{InUse, LeftBehind, Possible, Updating};
-    let no_ai = |page: &Page| with(&first(page), Role::Pupil, false);
+    let no_ai = |page: &Page| made_without_ai(&first(page));
     let page = |now, apps, earlier| Page { now, apps, earlier };
     let own = Now::Own {
         words: Some(steps()),
@@ -658,7 +675,6 @@ pub fn shown(name: &str) -> ManagePage<'static> {
         "no wish, a parent" => with(&first(&alone(Now::NoWish)), Role::Parent, true),
         "no wish, no AI" => no_ai(&alone(Now::NoWish)),
         "their own app, no AI" => no_ai(&alone(own)),
-        "the trial is over, no AI" => no_ai(&alone(Now::Over { words: steps() })),
         "out of date, with all of that and no AI" => no_ai(&page(
             Now::OutOfDate { words: steps() },
             apps(InUse, LeftBehind),
@@ -701,9 +717,10 @@ pub fn shown(name: &str) -> ManagePage<'static> {
                 ("three", Became::OutOfDate),
             ]),
         ))),
-        name => match state(name) {
-            Some(now) => made(&first(&alone(now))),
-            None => answer(name),
+        name => match (state(name), name.strip_suffix(", no AI").and_then(state)) {
+            (Some(now), _) => made(&first(&alone(now))),
+            (None, Some(now)) => no_ai(&alone(now)),
+            (None, None) => answer(name),
         },
     }
 }
