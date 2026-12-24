@@ -40,7 +40,7 @@ fn before_the_tests_of_the_last(wishes: &[Wish]) -> (Stage, Program) {
 pub fn shows(stage: &Stage, fails: &[(u64, FailureReason)]) -> CheckRun {
     let check = stage.version("steps").build.unwrap().check;
     let fails: Vec<_> = fails.iter().map(|(step, why)| (1, *step, *why)).collect();
-    check_run(&check, &fails).unwrap()
+    check_run(check.to_run(), &fails).unwrap()
 }
 
 /// One round. The runs are, in this order, that of its own check, the same without the wish if it passed, and

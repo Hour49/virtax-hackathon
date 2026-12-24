@@ -2,7 +2,7 @@
 
 use super::Updates;
 use crate::crawl::can_be_our_silence;
-use yours_core::formats::check::{Check, Failure, FailureReason};
+use yours_core::formats::check::{Action, Check, Failure, FailureReason, Step};
 use yours_core::ids::FamilyId;
 use yours_core::ports::fleet::TestWorld;
 use yours_core::ports::versions::{CheckError, CheckRun, CheckWorth, StepRun, VisitError};
@@ -39,6 +39,30 @@ impl NoAnswer {
         let (scene, step) = (self.failure.scene, self.failure.step);
         let (scene, step) = (u64::from(scene), u64::from(step));
         format!("check {}, scene {scene}, step {step}", self.check)
+    }
+
+    fn step<'a>(&self, checks: &'a [Question]) -> Option<&'a Step> {
+        let at = |number: u64| usize::try_from(number).ok()?.checked_sub(1);
+        let check = &checks.get(self.check.checked_sub(1)?)?.check;
+        let scene = check.scenes.as_slice();
+        let scene = scene.get(at(self.failure.scene.into())?)?;
+        scene.steps.as_slice().get(at(self.failure.step.into())?)
+    }
+
+    /// For the owner. `None`: it was not too large. `checks` are all that were asked, from the first one on.
+    pub fn too_large(&self, checks: &[Question]) -> Option<String> {
+        if self.failure.reason != FailureReason::PageTooLarge {
+            return None;
+        }
+        // The check is the owner's, so its address can be told. After a link or a form, nobody knows it.
+        let page = match self.step(checks) {
+            Some(Step::Do(Action::Open(path))) => format!("the page {path}"),
+            _ => "a page".to_owned(),
+        };
+        Some(format!(
+            "{page} is too large for our tests ({})",
+            self.place()
+        ))
     }
 }
 
@@ -106,10 +130,13 @@ pub(crate) fn says(run: CheckRun, check: &Check, number: usize) -> Says {
     }
 }
 
-/// The reason and the page stay in it, for the next try.
+/// The reason and the page stay in it, for the next try. We know as little about a page that is too large.
 fn is_silent(failure: &Failure) -> bool {
     let status = failure.observed.status;
-    failure.reason == FailureReason::RequestFailed || status.is_some_and(can_be_our_silence)
+    matches!(
+        failure.reason,
+        FailureReason::RequestFailed | FailureReason::PageTooLarge
+    ) || status.is_some_and(can_be_our_silence)
 }
 
 /// What its own check says in the app without the wish. By the rule of the first build, it has to fail there.
