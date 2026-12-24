@@ -137,7 +137,7 @@ profiles: the demo without virtax is a program of its own (`apps/demo`) that use
 | Router, frame, access rules, wishes, update | Ours, real | Ours, real |
 | The class app, in step 1 the first release only | Real PHP in containers, one for each set of files | In forks |
 | Machines, points, sleep | The fake fleet. **It shows nothing about isolation, memory or speed** | virtax |
-| Who is asking for data | A network and a line of its own for each container. Linux only | The doorman and `WhoIs` |
+| Who is asking for data | A pipe of its own to each container, and no network. Linux only | The doorman and `WhoIs` |
 | Database | In memory, gone at the end | Postgres in a machine |
 | The AI | The stored answers of first test 2, marked "recorded" | The same. `--ai` asks `claude -p`, and says before what it can cost |
 
@@ -173,10 +173,10 @@ what to do, and nothing left behind.
    port that is taken is named, with the way to choose another one.
 2. **It installs nothing and changes nothing outside its own things.** If the VM is not there, it prints the commands of
    [infra](../infra/README.md) and ends. It never makes the VM by itself.
-3. **It opens ports on 127.0.0.1 only.** The hostile version runs in a container on a network without a way out, also in the demo.
+3. **It opens ports on 127.0.0.1 only.** No version has a network, and the hostile one runs like the others.
 4. **Everything it makes has the label `yours-demo=<run>`,** and it removes only that. It cleans up after Ctrl-C, after a closed terminal and
-   after a failure. After `kill -9`, the next start finds the leftovers of runs whose program has ended, names them and removes them. It never
-   touches a run that is still going, or anything without the label.
+   after a failure. After `kill -9`, four containers stay until the next start, which removes what belongs to runs whose program has ended.
+   By hand: `docker rm -f $(docker ps -aq --filter label=yours-demo)`. It never touches a run that is still going, or anything without the label.
 5. **It asks no AI and spends nothing** without `--ai`.
 6. **What is recorded says so,** on the page where it is seen.
 7. **A second start is quick:** it uses the images again. Target, not measured: under 15 s to the last "ok".

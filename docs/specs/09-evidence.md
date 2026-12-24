@@ -70,7 +70,7 @@ demo/start --check      # the same without waiting. Ends with 0 only if every ch
 demo/start --port 8090  # when 8080 is taken
 ```
 
-**Only on Linux for now, with Docker on the same computer.** With Docker Desktop, and with Docker on another computer, our program can't see which container asks for data. The start says so and ends.
+**Only on Linux for now. We have tried it with Docker Engine only,** 29.10.2 on the same computer. We know of nothing against Docker Desktop, but nobody has tried it yet.
 
 **What is real and what stands in.** Router, frame, access rules and data endpoint are `control` as a library, put together with `control::wiring::mount`. The pages come from the real PHP of release 1. The fakes of `crates/testkit` stand in for virtax, the ledger and the database. So it shows the product, **and nothing about isolation, memory or speed.** `control` gets no new profile, and the demo never looks for virtax. `--virtax` is a later step: today it says so, makes nothing and ends with 2.
 
@@ -91,15 +91,28 @@ demo/start --port 8090  # when 8080 is taken
 
 ### Who is asking for data
 
-Each version, the main app too, has **a container of its own in a Docker network of its own**. The network is `--internal`: no way out, and no way to another version. The program listens for data on that network's own address on this computer. **So the line on which a question comes says which version asks,** and nothing that the app says about itself counts.
+Each version, the main app too, has **a container of its own without a network** (`--network none`), and beside it runs **a small relay of ours**:
 
-1. The line also compares the sender's address with the address of its container, and closes the connection if they differ.
-2. The data endpoint wants the ID of a machine. The program sends **one page at a time into each container** and notes for which machine it is. Three windows are three containers, so nobody waits for another version. The lock in `apps/control/tests/release_checks/wire.rs`, one for the whole program, is no pattern for this.
-3. A container holds one set of files and keeps nothing. If a version later has several machines, they share its container. The demo can't show their isolation, and says so.
+```text
+this computer                  the closed network of one version
+our program  <== a pipe ==>  relay  <-- questions --  the app
+                                    --   pages    -->
+```
 
-*Tried by hand on 24 December, Docker 29.10.2 on Debian 13: a container on an `--internal` network reached a listener on the network's address, and the sender was the container's address. Another network's listener, another container and the internet were "unreachable".*
+- **The version has only its own loopback.** So it reaches its relay and nothing else: not this computer, not another version, not the internet.
+- **The relay is a wire.** It shares that closed network (`--network container:<version>`) and runs in the image of the app, as a user without rights. It takes the app's questions on one port of 127.0.0.1 and passes on bytes, each connection under a number, pages and questions at the same time. It reads nothing and decides nothing.
+- **Our program talks to it over its standard input and output only.** We opened that pipe, **so the pipe says which version asks,** and nothing that the app says about itself counts.
 
-**Known limit.** Such a container still reaches services of this computer that listen on **all** addresses. In the same trial, SSH answered. What listens on 127.0.0.1 was closed to it. The code in this step is ours or frozen and read. **Before the demo runs code that an AI writes while it is running (step 2), this has to be closed.**
+1. **Before a version gets its first page, the demo looks whether it is shut in on this computer.** `--network none` is only what Docker was told. The relay is our own code outside of the version's container, but in the same network, so it sees what is really there. Its first message names everything that is up. If that is more than `lo`, the demo removes what it made, says what it found and ends.
+2. **What comes out of a pipe was next to hostile code, so everything has a limit:** 64 KiB for a message, 5 MiB for a page, four questions at once, ten seconds until the relay says something about a new connection. Whoever breaks one loses this version only. It counts as gone, and the others go on.
+3. The data endpoint wants the ID of a machine. The program sends **one page at a time into each container** and notes for which machine it is. Three windows are three containers, so nobody waits for another version. The lock in `apps/control/tests/release_checks/wire.rs`, one for the whole program, is no pattern for this.
+4. A container holds one set of files and keeps nothing. If a version later has several machines, they share its container. The demo can't show their isolation, and says so.
+
+**No Docker network is made or removed.** On a computer with Tailscale, each one can make Tailscale set the DNS again, and pages in the browser fail to load for a moment (seen on 24 December). That was the reason for the pipe.
+
+*Tried on 24 December with Docker 29.10.2 and the real PHP app: a version reached its own pages and the port of its relay, and none of eight other addresses (this computer, our program, the internet). A usual container did reach this computer. Every pair of bytes and an answer of 5 MB came through unchanged. Eight versions came and went while a page of another one was on its way, and that page came whole. Five kinds of bad relay each cost only their own version.*
+
+**What the wall is not.** A container shares the kernel of this computer. Whoever finds a hole in that kernel gets out. This is no isolation as with virtax.
 
 ### The hostile version
 
@@ -136,13 +149,13 @@ Ctrl-C ends it and removes everything but the image of the app.
 ### Rules
 
 1. **Before it makes anything** it looks at the system, Docker, the port and the free memory (at least 2 GiB, from `/proc/meminfo`).
-2. **It is open to this computer only:** the visitors' address is on 127.0.0.1, the lines are on the networks' own addresses, and no container publishes a port.
-3. **Containers are small and closed:** limits for memory, processor and processes, no new privileges, only the capabilities that Apache needs (`SETUID` and `SETGID`), and no folder of this computer inside. Files go in with `docker cp`, and the archive gives them the present time: with the time 0, as archives often have it, the app answers 503 (tried on 24 December).
-4. **Every container and network has the label `yours-demo=<process ID>-<start time of the process>`.** That says which run made it and whether that run is over, without a file.
+2. **It is open to this computer only:** the visitors' address is on 127.0.0.1, and it is the only one. No container has a network or publishes a port.
+3. **Containers are small and closed:** limits for memory, processor and processes, no new privileges, only the capabilities that Apache needs (`SETUID` and `SETGID`; the relay has none), no log that could fill the disk, and no folder of this computer inside. Files go in with `docker cp`, and the archive gives them the present time: with the time 0, as archives often have it, the app answers 503 (tried on 24 December).
+4. **Every container has the label `yours-demo=<process ID>-<start time of the process>`.** That says which run made it and whether that run is over, without a file.
 5. **It removes what it made** at every end: Ctrl-C, `SIGTERM`, a closed terminal, a failure. If a stop comes during a call to Docker, it waits for the call and then removes, because Docker finishes what it began. Only the build of the image is broken off. Ctrl-C must not reach the `docker` command itself, so that runs in a process group of its own.
-6. **After `kill -9`, the next start removes** the things of runs that are over. It never touches a run that still goes on, or anything without the label.
+6. **After `kill -9`, the next start removes** the things of runs that are over. It never touches a run that still goes on, or anything without the label. Until then the four containers of the versions stay. By hand, this removes them, and those of a demo that still runs too: `docker rm -f $(docker ps -aq --filter label=yours-demo)`. **Known limit:** `/proc` of this computer says whether a run is over. So two demos that share one Docker and not one `/proc` take each other's containers away, for example two WSL distributions with Docker Desktop, or two computers with the same remote Docker.
 7. **What can't be removed is named,** and the program ends with 1.
-8. **The image stays** (`yours-demo/class-app:release-1`), so that the second start is quick. The first one downloads the base image of PHP.
+8. **The image stays,** so that the second start is quick. The first one downloads the base image of PHP. The image's name ends in a hash of its Dockerfile and of all files in it: `yours-demo/class-app:<hash>`. So the same files are built once, and a build of other files never changes what a running demo starts next. After each change of these files there is one more image, and this removes them all: `docker image rm $(docker image ls -q yours-demo/class-app)`.
 9. It asks no AI and spends nothing.
 
 ### Not in step 1
