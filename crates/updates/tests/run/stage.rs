@@ -139,6 +139,9 @@ type Asked = Arc<Mutex<Vec<String>>>;
 /// The keys of the small records that a person had in the copy, for each test of them.
 type InTheCopies = Arc<Mutex<Vec<(PersonId, Vec<String>)>>>;
 
+/// The person, the wish and the key.
+type TakenAway = Arc<Mutex<BTreeSet<(PersonId, String, String)>>>;
+
 /// How the check of a wish ends in the new app that the wish is not in.
 pub type Without = fn(&Check) -> Result<CheckRun, CheckError>;
 
@@ -189,6 +192,8 @@ pub struct Stage {
     in_the_copies: InTheCopies,
     /// Who began to use a version after the first copy was taken, so their records are not in that one.
     pub joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
+    /// Who took which record of which wish away (`deletes`), so a newer copy has no such record.
+    pub taken_away: TakenAway,
     /// What the plain new app does.
     pub new_app: Arc<Mutex<&'static str>>,
     /// How the check of each wish ends without the wish.
@@ -315,6 +320,7 @@ struct Eyes {
     asked: Asked,
     in_the_copies: InTheCopies,
     joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
+    taken_away: TakenAway,
     trouble: Arc<Trouble>,
     ran: Ran,
     without: Arc<Mutex<Without>>,
@@ -354,6 +360,7 @@ impl Eyes {
             asked: Asked::default(),
             in_the_copies: Arc::default(),
             joined_later: Arc::default(),
+            taken_away: Arc::default(),
             trouble: Arc::default(),
             ran: Arc::default(),
             without: Arc::new(Mutex::new(is_missing)),
@@ -591,8 +598,14 @@ impl Eyes {
             let kept = extra(one.family.as_str(), "kept");
             let found = run(self.live.record(&world, one.person, &kept)).unwrap();
             let joined_later = self.joined_later.lock().unwrap().contains(one.person);
+            let record = (
+                one.person.clone(),
+                one.family.to_string(),
+                "kept".to_owned(),
+            );
+            let is_taken_away = self.taken_away.lock().unwrap().contains(&record);
             assert!(
-                found.is_some() || joined_later,
+                found.is_some() || joined_later || is_taken_away,
                 "no copy of the live database"
             );
         }
@@ -723,6 +736,7 @@ impl Stage {
             asked: eyes.asked,
             in_the_copies: eyes.in_the_copies,
             joined_later: eyes.joined_later,
+            taken_away: eyes.taken_away,
             trouble: eyes.trouble,
             without: eyes.without,
             speed,
@@ -828,7 +842,12 @@ impl Stage {
     /// They take one of their small records away.
     pub fn deletes(&self, name: &str, family: &str, key: &str) -> bool {
         let form = format!("{family} {key} away");
-        self.writes(name, family, &form, &Write::DeleteExtra(extra(family, key)))
+        let is_done = self.writes(name, family, &form, &Write::DeleteExtra(extra(family, key)));
+        if is_done {
+            let record = (person(name), family.to_owned(), key.to_owned());
+            self.taken_away.lock().unwrap().insert(record);
+        }
+        is_done
     }
 
     /// In the version that they use. `false`: they use none, or it was refused.

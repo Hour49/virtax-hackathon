@@ -157,6 +157,24 @@ fn a_record_that_is_gone_counts_too() {
     }
 }
 
+/// The stage itself: a copy without a record that nobody took away is no copy of the live database. Without a reason, one
+/// person's own record is missing here, and somebody else's reason doesn't count for them.
+#[test]
+#[should_panic(expected = "no copy of the live database")]
+fn a_copy_that_lacks_a_record_for_no_reason_is_noticed() {
+    let stage = Stage::new(&[
+        steps(&[GOOD], None),
+        a_wish("other", &["pupil-2"], &[GOOD], None),
+    ]);
+    assert!(stage.deletes("pupil-1", "steps", "kept"));
+    assert!(stage.deletes("pupil-2", "other", "kept"));
+    let nobody_said_so = (person("pupil-1"), "steps".to_owned(), "kept".to_owned());
+    assert!(stage.taken_away.lock().unwrap().remove(&nobody_said_so));
+    let program = stage.program();
+    stage.begins(&program);
+    program.ends();
+}
+
 /// It was saved in a trial, before the copy, and counts only since the yes. So the time of a save says nothing.
 #[test]
 fn a_yes_during_the_tests_brings_older_records() {
