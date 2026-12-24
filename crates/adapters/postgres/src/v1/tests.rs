@@ -596,14 +596,19 @@ async fn a_pause_that_gave_up_keeps_no_save_out() {
         );
         pool::get(&row.await.unwrap().unwrap(), "time").unwrap()
     };
+    store.pause_limit = PAUSE_LIMIT;
     let live = store.pool(&World::Live).unwrap();
     let end = tokio::time::Instant::now() + Duration::from_millis(900);
     let tx = release::begin_until(live, end).await.unwrap();
     let time = limit_of(&tx).await;
     let time: u32 = time.strip_suffix("ms").unwrap().parse().unwrap();
     assert!(time <= 900, "{time}");
-    // It ends with its transaction: the next one on this connection has the general limit.
     tx.undo().await;
+
+    // A pause that worked leaves the general limit to the next one on its connection. A rollback
+    // would take back even a setting that is meant to stay.
+    let gate = store.close_gate(&World::Live).await;
+    assert_eq!(gate, Ok(()));
     let next = live.write().await.unwrap();
     assert_eq!(limit_of(&next).await, "10s");
 }
