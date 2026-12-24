@@ -344,19 +344,25 @@ impl Updates {
                 return self.found(going, round, Part::Comparison, unknown).await;
             }
         };
-        let found = self.compare(check, &worlds).await;
+        let found = self.compare(check, &sides.release, &worlds).await;
         let dropped = self.drop_worlds(&worlds).await;
         let goes_on = self.found(going, round, Part::Comparison, found?).await?;
         dropped.map_err(not_now)?;
         Ok(goes_on)
     }
 
-    async fn compare(&self, check: &Check, worlds: &[TestWorld]) -> Result<Found, Halt> {
+    async fn compare(
+        &self,
+        check: &Check,
+        release: &NewRelease,
+        worlds: &[TestWorld],
+    ) -> Result<Found, Halt> {
         let [old, old_again, old_with_wish, new, new_with_wish] = worlds else {
             return Err(Halt::NotNow("the comparison needs five worlds".to_owned()));
         };
         let worlds = Worlds {
             check,
+            release,
             old,
             old_again,
             old_with_wish,

@@ -2,7 +2,7 @@
 
 use crate::Answer;
 use crate::formats::check::Check;
-use crate::formats::release::{AppSource, Migration};
+use crate::formats::release::{AppSource, Migration, Rename};
 use crate::ids::{FamilyId, PersonId, PointId, ReleaseId, UpdateId, VersionId};
 use crate::ports::fleet::TestWorld;
 use crate::ports::versions::{CheckError, LastFailure};
@@ -24,6 +24,8 @@ pub struct NewRelease {
     pub migrations: Vec<Migration>,
     /// The owner's checks of the plain new app, and never none.
     pub owner_checks: Vec<Check>,
+    /// Operations and fields that have other names in it than before (`operation_renames`).
+    pub renames: Vec<Rename>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -137,6 +139,8 @@ pub trait FourWay: Send + Sync {
 #[derive(Debug, Clone)]
 pub struct Worlds<'a> {
     pub check: &'a Check,
+    /// The one that `new` and `new_with_wish` run.
+    pub release: &'a NewRelease,
     pub old: &'a TestWorld,
     pub old_again: &'a TestWorld,
     pub old_with_wish: &'a TestWorld,

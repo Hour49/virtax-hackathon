@@ -167,6 +167,7 @@ fn releases(fleet: &FakeFleet) -> Arc<FakeReleases> {
             app,
             migrations: migrations(),
             owner_checks: vec![check_of(TEACHER)],
+            renames: vec![],
         });
     }
     releases
