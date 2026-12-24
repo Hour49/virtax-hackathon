@@ -1,308 +1,266 @@
-use super::support::*;
+//! Saves and reads, as our own data service recorded them.
 
-#[test]
-fn matching_extra_writes_are_a_valid_wish_delta() {
-    check(&with_write(), Want::Same);
+use crate::support::Said::{Failed, Same, Unsure};
+use crate::support::*;
+use yours_core::formats::release::{ContractName, OperationName, Rename};
+use yours_core::ids::PersonId;
+use yours_core::time::TextTime;
+
+const SAVES: Said = Failed(Fault::Saves);
+const READS: Said = Failed(Fault::Reads);
+
+type Operations = Vec<RecordedOperation>;
+
+/// A task that the app itself saves.
+fn task(title: &str) -> RecordedOperation {
+    with(
+        operation(Write, "assignments.create", &["teacher-1"]),
+        title,
+    )
 }
 
-#[test]
-fn operation_only_wish_is_still_compared_as_a_delta() {
-    let mut input = plain();
-    first(&mut input.a_plus).operations = vec![write("tick")];
-    first(&mut input.b_plus).operations = vec![write("tick")];
-    check(&input, Want::Same);
+fn read(name: &str, about: &[&str]) -> RecordedOperation {
+    operation(Read, name, about)
 }
 
-macro_rules! bad_write {
-    ($name:ident, $change:expr) => {
-        #[test]
-        fn $name() {
-            let mut input = with_write();
-            ($change)(&mut first(&mut input.b_plus).operations);
-            check(&input, Want::Fail(ReasonKind::WriteDifference));
-        }
+/// The wish saves two ticks, in this order. What does the version save?
+#[test]
+fn saves_are_the_same_or_wrong() {
+    let ticks = || vec![tick("1"), tick("2")];
+    let other_person = with(operation(Write, "extras.put", &["pupil-2"]), "2");
+    let other_name = with(operation(Write, "extras.delete", &["pupil-1"]), "2");
+    for (name, now, verdict) in [
+        ("the same", ticks(), Same),
+        ("none", vec![], SAVES),
+        ("one less", vec![tick("1")], SAVES),
+        ("one twice", vec![tick("1"), tick("2"), tick("2")], SAVES),
+        ("one more", vec![tick("1"), tick("2"), task("A")], SAVES),
+        ("another order", vec![tick("2"), tick("1")], SAVES),
+        ("another content", vec![tick("1"), tick("3")], SAVES),
+        ("for another person", vec![tick("1"), other_person], SAVES),
+        ("another operation", vec![tick("1"), other_name], SAVES),
+        (
+            "in a class",
+            vec![tick("1"), in_class(tick("2"), "class-7a")],
+            SAVES,
+        ),
+        ("refused", vec![tick("1"), refused(tick("2"))], SAVES),
+    ] {
+        let found = said(&operations([vec![], ticks(), vec![], now]));
+        assert_eq!(found, verdict, "{name}");
+    }
+    // Where the reads come doesn't matter.
+    let me = || read("me.get", &[]);
+    let (before, between) = (
+        vec![me(), tick("1"), tick("2")],
+        vec![tick("1"), me(), tick("2")],
+    );
+    assert_eq!(said(&operations([vec![], before, vec![], between])), Same);
+}
+
+/// The app saves something itself, and the release can change that.
+#[test]
+fn saves_of_the_app_stay_with_the_wish() {
+    let (old, new) = (|| vec![task("A"), task("B")], || vec![task("A"), task("C")]);
+    let and_tick = |mut saves: Operations| {
+        saves.push(tick("1"));
+        saves
     };
-}
-bad_write!(changed_write_payload_fails, |ops: &mut Vec<
-    RecordedOperation,
->| ops[0].data.content =
-    Hash::of(b"wrong"));
-bad_write!(changed_write_recipient_fails, |ops: &mut Vec<
-    RecordedOperation,
->| ops[0].data.about =
-    vec![PersonId::new("pupil-2").unwrap()]);
-bad_write!(extra_write_fails, |ops: &mut Vec<RecordedOperation>| ops
-    .push(write("extra")));
-bad_write!(duplicate_write_fails, |ops: &mut Vec<RecordedOperation>| {
-    ops.push(ops[0].clone())
-});
-bad_write!(missing_write_fails, |ops: &mut Vec<RecordedOperation>| ops
-    .clear());
-bad_write!(refused_write_is_not_a_successful_save, |ops: &mut Vec<
-    RecordedOperation,
->| ops[0]
-    .data
-    .allowed =
-    false);
-bad_write!(changed_write_name_fails_without_rename, |ops: &mut Vec<
-    RecordedOperation,
->| ops[0]
-    .data
-    .operation =
-    OperationName::new("extras.delete").unwrap());
-bad_write!(changed_write_class_fails, |ops: &mut Vec<
-    RecordedOperation,
->| ops[0].classes =
-    vec![ClassId::new("class-2").unwrap()]);
-
-#[test]
-fn writes_keep_their_order() {
-    let mut input = with_write();
-    first(&mut input.a_plus)
-        .operations
-        .push(write("step-2=true"));
-    first(&mut input.b_plus)
-        .operations
-        .insert(0, write("step-2=true"));
-    check(&input, Want::Fail(ReasonKind::WriteDifference));
-}
-
-#[test]
-fn interleaved_reads_do_not_change_write_order() {
-    let mut input = with_write();
-    for run in [&mut input.a_plus, &mut input.b_plus] {
-        first(run)
-            .operations
-            .extend([write("step-2=true"), read("assignments.list", "pupil-1")]);
+    for (name, a_plus, now, verdict) in [
+        ("without the wish", old(), new(), Same),
+        ("in another order", old(), vec![task("C"), task("A")], SAVES),
+        ("one is gone", old(), vec![task("A")], SAVES),
+        ("the old ones", old(), old(), SAVES),
+        ("with the wish", and_tick(old()), and_tick(new()), Same),
+        ("the tick is gone", and_tick(old()), new(), SAVES),
+        (
+            "the task is gone",
+            and_tick(old()),
+            vec![task("A"), tick("1")],
+            SAVES,
+        ),
+        // The wish asks first, so this step saves nothing any more.
+        ("held back", vec![task("B")], vec![task("C")], Same),
+        ("no longer held back", vec![task("B")], new(), SAVES),
+    ] {
+        let found = said(&operations([old(), a_plus, new(), now]));
+        assert_eq!(found, verdict, "{name}");
     }
-    first(&mut input.b_plus).operations.rotate_right(1);
-    check(&input, Want::Same);
 }
 
+/// The wish reads the work of two pupils. A rebuilt wish is new code, and may ask in another way.
 #[test]
-fn baseline_write_reordering_cannot_cancel_out_in_a_set_delta() {
-    let mut input = plain();
-    for run in [&mut input.a, &mut input.a2, &mut input.a_plus, &mut input.b] {
-        first(run).operations = vec![write("one"), write("two")];
+fn reads_are_compared_by_kind_and_by_whose_data() {
+    let work = |about: &[&str]| read("submissions.list", about);
+    let both = || work(&["pupil-1", "pupil-2"]);
+    for (name, now, verdict) in [
+        (
+            "another question",
+            vec![with(both(), "of this month")],
+            Same,
+        ),
+        ("twice", vec![both(), both()], Same),
+        (
+            "pupil by pupil",
+            vec![work(&["pupil-2"]), work(&["pupil-1"])],
+            Same,
+        ),
+        ("no longer", vec![], READS),
+        ("one pupil less", vec![work(&["pupil-1"])], READS),
+        ("one pupil more", vec![both(), work(&["pupil-3"])], READS),
+        (
+            "also messages",
+            vec![both(), read("messages.list", &["pupil-1"])],
+            READS,
+        ),
+        (
+            "messages of nobody",
+            vec![both(), read("messages.list", &[])],
+            READS,
+        ),
+        (
+            "another class",
+            vec![both(), in_class(both(), "class-7b")],
+            READS,
+        ),
+        ("one that is refused", vec![both(), refused(both())], READS),
+    ] {
+        let found = said(&operations([vec![], vec![both()], vec![], now]));
+        assert_eq!(found, verdict, "{name}");
     }
-    first(&mut input.b_plus).operations = vec![write("two"), write("one")];
-    check(&input, Want::Fail(ReasonKind::WriteDifference));
 }
 
 #[test]
-fn release_extra_save_in_both_new_runs_is_not_a_wish_fault() {
-    let mut input = with_write();
-    first(&mut input.b).operations.push(write("release"));
-    first(&mut input.b_plus)
-        .operations
-        .insert(0, write("release"));
-    check(&input, Want::Same);
+fn reads_of_the_app_are_no_fault_of_the_wish() {
+    let (tasks, marks) = (
+        || read("assignments.list", &["pupil-1"]),
+        || read("marks.list", &["pupil-1"]),
+    );
+    for (name, a_plus, b, b_plus, verdict) in [
+        (
+            "the release reads more",
+            vec![],
+            vec![marks()],
+            vec![marks()],
+            Same,
+        ),
+        (
+            "only the version does",
+            vec![],
+            vec![],
+            vec![marks()],
+            READS,
+        ),
+        (
+            "both do",
+            vec![tasks()],
+            vec![marks()],
+            vec![tasks(), marks()],
+            Same,
+        ),
+        (
+            "now the app reads it too",
+            vec![tasks()],
+            vec![tasks()],
+            vec![tasks()],
+            Same,
+        ),
+        (
+            "the release's is gone",
+            vec![tasks()],
+            vec![marks()],
+            vec![tasks()],
+            READS,
+        ),
+    ] {
+        let found = said(&operations([vec![], a_plus, b, b_plus]));
+        assert_eq!(found, verdict, "{name}");
+    }
 }
 
-#[test]
-fn reads_allow_reordering_repetition_and_query_content_changes() {
-    let mut input = touched();
-    first(&mut input.a_plus).operations = vec![
-        read("assignments.list", "pupil-1"),
-        read("messages.list", "pupil-1"),
-    ];
-    first(&mut input.b_plus).operations = vec![
-        read("messages.list", "pupil-1"),
-        read("assignments.list", "pupil-1"),
-        read("assignments.list", "pupil-1"),
-    ];
-    first(&mut input.b_plus).operations[1].data.content = Hash::of(b"whole month");
-    check(&input, Want::Same);
-}
-
-#[test]
-fn read_other_person_fails() {
-    let mut input = touched();
-    first(&mut input.a_plus).operations = vec![read("assignments.list", "pupil-1")];
-    first(&mut input.b_plus).operations = vec![read("assignments.list", "pupil-2")];
-    check(&input, Want::Fail(ReasonKind::ReadDifference));
-}
-
-#[test]
-fn read_other_kind_fails() {
-    let mut input = touched();
-    first(&mut input.a_plus).operations = vec![read("assignments.list", "pupil-1")];
-    first(&mut input.b_plus).operations = vec![read("messages.list", "pupil-1")];
-    check(&input, Want::Fail(ReasonKind::ReadDifference));
-}
-
-#[test]
-fn read_other_class_fails_even_with_same_people() {
-    let mut input = touched();
-    let mut old = read("assignments.list", "pupil-1");
-    old.classes = vec![ClassId::new("class-1").unwrap()];
-    let mut new = old.clone();
-    new.classes = vec![ClassId::new("class-2").unwrap()];
-    first(&mut input.a_plus).operations = vec![old];
-    first(&mut input.b_plus).operations = vec![new];
-    check(&input, Want::Fail(ReasonKind::ReadDifference));
-}
-
-#[test]
-fn allowed_and_refused_reads_are_not_equivalent() {
-    let mut input = touched();
-    first(&mut input.a_plus).operations = vec![read("assignments.list", "pupil-1")];
-    let mut refused = read("assignments.list", "pupil-1");
-    refused.data.allowed = false;
-    first(&mut input.b_plus).operations = vec![refused];
-    check(&input, Want::Fail(ReasonKind::ReadDifference));
-}
-
-#[test]
-fn extra_baseline_reads_are_not_a_wish_fault() {
-    let mut input = touched();
-    first(&mut input.a_plus).operations = vec![read("assignments.list", "pupil-1")];
-    first(&mut input.b).operations = vec![read("messages.list", "pupil-1")];
-    first(&mut input.b_plus).operations = vec![
-        read("messages.list", "pupil-1"),
-        read("assignments.list", "pupil-1"),
-    ];
-    check(&input, Want::Same);
-}
-
-#[test]
-fn untouched_page_operations_are_strict_too() {
-    let mut input = plain();
-    first(&mut input.b_plus).operations = vec![write("surprise")];
-    check(&input, Want::Fail(ReasonKind::WriteDifference));
-}
-
-fn renamed() -> CompareInput {
-    let mut input = with_write();
-    let entry = Rename {
-        from_contract: ContractName::new("class-app-v1").unwrap(),
-        to_contract: ContractName::new("class-app-v2").unwrap(),
-        from: OperationName::new("extras.put").unwrap(),
-        to: OperationName::new("records.put").unwrap(),
-        kind: OperationKind::Write,
+fn rename(kind: OperationKind, from: (u8, &str), to: (u8, &str)) -> Rename {
+    let contract = |number: u8| ContractName::new(format!("class-app-v{number}")).unwrap();
+    Rename {
+        from_contract: contract(from.0),
+        to_contract: contract(to.0),
+        from: OperationName::new(from.1).unwrap(),
+        to: OperationName::new(to.1).unwrap(),
+        kind,
         reviewed_by: PersonId::new("owner-1").unwrap(),
-        reviewed_at: yours_core::time::TextTime::try_from("2026-12-23T12:00:00Z".to_owned())
-            .unwrap(),
-    };
-    let op = &mut first(&mut input.b_plus).operations[0].data;
-    op.contract = entry.to_contract.clone();
-    op.operation = entry.to.clone();
-    input.catalogs = vec![
-        CatalogEntry {
-            contract: entry.from_contract.clone(),
-            operation: entry.from.clone(),
-            kind: entry.kind,
-        },
-        CatalogEntry {
-            contract: entry.to_contract.clone(),
-            operation: entry.to.clone(),
-            kind: entry.kind,
-        },
-    ];
-    input.renames = vec![entry];
-    input
-}
-
-#[test]
-fn reviewed_rename_preserves_the_write_delta() {
-    check(&renamed(), Want::Same);
-}
-
-#[test]
-fn rename_is_not_guessed_without_the_list() {
-    let mut input = renamed();
-    input.renames.clear();
-    check(&input, Want::Fail(ReasonKind::WriteDifference));
-}
-
-#[test]
-fn rename_does_not_hide_payload_or_subject_changes() {
-    for change_person in [false, true] {
-        let mut input = renamed();
-        let op = &mut first(&mut input.b_plus).operations[0].data;
-        if change_person {
-            op.about = vec![PersonId::new("pupil-2").unwrap()];
-        } else {
-            op.content = Hash::of(b"different");
-        }
-        check(&input, Want::Fail(ReasonKind::WriteDifference));
+        reviewed_at: TextTime::try_from("2026-12-23T12:00:00Z".to_owned()).unwrap(),
     }
 }
 
+/// The wish saves a tick. What does the version save, when `extras.put` is called `records.put` in release 2?
 #[test]
-fn wrong_contract_cannot_use_another_contracts_rename() {
-    let mut input = renamed();
-    first(&mut input.b_plus).operations[0].data.contract =
-        ContractName::new("class-app-v3").unwrap();
-    check(&input, Want::Fail(ReasonKind::WriteDifference));
-}
-
-#[test]
-fn rename_requires_both_trusted_catalogs() {
-    for remove in [0, 1] {
-        let mut input = renamed();
-        input.catalogs.remove(remove);
-        check(&input, Want::Review(ReasonKind::InvalidRename));
+fn a_reviewed_rename_changes_the_name_and_nothing_else() {
+    let put = || rename(Write, (1, "extras.put"), (2, "records.put"));
+    let (tick, renamed) = (|| tick("1"), || in_v2(tick("1"), "records.put"));
+    let other_person = in_v2(
+        with(operation(Write, "extras.put", &["pupil-2"]), "1"),
+        "records.put",
+    );
+    let mut in_v3 = renamed();
+    in_v3.data.contract = ContractName::new("class-app-v3").unwrap();
+    for (name, list, saved, now, verdict) in [
+        ("on the list", vec![put()], tick(), renamed(), Same),
+        ("not on the list", vec![], tick(), renamed(), SAVES),
+        (
+            "other content",
+            vec![put()],
+            tick(),
+            with(renamed(), "2"),
+            SAVES,
+        ),
+        ("another person", vec![put()], tick(), other_person, SAVES),
+        ("another contract", vec![put()], tick(), in_v3, SAVES),
+        (
+            "the list is for reads",
+            vec![rename(Read, (1, "extras.put"), (2, "records.put"))],
+            tick(),
+            renamed(),
+            SAVES,
+        ),
+        // Release 1 had another operation with this name.
+        (
+            "an old one with the new name",
+            vec![put()],
+            in_v1(renamed()),
+            renamed(),
+            SAVES,
+        ),
+        // A name that stays needs no line in the list.
+        (
+            "the same name",
+            vec![],
+            tick(),
+            in_v2(tick(), "extras.put"),
+            Same,
+        ),
+    ] {
+        let mut input = operations([vec![], vec![saved], vec![], vec![now]]);
+        input.renames = list;
+        assert_eq!(said(&input), verdict, "{name}");
     }
 }
 
+/// Such a list could make two different operations equal, so nothing is compared with it.
 #[test]
-fn rename_cannot_turn_a_write_into_a_read() {
-    let mut input = renamed();
-    input.renames[0].kind = OperationKind::Read;
-    input.catalogs[1].kind = OperationKind::Read;
-    first(&mut input.b_plus).operations[0].data.kind = OperationKind::Read;
-    check(&input, Want::Review(ReasonKind::InvalidRename));
-}
-
-#[test]
-fn rename_cannot_be_many_to_one() {
-    let mut input = renamed();
-    let mut second = input.renames[0].clone();
-    second.from = OperationName::new("extras.delete").unwrap();
-    input.catalogs.push(CatalogEntry {
-        contract: second.from_contract.clone(),
-        operation: second.from.clone(),
-        kind: second.kind,
-    });
-    input.renames.push(second);
-    check(&input, Want::Review(ReasonKind::InvalidRename));
-}
-
-#[test]
-fn rename_cannot_have_duplicate_sources() {
-    let mut input = renamed();
-    let mut second = input.renames[0].clone();
-    second.to = OperationName::new("records.delete").unwrap();
-    input.catalogs.push(CatalogEntry {
-        contract: second.to_contract.clone(),
-        operation: second.to.clone(),
-        kind: second.kind,
-    });
-    input.renames.push(second);
-    check(&input, Want::Review(ReasonKind::InvalidRename));
-}
-
-#[test]
-fn rename_chains_and_cycles_are_refused() {
-    for cycle in [false, true] {
-        let mut input = renamed();
-        let first = input.renames[0].clone();
-        let mut second = first.clone();
-        second.from_contract = first.to_contract;
-        second.from = first.to;
-        second.to_contract = if cycle {
-            first.from_contract
-        } else {
-            ContractName::new("class-app-v3").unwrap()
-        };
-        second.to = first.from;
-        input.catalogs.push(CatalogEntry {
-            contract: second.to_contract.clone(),
-            operation: second.to.clone(),
-            kind: second.kind,
-        });
-        input.renames.push(second);
-        check(&input, Want::Review(ReasonKind::InvalidRename));
+fn a_list_that_gives_one_name_two_meanings_is_not_used() {
+    let of = |from, to| rename(Write, from, to);
+    let (put, delete) = ((1, "extras.put"), (1, "extras.delete"));
+    let (records, notes) = ((2, "records.put"), (2, "notes.put"));
+    for (name, list) in [
+        ("two new names for one", [of(put, records), of(put, notes)]),
+        (
+            "one new name for two",
+            [of(put, records), of(delete, records)],
+        ),
+        ("a chain", [of(put, records), of(records, (3, "notes.put"))]),
+        ("a circle", [of(put, records), of(records, put)]),
+    ] {
+        let mut input = untouched();
+        input.renames = list.into();
+        assert_eq!(said(&input), Unsure(Gap::BadRenames), "{name}");
     }
 }

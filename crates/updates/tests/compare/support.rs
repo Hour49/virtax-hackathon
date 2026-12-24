@@ -1,190 +1,235 @@
-use std::collections::BTreeMap;
-pub use yours_core::formats::release::{ContractName, OperationKind, OperationName, Rename};
-pub use yours_core::ids::{ClassId, Hash, PersonId};
+//! Steps of a journey in the five worlds, on pages like those of the class app.
+
+use std::collections::{BTreeMap, BTreeSet};
+use yours_core::formats::journey::JourneyId;
+pub use yours_core::formats::release::OperationKind::{self, Read, Write};
+use yours_core::formats::release::{ContractName, OperationName};
+use yours_core::ids::{ClassId, Hash, PersonId};
 use yours_core::ports::guest::Page;
 use yours_core::ports::versions::DataOperation;
 pub use yours_updates::compare::*;
 
-#[derive(Debug, Clone, Copy)]
-pub enum Want {
+/// A verdict without its place, for tables.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Said {
     Same,
-    Fail(ReasonKind),
-    Review(ReasonKind),
+    Person(Look),
+    Unsure(Gap),
+    Failed(Fault),
 }
 
-pub fn key(route: &str) -> PageKey {
-    PageKey {
-        journey: "seed".into(),
-        step: 1,
-        person: PersonId::new("pupil-1").unwrap(),
-        route: route.into(),
+impl From<&Verdict> for Said {
+    fn from(verdict: &Verdict) -> Self {
+        match verdict {
+            Verdict::Same => Self::Same,
+            Verdict::NeedsPerson(why) => Self::Person(why.kind),
+            Verdict::Unsure(why) => Self::Unsure(why.kind),
+            Verdict::Failed(why) => Self::Failed(why.kind),
+        }
     }
 }
 
-pub fn recorded(route: &str, html: &str) -> RecordedPage {
-    RecordedPage {
-        key: key(route),
-        page: Page {
-            status: 200,
-            headers: vec![],
-            body: html.as_bytes().to_vec(),
-        },
-        operations: vec![],
-        styles: BTreeMap::new(),
+/// What comes out for the whole version. Whatever is compared, each step has a verdict, and none is worse
+/// than the one for the whole.
+pub fn said(input: &CompareInput) -> Said {
+    let result = compare(input);
+    assert!(result.steps.keys().eq(&input.steps), "{result:?}");
+    let worst = result.steps.values().max();
+    assert!(worst <= Some(&result.overall), "{result:?}");
+    Said::from(&result.overall)
+}
+
+/// What the pages of the class app share. None of these has an ID.
+pub const SHARED: [&str; 4] = ["head", "header", "nav", "footer"];
+
+pub const CSS: &str = "body { margin: 0; }\np { margin-bottom: 14px; }\nh1 { font-size: 30px; }\n\
+    .lead { font-size: 18px; }\nfooter { font-size: 12px; }\n";
+
+/// A whole page, as `guests/class-app/lib/html.php` writes it.
+pub fn page(main: &str) -> String {
+    format!(
+        r##"<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Assignments · Classroom</title><link rel="stylesheet" href="/app.css"></head><body><a class="skip" href="#main">Skip to content</a><header class="top"><a class="brand" href="/">Classroom</a><div class="identity"><strong>Ana Mără</strong><span>Pupil</span></div></header><div class="shell"><nav aria-label="Main"><a href="/">Home</a>
+<a href="/assignments" aria-current="page">Assignments</a>
+<a href="/messages">Messages</a>
+</nav><main id="main" tabindex="-1">{main}</main></div><footer>Classroom <span>One place for schoolwork.</span></footer></body></html>"##
+    )
+}
+
+/// A table with a row in each line and `|` between its cells.
+pub fn rows<const N: usize>(table: &'static str) -> Vec<[&'static str; N]> {
+    let lines = table.lines().filter(|line| !line.trim().is_empty());
+    let cells = lines.map(|line| line.split('|').map(str::trim).collect::<Vec<_>>());
+    cells.map(|row| row.try_into().unwrap()).collect()
+}
+
+/// `to` in the place of `from`, which has to be there once.
+pub fn swap(text: &str, from: &str, to: &str) -> String {
+    assert_eq!(text.matches(from).count(), 1, "{from} in {text}");
+    text.replacen(from, to, 1)
+}
+
+pub fn key(step: u16, person: &str) -> StepKey {
+    StepKey {
+        journey: JourneyId::new("school-day").unwrap(),
+        step,
+        person: PersonId::new(person).unwrap(),
     }
 }
 
-pub fn fixture(a: &str, ap: &str, b: &str, bp: &str) -> CompareInput {
-    let run = |html| Run {
+/// One step, with these whole pages in A, A+, B and B+. A2 is like A.
+pub fn worlds(a: &str, a_plus: &str, b: &str, b_plus: &str) -> CompareInput {
+    let run = |html: &str| Run {
         state: RunState::Complete,
-        pages: vec![recorded("/tasks", html)],
+        steps: BTreeMap::from([(
+            key(1, "pupil-1"),
+            RecordedStep {
+                possible: true,
+                address: "/assignments".into(),
+                page: Page {
+                    status: 200,
+                    headers: vec![],
+                    body: html.into(),
+                },
+                operations: vec![],
+                styles: BTreeMap::from([("/app.css".into(), CSS.into())]),
+            },
+        )]),
     };
     CompareInput {
         a: run(a),
         a2: run(a),
-        a_plus: run(ap),
+        a_plus: run(a_plus),
         b: run(b),
-        b_plus: run(bp),
-        pages: vec![PageSpec {
-            key: key("/tasks"),
-            shared_parts: vec![],
-            fields: vec![],
-        }],
-        known_routes: vec!["/tasks".into()],
-        noise: vec![],
+        b_plus: run(b_plus),
+        steps: BTreeSet::from([key(1, "pupil-1")]),
+        shared_parts: SHARED.map(Into::into).into(),
         renames: vec![],
-        catalogs: vec![],
         locked_check: LockedCheck::Passed,
-        limits: CompareLimits {
-            html_bytes: 64 * 1024,
-            dom_depth: 64,
-            dom_nodes: 4096,
-            style_bytes: 64 * 1024,
-            pages_per_run: 200,
-            operations_per_page: 1000,
-        },
+        known_pages: BTreeSet::new(),
     }
 }
 
-pub fn plain() -> CompareInput {
-    fixture(
-        "<main>Task</main>",
-        "<main>Task</main>",
-        "<main>Task</main>",
-        "<main>Task</main>",
-    )
+/// The same for what stands in `main`.
+pub fn mains(a: &str, a_plus: &str, b: &str, b_plus: &str) -> CompareInput {
+    worlds(&page(a), &page(a_plus), &page(b), &page(b_plus))
 }
 
+/// The same page everywhere, and a wish that nobody sees on it.
+pub fn untouched() -> CompareInput {
+    let main = "<h1>Assignments</h1><p>Observe a plant</p>";
+    mains(main, main, main, main)
+}
+
+/// The wish adds something, and the version still has it.
 pub fn touched() -> CompareInput {
-    fixture(
-        "<main>Task</main>",
-        "<main>Task <b>Steps</b></main>",
-        "<main>Task</main>",
-        "<main>Task <b>Steps</b></main>",
-    )
+    let (base, wish) = ("<h1>Steps</h1>", "<h1>Steps</h1><p>Read page 12</p>");
+    mains(base, wish, base, wish)
 }
 
-pub fn first(run: &mut Run) -> &mut RecordedPage {
-    run.pages.first_mut().unwrap()
+/// The version has lost the wish.
+pub fn looks_different() -> CompareInput {
+    let (base, wish) = ("<h1>Steps</h1>", "<h1>Steps</h1><p>Read page 12</p>");
+    mains(base, wish, base, base)
 }
 
-pub fn html(run: &mut Run, value: &str) {
-    first(run).page.body = value.as_bytes().to_vec();
+/// A, A2, A+, B and B+.
+pub fn five(input: &mut CompareInput) -> [&mut Run; 5] {
+    [
+        &mut input.a,
+        &mut input.a2,
+        &mut input.a_plus,
+        &mut input.b,
+        &mut input.b_plus,
+    ]
 }
 
-pub fn operation(
-    kind: OperationKind,
-    name: &str,
-    person: &str,
-    content: &str,
-) -> RecordedOperation {
+/// The first step of a run.
+pub fn first(run: &mut Run) -> &mut RecordedStep {
+    run.steps.values_mut().next().unwrap()
+}
+
+/// Gives the four worlds these values in their first step. A2 gets the one of A.
+pub fn set<T: Clone>(
+    mut input: CompareInput,
+    [a, a_plus, b, b_plus]: [T; 4],
+    put: impl Fn(&mut RecordedStep, T),
+) -> CompareInput {
+    let values = [a.clone(), a, a_plus, b, b_plus];
+    for (run, value) in five(&mut input).into_iter().zip(values) {
+        put(first(run), value);
+    }
+    input
+}
+
+/// These steps one after the other, each by this person.
+pub fn journey(steps: Vec<(&str, CompareInput)>) -> CompareInput {
+    let mut whole = untouched();
+    whole.steps.clear();
+    for run in five(&mut whole) {
+        run.steps.clear();
+    }
+    for (number, (person, mut one)) in (1..).zip(steps) {
+        let key = key(number, person);
+        for (run, part) in five(&mut whole).into_iter().zip(five(&mut one)) {
+            run.steps.insert(key.clone(), first(part).clone());
+        }
+        whole.steps.insert(key);
+    }
+    whole
+}
+
+pub fn operation(kind: OperationKind, name: &str, about: &[&str]) -> RecordedOperation {
+    let about = about.iter().map(|person| PersonId::new(*person).unwrap());
     RecordedOperation {
         data: DataOperation {
             contract: ContractName::new("class-app-v1").unwrap(),
             operation: OperationName::new(name).unwrap(),
             kind,
-            about: vec![PersonId::new(person).unwrap()],
-            content: Hash::of(content.as_bytes()),
+            about: about.collect(),
+            content: Hash::of(b""),
             allowed: true,
         },
         classes: vec![],
     }
 }
 
-pub fn write(content: &str) -> RecordedOperation {
-    operation(OperationKind::Write, "extras.put", "pupil-1", content)
+/// A save of the wish: one tick of this pupil.
+pub fn tick(step: &str) -> RecordedOperation {
+    with(operation(Write, "extras.put", &["pupil-1"]), step)
 }
 
-pub fn read(name: &str, person: &str) -> RecordedOperation {
-    operation(OperationKind::Read, name, person, "query")
+/// The same operation with other content.
+pub fn with(mut operation: RecordedOperation, content: &str) -> RecordedOperation {
+    operation.data.content = Hash::of(content.as_bytes());
+    operation
 }
 
-pub fn with_write() -> CompareInput {
-    let mut input = touched();
-    first(&mut input.a_plus).operations = vec![write("step-1=true")];
-    first(&mut input.b_plus).operations = vec![write("step-1=true")];
-    input
+pub fn in_class(mut operation: RecordedOperation, class: &str) -> RecordedOperation {
+    operation.classes = vec![ClassId::new(class).unwrap()];
+    operation
 }
 
-pub fn assert_verdict(actual: &Verdict, want: Want) {
-    match (actual, want) {
-        (Verdict::Same, Want::Same) => {}
-        (Verdict::Failed(why), Want::Fail(kind))
-        | (Verdict::NeedsPerson(why), Want::Review(kind)) => assert_eq!(why.kind, kind),
-        _ => panic!("expected {want:?}, got {actual:?}"),
-    }
+pub fn refused(mut operation: RecordedOperation) -> RecordedOperation {
+    operation.data.allowed = false;
+    operation
 }
 
-pub fn check(input: &CompareInput, want: Want) -> Comparison {
-    let result = compare(input);
-    assert_verdict(&result.overall, want);
-    assert_eq!(
-        result.pages.len(),
-        input.pages.len(),
-        "every planned observation needs a result"
-    );
-    result
+/// The same operation through the contract of release 2, under this name.
+pub fn in_v2(mut operation: RecordedOperation, name: &str) -> RecordedOperation {
+    operation.data.contract = ContractName::new("class-app-v2").unwrap();
+    operation.data.operation = OperationName::new(name).unwrap();
+    operation
 }
 
-pub fn approve(input: &mut CompareInput, id: &str, field: Field, meaning: Meaning) {
-    let place = Place {
-        element_id: id.into(),
-        field,
-    };
-    input.pages[0].fields.push(ClassifiedField {
-        place: place.clone(),
-        meaning,
-    });
-    input.noise.push(NoiseRule {
-        page: key("/tasks"),
-        place,
-        kind: NoiseKind::Timestamp,
-    });
+/// The same operation through the contract of release 1.
+pub fn in_v1(mut operation: RecordedOperation) -> RecordedOperation {
+    operation.data.contract = ContractName::new("class-app-v1").unwrap();
+    operation
 }
 
-pub fn add_page(input: &mut CompareInput, route: &str) {
-    for run in [
-        &mut input.a,
-        &mut input.a2,
-        &mut input.a_plus,
-        &mut input.b,
-        &mut input.b_plus,
-    ] {
-        run.pages.push(recorded(route, "<main>Other</main>"));
-    }
-    input.pages.push(PageSpec {
-        key: key(route),
-        shared_parts: vec![],
-        fields: vec![],
-    });
-    input.known_routes.push(route.into());
-}
-
-macro_rules! page_case {
-    ($name:ident, $a:expr, $ap:expr, $b:expr, $bp:expr, $want:expr) => {
-        #[test]
-        fn $name() {
-            check(&fixture($a, $ap, $b, $bp), $want);
-        }
-    };
+/// The same page in all worlds, and these operations in A, A+, B and B+.
+pub fn operations(of: [Vec<RecordedOperation>; 4]) -> CompareInput {
+    set(untouched(), of, |step, operations| {
+        step.operations = operations
+    })
 }

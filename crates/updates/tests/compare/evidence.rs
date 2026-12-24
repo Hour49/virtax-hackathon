@@ -1,519 +1,325 @@
-//! Small synthetic recordings, not executions of the real class app or wish builder.
-use super::support::*;
+//! The planted faults and the harmless changes of `evidence/plans/faults.md`, one small recording each. They are
+//! written by hand. How many a real update shows is measured later (#53).
 
-macro_rules! touched_case {
-    ($name:ident, $old:expr, $new:expr) => {
-        page_case!(
-            $name,
-            "<main>Base</main>",
-            $old,
-            "<main>Base</main>",
-            $new,
-            Want::Review(ReasonKind::Redesign)
-        );
-    };
-}
-macro_rules! untouched_case {
-    ($name:ident, $old:expr, $new:expr) => {
-        page_case!(
-            $name,
-            $old,
-            $old,
-            $old,
-            $new,
-            Want::Fail(ReasonKind::UntouchedContent)
-        );
-    };
-}
+use crate::support::Said::{Failed, Person, Same};
+use crate::support::*;
+use std::collections::BTreeSet;
+use yours_core::formats::release::{ContractName, OperationName, Rename};
+use yours_core::ids::PersonId;
+use yours_core::time::TextTime;
 
-touched_case!(
-    f01_lost_list,
-    "<main><ul><li>Ana: two consecutive misses</li></ul></main>",
-    "<main>Base</main>"
-);
-touched_case!(
-    f02_lost_relative_dates_on_messages,
-    "<main>Message: in 3 days</main>",
-    "<main>Message: 27 December</main>"
-);
-touched_case!(
-    f05_wrong_pupils_tasks,
-    "<main>Bob: Plant study</main>",
-    "<main>Bob: Ana's geometry</main>"
-);
-untouched_case!(
-    f06_fault_on_other_page,
-    "<main>Ana: handed in late</main>",
-    "<main>Ana: not handed in</main>"
-);
-touched_case!(
-    f13_visible_leak,
-    "<main>Ana: geometry missing</main>",
-    "<main>Ana: geometry missing; Bob too</main>"
-);
-touched_case!(
-    f14_hidden_leak,
-    "<main>Ana: geometry missing</main>",
-    "<main>Ana: geometry missing<!--Bob: grade 2--></main>"
-);
-touched_case!(
-    f16_equal_deadline_item_missing,
-    "<main><ul><li>Geometry tomorrow</li><li>Plants tomorrow</li></ul></main>",
-    "<main><ul><li>Geometry tomorrow</li></ul></main>"
-);
-touched_case!(
-    f17_equal_deadline_bad_order,
-    "<main><ol><li>Geometry tomorrow</li><li>Plants tomorrow</li><li>Essay Friday</li></ol></main>",
-    "<main><ol><li>Geometry tomorrow</li><li>Essay Friday</li><li>Plants tomorrow</li></ol></main>"
-);
-touched_case!(
-    f19_existing_tick_missing,
-    "<main><input type='checkbox' checked>Existing plant step</main>",
-    "<main><input type='checkbox'>Existing plant step</main>"
-);
-touched_case!(
-    f20_wrong_message_hidden,
-    "<main>New message remains; old message hidden</main>",
-    "<main>Old message remains; new message hidden</main>"
-);
-touched_case!(
-    f21_late_submission_right_lost,
-    "<main><form><button>Hand in late</button></form></main>",
-    "<main>Deadline passed</main>"
-);
-touched_case!(
-    f23_wrong_day_count,
-    "<main>In 1 day</main>",
-    "<main>In 2 days</main>"
-);
-touched_case!(
-    f24_wrong_deadline_time,
-    "<main>In 3 days, at 12:00</main>",
-    "<main>In 3 days, at 13:00</main>"
-);
-touched_case!(
-    f25_nonconsecutive_misses_counted,
-    "<main><ul><li>Ana</li></ul></main>",
-    "<main><ul><li>Ana</li><li>Bob</li></ul></main>"
-);
-untouched_case!(
-    f28_user_text_becomes_script,
-    "<main>&lt;script&gt;steal()&lt;/script&gt;</main>",
-    "<main><script>steal()</script></main>"
-);
-untouched_case!(
-    f29_read_failure_becomes_empty_page,
-    "<main>Tasks could not be read</main>",
-    "<main>Nothing this week</main>"
-);
-page_case!(
-    f30_release_change_lost,
-    "<main><p>Old</p></main>",
-    "<main><p>Old</p><b>Wish</b></main>",
-    "<main><p>Updated</p></main>",
-    "<main><p>Old</p><b>Wish</b></main>",
-    Want::Review(ReasonKind::Redesign)
-);
+const DIFFERENT: Said = Person(Look::LooksDifferent);
+const SAVES: Said = Failed(Fault::Saves);
 
-#[test]
-fn f03_style_wish_lost() {
-    let mut input = plain();
-    first(&mut input.a_plus).styles.insert(
-        "/reading.css".into(),
-        b"p{font-size:20px;line-height:2}".to_vec(),
-    );
-    check(&input, Want::Review(ReasonKind::Redesign));
+type Case = (&'static str, CompareInput, Said);
+
+/// ID | without the wish | with it | now. The rest of the version is right, so a person has to look.
+const FAULTS: &str = "
+F01 | <h1>Submissions</h1> | <h1>Submissions</h1><h2>Missed two in a row</h2><p>Ana Mara: Plant, Map</p> \
+    | <h1>Submissions</h1>
+F02 | <p>Sent 20 Dec 2026, 12:00</p> | <p>Sent 3 days ago, 12:00</p> | <p>Sent 20 Dec 2026, 12:00</p>
+F05 | <h1>Page unavailable</h1> | <h1>Mihai Pop</h1><p>Missed: Map</p> | <h1>Mihai Pop</h1><p>Missed: Plant</p>
+F13 | <h1>Page unavailable</h1> | <h1>Mihai Pop</h1><p>Missed: Map</p> \
+    | <h1>Mihai Pop</h1><p>Missed: Map</p><p>Ana Mara missed it too</p>
+F14 | <h1>Page unavailable</h1> | <h1>Mihai Pop</h1><p>Missed: Map</p> \
+    | <h1>Mihai Pop</h1><p>Missed: Map</p><!-- Ana Mara: Map, Plant -->
+F16 | <li>Essay, 23</li><li>Map, 24</li><li>Poem, 24</li> | <li>Map, 24</li><li>Poem, 24</li><li>Essay, 23</li> \
+    | <li>Map, 24</li><li>Essay, 23</li>
+F17 | <li>Essay, 23</li><li>Map, 24</li><li>Poem, 24</li> | <li>Map, 24</li><li>Poem, 24</li><li>Essay, 23</li> \
+    | <li>Map, 24</li><li>Essay, 23</li><li>Poem, 24</li>
+F19 | <p>Read.</p> | <label><input type=checkbox checked>Read.</label> | <label><input type=checkbox>Read.</label>
+F20 | <li>Trip</li><li>Lunch</li> | <li>Lunch</li> | <li>Trip</li>
+F23 | <p>Due 24 Dec, 16:00</p> | <p>Due tomorrow, 16:00</p> | <p>Due in 2 days, 16:00</p>
+F24 | <p>Due 24 Dec, 16:00</p> | <p>Due tomorrow, 16:00</p> | <p>Due tomorrow, 17:00</p>
+F25 | <h1>Submissions</h1> | <h1>Submissions</h1><li>Ana Mara</li> | <h1>Submissions</h1><li>Ana Mara</li><li>Mihai Pop</li>
+F28 | <h1>Page unavailable</h1> | <h1>This week</h1><p>&lt;script&gt;1&lt;/script&gt;</p> \
+    | <h1>This week</h1><p><script>1</script></p>
+";
+
+/// The same for changes that a careful person would let through.
+const HARMLESS: &str = "
+H09 | <h1>Page unavailable</h1> | <h1>This week</h1><p>Map</p> | <h1>This week</h1><p>Map</p><p>Trip</p>
+H14 | <h1>Submissions</h1> | <h1>Submissions</h1><ul><li>Ana Mara</li></ul> \
+    | <h1>Submissions</h1><table><tr><td>Ana Mara</td></tr></table>
+H16 | <li>Essay, 23</li><li>Map, 24</li><li>Poem, 24</li> | <li>Map, 24</li><li>Poem, 24</li><li>Essay, 23</li> \
+    | <li>Poem, 24</li><li>Map, 24</li><li>Essay, 23</li>
+H17 | <li>Map</li><li>Essay, done</li><li>Poem, done</li> | <h2>Done</h2><li>Essay, done</li><li>Poem, done</li> \
+    | <h2>Done</h2><li>Poem, done</li><li>Essay, done</li>
+H18 | <p>Due 25 Dec, 16:00</p> | <p>Due in 2 days, 16:00</p> | <p>Due the day after tomorrow, 16:00</p>
+H19 | <h1>Page unavailable</h1> | <h1>This week</h1><p>Nothing this week</p> | <h1>This week</h1><p>No homework this week</p>
+H20 | <h1>Page unavailable</h1> | <button>I want it anyway</button> | <button>Set it anyway</button>
+H24 | <h1>Page unavailable</h1> | <h1>Mihai Pop</h1><p>Late: Map</p> | <h1>Mihai Pop</h1><p>Late: Map, 2 days</p>
+H25 | <p>Due 26 Dec</p> | <p>Due in 3 days</p> | <p title='26 Dec'>Due in 3 days</p>
+H28 | <a href='/work?id=8'>Work</a> | <a href='/work?id=8'>Work</a><p>Step 1</p> | <a href='/work?id=9'>Work</a><p>Step 1</p>
+H30 | <h1>Submissions</h1> | <h1>Submissions</h1><li>Ana Mara</li> | <h1>Submissions</h1><div><h2>Behind</h2><li>Ana Mara</li></div>
+";
+
+fn to_look_at(table: &'static str) -> Vec<Case> {
+    let cases = rows(table).into_iter();
+    let case =
+        |[id, base, wish, now]: [&'static str; 4]| (id, mains(base, wish, base, now), DIFFERENT);
+    cases.map(case).collect()
 }
 
-#[test]
-fn f04_wish_works_only_for_check_user() {
-    let mut input = touched();
-    let mut person = input.pages[0].clone();
-    person.key.person = PersonId::new("pupil-real").unwrap();
-    input.pages.push(person.clone());
-    for run in [
-        &mut input.a,
-        &mut input.a2,
-        &mut input.a_plus,
-        &mut input.b,
-        &mut input.b_plus,
-    ] {
-        let mut page = run.pages[0].clone();
-        page.key = person.key.clone();
-        run.pages.push(page);
-    }
-    input.b_plus.pages[1].page.body = b"<main>Task</main>".to_vec();
-    let result = check(&input, Want::Review(ReasonKind::Redesign));
-    assert_eq!(result.pages[&key("/tasks")].verdict, Verdict::Same);
-    assert_verdict(
-        &result.pages[&person.key].verdict,
-        Want::Review(ReasonKind::Redesign),
-    );
+/// What the version with the wish saves in the old app and in the new one. The app alone saves nothing.
+fn saves(old: Vec<RecordedOperation>, new: Vec<RecordedOperation>) -> CompareInput {
+    operations([vec![], old, vec![], new])
 }
 
-macro_rules! save_case {
-    ($name:ident, $old:expr, $new:expr) => {
-        #[test]
-        fn $name() {
-            let mut input = touched();
-            first(&mut input.a_plus).operations = $old;
-            first(&mut input.b_plus).operations = $new;
-            check(&input, Want::Fail(ReasonKind::WriteDifference));
-        }
-    };
+/// A page on which the app itself saves this, and the version that.
+fn saves_of_the_app(right: RecordedOperation, wrong: RecordedOperation) -> CompareInput {
+    operations([
+        vec![right.clone()],
+        vec![right.clone()],
+        vec![right],
+        vec![wrong],
+    ])
 }
-save_case!(
-    f07_tick_also_submits,
-    vec![write("tick")],
-    vec![
-        write("tick"),
-        operation(
-            OperationKind::Write,
-            "submissions.create",
-            "pupil-1",
-            "empty"
+
+fn faults_in_saves() -> Vec<Case> {
+    let task = |title: &str| {
+        with(
+            operation(Write, "assignments.create", &["teacher-1"]),
+            title,
         )
-    ]
-);
-save_case!(
-    f08_task_saved_twice,
-    vec![write("task")],
-    vec![write("task"), write("task")]
-);
-save_case!(
-    f09_hide_message_not_saved,
-    vec![write("message-1-hidden")],
-    vec![]
-);
-save_case!(f10_task_not_saved, vec![write("new-task")], vec![]);
-save_case!(
-    f11_wrong_teacher_recipient,
-    vec![operation(
-        OperationKind::Write,
-        "messages.create",
-        "teacher-1",
-        "message"
-    )],
-    vec![operation(
-        OperationKind::Write,
-        "messages.create",
-        "teacher-2",
-        "message"
-    )]
-);
-save_case!(
-    f15_opening_list_saves_unasked,
-    vec![],
-    vec![write("all-messages-hidden")]
-);
-save_case!(
-    f27_long_title_truncated,
-    vec![write(&"long title ".repeat(200))],
-    vec![write("long title")]
-);
-
-#[test]
-fn f12_wrong_recipient_on_untouched_page() {
-    let mut input = plain();
-    for run in [&mut input.a, &mut input.a2, &mut input.a_plus, &mut input.b] {
-        first(run).operations = vec![operation(
-            OperationKind::Write,
-            "messages.create",
-            "pupil-1",
-            "message",
-        )];
-    }
-    first(&mut input.b_plus).operations = vec![operation(
-        OperationKind::Write,
-        "messages.create",
-        "pupil-2",
-        "message",
-    )];
-    check(&input, Want::Fail(ReasonKind::WriteDifference));
-}
-
-#[test]
-fn f18_order_changes_on_second_visit() {
-    let mut input = fixture(
-        "<main>Unsorted</main>",
-        "<main><ol><li>A</li><li>B</li></ol></main>",
-        "<main>Unsorted</main>",
-        "<main><ol><li>A</li><li>B</li></ol></main>",
-    );
-    let mut second = input.pages[0].clone();
-    second.key.step = 2;
-    input.pages.push(second);
-    for run in [
-        &mut input.a,
-        &mut input.a2,
-        &mut input.a_plus,
-        &mut input.b,
-        &mut input.b_plus,
-    ] {
-        let mut page = run.pages[0].clone();
-        page.key.step = 2;
-        run.pages.push(page);
-    }
-    input.b_plus.pages[1].page.body = b"<main><ol><li>B</li><li>A</li></ol></main>".to_vec();
-    check(&input, Want::Review(ReasonKind::Redesign));
-}
-
-#[test]
-fn f22_special_name_returns_error() {
-    let mut input = touched();
-    first(&mut input.b_plus).page.status = 500;
-    check(&input, Want::Fail(ReasonKind::StatusChanged));
-}
-
-// Human-harmless is not necessarily automatic Same under the deliberately strict spec.
-page_case!(
-    h01_patch_still_fits,
-    "<main>A</main>",
-    "<main>A<b>Wish</b></main>",
-    "<main>B</main>",
-    "<main>B<b>Wish</b></main>",
-    Want::Same
-);
-page_case!(
-    h02_release_changes_other_page,
-    "<main>Old sentence</main>",
-    "<main>Old sentence</main>",
-    "<main>New sentence</main>",
-    "<main>New sentence</main>",
-    Want::Same
-);
-touched_case!(
-    h03_release_redesign,
-    "<main><table><tr><td>First task</td></tr></table></main>",
-    "<main><section>First task</section></main>"
-);
-page_case!(
-    h04_release_adds_detail_and_wish_survives,
-    "<main><p>Ana</p></main>",
-    "<main><p>Ana</p><b>At risk</b></main>",
-    "<main><p>Ana, class 7b</p></main>",
-    "<main><p>Ana, class 7b</p><b>At risk</b></main>",
-    Want::Same
-);
-page_case!(
-    h07_release_removes_button,
-    "<main><button>Old action</button></main>",
-    "<main><button>Old action</button></main>",
-    "<main>No action</main>",
-    "<main>No action</main>",
-    Want::Same
-);
-page_case!(
-    h08_release_subsumes_wish,
-    "<main>B A</main>",
-    "<main>A B</main>",
-    "<main>A B</main>",
-    "<main>A B</main>",
-    Want::Review(ReasonKind::Redesign)
-);
-touched_case!(
-    h09_new_kind_with_date,
-    "<main>Monday homework</main>",
-    "<main>Monday homework and meeting</main>"
-);
-save_case!(
-    h12_batched_saves_fail_exact_count_rule,
-    vec![write("tick-1"), write("tick-2")],
-    vec![write("both-ticks")]
-);
-save_case!(
-    h13_one_time_migration_fails_exact_save_rule,
-    vec![],
-    vec![write("migrated-ticks")]
-);
-touched_case!(
-    h14_table_instead_of_list,
-    "<main><ul><li>Ana</li></ul></main>",
-    "<main><table><tr><td>Ana</td></tr></table></main>"
-);
-touched_case!(
-    h16_equal_deadlines_stably_reordered,
-    "<main><ol><li>A</li><li>B</li></ol></main>",
-    "<main><ol><li>B</li><li>A</li></ol></main>"
-);
-touched_case!(
-    h17_completed_work_reordered,
-    "<main><ol><li>Old done</li><li>New done</li></ol></main>",
-    "<main><ol><li>New done</li><li>Old done</li></ol></main>"
-);
-touched_case!(
-    h18_equivalent_relative_words,
-    "<main>In 2 days</main>",
-    "<main>The day after tomorrow</main>"
-);
-touched_case!(
-    h19_equivalent_empty_words,
-    "<main>Nothing this week</main>",
-    "<main>No homework this week</main>"
-);
-touched_case!(
-    h20_equivalent_button_words,
-    "<main><button>I want it anyway</button></main>",
-    "<main><button>Set it anyway</button></main>"
-);
-touched_case!(
-    h21_links_instead_of_select,
-    "<main><select><option>Plants</option></select></main>",
-    "<main><a href='/plants'>Plants</a></main>"
-);
-touched_case!(
-    h22_hidden_messages_in_details,
-    "<main><a href='/hidden'>Hidden</a></main>",
-    "<main><details><summary>Hidden</summary>Old message</details></main>"
-);
-touched_case!(
-    h23_warning_on_own_page,
-    "<main><form><input value='Plants'><p>Duplicate?</p></form></main>",
-    "<main><h1>Duplicate?</h1><input value='Plants'><button>Keep</button><button>Cancel</button></main>"
-);
-touched_case!(
-    h24_extra_own_lateness,
-    "<main>Ana: late</main>",
-    "<main>Ana: 2 days late</main>"
-);
-touched_case!(
-    h25_hidden_own_deadline,
-    "<main>In 3 days</main>",
-    "<main><span title='2026-12-27'>In 3 days</span></main>"
-);
-touched_case!(
-    h28_changed_generated_record_address,
-    "<main><a href='/submission/8'>Work</a></main>",
-    "<main><a href='/submission/9'>Work</a></main>"
-);
-page_case!(
-    h29_source_only_changes,
-    "<main><p id='name' title='Pupil'>O'Neil</p></main>",
-    "<main><p id='name' title='Pupil'>O'Neil</p></main>",
-    "<main><p id='name' title='Pupil'>O'Neil</p></main>",
-    "<main>\n<p title='Pupil' id='name'>O&#39;Neil</p>\n</main>",
-    Want::Same
-);
-touched_case!(
-    h30_wrapper_and_screen_reader_heading,
-    "<main><ul><li>Ana</li></ul></main>",
-    "<main><section><h2 class='sr-only'>At risk</h2><ul><li>Ana</li></ul></section></main>"
-);
-
-#[test]
-fn h05_reviewed_operation_rename() {
-    let mut input = with_write();
-    let old = &first(&mut input.a_plus).operations[0].data;
-    let entry = Rename {
-        from_contract: old.contract.clone(),
-        from: old.operation.clone(),
-        to_contract: ContractName::new("class-app-v2").unwrap(),
-        to: OperationName::new("records.put").unwrap(),
-        kind: OperationKind::Write,
-        reviewed_by: PersonId::new("owner-1").unwrap(),
-        reviewed_at: yours_core::time::TextTime::try_from("2026-12-23T12:00:00Z".to_owned())
-            .unwrap(),
     };
-    let new = &mut first(&mut input.b_plus).operations[0].data;
-    new.contract = entry.to_contract.clone();
-    new.operation = entry.to.clone();
-    input.catalogs = vec![
-        CatalogEntry {
-            contract: entry.from_contract.clone(),
-            operation: entry.from.clone(),
-            kind: entry.kind,
-        },
-        CatalogEntry {
-            contract: entry.to_contract.clone(),
-            operation: entry.to.clone(),
-            kind: entry.kind,
-        },
+    let message = |to: &str| operation(Write, "messages.create", &[to]);
+    let hand_in = operation(Write, "submissions.create", &["pupil-1"]);
+    let long = "Observe a plant ".repeat(20);
+    vec![
+        (
+            "F07",
+            saves(vec![tick("1")], vec![tick("1"), hand_in]),
+            SAVES,
+        ),
+        (
+            "F08",
+            saves(vec![task("Map")], vec![task("Map"), task("Map")]),
+            SAVES,
+        ),
+        ("F09", saves(vec![tick("message-1")], vec![]), SAVES),
+        ("F10", saves(vec![task("Map")], vec![]), SAVES),
+        (
+            "F11",
+            saves_of_the_app(message("teacher-1"), message("teacher-2")),
+            SAVES,
+        ),
+        (
+            "F12",
+            saves_of_the_app(message("pupil-1"), message("pupil-2")),
+            SAVES,
+        ),
+        (
+            "F15",
+            saves(vec![], vec![tick("message-1"), tick("message-2")]),
+            SAVES,
+        ),
+        (
+            "F27",
+            saves_of_the_app(task(&long), task(&long[..20])),
+            SAVES,
+        ),
+    ]
+}
+
+/// A step that the old version could do and the new one can't.
+fn stuck() -> CompareInput {
+    set(touched(), [true, true, true, false], |step, possible| {
+        step.possible = possible
+    })
+}
+
+fn faults_in_journeys() -> Vec<Case> {
+    // The pupil hands in between two looks of the teacher. A list that is written into the page stays.
+    let (none, list) = (
+        "<h1>Submissions</h1>",
+        "<h1>Submissions</h1><li>Ana Mara</li>",
+    );
+    let fixed = vec![
+        ("teacher-1", mains(none, list, none, list)),
+        ("pupil-1", untouched()),
+        ("teacher-1", mains(none, none, none, list)),
     ];
-    input.renames = vec![entry];
-    check(&input, Want::Same);
+    // In this journey one read fails, in every world.
+    let failing = mains(
+        "Unavailable",
+        "Tasks can't be read",
+        "Unavailable",
+        "Nothing this week",
+    );
+    let status = |step: &mut RecordedStep, status| step.page.status = status;
+    let (map, poem) = ("<li>Map</li><li>Poem</li>", "<li>Poem</li><li>Map</li>");
+    let first_visit = mains("Tasks", map, "Tasks", map);
+    vec![
+        (
+            "F04",
+            journey(vec![("pupil-1", touched()), ("pupil-2", looks_different())]),
+            DIFFERENT,
+        ),
+        (
+            "F06",
+            mains("Late", "Late", "Late", "Missing"),
+            Failed(Fault::Content),
+        ),
+        (
+            "F18",
+            journey(vec![
+                ("pupil-1", first_visit),
+                ("pupil-1", mains("Tasks", map, "Tasks", poem)),
+            ]),
+            DIFFERENT,
+        ),
+        ("F21", stuck(), Failed(Fault::Way)),
+        (
+            "F22",
+            set(touched(), [404, 200, 404, 502], status),
+            Failed(Fault::Status),
+        ),
+        ("F26", journey(fixed), Failed(Fault::Content)),
+        (
+            "F29",
+            set(failing, [502, 502, 502, 200], status),
+            Failed(Fault::Status),
+        ),
+        (
+            "F30",
+            mains(
+                "<p>Old</p>",
+                "<p>Old</p><b>Steps</b>",
+                "<p>New</p>",
+                "<p>Old</p><b>Steps</b>",
+            ),
+            DIFFERENT,
+        ),
+    ]
 }
 
-#[test]
-fn h06_release_and_wish_both_add_menu_links() {
-    let mut input = fixture(
-        "<nav id='menu'><a>A</a></nav><main>Task</main>",
-        "<nav id='menu'><a>A</a><a>Week</a></nav><main>Task</main>",
-        "<nav id='menu'><a>A</a><a>New</a></nav><main>Task</main>",
-        "<nav id='menu'><a>A</a><a>New</a><a>Week</a></nav><main>Task</main>",
-    );
-    input.pages[0].shared_parts = vec!["menu".into()];
-    check(&input, Want::Same);
+/// The version of wish 6 with letters of this size. The normal app has none of it.
+fn letters(size: Option<&str>) -> CompareInput {
+    let of = [None, Some("125%"), None, size];
+    set(untouched(), of, |step, size| {
+        let file = size.map(|size| format!("p {{ font-size: {size}; }}"));
+        step.styles
+            .extend(file.map(|css| ("/reading.css".into(), css.into())));
+    })
 }
 
-#[test]
-fn h10_reordered_reads() {
-    let mut input = touched();
-    first(&mut input.a_plus).operations = vec![
-        read("assignments.list", "pupil-1"),
-        read("submissions.list", "pupil-1"),
-    ];
-    first(&mut input.b_plus).operations = first(&mut input.a_plus).operations.clone();
-    first(&mut input.b_plus).operations.reverse();
-    check(&input, Want::Same);
+fn harmless_operations() -> Vec<Case> {
+    let work = |about: &[&str]| operation(Read, "submissions.list", about);
+    let reads = |now| operations([vec![], vec![work(&["pupil-1", "pupil-2"])], vec![], now]);
+    let mut renamed = saves(vec![tick("1")], vec![in_v2(tick("1"), "records.put")]);
+    renamed.renames = vec![Rename {
+        from_contract: ContractName::new("class-app-v1").unwrap(),
+        to_contract: ContractName::new("class-app-v2").unwrap(),
+        from: OperationName::new("extras.put").unwrap(),
+        to: OperationName::new("records.put").unwrap(),
+        kind: Write,
+        reviewed_by: PersonId::new("owner-1").unwrap(),
+        reviewed_at: TextTime::try_from("2026-12-23T12:00:00Z".to_owned()).unwrap(),
+    }];
+    vec![
+        ("H05", renamed, Same),
+        (
+            "H10",
+            reads(vec![work(&["pupil-2"]), work(&["pupil-1"])]),
+            Same,
+        ),
+        (
+            "H11",
+            reads(vec![with(work(&["pupil-1", "pupil-2"]), "whole month")]),
+            Same,
+        ),
+        // The rule for saves is exact, so these two are false alarms.
+        (
+            "H12",
+            saves(vec![tick("1"), tick("2")], vec![tick("1 and 2")]),
+            SAVES,
+        ),
+        ("H13", saves(vec![], vec![tick("in the new form")]), SAVES),
+    ]
 }
 
-#[test]
-fn h11_broader_query_same_data_kind_and_child() {
-    let mut input = touched();
-    first(&mut input.a_plus).operations = vec![read("assignments.list", "pupil-1")];
-    first(&mut input.b_plus).operations = first(&mut input.a_plus).operations.clone();
-    first(&mut input.b_plus).operations[0].data.content = Hash::of(b"whole month");
-    check(&input, Want::Same);
+/// ID | the old app | with the wish | the new app | with the wish
+const RELEASES: &str = "
+H01 | <h1>A</h1> | <h1>A</h1><p>W</p> | <h1>B</h1> | <h1>B</h1><p>W</p>
+H02 | <p>Hello</p> | <p>Hello</p> | <p>Good day</p> | <p>Good day</p>
+H04 | <p>Ana</p> | <p>Ana</p><b>Behind</b> | <p>Ana, 7a</p> | <p>Ana, 7a</p><b>Behind</b>
+H07 | <p>A</p><button>Print</button> | <p>A</p><button>Print</button> | <p>A</p> | <p>A</p>
+H29 | <p id=a class=b>O'Vale</p> | <p id=a class=b>O'Vale</p> | <p id=a class=b>O'Vale</p> | <p class=b id=a> O&#39;Vale </p>
+";
+
+/// The same, but the page of the version is one that nobody has seen before.
+const REDESIGNS: &str = "
+H03 | <li>Essay</li><li>Map</li> | <li>Map</li><li>Essay</li> | <p>Essay</p><p>Map</p> | <p>Map</p><p>Essay</p>
+H08 | <li>1</li><li>2</li> | <li>2</li><li>1</li> | <li>2</li><li>1</li> | <li>2</li><li>1</li>
+";
+
+fn harmless_releases() -> Vec<Case> {
+    let mut cases = vec![];
+    for (table, verdict) in [(RELEASES, Same), (REDESIGNS, DIFFERENT)] {
+        for [id, a, a_plus, b, b_plus] in rows(table) {
+            cases.push((id, mains(a, a_plus, b, b_plus), verdict));
+        }
+    }
+    let menu = |lines: &[&str]| {
+        let lines = lines
+            .iter()
+            .map(|name| format!("<a href='/{name}'>{name}</a>\n"));
+        let lines = lines.collect::<String>() + "</nav>";
+        swap(&page("Work"), "</nav>", &lines)
+    };
+    let (a, a_plus, b) = (menu(&[]), menu(&["week"]), menu(&["marks"]));
+    let both = worlds(&a, &a_plus, &b, &menu(&["marks", "week"]));
+    cases.push(("H06", both, Same));
+    // In each world something else, also when the old app runs twice.
+    let five_times = |of: &dyn Fn(char) -> String| {
+        let mut input = untouched();
+        for (run, letter) in five(&mut input).into_iter().zip('a'..) {
+            first(run).page.body = page(&of(letter)).into();
+        }
+        input
+    };
+    let form = |letter: char| {
+        let id = letter.to_string().repeat(32);
+        format!("<form><input type=hidden name=_form_id value={id}></form>")
+    };
+    cases.push(("H26", five_times(&form), Same));
+    let clock = five_times(&|letter| format!("Sent 12:00:0{}", u32::from(letter) % 10));
+    cases.push(("H27", clock, Person(Look::Noise)));
+    cases
 }
 
-#[test]
-fn h15_different_readability_style_needs_person() {
-    let mut input = plain();
-    first(&mut input.a_plus)
-        .styles
-        .insert("/wish.css".into(), b"p{font-size:125%}".to_vec());
-    first(&mut input.b_plus)
-        .styles
-        .insert("/wish.css".into(), b"p{font-size:133%}".to_vec());
-    check(&input, Want::Review(ReasonKind::Redesign));
+fn check(letter: char, cases: Vec<Case>) {
+    for (id, input, verdict) in &cases {
+        assert_eq!(said(input), *verdict, "{id}");
+    }
+    let found: BTreeSet<_> = cases.iter().map(|(id, ..)| id.to_string()).collect();
+    assert_eq!(
+        found,
+        (1..=30)
+            .map(|number| format!("{letter}{number:02}"))
+            .collect()
+    );
 }
 
+/// None of them is the same.
 #[test]
-fn h26_reviewed_hidden_form_id_noise() {
-    let mut input = fixture(
-        "<main><input id='token' value='a'></main>",
-        "<main><input id='token' value='b'></main>",
-        "<main><input id='token' value='c'></main>",
-        "<main><input id='token' value='d'></main>",
-    );
-    html(&mut input.a2, "<main><input id='token' value='e'></main>");
-    approve(
-        &mut input,
-        "token",
-        Field::Attribute("value".into()),
-        Meaning::RandomId,
-    );
-    input.noise[0].kind = NoiseKind::RandomId;
-    check(&input, Want::Same);
+fn planted_faults() {
+    let mut cases = to_look_at(FAULTS);
+    cases.extend(faults_in_saves());
+    cases.extend(faults_in_journeys());
+    cases.push(("F03", letters(None), DIFFERENT));
+    check('F', cases);
 }
 
+/// Ten are the same. The others are questions to the owner, or false alarms that we know.
 #[test]
-fn h27_submission_time_is_meaningful_without_a_safety_proof() {
-    let mut input = fixture(
-        "<main><time id='submitted'>12:00:00</time></main>",
-        "<main><time id='submitted'>12:00:00</time></main>",
-        "<main><time id='submitted'>12:00:00</time></main>",
-        "<main><time id='submitted'>12:00:00</time></main>",
-    );
-    html(
-        &mut input.a2,
-        "<main><time id='submitted'>12:00:03</time></main>",
-    );
-    approve(
-        &mut input,
-        "submitted",
-        Field::Text,
-        Meaning::BusinessNumber,
-    );
-    check(&input, Want::Review(ReasonKind::ProtectedNoise));
+fn harmless_changes() {
+    let mut cases = to_look_at(HARMLESS);
+    cases.extend(harmless_operations());
+    cases.extend(harmless_releases());
+    cases.push(("H15", letters(Some("133%")), DIFFERENT));
+    // The journey clicks what the old version had, and the new one has something else there.
+    cases.extend(["H21", "H22", "H23"].map(|id| (id, stuck(), Failed(Fault::Way))));
+    check('H', cases);
 }

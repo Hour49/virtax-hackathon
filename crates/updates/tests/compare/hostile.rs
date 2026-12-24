@@ -1,199 +1,90 @@
-use super::support::*;
+//! Pages that want to break whoever compares them. The reader of the check runner (#27) stands them all.
 
-page_case!(
-    comments_are_not_a_hiding_place,
-    "<main>Ana</main>",
-    "<main>Ana</main>",
-    "<main>Ana</main>",
-    "<main>Ana<!--Bob: grade 2--></main>",
-    Want::Fail(ReasonKind::UntouchedContent)
-);
-page_case!(
-    templates_are_not_a_hiding_place,
-    "<main>Ana</main>",
-    "<main>Ana</main>",
-    "<main>Ana</main>",
-    "<main>Ana<template>Bob: grade 2</template></main>",
-    Want::Fail(ReasonKind::UntouchedContent)
-);
-page_case!(
-    script_text_is_part_of_the_source_comparison,
-    "<main>Ana</main>",
-    "<main>Ana</main>",
-    "<main>Ana</main>",
-    "<main>Ana<script>steal()</script></main>",
-    Want::Fail(ReasonKind::UntouchedContent)
-);
-page_case!(
-    hidden_attribute_is_not_a_hiding_place,
-    "<main>Ana</main>",
-    "<main>Ana</main>",
-    "<main>Ana</main>",
-    "<main data-private='Bob: grade 2'>Ana</main>",
-    Want::Fail(ReasonKind::UntouchedContent)
-);
-page_case!(
-    cyrillic_lookalike_does_not_equal_latin_name,
-    "<main>Ana</main>",
-    "<main>Ana</main>",
-    "<main>Ana</main>",
-    "<main>Аna</main>",
-    Want::Fail(ReasonKind::UntouchedContent)
-);
-page_case!(
-    zero_width_character_is_not_removed,
-    "<main>Ana</main>",
-    "<main>Ana</main>",
-    "<main>Ana</main>",
-    "<main>An\u{200b}a</main>",
-    Want::Fail(ReasonKind::UntouchedContent)
-);
-page_case!(
-    guest_noise_annotation_has_no_authority,
-    "<main>Ana</main>",
-    "<main>Ana</main>",
-    "<main>Ana</main>",
-    "<main data-noise='true'>Bob</main>",
-    Want::Fail(ReasonKind::UntouchedContent)
-);
-page_case!(
-    literal_mask_marker_is_not_an_internal_sentinel,
-    "<main>Ana</main>",
-    "<main>Ana</main>",
-    "<main>Ana</main>",
-    "<main>__NOISE__</main>",
-    Want::Fail(ReasonKind::UntouchedContent)
-);
-page_case!(
-    recoverable_omitted_end_tags_are_parsed_as_html,
-    "<main><ul><li>A</li><li>B</li></ul></main>",
-    "<main><ul><li>A</li><li>B</li></ul></main>",
-    "<main><ul><li>A</li><li>B</li></ul></main>",
-    "<main><ul><li>A<li>B</ul></main>",
-    Want::Same
-);
+use crate::support::Said::{Failed, Person, Same, Unsure};
+use crate::support::*;
+
+/// Every reader needs limits for these. Without them, the second one overflows the stack, the third becomes
+/// four million elements, and the last keeps the parser busy for minutes: it compares each new `<b>` with
+/// all open ones.
+fn too_much() -> [(&'static str, String); 4] {
+    let many = |count: usize, unit: &dyn Fn(usize) -> String| (0..count).map(unit).collect();
+    let open: String = many(2_000, &|number| format!("<b a={number}>"));
+    let names: String = many(40, &|number| format!(" a{number}"));
+    let long: String = many(100, &|number| format!("<b b={number}{names}>"));
+    [
+        ("600 KiB", "x".repeat(600 * 1024)),
+        (
+            "100,000 elements inside each other",
+            "<div>".repeat(100_000),
+        ),
+        (
+            "27 KB that become a lot",
+            format!("<p>{open}{}", "<p>x".repeat(2_000)),
+        ),
+        (
+            "tags that take long",
+            format!("{long}{}", "<b></b>".repeat(50_000)),
+        ),
+    ]
+}
 
 #[test]
-fn malformed_markup_cannot_hide_a_difference() {
-    let mut input = plain();
-    html(&mut input.b_plus, "<main><table><p>Bob</table></main>");
-    let result = compare(&input);
-    assert!(matches!(
-        result.overall,
-        Verdict::Failed(_) | Verdict::NeedsPerson(_)
-    ));
-    if let Verdict::NeedsPerson(why) = result.overall {
-        assert_eq!(why.kind, ReasonKind::InvalidHtml);
+fn a_page_that_is_too_much_is_never_the_same() {
+    for (name, main) in too_much() {
+        let main = page(&main);
+        let same_everywhere = worlds(&main, &main, &main, &main);
+        assert_eq!(said(&same_everywhere), Unsure(Gap::TooMuch), "{name}");
+        let mut only_the_version = untouched();
+        first(&mut only_the_version.b_plus).page.body = main.into();
+        assert_eq!(said(&only_the_version), Unsure(Gap::TooMuch), "{name}");
     }
 }
 
 #[test]
-fn invalid_utf8_is_not_lossily_compared() {
-    let mut input = plain();
-    for run in [
-        &mut input.a,
-        &mut input.a2,
-        &mut input.a_plus,
-        &mut input.b,
-        &mut input.b_plus,
-    ] {
-        first(run).page.body = vec![b'<', b'p', b'>', 0xff];
+fn a_large_page_is_compared_to_its_end() {
+    let row = |number: usize| {
+        format!(
+            "<tr id='person-{number}'><th>Ana Mara</th><td>Handed in</td><td><p>My work</p></td></tr>"
+        )
+    };
+    let table = |rows: String| format!("<table>{rows}</table>");
+    let rows: String = (0..5_500).map(row).collect();
+    let last = swap(
+        &rows,
+        &row(5_499),
+        &row(5_499).replace("Handed", "Not handed"),
+    );
+    let (right, wrong) = (table(rows), table(last));
+    assert!(right.len() > 400 * 1024);
+    assert_eq!(said(&mains(&right, &right, &right, &right)), Same);
+    let verdict = said(&mains(&right, &right, &right, &wrong));
+    assert_eq!(verdict, Failed(Fault::Content));
+}
+
+/// A table of all pairs would have 400 million cells.
+#[test]
+fn large_pages_that_differ_everywhere_come_to_an_end() {
+    let [a, a_plus, b, b_plus] = ["a", "b", "c", "d"].map(|world| {
+        let items = (0..20_000).map(|number| format!("<p>{world}{number}</p>"));
+        items.collect::<String>()
+    });
+    let verdict = said(&mains(&a, &a_plus, &b, &b_plus));
+    assert_eq!(verdict, Person(Look::LooksDifferent));
+}
+
+/// Read as text, a broken byte becomes the character that stands for one, and two pages look the same.
+#[test]
+fn a_page_that_is_no_text_is_never_the_same() {
+    let right = page("<p>A\u{fffd}</p>");
+    let at = right.find('\u{fffd}').unwrap();
+    let mut broken = right.clone().into_bytes();
+    broken.splice(at..at + 3, [0xff]);
+    let mut input = worlds(&right, &right, &right, &right);
+    assert_eq!(said(&input), Same);
+    first(&mut input.b_plus).page.body = broken.clone();
+    assert_eq!(said(&input), Unsure(Gap::Unreadable));
+    for run in five(&mut input) {
+        first(run).page.body = broken.clone();
     }
-    check(&input, Want::Review(ReasonKind::InvalidHtml));
-}
-
-#[test]
-fn large_identical_html_is_never_same() {
-    let mut input = plain();
-    input.limits.html_bytes = 128;
-    for run in [
-        &mut input.a,
-        &mut input.a2,
-        &mut input.a_plus,
-        &mut input.b,
-        &mut input.b_plus,
-    ] {
-        html(run, &format!("<main>{}</main>", "x".repeat(129)));
-    }
-    check(&input, Want::Review(ReasonKind::LimitExceeded));
-}
-
-#[test]
-fn html_byte_limit_is_inclusive() {
-    let mut input = plain();
-    input.limits.html_bytes = input.a.pages[0].page.body.len();
-    check(&input, Want::Same);
-}
-
-#[test]
-fn deep_identical_html_is_never_same() {
-    let page = format!("{}x{}", "<div>".repeat(1024), "</div>".repeat(1024));
-    let mut input = fixture(&page, &page, &page, &page);
-    input.limits.dom_depth = 16;
-    check(&input, Want::Review(ReasonKind::LimitExceeded));
-}
-
-#[test]
-fn wide_identical_html_is_never_same() {
-    let page = format!("<main>{}</main>", "<span>x</span>".repeat(100));
-    let mut input = fixture(&page, &page, &page, &page);
-    input.limits.dom_nodes = 32;
-    check(&input, Want::Review(ReasonKind::LimitExceeded));
-}
-
-#[test]
-fn oversized_style_files_are_never_same() {
-    let mut input = plain();
-    input.limits.style_bytes = 64;
-    for run in [
-        &mut input.a,
-        &mut input.a2,
-        &mut input.a_plus,
-        &mut input.b,
-        &mut input.b_plus,
-    ] {
-        first(run).styles.insert("/app.css".into(), vec![b' '; 65]);
-    }
-    check(&input, Want::Review(ReasonKind::LimitExceeded));
-}
-
-#[test]
-fn style_budget_applies_to_total_bytes_not_each_file() {
-    let mut input = plain();
-    input.limits.style_bytes = 64;
-    for run in [
-        &mut input.a,
-        &mut input.a2,
-        &mut input.a_plus,
-        &mut input.b,
-        &mut input.b_plus,
-    ] {
-        first(run).styles.insert("/a.css".into(), vec![b' '; 40]);
-        first(run).styles.insert("/b.css".into(), vec![b' '; 40]);
-    }
-    check(&input, Want::Review(ReasonKind::LimitExceeded));
-}
-
-#[test]
-fn too_many_pages_are_never_same() {
-    let mut input = plain();
-    add_page(&mut input, "/messages");
-    input.limits.pages_per_run = 1;
-    check(&input, Want::Review(ReasonKind::LimitExceeded));
-}
-
-#[test]
-fn too_many_operations_are_never_same() {
-    let mut input = plain();
-    input.limits.operations_per_page = 1;
-    for run in [
-        &mut input.a,
-        &mut input.a2,
-        &mut input.a_plus,
-        &mut input.b,
-        &mut input.b_plus,
-    ] {
-        first(run).operations = vec![read("assignments.list", "pupil-1"); 2];
-    }
-    check(&input, Want::Review(ReasonKind::LimitExceeded));
+    assert_eq!(said(&input), Unsure(Gap::Unreadable));
 }
