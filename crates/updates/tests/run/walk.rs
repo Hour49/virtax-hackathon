@@ -134,31 +134,12 @@ fn a_shared_version_has_to_be_approved_again() {
     assert!(stage.check(&program));
 }
 
-/// The router reads it to tell them why they are on the main app.
+/// The router reads it to tell them what happened. What it makes of it is in `told.rs`.
 #[test]
-fn the_ledger_knows_who_was_left_behind() {
-    use yours_core::choice::{Notice, after_the_update};
-    use yours_core::ports::live::LiveStore;
-    use yours_core::serves::World;
+fn the_ledger_knows_who_used_what_before_the_switch() {
     let stage = Stage::new(&SCHOOL);
     stage.updates();
-    let updates = [stage.record()];
-    for (name, told) in [
-        ("pupil-1", None),
-        ("pupil-3", Some(Notice::VersionLeftBehind)),
-        ("pupil-4", None),
-        ("pupil-5", None),
-    ] {
-        let who = yours_testkit::build::person(name);
-        let access = run(stage.live.access(&World::Live, &who)).unwrap().unwrap();
-        let live = stage.live_release();
-        assert_eq!(
-            after_the_update(&who, &access, &live, &updates),
-            told,
-            "{name}"
-        );
-    }
-    let used = &updates[0].used_before;
+    let used = stage.record().used_before;
     let who = yours_testkit::build::person("pupil-3");
     assert_eq!(used[&who].version, id("lost"));
     assert_eq!(used.len(), 4);

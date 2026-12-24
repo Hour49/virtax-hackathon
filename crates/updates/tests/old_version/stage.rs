@@ -110,6 +110,9 @@ pub struct Plan {
     pub sees_only_its_own: Option<App>,
     /// What an app shows to everybody, also before anything was saved.
     pub always: Vec<(App, &'static str)>,
+    /// After this check of the old version, its other checks fail in the same world: it has put away the
+    /// message that they look for.
+    pub hides_for_others: Option<&'static str>,
     /// One more page of an app in one half.
     pub page: Option<(usize, App, Result<Observation, VisitError>)>,
 }
@@ -131,6 +134,7 @@ impl Default for Plan {
             hides: vec![],
             sees_only_its_own: None,
             always: vec![],
+            hides_for_others: None,
             page: None,
         }
     }
@@ -139,7 +143,8 @@ impl Default for Plan {
 /// One thing that the test of the old version did.
 #[derive(Debug, Clone)]
 pub struct Did {
-    pub half: usize,
+    /// Counts from 0. Each half has one for each of `OLD_CHECKS`.
+    pub world: usize,
     pub app: App,
     pub what: What,
 }
@@ -165,11 +170,15 @@ struct Saved {
 /// All that happened in the test worlds.
 #[derive(Default)]
 struct Happened {
-    /// In the order of the halves.
+    /// In the order in which they were made.
     worlds: Vec<TestWorldId>,
-    /// By half.
+    /// By world.
     saved: BTreeMap<usize, Vec<Saved>>,
     did: Vec<Did>,
+}
+
+fn half_of(world: usize) -> usize {
+    world / OLD_CHECKS.len()
 }
 
 /// Looks into a world the way the checks and the pages see it.
@@ -224,7 +233,7 @@ fn migrations() -> Vec<Migration> {
 }
 
 impl Eyes {
-    /// The world is as it has to be, and nobody else takes up room. Which half it is, and which app this
+    /// The world is as it has to be, and nobody else takes up room. Which one it is, and which app this
     /// machine runs.
     fn look(&self, machine: &MachineId, who: &PersonId) -> (usize, App) {
         // Not through the port: a failure that is planned for the test itself is not ours.
@@ -254,14 +263,14 @@ impl Eyes {
         assert_eq!(*access.version(), wish("steps"), "{who} uses it");
 
         let worlds = &mut self.happened.lock().unwrap().worlds;
-        let half = worlds.iter().position(|world| world == id);
-        let half = half.unwrap_or_else(|| {
+        let number = worlds.iter().position(|world| world == id);
+        let number = number.unwrap_or_else(|| {
             worlds.push(id.clone());
             worlds.len() - 1
         });
-        assert!(half < 2, "a third world");
-        assert_eq!(half, worlds.len() - 1, "an older world again");
-        (half, app)
+        assert!(half_of(number) < 2, "a third half");
+        assert_eq!(number, worlds.len() - 1, "an older world again");
+        (number, app)
     }
 
     fn check(
@@ -272,7 +281,7 @@ impl Eyes {
     ) -> Result<CheckRun, CheckError> {
         let value = serde_json::to_value(check).unwrap();
         let scene = &value["scenes"][0];
-        let (half, app) = self.look(&world.app, &check.scenes.as_slice()[0].person);
+        let (world, app) = self.look(&world.app, &check.scenes.as_slice()[0].person);
         let opens = scene["steps"][0]["open"].as_str().unwrap();
         let all = OLD_CHECKS.into_iter().chain(["/owner-new"]);
         let name = all.into_iter().find(|name| *name == opens).unwrap();
@@ -285,10 +294,19 @@ impl Eyes {
         assert_eq!((app, wish), (on, of.as_ref()), "{name}");
 
         let mut happened = self.happened.lock().unwrap();
+        let hides = self.plan.hides_for_others.filter(|hides| *hides != name);
+        let is_hidden = happened.did.iter().any(|did| {
+            let after = |hides| did.what == What::Check { name: hides };
+            app == App::Old && did.world == world && hides.is_some_and(after)
+        });
         let what = What::Check { name };
-        happened.did.push(Did { half, app, what });
+        happened.did.push(Did { world, app, what });
+        if is_hidden {
+            let failed = [(1, 1, FailureReason::ExpectationFailed)];
+            return Ok(check_run(check, &failed).unwrap());
+        }
         let mut planned = self.plan.ends.iter();
-        match planned.find(|(h, n, _)| (*h, *n) == (half, name)) {
+        match planned.find(|(h, n, _)| (*h, *n) == (half_of(world), name)) {
             Some((_, _, Ends::Error(error))) => return Err(error.clone()),
             Some((_, _, Ends::Fails(reason))) => {
                 return Ok(check_run(check, &[(1, 1, *reason)]).unwrap());
@@ -309,21 +327,21 @@ impl Eyes {
                 by: app,
                 of_a_wish: wish.is_some(),
             };
-            happened.saved.entry(half).or_default().push(saved);
+            happened.saved.entry(world).or_default().push(saved);
         }
         Ok(check_run(check, &[]).unwrap())
     }
 
     fn page(&self, asked: &Asked) -> Result<Observation, VisitError> {
-        let (half, app) = self.look(&asked.machine, &asked.person);
+        let (world, app) = self.look(&asked.machine, &asked.person);
         match asked.request.path.as_str() {
             "/" => {
                 let links = "<a href=\"/saved\">All</a> <a href=\"/more\">More</a>";
                 Ok(html(200, links))
             }
-            "/saved" => Ok(html(200, &self.saved(half, app, &asked.person))),
+            "/saved" => Ok(html(200, &self.saved(world, app, &asked.person))),
             "/more" => match &self.plan.page {
-                Some((h, a, page)) if (*h, *a) == (half, app) => page.clone(),
+                Some((h, a, page)) if (*h, *a) == (half_of(world), app) => page.clone(),
                 Some(_) | None => Ok(html(200, "Nothing more")),
             },
             other => panic!("nobody links to {other}"),
@@ -331,11 +349,11 @@ impl Eyes {
     }
 
     /// Everything that this person sees in this app.
-    fn saved(&self, half: usize, app: App, person: &PersonId) -> String {
+    fn saved(&self, world: usize, app: App, person: &PersonId) -> String {
         let who = ALL_PEOPLE.into_iter().find(|who| *who == person.as_str());
         let what = What::Look { who: who.unwrap() };
         let mut happened = self.happened.lock().unwrap();
-        happened.did.push(Did { half, app, what });
+        happened.did.push(Did { world, app, what });
         let hidden = |text: &str| {
             self.plan.hides.iter().any(|hides| {
                 hides.viewer == app
@@ -347,7 +365,7 @@ impl Eyes {
             let its_own = app == one.by || self.plan.sees_only_its_own != Some(app);
             its_own && !hidden(&one.text) && (app == App::Old || !one.of_a_wish)
         };
-        let saved = happened.saved.get(&half).map_or(&[][..], Vec::as_slice);
+        let saved = happened.saved.get(&world).map_or(&[][..], Vec::as_slice);
         let saved = saved.iter().filter(is_seen).map(|one| one.text.as_str());
         let always = self.plan.always.iter().filter(|(shows, _)| *shows == app);
         let texts = saved.chain(always.map(|(_, text)| *text));
