@@ -109,8 +109,6 @@ fn rebuild_asks_once() {
         rebuilt,
         Rebuilt {
             change: parse(NEW_CHANGE).unwrap(),
-            // Whole, and without the page that the change leaves alone.
-            files: vec![file("pages/tasks.php", "one\nfour\n")],
             made_by
         }
     );

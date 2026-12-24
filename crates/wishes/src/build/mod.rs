@@ -33,6 +33,7 @@ use yours_core::ids::{FamilyId, Hash, OperationId, PersonId, PointId, ReleaseId,
 use yours_core::operation::{
     NewOperation, Operation, OperationState, PlannedStep, Resume, Runner, Step, StepState,
 };
+use yours_core::ports::connections::{Connections, TestDatabases};
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::{Dialer, Workspace};
 use yours_core::ports::ledger::{Ledger, LedgerError};
@@ -49,6 +50,8 @@ pub struct Ports {
     pub model: Arc<dyn Model>,
     pub checks: Arc<dyn Checks>,
     pub fleet: Arc<dyn Fleet>,
+    /// The same as `store` and `release` find their databases with. A new test world has none before `connect`.
+    pub connections: Arc<dyn Connections>,
     pub workspace: Arc<dyn Workspace>,
     pub dialer: Arc<dyn Dialer>,
     pub store: Arc<dyn LiveStore>,
@@ -237,6 +240,8 @@ struct Tools {
     /// The test school as the AI gets it.
     school: String,
     known: Known,
+    /// Those of the test worlds that the builder makes.
+    databases: TestDatabases,
 }
 
 /// Why an answer cannot be used, for the AI's next try. Or why an app cannot, for the owner.
@@ -250,6 +255,7 @@ impl Builder {
     /// Reads the test school and the names that the app keeps. Both are built in.
     pub fn new(ports: Ports, settings: Settings) -> Result<Self, serde_json::Error> {
         let tools = Tools {
+            databases: TestDatabases::new(ports.connections.clone()),
             ports,
             school: question::school()?,
             known: Known::read()?,

@@ -452,6 +452,7 @@ impl Live {
             release: self.store.clone(),
             ledger: self.ledger.clone(),
             fleet: self.fleet.clone(),
+            connections: self.store.clone(),
             workspace: self.workspace.clone(),
             dialer: self.dialer.clone(),
             kept: self.kept.clone(),

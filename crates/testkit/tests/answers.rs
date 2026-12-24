@@ -16,7 +16,7 @@ use yours_core::ports::versions::{
 };
 use yours_core::serves::AppVersion;
 use yours_testkit::answers::{FakeChecks, FakeObservations, FakeRebuild, check_run};
-use yours_testkit::build::{built, extra, family, file, machine, person, release};
+use yours_testkit::build::{built, extra, family, machine, person, release};
 use yours_testkit::{run, suite};
 
 fn check(link: &str) -> Check {
@@ -120,7 +120,6 @@ fn rebuild() -> FakeRebuild {
     fake.answer(&order.version, 1, Err(RebuildError::NotUsable { why }));
     let good = Rebuilt {
         change: order.old_change,
-        files: vec![file("pages/steps.php", "the page of steps\n")],
         made_by: built("steps").build.unwrap().made_by,
     };
     fake.answer(&order.version, 2, Ok(good));

@@ -3,6 +3,7 @@
 use super::Answer;
 use super::answers::{Page, page};
 use super::html::name;
+use crate::router::AGAIN;
 use crate::shell::site::{Answered, Site};
 use http::request::Parts;
 use http::{HeaderValue, Request, StatusCode};
@@ -90,9 +91,6 @@ pub struct Starting {
     pub ids: Arc<dyn Ids>,
     pub steps: Arc<StartSteps>,
 }
-
-/// How many seconds until the browser asks again.
-const AGAIN: &str = "5";
 
 /// The list of all steps. Empty before the first one, and always without virtax.
 fn list(begun: &[StartStep]) -> String {

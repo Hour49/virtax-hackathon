@@ -61,6 +61,7 @@ nothing else.
 | The check of the wish counts for the whole version | `the_check_counts_for_the_whole_version` |
 | A step without a page that somebody can read is never the same, in whichever world. It is the fault of the version only if all others have one | `a_page_that_is_too_much_is_never_the_same`, `a_page_that_nobody_can_read_is_never_the_same`, `a_fault_that_we_saw_counts_in_a_run_that_was_cut_off` |
 | **A silent step proves what was recorded and no more.** Its saves have to be the first ones of the right saves. What is missing could still have come. If another world has no page, its saves and reads are no measure | `a_silent_step_proves_only_what_was_recorded`, `a_world_without_a_page_is_no_measure_for_saves` |
+| **A page with the status 502, 503 or 504 counts like no answer,** if the status is not as before and the old app has no such error there. Our own silence looks like that | `an_error_page_of_one_world_is_a_silence`, `nothing_counts_after_an_error_page_that_is_a_silence` |
 | After a silent step, the rest of the journey counts as missing in that world. Nobody knows what it saved, so later pages could differ for that reason alone | `nothing_counts_after_a_silent_step` |
 | The silence of the version is named, with its step, before all that testing again may settle. The whole update can't count what it doesn't see | `the_silence_of_the_version_is_named_with_its_step` |
 | Pages just under the limits are compared to their end, and long lists come to an end | `a_page_that_is_almost_too_much_is_compared`, `a_large_page_is_compared_to_its_end`, `long_lists_that_differ_everywhere_come_to_an_end` |
@@ -124,7 +125,8 @@ How many a real update shows is measured later (#53).
 
 | Verdict | Planted faults | Harmless changes |
 |---|---|---|
-| Failed | F06 to F12, F15, F21, F22, F26, F27, F29 | H12, H13, H21, H22, H23: **false alarms** |
+| Failed | F06 to F12, F15, F21, F26, F27, F29 | H12, H13, H21, H22, H23: **false alarms** |
+| Silent, and failed when a second round ends there too | F22: the class app says 502 | none |
 | A person decides | F01 to F05, F13, F14, F16 to F20, F23 to F25, F28, F30 | H03, H08, H09, H14 to H20, H24, H25, H27, H28, H30 |
 | Same | none | H01, H02, H04 to H07, H10, H11, H26, H29 |
 

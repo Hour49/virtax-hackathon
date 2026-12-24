@@ -31,7 +31,7 @@ fn both_sides_are_kept() {
     assert_eq!(carried_over(&Stage::new(&Story::fits())), both());
 }
 
-/// The stage makes the main apps empty here, so the files can only come from the two builds of the parent.
+/// The main apps have no page here, so the pages can only come from the builds of the parent.
 #[test]
 fn a_wish_on_a_wish_comes_along_too() {
     let stage = Stage::new(&Story::fits().on_a_wish());
@@ -56,14 +56,18 @@ fn a_page_that_the_release_left_alone_stays_as_it_was_checked() {
 /// The machine with the wish was used by people since then, and what runs in it is AI-written.
 #[test]
 fn only_what_was_built_and_checked_comes_along() {
-    let stage = Stage::new(&Story {
-        hidden: files(&[
-            ("pages/extra.php", "hostile\n"),
-            (STYLE, "h1 { display: none }\n"),
-        ]),
-        ..Story::fits()
-    });
-    assert_eq!(carried_over(&stage), both());
+    // More than was built, and something else in the place of a page that was built.
+    let more = files(&[
+        ("pages/extra.php", "hostile\n"),
+        (STYLE, "h1 { display: none }\n"),
+    ]);
+    for hidden in [more, files(&[(NOTES, "hostile\n")])] {
+        let stage = Stage::new(&Story {
+            hidden,
+            ..Story::fits()
+        });
+        assert_eq!(carried_over(&stage), both());
+    }
 }
 
 /// A release that names only an image can have such a file.

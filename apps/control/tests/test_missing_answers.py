@@ -72,7 +72,7 @@ class Saves(unittest.TestCase):
         return next(line for line in said.splitlines() if "is there once" in line)
 
     def test_all_are_there(self):
-        self.assertEqual(self.lost("save-pupil-1-1|1\nsave-pupil-2-1|1\n"), "    ok  at the end: each of 2 answered saves is there once")
+        self.assertEqual(self.lost("save-pupil-1-1|1\nsave-pupil-2-1|1\n"), "    ok  at the end: each of 2 answered saves is there once: wanted and got '0'")
 
     def test_one_is_missing(self):
         self.assertIn("wanted '0', got '1'", self.lost("save-pupil-1-1|1\n"))
