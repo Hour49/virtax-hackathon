@@ -5,7 +5,7 @@
 | File | What it is |
 |---|---|
 | `live.ledger` | The ledger of `control`, copied after the run had ended and `control` had stopped. Unchanged |
-| `people` | How many people used each version then, from the live database |
+| `people` | How many people used each version then, from the live database. No other stored file has these numbers |
 | `tree.svg` | The page's own drawing, cut out of the page. Nobody edits it |
 
 ```bash

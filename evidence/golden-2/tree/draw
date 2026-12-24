@@ -3,5 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 folder=$(mktemp -d)
-cargo run -q --locked -p control --example tree-show -- "$folder" live.ledger people release-2
+# From a copy: opening a ledger can write into it, and this one is evidence.
+cp live.ledger people "$folder"
+cargo run -q --locked -p control --example tree-show -- "$folder" "$folder/live.ledger" "$folder/people" release-2
 cp "$folder/stored.svg" tree.svg
