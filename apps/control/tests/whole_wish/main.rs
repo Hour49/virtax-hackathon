@@ -31,7 +31,8 @@ use std::time::{Duration, Instant};
 use tokio::time::sleep;
 use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::util::SubscriberInitExt;
-use yours_core::machine::Purpose;
+use yours_core::ids::Epoch;
+use yours_core::machine::{MachineRecord, Purpose};
 use yours_core::serves::{Serves, World};
 use yours_core::version::{VersionRecord, WishState};
 
@@ -157,6 +158,9 @@ async fn from_the_sentence_to_the_yes(server: Arc<Server>, open: Arc<Open>) {
         is_the_normal_app(&who.opens_the_app().await);
     }
 
+    let tried_in = forks(&open, &tried).await;
+    assert_eq!(tried_in.len(), 1, "{tried_in:?}");
+
     let question = author.follows(&trial, "Yes, keep it").await;
     assert_eq!(question.heading(), "Keep this version?");
     let done = author.presses(&question, "Keep it", None).await;
@@ -175,50 +179,60 @@ async fn from_the_sentence_to_the_yes(server: Arc<Server>, open: Arc<Open>) {
     let rows = not_on_the_main_app(&server);
     assert_eq!(rows, format!("{AUTHOR} {} -", accepted.id));
 
-    is_cleared(&server, &open, &before, &accepted).await;
+    is_cleared(&server, &open, &before, &accepted, &tried_in[0].1).await;
     // They still have it after all of that.
     let inside = author.opens_the_app().await;
     has_the_wish(&mut author, &inside).await;
 }
 
-/// Of all that the wish needed, only the clean point of the version and the forks of its user are left: the one that
-/// they use, and the one of the trial. The yes doesn't end that one. Nobody can reach it any more, and like any
-/// other fork that nobody uses it goes to sleep and is removed later, after more time than this test has.
-async fn is_cleared(server: &Server, open: &Open, before: &BTreeSet<String>, wish: &VersionRecord) {
+/// The forks of this version that its author has, the oldest first.
+async fn forks(open: &Open, wish: &VersionRecord) -> Vec<(Epoch, MachineRecord)> {
+    let mut forks = Vec::new();
+    for one in open.ledger.machines_there().await.unwrap() {
+        if let Purpose::App(Serves::Private {
+            version,
+            person,
+            epoch,
+        }) = &one.purpose
+            && one.world == World::Live
+            && (version, person) == (&wish.id, &wish.author)
+        {
+            forks.push((*epoch, one));
+        }
+    }
+    forks.sort_by_key(|(epoch, _)| *epoch);
+    forks
+}
+
+/// Of all that the wish needed, only this is left: the clean point of the version, the fork that its author uses,
+/// and `trial`, the one fork in which they tried it. The yes doesn't end that one: nobody can reach it any more, and
+/// it is idle for too short a time here (`the_fork_of_a_trial_goes_although_its_person_uses_their_version`).
+async fn is_cleared(
+    server: &Server,
+    open: &Open,
+    before: &BTreeSet<String>,
+    wish: &VersionRecord,
+    trial: &MachineRecord,
+) {
     let since = Instant::now();
     loop {
         let mut wanted = before.clone();
         wanted.insert(wish.build.as_ref().unwrap().clean_point.to_string());
-        let mut epochs = BTreeSet::new();
-        let machines = open.ledger.machines_there().await.unwrap();
-        for one in &machines {
-            let Purpose::App(Serves::Private {
-                version,
-                person,
-                epoch,
-            }) = &one.purpose
-            else {
-                continue;
-            };
-            let is_its = (version, person) == (&wish.id, &wish.author);
-            // One fork for each epoch, and no more.
-            if is_its && one.world == World::Live && epochs.insert(*epoch) {
-                let its = [
-                    one.id.to_string(),
-                    one.disk.to_string(),
-                    one.network.to_string(),
-                ];
-                wanted.extend(its);
-            }
+        let forks = forks(open, wish).await;
+        for (_, one) in &forks {
+            let its = [
+                one.id.to_string(),
+                one.disk.to_string(),
+                one.network.to_string(),
+            ];
+            wanted.extend(its);
         }
+        let is_two =
+            matches!(&forks[..], [(old, tried), (now, _)] if tried.id == trial.id && old < now);
         let there = everything(server);
         let operations = open.ledger.open_operations().await.unwrap();
         let databases = server.virtax.databases.lock().unwrap().len();
-        if there == wanted
-            && (1..=2).contains(&epochs.len())
-            && operations.is_empty()
-            && databases == 1
-        {
+        if there == wanted && is_two && operations.is_empty() && databases == 1 {
             println!(
                 "{:>6} ms  the builder has left nothing",
                 since.elapsed().as_millis()
@@ -227,7 +241,7 @@ async fn is_cleared(server: &Server, open: &Open, before: &BTreeSet<String>, wis
         }
         assert!(
             since.elapsed() < CLEARED,
-            "left over: {:?}, gone: {:?}, databases: {databases}, open: {operations:?}, the ledger: {machines:?}",
+            "left over: {:?}, gone: {:?}, databases: {databases}, open: {operations:?}, its forks: {forks:?}",
             there.difference(&wanted).collect::<Vec<_>>(),
             wanted.difference(&there).collect::<Vec<_>>(),
         );
