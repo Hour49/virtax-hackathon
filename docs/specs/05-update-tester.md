@@ -150,9 +150,9 @@ Worlds: **A** (old), **A2** (old again), **A+** (old with the wish), **B** (new)
 | One is missing, and we saw all of the new version | Failed |
 | One is missing, and we did not see all of the new version | Unsure |
 | We did not see all of the old version | Unsure, unless one is missing for certain |
-| The person has records, and the old version finds none of them | Unsure: our look around does not reach them, so it proves nothing |
+| The person has records, we saw all of the old version, and it finds none of them | Passed, and one line in the log. Old records, such as last week's ticks, are often shown nowhere any more, and nothing can be lost that nobody sees. A key that changed is caught by the wish's own check |
 
-The reason names no person, no key and no text. A key can say something about a person too.
+The reason and the log name no person, no key and no text. The log line says how many records it was, so counting the lines says how many people it was. A key can say something about a person too.
 
 **To look around** (`updates::crawl`) is to open `/` and then every visible link of the app, nearest first, each address once. It sends no form, so it can save nothing. A redirect counts as a link. Links that lead out of the app are left alone, and so are all links of a page with a `base`.
 
@@ -176,7 +176,7 @@ An old version may stay only if a test shows it works with the new data. We run 
 
 **Before any machine starts,** the answer is "unsafe" if the new release does not keep the data contract of the release that the version was built for (`keeps`), or if we no longer have that release, because then we don't have its checks.
 
-**The world.** A fresh copy with the new data, and the new release is live in it. It has **two app machines** on one database: the new main app and the old version. The test people use the old version. The main app takes them too, as it does for everybody. So one person can use both, one after the other, as after a real update.
+**The world.** A fresh copy with the new data, and the new release is live in it. It has **two app machines** on one database: the new main app and the old version (`WorldCopy::beside`). The test people use the old version. The main app takes them too, as it does for everybody. So one person can use both, one after the other, as after a real update.
 
 **The test** has two halves, each in a fresh world, because the order can matter:
 

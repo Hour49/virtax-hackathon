@@ -42,7 +42,8 @@ State them plainly. The README and the video script are written from this file.
   may be wrong with it. We can't tell whether the version ended it. Its people stay safe. A failure that our program can still
   report, such as a database that does not answer, costs the version nothing: the update waits.
 - Whether a rebuilt wish still finds somebody's old records is seen only on pages that links lead to. We see that the version
-  asks for the record, not that it shows it.
+  asks for the record, not that it shows it. If the old version shows none of somebody's records any more, that person's test
+  passes without having compared anything. The log counts these cases.
 - The test of an old version with the new data finds only what the owner's checks save. If they save nothing, no old version
   counts as safe.
 - The connection to the database is not encrypted. It stays on one server.
