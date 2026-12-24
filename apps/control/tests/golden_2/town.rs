@@ -29,7 +29,7 @@ use yours_core::ports::live::{
     SwitchError,
 };
 use yours_core::ports::live_database::LiveDatabase;
-use yours_core::ports::updates::NewRelease;
+use yours_core::ports::updates::{BuildAgain, NewRelease};
 use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_core::text::Few;
@@ -311,14 +311,7 @@ impl Outside {
             release: slowly,
             fleet: self.fleet.clone(),
             releases: Arc::new(releases),
-            build: match help {
-                Help::Planned => Arc::new(self.builds()),
-                Help::NoAi => Arc::new(Rebuilder::new(rebuild::Ports {
-                    fleet: self.fleet.clone(),
-                    workspace: self.platform.clone(),
-                    rebuild: mounted.rebuild.clone(),
-                })),
-            },
+            build: self.builds_again(mounted, help),
             checks: Arc::new(checks),
             four_way: Arc::new(FakeFourWay::all_same()),
             records: Arc::new(FakeRecords::new(|_| Ok(Verdict::Passed))),
@@ -329,6 +322,17 @@ impl Outside {
             ids: self.ids.clone(),
             known_pages: BTreeSet::new(),
         })
+    }
+
+    fn builds_again(&self, mounted: &Mounted, help: &Help) -> Arc<dyn BuildAgain> {
+        match help {
+            Help::Planned => Arc::new(self.builds()),
+            Help::NoAi => Arc::new(Rebuilder::new(rebuild::Ports {
+                fleet: self.fleet.clone(),
+                workspace: self.platform.clone(),
+                rebuild: mounted.rebuild.clone(),
+            })),
+        }
     }
 
     /// Ana's wish still fits. Ben's has to be written again, and Zoe's is wrong each time.

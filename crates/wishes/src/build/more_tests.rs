@@ -621,7 +621,7 @@ fn a_paid_question_without_an_answer_uses_up_its_try() {
         let [check, code] = [setup(), setup()];
         gives_nothing(&check);
         let end = run(check.builder.start(wish()));
-        assert_eq!(end, Ok(End::No(No::NoCheck)), "{error}");
+        assert_eq!(end, Ok(End::No(No::NoAnswer)), "{error}");
         assert_eq!(check.model.asked().len(), 3, "{error}");
         let what = "WHY IT CANNOT BE USED ===\nThere was no answer.\n";
         assert!(check.last_input().ends_with(what), "{}", check.last_input());

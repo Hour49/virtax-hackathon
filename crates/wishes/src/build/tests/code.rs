@@ -449,7 +449,7 @@ fn three_tries_then_no() {
     ];
     let setup = Setup::new(app(), answers, honest);
     assert_eq!(setup.start(), Ok(End::No(No::NoCode)));
-    let sentence = "We tried three times and it didn't work. Your app is as it was.";
+    let sentence = "We tried three times and it didn't work.";
     assert_eq!(No::NoCode.to_string(), sentence);
     assert_eq!(
         setup.asked(),

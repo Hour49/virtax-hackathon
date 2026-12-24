@@ -3,9 +3,9 @@
 use crate::outside::Trouble;
 use crate::porter::Bad;
 use crate::restart::sent;
-use crate::stage::{BEN, play, settle};
-use crate::town::{CLOCK, STEPS, Town, is};
-use crate::work::pass;
+use crate::stage::{ANA, BEN, play, settle};
+use crate::town::{CLOCK, SCRIPTS, STEPS, Town, is, reads};
+use crate::work::{pass, sends};
 use control::manage::wishes::work::{Settling, Wishing};
 use control::shell::settings::Restarts;
 use control::shell::work::{Background, WorkState};
@@ -13,9 +13,10 @@ use std::time::Duration;
 use tokio::time::Instant;
 use yours_core::access::Role;
 use yours_core::ports::ledger::Ledger;
+use yours_core::ports::live::ReleaseState;
 use yours_core::ports::model::ModelError;
 use yours_core::ports::system::Clock;
-use yours_core::serves::AppVersion;
+use yours_core::serves::{AppVersion, World};
 use yours_core::text::Text;
 use yours_core::version::{VersionRecord, WishState};
 use yours_testkit::build::{built, family, person, version};
@@ -95,6 +96,95 @@ fn a_wish_at_work_does_not_wait() {
         for who in [&mut ben, &mut teacher] {
             is(&who.opens("/").await, "the test is written");
         }
+    });
+}
+
+/// The works go on until a trial is about to begin, and stop right there.
+async fn a_trial_is_about_to_begin(town: &Town) -> Background {
+    let turns = &town.outside.turns;
+    turns.hold(true);
+    let works = town.works();
+    settle().await;
+    while !turns.waiting().iter().any(|name| name == "change_access") {
+        turns.let_go(0);
+        settle().await;
+    }
+    works
+}
+
+/// The copy of an update closes the gate for some seconds. The wish waits for one pause then, as after any other
+/// trouble, also if the program ends meanwhile and starts again. What has begun is not begun once more.
+#[test]
+fn a_trial_that_meets_a_closed_gate_waits_for_one_pause() {
+    play(async {
+        for ends in [false, true] {
+            let (town, mut ben) = sent().await;
+            let mut works = a_trial_is_about_to_begin(&town).await;
+            let live = &town.stage().live;
+            live.close_gate(&World::Live).await.unwrap();
+            town.outside.turns.hold(false);
+            settle().await;
+            if ends {
+                drop(works);
+                town.starts_with(|_| {}).await;
+                works = town.works();
+                settle().await;
+            }
+            let meanwhile = ben.opens("/").await;
+            pass(2).await;
+            live.open_gate(&World::Live).await.unwrap();
+            pass(Wishing::PAUSE.as_secs()).await;
+            is(&ben.opens("/").await, "ready");
+            is(&meanwhile, "it waits");
+            let begun = town.row(BEN).await;
+            pass(2 * Wishing::LONGEST.as_secs()).await;
+            assert_eq!(town.row(BEN).await, begun, "the program ended: {ends}");
+            drop(works);
+        }
+    });
+}
+
+/// Each try of the five older ones takes five minutes until it fails, as a call to virtax may. By then the pause of
+/// two others is always over.
+#[test]
+fn slow_trouble_holds_up_nobody() {
+    play(async {
+        let town = Town::new().await;
+        let slow = ["pupil-1", "pupil-2", "pupil-3", "pupil-4", "teacher-1"]
+            .map(|name| (name, format!("{STEPS} {name}")));
+        for (name, words) in &slow {
+            town.porter.sends_away(words, Bad::Slow(300));
+            sends(&town, name, words).await;
+        }
+        let mut parent = sends(&town, "parent-1", CLOCK).await;
+        let _works = town.works();
+        settle().await;
+        is(&parent.opens("/").await, "in line, more before it");
+        // Everybody had a first try, and nobody has a second one yet.
+        pass(610).await;
+        is(&parent.opens("/").await, "ready");
+        // Those with trouble take turns, or the youngest of them would have to wait until the others are done.
+        pass(3_600).await;
+        let tries = slow.map(|(_, words)| town.porter.times(&words).len());
+        assert!(tries.iter().all(|tries| *tries >= 4), "{tries:?}");
+    });
+}
+
+/// Ana's wish had trouble, so it comes after Ben's.
+#[test]
+fn whoever_has_to_wait_does_not_count_in_line() {
+    play(async {
+        let town = Town::with(|ports| ports.ai.as_mut().unwrap().at_once = 1).await;
+        town.porter.sends_away(SCRIPTS, Bad::Says(ModelError::Busy));
+        let _works = town.works();
+        let mut ana = sends(&town, ANA, SCRIPTS).await;
+        settle().await;
+        is(&ana.opens("/").await, "it waits");
+        town.porter.turns.hold(true);
+        sends(&town, "teacher-1", CLOCK).await;
+        settle().await;
+        let mut ben = sends(&town, BEN, STEPS).await;
+        reads(&ben.opens("/").await, "in line, one before it");
     });
 }
 
