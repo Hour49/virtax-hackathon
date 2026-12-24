@@ -2,30 +2,42 @@
 //! that holds up nobody else.
 //!
 //! It takes the calls one by one, in the order they were made. So a write whose caller was cancelled
-//! cannot land after a later one and bring back an old row.
+//! cannot land after a later one and bring back an old row. Some reads need no turn: see `memory.rs`.
 
 use crate::{OpenError, WriteProbe, failed, open};
 use rusqlite::{Connection, TransactionBehavior};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
 use tokio::sync::oneshot;
 use yours_core::Answer;
 use yours_core::ports::ledger::LedgerError;
 
 pub struct Store {
-    connection: Connection,
+    pub connection: Connection,
     probe: Option<Arc<dyn WriteProbe>>,
 }
 
 type Call = Box<dyn FnOnce(&mut Store) + Send>;
 
-/// It ends when this is dropped and every call is answered.
+/// It ends when this is dropped and every call is answered. The second one: did it break?
 #[derive(Debug)]
-pub struct Thread(mpsc::Sender<Call>);
+pub struct Thread(mpsc::Sender<Call>, Arc<AtomicBool>);
+
+/// Around each call, so that a panic is known before anybody hears of it.
+struct Watch(Arc<AtomicBool>);
+
+impl Drop for Watch {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            self.0.store(true, Ordering::SeqCst);
+        }
+    }
+}
 
 impl Store {
     /// One transaction. It has the write lock from the start, so what it reads stays true.
-    fn write<T>(
+    pub fn write<T>(
         &mut self,
         change: impl FnOnce(&Connection) -> Result<T, LedgerError>,
     ) -> Result<T, LedgerError> {
@@ -75,18 +87,26 @@ impl Thread {
         opened
             .await
             .map_err(|_| io("the thread of the ledger has stopped".to_owned()))??;
-        Ok(Self(calls))
+        Ok(Self(calls, Arc::default()))
     }
 
-    fn call<'a, T: Send + 'static>(
+    /// Then nobody gets an answer any more.
+    pub fn is_broken(&self) -> bool {
+        self.1.load(Ordering::SeqCst)
+    }
+
+    pub fn call<'a, T: Send + 'static>(
         &'a self,
         act: impl FnOnce(&mut Store) -> Result<T, LedgerError> + Send + 'static,
     ) -> Answer<'a, T, LedgerError> {
         Box::pin(async move {
             let (answer, answered) = oneshot::channel();
+            let watch = Watch(self.1.clone());
             let call: Call = Box::new(move |store| {
+                let _watch = watch;
+                let result = act(store);
                 // Nobody listens if the caller was cancelled.
-                let _ = answer.send(act(store));
+                let _ = answer.send(result);
             });
             self.0.send(call).map_err(|_| stopped())?;
             answered.await.map_err(|_| stopped())?
@@ -100,6 +120,8 @@ impl Thread {
         self.call(|store| read(&store.connection))
     }
 
+    /// The program writes with `SqliteLedger::write`, which also has the memory forget the row.
+    #[cfg(test)]
     pub fn write<'a, T: Send + 'static>(
         &'a self,
         change: impl FnOnce(&Connection) -> Result<T, LedgerError> + Send + 'static,

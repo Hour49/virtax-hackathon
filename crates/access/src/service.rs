@@ -2,6 +2,7 @@
 
 use crate::pages::{ActivePage, PageEnd, Pages, SaveUncertain};
 use crate::pass::{Key, authentic, sign};
+use crate::saves::Saves;
 use crate::watch::{Note, Watch, Watched, name_of};
 use crate::{Error, Operation, Output};
 use std::fmt;
@@ -33,6 +34,7 @@ pub struct Access {
     ledger: Arc<dyn Ledger>,
     live: Arc<dyn LiveStore>,
     pages: Pages,
+    saves: Saves,
     most_running: usize,
 }
 
@@ -57,6 +59,7 @@ impl Access {
             ledger,
             live,
             pages: Pages::new(pages),
+            saves: Saves::default(),
             most_running: MOST_RUNNING,
         }
     }
@@ -69,6 +72,12 @@ impl Access {
     /// Another limit than `MOST_RUNNING`.
     pub fn with_most_running(mut self, most: usize) -> Self {
         self.most_running = most;
+        self
+    }
+
+    /// Another limit than 5,000 saves in a day, for one person in one version.
+    pub fn with_most_saves(mut self, most: usize) -> Self {
+        self.saves = Saves::at_most(most);
         self
     }
 
@@ -203,6 +212,11 @@ impl Access {
         self.pages.took_too_long(request)
     }
 
+    /// Did we refuse a save of this page, because there were too many? Ask before `end`, which forgets the page.
+    pub fn too_many_saves(&self, request: &RequestId) -> bool {
+        self.pages.too_many_saves(request)
+    }
+
     async fn answer(
         &self,
         machine: &MachineId,
@@ -245,18 +259,34 @@ impl Access {
         let now = self.clock.now();
         let form = match operation {
             Operation::Read(_) | Operation::ReadV2(_) => None,
-            Operation::Save { form, .. } | Operation::SaveV2 { form, .. } => Some(form),
+            Operation::Save { form, step, .. } | Operation::SaveV2 { form, step, .. } => {
+                Some((form, *step))
+            }
         };
         let saves = form.is_some();
         let names = pass.map(|pass| &pass.request);
-        let (arrived, time) = place.start(names, saves, |page| {
+        let started = place.start(names, saves, |page| {
             // A refusal says more than the ledger's failure, so it goes first.
             let none = Wishes::default();
             let known = wishes.as_ref().unwrap_or(&none);
-            let checked = check(machine.as_ref(), pass, page, known, form, now)?;
+            let checked = check(
+                machine.as_ref(),
+                pass,
+                page,
+                known,
+                form.map(|(form, _)| form),
+                now,
+            )?;
             wishes.as_ref().map_err(|error| *error)?;
+            if let Some((pass, (_, step))) = own.zip(form) {
+                self.saves.one_more(checked.0.world(), pass, step, now)?;
+            }
             Ok(checked)
-        })?;
+        });
+        if let (Err(Error::TooManySaves), Some(own)) = (&started, own) {
+            self.pages.save_refused(own);
+        }
+        let (arrived, time) = started?;
         store_asked.get_or_init(Instant::now);
         let result = self.act(&arrived, operation, time).await;
         if saves && result != Err(Error::SaveUncertain) {

@@ -54,12 +54,15 @@ State them plainly. The README and the video script are written from this file.
   person who was saving reads "Was it saved?", because the app can't tell this from a save without an answer.
 - Putting all machines to sleep before the server stops can't see a wake that is asked for at the very last moment.
 - Database changes have to finish within 10 seconds, or the update fails and nothing changes.
-- Old answers to repeated saves and expired sessions are not deleted yet.
+- A person can save 5,000 times in 24 hours through one version (a starting value). After that, saving is refused until
+  older saves are a day old, and the person sees our page. The count is in memory, so a restart of our server begins it again.
+- The answers to saves stay for a day. 5,000 of the largest ones that we tried take 29.5 MB. A person's next saves then
+  delete them, up to 20 each. Those of people who never save again stay.
 - Text with the character U+0000 can't be saved.
 - A save that takes longer than 10 seconds to arrive, or is larger than 1 MB or 1,000 fields, is not read. The page says
   that nothing was saved. We don't have the text then. In Chromium, going back in the browser brings it back. **In Firefox
-  it is gone,** although our page says that the browser usually still has it: all our pages forbid the browser to store
-  them, and then Firefox forgets what was typed there, too (tried on 24 December, Firefox 162).
+  it is gone:** all our pages forbid the browser to store them, and then Firefox forgets what was typed there, too (tried
+  on 24 December, Firefox 162). Our page says that only some browsers still have it, and to copy it before sending again.
 - **A wish or a save of over 1 MiB mostly ends in the browser's own error, "The connection was reset", and not on our
   page.** That is about a million letters, or 175,000 like "ă". We refuse it by its size, read no more and close, and our
   answer can get lost on the way. Nothing is saved then, and nobody works on such a wish. On 24 December, with browsers on
@@ -301,7 +304,7 @@ State them plainly. The README and the video script are written from this file.
   for some parts or without an AI, and run 5 was finished by hand. In run 7 the script got to its end by itself, two wishes were
   rebuilt by the AI and came along, and no save was lost. But one person got an error page (502), because a data request took over 2 seconds.
   **It passed twice (runs 8 and 10), with 42 and 46 checks; and once more with two mistakes that we planted (run 11, 51 checks),** both stopped before anybody had them. In run 11, 52 of 699 pages took over 2 seconds (4.3 at most), and we don't know why. Run 9 failed: after the owner's first yes, the page of the second question was
-  a 404, and that is repaired. **Run 12 failed too:** 1 of 685 pages was our own error page (503), because a data request waited 1.5 seconds for the ledger while the disk was busy. A slow disk under the ledger holds up everybody's pages, and that is not repaired. Two passes, and one with planted mistakes, are few, on a busy desktop but with no other build of ours beside them. In run 8 the test program called what the owner's
+  a 404, and that is repaired. **Run 12 failed too:** 1 of 685 pages was our own error page (503), because a data request waited 1.5 seconds for the ledger while the disk was busy. Since then a read of a machine or a version that nobody is writing no longer waits for the commits of others. That is tested without virtax only, and no run there has shown yet that it is enough. A page that wakes or starts a machine still waits for the disk. Two passes, and one with planted mistakes, are few, on a busy desktop but with no other build of ours beside them. In run 8 the test program called what the owner's
   buttons call, and in runs 10 and 11 it used the owner's pages. One of the four wishes stayed on its old version each time, as expected. We don't know what the 502 of run 7 waited for: `evidence/golden-2/README.md`.
 - After an update, each browser remembers for itself what it has told a person. So on a second device, or after deleting the
   cookies, they hear once more that their version came along or stays. The reason is one of four short ones and doesn't say which
@@ -353,6 +356,8 @@ State them plainly. The README and the video script are written from this file.
   each time. Before that, with a worse measure, only one run of seven had shown it. We changed the measure and wrote down its limits
   before those three runs (`evidence/attacks/README.md`). One of the old failures, too little memory taken in a used fork, isn't fully explained.
 - There are no passwords in the class app: every visitor can choose every invented person.
+- A person has at most 10,000 sessions (a starting value). So 10,000 sign-ins as one person sign out everybody else who is that
+  person. Sessions that have run out count too, and are deleted only when newer ones push them out.
 - A check can't say "this list doesn't offer Dorian": what a list offers counts as the value of a field, not as text of the
   page.
 - A wish counts as checked when its check passes twice. If the version gives no answer, the run is done again up to two times,

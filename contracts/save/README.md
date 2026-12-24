@@ -41,8 +41,8 @@ Rules about rights come before the repeat key, so a stored answer never gets pas
 rights that were taken away. Rules about content come after it. Otherwise the second
 click on "Hand in" would be refused, because the first one already handed in.
 
-Retain repeat records for 24 hours after the successful save. Forms expire at
-most 24 hours after issue; a form must be rejected before purging its repeat
+Retain repeat records for 24 hours and the life of a pass after the successful
+save. Forms expire at most 24 hours after issue; a form must be rejected before purging its repeat
 records could allow a second save. A failed operation does not consume a repeat
 key. A transport failure may have committed; reuse the same action, step and
 content only through a still-valid request and normal access checks.

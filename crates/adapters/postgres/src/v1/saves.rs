@@ -50,6 +50,7 @@ pub async fn save(
     let trial = access.stored_trial().filter(|_| admitted.is_trial());
     let (status, answer) = change(tx, person, (asked, data), write, trial, now).await?;
     name.store(tx, status, &answer, now).await?;
+    name.forget_old(tx, now).await?;
     Ok(Saved::Now(answer))
 }
 

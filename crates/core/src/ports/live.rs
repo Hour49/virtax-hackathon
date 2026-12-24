@@ -115,6 +115,7 @@ pub trait LiveStore: Send + Sync {
         now: Time,
     ) -> Answer<'a, PersonAccess, ChangeError>;
 
+    /// A person keeps their newest `MOST_SESSIONS`, this one too. The others end with it, or nothing changes.
     fn add_session<'a>(&'a self, session: &'a Session) -> Answer<'a, (), StoreError>;
     /// `Ok(None)`: there is no such session, or it has run out.
     fn session<'a>(
@@ -200,6 +201,10 @@ pub enum ChangeError {
     #[error(transparent)]
     Store(#[from] StoreError),
 }
+
+/// Open and run out ones, for each person (starting value). Whoever signs in doesn't have to sign out, so
+/// without a limit a stranger could fill the live database.
+pub const MOST_SESSIONS: usize = 10_000;
 
 #[derive(Debug, Clone)]
 pub struct Session {

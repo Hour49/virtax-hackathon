@@ -10,6 +10,7 @@ use yours_core::version::WishWords;
 use yours_testkit::build::{school_time, version, wish};
 use yours_wishes::accept::{Problem, Trying};
 use yours_wishes::build::No;
+use yours_wishes::owner::ForOwner;
 
 fn text(words: &str) -> WishWords {
     Text::new(words).unwrap()
@@ -152,7 +153,10 @@ fn a_problem_is_never_answered_as_fine() {
         Problem::NoSuchWish,
         Problem::Changed,
         Problem::OtherTrial,
-        Problem::Owner { why: why() },
+        Problem::Owner {
+            reason: ForOwner::Refused,
+            why: why(),
+        },
         Problem::Updating,
         Problem::TooManyRecords,
         Problem::Later {

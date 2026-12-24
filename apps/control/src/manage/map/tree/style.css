@@ -45,6 +45,7 @@ svg .r.live{fill:CanvasText;font-weight:700}
 .tested .s{fill:var(--strong)}
 .differs .s{fill:var(--ask)}
 .unsure .s{fill:var(--bad)}
+.stopped .b{stroke-dasharray:none}
 .failed .s,.parent-failed .s{stroke:var(--bad)}
 .o{fill:Canvas;stroke:var(--strong);stroke-width:.2}
 .waits .o,.making .o{stroke:var(--quiet);stroke-dasharray:.38 .37}
