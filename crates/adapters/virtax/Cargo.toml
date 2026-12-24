@@ -15,6 +15,15 @@ tokio-stream.workspace = true
 virtax.workspace = true
 yours-core.workspace = true
 
+# The last six are for the stand-in of virtax in tests/fake: it speaks virtax's own messages.
 [dev-dependencies]
+http-body-util.workspace = true
+hyper = { workspace = true, features = ["http2", "server"] }
+hyper-util = { workspace = true, features = ["tokio"] }
+prost = "0.14"
 tokio = { workspace = true, features = ["io-util", "net", "rt-multi-thread", "test-util"] }
+tonic = "0.14"
+virtax-cluster-proto = "=0.1.19"
+virtax-control-api = "=0.1.19"
+virtax-machine = "=0.1.19"
 yours-testkit.workspace = true

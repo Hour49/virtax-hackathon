@@ -3,7 +3,7 @@ use crate::error::platform;
 use crate::http::{self, Reader};
 use tokio::time::{Instant, timeout_at};
 use tokio_stream::StreamExt;
-use virtax::{Error, Missing, TunnelTo};
+use virtax::{Conflict, Error, Missing, TunnelTo};
 use yours_core::Answer;
 use yours_core::ids::MachineId;
 use yours_core::ports::guest::{DialError, Dialer, Limits, Page, PageRequest};
@@ -17,13 +17,19 @@ fn not_reached(error: &PlatformError) -> DialError {
     DialError::NotReached { why }
 }
 
-/// virtax refused the tunnel. Only a clear refusal means that nothing was sent.
+/// virtax refused the tunnel. These three it says before it connects to the app, so nothing was
+/// sent. Anything else may have come later.
 fn no_tunnel(error: Error) -> DialError {
-    let error = platform(error);
-    if let PlatformError::Unknown { why } = error {
-        return DialError::NoAnswer { why };
+    let nothing_sent = matches!(
+        error,
+        Error::Missing(Missing::NoSuchMachine { .. } | Missing::NothingListens)
+            | Error::Conflict(Conflict::WrongPhase { .. })
+    );
+    if nothing_sent {
+        return not_reached(&platform(error));
     }
-    not_reached(&error)
+    let why = error.to_string();
+    DialError::NoAnswer { why }
 }
 
 /// The tunnel broke while it was open, so the app may have the request already.
@@ -94,7 +100,7 @@ impl Dialer for Virtax {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use virtax::{Conflict, Phase, Unavailable};
+    use virtax::{Phase, Unavailable};
 
     #[test]
     fn only_a_clear_refusal_means_that_nothing_was_sent() {
@@ -110,6 +116,10 @@ mod tests {
         assert!(is_not_reached(no_tunnel(asleep())));
         assert!(is_not_reached(no_tunnel(nothing_listens())));
         assert!(!is_not_reached(no_tunnel(lost())));
+        // virtax does not say by its name when it gave this answer.
+        let (name, reason) = (String::new(), "new".to_owned());
+        let new = Error::Conflict(Conflict::Other { name, reason });
+        assert!(!is_not_reached(no_tunnel(new)));
 
         // It fell asleep while the app was working on the request.
         assert!(!is_not_reached(broken_tunnel(asleep())));

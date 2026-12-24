@@ -1,12 +1,16 @@
-use crate::error::{after_a_change, platform};
+use crate::error::{after_a_change, platform, unknown};
 use crate::stand::Stand;
 use crate::{Virtax, labels, or_gone, within};
-use tokio::time::{Instant, timeout_at};
+use std::time::Duration;
+use tokio::time::{Instant, sleep, timeout_at};
 use virtax::{Bytes, Conflict, Egress, Error, Net};
 use yours_core::Answer;
 use yours_core::formats::release::ImageRef;
 use yours_core::ids::{DiskId, MachineId, NetworkId, PointId};
 use yours_core::ports::platform::{Machines, Phase, PlatformError, Seen, Size, Tag, Which};
+
+/// Between two tries, when virtax needs a moment.
+const PAUSE: Duration = Duration::from_millis(20);
 
 /// The one way into a machine. It must have this name in a fork too, because virtax matches the
 /// devices of a fork with those of its point by name.
@@ -46,16 +50,38 @@ impl Virtax {
         }
     }
 
+    /// In a task of its own: when nobody waits for this call any more, virtax goes on making the
+    /// disk, so the lock has to stay too. Only if the first answer is lost do we not know the disk,
+    /// and then the lock opens early.
     async fn disk_from(
         &self,
         image: &ImageRef,
         tag: &Tag,
     ) -> Result<virtax::DiskId, PlatformError> {
-        let _one_at_a_time = self.image.lock().await;
+        let one_at_a_time = self.image.clone().lock_owned().await;
         let disk = self.client.disks().from_image(image.as_str());
-        let disk = disk.labels(self.labels(tag)).await.map_err(platform)?.id;
-        self.ready_disk(&disk).await?;
-        Ok(disk)
+        let disk = disk.labels(self.labels(tag));
+        let virtax = self.clone();
+        let made = tokio::spawn(async move {
+            let disk = disk.await.map_err(platform)?.id;
+            virtax.settled(&disk).await;
+            drop(one_at_a_time);
+            virtax.ready_disk(&disk).await?;
+            Ok(disk)
+        });
+        let stopped = |_| Err(unknown("the program stopped while it made a disk"));
+        made.await.unwrap_or_else(stopped)
+    }
+
+    /// Waits until virtax no longer works on the disk, however that ended.
+    async fn settled(&self, disk: &virtax::DiskId) {
+        loop {
+            let answer = self.client.disk(disk).ready().await.map_err(platform);
+            if !matches!(answer, Err(PlatformError::Unknown { .. })) {
+                return;
+            }
+            sleep(PAUSE).await;
+        }
     }
 
     async fn make_fork(
@@ -80,15 +106,21 @@ impl Virtax {
         labels::own_id(fork.id.to_string(), MachineId::new)
     }
 
-    /// Waits until the machine rests, and says whether that is where it should be.
-    async fn follow(&self, machine: &MachineId, goal: virtax::Phase) -> Result<(), PlatformError> {
-        let end = Instant::now() + self.long;
+    /// Waits until the machine rests, and says whether that is where it should be. It leaves a
+    /// stream open until the machine changes again, so look first whether there is a need to wait.
+    async fn follow(
+        &self,
+        machine: &MachineId,
+        goal: virtax::Phase,
+        limit: Duration,
+    ) -> Result<(), PlatformError> {
+        let end = Instant::now() + limit;
         let mut changes = self.client.machine(machine.as_str()).watch();
         let mut last = None;
         loop {
             let Ok(change) = timeout_at(end, changes.next()).await else {
                 return Err(last.map_or_else(
-                    || crate::unknown("virtax does not say where the machine is"),
+                    || unknown("virtax does not say where the machine is"),
                     |stand: Stand| stand.too_late(),
                 ));
             };
@@ -123,18 +155,19 @@ impl Virtax {
         if stand.wanted != goal {
             within(self.short, async { ask.await.map_err(platform) }).await?;
         }
-        self.follow(machine, goal).await
+        self.follow(machine, goal, self.long).await
     }
 
     /// Stops the machine if it holds memory, and says whether it had to.
     async fn stop(&self, machine: &MachineId) -> Result<bool, PlatformError> {
         let mut stand = self.stand(machine).await?;
         if stand.phase != stand.wanted && stand.wanted == virtax::Phase::Hibernated {
-            // A stop would now take half a minute. One that sleeps can be removed at once. If it
-            // does not fall asleep, it is stopped below.
-            match self.follow(machine, virtax::Phase::Hibernated).await {
-                Ok(()) | Err(PlatformError::NotNow { .. }) => {}
-                Err(error) => return Err(error),
+            // A stop would now take half a minute, and one that sleeps can be removed at once. It
+            // falls asleep in a few seconds. If it does not, there is still time to stop it below.
+            let limit = self.long / 6;
+            let asleep = self.follow(machine, virtax::Phase::Hibernated, limit);
+            if asleep.await == Err(PlatformError::Gone) {
+                return Err(PlatformError::Gone);
             }
             stand = self.stand(machine).await?;
         }
@@ -145,8 +178,8 @@ impl Virtax {
         let handle = self.client.machine(machine.as_str());
         let stop = async { handle.stop().force().await.map_err(platform) };
         within(self.short, stop).await?;
-        let stopped = self.follow(machine, virtax::Phase::Stopped).await;
-        stopped.map_err(after_a_change)?;
+        let stopped = self.follow(machine, virtax::Phase::Stopped, self.long);
+        stopped.await.map_err(after_a_change)?;
         Ok(true)
     }
 
@@ -161,7 +194,7 @@ impl Virtax {
                 Ok(_) => return Ok(()),
                 // It counted as stopped before it had started, and then the server said that it
                 // runs. So it has to stop once more.
-                Err(Error::Conflict(Conflict::WrongPhase { .. })) => {}
+                Err(Error::Conflict(Conflict::WrongPhase { .. })) => sleep(PAUSE).await,
                 Err(error) if stopped => return Err(after_a_change(platform(error))),
                 Err(error) => return Err(platform(error)),
             }
@@ -202,8 +235,11 @@ impl Machines for Virtax {
 
     fn arrived<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
         Box::pin(async move {
-            self.stand(machine).await?;
-            self.follow(machine, virtax::Phase::Running).await
+            let running = virtax::Phase::Running;
+            if let Some(answer) = self.stand(machine).await?.reached(running) {
+                return answer;
+            }
+            self.follow(machine, running, self.long).await
         })
     }
 

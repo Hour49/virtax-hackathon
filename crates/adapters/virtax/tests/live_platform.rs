@@ -156,6 +156,39 @@ async fn a_fork_can_be_removed_at_every_moment_of_its_start() {
     }
 }
 
+/// The second one comes while the stop of the first one still runs.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs virtax: use live.sh"]
+async fn a_machine_can_be_removed_twice_at_once() {
+    let (virtax, op) = (adapter().await, operation());
+    let (first, network) = machine(&virtax, &op).await;
+    let point = point(&virtax, &op, &first).await;
+    let removals = [0, 5, 20, 50, 100, 200].into_iter().enumerate();
+    let removals: Vec<_> = removals
+        .map(|(number, wait)| {
+            let (virtax, point, network) = (virtax.clone(), point.clone(), network.clone());
+            let tag = tag(&op, 10 + number);
+            tokio::spawn(async move {
+                let boot = virtax.copy_boot_disk(&point, &tag).await.unwrap();
+                let fork = virtax.start_from(&point, &boot, &network, &tag).await;
+                let fork = fork.unwrap();
+                virtax.arrived(&fork).await.unwrap();
+                let timed = async |wait| {
+                    tokio::time::sleep(Duration::from_millis(wait)).await;
+                    let from = Instant::now();
+                    (Machines::remove(&virtax, &fork).await, from.elapsed())
+                };
+                (wait, tokio::join!(timed(0), timed(wait)))
+            })
+        })
+        .collect();
+    for removal in removals {
+        let (wait, (one, two)) = removal.await.unwrap();
+        eprintln!("removed twice, {wait} ms apart: {one:?} and {two:?}");
+        assert_eq!((one.0, two.0), (Ok(()), Ok(())));
+    }
+}
+
 /// Six forks of one point at the same moment: each is made once, with its own labels.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs virtax: use live.sh"]

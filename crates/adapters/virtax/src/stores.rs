@@ -8,9 +8,12 @@ use yours_core::ids::{DiskId, NetworkId};
 use yours_core::ports::platform::{Disks, Networks, PlatformError, Seen, Tag, Which};
 
 /// virtax answers a wait for a disk also when the disk failed, and that answer is not an error.
-fn is_ready(state: &DiskState) -> Result<(), PlatformError> {
+/// It calls a disk ready, too, that it cannot vouch for.
+fn is_ready(state: &DiskState, doubtful: Option<&str>) -> Result<(), PlatformError> {
     match state {
-        DiskState::Ready => Ok(()),
+        DiskState::Ready => doubtful.map_or(Ok(()), |why| {
+            Err(refused(format!("the disk is unusable: {why}")))
+        }),
         DiskState::Making { .. } => Err(not_now("the disk is still being made")),
         DiskState::Failed { why } => Err(refused(format!("the disk failed: {why}"))),
     }
@@ -30,7 +33,7 @@ impl Virtax {
     /// Waits for a disk that we just made. If it cannot be made, it is removed again.
     pub(crate) async fn ready_disk(&self, disk: &virtax::DiskId) -> Result<DiskId, PlatformError> {
         let settled = self.client.disk(disk).ready().await.map_err(platform);
-        match settled.and_then(|disk| is_ready(&disk.state)) {
+        match settled.and_then(|disk| is_ready(&disk.state, disk.doubtful.as_deref())) {
             Ok(()) => labels::own_id(disk.to_string(), DiskId::new),
             Err(error) => Err(self.take_back_disk(disk, error).await),
         }
@@ -129,11 +132,11 @@ mod tests {
 
     #[test]
     fn a_failed_disk_is_not_ready() {
-        assert_eq!(is_ready(&DiskState::Ready), Ok(()));
-        let making = is_ready(&DiskState::Making { waiting: None });
+        assert_eq!(is_ready(&DiskState::Ready, None), Ok(()));
+        let making = is_ready(&DiskState::Making { waiting: None }, None);
         assert!(matches!(making, Err(PlatformError::NotNow { .. })));
         let why = "no such image".to_owned();
-        let failed = is_ready(&DiskState::Failed { why });
+        let failed = is_ready(&DiskState::Failed { why }, None);
         assert!(matches!(failed, Err(PlatformError::Refused { .. })));
     }
 }

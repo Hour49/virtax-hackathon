@@ -1,6 +1,6 @@
 use crate::error::{platform, unknown};
 use crate::{Virtax, within};
-use virtax::{Bytes, Member, Overcommit};
+use virtax::{Bytes, Health, Member, Overcommit};
 use yours_core::Answer;
 use yours_core::ports::platform::{Capacity, PlatformError, Room};
 
@@ -60,6 +60,10 @@ impl Capacity for Virtax {
             let (Some(worker), None) = (workers.next(), workers.next()) else {
                 return Err(unknown("there is not exactly one server for machines"));
             };
+            // Its numbers are what it said last, and nothing can start there.
+            if worker.health != Health::Alive {
+                return Err(unknown("the server for machines does not answer virtax"));
+            }
             room(Said {
                 total: worker.memory_total,
                 in_use: worker.memory_in_use,

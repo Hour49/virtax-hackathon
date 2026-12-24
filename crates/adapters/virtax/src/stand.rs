@@ -11,19 +11,23 @@ pub(crate) struct Stand {
     pub wanted: virtax::Phase,
     /// The program in it ended.
     pub ended: bool,
-    /// Why its last start or hibernation was called off.
+    /// Why its last start, hibernation or move was called off.
     pub called_off: Option<String>,
+    /// It was a start. A machine that was stopped after a sleep that failed is only stopped.
+    pub not_started: bool,
     /// Why it is not yet where it is wanted.
     pub waiting: Option<String>,
 }
 
 impl From<&virtax::Machine> for Stand {
     fn from(machine: &virtax::Machine) -> Self {
+        let off = machine.called_off.as_ref();
         Self {
             phase: machine.phase,
             wanted: machine.wanted,
             ended: machine.ended.is_some(),
-            called_off: machine.called_off.as_ref().map(|off| off.why.clone()),
+            called_off: off.map(|off| off.why.clone()),
+            not_started: off.is_some_and(|off| off.doing == virtax::Doing::Start),
             waiting: machine.waiting.clone(),
         }
     }
@@ -46,7 +50,7 @@ impl Stand {
     }
 
     fn failed(&self) -> bool {
-        self.ended || self.called_off.is_some()
+        self.ended || self.not_started
     }
 
     pub(crate) fn is_at(&self, goal: virtax::Phase) -> bool {
@@ -95,6 +99,7 @@ mod tests {
             wanted,
             ended: false,
             called_off: None,
+            not_started: false,
             waiting: None,
         }
     }
@@ -144,6 +149,7 @@ mod tests {
         };
         let not_started = Stand {
             called_off: Some("its point failed".to_owned()),
+            not_started: true,
             ..stopped
         };
         for failed in [ended, not_started] {

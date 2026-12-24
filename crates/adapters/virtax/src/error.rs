@@ -36,6 +36,19 @@ pub(crate) fn platform(error: Error) -> PlatformError {
     }
 }
 
+/// For what happens inside a machine: virtax's own sentence without its details, because a guest
+/// chooses the names of its files. An error ends in a log.
+pub(crate) fn inside(error: Error) -> PlatformError {
+    let sentence = error.reason().into_owned();
+    match platform(error) {
+        PlatformError::Refused { .. } => refused(sentence),
+        PlatformError::NotNow { .. } => not_now(sentence),
+        PlatformError::Full { .. } => PlatformError::Full { why: sentence },
+        PlatformError::Gone => PlatformError::Gone,
+        PlatformError::Unknown { .. } => unknown(sentence),
+    }
+}
+
 fn is_ours(missing: &Missing) -> bool {
     matches!(
         missing,

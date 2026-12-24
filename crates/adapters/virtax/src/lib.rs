@@ -37,6 +37,8 @@ pub struct Settings {
     /// For a call that virtax answers at once.
     pub short: Duration,
     /// For a call that waits: until an image is fetched, a machine runs or sleeps, a point is ready.
+    /// At least a minute: a removal can wait a sixth of it for a machine that falls asleep, and a
+    /// stop after that takes half a minute.
     pub long: Duration,
     pub app: App,
 }

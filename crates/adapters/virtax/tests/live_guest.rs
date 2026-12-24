@@ -3,10 +3,14 @@
 
 mod common;
 
-use common::{adapter, machine, operation, point, settings, tag};
+use common::{adapter, direct, machine, operation, point, settings, tag};
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use tokio::sync::OnceCell;
+use tokio_stream::StreamExt;
+use virtax::{Conflict, Error, Missing, TunnelTo};
 use yours_adapter_virtax::Virtax;
 use yours_core::formats::change::{FilePath, SourceFile};
 use yours_core::ids::{MachineId, PointId};
@@ -216,4 +220,129 @@ async fn the_first_request_goes_to_the_right_fork() {
         let page = virtax.send(machine, &get("/who.css"), LIMITS).await;
         assert_eq!(page.unwrap().body, text.as_bytes());
     }
+}
+
+/// Sends one request past the adapter, so that it also goes to a machine that is on its way to
+/// sleep, and says what became of it.
+async fn through_a_tunnel(client: &virtax::Client, machine: &MachineId, path: &str) -> String {
+    let request = format!("GET {path} HTTP/1.1\r\nHost: app\r\nConnection: close\r\n\r\n");
+    let sent = tokio_stream::once(request.into_bytes()).chain(tokio_stream::pending());
+    let to = TunnelTo::Port {
+        port: 80,
+        address: None,
+    };
+    let exchange = async {
+        let handle = client.machine(machine.as_str());
+        let mut answer = handle.tunnel(to, sent).await?;
+        let first = answer.next().await.transpose()?;
+        Ok(first.is_some_and(|bytes| bytes.starts_with(b"HTTP/1.1 200")))
+    };
+    match tokio::time::timeout(Duration::from_secs(3), exchange).await {
+        Ok(Ok(true)) => "answered".to_owned(),
+        Ok(Ok(false)) => "closed".to_owned(),
+        Err(_) => "too late".to_owned(),
+        Ok(Err(
+            error @ (Error::Missing(Missing::NothingListens | Missing::NoSuchMachine { .. })
+            | Error::Conflict(Conflict::WrongPhase { .. })),
+        )) => format!("{NOT_SENT}: {}", error.reason()),
+        Ok(Err(error)) => format!("broken: {}", error.reason()),
+    }
+}
+
+const NOT_SENT: &str = "not sent";
+
+async fn through_the_adapter(virtax: &Virtax, machine: &MachineId, path: &str) -> String {
+    let limits = Limits {
+        time: Duration::from_secs(3),
+        bytes: 1 << 20,
+    };
+    match virtax.send(machine, &get(path), limits).await {
+        Ok(_) => "answered".to_owned(),
+        Err(DialError::NotReached { why }) => format!("{NOT_SENT}: {why}"),
+        Err(other) => other.to_string(),
+    }
+}
+
+fn show(said: &[(String, String)], seen: &BTreeSet<&str>) {
+    let mut counts: BTreeMap<(&str, &str), (usize, usize)> = BTreeMap::new();
+    for (id, what) in said {
+        let way = if id.as_bytes()[0] % 2 == 0 {
+            "adapter"
+        } else {
+            "tunnel"
+        };
+        let count = counts.entry((way, what)).or_default();
+        count.0 += 1;
+        count.1 += usize::from(seen.contains(id.as_str()));
+    }
+    for ((way, what), (all, arrived)) in &counts {
+        eprintln!("{way}: {what}: {all} requests, {arrived} of them arrived");
+    }
+}
+
+/// A machine falls asleep and wakes again and again while requests go to it. The app writes down
+/// each one it gets. None of them may be one of which we say that it was not sent: the caller would
+/// send it again, and a save would happen twice.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs virtax: use live.sh"]
+async fn what_was_not_sent_never_arrives() {
+    const SLEEPS: usize = 8;
+    let (virtax, direct) = (adapter().await, direct().await);
+    let machine = fork(&virtax).await;
+    let note =
+        "<?php file_put_contents('/tmp/seen', $_GET['id'] . \"\\n\", FILE_APPEND | LOCK_EX);";
+    let note = [file("public/note.php", note)];
+    virtax.write(&machine, &note).await.unwrap();
+
+    let over = Arc::new(AtomicBool::new(false));
+    let senders: Vec<_> = (0..8)
+        .map(|sender| {
+            let (virtax, direct) = (virtax.clone(), direct.clone());
+            let (machine, over) = (machine.clone(), over.clone());
+            tokio::spawn(async move {
+                let mut said = Vec::new();
+                while !over.load(Ordering::Relaxed) {
+                    let id = format!("{sender}-{}", said.len());
+                    let path = format!("/note.php?id={id}");
+                    let what = if sender % 2 == 0 {
+                        through_the_adapter(&virtax, &machine, &path).await
+                    } else {
+                        through_a_tunnel(&direct, &machine, &path).await
+                    };
+                    said.push((id, what));
+                    tokio::time::sleep(Duration::from_millis(2)).await;
+                }
+                said
+            })
+        })
+        .collect();
+    for _ in 0..SLEEPS {
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        virtax.sleep(&machine).await.unwrap();
+        virtax.wake(&machine).await.unwrap();
+    }
+    over.store(true, Ordering::Relaxed);
+    let mut said = Vec::new();
+    for sender in senders {
+        said.extend(sender.await.unwrap());
+    }
+    // A request that was on its way when the machine fell asleep is finished by now.
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let cat = words(&["cat", "/tmp/seen"]);
+    let limits = Limits {
+        time: Duration::from_secs(10),
+        bytes: 16 << 20,
+    };
+    let seen = virtax.run(&machine, &cat, limits).await.unwrap();
+    assert!(!seen.truncated);
+    let seen = String::from_utf8(seen.output).unwrap();
+    let seen: BTreeSet<_> = seen.lines().collect();
+
+    show(&said, &seen);
+    let not_sent = |what: &str| what.starts_with(NOT_SENT);
+    let mut wrong = said.iter();
+    let wrong = wrong.find(|(id, what)| not_sent(what) && seen.contains(id.as_str()));
+    assert_eq!(wrong, None);
+    let refused = said.iter().filter(|(_, what)| not_sent(what)).count();
+    assert!(refused > 0, "no request met a machine that slept");
 }

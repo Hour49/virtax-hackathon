@@ -1,7 +1,7 @@
 //! Files and commands in a machine. All of it happens inside the guest, so a hostile one can only
-//! fool us about itself: what it says is a claim.
+//! fool us about itself: what it says is a claim, and none of it goes into an error.
 
-use crate::error::{after_a_change, not_now, platform, refused, unknown};
+use crate::error::{after_a_change, inside, not_now, refused, unknown};
 use crate::{Virtax, within};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -81,7 +81,7 @@ impl Virtax {
             let entry = match files.stat(self.in_app(part)).await {
                 Ok(entry) => entry,
                 Err(Error::Missing(Missing::NotFound { .. })) => return Ok(None),
-                Err(error) => return Err(platform(error)),
+                Err(error) => return Err(inside(error)),
             };
             let expected = if end == path.len() {
                 matches!(entry.r#type, EntryType::File | EntryType::Directory)
@@ -89,7 +89,7 @@ impl Virtax {
                 entry.r#type == EntryType::Directory
             };
             if !expected {
-                return Err(refused(format!("{part} is a {}", entry.r#type)));
+                return Err(refused(format!("a {} is in the way", entry.r#type)));
             }
             found = Some(entry);
         }
@@ -110,9 +110,9 @@ impl Virtax {
         }
         let (mut all, mut entries, mut room) = (Vec::new(), 0, MOST_BYTES);
         while let Some(folder) = folders.pop() {
-            let mut list = files.list(self.in_app(&folder)).await.map_err(platform)?;
+            let mut list = files.list(self.in_app(&folder)).await.map_err(inside)?;
             while let Some(entry) = list.next().await {
-                let entry = entry.map_err(platform)?;
+                let entry = entry.map_err(inside)?;
                 entries += 1;
                 if entries > MOST_ENTRIES {
                     return Err(refused("the app has too many files"));
@@ -125,7 +125,8 @@ impl Virtax {
                 }
                 let named = FilePath::new(path.clone()).ok();
                 let named = named.filter(|_| entry.r#type == EntryType::File);
-                let path = named.ok_or_else(|| refused(format!("{path:?} is not a file")))?;
+                let path =
+                    named.ok_or_else(|| refused("the app has a link or a strange file name"))?;
                 let content = self.read_file(&files, &path, &mut room).await?;
                 all.push(SourceFile { path, content });
             }
@@ -141,10 +142,10 @@ impl Virtax {
         room: &mut u64,
     ) -> Result<Vec<u8>, PlatformError> {
         let read = files.read(self.in_app(path.as_str()), None, None).await;
-        let mut read = read.map_err(platform)?;
+        let mut read = read.map_err(inside)?;
         let mut content = Vec::new();
         while let Some(part) = read.next().await {
-            match part.map_err(platform)? {
+            match part.map_err(inside)? {
                 Read::Chunk(bytes) => {
                     let left = room.checked_sub(bytes.len() as u64);
                     *room = left.ok_or_else(|| refused("the app is too large"))?;
@@ -155,7 +156,7 @@ impl Virtax {
                 Read::Entry(_) | _ => {}
             }
         }
-        Err(unknown(format!("{path} was cut off")))
+        Err(unknown("a file was cut off"))
     }
 
     async fn write_app(
@@ -177,8 +178,8 @@ impl Virtax {
             let path = self.in_app(file.path.as_str());
             match files.write(path, content, None, size).await {
                 Ok(written) => newest = newest.max(seconds(written.modified)),
-                Err(error) if changed => return Err(after_a_change(platform(error))),
-                Err(error) => return Err(platform(error)),
+                Err(error) if changed => return Err(after_a_change(inside(error))),
+                Err(error) => return Err(inside(error)),
             }
             changed = true;
         }
@@ -209,8 +210,10 @@ impl Virtax {
         if done.exit_code == 0 {
             return Ok(());
         }
-        let said = String::from_utf8_lossy(&done.output).into_owned();
-        Err(refused(format!("the files keep their old time: {said}")))
+        let code = done.exit_code;
+        Err(refused(format!(
+            "the files keep their old time: touch ended with {code}"
+        )))
     }
 
     async fn remove_file(&self, machine: &MachineId, path: &FilePath) -> Result<(), PlatformError> {
@@ -221,7 +224,7 @@ impl Virtax {
         }
         match files.remove(self.in_app(path.as_str()), false).await {
             Ok(_) | Err(Error::Missing(Missing::NotFound { .. })) => Ok(()),
-            Err(error) => Err(platform(error)),
+            Err(error) => Err(inside(error)),
         }
     }
 
@@ -237,14 +240,14 @@ impl Virtax {
         let exec = Exec::new(command).cwd(&self.app.folder).timeout(latest);
         let machine = self.client.machine(machine.as_str());
         let started = machine.exec(exec, tokio_stream::once(Typed::End)).await;
-        let mut written = started.map_err(platform)?;
+        let mut written = started.map_err(inside)?;
         let mut output = Output {
             kept: Vec::new(),
             most: limits.bytes,
             truncated: false,
         };
         while let Some(part) = written.next().await {
-            let part = part.map_err(platform).map_err(after_a_change)?;
+            let part = part.map_err(inside).map_err(after_a_change)?;
             match part {
                 Written::Output(bytes) | Written::Errors(bytes) => output.add(&bytes),
                 Written::Exited(ended) => {
