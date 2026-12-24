@@ -38,7 +38,7 @@ The integration binary contains **41 tests** (14 data, 4 quota, 9 concurrency,
 14 cases of `yours_testkit::suite::contracts`, each with fresh databases. The shared entry point invokes all **26 port
 cases**, with fresh databases per case; it is not 26 Rust test harness entries.
 The author part runs `cargo test --locked -j 2 -p yours-adapter-postgres --lib --
---ignored --test-threads=1 --nocapture`: **23 real database tests**. The 8 offline
+--ignored --test-threads=1 --nocapture`: **26 real database tests**. The 11 offline
 library tests remain part of ordinary workspace `cargo test`.
 
 ## Ordering, fixture choices and limits
