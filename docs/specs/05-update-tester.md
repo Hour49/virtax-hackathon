@@ -111,7 +111,7 @@ The tries end with the update. The wish itself is always kept.
 | Go on | The next piece comes at once |
 | Not now | The next piece comes after a pause: 5 seconds, then twice as long each time, 5 minutes at most (starting values). It is the same piece again, unless that one has reached its limit. A piece that worked sets the pause back. The owner sees why, and when it is tried again. If our clock is set back meanwhile, the pause does not get longer |
 | It waits for the owner | Nothing happens until the owner answers, goes on without answering, or stops |
-| Over, or no update | Nothing happens until the owner begins one. The owner sees how the last one ended, until the program starts again |
+| Over, or no update | Nothing happens until the owner begins one. The owner's page says how the last one ended, from its row in the ledger |
 
 **A piece that panics counts as "not now".** Background work that fails too often is given up, and an update that nobody goes on with would stay open for ever.
 

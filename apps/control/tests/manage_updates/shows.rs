@@ -329,30 +329,68 @@ fn it_names_the_wishes_that_wait_for_the_owner() {
     });
 }
 
-/// The row of the update stays in the ledger, and it is over.
+/// An update that is over and cleared up, as the ledger keeps it.
+fn ended(id: &str, state: UpdateState, why_stopped: Option<String>) -> UpdateRecord {
+    UpdateRecord {
+        why_stopped,
+        cleared_up: true,
+        ..record(id, state)
+    }
+}
+
+/// The row of the update stays in the ledger, and it is over. A program that has just started again hears
+/// only "no update" from the run, and says the same.
 #[test]
 fn the_end_of_an_update_is_there_until_the_next_one_begins() {
     play(async {
         let mut texts = BTreeSet::new();
         let stopped = How::Stopped { why: words() };
         for how in [How::Switched, stopped.clone()] {
+            let over = match &how {
+                How::Switched => ended("first", UpdateState::Done, None),
+                How::Stopped { why } => ended("first", UpdateState::Stopped, Some(why.clone())),
+            };
             let now = Now::Over {
                 update: update("first"),
                 how: how.clone(),
             };
-            let over = UpdateRecord {
-                cleared_up: true,
-                ..record("first", UpdateState::Done)
-            };
-            let office = Office::with(&[OWNER], Some(now), Some(over)).await;
+            let office = Office::with(&[OWNER], Some(now), Some(over.clone())).await;
             let page = office.page().await;
             assert_eq!(buttons(&page), [BEGIN]);
             assert!(page.text().contains("release-2"), "{}", page.text());
             assert_eq!(page.text().contains(&words()), how == stopped);
+
+            let again = Office::with(&[OWNER], Some(Now::NoUpdate), Some(over)).await;
+            assert_eq!(again.page().await.text(), page.text(), "after a restart");
             assert!(texts.insert(page.text()));
         }
         let page = Office::new().await.page().await;
         assert!(texts.insert(page.text()), "there was no update");
+    });
+}
+
+#[test]
+fn a_stop_without_a_reason_promises_none() {
+    play(async {
+        let over = ended("first", UpdateState::Stopped, None);
+        let office = Office::with(&[OWNER], Some(Now::NoUpdate), Some(over)).await;
+        let text = office.page().await.text();
+        assert!(text.contains("was stopped"), "{text}");
+        assert!(!text.contains("The reason"), "{text}");
+    });
+}
+
+#[test]
+fn only_the_end_of_the_latest_update_is_there() {
+    play(async {
+        let first = ended("first", UpdateState::Stopped, Some(words()));
+        let office = Office::with(&[OWNER], Some(Now::NoUpdate), Some(first)).await;
+        office
+            .saves(&ended("second", UpdateState::Done, None))
+            .await;
+        let text = office.page().await.text();
+        assert!(text.contains("The new release is live."), "{text}");
+        assert!(!text.contains(&words()), "{text}");
     });
 }
 
