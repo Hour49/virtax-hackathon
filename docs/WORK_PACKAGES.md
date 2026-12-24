@@ -76,7 +76,7 @@ For each spec, one agent looked for the best known way to do it, in open-source 
 | **W2-2** | All attacks, each with its defence on and off **(live)** | `guests/hostile/full`, `evidence/attacks` | W2-1 | L |
 | **W2-3** | Wish, first half: sort, ask the AI, test the check, apply, repair | `crates/wishes/src/build/` | W1-8, W1-9, W1-15 | L |
 | **W2-4** | Pages: my version, try a wish | `apps/control/src/manage/wishes/` | W1-12 | M |
-| **W2-5** | Copy of the live system: gate, point, test worlds. Crash tests for the copy. E3 **(live)** | `crates/updates/src/copy/` | W1-1, W1-6 | L |
+| **W2-5** | Copy of the live system: gate, point, test worlds, and the point with the test school that every release needs. Crash tests for the copy. E3 **(live)** | `crates/updates/src/copy/` | W1-1, W1-6 | L |
 | **W2-6** | Rebuild a version: merge, then AI, three tries | `crates/updates/src/rebuild/` | W2-3 | M |
 | **W2-7** | Switch and way back, with crash tests after every step | `crates/updates/src/switch/` | W1-3, W1-6, W1-7, W1-11 | L |
 | **W2-8** | Database changes and contract `v2`, list of renamed operations | `crates/adapters/postgres/src/v2/` | W0-10, W1-6 | M |

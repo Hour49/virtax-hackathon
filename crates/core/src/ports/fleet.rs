@@ -7,15 +7,21 @@ use crate::ids::{MachineId, PointId, ReleaseId, TestWorldId, UpdateId, VersionId
 use crate::lease::Lease;
 use crate::ports::platform::PlatformError;
 use crate::serves::{Serves, World};
+use serde::{Deserialize, Serialize};
 
 pub trait Fleet: Send + Sync {
     /// The clean point of a release's main app. The bases of two releases can exist side by side.
     /// Repeating it gives the same point. It does not make the release live: only the switch in the
     /// live database does.
+    ///
+    /// The caller makes `school` first: the clean point of a database with this release's schema and
+    /// the invented school. If there is no such point, the answer is `NotBuilt`. From an `Ok` on, it
+    /// belongs to this release and goes away with it, so no two releases can share one.
     fn build_base<'a>(
         &'a self,
         release: &'a ReleaseId,
         app: &'a AppSource,
+        school: &'a PointId,
     ) -> Answer<'a, PointId, FleetError>;
 
     /// A machine for building a change, started from the clean point of a version or a release. It
@@ -62,7 +68,8 @@ pub struct WorldCopy {
 }
 
 /// What a test world is for.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum MadeFor {
     Update(UpdateId),
     /// Running the check of a new wish.
@@ -80,11 +87,15 @@ pub struct TestWorld {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Retire {
     World(TestWorldId),
+    /// Every test world that was made for this, also a half-made one that nobody can name after a
+    /// crash. It covers each `copy_world` that had begun before this call. Whoever makes test worlds
+    /// calls it first. The operation that made the machines says what they are for.
+    Worlds(MadeFor),
     /// All machines and the clean point of a version.
     Version(VersionId),
     /// Only the machines of a version, for example after an approval was taken back.
     Machines(VersionId),
-    /// The machine of a release's main app, and its base. Forks that were made from it stay.
+    /// The machine of a release's main app, its base and its test school. Forks that were made from it stay.
     Release(ReleaseId),
 }
 
@@ -102,9 +113,10 @@ pub enum FleetError {
     /// The version, release, test world or point does not exist, or not any more.
     #[error("there is no clean point for it")]
     NotBuilt,
-    /// This release already has a base, and from another app. A release never changes.
-    #[error("the release was built from another app")]
-    OtherApp,
+    /// This release already has a base, and from another app or with another test school. A release
+    /// never changes.
+    #[error("the release was built from another app or test school")]
+    OtherBase,
     #[error(transparent)]
     Platform(#[from] PlatformError),
     #[error(transparent)]
