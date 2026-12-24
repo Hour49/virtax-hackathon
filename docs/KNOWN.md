@@ -48,9 +48,14 @@ State them plainly. The README and the video script are written from this file.
   ten minutes. We can't tell, so it uses up one of the three tries. Three of these in one update leave a version behind,
   although nothing is wrong with it. A wish that is being built ends the same way. A service that fails quickly can do that
   within seconds. If it only says that it is busy, nothing is paid and we wait.
+- Before an update builds any version, it compares the plain new app with itself, so that something random in a release isn't
+  blamed on a wish. It sees only the pages that the owner's checks and journeys open. If something random is on a page that only
+  the check of a wish opens, that wish does not come along, and the reason blames its code.
 - Whether a rebuilt wish still finds somebody's old records is seen only on pages that links lead to. We see that the version
   asks for the record, not that it shows it. If the old version shows none of somebody's records any more, that person's test
   passes without having compared anything. The log counts these cases.
+- An old version is tested after the checks of the new app, in the same data. If one of those saves or changes something that the
+  check of the wish looks at, the old version counts as unsafe although it works, and its people get the normal app.
 - The comparison in an update misses a failure that looks like "nothing": if a version says "nothing this week" because it could
   not read the data, no normal journey shows it.
 - **That comparison is strict, so it also refuses rebuilt wishes that are fine** but save or work in another way than before: all

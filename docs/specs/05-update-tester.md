@@ -27,7 +27,7 @@ Until `switching`, live users are not touched, apart from the short pause for th
 |---|---|---|
 | Begin | nothing. It is refused while another update is not cleared up | the row, `planned`, or none |
 | Copy | the copier's own operation | the point, or nothing. It takes another one then |
-| New main app: base, database changes on a copy, the owner's checks | nothing. All of it can be repeated | `copied`: the same base, and a fresh world |
+| New main app: base, database changes on a copy, the owner's checks, and a comparison with itself | nothing. All of it can be repeated | `copied`: the same base, and a fresh world |
 | One try of a version | `TryBegins` with its number. The build of the try before is removed first, because the row forgets it now | the same try again. The new version's ID follows from the update, the old version, the parent's build and the number, so whatever the first one left is found and removed first |
 | One round of tests | `TestsBegin` with its number | the answers so far. What is missing comes in the next round. The one that was cut off is used up |
 | The question to the owner | nothing | the same question. No answer never switches |
@@ -47,7 +47,9 @@ Until `switching`, live users are not touched, apart from the short pause for th
 
 **The author of an accepted version is one of its real people**, if they are still in the school, so their records are looked for too. After the switch, whoever was on the main app stays there and hears nothing about a version, because it was their own choice. They can return to the new version. This has a price: each accepted wish is tested in every update, also when nobody uses it now.
 
-**One round of tests** of a new build, for whatever has no answer yet: its own check, the checks of its parents, and the owner's checks, in one world; then the comparison, in five worlds; then the records of each real person, in two worlds for each of them. A world that was not ready in time goes on starting and takes up room, so the run removes it too. It ends at the first failure, because the next try is new code. **Whatever people save after the copy was taken is not in these tests,** also when somebody starts to use a version during them.
+**One round of tests** of a new build, for whatever has no answer yet: its own check, the checks of its parents, and the owner's checks; then the comparison, in five worlds; then the records of each real person, in two worlds for each of them. A world that was not ready in time goes on starting and takes up room, so the run removes it too. It ends at the first failure, because the next try is new code. **Whatever people save after the copy was taken is not in these tests,** also when somebody starts to use a version during them.
+
+**A check leaves nothing behind for the next one.** Each check of a wish, its own and those of its parents, has a fresh world to itself, one after the other. A wish that puts a message away passes its own check by doing that, and an owner's check that looks for this message afterwards would fail, although the wish works (found on virtax, 24 December 2026). Another order would only turn it round. The owner's checks share one world: they are written to leave room for each other, and the plain new app has passed them like that. This costs time and no more memory, because only one of these worlds is there at a time.
 
 **"We don't know" has a limit.** It costs no try, so a hostile version could keep an update busy for ever: it switches its machine off in another place each time. So each build gets three rounds (starting value). After that it stays "unsure": its people go to the old version if that is safe, otherwise to the main app. An old version that is still unknown after three rounds counts as unsafe.
 
@@ -56,7 +58,8 @@ Until `switching`, live users are not touched, apart from the short pause for th
 | Nobody knows which app gave no answer or too large a page; a machine could not start, was not ready in time or was gone during a visit; the check can't be used | Unsure. The round goes on with the next part, and it is used up |
 | **Only the tested version gave no answer in time**, in a check or in the comparison | Unsure the first time. If a second round, in new worlds, ends in the same place, this part has failed, and the next try hears where (`VersionEvent::Silent`). The place is stored, so it counts after a restart too |
 | Only the tested version gave an answer that the router would show to nobody (`NotShown`), or too large a page | It is the version's fault. In the comparison this try has failed at once. A check says only `request_failed`, as for no answer, so there it takes the second round |
-| The plain new app gave no answer | "Not now", as often as it happens. The owner can stop the update |
+| The plain new app gave no answer, also when it is compared with itself | "Not now", as often as it happens. The owner can stop the update |
+| The plain new app differs from itself | The update stops, and the owner hears where |
 | The check has to type into a field, and in this app it is a list or a box (`CheckError::NotTyped`) | The code is at fault. This try has failed, and the next one gets the reason. In the plain new app it stops the update |
 | Anything else: the database, also in a database change that worked for the plain new app, the ledger, the fleet, the platform, no room | Our own failure. The call ends with "not now", and the round is given back |
 | The program ended | The round is used up, because the version could be what ended it |
@@ -203,6 +206,8 @@ The reason and the log name no person, no key and no text. The log line says how
 
 **A step that can't be done** has no link, form, field or button that fits, or several, or one that leads out of the app. First every world that can do the step does it. Then each of the others opens, with a GET, the address where the step ended in the first world that could do it, in the order A+, A, A2, B, B+, and the step is recorded as not possible. If no world can do it, nothing is sent: each world records what it has in front of it once more, as not possible and without operations.
 
+**The form ID** is another one in each world and on each page. `Observation` says which one the app was given with this request, and the recorder puts one fixed word in its place, wherever it stands on the page. So the comparison ignores nothing. The recorder still sends the real one with a form. Every other ID stays as it is, also one from an earlier page: the router would not take it, so nobody could save anything there, and that is a difference. If a page has our fixed word in it by itself, that is a difference too.
+
 **Style files** are recorded whole, by the address that the page or the file names: those that the page links, and those that a `style` element or another style file imports, each once. They are found as a browser finds them, also with `..` in the address, which a link may not have (`contracts/check`). They are asked for as a browser does it, so they use up no form ID. A file counts only if a browser would use it, with a status from 200 to 299 and the type `text/css`. Otherwise it is not there. If one gives no answer, the step has no answer. If one is too large, or there are more than 20, the page is too much.
 
 **Limits (starting values):** 400 steps in all journeys together, 10 minutes, and 32 MiB of pages and style files for each world. With more steps nothing is sent. After the time no new request begins, and the runs are cut off. A world that sends more than its share is cut off alone. So a hostile version can make itself unsure, and no more.
@@ -215,7 +220,16 @@ The check itself ran before, in a world of its own, and nobody moves to a versio
 
 Every world has the same fixed time. `Observations` takes care of that.
 
-**Limits:** we only find what the journeys reach. The journeys come from test users and from the checks. We report which pages no journey opened.
+**The plain new app next to itself** (`FourWay::with_itself`). A release can show something else each time, such as a lucky number. Then every wish would fail, and the AI would be asked to repair what it has not broken. A and A2 can't show that, because they are the old app. So once for each update, after the new app has passed the owner's checks and before any version is built, the run makes two worlds with the plain new app. The recorder plays the same journeys in both: the owner's checks of the release (`owner-check-1` and so on), and then all journeys of the owner. Everybody in them uses the main app there. The comparison gets the second recording as A2, and the first one as A, A+, B and B+. So the rules for noise are the same as for a version.
+
+| The comparison says | Then |
+|---|---|
+| The same | The versions are built |
+| Anything that doing it again would not change: a page, a save, a read or a step differs, or a page is too large, unreadable or shown to nobody | The update stops. The owner hears the journey, the step, and the page if it is on our own list. Nobody is moved |
+| No answer in time, or a run was cut off | "Not now" |
+| Our own list of shared parts is wrong | Our failure: an error, so "not now" |
+
+**Limits:** we only find what the journeys reach. The journeys come from test users and from the checks. We report which pages no journey opened. The new app next to itself sees only what the owner's checks and journeys reach. If something random is on a page that only the check of a wish opens, that wish fails, and the reason blames its code.
 
 ## 4. Is the old version still safe?
 
@@ -225,14 +239,16 @@ An old version may stay only if a test shows it works with the new data. We run 
 
 **The world.** A fresh copy with the new data, and the new release is live in it. It has **two app machines** on one database: the new main app and the old version (`WorldCopy::beside`). The test people use the old version. The main app takes them too, as it does for everybody. So one person can use both, one after the other, as after a real update.
 
-**The test** has two halves, each in a fresh world, because the order can matter:
+**The test** has two halves, because the order can matter:
 
 | | First | Then |
 |---|---|---|
 | Half 1 | On the old version: its own check, the checks of the versions that it is built on, and the owner's checks **of its own release** | On the new app: the owner's checks of the new release |
 | Half 2 | On the new app: the owner's checks of the new release | On the old version: the same as above |
 
-**We look around in both apps** as every person of these checks: once before anything is typed, in the first half, and then in each half right after the checks of its first app. So whatever the second app shows then, it has read from what the first one saved.
+**Each half is done once for each check of a wish and once for the owner's checks of the old release,** each time in a fresh world, for the reason given under "One round of tests". The checks of the new app are the same each time. So a version that is built on the main app needs four worlds, one after the other, and each parent adds two.
+
+**We look around in both apps** as every person of these checks: once before anything is typed, in the first world, and then in each world right after the checks of its first app. So whatever the second app shows then, it has read from what the first one saved.
 
 **A text that an owner's check gave to a form has to be shown to the same people by both apps.** Shown to somebody by one and not by the other is a failure, in either direction. Only pages with status 200 count. These texts don't count:
 
@@ -242,7 +258,7 @@ An old version may stay only if a test shows it works with the new data. We run 
 
 | What we want to know | What shows it |
 |---|---|
-| The old version saves and the new app reads, and the other way round | The texts. **Each half needs at least one text that counts and is shown to somebody by both.** Without one the test proves nothing, and the answer is "unsafe" |
+| The old version saves and the new app reads, and the other way round | The texts. **Each world needs at least one text that counts and is shown to somebody by both,** except where the first app did only the check of a wish. Without one the test proves nothing, and the answer is "unsafe" |
 | Both save in turns | The two halves: each app has to pass its checks on what the other one saved |
 | The old version works at all with the new data | Its checks |
 
