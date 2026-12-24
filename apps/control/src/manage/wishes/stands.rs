@@ -209,8 +209,12 @@ impl Facts {
     ///
     /// An update that builds an old wish again makes no new wish of it.
     pub fn wish(&self) -> Option<&VersionRecord> {
-        let latest = || self.wishes().last().map(|wish| wish.now);
-        self.open().or_else(latest)
+        self.open().or_else(|| self.latest())
+    }
+
+    /// The latest that they made, whatever became of it.
+    pub fn latest(&self) -> Option<&VersionRecord> {
+        self.wishes().last().map(|wish| wish.now)
     }
 
     /// The open wish, as far as the rows say it. The trials and the builder can know already that it has ended.
@@ -229,9 +233,18 @@ impl Facts {
     ///
     /// The row in the live database counts most, then the ledger's row, then what the builder says.
     pub fn page(&self, answers: Option<&Answers>) -> Result<Page, Unclear> {
-        let Some(wish) = self.wish() else {
-            return Ok(self.page_of_the_app());
-        };
+        match self.wish() {
+            Some(wish) => self.page_about(wish, answers),
+            None => Ok(self.page_of_the_app()),
+        }
+    }
+
+    /// The same, about this wish of theirs.
+    pub fn page_about(
+        &self,
+        wish: &VersionRecord,
+        answers: Option<&Answers>,
+    ) -> Result<Page, Unclear> {
         let now = self.stands(wish, answers)?;
         Ok(self.with(now, Some(&wish.family)))
     }

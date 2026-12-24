@@ -274,6 +274,28 @@ fn nobody_loses_a_trial_without_having_read_it() {
     });
 }
 
+/// Nobody has tidied up yet, so the ledger still calls the old trial open. The page is about the newer wish.
+#[test]
+fn an_old_trial_does_not_hide_what_became_of_a_newer_wish() {
+    play(async {
+        let town = Town::new().await;
+        let mut ben = town.signs_in(BEN).await;
+        let page = ben.opens("/").await;
+        ben.sends(&page, STEPS).await;
+        town.builds().await;
+        town.stage().clock.pass(8 * 24 * 3600);
+        let mut ben = town.signs_in(BEN).await;
+        let page = ben.opens("/").await;
+        is(&page, "the trial is over");
+        ben.sends(&page, SCRIPTS).await;
+        town.builds().await;
+        assert_eq!(town.made().await[0].state, WishState::Trying);
+        let page = ben.opens("/").await;
+        is(&page, "not built");
+        assert_eq!(typed(&page), SCRIPTS);
+    });
+}
+
 /// Its row says that it was not built. Only why, nobody can say, because somebody took its operation back by hand.
 #[test]
 fn a_wish_that_has_ended_does_not_end_again() {

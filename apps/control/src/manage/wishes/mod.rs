@@ -28,7 +28,7 @@ use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::live::{LiveStore, Session};
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::serves::World;
-use yours_core::version::WishState;
+use yours_core::version::{VersionRecord, WishState};
 use yours_wishes::accept::{Problem, Trials};
 use yours_wishes::build::{Builder, Doing};
 
@@ -222,10 +222,23 @@ impl Wishes {
     }
 
     async fn page(&self, facts: &Facts) -> Result<Page, Unclear> {
-        let by_the_rows = facts.page(None);
-        let (Err(_), Some(wish)) = (&by_the_rows, facts.wish()) else {
-            return by_the_rows;
+        let Some(wish) = facts.wish() else {
+            return Ok(facts.page_of_the_app());
         };
+        let page = self.page_about(facts, wish).await?;
+        // For up to a minute, its row still calls a trial open that is over. By now there can be a newer wish.
+        let is_newer = |latest: &&VersionRecord| !page.now.is_open() && latest.id != wish.id;
+        match facts.latest().filter(is_newer) {
+            Some(latest) => self.page_about(facts, latest).await,
+            None => Ok(page),
+        }
+    }
+
+    async fn page_about(&self, facts: &Facts, wish: &VersionRecord) -> Result<Page, Unclear> {
+        let by_the_rows = facts.page_about(wish, None);
+        if by_the_rows.is_ok() {
+            return by_the_rows;
+        }
         let parts = &self.parts;
         // A trial begins when the builder is done. In the other order, the two answers may not fit together.
         let tried = parts.trials.look(&facts.person, &wish.id).await;
@@ -240,12 +253,13 @@ impl Wishes {
         } else {
             0
         };
-        facts.page(Some(&Answers {
+        let answers = Answers {
             built,
             tried,
             waits: parts.wishing.waits(&wish.id),
             before,
-        }))
+        };
+        facts.page_about(wish, Some(&answers))
     }
 
     /// From our own database. Whoever has none that we can read has no role: a guess would build the wish for
