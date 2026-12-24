@@ -1,0 +1,159 @@
+"""Tests how kill-switch-live.sh holds, kills and starts again: `python3 apps/control/tests/test_kill_switch.py`.
+
+kill_switch/kill.sh, live-helpers.sh, saves-helpers.sh and ledger.py are the real ones, and `control` is a real process that is
+really killed. The database, virtax and the owner are stand-ins. So this says nothing about virtax, and nothing about the two
+triggers: crates/adapters/postgres/tests/cases/concurrency.rs runs those in a real Postgres.
+"""
+import json
+import pathlib
+import shutil
+import sqlite3
+import subprocess
+import tempfile
+import unittest
+
+HERE = pathlib.Path(__file__).resolve().parent
+SCHEMA = HERE.parents[2] / "crates/adapters/sqlite/src/schema.sql"
+STEPS = ["change the database", "switch", "let saves in"]
+SCRIPT = r"""set -euo pipefail
+HERE=$1 work=$2 bin=$2/bin PUBLIC=127.0.0.1:1 OWNER=teacher-2 RUN=kill-x LONGEST=${LONGEST:-20}
+die() { echo "die: $*"; exit 1; }
+trap 'kill -9 $control 2>/dev/null || true; touch "$work/answers.stop"; rm -f "$work/lock"' EXIT
+. "$HERE/live-helpers.sh"
+. "$HERE/saves-helpers.sh"
+. "$HERE/kill_switch/kill.sh"
+does() { echo "$*" >>"$work/calls"; }
+sleep() { command sleep 0.02; }
+program=program_
+program_() { case $1 in owner-begins) does begins; touch "$work/begun"; echo "begun: 200 Updates · Wishtree" ;; esac; }
+# One database, and a second one as soon as the update has its copy.
+live_database() { echo db-1; [ ! -e "$work/begun" ] || [ -n "${NO_COPY:-}" ] || echo db-copy; }
+is_alive() { kill -0 "$control" 2>/dev/null; }
+# The lock is a file. The statement of `control` waits while it is there.
+vx() { touch "$work/lock"; while [ -e "$work/lock" ]; do command sleep 0.02; done; }
+sql() {
+    case $2 in
+    *"CREATE FUNCTION"*) does "trigger on $(sed -n 's/.*BEFORE UPDATE ON \([a-z]*\).*/\1/p' <<<"$2") in $1" ;;
+    *pg_terminate_backend*) does "lets go of $1, control is $(is_alive && echo alive || echo dead)"; rm -f "$work/lock" ;;
+    *"NOT granted"*)
+        if [ -n "${NEVER_WAITS:-}" ] || [ ! -e "$work/lock" ] || { [ -n "${STATEMENT_ENDS:-}" ] && [ -z "$control" ]; }; then echo 0; else echo 1; fi ;;
+    *granted*) [ -e "$work/lock" ] && echo 1 || echo 0 ;;
+    *concat_ws*) echo "$ROW" ;;
+    esac
+}
+start_control
+ready
+"""
+
+
+def ledger(file, at="switch", state="started", safety="safe"):
+    """A ledger with a switch that has come to this step."""
+    on = sqlite3.connect(file)
+    on.executescript(SCHEMA.read_text())
+    number = STEPS.index(at)
+    states = [{"done": None}] * number + [state] + ["waiting"] * (len(STEPS) - number - 1)
+    steps = [{"name": name, "state": one} for name, one in zip(STEPS, states)]
+    on.execute("INSERT INTO operations (id, kind, state, rest) VALUES ('s', 'updates/switch', 'open', ?)", [json.dumps({"steps": steps})])
+    on.execute("INSERT INTO operations (id, kind, state, rest) VALUES ('t', 'another', 'open', '{}')")
+    old = {"build": "b", "safety": safety} if safety else None
+    on.execute("INSERT INTO updates (id, state, rest) VALUES ('u', 'done', ?)", [json.dumps({"versions": {"this-week": {"old_version": old}}})])
+    for name, its in (("a", "running"), ("b", "gone"), ("c", "running")):
+        on.execute("INSERT INTO machines (id, state, operation, rest) VALUES (?, ?, 'o', '{}')", [name, its])
+    on.commit()
+    on.close()
+
+
+def run(commands, control="trap 'exit 0' TERM; echo ready; while :; do sleep 0.02; done", at="switch", **env):
+    with tempfile.TemporaryDirectory(prefix="kill-switch-") as name:
+        work = pathlib.Path(name)
+        (work / "bin").mkdir()
+        (work / "killed").mkdir()
+        # `control` is a copy of bash, so that the process has this file as its program, and its profile is what it runs.
+        shutil.copy(shutil.which("bash"), work / "bin/control")
+        (work / "live.json").write_text(control)
+        ledger(work / "live.ledger", at)
+        done = subprocess.run(["bash", "-c", f"{SCRIPT}{commands}\necho \"failed: $failed\"", "bash", str(HERE), str(work)], text=True, timeout=60,
+                              env={"PATH": "/usr/bin:/bin", "ROW": "release-1 f 1 0"} | env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        calls = work / "calls"
+        return done.stdout, calls.read_text().splitlines() if calls.exists() else []
+
+
+BEFORE = 'begins_and_is_killed before switch "release-1 f 1 0"'
+
+
+class Kill(unittest.TestCase):
+    def test_it_holds_then_kills_then_lets_go_and_then_starts_control(self):
+        said, calls = run(f"{BEFORE}\nstarts_again\nis_alive && echo 'control runs'")
+        self.assertIn("control runs\nfailed: 0\n", said)
+        self.assertEqual(calls, ["begins", "trigger on release in db-1", "lets go of db-1, control is dead"], said)
+        self.assertLess(said.index('THE SCRIPT HOLDS THE DATABASE at the step "switch"'), said.index("control ended by kill -9"))
+        self.assertLess(said.index("control ended by kill -9"), said.index("THE SCRIPT STARTS control AGAIN"))
+
+    def test_the_second_kill_has_its_own_trigger_and_step(self):
+        said, calls = run('begins_and_is_killed after "let saves in" "release-2 f 1 0"', at="let saves in", ROW="release-2 f 1 0")
+        self.assertIn("failed: 0\n", said)
+        self.assertIn("trigger on gate in db-1", calls)
+
+    def test_a_kill_somewhere_else_is_red(self):
+        for why, red, options in (("another row", "the columns of this step", {"ROW": "release-1 t 0 1"}),
+                                  ("another step in the ledger", "the ledger was at this step", {"at": "change the database"}),
+                                  ("the statement had ended by itself", "still waited after the kill", {"STATEMENT_ENDS": "yes"})):
+            with self.subTest(why):
+                said, _ = run(BEFORE, **options)
+                self.assertRegex(said, f"FAILED  .*{red}")
+                self.assertIn("failed: 1\n", said)
+
+    def test_nothing_is_killed_when_nothing_is_held(self):
+        over = "echo ready; while :; do [ ! -e \"${0%/*}/begun\" ] || echo 'the update is over' >&2; sleep 0.02; done"
+        for why, says, options in (("the update went through", "the update is over, and nothing was held", {"control": over, "NEVER_WAITS": "yes"}),
+                                   ("control has ended", "control has ended by itself", {"control": "echo ready; sleep 0.3", "NEVER_WAITS": "yes"}),
+                                   ("there is never a copy", "not in time: is_copied", {"NO_COPY": "yes", "LONGEST": "1"})):
+            with self.subTest(why):
+                said, calls = run(BEFORE, **options)
+                self.assertIn(says, said)
+                self.assertNotIn("control ended by kill -9", said)
+                self.assertNotIn("lets go of db-1, control is dead", calls)
+
+
+class After(unittest.TestCase):
+    STANDS = """live=db-1 killed=2000000000000; stop_control
+some_saves() { :; }; stop_savers() { :; }; nothing_lost() { does "nothing_lost $1"; }
+live_database() { echo "$NOW"; }
+printf '%s\\n' "$SAVES" >"$work/saves"
+stands "after it" "release-1 t 0 1" another"""
+    GOOD = {"NOW": "db-2", "ROW": "release-1 t 0 1", "SAVES": "1999999999000 2000000001000 save-pupil-1-1 unknown"}
+
+    def test_the_database_and_the_saves_are_looked_at(self):
+        said, calls = run(self.STANDS, **self.GOOD)
+        self.assertIn("failed: 0\n", said)
+        self.assertEqual(calls, ["nothing_lost db-2"])
+
+    def test_each_of_them_can_be_red(self):
+        for red, change in (("the machine of the database", {"NOW": "db-1"}), ("there is one database", {"NOW": "db-2 db-3"}),
+                            ("the release, the gate", {"ROW": "release-1 f 0 1"}),
+                            ("no answer at the kill", {"SAVES": "1999999999000 1999999999500 save-pupil-1-1 saved"})):
+            with self.subTest(red):
+                said, _ = run(self.STANDS, **self.GOOD | change)
+                self.assertRegex(said, f"FAILED  after it: .*{red}")
+                self.assertIn("failed: 1\n", said)
+
+
+class Files(unittest.TestCase):
+    def test_the_sql_gets_through_two_shells(self):
+        for name in ("before.sql", "after.sql"):
+            text = (HERE / "kill_switch" / name).read_text()
+            self.assertEqual([one for one in '"$`\\' if one in text], [], name)
+            self.assertIn("pg_advisory_xact_lock(8800001)", text)
+        self.assertIn("\nLOCK=8800001 ", (HERE / "kill_switch/kill.sh").read_text())
+
+    def test_the_ledger_is_read(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for number, (safety, says) in enumerate((("safe", "safe"), ("unsafe", "unsafe"), (None, "not tested"))):
+                file = f"{folder}/{number}"
+                ledger(file, "let saves in", safety=safety)
+                ask = lambda *words: subprocess.run(["python3", HERE / "kill_switch/ledger.py", file, *words], capture_output=True, text=True, check=True).stdout
+                self.assertEqual((ask("step"), ask("machines"), ask("old", "this-week")), ("let saves in: started\n", "2\n", f"{says}\n"))
+
+
+if __name__ == "__main__":
+    unittest.main()
