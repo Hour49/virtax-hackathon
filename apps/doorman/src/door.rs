@@ -10,10 +10,10 @@ use std::time::Duration;
 
 use hyper::StatusCode;
 use hyper::header::{CACHE_CONTROL, CONTENT_TYPE, HeaderMap, HeaderValue};
-use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
 use tokio::task::JoinSet;
-use tokio::time::{Instant, timeout};
+use tokio::time::{Instant, timeout, timeout_at};
 use yours_core::ids::MachineId;
 use yours_core::ports::guest::{Identity, IdentityError};
 
@@ -72,15 +72,27 @@ impl Door {
 
     /// One request, one answer, and the connection is closed.
     async fn serve(&self, mut stream: impl AsyncRead + AsyncWrite + Unpin, address: IpAddr) {
-        let answer = match self.answer(&mut stream, address).await {
-            Ok(answer) => answer,
-            Err(failure) => {
-                self.report(address, failure);
-                failure.into()
-            }
-        };
+        let end = Instant::now() + self.limits.request_timeout;
+        let answer = self.answer(&mut stream, address).await;
+        let failed = answer.is_err();
+        let answer = answer.unwrap_or_else(|failure| {
+            self.report(address, failure);
+            failure.into()
+        });
         // A machine that does not take its answer loses it.
         let _ = timeout(self.limits.request_timeout, write(&mut stream, &answer)).await;
+        if failed {
+            let _ = timeout_at(end, self.rest(stream)).await;
+        }
+    }
+
+    /// Reads what is left of a request that was refused before it was all here, until the machine
+    /// hangs up. If we hung up first, the machine could get a broken connection in place of the 403,
+    /// and would not know whether something was saved.
+    async fn rest(&self, stream: impl AsyncRead + Unpin) {
+        let most = self.limits.header_bytes + self.limits.body_bytes;
+        let mut stream = stream.take(u64::try_from(most).unwrap_or(u64::MAX));
+        let _ = tokio::io::copy(&mut stream, &mut tokio::io::sink()).await;
     }
 
     async fn answer(
@@ -88,7 +100,8 @@ impl Door {
         stream: impl AsyncRead + Unpin,
         address: IpAddr,
     ) -> Result<Answered, Failure> {
-        let caller = self.who_is(address).await?;
+        let mut patience = self.limits.identity_timeout;
+        let caller = self.who_is(address, &mut patience).await?;
         let received = timeout(
             self.limits.request_timeout,
             read(BufReader::new(stream), &self.limits),
@@ -96,7 +109,7 @@ impl Door {
         .await
         .map_err(|_| Failure::Refused("the request took too long"))??;
         // The address may have gone to another machine while the request came in.
-        if self.who_is(address).await? != caller {
+        if self.who_is(address, &mut patience).await? != caller {
             return Err(Failure::Refused("the address changed its machine"));
         }
         let request = prepare(received, &caller, &self.key, self.control)?;
@@ -109,8 +122,12 @@ impl Door {
     }
 
     /// Asked anew every time. The answer is never kept, because addresses are used again.
-    async fn who_is(&self, address: IpAddr) -> Result<MachineId, Failure> {
-        match timeout(self.limits.identity_timeout, self.identity.who_is(address)).await {
+    /// It takes its time out of `patience`.
+    async fn who_is(&self, address: IpAddr, patience: &mut Duration) -> Result<MachineId, Failure> {
+        let start = Instant::now();
+        let said = timeout(*patience, self.identity.who_is(address)).await;
+        *patience = patience.saturating_sub(start.elapsed());
+        match said {
             Ok(Ok(machine)) => Ok(machine),
             Ok(Err(IdentityError::Nobody)) => Err(Failure::Refused("no machine has this address")),
             Ok(Err(IdentityError::NoAnswer { .. })) => {

@@ -44,6 +44,15 @@ pub(super) fn parse(body: &[u8]) -> Result<Form, TooManyFields> {
     Ok(Form { id })
 }
 
+/// The value of this field, if it is there once. A query has the same form as a body.
+pub(crate) fn field(body: &[u8], name: &str) -> Option<String> {
+    let mut found = pairs(body).filter(|(known, _)| decode(known) == name);
+    match (found.next(), found.next()) {
+        (Some((_, value)), None) => Some(decode(value)),
+        (Some(_), Some(_)) | (None, _) => None,
+    }
+}
+
 /// Call it only for a body that `parse` took.
 pub(super) fn typed(body: &[u8]) -> Typed {
     let fields = pairs(body).map(|(name, value)| (decode(name), decode(value)));

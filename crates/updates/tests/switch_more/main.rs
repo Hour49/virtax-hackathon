@@ -11,7 +11,6 @@ mod outside;
 mod stage;
 
 use ledger::SlowLedger;
-use outside::Places;
 use stage::{Going, Stage};
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -27,6 +26,7 @@ use yours_testkit::fleet::{FleetCall, FleetFault, private};
 use yours_testkit::gate::FakeGate;
 use yours_testkit::live::{LiveCall, LiveFault};
 use yours_testkit::live_database::{DatabaseCall, DatabaseFault};
+use yours_testkit::places::Places;
 use yours_testkit::platform::{PlatformCall, PlatformFault};
 use yours_testkit::run;
 use yours_updates::pause::OnePause;
@@ -140,7 +140,7 @@ fn it_waits_for_a_main_app_that_starts_slowly() {
     let program = stage.program(Places::default());
     let ended = run(program.switcher.switch(&stage.order));
     assert_eq!(ended, Ok(Ended::NewRelease));
-    let calls = program.places.calls.lock().unwrap().clone();
+    let calls = program.places.calls();
     let asked = calls.iter().filter(|call| *call == "lease").count();
     assert_eq!(asked, 7, "all in one go");
     assert!(stage.check(&program));
@@ -155,7 +155,7 @@ fn a_repair_never_sends_a_switch_again() {
         }
         let program = stage.restart(Places::default());
         run(program.switcher.recover()).unwrap();
-        let calls = program.places.calls.lock().unwrap();
+        let calls = program.places.calls();
         for never in ["hold pages", "take a point", "migrate", "switch"] {
             assert!(!calls.contains(&never.to_owned()), "{place}: {calls:?}");
         }

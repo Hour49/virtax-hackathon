@@ -3,7 +3,7 @@
 //! The old release has four wishes. "steps" was built again. "notes" was not, and its old version is
 //! safe with the new data. "dark" was not either, and is unsafe. "draft" is only being tried.
 
-use crate::outside::{LetIn, Pages, Places, Seam, State, Strange};
+use crate::outside::{LetIn, Pages, Seam, State, Strange};
 use std::collections::{BTreeMap, BTreeSet};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
@@ -35,6 +35,7 @@ use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::live::FakeLive;
 use yours_testkit::live_database::FakeDatabase;
+use yours_testkit::places::Places;
 use yours_testkit::platform::FakePlatform;
 use yours_testkit::run;
 use yours_testkit::school::School;

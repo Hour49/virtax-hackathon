@@ -3,6 +3,7 @@
 
 pub mod answers;
 pub mod build;
+pub mod connections;
 pub mod fault;
 pub mod fleet;
 pub mod gate;
@@ -12,6 +13,7 @@ pub mod live;
 pub mod live_database;
 pub mod model;
 pub mod orders;
+pub mod places;
 pub mod platform;
 pub mod school;
 pub mod suite;
