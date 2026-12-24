@@ -18,9 +18,10 @@ use tokio::io::{AsyncBufReadExt, BufReader, stdin};
 use tokio::net::TcpListener;
 use tokio::time::sleep;
 use yours_adapter_sqlite::SqliteLedger;
+use yours_core::Answer;
 use yours_core::ids::ReleaseId;
 use yours_core::machine::MachineState;
-use yours_core::ports::ledger::Ledger;
+use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_testkit::build::person;
 use yours_updates::run::OwnerSays;
 
@@ -89,6 +90,24 @@ async fn write_down(ledger: SqliteLedger, steps: PathBuf) {
     }
 }
 
+/// `control` writes into this file all the time, and SQLite lets nobody read during a write. `control` itself never
+/// has this trouble, because it opens the file once. So whoever looks on waits, and says how long.
+async fn patiently<'a, T>(read: impl Fn() -> Answer<'a, T, LedgerError>) -> T {
+    let start = Instant::now();
+    loop {
+        match read().await {
+            Ok(found) => {
+                if start.elapsed() > Duration::from_secs(1) {
+                    eprintln!("a look into the ledger waited {:?}", start.elapsed());
+                }
+                return found;
+            }
+            Err(error) if start.elapsed() > Duration::from_secs(60) => panic!("{error:?}"),
+            Err(_) => sleep(Duration::from_millis(100)).await,
+        }
+    }
+}
+
 impl Desk {
     async fn does(&self, words: &[&str]) -> String {
         match *words {
@@ -117,12 +136,12 @@ impl Desk {
             }
             // Everything that the ledger knows about the last update, as JSON.
             ["found"] => {
-                let updates = self.ledger.updates().await.unwrap();
+                let updates = patiently(|| self.ledger.updates()).await;
                 serde_json::to_string(&updates.last()).unwrap()
             }
             // Every machine that is not gone, as JSON.
             ["machines"] => {
-                let mut machines = self.ledger.machines().await.unwrap();
+                let mut machines = patiently(|| self.ledger.machines()).await;
                 machines.retain(|one| one.state != MachineState::Gone);
                 serde_json::to_string(&machines).unwrap()
             }
@@ -141,7 +160,7 @@ impl Desk {
             Standing::TriesAgain { why, .. } => format!("tries-again {why}"),
             Standing::Over { how, .. } => format!("over {how:?}"),
         };
-        let updates = self.ledger.updates().await.unwrap();
+        let updates = patiently(|| self.ledger.updates()).await;
         let state = updates.last().map(|one| format!("{:?}", one.state));
         let state = state.unwrap_or_default();
         // One line for the script.
