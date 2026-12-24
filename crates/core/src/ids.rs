@@ -98,7 +98,7 @@ random_id! { VersionId UpdateId FamilyId TestWorldId OperationId RequestId JobId
 #[serde(transparent)]
 pub struct ActionId(pub Hash);
 
-/// One exact build: its parent, files, check, and how the VM runs it. An approval counts for one.
+/// One exact build: `BuildHash::of` its parent, files and check. An approval counts for one.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct BuildHash(pub Hash);
