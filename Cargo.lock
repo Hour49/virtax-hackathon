@@ -3182,6 +3182,8 @@ dependencies = [
  "serde_json",
  "similar",
  "thiserror",
+ "tracing",
+ "tracing-subscriber",
  "yours-core",
  "yours-testkit",
 ]
