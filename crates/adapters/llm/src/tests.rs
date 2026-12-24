@@ -1,5 +1,7 @@
 //! The client against a small server that plays the service: no key, no internet and no real time.
 
+#[cfg(target_os = "linux")]
+mod claude;
 mod log;
 mod server;
 mod world;
@@ -7,7 +9,7 @@ mod world;
 use self::log::Log;
 use self::server::{Act, Request, WHOLE, busy, error, http, send, whole};
 use self::world::{BEFORE, COST, KEY, PLENTY, World, question, reserved, soon};
-use crate::{Client, OpenError, Paid, Price, Settings};
+use crate::{Client, OpenError, Paid, Price, Settings, Way};
 use std::cell::RefCell;
 use std::fs;
 use std::future::pending;
@@ -72,8 +74,18 @@ fn kind(answer: &Result<Reply, ModelError>) -> &'static str {
         Err(ModelError::Busy) => "busy",
         Err(ModelError::TimedOut) => "timed out",
         Err(ModelError::Lost { .. }) => "lost",
+        Err(ModelError::Unavailable { .. }) => "unavailable",
         Err(ModelError::Refused { .. }) => "refused",
     }
+}
+
+/// Why nobody can ask now. Any other result is a mistake.
+#[cfg(target_os = "linux")]
+fn why_unavailable(answer: Result<Reply, ModelError>) -> String {
+    let Err(ModelError::Unavailable { why }) = answer else {
+        panic!("nobody should be able to ask: {answer:?}");
+    };
+    why
 }
 
 /// Why it was refused. Any other result is a mistake.
@@ -464,7 +476,11 @@ async fn only_busy_is_repeated() {
     ];
     for status in [400, 401, 402, 403, 404, 413, 500, 502, 504] {
         let act = error(status, "some_error", "No.");
-        let result = if status < 500 { "refused" } else { "lost" };
+        let result = match status {
+            401 => "unavailable",
+            400..500 => "refused",
+            _ => "lost",
+        };
         cases.push((vec![act], result, vec![]));
     }
     for (number, (acts, result, pauses)) in cases.into_iter().enumerate() {
@@ -544,7 +560,8 @@ fn replies() -> Vec<(&'static str, Vec<Act>, &'static str, u64)> {
         ("too much", vec![Act::Flood], "lost", full),
         ("busy at first", vec![busy(429, "")], "answer", COST),
         ("lost after busy", vec![busy(429, ""), Act::Send(vec![])], "lost", full),
-        ("no money left at the service", vec![send(429, "", NO_MONEY_LEFT)], "refused", 0),
+        ("no money left at the service", vec![send(429, "", NO_MONEY_LEFT)], "unavailable", 0),
+        ("the key is not valid", vec![error(401, "authentication_error", "No.")], "unavailable", 0),
         ("a redirect", vec![send(307, "location: /v1/messages\r\n", "")], "refused", 0),
         ("closed without an answer", vec![Act::Send(vec![])], "lost", full),
         ("half a first line", vec![Act::Send(b"HTTP/1.1 2".to_vec())], "lost", full),
@@ -552,7 +569,7 @@ fn replies() -> Vec<(&'static str, Vec<Act>, &'static str, u64)> {
     ];
     let errors = |status, count| vec![error(status, "some_error", "No."); count];
     all.extend([429, 503, 529].map(|status| ("busy", errors(status, 3), "busy", 0)));
-    all.extend([400, 401, 402, 403, 404, 413, 418].map(|status| ("our mistake", errors(status, 1), "refused", 0)));
+    all.extend([400, 402, 403, 404, 413, 418].map(|status| ("our mistake", errors(status, 1), "refused", 0)));
     all.extend([500, 502, 504, 599].map(|status| ("its mistake", errors(status, 1), "lost", full)));
     all
 }
@@ -564,8 +581,8 @@ async fn each_reply_has_its_result_and_its_cost() {
         let client = world.client();
         let answer = client.ask(&question("a")).await;
         assert_eq!(kind(&answer), result, "{name}: {answer:?}");
-        // After one of these two, the same question comes again later, and as often as it takes.
-        let waits = ["busy", "refused"].contains(&result);
+        // After one of these three, the same question comes again later, and as often as it takes.
+        let waits = ["busy", "unavailable", "refused"].contains(&result);
         assert_eq!(waits, counted == 0, "{name}: it would be paid each time");
         assert!(!world.server.is_drained(), "{name}: it reads for ever");
         // A failure isn't kept: the same question asks again and gets its answer.
@@ -614,7 +631,12 @@ async fn a_reason_helps_and_stays_short() {
     for (act, words) in cases {
         let world = World::playing(vec![act]).await;
         let answer = world.client().ask(&question("a")).await;
-        let Err(ModelError::Refused { why } | ModelError::Lost { why }) = answer else {
+        let Err(
+            ModelError::Refused { why }
+            | ModelError::Unavailable { why }
+            | ModelError::Lost { why },
+        ) = answer
+        else {
             panic!("{answer:?}");
         };
         for word in words {
@@ -747,7 +769,7 @@ async fn bad_settings_are_refused() {
         "the-key ",
         "the-key\t",
     ] {
-        let error = open(&|paid| paid.key = Secret::new(key.to_owned())).unwrap();
+        let error = open(&|paid| paid.way = Way::Key(Secret::new(key.to_owned()))).unwrap();
         assert_eq!(error, OpenError::Key);
         assert!(!format!("{error} {error:?}").contains("the-key"));
     }
