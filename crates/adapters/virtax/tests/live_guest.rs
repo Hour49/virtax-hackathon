@@ -193,9 +193,9 @@ async fn a_link_does_not_lead_out_of_the_app() {
 async fn an_app_that_does_not_listen_is_not_reached() {
     let mut settings = settings();
     settings.app.port = 81;
-    let virtax = Virtax::connect(settings).await.unwrap();
-    let machine = fork(&virtax).await;
-    let page = virtax.send(&machine, &get("/"), LIMITS).await;
+    let wrong_port = Virtax::connect(settings).await.unwrap();
+    let machine = fork(&adapter().await).await;
+    let page = wrong_port.send(&machine, &get("/"), LIMITS).await;
     assert!(
         matches!(page, Err(DialError::NotReached { .. })),
         "{page:?}"

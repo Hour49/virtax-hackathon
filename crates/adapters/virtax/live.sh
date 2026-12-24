@@ -2,7 +2,7 @@
 # Runs the tests that need a real virtax, in our own VM (infra/README.md), and removes everything
 # they made, also when they fail. Nobody else may start machines meanwhile.
 #
-#     live.sh [CARGO TEST ARGUMENTS]     for example: live.sh --test live_suite
+#     live.sh [FILE...]     for example: live.sh live_suite
 set -euo pipefail
 
 cd "$(dirname "$0")/../../.."
@@ -36,7 +36,30 @@ clean() {
 }
 trap clean EXIT
 
-tests() { cargo test --locked -p yours-adapter-virtax "$@" -- --ignored --nocapture; }
-tests --test live_image
-if [ $# = 0 ]; then set -- --test live_guest --test live_platform --test live_suite; fi
-tests "$@"
+# One that was just starting can be back for a moment after the stop, and has to be stopped again.
+machine_goes() {
+    local said
+    for _ in 1 2 3 4 5; do
+        vx machine stop "$1" --force --wait >/dev/null 2>&1 || true # one that sleeps cannot stop
+        said=$(vx machine remove "$1" 2>&1) && return
+    done
+    die "still there: $1: $said"
+}
+
+# The machines go after each file of tests, or the VM is full for the next one. Their disks stay
+# until the end: they keep the image in virtax.
+machines_go() {
+    local id found pid pids=()
+    found=$(ids machine --label "yours=$MARK")
+    for id in $found; do
+        machine_goes "$id" &
+        pids+=($!)
+    done
+    for pid in "${pids[@]}"; do wait "$pid"; done
+}
+
+if [ $# = 0 ]; then set -- live_guest live_platform live_suite; fi
+for file in live_image "$@"; do
+    cargo test --locked -p yours-adapter-virtax --test "$file" -- --ignored --nocapture
+    machines_go
+done

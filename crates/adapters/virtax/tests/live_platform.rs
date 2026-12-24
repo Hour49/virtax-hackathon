@@ -128,6 +128,34 @@ async fn a_machine_on_its_way_can_be_removed() {
     );
 }
 
+/// A fork that is stopped while it starts counts as stopped at once. The server can still say "it
+/// runs" a moment later, and then virtax refuses to remove it until it has stopped again.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs virtax: use live.sh"]
+async fn a_fork_can_be_removed_at_every_moment_of_its_start() {
+    let (virtax, op) = (adapter().await, operation());
+    let (first, network) = machine(&virtax, &op).await;
+    let point = point(&virtax, &op, &first).await;
+    for round in 0..5_usize {
+        let forks: Vec<_> = (0..8_usize)
+            .map(|number| {
+                let (virtax, point, network) = (virtax.clone(), point.clone(), network.clone());
+                let tag = tag(&op, 10 + round * 10 + number);
+                tokio::spawn(async move {
+                    let boot = virtax.copy_boot_disk(&point, &tag).await.unwrap();
+                    let fork = virtax.start_from(&point, &boot, &network, &tag).await;
+                    let fork = fork.unwrap();
+                    tokio::time::sleep(Duration::from_millis(5 * number as u64)).await;
+                    Machines::remove(&virtax, &fork).await
+                })
+            })
+            .collect();
+        for fork in forks {
+            assert_eq!(fork.await.unwrap(), Ok(()));
+        }
+    }
+}
+
 /// Six forks of one point at the same moment: each is made once, with its own labels.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs virtax: use live.sh"]

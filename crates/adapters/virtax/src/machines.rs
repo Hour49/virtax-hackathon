@@ -2,7 +2,7 @@ use crate::error::{after_a_change, platform};
 use crate::stand::Stand;
 use crate::{Virtax, labels, or_gone, within};
 use tokio::time::{Instant, timeout_at};
-use virtax::{Bytes, Egress, Net};
+use virtax::{Bytes, Conflict, Egress, Error, Net};
 use yours_core::Answer;
 use yours_core::formats::release::ImageRef;
 use yours_core::ids::{DiskId, MachineId, NetworkId, PointId};
@@ -126,7 +126,8 @@ impl Virtax {
         self.follow(machine, goal).await
     }
 
-    async fn stop_and_remove(&self, machine: &MachineId) -> Result<(), PlatformError> {
+    /// Stops the machine if it holds memory, and says whether it had to.
+    async fn stop(&self, machine: &MachineId) -> Result<bool, PlatformError> {
         let mut stand = self.stand(machine).await?;
         if stand.phase != stand.wanted && stand.wanted == virtax::Phase::Hibernated {
             // A stop would now take half a minute. One that sleeps can be removed at once. If it
@@ -137,20 +138,33 @@ impl Virtax {
             }
             stand = self.stand(machine).await?;
         }
-        let handle = self.client.machine(machine.as_str());
         let holds_memory = |phase| matches!(phase, virtax::Phase::Running | virtax::Phase::Paused);
-        let must_stop = holds_memory(stand.phase) || holds_memory(stand.wanted);
-        if must_stop {
-            let stop = async { handle.stop().force().await.map_err(platform) };
-            within(self.short, stop).await?;
-            let stopped = self.follow(machine, virtax::Phase::Stopped).await;
-            stopped.map_err(after_a_change)?;
+        if !holds_memory(stand.phase) && !holds_memory(stand.wanted) {
+            return Ok(false);
         }
-        let remove = async { handle.remove().await.map_err(platform) };
-        match within(self.short, remove).await {
-            Ok(_) => Ok(()),
-            Err(error) if must_stop => Err(after_a_change(error)),
-            Err(error) => Err(error),
+        let handle = self.client.machine(machine.as_str());
+        let stop = async { handle.stop().force().await.map_err(platform) };
+        within(self.short, stop).await?;
+        let stopped = self.follow(machine, virtax::Phase::Stopped).await;
+        stopped.map_err(after_a_change)?;
+        Ok(true)
+    }
+
+    async fn stop_and_remove(&self, machine: &MachineId) -> Result<(), PlatformError> {
+        let mut stopped = false;
+        loop {
+            stopped |= match self.stop(machine).await {
+                Err(error) if stopped => return Err(after_a_change(error)),
+                answer => answer?,
+            };
+            match self.client.machine(machine.as_str()).remove().await {
+                Ok(_) => return Ok(()),
+                // It counted as stopped before it had started, and then the server said that it
+                // runs. So it has to stop once more.
+                Err(Error::Conflict(Conflict::WrongPhase { .. })) => {}
+                Err(error) if stopped => return Err(after_a_change(platform(error))),
+                Err(error) => return Err(platform(error)),
+            }
         }
     }
 }
@@ -204,7 +218,7 @@ impl Machines for Virtax {
     }
 
     fn remove<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
-        Box::pin(async move { or_gone(self.stop_and_remove(machine).await) })
+        Box::pin(async move { or_gone(within(self.long, self.stop_and_remove(machine)).await) })
     }
 
     fn list<'a>(&'a self, which: &'a Which) -> Answer<'a, Vec<Seen<MachineId>>, PlatformError> {
