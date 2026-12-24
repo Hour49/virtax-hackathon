@@ -8,6 +8,7 @@ State them plainly. The README and the video script are written from this file.
 - Checks see pages built on the server. Wishes that need scripts in the browser are not supported at first.
 - A check does not see styles. Text that only a style hides counts as visible.
   So a wish that changes only the looks is refused: no check could tell whether it works.
+- A check applies no rules that only a browser applies, such as `required` or a number field with letters in it.
 - A hostile page can misuse saves its user is allowed to make, and can show a fake login form inside its frame.
 - Without Chrome 152 or later, a link opened in a new tab can carry data out of a hostile page.
 - On a normal domain, a hostile version could fill the browser with cookies for all our addresses and lock its user out
@@ -27,10 +28,17 @@ State them plainly. The README and the video script are written from this file.
 - Database changes have to finish within 10 seconds, or the update fails and nothing changes.
 - Old answers to repeated saves and expired sessions are not deleted yet.
 - Text with the character U+0000 can't be saved.
+- A save that takes longer than 10 seconds to arrive, or is larger than 1 MB or 1,000 fields, is not read. The page says
+  that nothing was saved. We don't have the text then, but going back in the browser usually brings it back.
+- An update cuts off a save that is still running after 5 seconds. The person is told that we don't know whether it was
+  saved.
 - The connection to the database is not encrypted. It stays on one server.
-- The Pixelfed numbers so far come from Docker on a desktop PC, without virtax.
-- A copy of a Pixelfed server has to keep the original's address, because Pixelfed stores full picture addresses in
-  Redis. Under a new address it shows the original's pictures until Redis is cleared.
+- Pixelfed ran on virtax twice so far (24 December, plain update in a fork, one round with 2 GiB and one with 1 GiB, all
+  15 checks passed). Our bakery wish ran in containers only. Times come from a busy desktop and are not for publishing.
+- During its update, a Pixelfed fork shows no page for about 20 seconds. The original keeps answering.
+- Making a disk from the Pixelfed image took 146 seconds. It has to be done once for each release, before anybody waits.
+- A copy of a Pixelfed server can't simply get a new address: Pixelfed stores full picture addresses in Redis and in its
+  database (`media.thumbnail_url`). Until both are changed, the copy shows the original's pictures.
 
 ## Declare in the submission
 

@@ -2,6 +2,7 @@
 
 pub mod compare;
 pub mod copy;
+pub mod pause;
 pub mod plan;
 pub mod rebuild;
 pub mod run;
