@@ -112,6 +112,34 @@ impl Owner {
         Ok(presses)
     }
 
+    /// How many pairs of pages the question shows. Each of them is opened and looked at.
+    async fn sees_the_pairs(&mut self, look: &Page, version: &str) -> Result<usize, String> {
+        // What the owner sees in the frames, each from an address of its own: always the page as people have it now,
+        // and then the one with the new release.
+        let mut shown = Vec::new();
+        for frame in look.text.split("<iframe").skip(1) {
+            let source =
+                between(frame, "src=\"http://", "\"").ok_or("a frame without an address")?;
+            let source = source.replace("&amp;", "&");
+            let (host, path) = source.split_once('/').ok_or("a frame without a path")?;
+            let page = self.opens(host, &format!("/{path}")).await?.or_why()?;
+            if page.host == self.at("manage") || words_of(&page.text) < FEWEST_WORDS {
+                return Err(format!("{version}: a frame without a page in it"));
+            }
+            shown.push(page.text);
+        }
+        // The menu says which release a page is of. If the two were mixed up, the owner would say yes to the wrong one.
+        let mut pairs = shown.chunks(2);
+        let is_right =
+            |pair: &[String]| pair.len() == 2 && !pair[0].contains(NEW) && pair[1].contains(NEW);
+        if shown.is_empty() != look.text.contains(NO_PAGE) || !pairs.all(is_right) {
+            return Err(format!(
+                "{version}: not the page of now and then the new one in each pair"
+            ));
+        }
+        Ok(shown.len() / 2)
+    }
+
     /// Goes where it is sent, until there is a page.
     async fn goes(&mut self, line: String, host: String, form: String) -> Result<Page, String> {
         let (mut line, mut host, mut form) = (line, host, form);
@@ -225,29 +253,7 @@ pub async fn answers(
             return Err(format!("{version}: the two pages are not shown"));
         }
         let question = between(&look.text, "<h1>", "</h1>").ok_or("a question without a title")?;
-        // What the owner sees in the frames, each from an address of its own: always the page as people have it now,
-        // and then the one with the new release.
-        let mut shown = Vec::new();
-        for frame in look.text.split("<iframe").skip(1) {
-            let source =
-                between(frame, "src=\"http://", "\"").ok_or("a frame without an address")?;
-            let source = source.replace("&amp;", "&");
-            let (host, path) = source.split_once('/').ok_or("a frame without a path")?;
-            let page = owner.opens(host, &format!("/{path}")).await?.or_why()?;
-            if page.host == manage || words_of(&page.text) < FEWEST_WORDS {
-                return Err(format!("{version}: a frame without a page in it"));
-            }
-            shown.push(page.text);
-        }
-        // The menu says which release a page is of. If the two were mixed up, the owner would say yes to the wrong one.
-        let mut pairs = shown.chunks(2);
-        let is_right =
-            |pair: &[String]| pair.len() == 2 && !pair[0].contains(NEW) && pair[1].contains(NEW);
-        if shown.is_empty() != look.text.contains(NO_PAGE) || !pairs.all(is_right) {
-            return Err(format!(
-                "{version}: not the page of now and then the new one in each pair"
-            ));
-        }
+        let pairs = owner.sees_the_pairs(&look, &version).await?;
         let unseen = not_shown(&look.text);
         let (button, said) = if mistaken.contains(&version.as_str()) {
             (
@@ -265,7 +271,6 @@ pub async fn answers(
             }
             Presses::Pointer => "left the button to the pointer".to_owned(),
         };
-        let pairs = shown.len() / 2;
         lines.push(format!(
             "{version}: asked \"{question}\", {pairs} pairs of pages with content, {done}, and it counts without being shown for {unseen}"
         ));
