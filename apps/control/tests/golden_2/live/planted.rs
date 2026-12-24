@@ -8,7 +8,7 @@ use yours_wishes::change::parse;
 pub fn mistake_in(answer: &str) -> Block {
     let answer: serde_json::Value = serde_json::from_str(answer).unwrap();
     let change = parse(answer["text"].as_str().unwrap()).unwrap();
-    change.iter().last().unwrap().clone()
+    change.as_slice().last().unwrap().clone()
 }
 
 /// Does this change put the mistake into the same file, also with more around it?
@@ -16,7 +16,7 @@ pub fn has(change: &Change, mistake: &Block) -> bool {
     let Block::Edit { file, replace, .. } = mistake else {
         panic!("a planted mistake replaces something")
     };
-    change.iter().any(|block| match block {
+    change.as_slice().iter().any(|block| match block {
         Block::Edit {
             file: other,
             replace: text,
