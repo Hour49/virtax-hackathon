@@ -5,9 +5,11 @@ Runs a check document against a version, from outside its VM. `run::Runner` is t
 
 ## What whoever uses it has to know
 
-- **Keep `html5ever` out of the log, warnings too.** The parser writes a warning for each misplaced tag: one page made
-  it write 209,302. At debug level it also logs the words of the page. The runner itself logs nothing.
-- Reading a page is plain computing and blocks its thread, for up to about 0.25 s on a hostile page.
+- It reads pages with [yours-pages](../pages/README.md): what a person sees, the limits of a page, how long reading can
+  block a thread, and why its parser stays out of the log.
+- The runner itself logs nothing.
+- Some bad checks show only on a page, so `BadCheck` can also come after requests were sent: one label twice at one control,
+  and a link by a text that was chosen from a list and not typed.
 
 ## Where it differs from a browser
 

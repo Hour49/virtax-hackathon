@@ -89,7 +89,8 @@ pub struct Real {
 pub struct Virtax {
     pub api: String,
     pub key: Secret<String>,
-    /// The label on everything we make there. Two systems on one server need two marks.
+    /// The label on everything we make there. In the profile it is a name for people, and `live::marked` adds the
+    /// name of the ledger.
     pub mark: String,
     /// For calls that wait. The first disk from a new image took up to 146 s.
     pub long: Duration,

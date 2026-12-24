@@ -11,10 +11,12 @@ pub enum PageFinding {
     Same,
     /// The wish shows something else here, or does something else with data.
     Broken,
-    /// The comparison ran to its end, a page of the wish looks different, and all else fits.
+    /// The comparison ran to its end, and all else fits. A page of the wish looks different, or the old
+    /// app differs from itself on the page in a way that nobody has listed as noise.
     Redesigned,
     /// Anything that kept us from knowing: a run that is missing or was cut off, a limit, a page that
-    /// can't be read, noise that nobody has listed, a check without an answer.
+    /// can't be read, a check without an answer, or an old app that differs from itself where nobody can
+    /// see it.
     NotCompared,
 }
 

@@ -1,0 +1,63 @@
+# One run of IMAGE=pixelfed-vm:bakery ./trial.sh 1g PART for each part, one after the other, 24 December 2026, image of commit 1f2a2cd.
+# AMD Ryzen 9 9900X (24 threads), 64 GB, Windows 11, Docker on WSL 2 with 12 GB. Other agents worked at the same time, so the times
+# are rough. No virtax.
+Docker 29.6.1, kernel 6.18.58.1-microsoft-standard-WSL2, 2 processors, 1g, image d8d6bca94f54 with the wish bakery
+use: MariaDB and Redis after 1638 ms, web server after 3429 ms, first page after 3818 ms
+use: memory idle: 392.5MiB, killed for memory: 0
+use: 50 pages: median 201 ms, slowest 323 ms
+use: memory after 50 pages: 420.4MiB, killed for memory: 0
+use: locked check: ok 2 [original] › untouched.spec.mjs:5:1 › not the wish: the home feed and the other profiles work as before (3.0s)
+use: locked check: ok 1 [original] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times (6.1s)
+use: locked check: 2 passed (7.6s)
+use: again: MariaDB and Redis after 1620 ms, web server after 3624 ms, first page after 3884 ms
+update: MariaDB and Redis after 1625 ms, web server after 3450 ms, first page after 3865 ms
+update: the old address is in: redis 39 database 14
+update: update: old release finished its jobs and stopped     325 ms
+update: update: the wish laid over the new release             69 ms
+update: update: 65 database changes                          6817 ms
+update: update: new address                                   838 ms
+update: update: new release started                          1804 ms
+update: update: no page for 9853 ms
+update: unchanged:  4 avatar 32 file 3 follow 4 person 14 post 
+update: pictures loaded under the new address: 31
+update: 50 pages: median 556 ms, slowest 872 ms
+update: memory after the update and 50 pages: 491.2MiB, killed for memory: 0
+update: locked check: ok 1 [fork] › untouched.spec.mjs:5:1 › not the wish: the home feed and the other profiles work as before (4.0s)
+update: locked check: ok 2 [fork] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times (6.6s)
+update: locked check: 2 passed (7.8s)
+power_cut: MariaDB and Redis after 1717 ms, web server after 3521 ms, first page after 3974 ms
+power_cut: from the copy: MariaDB and Redis after 2312 ms, web server after 4990 ms, first page after 5512 ms
+power_cut: all 178 saves that were confirmed before the cut are there, and 162 tables are whole
+power_cut: DB loaded from append only file: 0.004 seconds
+power_cut: DB loaded from append only file: 0.029 seconds
+power_cut: DB loaded from base file appendonly.aof.1.base.rdb: 0.000 seconds
+power_cut: DB loaded from base file appendonly.aof.1.base.rdb: 0.001 seconds
+power_cut: DB loaded from incr file appendonly.aof.1.incr.aof: 0.004 seconds
+power_cut: DB loaded from incr file appendonly.aof.1.incr.aof: 0.028 seconds
+power_cut: InnoDB: Starting crash recovery from checkpoint LSN=61809406
+power_cut: Starting table crash recovery...
+deaths: MariaDB and Redis after 1928 ms, web server after 3182 ms, first page after 3745 ms
+deaths: a killed worker came back and was counted. Without Redis the machine stopped with code 1 and said why
+refused: MariaDB and Redis after 1836 ms, web server after 3478 ms, first page after 4024 ms
+refused: update: old release finished its jobs and stopped     352 ms
+refused: update: 65 database changes                          7555 ms
+refused: update: new address                                  1653 ms
+refused: update: new release started                          2106 ms
+refused: update: no page for 11666 ms
+refused: locked check: ok 1 [plain] › untouched.spec.mjs:5:1 › not the wish: the home feed and the other profiles work as before (4.9s)
+refused: locked check: x  2 [plain] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times (10.6s)
+refused: locked check: 1 failed
+refused: locked check: 1 passed (11.8s)
+refused: THE WISH IS MISSING: the baker finds nothing on their own profile to edit pickup times
+in_place: MariaDB and Redis after 2234 ms, web server after 3787 ms, first page after 4306 ms
+in_place: a visitor without a login gets: Tuesday 08:30-15:00, Thursday 07:00-15:30
+in_place: update: old release finished its jobs and stopped     319 ms
+in_place: update: the wish laid over the new release            107 ms
+in_place: update: 65 database changes                          6919 ms
+in_place: update: new release started                          1762 ms
+in_place: update: no page for 9107 ms
+in_place: the baker's account as the old release cached it is still in: redis 2 database 0
+in_place: a visitor without a login gets: Tuesday 08:30-15:00, Thursday 07:00-15:30
+in_place: locked check: ok 1 [original] › untouched.spec.mjs:5:1 › not the wish: the home feed and the other profiles work as before (2.2s)
+in_place: locked check: ok 2 [original] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times (4.5s)
+in_place: locked check: 2 passed (5.5s)

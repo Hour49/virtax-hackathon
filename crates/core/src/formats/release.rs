@@ -5,6 +5,8 @@ use crate::ids::{Hash, PersonId, ReleaseId};
 use crate::text::{Few, checked_number, checked_text};
 use crate::time::TextTime;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::{BTreeMap, BTreeSet};
 
 checked_text! {
     /// A file of the release.
@@ -45,6 +47,12 @@ checked_text! {
         text.strip_prefix("class-app-v").is_some_and(|number| {
             !number.starts_with('0') && number.parse::<u16>().is_ok_and(|n| n > 0)
         })
+    };
+    /// A field of a request, such as `about_pupil`.
+    FieldName, "field name", |text| {
+        text.len() <= 64
+            && text.starts_with(|c: char| c.is_ascii_lowercase())
+            && text.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
     };
     /// A data operation, such as `assignments.list`.
     OperationName, "operation name", |text| {
@@ -133,7 +141,8 @@ pub enum AppName {
     ClassApp,
 }
 
-/// An operation that has a new name in the new contract. A person has read each one.
+/// An operation that has a new name in the new contract, or new names for its fields. Then the operation
+/// itself may keep its name. A person has read each one, with its fields.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rename {
@@ -142,6 +151,13 @@ pub struct Rename {
     pub from: OperationName,
     pub to: OperationName,
     pub kind: OperationKind,
+    /// From the old name to the new one. The value is the same.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub renamed_fields: BTreeMap<FieldName, FieldName>,
+    /// Fields that the old contract does not have, each with the value that means "as before". Any other
+    /// value is a difference.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub new_fields: BTreeMap<FieldName, Value>,
     pub reviewed_by: PersonId,
     pub reviewed_at: TextTime,
 }
@@ -151,4 +167,119 @@ pub struct Rename {
 pub enum OperationKind {
     Read,
     Write,
+}
+
+/// The operations of one contract, from its `operations.json`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Catalog {
+    contract: ContractName,
+    operations: BTreeMap<OperationName, OperationKind>,
+}
+
+impl Catalog {
+    pub fn parse(contract: ContractName, text: &str) -> Result<Self, serde_json::Error> {
+        #[derive(Deserialize)]
+        struct Line {
+            operation: OperationName,
+            kind: OperationKind,
+        }
+        let lines: Vec<Line> = serde_json::from_str(text)?;
+        let operations = lines.into_iter().map(|line| (line.operation, line.kind));
+        Ok(Self {
+            contract,
+            operations: operations.collect(),
+        })
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ReleaseError {
+    #[error("the release is not readable: {0}")]
+    NotReadable(#[from] serde_json::Error),
+    #[error("the rename of {from} to {to}: {why}")]
+    Rename {
+        from: OperationName,
+        to: OperationName,
+        why: RenameError,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum RenameError {
+    #[error("it does not lead from an older contract to the one of the release")]
+    OtherContract,
+    #[error("we don't have the operations of its contracts")]
+    UnknownContract,
+    #[error("its contract has no such operation")]
+    UnknownOperation,
+    #[error("the operations are not both of the kind that it says")]
+    OtherKind,
+    #[error("another rename has the same operation")]
+    OperationTwice,
+    #[error("two fields get the same name")]
+    FieldTwice,
+}
+
+impl Release {
+    /// The only way to read a release that is used. `known` are the operations of our contracts. The other
+    /// rules that look at more than one field (`contracts/release/README.md`) are not checked here.
+    pub fn read(text: &str, known: &[Catalog]) -> Result<Self, ReleaseError> {
+        let release: Self = serde_json::from_str(text)?;
+        let mut seen = BTreeSet::new();
+        for rename in release.operation_renames.as_slice() {
+            let ends = [
+                (&rename.from_contract, &rename.from),
+                (&rename.to_contract, &rename.to),
+            ];
+            let checked = rename.check(release.data_contract.version, known);
+            let checked = checked.and_then(|()| {
+                let is_new = ends.map(|end| seen.insert(end)) == [true, true];
+                is_new.then_some(()).ok_or(RenameError::OperationTwice)
+            });
+            checked.map_err(|why| ReleaseError::Rename {
+                from: rename.from.clone(),
+                to: rename.to.clone(),
+                why,
+            })?;
+        }
+        Ok(release)
+    }
+}
+
+impl Rename {
+    fn check(&self, version: ContractVersion, known: &[Catalog]) -> Result<(), RenameError> {
+        let version = u64::from(version);
+        let is_older = self.from_contract.number() < version;
+        if !is_older || self.to_contract.number() != version {
+            return Err(RenameError::OtherContract);
+        }
+        for (contract, name) in [
+            (&self.from_contract, &self.from),
+            (&self.to_contract, &self.to),
+        ] {
+            let catalog = known.iter().find(|one| one.contract == *contract);
+            let catalog = catalog.ok_or(RenameError::UnknownContract)?;
+            let kind = catalog.operations.get(name);
+            if *kind.ok_or(RenameError::UnknownOperation)? != self.kind {
+                return Err(RenameError::OtherKind);
+            }
+        }
+        let mut names = BTreeSet::new();
+        let mut fields = self.renamed_fields.values().chain(self.new_fields.keys());
+        if fields.all(|name| names.insert(name)) {
+            Ok(())
+        } else {
+            Err(RenameError::FieldTwice)
+        }
+    }
+}
+
+impl ContractName {
+    /// 2 for `class-app-v2`. The name was checked when it was made.
+    fn number(&self) -> u64 {
+        let number = self.as_str().rsplit_once("-v");
+        number
+            .and_then(|(_, number)| number.parse().ok())
+            .unwrap_or(0)
+    }
 }
