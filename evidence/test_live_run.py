@@ -61,7 +61,7 @@ class Fake(socketserver.ThreadingTCPServer):
         self.folder, self.settings, self.fault = folder, settings, settings.get("FAULT")
         self.lock = threading.RLock()
         self.things, self.later, self.containers, self.saved = {}, {}, {}, {}
-        self.count = self.calls = self.cut = self.looks = 0
+        self.count = self.calls = self.cut = self.looks = self.refused = 0
         self.first_made = None  # the number of the first call that made something
         threading.Thread(target=self.serve_forever, args=(0.01,), daemon=True).start()
 
@@ -200,6 +200,10 @@ class Call(socketserver.StreamRequestHandler):
             if verb == "list":
                 if fake.fault == "no first list" and fake.calls == 1:
                     raise End(1, "no connection")
+                # Only the cleanup asks for a label.
+                if fake.fault == "no list in the cleanup" and "--label" in args and fake.refused < 2:
+                    fake.refused += 1
+                    raise End(1, "no connection")
                 found = [t for t in fake.things.values() if t["kind"] == kind and self.flag("--label") in (None, t["label"])]
                 # Only from the next list of this kind on.
                 for late in [t for t in fake.later.values() if t["kind"] == kind]:
@@ -274,7 +278,12 @@ class Run:
                                   "TMPDIR": str(self.folder / "tmp")} | settings).returncode
         (file,) = (root / "evidence" / script / "results").iterdir()
         self.said = file.read_text()
-        self.left = [*self.fake.things, *self.fake.later, *self.fake.containers]
+        # The script's own programs too: all of them are in its session, also those in a process group of their own.
+        session = subprocess.run(["ps", "-o", "stat=,args=", "-s", (fake / "script").read_text().strip()], capture_output=True, text=True)
+        if session.stderr:  # no answer is not "nothing"
+            raise RuntimeError(session.stderr)
+        programs_left = [line for line in session.stdout.splitlines() if not line.startswith("Z")]
+        self.left = [*self.fake.things, *self.fake.later, *self.fake.containers, *programs_left]
         self.fake.shutdown()
         self.fake.server_close()
         shutil.rmtree(self.folder, ignore_errors=True)  # a fake that was cut off can still be ending
@@ -325,6 +334,11 @@ class Scripts(unittest.TestCase):
     def test_a_vx_that_gives_no_list_does_not_say_that_nobody_uses_the_vm(self):
         run = Run("what-is-left", FAULT="no first list")
         self.assertEqual((run.code, run.fake.count, run.left), (1, 0, []), run.said)
+
+    def test_a_vx_that_gives_no_list_in_the_cleanup_does_not_say_that_nothing_is_left(self):
+        """Twice, because the cleanup believes "nothing" only the second time. Then it has to look again."""
+        run = Run("what-is-left", FAULT="no list in the cleanup")
+        self.assertEqual((run.code, run.fake.refused, run.left), (0, 2, []), run.said)
 
     def test_a_docker_that_gives_no_list_does_not_say_that_no_container_is_left(self):
         run = Run("what-is-left", FAULT="no docker at the end")
