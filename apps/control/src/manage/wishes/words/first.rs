@@ -105,9 +105,15 @@ fn about(page: &Page, around: &Around<'_>) -> String {
             unsure,
         } => ready(words, trying, unsure, around),
         Now::Own { words } => {
-            let words = words.as_ref().map(quote).unwrap_or_default();
+            // It is somebody else's app if there are no words. Then they have said no yes.
+            // The page stands for as long as they use it. An update can have changed everybody's app since, and other
+            // people can have joined this version, so it says only what the yes did.
+            let theirs = words
+                .as_ref()
+                .map(|words| (quote(words), "When you said yes, only your app changed. "));
+            let (words, only) = theirs.unwrap_or_default();
             let open = act(&[open_my_app(around)]);
-            format!("{words}<p>You can go back at any time.</p>{open}")
+            format!("{words}<p>{only}You can go back at any time.</p>{open}")
         }
         Now::Normal => kept(&page.apps).to_owned(),
         Now::Over { words } => say_again(NOT_CHANGED, "Say it another way", words, around),
@@ -245,11 +251,13 @@ fn one_more_try(at: At, try_number: u8) -> Option<String> {
 /// The seconds are those of `super::SECONDS`.
 fn waiting(changes: bool) -> String {
     let looks = if changes {
-        "This page looks again every 10 seconds. <a class=\"inline\" href=\"/?still\">Stop that</a>"
+        "This page reloads every 10 seconds. <a class=\"inline\" href=\"/?still\">Stop reloading</a>"
     } else {
         "This page stays as it is. <a class=\"inline\" href=\"/\">Look again</a>"
     };
-    format!("<p>You can close this page. We go on without it.</p><p class=\"quiet\">{looks}</p>")
+    format!(
+        "<p>You can close this page. You find your wish under \"My wishes\".</p><p class=\"quiet\">{looks}</p>"
+    )
 }
 
 fn ready(words: &WishWords, trying: &Trying, unsure: &Unsure, around: &Around<'_>) -> String {
@@ -272,15 +280,29 @@ fn is_there(no: &No) -> bool {
 }
 
 fn not_built(words: &WishWords, no: &No, around: &Around<'_>) -> String {
-    let (open, label) = if is_there(no) {
-        (act(&[open_my_app(around)]), "Did you mean something else?")
-    } else if matches!(no, No::NoAnswer | No::Updated) {
-        // Their words were not the reason, and the same ones may work now.
-        (String::new(), "Your wish")
+    let open = if is_there(no) {
+        act(&[open_my_app(around)])
     } else {
-        (String::new(), "Say it another way")
+        String::new()
     };
-    say_again(&(sentence(no) + &open), label, words, around)
+    say_again(&(sentence(no) + &open), once_more(no), words, around)
+}
+
+/// Above their words. Only somebody whose words were the reason needs other ones.
+fn once_more(no: &No) -> &'static str {
+    match no {
+        No::Already { .. } => "Did you mean something else?",
+        No::OtherPeople
+        | No::SharedData
+        | No::AtATime
+        | No::Scripts
+        | No::Outside
+        | No::OnlyLooks
+        | No::NoChange
+        | No::NoCheck
+        | No::NoCode => "Say it another way",
+        No::NoAnswer | No::Updated | No::WaitsForUpdate | No::Owner { .. } => "Your wish",
+    }
 }
 
 /// Whoever has only the normal app is not asked.

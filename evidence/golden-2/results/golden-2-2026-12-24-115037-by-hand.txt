@@ -1,0 +1,119 @@
+The rest of run golden-2-2026-12-24-115037, which was not finished by its script alone.
+
+What happened: the people who save while the versions are tested may send 40 messages each. The tests took so long
+that they had used them up, and their program ended. The script would have ended with it at the next "stop", which is
+the moment when the owner is asked. So the script was paused by hand (SIGSTOP) while the last old version was tested. control, the
+page watcher and the look at the memory went on. The rest of the same script, from its loop on, was run from a copy.
+That copy stopped once more, at "wait for the watcher" (a paused parent does not take back a child that has ended), and
+the last part ran from a second copy. So nobody saved between save 40 and the owner's question. The times in this file
+count from the start of the update, about 1 s off. "(after N s)" counts from the start of the copy.
+
+1417758 ms  Migrated works
+1799270 ms  Migrated asks-the-owner missed-deadlines put-away
+    ok  teacher-1 still sees their old version
+    ok  parent-1 still sees their old version
+    ok  parent-2 still sees their old version
+    ok  the owner says yes to each question
+1808180 ms  VersionsTested works
+1808830 ms  Ready works
+1809550 ms  Switching works
+1817103 ms  Done works
+1826307 ms  Done over Switched
+    ok  it has switched, and everything is cleared up
+            the owner was asked: Migrated asks-the-owner missed-deadlines put-away
+            a save during the switch waited 7890 ms at most, saved 8, given back 3, refused 0, unknown 0
+== what became of the three versions (after 417 s)
+{"id":"42eadc90aa0e444ed5494ccf1d9b1194","from":"release-1","to":"release-2","state":"done","switch":"37b939732646f7e1e32fff11f3beb2e4","versions":{"missed-deadlines":{"tries":{"parent":null,"number":2,"last":{"built":{"version":"f6b3cd2b9e7f2a03dc870044f18d4bdd","build":"2329d7ad22946b9bd48938755724b99c5bfd13cf9813ce04e1e4d70c15c07491","found":{"own_check":"passed","owner_checks":"passed","comparison":"looks_different"},"records_of":{"teacher-1":"passed"},"owner":{"by":"teacher-1","is_fine":true}}}},"old_version":{"build":"343d26a4aa20843af10a15f98fd70879ce7c79517daa104178e878196a5821e4","safety":"safe"},"rounds":{"2329d7ad22946b9bd48938755724b99c5bfd13cf9813ce04e1e4d70c15c07491":1,"343d26a4aa20843af10a15f98fd70879ce7c79517daa104178e878196a5821e4":1,"c2413d4ad3b3e2c5408d27e98064d168dbf85ba4e5a6fe2ec3637c7680444f0d":1},"silent":{},"last_failure":{"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_text","reason":"not_found","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}},"put-away":{"tries":{"parent":null,"number":1,"last":{"built":{"version":"62ea2aec008d2baff54aa5d4c4b3045f","build":"0552ca2a9edc54df3bf19d98acd5560a2928d04748be41f7d0ae1d5252d64ad3","found":{"own_check":"passed","owner_checks":"passed","comparison":"looks_different"},"records_of":{"parent-1":"passed"},"owner":{"by":"teacher-1","is_fine":true}}}},"old_version":{"build":"045889b77d30af2fa2cc3d5813f2441bb53837d01880b2153c765320000fbf26","safety":"safe"},"rounds":{"045889b77d30af2fa2cc3d5813f2441bb53837d01880b2153c765320000fbf26":1,"0552ca2a9edc54df3bf19d98acd5560a2928d04748be41f7d0ae1d5252d64ad3":1},"silent":{},"last_failure":null},"this-week":{"tries":{"parent":null,"number":3,"last":{"built":{"version":"c09931c60c1b20c4c7d9ca8a8d3bffd4","build":"90381789862b3826dfb6e92d69518422e66a34413e8edbe56378b998e439c4d1","found":{"own_check":"failed"},"records_of":{},"owner":null}}},"old_version":{"build":"1fae79e762202c91b53682b43d07aeb62677032f61f27e93f7382c94bc7ce639","safety":"safe"},"rounds":{"1fae79e762202c91b53682b43d07aeb62677032f61f27e93f7382c94bc7ce639":1,"90381789862b3826dfb6e92d69518422e66a34413e8edbe56378b998e439c4d1":2,"b0109ef38eebb95f582673e883dd4aee94b86e57c94900d2213966e9b98c7fbc":1},"silent":{},"last_failure":{"check_failed":{"version":1,"scene":4,"step":2,"operation":"submit","reason":"not_found","observed":{"path":"/new-assignment","status":200,"text":"","truncated":false}}}}},"used_before":{"parent-1":{"version":"put-away","last_epoch":2},"parent-2":{"version":"this-week","last_epoch":2},"teacher-1":{"version":"missed-deadlines","last_epoch":2}},"why_stopped":null,"cleared_up":true}
+            each change of a version's row: when (ms since the program was ready), which one, and why the last try failed
+            59822 missed-deadlines: try 1, "running", old one not tested, last failure null
+            63070 missed-deadlines: try 1, {}, old one not tested, last failure null
+            64597 missed-deadlines: try 1, {"own_check":"failed"}, old one not tested, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_text","reason":"not_found","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            64947 missed-deadlines: try 2, "running", old one not tested, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_text","reason":"not_found","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            85867 missed-deadlines: try 2, {}, old one not tested, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_text","reason":"not_found","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            86106 missed-deadlines: try 2, {}, old one not tested, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_text","reason":"not_found","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            89138 missed-deadlines: try 2, {"own_check":"passed"}, old one not tested, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_text","reason":"not_found","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            101732 missed-deadlines: try 2, {"own_check":"passed","owner_checks":"passed"}, old one not tested, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_text","reason":"not_found","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            134045 missed-deadlines: try 2, {"own_check":"passed","owner_checks":"passed","comparison":"looks_different"}, old one not tested, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_text","reason":"not_found","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            140412 missed-deadlines: try 2, {"own_check":"passed","owner_checks":"passed","comparison":"looks_different"}, old one not tested, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_text","reason":"not_found","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            140670 missed-deadlines: try 2, {"own_check":"passed","owner_checks":"passed","comparison":"looks_different"}, old one not tested, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_text","reason":"not_found","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            475967 missed-deadlines: try 2, {"own_check":"passed","owner_checks":"passed","comparison":"looks_different"}, old one safe, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_text","reason":"not_found","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            476173 put-away: try 1, "running", old one not tested, last failure null
+            499686 put-away: try 1, {}, old one not tested, last failure null
+            499788 put-away: try 1, {}, old one not tested, last failure null
+            508787 put-away: try 1, {"own_check":"passed"}, old one not tested, last failure null
+            522726 put-away: try 1, {"own_check":"passed","owner_checks":"passed"}, old one not tested, last failure null
+            578057 put-away: try 1, {"own_check":"passed","owner_checks":"passed","comparison":"looks_different"}, old one not tested, last failure null
+            601711 put-away: try 1, {"own_check":"passed","owner_checks":"passed","comparison":"looks_different"}, old one not tested, last failure null
+            601844 put-away: try 1, {"own_check":"passed","owner_checks":"passed","comparison":"looks_different"}, old one not tested, last failure null
+            1080868 put-away: try 1, {"own_check":"passed","owner_checks":"passed","comparison":"looks_different"}, old one safe, last failure null
+            1080969 this-week: try 1, "running", old one not tested, last failure null
+            1098247 this-week: try 1, {}, old one not tested, last failure null
+            1098349 this-week: try 1, {}, old one not tested, last failure null
+            1123316 this-week: try 1, {"own_check":"failed"}, old one not tested, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_status","reason":"expectation_failed","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            1125555 this-week: try 2, "running", old one not tested, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_status","reason":"expectation_failed","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            1155285 this-week: try 2, {}, old one not tested, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_status","reason":"expectation_failed","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            1169203 this-week: try 2, {"own_check":"failed"}, old one not tested, last failure {"check_failed":{"version":1,"scene":4,"step":2,"operation":"submit","reason":"not_found","observed":{"path":"/new-assignment","status":200,"text":"","truncated":false}}}
+            1170171 this-week: try 3, "running", old one not tested, last failure {"check_failed":{"version":1,"scene":4,"step":2,"operation":"submit","reason":"not_found","observed":{"path":"/new-assignment","status":200,"text":"","truncated":false}}}
+            1201497 this-week: try 3, {}, old one not tested, last failure {"check_failed":{"version":1,"scene":4,"step":2,"operation":"submit","reason":"not_found","observed":{"path":"/new-assignment","status":200,"text":"","truncated":false}}}
+            1201599 this-week: try 3, {}, old one not tested, last failure {"check_failed":{"version":1,"scene":4,"step":2,"operation":"submit","reason":"not_found","observed":{"path":"/new-assignment","status":200,"text":"","truncated":false}}}
+            1210491 this-week: try 3, {"own_check":"failed"}, old one not tested, last failure {"check_failed":{"version":1,"scene":4,"step":2,"operation":"submit","reason":"not_found","observed":{"path":"/new-assignment","status":200,"text":"","truncated":false}}}
+            1210647 this-week: try 3, {"own_check":"failed"}, old one not tested, last failure {"check_failed":{"version":1,"scene":4,"step":2,"operation":"submit","reason":"not_found","observed":{"path":"/new-assignment","status":200,"text":"","truncated":false}}}
+            1808035 this-week: try 3, {"own_check":"failed"}, old one safe, last failure {"check_failed":{"version":1,"scene":4,"step":2,"operation":"submit","reason":"not_found","observed":{"path":"/new-assignment","status":200,"text":"","truncated":false}}}
+            1816771 missed-deadlines: try 2, {"own_check":"passed","owner_checks":"passed","comparison":"looks_different"}, old one safe, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_text","reason":"not_found","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            1816976 put-away: try 1, {"own_check":"passed","owner_checks":"passed","comparison":"looks_different"}, old one safe, last failure null
+    ok  missed-deadlines: did it come along
+    ok  missed-deadlines: each of its tests has an answer that allows it
+    ok  put-away: did it come along
+    ok  put-away: each of its tests has an answer that allows it
+    ok  this-week: did it come along
+            the old build of this-week, with the new data beside the new app: safe
+    ok  parent-2 is where the test of the old version says
+    ok  teacher-2 is on the main app
+== what people see (after 418 s)
+    ok  teacher-1 sees
+    ok  teacher-1 had each release once, in this order
+    ok  parent-1 sees
+    ok  parent-1 had each release once, in this order
+    ok  parent-2 sees
+    ok  parent-2 had each release once, in this order
+    ok  teacher-2 sees
+    ok  teacher-2 had each release once, in this order
+    ok  the message is still away for whoever has the wish, and the others are there
+exit 143
+-- the second copy, from here
+            in the whole run: asked-to-open-again 409: 1, page new-plain-says-nothing: 4, page new-with-wish-says-nothing: 8, page old-plain-says-nothing: 331, page old-with-wish-says-nothing: 1000
+            since the owner's yes: asked-to-open-again 409: 1, page new-plain-says-nothing: 4, page new-with-wish-says-nothing: 8, page old-with-wish-says-nothing: 7
+            the longest wait for a page was 10762 ms
+    ok  nobody saw a broken page
+    ok  after the switch, nobody was asked to wait or to open it again
+== the database, and what is left (after 2 s)
+    ok  there is one database: no test world is left
+    ok  release 2 is live, its gate is open, and its change was done
+    ok  at the end: every line of the people can be read
+    ok  at the end: each of 195 answered saves is there once
+    ok  at the end: none that was given back or refused is there, and none is there twice
+            one person sent 42 messages at most (50 are allowed), and 671 bytes (73728)
+    ok  no save was refused because somebody had sent too much
+            machines, disks, networks, points: 6 6 6 5, before the update 5 5 5 5
+            "live" "database"
+            "live" {"app":{"kind":"private","version":"this-week","person":"parent-2","epoch":2}}
+            "live" {"app":{"kind":"everyone","release":"release-2"}}
+            "live" {"app":{"kind":"private","version":"f6b3cd2b9e7f2a03dc870044f18d4bdd","person":"teacher-1","epoch":3}}
+            "live" {"app":{"kind":"private","version":"62ea2aec008d2baff54aa5d4c4b3045f","person":"parent-1","epoch":3}}
+            "live" {"app":{"kind":"private","version":"this-week","person":"parent-2","epoch":3}}
+    ok  virtax has the machines of the ledger, each with one disk and one network
+FAILED  no machine is left that nobody can use any more: wanted '0', got '1'
+            the questions to the AI:
+            {"spent_before_micro_dollars":0}
+            {"call":1,"reserved":2073040,"question":"bd055402ee39b1b1f4b22a80db29a631c581ff72b701b6f1e4f36a3e7906601c","prompt":"wish-code","prompt_version":3,"try_number":2,"model":"claude-opus-5-6"}
+            {"call":1,"cost":177920,"input_tokens":33175,"output_tokens":2261,"request_id":null}
+            {"call":2,"reserved":2063832,"question":"2f8367f237a2f7e89b259adf4f429e4eccbf0a6ab5af957a095128c0b9c3f762","prompt":"wish-code","prompt_version":3,"try_number":1,"model":"claude-opus-5-6"}
+            {"call":2,"cost":169948,"input_tokens":32707,"output_tokens":1956,"request_id":null}
+            {"call":3,"reserved":2086072,"question":"3e76401de2a9c5808f9e4488e59b2a5128264d75901cd1dd52fa95657cc1218c","prompt":"wish-code","prompt_version":3,"try_number":2,"model":"claude-opus-5-6"}
+            {"call":3,"cost":186316,"input_tokens":33724,"output_tokens":2571,"request_id":null}
+            {"call":4,"reserved":2085760,"question":"add3364d51f58eb441ba9932bf55cfeeafc81612b5dbc6a977b910d69e1b9f39","prompt":"wish-code","prompt_version":3,"try_number":3,"model":"claude-opus-5-6"}
+            {"call":4,"cost":192232,"input_tokens":33748,"output_tokens":2862,"request_id":null}
+            memory, after the update: 6 machines with 1792 MiB declared; in use on the server 2857 MiB, of that held by machines and points 587, by virtax's storage 567
+            the memory in 1912 looks: at most 2994 MiB in use on the server, 620 s after the first look, and at most 675 MiB held
+10 checks, 1 failed, 5 s
+exit 1

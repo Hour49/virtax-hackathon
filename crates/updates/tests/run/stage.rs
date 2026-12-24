@@ -4,6 +4,8 @@
 //! and the same answers come after a restart. The tests of a version are fakes, but they look first
 //! whether the world that they get is right.
 
+use crate::held::{Held, Step, Steps, What};
+use crate::held_fleet::{Call, HeldFleet};
 use crate::outside::{FakeSchools, Limit, NoLimit, Pages, Seam, until_it_ends};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -19,7 +21,7 @@ use yours_core::ids::{
 };
 use yours_core::machine::{MachineState, Purpose};
 use yours_core::operation::{OperationState, Runner};
-use yours_core::ports::fleet::{Fleet, NewBuild, TestWorld};
+use yours_core::ports::fleet::{Fleet, NewBuild, Retire, TestWorld};
 use yours_core::ports::guest::DialError;
 use yours_core::ports::kept_pages::{Differs, KeptPage, PagePair};
 use yours_core::ports::ledger::{Ledger, OperationLog};
@@ -28,11 +30,11 @@ use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::{Disks, Machines, Networks, Points, Tag, Which};
 use yours_core::ports::router::PageGate;
 use yours_core::ports::updates::{
-    BuildAgain, BuiltAgain, Compared, Itself, NewRelease, NoBuild, OnePerson, TryOrder, Twice,
-    Worlds,
+    BuildAgain, BuiltAgain, Compared, FourWay, Itself, NewRelease, NoBuild, OldWithNew, OnePerson,
+    RecordsOfPeople, TryOrder, Twice, Worlds,
 };
 use yours_core::ports::versions::{
-    CheckError, CheckRun, LastFailure, Observation, StepRun, VisitError,
+    CheckError, CheckRun, Checks, LastFailure, Observation, StepRun, VisitError,
 };
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::text::Few;
@@ -130,6 +132,14 @@ pub const fn a_wish(
 /// What the tests of versions were asked, such as `"check of steps on steps"`.
 type Asked = Arc<Mutex<Vec<String>>>;
 
+/// How the check of a wish ends in the new app that the wish is not in.
+pub type Without = fn(&Check) -> Result<CheckRun, CheckError>;
+
+/// As it should be: what the wish brings is not there.
+pub fn is_missing(check: &Check) -> Result<CheckRun, CheckError> {
+    Ok(check_run(check, &[(1, 2, FailureReason::ExpectationFailed)]).unwrap())
+}
+
 /// How the plain new app answers somebody who looks around in it. Each page has a link to the next one.
 #[derive(Debug, Clone)]
 pub struct Speed {
@@ -173,10 +183,14 @@ pub struct Stage {
     pub joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
     /// What the plain new app does.
     pub new_app: Arc<Mutex<&'static str>>,
+    /// How the check of each wish ends without the wish.
+    pub without: Arc<Mutex<Without>>,
     pub trouble: Arc<Trouble>,
     pub speed: Arc<Mutex<Speed>>,
     /// Who looked around in the plain new app.
     pub visits: Arc<FakeApp>,
+    /// The test of an old version has a world while it waits (`held`).
+    pub old_tests_have_worlds: AtomicBool,
 }
 
 /// One run of the program.
@@ -266,12 +280,17 @@ pub struct Trouble {
     /// It fails during the next check, and the ledger can save nothing from then on. `ledger_is_back`
     /// ends that.
     pub ledger_goes_away: AtomicBool,
-    /// Our database is away for the plain new app too, until this is `false` again.
+    /// Our database is away when we look at the plain new app, until this is `false` again. The check of a wish
+    /// in that app ends as `Stage::without` says.
     pub main_app: AtomicBool,
     /// The ledger can't save what the next try has built.
     pub after_a_build: AtomicBool,
     /// Happens once, in the middle of a round: while the records of a person are looked for.
     pub meanwhile: Mutex<Option<Meanwhile>>,
+    /// No failure: whatever the run removes waits before that (`held`).
+    pub removals_wait: AtomicBool,
+    /// The ledger can't save the first thing after a build is removed. Only with `removals_wait`.
+    pub after_a_removal: AtomicBool,
 }
 
 type Meanwhile = Box<dyn FnOnce() + Send>;
@@ -289,6 +308,9 @@ struct Eyes {
     joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
     trouble: Arc<Trouble>,
     ran: Ran,
+    without: Arc<Mutex<Without>>,
+    /// The worlds of the comparisons. The journeys save something there, and so does a check.
+    compared: Arc<Mutex<BTreeSet<TestWorldId>>>,
 }
 
 /// What runs in a test world.
@@ -315,6 +337,20 @@ fn count_worlds(ledger: &FakeLedger) -> usize {
 }
 
 impl Eyes {
+    fn new(ledger: &Arc<FakeLedger>, live: &Arc<FakeLive>) -> Self {
+        Self {
+            ledger: ledger.clone(),
+            live: live.clone(),
+            new_app: Arc::new(Mutex::new(GOOD)),
+            asked: Asked::default(),
+            joined_later: Arc::default(),
+            trouble: Arc::default(),
+            ran: Arc::default(),
+            without: Arc::new(Mutex::new(is_missing)),
+            compared: Arc::default(),
+        }
+    }
+
     /// The world is ready for a visit of this person.
     fn look(&self, world: &TestWorld, who: &PersonId) -> Runs {
         let row = run(self.ledger.machine(&world.app)).unwrap().unwrap();
@@ -350,6 +386,21 @@ impl Eyes {
         runs
     }
 
+    /// Is this wish in the app, or in one that it is built on?
+    fn has(&self, runs: &Runs, wish: &FamilyId) -> bool {
+        let mut version = runs.version.clone();
+        while let Some(record) = version {
+            if record.family == *wish {
+                return true;
+            }
+            version = match &record.parent {
+                AppVersion::Main => None,
+                AppVersion::Wish(parent) => run(self.ledger.version(parent)).unwrap(),
+            };
+        }
+        false
+    }
+
     fn note(&self, what: String) {
         self.asked.lock().unwrap().push(what);
     }
@@ -371,6 +422,18 @@ impl Eyes {
             return Err(our_failure());
         }
         let own = runs.name();
+        let is_compared = self.compared.lock().unwrap().contains(&world.id);
+        assert!(!is_compared, "the comparison has left something there");
+        if let Some(wish) = wish.filter(|wish| !self.has(&runs, wish)) {
+            assert_eq!(count_worlds(&self.ledger), 1, "others take up room");
+            self.note(format!("check of {wish} without it, in {own}"));
+            self.ran
+                .lock()
+                .unwrap()
+                .push((world.id.clone(), Some(wish.clone())));
+            let ends = *self.without.lock().unwrap();
+            return ends(check);
+        }
         if own == "main" {
             assert_eq!(count_worlds(&self.ledger), 1, "others take up room");
             if self.trouble.main_app.load(Ordering::SeqCst) {
@@ -421,6 +484,12 @@ impl Eyes {
         let names: BTreeSet<_> = all.iter().map(|world| world.id.as_str()).collect();
         assert_eq!(names.len(), 5, "each has its own copy");
         assert_eq!(count_worlds(&self.ledger), 5, "others take up room");
+        let ran = self.ran.lock().unwrap();
+        let has_run = |world: &&TestWorld| ran.iter().any(|(id, _)| *id == world.id);
+        assert!(!all.iter().any(has_run), "a check has left something there");
+        drop(ran);
+        let ids = all.iter().map(|world| world.id.clone());
+        self.compared.lock().unwrap().extend(ids);
         for one in worlds.people {
             for world in all {
                 self.look(world, one);
@@ -615,18 +684,8 @@ impl Stage {
         let school = fleet.capture_school(&first).await.unwrap();
         fleet.build_base(&first, &app("a"), &school).await.unwrap();
         drop(fleet.lease(&World::Live, &main_app(OLD)).await.unwrap());
-        let new_app = Arc::new(Mutex::new(GOOD));
-        let eyes = Eyes {
-            ledger: ledger.clone(),
-            live: live.clone(),
-            new_app: new_app.clone(),
-            asked: Asked::default(),
-            joined_later: Arc::default(),
-            trouble: Arc::default(),
-            ran: Arc::default(),
-        };
-        let (checks, compares, records) = (eyes.clone(), eyes.clone(), eyes.clone());
-        let looks_twice = eyes.clone();
+        let eyes = Eyes::new(&ledger, &live);
+        let [checks, compares, records, looks_twice] = std::array::from_fn(|_| eyes.clone());
         let speed = Arc::<Mutex<Speed>>::default();
         let stage = Self {
             visits: visits(eyes.clone(), speed.clone(), clock.clone()),
@@ -645,7 +704,9 @@ impl Stage {
             asked: eyes.asked,
             joined_later: eyes.joined_later,
             trouble: eyes.trouble,
+            without: eyes.without,
             speed,
+            old_tests_have_worlds: AtomicBool::new(false),
             ids: Arc::default(),
             platform,
             ledger,
@@ -654,7 +715,7 @@ impl Stage {
             database,
             releases,
             clock,
-            new_app,
+            new_app: eyes.new_app,
         };
         stage.four_way.people.lock().unwrap().insert(person(PLAYER));
         stage
@@ -785,6 +846,11 @@ impl Stage {
 
     /// The program from its start. Nobody has called `recover` yet, so its gate for pages is closed.
     pub fn start(&self, places: Places) -> Program {
+        self.start_with(places, None)
+    }
+
+    /// The same, and each step of a version waits.
+    pub fn start_with(&self, places: Places, steps: Option<&Steps>) -> Program {
         let places = Arc::new(places);
         let gate = FakeGate::default();
         run(gate.close());
@@ -800,13 +866,23 @@ impl Stage {
             ledger: seam(&places, self.ledger.clone()),
             live: live.clone(),
             release: live,
-            fleet: seam(&places, self.fleet.clone()),
+            fleet: self.held_fleet(&places, steps),
             releases: self.releases.clone(),
-            build: seam(&places, self.written_first() as Arc<dyn BuildAgain>),
-            checks: seam(&places, self.checks.clone() as Arc<_>),
-            four_way: seam(&places, self.four_way.clone() as Arc<_>),
-            records: seam(&places, self.records.clone() as Arc<_>),
-            old_with_new: seam(&places, self.old_with_new.clone() as Arc<_>),
+            build: self.held::<dyn BuildAgain>(
+                seam(&places, self.written_first() as Arc<dyn BuildAgain>),
+                steps,
+            ),
+            checks: self
+                .held::<dyn Checks>(seam(&places, self.checks.clone() as Arc<dyn Checks>), steps),
+            four_way: self.held::<dyn FourWay>(
+                seam(&places, self.four_way.clone() as Arc<dyn FourWay>),
+                steps,
+            ),
+            records: self.held::<dyn RecordsOfPeople>(
+                seam(&places, self.records.clone() as Arc<dyn RecordsOfPeople>),
+                steps,
+            ),
+            old_with_new: self.old_with_new(&places, &pages, steps),
             observations: seam(&places, self.visits.clone()),
             kept: seam(&places, self.kept.clone()),
             copier: Arc::new(copier),
@@ -820,6 +896,65 @@ impl Stage {
             pages,
             places,
         }
+    }
+
+    fn held<T: ?Sized>(&self, inner: Arc<T>, steps: Option<&Steps>) -> Arc<Held<T>> {
+        Arc::new(Held {
+            inner,
+            ledger: self.ledger.clone(),
+            steps: steps.cloned(),
+            copier: None,
+        })
+    }
+
+    fn fails_after_a_removal(&self) -> Box<dyn Fn(&Retire) + Send + Sync> {
+        let (trouble, ledger) = (self.trouble.clone(), self.ledger.clone());
+        Box::new(move |what| {
+            let is_build = matches!(what, Retire::Version(_));
+            if is_build && trouble.after_a_removal.swap(false, Ordering::SeqCst) {
+                ledger.faults.next(LedgerCall::Save, LedgerFault::Fails);
+            }
+        })
+    }
+
+    fn held_fleet(&self, places: &Arc<Places>, steps: Option<&Steps>) -> Arc<dyn Fleet> {
+        let fleet = seam(places, self.fleet.clone());
+        match steps.filter(|_| self.trouble.removals_wait.load(Ordering::SeqCst)) {
+            None => fleet,
+            Some(steps) => Arc::new(HeldFleet {
+                inner: fleet,
+                turnstile: steps.clone(),
+                waits: |call| match call {
+                    Call::Retire(Retire::Version(id)) => Some(Step {
+                        of: id.to_string(),
+                        what: What::Remove,
+                    }),
+                    Call::Retire(Retire::Worlds(_)) => Some(Step {
+                        of: "worlds".to_owned(),
+                        what: What::Remove,
+                    }),
+                    Call::CopyWorld | Call::Retire(_) => None,
+                },
+                removed: self.fails_after_a_removal(),
+            }),
+        }
+    }
+
+    fn old_with_new(
+        &self,
+        places: &Arc<Places>,
+        pages: &Arc<Pages>,
+        steps: Option<&Steps>,
+    ) -> Arc<Held<dyn OldWithNew>> {
+        let has_worlds = self.old_tests_have_worlds.load(Ordering::SeqCst);
+        // Its calls are no places of the program.
+        let copier = has_worlds.then(|| self.copier_and_switcher(&Arc::default(), pages).0);
+        Arc::new(Held {
+            inner: seam(places, self.old_with_new.clone() as Arc<dyn OldWithNew>),
+            ledger: self.ledger.clone(),
+            steps: steps.cloned(),
+            copier: copier.map(Arc::new),
+        })
     }
 
     fn copier_and_switcher(&self, places: &Arc<Places>, pages: &Arc<Pages>) -> (Copier, Switcher) {

@@ -1,16 +1,21 @@
 //! Our bar says whose version stands below it. The words are the wish as the ledger has it: an app can write
 //! whatever it likes into its own page, and never into our bar.
 
-use crate::browser::{APP, NASTY, Ours, Shown, selector, text};
+use crate::browser::{APP, MANAGE, NASTY, Ours, Shown, selector, text};
 use crate::stage::{ANA, BEN, play};
 use control::frame::NORMAL_APP;
 use std::sync::Arc;
 use yours_core::text::Text;
-use yours_core::version::VersionRecord;
+use yours_core::version::{VersionRecord, WishState};
+use yours_testkit::build::person;
+use yours_testkit::ledger::{LedgerCall, LedgerFault};
 
 /// Longer than this, and the words push everything else out of the bar.
 const MOST: usize = 60;
 const NORMAL: &str = "The normal app";
+
+/// Where each one leads, and its words.
+type Links = Vec<(String, String)>;
 
 /// The one label in the bar.
 fn label(page: &Shown) -> String {
@@ -136,6 +141,121 @@ fn the_words_are_only_a_text() {
             let long = format!("{}{}", "a".repeat(before), "&<".repeat(MOST));
             let expected: String = long.chars().take(MOST).collect();
             assert_eq!(words(&ours, &long).await, format!("{expected}…"));
+        }
+    });
+}
+
+const WISH: &str = "Make a wish";
+const WISHES: &str = "My wishes";
+
+/// Where everything leads that fits, and what it says.
+fn links(page: &Shown, what: &str) -> Links {
+    let (parsed, what) = (page.parsed(), selector(what));
+    let all = parsed.select(&what);
+    all.map(|one| {
+        let words: String = one.text().collect();
+        (one.attr("href").unwrap().to_owned(), words)
+    })
+    .collect()
+}
+
+fn link(to: &str, words: &str) -> (String, String) {
+    (to.to_owned(), words.to_owned())
+}
+
+/// The bright buttons beside the label, where a phone shows them too, and the way to their wishes among the links.
+fn ways_to_wishes(page: &Shown) -> (Links, Links) {
+    let mut others = links(page, "header.bar nav a");
+    others.retain(|(to, _)| *to == format!("https://{MANAGE}/"));
+    (links(page, "header.bar > a.button.main"), others)
+}
+
+async fn with_ai() -> Arc<Ours> {
+    Ours::with(|settings| settings.has_ai = true).await
+}
+
+/// Nothing else tells a stranger that they can wish for something.
+#[test]
+fn whoever_has_never_made_a_wish_gets_a_button_for_it() {
+    play(async {
+        let ours = with_ai().await;
+        let mut ben = ours.browser();
+        let first = ben.signs_in(BEN).await;
+        let normal = ben.open(APP, NORMAL_APP).await;
+        for page in [first, normal] {
+            let button = link(&format!("https://{MANAGE}/"), WISH);
+            assert_eq!(
+                ways_to_wishes(&page),
+                (vec![button], vec![]),
+                "{}",
+                page.html
+            );
+        }
+    });
+}
+
+/// For everybody else, the link stands where it stood: a button that leads to a "no" would be worse than none.
+#[test]
+fn everybody_else_keeps_the_link_to_their_wishes() {
+    play(async {
+        let is_a_link = |page: &Shown, why: &str| {
+            let wishes = link(&format!("https://{MANAGE}/"), WISHES);
+            assert_eq!(ways_to_wishes(page), (vec![], vec![wishes]), "{why}");
+        };
+        let ours = with_ai().await;
+        is_a_link(&ours.browser().signs_in(ANA).await, "she has wishes");
+        ours.stage.moves_to(BEN, "steps").await;
+        let page = ours.browser().signs_in(BEN).await;
+        is_a_link(&page, "it is somebody else's version");
+        ours.stage.back_to_main(BEN).await;
+        let change = |record: &mut VersionRecord| {
+            record.author = person(BEN);
+            record.state = WishState::NotBuilt;
+        };
+        ours.stage.change_version("colours", change).await;
+        let page = ours.browser().signs_in(BEN).await;
+        is_a_link(&page, "his wish came to nothing, but he has made one");
+        let page = Ours::new().await.browser().signs_in(BEN).await;
+        is_a_link(&page, "there is no AI");
+    });
+}
+
+/// "We don't know" is not "they have none". And nobody loses the app because of a button.
+#[test]
+fn a_ledger_without_an_answer_makes_no_button_and_keeps_the_app() {
+    play(async {
+        let ours = with_ai().await;
+        let mut ben = ours.browser();
+        ben.signs_in(BEN).await;
+        for fault in [LedgerFault::Fails, LedgerFault::Damaged] {
+            ours.ledger.faults.next(LedgerCall::Read, fault);
+            let page = ben.open(APP, "/").await;
+            assert_eq!(ours.ledger.faults.left(), 0, "nobody asked the ledger");
+            assert_eq!((page.status, page.has_frame()), (200, true));
+            let wishes = link(&format!("https://{MANAGE}/"), WISHES);
+            assert_eq!(ways_to_wishes(&page), (vec![], vec![wishes]));
+        }
+        assert_eq!(ways_to_wishes(&ben.open(APP, "/").await).0.len(), 1);
+    });
+}
+
+/// It opens the same page again, and it is no button: most people never need it. A phone has it behind "More".
+#[test]
+fn open_again_is_one_of_the_links() {
+    play(async {
+        let ours = ana_on_steps().await;
+        let mut ana = ours.browser();
+        ana.signs_in(ANA).await;
+        for path in ["/", NORMAL_APP] {
+            let page = ana.open(APP, path).await;
+            let again = |what| {
+                let mut found = links(&page, what);
+                found.retain(|(_, words)| words == "Open again");
+                found
+            };
+            assert_eq!(again("header.bar nav a"), [link(path, "Open again")]);
+            assert_eq!(again("header.bar a").len(), 1, "{path}: it is there twice");
+            assert_eq!(again("header.bar a.button").len(), 0, "{path}");
         }
     });
 }

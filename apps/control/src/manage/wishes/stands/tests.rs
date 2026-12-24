@@ -170,6 +170,7 @@ fn an_app_for_an_older_release_is_no_choice() {
         switch: None,
         versions: [].into(),
         used_before: [].into(),
+        lost_switches: 0,
         why_stopped: None,
         cleared_up: true,
     };
