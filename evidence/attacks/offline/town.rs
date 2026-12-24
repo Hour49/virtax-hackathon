@@ -15,6 +15,7 @@ use tokio::net::TcpListener;
 use yours_core::Answer;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::MachineId;
+use yours_core::operation::{NoHook, Runner};
 use yours_core::ports::fleet::{Fleet, NewBuild};
 use yours_core::ports::guest::{CommandResult, DialError, Identity, IdentityError, Page};
 use yours_core::ports::ledger::Ledger;
@@ -199,14 +200,18 @@ impl Town {
         let ports = Ports {
             live: live.clone(),
             release: live.clone(),
+            runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
             ledger,
             fleet: Arc::new(fleet),
+            workspace: platform.clone(),
             dialer: platform,
             clock,
             ids: Arc::new(FakeIds::default()),
+            ai: None,
         };
         let host = format!("localhost:{}", public_at.port());
-        let mut mounted = mount(ports, router::Settings::new("http", &host), [3; 32]).await;
+        let mounted = mount(ports, router::Settings::new("http", &host), [3; 32]).await;
+        let mut mounted = mounted.unwrap();
         mounted.sites.app = in_front(mounted.sites.app, &host);
         let public = Entrance {
             door: Box::new(public),
