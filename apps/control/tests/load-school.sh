@@ -80,12 +80,13 @@ code=0; CONTROL_DATABASE_URL=$(url nowhere) "$bin/load-school" >"$work/said" 2>&
 expect "a database that is not there is an error" 1 "$code"
 expect "the password is never shown" 0 "$(grep -c "$PASSWORD" "$work/said" || true)"
 
-# Nothing listens at this address of our own computer, so the program connects to the database and ends.
+# Nothing listens at this address of our own computer.
 jq --arg ledger "$work/ledger.sqlite" '.ledger_file = $ledger | .virtax_api = "127.0.0.2"
     | .public_address = "127.0.0.1:0" | .data_address = "127.0.0.1:0"' \
     apps/control/profiles/live.json >"$work/live.json"
 code=0
-CONTROL_DATABASE_URL=$(url filled) CONTROL_VIRTAX_KEY=synthetic CONTROL_DOORMAN_KEY=$(printf 'k%.0s' {1..40}) \
+CONTROL_MACHINE_DATABASE_PASSWORD=$(printf 'p%.0s' {1..40}) CONTROL_VIRTAX_KEY=synthetic \
+    CONTROL_DOORMAN_KEY=$(printf 'k%.0s' {1..40}) \
     timeout 60 "$bin/control" "$work/live.json" >"$work/said" 2>&1 || code=$?
 expect "control live without virtax does not start" 1 "$code"
 expect "and names it" 1 "$(grep -c 'no connection to virtax' "$work/said" || true)"
