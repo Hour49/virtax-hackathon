@@ -1,0 +1,40 @@
+old (v0.15.2): first page after 4377 ms on http://127.0.0.1:8091
+update: old finished its jobs and stopped    2872 ms
+update: database, Redis and files copied     2160 ms
+update: database started                     3159 ms
+update: 65 database changes                  8384 ms
+update: new release started                  3350 ms
+update: no server answered for 19925 ms
+ 34 file 3 follow 4 person 14 post before the update, and all unchanged after it
+old (v0.15.2): first page after 5325 ms on http://127.0.0.1:8091
+update: old finished its jobs and stopped    2853 ms
+update: database, Redis and files copied     2312 ms
+update: database started                     3166 ms
+update: 65 database changes                  8253 ms
+update: new release started                  3604 ms
+update: no server answered for 20188 ms
+ 34 file 3 follow 4 person 14 post before the update, and all unchanged after it
+old (v0.15.2): first page after 4646 ms on http://127.0.0.1:8091
+update: old finished its jobs and stopped    2898 ms
+update: database, Redis and files copied     2241 ms
+update: database started                     3154 ms
+update: 65 database changes                  8248 ms
+update: new release started                  3072 ms
+update: no server answered for 19613 ms
+ 34 file 3 follow 4 person 14 post before the update, and all unchanged after it
+old (v0.15.2): first page after 1468 ms on http://127.0.0.1:8091
+update: old finished its jobs and stopped    3336 ms
+update: database, Redis and files copied     2509 ms
+update: database started                     3264 ms
+update: 65 database changes                  8614 ms
+update: new release started                  3310 ms
+update: no server answered for 21033 ms
+ 34 file 3 follow 4 person 14 post before the update, and all unchanged after it
+old (v0.15.2): first page after 1186 ms on http://127.0.0.1:8091
+update: old finished its jobs and stopped    3150 ms
+update: database, Redis and files copied     2498 ms
+update: database started                     2260 ms
+update: 65 database changes                  8805 ms
+update: new release started                  3245 ms
+update: no server answered for 19958 ms
+ 34 file 3 follow 4 person 14 post before the update, and all unchanged after it

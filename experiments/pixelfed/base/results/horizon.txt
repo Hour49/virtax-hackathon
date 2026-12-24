@@ -1,0 +1,42 @@
+old (v0.15.2): first page after 5317 ms on http://127.0.0.1:8091
+old idle app 102 MiB
+old idle db 126 MiB
+old idle redis 10 MiB
+old idle scheduler 69 MiB
+old idle worker 1488 MiB
+old idle all 1794 MiB
+new (v0.16.0-beta1): first page after 5730 ms on http://127.0.0.1:8092
+new idle app 106 MiB
+new idle db 133 MiB
+new idle redis 11 MiB
+new idle scheduler 77 MiB
+new idle worker 1841 MiB
+new idle all 2168 MiB
+old (v0.15.2): first page after 5287 ms on http://127.0.0.1:8091
+old idle app 101 MiB
+old idle db 126 MiB
+old idle redis 10 MiB
+old idle scheduler 69 MiB
+old idle worker 1488 MiB
+old idle all 1793 MiB
+new (v0.16.0-beta1): first page after 4366 ms on http://127.0.0.1:8092
+new idle app 104 MiB
+new idle db 134 MiB
+new idle redis 11 MiB
+new idle scheduler 75 MiB
+new idle worker 1843 MiB
+new idle all 2167 MiB
+old (v0.15.2): first page after 5301 ms on http://127.0.0.1:8091
+old idle app 101 MiB
+old idle db 125 MiB
+old idle redis 10 MiB
+old idle scheduler 69 MiB
+old idle worker 1488 MiB
+old idle all 1793 MiB
+new (v0.16.0-beta1): first page after 5261 ms on http://127.0.0.1:8092
+new idle app 104 MiB
+new idle db 133 MiB
+new idle redis 10 MiB
+new idle scheduler 75 MiB
+new idle worker 1841 MiB
+new idle all 2164 MiB
