@@ -70,7 +70,8 @@ Also:
 - **Saves** must come from the same random address. The router checks where a form was sent from, because the app has no cookies and can't do this itself.
 - **Redirects:** the router checks every one and allows only the same address.
 - **Cookies** set by the app are dropped. The session cookie belongs to the router, and scripts cannot read it.
-- **No referrer** is sent to other sites.
+- **No referrer** is sent to other sites (`Referrer-Policy: same-origin`). Not `no-referrer`: with that, browsers hide where a form comes from, even on the same address, and every save would be refused.
+- **Cookies for the parent domain.** A hostile page can set cookies that every later random address receives. They can't replace ours (`__Host-`), and the router ignores them. But enough of them make every request too large, and the person is locked out of all versions. So the random addresses must sit directly under a name for which browsers accept no cookies: `localhost` for the demo, or a domain on the Public Suffix List. Tried on 24 December 2026 with Chromium 159 and Firefox 159, one run each: on `v.localhost` one page locked the person out, on `localhost` both refused such cookies. But there each random address is a site of its own, so our cookie is `SameSite=None; Partitioned`: with `Strict`, browsers drop it inside the frame. `Strict` protects nothing here, because a save is checked by its `Origin`.
 
 **What this does not stop:** misuse of saves the user is allowed to make, such as sending a message in their name, and a fake login form inside the frame. In browsers without layer 3, a link opened in a new tab can also carry data out. All of this goes into `docs/KNOWN.md`.
 

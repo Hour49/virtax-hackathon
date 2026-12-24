@@ -8,8 +8,11 @@ State them plainly. The README and the video script are written from this file.
 - Checks see pages built on the server. Wishes that need scripts in the browser are not supported at first.
 - A check does not see styles. Text that only a style hides counts as visible.
   So a wish that changes only the looks is refused: no check could tell whether it works.
+- A check applies no rules that only a browser applies, such as `required` or a number field with letters in it.
 - A hostile page can misuse saves its user is allowed to make, and can show a fake login form inside its frame.
 - Without Chrome 152 or later, a link opened in a new tab can carry data out of a hostile page.
+- On a normal domain, a hostile version could fill the browser with cookies for all our addresses and lock its user out
+  until they delete them. A real installation needs a domain on the Public Suffix List.
 - Approved shared code that hides well could still show one person's data to another.
 - Our crash tests cover a crash of our controller, not a power cut.
 - We build and test on one virtax server. It runs in a virtual machine on a desktop PC, so times measured there are

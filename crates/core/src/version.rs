@@ -91,6 +91,9 @@ pub struct Base {
     pub release: ReleaseId,
     pub app: AppSource,
     pub point: PointId,
+    /// The clean point of a database with this release's schema and the invented school. The test
+    /// worlds of a wish start from it.
+    pub school: PointId,
 }
 
 /// The owner's "yes" to one exact build.

@@ -183,6 +183,7 @@ fn a_base(id: &str, letter: &str) -> Base {
         release: release(id),
         app: AppSource::Image { reference },
         point: point(&format!("point-{letter}")),
+        school: point(&format!("school-{letter}")),
     }
 }
 

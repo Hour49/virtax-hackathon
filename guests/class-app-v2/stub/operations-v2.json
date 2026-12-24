@@ -1,0 +1,82 @@
+[
+  {
+    "operation": "me.get",
+    "method": "GET",
+    "path": "/v2/me",
+    "kind": "read",
+    "request": "https://example.test/contracts/class-app-v2/schema.json#/$defs/me.get.request",
+    "response": "https://example.test/contracts/class-app-v2/schema.json#/$defs/me.get.response"
+  },
+  {
+    "operation": "assignments.list",
+    "method": "GET",
+    "path": "/v2/assignments",
+    "kind": "read",
+    "request": "https://example.test/contracts/class-app-v2/schema.json#/$defs/assignments.list.request",
+    "response": "https://example.test/contracts/class-app-v2/schema.json#/$defs/assignments.list.response"
+  },
+  {
+    "operation": "assignments.schedule",
+    "method": "POST",
+    "path": "/v2/assignments",
+    "kind": "write",
+    "request": "https://example.test/contracts/class-app-v2/schema.json#/$defs/assignments.schedule.request",
+    "response": "https://example.test/contracts/class-app-v2/schema.json#/$defs/assignments.schedule.response"
+  },
+  {
+    "operation": "submissions.list",
+    "method": "GET",
+    "path": "/v2/submissions",
+    "kind": "read",
+    "request": "https://example.test/contracts/class-app-v2/schema.json#/$defs/submissions.list.request",
+    "response": "https://example.test/contracts/class-app-v2/schema.json#/$defs/submissions.list.response"
+  },
+  {
+    "operation": "submissions.create",
+    "method": "POST",
+    "path": "/v2/submissions",
+    "kind": "write",
+    "request": "https://example.test/contracts/class-app-v2/schema.json#/$defs/submissions.create.request",
+    "response": "https://example.test/contracts/class-app-v2/schema.json#/$defs/submissions.create.response"
+  },
+  {
+    "operation": "messages.list",
+    "method": "GET",
+    "path": "/v2/messages",
+    "kind": "read",
+    "request": "https://example.test/contracts/class-app-v2/schema.json#/$defs/messages.list.request",
+    "response": "https://example.test/contracts/class-app-v2/schema.json#/$defs/messages.list.response"
+  },
+  {
+    "operation": "messages.create",
+    "method": "POST",
+    "path": "/v2/messages",
+    "kind": "write",
+    "request": "https://example.test/contracts/class-app-v2/schema.json#/$defs/messages.create.request",
+    "response": "https://example.test/contracts/class-app-v2/schema.json#/$defs/messages.create.response"
+  },
+  {
+    "operation": "extras.get",
+    "method": "GET",
+    "path": "/v2/extras/{family}/{key}",
+    "kind": "read",
+    "request": "https://example.test/contracts/class-app-v2/schema.json#/$defs/extras.get.request",
+    "response": "https://example.test/contracts/class-app-v2/schema.json#/$defs/extras.get.response"
+  },
+  {
+    "operation": "extras.put",
+    "method": "PUT",
+    "path": "/v2/extras/{family}/{key}",
+    "kind": "write",
+    "request": "https://example.test/contracts/class-app-v2/schema.json#/$defs/extras.put.request",
+    "response": "https://example.test/contracts/class-app-v2/schema.json#/$defs/extras.put.response"
+  },
+  {
+    "operation": "extras.delete",
+    "method": "DELETE",
+    "path": "/v2/extras/{family}/{key}",
+    "kind": "write",
+    "request": "https://example.test/contracts/class-app-v2/schema.json#/$defs/extras.delete.request",
+    "response": "https://example.test/contracts/class-app-v2/schema.json#/$defs/extras.delete.response"
+  }
+]
