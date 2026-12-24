@@ -10,8 +10,8 @@ half circle is a release. Mira's wish (1) and Iona's (3) were written again by t
 Toma asked for nothing and has the normal app. A red cross is a try that did not pass.*
 
 **We knew these four results before.** Mira's, Iona's and Cai's wishes had met this release [in an earlier test](evidence/first-test-2/RESULT.md) and ended the same way.
-Élia's [was chosen](evidence/fourth-wish/README.md) so that one comes along by itself. And Cai stayed behind because of [our own check](evidence/golden-2/README.md), which says nothing against
-his version: it types into the field "Deadline", and the release renamed that field.
+Élia's [was chosen](evidence/fourth-wish/README.md) so that one comes along by itself. And Cai's last two tries failed [by our own fault](evidence/golden-2/README.md) and not the
+version's: our check types into the field "Deadline", and the release renamed that field.
 
 Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change and a check for what it understood,
 Mira tries it in a virtual machine of her own, and her yes changes her app only. When the app gets a new release, every version is built and tested
@@ -69,7 +69,7 @@ Killed before the switch, it went back, and killed right after it, it went forwa
 **When virtax answers the call for a snapshot, the memory isn't taken yet.** In one test, saves sent up to 127 ms after the answer [were in the copies](spikes/live/README.md).
 So [saves are held](crates/updates/src/copy/mod.rs) until the snapshot is ready. Otherwise nobody could say which of them it has.
 
-**An address can go to another machine while a request is on its way.** When a fork is removed, the next one [can get its address](spikes/live/README.md). So we
+**An address alone doesn't say who is calling, because it is used again.** When a fork is removed, the next one [can get its address](spikes/live/README.md). So we
 [ask virtax twice](apps/doorman/src/door.rs) who is calling, before we read a request and after it, and refuse if the answers differ.
 
 **If a wish can't be built again, its person keeps the old version, but only if that is safe.** It may still work beside the new release, or it
