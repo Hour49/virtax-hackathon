@@ -148,6 +148,8 @@ old days would be compared with the new titles. So the words of all changed rows
 **The price:** if a release adds a column with the same words as another one, a person decides about every mark in that table, unless its
 rows have IDs. It is more often so if every cell has the same class, because then all columns have a word in common: in 11,318 random
 tables of that kind, 5,889 right marks were "the same" without this rule, and 4,681 are with it. The class app has no such table.
+If a release puts the text of every cell into another element, a person is asked as well, because then more than one way is replaced: of
+2,034 such right marks in our random tables, 52 were "the same" without this rule, and 1 is with it.
 
 **Each cell counts as one column,** also if it spans several columns (`colspan`) or several rows (`rowspan`). What stands after it, or in
 the rows below it, then has a smaller number than the rest of its column. With `rowspan` a mark can still stand at another row, but
