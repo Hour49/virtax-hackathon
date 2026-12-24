@@ -5,12 +5,15 @@ use crate::browser::Shown;
 use crate::outside::Trouble;
 use crate::porter::Bad;
 use crate::stage::{BEN, play, settle};
-use crate::town::{Person, Rows, STEPS, Town, fields, is};
+use crate::town::{Person, STEPS, Town, fields, is};
 use crate::work::pass;
 use control::manage::wishes::work::Settling;
 use std::collections::BTreeMap;
+use yours_core::ids::{Epoch, PersonId, VersionId};
+use yours_core::operation::Operation;
 use yours_core::ports::model::ModelError;
-use yours_core::version::WishState;
+use yours_core::serves::AppVersion;
+use yours_core::version::{VersionRecord, WishState};
 use yours_testkit::build::point;
 use yours_testkit::fleet::{FleetCall, FleetFault};
 use yours_wishes::build::End;
@@ -18,9 +21,14 @@ use yours_wishes::build::End;
 /// All that is left in the end: the rows, whatever is on the platform, and the bill.
 #[derive(Debug, PartialEq)]
 pub struct Books {
-    rows: Rows,
+    /// Which app each person uses, and which one they try.
+    people: Vec<(PersonId, AppVersion, Option<VersionId>)>,
+    /// They count the moves and the trials of each person.
+    pub epochs: Vec<Epoch>,
+    versions: Vec<VersionRecord>,
+    open: Vec<Operation>,
     things: BTreeMap<String, usize>,
-    pub paid: u64,
+    paid: u64,
 }
 
 impl Books {
@@ -32,8 +40,17 @@ impl Books {
                 build.clean_point = point("any");
             }
         }
+        let epochs = rows.people.iter().map(|(_, row)| row.last_epoch());
+        let epochs = epochs.collect();
+        let people = rows.people.into_iter().map(|(person, row)| {
+            let tries = row.stored_trial().map(|trial| trial.version.clone());
+            (person, row.version().clone(), tries)
+        });
         Self {
-            rows,
+            people: people.collect(),
+            epochs,
+            versions: rows.versions,
+            open: rows.open,
             things: town.things(),
             paid: town.model.spent_micro_dollars(),
         }
