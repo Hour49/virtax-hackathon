@@ -3,7 +3,7 @@
 use crate::calls::Calls;
 use crate::stage::{
     BREAKS_APP, BREAKS_PARENT, BROKEN, DIFFERS, DISTURBED, GOOD, HIDES, LOSES, NOT_USABLE, Now,
-    Stage, TESTER, Wish, a_wish, another_page, id,
+    Stage, TESTER, UNANSWERED, Wish, a_wish, another_page, id,
 };
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -312,6 +312,36 @@ fn the_next_try_gets_the_reason() {
             }
         }
     }
+}
+
+/// What each of these tries hears of the ones before. The last one passes.
+fn heard(tries: &'static [&'static str]) -> Vec<Option<LastFailure>> {
+    let stage = Stage::new(&[a_wish("steps", &["pupil-1"], tries, None)]);
+    stage.updates();
+    assert_eq!(stage.uses("pupil-1"), "steps, new", "{tries:?}");
+    let orders = stage.builds.orders();
+    assert_eq!(orders.len(), tries.len(), "{tries:?}: each one counts once");
+    orders.into_iter().map(|order| order.last_failure).collect()
+}
+
+/// That there was no answer is nothing that the AI can repair, so the next question names what this one has named.
+#[test]
+fn after_a_try_without_an_answer_the_next_one_hears_what_went_wrong_before() {
+    for fault in [BROKEN, DIFFERS, NOT_USABLE] {
+        let heard = heard(vec![fault, UNANSWERED, GOOD].leak());
+        assert!(heard[1].is_some(), "it {fault}");
+        assert_eq!(heard[2], heard[1], "it {fault}");
+    }
+}
+
+/// Nothing has gone wrong with the change so far. What does go wrong later is heard as always.
+#[test]
+fn a_question_without_an_answer_is_no_failure_of_the_change() {
+    assert_eq!(heard(&[UNANSWERED, UNANSWERED, GOOD]), [None, None, None]);
+    let heard = heard(&[UNANSWERED, BROKEN, GOOD]);
+    assert_eq!(heard[1], None);
+    let is_check = matches!(heard[2], Some(LastFailure::CheckFailed(_)));
+    assert!(is_check, "{heard:?}");
 }
 
 /// An update before this one left the version on its old release, and then that release went away. So
