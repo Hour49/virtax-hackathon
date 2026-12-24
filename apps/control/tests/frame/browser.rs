@@ -178,8 +178,12 @@ impl Browser {
         self.send(self.get(host, path)).await
     }
 
-    /// Follows redirects, as a browser does.
+    /// Follows redirects, as a browser does. After a form of ours it follows none to another address: our own
+    /// `form-action 'self'` forbids that, also for a redirect. In Chromium the page then stays as it is, and
+    /// nobody is told why.
     pub async fn send(&mut self, mut request: Request<Vec<u8>>) -> Shown {
+        let is_form = request.method() == Method::POST;
+        let is_from = request.headers().get("origin").cloned();
         for _ in 0..8 {
             let host = request.headers()["host"].to_str().unwrap().to_owned();
             let path = request.uri().to_string();
@@ -208,6 +212,13 @@ impl Browser {
             };
             assert!([APP, TRY, MANAGE].contains(&to), "redirect to {location}");
             assert!(!path.starts_with(['/', '\\']), "redirect to {location}");
+            let is_ours = is_from
+                .as_ref()
+                .is_some_and(|from| *from == *format!("https://{host}"));
+            assert!(
+                !(is_form && is_ours && to != host),
+                "a browser stops here: the form may not go on to {location}"
+            );
             self.trail.push(format!("{to}/{path}"));
             request = self.get(to, &format!("/{path}"));
         }
