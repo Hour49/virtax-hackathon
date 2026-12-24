@@ -51,11 +51,11 @@ use yours_testkit::updates::FakeOpenYeses;
 use yours_updates::copy::{PauseLimit, SchoolMaker};
 
 /// Runs a call until it is done, or until the program has ended in it. The fakes never wait by
-/// themselves.
+/// themselves, but what runs side by side can want to be polled again.
 pub fn until_it_ends<T>(call: impl Future<Output = T>) -> Option<T> {
     let mut call = pin!(call);
     let mut context = Context::from_waker(Waker::noop());
-    (0..5).find_map(|_| match call.as_mut().poll(&mut context) {
+    (0..50).find_map(|_| match call.as_mut().poll(&mut context) {
         Poll::Ready(answer) => Some(answer),
         Poll::Pending => None,
     })

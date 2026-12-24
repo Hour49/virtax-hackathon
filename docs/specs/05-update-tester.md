@@ -121,6 +121,7 @@ In the fifth live run (24 December 2026, nested VM, one run), an update with thr
 **Room.** The sizes that virtax counts decide, not the memory that is really used ([01](01-fleet.md), "Room").
 
 - **A step takes the room for all its worlds at once, or waits.** The comparison needs five. If two comparisons had three worlds each and waited for more, both would wait for ever.
+- **The worlds of an old version need each other less:** each of them comes to its end by itself. So that test takes as many at once as fit, at least one, and the others follow when one is gone.
 - **First asked, first served,** and what is asked at the same time goes in the order of the versions. Nobody overtakes, also not with a small world: otherwise a comparison could wait as long as small ones come.
 - **People come first.** Only a step that runs alone may put an idle fork to sleep for its worlds, as before. Every other one takes only what is free, and leaves room for one app machine for each person who uses or tries a version and has none awake, and for one more. So test worlds that are there side by side never keep somebody out of their app.
 - With little room, everything goes one after the other, as before. "No room" is an answer only for a step that is alone. Beside others it waits until one of them has ended.
