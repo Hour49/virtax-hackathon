@@ -1,14 +1,14 @@
 //! How the pages on `manage` and the app lead to each other (spec 03, "Pages on `manage`").
 
-use super::Frame;
 use super::html::escape;
+use super::{Frame, SIGN_OUT};
 use http::Request;
 use yours_core::ports::live::Session;
 
 impl Frame {
-    /// "You are <name>", "My wishes" and "Open my app", as markup for the start of `body`, before `<main>`.
-    /// Without the link to `path`, the page that they are on. It has no form, so a page with it can still
-    /// load itself again. Somebody who is not among the test people is shown by their ID.
+    /// "You are <name>", "My wishes", "Open my app" and "Sign out", as markup for the start of `body`, before
+    /// `<main>`. Without the link to `path`, the page that they are on. Nothing in it can be filled in, so a page
+    /// with it can still load itself again. Somebody who is not among the test people is shown by their ID.
     pub fn manage_bar(&self, session: &Session, path: &str) -> String {
         let wishes = if path == "/" {
             ""
@@ -17,9 +17,11 @@ impl Frame {
         };
         format!(
             "<header class=\"bar\"><p>You are <strong>{}</strong></p><nav aria-label=\"Our links\">{wishes}\
-             <a href=\"{}\">Open my app</a></nav></header>",
+             <a href=\"{}\">Open my app</a>\
+             <form method=\"post\" action=\"{SIGN_OUT}\">{}<button>Sign out</button></form></nav></header>",
             escape(self.name_of(&session.person)),
-            escape(&self.app_address())
+            escape(&self.app_address()),
+            self.deed_field(session, SIGN_OUT)
         )
     }
 

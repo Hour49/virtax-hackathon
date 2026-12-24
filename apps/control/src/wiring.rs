@@ -24,7 +24,7 @@ use crate::shell::work::{Jobs, Work};
 use crate::updates::OwnersUpdate;
 use crate::visits::{self, Visits};
 use http::request::Parts as Head;
-use http::{Request, Response};
+use http::{Method, Request, Response};
 use people::invented_people;
 use std::fmt::Display;
 use std::sync::Arc;
@@ -454,6 +454,14 @@ impl Site for ManagePages {
     fn answer<'a>(&'a self, request: Request<Vec<u8>>) -> Answered<'a> {
         Box::pin(async move {
             let session = self.frame.session(&request).await;
+            // It is on every page of `manage`, so no group of pages has it alone.
+            if (request.method(), request.uri().path()) == (&Method::POST, frame::SIGN_OUT) {
+                let signed_out = match session {
+                    Ok(session) => self.frame.manage_signs_out(&request, &session).await,
+                    Err(answer) => Err(answer),
+                };
+                return signed_out.unwrap_or_else(|answer| *answer);
+            }
             // The owner's page `/updates` (#117) gets an arm of its own here, by the path.
             self.wishes.answer(&request, session).await
         })

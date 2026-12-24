@@ -2,7 +2,7 @@
 
 use super::answers::{Page, hidden, see, set_cookie};
 use super::html::{escape, name};
-use super::{Answer, BROWSER_COOKIE, FORM_ID, Frame, Or, SESSION_COOKIE, SIGN_IN};
+use super::{Answer, BROWSER_COOKIE, FORM_ID, Frame, Or, SESSION_COOKIE, SIGN_IN, SIGN_OUT};
 use crate::router::{cookie, field, single};
 use http::{Request, StatusCode};
 use std::collections::BTreeMap;
@@ -192,6 +192,30 @@ impl Frame {
         }
         self.end_session(request).await?;
         let mut answer = see("/");
+        set_cookie(&mut answer, SESSION_COOKIE, "", Some(0));
+        Ok(answer)
+    }
+
+    /// "Sign out" on `manage`. The answer is a page there: our own `form-action 'self'` stops a form that goes on to
+    /// `app`, and the browser says nothing about it.
+    pub async fn manage_signs_out(
+        &self,
+        request: &Request<Vec<u8>>,
+        session: &Session,
+    ) -> Or<Answer> {
+        self.is_deed(request, session, SIGN_OUT)?;
+        self.end_session(request).await?;
+        let body = format!(
+            "<main><h1>You are signed out</h1>\
+             <p><a class=\"button main\" href=\"{}\">Sign in</a></p></main>",
+            escape(&self.app_address())
+        );
+        let mut answer = self.page(&Page {
+            status: StatusCode::OK,
+            title: "You are signed out",
+            body,
+            frames: None,
+        });
         set_cookie(&mut answer, SESSION_COOKIE, "", Some(0));
         Ok(answer)
     }

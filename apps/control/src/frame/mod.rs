@@ -40,7 +40,7 @@ use yours_core::ports::system::{Clock, Ids};
 pub const SANDBOX: [&str; 3] = ["allow-forms", "allow-same-origin", "allow-scripts"];
 /// On `app.<host>`: `POST` with the field `person`.
 pub const SIGN_IN: &str = "/sign-in";
-/// On `app.<host>`: `POST`.
+/// On `app.<host>` and `manage.<host>`: `POST`.
 pub const SIGN_OUT: &str = "/sign-out";
 /// On `app.<host>`: the main app, also for a person with a version.
 pub const NORMAL_APP: &str = "/normal";
