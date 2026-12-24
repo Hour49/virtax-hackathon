@@ -51,7 +51,7 @@ def said(*command):
 def on_virtax(path):
     """The line about the run with real kills, and whether every check of it was fine."""
     if not path:
-        return "<p data-virtax>No run with real kills on virtax is stored yet.</p>", True
+        return "<p data-virtax>This page was made without a run with real kills on virtax.</p>", True
     other = other_page()
     try:
         run, group = other.log(path), other.kills(path)
@@ -59,7 +59,7 @@ def on_virtax(path):
         raise NotMade(f"{path} can't be shown: {error}") from error
     note = f" The file says about itself: {escape(group.note)}." if group.note else ""
     failed = "" if not (run.failed or group.wrong) else ' <b class="bad">Not everything was as expected.</b>'
-    return (f'<p data-virtax>Our server was also killed on virtax, on {escape(run.head["date"][:10])}: {run.checks} checks, {run.failed} failed.'
+    return (f'<p data-virtax>This part of our server was also killed on virtax, on {escape(run.head["date"][:10])}: {run.checks} checks, {run.failed} failed.'
             f'{failed}{note} <a href="/break-it">What was killed, and what was checked</a></p>'), not failed
 
 

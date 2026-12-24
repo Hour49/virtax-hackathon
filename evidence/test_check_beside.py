@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 
 from test_check_readme import (
-    COMMAND, LINE, NOT_PLANTED, OUTSIDE, PLANTED, README, ROOT, a_right_line_is_lost, check, did_not_pass, faults, first, once, other, read, sentence_runs, side_by_side, table, tree, with_json,
+    COMMAND, LINE, NOT_PLANTED, OUTSIDE, PLANTED, README, ROOT, a_right_line_is_lost, check, did_not_pass, faults, first, it_passed, once, one_wish_less, other, read, sentence_runs, side_by_side, table, tree, with_json,
 )
 
 TEMPLATE = "evidence/site/index.template.html"
@@ -17,6 +17,7 @@ SITE = f"The front page's own words, {TEMPLATE}"
 BUILT = "The built front page"
 FILL = ROOT / "evidence/site/fill.py"
 MEMORY = "spikes/live/results/g2-{}-run{}.json"
+COPIES = "spikes/live/results/postgres-single.json"
 SECONDS = "crates/fleet/src/policy/tests.rs"
 
 
@@ -71,12 +72,14 @@ def the_newest_run_showed_one_page_less():
     return {name: read(name).split("\n", 1)[1]}
 
 
-def one_more_update(planted):
-    """After all others, and it did not pass."""
-    old = did_not_pass(after=True)
-    said = once(old, NOT_PLANTED, f"{PLANTED}missed-deadlines")[old] if planted else read(old)
-    new = "evidence/golden-2/results/golden-2-2099-01-01-000000"
-    return {f"{new}.txt": said, f"{new}-pages.txt": read(old.replace(".txt", "-pages.txt"))}
+def a_save_less_at_a_kill():
+    """The newest run with kills has one answered save less, and its own count at the end doesn't fit any more."""
+    name = max(str(path.relative_to(ROOT)) for path in (ROOT / "evidence/copy-switch/results").glob("live-switch-*-saves.txt"))
+    return once(name, " saved\n", " unknown\n")
+
+
+def a_later_save_in_a_copy():
+    return with_json(COPIES, lambda run: run["result"]["newest save in a copy, ms after the capture call returned"].update(highest=140.4))
 
 
 def a_moved_wish_lost_a_right_line():
@@ -91,10 +94,12 @@ def a_run_less(run):
 RAW = {
     "a container needs more": ([OUTSIDE, SITE], lambda: more_memory("containers-10"), "container"),
     "a fork needs more": ([OUTSIDE, SITE], lambda: more_memory("forks-256M-10-health"), "fork"),
-    "a machine needs more": ([SITE], lambda: more_memory("machines-256M-5"), "machine"),
+    "a machine needs more": ([OUTSIDE, SITE], lambda: more_memory("machines-256M-5"), "machine"),
     "a page less in the newest run": ([OUTSIDE], the_newest_run_showed_one_page_less, "pages"),
-    "one more update that did not pass": ([OUTSIDE], lambda: one_more_update(planted=False), "after the last"),
-    "one more update with a planted mistake": ([OUTSIDE], lambda: one_more_update(planted=True), "planted"),
+    "a wish less in the last update that passed": ([OUTSIDE], one_wish_less, "wishes in the ledger"),
+    "the run between them passed": ([OUTSIDE], lambda: it_passed(did_not_pass(after=False)), "between the first"),
+    "a save less at a kill": ([OUTSIDE], a_save_less_at_a_kill, "saves is there once"),
+    "a later save in a copy": ([OUTSIDE], a_later_save_in_a_copy, "latest save"),
     "a run less from a sentence to a yes": ([OUTSIDE], lambda: a_run_less(sentence_runs()[0]), "golden-1"),
     "a moved wish lost a right line": ([OUTSIDE, SITE], a_moved_wish_lost_a_right_line, "moved"),
     "a harmless change less": ([OUTSIDE], lambda: with_json(faults(), lambda result: [first("H")(result) for _ in range(20)]), "harmless"),

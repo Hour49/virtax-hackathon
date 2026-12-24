@@ -53,9 +53,13 @@ TEN_WISHES = "evidence/ten-wishes/run/wish-*"
 SECOND_JUDGE = "evidence/ten-wishes/second-judge/answers.json"
 FIRST_TEST_2 = "evidence/first-test-2/run/wish-*"
 TARGET = "evidence/first-test-2/PLAN.md"
-FAULTS = "evidence/faults/results/2026-12-24-162200.json"
+FAULTS = "evidence/faults/results/2026-12-24-190301.json"
+# The last run without the rule about names, which we wrote for two of the faults that it missed.
+FAULTS_BEFORE = "evidence/faults/results/2026-12-24-162200.json"
 PLANNED_FAULTS = "evidence/plans/faults.md"
 FAULT_LINES = "evidence/faults/lines.json"
+KILLS = "evidence/copy-switch/results/live-switch-*-saves.txt"
+COPIES = "spikes/live/results/postgres-single.json"
 MEMORY = "spikes/live/results/g2-{}-run*.json"
 IDLE = "crates/fleet/src/policy/tests.rs"
 TEMPLATE = "evidence/site/index.template.html"
@@ -176,9 +180,11 @@ def an_update(root, row):
     at_the_end = {json.loads(found[1])["app"].get("version") for line in lines if (found := re.match(r' +"live" (\{.+\})$', line))}
     built = [(version["tries"].get("last") or {}).get("built") or {} for version in versions.values()]
     moved = [one for one in built if one.get("version") in at_the_end]
+    # The comparison could not decide about these, and the owner's yes did.
+    needed = [one for one in moved if one["found"].get("comparison") == "looks_different" and (one.get("owner") or {}).get("is_fine") is True]
     runs = updates(root)
     return [
-        Count("{} wishes and a real AI", [(len(versions), "wishes in the ledger's row of the update", run)]),
+        Count("with {} wishes", [(len(versions), "wishes in the ledger's row of the update", run)]),
         Count("Passed {}", [runs.that_passed()]),
         Count("{} of {} checks", [(log.checks - log.failed, "lines ok", run), (log.checks, "lines ok or FAILED", run)]),
         Count("{} of {} wishes came along", [
@@ -186,10 +192,11 @@ def an_update(root, row):
             (len(versions), "wishes in the ledger's row of the update", run),
         ]),
         Count("each of {} confirmed saves", [(len(seen_once(root, saves, looks)), "saves that were saved, and are on a page of the new release and on none twice", f"{saves}, {looks}")]),
-        Count("{} run between them", [runs.did_not_pass("between", "between the first and the last that passed, that did not pass")]),
-        Count("{} run after them", [runs.did_not_pass("after", "after the last that passed")]),
-        Count("{} earlier runs did not pass", [runs.did_not_pass("earlier", "before the first that passed")]),
-        Count("{} runs with mistakes that we planted", [runs.with_mistakes()]),
+        Count("{} of the wishes needed the owner's yes", [(len(needed), "wishes that came along, that looked different and that the owner said yes to", run)]),
+        Count("{} run between the passes", [runs.did_not_pass("between", "between the first and the last that passed, that did not pass")]),
+        Count("{} after them", [runs.did_not_pass("after", "after the last that passed")]),
+        Count("{} before them", [runs.did_not_pass("earlier", "before the first that passed")]),
+        Count("{} runs with planted mistakes", [runs.with_mistakes()]),
     ]
 
 
@@ -277,12 +284,15 @@ def a_hostile_version(root, _):
 
 def attack_scenes(root, _):
     names = ", ".join(name for _, name in ATTACK_PAGE)
-    states = [card.state for read, name in ATTACK_PAGE for card in getattr(page, read)(root / name).cards]
+    groups = [getattr(page, read)(root / name) for read, name in ATTACK_PAGE]
+    states = [card.state for group in groups for card in group.cards]
+    on_virtax = sum(len(group.cards) for group in groups if group.recorded[0] == "Recorded on virtax")
     offline = ATTACK_PAGE[-1][1]
     whats = {row["what"] for row in data(root / offline)["rows"] if row["attack"] == "X11c"}
     machines = re.findall(rf"from each of ({NUMBER}) hostile machines", only(list(whats), "the attack X11c"))
     return [
         Count("{} attack scenes", [(len(states), "cards of the page", names)]),
+        Count("{} on virtax, {} without it", [(on_virtax, "cards that were recorded on virtax", names), (len(states) - on_virtax, "cards that were not", names)]),
         Count("{} stopped, and we show by what", [(states.count(page.STOPPED), "cards that are stopped", names)]),
         Count("{} were stopped or not tried", [(states.count(page.NOT_SHOWN), "cards that don't show what stops it", names)]),
         Count("{} still works", [(states.count(page.STILL_WORKS), "cards that still work", names)]),
@@ -401,18 +411,21 @@ def same_ten_sentences(root, _):
 
 
 def planted_faults(root, _):
-    rows = list(show.rows(data(root / FAULTS)))
-    faults = [row for row in rows if row["id"].startswith("F")]
+    rows, before = (list(show.rows(data(root / file))) for file in (FAULTS, FAULTS_BEFORE))
+    faults, faults_before = ([row for row in some if row["id"].startswith("F")] for some in (rows, before))
+    noticed, noticed_before = ({row["id"] for row in some if any(row["seen"])} for some in (faults, faults_before))
     harmless = [row for row in rows if row["id"].startswith("H")]
     planned = re.findall(r"^\| ([FH]\d+) \|", text(root / PLANNED_FAULTS), re.M)
     return [
         Count("{} of {} planned", [(len(rows), "faults and harmless changes", FAULTS), (len(set(planned)), "planned lines", PLANNED_FAULTS)]),
-        Count("{} of {} faults noticed", [(sum(any(row["seen"]) for row in faults), "faults that some test notices", FAULTS), (len(faults), "faults", FAULTS)]),
+        Count("{} of {} faults noticed", [(len(noticed), "faults that some test notices", FAULTS), (len(faults), "faults", FAULTS)]),
+        Count("{} of them by a rule", [(len(noticed - noticed_before), f"faults that no test noticed in {FAULTS_BEFORE}, and one does now", FAULTS)]),
+        Count("before it: {} of {}", [(len(noticed_before), "faults that some test noticed before", FAULTS_BEFORE), (len(faults_before), "faults before", FAULTS_BEFORE)]),
         Count("{} of {} harmless changes were stopped", [
             (sum(row["with"].startswith("stops") for row in harmless), "harmless changes that the comparison stops", FAULTS),
             (len(harmless), "harmless changes", FAULTS),
         ]),
-        Count("{} faults slipped through", [(sum(not any(row["seen"]) for row in faults), "faults that no test notices", FAULTS)]),
+        Count("{} fault slipped through", [(len(faults) - len(noticed), "faults that no test notices", FAULTS)]),
     ]
 
 
@@ -465,38 +478,35 @@ def one_more_container(root):
     return one_more(root, "containers-{}", 5, 10, (5, 10), "container")
 
 
+def one_more_machine(root):
+    return one_more(root, "machines-256M-{}", 1, 5, (1, 5), "machine")
+
+
 def our_updates(root):
     runs = updates(root)
     newest = max(runs.normal)
     showed = newest.with_name(f"{newest.stem}-pages.txt")
     looks = [line.split()[3] for line in text(showed).splitlines()]
     pages = str(showed.relative_to(root))
-    # The wishes of the update are those of the last run that passed.
-    record = only(re.findall(r'^\{"id":.*\}$', text(max(runs.passed)), re.M), "the ledger's row of the update")
-    wishes = len(json.loads(record)["versions"])
+    last = max(runs.passed)
+    record = only(re.findall(r'^\{"id":.*\}$', text(last), re.M), "the ledger's row of the update")
     return [
-        Count("and the update {}, with wishes", [runs.that_passed()]),
-        Count("the {} wishes of the update", [(wishes, "wishes in the ledger's row of the last update that passed", GOLDEN_2)]),
-        Count("The update has passed on virtax {}, and failed {} in between and {} after", [
-            runs.that_passed(), runs.did_not_pass("between", "between the first and the last that passed, that did not pass"),
-            runs.did_not_pass("after", "after the last that passed"),
+        Count("We knew these {} results before", [(len(json.loads(record)["versions"]), "wishes in the ledger's row of the update", str(last.relative_to(root)))]),
+        Count("The update failed {} between the {} passes", [
+            runs.did_not_pass("between", "between the first and the last that passed, that did not pass"), runs.that_passed(),
         ]),
-        Count("{} of {} pages that the test people opened", [(looks.count("broken"), "broken pages of the newest run", pages), (len(looks), "pages of the newest run", pages)]),
-        Count("{} earlier runs did not pass, and {} runs with mistakes that we planted", [
-            runs.did_not_pass("earlier", "before the first that passed"), runs.with_mistakes(),
-        ]),
+        Count("{} of {} pages was an error page", [(looks.count("broken"), "broken pages of the newest run", pages), (len(looks), "pages of the newest run", pages)]),
     ]
 
 
 def our_ways(root):
     _, passed = ways(root)
     sentences = len({wish["words"] for run in passed for wish in wishes_of(run)})
-    times = len(passed), "runs that ended with 0 and have no FAILED", GOLDEN_1
-    different = sentences, "different sentences in these runs", "evidence/golden-1/results/golden-1-*-wishes.json"
     return [
-        Count("the way from a sentence to a yes {} times", [times]),
-        Count("Only these {} sentences have gone the whole way", [different]),
-        Count("The way from a sentence to a yes has passed there {} times, with {} sentences", [times, different]),
+        Count("from a sentence to a yes {} times, and the update {}.", [
+            (len(passed), "runs that ended with 0 and have no FAILED", GOLDEN_1), updates(root).that_passed(),
+        ]),
+        Count("Only these {} sentences have gone the whole way", [(sentences, "different sentences in these runs", "evidence/golden-1/results/golden-1-*-wishes.json")]),
     ]
 
 
@@ -504,32 +514,46 @@ def our_tens(root):
     moved = ten_moved(root)
     return [
         Count("{} of {} wishes survived an update", [moved.survived, moved.wishes]),
-        Count("The {} wishes above were built", [ten_built(root).wishes]),
+        Count("and the {} wishes by a test program", [ten_built(root).wishes]),
     ]
 
 
 def our_faults(root):
     rows = list(show.rows(data(root / FAULTS)))
-    unnoticed = sum(row["id"].startswith("F") and not any(row["seen"]) for row in rows)
     stopped = sum(row["id"].startswith("H") and row["with"].startswith("stops") for row in rows)
     return [
-        Count("has all {}, with the {} faults that nobody notices", [
-            (len(data(root / FAULT_LINES)), "faults and harmless changes", FAULT_LINES), (unnoticed, "faults that no test notices", FAULTS),
-        ]),
+        Count("has all {}, with the fault that nobody notices", [(len(data(root / FAULT_LINES)), "faults and harmless changes", FAULT_LINES)]),
         Count("of the {} mistakes with harmless changes", [(stopped, "harmless changes that the comparison stops", FAULTS)]),
     ]
 
 
+def our_kills(root):
+    saves = max(files(root, KILLS))
+    run = saves.with_name(saves.name.replace("-saves.txt", ".txt"))
+    answered = sum(line.split()[-1] == "saved" for line in text(saves).splitlines())
+    if not re.search(rf"^    ok  at the end: each of {answered} answered saves is there once\b", text(run), re.M):
+        raise Wrong(f"{run.name} doesn't say at its end that each of these {answered} saves is there once")
+    return [Count("with each of {} answered saves", [(answered, "saves that were saved in the newest run with kills", str(saves.relative_to(root)))])]
+
+
+def our_copies(root):
+    late = data(root / COPIES)["result"]["newest save in a copy, ms after the capture call returned"]["highest"]
+    return [Count("saves sent up to {} ms after the answer", [(round(late), "ms, the latest save in a copy", COPIES)])]
+
+
 def our_memory(root):
-    return [Count("one more person added {} MiB against {}", [one_more_container(root), one_more_fork(root)])]
+    fork = one_more_fork(root)
+    return [
+        Count("one more person added {} MiB against {}", [one_more_container(root), fork]),
+        Count("one more whole machine ({} MiB against {})", [fork, one_more_machine(root)]),
+    ]
 
 
-OUTSIDE = (our_updates, our_ways, our_tens, our_faults, our_memory)
+OUTSIDE = (our_updates, our_ways, our_tens, our_faults, our_kills, our_copies, our_memory)
 
 
 def the_pages_memory(root):
-    fork, container = one_more_fork(root), one_more_container(root)
-    machine = one_more(root, "machines-256M-{}", 1, 5, (1, 5), "machine")
+    fork, container, machine = one_more_fork(root), one_more_container(root), one_more_machine(root)
     runs = len(files(root, MEMORY.format("forks-256M-10-health")))
     return [
         Count("One more fork added {} MiB here, one more whole machine {}", [fork, machine]),

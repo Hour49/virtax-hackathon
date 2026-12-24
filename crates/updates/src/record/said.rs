@@ -99,7 +99,7 @@ fn look(kind: Look) -> &'static str {
 }
 
 /// Testing again would not help, and no version is at fault.
-fn ours(what: &str) -> CheckError {
+pub(super) fn ours(what: &str) -> CheckError {
     let why = format!("{what} cannot be used");
     VisitError::Store(StoreError::Damaged { why }).into()
 }
@@ -110,6 +110,7 @@ fn words(fault: Fault) -> &'static str {
         Fault::Headers => "other headers",
         Fault::Styles => "another style file",
         Fault::Content => "other content",
+        Fault::Names => "it names a person, maybe only in its source, whom nobody else names here",
         Fault::Reads => "it reads other data",
         Fault::Saves => "it saves something else",
         Fault::Status => "another status",

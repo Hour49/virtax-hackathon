@@ -21,6 +21,10 @@ writes only with `--draft`, and the page then has a yellow bar that says why and
 - **The four cards:** what became of each person's version, from the update's record in the run's file and from the
   machines that the run lists at its end. The sentence on a card is one of four fixed ones, chosen by rule. It stands
   between the person's sentence and their page, so that it is on the first screen and in the preview.
+- **What was known before.** The wishes of the page had met the same release in an earlier test. `KNOWN` in `fill.py` has what became of each there, and
+  the page says "they ended the same way" only if that is so for each of them. A wish that is not in it writes nothing. Élia's card says that we chose her
+  wish (`CHOSEN`). A card of somebody who keeps the old version says how many tries failed by our own fault: at a step of the frozen check that no version can
+  pass, because the release renamed what it looks for (`OUR_CHECK`). A card of a version that looked different says that it needed the owner's yes and who gave it.
 - **Nobody in the run made a wish.** We wrote the sentences, the versions were built before the run and outside of
   our server, and a test program put them in (`apps/control/tests/golden-2-live.sh`). The page says so at its top.
 - **Whether our server can build a new wish:** without `--wish-run` the page says "Our server can't build a new wish
@@ -62,7 +66,11 @@ writes only with `--draft`, and the page then has a yellow bar that says why and
 - **What is not there yet is not on the real page:** the film, the one command of the demo and the public address
   stand only in a draft, each with a mark that waits. A real page with such a mark is refused.
 - **The attacks:** counted from the cards of the page "Try to break it" as `evidence/break-it/page` made it. Each card
-  that the front page shows has to be on that page in the same state.
+  that the front page shows has to be on that page in the same state. How many scenes ran on virtax is counted from the groups there, which each say it once.
+- **The link to "End our server at any moment"** (`/end-it/`, made by `evidence/end-it/build`): fixed text in the
+  template, and never without what is a stand-in there: "our update code in your browser, virtax and the database are
+  stand-ins there". That page runs a script of its own. This one still has none. Whether `/end-it/` is online is not
+  this folder's matter.
 
 ## What a run has to store for the pictures
 

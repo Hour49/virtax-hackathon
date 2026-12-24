@@ -13,7 +13,7 @@
 <header>
 <p class="whose">Wishtree</p>
 <h1>End our server at any moment</h1>
-<p class="lead">In this page runs the part of our server that carries out updates. <b>Press a bar, and it dies there.</b> Then it starts again and has to put everything right.</p>
+<p class="lead">In this page runs the part of our server that carries out updates. <b>Press a bar, and it dies there.</b> Then it starts again and has to put everything right. virtax and the database are stand-ins here.</p>
 </header>
 
 <div class="stage">
@@ -47,7 +47,7 @@
 
 <footer>
 <div data-real>
-<p><b>What is real here:</b> the engine, <code>crates/updates</code>, compiled for the browser without a change. <b>What is not:</b> virtax, the database and the AI are the fakes of our tests, and the people are invented. So you see that the order of the steps holds, and nothing about virtax, speed or memory.</p>
+<p><b>What is real here:</b> the engine, <code>crates/updates</code>, compiled for the browser without a change. <b>What is not:</b> virtax, the database and the AI are the fakes of our tests, and the people are invented. Our router is not here either. On our server it holds saves back too while an update switches, so this page shows the rule of the database alone. So you see that the order of the steps holds, and nothing about virtax, speed or memory.</p>
 <p>Each bar is one place in the same update with three wishes, before or after a call or between two steps. The switch is the hard part, so it gets half of the width. At each of the last 60 places up to the end, and at each of the first 60 after the restart, one of the three people tries to save something. A save that got an answer has to be there at the end. The checks of our crash tests also look for machines and backups that nobody needs any more.</p>
 <p>Nothing is sent anywhere. Once it is open, the page needs no network.</p>
 </div>
