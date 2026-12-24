@@ -64,6 +64,11 @@ wish() { # CASE TEST
     local its=$work/$1 code=0
     part="the $1 answers"
     echo "== $part"
+    # With a name that it doesn't have, the program would run nothing and end well.
+    if [ "$("$test_program" --ignored --exact "$2" --list --format terse)" != "$2: test" ]; then
+        echo "there is no test $2" >&2
+        return 1
+    fi
     export VX_WISH_RUN=$RUN-$1 VX_WISH_PROFILE=$its/live.json VX_WISH_SCRATCH=$its/apps
     # Without a way to the internet, as on virtax.
     docker network create --internal "$VX_WISH_RUN" >/dev/null
