@@ -355,7 +355,7 @@ A legend under the picture explains the signs of the machines (each with a shape
 
 ### The tree
 
-`/map/tree` on `manage` (`apps/control/src/manage/map/`), beside the map and with the same rules: for the owners only, it only reads, it has no form and no script, and it never shows who somebody is. The map shows what runs **now**. The tree shows **the whole life of the app**: which wish came along by itself, which one the AI rebuilt, which one stayed behind and why. Each of the two pages has a link to the other.
+`/map/tree` on `manage` (`apps/control/src/manage/map/`), beside the map and with the same rules: for the owners only, it only reads, it has no form of its own and no script, and it never shows who somebody is. The map shows what runs **now**. The tree shows **the whole life of the app**: which wish came along by itself, which one the AI rebuilt, which one stayed behind and why. Each of the two pages has a link to the other.
 
 **It is the picture of the name:** the app is called Wishtree (owner, 24 December 2026). The app is the trunk, the wishes are the branches. The heading of the page is "Wishtree".
 
