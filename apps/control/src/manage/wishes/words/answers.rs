@@ -1,8 +1,8 @@
 //! The questions before something changes, and what a form gets that did not work.
 
-use super::super::USE;
 use super::super::forms::{Decision, Deed, Ends};
 use super::super::places::Unsure;
+use super::super::{THE_APP, USE};
 use super::parts::{
     Form, act, bright, button, form, look_at, press, quote, to_copy, tried, went_wrong,
 };
@@ -114,6 +114,14 @@ pub fn not_sent(typed: &str, why: NotSent, around: &Around<'_>) -> Told {
         ..Form::default()
     };
     Told::new(says, heading, form(&again, around))
+}
+
+/// They use the app of somebody else.
+pub fn on_another_wish(typed: &str) -> Told {
+    let why = "Your app is made from the wish of somebody else, and we can't add to such an app yet. \
+               Your own wish was not sent.";
+    let next = bright("Choose another app", THE_APP);
+    to_keep("You can't change this app yet", why, typed, next)
 }
 
 /// There can be no form. So nothing is lost, they can copy what they typed.

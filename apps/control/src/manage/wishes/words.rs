@@ -10,7 +10,6 @@ mod answers;
 mod first;
 mod parts;
 
-use super::THE_APP;
 use super::forms::Ends;
 use super::places::Unsure;
 use super::stands::Page;
@@ -191,12 +190,7 @@ fn told(shows: &Shows<'_>, around: &Around<'_>) -> Told {
             let next = bright("See my first wish", "/");
             to_keep("One wish at a time", why, typed, next)
         }
-        Shows::OnAnotherWish { typed } => {
-            let why = "Your app is made from the wish of somebody else, and we can't add to such an app yet. \
-                       Your own wish was not sent.";
-            let next = bright("Choose another app", THE_APP);
-            to_keep("You can't change this app yet", why, typed, next)
-        }
+        Shows::OnAnotherWish { typed } => answers::on_another_wish(typed),
         Shows::SignedOut { typed } => {
             let next = bright("Sign in", around.app);
             to_keep("You are not signed in any more", not_sent, typed, next)
