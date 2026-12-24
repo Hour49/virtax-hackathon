@@ -1,0 +1,231 @@
+//! Saves and reads: what the README leaves open, lists of names that can't be used, and silent steps.
+
+use crate::support::Said::{Failed, Same, Unsure};
+use crate::support::*;
+
+const SAVES: Said = Failed(Fault::Saves);
+const READS: Said = Failed(Fault::Reads);
+const SILENT: Said = Unsure(Gap::SilentVersion);
+
+fn read(name: &str, about: &[&str]) -> DataOperation {
+    operation(Read, name, about)
+}
+
+/// A read of all that a pupil has, and one of all that is in a class, show more than one of a pupil in a class.
+#[test]
+fn a_person_in_a_class_is_less_than_the_person_and_the_class() {
+    let of = |about: &[&str]| read("submissions.list", about);
+    let narrow = || vec![in_class(of(&["pupil-1"]), "class-7a")];
+    let wide = || vec![of(&["pupil-1"]), in_class(of(&[]), "class-7a")];
+    for (old, now, verdict) in [
+        (narrow(), narrow(), Same),
+        (narrow(), wide(), READS),
+        (wide(), narrow(), READS),
+    ] {
+        assert_eq!(said(&operations([vec![], old, vec![], now])), verdict);
+    }
+}
+
+/// The README leaves these open: both answers would pass its tests. We take the one that is never a wrong "same".
+#[test]
+fn what_the_wish_takes_away_and_the_new_app_still_does_is_wrong() {
+    let tasks = || vec![read("assignments.list", &["pupil-1"])];
+    assert_eq!(
+        said(&operations([tasks(), vec![], tasks(), tasks()])),
+        READS
+    );
+    let (old, new) = (|| vec![task("Map")], || vec![task("Plan")]);
+    for now in [vec![], new()] {
+        assert_eq!(said(&operations([old(), vec![], new(), now])), SAVES);
+    }
+    // And if the new app doesn't do it any more either, nothing is left for the wish.
+    assert_eq!(said(&operations([old(), vec![], vec![], vec![]])), SAVES);
+}
+
+/// The wish sends a message, and now the new app sends the same one. The version would send it twice, wherever that
+/// is in the step. It is the same if one of them only changes another save into it.
+#[test]
+fn a_save_that_the_new_app_does_by_itself_now_is_not_done_twice() {
+    let message = || operation(Write, "messages.create", &["pupil-1"]);
+    let of = |titles: &[&str]| -> Vec<_> {
+        let save = |title: &&str| {
+            if *title == "message" {
+                message()
+            } else {
+                task(title)
+            }
+        };
+        titles.iter().map(save).collect()
+    };
+    for (old, wish, release, now) in [
+        (
+            &[][..],
+            &["message"][..],
+            &["log", "message"][..],
+            &["log", "message", "message"][..],
+        ),
+        (
+            &[],
+            &["message"],
+            &["log", "message"],
+            &["message", "log", "message"],
+        ),
+        (&[], &["message"], &["log", "message"], &["log", "message"]),
+        (
+            &["A"],
+            &["A", "message"],
+            &["message", "A"],
+            &["message", "A", "message"],
+        ),
+        (
+            &["A"],
+            &["A", "message"],
+            &["message", "A"],
+            &["message", "A"],
+        ),
+        (&["A"], &["A", "B"], &["B"], &["B", "B"]),
+        (&["A"], &["B"], &["A", "B"], &["B", "B"]),
+        (&["A", "C"], &["B", "C"], &["A", "B"], &["B", "B"]),
+    ] {
+        let found = said(&operations([of(old), of(wish), of(release), of(now)]));
+        assert_eq!(found, SAVES, "{now:?}");
+    }
+}
+
+/// Of two equal saves, the wish drops one and the release the other one. Both still do it once, and so would never
+/// the version.
+#[test]
+fn a_save_that_both_still_do_is_not_lost() {
+    let of = |titles: &[&str]| titles.iter().map(|title| task(title)).collect::<Vec<_>>();
+    for (old, wish, release, now) in [
+        (
+            &["A", "B", "A"][..],
+            &["B", "A"][..],
+            &["A", "B"][..],
+            &["B"][..],
+        ),
+        (&["A", "A"], &["B", "A", "B"], &["A"], &["B", "B"]),
+    ] {
+        let found = said(&operations([of(old), of(wish), of(release), of(now)]));
+        assert_eq!(found, SAVES, "{now:?}");
+    }
+}
+
+/// The wish gives the task another title, and the release makes it urgent. Everything else has to stay.
+#[test]
+fn a_save_that_both_change_is_right_in_every_field() {
+    let of = |fields| with(operation(Write, "tasks.create", &["pupil-1"]), fields);
+    let both = || of("title=Plan urgent=true");
+    for (name, now, verdict) in [
+        ("both", both(), Same),
+        ("for another person", for_another(both()), SAVES),
+        ("in a class", in_class(both(), "class-7a"), SAVES),
+        ("refused", refused(both()), SAVES),
+        (
+            "one more field",
+            of("title=Plan urgent=true color=1"),
+            SAVES,
+        ),
+        (
+            "another operation",
+            through(1, "tasks.change", both()),
+            SAVES,
+        ),
+    ] {
+        let four = [
+            of("title=Map urgent=false"),
+            of("title=Plan urgent=false"),
+            of("title=Map urgent=true"),
+            now,
+        ];
+        assert_eq!(
+            said(&operations(four.map(|save| vec![save]))),
+            verdict,
+            "{name}"
+        );
+    }
+}
+
+/// Two lists that can't be right, and a step that shows that a third one gives two fields one name. The step before
+/// it was compared with the same list, so it doesn't count either. A fault that doesn't depend on the list still does.
+#[test]
+fn a_bad_list_is_not_used_for_any_step() {
+    let put = || rename(Write, (1, "extras.put"), (2, "records.put"));
+    let clash = || with_fields(put(), "key>family", "{}");
+    let two_contracts = vec![
+        put(),
+        rename(Write, (1, "extras.delete"), (3, "records.delete")),
+    ];
+    let inside_the_new_one = vec![put(), rename(Write, (2, "notes.put"), (2, "notes.set"))];
+    let both_fields = || vec![tick("1")];
+    let later = operations([vec![], both_fields(), vec![], both_fields()]);
+    for list in [two_contracts, inside_the_new_one, vec![clash()]] {
+        let mut input = journey(vec![("pupil-1", untouched()), ("pupil-1", later.clone())]);
+        input.renames = list;
+        let result = compare(&input);
+        for verdict in result.steps.values().chain([&result.overall]) {
+            let Verdict::Unsure(why) = verdict else {
+                panic!("{verdict:?}")
+            };
+            assert_eq!((why.kind, &why.step), (Gap::BadRenames, &None));
+        }
+        shown(first(&mut input.b_plus)).status = 500;
+        assert_eq!(said(&input), Failed(Fault::Status));
+    }
+}
+
+/// Two old contracts may lead into the new one.
+#[test]
+fn a_list_can_have_names_of_two_old_contracts() {
+    let mut input = operations([
+        vec![],
+        vec![tick("1"), through(2, "extras.set", tick("2"))],
+        vec![],
+        ["1", "2"]
+            .map(|step| through(3, &format!("records.put{step}"), tick(step)))
+            .into(),
+    ]);
+    input.renames = vec![
+        rename(Write, (1, "extras.put"), (3, "records.put1")),
+        rename(Write, (2, "extras.set"), (3, "records.put2")),
+    ];
+    assert_eq!(said(&input), Same);
+    input.renames.pop();
+    assert_eq!(said(&input), SAVES);
+}
+
+/// What is there has to be able to be right in one way. If it can't, the version is at fault although it was silent.
+#[test]
+fn the_first_saves_of_a_silent_step_can_be_right_in_several_ways() {
+    let tasks = |titles: &[&str]| titles.iter().map(|title| task(title)).collect::<Vec<_>>();
+    let ticks = || vec![tick("1"), tick("2")];
+    // Of two equal saves one is gone, and the new app saves something between them.
+    let equal = [tasks(&["A", "A"]), tasks(&["A"]), tasks(&["A", "B", "A"])];
+    // Both save something new at one place.
+    let new = [vec![], ticks(), tasks(&["B"])];
+    // Both change the one title that there is.
+    let one = [tasks(&["A"]), tasks(&["B"]), tasks(&["C"])];
+    // Both save the same one before it. Nobody knows if it comes once or twice, but it has to come.
+    let same = [tasks(&["A"]), tasks(&["B", "A"]), tasks(&["B", "A"])];
+    // Both save the same one, and the release another one before it. Until now it came once.
+    let more = [vec![], tasks(&["B"]), tasks(&["A", "B"])];
+    for ([a, a_plus, b], now, verdict) in [
+        (&equal, tasks(&["A", "B"]), SILENT),
+        (&equal, tasks(&["B", "A"]), SILENT),
+        (&equal, tasks(&["B", "B"]), SAVES),
+        (&new, vec![tick("1")], SILENT),
+        (&new, tasks(&["B"]), SILENT),
+        (&new, vec![tick("2")], SAVES),
+        (&one, vec![], SILENT),
+        (&one, tasks(&["B"]), SAVES),
+        (&same, vec![], SILENT),
+        (&same, tasks(&["A"]), SAVES),
+        (&more, tasks(&["A", "B"]), SILENT),
+        (&more, tasks(&["A", "B", "B"]), SAVES),
+    ] {
+        let four = [a.clone(), a_plus.clone(), b.clone(), now.clone()];
+        let mut input = operations(four);
+        without_page(first(&mut input.b_plus), NoPage::NoAnswer);
+        assert_eq!(said(&input), verdict, "{now:?}");
+    }
+}

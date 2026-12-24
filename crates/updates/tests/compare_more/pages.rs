@@ -1,0 +1,297 @@
+//! Which item was changed, what both changed, and what else counts on a page.
+
+use crate::support::Said::{Failed, Person, Same};
+use crate::support::*;
+
+const DIFFERENT: Said = Person(Look::LooksDifferent);
+const WRONG: Said = Failed(Fault::Content);
+
+/// The lines have a name, A, A+, B and B+.
+fn check(table: &'static str, verdict: Said) {
+    for [name, a, a_plus, b, b_plus] in rows(table) {
+        let found = said(&mains(a, a_plus, b, b_plus));
+        assert_eq!(found, verdict, "{name}");
+    }
+}
+
+/// Of two equal items one is gone or new, and nobody can say which one. So nobody knows what is right beside it.
+const EQUAL_ITEMS: &str = "
+the second line is gone | <hr><hr> | <hr> | <hr><p>Poem</p><hr> | <hr><p>Poem</p>
+or the first one | <hr><hr> | <hr> | <hr><p>Poem</p><hr> | <p>Poem</p><hr>
+the same inside of an element | <div><hr><hr></div> | <div><hr></div> \
+    | <div><hr><p>Poem</p><hr></div> | <div><hr><p>Poem</p></div>
+something else comes with it | <hr><hr> | <hr><b>7a</b> | <hr><p>Poem</p><hr> | <hr><p>Poem</p><b>7a</b>
+a new line where a text was, or at the end | <p>A</p><hr> | <p>A</p><b>Poem</b><hr> | <hr><hr> | <hr><b>Poem</b><hr>
+a new line above the new task | <hr> | <hr><hr> | <p>Poem</p><hr> | <hr><p>Poem</p><hr>
+two tasks with one title | <li>Map</li><li>Map</li> | <li>Map</li> \
+    | <li>Map</li><li>Map, 7b</li> | <li>Map, 7b</li>
+now there are two, and a line | <li>Map</li> | <li>Map, soon</li> \
+    | <li>Map</li><li>Map</li><hr> | <li>Map, soon</li><li>Map</li><hr>
+";
+
+/// The class app gives each record an ID.
+const WITH_IDS: &str = "
+two tasks with one title | <li id=a>Map</li><li id=b>Map</li> | <li id=b>Map</li> \
+    | <li id=a>Map</li><li id=b>Map, 7b</li> | <li id=b>Map, 7b</li>
+a new task in front of others that both change \
+    | <li id=a><b>24 Dec</b></li><li id=b><b>29 Dec</b></li> \
+    | <li id=a><b>tomorrow</b></li><li id=b><b>in 6 days</b></li> \
+    | <li id=c>Poem</li><li id=a><b>24 Dec</b>7a</li><li id=b><b>29 Dec</b>7a</li> \
+    | <li id=c>Poem</li><li id=a><b>tomorrow</b>7a</li><li id=b><b>in 6 days</b>7a</li>
+";
+
+#[test]
+fn an_id_says_which_of_two_equal_items_was_changed() {
+    check(EQUAL_ITEMS, DIFFERENT);
+    check(WITH_IDS, Same);
+}
+
+/// If the new app does by itself what the wish did, nobody knows what is left for the wish. The README leaves
+/// open what is right if the wish takes something away that the release changes. Then a person decides too.
+const BOTH_CHANGE_IT: &str = "
+the same is new, once | <p>A</p> | <p>A</p><b>Print</b> | <p>A</p><b>Print</b> | <p>A</p><b>Print</b>
+and twice | <p>A</p> | <p>A</p><b>Print</b> | <p>A</p><b>Print</b> | <p>A</p><b>Print</b><b>Print</b>
+the release adds something else with it | <p>A</p> | <p>A</p><b>Print</b> \
+    | <p>A</p><i>7a</i><b>Print</b> | <p>A</p><i>7a</i><b>Print</b><b>Print</b>
+the release adds it at another place | <p>A</p> | <p>A</p><b>Print</b> \
+    | <b>Print</b><p>A</p> | <b>Print</b><p>A</p><b>Print</b>
+the release changes another one into it | <b>All</b> | <b>All</b><b>Print</b> | <b>Print</b> \
+    | <b>Print</b><b>Print</b>
+the wish does, and the release adds it | <b>All</b> | <b>Print</b> | <b>All</b><b>Print</b> \
+    | <b>Print</b><b>Print</b>
+the same is gone | <p>A</p><b>Print</b> | <p>A</p> | <p>A</p> | <p>A</p>
+each takes away another one of two, and none is left | <hr><p>A</p><hr> | <p>A</p><hr> | <hr><p>A</p> | <p>A</p>
+the same attribute | <a href='/a'>A</a> | <a href='/a' class=late>A</a> \
+    | <a href='/b' class=late>A</a> | <a href='/b' class=late>A</a>
+the wish takes it away | <p>A</p><b>Print</b> | <p>A</p> | <p>A</p><b>Print all</b> | <p>A</p>
+and it is back | <p>A</p><b>Print</b> | <p>A</p> | <p>A</p><b>Print all</b> | <p>A</p><b>Print all</b>
+the release takes it away | <p>A</p><b>Print</b> | <p>A</p><b>Print all</b> | <p>A</p> | <p>A</p>
+the wish makes another element of it, and only the wish's is there \
+    | <p>Map</p> | <b>Map</b> | <p class=x>Map</p> | <b>Map</b>
+only the release's is there | <p>Map</p> | <b>Map</b> | <p class=x>Map</p> | <p class=x>Map</p>
+";
+
+#[test]
+fn what_both_change_is_for_a_person() {
+    check(BOTH_CHANGE_IT, DIFFERENT);
+}
+
+const SIDE_BY_SIDE: &str = "
+the wish takes away what stands between two that the release changes \
+    | <p>One</p><hr><p>Two</p> | <p>One</p><p>Two</p> \
+    | <p>One, 7a</p><hr><p>Two, 7a</p> | <p>One, 7a</p><p>Two, 7a</p>
+one goes and one comes, and the one that stays is the changed one | <p>1</p><p>2</p> | <p>2</p><p>3</p> \
+    | <p>1</p><p class=x>2</p> | <p class=x>2</p><p>3</p>
+";
+
+#[test]
+fn changes_that_only_touch_are_no_question() {
+    check(SIDE_BY_SIDE, Same);
+}
+
+/// The wish changes what stands before a text, and the release what stands after it. The text stays.
+#[test]
+fn a_text_between_two_changes_counts() {
+    let of = |wish: &str, text: &str, release: &str| format!("<i>{wish}</i>{text}<b>{release}</b>");
+    let (a, a_plus, b) = (
+        of("1", "Map", "1"),
+        of("2", "Map", "1"),
+        of("1", "Map", "2"),
+    );
+    for (text, verdict) in [("Map", Same), ("Poem", DIFFERENT), ("", DIFFERENT)] {
+        let found = said(&mains(&a, &a_plus, &b, &of("2", text, "2")));
+        assert_eq!(found, verdict, "{text}");
+    }
+}
+
+/// A page can have 256 elements inside each other, and the comparison calls itself for each of them.
+#[test]
+fn what_both_change_is_found_at_the_deepest_place() {
+    let of = |text: &str, class: &str| {
+        let (open, close) = ("<div>".repeat(240), "</div>".repeat(240));
+        format!("{open}<p{class}>{text}</p>{close}")
+    };
+    let (a, a_plus, b) = (of("A", ""), of("B", ""), of("A", " class=x"));
+    for (b_plus, verdict) in [
+        (of("B", " class=x"), Same),
+        (of("A", " class=x"), DIFFERENT),
+        (of("B", ""), DIFFERENT),
+    ] {
+        assert_eq!(said(&mains(&a, &a_plus, &b, &b_plus)), verdict);
+    }
+}
+
+/// A style or a script of the release could undo any text of the wish that stands before it.
+#[test]
+fn one_style_is_enough_for_the_wish_to_come_last() {
+    let text = "<b>Steps</b>";
+    for style in [
+        "<link rel=stylesheet href='/new.css'>",
+        "<script>1</script>",
+        "<style>b {}</style>",
+        "<div><style>b {}</style></div>",
+    ] {
+        for (wish, release) in [(style, text), (text, style)] {
+            let of = |new: &[&str]| format!("<p>A</p>{}", new.concat());
+            let (a, a_plus, b) = (of(&[]), of(&[wish]), of(&[release]));
+            for (end, verdict) in [([release, wish], Same), ([wish, release], DIFFERENT)] {
+                let found = said(&mains(&a, &a_plus, &b, &of(&end)));
+                assert_eq!(found, verdict, "{end:?}");
+            }
+        }
+    }
+}
+
+/// The parser leaves these out, and only says how often. The mark at the start isn't even in its number.
+#[test]
+fn what_the_parser_leaves_out_adds_up() {
+    let both = "both | <p>A</p> | <p>A</p><b>W</b></x> | <p>R</p></y> | <p>R</p></y><b>W</b></x>";
+    let one = "one | <p>A</p> | <p>A</p><b>W</b></x> | <p>R</p></y> | <p>R</p><b>W</b></x>";
+    check(both, Same);
+    check(one, DIFFERENT);
+    let (right, marked) = (page("A"), format!("\u{feff}{}", page("A")));
+    assert_eq!(said(&worlds(&right, &right, &right, &marked)), WRONG);
+    assert_eq!(said(&worlds(&right, &marked, &right, &marked)), Same);
+}
+
+/// The two pages of a line differ in something that is easy to lose.
+const STILL_COUNTS: &str = "
+a space next to a comment | <p>Ana<!-- A --> Mara</p> | <p>Ana<!-- A -->Mara</p>
+spaces in an element of a pre | <pre><b>a  b</b></pre> | <pre><b>a b</b></pre>
+spaces in a listing | <listing>a  b</listing> | <listing>a b</listing>
+spaces in a drawing | <svg><text>a  b</text></svg> | <svg><text>a b</text></svg>
+spaces in a frame | <iframe>a  b</iframe> | <iframe>a b</iframe>
+spaces for a browser without frames | <noframes>a  b</noframes> | <noframes>a b</noframes>
+spaces for one without scripts | <noscript>a  b</noscript> | <noscript>a b</noscript>
+spaces in noembed | <noembed>a  b</noembed> | <noembed>a b</noembed>
+spaces in xmp | <xmp>a  b</xmp> | <xmp>a b</xmp>
+an address in a drawing | <svg><a href='/a'>A</a></svg> | <svg><a xlink:href='/a'>A</a></svg>
+a form ID of a button | <button type=hidden name=_form_id value=0123456789abcdef0123456789abcdef>A</button> \
+    | <button type=hidden name=_form_id value=fedcba9876543210fedcba9876543210>A</button>
+parts that all pages share change places | <nav>More</nav><footer>End</footer> | <footer>End</footer><nav>More</nav>
+";
+
+#[test]
+fn what_is_easy_to_lose_counts_too() {
+    for [name, one, other] in rows(STILL_COUNTS) {
+        let found = said(&mains(one, one, one, other));
+        assert_eq!(found, WRONG, "{name}");
+    }
+    let right = page("A");
+    let spaces = right
+        .replace("<head>", "<head>\n  ")
+        .replace("<link", "\n  <link");
+    assert_eq!(said(&worlds(&right, &right, &right, &spaces)), Same);
+}
+
+/// The wish has a `header` of its own on the page, and the release changes the one that all pages share.
+#[test]
+fn a_wish_can_add_a_part_like_the_shared_ones() {
+    let own = |html: &str| swap(html, "<p>A</p>", "<header>Steps</header><p>A</p>");
+    let new = |html: &str| swap(html, "<span>Pupil", "<span>Pupil, 7a");
+    let a = page("<p>A</p>");
+    let of = |b_plus: &str| said(&worlds(&a, &own(&a), &new(&a), b_plus));
+    assert_eq!(of(&own(&new(&a))), Same);
+    assert_eq!(of(&own(&a)), WRONG);
+    assert_eq!(of(&new(&a)), DIFFERENT);
+}
+
+/// Release 2 of the class app puts the title of a task into a `header`. The old pages have none there, so nobody can
+/// say that the wish doesn't change it.
+#[test]
+fn a_part_that_only_the_new_app_has_is_like_the_page_around_it() {
+    let (old, wish) = ("<h1>Map</h1><p>29 Dec</p>", "<h1>Map</h1><p>in 6 days</p>");
+    let new = |date: &str| format!("<header><h1>Map</h1><p>{date}</p></header>");
+    let (b, b_plus) = (new("29 Dec"), new("in 6 days"));
+    assert_eq!(said(&mains(old, wish, &b, &b_plus)), DIFFERENT);
+    // On a page that the wish leaves alone, there is no such doubt.
+    assert_eq!(said(&mains(old, old, &b, &b_plus)), WRONG);
+    // Both bring a part of their own, and the version has both. It is right, but nobody knows which one is which.
+    let (own, other) = (
+        "<header>Steps</header><p>A</p>",
+        "<p>A</p><footer>7a</footer><header>7a</header>",
+    );
+    let both = "<header>Steps</header><p>A</p><footer>7a</footer><header>7a</header>";
+    assert_eq!(said(&mains("<p>A</p>", own, other, both)), DIFFERENT);
+}
+
+/// The release puts another `nav` in front of the menu, or takes one away there and has a new one at the end. So the
+/// parts have other numbers now, and a line of the wish could stand in the wrong one.
+#[test]
+fn a_shared_part_is_not_known_by_its_number_alone() {
+    let nav = |name: &str| format!("<nav><b>{name}</b>\n</nav>");
+    let around = |before: &str, after: &str| {
+        let shell = "<div class=\"shell\">";
+        let html = swap(&page("A"), shell, &format!("{before}{shell}"));
+        swap(&html, "<footer>", &format!("{after}<footer>"))
+    };
+    let line = "<a href=\"/week\">This week</a>\n";
+    let behind = |html: &str, item: &str| swap(html, item, &format!("{item}{line}"));
+    let menu = "Messages</a>\n";
+    for (a, b, other) in [
+        (around("", ""), around(&nav("New"), ""), "New"),
+        (around(&nav("Old"), ""), around("", &nav("New")), "New"),
+    ] {
+        let wrong = behind(&b, &format!("<b>{other}</b>\n"));
+        for b_plus in [wrong, behind(&b, menu)] {
+            let found = said(&worlds(&a, &behind(&a, menu), &b, &b_plus));
+            assert_eq!(found, DIFFERENT, "{b_plus}");
+        }
+    }
+}
+
+/// A version can send millions of empty lines. We look for its changes only in lists of up to 100,000 lines, and
+/// only if the release changed the file too. The new app has three lines here, and the last one is empty.
+#[test]
+fn a_style_file_with_too_many_lines_is_for_a_person() {
+    let old = "p {}\n";
+    for (more, new, verdict) in [
+        (99_997, "b {}\np {}\n", Same),
+        (99_998, "b {}\np {}\n", DIFFERENT),
+        (200_000, old, Same),
+    ] {
+        let empty = "\n".repeat(more);
+        let of = [
+            old.to_owned(),
+            old.to_owned() + &empty,
+            new.to_owned(),
+            new.to_owned() + &empty,
+        ];
+        let input = set(untouched(), of, |step, css| {
+            step.styles.insert("/app.css".into(), css.into());
+        });
+        assert_eq!(said(&input), verdict, "{more} more, {new}");
+    }
+}
+
+/// The same line twice does no harm, but the new app has it by itself now. So a person looks if anything is left
+/// for the wish.
+#[test]
+fn a_line_that_both_add_to_a_style_file_is_for_a_person() {
+    let line = "b {}\n";
+    for times in [1, 2] {
+        let now = CSS.to_owned() + &line.repeat(times);
+        let of = [
+            CSS.to_owned(),
+            CSS.to_owned() + line,
+            CSS.to_owned() + line,
+            now,
+        ];
+        let input = set(untouched(), of, |step, css| {
+            step.styles.insert("/app.css".into(), css.into());
+        });
+        assert_eq!(said(&input), DIFFERENT, "{times}");
+    }
+}
+
+/// The wish takes a style file away, and the release adds a line to it. Then the file is there again, with
+/// nothing but that line.
+#[test]
+fn a_style_file_that_the_wish_took_away_does_not_come_back() {
+    let of = [Some("p {}"), None, Some("p {}\nb {}"), Some("b {}")];
+    let input = set(untouched(), of, |step, css| {
+        let file = css.map(|css| ("/reading.css".to_owned(), css.into()));
+        step.styles.extend(file);
+    });
+    assert_eq!(said(&input), DIFFERENT);
+}
