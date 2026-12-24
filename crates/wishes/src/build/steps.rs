@@ -131,6 +131,11 @@ pub(super) fn later(error: impl HasKind + ToString) -> Stop {
     Stop::Later { kind, why }
 }
 
+pub(super) fn left(error: impl HasKind + ToString) -> Stop {
+    let (kind, why) = (error.kind(), error.to_string());
+    Stop::Left { kind, why }
+}
+
 impl Stop {
     fn why(self) -> String {
         match self {

@@ -16,6 +16,7 @@ use yours_core::formats::change::{Change, FilePath, SourceFile};
 use yours_core::formats::check::Check;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::operation::{NoHook, Runner, StepState};
+use yours_core::ports::connections::Connections;
 use yours_core::ports::fleet::{Fleet, MadeFor, Retire, TestWorld, WorldCopy};
 use yours_core::ports::guest::{CommandResult, DialError, Method, Page, PageRequest, Workspace};
 use yours_core::ports::ledger::{Ledger, OperationLog};
@@ -26,6 +27,7 @@ use yours_core::secret::Secret;
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::version::WishWords;
 use yours_testkit::build::{asked, family, operation, person, release, school_time, version};
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::{GuestApp, Inside, Visit};
 use yours_testkit::ledger::FakeLedger;
@@ -183,6 +185,7 @@ pub struct Stage {
     ledger: Arc<FakeLedger>,
     live: Arc<FakeLive>,
     fleet: Arc<FakeFleet>,
+    connections: Arc<FakeConnections>,
     clock: Arc<FakeClock>,
     visits: Arc<Visits>,
 }
@@ -234,7 +237,9 @@ impl Stage {
             ids: Arc::new(FakeIds::default()),
         };
         let visits = Visits::new(visits, visits::Settings::new(school_time()));
+        let connections = Arc::new(FakeConnections::new(platform.clone(), live.clone()));
         Self {
+            connections,
             platform,
             ledger,
             live,
@@ -257,6 +262,7 @@ impl Stage {
             model,
             checks: Arc::new(CheckRunner::new(self.visits.clone()).unwrap()),
             fleet: self.fleet.clone(),
+            connections: self.connections.clone(),
             workspace: self.platform.clone(),
             dialer: self.platform.clone(),
             store: self.live.clone(),
@@ -308,6 +314,8 @@ impl Stage {
         let world = self.fleet.copy_world(&copy).await.unwrap();
         self.platform.write(&world.app, changed).await.unwrap();
         let its = World::Test(world.id.clone());
+        let connected = self.connections.connect(&its, &world.database).await;
+        connected.unwrap();
         self.live.open_gate(&its).await.unwrap();
         world
     }
