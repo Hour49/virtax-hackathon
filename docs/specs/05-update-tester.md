@@ -462,7 +462,7 @@ People who stay on their old version get a fresh fork of it.
 
 `apps/control/tests/golden-2-live.sh` updates the class app from release 1 to release 2 on real virtax while people use it. It keeps everything it says in `evidence/golden-2/results`, also when it fails. This plan was written before the first run.
 
-**What is real:** everything. `control` starts with its own wiring, and nothing stands in for a part of it. The code and the checks of the wishes are those that the AI wrote in first test 2; they are put into the ledger before `control` starts, because this run is about the update and not about making a wish. The owner's page about updates is not connected yet, so the script calls what its buttons call.
+**What is real:** everything. `control` starts with its own wiring, and nothing stands in for a part of it. The code and the checks of the wishes are those that the AI wrote in first test 2; they are put into the ledger before `control` starts, because this run is about the update and not about making a wish. Until run 8 the script called what the owner's buttons call. Since then the owner's part goes over HTTP to their real pages (`golden_2/live/owner.rs`; requests, and not a browser): they sign in, press "Begin", open the two pages of each question, and press "It is fine". Before that button, each pair has to be two different pages with text in them, or the run ends.
 
 **The runs so far** (24 December 2026). The first three had stand-ins for sides that did not exist yet.
 

@@ -1,6 +1,6 @@
-//! `control` with its own wiring, and nothing in the place of any part of it. The script says what the owner
-//! does, one line at a time, and gets one line as the answer. It goes when `control` has the owner's page
-//! about updates: then the script presses the buttons there.
+//! `control` with its own wiring, and nothing in the place of any part of it. The script asks how the update
+//! stands, one line at a time, and gets one line as the answer. It only looks: the owner's buttons are pressed on
+//! their real pages (`owner.rs`).
 
 use crate::savers::now;
 use control::shell::data::DataEndpoint;
@@ -19,12 +19,10 @@ use tokio::io::{AsyncBufReadExt, BufReader, stdin};
 use tokio::net::TcpListener;
 use tokio::sync::Mutex;
 use tokio::time::sleep;
-use yours_core::ids::{ReleaseId, UpdateId};
+use yours_core::ids::UpdateId;
 use yours_core::machine::{MachineRecord, MachineState};
 use yours_core::ports::ledger::Ledger;
 use yours_core::version::UpdateRecord;
-use yours_testkit::build::person;
-use yours_updates::run::OwnerSays;
 
 struct Desk {
     update: Arc<OwnersUpdate>,
@@ -138,29 +136,7 @@ async fn write_down(reads: Arc<Mutex<Reads>>, steps: PathBuf) {
 impl Desk {
     async fn does(&self, words: &[&str]) -> String {
         match *words {
-            ["begin", release] => {
-                let release = ReleaseId::new(release).unwrap();
-                format!("{:?}", self.update.begin(&release).await)
-            }
             ["stands"] => self.stands().await,
-            // The same answer to every question that is open.
-            ["says", answer] => {
-                let Standing::WaitsForOwner { questions } = self.update.standing() else {
-                    return "nobody asks".to_owned();
-                };
-                for question in questions {
-                    let says = OwnerSays {
-                        version: question.version,
-                        build: question.build,
-                        by: person("teacher-1"),
-                        is_fine: answer == "yes",
-                    };
-                    if let Err(error) = self.update.owner_says(&says).await {
-                        return format!("{error:?}");
-                    }
-                }
-                "said".to_owned()
-            }
             // Everything that the ledger knows about the last update, as JSON.
             ["found"] => {
                 let update = self.reads.lock().await.update().await;

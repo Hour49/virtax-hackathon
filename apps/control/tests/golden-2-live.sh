@@ -6,8 +6,8 @@
 # docs/specs/05-update-tester.md, "Golden path 2 on virtax".
 #
 # Everything is `control` with its own wiring, and nothing stands in for a part of it. A test program starts it
-# (golden_2/live/desk.rs), because the owner's page about updates is not connected yet: it calls what the buttons
-# of that page call. The script keeps everything it says in evidence/golden-2/results. The times are of a nested
+# (golden_2/live/desk.rs), so that the script can look into its ledger. The owner presses "Begin" and "It is fine" on
+# their real pages, over HTTP (golden_2/live/owner.rs). The script keeps everything it says in evidence/golden-2/results. The times are of a nested
 # VM and not for publishing.
 #
 # AI=claude sets up `claude -p` with the sign-in of whoever starts this (spec 04). That is for their own wishes and
@@ -35,6 +35,7 @@ RESULTS=evidence/golden-2/results
 keep_output golden-2
 LONGEST=120 # minutes for the update. The longest so far took 35
 PUBLIC=127.0.0.1:18180
+OWNER=teacher-2 # has no version, so nothing else about them is different
 DATA=127.0.0.1:18110
 
 work=$(mktemp -d)
@@ -149,6 +150,8 @@ doorman "$CONTROL_DOORMAN_KEY" "$DATA"
 start_probe
 memory "before anything of ours is there"
 profile live "$RUN"
+jq --arg owner "$OWNER" '.owners = [$owner]' "$work/live.json" >"$work/with-owner.json"
+mv "$work/with-owner.json" "$work/live.json"
 if [ "$AI" = claude ]; then
     signed_in=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
     account=$HOME/.claude.json
@@ -197,9 +200,8 @@ python3 "$HERE/control_waits.py" "$desk" "$work/live.ledger" "$work/waits" \
 waits=$!
 load "when the update begins"
 begun=$(ms) stands='' copied='' asked='' switching='' switches='' quick='' slow_again=''
-desk begin release-2
-echo "            $heard"
-expect "it has begun" yes "$([[ "$heard" == "Ok("* ]] && echo yes)"
+begins=$("$program" owner-begins "$PUBLIC" "$OWNER" release-2) || die "the owner could not begin"
+expect "the owner presses \"Begin\" on their page" "begun: 200 Updates" "$begins"
 end=$(($(ms) + LONGEST * 60 * 1000))
 while :; do
     [ "$(ms)" -lt "$end" ] || die "the update takes longer than $LONGEST minutes: $stands"
@@ -242,8 +244,10 @@ while :; do
         desk found
         echo "$heard" >"$work/found"
         switching=$(ms)
-        desk says yes
-        expect "the owner says yes to each question" said "$heard"
+        "$program" owner-says-yes "$PUBLIC" "$OWNER" >"$work/yes" || die "the owner could not say yes"
+        sed 's/^/            /' "$work/yes"
+        expect "the owner looks at the pages of each question and says yes there" \
+            "$(tr ' ' '\n' <<<"${asked##* asks-the-owner }" | sort | paste -sd ' ')" "$(cut -d : -f 1 "$work/yes" | sort | paste -sd ' ')"
         ;;
     *" over "*) break ;;
     esac

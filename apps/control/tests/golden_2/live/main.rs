@@ -10,11 +10,13 @@
 //! - `still-away ADDRESS TEXT`: whether that message is still away for them, and others are not.
 //! - `PROFILE wishes EVIDENCE`: before `control` starts, four people get a version with code and a check from
 //!   `evidence/`, and use it from then on.
-//! - `PROFILE serves STEPS`: `control`, and each line on the input is one thing that the owner does (see
+//! - `owner-begins ADDRESS PERSON RELEASE`, `owner-says-yes ADDRESS PERSON`: the owner at their real pages.
+//! - `PROFILE serves STEPS`: `control`, and each line on the input is one question about the update (see
 //!   `desk.rs`). Every change of a version in the update is a line in the file STEPS.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 mod desk;
+mod owner;
 #[allow(dead_code)]
 #[path = "../../copy_switch/live/savers.rs"]
 mod savers;
@@ -55,6 +57,13 @@ async fn main() {
         }
         ["limits"] => println!("{MOST_SENT} {MOST_SENT_TEXT}"),
         ["watches", address, file] => seen::watch(address.parse().unwrap(), file).await,
+        ["owner-begins", address, name, release] => {
+            said(owner::begins(address.parse().unwrap(), name, release).await);
+        }
+        ["owner-says-yes", address, name] => {
+            let lines = owner::says_yes(address.parse().unwrap(), name).await;
+            said(lines.map(|lines| lines.join("\n")));
+        }
         ["puts-away", address, text] => {
             println!("{}", seen::put_away(address.parse().unwrap(), text).await);
         }
@@ -75,5 +84,16 @@ async fn main() {
             }
         }
         _ => panic!("start this with golden-2-live.sh"),
+    }
+}
+
+/// What the owner read, or why it did not work. Then the script stops.
+fn said(answer: Result<String, String>) {
+    match answer {
+        Ok(text) => println!("{text}"),
+        Err(why) => {
+            eprintln!("{why}");
+            std::process::exit(1);
+        }
     }
 }
