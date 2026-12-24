@@ -8,7 +8,7 @@ You ask for a change in plain words and get your own version of the app. Changes
 
 This is the plan as we wrote it. Where something turned out otherwise, a sentence with its date stands beside it.
 
-**Status, 24 December 2026:** on virtax ran: telling forks apart, a hostile version, the attacks that need virtax, one wish and one update on Pixelfed, and a whole update of the class app, which passed twice and failed once ([runs](evidence/golden-2/README.md)). The live server can't build a new wish yet, sharing is not open, and the final measurements are missing. [KNOWN.md](docs/KNOWN.md) has the limits. Other statements about virtax come from its docs and source code. What is still undecided is listed under [Still open](#still-open).
+**Status, 24 December 2026:** on virtax ran: telling forks apart, a hostile version, the attacks that need virtax, one wish and one update on Pixelfed, and a whole update of the class app. Eleven runs of that update are stored: two passed (runs 8 and 10), run 9 between them failed, and the eight before run 8 did not pass ([runs](evidence/golden-2/README.md)). The live server has not built a new wish with a real AI yet, sharing is not open, and the final measurements are missing. [KNOWN.md](docs/KNOWN.md) has the limits. Other statements about virtax come from its docs and source code. What is still undecided is listed under [Still open](#still-open).
 
 **How we build it:** [roadmap](docs/ROADMAP.md), [work packages](docs/WORK_PACKAGES.md), [architecture](docs/ARCHITECTURE.md), [engineering standards](docs/ENGINEERING.md), and one [detailed spec](docs/specs/) for each part.
 
@@ -121,7 +121,7 @@ For new and personal changes, whose code nobody has reviewed.
 
 **Why this can be affordable:** forks of the same point share its memory and store only what they change. In our first measurement, with a stand-in app, one more fork cost 22 MiB, one more whole machine 175 and one more container 14 (virtax in a VM, [raw files](spikes/live/README.md)). So a fork costs about an eighth of a whole machine, but more than a container. How much a real app changes is not measured yet.
 
-**What limits it:** virtax decides whether a machine fits by its *declared* size, not by what it really uses. So our machines are small, and the number of running forks has a hard limit. Sleeping forks don't count there. **24 December:** but each sleep of a fork took room in virtax's storage, and only removing the fork gave it back (one try on a busy computer).
+**What limits it:** virtax decides whether a machine fits by its *declared* size, not by what it really uses. So our machines are small, and the number of running forks has a hard limit. Sleeping forks don't count there. **24 December:** but each sleep of a fork took room in virtax's storage, and only removing the fork gave it back (one try on a busy computer, [raw values](evidence/machines/tries/sleep-small-2026-12-24-73f893a5.json)).
 
 ### Smart forks: keep, sleep or delete
 
