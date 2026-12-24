@@ -12,18 +12,25 @@
 //! a switch that never happened, the clean points of old versions (a later try can still need them),
 //! and `plan::cannot_start`.
 
+mod steps;
+
+use super::copy;
 use super::pause::OnePause;
 use super::plan::{Refused, Versions};
+use serde_json::Value;
 use std::sync::Arc;
 use yours_core::formats::release::Migration;
 use yours_core::ids::{OperationId, UpdateId};
-use yours_core::operation::{RunError, Runner, StepError};
+use yours_core::operation::{
+    NewOperation, Operation, Outcome, Resume, RunError, Runner, Step, StepError,
+};
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::live::{LiveStore, ReleaseState};
 use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::Points;
 use yours_core::ports::router::PageGate;
+use yours_core::version::{UpdateRecord, UpdateState};
 
 /// The kind of the operation in the ledger. `recover` looks for it, and leaves all others alone.
 pub const KIND: &str = "updates/switch";
@@ -91,11 +98,16 @@ pub enum SwitchFailed {
 
 pub struct Switcher {
     parts: Parts,
+    /// Taken by `switch` and by `recover`. So a repair never lets pages in that a switch holds.
+    busy: OnePause,
 }
 
 impl Switcher {
     pub fn new(parts: Parts) -> Self {
-        Self { parts }
+        Self {
+            parts,
+            busy: OnePause::default(),
+        }
     }
 
     /// Carries out the switch. The update has to be `Ready`, and is `Done` or `Stopped` afterwards.
@@ -106,8 +118,30 @@ impl Switcher {
     /// way: `NotOver` comes only if that gives no clear answer either, or if something fails on the
     /// way back or after the switch. Dropping the future is the same as a crash.
     pub async fn switch(&self, order: &Order) -> Result<Ended, SwitchFailed> {
-        let _ = (&self.parts, order);
-        not_built()
+        let pausing = self.parts.one_pause.take();
+        let _pausing = pausing.ok_or(SwitchFailed::Paused)?;
+        let _busy = self.busy.take().ok_or(RunError::AlreadyRunning)?;
+        let open = self.parts.ledger.open_operations().await?;
+        if open.iter().any(|operation| operation.kind == copy::KIND) {
+            return Err(SwitchFailed::Paused);
+        }
+        if open.iter().any(|operation| operation.kind == KIND) {
+            // It was cut off, and has to be ended first.
+            return Err(RunError::AlreadyRunning.into());
+        }
+        let record = self.parts.ledger.update(&order.update).await?;
+        let record = record.ok_or(SwitchFailed::NoSuchUpdate)?;
+        if record.state != UpdateState::Ready {
+            return Err(Refused::WrongState(record.state).into());
+        }
+        let new = NewOperation {
+            id: order.operation.clone(),
+            kind: KIND.to_owned(),
+            input: Value::String(record.id.as_str().to_owned()),
+        };
+        let steps = steps::steps(&self.parts, &record, Some(order.clone()));
+        let outcome = self.parts.runner.start(new, &steps).await?;
+        Ok(self.end(&order.operation, &steps, outcome).await?)
     }
 
     /// Ends a switch that was cut off. It is called at every start, while the router's gate is still
@@ -117,12 +151,58 @@ impl Switcher {
     /// `None`: there was none to end. The pages are let in then, too. While a switch is running in
     /// this program, the answer is `RunError::AlreadyRunning`, and nothing is touched.
     pub async fn recover(&self) -> Result<Option<Ended>, RunError> {
-        not_built()
+        let _busy = self.busy.take().ok_or(RunError::AlreadyRunning)?;
+        // If it is free, no copy begins while this goes on.
+        let _pausing = self.parts.one_pause.take();
+        let open = self.parts.ledger.open_operations().await?;
+        let Some(operation) = open.into_iter().find(|operation| operation.kind == KIND) else {
+            self.parts.pages.open();
+            return Ok(None);
+        };
+        let record = self.update_of(&operation).await?;
+        let steps = steps::steps(&self.parts, &record, None);
+        let runner = &self.parts.runner;
+        let outcome = runner.resume(&operation.id, &steps, Resume::Undo).await?;
+        self.end(&operation.id, &steps, outcome).await.map(Some)
     }
-}
 
-/// Goes away with the first real code.
-#[allow(clippy::panic)]
-fn not_built<T>() -> T {
-    panic!("the switch is not built yet")
+    /// `Undo` takes back what never happened, and finishes what did. If a step got no answer, this
+    /// finds out which of the two it is. If one failed, it is tried once more.
+    async fn end(
+        &self,
+        id: &OperationId,
+        steps: &[Box<dyn Step>],
+        outcome: Outcome,
+    ) -> Result<Ended, RunError> {
+        let (outcome, first) = match outcome {
+            Outcome::StillOpen { why, .. } => {
+                let again = self.parts.runner.resume(id, steps, Resume::Undo).await?;
+                (again, Some(why))
+            }
+            Outcome::Done(_) | Outcome::Undone { .. } => (outcome, None),
+        };
+        Ok(match outcome {
+            Outcome::Done(_) => {
+                // The last step did this already, if it ran in this program.
+                self.parts.pages.open();
+                Ended::NewRelease
+            }
+            Outcome::Undone { why } => {
+                self.parts.pages.open();
+                let why = why.or(first).map(|why| why.to_string());
+                let why = why.unwrap_or_else(|| "it was cut off before the switch".to_owned());
+                Ended::OldRelease { why }
+            }
+            Outcome::StillOpen { step, why } => Ended::NotOver { step, why },
+        })
+    }
+
+    async fn update_of(&self, operation: &Operation) -> Result<UpdateRecord, LedgerError> {
+        let id = serde_json::from_value(operation.input.clone());
+        let id: UpdateId = id.map_err(|error| LedgerError::Damaged {
+            why: format!("the switch {}: {error}", operation.id),
+        })?;
+        let record = self.parts.ledger.update(&id).await?;
+        record.ok_or(LedgerError::Missing)
+    }
 }
