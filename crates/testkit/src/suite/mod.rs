@@ -14,6 +14,7 @@
 pub mod build_again;
 pub mod checks;
 pub mod connections;
+pub mod contracts;
 pub mod fleet;
 pub mod gate;
 pub mod guest;

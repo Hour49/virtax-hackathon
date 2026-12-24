@@ -99,7 +99,12 @@ async fn main() -> ExitCode {
         ["attacks", address] => {
             let public: std::net::SocketAddr = address.parse().unwrap();
             let host = format!("{}:{}", settings.host, public.port());
-            scenes::prints(&Town { public, host }.plays_with_every_defence().await)
+            let town = Town {
+                public,
+                host,
+                contract: "v1",
+            };
+            scenes::prints(&town.plays_with_every_defence().await)
         }
         ["switches"] => plays(&settings, real).await,
         other => panic!("not {other:?}"),

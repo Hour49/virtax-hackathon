@@ -23,7 +23,7 @@ fn fake() -> FakeLive {
 #[test]
 fn the_fake_passes_the_suite() {
     let test_world = World::Test(TestWorldId::new("test-1").unwrap());
-    run(suite::live::run(async || {
+    let make = async || {
         let fake = fake();
         fake.add_world(test_world.clone(), School::invented(), release("release-1"));
         let fake = Arc::new(fake);
@@ -32,7 +32,9 @@ fn the_fake_passes_the_suite() {
             state: fake,
             test_world: test_world.clone(),
         }
-    }));
+    };
+    run(suite::live::run(make));
+    run(suite::contracts::run(make));
 }
 
 async fn plan(fake: &FakeLive) -> Switch {

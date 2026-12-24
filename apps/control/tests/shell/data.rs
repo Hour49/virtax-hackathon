@@ -17,7 +17,7 @@ use yours_testkit::run;
 const STEP: &str = "/v1/extras/family-steps/assignment-5.step-1";
 
 /// The one answer to everything that is refused.
-fn assert_refused(answer: &Response<Vec<u8>>, what: &str) {
+pub fn assert_refused(answer: &Response<Vec<u8>>, what: &str) {
     assert_eq!(answer.status(), 403, "{what}");
     assert_eq!(answer.body(), b"{\"error\":\"refused\"}", "{what}");
     assert_eq!(answer.headers()["content-type"], "application/json");
@@ -31,7 +31,7 @@ fn assert_refused(answer: &Response<Vec<u8>>, what: &str) {
     assert!(told, "{what}: {:?}", answer.headers());
 }
 
-fn body(answer: &Response<Vec<u8>>) -> Value {
+pub fn body(answer: &Response<Vec<u8>>) -> Value {
     assert_eq!(answer.headers()["content-type"], JSON);
     serde_json::from_slice(answer.body()).unwrap()
 }

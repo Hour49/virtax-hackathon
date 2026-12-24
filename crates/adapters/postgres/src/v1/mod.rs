@@ -1,4 +1,5 @@
-//! Contract v1: the save transaction, the gate, the access row and extras.
+//! The store: the save transaction, the gate, the access row and extras. It serves contract v1, and v2
+//! as soon as the data has been changed (`crate::v2`).
 //!
 //! Each call is one transaction. What happens inside is in the module of its subject.
 
@@ -7,7 +8,7 @@ mod accounts;
 mod extras;
 mod me;
 mod migrate;
-mod pool;
+pub(crate) mod pool;
 mod reads;
 mod release;
 mod repeats;
@@ -22,6 +23,7 @@ mod worlds;
 
 pub use worlds::{Login, Tunnel, Tunnels};
 
+use crate::v2::{Asked, Contract};
 use pool::Pool;
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -31,6 +33,7 @@ use worlds::Worlds;
 use yours_core::Answer;
 use yours_core::access::{Arrived, PersonAccess};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
+use yours_core::formats::class_app_v2;
 use yours_core::formats::release::Migration;
 use yours_core::ids::{ExtraKey, FamilyId, JobId, MachineId, PersonId, SaveStep};
 use yours_core::ports::connections::Connections;
@@ -126,7 +129,11 @@ impl LiveStore for Postgres {
         now: Time,
     ) -> Answer<'a, Value, DataError> {
         read!(self.pool(from.world()), read, |tx| reads::read(
-            &tx, from, read, now
+            &tx,
+            from,
+            Contract::V1,
+            read,
+            now
         ))
     }
 
@@ -138,7 +145,42 @@ impl LiveStore for Postgres {
         now: Time,
     ) -> Answer<'a, Saved, DataError> {
         write!(self.pool(from.world()), |tx| saves::save(
-            &tx, from, step, write, now
+            &tx,
+            from,
+            step,
+            Asked::V1(write),
+            now
+        ))
+    }
+
+    fn read_v2<'a>(
+        &'a self,
+        from: &'a Arrived,
+        read: &'a class_app_v2::Read,
+        now: Time,
+    ) -> Answer<'a, Value, DataError> {
+        read!(self.pool(from.world()), read, |tx| reads::read(
+            &tx,
+            from,
+            Contract::V2,
+            read,
+            now
+        ))
+    }
+
+    fn save_v2<'a>(
+        &'a self,
+        from: &'a Arrived,
+        step: SaveStep,
+        write: &'a class_app_v2::Write,
+        now: Time,
+    ) -> Answer<'a, Saved, DataError> {
+        write!(self.pool(from.world()), |tx| saves::save(
+            &tx,
+            from,
+            step,
+            Asked::V2(write),
+            now
         ))
     }
 
