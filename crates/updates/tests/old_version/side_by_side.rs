@@ -74,6 +74,9 @@ impl Next {
 }
 
 type Ended = Result<Option<OldVersionSafety>, CheckError>;
+/// Two checks that go wrong: in which half, which one, and how.
+type TwoEnds = [(usize, &'static str, Ends); 2];
+type Changes = Box<dyn FnOnce(&mut Plan)>;
 
 /// How the test ends in this order, and the most worlds that were there at the same time. `looks` is called with
 /// their number each time that all of them wait.
@@ -160,7 +163,7 @@ fn whatever_is_over_first_the_answer_is_the_same() {
     let ours = |error: VisitError| Ends::Error(error.into());
     let passed_on = |error: VisitError| Err(CheckError::Visit(error));
     let [own, parent, owner] = OLD_CHECKS;
-    let cases: [([(usize, &'static str, Ends); 2], Ended); 7] = [
+    let cases: [(TwoEnds, Ended); 7] = [
         ([(0, own, silent()), (0, parent, fails())], Ok(None)),
         ([(0, own, fails()), (0, parent, silent())], Ok(Some(Unsafe))),
         ([(0, owner, silent()), (1, own, fails())], Ok(None)),
@@ -222,7 +225,7 @@ fn trouble_beside_another_world_is_asked_again_alone() {
         let page =
             |error: VisitError| move |plan: &mut Plan| plan.page = Some((0, App::New, Err(error)));
         let no_answer: VisitError = DialError::NoAnswer { why: why() }.into();
-        let ways: [(&str, Box<dyn FnOnce(&mut Plan)>); 6] = [
+        let ways: [(&str, Changes); 6] = [
             ("silent", Box::new(check(silent()))),
             ("cut off", Box::new(check(Ends::CutOff))),
             ("gone", Box::new(check(Ends::Error(gone().into())))),
