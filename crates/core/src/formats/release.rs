@@ -346,7 +346,10 @@ impl Rename {
         let new = fields(&self.to_contract, &self.to)?;
         let mut names = BTreeSet::new();
         let mut in_new = self.renamed_fields.values().chain(self.new_fields.keys());
-        if !in_new.all(|name| names.insert(name)) {
+        let differ = in_new.all(|name| names.insert(name));
+        // An old field that is not renamed keeps its name.
+        let kept = |name| old.contains(name) && !self.renamed_fields.contains_key(name);
+        if !differ || self.renamed_fields.values().any(kept) {
             return Err(RenameError::FieldTwice);
         }
         let unknown_old = self.renamed_fields.keys().find(|name| !old.contains(*name));
