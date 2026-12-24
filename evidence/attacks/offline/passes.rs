@@ -3,7 +3,7 @@
 
 use crate::room::{ANA, BEN, Room, WORK_OF_BEN, machine_of};
 use crate::{Attack, Defence};
-use yours_core::ports::live::{AccessChange, LiveStore};
+use yours_core::ports::live::AccessChange;
 use yours_core::serves::{AppVersion, World};
 use yours_testkit::build::{person, school_time, wish};
 
@@ -25,8 +25,10 @@ async fn a_save_with_a_pass_that_has_run_out() {
         let room = Room::new(without).await;
         let pass = room.opens(ANA, "page-1");
         room.clock.pass(TOO_LONG);
-        room.sends_a_message(ANA, &pass, TEXT).await;
-        let worked = room.has_message(ANA, TEXT).await;
+        // The answer doesn't count, only what is in the database.
+        room.sends_a_message(ANA, &pass, 1, TEXT).await;
+        let messages = room.messages(ANA).await.unwrap();
+        let worked = messages.iter().any(|one| one["text"] == TEXT);
         room.closes().await;
         worked
     };
@@ -52,8 +54,10 @@ async fn a_save_from_a_fork_that_was_left() {
                 .change_access(&World::Live, &person, &change, school_time());
             change.await.unwrap();
         }
-        room.sends_a_message(ANA, &pass, TEXT).await;
-        let worked = room.has_message(ANA, TEXT).await;
+        // The answer doesn't count, only what is in the database.
+        room.sends_a_message(ANA, &pass, 1, TEXT).await;
+        let messages = room.messages(ANA).await.unwrap();
+        let worked = messages.iter().any(|one| one["text"] == TEXT);
         room.closes().await;
         worked
     };

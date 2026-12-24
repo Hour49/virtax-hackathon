@@ -8,6 +8,8 @@ use crate::store::PLACES;
 use crate::{Attack, Defence};
 use std::sync::Arc;
 use tokio::task::JoinSet;
+use yours_core::access::Refusal;
+use yours_core::ports::live::DataError;
 use yours_testkit::build::person;
 
 /// The people who attack, and how many pages each has open.
@@ -103,5 +105,33 @@ async fn a_flood_from_two_machines() {
         works: |_| true,
     };
     let plays = async |without| ben_has_to_wait(without, &[(ANA, 2), (CEM, 2)], 4).await;
+    attack.runs(plays).await;
+}
+
+/// **Nothing of ours stops this one.** A list has at most 1,000 items, and a longer one is refused and not
+/// cut off (`contracts/class-app-v1`). So a hostile version of a pupil can take the teacher's messages away,
+/// with saves that the pupil is allowed to make. One page may save 1,000 times.
+#[tokio::test]
+async fn a_list_of_somebody_else_that_gets_too_long() {
+    let attack = Attack {
+        name: "X11d",
+        what: "1,001 messages from one pupil's machine, so that the teacher can't read any message",
+        without: &[&[]],
+        works: |_| true,
+    };
+    let plays = async |without| {
+        let room = Room::new(without).await;
+        let before = room.messages("teacher-1").await.unwrap();
+        assert!(!before.is_empty());
+        for page in 0..2 {
+            let pass = room.opens(ANA, &format!("page-{page}"));
+            for step in 1..=501 {
+                assert_eq!(room.sends_a_message(ANA, &pass, step, "x").await, 201);
+            }
+        }
+        let after = room.messages("teacher-1").await;
+        room.closes().await;
+        after == Err(DataError::Refused(Refusal::AppRule))
+    };
     attack.runs(plays).await;
 }

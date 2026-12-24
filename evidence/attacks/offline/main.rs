@@ -9,6 +9,7 @@ mod flood;
 mod http1;
 mod pages;
 mod passes;
+mod postgres;
 mod room;
 mod store;
 mod town;

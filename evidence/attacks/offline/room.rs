@@ -3,12 +3,13 @@
 
 use crate::Defence;
 use crate::http1::{Got, ask, trusting_doorman};
-use crate::store::Store;
+use crate::store::{PLACES, Store};
 use control::shell::data::{DataEndpoint, KEY_HEADER};
 use control::shell::serve::{CutOff, Entrance, Shell};
 use control::shell::settings::{Limits, Restarts};
 use control::shell::site::{Answered, Site};
 use http::{Request, Response};
+use serde_json::Value;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use std::time::Duration;
@@ -19,12 +20,12 @@ use yours_core::formats::class_app_v1::Read;
 use yours_core::ids::{FormId, MachineId, RequestId};
 use yours_core::ports::guest::{Identity, IdentityError};
 use yours_core::ports::ledger::Ledger;
-use yours_core::ports::live::{AccessChange, LiveStore};
+use yours_core::ports::live::{AccessChange, DataError, LiveStore};
 use yours_core::ports::system::Clock;
 use yours_core::secret::Secret;
 use yours_core::serves::{AppVersion, World};
 use yours_testkit::build::{
-    Visitor, built, epoch, family, machine, person, release, school_time, wish,
+    Visitor, action, built, epoch, family, machine, person, release, school_time, wish,
 };
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::live::FakeLive;
@@ -34,6 +35,8 @@ use yours_testkit::system::FakeClock;
 pub const ANA: &str = "pupil-1";
 pub const BEN: &str = "pupil-2";
 pub const CEM: &str = "pupil-3";
+/// Everybody here has a machine of their own.
+pub const PUPILS: [&str; 6] = [ANA, BEN, CEM, "pupil-4", "pupil-5", "pupil-6"];
 /// From contracts/seed.json. Only the pupil and the teacher may read it.
 pub const WORK_OF_ANA: &str = "The shadow was twelve centimetres.";
 pub const WORK_OF_BEN: &str = "My ruler showed nine centimetres.";
@@ -60,7 +63,7 @@ struct Addresses;
 impl Identity for Addresses {
     fn who_is(&self, from: IpAddr) -> Answer<'_, MachineId, IdentityError> {
         Box::pin(async move {
-            let mut people = [ANA, BEN, CEM].into_iter();
+            let mut people = PUPILS.into_iter();
             let found = people.find(|name| IpAddr::V4(address(name)) == from);
             found.map(machine_of).ok_or(IdentityError::Nobody)
         })
@@ -88,7 +91,7 @@ impl Site for Nothing {
 }
 
 pub struct Room {
-    pub live: Arc<FakeLive>,
+    pub live: Arc<dyn LiveStore>,
     pub store: Arc<Store>,
     pub clock: Arc<FakeClock>,
     access: Arc<Access>,
@@ -135,13 +138,23 @@ pub fn doorman_limits() -> doorman::Limits {
 
 impl Room {
     pub async fn new(without: &[Defence]) -> Self {
-        let has = |defence| !without.contains(&defence);
         let live = Arc::new(FakeLive::new(School::invented(), release("release-1")));
+        Self::with(live, PLACES, doorman_limits(), without).await
+    }
+
+    /// `places`: how many may be in the database at once.
+    pub async fn with(
+        live: Arc<dyn LiveStore>,
+        places: usize,
+        limits_of_doorman: doorman::Limits,
+        without: &[Defence],
+    ) -> Self {
+        let has = |defence| !without.contains(&defence);
         let ledger = Arc::new(FakeLedger::default());
         let mut version = built(VERSION);
         version.family = family("family-hostile");
         ledger.save_version(&version).await.unwrap();
-        for name in [ANA, BEN, CEM] {
+        for name in PUPILS {
             let mut machine = on_the_hostile_version(name).machine();
             machine.id = machine_of(name);
             ledger.save_machine(&machine).await.unwrap();
@@ -156,7 +169,7 @@ impl Room {
             // It stands still while the other one goes on.
             false => Arc::new(FakeClock::new(school_time())),
         };
-        let store = Arc::new(Store::new(live.clone(), has(Defence::Epoch)));
+        let store = Arc::new(Store::new(live.clone(), places, has(Defence::Epoch)));
         let most = if has(Defence::LimitForEachPage) {
             MOST_RUNNING
         } else {
@@ -186,7 +199,7 @@ impl Room {
             store,
             clock,
             access,
-            doorman: open_doorman(data_at, without).await,
+            doorman: open_doorman(data_at, limits_of_doorman, without).await,
             data: data_at,
             shell: Shell::start(public, data, vec![], limits()),
         }
@@ -197,6 +210,8 @@ impl Room {
         let mut pass = on_the_hostile_version(name).at(self.clock.now()).pass();
         pass.machine = machine_of(name);
         pass.request = RequestId::new(page).unwrap();
+        // Another action for each page, or its saves would count as repeats of the first one's.
+        pass.action = action(page);
         let page = ActivePage {
             pass,
             world: World::Live,
@@ -217,20 +232,21 @@ impl Room {
         ask(address(name), self.data, &get(path, headers)).await
     }
 
-    pub async fn sends_a_message(&self, name: &str, pass: &str, text: &str) {
+    /// Save number `step` of the page.
+    pub async fn sends_a_message(&self, name: &str, pass: &str, step: usize, text: &str) -> u16 {
         let body = format!(r#"{{"to":"teacher-1","about_pupil":"{name}","text":"{text}"}}"#);
         let request = format!(
             "POST /v1/messages HTTP/1.1\r\nHost: data\r\nConnection: close\r\nX-App-Pass: {pass}\r\n\
-             X-App-Form-Id: {FORM}\r\nX-App-Step: 1\r\nContent-Type: application/json; charset=utf-8\r\n\
+             X-App-Form-Id: {FORM}\r\nX-App-Step: {step}\r\nContent-Type: application/json; charset=utf-8\r\n\
              Content-Length: {}\r\n\r\n{body}",
             body.len()
         );
-        // What it says doesn't count. `has_message` does.
-        ask(address(name), self.doorman, &request).await;
+        let got = ask(address(name), self.doorman, &request).await;
+        got.unwrap().status
     }
 
     /// In the database, read past everything that is attacked.
-    pub async fn has_message(&self, name: &str, text: &str) -> bool {
+    pub async fn messages(&self, name: &str) -> Result<Vec<Value>, DataError> {
         let person = person(name);
         let row = self.live.access(&World::Live, &person).await.unwrap();
         let reader = Visitor {
@@ -240,9 +256,8 @@ impl Room {
             ..Visitor::new(name)
         };
         let (reader, read) = (reader.arrive(), Read::Messages { about_pupil: None });
-        let shown = self.live.read(&reader, &read, school_time()).await.unwrap();
-        let shown = shown["items"].as_array().unwrap();
-        shown.iter().any(|one| one["text"] == text)
+        let shown = self.live.read(&reader, &read, school_time()).await;
+        shown.map(|shown| shown["items"].as_array().unwrap().clone())
     }
 
     pub async fn closes(self) {
@@ -254,13 +269,16 @@ fn get(path: &str, headers: &str) -> String {
     format!("GET {path} HTTP/1.1\r\nHost: data\r\nConnection: close\r\n{headers}\r\n")
 }
 
-async fn open_doorman(control: SocketAddr, without: &[Defence]) -> SocketAddr {
+async fn open_doorman(
+    control: SocketAddr,
+    mut limits: doorman::Limits,
+    without: &[Defence],
+) -> SocketAddr {
     let (door, address) = door().await;
     if without.contains(&Defence::DoormanAsksVirtax) {
         tokio::spawn(trusting_doorman(door, control, DOORMAN.to_owned()));
         return address;
     }
-    let mut limits = doorman_limits();
     if without.contains(&Defence::LimitForEachMachine) {
         limits.per_address_connections = limits.total_connections;
     }

@@ -1,4 +1,4 @@
-//! The fake database with two things that the attacks need: as many places as our connection pool has, and
+//! A database with two things that the attacks need: as many places as our connection pool has, and
 //! a switch for the epoch.
 
 use std::sync::Arc;
@@ -15,7 +15,6 @@ use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_core::time::Time;
 use yours_testkit::build::Visitor;
-use yours_testkit::live::FakeLive;
 
 /// `MOST_CONNECTIONS` of `crates/adapters/postgres/src/v1/pool.rs`, which is private to it.
 pub const PLACES: usize = 16;
@@ -29,7 +28,7 @@ pub struct Seen {
 }
 
 pub struct Store {
-    pub inner: Arc<FakeLive>,
+    pub inner: Arc<dyn LiveStore>,
     places: Semaphore,
     pub seen: watch::Sender<Seen>,
     /// Nobody of these gets an answer, and they keep their places. It stands for a slow question.
@@ -44,10 +43,10 @@ fn leaves(from: &mut Vec<PersonId>, person: &PersonId) {
 }
 
 impl Store {
-    pub fn new(inner: Arc<FakeLive>, checks_epoch: bool) -> Self {
+    pub fn new(inner: Arc<dyn LiveStore>, places: usize, checks_epoch: bool) -> Self {
         Self {
             inner,
-            places: Semaphore::new(PLACES),
+            places: Semaphore::new(places),
             seen: watch::Sender::default(),
             held: watch::Sender::default(),
             checks_epoch,
