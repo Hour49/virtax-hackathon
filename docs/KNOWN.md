@@ -91,8 +91,10 @@ State them plainly. The README and the video script are written from this file.
 - In a machine that several people share, a hostile page can keep what one person saw and show it to the next. That is why a
   version is shared only after a review. A review can miss code that hides well.
 - The attack on our own buttons was tried with "sign out" only. There is no "approve" button yet.
-- The attack on memory was stopped in all four runs on virtax. Without the defence it counted as working only in the last run,
-  and narrowly (`evidence/attacks/README.md`).
+- One hostile version using all of the processor, or as much memory as it can get, never got through to another person in our
+  runs on virtax. But we can't show reliably that the size of a fork is why. Without that defence the processor attack counted as
+  working in three of six runs and the memory attack in three of five, and only one run of seven came out right in everything. We don't
+  know the reason (`evidence/attacks/README.md`).
 - There are no passwords in the class app: every visitor can choose every invented person.
 - A check can't say "this list doesn't offer Dorian": what a list offers counts as the value of a field, not as text of the
   page.

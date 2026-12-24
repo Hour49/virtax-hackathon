@@ -117,7 +117,43 @@ built again before the fork was made. Pixelfed's data doesn't go through our dat
 
 ## Try it
 
-> **GAP: being tried.**
+Everything here runs on Linux. We used it on our own computer and have not tried it on a fresh one yet.
+
+**The school app alone.** Needs Docker and Python 3. The first build downloads images.
+
+```bash
+guests/class-app/test --serve
+```
+
+Open the address that it prints and choose one of ten invented people. This is the app without any versions: a small stand-in answers in
+place of our router and data rules. Enter ends it and removes its containers.
+
+**Our server without virtax.** Needs Rust; `rust-toolchain.toml` names the version.
+
+```bash
+cargo run -p control -- apps/control/profiles/offline.json
+```
+
+Open `http://app.localhost:8080`. Plain `localhost:8080` answers 404, because each kind of page has an address of its own. You can sign in as one of
+the invented people and see our page with the closed frame. Everything behind it is a fake, so the frame says only "The offline app".
+
+**The tests.** The first command needs nothing else, the second one needs Docker.
+
+```bash
+cargo test
+evidence/attacks/run.sh
+```
+
+**On real virtax.** [infra](infra/README.md) puts virtax into a VM on a Linux computer with KVM and about 11 GiB of free memory. With that VM
+running:
+
+```bash
+apps/control/tests/golden_3/live.sh         # a hostile version asks for somebody else's data
+apps/control/tests/live-start.sh control    # the server itself, with a person in a real browser
+```
+
+Each took one to two minutes here. They write everything they say into [evidence/golden-3](evidence/golden-3/README.md), which also says what
+the second one needs.
 
 ## Known limits
 
