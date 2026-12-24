@@ -251,11 +251,9 @@ State them plainly. The README and the video script are written from this file.
   how the wishes came to be (the test writes them, and no AI builds one again).
 - The faster tests of golden path 2 (`apps/control/tests/golden_2`) have more fakes: the databases, the releases, the comparison of pages, the
   search for people's records, the test of an old version, and in all but one of them the building again.
-- Golden path 1, from a sentence to an app of one's own while others stay on the main app, works offline
-  (`apps/control/tests/golden_1`), also in Chromium and Firefox (`evidence/golden-1/rehearse.sh`). virtax, the databases and the
-  AI are fakes there. **On virtax, with the real AI, it ran once and passed** (24 December, 24 checks of the script and 28 in Chromium,
-  `evidence/golden-1/README.md`). One run, one sentence made by two people, on a busy desktop: it says nothing about how often it works or about other wishes.
-- An update was started on virtax eleven times on 24 December. Runs 1 and 6 were stopped in the middle, runs 2 to 4 got to the end with fakes
+- The way from a sentence to an accepted version works only offline, in the tests of our pages
+  (`apps/control/tests/wishes`). Golden path 1 as a whole, with the router and with other people, has no test of its own
+  yet. An update was started on virtax eleven times on 24 December. Runs 1 and 6 were stopped in the middle, runs 2 to 4 got to the end with fakes
   for some parts or without an AI, and run 5 was finished by hand. In run 7 the script got to its end by itself, two wishes were
   rebuilt by the AI and came along, and no save was lost. But one person got an error page (502), because a data request took over 2 seconds.
   **Runs 8 and 10 passed,** with 42 and 46 checks. Run 9, between them, failed: after the owner's first yes, the page of the second question was

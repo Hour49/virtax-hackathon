@@ -26,7 +26,7 @@ cluster, the last look into the ledger, and the answers of the AI with their cos
 pictures show tasks of this week for the right child, and the ledger has four test worlds for each wish, two of them for the change. What
 the test said was not stored anywhere then. Both are checks of the script now, and have not run on virtax yet.
 
-**One run is one run.** It says nothing about how often it works, or about other words.
+**One run is one run,** with one sentence, and the people were test programs in browsers. It says nothing about how often it works, or about other words.
 
 ## How it is run
 
