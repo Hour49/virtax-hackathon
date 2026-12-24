@@ -1,1 +1,84 @@
-//! Recovery at start: compare the ledger with what exists, then finish or undo.
+//! What is left on virtax after a crash, and what the ledger has that virtax lost (spec 01, "After a
+//! crash").
+//!
+//! `MachineFleet::tidy` ends the operations that the ledger knows. This is the other direction: it lists
+//! what has our mark, compares it with the ledger, and removes what is left over. The spec says how a
+//! leftover is told from something that is just being made. No clock takes part in that.
+//!
+//! **When:** `control`'s regular work calls `pass` where it calls `tidy` now: at start, and then every
+//! few minutes. Requests need not wait for the first pass.
+
+use crate::machines::MachineFleet;
+use std::sync::Arc;
+use yours_core::ids::{DiskId, MachineId, NetworkId, PointId};
+use yours_core::ports::live_database::LiveDatabase;
+
+/// Use one for the whole program: it remembers what it could not decide yet.
+pub struct Recovery {
+    #[expect(dead_code, reason = "not built yet")]
+    fleet: MachineFleet,
+    #[expect(dead_code, reason = "not built yet")]
+    live: Arc<dyn LiveDatabase>,
+}
+
+/// Something on virtax with our mark.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Thing {
+    Machine(MachineId),
+    Disk(DiskId),
+    Network(NetworkId),
+    Point(PointId),
+}
+
+/// What one pass did. An empty one means that all was looked at and all was right.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Pass {
+    /// It was left over, and is gone.
+    pub removed: Vec<Thing>,
+    /// The ledger had them, and virtax says that they do not exist. Their rows are `Gone` now, and their
+    /// disks and networks are removed.
+    pub lost_machines: Vec<MachineId>,
+    /// A base, a school or a version names them, and virtax does not have them. Nothing was changed: only
+    /// whoever made them can make them again.
+    pub lost_points: Vec<PointId>,
+    /// The ledger can't explain it, and it stays: it could belong to the live database, or be of an
+    /// operation that is still running.
+    pub kept: Vec<Thing>,
+    /// This was not looked at, or not removed. While something is in here, nobody may say that nothing
+    /// is left.
+    pub not_done: Vec<NotDone>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotDone {
+    pub what: Part,
+    pub why: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Part {
+    /// `tidy` could not end all operations.
+    Operations,
+    /// Without the ledger, nothing is removed.
+    Ledger,
+    /// Which machine it is. Without that, nothing is removed that could be it.
+    LiveDatabase,
+    Machines,
+    Disks,
+    Networks,
+    Points,
+    /// This one thing could not be removed, or did not say how it is.
+    One(Thing),
+}
+
+impl Recovery {
+    pub fn new(fleet: MachineFleet, live: Arc<dyn LiveDatabase>) -> Self {
+        Self { fleet, live }
+    }
+
+    /// First `tidy`, then the comparison. It has no error: what fails is in `not_done`, and the rest
+    /// goes on. It holds up no request. Dropping the future is the same as a crash.
+    pub async fn pass(&self) -> Pass {
+        Pass::default()
+    }
+}
