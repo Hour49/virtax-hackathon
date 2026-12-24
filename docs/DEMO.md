@@ -156,7 +156,21 @@ nothing" (0:17), and then the whole of Pixelfed (2:23).
 - **Every number on the screen** has a file in `evidence/`. Times from the VM on the desktop are not shown as speed.
 - **Sharing (#50)** gets the ten seconds of the tree only if one person has really approved and two have really joined. It is not in the plan.
 - **Subtitles are in the picture,** because many people watch without sound. Letters are at least 24 px at 1080p, so the browser is at 150 %.
-- **Record twice:** on 30 December everything that works, with the "else" column where needed. That one is the insurance. Again after the freeze.
+- **The calendar empties pages, so some takes have a last day.** A live run uses the real clock (`contracts/seed/README.md`), and
+  the school's dates are fixed (`contracts/seed.json`):
+  - **Cai's page "This week" is recorded by Sunday 27 December 2026.** From Monday 28 December, 00:00 UTC, his week has nothing in
+    it (vx-ai). It touches every take with his window: 0:00 (the browser of the kill is his page, and he presses "Send" there),
+    0:17 and 1:00 to 1:43 (the four windows), and 0:50 if his window is in the picture when his leaf wakes.
+  - **Mira's list:** since 24 December, 16:00 UTC, the two tasks of 7a with one deadline are overdue, so a pupil's card can show
+    both under one date. That is the fault that no take may show as right (the rule above). A take of the list is cut above them,
+    or made with `contracts/demo-school.json`, where these two tasks are due on 29 January 2027.
+  - **"Upcoming work"** is only a word in the menu in this film. The page behind it is empty for class 7a since 24 December,
+    16:00 UTC, and for everybody from 29 December, 16:00 UTC: no take opens it.
+  - "School time" on a home page shows the day of its take. Takes of two days say so, as every cut does.
+  - Not touched by the calendar: 0:33 if it is taken from stored answers, 1:43, 2:02, 2:23, 2:34 and 2:54.
+- **Record twice:** by 27 December every take with Cai's window that can be made, and on 30 December everything else that works,
+  with the "else" column where needed. These are the insurance. Again after the freeze, but then only what the calendar still
+  shows, unless the school of the take has other dates, and the screen says which school it is.
 
 **What each shot waits for, in the order in which it hurts**
 
