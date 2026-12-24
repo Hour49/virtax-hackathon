@@ -16,6 +16,7 @@ use yours_core::serves::World;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ConnectionsCall {
     Connect,
+    Disconnect,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,15 +28,12 @@ pub enum ConnectionsFault {
 #[derive(Default)]
 struct State {
     now: BTreeMap<World, MachineId>,
-    /// The rows in machines that no world has now.
-    rows: BTreeMap<MachineId, DatabasePoint>,
     /// Connections in the memory of a machine that nobody may use.
     old: BTreeMap<MachineId, usize>,
 }
 
-/// The fake of `Connections`. A world gets the rows that `add_database` or `disconnect` left in its
-/// machine. If there are none, it keeps the ones that `FakeLive` has for it, for example from
-/// `FakeFleet::copy_world`.
+/// The fake of `Connections`. A world gets the rows that `FakeFleet::copy_world`, `add_database` or
+/// `disconnect` left in its machine. If there are none, it keeps the ones that `FakeLive` has for it.
 pub struct FakeConnections {
     platform: Arc<FakePlatform>,
     live: Arc<FakeLive>,
@@ -65,7 +63,7 @@ impl FakeConnections {
 
     /// This machine holds a database with these rows.
     pub fn add_database(&self, machine: MachineId, rows: DatabasePoint) {
-        lock(&self.state).rows.insert(machine, rows);
+        self.live.leave_in(machine, rows);
     }
 
     /// One more connection in the memory of this machine.
@@ -97,7 +95,7 @@ impl FakeConnections {
         if let Some(earlier) = state.now.remove(world)
             && let Some(rows) = self.live.take_world(world)
         {
-            state.rows.insert(earlier, rows);
+            self.live.leave_in(earlier, rows);
         }
     }
 }
@@ -121,7 +119,7 @@ impl Connections for FakeConnections {
             if phase != Ok(Phase::Running) {
                 return Err(failed("the machine does not run"));
             }
-            if let Some(rows) = state.rows.remove(machine) {
+            if let Some(rows) = self.live.take_from(machine) {
                 self.live.start_from(&rows, world.clone());
             }
             state.old.remove(machine);
@@ -133,7 +131,10 @@ impl Connections for FakeConnections {
     fn disconnect<'a>(&'a self, world: &'a World) -> Answer<'a, (), StoreError> {
         Box::pin(async move {
             self.cut(&mut lock(&self.state), world);
-            Ok(())
+            match self.faults.take(&ConnectionsCall::Disconnect) {
+                Some(ConnectionsFault::Fails) => Err(failed("a planned failure")),
+                None => Ok(()),
+            }
         })
     }
 }

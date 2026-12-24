@@ -28,6 +28,7 @@ use yours_testkit::answers::{FakeChecks, check_run};
 use yours_testkit::build::{
     built, family, file, operation, person, release, school_time, version, wish as version_of,
 };
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::{FakeFleet, FleetCall, FleetFault};
 use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::ledger::{FakeLedger, LedgerCall, LedgerFault};
@@ -115,6 +116,7 @@ fn with_runs(
         model: model.clone(),
         checks: Arc::new(checks),
         fleet: fleet.clone(),
+        connections: Arc::new(FakeConnections::new(platform.clone(), live.clone())),
         workspace: platform.clone(),
         dialer: platform.clone(),
         store: live.clone(),
