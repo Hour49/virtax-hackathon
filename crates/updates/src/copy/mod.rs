@@ -338,7 +338,22 @@ impl Copier {
         app: &PointId,
         serves: &Serves,
     ) -> Result<TestWorld, WorldFailed> {
-        self.world_with(update, app, serves, None).await
+        let point = self.point_of(update).await?;
+        let copy = copy_for(update, app, serves, point);
+        self.world_with(update, copy, Some(Gate::Closed)).await
+    }
+
+    /// As `world`, from this school in place of the live data: the one that a release was made with. Nobody has ever
+    /// paused it, so its gate is open, and nobody asks. The point stays when the world goes.
+    pub async fn world_of_a_school(
+        &self,
+        update: &UpdateId,
+        app: &PointId,
+        serves: &Serves,
+        school: &PointId,
+    ) -> Result<TestWorld, WorldFailed> {
+        let copy = copy_for(update, app, serves, school.clone());
+        self.world_with(update, copy, None).await
     }
 
     /// As `world`, with this app in a second machine on the same database.
@@ -349,24 +364,26 @@ impl Copier {
         serves: &Serves,
         beside: SecondApp,
     ) -> Result<TestWorld, WorldFailed> {
-        self.world_with(update, app, serves, Some(beside)).await
+        let point = self.point_of(update).await?;
+        let copy = WorldCopy {
+            beside: Some(beside),
+            ..copy_for(update, app, serves, point)
+        };
+        self.world_with(update, copy, Some(Gate::Closed)).await
     }
 
+    async fn point_of(&self, update: &UpdateId) -> Result<PointId, WorldFailed> {
+        let point = self.complete_point(KIND, update.as_str()).await?;
+        point.ok_or(WorldFailed::NoPoint)
+    }
+
+    /// `gate`: how it has to be when the world begins.
     async fn world_with(
         &self,
         update: &UpdateId,
-        app: &PointId,
-        serves: &Serves,
-        beside: Option<SecondApp>,
+        copy: WorldCopy,
+        gate: Option<Gate>,
     ) -> Result<TestWorld, WorldFailed> {
-        let point = self.complete_point(KIND, update.as_str()).await?;
-        let copy = WorldCopy {
-            beside,
-            made_for: MadeFor::Update(update.clone()),
-            app: app.clone(),
-            serves: serves.clone(),
-            database: point.ok_or(WorldFailed::NoPoint)?,
-        };
         // Asked first: without an answer, nobody could say that the new one is another one.
         let live = self.parts.database.machine().await?;
         let world = self.parts.fleet.copy_world(&copy).await?;
@@ -375,7 +392,7 @@ impl Copier {
             return Err(WorldFailed::NotACopy);
         }
         lock(&self.worlds).insert(world.id.clone(), update.clone());
-        if let Err(error) = self.connect(&world).await {
+        if let Err(error) = self.connect(&world, gate).await {
             // If this fails too, `clear` finds the world.
             let _ = self.drop_world(&world.id).await;
             return Err(error);
@@ -383,13 +400,16 @@ impl Copier {
         Ok(world)
     }
 
-    async fn connect(&self, world: &TestWorld) -> Result<(), WorldFailed> {
+    async fn connect(&self, world: &TestWorld, gate: Option<Gate>) -> Result<(), WorldFailed> {
         let id = World::Test(world.id.clone());
         self.parts.connections.connect(&id, &world.database).await?;
-        match self.parts.release.gate(&id).await? {
-            Gate::Closed => Ok(()),
-            Gate::Open => Err(WorldFailed::NotPaused),
+        let Some(expected) = gate else {
+            return Ok(());
+        };
+        if self.parts.release.gate(&id).await? != expected {
+            return Err(WorldFailed::NotPaused);
         }
+        Ok(())
     }
 
     /// Before the next version is tested, its worlds start fresh. Repeating it does no harm.
@@ -581,4 +601,15 @@ pub struct MachineParts {
     pub disks: Arc<dyn Disks>,
     pub connections: Arc<dyn Connections>,
     pub clock: Arc<dyn yours_core::ports::system::Clock>,
+}
+
+/// One app, made for this update, so that `clear` finds it.
+fn copy_for(update: &UpdateId, app: &PointId, serves: &Serves, database: PointId) -> WorldCopy {
+    WorldCopy {
+        beside: None,
+        made_for: MadeFor::Update(update.clone()),
+        app: app.clone(),
+        serves: serves.clone(),
+        database,
+    }
 }

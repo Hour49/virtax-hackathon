@@ -7,7 +7,7 @@ use super::asking::{Question, Says};
 use super::new_app::owner_checks;
 use super::record::{Going, Halt, not_now};
 use super::tries::id_from;
-use super::worlds::{App, Wanted, people_of};
+use super::worlds::{App, Data, Wanted, people_of};
 use crate::plan::{Event, VersionEvent};
 use yours_core::ids::{PointId, UpdateId, VersionId};
 use yours_core::ports::fleet::NewBuild;
@@ -44,7 +44,7 @@ pub(super) fn plain_new_app<'a>(
             },
         },
         people: people_of(questions.iter().map(|one| &one.check)),
-        new: Some(release),
+        data: Data::Changed(release),
     }
 }
 
@@ -106,7 +106,7 @@ impl Updates {
         let world = self.world(record, &wanted).await.map_err(not_now)?;
         match self.ask(&world, 1, &questions).await.map_err(not_now)? {
             Says::Passed => self.looks_quick(&world, &wanted.people).await,
-            Says::Failed(_) | Says::Silent(_) | Says::Unsure { .. } => {
+            Says::Failed(_) | Says::Silent(_) | Says::TooSlow | Says::Unsure { .. } => {
                 Err(not_now("the new app does not pass now"))
             }
         }

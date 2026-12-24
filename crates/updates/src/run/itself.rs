@@ -22,7 +22,7 @@ impl Updates {
         let two = [(); 2].map(|()| Wanted {
             app: one.app.clone(),
             people: people.iter().cloned().collect(),
-            new: one.new,
+            data: one.data.clone(),
         });
         let worlds = self.worlds(&going.record, &two).await;
         let worlds = worlds.map_err(|error| {

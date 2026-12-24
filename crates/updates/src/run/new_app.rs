@@ -2,7 +2,7 @@
 //! passed the owner's checks and was compared with itself.
 
 use super::Updates;
-use super::asking::{Failed, Question, Says};
+use super::asking::{Failed, Question, Says, TOO_SLOW};
 use super::look::plain_new_app;
 use super::record::{Going, Halt, not_now};
 use super::worlds::NoWorld;
@@ -67,6 +67,10 @@ impl Updates {
             }
             Says::Silent(silent) => {
                 let why = format!("the new app gave no answer: {}", silent.place());
+                return Err(Halt::NotNow(why));
+            }
+            Says::TooSlow => {
+                let why = format!("the owner's check on the new app {TOO_SLOW}");
                 return Err(Halt::NotNow(why));
             }
             Says::Unsure { why } => return Err(Halt::NotNow(why)),

@@ -2,11 +2,22 @@
 
 use super::Updates;
 use crate::crawl::can_be_our_silence;
+use std::future::poll_fn;
+use std::task::Poll;
+use yours_core::Answer;
 use yours_core::formats::check::{Check, Failure, FailureReason};
 use yours_core::ids::FamilyId;
 use yours_core::ports::fleet::TestWorld;
+use yours_core::ports::system::Clock;
 use yours_core::ports::versions::{CheckError, CheckRun, CheckWorth, StepRun, VisitError};
 use yours_core::version::Verdict;
+
+/// A whole check, in seconds, as when a wish is built. A version can answer each page just in time, for 200 steps.
+const LONGEST_CHECK: u64 = 120;
+
+/// What the owner and the next try hear about a check that took longer. Each time the same words, so that two rounds can
+/// end in the same way.
+pub(crate) const TOO_SLOW: &str = "did not end within 120 seconds. The pages are too slow.";
 
 pub(crate) struct Question {
     pub check: Check,
@@ -20,6 +31,8 @@ pub(crate) enum Says {
     Failed(Failed),
     /// Every step that failed had no answer. It can be the app, and once it proves nothing.
     Silent(NoAnswer),
+    /// It was cut off after `LONGEST_CHECK`. Once can be a slow moment, so that proves nothing either.
+    TooSlow,
     Unsure {
         why: String,
     },
@@ -138,15 +151,31 @@ impl Says {
         match (self, next) {
             (failed @ Self::Failed(_), _) | (_, failed @ Self::Failed(_)) => failed,
             // The first place counts, so that two rounds can end in the same one.
-            (silent @ Self::Silent(_), _) => silent,
+            (no_answer @ (Self::Silent(_) | Self::TooSlow), _) => no_answer,
             (all, Self::Passed) => all,
             (_, one) => one,
         }
     }
 }
 
+/// `None`: the check took too long. Our clock is asked whenever it goes on, so it is at most one page late.
+pub(crate) async fn in_time(
+    clock: &dyn Clock,
+    mut run: Answer<'_, CheckRun, CheckError>,
+) -> Option<Result<CheckRun, CheckError>> {
+    let began = clock.now();
+    let ends = poll_fn(|context| {
+        if clock.now().since(began) > LONGEST_CHECK {
+            return Poll::Ready(None);
+        }
+        run.as_mut().poll(context).map(Some)
+    });
+    ends.await
+}
+
 impl Updates {
-    /// All of them, one after the other, until one fails. The first one has this number. `Err`: our own
+    /// All of them, one after the other, until one fails. If one is cut off, the next one doesn't begin: they share the
+    /// world, and nobody knows what the first one still does there. The first one has this number. `Err`: our own
     /// failure.
     pub(super) async fn ask(
         &self,
@@ -156,16 +185,19 @@ impl Updates {
     ) -> Result<Says, String> {
         let mut all = Says::Passed;
         for (number, Question { check, wish }) in (first..).zip(questions) {
-            let one = match self.parts.checks.run(check, wish.as_ref(), world).await {
-                Ok(run) => says(run, check, number),
-                Err(error) => match blame(error) {
+            let run = self.parts.checks.run(check, wish.as_ref(), world);
+            let one = match in_time(&*self.parts.clock, run).await {
+                None => Says::TooSlow,
+                Some(Ok(run)) => says(run, check, number),
+                Some(Err(error)) => match blame(error) {
                     Blame::TheCode { why } => Says::Failed(Failed::NotTyped { why }),
                     Blame::Nobody { why } => Says::Unsure { why },
                     Blame::Us { why } => return Err(why),
                 },
             };
+            let is_last = matches!(one, Says::Failed(_) | Says::TooSlow);
             all = all.and(one);
-            if matches!(all, Says::Failed(_)) {
+            if is_last {
                 break;
             }
         }
