@@ -1,0 +1,15 @@
+CHANGE 1
+FILE pages/assignments.php
+SEARCH
+        usort($assignments, fn(array $a, array $b): int => $place($a) <=> $place($b));
+REPLACE
+        usort($assignments, fn(array $a, array $b): int => $place($a) <=> $place($b));
+        $first = $second = $done = $seen = [];
+        foreach ($assignments as $a) {
+            if ($place($a)[0] === 1) { $done[] = $a; }
+            elseif (isset($seen[$a['due_at']])) { $second[] = $a; }
+            else { $seen[$a['due_at']] = true; $first[] = $a; }
+        }
+        $assignments = [...$first, ...$second, ...$done];
+END
+DONE

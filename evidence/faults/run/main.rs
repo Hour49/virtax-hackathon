@@ -17,6 +17,7 @@ use stage::Stage;
 use std::path::PathBuf;
 use yours_core::formats::check::Check;
 use yours_core::ids::PersonId;
+use yours_testkit::school::Extra;
 
 /// One line of `plan.json`, from `versions.py`. The four apps are names in the network of containers.
 #[derive(Deserialize)]
@@ -25,13 +26,19 @@ pub struct Line {
     pub wish: u8,
     /// `None`: the wish has none.
     pub check: Option<Check>,
+    /// Whoever made the wish, by the rule in `versions.py`.
+    pub author: PersonId,
     pub old: String,
     pub old_with_wish: String,
     pub new: String,
     pub new_with_wish: String,
     /// The same wish on the plain new release, without a fault.
     pub right: String,
+    /// What the author has saved with the wish before the update.
+    pub saved_before: Vec<Extra>,
     pub proof: Option<Proof>,
+    /// For a difference that shows only after something was done. This version fails at something that it expects.
+    pub only_the_right_one_passes: Option<Check>,
 }
 
 /// Shows that the difference is really there, whatever the detectors say. A page of the right version and one of

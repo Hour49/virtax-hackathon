@@ -3,14 +3,15 @@
 //! "Whose fault is it?").
 
 use super::Updates;
-use super::asking::Says;
+use super::asking::{Question, Says};
 use super::new_app::owner_checks;
 use super::record::{Going, Halt, not_now};
 use super::tries::id_from;
 use super::worlds::{App, Wanted, people_of};
 use crate::plan::{Event, VersionEvent};
-use yours_core::ids::{UpdateId, VersionId};
+use yours_core::ids::{PointId, UpdateId, VersionId};
 use yours_core::ports::fleet::NewBuild;
+use yours_core::ports::updates::NewRelease;
 use yours_core::serves::Serves;
 use yours_core::text::Invalid;
 use yours_core::version::UpdateRecord;
@@ -27,6 +28,24 @@ pub(super) struct Begun<'a> {
 /// The ID of the clean point that a look makes. It is the version of nobody, and has no row in the ledger.
 pub(super) fn look_of(update: &UpdateId) -> Result<VersionId, Invalid> {
     id_from(&format!("{update}/look"))
+}
+
+/// The new main app without any wish, with the new data, for everybody of these checks.
+pub(super) fn plain_new_app<'a>(
+    release: &'a NewRelease,
+    point: PointId,
+    questions: &[Question],
+) -> Wanted<'a> {
+    Wanted {
+        app: App {
+            point,
+            serves: Serves::Everyone {
+                release: release.id.clone(),
+            },
+        },
+        people: people_of(questions.iter().map(|one| &one.check)),
+        new: Some(release),
+    }
 }
 
 impl Updates {
@@ -53,10 +72,7 @@ impl Updates {
     }
 
     async fn give_back(&self, going: &mut Going, begun: Begun<'_>) {
-        // The failure can have been a save that was done, and nobody said so.
-        if let Ok(Some(record)) = self.going_on().await {
-            going.record = record;
-        }
+        // The failure can have been a save that was done, and nobody said so: `tell` reads the row again.
         let event = Event::Version(begun.version.clone(), begun.given_back);
         // If this fails too, it stays used, as after a crash.
         let _ = self.tell(going, &[event]).await;
@@ -86,19 +102,10 @@ impl Updates {
         };
         let point = self.parts.fleet.publish(&build).await.map_err(not_now)?;
         let questions = owner_checks(&release);
-        let wanted = Wanted {
-            app: App {
-                point,
-                serves: Serves::Everyone {
-                    release: release.id.clone(),
-                },
-            },
-            people: people_of(questions.iter().map(|one| &one.check)),
-            new: Some(&release),
-        };
+        let wanted = plain_new_app(&release, point, &questions);
         let world = self.world(record, &wanted).await.map_err(not_now)?;
         match self.ask(&world, 1, &questions).await.map_err(not_now)? {
-            Says::Passed => Ok(()),
+            Says::Passed => self.looks_quick(&world, &wanted.people).await,
             Says::Failed(_) | Says::Silent(_) | Says::Unsure { .. } => {
                 Err(not_now("the new app does not pass now"))
             }

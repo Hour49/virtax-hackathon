@@ -1,11 +1,15 @@
 //! How each version stands, for the owner. It only reads.
 
-use super::{NotDone, Updates};
-use crate::plan::result;
+use super::{NotDone, Question, Updates, question};
+use crate::plan::{
+    MOST_TRIES, Versions, last_has_failed, needs_old_version, no_is_final, old_version, result,
+};
 use std::collections::BTreeMap;
 use yours_core::ids::VersionId;
 use yours_core::ports::versions::LastFailure;
-use yours_core::version::{NotSeen, Try, UpdateRecord, UpdateState, VersionResult};
+use yours_core::version::{
+    NotSeen, OldVersionSafety, Try, UpdateRecord, UpdateState, VersionResult,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Stands {
@@ -19,6 +23,53 @@ pub struct Stands {
     pub failures: BTreeMap<u8, LastFailure>,
     /// What the comparison of the new build says nothing about.
     pub not_seen: NotSeen,
+    /// Only if it waits for the owner's answer. It is there as soon as the comparison says so, also while
+    /// something runs.
+    pub asks: Option<Asks>,
+}
+
+/// What the owner has to know before the answer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Asks {
+    pub question: Question,
+    /// What becomes of its people without a yes, if no later try passes.
+    pub old_version: OldVersionCan,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OldVersionCan {
+    /// Its test is not over. Nobody may guess.
+    StillChecking,
+    Stay,
+    /// Also if every round of its test ended without an answer.
+    NotStay,
+}
+
+/// What comes after a try that has failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AfterFailure {
+    /// It can also be on its way already.
+    AnotherTry,
+    /// There were as many as there may be.
+    NoTryLeft,
+    /// The owner left it behind, because its check proves nothing. Nothing shows that it does not work.
+    OwnerSaidNo,
+}
+
+impl Stands {
+    /// For a version whose result is `Failed`. `update` is the one that it stands in.
+    pub fn after_failure(&self, update: &UpdateRecord) -> AfterFailure {
+        let row = update.versions.get(&self.version);
+        let tries = row.and_then(|row| row.tries.as_ref());
+        let is_on_its_way = tries.is_some_and(|tries| !last_has_failed(tries));
+        if tries.is_some_and(no_is_final) {
+            AfterFailure::OwnerSaidNo
+        } else if self.tries < MOST_TRIES || is_on_its_way {
+            AfterFailure::AnotherTry
+        } else {
+            AfterFailure::NoTryLeft
+        }
+    }
 }
 
 impl Updates {
@@ -46,22 +97,61 @@ impl Updates {
                 .filter_map(|row| row.tries.as_ref());
             rows.any(|tries| matches!(&tries.last, Try::Built(new) if new.version == *id))
         };
-        let stands = |id: &VersionId| {
+        let mut all = Vec::new();
+        for id in versions.parents_first() {
+            if is_new(id) {
+                continue;
+            }
             let row = update.versions.get(id);
             let tries = row.and_then(|row| row.tries.as_ref());
             let not_seen = match tries.map(|tries| &tries.last) {
                 Some(Try::Built(new)) => new.not_seen.clone(),
                 Some(Try::Running | Try::NotUsable) | None => NotSeen::default(),
             };
-            Stands {
+            let result = result(update, &versions, id);
+            // After that, everybody's place is fixed.
+            let is_asked =
+                update.state == UpdateState::Migrated && result == Some(VersionResult::NeedsPerson);
+            let asks = match question(update, id).filter(|_| is_asked) {
+                Some(question) => Some(Asks {
+                    question,
+                    old_version: self.old_version_can(update, &versions, id).await?,
+                }),
+                None => None,
+            };
+            all.push(Stands {
                 version: id.clone(),
-                result: result(update, &versions, id),
+                result,
                 tries: tries.map_or(0, |tries| tries.number),
                 failures: row.map(|row| row.failures.clone()).unwrap_or_default(),
                 not_seen,
-            }
+                asks,
+            });
+        }
+        Ok(all)
+    }
+
+    async fn old_version_can(
+        &self,
+        update: &UpdateRecord,
+        versions: &Versions,
+        id: &VersionId,
+    ) -> Result<OldVersionCan, NotDone> {
+        if self.old_test.is_running(id) {
+            return Ok(OldVersionCan::StillChecking);
+        }
+        let known = |record: &UpdateRecord| match old_version(record, versions, id) {
+            Some(OldVersionSafety::Safe) => Some(OldVersionCan::Stay),
+            Some(OldVersionSafety::Unsafe) => Some(OldVersionCan::NotStay),
+            None if needs_old_version(record, versions, id) => Some(OldVersionCan::StillChecking),
+            None => None,
         };
-        let all = versions.parents_first().into_iter();
-        Ok(all.filter(|id| !is_new(id)).map(stands).collect())
+        if let Some(known) = known(update) {
+            return Ok(known);
+        }
+        // `update` can be from the middle of the last round, and that is over now.
+        let now = self.going_on().await?;
+        let known = now.as_ref().and_then(known);
+        Ok(known.unwrap_or(OldVersionCan::NotStay))
     }
 }

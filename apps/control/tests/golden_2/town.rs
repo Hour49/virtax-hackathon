@@ -1,6 +1,7 @@
 //! The whole program with a school that uses it, and the run of an update beside it.
 
 use crate::app::{App, BROKEN, wish_file};
+use crate::held::Held;
 use crate::outside::{FakeSchools, NoLimit, Seam};
 use crate::shell::{DOORMAN, Street, door, status};
 use control::frame::SESSION_COOKIE;
@@ -20,20 +21,23 @@ use yours_core::Answer;
 use yours_core::formats::change::Block;
 use yours_core::formats::check::Check;
 use yours_core::formats::release::{AppSource, ImageRef, Migration};
-use yours_core::ids::Hash;
+use yours_core::ids::{Hash, PointId, ReleaseId};
+use yours_core::lease::Lease;
 use yours_core::operation::{NoHook, Runner};
-use yours_core::ports::fleet::{Fleet, NewBuild};
+use yours_core::ports::fleet::{
+    Fleet, FleetError, FreeRoom, NewBuild, Retire, TestWorld, WorldCopy,
+};
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::{
     AccessChange, Gate, LiveRelease, LiveStore, ReleaseState, Session, StoreError, Switch,
     SwitchError,
 };
 use yours_core::ports::live_database::LiveDatabase;
-use yours_core::ports::updates::NewRelease;
+use yours_core::ports::updates::{BuildAgain, Compared, NewRelease};
 use yours_core::secret::Secret;
-use yours_core::serves::World;
+use yours_core::serves::{Serves, World};
 use yours_core::text::Few;
-use yours_core::version::{OldVersionSafety, Verdict};
+use yours_core::version::{NotSeen, OldVersionSafety, Verdict};
 use yours_testkit::build::{built, extra, file, person, release, school_time, version, wish};
 use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::FakeFleet;
@@ -51,6 +55,7 @@ use yours_testkit::updates::{
 };
 use yours_updates::copy::{self, Copier};
 use yours_updates::pause::OnePause;
+use yours_updates::rebuild::{self, Rebuilder};
 use yours_updates::run::{Parts, Updates};
 use yours_updates::switch::{self, Switcher};
 
@@ -60,12 +65,16 @@ pub const BEN: &str = "pupil-2";
 pub const ZOE: &str = "pupil-3";
 /// Has no wish.
 pub const VISITOR: &str = "pupil-4";
+/// Has no wish either, and is the owner.
+pub const OWNER: &str = "teacher-1";
 /// The checks are about this one, who has no wish either.
 const TESTER: &str = "pupil-6";
 
 pub struct Town {
     pub updates: Arc<Updates>,
     pub live: Arc<FakeLive>,
+    /// The same school, as the apps ask for it.
+    pub data: Arc<Held<FakeLive>>,
     pub ledger: Arc<FakeLedger>,
     pub clock: Arc<FakeClock>,
     /// Which apps `uses_the_app` has met.
@@ -104,6 +113,48 @@ slowly! {
     switch(world: &'a World, switch: &'a Switch) -> (), SwitchError;
 }
 
+/// virtax takes a moment to say which test worlds are left. Each piece of the run begins with that question, also the
+/// look after an answer of the owner.
+struct SlowFleet(Arc<FakeFleet>);
+
+impl Fleet for SlowFleet {
+    fn build_base<'a>(
+        &'a self,
+        release: &'a ReleaseId,
+        app: &'a AppSource,
+        school: &'a PointId,
+    ) -> Answer<'a, PointId, FleetError> {
+        self.0.build_base(release, app, school)
+    }
+
+    fn workspace<'a>(&'a self, from: &'a PointId) -> Answer<'a, Lease, FleetError> {
+        self.0.workspace(from)
+    }
+
+    fn publish<'a>(&'a self, build: &'a NewBuild) -> Answer<'a, PointId, FleetError> {
+        self.0.publish(build)
+    }
+
+    fn lease<'a>(&'a self, world: &'a World, serves: &'a Serves) -> Answer<'a, Lease, FleetError> {
+        self.0.lease(world, serves)
+    }
+
+    fn copy_world<'a>(&'a self, copy: &'a WorldCopy) -> Answer<'a, TestWorld, FleetError> {
+        self.0.copy_world(copy)
+    }
+
+    fn free_room(&self) -> Answer<'_, FreeRoom, FleetError> {
+        self.0.free_room()
+    }
+
+    fn retire<'a>(&'a self, what: &'a Retire) -> Answer<'a, (), FleetError> {
+        Box::pin(async move {
+            a_moment().await;
+            self.0.retire(what).await
+        })
+    }
+}
+
 fn image(letter: &str) -> AppSource {
     let image = format!("class-app@sha256:{}", letter.repeat(64));
     let reference = ImageRef::new(image).unwrap();
@@ -140,6 +191,24 @@ const LIMITS: Limits = Limits {
     },
 };
 
+/// Who builds the wishes again.
+#[derive(PartialEq, Eq)]
+enum Help {
+    /// A fake, with a plan for each try.
+    Planned,
+    /// The real one, in a program without an AI.
+    NoAi,
+}
+
+/// Who calls the run of the update.
+#[derive(PartialEq, Eq)]
+enum Goes {
+    /// The test.
+    ByHand,
+    /// The program, as in both profiles. The owner has their pages then.
+    ByItself,
+}
+
 /// Everything outside of the program.
 struct Outside {
     platform: Arc<FakePlatform>,
@@ -174,7 +243,12 @@ impl Outside {
     }
 
     /// The old release is live, and the new one can be fetched.
-    async fn add_releases(&self, data: &Street, new_app: &'static str) -> FakeReleases {
+    async fn add_releases(
+        &self,
+        data: &Street,
+        new_app: &'static str,
+        help: &Help,
+    ) -> FakeReleases {
         let releases = FakeReleases::default();
         for (id, letter, says) in [("release-1", "a", "old app"), ("release-2", "b", new_app)] {
             let app = App {
@@ -185,7 +259,15 @@ impl Outside {
                 ledger: self.ledger.clone(),
                 live: self.live.clone(),
             };
-            let inside = Inside::default();
+            let mut inside = Inside::default();
+            if (id, help) == ("release-2", &Help::NoAi) {
+                // Zoe's wish made a file with this name.
+                let taken = file(
+                    "pages/dark.php",
+                    "<?php // The dark ages, for history class\n",
+                );
+                inside.files.insert(taken.path, taken.content);
+            }
             self.fleet
                 .add_app(&image(letter), Arc::new(app), inside)
                 .unwrap();
@@ -210,7 +292,7 @@ impl Outside {
     async fn add_wish(&self, id: &str, who: &str) {
         let base = self.ledger.base(&release("release-1")).await.unwrap();
         let text = wish_file(id, &format!("the wish {id} works"));
-        let page = file("pages/wish.php", &text);
+        let page = file(&format!("pages/{id}.php"), &text);
         let new = NewBuild {
             version: version(id),
             parent: base.unwrap().point,
@@ -235,7 +317,7 @@ impl Outside {
     }
 
     async fn sign_in(&self) {
-        for name in [ANA, BEN, ZOE, VISITOR] {
+        for name in [ANA, BEN, ZOE, VISITOR, OWNER] {
             let session = Session {
                 key: Secret::new(format!("session-of-{name}")),
                 person: person(name),
@@ -245,13 +327,23 @@ impl Outside {
         }
     }
 
-    fn updates(&self, mounted: &Mounted, releases: FakeReleases) -> Updates {
-        let log: Arc<dyn OperationLog> = self.ledger.clone();
-        let runner = Arc::new(Runner::new(log, Arc::new(NoHook)));
-        let slowly = Arc::new(Slowly(self.live.clone()));
+    fn connections(&self) -> FakeConnections {
         let connections = FakeConnections::new(self.platform.clone(), self.live.clone());
         let machine = yours_testkit::run(self.database.machine()).unwrap();
         connections.starts_with(World::Live, machine);
+        connections
+    }
+
+    fn updates(
+        &self,
+        mounted: &Mounted,
+        releases: FakeReleases,
+        help: &Help,
+        pages: FakeFourWay,
+    ) -> Updates {
+        let log: Arc<dyn OperationLog> = self.ledger.clone();
+        let runner = Arc::new(Runner::new(log, Arc::new(NoHook)));
+        let slowly = Arc::new(Slowly(self.live.clone()));
         let one_pause = OnePause::default();
         let copier = Copier::new(copy::Parts {
             runner: runner.clone(),
@@ -261,7 +353,7 @@ impl Outside {
             points: self.database.clone(),
             database: self.database.clone(),
             fleet: self.fleet.clone(),
-            connections: Arc::new(connections),
+            connections: Arc::new(self.connections()),
             schools: Arc::new(Seam {
                 inner: Arc::new(FakeSchools(self.platform.clone())),
                 places: Arc::new(Places::default()),
@@ -287,13 +379,14 @@ impl Outside {
             ledger: self.ledger.clone(),
             live: self.live.clone(),
             release: slowly,
-            fleet: self.fleet.clone(),
+            fleet: Arc::new(SlowFleet(self.fleet.clone())),
             releases: Arc::new(releases),
-            build: Arc::new(self.builds()),
+            build: self.builds_again(mounted, help),
             checks: Arc::new(checks),
-            four_way: Arc::new(FakeFourWay::all_same()),
+            four_way: Arc::new(pages),
             records: Arc::new(FakeRecords::new(|_| Ok(Verdict::Passed))),
             old_with_new: Arc::new(old_versions()),
+            observations: mounted.observations.clone(),
             kept: Arc::new(FakeKeptPages::default()),
             copier: Arc::new(copier),
             switcher: Arc::new(switcher),
@@ -303,6 +396,17 @@ impl Outside {
         })
     }
 
+    fn builds_again(&self, mounted: &Mounted, help: &Help) -> Arc<dyn BuildAgain> {
+        match help {
+            Help::Planned => Arc::new(self.builds()),
+            Help::NoAi => Arc::new(Rebuilder::new(rebuild::Ports {
+                fleet: self.fleet.clone(),
+                workspace: self.platform.clone(),
+                rebuild: mounted.rebuild.clone(),
+            })),
+        }
+    }
+
     /// Ana's wish still fits. Ben's has to be written again, and Zoe's is wrong each time.
     fn builds(&self) -> FakeBuildAgain {
         let builds = FakeBuildAgain::new(self.fleet.clone());
@@ -310,6 +414,9 @@ impl Outside {
         let works = Makes::Rebuilt(wish_file("notes", "the wish notes works again"));
         builds.plan(&version("notes"), 1, fails("notes"));
         builds.plan(&version("notes"), 2, works);
+        // Only if the owner doesn't want the first one.
+        let other = Makes::Rebuilt(wish_file("steps", "the wish steps works, and looks better"));
+        builds.plan(&version("steps"), 2, other);
         for number in 1..=3 {
             builds.plan(&version("dark"), number, fails("dark"));
         }
@@ -326,7 +433,7 @@ fn old_versions() -> FakeOldWithNew {
     tests
 }
 
-fn between<'a>(text: &'a str, before: &str, after: &str) -> &'a str {
+pub fn between<'a>(text: &'a str, before: &str, after: &str) -> &'a str {
     let (_, rest) = text.split_once(before).unwrap_or_else(|| panic!("{text}"));
     rest.split_once(after).unwrap_or_else(|| panic!("{text}")).0
 }
@@ -339,32 +446,67 @@ pub struct Frame {
 
 impl Town {
     pub async fn new() -> Self {
-        Self::with_a_new_app_that("new app").await
+        Self::with("new app", Help::Planned, Goes::ByHand).await
     }
 
     pub async fn with_a_new_app_that(says: &'static str) -> Self {
+        Self::with(says, Help::Planned, Goes::ByHand).await
+    }
+
+    pub async fn without_an_ai() -> Self {
+        Self::with("new app", Help::NoAi, Goes::ByHand).await
+    }
+
+    pub async fn with_the_owners_pages() -> Self {
+        Self::with("new app", Help::Planned, Goes::ByItself).await
+    }
+
+    /// The owner is asked about Ana's wish and about Ben's.
+    pub async fn where_new_pages_look_different() -> Self {
+        let pages = FakeFourWay::new(|_| Compared {
+            verdict: Verdict::LooksDifferent,
+            failure: None,
+            differs: None,
+            not_seen: NotSeen::default(),
+        });
+        Self::with_pages("new app", Help::Planned, Goes::ByItself, pages).await
+    }
+
+    async fn with(says: &'static str, help: Help, goes: Goes) -> Self {
+        Self::with_pages(says, help, goes, FakeFourWay::all_same()).await
+    }
+
+    async fn with_pages(says: &'static str, help: Help, goes: Goes, pages: FakeFourWay) -> Self {
         let (public, public_door) = door();
         let (data, data_door) = door();
         let outside = Outside::new().await;
-        let releases = outside.add_releases(&data, says).await;
+        let releases = outside.add_releases(&data, says, &help).await;
         for (id, who) in [("steps", ANA), ("notes", BEN), ("dark", ZOE)] {
             outside.add_wish(id, who).await;
         }
         outside.sign_in().await;
+        let held = Held::new(&outside.live, false);
         let ports = Ports {
-            live: outside.live.clone(),
+            live: held.clone(),
             release: outside.live.clone(),
             ledger: outside.ledger.clone(),
             fleet: outside.fleet.clone(),
+            workspace: outside.platform.clone(),
             dialer: outside.platform.clone(),
             kept: Arc::new(FakeKeptPages::default()),
             clock: outside.clock.clone(),
             ids: outside.ids.clone(),
+            runner: Arc::new(Runner::new(outside.ledger.clone(), Arc::new(NoHook))),
+            ai: None,
         };
         let settings = router::Settings::new("http", HOST);
-        let mounted = mount(ports, settings, [3; 32]).await;
-        let updates = outside.updates(&mounted, releases);
+        let mounted = mount(ports, settings, vec![person(OWNER)], [3; 32]).await;
+        let mut mounted = mounted.unwrap();
+        let updates = Arc::new(outside.updates(&mounted, releases, &help, pages));
         updates.recover().await.unwrap();
+        if goes == Goes::ByItself {
+            mounted.connect_updates(updates.clone(), outside.platform.clone());
+        }
         let Mounted {
             access,
             sites,
@@ -384,8 +526,9 @@ impl Town {
             LIMITS,
         );
         Self {
-            updates: Arc::new(updates),
+            updates,
             live: outside.live,
+            data: held,
             ledger: outside.ledger,
             clock: outside.clock,
             seen: Mutex::default(),
@@ -397,6 +540,23 @@ impl Town {
     async fn get(&self, host: &str, path: &str, cookie: &str) -> String {
         let ask = format!(
             "GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nCookie: {cookie}\r\n\r\n"
+        );
+        self.public.ask(ask.as_bytes()).await
+    }
+
+    /// A page on `manage`, with its head.
+    pub async fn manage(&self, name: &str, path: &str) -> String {
+        let session = format!("{SESSION_COOKIE}=session-of-{name}");
+        self.get(&format!("manage.{HOST}"), path, &session).await
+    }
+
+    /// Sends a form from a page on `manage`.
+    pub async fn sends(&self, name: &str, path: &str, body: &str) -> String {
+        let length = body.len();
+        let ask = format!(
+            "POST {path} HTTP/1.1\r\nHost: manage.{HOST}\r\nConnection: close\r\n\
+             Cookie: {SESSION_COOKIE}=session-of-{name}\r\nOrigin: http://manage.{HOST}\r\n\
+             Content-Type: application/x-www-form-urlencoded\r\nContent-Length: {length}\r\n\r\n{body}"
         );
         self.public.ask(ask.as_bytes()).await
     }

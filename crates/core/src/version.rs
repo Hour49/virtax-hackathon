@@ -260,8 +260,8 @@ pub struct Candidate {
 pub struct NotSeen {
     /// The addresses of the pages that no journey opened in the tested version.
     pub pages: BTreeSet<String>,
-    /// The journeys that were not played, because somebody in them is not in the check of the wish and so
-    /// does not use the version.
+    /// The journeys that were not played, because somebody in them neither made the wish nor is in its
+    /// check, and so does not use the version.
     pub journeys: BTreeSet<JourneyId>,
 }
 
@@ -297,12 +297,13 @@ pub enum Verdict {
     /// It could not run to its end.
     Unsure,
     Passed,
-    /// Only the comparison says this: a page of the wish looks different, and all else fits.
+    /// A person decides, and all else fits. The comparison says it: a page of the wish looks different. Or its own
+    /// check: without the wish it does not fail as it should, so it proves nothing.
     LooksDifferent,
     Failed,
 }
 
-/// What the owner said about a page that looks different. It is not an approval for sharing.
+/// What the owner said about a build that `LooksDifferent`. It is not an approval for sharing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OwnerAnswer {
     pub by: PersonId,
@@ -329,12 +330,21 @@ pub struct UpdateRecord {
     /// Who used a version when the switch was about to begin.
     #[serde(default)]
     pub used_before: BTreeMap<PersonId, UsedBefore>,
+    /// How many switches went back because the live database could not be reached. Zero is left out, as `how`
+    /// is in `Candidate`.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub lost_switches: u8,
     /// Why it stopped, for the owner.
     #[serde(default)]
     pub why_stopped: Option<String>,
     /// Nothing of its tests is left, and the next update may begin.
     #[serde(default)]
     pub cleared_up: bool,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)] // serde calls it with a reference
+fn is_zero(number: &u8) -> bool {
+    *number == 0
 }
 
 /// So that a person whose version could not come along is told so (`choice::after_the_update`).

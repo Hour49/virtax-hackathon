@@ -1,6 +1,7 @@
 //! "Try it" as one operation: the clean point of the checked version, and then the trial.
 
 use super::ports::{later, refused};
+use super::settle::is_accepted;
 use super::{Ports, Problem, Trying};
 use crate::build::{Checked, NotNoticed};
 use crate::change::apply;
@@ -228,7 +229,12 @@ impl Job {
         [Does::Publish, Does::Trial].map(step).into()
     }
 
-    fn wait(&self, problem: Problem) -> StepError {
+    /// The runner keeps only a text, and nobody may log that, so the log hears the kind here.
+    fn wait(&self, step: &str, problem: Problem) -> StepError {
+        if let Problem::Later { kind, .. } = &problem {
+            let wish = &self.asked.wish;
+            tracing::warn!(%wish, step, kind, "our own side is in trouble");
+        }
         let why = problem.to_string();
         *self.waits.lock().unwrap_or_else(PoisonError::into_inner) = Some(problem);
         StepError::Unknown { why }
@@ -317,12 +323,14 @@ impl Job {
             made_by: asked.made_by.clone(),
         };
         let record = ports.record(&asked.wish).await?;
-        let record = VersionRecord {
-            state: WishState::Trying,
-            build: Some(build),
-            ..record
+        let ready = |now: &VersionRecord| {
+            (!is_accepted(now)).then(|| VersionRecord {
+                state: WishState::Trying,
+                build: Some(build.clone()),
+                ..now.clone()
+            })
         };
-        Ok(ports.save(&record).await?)
+        Ok(ports.save(record, ready).await?)
     }
 
     async fn built_on(&self) -> Result<BuiltOn, Stop> {
@@ -423,7 +431,7 @@ impl Step for TryStep {
     fn run<'a>(&'a self, so_far: &'a SoFar) -> Answer<'a, Made, StepError> {
         Box::pin(async move {
             let worked = self.job.work(self.does, so_far).await;
-            worked.map_err(|problem| self.job.wait(problem))
+            worked.map_err(|problem| self.job.wait(self.name(), problem))
         })
     }
 
@@ -440,7 +448,7 @@ impl Step for TryStep {
                 Does::Publish => ports.remove(asked, WishState::NotBuilt).await,
                 Does::Trial => self.job.end_own_trial().await,
             };
-            undone.map_err(|problem| self.job.wait(problem))
+            undone.map_err(|problem| self.job.wait(self.name(), problem))
         })
     }
 }

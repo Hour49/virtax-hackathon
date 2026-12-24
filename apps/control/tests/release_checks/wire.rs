@@ -5,7 +5,7 @@ use control::shell::site::Site;
 use http::Request;
 use std::sync::{Arc, LazyLock, Mutex};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream};
+use tokio::net::{TcpListener, TcpStream, ToSocketAddrs};
 use yours_core::Answer;
 use yours_core::ids::MachineId;
 use yours_core::ports::guest::{CommandResult, DialError, Method, Page};
@@ -27,6 +27,45 @@ pub struct Line {
     endpoint: Mutex<Option<Arc<DataEndpoint>>>,
 }
 
+impl Line {
+    /// From now on, this one answers.
+    pub fn answers_with(&self, endpoint: DataEndpoint) {
+        *self.endpoint.lock().unwrap() = Some(Arc::new(endpoint));
+    }
+
+    /// A page of the app at this address, for a visit to one of its machines.
+    pub async fn asks(&self, app: impl ToSocketAddrs, visit: &Visit<'_>) -> Page {
+        let _one = self.one.lock().await;
+        *self.whose.lock().unwrap() = Some(visit.machine.clone());
+        let (request, body) = (visit.request, &visit.request.body);
+        let method = match request.method {
+            Method::Get => "GET",
+            Method::Post => "POST",
+        };
+        // The old version of HTTP ends an answer with the connection.
+        let mut head = format!("{method} {} HTTP/1.0\r\nHost: localhost\r\n", request.path);
+        for (name, value) in &request.headers {
+            if !["host", "content-length", "connection"].contains(&name.as_str()) {
+                head += &format!("{name}: {value}\r\n");
+            }
+        }
+        head += &format!("Content-Length: {}\r\n\r\n", body.len());
+        let mut app = TcpStream::connect(app).await.unwrap();
+        app.write_all(&[head.as_bytes(), body].concat())
+            .await
+            .unwrap();
+        let mut answer = Vec::new();
+        app.read_to_end(&mut answer).await.unwrap();
+        let (first, headers, body) = split(&answer).unwrap();
+        let status = first.split(' ').nth(1).unwrap().parse().unwrap();
+        Page {
+            status,
+            headers,
+            body,
+        }
+    }
+}
+
 static LINE: LazyLock<Arc<Line>> = LazyLock::new(|| {
     let line = Arc::new(Line::default());
     let its = line.clone();
@@ -34,20 +73,22 @@ static LINE: LazyLock<Arc<Line>> = LazyLock::new(|| {
     std::thread::spawn(move || {
         let runtime = tokio::runtime::Builder::new_current_thread();
         let runtime = { runtime }.enable_all().build().unwrap();
-        runtime.block_on(its.serve());
+        runtime.block_on(async {
+            its.serve(TcpListener::bind(data_address()).await.unwrap())
+                .await;
+        });
     });
     line
 });
 
 impl Line {
-    /// From now on, this one answers. The tests run one after the other.
+    /// The one of the whole program. The tests run one after the other.
     pub fn to(endpoint: DataEndpoint) -> Arc<Self> {
-        *LINE.endpoint.lock().unwrap() = Some(Arc::new(endpoint));
+        LINE.answers_with(endpoint);
         LINE.clone()
     }
 
-    async fn serve(self: Arc<Self>) {
-        let door = TcpListener::bind(data_address()).await.unwrap();
+    pub async fn serve(self: Arc<Self>, door: TcpListener) {
         while let Ok((app, _)) = door.accept().await {
             tokio::spawn(answer(app, self.clone()));
         }
@@ -62,36 +103,7 @@ pub struct Php {
 
 impl GuestApp for Php {
     fn answer<'a>(&'a self, visit: Visit<'a>) -> Answer<'a, Page, DialError> {
-        Box::pin(async move {
-            let _one = self.line.one.lock().await;
-            *self.line.whose.lock().unwrap() = Some(visit.machine.clone());
-            let (request, body) = (visit.request, &visit.request.body);
-            let method = match request.method {
-                Method::Get => "GET",
-                Method::Post => "POST",
-            };
-            // The old version of HTTP ends an answer with the connection.
-            let mut head = format!("{method} {} HTTP/1.0\r\nHost: localhost\r\n", request.path);
-            for (name, value) in &request.headers {
-                if !["host", "content-length", "connection"].contains(&name.as_str()) {
-                    head += &format!("{name}: {value}\r\n");
-                }
-            }
-            head += &format!("Content-Length: {}\r\n\r\n", body.len());
-            let mut app = TcpStream::connect((self.host, 80)).await.unwrap();
-            app.write_all(&[head.as_bytes(), body].concat())
-                .await
-                .unwrap();
-            let mut answer = Vec::new();
-            app.read_to_end(&mut answer).await.unwrap();
-            let (first, headers, body) = split(&answer).unwrap();
-            let status = first.split(' ').nth(1).unwrap().parse().unwrap();
-            Ok(Page {
-                status,
-                headers,
-                body,
-            })
-        })
+        Box::pin(async move { Ok(self.line.asks((self.host, 80), &visit).await) })
     }
 
     fn command(&self, inside: &mut Inside, command: &[String]) -> CommandResult {

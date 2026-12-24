@@ -17,11 +17,11 @@ use yours_core::ports::kept_pages::{
 };
 use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::text::Text;
-use yours_core::version::{UpdateState, VersionRecord};
+use yours_core::version::{UpdateState, VersionRecord, VersionResult};
 use yours_testkit::build::{built, update, version};
 use yours_testkit::kept_pages::KeptCall;
 use yours_updates::plan::Refused;
-use yours_updates::run::{NotDone, Now, Question};
+use yours_updates::run::{Asks, NotDone, Now, OldVersionCan, Question, Stands};
 
 /// The new build of a wish, in one of its tries.
 fn build(id: &str, number: u8) -> BuildHash {
@@ -446,6 +446,44 @@ fn without_a_question_there_is_no_such_page() {
         let stopped = Office::during(UpdateState::Stopped, Some(waits)).await;
         let mut owner = stopped.person(OWNER).await;
         assert_eq!(owner.open(MANAGE, &path("steps")).await.status, 404);
+    });
+}
+
+/// The question is open before the old version is tested. So the owner can look and answer while that runs.
+#[test]
+fn the_owner_can_answer_while_something_else_runs() {
+    play(async {
+        for now in [
+            None,
+            Some(Now::NotNow {
+                why: "no room".to_owned(),
+            }),
+        ] {
+            let office = Office::during(UpdateState::Migrated, now).await;
+            keeps(&office, &kept("steps", 1, pages(&["home"]))).await;
+            let mut owner = office.person(OWNER).await;
+            let nothing = owner.open(MANAGE, &path("steps")).await;
+            assert_eq!(nothing.status, 404);
+            let its = Stands {
+                version: version("steps"),
+                result: Some(VersionResult::NeedsPerson),
+                tries: 1,
+                failures: Default::default(),
+                not_seen: Default::default(),
+                asks: Some(Asks {
+                    question: question("steps", 1),
+                    old_version: OldVersionCan::StillChecking,
+                }),
+            };
+            *office.script.results.lock().unwrap() = Some(Ok(vec![its]));
+            let page = owner.open(MANAGE, &path("steps")).await;
+            assert!(can_answer(&page), "{}", page.text());
+            let form = page.form_id(FINE);
+            let page = presses(&mut owner, FINE, &form, &[(VERSION, "steps")]).await;
+            assert_eq!((page.status, page.path.as_str()), (200, UPDATES));
+            let heard = format!("{OWNER} says true to steps, {:?}", build("steps", 1));
+            assert_eq!(office.said(), [heard]);
+        }
     });
 }
 
