@@ -9,7 +9,7 @@ use yours_core::choice::{NoReturn, may_return};
 use yours_core::ids::{FamilyId, PersonId, VersionId};
 use yours_core::serves::AppVersion;
 use yours_core::time::Time;
-use yours_core::version::{UpdateRecord, VersionRecord, WishState, WishWords};
+use yours_core::version::{UpdateRecord, UpdateState, VersionRecord, WishState, WishWords};
 use yours_wishes::accept::{Problem, Stands, Trying};
 use yours_wishes::build::{Doing, End, Look, No, NotYet};
 
@@ -387,12 +387,24 @@ impl Facts {
         let mut is = Choice::LeftBehind;
         for version in wish.versions.iter().rev() {
             match may_return(&self.person, version, &self.updates) {
-                Ok(()) => return line(version, Choice::Possible),
+                Ok(()) if self.is_for_the_live_release(version) => {
+                    return line(version, Choice::Possible);
+                }
                 Err(NoReturn::Updating) => is = Choice::Updating,
-                Err(NoReturn::NotUsable | NoReturn::NotTheirs) => {}
+                Ok(()) | Err(NoReturn::NotUsable | NoReturn::NotTheirs) => {}
             }
         }
         line(wish.now, is)
+    }
+
+    /// `Trials::go_to` refuses every other one, and `may_return` doesn't look at it: an old version keeps its
+    /// build as long as another app is built on it. `choice::works_with` will take the place of this. It also
+    /// knows the old versions that an update found safe.
+    fn is_for_the_live_release(&self, version: &VersionRecord) -> bool {
+        let mut updates = self.updates.iter().rev();
+        let last = updates.find(|update| update.state == UpdateState::Done);
+        let release = version.build.as_ref().map(|build| &build.release);
+        last.is_none_or(|update| release == Some(&update.to))
     }
 
     fn earlier(&self, about: Option<&FamilyId>) -> Vec<Earlier> {

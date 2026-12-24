@@ -4,8 +4,8 @@
 use super::{Answers, At, Became, Built, Choice, Facts, Now, Unclear};
 use yours_core::access::PersonAccess;
 use yours_core::serves::AppVersion;
-use yours_core::version::{VersionRecord, WishState};
-use yours_testkit::build::{asked, built, person, school_time, version, wish};
+use yours_core::version::{UpdateRecord, UpdateState, VersionRecord, WishState};
+use yours_testkit::build::{asked, built, person, release, school_time, update, version, wish};
 use yours_wishes::accept::{Problem, Stands, Trying};
 use yours_wishes::build::Doing;
 
@@ -129,6 +129,48 @@ fn a_new_wish_is_not_hidden_by_a_trial_that_is_over() {
     let facts = facts(AppVersion::Main, made);
     let about = facts.wish().map(|wish| wish.id.clone());
     assert_eq!(about, Some(version("clock")));
+}
+
+/// An old version keeps its build while another app is built on it. Nobody tried it with the data of now, so
+/// going back to it is refused, and a button would only lead to a no.
+#[test]
+fn an_app_for_an_older_release_is_no_choice() {
+    let old = at("one", WishState::Accepted);
+    let mut broken = VersionRecord {
+        family: old.family.clone(),
+        cannot_start: true,
+        ..at("one-again", WishState::Accepted)
+    };
+    broken.build.as_mut().unwrap().release = release("release-2");
+    let after = |updates: Vec<UpdateRecord>| {
+        let versions = vec![old.clone(), broken.clone()];
+        let facts = Facts {
+            updates,
+            ..facts(AppVersion::Main, versions)
+        };
+        let apps = facts.page_of_the_app().apps;
+        apps.iter().map(|app| app.is).collect::<Vec<_>>()
+    };
+    let update = |to: &str| UpdateRecord {
+        id: update(to),
+        from: release("release-0"),
+        to: release(to),
+        state: UpdateState::Done,
+        switch: None,
+        versions: [].into(),
+        used_before: [].into(),
+        why_stopped: None,
+        cleared_up: true,
+    };
+    // The build of `one` is for `release-1`.
+    let first = update("release-1");
+    assert_eq!(after(vec![]), [Choice::InUse, Choice::Possible]);
+    assert_eq!(
+        after(vec![first.clone()]),
+        [Choice::InUse, Choice::Possible]
+    );
+    let both = vec![first, update("release-2")];
+    assert_eq!(after(both), [Choice::InUse, Choice::LeftBehind]);
 }
 
 /// Somebody who never made a wish, and uses the app of somebody else (#50).
