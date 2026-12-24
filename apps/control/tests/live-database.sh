@@ -43,7 +43,8 @@ expect() { # TEXT WANTED GOT
     else echo "FAILED  $1: wanted '$2', got '$3'"; failed=$((failed + 1)); fi
 }
 
-jq --arg ledger "$work/ledger.sqlite" '.ledger_file = $ledger | .virtax_api = "127.0.0.2"' \
+jq --arg ledger "$work/ledger.sqlite" --arg releases "$PWD/releases" \
+    '.ledger_file = $ledger | .releases = $releases | .virtax_api = "127.0.0.2"' \
     apps/control/profiles/live.json >"$work/live.json"
 export CONTROL_MACHINE_DATABASE_PASSWORD=$PASSWORD CONTROL_VIRTAX_KEY=synthetic
 CONTROL_DOORMAN_KEY=$(printf 'k%.0s' {1..40})

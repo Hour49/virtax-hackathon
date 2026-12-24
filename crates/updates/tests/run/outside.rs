@@ -180,8 +180,8 @@ impl FourWay for Seam<dyn FourWay> {
     fn compare<'a>(&'a self, worlds: &'a Worlds<'a>) -> Answer<'a, Compared, CheckError> {
         Box::pin(self.places.around("compare", self.inner.compare(worlds)))
     }
-    fn people(&self) -> BTreeSet<PersonId> {
-        self.inner.people()
+    fn people<'a>(&'a self, release: &'a NewRelease) -> Answer<'a, BTreeSet<PersonId>, CheckError> {
+        Box::pin(self.places.around("people", self.inner.people(release)))
     }
     fn with_itself<'a>(&'a self, twice: &'a Twice<'a>) -> Answer<'a, Itself, CheckError> {
         let answer = self.inner.with_itself(twice);

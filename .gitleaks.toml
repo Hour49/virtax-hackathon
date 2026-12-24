@@ -10,3 +10,8 @@ regexes = ['''^\s*GPG_KEYS=1198C0117593497A5EC5C199286AF1F9897469DC 49D9AF6BC72A
 description = "An invented key in a test of control (tests/live_profile.rs, commit 98179a9). The file has another one now. Only this whole line."
 regexTarget = "line"
 regexes = ['''^\s*VIRTAX_KEY => "synthetic-virtax-key-hunter2",\s*$''']
+
+[[allowlists]]
+description = "An invented key in a test of control (tests/shell/ai.rs, commit 92b6cda). The file has another one now. Only this whole line."
+regexTarget = "line"
+regexes = ['''^\s*DOORMAN_KEY \| DATABASE_PASSWORD => "synthetic-for-tests-0123456789-0123456789",\s*$''']
