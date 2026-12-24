@@ -13,6 +13,22 @@ own in `results/`, also when it fails: command, commit, date, version, computer,
 A file of `switch` is what the page "Try to break it" shows about a dead controller
 ([09-evidence.md](../../docs/specs/09-evidence.md)). **The times in the files are not for publishing.**
 
+## 24 December 2026, 21:04, `switch` (`results/live-switch-2026-12-24-190446.txt`, commit 101a3e7): failed
+
+49 checks, 2 failed, 299 s. It got to its end this time, with the repaired script and all kills. Both failed checks are about what is left over, and no save was lost.
+
+- **Every save that was answered with "saved" is in the database once: 90 of 90 at the end, and all so far after each of the five stops.** In each stop, three people had sent a save while the switch kept
+  everybody out. In the three stops with a kill, nobody knew at first what became of these saves (`unknown`, three at each kill, 9 in `-saves.txt`; the output itself counts them only for the first kill): that shows that the gate held, and not that an answered save survived.
+- **Killed before the switch, `control` went back** (ready 1.0 s after its start), also when it was killed again in the middle of going back (0.8 s). **Killed right after the switch, it went
+  forward** (1.1 s): the new release was live, in the same database machine, and at the end no machine, disk, network or point was left over. A test program made of `control`'s parts was killed in the middle of the switch,
+  and the real `control` did each repair.
+- **Failed: after the two kills, and after the next switch, one app too many was there,** with the two points of its release (3 machines and 8 points in place of 2 and 6, then 3 and 6 in place of 2 and
+  4). It was the app of release 3, whose update had gone back. The next start of `control` removed it.
+- **Why:** `control` clears up one update after each start and then waits. Our test program had left two of them, so the third had to wait for one more start. The ledger of the run shows it: the first
+  `control` after a kill cleared up update 1, the next one update 2, and the last one update 3, with the app and the points of release 3. Updates 4 and 5 are not cleared up in it at the end. The product doesn't get there by the owner's page: no update begins before the last one is cleared up. No test shows this yet.
+
+Beside it, other jobs of ours ran, but no merge check. The times are not for publishing.
+
 ## 24 December 2026, 19:56, `switch` (`results/live-switch-2026-12-24-175636.txt`, commit ef3ed2b): failed
 
 It did not get to its end. 16 checks were ok and 2 failed, and it stopped in the second `kill -9`. The merge check of another batch ran beside it, with a load of 56 on 16 processors at the start.
@@ -24,5 +40,5 @@ It did not get to its end. 16 checks were ok and 2 failed, and it stopped in the
   `control` clears up by itself after its next start: it removed the app, the base and the school of release 2, so there were 4 points in place of 6. That is what
   [05-update-tester.md](../../docs/specs/05-update-tester.md) asks for ("When it is over"). We found this by reading the code, because the script had not kept
   the ledger. An offline test shows the same on fakes (`the_new_app_of_a_switch_that_went_back_goes_when_the_update_is_cleared_up`). The script expects these
-  numbers now, uses a new release after each start, and keeps the ledger. **It has not run on virtax since.**
+  numbers now, uses a new release after each start, and keeps the ledger. The next run is the one above.
 - Up to there no save was lost: at the last count each of 170 answered saves was in the database once. The kill at the switch itself and the ones after it did not run.

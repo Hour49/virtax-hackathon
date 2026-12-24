@@ -31,7 +31,7 @@ pub(super) static STYLE_THAT_GROWS: LazyLock<String> = LazyLock::new(|| {
          @keyframes run{{from{{stroke-dashoffset:1;opacity:0}}5%{{opacity:1}}to{{stroke-dashoffset:0}}}}\
          @keyframes begin{{from{{clip-path:inset(100% 0 0)}}to{{clip-path:inset(var(--first) 0 0)}}}}\
          @keyframes go-on{{from{{clip-path:inset(var(--first) 0 0)}}to{{clip-path:inset(0)}}}}\
-         .v,.r,.knot,.l,.num,.leaves,.b:not([pathLength]),[data-at] g,.t{{animation:in .5s both}}\
+         .v,.r,.knot,.stopped,.l,.num,.leaves,.b:not([pathLength]),[data-at] g,.t{{animation:in .5s both}}\
          .b[pathLength]{{stroke-dasharray:1;animation:run .9s cubic-bezier(.4,0,.3,1) both}}"
     );
     for level in 0..=LAST {

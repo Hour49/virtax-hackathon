@@ -180,16 +180,28 @@ pub fn classroom_on(
     person: &str,
     between: impl FnOnce(Arc<FakeLive>) -> Arc<dyn LiveStore>,
 ) -> Classroom {
+    run(classroom_with(
+        person,
+        Arc::new(FakeLedger::default()),
+        between,
+    ))
+}
+
+/// The same with this ledger, which can be a real one.
+pub async fn classroom_with(
+    person: &str,
+    ledger: Arc<dyn Ledger>,
+    between: impl FnOnce(Arc<FakeLive>) -> Arc<dyn LiveStore>,
+) -> Classroom {
     let visitor = Visitor::new(person).on("version-steps", "family-steps", epoch(2));
     let mut machine = visitor.machine();
     machine.purpose = Purpose::App(Serves::Shared {
         version: version("version-steps"),
     });
-    let ledger = Arc::new(FakeLedger::default());
-    run(ledger.save_machine(&machine)).unwrap();
+    ledger.save_machine(&machine).await.unwrap();
     let mut record = built("version-steps");
     record.family = family("family-steps");
-    run(ledger.save_version(&record)).unwrap();
+    ledger.save_version(&record).await.unwrap();
     let live = Arc::new(FakeLive::new(School::invented(), release("release-1")));
     let change = AccessChange::MoveTo(wish("version-steps"));
     run(live.change_access(&World::Live, &visitor.person, &change, school_time())).unwrap();
