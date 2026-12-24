@@ -11,6 +11,21 @@ The class app is updated from release 1 to release 2 while people use it. The pl
 The times are of a nested VM on a busy desktop and not for publishing.
 
 **Golden path 2 passed on virtax once: run 8.** It passes when one run gets to its end by itself and every check is ok.
+The run after it, run 9, failed.
+
+## Run 9, 24 December 2026, 18:02 (`results/golden-2-2026-12-24-160230*`, commit 716c71c4)
+
+**It failed. It stopped at the owner's yes, and nothing was switched.** This was the first run that went through the owner's real pages, with requests to them and not with a
+browser. "Begin" worked there, and so did the yes to the first of two questions: it is in the ledger. Then the page of the second question was answered with "404 There is no such page".
+
+- **The cause is a mistake of ours in `control`, and not of the script.** After an answer the update works for a moment before it asks again. Until then our page finds no
+  question at all (`asked` in `apps/control/src/manage/updates/look.rs`), also not the one that is still open. An owner in a browser can meet it too: with both questions
+  open in two tabs, or with the "back" button. How long that moment lasts was not measured. The page of the update shows no question then either, and loads itself again after 5 s.
+- The program's message doesn't say which address it had asked. That it was the second question follows from the ledger (one yes, by `teacher-2`) and from the code.
+- **7 checks were ok and one failed.** That one was a mistake of the script: it expected another title of the page after "Begin".
+- Until it stopped, 407 of 407 pages were good, the slowest took 0.9 s, and 19 of 19 saves were answered with "saved". The last part, which looks for every save in the
+  database, did not run.
+- `-looks.txt` is the first try of a new file and proves nothing.
 
 ## Run 8, 24 December 2026, 17:08 (`results/golden-2-2026-12-24-150835*`, commit 4970c17)
 
