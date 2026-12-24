@@ -5,7 +5,9 @@ use crate::room::{
     test_world, wish_says, without_build,
 };
 use crate::stage::play;
+use serde_json::json;
 use std::collections::BTreeSet;
+use yours_core::ids::Hash;
 use yours_core::machine::{MachineState, Purpose};
 use yours_core::ports::ledger::Ledger;
 use yours_core::serves::Serves;
@@ -103,6 +105,37 @@ fn each_result_is_shown_in_the_picture_and_in_words() {
             let page = room.page().await;
             assert_eq!(marks(&page, "next")[&1].result, shown, "{result:?}");
             assert!(texts.insert(wish_says(&page, 1)), "{result:?}, {tries}");
+        }
+    });
+}
+
+/// A person decides, but no page looks different. Nothing on the map may say that one does.
+#[test]
+fn a_check_that_proves_nothing_is_not_a_page_that_looks_different() {
+    play(async {
+        for (comparison, differs) in [("passed", false), ("looks_different", true)] {
+            let room = MapRoom::new().await;
+            room.adds(&built("a")).await;
+            let all = vec![stands("a", Some(VersionResult::NeedsPerson), 1)];
+            room.updates(UpdateState::Migrated, all).await;
+            let new = json!({
+                "version": "a-2",
+                "build": Hash::of(b"a-2"),
+                "found": { "own_check": "looks_different", "comparison": comparison },
+                "records_of": {},
+                "owner": null,
+            });
+            let tries = json!({ "parent": null, "number": 1, "last": { "built": new } });
+            let row = json!({ "tries": tries, "old_version": null });
+            let mut update = room.ledger.updates().await.unwrap().remove(0);
+            let row = serde_json::from_value(row).unwrap();
+            update.versions.insert(version("a"), row);
+            room.ledger.save_update(&update).await.unwrap();
+            let page = room.page().await;
+            let text = wish_says(&page, 1);
+            assert!(text.contains("its check does not show whether"), "{text}");
+            assert_eq!(text.contains("a page looks different"), differs, "{text}");
+            assert_eq!(page.text().contains("looks different"), differs);
         }
     });
 }

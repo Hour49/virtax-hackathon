@@ -57,7 +57,7 @@ impl Outcome {
         (Self::Waits, "not tested yet"),
         (Self::Tested, "being built and tested"),
         (Self::Passed, "works"),
-        (Self::Differs, "works, but looks different"),
+        (Self::Differs, "a person decides"),
         (Self::Failed, "does not work"),
         (Self::ParentFailed, "what it is built on does not work"),
         (Self::Unsure, "the tests did not say"),

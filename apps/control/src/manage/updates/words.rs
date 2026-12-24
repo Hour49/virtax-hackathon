@@ -11,7 +11,7 @@ use yours_core::ports::updates::ReleaseError;
 use yours_core::ports::versions::LastFailure;
 use yours_core::time::Time;
 use yours_core::version::{NotSeen, UpdateRecord, UpdateState, VersionRecord, VersionResult};
-use yours_updates::plan::{MOST_TRIES, Refused};
+use yours_updates::plan::{Doubt, MOST_TRIES, Refused, doubt};
 use yours_updates::run::{NotBegun, NotDone, Question, Stands};
 
 pub(super) const PROGRAM_ENDS: &str = "Our program is ending or starting again. We don't know whether the \
@@ -215,7 +215,7 @@ pub(super) fn going_on(
             );
         }
         Standing::WaitsForOwner { questions } if update.state == UpdateState::Migrated => {
-            text += &waits(questions, versions);
+            text += &waits(update, questions, versions);
         }
         Standing::WaitsForOwner { .. }
         | Standing::Nothing
@@ -256,15 +256,34 @@ fn in_seconds(seconds: u64) -> String {
     }
 }
 
-fn waits(questions: &[Question], versions: Option<&Versions>) -> String {
+/// Spec 03: the owner reads it wherever a wish waits because its check proves nothing.
+pub(super) const PROVES_NOTHING: &str = "The check of this wish passes without it too. So the new app may do this \
+     by itself now, or the check does not see the difference.";
+const PAGE_DIFFERS: &str = "It works with the new release, but a page looks different.";
+
+/// What the owner has to decide about this version. A question without a reason is about a page.
+pub(super) fn doubt_about(update: &UpdateRecord, version: &VersionId) -> Doubt {
+    let row = update.versions.get(version);
+    row.and_then(doubt).unwrap_or(Doubt::Page)
+}
+
+fn waits(update: &UpdateRecord, questions: &[Question], versions: Option<&Versions>) -> String {
     let wishes = questions.iter().map(|one| {
         let (wish, link) = (wish(&one.version, versions), link(&one.version));
-        format!("<li>{wish}<br><a href=\"{link}\">Compare the two pages and answer</a></li>")
+        let (why, answer) = match doubt_about(update, &one.version) {
+            Doubt::Page => (PAGE_DIFFERS.to_owned(), "Compare the two pages and answer"),
+            Doubt::Check => (PROVES_NOTHING.to_owned(), "Read more and answer"),
+            Doubt::CheckAndPage => (
+                format!("{PROVES_NOTHING} And a page looks different."),
+                "Compare the two pages and answer",
+            ),
+        };
+        format!("<li>{wish}<br>{why}<br><a href=\"{link}\">{answer}</a></li>")
     });
     format!(
-        "<h2>It waits for you</h2><p>These wishes work with the new release, but one of their pages looks \
-         different:</p><ul>{}</ul><p>If you go on without an answer, their people keep the old version if it is \
-         safe with the new data. Otherwise they get the normal app.</p>",
+        "<h2>It waits for you</h2><p>Only you can decide about these wishes:</p><ul>{}</ul><p>If you go on \
+         without an answer, their people keep the old version if it is safe with the new data. Otherwise they \
+         get the normal app.</p>",
         wishes.collect::<String>()
     )
 }
@@ -280,8 +299,8 @@ pub(super) fn wish(id: &VersionId, versions: Option<&Versions>) -> String {
 }
 
 /// Every version and how it stands. It can be long.
-pub(super) fn list(state: UpdateState, versions: Option<&Versions>) -> String {
-    match state {
+pub(super) fn list(update: &UpdateRecord, versions: Option<&Versions>) -> String {
+    match update.state {
         UpdateState::Planned | UpdateState::Copied | UpdateState::Stopped => return String::new(),
         UpdateState::Migrated
         | UpdateState::VersionsTested
@@ -300,7 +319,7 @@ pub(super) fn list(state: UpdateState, versions: Option<&Versions>) -> String {
         format!(
             "<li><strong>{}</strong><br>{}{}{}</li>",
             wish(&one.version, versions),
-            how_it_stands(one),
+            how_it_stands(one, doubt_about(update, &one.version)),
             failures(&one.failures),
             not_seen(&one.not_seen)
         )
@@ -308,7 +327,7 @@ pub(super) fn list(state: UpdateState, versions: Option<&Versions>) -> String {
     format!("{title}<ul>{}</ul>", rows.collect::<String>())
 }
 
-fn how_it_stands(one: &Stands) -> String {
+fn how_it_stands(one: &Stands, doubt: Doubt) -> String {
     let result = match one.result {
         None if one.tries == 0 => "Not tested yet.",
         None => "It is being built and tested.",
@@ -317,9 +336,13 @@ fn how_it_stands(one: &Stands) -> String {
             "It does not work with the new release."
         }
         Some(VersionResult::Failed) => "It does not work with the new release so far.",
-        Some(VersionResult::NeedsPerson) => {
-            "It works with the new release, but a page looks different."
-        }
+        Some(VersionResult::NeedsPerson) => match doubt {
+            Doubt::Page => PAGE_DIFFERS,
+            Doubt::Check => "Its check does not show whether it works with the new release.",
+            Doubt::CheckAndPage => {
+                "Its check does not show whether it works with the new release, and a page looks different."
+            }
+        },
         Some(VersionResult::ParentFailed) => {
             "The version that it is built on does not work with the new release."
         }

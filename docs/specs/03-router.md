@@ -279,7 +279,7 @@ If what a wish is built on is missing in the ledger, or wishes are built on each
 | Not tested yet | Dotted circle |
 | Being built and tested | Half-filled disc |
 | Works | Full disc |
-| Works, but a page looks different | Diamond |
+| A person decides: a page looks different, or its check passes without the wish too | Diamond |
 | Does not work | Cross |
 | What it is built on does not work | Bar |
 | The tests did not say | Triangle |

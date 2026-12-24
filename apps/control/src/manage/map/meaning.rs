@@ -7,7 +7,7 @@ use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::ports::platform::Room;
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::version::{UpdateRecord, UpdateState, VersionRecord, VersionResult, WishState};
-use yours_updates::plan::MOST_TRIES;
+use yours_updates::plan::{Doubt, MOST_TRIES, doubt};
 use yours_updates::run::Stands;
 
 /// How a machine is, as the map shows it.
@@ -52,6 +52,7 @@ pub(super) enum Outcome {
     /// The last try failed, and another one comes.
     TestedAgain,
     Passed,
+    /// A person decides.
     Differs,
     Failed,
     ParentFailed,
@@ -80,6 +81,8 @@ pub(super) struct Wish<'a> {
 
 pub(super) struct Next<'a> {
     pub result: Outcome,
+    /// For `Outcome::Differs`: what a person has to decide.
+    pub doubt: Option<Doubt>,
     pub machines: Vec<&'a MachineRecord>,
 }
 
@@ -346,7 +349,7 @@ fn grow(
     let result = match update.state {
         // Nobody knows yet which ones come along, so every wish that people can use waits.
         UpdateState::Planned | UpdateState::Copied => {
-            (wish.stage == Stage::Ready).then_some(Outcome::Waits)
+            (wish.stage == Stage::Ready).then_some((Outcome::Waits, None))
         }
         UpdateState::Migrated
         | UpdateState::VersionsTested
@@ -355,10 +358,16 @@ fn grow(
         | UpdateState::Done
         | UpdateState::Stopped => {
             let mut results = results.into_iter().flatten();
-            results.find(|one| is_ours(&one.version)).map(how)
+            let one = results.find(|one| is_ours(&one.version));
+            one.map(|one| {
+                let row = update.versions.get(&one.version);
+                (how(one), row.and_then(doubt))
+            })
         }
     };
-    let Some(result) = result else { return };
+    let Some((result, doubt)) = result else {
+        return;
+    };
     let new = rows.iter().filter(|row| is_of(row, &update.to));
     let new: BTreeSet<_> = new.map(|row| &row.id).collect();
     let tests = |machine: &&MachineRecord| {
@@ -370,7 +379,11 @@ fn grow(
         .into_iter()
         .partition(tests);
     wish.machines = own;
-    wish.next = Some(Next { result, machines });
+    wish.next = Some(Next {
+        result,
+        doubt,
+        machines,
+    });
 }
 
 fn how(one: &Stands) -> Outcome {
