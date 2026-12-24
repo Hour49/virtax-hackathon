@@ -41,8 +41,8 @@ pub struct Pass {
     /// A base, a school or a version names them, and virtax does not have them. Nothing was changed: only
     /// whoever made them can make them again.
     pub lost_points: Vec<PointId>,
-    /// The ledger can't explain it, and it stays: it could belong to the live database, or be of an
-    /// operation that is still running.
+    /// Nothing in the ledger names it, and it stays for now. It could belong to the live database, or
+    /// somebody could be about to save it. What an open operation made is not in here.
     pub kept: Vec<Thing>,
     /// This was not looked at, or not removed. While something is in here, nobody may say that nothing
     /// is left.

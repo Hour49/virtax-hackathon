@@ -115,7 +115,10 @@ fn if_the_label_of_its_machine_cannot_be_read_only_what_the_fleet_made_is_remove
         let undone = OperationState::Undone;
         add_operation(&stage, "the-live-database", SWITCH, undone, None).await;
         let wrong = Strange::WrongLabels;
-        stage.platform.strange.next(PlatformCall::CreateMachine, wrong);
+        stage
+            .platform
+            .strange
+            .next(PlatformCall::CreateMachine, wrong);
         let scene = Scene::on(stage).await;
         let stage = &scene.stage;
         fleets_leftover(stage).await;

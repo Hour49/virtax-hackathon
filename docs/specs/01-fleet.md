@@ -82,13 +82,32 @@ The fleet keeps its own count and reserves room **before** it starts or wakes a 
 
 ## After a crash
 
-At start, before any request is served, and then every few minutes:
+`Recovery::pass` runs at start and then every few minutes. The regular work (`Tidying`) calls it where it calls `tidy` now. It runs beside people's requests: requests don't wait for the first pass, and no pass waits for a request.
 
-1. List all machines, points, disks and networks with our labels.
-2. Compare them with the ledger.
-3. An unfinished operation is finished if every later step is safe to repeat. Otherwise it is undone.
-4. A machine that shows up twice for one operation is kept once. The other gets no requests and is removed.
-5. Something with our label that the ledger does not know is removed. **Something without our label is never touched.**
+1. Every operation of the fleet that began and did not end is ended: a removal is finished, everything else is undone (`tidy`).
+2. We list all machines, points, disks and networks with our mark, and **then** read the ledger: first the operations, then the rows.
+3. What is left over is removed (the table below). **Something without our mark is never touched.**
+4. A machine that has a row and is in no list is asked how it is. Only "it does not exist" counts. Then its row becomes `gone`, and its disk and its network are removed. The live database's row is never changed: its loss is only reported.
+5. A base, a test school or a version whose point is gone is reported. Only whoever made the point can make it again.
+
+If something fails, the pass goes on with the rest, and its result names what was not looked at or not removed. Without the ledger, nothing is removed.
+
+**How a leftover is told from something that is just being made.** No clock takes part. The plan of an operation is in the ledger before it makes anything, and its rows are there before it is done. So with the lists read first, the ledger can explain everything in them. The first line that fits counts:
+
+| What we see | What happens |
+|---|---|
+| A row that is not `gone`, a base or a version names it | It stays |
+| It is the live database's machine, or has the label of the operation that made that machine | It stays |
+| Its operation has not ended | It stays, whoever runs it |
+| It is the point of a finished `publish`, and this run of `control` still remembers it, or `publish` is about to answer, or an open operation has it as the result of a step | It stays: somebody is about to save it |
+| Its operation is the fleet's own | It is removed. This also covers what appears late, and the second of two |
+| Its operation is of another package and is done | It stays. That package looks after it |
+| Its operation is of another package and was undone, or the ledger does not know it | It is removed, but never a point |
+| Its label can't be read | It is removed, but never a point, once all operations have ended that were open when we first saw it. Later ones could not have made it |
+
+The last two lines could hit the live database, which an undone switch may have made. So `LiveDatabase` is asked first. If it gives no answer, or the label of its machine can't be read, nothing of these two lines is removed. Points in them are never removed, because one of them could be the point that an update goes back to.
+
+`retire(version)` finds the points of that version in the same way: the label of a point leads to its `publish`, and that names the version. So it also removes a point that nobody saved.
 
 ## Failures
 

@@ -2,7 +2,8 @@
 //! recovery that does nothing passes none of them.
 
 use crate::scene::{
-    Scene, Work, add_operation, begin, made_by, only_the_newest_goes_on, set, things, without_points,
+    Scene, Work, add_operation, begin, made_by, only_the_newest_goes_on, set, things,
+    without_points,
 };
 use crate::stage::{Stage, app, fork_of, play, runtime, settle};
 use crate::watch::Loses;
