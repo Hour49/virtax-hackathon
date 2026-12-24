@@ -21,13 +21,15 @@ pub use steps::LAST_TRY;
 use answer::Known;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use steps::Asked;
 use yours_core::access::Role;
 use yours_core::formats::Label;
 use yours_core::formats::change::{Change, FilePath};
 use yours_core::formats::check::Check;
-use yours_core::ids::{FamilyId, Hash, OperationId, PersonId, PointId, ReleaseId, VersionId};
+use yours_core::ids::{
+    FamilyId, Hash, OperationId, PersonId, PointId, ReleaseId, TestWorldId, VersionId,
+};
 use yours_core::operation::{
     NewOperation, Operation, OperationState, PlannedStep, Resume, Runner, Step, StepState,
 };
@@ -225,6 +227,17 @@ struct Tools {
     /// The test school as the AI gets it.
     school: String,
     known: Known,
+    /// The test worlds that have their database from us, each with its wish. One that is cut off in the middle, or
+    /// that nobody could let go, stays here until `Job::remove_worlds`. After a restart nothing is connected.
+    connected: Mutex<Vec<(VersionId, TestWorldId)>>,
+}
+
+impl Tools {
+    fn connected(&self) -> MutexGuard<'_, Vec<(VersionId, TestWorldId)>> {
+        self.connected
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
 }
 
 /// Why an answer cannot be used, for the AI's next try. Or why an app cannot, for the owner.
@@ -241,6 +254,7 @@ impl Builder {
             ports,
             school: question::school()?,
             known: Known::read()?,
+            connected: Mutex::default(),
         };
         Ok(Self {
             tools: Arc::new(tools),

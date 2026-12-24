@@ -9,10 +9,10 @@ use std::task::Poll;
 use std::time::Duration;
 use yours_core::formats::change::SourceFile;
 use yours_core::formats::check::Check;
-use yours_core::ids::{FamilyId, MachineId, TestWorldId};
+use yours_core::ids::{FamilyId, MachineId, TestWorldId, VersionId};
 use yours_core::ports::fleet::{MadeFor, Retire, TestWorld, WorldCopy};
 use yours_core::ports::guest::{DialError, Limits, Method, PageRequest};
-use yours_core::ports::live::{AccessChange, ChangeError};
+use yours_core::ports::live::{AccessChange, ChangeError, StoreError};
 use yours_core::ports::platform::PlatformError;
 use yours_core::ports::versions::{CheckError, CheckRun, VisitError};
 use yours_core::serves::{AppVersion, Serves, World};
@@ -79,7 +79,10 @@ impl Job {
             beside: None,
         };
         let run = match self.tools.ports.fleet.copy_world(&copy).await {
-            Ok(world) => self.run_in(&world, files, family, check).await,
+            Ok(world) => match self.connect(&world).await {
+                Ok(()) => self.run_in(&world, files, family, check).await,
+                Err(stop) => Err(stop),
+            },
             Err(error) => Err(error.into()),
         };
         // Also after trouble, and if `copy_world` gave no answer: the wish may wait for hours, and two
@@ -92,13 +95,51 @@ impl Job {
         MadeFor::Check(self.asked.wish.version.clone())
     }
 
-    /// Every test world of this wish, also one that nobody can name.
+    /// Without it, `store` and `release` know no database for this world. If its machine has the database of another
+    /// world, such as the live one, that is an error and nothing in it is touched.
+    async fn connect(&self, world: &TestWorld) -> Result<(), Stop> {
+        // First, because a call that is cut off can have done it.
+        let ours = (self.asked.wish.version.clone(), world.id.clone());
+        self.tools.connected().push(ours);
+        let connections = &self.tools.ports.connections;
+        let id = World::Test(world.id.clone());
+        connections
+            .connect(&id, &world.database)
+            .await
+            .map_err(later)
+    }
+
+    /// Every test world of this wish, also one that nobody can name. The database goes before its machine, and if
+    /// that fails, the machine goes anyway.
     pub(super) async fn remove_worlds(&self) -> Result<(), Stop> {
+        let left = |why: String| Stop::Left { why };
+        let disconnected = self.disconnect().await;
         let worlds = Retire::Worlds(self.made_for());
         let removed = self.tools.ports.fleet.retire(&worlds).await;
-        removed.map_err(|error| Stop::Left {
-            why: error.to_string(),
-        })
+        removed.map_err(|error| left(error.to_string()))?;
+        disconnected.map_err(|error| left(error.to_string()))
+    }
+
+    /// One that fails is tried again the next time.
+    async fn disconnect(&self) -> Result<(), StoreError> {
+        let version = &self.asked.wish.version;
+        let ours = |(of, _): &&(VersionId, TestWorldId)| of == version;
+        let ours: Vec<_> = self
+            .tools
+            .connected()
+            .iter()
+            .filter(ours)
+            .cloned()
+            .collect();
+        let mut all = Ok(());
+        for one in ours {
+            let world = World::Test(one.1.clone());
+            match self.tools.ports.connections.disconnect(&world).await {
+                Ok(()) => self.tools.connected().retain(|other| *other != one),
+                Err(error) => all = Err(error),
+            }
+        }
+        all
     }
 
     async fn run_in(
