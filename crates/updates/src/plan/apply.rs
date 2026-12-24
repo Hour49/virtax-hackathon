@@ -8,8 +8,8 @@ use yours_core::ids::{BuildHash, OperationId, PersonId, VersionId};
 use yours_core::ports::versions::LastFailure;
 use yours_core::serves::AppVersion;
 use yours_core::version::{
-    Candidate, OldVersionSafety, OldVersionTest, OwnerAnswer, Part, Silence, TestedVersion, Tries,
-    Try, UpdateRecord, UpdateState, Verdict, VersionResult,
+    Candidate, How, OldVersionSafety, OldVersionTest, OwnerAnswer, Part, Silence, TestedVersion,
+    Tries, Try, UpdateRecord, UpdateState, Verdict, VersionResult,
 };
 
 /// The next record. The caller stores it before it does anything else.
@@ -192,7 +192,8 @@ impl Change<'_> {
                 number,
                 version,
                 build,
-            } => row.tries = Some(self.built(*number, version, build)?),
+                how,
+            } => row.tries = Some(self.built(*number, version, build, *how)?),
             VersionEvent::Found {
                 build,
                 part,
@@ -382,7 +383,13 @@ impl Change<'_> {
         })
     }
 
-    fn built(&self, number: u8, version: &VersionId, build: &BuildHash) -> Result<Tries, Refused> {
+    fn built(
+        &self,
+        number: u8,
+        version: &VersionId,
+        build: &BuildHash,
+        how: How,
+    ) -> Result<Tries, Refused> {
         let tries = self.current(number)?;
         if let Some(new) = candidate(tries) {
             // Again the same: what was found out since then stays.
@@ -394,6 +401,7 @@ impl Change<'_> {
             Try::Built(Candidate {
                 version: version.clone(),
                 build: build.clone(),
+                how: Some(how),
                 found: BTreeMap::new(),
                 records_of: BTreeMap::new(),
                 owner: None,
