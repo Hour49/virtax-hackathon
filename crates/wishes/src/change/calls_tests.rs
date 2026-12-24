@@ -77,6 +77,7 @@ fn a_call_is_found_however_it_is_written() {
         "time # now\n();",
         "$a = ['at' => time()];",
         "$x->show(time());",
+        "$a = new DateTimeImmutable('@' . time());",
         "if ($a) { return time(); }",
         "#[Pure] fn() => time();",
         "?><?= time() ?><?php",
