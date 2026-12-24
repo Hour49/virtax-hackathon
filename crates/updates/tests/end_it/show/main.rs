@@ -20,7 +20,8 @@ use std::process::ExitCode;
 fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
-    match ends::answer(&words, &mut |line| println!("{line}")) {
+    let look: ends::Look<'_> = &|_, stage, program| ends::check(stage, program);
+    match ends::answer(&words, look, &mut |line| println!("{line}")) {
         Ok(()) => ExitCode::SUCCESS,
         Err(ends::Usage) => {
             eprintln!("usage: end-it places [off] | at PLACE [off] | from PLACE STEP [off]");
