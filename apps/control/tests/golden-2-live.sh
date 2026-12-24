@@ -51,7 +51,7 @@ clean() {
     # One that was just starting can be back for a moment after the stop, so there is a second try.
     remove_ours "$RUN" || remove_ours "$RUN" || code=1
     clean_vm || code=1
-    if [ -n "${KEEP:-}" ]; then cp "$work"/{*.said,saves,seen,memory,found,steps,machines} "$KEEP"/ || true; fi
+    if [ -n "${KEEP:-}" ]; then cp "$work"/{*.said,saves,seen,memory,found,steps,machines,people,live.ledger} "$KEEP"/ || true; fi
     if [ -n "${KEEP:-}" ] && [ -d "$work/ai/answers" ]; then cp -r "$work/ai/answers" "$KEEP"/ || true; fi
     rm -r "${work:?}"
     [ "$code" = 0 ] && say "all checks passed, everything removed" || say "FAILED, see above"
@@ -253,14 +253,19 @@ jq -c . "$work/found"
 echo "            each change of a version's row: when (ms since the program was ready), which one, and why the last try failed"
 jq -R -r 'capture("^(?<at>[0-9]+) (?<version>[^ ]+) (?<row>.*)$") | (.row | fromjson) as $row
     | "            \(.at) \(.version): try \($row.tries.number // 0), \($row.tries.last | if type == "object" then .built.found else . end | tojson), old one \($row.old_version.safety // "not tested"), last failure \($row.last_failure | tojson)"' "$work/steps"
-# Each row of a try that every other test let through, and that the comparison refused.
+# The page of the planted mistake. A renamed label also makes the comparison stop a version, so "failed" is not enough.
+declare -A mistake_on=([missed-deadlines]=/messages [put-away]=/upcoming)
+# The reasons for each try that every other test let through and that the comparison refused.
 only_the_comparison_saw() { # WISH
     jq -R -r --arg wish "$1" 'capture("^[0-9]+ (?<version>[^ ]+) (?<row>.*)$") | select(.version == $wish) | .row | fromjson
-        | .tries.last | objects | .built.found | select(.own_check == "passed" and .owner_checks == "passed" and .comparison == "failed")
-        | "yes"' "$work/steps" | sort -u
+        | (.tries.last | objects | .built.found) as $found
+        | select($found.own_check == "passed" and $found.owner_checks == "passed" and $found.comparison == "failed")
+        | .last_failure.other_test.why // "no reason"' "$work/steps" | sort -u
 }
 for wish in $PLANTED; do
-    expect "$wish: the comparison found the planted mistake, and no other test did" yes "$(only_the_comparison_saw "$wish")"
+    why=$(only_the_comparison_saw "$wish")
+    echo "            $wish: only the comparison refused it: ${why:-never}"
+    expect "$wish: the reason names the page of the planted mistake" yes "$([[ "$why" == *", on ${mistake_on[$wish]}: "* ]] && echo yes)"
 done
 database=$(live_database)
 version_of() { sql "$database" "SELECT version FROM access WHERE person = '$1'"; } # PERSON
@@ -344,6 +349,7 @@ if [ "$AI" = claude ]; then
     sed 's/^/            /' "$work/ai/spent.jsonl"
 fi
 memory "after the update"
+sql "$database" "SELECT version, count(*) FROM access GROUP BY version" >"$work/people"
 end_desk() { exec {to_desk}>&-; wait "$desk"; desk=''; exec {from_desk}<&-; }
 end_desk
 stop_probe

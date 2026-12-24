@@ -2,12 +2,14 @@
 
 use crate::savers::{Person, ask, between, is_over, now};
 use crate::wishes::{MISSED, PUT_AWAY, WEEK};
-use control::frame::FORM_ID;
+use control::frame::{FORM_ID, Pages};
+use control::router::{OurPage, OurPages};
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::net::SocketAddr;
 use std::time::Duration;
 use tokio::time::sleep;
+use yours_core::choice::{Notice, WhyNot};
 
 /// Who, their page, and what only their wish puts there. The last one has no wish.
 const PEOPLE: [(&str, &str, &str); 4] = [
@@ -55,16 +57,48 @@ async fn opens(person: &mut Person) -> Result<App, String> {
     })
 }
 
-/// A page without the app in it. Three of ours ask to try again, and are no broken page.
-fn instead(page: &str) -> String {
-    let ours = [
-        ("The app is starting", "asked-to-wait"),
-        ("One moment, we are updating", "asked-to-wait"),
-        ("This page is out of date", "asked-to-open-again"),
+/// The titles of our own pages that ask to try again, from `control` itself, and what they ask for.
+fn ours() -> Vec<(String, &'static str)> {
+    let typed = None;
+    // The reason is in the text and not in the title.
+    let why = WhyNot::NotSure;
+    let mut pages = vec![
+        (
+            OurPage::Starting {
+                typed: typed.clone(),
+            },
+            "asked-to-wait",
+        ),
+        (OurPage::Updating { typed }, "asked-to-wait"),
+        (OurPage::Moved, "asked-to-open-again"),
     ];
-    let found = ours.iter().find(|(title, _)| page.contains(title));
-    let word = found.map_or("broken", |(_, word)| word);
-    format!("{word} {}", status(page))
+    for notice in [
+        Notice::AppUpdated,
+        Notice::VersionCameAlong,
+        Notice::OldVersionStays(why),
+        Notice::VersionLeftBehind(why),
+    ] {
+        pages.push((OurPage::AfterUpdate { notice }, "asked-to-open-again"));
+    }
+    let title = |page: &OurPage| title(&String::from_utf8(Pages.html(page)).unwrap()).to_owned();
+    pages
+        .iter()
+        .map(|(page, word)| (title(page), *word))
+        .collect()
+}
+
+fn title(page: &str) -> &str {
+    between(page, "<title>", "</title>").unwrap_or("no title")
+}
+
+/// A page without the app in it. Some of ours ask to try again, and are no broken page. Of a broken one, its title is
+/// written down too.
+fn instead(page: &str) -> String {
+    let title = title(page);
+    match ours().iter().find(|(ours, _)| ours == title) {
+        Some((_, word)) => format!("{word} {}", status(page)),
+        None => format!("broken {} {title}", status(page)),
+    }
 }
 
 async fn sees(person: &mut Person, path: &str, mark: &str) -> Result<String, String> {
