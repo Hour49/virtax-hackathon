@@ -1,6 +1,8 @@
 //! What comes along, and what is left to the AI. `diffy` 0.5.2 merges some texts without a conflict and loses
 //! a line on the way, or brings a deleted one back. The cases that say so were run with it.
 
+mod more;
+
 use super::{Apps, DoesNotFit, Files, Why, merge};
 use std::collections::BTreeMap;
 use yours_core::formats::change::FilePath;
