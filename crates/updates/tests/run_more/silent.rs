@@ -7,7 +7,7 @@ use yours_core::machine::MachineState;
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::LiveStore;
 use yours_core::ports::updates::Releases;
-use yours_core::ports::versions::{CheckRun, LastFailure, VisitError};
+use yours_core::ports::versions::{CheckRun, LastFailure, StepRun, VisitError};
 use yours_core::serves::{AppVersion, World};
 use yours_core::version::OldVersionSafety::Safe;
 use yours_core::version::{Part, Verdict};
@@ -252,4 +252,80 @@ fn a_page_that_nobody_would_see_costs_a_round_if_nobody_knows_whose_it_is() {
     assert_eq!(program.goes_on(), Now::NoUpdate);
     assert_eq!(stage.uses("pupil-1"), "steps, new");
     assert_eq!(stage.builds.orders().len(), 1);
+}
+
+/// A step that found the wrong thing on a page with this status.
+fn on_an_error_page(stage: &Stage, step: u64, status: u16) -> CheckRun {
+    let mut run = shows(stage, &[(step, ExpectationFailed)]);
+    for step in &mut run.steps {
+        if let StepRun::Failed(failure) = step {
+            failure.observed.status = Some(u64::from(status).try_into().unwrap());
+        }
+    }
+    run
+}
+
+/// The app says 502 when our doorman gave up, and also when its code breaks. Nobody can tell the two apart.
+#[test]
+fn an_error_page_is_a_silence_until_it_comes_again() {
+    for status in [502, 503, 504] {
+        let (stage, program) = before_its_tests();
+        let next = |step| {
+            let run = on_an_error_page(&stage, step, status);
+            stage.checks.shows.next((), run);
+            assert_eq!(run_once(&program), Now::GoOn);
+        };
+        next(1);
+        assert_eq!(found(&stage, Part::OwnCheck), Verdict::Unsure, "{status}");
+        // In another place, it is another one.
+        next(2);
+        assert_eq!(found(&stage, Part::OwnCheck), Verdict::Unsure, "{status}");
+        next(2);
+        assert_eq!(found(&stage, Part::OwnCheck), Verdict::Failed, "{status}");
+        assert_eq!(program.goes_on(), Now::NoUpdate);
+        // The next try has to hear what the page was.
+        let Some(LastFailure::CheckFailed(failure)) = &stage.builds.orders()[1].last_failure else {
+            panic!("the next try hears of the check");
+        };
+        assert_eq!(failure.reason, ExpectationFailed);
+        assert_eq!(
+            failure.observed.status,
+            Some(u64::from(status).try_into().unwrap())
+        );
+    }
+}
+
+/// The app says these itself, so once is enough.
+#[test]
+fn another_error_fails_at_once() {
+    for status in [200, 403, 404, 500, 501, 505] {
+        let (stage, program) = before_its_tests();
+        let run = on_an_error_page(&stage, 2, status);
+        stage.checks.shows.next((), run);
+        assert_eq!(run_once(&program), Now::GoOn);
+        assert_eq!(found(&stage, Part::OwnCheck), Verdict::Failed, "{status}");
+    }
+}
+
+/// Its own check has to fail without the wish. An error page there says nothing about that.
+#[test]
+fn an_error_page_without_the_wish_proves_nothing() {
+    for (status, says) in [
+        (404, Verdict::Passed),
+        (500, Verdict::Passed),
+        (502, Verdict::Unsure),
+        (503, Verdict::Unsure),
+        (504, Verdict::Unsure),
+    ] {
+        let (stage, program) = before_its_tests();
+        stage.checks.shows.next((), shows(&stage, PASSES));
+        let without = on_an_error_page(&stage, 2, status);
+        stage.checks.shows.next((), without);
+        assert_eq!(run_once(&program), Now::GoOn);
+        assert_eq!(found(&stage, Part::OwnCheck), says, "{status}");
+        // The second round asks again, and now there is an answer. No try was lost.
+        assert_eq!(program.goes_on(), Now::NoUpdate);
+        assert_eq!(stage.uses("pupil-1"), "steps, new", "{status}");
+        assert_eq!(stage.builds.orders().len(), 1, "{status}");
+    }
 }

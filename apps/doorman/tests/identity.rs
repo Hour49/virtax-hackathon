@@ -33,7 +33,7 @@ async fn different_second_identity_refuses_without_contacting_control() {
     f.identify("fork-a").await;
     drive(client.write_all(&get())).await.unwrap();
     f.identify("fork-b").await;
-    refused(&read_all(&mut client).await);
+    assert_eq!(status(&read_all(&mut client).await), Some(403));
     f.no_forward().await;
 }
 
@@ -49,7 +49,7 @@ async fn first_lookup_failure_refuses_without_contacting_control() {
         let mut client = f.connect().await;
         drive(client.write_all(&get())).await.unwrap();
         f.lookup().await.answer.send(Err(error)).unwrap();
-        refused(&read_all(&mut client).await);
+        assert_eq!(status(&read_all(&mut client).await), Some(403));
         f.no_forward().await;
         assert_eq!(f.identity.addresses.lock().unwrap().len(), 1);
     }
@@ -68,12 +68,13 @@ async fn second_lookup_failure_refuses_without_contacting_control() {
         f.identify("fork-a").await;
         drive(client.write_all(&get())).await.unwrap();
         f.lookup().await.answer.send(Err(error)).unwrap();
-        refused(&read_all(&mut client).await);
+        assert_eq!(status(&read_all(&mut client).await), Some(403));
         f.no_forward().await;
         assert_eq!(f.identity.addresses.lock().unwrap().len(), 2);
     }
 }
 
+/// Nobody said no, so the app must not read "refused".
 async fn identity_deadline(second: bool) {
     let mut f = Fixture::new(Mode::Ok).await;
     let mut client = f.connect().await;
@@ -84,7 +85,9 @@ async fn identity_deadline(second: bool) {
     let held = f.lookup().await;
     settle().await;
     tokio::time::advance(DEADLINE + std::time::Duration::from_millis(1)).await;
-    refused(&read_all(&mut client).await);
+    let answer = read_all(&mut client).await;
+    assert_eq!(status(&answer), Some(504));
+    assert!(answer.ends_with(b"\r\n\r\n"), "it has a body");
     f.no_forward().await;
     assert!(
         held.answer.is_closed(),
