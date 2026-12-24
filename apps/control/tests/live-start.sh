@@ -57,7 +57,7 @@ use_our_vm
 nobody_uses_the_vm
 
 part "build, and the images"
-build -p control --bins --example live-start
+build_control live-start
 bin=$(target_folder)/debug
 docker build -q -t "$VIRTAX_REGISTRY_PUSH/postgres:start" "$ROOT/infra/images/postgres" >/dev/null
 database_image=$(push postgres:start)

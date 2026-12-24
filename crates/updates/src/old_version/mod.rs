@@ -354,6 +354,7 @@ impl Mixed {
             let run = run.await.map_err(|error| match error {
                 CheckError::NotTyped { .. } => failed(),
                 CheckError::BadCheck { .. } => Stop::Unknown,
+                CheckError::NotBegun(error) => Stop::Failed(error.into()),
                 CheckError::Visit(error) => Stop::Failed(error),
             })?;
             match says(run, check, number) {

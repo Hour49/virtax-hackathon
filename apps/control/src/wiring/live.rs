@@ -271,6 +271,7 @@ impl UpdateParts {
         let four_way = Comparing {
             releases: WithFacts(releases.clone()),
             observations: mounted.observations.clone(),
+            names: live.store.clone(),
             clock: clock.clone(),
         };
         let records = Records {

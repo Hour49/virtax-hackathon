@@ -7,15 +7,32 @@ use super::types::{CompareInput, Fault, StepKey};
 
 /// The pages are those of A+, B and B+, as they were sent.
 pub(super) fn judge(key: &StepKey, input: &CompareInput, pages: [&[u8]; 3]) -> Option<Finding> {
-    // The app writes O'Vale like this. A parser leaves such a code in a comment as it is.
-    let text = |page| String::from_utf8_lossy(page).replace("&#039;", "'");
-    let [a_plus, b, b_plus] = pages.map(|page| text(page).replace("&#39;", "'"));
+    let [a_plus, b, b_plus] = pages.map(as_text);
     let mut expected = input.typed.get(&key.journey).cloned().unwrap_or_default();
     expected.extend([a_plus, b]);
     let is_new = |name| has(&b_plus, name) && !expected.iter().any(|text| has(text, name));
-    let mut people = input.people.iter();
-    let is_wrong = people.any(|(id, name)| *id != key.person && is_new(name));
+    // Somebody else can have the same name as whoever looks, or a part of it.
+    let own = input.people.get(&key.person);
+    let is_own = |name| own.is_some_and(|own| has(own, name));
+    let mut names = input.people.values();
+    let is_wrong = names.any(|name| !is_own(name) && is_new(name));
     is_wrong.then_some((Found::Fault(Fault::Names), None))
+}
+
+/// The app writes these letters as codes, and the AI can write the apostrophe in another way. A parser leaves a code
+/// in a comment as it is. `&amp;` comes last, so that nothing is read twice.
+fn as_text(page: &[u8]) -> String {
+    let codes = [
+        ("&#039;", "'"),
+        ("&#39;", "'"),
+        ("&quot;", "\""),
+        ("&lt;", "<"),
+        ("&gt;", ">"),
+        ("&amp;", "&"),
+    ];
+    let page = String::from_utf8_lossy(page).into_owned();
+    let read = |text: String, (code, letter)| text.replace(code, letter);
+    codes.into_iter().fold(page, read)
 }
 
 /// As a whole: a letter or a digit right beside it makes it a part of another word.
