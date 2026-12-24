@@ -13,7 +13,7 @@ const MOST_LINES: usize = 2_000;
 /// The files of an app, or some of them.
 pub(super) type Files = BTreeMap<FilePath, Vec<u8>>;
 
-/// What three machines say is in them. A hostile version can say anything.
+/// The app that the wish was built on, the same with the wish, and the one that it has to be on now.
 pub(super) struct Apps {
     pub old: Files,
     pub with_wish: Files,
@@ -30,7 +30,7 @@ pub(super) struct DoesNotFit {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Why {
-    /// The machine with the wish doesn't have it as it was built and checked.
+    /// It is not the one that was built and checked. `files_of` says that before, so no try ends here.
     NotAsBuilt,
     /// The release deleted or renamed it.
     Gone,
@@ -44,7 +44,7 @@ pub(super) enum Why {
 }
 
 /// Every file of the wish as it has to be on the new parent: all of them, or none. `built` is what the build
-/// says about them. What else the machine with the wish has, nobody has checked, so it stays behind.
+/// says about them. What else is in the app with the wish, nobody has checked, so it stays behind.
 pub(super) fn merge(built: &BTreeMap<FilePath, Hash>, apps: &Apps) -> Result<Files, DoesNotFit> {
     let one = |(file, hash): (&FilePath, &Hash)| match merge_file(file, hash, apps) {
         Ok(content) => Ok((file.clone(), content)),
