@@ -107,7 +107,11 @@ pub(super) fn not_gone_on(error: &NotDone) -> Refusal {
             not_possible("Some versions are still being tested. Please wait until that is over.")
         }
         NotDone::Refused(_) => not_possible("The update does not wait for an answer any more."),
-        error => not_done(error),
+        NotDone::Busy
+        | NotDone::NoUpdate
+        | NotDone::Versions(_)
+        | NotDone::Ledger(_)
+        | NotDone::Store(_) => not_done(error),
     }
 }
 

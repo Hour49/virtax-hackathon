@@ -9,7 +9,7 @@ mod browser;
 #[allow(dead_code)]
 #[path = "manage_updates/office.rs"]
 mod office;
-#[allow(dead_code)]
+#[allow(dead_code, unused_imports)]
 #[path = "router/stage.rs"]
 mod stage;
 #[allow(dead_code)]
