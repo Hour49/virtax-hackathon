@@ -1,14 +1,17 @@
 //! One run of a check, in a test world of its own.
 
-use super::NotUsable;
 use super::app::App;
 use super::steps::{Job, Stop, later};
+use super::{No, NotUsable};
 use std::collections::BTreeSet;
 use std::future::poll_fn;
 use std::task::Poll;
+use std::time::Duration;
+use yours_core::formats::change::SourceFile;
 use yours_core::formats::check::Check;
-use yours_core::ids::TestWorldId;
+use yours_core::ids::{FamilyId, MachineId, TestWorldId};
 use yours_core::ports::fleet::{MadeFor, Retire, TestWorld, WorldCopy};
+use yours_core::ports::guest::{DialError, Limits, Method, PageRequest};
 use yours_core::ports::live::{AccessChange, ChangeError};
 use yours_core::ports::versions::{CheckError, CheckRun};
 use yours_core::serves::{AppVersion, Serves, World};
@@ -20,20 +23,39 @@ const RUNS: u8 = 3;
 /// limit of its own, so this one is at most one page late.
 const LONGEST_RUN: u64 = 120;
 
+/// For finding out if the app starts, and why not.
+const LIMITS: Limits = Limits {
+    time: Duration::from_secs(10),
+    bytes: 64 << 10,
+};
+
 impl Job {
-    /// The check in the app without the wish.
-    pub(super) async fn run(&self, app: &App, check: &Check) -> Result<CheckRun, Stop> {
-        let mut run = self.run_once(app, check).await;
+    /// The check in the app with these changed files, or without the wish if there are none. The family is
+    /// the one that the check was made for.
+    pub(super) async fn run(
+        &self,
+        app: &App,
+        files: &[SourceFile],
+        family: &FamilyId,
+        check: &Check,
+    ) -> Result<CheckRun, Stop> {
+        let mut run = self.run_once(app, files, family, check).await;
         for _ in 1..RUNS {
             if !matches!(run, Err(Stop::Visit { .. })) {
                 break;
             }
-            run = self.run_once(app, check).await;
+            run = self.run_once(app, files, family, check).await;
         }
         run
     }
 
-    async fn run_once(&self, app: &App, check: &Check) -> Result<CheckRun, Stop> {
+    async fn run_once(
+        &self,
+        app: &App,
+        files: &[SourceFile],
+        family: &FamilyId,
+        check: &Check,
+    ) -> Result<CheckRun, Stop> {
         let version = &self.asked.wish.version;
         let copy = WorldCopy {
             made_for: self.made_for(),
@@ -44,7 +66,7 @@ impl Job {
             database: app.school.clone(),
         };
         let run = match self.tools.ports.fleet.copy_world(&copy).await {
-            Ok(world) => self.run_in(&world, check).await,
+            Ok(world) => self.run_in(&world, files, family, check).await,
             Err(error) => Err(error.into()),
         };
         // Also after trouble, and if `copy_world` gave no answer: the wish may wait for hours, and two
@@ -66,11 +88,24 @@ impl Job {
         })
     }
 
-    async fn run_in(&self, world: &TestWorld, check: &Check) -> Result<CheckRun, Stop> {
+    async fn run_in(
+        &self,
+        world: &TestWorld,
+        files: &[SourceFile],
+        family: &FamilyId,
+        check: &Check,
+    ) -> Result<CheckRun, Stop> {
+        let ports = &self.tools.ports;
+        let is_with_it = !files.is_empty();
+        if is_with_it {
+            let written = ports.workspace.write(&world.app, files).await;
+            written.map_err(later)?;
+            self.starts(&world.app, files).await?;
+        }
         self.let_in(&world.id, check).await?;
-        let (checks, clock) = (&self.tools.ports.checks, &self.tools.ports.clock);
+        let clock = &ports.clock;
         let started = clock.now();
-        let mut run = checks.run(check, Some(&self.asked.wish.family), world);
+        let mut run = ports.checks.run(check, Some(family), world);
         let ended = poll_fn(|context| {
             if clock.now().since(started) > LONGEST_RUN {
                 return Poll::Ready(None);
@@ -79,15 +114,59 @@ impl Job {
         });
         match ended.await {
             Some(Ok(run)) => Ok(run),
+            // It cannot change any more, and the code is not at fault.
+            Some(Err(CheckError::BadCheck { why })) if is_with_it => {
+                Err(Stop::No(No::Owner { why }))
+            }
             Some(Err(CheckError::BadCheck { why })) => Err(NotUsable(why).into()),
             Some(Err(CheckError::Visit(error))) => Err(Stop::Visit {
                 why: error.to_string(),
             }),
-            // The app was fine before the wish, so it is not the fault of the check.
+            None if is_with_it => Err(NotUsable(format!(
+                "The test did not end within {LONGEST_RUN} seconds. The pages are too slow."
+            ))
+            .into()),
+            // A slow app is not the fault of the check.
             None => Err(Stop::Visit {
                 why: format!("a run without the wish took more than {LONGEST_RUN} seconds"),
             }),
         }
+    }
+
+    /// Does the app start with these files? If not, the AI reads why.
+    async fn starts(&self, machine: &MachineId, files: &[SourceFile]) -> Result<(), Stop> {
+        let ports = &self.tools.ports;
+        let request = PageRequest {
+            method: Method::Get,
+            path: "/health".to_owned(),
+            headers: vec![],
+            body: vec![],
+        };
+        match ports.dialer.send(machine, &request, LIMITS).await {
+            Ok(page) if page.status == 200 => return Ok(()),
+            // Only this one is our own trouble. A page file that never ends is no reason to wait.
+            Err(error @ DialError::NotReached { .. }) => return Err(later(error)),
+            Ok(_) | Err(DialError::NoAnswer { .. } | DialError::TooLarge) => {}
+        }
+        let mut said = String::new();
+        for file in files {
+            let command = ["php", "-l", file.path.as_str()].map(str::to_owned);
+            let checked = ports.workspace.run(machine, &command, LIMITS).await;
+            let checked = checked.map_err(later)?;
+            if checked.exit_code != 0 {
+                said += String::from_utf8_lossy(&checked.output).trim();
+                said += "\n";
+            }
+        }
+        let said: String = said.trim_end().chars().take(2_000).collect();
+        let why = if said.is_empty() {
+            "The app does not start with this change, although its syntax is right. A page file must \
+             return its array and print nothing, and each function may be declared only once."
+                .to_owned()
+        } else {
+            format!("The app does not start with this change: {said}")
+        };
+        Err(NotUsable(why).into())
     }
 
     /// Everybody in the check may use the version, and save. In a new test world the gate is closed, and

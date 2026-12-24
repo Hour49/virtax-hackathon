@@ -2,9 +2,11 @@
 //! say.
 
 use super::app::{App, as_text, clean_point, read};
+use super::blocks::Missed;
+use super::code::Built;
 use super::frozen::{self, FrozenCheck};
 use super::question::AboutCheck;
-use super::{End, NewWish, No, NotUsable, NotYet, Settings, Tools};
+use super::{Checked, End, NewWish, No, NotUsable, NotYet, Settings, Tools};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use yours_core::Answer;
@@ -51,12 +53,14 @@ const PLAN: [(&str, Does); 8] = [
 /// What a done step says, as the ledger keeps it.
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-enum Done {
+pub(super) enum Done {
     /// It was not needed any more.
     Skipped,
     App(App),
     Frozen(#[serde(deserialize_with = "frozen::from_done_step")] FrozenCheck),
     Unusable(Unusable),
+    Built(Built),
+    Missed(Missed),
     No(No),
 }
 
@@ -119,15 +123,27 @@ impl From<FleetError> for Stop {
     }
 }
 
-/// Where a wish stands.
+/// Where a wish stands. What was wrong with a check is forgotten once one is frozen, so it has no way into
+/// a question about the code.
 enum Stand {
     New,
-    /// The files are read. `last` is the last answer about the check.
+    /// `last` is the last answer about the check.
     Read {
         app: App,
         last: Option<Unusable>,
     },
-    Frozen,
+    /// `last` is the last answer about the code.
+    Frozen {
+        app: App,
+        check: FrozenCheck,
+        last: Option<Unusable>,
+    },
+    Built {
+        app: App,
+        check: FrozenCheck,
+        built: Built,
+        missed: Missed,
+    },
     Ended(No),
 }
 
@@ -154,7 +170,33 @@ impl Stand {
                 app,
                 last: Some(last),
             },
-            (Self::Read { .. }, Done::Frozen(_)) => Self::Frozen,
+            (Self::Read { app, .. }, Done::Frozen(check)) => Self::Frozen {
+                app,
+                check,
+                last: None,
+            },
+            (Self::Frozen { app, check, .. }, Done::Unusable(last)) => Self::Frozen {
+                app,
+                check,
+                last: Some(last),
+            },
+            (Self::Frozen { app, check, .. }, Done::Built(built)) => Self::Built {
+                app,
+                check,
+                built,
+                missed: Missed::default(),
+            },
+            (
+                Self::Built {
+                    app, check, built, ..
+                },
+                Done::Missed(missed),
+            ) => Self::Built {
+                app,
+                check,
+                built,
+                missed,
+            },
             _ => return None,
         })
     }
@@ -223,8 +265,17 @@ impl Job {
             (Does::Check(number), Stand::Read { app, last }) => {
                 self.check(&app, last, number).await
             }
-            (Does::Code(number), Stand::Frozen) => {
-                Err(later(format!("code-{number} is not written yet")))
+            (Does::Code(number), Stand::Frozen { app, check, last }) => {
+                self.code(&app, &check, last, number).await
+            }
+            (
+                Does::Blocks,
+                Stand::Built {
+                    app, check, built, ..
+                },
+            ) => {
+                let missed = self.missed(&app, &check, &built.change).await;
+                missed.map(Done::Missed)
             }
             (Does::Blocks, _) => {
                 self.save(WishState::NotBuilt).await?;
@@ -235,7 +286,7 @@ impl Job {
     }
 
     /// The whole row, made from the input. Nobody else changes it while the wish is worked on.
-    async fn save(&self, state: WishState) -> Result<(), Stop> {
+    pub(super) async fn save(&self, state: WishState) -> Result<(), Stop> {
         let wish = self.asked.wish.clone();
         let row = VersionRecord {
             id: wish.version,
@@ -261,6 +312,8 @@ impl Job {
         let base = ports.ledger.base(&release).await.map_err(later)?;
         let school = base.ok_or(FleetError::NotBuilt)?.school;
         let parent = clean_point(&*ports.ledger, &self.asked.wish.parent, &release).await?;
+        // If one of them is gone, nobody pays for a question.
+        self.earlier().await?;
         let files = as_text(read(ports, &parent).await?);
         let files = files.map_err(|NotUsable(why)| Stop::No(No::Owner { why }))?;
         Ok(App {
@@ -272,7 +325,7 @@ impl Job {
     }
 
     /// `None`: the answer was cut off.
-    async fn ask(&self, question: &Question) -> Result<Option<String>, Stop> {
+    pub(super) async fn ask(&self, question: &Question) -> Result<Option<String>, Stop> {
         match self.tools.ports.model.ask(question).await {
             Ok(reply) => Ok(Some(reply.text)),
             Err(ModelError::CutOff) => Ok(None),
@@ -280,7 +333,7 @@ impl Job {
         }
     }
 
-    fn cut_off(&self, advice: &str) -> Done {
+    pub(super) fn cut_off(&self, advice: &str) -> Done {
         let most = with_commas(self.asked.settings.max_answer_tokens);
         let why = format!("The answer was cut off at {most} tokens. {advice}");
         Done::Unusable(Unusable { answer: None, why })
@@ -307,16 +360,17 @@ impl Job {
     async fn freeze(&self, app: &App, answer: &str) -> Result<FrozenCheck, Stop> {
         let draft = self.tools.known.draft(answer)?;
         self.save(WishState::Sorted).await?;
-        let first = self.run(app, &draft.check).await?;
+        let family = &self.asked.wish.family;
+        let first = self.run(app, &[], family, &draft.check).await?;
         // A second run could not save it.
         draft.is_useful(&first)?;
-        let second = self.run(app, &draft.check).await?;
+        let second = self.run(app, &[], family, &draft.check).await?;
         Ok(FrozenCheck::freeze(draft, &first, &second)?)
     }
 }
 
 /// An answer that cannot be used is a result: the next try learns from it.
-fn used_up(ended: Result<Done, Stop>, answer: String) -> Result<Done, Stop> {
+pub(super) fn used_up(ended: Result<Done, Stop>, answer: String) -> Result<Done, Stop> {
     match ended {
         Err(Stop::Unusable(NotUsable(why))) => Ok(Done::Unusable(Unusable {
             answer: Some(answer),
@@ -345,13 +399,31 @@ pub(super) fn end(outcome: Result<Outcome, RunError>) -> Result<End, NotYet> {
             return Err(super::later(error));
         }
     };
-    let no = match Stand::read(|name| made.get(name)).map_err(super::later)? {
-        Stand::New => return Err(super::later("no step says what the app is")),
-        Stand::Read { .. } => No::NoCheck,
-        Stand::Frozen => No::NoCode,
-        Stand::Ended(no) => no,
-    };
-    Ok(End::No(no))
+    Ok(
+        match Stand::read(|name| made.get(name)).map_err(super::later)? {
+            Stand::New => return Err(super::later("no step says what the app is")),
+            Stand::Read { .. } => End::No(No::NoCheck),
+            Stand::Frozen { .. } => End::No(No::NoCode),
+            Stand::Built {
+                app,
+                check,
+                built,
+                missed,
+            } => End::Checked(Box::new(Checked {
+                check: check.check().clone(),
+                says: check.says().to_owned(),
+                change: built.change,
+                files: built.files,
+                made_by: built.made_by,
+                parent: app.parent,
+                release: app.release,
+                not_noticed: missed.not_noticed,
+                not_looked_at: missed.not_looked_at,
+                _made_here: (),
+            })),
+            Stand::Ended(no) => End::No(no),
+        },
+    )
 }
 
 /// `16,000`

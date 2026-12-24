@@ -2,6 +2,8 @@
 
 mod answer;
 mod app;
+mod blocks;
+mod code;
 mod frozen;
 #[cfg(test)]
 mod more_tests;
@@ -105,7 +107,7 @@ pub struct Checked {
 }
 
 /// A block, counted from 1, and the later ones that do not fit without it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NotNoticed {
     pub block: u8,
     pub file: FilePath,

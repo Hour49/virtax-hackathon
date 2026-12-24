@@ -1,10 +1,12 @@
-//! What the tests of #38 leave open: a wish that waits, and one that somebody takes back.
+//! What the tests of #38 leave open: a wish that waits, one that somebody takes back, and what the writer
+//! of the code learns after trouble with the check.
 
 use super::steps::{Asked, plan};
-use super::{Builder, NewWish, NotYet, Ports, Role, Settings};
+use super::{Builder, End, NewWish, No, NotYet, Ports, Role, Settings};
 use serde_json::json;
 use std::pin::pin;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::task::{Context, Waker};
 use yours_core::formats::check::FailureReason::NotFound;
 use yours_core::formats::release::{AppSource, ImageRef};
@@ -12,13 +14,17 @@ use yours_core::operation::{
     NoHook, Operation, OperationState, Outcome, Resume, Runner, StepState,
 };
 use yours_core::ports::fleet::Fleet;
+use yours_core::ports::fleet::NewBuild;
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::model::ModelError;
+use yours_core::ports::versions::CheckRun;
 use yours_core::serves::AppVersion;
 use yours_core::text::Text;
-use yours_core::version::WishState;
+use yours_core::version::{VersionRecord, WishState};
 use yours_testkit::answers::{FakeChecks, check_run};
-use yours_testkit::build::{family, file, operation, person, release, school_time, version};
+use yours_testkit::build::{
+    built, family, file, operation, person, release, school_time, version, wish as version_of,
+};
 use yours_testkit::fleet::{FakeFleet, FleetCall, FleetFault};
 use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::ledger::{FakeLedger, LedgerCall, LedgerFault};
@@ -33,6 +39,8 @@ const CHECK: &str = r#"{"says":"It looks for a new page.","check":{"version":1,
 "names":{"links":["My notes"],"headings":["My notes"],"labels":[],"records":[]},"scenes":[{"as":"teacher-1",
 "steps":[{"open":"/"},{"follow":{"link":"My notes"}},{"expect_count":{"in":{"heading":"My notes"},"exactly":0}}]}]}}"#;
 
+const CHANGE: &str = "CHANGE 1\nNEW pages/notes.php\nCONTENT\nMy notes\nEND\nDONE\n";
+
 /// A builder and its fakes. An app with one page is live, and it has no link to the notes.
 struct Setup {
     platform: Arc<FakePlatform>,
@@ -45,6 +53,11 @@ struct Setup {
 }
 
 fn setup() -> Setup {
+    with_answers(&[("wish-check", 1, CHECK)])
+}
+
+/// The prompt, the try and the reply. The third run is the first one with the wish, and has no result.
+fn with_answers(answers: &[(&str, u8, &str)]) -> Setup {
     let platform = Arc::new(FakePlatform::default());
     let ledger = Arc::new(FakeLedger::default());
     let clock = Arc::new(FakeClock::new(school_time()));
@@ -66,8 +79,20 @@ fn setup() -> Setup {
         let base = fleet.build_base(&release, &source, &school).await;
         base.unwrap();
     });
-    let model = Arc::new(FakeModel::new(vec![Recording::new("wish-check", CHECK)]));
-    let checks = FakeChecks::new(|check, _, _| Ok(check_run(check, &[(1, 2, NotFound)]).unwrap()));
+    let answers = answers.iter();
+    let answers =
+        answers.map(|(prompt, number, reply)| Recording::new(prompt, reply).on_try(*number));
+    let model = Arc::new(FakeModel::new(answers.collect()));
+    let runs = AtomicU8::new(0);
+    let checks = FakeChecks::new(move |check, _, _| {
+        let run = check_run(check, &[(1, 2, NotFound)]).unwrap();
+        let has_result = runs.fetch_add(1, Ordering::Relaxed) < 2;
+        Ok(if has_result {
+            run
+        } else {
+            CheckRun { steps: vec![] }
+        })
+    });
     let ports = Ports {
         model: model.clone(),
         checks: Arc::new(checks),
@@ -112,6 +137,30 @@ impl Setup {
     fn state(&self) -> WishState {
         let row = run(self.ledger.version(&wish().version));
         row.unwrap().unwrap().state
+    }
+
+    /// The input of the last question.
+    fn last_input(&self) -> String {
+        self.model.asked().pop().unwrap().input
+    }
+
+    /// A version on top of another one, as it is after its wish was accepted.
+    fn add_version(&self, id: &str, parent: AppVersion) -> VersionRecord {
+        let row = run(async {
+            let base = self.ledger.base(&release("release-1")).await.unwrap();
+            let build = NewBuild {
+                version: version(id),
+                parent: base.unwrap().point,
+                files: vec![],
+            };
+            let mut row = built(id);
+            let point = self.fleet.publish(&build).await.unwrap();
+            row.build.as_mut().unwrap().clean_point = point;
+            row
+        });
+        let row = VersionRecord { parent, ..row };
+        run(self.ledger.save_version(&row)).unwrap();
+        row
     }
 
     /// The program ends in the middle of the first `copy_world`: one machine is there, and nobody has
@@ -195,4 +244,74 @@ fn a_wish_that_somebody_took_back_is_gone() {
     run(setup.ledger.add_operation(&other)).unwrap();
     let nobodys = run(setup.builder.go_on(&version("fleet-7")));
     assert_eq!(nobodys, Err(NotYet::NoSuchWish));
+}
+
+/// It would tell the writer of the code what the check expects.
+#[test]
+fn what_was_wrong_with_a_check_is_in_no_question_about_the_code() {
+    let expects = "I expect that Dorian is first.";
+    let setup = with_answers(&[("wish-check", 1, expects), ("wish-check", 2, CHECK)]);
+    let why = "code-1: the service refused: no recorded reply for the prompt `wish-code`, try 1";
+    let later = NotYet::Later {
+        why: why.to_owned(),
+    };
+    assert_eq!(run(setup.builder.start(wish())), Err(later));
+    let input = setup.last_input();
+    for text in [expects, "AN EARLIER CHANGE", "WHAT HAPPENED"] {
+        assert!(!input.contains(text), "{text}");
+    }
+}
+
+#[test]
+fn a_try_ends_with_what_php_says_and_not_with_a_run_without_a_result() {
+    // `php -l` says in both files that something is wrong.
+    let two = "CHANGE 1\nNEW pages/a.php\nCONTENT\nSYNTAX ERROR\nEND\nNEW pages/b.php\nCONTENT\nb\nEND\nDONE\n";
+    let answers = [
+        ("wish-check", 1, CHECK),
+        ("wish-code", 1, two),
+        ("wish-code", 2, CHANGE),
+    ];
+    let setup = with_answers(&answers);
+    let why = "code-2: a run neither passed nor failed".to_owned();
+    assert_eq!(run(setup.builder.start(wish())), Err(NotYet::Later { why }));
+    let input = setup.last_input();
+    let said = "syntax error in pages/a.php\n";
+    let what = format!("WHAT HAPPENED ===\nThe app does not start with this change: {said}{said}");
+    assert!(input.ends_with(&what), "{input}");
+    assert_eq!(setup.platform.everything(), setup.before);
+}
+
+/// Without that check, a change that breaks the earlier wish would count as one that works.
+#[test]
+fn a_wish_needs_the_check_of_every_earlier_one() {
+    let setup = setup();
+    let first = setup.add_version("first", AppVersion::Main);
+    let second = setup.add_version("second", version_of("first"));
+    let retired = |row: &VersionRecord| {
+        let row = VersionRecord {
+            build: None,
+            ..row.clone()
+        };
+        run(setup.ledger.save_version(&row)).unwrap();
+    };
+    let on_second = |id: &str| NewWish {
+        version: version(id),
+        parent: version_of("second"),
+        ..wish()
+    };
+    // The parent goes away while the wish waits for its code: that is an update.
+    let waits = run(setup.builder.start(on_second("early")));
+    assert!(matches!(waits, Err(NotYet::Later { .. })), "{waits:?}");
+    retired(&second);
+    let end = run(setup.builder.go_on(&version("early")));
+    assert_eq!(end, Ok(End::No(No::Updated)));
+
+    // An older one is gone for good. Nobody pays for a question that leads nowhere.
+    run(setup.ledger.save_version(&second)).unwrap();
+    retired(&first);
+    let asked = setup.model.asked().len();
+    let end = run(setup.builder.start(on_second("late")));
+    let why = "The check of the earlier wish first is gone.".to_owned();
+    assert_eq!(end, Ok(End::No(No::Owner { why })));
+    assert_eq!(setup.model.asked().len(), asked);
 }
