@@ -112,7 +112,7 @@ demo/start --check      # the same without waiting. Ends with 0 only if every ch
 demo/start --port 8090  # when 8080 is taken
 ```
 
-**Only on Linux for now. We have tried it with Docker Engine only,** 29.10.2 on the same computer. We know of nothing against Docker Desktop, but nobody has tried it yet.
+**Only on Linux for now.** Tried on 24 December with Docker Engine 29.10.2 on the same computer, and once with Docker Desktop 4.80.0 (its engine is 29.6.1), with the demo itself in a Linux container beside it. Nobody has tried it in WSL or on a Mac.
 
 **What is real and what stands in.** Router, frame, access rules and data endpoint are `control` as a library, put together with `control::wiring::mount`. The pages come from the real PHP of release 1. The fakes of `crates/testkit` stand in for virtax, the ledger and the database. So it shows the product, **and nothing about isolation, memory or speed.** `control` gets no new profile, and the demo never looks for virtax. `--virtax` is a later step: today it says so, makes nothing and ends with 2.
 
