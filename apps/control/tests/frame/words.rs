@@ -1,0 +1,147 @@
+//! What we say in the frame in place of the app.
+
+use crate::browser::{NASTY, all, assert_harmless, text};
+use control::frame::Pages;
+use control::router::{GivenBack, OurPage, OurPages, Typed};
+
+/// The line end at the start is the first thing that a browser drops from a text field.
+const LONG: &str = "\n  first line\nsecond\tline  ";
+
+fn typed() -> Typed {
+    let fields = [
+        ("text", LONG),
+        ("title", "Grüße 👋"),
+        (NASTY, NASTY),
+        ("text", ""),
+        ("text", "again"),
+    ];
+    Typed(
+        fields
+            .map(|(name, value)| (name.to_owned(), value.to_owned()))
+            .into(),
+    )
+}
+
+/// Each page with the words that a person has to find in it, from spec 03 and `OurPage`.
+fn pages(typed: Option<Typed>) -> Vec<(OurPage, &'static str)> {
+    let must = typed.clone().unwrap_or(Typed(vec![]));
+    let given_back = |why| OurPage::GivenBack {
+        why,
+        typed: must.clone(),
+    };
+    let failed = |offers_normal_app| OurPage::Failed {
+        offers_normal_app,
+        typed: typed.clone(),
+    };
+    vec![
+        (
+            OurPage::Starting {
+                typed: typed.clone(),
+            },
+            "starting",
+        ),
+        (
+            OurPage::Updating {
+                typed: typed.clone(),
+            },
+            "One moment, we are updating",
+        ),
+        (failed(false), "could not be shown"),
+        (failed(true), "normal app"),
+        (
+            OurPage::SaveUnknown {
+                typed: must.clone(),
+            },
+            "We don't know whether this was saved. Please look before you send it again.",
+        ),
+        (
+            given_back(GivenBack::AppUpdated),
+            "The app was updated, please check and send again.",
+        ),
+        (given_back(GivenBack::FormOver), "send it again"),
+    ]
+}
+
+fn without_text() -> Vec<(OurPage, &'static str)> {
+    let mut all = pages(None);
+    all.push((OurPage::Refused, "not allowed"));
+    all.push((OurPage::TooLarge, "too large"));
+    all.push((OurPage::Moved, "Open again"));
+    all
+}
+
+fn html(page: &OurPage) -> String {
+    let html = String::from_utf8(Pages.html(page)).unwrap();
+    assert_ne!(html, "not built yet");
+    html
+}
+
+#[test]
+fn every_page_says_what_happened() {
+    let all: Vec<_> = without_text();
+    for (page, words) in &all {
+        let html = html(page);
+        assert!(text(&html).contains(words), "{page:?}: {html}");
+        assert!(html.to_lowercase().starts_with("<!doctype html>"), "{html}");
+        assert!(html.contains("lang=\"en\""), "{html}");
+        let same = all.iter().filter(|(other, _)| self::html(other) == html);
+        assert_eq!(same.count(), 1, "{page:?} looks like another page");
+    }
+    let without = OurPage::Failed {
+        offers_normal_app: false,
+        typed: None,
+    };
+    assert!(!text(&html(&without)).contains("normal app"));
+}
+
+/// Nothing was sent, or we know that we don't know. A page must not say more.
+#[test]
+fn only_the_pages_that_know_say_that_nothing_was_saved() {
+    for (page, _) in pages(Some(typed())) {
+        let says = text(&html(&page)).contains("Nothing was saved");
+        let knows = !matches!(page, OurPage::SaveUnknown { .. });
+        assert_eq!(says, knows, "{page:?}");
+    }
+}
+
+/// Names and values, in order, to the letter, in fields that a person can copy from.
+#[test]
+fn what_a_person_typed_is_given_back_to_the_letter() {
+    for (page, _) in pages(Some(typed())) {
+        let html = html(&page);
+        let parsed = scraper::Html::parse_document(&html);
+        let fields = crate::browser::selector("textarea[readonly][aria-label]");
+        let given: Vec<_> = parsed
+            .select(&fields)
+            .map(|one| {
+                let name = one.attr("aria-label").unwrap().to_owned();
+                (name, one.text().collect::<String>())
+            })
+            .collect();
+        assert_eq!(given, typed().0, "{page:?}");
+        assert_harmless(&html);
+    }
+    for (page, _) in without_text() {
+        assert!(all(&html(&page), "textarea", "name").is_empty(), "{page:?}");
+    }
+}
+
+/// The page is on the app's address, where a form would go to the app without a form ID, and nothing in
+/// the frame can move the tab.
+#[test]
+fn our_pages_in_the_frame_send_nothing_and_lead_nowhere_else() {
+    for (page, _) in pages(Some(typed())).into_iter().chain(without_text()) {
+        let html = html(&page);
+        assert_harmless(&html);
+        for what in ["form", "button", "input", "iframe", "link"] {
+            assert!(all(&html, what, "name").is_empty(), "<{what}> in {html}");
+        }
+        for link in all(&html, "a", "href") {
+            assert!(link.starts_with('/') && !link.starts_with("//"), "{link}");
+        }
+        assert!(
+            !html.contains("url(") && !html.contains("@import"),
+            "{html}"
+        );
+    }
+}

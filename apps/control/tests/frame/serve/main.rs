@@ -1,0 +1,200 @@
+//! The real router on the fakes, for the browser tests in `evidence/browser`. It listens on this
+//! computer only. Each line on stdin is one command in JSON, and gets one line back.
+#![allow(
+    dead_code,
+    unused_imports,
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
+
+#[path = "../browser.rs"]
+mod browser;
+#[path = "../../router/stage.rs"]
+mod stage;
+#[path = "../../router/watch.rs"]
+mod watch;
+
+/// The stage looks here in the router's own tests.
+mod headers {
+    pub fn assert_protected(_: &http::Response<Vec<u8>>) {}
+}
+
+use control::frame::{self, Frame};
+use control::router::{OurPage, OurPages, Outside, Router, Settings, Show};
+use http::Request;
+use serde_json::{Value, json};
+use stage::{Plan, Stage};
+use std::io::{BufRead, Write};
+use std::net::Ipv4Addr;
+use std::sync::Arc;
+use tokio::net::TcpListener;
+use tokio::sync::mpsc;
+use yours_core::Answer;
+use yours_core::ids::MachineId;
+use yours_core::ports::guest::{DialError, Dialer, Limits, Page, PageRequest};
+use yours_testkit::system::FakeIds;
+
+/// Says only which page it is.
+struct Names;
+
+impl OurPages for Names {
+    fn html(&self, page: &OurPage) -> Vec<u8> {
+        let name = format!("{page:?}");
+        let name = name.split([' ', '{']).next().unwrap();
+        format!("<!doctype html><title>ours</title><p id=ours>{name}</p>").into_bytes()
+    }
+}
+
+/// The app puts the form ID of the request into its page, where the page says `FORM_ID`.
+struct Fills(Arc<watch::Watch>);
+
+impl Dialer for Fills {
+    fn send<'a>(
+        &'a self,
+        machine: &'a MachineId,
+        request: &'a PageRequest,
+        limits: Limits,
+    ) -> Answer<'a, Page, DialError> {
+        Box::pin(async move {
+            let mut page = self.0.send(machine, request, limits).await?;
+            let mut headers = request.headers.iter();
+            let form = headers.find(|(name, _)| name == "x-app-form-id");
+            let form = form.map(|(_, id)| id.as_str()).unwrap_or_default();
+            if let Ok(text) = std::str::from_utf8(&page.body) {
+                page.body = text.replace("FORM_ID", form).into_bytes();
+            }
+            Ok(page)
+        })
+    }
+}
+
+async fn router(stage: &Stage, host: &str) -> Arc<Router> {
+    let watch = stage.watch.clone();
+    let outside = Outside {
+        live: watch.clone(),
+        release: watch.clone(),
+        ledger: stage.ledger.clone(),
+        fleet: watch.clone(),
+        dialer: Arc::new(Fills(watch.clone())),
+        passes: watch,
+        pages: Arc::new(Names),
+        clock: stage.clock.clone(),
+        ids: Arc::new(FakeIds::default()),
+    };
+    Arc::new(Router::start(outside, Settings::new("http", host)).await)
+}
+
+fn page(command: &Value) -> Page {
+    let kind = command["type"].as_str().unwrap_or("text/html");
+    let mut headers = vec![("content-type".to_owned(), kind.to_owned())];
+    if let Some(location) = command["location"].as_str() {
+        headers.push(("location".to_owned(), location.to_owned()));
+    }
+    Page {
+        status: u16::try_from(command["status"].as_u64().unwrap_or(200)).unwrap(),
+        headers,
+        body: command["body"].as_str().unwrap_or_default().into(),
+    }
+}
+
+fn frame(stage: &Stage, router: Arc<Router>, host: &str) -> Frame {
+    let outside = frame::Outside {
+        live: stage.watch.clone(),
+        ledger: stage.ledger.clone(),
+        router,
+        clock: stage.clock.clone(),
+        ids: Arc::new(browser::Numbers::default()),
+    };
+    let settings = frame::Settings::new("http", host, browser::people());
+    Frame::new(outside, settings)
+}
+
+/// A request to `app` or `try`, handed on by the front. Headers are pairs.
+async fn ask(frame: &Frame, command: &Value) -> Value {
+    let word = |name: &str| command[name].as_str().unwrap();
+    let mut request = Request::builder().method(word("method")).uri(word("path"));
+    for pair in command["headers"].as_array().unwrap() {
+        request = request.header(pair[0].as_str().unwrap(), pair[1].as_str().unwrap());
+    }
+    let request = request.body(word("body").as_bytes().to_vec()).unwrap();
+    let answer = frame.answer(request).await;
+    let headers = answer.headers().iter();
+    let headers = headers.map(|(name, value)| json!([name.as_str(), value.to_str().unwrap()]));
+    json!({
+        "status": answer.status().as_u16(),
+        "headers": headers.collect::<Vec<_>>(),
+        "html": String::from_utf8_lossy(answer.body()),
+    })
+}
+
+async fn obey(stage: &Stage, router: &Router, frame: &Frame, command: &Value) -> Value {
+    let word = |name: &str| command[name].as_str().unwrap_or_default();
+    match word("do") {
+        "page" => {
+            stage.watch.plan(word("path"), Plan::Page(page(command)));
+            json!({})
+        }
+        "view" => {
+            let show = match word("show") {
+                "trial" => Show::Trial,
+                _ => Show::Current,
+            };
+            let key = stage.signs_in(word("person"), word("person")).await;
+            let view = router.view(&key, show).await.unwrap();
+            json!({ "address": view.address, "enter": view.enter.expose() })
+        }
+        "move" => {
+            stage.moves_to(word("person"), word("version")).await;
+            json!({})
+        }
+        "try" => {
+            stage.tries(word("person"), word("version")).await;
+            json!({})
+        }
+        "ask" => ask(frame, command).await,
+        "sent" => {
+            let sent = stage.watch.sent().into_iter().map(|sent| {
+                let body = String::from_utf8_lossy(&sent.request.body).into_owned();
+                let method = format!("{:?}", sent.request.method);
+                json!({ "method": method, "path": sent.request.path, "body": body })
+            });
+            json!(sent.collect::<Vec<_>>())
+        }
+        other => panic!("there is no command {other:?}"),
+    }
+}
+
+fn say(answer: &Value) {
+    let mut out = std::io::stdout().lock();
+    writeln!(out, "{answer}").unwrap();
+    out.flush().unwrap();
+}
+
+/// The first argument is what browsers see behind the label, with the port of the front.
+fn main() {
+    let host = std::env::args().nth(1).unwrap();
+    let mut builder = tokio::runtime::Builder::new_current_thread();
+    builder.enable_all().build().unwrap().block_on(async {
+        let stage = Stage::new().await;
+        let router = router(&stage, &host).await;
+        let frame = frame(&stage, router.clone(), &host);
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(router.clone().serve(listener));
+        say(&json!({ "port": port }));
+        let (sender, mut commands) = mpsc::unbounded_channel();
+        std::thread::spawn(move || {
+            for line in std::io::stdin().lock().lines() {
+                let command = serde_json::from_str::<Value>(&line.unwrap()).unwrap();
+                if sender.send(command).is_err() {
+                    return;
+                }
+            }
+        });
+        // The end of stdin ends the program, so nothing stays behind.
+        while let Some(command) = commands.recv().await {
+            say(&obey(&stage, &router, &frame, &command).await);
+        }
+    });
+}

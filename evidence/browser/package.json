@@ -1,0 +1,12 @@
+{
+  "name": "yours-browser-evidence",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node run.js",
+    "ours": "node ours.js"
+  },
+  "dependencies": {
+    "playwright-core": "1.65.2"
+  }
+}

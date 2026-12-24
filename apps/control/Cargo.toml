@@ -31,4 +31,18 @@ yours-updates.workspace = true
 yours-wishes.workspace = true
 
 [dev-dependencies]
+# The page of a hostile name has to be read as a browser reads it. The same parser as in `yours-checks`.
+scraper = { version = "0.29", default-features = false }
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "registry"] }
 tokio = { workspace = true, features = ["test-util"] }
+
+# The real router on the fakes, for evidence/browser.
+[[example]]
+name = "frame-stage"
+path = "tests/frame/serve/main.rs"
+
+# A log can only be looked at in a process of its own.
+[[test]]
+name = "frame_log"
+path = "tests/frame/log.rs"
