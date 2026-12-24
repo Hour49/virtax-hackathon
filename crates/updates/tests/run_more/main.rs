@@ -19,6 +19,7 @@ mod page_text;
 mod proves;
 mod returns;
 mod silent;
+mod since;
 #[path = "../run/stage.rs"]
 mod stage;
 #[path = "../run/turnstile.rs"]

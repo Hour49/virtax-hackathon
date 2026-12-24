@@ -11,7 +11,7 @@ use crate::plan::{Event, VersionEvent, rounds};
 use std::collections::BTreeSet;
 use yours_core::formats::Route;
 use yours_core::formats::check::Check;
-use yours_core::ids::{BuildHash, PersonId, ReleaseId, VersionId};
+use yours_core::ids::{BuildHash, Hash, PersonId, ReleaseId, VersionId};
 use yours_core::ports::fleet::TestWorld;
 use yours_core::ports::kept_pages::SideBySide;
 use yours_core::ports::updates::{Compared, NewRelease, OnePerson, Worlds};
@@ -518,18 +518,24 @@ impl Updates {
                     let found = self.look_for(person, sides, &worlds).await;
                     (found, self.drop_worlds(&worlds).await)
                 }
-                Err(error) => (unsure_without(error), Ok(())),
+                Err(error) => (unsure_without(error).map(|found| (None, found)), Ok(())),
             };
-            let (verdict, why) = found?;
+            let (had, (verdict, why)) = found?;
             if verdict == Verdict::Unsure {
                 self.server_is_quick(going).await?;
             }
-            let event = VersionEvent::RecordsOf {
+            let had = had.map(|records| VersionEvent::HadInTheCopy {
+                build: round.build.clone(),
+                person: person.clone(),
+                records,
+            });
+            let answer = VersionEvent::RecordsOf {
                 build: round.build.clone(),
                 person: person.clone(),
                 verdict,
             };
-            let goes_on = self.note(going, round, [event], why).await?;
+            let events = had.into_iter().chain([answer]);
+            let goes_on = self.note(going, round, events, why).await?;
             dropped.map_err(not_now)?;
             if !goes_on {
                 return Ok(());
@@ -538,28 +544,33 @@ impl Updates {
         Ok(())
     }
 
+    /// With what they had in the copy. It is asked first, because a page can change it.
     async fn look_for(
         &self,
         person: &PersonId,
         sides: &Sides,
         worlds: &[TestWorld],
-    ) -> Result<Found, Halt> {
+    ) -> Result<(Option<Hash>, Found), Halt> {
         let [old_with_wish, new_with_wish] = worlds else {
             return Err(Halt::NotNow("this test needs two worlds".to_owned()));
         };
+        let world = World::Test(old_with_wish.id.clone());
+        let had = self.hash_of_records(&world, person, &sides.old.family);
+        let had = had.await.map_err(not_now)?;
         let one = OnePerson {
             person,
             family: &sides.old.family,
             old_with_wish,
             new_with_wish,
         };
-        match self.parts.records.are_found(&one).await {
+        let found = match self.parts.records.are_found(&one).await {
             Ok(verdict) => {
                 // It goes to the AI, so it says nothing about the person.
                 let lost = || other_test("small records that somebody has saved are not found");
-                Ok((verdict, (verdict == Verdict::Failed).then(lost)))
+                (verdict, (verdict == Verdict::Failed).then(lost))
             }
-            Err(error) => found_by(error),
-        }
+            Err(error) => found_by(error)?,
+        };
+        Ok((Some(had), found))
     }
 }
