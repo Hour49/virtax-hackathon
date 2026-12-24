@@ -40,10 +40,11 @@ in_one_browser() ( # KIND
         "@ "*) echo >&"$to" ;;
         esac
     done
-    wait "$people" # with `set -e`: whatever they found
+    # Said out loud, because whoever asks how this function ended switches `set -e` off in it.
+    wait "$people" || die "$1: the people found something"
     people=''
     kill -TERM "$control"
-    wait "$control"
+    wait "$control" || die "$1: the program did not stop cleanly"
     control=''
 )
 left() { grep -lsaF "REHEARSAL=$work" /proc/[0-9]*/environ | wc -l; }
