@@ -6,6 +6,7 @@
     clippy::indexing_slicing
 )]
 
+mod facts;
 mod form_id;
 mod impossible;
 mod journeys;

@@ -2,12 +2,13 @@
 //! of the code learns after trouble with the check.
 
 use super::steps::{Asked, plan};
-use super::{Builder, End, NewWish, No, NotYet, Ports, Role, Settings};
+use super::{Builder, End, NewWish, No, NotYet, Ports, Settings};
 use serde_json::json;
 use std::pin::pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::task::{Context, Waker};
+use yours_core::access::Role;
 use yours_core::formats::check::Check;
 use yours_core::formats::check::FailureReason::{AmbiguousTarget, NotFound};
 use yours_core::formats::release::{AppSource, ImageRef};
@@ -147,6 +148,7 @@ fn wish() -> NewWish {
         role: Role::Teacher,
         words: Text::new("Let me keep notes.").unwrap(),
         parent: AppVersion::Main,
+        at: school_time(),
     }
 }
 
@@ -619,7 +621,7 @@ fn a_paid_question_without_an_answer_uses_up_its_try() {
         let [check, code] = [setup(), setup()];
         gives_nothing(&check);
         let end = run(check.builder.start(wish()));
-        assert_eq!(end, Ok(End::No(No::NoCheck)), "{error}");
+        assert_eq!(end, Ok(End::No(No::NoAnswer)), "{error}");
         assert_eq!(check.model.asked().len(), 3, "{error}");
         let what = "WHY IT CANNOT BE USED ===\nThere was no answer.\n";
         assert!(check.last_input().ends_with(what), "{}", check.last_input());

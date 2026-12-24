@@ -431,14 +431,25 @@ impl Stage {
     /// The real recorder and the real comparison, with the first release as the old app and the second one as the
     /// new one. In both, a version has the wish that signs. `again` is what it does after it was built again.
     pub async fn compares(&self, check: &Check, again: Signs) -> CompareInput {
+        let app = record::AppFacts {
+            shared_parts: ["head", "header", "nav", "footer"].map(Into::into).into(),
+            ..Default::default()
+        };
+        let signs = [None, None, Some(Signs::All), None, Some(again)];
+        self.records([OLD, OLD, OLD, NEW, NEW], signs, check, app)
+            .await
+    }
+
+    /// The same with any five worlds, in the order A, A2, A+, B, B+, and with what the owner says about the app.
+    pub async fn records(
+        &self,
+        releases: [&str; 5],
+        signs: [Option<Signs>; 5],
+        check: &Check,
+        app: record::AppFacts,
+    ) -> CompareInput {
         let mut worlds = Vec::new();
-        for (id, signs) in [
-            (OLD, None),
-            (OLD, None),
-            (OLD, Some(Signs::All)),
-            (NEW, None),
-            (NEW, Some(again)),
-        ] {
+        for (id, signs) in releases.into_iter().zip(signs) {
             let world = self.world(id).await;
             let mut versions = self.observations.versions.lock().unwrap();
             versions.extend(signs.map(|signs| (world.app.clone(), signs)));
@@ -448,10 +459,6 @@ impl Stage {
             observations: self.observations.clone(),
             clock: self.clock.clone(),
             compare: compare::compare,
-        };
-        let app = record::AppFacts {
-            shared_parts: ["head", "header", "nav", "footer"].map(Into::into).into(),
-            ..Default::default()
         };
         let recorder = Recorder::new(outside, app, record::Limits::default()).unwrap();
         let [old, old_again, old_with_wish, new, new_with_wish] = &worlds[..] else {

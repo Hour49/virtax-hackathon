@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex};
 use yours_access::Access;
 use yours_checks::run::Runner as CheckRunner;
 use yours_core::Answer;
+use yours_core::access::Role;
 use yours_core::formats::change::{Change, FilePath, SourceFile};
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::operation::{NoHook, Runner, StepState};
@@ -31,7 +32,7 @@ use yours_testkit::live::FakeLive;
 use yours_testkit::platform::FakePlatform;
 use yours_testkit::school::School;
 use yours_testkit::system::{FakeClock, FakeIds};
-use yours_wishes::build::{Builder, End, NewWish, NotYet, Ports, Role, Settings};
+use yours_wishes::build::{Builder, End, NewWish, NotYet, Ports, Settings};
 use yours_wishes::change::apply;
 
 const RELEASE: &str = "release-1";
@@ -274,6 +275,7 @@ impl Stage {
             role: wish.role,
             words: WishWords::new(wish.words).unwrap(),
             parent: AppVersion::Main,
+            at: school_time(),
         };
         let end = Builder::new(ports, settings).unwrap().start(wish).await;
         let steps = self.ledger.operation(&operation(WISH)).await.unwrap();
