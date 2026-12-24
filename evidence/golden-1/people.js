@@ -59,14 +59,19 @@ const browser = await BROWSERS[kind]();
 const labelled = (label, path = "/") => new URL(path, app.replace("//app.", `//${label}.`)).href;
 let pictures = 0;
 
-/** Chromium gives up a page when any network of this computer changes, and Docker changes them often. */
+/**
+ * Chromium gives up a page when any network of this computer changes, and Docker changes them often. A moment later it shows an
+ * error page of its own, which would interrupt the next try.
+ */
+const GIVEN_UP = /ERR_NETWORK_CHANGED|interrupted by another navigation to "chrome-error:/;
 async function loads(begin, again = begin) {
   for (let left = 5; ; left--) {
     try {
       return await (left === 5 ? begin() : again());
     } catch (error) {
-      if (!left || !error.message.includes("ERR_NETWORK_CHANGED")) throw error;
+      if (!left || !GIVEN_UP.test(error.message)) throw error;
       console.log("            a network of this computer changed, so the page is loaded again");
+      await pause(500);
     }
   }
 }
@@ -104,6 +109,7 @@ class Person {
    * down with a picture, and the people go on, but they fail in the end.
    */
   async hasTheApp(frame, isTheApp) {
+    let last;
     for (const begun = Date.now(); ; ) {
       const first = frame.getByRole("heading").first();
       await first.waitFor();
@@ -111,11 +117,12 @@ class Person {
       if (isTheApp(heading)) return;
       if (heading === STARTING) {
         console.log(`            ${this.name}: "${STARTING}" in the frame, loaded again (${++starting} so far)`);
-      } else {
+      } else if (heading !== last) {
         wrong++;
         console.log(`FAILED  ${this.name} has "${heading}" in the frame, and not the app: ${new Date().toISOString()}, ${frame.url()}`);
         await this.picture(frame.page(), "not-the-app");
       }
+      last = heading;
       assert.ok(Date.now() - begun < LONGEST_START, `${this.name} waits too long for the app: "${heading}"`);
       await pause(2_000);
       await this.again(frame);
