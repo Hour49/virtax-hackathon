@@ -102,6 +102,7 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
         a_half_made_world_goes_when_it_is_the_only_one
         a_retirement_of_worlds_can_fail_twice
         machines_go_and_the_version_stays
+        only_forks_from_before_the_epoch_go
         a_retired_version_is_gone
         a_retirement_that_failed_can_be_repeated
         a_machine_that_failed_is_replaced
@@ -735,6 +736,40 @@ async fn machines_go_and_the_version_stays(setup: Setup) {
     let new = setup.lease(&ana).await;
     assert_ne!(*new.machine(), machine);
     assert!(shows(&setup.page(new.machine()).await, "the steps"));
+}
+
+async fn only_forks_from_before_the_epoch_go(setup: Setup) {
+    setup.with_steps("the steps").await;
+    let mut machines = Vec::new();
+    for serves in [
+        lease_for("ana", "steps", 2),
+        lease_for("ana", "steps", 3),
+        lease_for("ana", "steps", 4),
+        lease_for("ben", "steps", 2),
+        lease_for("eva", "steps", 1),
+        shared("steps"),
+        main_app("release-1"),
+    ] {
+        let lease = setup.lease(&serves).await;
+        machines.push(lease.machine().clone());
+        lease.finish();
+    }
+    // Ana has the epoch 3 now and tries something with the epoch 4. Nobody says anything about Eva.
+    let now = [(person("ana"), epoch(3)), (person("ben"), epoch(2))];
+    for _ in 0..2 {
+        let what = Retire::OldForks(now.clone().into());
+        setup.fleet.retire(&what).await.unwrap();
+        for (number, machine) in machines.iter().enumerate() {
+            let state = setup.in_ledger(machine).await.state;
+            let expected = match number {
+                0 => MachineState::Gone,
+                _ => MachineState::Running,
+            };
+            assert_eq!(state, expected, "machine {number}");
+        }
+    }
+    let again = setup.lease(&lease_for("ana", "steps", 3)).await;
+    assert_eq!(*again.machine(), machines[1]);
 }
 
 async fn a_retired_version_is_gone(setup: Setup) {

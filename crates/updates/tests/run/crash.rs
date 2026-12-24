@@ -1,8 +1,8 @@
 //! The program ends at every place, and again during the repair.
 
 use crate::outside::until_it_ends;
-use crate::stage::{BROKEN, GOOD, NEW, Now, Program, Stage, Wish, a_wish};
-use yours_core::version::OldVersionSafety::Unsafe;
+use crate::stage::{BROKEN, GOOD, NEW, NOT_NOW, Now, Program, Stage, Wish, a_wish};
+use yours_core::version::OldVersionSafety::{Safe, Unsafe};
 use yours_testkit::build::release;
 use yours_testkit::fleet::{FleetCall, FleetFault};
 use yours_testkit::places::Places;
@@ -136,4 +136,51 @@ fn half_a_test_world_is_removed_after_a_restart() {
         assert_eq!(stage.uses("pupil-1"), "top, new");
     }
     panic!("the update has no end");
+}
+
+/// One of the versions can never be built, so the plain new app is built and tested between its goes. The
+/// program ends at every place of that too.
+#[test]
+fn an_end_during_the_look_at_the_new_app_leaves_nothing() {
+    let ends = std::sync::atomic::AtomicUsize::new(0);
+    at_every_place(|place| {
+        let stage = Stage::new(&[
+            a_wish("hides", &["pupil-1"], &[NOT_NOW], Some(Safe)),
+            a_wish("good", &["pupil-2"], &[GOOD], None),
+        ]);
+        let program = stage.start(Places::ending_at(place));
+        until_it_ends(async {
+            if program.updates.recover().await.is_ok() {
+                let _ = program.updates.begin(&release(NEW)).await;
+            }
+        });
+        let mut pieces = 0..50;
+        while let Some(Now::GoOn | Now::NotNow { .. }) = until_it_ends(program.updates.go_on()) {
+            if program.places.passed() >= place {
+                break;
+            }
+            assert!(pieces.next().is_some(), "it never comes to an end");
+        }
+        if program.places.passed() < place {
+            return false;
+        }
+        drop(program);
+        let updates = run(yours_core::ports::ledger::Ledger::updates(&*stage.ledger)).unwrap();
+        let program = stage.program_after_a_crash();
+        program.goes_on_after_each_pause();
+        if updates.is_empty() {
+            stage.nothing_is_left();
+            return true;
+        }
+        let expected = if stage.check(&program) {
+            ["hides, old", "good, new"]
+        } else {
+            ["hides, old", "good, old"]
+        };
+        let now = ["pupil-1", "pupil-2"].map(|name| stage.uses(name));
+        assert_eq!(now, expected, "place {place}");
+        ends.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        true
+    });
+    assert!(ends.into_inner() > 100, "the update ended too early");
 }
