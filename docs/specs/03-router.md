@@ -394,6 +394,8 @@ A legend under the picture explains the signs of the machines (each with a shape
 
 The four reasons are those of "What a person hears after an update", with the same rules: "it did not work in our tests", "a page of it looks different", "it is built on another version that could not come along", "we could not test it completely".
 
+**A try that our tests stopped** is a dead twig with a cross, at most three on the way to a level, also if the wish came along later. It comes from `TestedVersion::failures` of a done update. In words: "2 tries did not pass our tests." With more than 40 wishes there is no room for them, and only the words say it. The page can't know why a try had a mistake, so it never says that one was planted.
+
 **Where the facts come from.** Everything is stored already, and nothing is guessed.
 
 | Fact | Where it comes from |

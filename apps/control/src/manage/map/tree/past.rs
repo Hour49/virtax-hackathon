@@ -15,6 +15,8 @@ use yours_updates::plan::{GoesTo, InUse, MOST_ROUNDS, Versions, decide, decision
 /// What one update did with one version.
 struct Went {
     way: Way,
+    /// How many tries did not pass.
+    stopped: usize,
     /// What its people use from then on, if they stay with the wish.
     now: VersionId,
 }
@@ -25,7 +27,7 @@ pub(super) struct History<'a>(Vec<BTreeMap<&'a VersionId, Went>>);
 /// Of one wish.
 pub(super) struct Past<'a> {
     /// One for each update. `None`: it was not part of it.
-    pub ways: Vec<Option<Way>>,
+    pub ways: Vec<Option<(Way, usize)>>,
     /// The version that the last of them left. `None`: no update has tested the wish.
     pub now: Option<&'a VersionId>,
 }
@@ -57,7 +59,7 @@ impl<'a> History<'a> {
                 // If it was not there itself, the newest is what the wish is now.
                 Some(now) => update.get(now).or_else(|| its.next_back()),
             };
-            past.ways.push(went.map(|went| went.way));
+            past.ways.push(went.map(|went| (went.way, went.stopped)));
             past.now = went.map(|went| &went.now).or(past.now);
         }
         past
@@ -84,19 +86,15 @@ fn went(
         Some(Try::Built(new)) => Some(&new.version),
         Some(Try::Running | Try::NotUsable) | None => None,
     };
-    match goes_to {
-        GoesTo::NewVersion => Went {
-            way: came(Some(row)),
-            now: new.unwrap_or(id).clone(),
-        },
-        GoesTo::OldVersion => Went {
-            way: Way::Old(why_not(Some(row))),
-            now: id.clone(),
-        },
-        GoesTo::MainApp => Went {
-            way: Way::Main(why_not(Some(row))),
-            now: id.clone(),
-        },
+    let (way, now) = match goes_to {
+        GoesTo::NewVersion => (came(Some(row)), new.unwrap_or(id)),
+        GoesTo::OldVersion => (Way::Old(why_not(Some(row))), id),
+        GoesTo::MainApp => (Way::Main(why_not(Some(row))), id),
+    };
+    Went {
+        way,
+        stopped: row.failures.len(),
+        now: now.clone(),
     }
 }
 
