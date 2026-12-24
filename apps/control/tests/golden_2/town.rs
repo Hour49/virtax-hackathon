@@ -176,6 +176,7 @@ struct Outside {
     fleet: Arc<FakeFleet>,
     clock: Arc<FakeClock>,
     ids: Arc<FakeIds>,
+    gives_up: Arc<AtomicU8>,
 }
 
 impl Outside {
@@ -192,6 +193,7 @@ impl Outside {
         Self {
             fleet: Arc::new(fleet),
             ids: Arc::default(),
+            gives_up: Arc::default(),
             platform,
             ledger,
             live,
@@ -204,7 +206,6 @@ impl Outside {
     async fn add_releases(
         &self,
         data: &Street,
-        gives_up: &Arc<AtomicU8>,
         new_app: &'static str,
         help: &Help,
     ) -> FakeReleases {
@@ -214,7 +215,7 @@ impl Outside {
                 is_new: id == "release-2",
                 says,
                 data: data.clone(),
-                gives_up: gives_up.clone(),
+                gives_up: self.gives_up.clone(),
                 platform: Arc::downgrade(&self.platform),
                 ledger: self.ledger.clone(),
                 live: self.live.clone(),
@@ -247,6 +248,12 @@ impl Outside {
         let base = self.fleet.build_base(&first, &image("a"), &school).await;
         base.unwrap();
         releases
+    }
+
+    async fn add_wishes(&self) {
+        for (id, who) in [("steps", ANA), ("notes", BEN), ("dark", ZOE)] {
+            self.add_wish(id, who).await;
+        }
     }
 
     async fn add_wish(&self, id: &str, who: &str) {
@@ -416,11 +423,8 @@ impl Town {
         let (public, public_door) = door();
         let (data, data_door) = door();
         let outside = Outside::new().await;
-        let gives_up = Arc::default();
-        let releases = outside.add_releases(&data, &gives_up, says, &help).await;
-        for (id, who) in [("steps", ANA), ("notes", BEN), ("dark", ZOE)] {
-            outside.add_wish(id, who).await;
-        }
+        let releases = outside.add_releases(&data, says, &help).await;
+        outside.add_wishes().await;
         outside.sign_in().await;
         let held = Held::new(&outside.live, false);
         let ports = Ports {
@@ -468,7 +472,7 @@ impl Town {
             data: held,
             ledger: outside.ledger,
             clock: outside.clock,
-            gives_up,
+            gives_up: outside.gives_up,
             seen: Mutex::default(),
             public,
             _shell: shell,
