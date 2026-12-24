@@ -231,11 +231,11 @@ State them plainly. The README and the video script are written from this file.
   search for people's records, the test of an old version, and in all but one of them the building again.
 - The way from a sentence to an accepted version works only offline, in the tests of our pages
   (`apps/control/tests/wishes`). Golden path 1 as a whole, with the router and with other people, has no test of its own
-  yet. An update was started on virtax eleven times on 24 December. Runs 1 and 6 were stopped in the middle, runs 2 to 4 got to the end with fakes
+  yet. An update was started on virtax twelve times on 24 December, two of them with planted mistakes. Runs 1 and 6 were stopped in the middle, runs 2 to 4 got to the end with fakes
   for some parts or without an AI, and run 5 was finished by hand. In run 7 the script got to its end by itself, two wishes were
   rebuilt by the AI and came along, and no save was lost. But one person got an error page (502), because a data request took over 2 seconds.
-  **It passed twice (runs 8 and 10), with 42 and 46 checks; and once more with two mistakes that we planted (run 11, 51 checks),** both stopped before anybody had them. In run 11, 52 of 699 pages took over 2 seconds (4.3 at most), and we don't know why. Run 9, between them, failed: after the owner's first yes, the page of the second question was
-  a 404, and that is repaired. That is few, on a busy desktop but with no other build of ours beside them. In run 8 the test program called what the owner's
+  **It passed twice (runs 8 and 10), with 42 and 46 checks; and once more with two mistakes that we planted (run 11, 51 checks),** both stopped before anybody had them. In run 11, 52 of 699 pages took over 2 seconds (4.3 at most), and we don't know why. Run 9 failed: after the owner's first yes, the page of the second question was
+  a 404, and that is repaired. Two passes, and one with planted mistakes, are few, on a busy desktop but with no other build of ours beside them. In run 8 the test program called what the owner's
   buttons call, and in runs 10 and 11 it used the owner's pages. One of the four wishes stayed on its old version each time, as expected. We don't know what the 502 of run 7 waited for: `evidence/golden-2/README.md`.
 - After an update, each browser remembers for itself what it has told a person. So on a second device, or after deleting the
   cookies, they hear once more that their version came along or stays. The reason is one of four short ones and doesn't say which

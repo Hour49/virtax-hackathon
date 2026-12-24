@@ -12,7 +12,7 @@ The times are of a nested VM on a busy desktop and not for publishing.
 
 **Golden path 2 passed on virtax twice (runs 8 and 10); and once more with two mistakes that we planted (run 11), both stopped before anybody had them.** A run passes when it gets
 to its end by itself and every check is ok. Runs with planted mistakes are counted apart, both this one and the one of 15:59, which didn't get to the switch.
-Run 9, between them, failed.
+Run 9 failed.
 
 **Two checks of runs 8 and 10 say less than their names** (found by reading the script on 24 December, after both runs). Other lines of the same files carry both runs:
 
