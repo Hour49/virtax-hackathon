@@ -56,7 +56,7 @@ How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The
 |---|---|---|
 | `crates/core` | IDs, types, pure rules, state machines, the **ports** (traits), and the runner that carries out an operation step by step | `sha2`. Never tokio, virtax, SQL or HTTP |
 | `crates/fleet` | Machine lifecycle, smart forks, cleanup after a crash | `core`, tokio |
-| `crates/access` | Passes, permissions, data operations | `core`, `hmac`, `sha2` |
+| `crates/access` | Passes, permissions, data operations | `core`, `hmac`, `sha2`, `base64` |
 | `crates/wishes` | From a sentence to a tried and accepted version | `core`, `similar` |
 | `crates/checks` | Runs a check document against a version | `core`, `scraper`, `html5ever` |
 | `crates/updates` | Copy, rebuild, compare, switch | `core`, `scraper`, `html5ever`, `diffy` |

@@ -7,8 +7,11 @@ State them plainly. The README and the video script are written from this file.
   comparison lower this risk and do not remove it.
 - Checks see pages built on the server. Wishes that need scripts in the browser are not supported at first.
 - A check does not see styles. Text that only a style hides counts as visible.
+  So a wish that changes only the looks is refused: no check could tell whether it works.
 - A hostile page can misuse saves its user is allowed to make, and can show a fake login form inside its frame.
 - Without Chrome 152 or later, a link opened in a new tab can carry data out of a hostile page.
+- On a normal domain, a hostile version could fill the browser with cookies for all our addresses and lock its user out
+  until they delete them. A real installation needs a domain on the Public Suffix List.
 - Approved shared code that hides well could still show one person's data to another.
 - Our crash tests cover a crash of our controller, not a power cut.
 - We build and test on one virtax server. It runs in a virtual machine on a desktop PC, so times measured there are
@@ -17,7 +20,14 @@ State them plainly. The README and the video script are written from this file.
   person added 22 MiB as a fork, 14 as a container and 175 as a whole machine. The first fork costs
   about as much as a whole machine, because its point has to be in memory. What a fork gives for that is its own
   kernel and its own network. We never claim that forks save memory against containers.
-- A new fork can be "running" for up to about 3 seconds before it answers. We don't know yet why.
+- A new fork answers about 150 ms after virtax calls it running (middle of 40, nested VM). A call that starts
+  earlier can hang, because the fork still has the address of the machine it was copied from. We ask again instead
+  of waiting.
+- Putting all machines to sleep before the server stops can't see a wake that is asked for at the very last moment.
+- Database changes have to finish within 10 seconds, or the update fails and nothing changes.
+- Old answers to repeated saves and expired sessions are not deleted yet.
+- Text with the character U+0000 can't be saved.
+- The connection to the database is not encrypted. It stays on one server.
 - The Pixelfed numbers so far come from Docker on a desktop PC, without virtax.
 - A copy of a Pixelfed server has to keep the original's address, because Pixelfed stores full picture addresses in
   Redis. Under a new address it shows the original's pictures until Redis is cleared.

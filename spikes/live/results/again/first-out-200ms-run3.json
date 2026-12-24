@@ -1,0 +1,829 @@
+{
+ "about": {
+  "when": "2026-12-23T23:20:55+0000",
+  "where": "nested VM, not for publishing",
+  "virtax": "vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.",
+  "kernel": "7.0.0-48-generic",
+  "cpus": 8,
+  "command": "first.py out 20"
+ },
+ "limit of a try, s": 0.2,
+ "result": {
+  "all": {
+   "forks": 40,
+   "more than one try": 1,
+   "most tries": 2,
+   "ms from running to the answer": {
+    "runs": 40,
+    "lowest": -29.2,
+    "middle": 175.85,
+    "highest": 290.9
+   },
+   "ms from the create command to the answer": {
+    "runs": 40,
+    "lowest": 353.3,
+    "middle": 591.5,
+    "highest": 1274.0
+   },
+   "ms from the create command to running": {
+    "runs": 40,
+    "lowest": 272.2,
+    "middle": 433.95000000000005,
+    "highest": 1081.8
+   },
+   "ms from copying the disk to the answer": {
+    "runs": 40,
+    "lowest": 427.6,
+    "middle": 690.5999999999999,
+    "highest": 1333.4
+   }
+  },
+  "used address": {
+   "forks": 20,
+   "more than one try": 0,
+   "most tries": 1,
+   "ms from running to the answer": {
+    "runs": 20,
+    "lowest": -29.2,
+    "middle": 160.75,
+    "highest": 258.2
+   },
+   "ms from the create command to the answer": {
+    "runs": 20,
+    "lowest": 429.8,
+    "middle": 649.85,
+    "highest": 897.8
+   },
+   "ms from the create command to running": {
+    "runs": 20,
+    "lowest": 313.0,
+    "middle": 476.15,
+    "highest": 714.5
+   },
+   "ms from copying the disk to the answer": {
+    "runs": 20,
+    "lowest": 533.2,
+    "middle": 729.1500000000001,
+    "highest": 982.3
+   }
+  },
+  "new address": {
+   "forks": 20,
+   "more than one try": 1,
+   "most tries": 2,
+   "ms from running to the answer": {
+    "runs": 20,
+    "lowest": 64.6,
+    "middle": 178.10000000000002,
+    "highest": 290.9
+   },
+   "ms from the create command to the answer": {
+    "runs": 20,
+    "lowest": 353.3,
+    "middle": 564.4000000000001,
+    "highest": 1274.0
+   },
+   "ms from the create command to running": {
+    "runs": 20,
+    "lowest": 272.2,
+    "middle": 391.15,
+    "highest": 1081.8
+   },
+   "ms from copying the disk to the answer": {
+    "runs": 20,
+    "lowest": 427.6,
+    "middle": 669.65,
+    "highest": 1333.4
+   }
+  }
+ },
+ "runs": [
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 1,
+   "ms from running to the answer": 157.86457061767578,
+   "ms from the create command to the answer": 470.8552360534668,
+   "ms from the create command to running": 312.990665435791,
+   "ms from copying the disk to the answer": 533.2496166229248,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.3/32",
+     "began": "1.31",
+     "ended": "1.37"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.1",
+   "tries": 1,
+   "ms from running to the answer": 188.22360038757324,
+   "ms from the create command to the answer": 485.3973388671875,
+   "ms from the create command to running": 297.17373847961426,
+   "ms from copying the disk to the answer": 538.1169319152832,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "none",
+     "began": "1.33",
+     "ended": "1.39"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 1,
+   "ms from running to the answer": 212.4307155609131,
+   "ms from the create command to the answer": 631.3457489013672,
+   "ms from the create command to running": 418.9150333404541,
+   "ms from copying the disk to the answer": 734.4481945037842,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.3/32",
+     "began": "1.34",
+     "ended": "1.41"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.2",
+   "tries": 2,
+   "ms from running to the answer": 290.85469245910645,
+   "ms from the create command to the answer": 707.1774005889893,
+   "ms from the create command to running": 416.3227081298828,
+   "ms from copying the disk to the answer": 794.2018508911133,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "1",
+     "from": "10.64.0.2/32",
+     "began": "1.38",
+     "ended": "1.43"
+    },
+    {
+     "try": "2",
+     "exit": "0",
+     "from": "10.64.9.2/32",
+     "began": "1.46",
+     "ended": "1.51"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 1,
+   "ms from running to the answer": 161.63229942321777,
+   "ms from the create command to the answer": 728.7421226501465,
+   "ms from the create command to running": 567.1098232269287,
+   "ms from copying the disk to the answer": 780.6417942047119,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.3/32",
+     "began": "1.31",
+     "ended": "1.41"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.3",
+   "tries": 1,
+   "ms from running to the answer": 167.62971878051758,
+   "ms from the create command to the answer": 940.6516551971436,
+   "ms from the create command to running": 773.021936416626,
+   "ms from copying the disk to the answer": 1044.126272201538,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.9.3/32",
+     "began": "1.33",
+     "ended": "1.39"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 1,
+   "ms from running to the answer": 258.18443298339844,
+   "ms from the create command to the answer": 649.2493152618408,
+   "ms from the create command to running": 391.0648822784424,
+   "ms from copying the disk to the answer": 712.6011848449707,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.2/32",
+     "began": "1.39",
+     "ended": "1.47"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.4",
+   "tries": 1,
+   "ms from running to the answer": 192.22736358642578,
+   "ms from the create command to the answer": 1273.9925384521484,
+   "ms from the create command to running": 1081.7651748657227,
+   "ms from copying the disk to the answer": 1333.418607711792,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.2/32",
+     "began": "1.36",
+     "ended": "1.44"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 1,
+   "ms from running to the answer": 42.70529747009277,
+   "ms from the create command to the answer": 650.5136489868164,
+   "ms from the create command to running": 607.8083515167236,
+   "ms from copying the disk to the answer": 739.7680282592773,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.3/32",
+     "began": "1.29",
+     "ended": "1.36"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.5",
+   "tries": 1,
+   "ms from running to the answer": 187.7732276916504,
+   "ms from the create command to the answer": 623.3565807342529,
+   "ms from the create command to running": 435.58335304260254,
+   "ms from copying the disk to the answer": 718.0802822113037,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.9.5/32",
+     "began": "1.33",
+     "ended": "1.41"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 1,
+   "ms from running to the answer": 144.5930004119873,
+   "ms from the create command to the answer": 850.5172729492188,
+   "ms from the create command to running": 705.9242725372314,
+   "ms from copying the disk to the answer": 922.5988388061523,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.3/32",
+     "began": "1.36",
+     "ended": "1.43"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.6",
+   "tries": 1,
+   "ms from running to the answer": 64.58878517150879,
+   "ms from the create command to the answer": 554.1868209838867,
+   "ms from the create command to running": 489.59803581237793,
+   "ms from copying the disk to the answer": 655.4811000823975,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.9.6/32",
+     "began": "1.27",
+     "ended": "1.32"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 1,
+   "ms from running to the answer": 183.34507942199707,
+   "ms from the create command to the answer": 897.8068828582764,
+   "ms from the create command to running": 714.4618034362793,
+   "ms from copying the disk to the answer": 982.2998046875,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.3/32",
+     "began": "1.33",
+     "ended": "1.42"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.7",
+   "tries": 1,
+   "ms from running to the answer": 139.0972137451172,
+   "ms from the create command to the answer": 552.4334907531738,
+   "ms from the create command to running": 413.33627700805664,
+   "ms from copying the disk to the answer": 678.9133548736572,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.2/32",
+     "began": "1.32",
+     "ended": "1.38"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 1,
+   "ms from running to the answer": 168.93339157104492,
+   "ms from the create command to the answer": 623.2542991638184,
+   "ms from the create command to running": 454.32090759277344,
+   "ms from copying the disk to the answer": 767.7762508392334,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.3/32",
+     "began": "1.33",
+     "ended": "1.40"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.8",
+   "tries": 1,
+   "ms from running to the answer": 214.87021446228027,
+   "ms from the create command to the answer": 498.09885025024414,
+   "ms from the create command to running": 283.22863578796387,
+   "ms from copying the disk to the answer": 563.4949207305908,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.2/32",
+     "began": "1.34",
+     "ended": "1.41"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 1,
+   "ms from running to the answer": 188.75908851623535,
+   "ms from the create command to the answer": 675.7378578186035,
+   "ms from the create command to running": 486.97876930236816,
+   "ms from copying the disk to the answer": 730.6880950927734,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.3/32",
+     "began": "1.35",
+     "ended": "1.40"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.9",
+   "tries": 1,
+   "ms from running to the answer": 223.30236434936523,
+   "ms from the create command to the answer": 518.0089473724365,
+   "ms from the create command to running": 294.7065830230713,
+   "ms from copying the disk to the answer": 665.454626083374,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.2/32",
+     "began": "1.33",
+     "ended": "1.45"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 1,
+   "ms from running to the answer": 224.64776039123535,
+   "ms from the create command to the answer": 733.5307598114014,
+   "ms from the create command to running": 508.882999420166,
+   "ms from copying the disk to the answer": 846.5418815612793,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.2/32",
+     "began": "1.37",
+     "ended": "1.44"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.10",
+   "tries": 1,
+   "ms from running to the answer": 210.3118896484375,
+   "ms from the create command to the answer": 574.5713710784912,
+   "ms from the create command to running": 364.2594814300537,
+   "ms from copying the disk to the answer": 654.7534465789795,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "none",
+     "began": "1.35",
+     "ended": "1.43"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 1,
+   "ms from running to the answer": 200.88863372802734,
+   "ms from the create command to the answer": 668.5495376586914,
+   "ms from the create command to running": 467.66090393066406,
+   "ms from copying the disk to the answer": 719.588041305542,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.3/32",
+     "began": "1.38",
+     "ended": "1.49"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.11",
+   "tries": 1,
+   "ms from running to the answer": 179.31175231933594,
+   "ms from the create command to the answer": 596.4133739471436,
+   "ms from the create command to running": 417.1016216278076,
+   "ms from copying the disk to the answer": 670.8979606628418,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.2/32",
+     "began": "1.30",
+     "ended": "1.40"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 1,
+   "ms from running to the answer": 247.53260612487793,
+   "ms from the create command to the answer": 722.7680683135986,
+   "ms from the create command to running": 475.2354621887207,
+   "ms from copying the disk to the answer": 801.4063835144043,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.2/32",
+     "began": "1.38",
+     "ended": "1.48"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.12",
+   "tries": 1,
+   "ms from running to the answer": 207.51047134399414,
+   "ms from the create command to the answer": 589.1931056976318,
+   "ms from the create command to running": 381.6826343536377,
+   "ms from copying the disk to the answer": 683.8922500610352,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.9.12/32",
+     "began": "1.33",
+     "ended": "1.43"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 1,
+   "ms from running to the answer": 221.65822982788086,
+   "ms from the create command to the answer": 665.2731895446777,
+   "ms from the create command to running": 443.6149597167969,
+   "ms from copying the disk to the answer": 727.6294231414795,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.2/32",
+     "began": "1.35",
+     "ended": "1.45"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.13",
+   "tries": 1,
+   "ms from running to the answer": 246.14286422729492,
+   "ms from the create command to the answer": 593.1088924407959,
+   "ms from the create command to running": 346.966028213501,
+   "ms from copying the disk to the answer": 709.2761993408203,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.9.13/32",
+     "began": "1.37",
+     "ended": "1.44"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 1,
+   "ms from running to the answer": 144.14548873901367,
+   "ms from the create command to the answer": 833.7147235870361,
+   "ms from the create command to running": 689.5692348480225,
+   "ms from copying the disk to the answer": 953.240156173706,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "none",
+     "began": "1.33",
+     "ended": "1.41"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.14",
+   "tries": 1,
+   "ms from running to the answer": 176.6529083251953,
+   "ms from the create command to the answer": 628.6232471466064,
+   "ms from the create command to running": 451.97033882141113,
+   "ms from copying the disk to the answer": 760.4074478149414,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.9.14/32",
+     "began": "1.32",
+     "ended": "1.43"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 1,
+   "ms from running to the answer": -2.785205841064453,
+   "ms from the create command to the answer": 474.2929935455322,
+   "ms from the create command to running": 477.0781993865967,
+   "ms from copying the disk to the answer": 537.90283203125,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.3/32",
+     "began": "1.26",
+     "ended": "1.31"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.15",
+   "tries": 1,
+   "ms from running to the answer": 174.97682571411133,
+   "ms from the create command to the answer": 515.6869888305664,
+   "ms from the create command to running": 340.7101631164551,
+   "ms from copying the disk to the answer": 568.4893131256104,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.2/32",
+     "began": "1.31",
+     "ended": "1.37"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 1,
+   "ms from running to the answer": 45.57037353515625,
+   "ms from the create command to the answer": 589.9021625518799,
+   "ms from the create command to running": 544.3317890167236,
+   "ms from copying the disk to the answer": 664.9265289306641,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.3/32",
+     "began": "1.28",
+     "ended": "1.33"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.16",
+   "tries": 1,
+   "ms from running to the answer": 81.12502098083496,
+   "ms from the create command to the answer": 353.3005714416504,
+   "ms from the create command to running": 272.17555046081543,
+   "ms from copying the disk to the answer": 427.5670051574707,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.2/32",
+     "began": "1.29",
+     "ended": "1.33"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 1,
+   "ms from running to the answer": 116.37759208679199,
+   "ms from the create command to the answer": 429.7807216644287,
+   "ms from the create command to running": 313.4031295776367,
+   "ms from copying the disk to the answer": 559.5912933349609,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.3/32",
+     "began": "1.28",
+     "ended": "1.32"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.17",
+   "tries": 1,
+   "ms from running to the answer": 148.7128734588623,
+   "ms from the create command to the answer": 522.0639705657959,
+   "ms from the create command to running": 373.3510971069336,
+   "ms from copying the disk to the answer": 582.3929309844971,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.9.17/32",
+     "began": "1.29",
+     "ended": "1.35"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 1,
+   "ms from running to the answer": -29.223203659057617,
+   "ms from the create command to the answer": 568.6171054840088,
+   "ms from the create command to running": 597.8403091430664,
+   "ms from copying the disk to the answer": 636.5621089935303,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.3/32",
+     "began": "1.26",
+     "ended": "1.30"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.18",
+   "tries": 1,
+   "ms from running to the answer": 68.85719299316406,
+   "ms from the create command to the answer": 589.5483493804932,
+   "ms from the create command to running": 520.6911563873291,
+   "ms from copying the disk to the answer": 668.3664321899414,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.9.18/32",
+     "began": "1.28",
+     "ended": "1.35"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 1,
+   "ms from running to the answer": 159.9104404449463,
+   "ms from the create command to the answer": 544.9366569519043,
+   "ms from the create command to running": 385.026216506958,
+   "ms from copying the disk to the answer": 590.9645557403564,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.3/32",
+     "began": "1.30",
+     "ended": "1.35"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.19",
+   "tries": 1,
+   "ms from running to the answer": 176.86796188354492,
+   "ms from the create command to the answer": 534.4078540802002,
+   "ms from the create command to running": 357.5398921966553,
+   "ms from copying the disk to the answer": 697.3023414611816,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.2/32",
+     "began": "1.29",
+     "ended": "1.37"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 1,
+   "ms from running to the answer": 150.40040016174316,
+   "ms from the create command to the answer": 582.7474594116211,
+   "ms from the create command to running": 432.34705924987793,
+   "ms from copying the disk to the answer": 624.1793632507324,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.0.2/32",
+     "began": "1.30",
+     "ended": "1.34"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.20",
+   "tries": 1,
+   "ms from running to the answer": 120.58281898498535,
+   "ms from the create command to the answer": 521.162748336792,
+   "ms from the create command to running": 400.57992935180664,
+   "ms from copying the disk to the answer": 600.7547378540039,
+   "every try": [
+    {
+     "try": "1",
+     "exit": "0",
+     "from": "10.64.9.20/32",
+     "began": "1.29",
+     "ended": "1.36"
+    }
+   ]
+  }
+ ]
+}

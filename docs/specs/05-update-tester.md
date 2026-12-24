@@ -91,6 +91,7 @@ A pure function, for each version:
 | Failed | yes | no | Stay on the old one, tell the owner |
 | Failed | no | no | Main app, keep the wish, tell the owner and the user |
 | Needs a person | any | any | The owner decides before the switch. No answer: old version if safe, otherwise main app, until someone decides |
+| Unsure, for example a test was cut off | yes / no | any | Old version or main app, test again. Costs no try, and never counts as passed. The run limits how often |
 | Parent failed | yes / no | any | Old version or main app, wait for the parent |
 
 ## 6. Switch

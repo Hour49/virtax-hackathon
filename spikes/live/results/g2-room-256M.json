@@ -1,0 +1,44 @@
+{
+ "about": {
+  "when": "2026-12-23T22:38:31+0000",
+  "where": "nested VM, not for publishing",
+  "virtax": "vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.",
+  "kernel": "7.0.0-48-generic",
+  "cpus": 8,
+  "command": "g2.py room 256M"
+ },
+ "size": "256M",
+ "forks at once, all answering": 30,
+ "virtax then says": "{\"failure\":\"exhausted\",\"reason\":\"no worker has room for the machine\"}",
+ "before": {
+  "server": 2669068288,
+  "module": 0,
+  "group": {
+   "current": 11108352,
+   "anon": 0,
+   "file": 10072064,
+   "kernel": 1036288,
+   "inactive_file": 77824
+  },
+  "calm": true,
+  "MemFree": 1967042560,
+  "Cached": 3639300096,
+  "Slab": 395173888
+ },
+ "after": {
+  "server": 3474636800,
+  "module": 418058240,
+  "group": {
+   "current": 11108352,
+   "anon": 0,
+   "file": 10072064,
+   "kernel": 1036288,
+   "inactive_file": 77824
+  },
+  "calm": true,
+  "MemFree": 1126793216,
+  "Cached": 3672293376,
+  "Slab": 647745536
+ },
+ "node": "                Name: worker-0\n                Kind: worker\n        Architecture: x86-64\n             Address: 10.255.255.249\n          Membership: serving\n           Placement: included\n              Health: alive\n          Processors: 8\n              Memory: 7.7 GiB\n       Memory in use: 3.2 GiB\n  Memory reclaimable: 4.3 GiB\n        Memory given: 7.5 GiB\n                Pool: 32 GiB\n           Pool free: 29.1 GiB\n                Disk: 57 GiB\n           Disk used: 5.4 GiB\n Not in the pool yet: 132 KiB\nCached from the pool: 19.7 MiB\n          Overcommit: 1\n               Build: f4b34be023851dd2\n       Applies rules: 5-9\n\n"
+}
