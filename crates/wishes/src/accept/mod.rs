@@ -7,7 +7,7 @@ mod ports;
 mod settle;
 mod steps;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use crate::build::{Builder, End, NotNoticed, NotYet};
 use ports::{later, refused};
@@ -348,7 +348,8 @@ impl Trials {
             Ok(End::Checked(checked)) => Ok(Asked::new(record, *checked)),
             Ok(End::No(_)) | Err(NotYet::NoSuchWish) => Err(Problem::NoSuchWish),
             Err(NotYet::Later { why }) => Err(Problem::Later { why }),
-            Err(error @ (NotYet::Running | NotYet::Ledger(_))) => Err(later(error)),
+            Err(NotYet::Ledger(error)) => Err(later(error)),
+            Err(error @ NotYet::Running) => Err(later(error)),
         }
     }
 

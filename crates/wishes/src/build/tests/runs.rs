@@ -1,12 +1,13 @@
 //! A wish with everything that it needs, and what each run of a check finds in its test world.
 
 use super::support::{FAMILY, Fakes, live_only, settings};
-use crate::build::{Builder, End, NewWish, NotYet, Role, Settings};
+use crate::build::{Builder, End, NewWish, NotYet, Settings};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use yours_core::Answer;
+use yours_core::access::Role;
 use yours_core::formats::change::{FilePath, SourceFile};
 use yours_core::formats::check::{
     Action, Check, Expectation, FailureReason, LinkTarget, Scene, Step,
@@ -26,7 +27,7 @@ use yours_core::serves::{AppVersion, World};
 use yours_core::text::Text;
 use yours_core::version::{VersionRecord, WishState};
 use yours_testkit::answers::{FakeChecks, check_run};
-use yours_testkit::build::{family, person, version};
+use yours_testkit::build::{family, person, school_time, version};
 use yours_testkit::guest::{GuestApp, Inside, PlainApp, Visit};
 use yours_testkit::model::Recording;
 use yours_testkit::run;
@@ -51,6 +52,7 @@ pub fn wish() -> NewWish {
         role: Role::Teacher,
         words: Text::new("Let me keep a short note for myself on each task.").unwrap(),
         parent: AppVersion::Main,
+        at: school_time(),
     }
 }
 

@@ -3,8 +3,9 @@
 use super::runs::{CHECK, Fails, Run, Setup, check_says, honest, wish};
 use super::support::{NOTHING, app, as_part, names, part, parts, settings};
 use super::trouble::{FOR_EVER, FULL, LOST, OURS, Slow, crash_everywhere, trouble_everywhere};
-use crate::build::{End, NewWish, No, NotYet, Role};
+use crate::build::{End, NewWish, No, NotYet};
 use serde_json::{Value, json};
+use yours_core::access::Role;
 use yours_core::formats::change::{FilePath, SourceFile};
 use yours_core::formats::check::{Check, FailureReason, Step};
 use yours_core::ids::{Hash, ReleaseId};

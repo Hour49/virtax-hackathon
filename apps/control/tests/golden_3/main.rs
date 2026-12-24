@@ -20,6 +20,7 @@ use switches::Switches;
 use tokio::net::TcpListener;
 use town::Doors;
 use yours_core::formats::release::{AppSource, ImageRef};
+use yours_core::operation::{NoHook, Runner};
 use yours_core::ports::fleet::{Fleet, NewBuild};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{AccessChange, LiveStore, ReleaseState, Session};
@@ -103,11 +104,14 @@ async fn offline() -> (Town, Arc<Switches>, Shell, Arc<FakeLive>) {
     let ports = Ports {
         live: live.clone(),
         release: live.clone(),
+        runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
         ledger,
         fleet: Arc::new(fleet),
+        workspace: platform.clone(),
         dialer: platform,
         clock,
         ids: Arc::new(FakeIds::default()),
+        ai: None,
     };
     let doors = Doors { public, data };
     let key = Secret::new(DOORMAN.to_owned());
