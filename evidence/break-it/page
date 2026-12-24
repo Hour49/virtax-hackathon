@@ -505,7 +505,8 @@ def page(attack_groups, kill_groups, fault_group=None):
         look = f' class="{look}"' if look else ""
         return f'<li{look} data-count="{name}"><b>{number}</b> {text}</li>'
 
-    bad = states.count(NOT_AS_EXPECTED)
+    bad = states.count(NOT_AS_EXPECTED) + sum(not kill.held for group in kill_groups for kill in group.cards)
+    bad += sum(len(group.wrong) for group in (*attack_groups, *kill_groups))
     not_tried = sum(not card.was_tried for card in cards)
     not_tried = {0: "", 1: " One attack was not tried."}.get(not_tried, f" {not_tried} attacks were not tried.")
     counts = [

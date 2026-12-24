@@ -168,6 +168,7 @@ with its version or "without virtax" with what the file says about the fake, the
 - **A `note:` in the head** of a `--golden` or `--kills` file is shown by its group, after "The file says about itself:". So a file that was
   put together by hand can't pass as a run.
 - **The counts at the top** are counted from the cards: attack scenes, stopped, still works, not shown by what, not as expected, kills.
+  "Not as expected" also counts each kill with a `FAILED` line, and what a group says after "NOT AS EXPECTED."
 - **If a file has X10,** the page says in one sentence that X10 works in a machine that several people share, that this is why sharing
   will need a review first, and that sharing is not open yet.
 - **It says "This page runs nothing"**, that every card comes from a stored run, and how many attacks were not tried.

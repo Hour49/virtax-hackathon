@@ -443,6 +443,7 @@ class Kills(unittest.TestCase):
         states = [card.attributes["data-state"] for card in made.page.marked("data-kill")]
         self.assertEqual(states, ["held", "failed", "held"])
         self.assertIn("FAILED", made.page.marked("data-kill")[1].text)
+        self.assertEqual(made.count("not-as-expected"), 1)
 
     def test_a_kill_log_that_did_not_end_makes_no_page(self):
         path = rewritten(KILLS, ("\nended with: 0\n", "\n"))
@@ -472,6 +473,7 @@ class OnNoCard(unittest.TestCase):
             path.unlink()
         group = made.page.one("data-source", path.name)
         cards = group.marked("data-attack") + group.marked("data-kill")
+        self.assertEqual(made.count("not-as-expected"), group.text.count("NOT AS EXPECTED."))
         return made.code, group.text, {card.attributes["data-state"] for card in cards}
 
     def test_a_failure_that_is_on_no_card_is_said_by_its_group(self):
