@@ -105,6 +105,10 @@ State them plainly. The README and the video script are written from this file.
   Three of the ten wishes have such a check (4, 7 and 9, `evidence/ten-wishes/run/`). In a school without our invented people no such check can
   run, and it ends the same way. This is read in the code (`run/worlds.rs`, `old_version/mod.rs` and `rebuild/mod.rs` in `crates/updates/src`)
   and not tried. Our updates on virtax didn't show it: the checks of their wishes count and order nothing.
+- **One person's messages can stop every update.** The owner's checks run in a copy of the live data too. One of them fails if a parent sees a certain
+  text, and a pupil can send exactly that text. The checks also send messages themselves, and their clock always says 23 December 2026: if a person
+  whom they send as has sent 50 messages (or 72 KiB) since the day before, the daily limit refuses the check's own message, at every update. That can
+  happen without any bad intention, and nobody can delete a message. A repair is planned after the film. Found by reading, not run.
 - The tries to bring a wish along end with the update. Whoever is left behind gets another chance with the next release, or
   by making the wish again.
 - Whoever was left behind through a whole update comes along to the next release only with the AI, so that costs at least one
@@ -244,7 +248,8 @@ State them plainly. The README and the video script are written from this file.
   check has up to 200 steps and no limit for all of them together, so it can take over an hour. The owner can only stop the whole update. A limit is
   planned. Found by reading, not run.
 - **A repaired security hole doesn't reach whoever stays on their old version.** The test of an old version asks only whether it works with the new
-  data, and a release can't say that it has to reach everybody. Found by reading, not run.
+  data, and a release can't say that it has to reach everybody. A page of a wish that copied the old lines keeps the hole on the new release
+  too. Found by reading, not run.
 - A release whose database change is refused only at the very end, by a check that Postgres puts off until then (a deferred constraint),
   looks like a lost connection to us. The update then says "not now" again and again, until the owner stops it. Our own change has no such check.
 - One statement of a database change may run for 10 seconds. If one always takes longer, the update says "not now" and names the code 57014,
