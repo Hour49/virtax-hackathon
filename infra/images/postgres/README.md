@@ -7,7 +7,7 @@ Postgres 17 with an empty database, for the live database, its copies and the te
 - Inside the machine, only the user `postgres` gets in without one, through the socket. It is in `/var/lib/postgresql`, because `/run` is empty when a virtax machine starts.
 - The data is on the machine's own disk, in `/var/lib/postgresql/ours`. The official place is a volume, and what is written there while an image is built gets lost.
 - An answered commit is on the disk (`fsync`, `synchronous_commit` and `full_page_writes` are on).
-- **The log has no statements and no data in it,** also when a statement fails. It says what went wrong, without the values.
+- **The log has no statements and no data in it.** An error message can repeat a value, so a statement that failed is not in the log at all: only its client hears why. What the server says about itself is there, such as a start, a stop, a recovery or a refused sign-in.
 - It stops cleanly, also when somebody is connected (`STOPSIGNAL SIGINT`).
 - All databases from this image have the same system identifier, because the database is made with the image. That matters only for replication, which we don't use.
 

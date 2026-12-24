@@ -38,11 +38,15 @@ sql 'CREATE TABLE notes (id int PRIMARY KEY, text text)'
 sql "INSERT INTO notes VALUES (1, 'a-private-note')"
 sql "INSERT INTO notes VALUES (1, 'a-private-note')" 2>/dev/null || true
 sql "SELECT 'a-private-note' FROM nowhere" 2>/dev/null || true
-sql "SELECT 'a-private-note'::int" 2>/dev/null || true
+# Postgres puts the value into the message itself.
+for type in int uuid date; do sql "SELECT 'a-private-note'::$type" 2>/dev/null || true; done
 sql "ALTER ROLE postgres PASSWORD 'a-private-note'"
 log=$(docker logs "$NAME" 2>&1)
-expect "failed statements are in the log" yes "$(grep -q 'duplicate key value' <<<"$log" && echo yes)"
-expect "their text and the text of the others are not" "" "$(grep -E 'INSERT|SELECT|ALTER ROLE|STATEMENT|DETAIL' <<<"$log" || true)"
+said=$(sql "SELECT 'a-private-note'::int" 2>&1 || true)
+expect "the client hears why its statement failed" yes "$(grep -q 'invalid input syntax' <<<"$said" && echo yes)"
+expect "the server's own lines are in the log" yes "$(grep -q 'ready to accept connections' <<<"$log" && echo yes)"
+expect "no data is, also not from a statement that failed" "" "$(grep 'a-private-note' <<<"$log" || true)"
+expect "and no statement" "" "$(grep -E 'INSERT|SELECT|ALTER ROLE|STATEMENT|DETAIL' <<<"$log" || true)"
 
 docker exec -d "$NAME" psql -c 'SELECT pg_sleep(60)'
 docker stop -t 20 "$NAME" >/dev/null
