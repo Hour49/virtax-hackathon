@@ -1,11 +1,13 @@
 //! What the tests of `take` and `look` leave open.
 
 use super::code::{CODE, code_says};
-use super::runs::{CHECK, Setup, check_says, honest, wish};
+use super::runs::{CHECK, Run, Setup, check_says, honest, wish};
 use super::support::{app, settings};
-use crate::build::{Builder, Doing, End, Look, NewWish, No, NotYet};
+use super::trouble::At;
+use crate::accept::tests::outside::{Outside, Through};
+use crate::build::{Builder, Doing, End, Look, NewWish, No, NotYet, Ports};
 use std::sync::{Arc, Mutex, OnceLock};
-use yours_core::operation::{Go, Hook, Moment};
+use yours_core::operation::{Go, Hook, Moment, NoHook};
 use yours_core::ports::ledger::{Ledger, LedgerError, OperationLog};
 use yours_core::ports::model::ModelError;
 use yours_core::ports::versions::CheckError;
@@ -126,6 +128,43 @@ fn a_wish_that_comes_to_nothing_never_goes_back() {
     });
     let code = [(WritesCode, 1), (WritesCode, 2), (WritesCode, 3)];
     is_shown(&setup, &code, No::NoCode);
+}
+
+/// A wish can come to its end between the two reads of a page. The steps from before that would name another reason,
+/// or none.
+#[test]
+fn a_wish_that_ends_while_somebody_looks_is_told_as_it_ended() {
+    let is_refused = |number: usize, run: &Run| match run.files.contains_key("pages/notes.php") {
+        true => Err(CheckError::BadCheck {
+            why: "One label is set twice.".to_owned(),
+        }),
+        false => honest(number, run),
+    };
+    let story = || {
+        let answers = vec![check_says(1, CHECK), code_says(1, CODE)];
+        Setup::new(app(), answers, is_refused)
+    };
+    let end = story().start().unwrap();
+    assert!(matches!(end, End::No(No::Owner { .. })), "{end:?}");
+    for number in 1.. {
+        let setup = story();
+        let stop = At::new(number, || Go::Stop);
+        let _ = run(setup.builder_with(stop.clone(), settings()).start(wish()));
+        if !stop.has_come() {
+            assert!(number > 20, "only {number} moments");
+            break;
+        }
+        let (outside, works) = (Arc::<Outside>::default(), setup.clone());
+        outside.before(1, move || drop(works.go_on()));
+        let ports = Ports {
+            ledger: Arc::new(Through(setup.fakes.ledger.clone(), outside)),
+            ..setup.fakes.ports(setup.checks(), Arc::new(NoHook))
+        };
+        let look = run(Builder::new(ports, settings())
+            .unwrap()
+            .look(&wish().version));
+        assert_eq!(look, Ok(Look::Ended(end.clone())), "after moment {number}");
+    }
 }
 
 /// Somebody can log a text by accident. The reason can quote a row, so it stands only in the value.

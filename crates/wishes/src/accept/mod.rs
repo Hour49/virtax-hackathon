@@ -7,7 +7,7 @@ mod ports;
 mod settle;
 mod steps;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use crate::build::{Builder, End, NotNoticed, NotYet};
 use ports::{later, refused};

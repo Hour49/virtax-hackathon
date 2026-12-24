@@ -30,8 +30,7 @@ impl Look {
 /// "try 3 of 3" would frighten somebody whose wish is as good as built.
 fn working(operation: &Operation, row: Option<WishState>) -> Result<Look, NotYet> {
     let asked = Asked::deserialize(&operation.input).map_err(later)?;
-    let (mut test, mut code) = (1, 1);
-    let (mut is_frozen, mut is_built) = (false, false);
+    let (mut test, mut code, mut is_frozen) = (1, 1, false);
     for step in &operation.steps {
         let StepState::Done(made) = &step.state else {
             break;
@@ -40,8 +39,7 @@ fn working(operation: &Operation, row: Option<WishState>) -> Result<Look, NotYet
             Done::Unusable(_) if is_frozen => code += 1,
             Done::Unusable(_) => test += 1,
             Done::Frozen(_) => is_frozen = true,
-            Done::Built(_) => is_built = true,
-            Done::Skipped | Done::App(_) | Done::Missed(_) | Done::No(_) => {}
+            Done::Skipped | Done::App(_) | Done::Built(_) | Done::Missed(_) | Done::No(_) => {}
         }
     }
     let has_begun = operation
@@ -52,8 +50,8 @@ fn working(operation: &Operation, row: Option<WishState>) -> Result<Look, NotYet
         (Doing::Nothing, 1)
     } else if !is_frozen {
         (Doing::WritesTest, test)
-    } else if is_built || row == Some(WishState::Checking) {
-        // For a moment after a failed try, the row still speaks of that one.
+    } else if row == Some(WishState::Checking) {
+        // It stays so until the trial begins. For a moment after a failed try, it still speaks of that one.
         (Doing::RunsTest, code)
     } else {
         (Doing::WritesCode, code)
