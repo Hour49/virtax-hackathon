@@ -104,7 +104,7 @@ fn they_begin_again_with_the_tries() {
         number: 1,
         version: version("extra-again-1"),
         build: build.clone(),
-        how: How::CarriedOver,
+        how: How::Rebuilt,
     };
     stage.of("extra", next);
     stage.finds("extra", Part::OwnCheck, Verdict::Failed);

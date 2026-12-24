@@ -284,10 +284,8 @@ impl Change<'_> {
             if tested(new, self.info) != Some(Verdict::LooksDifferent) {
                 return Err(Refused::NotAsked);
             }
-            new.owner = Some(OwnerAnswer {
-                by: by.clone(),
-                is_fine,
-            });
+            let by = by.clone();
+            new.owner = Some(OwnerAnswer { by, is_fine });
             Ok(())
         })
     }
