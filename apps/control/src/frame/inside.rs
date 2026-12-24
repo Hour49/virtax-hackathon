@@ -20,6 +20,11 @@ const NOTHING_SAVED: &str = "Nothing was saved.";
 const NORMAL_APP: &str = "Your version of the app has a problem here. You can do it in the normal app: use the \
      link \"Normal app\" above. On a phone it is behind \"More\". You keep your version.";
 
+const TOO_MANY_SAVES: (&str, &str) = (
+    "Too much was saved today",
+    "This version has saved too much today. Your last change was not saved.",
+);
+
 fn given_back(why: GivenBack) -> (&'static str, &'static str) {
     match why {
         GivenBack::AppUpdated => (
@@ -90,10 +95,7 @@ fn words(page: &OurPage) -> (&'static str, Cow<'static, str>) {
             "Was it saved?",
             "We don't know whether this was saved. Please look before you send it again.",
         ),
-        OurPage::TooManySaves { .. } => (
-            "Too much was saved today",
-            "This version has saved too much today. Your last change was not saved.",
-        ),
+        OurPage::TooManySaves { .. } => TOO_MANY_SAVES,
         OurPage::GivenBack { why, .. } => given_back(*why),
     };
     (title, text.into())
