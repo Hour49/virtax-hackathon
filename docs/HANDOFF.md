@@ -60,6 +60,7 @@ Two passed, runs 9 and 12 failed, seven before run 8 did not pass, and two had p
 
 `copy-switch-live.sh switch` on ef3ed2b3 (19:56): 16 checks ok, 2 failed, then it stopped. All 170 answered saves were right until there. **The cause is in the script, found by reading:** its expected
 numbers were old. The new main app starts before the switch now, and the real `control` clears up a stopped update by itself, which the test program doesn't. Repaired with an offline test in #301. Not run on virtax since.
+The script now also asks at each stop for a save that was under way then. In the three stops with a kill that save ends as "unknown", so it shows that the gate held, not that an answered save survived.
 Until a stored run passes, no number of it and no real kill goes into a text or the film.
 
 ### When the server loses its power
