@@ -8,6 +8,7 @@ import re
 import subprocess
 import tempfile
 import unittest
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -88,6 +89,13 @@ def failed(said):
     return found
 
 
+def counts(said):
+    """What was counted for each number, in the order of the table. None if that is no number."""
+    lines = [LINE.fullmatch(line) for line in said.splitlines() if line.startswith(("    ok", "FAILED"))]
+    found = [line[3].replace(",", "") for line in lines if line]
+    return [int(count) if count.isdigit() else None for count in found]
+
+
 def read(name):
     return (ROOT / name).read_text(encoding="utf-8")
 
@@ -134,6 +142,7 @@ SECOND_JUDGE = "evidence/ten-wishes/second-judge/answers.json"
 MOVED = "evidence/first-test-2/run/wish-06/move/result.json"
 PIXELFED = "experiments/pixelfed/vm/results/try-20261224-043610.txt"
 SURVIVED = "ok  the wish: the fork shows the times that were saved before the update"
+ANSWERED = "ok  the original answered every time"
 
 
 def defence_that_did_not_matter(result):
@@ -141,17 +150,28 @@ def defence_that_did_not_matter(result):
     row["seen"] = "stopped"
 
 
-# For each row of the table: its first words, and one change in one raw file that its numbers must notice.
+def one_check_less():
+    """And the sum below the lines fits again."""
+    name = f"{update()}.txt"
+    text = once(name, "    ok  control stopped cleanly\n", "")[name]
+    return {name: re.sub(r"^\d+(?= checks, )", lambda sum_: str(int(sum_[0]) - 1), text, flags=re.M)}
+
+
+# The first words of a row, one change in one of its raw files, and by how much the counts of some of its numbers differ
+# then, at least. Empty: the files don't fit together any more, so the row may have no counts.
 CHANGES = {
-    "An update": one_broken_page_more,
-    "A hostile version": lambda: {
+    "a page more is broken": ("An update", one_broken_page_more, [1]),
+    "a check less": ("An update", one_check_less, [-1, -1]),
+    "a save was given back": ("An update", lambda: once(f"{update()}-saves.txt", " saved\n", " given-back\n"), [-1]),
+    "a check less in one of the runs": ("A hostile version", lambda: {
         GOLDEN_3: once(GOLDEN_3, "    ok  each of them has a machine of their own\n", "")[GOLDEN_3].replace("51 checks", "50 checks")
-    },
-    "28 attack": lambda: with_json(OFFLINE, defence_that_did_not_matter),
-    "Ten wishes": lambda: with_json(SECOND_JUDGE, lambda rows: next(row for row in rows if row["holds"]).update(holds=False)),
-    "The same ten": lambda: with_json(MOVED, lambda result: result.update(moved_by=None)),
-    "Faults": lambda: with_json(faults(), one_harmless_change_less),
-    "A real app": lambda: once(PIXELFED, SURVIVED, SURVIVED.replace("ok  ", "FAILED  ")),
+    }, []),
+    "a defence that did not matter": ("28 attack", lambda: with_json(OFFLINE, defence_that_did_not_matter), [-1]),
+    "a line less is right": ("Ten wishes", lambda: with_json(SECOND_JUDGE, lambda rows: next(row for row in rows if row["holds"]).update(holds=False)), [-1]),
+    "a wish was not moved": ("The same ten", lambda: with_json(MOVED, lambda result: result.update(moved_by=None)), []),
+    "a harmless change less": ("Faults", lambda: with_json(faults(), one_harmless_change_less), [-1, -1]),
+    "the wish is gone in one run": ("A real app", lambda: once(PIXELFED, SURVIVED, SURVIVED.replace("ok  ", "FAILED  ")), [-1]),
+    "another check of one run failed": ("A real app", lambda: once(PIXELFED, ANSWERED, ANSWERED.replace("ok  ", "FAILED  ")), [-1]),
 }
 
 
@@ -191,31 +211,37 @@ class CheckReadme(unittest.TestCase):
                 self.assertIn(f"  {other(README[begin:end])}  ", line)
 
     def test_one_changed_raw_file_turns_its_row_red(self):
-        for row, (code, said) in side_by_side(lambda row: check(CHANGES[row]()), list(CHANGES)):
-            with self.subTest(row=row):
+        before = counts(check()[1])
+        for name, (code, said) in side_by_side(lambda name: check(CHANGES[name][1]()), list(CHANGES)):
+            row, _, wanted = CHANGES[name]
+            with self.subTest(change=name):
                 self.assertEqual(code, 1, said)
                 self.assertTrue(failed(said), said)
                 for where, _ in failed(said):
                     self.assertTrue(where.startswith(row), f"another row is red: {where}")
+                if wanted:
+                    differ = Counter(now - then for then, now in zip(before, counts(said), strict=True) if None not in (then, now))
+                    self.assertLessEqual(Counter(wanted), differ, said)
 
     def test_every_row_of_the_table_is_changed_in_the_test_before(self):
         begin, end = table()
         rows = [line.split("**")[1] for line in README[begin:end].splitlines()]
+        changed = {row for row, _, _ in CHANGES.values()}
         for row in rows:
-            self.assertTrue([key for key in CHANGES if row.startswith(key)], f"no change of a raw file for the row: {row}")
-        self.assertEqual(len(rows), len(CHANGES))
+            self.assertTrue([key for key in changed if row.startswith(key)], f"no change of a raw file for the row: {row}")
+        self.assertEqual(len(rows), len(changed))
 
     def test_a_missing_raw_file_is_red(self):
-        for row, (code, said) in side_by_side(lambda row: check(dict.fromkeys(CHANGES[row]())), list(CHANGES)):
-            with self.subTest(row=row):
-                self.assertEqual(code, 1, said)
-                self.assertTrue([where for where, _ in failed(said) if where.startswith(row)], said)
+        self.each_raw_file_is_red(None)
 
     def test_a_raw_file_that_is_no_result_is_red(self):
-        for row, (code, said) in side_by_side(lambda row: check(dict.fromkeys(CHANGES[row](), "[")), list(CHANGES)):
-            with self.subTest(row=row):
+        self.each_raw_file_is_red("[")
+
+    def each_raw_file_is_red(self, text):
+        for name, (code, said) in side_by_side(lambda name: check(dict.fromkeys(CHANGES[name][1](), text)), list(CHANGES)):
+            with self.subTest(file_of=name):
                 self.assertEqual(code, 1, said)
-                self.assertTrue([where for where, _ in failed(said) if where.startswith(row)], said)
+                self.assertTrue([where for where, _ in failed(said) if where.startswith(CHANGES[name][0])], said)
 
     def test_the_lines_are_counted_and_not_the_sum_below_them(self):
         code, said = check(once(f"{update()}.txt", "    ok  control stopped cleanly\n", ""))
