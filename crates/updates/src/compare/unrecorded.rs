@@ -9,6 +9,7 @@ use super::Found;
 use super::lists::how_often;
 use super::pages::{Element, Name, Node};
 use super::types::Look;
+use std::collections::BTreeMap;
 use std::hash::Hash;
 
 const SVG: &str = "http://www.w3.org/2000/svg";
@@ -44,7 +45,7 @@ impl<'n, 'a> Unrecorded<'n, 'a> {
                     css.push_str(text);
                 }
             }
-            self.loads.extend(loads_of(&css, true).map(str::to_owned));
+            self.loads.extend(loads_of(css.as_bytes(), true));
         }
         for (name, value) in &element.attributes {
             let value = value.unwrap_or_default();
@@ -55,8 +56,7 @@ impl<'n, 'a> Unrecorded<'n, 'a> {
                 self.loads.push(value.to_owned());
             }
             let is_style = *name == ["", "style"];
-            let loads = loads_of(value, is_style).map(str::to_owned);
-            self.loads.extend(loads);
+            self.loads.extend(loads_of(value.as_bytes(), is_style));
         }
         for node in &element.inside {
             self.add(node);
@@ -64,24 +64,42 @@ impl<'n, 'a> Unrecorded<'n, 'a> {
     }
 }
 
-/// What the version has and the new app doesn't.
-pub(super) fn judge([app, version]: [Unrecorded; 2]) -> Vec<(Found, String)> {
+/// What a page of the version has and the one of the new app doesn't.
+pub(super) fn judge([app, version]: [Unrecorded; 2]) -> impl Iterator<Item = (Found, String)> {
     let script = has_more(version.scripts, app.scripts);
-    let load = has_more(version.loads, app.loads);
-    let places = [
-        script.then_some("a script that the new app doesn't have"),
-        load.then_some("something that it loads by itself and the new app doesn't"),
-    ];
-    let places = places.into_iter().flatten();
-    places
-        .map(|place| (Found::Look(Look::LooksDifferent), place.to_owned()))
-        .collect()
+    let script = script.then(|| different("a script that the new app doesn't have"));
+    let load = has_more(version.loads, app.loads).then(|| different(NEW_LOAD));
+    script.into_iter().chain(load)
 }
 
-fn has_more<T: Eq + Hash>(version: Vec<T>, app: Vec<T>) -> bool {
-    let in_app = how_often(app);
-    let is_new = |(one, number)| in_app.get(one) < Some(number);
-    how_often(version).iter().any(is_new)
+/// The same for all style files of a page. Those that one of them imports are among them.
+pub(super) fn judge_styles(
+    [app, version]: [&BTreeMap<String, Vec<u8>>; 2],
+) -> Option<(Found, String)> {
+    let [app, version] =
+        [app, version].map(|files| files.values().flat_map(|css| loads_of(css, true)));
+    has_more(version, app).then(|| different(NEW_LOAD))
+}
+
+const NEW_LOAD: &str = "something that it loads by itself and the new app doesn't";
+
+fn different(place: &str) -> (Found, String) {
+    (Found::Look(Look::LooksDifferent), place.to_owned())
+}
+
+/// It stops at the first one, because a version can send millions of them.
+fn has_more<T: Eq + Hash>(
+    version: impl IntoIterator<Item = T>,
+    app: impl IntoIterator<Item = T>,
+) -> bool {
+    let mut in_app = how_often(app);
+    version.into_iter().any(|one| match in_app.get_mut(&one) {
+        Some(left) if *left > 0 => {
+            *left -= 1;
+            false
+        }
+        _ => true,
+    })
 }
 
 /// Does a browser run something because of this attribute? It does for `onclick` and all of its kind, and for an address
@@ -101,8 +119,8 @@ fn is_load(element: &Element, [_, attribute]: &Name, value: &str) -> bool {
     };
     match *attribute {
         "background" | "poster" | "src" => {
-            let is_known = ["embed", "frame", "iframe", "script"].contains(&name);
-            !is_known && !is_in_page(value)
+            // Our policy blocks three of these, and a script has a rule of its own.
+            !["embed", "frame", "iframe", "script"].contains(&name) && !is_in_page(value)
         }
         // It has several addresses, so the first one says nothing about the others.
         "srcset" => true,
@@ -123,15 +141,17 @@ fn is_load(element: &Element, [_, attribute]: &Name, value: &str) -> bool {
 
 /// What a style loads, such as a picture or letters, from the name of the function on. A style file that it imports is
 /// compared itself. In an attribute of a drawing that is no style, `#` is a part of the same drawing.
-fn loads_of(css: &str, is_style: bool) -> impl Iterator<Item = &str> {
-    css.split(')').filter_map(move |part| {
+fn loads_of(css: &[u8], is_style: bool) -> impl Iterator<Item = String> {
+    css.split(|byte| *byte == b')').filter_map(move |part| {
+        let part = String::from_utf8_lossy(part);
         let first = |css: &str| first_load(&css.to_ascii_lowercase(), is_style);
-        match first(part) {
+        let load = match first(&part) {
             Some(at) => part.get(at..),
             // The code of a letter can hide the name: `\75 rl(` is `url(`.
-            None if part.contains('\\') => first(&without_codes(part)).map(|_| part),
+            None if part.contains('\\') => first(&without_codes(&part)).map(|_| &*part),
             None => None,
-        }
+        };
+        load.map(str::to_owned)
     })
 }
 

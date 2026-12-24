@@ -2,7 +2,7 @@
 //! if it has something like that and the new app doesn't have it there. Our policy lets a page have what comes from its
 //! own address. It blocks frames and plug-ins.
 
-use crate::support::Said::{Person, Same};
+use crate::support::Said::{Failed, Person, Same};
 use crate::support::*;
 
 const DIFFERENT: Said = Person(Look::LooksDifferent);
@@ -118,5 +118,66 @@ fn what_the_new_app_does_by_itself_is_no_question() {
             let found = said(&mains(&a, &a_plus, &of("", new), &of(wish, new)));
             assert_eq!(found, Same, "{name}, from {old:?}");
         }
+    }
+}
+
+/// A style file is compared line by line. That finds a line that the old version didn't have. But if it always had one that
+/// loads something, that is no better known than a picture on the page.
+#[test]
+fn what_a_style_file_loads_is_never_the_same_either() {
+    let plain = "b { color: red }\n";
+    let loads = "b { background: url(/more.php) }\n";
+    let imports = "@import url(/b.css);\n";
+    let of = |lines: &[&str]| Some(CSS.to_owned() + &lines.concat());
+    let own = |line: &str| Some(line.to_owned());
+    for (name, files, verdict) in [
+        (
+            "always there",
+            [of(&[]), of(&[loads]), of(&[]), of(&[loads])],
+            DIFFERENT,
+        ),
+        (
+            "in a file of its own",
+            [None, own(loads), None, own(loads)],
+            DIFFERENT,
+        ),
+        (
+            "new",
+            [of(&[]), of(&[plain]), of(&[]), of(&[loads])],
+            DIFFERENT,
+        ),
+        (
+            "new in a file of the app",
+            [of(&[]), of(&[]), of(&[]), of(&[loads])],
+            Failed(Fault::Styles),
+        ),
+        (
+            "the app's",
+            [
+                of(&[loads]),
+                of(&[loads, plain]),
+                of(&[loads]),
+                of(&[loads, plain]),
+            ],
+            Same,
+        ),
+        (
+            "the new app's",
+            [of(&[]), of(&[plain]), of(&[loads]), of(&[loads, plain])],
+            Same,
+        ),
+        ("none", [of(&[]), of(&[plain]), of(&[]), of(&[plain])], Same),
+        (
+            "another style file",
+            [of(&[]), of(&[imports]), of(&[]), of(&[imports])],
+            Same,
+        ),
+    ] {
+        let input = set(untouched(), files, |step, css| {
+            step.styles.remove("/app.css");
+            let file = css.map(|css| ("/app.css".to_owned(), css.into()));
+            step.styles.extend(file);
+        });
+        assert_eq!(said(&input), verdict, "{name}");
     }
 }

@@ -322,7 +322,8 @@ pub(super) fn judge(
     let is_unclear = |selector: &usize| !is_clear(pages.each_ref().map(|page| page.of(*selector)));
     let in_place: BTreeSet<_> = (0..shared.len()).filter(is_unclear).collect();
     let [.., in_app, in_version] = &pages;
-    let mut all = unrecorded::judge([in_app, in_version].map(Parts::unrecorded));
+    let new = unrecorded::judge([in_app, in_version].map(Parts::unrecorded));
+    let mut all: Vec<_> = new.collect();
     if in_place.is_empty() {
         all.extend(judge_parts(&pages, shared));
         return all;
