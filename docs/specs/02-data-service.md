@@ -131,7 +131,7 @@ After an update some people still use a version that was made for `v1`, while th
 5. **Repeated saves are known across contracts.** Person, action and step name one save, whichever contract it comes through. The contract is part of the content. So the same save sent again through the other contract is refused and changes nothing: its old answer would have the wrong fields.
 6. **Small records are the same in both,** with one limit.
 
-**The change itself** is SQL that is part of our program, and a release names it by its hash. It runs with the gate closed, in one transaction together with its line in `migrations`. A crash at any place leaves the old data whole, and the change can be made again. A second run after a successful one is an error and changes nothing. A read that meets the change in this moment gets the right answer or a typed failure. If the answer to the change is lost, nobody repeats it: the update goes back to its point ([05](05-app-update.md)).
+**The change itself** is SQL that is part of our program, and a release names it by its hash. It runs with the gate closed, in one transaction together with its line in `migrations`. A crash at any place leaves the old data whole, and the change can be made again. A second run after a successful one is an error and changes nothing. A read that meets the change in this moment gets the right answer or a typed failure. If the answer to the change is lost, nobody repeats it: the update goes back to its point ([05](05-update-tester.md)).
 
 **A new name for an operation** is written down with the reason why it is the same operation. The list is a proposal until the owner has read it.
 

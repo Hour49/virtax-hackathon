@@ -56,13 +56,19 @@ pub fn after_update(result: &CheckResult, old: OldVersionSafety, tries: Tries) -
 
 ## CI
 
-Every PR runs, in this order, with a target of under 5 minutes:
+Every PR runs nine jobs side by side, with a target of under 5 minutes:
 
-1. `cargo fmt --check`
-2. `cargo clippy --all-targets -- -D warnings`
-3. `cargo test`
-4. `cargo deny check` (licences and known security problems)
-5. A scan for secrets
+| Job | Runs |
+|---|---|
+| `check` | `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo deny check` (licences and known security problems) |
+| `test` | `cargo test` |
+| `secrets` | A scan of the whole history for secrets |
+| `postgres` | The database tests on real Postgres |
+| `live-profile` | Loading the school, golden path 3 as a rehearsal, and the live database, with containers in place of virtax |
+| `contracts` | The formats and their examples |
+| `infra` | The virtax scripts, with a fake `vx` |
+| `class-app` | Both releases of the class app, in a browser |
+| `hostile-guest` | The hostile pages, and the attacks on virtax as a rehearsal in containers |
 
 The Rust version is pinned in `rust-toolchain.toml`, and `Cargo.lock` is committed. The first Rust PR brings all of this.
 
