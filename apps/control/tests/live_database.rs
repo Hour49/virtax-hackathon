@@ -6,6 +6,7 @@
 mod browser;
 
 use browser::Browser;
+use control::frame::{StartStep, StartSteps};
 use control::shell::data::DataEndpoint;
 use control::shell::serve::{Entrance, Shell};
 use control::shell::settings::{Outside, Real, Settings};
@@ -130,12 +131,19 @@ impl Server {
 
     async fn makes_the_database(&self) -> Result<MachineId, WiringError> {
         let streams = self.containers.clone();
-        live::first_database(self.real(), self.platform.clone(), streams).await
+        let (school, platform) = (self.settings.school, self.platform.clone());
+        live::first_database(self.real(), school, platform, streams).await
     }
 
     async fn starts(&self, real: &Real, port: u16) -> Result<Parts, WiringError> {
         let router = wiring::visitors(&self.settings, port);
-        live::start(real, self.platform.clone(), self.containers.clone(), router).await
+        let (platform, streams) = (self.platform.clone(), self.containers.clone());
+        let steps = StartSteps::default();
+        let parts = live::start(real, platform, streams, router, vec![], &steps).await?;
+        let begun = steps.begun();
+        let always = [StartStep::Database, StartStep::Unfinished];
+        assert!(begun.starts_with(&always), "{begun:?}");
+        Ok(parts)
     }
 
     async fn opens(&self) -> Open {

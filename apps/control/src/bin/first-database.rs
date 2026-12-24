@@ -50,5 +50,5 @@ async fn run() -> Result<MachineId, FirstError> {
     // A second one, or `control`, would clear up what this one is making.
     let _alone = Alone::with(&real.ledger_file)?;
     let virtax = Arc::new(live::virtax(&live::marked(&real).await?).await?);
-    Ok(live::first_database(&real, virtax.clone(), virtax).await?)
+    Ok(live::first_database(&real, settings.school, virtax.clone(), virtax).await?)
 }

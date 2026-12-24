@@ -62,3 +62,13 @@ The two valid seed examples show the populated school and the same school before
 any wish has extras. They are format examples; the canonical school remains
 `contracts/seed.json`. The behavior tests pin its hard cases so an accidental edit
 cannot silently erase a test case.
+
+## The school of the demo
+
+[../demo-school.json](../demo-school.json) has the same format and the same rules. Only
+the live database of a demo begins with it; no test world and no check uses it. It is
+the canonical school with a shorter title and a later deadline for assignment 5, a later
+deadline for assignment 6, five more messages (7 to 11) and no extras. Everything else is
+equal, because an update runs checks that name the canonical rows on a copy of the live
+data. `test_contracts.py` pins this list. The reasons are in
+[spec 07](../../docs/specs/07-class-app.md#the-school-of-the-demo).

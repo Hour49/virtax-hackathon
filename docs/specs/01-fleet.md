@@ -51,17 +51,79 @@ A fork continues with the memory of its point. The point must therefore hold no 
 
 ## Smart forks
 
-When a fork has no open request, connection or draft, a pure function decides:
+An idle private fork is kept until the memory that it has used costs as much as bringing it back. Then it sleeps, and later it goes. **The rule decides cost and never safety:** it can't move anybody to a shared VM, and what must be retired is decided elsewhere. Code: `crates/fleet/src/policy/`.
+
+**Everything has one unit: bytes kept for a time.** A fork can be in three states, and each has a price for holding it and a price for the next visit:
+
+| State | Holding it for a time | The next visit |
+|---|---|---|
+| Awake | time x its memory | nothing |
+| Asleep | time x its size on disk / 50 | the wait for a wake |
+| Gone | nothing | the wait for a new fork |
+
+At every moment the fork is in the state that would have been cheapest if the visitor came right now. The longer nobody comes, the further down in the table that is. That gives two times, counted from the last use:
 
 ```text
-keep running    while  idle time x private memory  <  cost of waking it
-then sleep      while  sleeping time x stored size  <  cost of starting a new one
-then delete
+sleep after   =  price of a wake                          / (memory - disk size / 50)
+remove after  =  (price of a new fork - price of a wake)  / (disk size / 50)
+price of a wait  =  seconds x what one second of waiting is worth
 ```
 
-- The costs come from settings, and the settings come from our measurements. Before First test 1 they are guesses and are named so.
-- **Limits come first** (see "Room"). When full, the fork that has been idle longest goes to sleep. If none is idle, the visitor sees a short "starting your version" page.
-- The decision gets the time as an input. It never reads a clock.
+If a fork would be removed before sleeping has paid off, it never sleeps, and it is removed after `price of a new fork / memory`. Both times are rounded up to whole seconds.
+
+**Why this rule:** it needs no data about people, and it has a promise. However late the visitor comes, it has cost **at most twice** as much as the best choice of somebody who knew the time of the visit. What the fork cost while it was held is exactly the lowest line at that moment, and the way back is never dearer than that line. The idea is known from putting computers and disks to sleep. The promise holds while room is not short, and the regular work adds up to a minute to each time, because it comes once a minute.
+
+### The facts
+
+| Fact | From | If it is missing |
+|---|---|---|
+| Is it awake? | The ledger's row. In the states between, virtax's `phase` (`lifecycle.rs`, `tidy_one`) | No answer: the fork is left alone until the next pass |
+| Open leases | The fleet's own count (`activity.rs`, `Leases::open`) | It can't be. After a restart all requests are gone, and so are their leases |
+| Last use | The end of the last lease, in memory and at every pass in the ledger (`activity.rs`, `last_used`) | After a crash up to a minute too old: the fork sleeps a minute early. A clock that went back counts as "not idle" |
+| The time | An input. The rule never reads a clock | |
+| Memory of a fork, size on disk, both waits | Settings (`policy::Costs`), from measurements | **A number that nobody measured counts as the most that it can be,** and is named below |
+
+**virtax doesn't say how much memory one machine has used.** The port `Capacity` has only numbers for the whole server (`ports/platform.rs`, `Room`), because the crate (0.1.19) says for one machine only how much it was given, and what is in use only for a whole server. The tool `virtax-module-look` knows it, but it is not in virtax's release, and we use it for measurements only. So the costs are the same for every fork, and the rule comes down to two times for all of them. That is less than the word "smart" promises. What it gives over the guesses is that the times follow from measured numbers, and the promise above.
+
+### What keeps a fork awake
+
+**A lease, and only a lease.** The rule never touches a fork that has one. So whatever must keep a fork awake has to hold a lease:
+
+- **A page that is being answered** holds one until the whole answer is sent. This is built.
+- **A page that stands open in a browser** holds nothing, and nobody can know that it is there: it has no connection to us, our pages have no script, and a closed tab doesn't say goodbye. Its fork goes to sleep like any other, and the next click waits for the wake.
+- **A text that somebody is writing** is in their browser and not in the fork. Only the router could guess it: it gave out a form ID that has not come back (`router/views.rs`, `issue_form`). It doesn't hold a lease for that today. **Nothing gets lost by it:** the form ID is in the router, a sleeping fork keeps its memory, and a new one takes the save as well. The save only waits a little longer.
+
+Whoever builds a lease for a text needs a limit of time for it, or a forgotten tab holds a fork for a day. And `retire` must not wait for such a lease, or each one holds up a switch for 30 seconds.
+
+### When room is short
+
+Limits come before the rule (see "Room"). The fork without a lease that was idle longest goes to sleep first, also before its time, and with the same time the lower ID. Every fork has the same declared size and costs the same to bring back, so the time is all that tells them apart. If all the others have a lease, the visitor sees the short "starting your version" page.
+
+### What the numbers give
+
+All from a nested VM with a stand-in for the app or a tiny program, **not for publishing**:
+
+| Number | Now | From | Still to be measured |
+|---|---|---|---|
+| Memory of one more fork | 22 MiB | 21.0 / 21.8 / 23.7 after 100 pages, by the server's memory: `spikes/live/results/g2-forks-256M-{5,10}-health-run{1,2,3}.json`. virtax's own count says 7.9, without what lies outside of the guest. We take what the server really loses | E1, with the class app |
+| Size of a sleeping fork | 256 MiB | **Never measured.** It is the declared size, so the most that it can be | **No tool of ours measures it yet.** The crate has two numbers for the whole server that should show it, before and after ten forks fall asleep: `used` of the pool (`Client::pool`), and `memory_put_away` of the worker. Not tried |
+| Wake | 112 ms | The highest of 67 to 112 in three runs with a tiny program, without a page: `infra/README.md`, "Times". There is no raw file | E2: first page of a woken fork, less that of a running one |
+| New fork | 294 ms | 244 / 294 / 599 in 40 runs, from copying the disk to the first answer: `spikes/live/results/again/first-out-200ms-run1.json` | E2: first page of a new fork, less that of a running one |
+| Disk against memory | 50 to 1 | A guess | It is a price, not a measurement |
+| One second of waiting | 1 GiB for one minute | **Our choice.** No measurement can give it | E5 is also run with a quarter and four times of it |
+
+With these, a fork sleeps after **408 seconds** (7 minutes) and goes after **2,184 seconds** (36 minutes), in place of 10 minutes and 24 hours. How much hangs on the two numbers that are least certain:
+
+| Memory of a fork | Size asleep | Sleeps after | Goes after |
+|---|---|---|---|
+| 22 MiB | 256 MiB | 408 s | 2,184 s |
+| 22 MiB | 22 MiB | 320 s | 25,414 s (7 hours) |
+| 8 MiB | 256 MiB | never | 2,258 s |
+| 8 MiB | 8 MiB | 878 s | 69,888 s (19 hours) |
+
+So the size of a sleeping fork decides if it is worth keeping for the evening or not even for the next lesson. It has to be measured before anything is said about these times.
+
+**What the rule leaves out:** the work of writing a fork to the disk, and the visitor who comes while it is just falling asleep. Falling asleep took 2.7 to 6.7 s in six runs of our adapter, and 0.2 to 0.5 s with a tiny program.
 
 ## Room: how many machines fit
 

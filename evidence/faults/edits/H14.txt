@@ -1,0 +1,47 @@
+CHANGE 1
+FILE pages/missed-deadlines.php
+SEARCH
+    echo '<table>'
+        . '<caption>The latest deadlines each pupil missed in a row</caption>'
+        . '<thead>'
+        . '<tr>'
+        . '<th scope="col">Pupil</th>'
+        . '<th scope="col">Class</th>'
+        . '<th scope="col">Deadlines missed</th>'
+        . '</tr>'
+        . '</thead>'
+        . '<tbody>';
+REPLACE
+    echo '<p>The latest deadlines each pupil missed in a row</p>'
+        . '<ul class="cards">';
+END
+FILE pages/missed-deadlines.php
+SEARCH
+        echo '<tr id="person-' . h($pupil['id']) . '">'
+            . '<th scope="row">' . h($pupil['name']) . '</th>'
+            . '<td>Class ' . h($class['name']) . '</td>'
+            . '<td>'
+            . '<ul class="missed-list">';
+REPLACE
+        echo '<li class="panel" id="person-' . h($pupil['id']) . '">'
+            . '<h3>' . h($pupil['name']) . '</h3>'
+            . '<p>Class ' . h($class['name']) . '</p>'
+            . '<ul class="missed-list">';
+END
+FILE pages/missed-deadlines.php
+SEARCH
+        echo '</ul>'
+            . '</td>'
+            . '</tr>';
+    }
+    echo '</tbody>'
+        . '</table>'
+        . '</section>';
+REPLACE
+        echo '</ul>'
+            . '</li>';
+    }
+    echo '</ul>'
+        . '</section>';
+END
+DONE

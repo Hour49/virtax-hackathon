@@ -15,6 +15,7 @@ use yours_core::text::Text;
 use yours_core::time::{TextTime, Time};
 
 const SEED: &str = include_str!("../../../contracts/seed.json");
+const DEMO: &str = include_str!("../../../contracts/demo-school.json");
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -171,6 +172,13 @@ impl School {
     #[allow(clippy::expect_used)] // The file is part of the program, and a test reads it.
     pub fn invented() -> Self {
         serde_json::from_str(SEED).expect("contracts/seed.json fits its types")
+    }
+
+    /// The school that the demo's live database begins with (`contracts/demo-school.json`). Test worlds never
+    /// have it.
+    #[allow(clippy::expect_used)] // As above.
+    pub fn for_the_demo() -> Self {
+        serde_json::from_str(DEMO).expect("contracts/demo-school.json fits its types")
     }
 
     pub fn person(&self, id: &PersonId) -> Option<&Person> {

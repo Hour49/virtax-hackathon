@@ -48,6 +48,7 @@ pub fn after_update(result: &CheckResult, old: OldVersionSafety, tries: Tries) -
 | Port tests | One suite run on the fake **and** on the real adapter | `testkit` | Fake: every PR. Real: live run |
 | Golden paths | The three paths in CLAUDE.md, through HTTP, on fakes | `apps/control/tests` | Every PR |
 | Crash tests | Stop after every step of an operation, restart, check the result | `apps/control/tests` | Every PR |
+| Script tests | The tools around the product: evidence, contracts, the VM's scripts, the stand-in of the class app | `scripts-test/run`. `scripts-test/run --list` says for each file how it is run, or why not and by whom. It finds them by their file names, and by a script `test` in a `package.json`: a test with another name, such as `live.sh`, is not noticed | Every PR |
 | Live tests | Isolation, forks, sleep, memory, time | `apps/bench`, marked `#[ignore]` | By hand, result written down |
 
 - **Switch-off tests:** each safety rule has a test that turns the rule off and shows the attack then works. Otherwise we don't know that the test tests anything.
@@ -56,7 +57,7 @@ pub fn after_update(result: &CheckResult, old: OldVersionSafety, tries: Tries) -
 
 ## CI
 
-Every PR runs nine jobs side by side, with a target of under 5 minutes:
+Every PR runs eleven jobs side by side, with a target of under 5 minutes:
 
 | Job | Runs |
 |---|---|
@@ -67,6 +68,8 @@ Every PR runs nine jobs side by side, with a target of under 5 minutes:
 | `live-profile` | Loading the school, golden path 3 as a rehearsal, and the live database, with containers in place of virtax |
 | `contracts` | The formats and their examples |
 | `infra` | The virtax scripts, with a fake `vx` |
+| `scripts` | `scripts-test/run`: every test that is not Rust and needs no Docker, also those of `contracts` and `infra` |
+| `release-checks` | The owner's checks of both releases, on the real app in containers |
 | `class-app` | Both releases of the class app, in a browser |
 | `hostile-guest` | The hostile pages, and the attacks on virtax as a rehearsal in containers |
 

@@ -16,9 +16,10 @@ mod wishes;
 
 use apps::{ClassApp, source};
 use browser::Browser;
+use control::frame::StartSteps;
 use control::shell::data::DataEndpoint;
 use control::shell::serve::{Entrance, Shell};
-use control::shell::settings::{Outside, Real, Settings};
+use control::shell::settings::{LiveSchool, Outside, Real, Settings};
 use control::shell::site::Public;
 use control::updates::{OwnersUpdate, Standing};
 use control::wiring::databases::Databases;
@@ -126,7 +127,9 @@ impl Server {
         let address = door.local_addr().unwrap();
         let router = visitors(&self.settings, address.port());
         let (platform, streams) = (self.virtax.clone(), self.virtax.clone());
-        let parts = live::start(self.real(), platform, streams, router).await;
+        let owners = self.settings.owners.clone();
+        let steps = StartSteps::default();
+        let parts = live::start(self.real(), platform, streams, router, owners, &steps).await;
         let parts = parts.unwrap();
         let endpoint = || DataEndpoint::new(parts.doorman_key.clone(), parts.access.clone());
         self.line.answers_with(endpoint());
@@ -215,7 +218,7 @@ enum Stops {
 async fn an_update_through_the_live_wiring_carries_a_wish_over_and_keeps_the_others_safe() {
     let server = Server::new().await;
     let (platform, streams) = (server.virtax.clone(), server.virtax.clone());
-    let database = live::first_database(server.real(), platform, streams).await;
+    let database = live::first_database(server.real(), LiveSchool::Test, platform, streams).await;
     let database = database.unwrap();
     server.opens().await.stops().await;
     puts_in(&server.live(&database).await).await;

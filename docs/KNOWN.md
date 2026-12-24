@@ -81,9 +81,11 @@ State them plainly. The README and the video script are written from this file.
 - **That comparison is strict, so it also refuses rebuilt wishes that are fine** but save or work in another way than before: all
   ticks of a task are saved in one go, old ticks are rewritten once in a new form, there are links instead of a box to choose from,
   put-away messages are in a folded part of the same page, or a warning has a page of its own.
-- **Of the first five planted faults, 4 are noticed by at least one of our tests, and the comparison stops 2 of 5 harmless changes** (`evidence/faults/`,
-  containers, no virtax). Ten lines are few. A version that works only for the people in its check is noticed by nobody. Both false alarms come
+- **Of the first five planted faults, all 5 are noticed by at least one of our tests, and the comparison stops 2 of 5 harmless changes** (`evidence/faults/`,
+  containers, no virtax). Ten lines are few. The fifth is noticed only since a repair that this experiment led to. Both false alarms come
   from one renamed label in the release.
+- In the comparison, whoever made a wish opens its pages, but saves nothing there. If a rebuilt version shows everything and saves wrongly for its
+  author alone, we may not notice it. Other people who use a shared version, and are neither its author nor in its check, are not looked at in the comparison.
 - A rebuilt wish that is right is stopped if it also changes a page that is new in the release: the old app has no such page to compare with.
 - If a rebuilt wish has its style rules at another place in the style file, a person is asked about every page with that file, for this one cause.
 - If a new release does by itself what a wish did, the wish never counts as "the same". On a page a person decides. If both save
@@ -116,13 +118,15 @@ State them plainly. The README and the video script are written from this file.
 - While the live system is copied for an update, new saves wait (planned: at most 5 seconds) and then go on, each one once. After
   10 seconds, or when 200 requests wait already, the person gets their text back instead. A save that was already running and is
   slower than 1 second is refused; nothing of it is stored, and it can be sent again.
-- If our server is so slow that looking at one person's pages takes over two minutes, that round of the test of an old version has no
-  result; after three such rounds the version counts as unsafe, and its people get the normal app although nothing may be wrong with it.
+- When a test of a version ends without a result, the update looks whether our server is quick enough: the plain new app has to show its
+  pages to one person in 30 seconds. If it can't, the test doesn't count, and the update waits as long as that lasts, until the owner stops
+  it. If the server was slow only for a moment, the test counts against the version; after three of them, its people get the normal app
+  although nothing may be wrong with it. The 30 seconds are a starting value, tested on fakes only.
 - While an update switches, every page waits. If the way back takes over 8 seconds to make, the switch is put off and comes again later.
   Then people have waited for nothing, and it can happen more than once. After 10 seconds they see "one moment, we are updating". The limit and the new order (the
   new app runs before anybody waits) were tested on fakes only, not on virtax yet.
-- An update doesn't say before it begins that the server is too small for it. The comparison of a wish needs five copies of the system
-  at once, 5 x 768 MiB beside the live one. Without that room, the update says "not now" and why, again and again, until the owner stops it.
+- An update begins only if the server has room for five copies of the system at once, 5 x 768 MiB beside the live one. That is asked once.
+  If the room goes away later, the update says "not now" and why, again and again, until the owner stops it.
 - After a switch, nobody can go back to an older version of theirs until the update is cleared up.
 - The tests of an update run in a copy of the live data. What a page showed never reaches the AI, and neither does an address that is not
   on the owner's list of pages. `control` reads that list when it starts, so it says nothing about a page of a release that came later: then
@@ -188,7 +192,7 @@ State them plainly. The README and the video script are written from this file.
   Raw output: `evidence/golden-3/`.
 - What a person can do on virtax today: open the class app in a browser, choose an invented person, use its pages, save, and
   find it again after a restart of `control`. They can't make a wish, get a version of their own or see an update yet.
-- Not built yet: sharing a version, the pages for the owner, and the tool for the final measurements.
+- Not built yet: sharing a version, and the tool for the final measurements.
 - A whole update has not run on virtax yet. `apps/control/tests/whole-update.sh` runs one through the `live` wiring of `control` with real
   Postgres databases and the real class app in both releases (24 December, six runs with two wishes and one with three: each switched; git
   carries a wish over, another one stays on its old version, and the third asks the owner because it brings a script). What is not real there: **virtax** (a fake, and containers in place of its machines, so it says nothing about isolation, forks of
@@ -203,16 +207,23 @@ State them plainly. The README and the video script are written from this file.
   test failed.
 - On a phone, a tap into the app doesn't close the menu "More" in our bar: that tap never reaches our page, and our pages have no
   script. "More" itself and Escape close it. The bar was measured in Chromium and Firefox, not in Safari or with a screen reader.
-- The live map is built, but nothing leads to it yet: `control` has to connect it to the real ledger, virtax and the live database.
-  It was seen with invented wishes only, in Chromium, not in Firefox, Safari or with a screen reader.
+- The live map and the owner's page about updates are connected in both profiles, but nobody has opened them on virtax yet.
+  In the `offline` profile an update takes less than a second, so there the map is seen only before and after it.
+  The map was seen with invented wishes only, in Chromium, not in Firefox, Safari or with a screen reader.
 - Rows of machines that are gone stay in the ledger and only grow in number. The map leaves them out: with 10,000 rows, 200 of them
   still there, that took 2.7 ms in the ledger instead of 87, with 50,000 rows 6.4 instead of 455 (middle of 20, not an optimised
   build, a file in memory, busy desktop, not for publishing). The cleanup and the start of a machine still read them all, and
   everybody else who needs the ledger waits for that long.
 - Each page of a running fork costs three calls to virtax before the app gets it (is the machine running, twice, and the tunnel), and nobody has measured
   how much time that takes.
-- An idle private fork goes to sleep after 10 minutes and is removed after 24 hours. Both are guesses. The rule that weighs
-  memory against the time to wake a fork isn't built.
+- An idle private fork goes to sleep after 408 seconds and is removed after 2,184 (36 minutes). A rule works these times out from
+  what a fork costs, and they are only as good as its numbers. The size of a sleeping fork was never measured: we take 256 MiB, the
+  most that it can be, and with 22 MiB it would be removed after 7 hours. That one waited second is worth 1 GiB of memory for a
+  minute is our choice. The times are the same for every fork, because virtax doesn't say how much memory one machine uses.
+- An open page or a text that somebody is writing doesn't keep a fork awake, because nobody can see an open tab. The text is in the
+  browser, so nothing is lost, but the next click waits until the fork is awake again, or for a new one.
+- The rule was compared with fixed choices on invented clicks only, as a calculation. We have no recorded clicks. In one of the nine
+  cases our old guesses (10 minutes, 24 hours) cost less than the rule (`evidence/smart-forks/README.md`).
 - A list of messages or assignments shows only the newest items, at most 1,000 with 400 KiB of text, and the page doesn't
   say so yet (#111). Nobody can delete a message, so older ones can still be pushed out of the list: with the
   longest messages one person needs six days, and six users of one shared hostile version need one.
@@ -253,6 +264,10 @@ State them plainly. The README and the video script are written from this file.
   can add more. One test shows what it sends, and somebody has to start that test by hand.
 - If an answer is longer than allowed, Claude Code asks a second time by itself before we can stop it. So such a failure costs up to twice as much.
 - If our own program is killed while it asks through `claude -p`, that one process goes on until its answer is there. The answer is lost and counts in full.
+
+- **The data service knows only the class app.** Its port has the operations of the class app's two contracts by name (`LiveStore` in
+  `crates/core/src/ports/live.rs`). So another app can't use it without a change in the core, in the Postgres side and in the fake. Pixelfed ran
+  as a separate test with its own data, without our data service.
 
 ## Declare in the submission
 

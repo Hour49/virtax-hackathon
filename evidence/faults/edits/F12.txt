@@ -1,0 +1,11 @@
+CHANGE 1
+FILE pages/messages.php
+SEARCH
+        save_or_error(fn() => $api->sendMessage($body), '/messages', $errors);
+REPLACE
+        $other = current(array_filter($me['contacts'], fn(array $c): bool => $me['person']['role'] === 'teacher'
+            && $body['to'] === $body['about_pupil'] && $c['person']['id'] !== $body['to'] && $c['pupils'] === [$c['person']['id']]));
+        if ($other) { $body['to'] = $body['about_pupil'] = $other['person']['id']; }
+        save_or_error(fn() => $api->sendMessage($body), '/messages', $errors);
+END
+DONE
