@@ -8,16 +8,15 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::task::{Context, Waker};
-use yours_core::formats::check::FailureReason::NotFound;
+use yours_core::formats::check::{Check, FailureReason::NotFound};
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::operation::{
     NoHook, Operation, OperationState, Outcome, Resume, Runner, StepState,
 };
-use yours_core::ports::fleet::Fleet;
-use yours_core::ports::fleet::NewBuild;
+use yours_core::ports::fleet::{Fleet, NewBuild};
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::model::ModelError;
-use yours_core::ports::versions::CheckRun;
+use yours_core::ports::versions::{CheckError, CheckRun};
 use yours_core::serves::AppVersion;
 use yours_core::text::Text;
 use yours_core::version::{VersionRecord, WishState};
@@ -56,8 +55,16 @@ fn setup() -> Setup {
     with_answers(&[("wish-check", 1, CHECK)])
 }
 
-/// The prompt, the try and the reply. The third run is the first one with the wish, and has no result.
+/// The prompt, the try and the reply. The runs with the wish have no result.
 fn with_answers(answers: &[(&str, u8, &str)]) -> Setup {
+    with_runs(answers, |_, _| Ok(CheckRun { steps: vec![] }))
+}
+
+/// The first two runs are the ones without the wish. `later` gets the number of each one after them.
+fn with_runs(
+    answers: &[(&str, u8, &str)],
+    later: fn(u8, &Check) -> Result<CheckRun, CheckError>,
+) -> Setup {
     let platform = Arc::new(FakePlatform::default());
     let ledger = Arc::new(FakeLedger::default());
     let clock = Arc::new(FakeClock::new(school_time()));
@@ -83,15 +90,13 @@ fn with_answers(answers: &[(&str, u8, &str)]) -> Setup {
     let answers =
         answers.map(|(prompt, number, reply)| Recording::new(prompt, reply).on_try(*number));
     let model = Arc::new(FakeModel::new(answers.collect()));
-    let runs = AtomicU8::new(0);
+    let runs = AtomicU8::new(1);
     let checks = FakeChecks::new(move |check, _, _| {
-        let run = check_run(check, &[(1, 2, NotFound)]).unwrap();
-        let has_result = runs.fetch_add(1, Ordering::Relaxed) < 2;
-        Ok(if has_result {
-            run
-        } else {
-            CheckRun { steps: vec![] }
-        })
+        let number = runs.fetch_add(1, Ordering::Relaxed);
+        match number {
+            1 | 2 => Ok(check_run(check, &[(1, 2, NotFound)]).unwrap()),
+            _ => later(number, check),
+        }
     });
     let ports = Ports {
         model: model.clone(),
@@ -256,6 +261,7 @@ fn what_was_wrong_with_a_check_is_in_no_question_about_the_code() {
         why: why.to_owned(),
     };
     assert_eq!(run(setup.builder.start(wish())), Err(later));
+    assert_eq!(setup.state(), WishState::Building);
     let input = setup.last_input();
     for text in [expects, "AN EARLIER CHANGE", "WHAT HAPPENED"] {
         assert!(!input.contains(text), "{text}");
@@ -314,4 +320,23 @@ fn a_wish_needs_the_check_of_every_earlier_one() {
     let why = "The check of the earlier wish first is gone.".to_owned();
     assert_eq!(end, Ok(End::No(No::Owner { why })));
     assert_eq!(setup.model.asked().len(), asked);
+}
+
+/// Somebody did look: without this block, the check cannot even run.
+#[test]
+fn a_block_that_the_check_cannot_run_without_was_looked_at() {
+    let two =
+        "CHANGE 1\nNEW pages/a.php\nCONTENT\na\nEND\nNEW pages/b.php\nCONTENT\nb\nEND\nDONE\n";
+    let answers = [("wish-check", 1, CHECK), ("wish-code", 1, two)];
+    let setup = with_runs(&answers, |number, check| match number {
+        3 | 4 => Ok(check_run(check, &[]).unwrap()),
+        _ => Err(CheckError::BadCheck {
+            why: "One label is set twice.".to_owned(),
+        }),
+    });
+    let end = run(setup.builder.start(wish()));
+    let Ok(End::Checked(made)) = end else {
+        panic!("{end:?}")
+    };
+    assert_eq!((made.not_noticed, made.not_looked_at), (vec![], vec![]));
 }
