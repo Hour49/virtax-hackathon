@@ -80,17 +80,18 @@ answer_about() { jq -r --arg wish "$1" '.versions[$wish].tries.last | objects | 
 # After the first yes the update works for a moment and asks nobody, and then it asks the rest again. So only the ledger
 # can say that it is over: with an answer about each.
 each_has_an_answer() { # WISH...
-    local wish asked=yes
+    local wish asked=yes before
+    before=$(ms)
     desk stands
     for wish in "$@"; do [[ " ${heard#*asks-the-owner} " == *" $wish "* ]] || asked=''; done
-    if [[ $heard == *" asks-the-owner "* ]] && [ -n "$asked" ]; then switching=$(ms); return 1; fi
+    if [[ $heard == *" asks-the-owner "* ]] && [ -n "$asked" ]; then switching=$before; return 1; fi
     desk found
     for wish in "$@"; do
-        case "$(answer_about "$wish")" in "null null" | '') switching=$(ms); return 1 ;; esac
+        case "$(answer_about "$wish")" in "null null" | '') switching=$before; return 1 ;; esac
     done
 }
-# The pointer says yes to each of these. 1: not to all, and somebody else has to. `switching` is when we last saw that
-# an answer was missing.
+# The pointer says yes to each of these. 1: not to all, and somebody else has to. `switching` is from just before the
+# last look that found an answer missing.
 pointer_says_yes() { # WISH...
     local wish
     take_hears asks "$*"

@@ -257,6 +257,17 @@ class Filmed(unittest.TestCase):
         self.assertIn("program owner-answers 127.0.0.1:18180 teacher-2", run.calls)
         self.assertIn("failed: 0", run.said)
 
+    def test_the_time_of_a_missing_answer_is_from_before_the_look(self):
+        # An answer that comes during the look must not be older than `switching`: "since the owner's yes" starts there.
+        looks = """
+            echo 1 >"$work/clock"; ms() { cat "$work/clock"; }
+            desk() { echo 2 >"$work/clock"; case $1 in stands) heard=$STANDS ;; found) heard='{"versions": {}}' ;; esac; }
+            each_has_an_answer put-away || echo "missing at $switching"
+        """
+        for stands in ("Migrated asks-the-owner put-away", "Migrated works"):
+            with self.subTest(stands):
+                self.assertIn("missing at 1\n", Run(text=looks, STANDS=stands).said)
+
     def test_nobody_says_yes_to_a_planted_mistake(self):
         def begins(run):
             run.waits_for("begin")

@@ -36,7 +36,7 @@ use tokio::net::TcpListener;
 use tokio::time::sleep;
 use virtax::Virtax;
 use wire::Line;
-use wishes::{ASKS, FITS, FITS_NOT, Wish, puts_in};
+use wishes::{ASKS, ASKS_TOO, FITS, FITS_NOT, Wish, puts_in};
 use yours_adapter_postgres::v1::Postgres;
 use yours_core::formats::release::ImageRef;
 use yours_core::ids::MachineId;
@@ -320,6 +320,12 @@ async fn an_update_through_the_live_wiring_carries_a_wish_over_and_keeps_the_oth
     assert!(left.is_none(), "copies of people's pages are left");
     if let Some(film) = &film {
         film.is_over().await;
+        // The owner's second yes counts too.
+        let page = open.sees(&sessions[3]).await;
+        assert!(
+            page.contains(NEW) && page.contains(ASKS_TOO.reads()),
+            "{page}"
+        );
     }
 
     let page = open.sees(&sessions[0]).await;
