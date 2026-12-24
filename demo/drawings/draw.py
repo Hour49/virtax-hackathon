@@ -47,7 +47,7 @@ STYLE = """
   html, body { margin: 0; width: 1920px; height: 1080px; background: #141412; overflow: hidden; }
   text { font-family: "DejaVu Sans", sans-serif; fill: #ece8de; font-size: 38px; }
   .mark { font-size: 34px; letter-spacing: 2px; } .head { font-size: 58px; font-weight: bold; } .big { font-size: 96px; font-weight: bold; }
-  .result { font-size: 46px; font-weight: bold; } .soft { fill: #c9c4b6; } .small { font-size: 28px; fill: #c9c4b6; } .mid { text-anchor: middle; } .end { text-anchor: end; }
+  .result { font-size: 46px; font-weight: bold; } .asked { font-size: 48px; } .soft { fill: #c9c4b6; } .small { font-size: 28px; fill: #c9c4b6; } .mid { text-anchor: middle; } .end { text-anchor: end; }
   .box { fill: #1f1f1b; stroke: #8d897c; stroke-width: 3; } .line { stroke: #8d897c; stroke-width: 4; fill: none; } .strong { stroke: #ece8de; stroke-width: 5; fill: none; }
   .save { fill: #ece8de; } .red { fill: #ff5a4d; } .redline { stroke: #ff5a4d; stroke-width: 6; fill: none; } .good { fill: #7fd49a; } .goodline { stroke: #7fd49a; stroke-width: 5; fill: none; }
   .ghost { stroke: #8d897c; stroke-width: 4; stroke-dasharray: 12 10; fill: none; }
@@ -109,7 +109,7 @@ def address():
                 f'<rect x="{x + 110}" y="395" width="400" height="80" rx="10" fill="#ece8de"/><text class="mid" style="fill:#141412;font-size:46px;font-weight:bold" x="{x + 310}" y="452">{{address}}</text>')
     one = machine(60, "machine A")
     two = ('<rect x="56" y="256" width="628" height="258" fill="#141412" opacity="0.6"/><rect x="60" y="260" width="620" height="250" rx="14" class="redline" stroke-dasharray="16 12"/><text class="mid" style="fill:#ff5a4d" x="370" y="566">removed</text>'
-           '<path class="strong" d="M700 385 H1220 M1195 363 L1222 385 L1195 407"/><text class="mid" x="960" y="360">address used again</text>' + machine(1240, "machine B") + '<text class="mid" x="1550" y="566">new</text>')
+           '<path class="strong" d="M700 385 H1220 M1195 363 L1222 385 L1195 407"/><text class="mid asked" x="960" y="300">our test asked for</text><text class="mid asked" x="960" y="360">the same address</text><text class="mid asked" x="960" y="450">each time</text>' + machine(1240, "machine B") + '<text class="mid" x="1550" y="566">new</text>')
     three = ('<text x="60" y="690">A request from</text><rect x="60" y="715" width="400" height="80" rx="10" fill="#ece8de"/><text class="mid" style="fill:#141412;font-size:46px;font-weight:bold" x="260" y="772">{address}</text>'
              '<path class="strong" d="M480 755 H650 M625 733 L652 755 L625 777"/><rect class="box" x="675" y="670" width="560" height="150" rx="14"/><text class="mid" x="955" y="730">we ask virtax:</text><text class="mid" style="font-weight:bold" x="955" y="785">who is it now?</text>'
              '<path class="goodline" d="M1255 755 H1425 M1400 733 L1427 755 L1400 777"/><text class="good" style="fill:#7fd49a;font-size:58px;font-weight:bold" x="1455" y="775">machine B</text>'
