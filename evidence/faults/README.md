@@ -27,6 +27,8 @@ comparison, and the checks and journeys of the owner. Fakes: virtax and the data
   has another reason, and it was stopped before too.
 - **F17 is still missed,** a wrong order of two tasks with the same deadline.
 - Our guesses were committed before the rule was built ([EXPECTED-6.md](EXPECTED-6.md)). All of them were right.
+- **Once more, with the names from the copy of the data** instead of our own list ([result](results/2026-12-24-203835.json), commit 236b0574): every line says exactly the same. That was
+  the guess before the run. The people are the same ten here, so it shows only that nothing broke, and not how the rule does in another school.
 
 The part below is the run before, without the rule.
 
