@@ -2,7 +2,7 @@
 //! own, and the rest is JSON.
 
 use crate::failed;
-use rusqlite::types::{Value as Cell, ValueRef};
+use rusqlite::types::Value as Cell;
 use rusqlite::{Connection, OptionalExtension, Row, params_from_iter};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -66,18 +66,17 @@ fn sql(error: rusqlite::Error) -> LedgerError {
     failed(error)
 }
 
-fn fields(record: &impl Serialize) -> Result<Map<String, Value>, LedgerError> {
-    match serde_json::to_value(record).map_err(failed)? {
-        Value::Object(fields) => Ok(fields),
-        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) | Value::Array(_) => {
-            Err(failed("a record is not an object"))
-        }
-    }
-}
-
 impl Table {
-    pub fn cells(&self, record: &impl Serialize) -> Result<Cells, LedgerError> {
-        let mut rest = fields(record)?;
+    /// It reads the cells again before anyone stores them: a row that can be written and not read
+    /// would be lost, and would make its whole list an error.
+    pub fn cells<T>(&self, record: &T) -> Result<Cells, LedgerError>
+    where
+        T: Serialize + DeserializeOwned,
+    {
+        let whole = serde_json::to_value(record).map_err(failed)?;
+        let Value::Object(mut rest) = whole.clone() else {
+            return Err(failed(format!("{}: not an object", self.name)));
+        };
         let mut cells = Vec::new();
         for column in self.columns {
             let value = rest.remove(*column);
@@ -91,7 +90,11 @@ impl Table {
             cells.push(cell.ok_or_else(what)?);
         }
         cells.push(Cell::Text(Value::Object(rest).to_string()));
-        Ok(Cells(cells))
+        match self.decode::<T>(cells.clone()) {
+            Ok((_, again)) if again == whole => Ok(Cells(cells)),
+            Ok(_) => Err(failed(format!("{}: it would change on the way", self.name))),
+            Err(why) => Err(failed(format!("{}: not stored: {why}", self.name))),
+        }
     }
 
     /// `false`: the key is there already, and nothing changed.
@@ -137,31 +140,36 @@ impl Table {
     where
         T: Serialize + DeserializeOwned,
     {
-        self.record(row).map_err(|why| {
-            let key = match row.get_ref(0) {
-                Ok(ValueRef::Text(key)) => String::from_utf8_lossy(key).into_owned(),
-                Ok(_) | Err(_) => "without a readable key".to_owned(),
-            };
-            LedgerError::Damaged {
+        let key: String = row
+            .get(0)
+            .unwrap_or_else(|_| "without a readable key".to_owned());
+        let cells: Result<Vec<Cell>, _> = (0..=self.columns.len()).map(|at| row.get(at)).collect();
+        let read = cells
+            .map_err(|_| "a column cannot be read".to_owned())
+            .and_then(|cells| self.decode(cells));
+        read.map(|(record, _)| record)
+            .map_err(|why| LedgerError::Damaged {
                 why: format!("{}, row {key}: {why}", self.name),
-            }
-        })
+            })
     }
 
-    /// The reason names the field and never its content, which can be a person's own words.
-    fn record<T>(&self, row: &Row<'_>) -> Result<T, String>
+    /// The record, also as JSON. The reason names the field and never its content, which can be a
+    /// person's own words.
+    fn decode<T>(&self, mut cells: Vec<Cell>) -> Result<(T, Value), String>
     where
         T: Serialize + DeserializeOwned,
     {
-        let rest: String = row.get("rest").map_err(|_| "rest is not text")?;
+        let Some(Cell::Text(rest)) = cells.pop() else {
+            return Err("rest is not text".to_owned());
+        };
         let mut record: Map<String, Value> =
-            serde_json::from_str(&rest).map_err(|_| "rest is not a JSON object")?;
-        for column in self.columns {
-            let value = match row.get::<_, Cell>(*column) {
-                Ok(Cell::Text(text)) => Value::String(text),
-                Ok(Cell::Integer(number)) => number.into(),
-                Ok(Cell::Null) => Value::Null,
-                Ok(Cell::Real(_) | Cell::Blob(_)) | Err(_) => {
+            serde_json::from_str(&rest).map_err(|_| "rest is not a JSON object we can read")?;
+        for (column, cell) in self.columns.iter().zip(cells) {
+            let value = match cell {
+                Cell::Text(text) => Value::String(text),
+                Cell::Integer(number) => number.into(),
+                Cell::Null => Value::Null,
+                Cell::Real(_) | Cell::Blob(_) => {
                     return Err(format!("{column} has the wrong type"));
                 }
             };
@@ -173,7 +181,7 @@ impl Table {
         let read = T::deserialize(&record).map_err(|_| "a field does not fit its type")?;
         // A lost optional field would read as "none", which is an answer and not a gap.
         match serde_json::to_value(&read) {
-            Ok(again) if again == record => Ok(read),
+            Ok(again) if again == record => Ok((read, record)),
             Ok(_) | Err(_) => Err("a field is missing or unknown".to_owned()),
         }
     }

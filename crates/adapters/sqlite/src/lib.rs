@@ -74,7 +74,7 @@ impl SqliteLedger {
     fn save<'a>(
         &'a self,
         table: &'static Table,
-        record: &impl Serialize,
+        record: &(impl Serialize + DeserializeOwned),
     ) -> Answer<'a, (), LedgerError> {
         match table.cells(record) {
             Ok(cells) => self.0.write(move |on| table.put(on, &cells)),
