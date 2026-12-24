@@ -9,7 +9,7 @@ Replace this file, don't append to it. Keep it under 120 lines. History lives in
 - **NORMAL UPDATE RUN AT 28955c4a, with the ledger repair: RESULT OPEN.** Not started at 22:42; it waits for an empty server and a quiet computer.
 - **Batch 13 is on `next` and `main` (28955c4a, 22:21):** 2,905 passed, 0 failed, 76 ignored, with real Postgres, a whole update and a whole wish in containers, 11 tests of the releases and a clean secret scan.
   The script tests were red once, because one of them hit its time limit on a very busy computer. The whole step, repeated alone on the same commit, was green (464 tests).
-- **Batch 14, with this file as its last part:** #326, #325, #333, #311, #335, #330, #332, #340, #341, #331 and #337.
+- **Batch 14, with this file as its last part:** #326, #325, #333, #311, #335, #330, #332, #340, #341, #331, #337 and #248 (one checker for what people saw during an update).
 - **The website is online from 28955c4a since 22:34,** with "Try to break it" and "End our server". The next deployment comes after batch 14 and the update run, all three pages together.
 - `next` holds everything that is reviewed and green, and `main` follows each green check of `next`. Start from there.
 - The app is called **Wishtree**: https://wishtree.bogdantruta.com. Issue #2 is the board. Work packages are the issues #9 to #59.
@@ -94,13 +94,13 @@ On virtax, a flush inside a machine waits for no disk. **So a save that we answe
 |---|---|
 | vx-core, vx-story | #339 (one script films the update), #263 (the film's plan), #209 (kills after a row of delays) |
 | vq-engine | #328 (a wish made in the product goes through an update) |
-| vx-share | #297, #220 (size of a sleeping fork), #261 (cleanup for the public day), #163 (text of #185) |
+| vx-share | #297, #220 (size of a sleeping fork), #261 (cleanup for the public day), #163 (text of #185), #344 (the live update asks the checker of #248 itself; only after the filmed run) |
 | vx-join | #185 (approve and join; after #290) |
 | vx-data | #292 with #262 (whoever saves while an update is tested; by 29 December or a known limit) |
 | vx-deep, vx-speed | #334 (the owner sees one pair for each difference; after the filmed run, by 28 December), #298, #249 (loud disk; not on virtax any more), #277 (the forty lines in CI; waits for CI) |
 | vx-virtax | #327, #159 (final measurements; they need a quiet computer) |
 | Tudor's agents | #290 (#41, part B; read, no must; its day is open), #338 (`demo/start`, step 1; by 30 December) in place of #186, #213 (step 2), #336 (a mark at the wrong place; being read), #221 (what the AI decided for you), #144 (second part) |
-| Nobody now | #248 with #244 (one checker for the history). Resting until after the event: #266, #272. #128 is on `next` in another form |
+| Resting until after the event | #266, #272. #128 is on `next` in another form |
 
 ### Waiting for the owners
 
