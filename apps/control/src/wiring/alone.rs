@@ -108,6 +108,19 @@ mod tests {
         fs::remove_dir_all(folder).unwrap();
     }
 
+    /// As while a program is being started: it has a copy of our open file until its own program runs.
+    #[test]
+    fn a_copy_of_the_open_file_does_not_keep_it() {
+        let folder = folder("copy");
+        let ledger = folder.join("ledger.sqlite");
+        let first = Alone::with(&ledger).unwrap();
+        let copy = first.locked.try_clone().unwrap();
+        drop(first);
+        drop(Alone::with(&ledger).unwrap());
+        drop(copy);
+        fs::remove_dir_all(folder).unwrap();
+    }
+
     /// `claude -p` goes on for a while when `control` is killed, and the next `control` must not wait for it.
     #[test]
     fn a_program_that_we_have_started_does_not_hold_it() {
