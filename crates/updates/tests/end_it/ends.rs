@@ -129,6 +129,7 @@ fn begins(stage: &Stage, places: Places) -> Program {
 }
 
 struct Save {
+    /// After the restart the places count on: the first one after an end at 7 is 8.
     place: usize,
     wish: &'static Wish,
     key: String,
@@ -149,18 +150,20 @@ struct Watcher {
 }
 
 impl Watcher {
-    /// Writes down each place, and at the `near` ones somebody tries to save something.
+    /// Writes down each place, and at the `near` ones somebody tries to save something. `before`: so many
+    /// places were passed before this start.
     fn watches(
         self: &Arc<Self>,
         places: Places,
         near: RangeInclusive<usize>,
+        before: usize,
     ) -> (Places, Arc<Mutex<Vec<Named>>>) {
         let (watcher, passed) = (self.clone(), Arc::new(Mutex::new(vec![])));
         let hears = passed.clone();
         let places = places.watched(Box::new(move |place| {
             hears.lock().unwrap().push(named(place));
             if near.contains(&place.number) {
-                watcher.saves_at(place.number);
+                watcher.saves_at(before + place.number);
             }
         }));
         (places, passed)
@@ -227,12 +230,12 @@ fn end_at(place: usize, pause: Pause) -> Option<End> {
         saves: Mutex::default(),
     });
     let near = place.saturating_sub(NEAR - 1)..=place;
-    let (places, passed) = watcher.watches(Places::ending_at(place), near);
+    let (places, passed) = watcher.watches(Places::ending_at(place), near, 0);
     drop(begins(&stage, places));
     let at = passed.lock().unwrap().get(place - 1).cloned()?;
     let died = found(&stage);
 
-    let (places, repair) = watcher.watches(Places::default(), 1..=NEAR);
+    let (places, repair) = watcher.watches(Places::default(), 1..=NEAR, place);
     let program = stage.start(places);
     assert_eq!(run(program.updates.recover()), Ok(()));
     program.goes_on();
