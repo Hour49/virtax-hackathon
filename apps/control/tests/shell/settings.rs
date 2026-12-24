@@ -110,7 +110,8 @@ fn the_live_profile_says_where_virtax_is_and_which_app_is_ours() {
 fn every_missing_field_is_named() {
     for (profile, environment) in PROFILES {
         assert!(Settings::read(profile, &environment).is_ok());
-        for field in fields(profile).keys() {
+        // Without `owners`, nobody is one: see owners.rs.
+        for field in fields(profile).keys().filter(|field| *field != "owners") {
             let mut less = fields(profile);
             less.remove(field);
             let read = Settings::read(&Value::Object(less).to_string(), &environment);

@@ -61,6 +61,8 @@ pub const BEN: &str = "pupil-2";
 pub const ZOE: &str = "pupil-3";
 /// Has no wish.
 pub const VISITOR: &str = "pupil-4";
+/// Has no wish either, and is the owner.
+pub const OWNER: &str = "teacher-1";
 /// The checks are about this one, who has no wish either.
 const TESTER: &str = "pupil-6";
 
@@ -148,6 +150,15 @@ enum Help {
     Planned,
     /// The real one, in a program without an AI.
     NoAi,
+}
+
+/// Who calls the run of the update.
+#[derive(PartialEq, Eq)]
+enum Goes {
+    /// The test.
+    ByHand,
+    /// The program, as in both profiles. The owner has their pages then.
+    ByItself,
 }
 
 /// Everything outside of the program.
@@ -258,7 +269,7 @@ impl Outside {
     }
 
     async fn sign_in(&self) {
-        for name in [ANA, BEN, ZOE, VISITOR] {
+        for name in [ANA, BEN, ZOE, VISITOR, OWNER] {
             let session = Session {
                 key: Secret::new(format!("session-of-{name}")),
                 person: person(name),
@@ -364,7 +375,7 @@ fn old_versions() -> FakeOldWithNew {
     tests
 }
 
-fn between<'a>(text: &'a str, before: &str, after: &str) -> &'a str {
+pub fn between<'a>(text: &'a str, before: &str, after: &str) -> &'a str {
     let (_, rest) = text.split_once(before).unwrap_or_else(|| panic!("{text}"));
     rest.split_once(after).unwrap_or_else(|| panic!("{text}")).0
 }
@@ -377,18 +388,22 @@ pub struct Frame {
 
 impl Town {
     pub async fn new() -> Self {
-        Self::with("new app", Help::Planned).await
+        Self::with("new app", Help::Planned, Goes::ByHand).await
     }
 
     pub async fn with_a_new_app_that(says: &'static str) -> Self {
-        Self::with(says, Help::Planned).await
+        Self::with(says, Help::Planned, Goes::ByHand).await
     }
 
     pub async fn without_an_ai() -> Self {
-        Self::with("new app", Help::NoAi).await
+        Self::with("new app", Help::NoAi, Goes::ByHand).await
     }
 
-    async fn with(says: &'static str, help: Help) -> Self {
+    pub async fn with_the_owners_pages() -> Self {
+        Self::with("new app", Help::Planned, Goes::ByItself).await
+    }
+
+    async fn with(says: &'static str, help: Help, goes: Goes) -> Self {
         let (public, public_door) = door();
         let (data, data_door) = door();
         let outside = Outside::new().await;
@@ -411,9 +426,14 @@ impl Town {
             ai: None,
         };
         let settings = router::Settings::new("http", HOST);
-        let mounted = mount(ports, settings, [3; 32]).await.unwrap();
-        let updates = outside.updates(&mounted, releases, &help);
+        let owners = vec![person(OWNER)];
+        let mounted = mount(ports, settings, owners, [3; 32]).await;
+        let mut mounted = mounted.unwrap();
+        let updates = Arc::new(outside.updates(&mounted, releases, &help));
         updates.recover().await.unwrap();
+        if goes == Goes::ByItself {
+            mounted.connect_updates(updates.clone(), outside.platform.clone());
+        }
         let Mounted {
             access,
             sites,
@@ -433,7 +453,7 @@ impl Town {
             LIMITS,
         );
         Self {
-            updates: Arc::new(updates),
+            updates,
             live: outside.live,
             ledger: outside.ledger,
             clock: outside.clock,
@@ -446,6 +466,23 @@ impl Town {
     async fn get(&self, host: &str, path: &str, cookie: &str) -> String {
         let ask = format!(
             "GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nCookie: {cookie}\r\n\r\n"
+        );
+        self.public.ask(ask.as_bytes()).await
+    }
+
+    /// A page on `manage`, with its head.
+    pub async fn manage(&self, name: &str, path: &str) -> String {
+        let session = format!("{SESSION_COOKIE}=session-of-{name}");
+        self.get(&format!("manage.{HOST}"), path, &session).await
+    }
+
+    /// Sends a form from a page on `manage`.
+    pub async fn sends(&self, name: &str, path: &str, body: &str) -> String {
+        let length = body.len();
+        let ask = format!(
+            "POST {path} HTTP/1.1\r\nHost: manage.{HOST}\r\nConnection: close\r\n\
+             Cookie: {SESSION_COOKIE}=session-of-{name}\r\nOrigin: http://manage.{HOST}\r\n\
+             Content-Type: application/x-www-form-urlencoded\r\nContent-Length: {length}\r\n\r\n{body}"
         );
         self.public.ask(ask.as_bytes()).await
     }

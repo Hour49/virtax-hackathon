@@ -188,7 +188,7 @@ State them plainly. The README and the video script are written from this file.
 - What a person can do on virtax today: open the class app in a browser, choose an invented person, use its pages, save, and
   find it again after a restart of `control`. They can't make a wish, get a version of their own or see an update yet.
 - Not built yet: approving a shared version and joining it (only the decisions are there), and the tool for the final measurements. The owner's page
-  about an update is built, but `control` doesn't connect it yet: in the runs on virtax, a test program called what its buttons call.
+  about an update is connected, but nobody has used it on virtax yet: in the runs there, a test program called what its buttons call.
 - The building again of wishes by the AI has run on virtax twice (runs 5 and 7), with the same three wishes. Two came along each time, and the third
   failed its own check three times. So the comparison of pages judged only the first two. It said "looks different" each time, and the test program gave
   the owner's yes. In a later run of 24 December it found two planted mistakes and passed a fourth wish by itself, but that run did not get to the switch.
@@ -211,8 +211,9 @@ State them plainly. The README and the video script are written from this file.
   test failed.
 - On a phone, a tap into the app doesn't close the menu "More" in our bar: that tap never reaches our page, and our pages have no
   script. "More" itself and Escape close it. The bar was measured in Chromium and Firefox, not in Safari or with a screen reader.
-- The live map is built, but nothing leads to it yet: `control` has to connect it to the real ledger, virtax and the live database.
-  It was seen with invented wishes only, in Chromium, not in Firefox, Safari or with a screen reader.
+- The live map and the owner's page about updates are connected in both profiles, but nobody has opened them on virtax yet.
+  In the `offline` profile an update takes less than a second, so there the map is seen only before and after it.
+  The map was seen with invented wishes only, in Chromium, not in Firefox, Safari or with a screen reader.
 - Rows of machines that are gone stay in the ledger and only grow in number. The map leaves them out: with 10,000 rows, 200 of them
   still there, that took 2.7 ms in the ledger instead of 87, with 50,000 rows 6.4 instead of 455 (middle of 20, not an optimised
   build, a file in memory, busy desktop, not for publishing). The cleanup and the start of a machine still read them all, and
