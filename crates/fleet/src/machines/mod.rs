@@ -1,6 +1,25 @@
 //! Making, leasing, sleeping, waking and removing forks, and the room they need.
 //!
-//! Only the signatures are here. `tests/machines` says what they have to do.
+//! One coordinator serializes admission, lease acquisition, sleep and retirement. Holding its
+//! lock reserves room until a start or wake has completed; observed capacity includes other owners.
+//! Lease returns update counts synchronously, including abandoned leases, and wake retirement.
+//! An explicit platform failure is journalled and retires immediately despite outstanding leases.
+//! The ledger and labelled runner steps survive a restart. Transitional rows are looked up before
+//! reuse; W2-10 chooses recovery and removes late or duplicate resources before admitting traffic.
+
+mod activity;
+mod build;
+mod cleanup;
+mod coordinator;
+mod decisions;
+mod lifecycle;
+mod operations;
+mod records;
+mod resources;
+mod steps;
+
+#[cfg(test)]
+mod tests;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -11,10 +30,8 @@ use yours_core::lease::Lease;
 use yours_core::operation::{Hook, Outcome, Resume, RunError};
 use yours_core::ports::fleet::{Fleet, FleetError, NewBuild, Retire, TestWorld, WorldCopy};
 use yours_core::ports::guest::{Dialer, Workspace};
-use yours_core::ports::ledger::{Ledger, LedgerError};
-use yours_core::ports::platform::{
-    Capacity, Disks, Machines, Networks, PlatformError, Points, Size,
-};
+use yours_core::ports::ledger::Ledger;
+use yours_core::ports::platform::{Capacity, Disks, Machines, Networks, Points, Size};
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::serves::{Serves, World};
 
@@ -39,8 +56,10 @@ pub struct Outside {
 /// The starting values are guesses until they are measured.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Settings {
-    /// The size of the machine that a base is made from. Every fork has it too.
+    /// The size of the machine that a base is made from. App points must match it.
     pub app: Size,
+    /// The declared size of a copied database. Its source point must match this size.
+    pub database: Size,
     /// The time limit of one question to the health page. The first packets of a new fork can get
     /// lost, so it is short, and the fleet asks again.
     pub health_try: Duration,
@@ -64,6 +83,10 @@ impl Default for Settings {
                 processors: 1,
                 memory_bytes: 256 << 20,
             },
+            database: Size {
+                processors: 1,
+                memory_bytes: 512 << 20,
+            },
             health_try: Duration::from_millis(300),
             answer_within: Duration::from_secs(5),
             start_within: Duration::from_secs(30),
@@ -74,70 +97,81 @@ impl Default for Settings {
     }
 }
 
-/// The real `Fleet`. It needs a tokio runtime with time. What it knows is in the ledger, so a new
-/// one goes on where the one before a restart stopped.
+/// The fleet owns one lifecycle coordinator; use one instance per control process.
+#[derive(Clone)]
 pub struct MachineFleet {
-    outside: Outside,
-    settings: Settings,
-}
-
-fn not_built_yet() -> PlatformError {
-    PlatformError::Refused {
-        why: "crates/fleet is not built yet".to_owned(),
-    }
+    inner: Arc<coordinator::Coordinator>,
 }
 
 impl MachineFleet {
     pub fn new(outside: Outside, settings: Settings) -> Self {
-        Self { outside, settings }
+        Self {
+            inner: Arc::new(coordinator::Coordinator::new(outside, settings)),
+        }
     }
 
     pub fn settings(&self) -> &Settings {
-        &self.settings
+        &self.inner.settings
     }
 
-    /// Regular work: private forks that are idle go to sleep and are removed in the end, by the two
-    /// times in the settings (W3-3 brings the smart rule). It also goes on with removals that failed
-    /// before. One fork that fails does not stop the others: the answer is then the first error.
+    /// Applies idle limits and continues interrupted removals. A failure on one fork does not
+    /// prevent work on the others; returns the first error.
     pub async fn tidy(&self) -> Result<(), FleetError> {
-        let _ = &self.outside;
-        Err(not_built_yet().into())
+        let inner = self.inner.clone();
+        coordinator::wait(tokio::spawn(async move { inner.tidy().await })).await
     }
 
-    /// Ends an operation of this fleet that a crash or a missing answer left open. For the recovery
-    /// at start and the regular cleanup (W2-10), which decide `how`.
+    /// W2-10 chooses whether an interrupted operation should finish or be undone.
     pub async fn resume(&self, operation: &OperationId, how: Resume) -> Result<Outcome, RunError> {
-        let why = format!("cannot {how:?} {operation}: {}", not_built_yet());
-        Err(LedgerError::Failed { why }.into())
+        let _guard = self.inner.gate.lock().await;
+        self.inner.resume(operation, how).await
     }
 }
 
 impl Fleet for MachineFleet {
     fn build_base<'a>(
         &'a self,
-        _: &'a ReleaseId,
-        _: &'a AppSource,
+        release: &'a ReleaseId,
+        app: &'a AppSource,
     ) -> Answer<'a, PointId, FleetError> {
-        Box::pin(async { Err(not_built_yet().into()) })
+        let (inner, release, app) = (self.inner.clone(), release.clone(), app.clone());
+        Box::pin(async move {
+            coordinator::wait(tokio::spawn(
+                async move { inner.build_base(release, app).await },
+            ))
+            .await
+        })
     }
 
-    fn workspace<'a>(&'a self, _: &'a PointId) -> Answer<'a, Lease, FleetError> {
-        Box::pin(async { Err(not_built_yet().into()) })
+    fn workspace<'a>(&'a self, from: &'a PointId) -> Answer<'a, Lease, FleetError> {
+        let (inner, from) = (self.inner.clone(), from.clone());
+        Box::pin(async move {
+            coordinator::wait(tokio::spawn(async move { inner.workspace(from).await })).await
+        })
     }
 
-    fn publish<'a>(&'a self, _: &'a NewBuild) -> Answer<'a, PointId, FleetError> {
-        Box::pin(async { Err(not_built_yet().into()) })
+    fn publish<'a>(&'a self, build: &'a NewBuild) -> Answer<'a, PointId, FleetError> {
+        let (inner, build) = (self.inner.clone(), build.clone());
+        Box::pin(async move {
+            coordinator::wait(tokio::spawn(async move { inner.publish(build).await })).await
+        })
     }
 
-    fn lease<'a>(&'a self, _: &'a World, _: &'a Serves) -> Answer<'a, Lease, FleetError> {
-        Box::pin(async { Err(not_built_yet().into()) })
+    fn lease<'a>(&'a self, world: &'a World, serves: &'a Serves) -> Answer<'a, Lease, FleetError> {
+        Box::pin(self.inner.lease(world.clone(), serves.clone()))
     }
 
-    fn copy_world<'a>(&'a self, _: &'a WorldCopy) -> Answer<'a, TestWorld, FleetError> {
-        Box::pin(async { Err(not_built_yet().into()) })
+    fn copy_world<'a>(&'a self, copy: &'a WorldCopy) -> Answer<'a, TestWorld, FleetError> {
+        let (inner, copy) = (self.inner.clone(), copy.clone());
+        Box::pin(async move {
+            coordinator::wait(tokio::spawn(async move { inner.copy_world(copy).await })).await
+        })
     }
 
-    fn retire<'a>(&'a self, _: &'a Retire) -> Answer<'a, (), FleetError> {
-        Box::pin(async { Err(not_built_yet().into()) })
+    fn retire<'a>(&'a self, what: &'a Retire) -> Answer<'a, (), FleetError> {
+        let (inner, what) = (self.inner.clone(), what.clone());
+        Box::pin(async move {
+            coordinator::wait(tokio::spawn(async move { inner.retire(what).await })).await
+        })
     }
 }
