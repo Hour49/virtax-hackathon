@@ -106,6 +106,7 @@ Until `switching`, live users are not touched, apart from the short pause for th
 |---|---|
 | Its own check, one of its parents or the owner's, on the new version | As no answer in time: unsure the first time, if our server is quick enough. The second round fails this part, and the next try hears that the pages are too slow |
 | The check without the wish | Unsure |
+| The check as it was, before a try that gets a new label | No clear answer ("The proof") |
 | On the old version | Nobody knows if it is safe |
 | The owner's checks on the plain new app | "Not now" |
 
@@ -138,13 +139,13 @@ With the old check in all five worlds, neither B nor B+ could send a form with s
 
 **The list counts only for the release before.** A version that is still on an older release keeps its check as it is.
 
-**The proof.** The list can be wrong: the new app still has the old label on another page. So before every try whose check gets a new label, the run asks the check **as it was**, in a fresh world with the new data, in the app that the new version will be built on and without the wish. At each step that gets a new label it has to find nothing (`not_found`), if it comes that far.
+**The proof.** The list can be wrong: the new app still has the old label on another page. So before every try whose check gets a new label, the run asks the check **as it was**, in the app that the new version will be built on and without the wish ("Which data a test has"). At each step that gets a new label it has to find nothing (`not_found`), if it comes that far.
 
 | The old check, at the steps that get a new label | Then |
 |---|---|
 | Finds nothing at each of them, or never comes that far | The try goes on |
 | Anything else at one of them: the label is there, or it is there twice | The old label is still there, so the list fits only half. The try is used up, and no AI is asked |
-| No clear answer: a step got none, or an error page that can be our own silence, or the run was cut off, or the check can't be used there | Nobody knows. **If the plain new app ran there:** "not now", and we look at it ("Whose fault is it?"). If it has no trouble, the go counts, so after three goes the version stays "unsure". **If a wish ran there:** the try is used up, if our server is quick enough |
+| No clear answer: a step got none, or an error page that can be our own silence, or the run was cut off, or its 120 seconds were over, or the check can't be used there | Nobody knows. **If the plain new app ran there:** "not now", and we look at it ("Whose fault is it?"). If it has no trouble, the go counts, so after three goes the version stays "unsure". **If a wish ran there:** the try is used up, if our server is quick enough |
 | A failure of our own | The go is given back ("Whose fault is it?"). If a wish ran there, the plain new app is looked at first |
 
 - **A wish that brought the new text itself** can't get the label: its page would have the label twice, and nobody could say which one a step means. The try is used up. Nothing has to run for that.

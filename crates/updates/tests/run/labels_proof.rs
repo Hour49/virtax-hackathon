@@ -4,9 +4,10 @@
 use crate::labels::{
     OTHER, answers, before_the_versions, has, is_gone, school, steps, with_the_old_text,
 };
+use crate::outside::SLOW_PAGE;
 use crate::stage::{
-    BROKEN, GOOD, HANGS_UP, Now, Program, Speed, Stage, Wish, Without, id, is_missing, no_answer,
-    not_typed, our_failure,
+    BROKEN, Data, GOOD, HANGS_UP, Now, Program, Speed, Stage, Wish, Without, id, is_missing,
+    no_answer, not_typed, our_failure,
 };
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -128,6 +129,27 @@ fn the_proof_comes_before_every_try() {
         "check of steps for Shade without it, in main",
     ];
     assert_eq!(its, expected);
+}
+
+/// As every check of a wish. In a copy of the live data, what it opens before it comes to the label may not be there.
+/// Then nobody would see that the old label is.
+#[test]
+fn the_proof_runs_in_the_invented_school() {
+    for parent in PARENTS {
+        let stage = school(&on(parent, &[GOOD]), &["steps"]);
+        let program = stage.updates();
+        assert!(stage.check(&program), "on {parent}");
+        let asked = stage.asked_on.lock().unwrap().clone().into_iter();
+        let its: Vec<_> = asked
+            .filter(|(what, _)| what.starts_with("check of steps"))
+            .collect();
+        let expected = [
+            format!("check of steps for Colour without it, in {parent}"),
+            "check of steps for Shade on steps".to_owned(),
+            format!("check of steps for Shade without it, in {parent}"),
+        ];
+        assert_eq!(its, expected.map(|what| (what, Data::School)));
+    }
 }
 
 /// In each of them the field, or something that is called so, is on the page.
@@ -332,7 +354,8 @@ fn a_check_that_never_gets_a_clear_answer_does_not_stop_the_update() {
     }
 }
 
-/// Somebody in the check has left the school. That is so each time, too.
+/// The invented school of a release can have somebody less than the one that the check was written on. That is so each
+/// time, too.
 #[test]
 fn a_check_about_somebody_who_is_not_there_does_not_stop_the_update() {
     for parent in PARENTS {
@@ -347,6 +370,44 @@ fn a_check_about_somebody_who_is_not_there_does_not_stop_the_update() {
         assert!(pauses <= usize::from(MOST_GOES), "on {parent}: {pauses}");
         is_left_behind(&stage, &program, parent);
     }
+}
+
+/// Of a whole check.
+const MOST_SECONDS: u64 = 120;
+
+/// It opens up to 200 pages, and each of them comes just in time. After two minutes nobody waits any longer, and that is
+/// no clear answer either. (A build would mean that somebody took it for "the old label is gone".)
+#[test]
+fn a_proof_that_takes_too_long_gives_no_clear_answer() {
+    for parent in PARENTS {
+        let stage = school(&on(parent, &[GOOD; 3]), &["steps"]);
+        *stage.slow_without.lock().unwrap() = Some(200);
+        let program = stage.program();
+        stage.begins(&program);
+        let pauses = program.goes_on_after_each_pause();
+        let waits = parent == "main";
+        assert_eq!(pauses > 0, waits, "on {parent}: {pauses}");
+        assert!(pauses <= usize::from(MOST_GOES), "on {parent}: {pauses}");
+        is_left_behind(&stage, &program, parent);
+        failures(&stage).values().for_each(names_no_label);
+        // The one that is open when the time is over may still come.
+        let most = MOST_SECONDS / SLOW_PAGE + 1;
+        let opened = stage.opened.lock().unwrap().clone();
+        assert!(!opened.is_empty(), "on {parent}");
+        assert!(opened.iter().all(|pages| *pages <= most), "{opened:?}");
+    }
+}
+
+#[test]
+fn a_proof_that_ends_in_time_may_take_its_time() {
+    let stage = school(&[steps(&[GOOD])], &["steps"]);
+    let pages = MOST_SECONDS / SLOW_PAGE;
+    *stage.slow_without.lock().unwrap() = Some(pages);
+    let program = stage.updates();
+    assert!(stage.check(&program));
+    assert_eq!(stage.uses("pupil-1"), "steps, new");
+    // Before the try, and after the build.
+    assert_eq!(*stage.opened.lock().unwrap(), [pages; 2]);
 }
 
 #[test]

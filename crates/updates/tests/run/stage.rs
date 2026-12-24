@@ -43,7 +43,7 @@ use yours_core::version::{
 };
 use yours_testkit::answers::{Asked as Asking, FakeApp, FakeChecks, check_run, html};
 use yours_testkit::build::{
-    Visitor, built, contract_2, extra, file, label_rename, main_app, person, put, release,
+    Visitor, built, contract_2, extra, family, file, label_rename, main_app, person, put, release,
     school_time, step, version, wish,
 };
 use yours_testkit::connections::FakeConnections;
@@ -212,6 +212,8 @@ pub struct Stage {
     pub counts: Arc<Mutex<BTreeSet<FamilyId>>>,
     pub owner_fails: Arc<Mutex<Option<OwnerFails>>>,
     pub slow: Arc<Mutex<Option<Slow>>>,
+    /// So does the check of `steps` in an app that its wish is not in.
+    pub slow_without: Arc<Mutex<Option<u64>>>,
     pub opened: Arc<Mutex<Vec<u64>>>,
     /// Who began to use a version after the copy was taken, so their records are not in it.
     pub joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
@@ -842,6 +844,7 @@ impl Stage {
             counts: eyes.counts,
             owner_fails: eyes.owner_fails,
             slow: Arc::default(),
+            slow_without: Arc::default(),
             opened: Arc::default(),
             joined_later: eyes.joined_later,
             trouble: eyes.trouble,
@@ -1180,18 +1183,24 @@ impl Stage {
 
     fn slow_checks(&self) -> Arc<dyn Checks> {
         let (slow, ledger) = (self.slow.clone(), self.ledger.clone());
+        let slow_without = self.slow_without.clone();
         Arc::new(SlowChecks {
             inner: self.checks.clone(),
             clock: self.clock.clone(),
             slowness: Box::new(move |wish, world| {
-                let (which, pages) = slow.lock().unwrap().clone()?;
-                let row = run(ledger.machine(&world.app)).unwrap().unwrap();
-                let Purpose::App(Serves::Shared { version }) = row.purpose else {
-                    return None;
+                let steps = Some(family("steps"));
+                let app = run(ledger.machine(&world.app)).unwrap().unwrap().purpose;
+                let runs = if let Purpose::App(Serves::Shared { version }) = app {
+                    run(ledger.version(&version)).unwrap().map(|row| row.family)
+                } else {
+                    None
                 };
-                let runs = run(ledger.version(&version)).unwrap().unwrap();
-                let is_slow = runs.family.as_str() == "steps" && which.as_ref() == wish;
-                is_slow.then_some(pages)
+                if runs != steps {
+                    let pages = *slow_without.lock().unwrap();
+                    return pages.filter(|_| wish == steps.as_ref());
+                }
+                let (which, pages) = slow.lock().unwrap().clone()?;
+                (which.as_ref() == wish).then_some(pages)
             }),
             opened: self.opened.clone(),
         })
