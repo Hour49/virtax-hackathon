@@ -2,7 +2,7 @@
 
 use super::outside::{Outside, Through, Trouble};
 use crate::accept::{Ports, Problem, Stands, Trials};
-use crate::build::{self, Builder, Checked, End, NewWish, Role, Settings};
+use crate::build::{self, Builder, Checked, End, NewWish, Settings};
 use serde_json::json;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -10,7 +10,7 @@ use std::pin::{Pin, pin};
 use std::sync::{Arc, OnceLock};
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
-use yours_core::access::PersonAccess;
+use yours_core::access::{PersonAccess, Role};
 use yours_core::formats::check::{Check, FailureReason};
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::{Hash, PersonId, PointId, VersionId};
@@ -235,6 +235,7 @@ impl Stage {
             role: Role::Pupil,
             words: Text::new(idea.words).unwrap(),
             parent: idea.parent.clone(),
+            at: school_time(),
         }));
         self.outside.forget();
         match ended {

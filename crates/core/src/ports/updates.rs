@@ -5,9 +5,10 @@ use crate::formats::check::Check;
 use crate::formats::release::{AppSource, ContractVersion, Migration, Rename};
 use crate::ids::{FamilyId, PersonId, PointId, ReleaseId, UpdateId, VersionId};
 use crate::ports::fleet::TestWorld;
+use crate::ports::kept_pages::Differs;
 use crate::ports::versions::{CheckError, LastFailure};
 use crate::serves::AppVersion;
-use crate::version::{Build, BuiltOn, OldVersionSafety, Verdict, VersionRecord};
+use crate::version::{Build, BuiltOn, NotSeen, OldVersionSafety, Verdict, VersionRecord};
 use std::collections::BTreeSet;
 
 pub use crate::version::How;
@@ -144,9 +145,9 @@ pub enum NoBuild {
     /// the plain new app can be built and tested now. If it can, this counts against the version.
     #[error("it cannot be built now: {why}")]
     NotNow { why: String },
-    /// As `NotNow`, and certainly not because of this version: the AI is busy, or the money for it is used up.
-    /// It never counts against the version, so it has no limit. A question that the AI refuses is `NotNow`,
-    /// because what is in the version can be why.
+    /// As `NotNow`, and certainly not because of this version: the AI is busy, the money for it is used up, or
+    /// nobody can ask it now (`Unavailable`). It never counts against the version, so it has no limit. A question
+    /// that the AI refuses is `NotNow`, because what is in the version can be why.
     #[error("it cannot be built now, and that is not because of the version: {why}")]
     Ours { why: String },
 }
@@ -157,9 +158,9 @@ pub trait FourWay: Send + Sync {
     /// to the end.
     fn compare<'a>(&'a self, worlds: &'a Worlds<'a>) -> Answer<'a, Compared, CheckError>;
 
-    /// Everybody in the journeys that the owner wrote down. In the worlds of `with_itself` they use the main
-    /// app, and so do the people of the owner's checks.
-    fn people(&self) -> BTreeSet<PersonId>;
+    /// Everybody in the journeys that the owner wrote down for this release. In the worlds of `with_itself` they
+    /// use the main app, and so do the people of the owner's checks. An error is never the fault of a release.
+    fn people<'a>(&'a self, release: &'a NewRelease) -> Answer<'a, BTreeSet<PersonId>, CheckError>;
 
     /// Sends the plain new app the same journeys in two worlds: the owner's checks of the release, and then
     /// the owner's journeys. What differs there would differ for every version, so none of them gets the
@@ -218,6 +219,10 @@ pub struct Compared {
     /// An answer that nobody would see (`VisitError::NotShown`) or that is too large is `Failed` at once,
     /// if only the tested version gives it.
     pub failure: Option<LastFailure>,
+    /// With `LooksDifferent`: the pages that the owner compares. Otherwise `None`.
+    pub differs: Option<Differs>,
+    /// With `Passed` and `LooksDifferent`: what the comparison says nothing about. Otherwise empty.
+    pub not_seen: NotSeen,
 }
 
 /// Opens a version as one of its real users, in a copy of the live database of their own (spec 05,

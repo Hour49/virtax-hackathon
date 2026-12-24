@@ -1,24 +1,39 @@
 //! The owner at a browser, and a run that notes what it was asked.
 
 use crate::browser::{Browser, MANAGE, Ours, Shown};
-use crate::stage::settle;
+use crate::stage::{HOST, settle};
 use control::frame::{FORM_ID, TestPerson};
+use control::manage::updates::shown::{self, ShownPages};
 use control::manage::updates::{Outside, Results, UPDATES, UpdatePages};
 use control::shell::settings::Restarts;
 use control::shell::work::Background;
 use control::updates::{OwnersUpdate, Run};
 use std::pin::Pin;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use yours_core::Answer;
 use yours_core::ids::{PersonId, ReleaseId, UpdateId};
 use yours_core::ports::ledger::{Ledger, LedgerError};
+use yours_core::ports::system::Ids;
 use yours_core::version::{UpdateRecord, UpdateState};
 use yours_testkit::build::{person, release, update};
+use yours_testkit::kept_pages::FakeKeptPages;
 use yours_updates::plan::new_update;
 use yours_updates::run::{NotBegun, NotDone, Now, OwnerSays, Stands};
 
 pub const OWNER: &str = "teacher-1";
+
+/// Other numbers than those of the router and of our pages, so that nothing is the same by accident.
+#[derive(Default)]
+struct Labels(AtomicU64);
+
+impl Ids for Labels {
+    fn random(&self) -> [u8; 16] {
+        let number = self.0.fetch_add(1, Ordering::Relaxed);
+        (u128::from(number) | 0xe << 124).to_be_bytes()
+    }
+}
 
 /// What a test wants to hear from the run, and what the run was asked.
 #[derive(Default)]
@@ -62,7 +77,15 @@ impl Run for Script {
     }
 
     fn owner_says<'a>(&'a self, answer: &'a OwnerSays) -> Answer<'a, (), NotDone> {
-        Box::pin(async move { self.answers(format!("the owner says {}", answer.is_fine)) })
+        Box::pin(async move {
+            let OwnerSays {
+                version,
+                build,
+                by,
+                is_fine,
+            } = answer;
+            self.answers(format!("{by} says {is_fine} to {version}, {build:?}"))
+        })
     }
 
     fn go_without_the_owner(&self) -> Answer<'_, (), NotDone> {
@@ -93,6 +116,8 @@ pub struct Office {
     pub ours: Arc<Ours>,
     pub pages: Arc<UpdatePages>,
     pub script: Arc<Script>,
+    pub kept: Arc<FakeKeptPages>,
+    pub shown: Arc<ShownPages>,
     pub background: Option<Background>,
 }
 
@@ -112,7 +137,8 @@ impl Office {
         *script.now.lock().unwrap() = now;
         *script.state.lock().unwrap() = open.as_ref().map(|one| one.state);
         let owners: Vec<PersonId> = owners.iter().map(|id| person(id)).collect();
-        let (mut background, mut pages) = (None, None);
+        let (mut background, mut pages, mut shown) = (None, None, None);
+        let kept = Arc::new(FakeKeptPages::default());
         let ours = Ours::with_pages(
             |settings| {
                 settings.people.push(TestPerson {
@@ -129,11 +155,22 @@ impl Office {
                     within: Duration::from_secs(60),
                 };
                 background = Some(Background::start(vec![work.clone()], restarts));
+                let outside = shown::Outside {
+                    kept: kept.clone(),
+                    clock: stage.clock.clone(),
+                    ids: Arc::new(Labels::default()),
+                    router: stage.router.clone(),
+                };
+                let settings = shown::Settings::new("https", HOST);
+                let frames = Arc::new(ShownPages::new(outside, settings));
+                shown = Some(frames.clone());
                 let outside = Outside {
                     frame: frame.clone(),
                     ledger: stage.ledger.clone(),
                     work,
                     results: script.clone(),
+                    kept: kept.clone(),
+                    shown: frames,
                     clock: stage.clock.clone(),
                 };
                 let site = Arc::new(UpdatePages::new(outside, owners));
@@ -145,6 +182,8 @@ impl Office {
         let office = Self {
             ours,
             pages: pages.unwrap(),
+            shown: shown.unwrap(),
+            kept,
             script,
             background,
         };

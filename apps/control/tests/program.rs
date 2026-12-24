@@ -251,6 +251,8 @@ fn a_port_that_is_taken_is_named_with_what_to_do() {
 #[test]
 fn an_address_that_cannot_be_used_is_named_and_not_called_taken() {
     let text = OFFLINE.replace("127.0.0.1:8080", "192.0.2.1:8080");
+    // Plain http is only for this computer.
+    let text = text.replace("\"http\"", "\"https\"");
     let output = control(&profile("offline-foreign.json", &text)).output();
     let output = output.unwrap();
     assert_eq!(output.status.code(), Some(1));

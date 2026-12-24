@@ -3,6 +3,7 @@
 //! the test of an old version, the recorder and the comparison are the real ones. virtax and the database are fakes.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
+mod facts;
 #[allow(dead_code)]
 #[path = "../../../../crates/updates/tests/run/outside.rs"]
 mod outside;

@@ -139,8 +139,8 @@ pub(super) fn outside(title: &str, nonce: &str, more: &'static str, body: &str) 
     document(&format!("{title} · {NAME}"), &style, body)
 }
 
-/// For a page in the frame, in place of the app.
-pub(super) fn inside(title: &str, body: &str) -> String {
+/// For a page in a frame, in place of the app or of a kept page of one.
+pub(crate) fn inside(title: &str, body: &str) -> String {
     document(title, &format!("<style>{INSIDE}</style>"), body)
 }
 

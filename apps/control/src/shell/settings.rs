@@ -1,7 +1,12 @@
 //! The settings, read once at start. A profile is a JSON file. Secrets come only from the
 //! environment.
 
+mod ai;
+
+pub use ai::{AI_KEY, AiSettings, CLAUDE_ADDRESS, Way};
+
 use super::work::PAUSE;
+use ai::Choice;
 use serde::de::{Deserialize, Deserializer, MapAccess, Visitor};
 use serde_json::{Map, Value};
 use std::ffi::OsString;
@@ -53,7 +58,7 @@ pub enum LiveSchool {
 /// How a browser reaches us.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Scheme {
-    /// Straight at `public_address`. Only for names on this computer: browsers trust those without a
+    /// Straight at `public_address`. Only for names and addresses of this computer: browsers trust those without a
     /// certificate and accept our cookies there.
     Http,
     /// Something in front of us has the certificate, on the usual port.
@@ -97,6 +102,10 @@ pub struct Real {
     /// The release that this image is. We can make its base. Those of later releases come from updates.
     pub release: ReleaseId,
     pub app_image: ImageRef,
+    /// The folder with the owner's releases (`releases/make --to` fills it).
+    pub releases: PathBuf,
+    /// `None`: `"ai": "off"`. Nobody can make a wish then, and everything else works.
+    pub ai: Option<AiSettings>,
 }
 
 #[derive(Debug, Clone)]
@@ -130,10 +139,17 @@ pub enum Problem {
     Unknown,
     #[error("there twice")]
     Twice,
+    /// Others could use what is only for whoever sits at this computer.
+    #[error(
+        "this value is only for a `control` that no other computer reaches: `host` has to be localhost or end with \
+         .localhost, and `public_address` has to begin with 127. or [::1]"
+    )]
+    NotOnlyHere,
 }
 
 impl Settings {
-    /// `environment` is asked for the three names above, and only by the `live` profile.
+    /// `environment` is asked for the names above and for the one that the way to the AI needs, and only by the
+    /// `live` profile.
     pub fn read(
         file: &str,
         environment: &dyn Fn(&str) -> Option<OsString>,
@@ -162,9 +178,9 @@ impl Settings {
         {
             return Err(wrong("data_address"));
         }
+        let only_here = only_here(&host, public_address);
         Ok(Self {
-            scheme: scheme(&fields, &host)?,
-            host,
+            scheme: scheme(&fields, only_here)?,
             public_address,
             data_address,
             limits: Limits {
@@ -177,8 +193,9 @@ impl Settings {
             outside: if profile == "offline" {
                 Outside::Fakes
             } else {
-                Outside::Real(Box::new(real(&fields, environment)?))
+                Outside::Real(Box::new(real(&fields, environment, only_here)?))
             },
+            host,
         })
     }
 }
@@ -215,6 +232,13 @@ fn wrong(field: &str) -> SettingsError {
     }
 }
 
+fn not_only_here(field: &str) -> SettingsError {
+    SettingsError::Field {
+        field: field.into(),
+        problem: Problem::NotOnlyHere,
+    }
+}
+
 fn known_fields(fields: &Map<String, Value>, profile: &str) -> Result<(), SettingsError> {
     const COMMON: &[&str] = &[
         "profile",
@@ -237,10 +261,17 @@ fn known_fields(fields: &Map<String, Value>, profile: &str) -> Result<(), Settin
         "release",
         "app_image",
         "database_image",
+        "releases",
+        "ai",
     ];
+    let ai = match profile {
+        "live" => Choice::read(fields)?,
+        _ => Choice::Off,
+    };
     for field in fields.keys() {
         if !COMMON.contains(&field.as_str())
             && !(profile == "live" && LIVE.contains(&field.as_str()))
+            && !ai.has(field)
         {
             return Err(SettingsError::Field {
                 field: field.clone(),
@@ -305,6 +336,13 @@ fn owners(fields: &Map<String, Value>) -> Result<Vec<PersonId>, SettingsError> {
     Ok(owners)
 }
 
+/// Whether only this computer reaches us. Browsers look for these names on their own computer, but the name is only
+/// what a request says, and anybody can write it there. So the address on which we listen has to be one of this
+/// computer too. We can't see a tunnel or a proxy that lets others in here.
+fn only_here(host: &str, public_address: SocketAddr) -> bool {
+    (host == "localhost" || host.ends_with(".localhost")) && public_address.ip().is_loopback()
+}
+
 /// It may be missing: then it is the school that the tests know.
 fn school(fields: &Map<String, Value>) -> Result<LiveSchool, SettingsError> {
     match fields.get("school").map(Value::as_str) {
@@ -314,11 +352,11 @@ fn school(fields: &Map<String, Value>) -> Result<LiveSchool, SettingsError> {
     }
 }
 
-fn scheme(fields: &Map<String, Value>, host: &str) -> Result<Scheme, SettingsError> {
-    let is_here = host == "localhost" || host.ends_with(".localhost");
+fn scheme(fields: &Map<String, Value>, only_here: bool) -> Result<Scheme, SettingsError> {
     match word(fields, "scheme")? {
         "https" => Ok(Scheme::Https),
-        "http" if is_here => Ok(Scheme::Http),
+        "http" if only_here => Ok(Scheme::Http),
+        "http" => Err(not_only_here("scheme")),
         _ => Err(wrong("scheme")),
     }
 }
@@ -374,6 +412,7 @@ fn port_fits(url: &http::Uri) -> bool {
 fn real(
     fields: &Map<String, Value>,
     environment: &dyn Fn(&str) -> Option<OsString>,
+    only_here: bool,
 ) -> Result<Real, SettingsError> {
     let ledger_file = word(fields, "ledger_file")?;
     Ok(Real {
@@ -389,6 +428,8 @@ fn real(
         release: ReleaseId::new(word(fields, "release")?).map_err(|_| wrong("release"))?,
         app_image: image(fields, "app_image")?,
         database_image: image(fields, "database_image")?,
+        releases: word(fields, "releases")?.into(),
+        ai: ai::read(fields, environment, only_here)?,
     })
 }
 

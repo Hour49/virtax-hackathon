@@ -1,6 +1,6 @@
 //! Our own failures, and a program that ends in the middle.
 
-use crate::stage::{App, Ends, Stage};
+use crate::stage::{App, Ends, OF_A_WORLD, Stage};
 use yours_core::ports::guest::DialError;
 use yours_core::ports::live::StoreError;
 use yours_core::ports::versions::{CheckError, VisitError};
@@ -9,6 +9,12 @@ use yours_testkit::fleet::{FleetCall, FleetFault};
 use yours_testkit::ledger::{LedgerCall, LedgerFault};
 use yours_testkit::live::{LiveCall, LiveFault};
 use yours_testkit::places::Places;
+
+/// One world at a time. Beside others, all worlds are asked again (`side_by_side`), and a failure that is planned
+/// once is over then.
+fn one_after_the_other() -> Stage {
+    Stage::new(|plan| plan.room = OF_A_WORLD)
+}
 
 fn store_failed() -> VisitError {
     let why = "planned".to_owned();
@@ -25,7 +31,7 @@ fn a_store_that_fails_is_our_own_failure() {
         LiveCall::ChangeAccess,
     ] {
         for fault in [LiveFault::Fails, LiveFault::Lost] {
-            let stage = Stage::new(|_| {});
+            let stage = one_after_the_other();
             stage.live.faults.next(call, fault);
             stage.assert_ours();
             assert_eq!(stage.live.faults.left(), 0, "{call:?} was never asked");
@@ -42,7 +48,7 @@ fn a_store_that_fails_is_our_own_failure() {
 #[test]
 fn a_fleet_that_fails_is_our_own_failure() {
     for fault in [FleetFault::Full, FleetFault::Lost, FleetFault::LostButDone] {
-        let stage = Stage::new(|_| {});
+        let stage = one_after_the_other();
         stage.fleet.faults.next(FleetCall::CopyWorld, fault);
         stage.assert_ours();
     }
@@ -75,7 +81,7 @@ fn a_failure_in_a_check_or_a_visit_is_passed_on() {
 /// "After an answer they are gone": so without that there is no answer. The end of the update finds them.
 #[test]
 fn a_world_that_cannot_be_removed_leaves_no_answer() {
-    let stage = Stage::new(|_| {});
+    let stage = one_after_the_other();
     stage.fleet.faults.next(FleetCall::Retire, FleetFault::Lost);
     let ended = stage.test(Places::default()).unwrap();
     assert!(

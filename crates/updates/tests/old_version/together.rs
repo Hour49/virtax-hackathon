@@ -1,20 +1,14 @@
-//! Several people look around at the same time. Every visit waits here until nothing else can happen, and then
-//! the test chooses which one is answered. So each order can be played, without a clock.
+//! Several people look around at the same time. Every visit waits at a turnstile, so each order can be played.
 
-use crate::stage::{ALL_PEOPLE, App, Stage};
+use crate::stage::{ALL_PEOPLE, App, Stage, Waits};
 use std::collections::BTreeMap;
-use std::future::poll_fn;
-use std::sync::{Arc, Mutex};
-use std::task::{Poll, Waker};
-use yours_core::Answer;
-use yours_core::formats::class_app_v1::ExtraRef;
-use yours_core::ids::{MachineId, PersonId, TestWorldId};
-use yours_core::ports::guest::{DialError, PageRequest};
+use yours_core::ports::guest::DialError;
 use yours_core::ports::live::StoreError;
-use yours_core::ports::versions::{CheckError, Observation, Observations, VisitError};
+use yours_core::ports::versions::{CheckError, VisitError};
 use yours_core::version::OldVersionSafety::{self, Safe, Unsafe};
+use yours_testkit::places::Places;
 
-/// Which of the visits that wait is answered next.
+/// Which of the calls that wait is answered next.
 #[derive(Debug, Clone, Copy)]
 enum Next {
     Oldest,
@@ -23,107 +17,43 @@ enum Next {
     LastPerson,
 }
 
-struct Waits {
-    number: usize,
-    machine: MachineId,
-    person: PersonId,
-    waker: Waker,
-}
-
-#[derive(Default)]
-struct Queue {
-    waiting: Vec<Waits>,
-    /// How many there were so far.
-    visits: usize,
-    /// These may go on.
-    called: Vec<usize>,
-    /// The most that ever waited: for one machine, and in all.
-    most: (usize, usize),
-}
-
-/// In front of the pages.
-struct Turnstile {
-    pages: Arc<dyn Observations>,
-    queue: Arc<Mutex<Queue>>,
-}
-
-impl Observations for Turnstile {
-    fn visit<'a>(
-        &'a self,
-        machine: &'a MachineId,
-        person: &'a PersonId,
-        request: &'a PageRequest,
-    ) -> Answer<'a, Observation, VisitError> {
-        Box::pin(async move {
-            let mut its_number = None;
-            poll_fn(|context| {
-                let queue = &mut *self.queue.lock().unwrap();
-                let number = *its_number.get_or_insert_with(|| {
-                    queue.visits += 1;
-                    queue.visits
-                });
-                if queue.called.contains(&number) {
-                    return Poll::Ready(());
-                }
-                queue.waiting.retain(|one| one.number != number);
-                queue.waiting.push(Waits {
-                    number,
-                    machine: machine.clone(),
-                    person: person.clone(),
-                    waker: context.waker().clone(),
-                });
-                queue.waiting.sort_by_key(|one| one.number);
-                Poll::Pending
-            })
-            .await;
-            self.pages.visit(machine, person, request).await
-        })
-    }
-
-    fn record<'a>(
-        &'a self,
-        world: &'a TestWorldId,
-        person: &'a PersonId,
-        record: &'a ExtraRef,
-    ) -> Answer<'a, Option<serde_json::Value>, StoreError> {
-        self.pages.record(world, person, record)
-    }
-}
-
-impl Queue {
-    fn call(&mut self, next: Next) {
-        let mut machines = BTreeMap::<_, usize>::new();
-        for one in &self.waiting {
-            *machines.entry(&one.machine).or_default() += 1;
+impl Next {
+    fn of(self, waiting: &[Waits]) -> usize {
+        match self {
+            Self::Oldest => 0,
+            Self::Newest => waiting.len() - 1,
+            Self::LastPerson => {
+                let all = 0..waiting.len();
+                all.max_by_key(|at| &waiting[*at].person).unwrap()
+            }
         }
-        let at_one = machines.into_values().max().unwrap();
-        self.most.0 = self.most.0.max(at_one);
-        self.most.1 = self.most.1.max(self.waiting.len());
-
-        let waiting = 0..self.waiting.len();
-        let which = match next {
-            Next::Oldest => 0,
-            Next::Newest => self.waiting.len() - 1,
-            Next::LastPerson => waiting.max_by_key(|at| &self.waiting[*at].person).unwrap(),
-        };
-        let one = self.waiting.remove(which);
-        self.called.push(one.number);
-        one.waker.wake();
     }
+}
+
+/// The most of these calls that have the same name.
+fn most<Name: Ord>(names: impl Iterator<Item = Name>) -> usize {
+    let mut all = BTreeMap::<_, usize>::new();
+    names.for_each(|name| *all.entry(name).or_default() += 1);
+    all.into_values().max().unwrap_or_default()
 }
 
 type Ended = Result<Option<OldVersionSafety>, CheckError>;
 
+/// Also the most visits that ever waited at the same time: for one machine, and for one world.
 fn plays(stage: &Stage, next: Next) -> (Ended, (usize, usize)) {
-    let queue = Arc::new(Mutex::new(Queue::default()));
-    let its = queue.clone();
-    let through = |pages| -> Arc<dyn Observations> { Arc::new(Turnstile { pages, queue: its }) };
-    let ended = stage.test_through(through, || queue.lock().unwrap().call(next));
-    let most = queue.lock().unwrap().most;
-    (ended, most)
+    let mut at_most = (0, 0);
+    let ended = stage.test_held(Places::default(), |waiting| {
+        let visits = || waiting.iter().filter(|one| !one.is_check);
+        let machines = most(visits().map(|one| &one.machine));
+        let worlds = most(visits().map(|one| stage.world_of(&one.machine)));
+        at_most = (at_most.0.max(machines), at_most.1.max(worlds));
+        next.of(waiting)
+    });
+    assert_eq!(stage.worlds(), 0, "a world is left after {ended:?}");
+    (ended.unwrap(), at_most)
 }
 
-/// Two people at one machine, and the machines of both apps.
+/// Two people at one machine, and the machines of both apps, in each world.
 #[test]
 fn only_a_few_look_at_the_same_time() {
     for next in [Next::Oldest, Next::Newest, Next::LastPerson] {
