@@ -5,12 +5,12 @@ Ask for a change in plain words, get your own version of the app, and keep it wh
 ![A tree: the app is the trunk, four wishes are its branches, and two half circles are release 1 and release 2](evidence/golden-2/tree/tree.svg)
 
 *A real update, drawn by our own page from [what the server had stored](evidence/golden-2/tree/README.md). The app is the trunk, each wish is a branch, and each
-half circle is a release. The AI built wishes 1 and 3 again, wish 4 came along by itself, and wish 2 stayed on its old version.*
+half circle is a release. Mira's wish (1) and Iona's (3) were written again by the AI, Élia's (4) came along by itself, and Cai (2) keeps the old version.
+Toma asked for nothing and has the normal app.*
 
-A teacher asks: "I give the same homework every year. Let me start from an old task, so I don't have to type it all again." An AI writes the
-change and a check for what it understood, and the teacher tries it in a virtual machine of their own before saying yes. That yes changes the
-app of this teacher only. When the app gets a new release, every version is built and tested again on a copy of the live system, and nobody
-is moved to a version that failed.
+Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change and a check for what it understood, and Mira
+tries it in a virtual machine of her own before saying yes. That yes changes Mira's app only. When the app gets a
+new release, every version is built and tested again on a copy of the live system, and nobody is moved to a version that failed.
 
 <!-- MISSING: the video, at most 3 minutes. -->
 *Missing: the video.*
@@ -29,8 +29,18 @@ An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax
 | **Faults that we planted,** beside changes that do no harm | Containers | **[17 of 20 faults noticed](evidence/faults/README.md), but 11 of 20 harmless changes were stopped by mistake.** 3 faults slipped through, among them other pupils' names on a page. These are 40 of 60 planned |
 | **A real app, Pixelfed:** one wish and one real update | A fork on virtax | **[The wish survived, twice](experiments/pixelfed/vm/README.md).** Scripts and coding agents did it, not our product |
 
-**Not on virtax yet:** the whole way from a sentence to an accepted wish. The page with the attacks is made from the
-stored runs by [`evidence/break-it/page`](evidence/break-it/page).
+**Not on virtax yet:** the whole way from a sentence to an accepted wish.
+
+## Check us in five minutes
+
+You have no reason to believe a table that we wrote. So:
+
+1. **Recount it.** `evidence/check-readme` needs only Python and takes less than a second. It counts every number of the table above in the raw
+   files. Change one number in the README and run it again: it names the file that says otherwise.
+2. **Plant a fault.** `evidence/faults/run.sh F01 H03` puts one fault and one harmless change in front of our tests (Docker, uv and jq; the first
+   build takes some minutes). [`lines.json`](evidence/faults/lines.json) has all forty, with the three faults that nobody notices.
+
+Neither needs virtax. What ran on virtax ran on our desktop, and there you have only the raw files.
 
 ## What was hard
 
@@ -96,8 +106,7 @@ copied together with its memory.
 
 There is [one text for each part](docs/specs), and [the plan as we wrote it](SPEC.md).
 
-There are about 177,000 lines of Rust, and about 116,000 of them are tests and fakes (`git ls-files -z '*.rs' | xargs -0 cat | wc -l`, and
-for the tests the same with `'*/tests/*.rs' '*/tests.rs' 'crates/testkit/*.rs'`). **If you have ten minutes, read these five files:**
+**If you have ten minutes, read these five files:**
 
 - [`crates/adapters/virtax/src/machines.rs`](crates/adapters/virtax/src/machines.rs): machines and forks, because it shows what we do when virtax gives no clear answer
 - [`apps/doorman/src/whois.rs`](apps/doorman/src/whois.rs): which machine is asking, because every data request rests on that answer
@@ -125,12 +134,9 @@ the app in it is a fake that says only "The offline app". Sign in as the teacher
 "Begin": the real update runs on fake machines. The school app and the attacks make Docker networks and remove them again, and on a
 computer with Tailscale that can stop name lookups for a moment.
 
-**On real virtax:** [infra](infra/README.md) puts it into a VM on a Linux computer with KVM and about 11 GiB of free memory. Then:
-
-```bash
-apps/control/tests/golden_3/live.sh      # a hostile version asks for somebody else's data
-apps/control/tests/golden-2-live.sh      # the whole update. AI=claude lets the AI build wishes again, on your own plan
-```
+**On real virtax:** [infra](infra/README.md) puts it into a VM on a Linux computer with KVM and about 11 GiB of free memory. Then
+`apps/control/tests/golden-2-live.sh` runs the whole update (`AI=claude` lets the AI build wishes again, on your own plan), and
+`apps/control/tests/golden_3/live.sh` the hostile version.
 
 ## What doesn't work
 
@@ -145,9 +151,13 @@ The longer list is in [docs/KNOWN.md](docs/KNOWN.md).
 
 ## Written by AI agents
 
-Coding agents wrote most of the code, the tests and the texts. People set the goals and took the large decisions. The judges above are
-agents too. Our rule is that an agent that is not the author reads each change. Since 24 December that reader comes from the same AI
-provider as the author. Most of this can't be checked on GitHub: on 24 December, 49 of the 87 pull requests merged into `next` had no comment or review.
+Coding agents wrote most of the code, the tests and the texts. People set the goals and took the large decisions.
+**The first commit is from 23 December 2026, and on the evening of 24 December there were about 185,000 lines of Rust,** about 121,000 of them tests and fakes
+(`git ls-files -z '*.rs' | xargs -0 cat | wc -l`, and for the tests the same with `'*/tests/*.rs' '*/tests.rs' 'crates/testkit/*.rs'`). That is more
+than anybody can read, so we don't ask you to trust the code. Try to break it.
+
+The judges above are agents too. Our rule is that an agent that is not the author reads each change. Since 24 December that reader comes from the same AI
+provider as the author. You can't check most of this on GitHub, because many pull requests have no comment there.
 <!-- MISSING: what a person has read. Ask the owner, don't guess. -->
 We know of no person who has read all of it. The agents' rules are in [CLAUDE.md](CLAUDE.md). That file and the first
 ones in `docs/` were adapted from working rules that existed before the event. No code was brought in.
