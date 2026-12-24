@@ -86,7 +86,6 @@ pub fn put(family_id: &str, key: &str, value: serde_json::Value) -> Write {
     Write::PutExtra(extra(family_id, key), value)
 }
 
-/// A file of the app.
 /// The database changes from `release-1` to `release-2`, as a release names them.
 pub fn contract_2() -> Migration {
     let hash = Hash::of(CHANGE.as_bytes());
@@ -94,6 +93,7 @@ pub fn contract_2() -> Migration {
     serde_json::from_value(fields).unwrap()
 }
 
+/// A file of the app.
 pub fn file(path: &str, content: &str) -> SourceFile {
     SourceFile {
         path: FilePath::new(path).unwrap(),

@@ -63,6 +63,7 @@ pub async fn open(
         public,
         host,
         switches,
+        contract: "v1",
     };
     (town, shell)
 }

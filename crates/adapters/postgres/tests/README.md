@@ -7,9 +7,9 @@ bash crates/adapters/postgres/tests/run-postgres.sh
 ```
 
 The command requires Docker; absence or daemon denial exits with an explicit error.
-It runs seven independent parts in parallel, each on its own fresh `vx-pg-*`
-container: fixture preflight, data cases, quota cases, concurrency cases, connection cases, the shared
-port suite, and the author's ignored library tests. Every container has **1 GiB**,
+It runs eight independent parts in parallel, each on its own fresh `vx-pg-*`
+container: fixture preflight, data cases, quota cases, concurrency cases, connection cases, the cases of
+contract 2, the shared port suite, and the author's ignored library tests. Every container has **1 GiB**,
 uses a random loopback port, and is removed with its anonymous volume after success,
 failure, INT or TERM. It never uses `DATABASE_URL` or an existing database. A hard
 kill cannot run a trap; the printed names and `vx-test=data-tests-1` label identify
@@ -33,11 +33,12 @@ test and zero failures; a successful Cargo exit with zero matching tests fails t
 runner. All parts are awaited even when one fails, and their logs remain in the
 printed `/tmp/vx-pg-run.*` directory.
 
-The integration binary contains **32 tests** (14 data, 4 quota, 9 concurrency,
-4 connections, 1 shared-port-suite entry point). The shared entry point invokes all **26 port
+The integration binary contains **41 tests** (14 data, 4 quota, 9 concurrency,
+4 connections, 9 contract 2, 1 shared-port-suite entry point). One of the 9 runs the
+14 cases of `yours_testkit::suite::contracts`, each with fresh databases. The shared entry point invokes all **26 port
 cases**, with fresh databases per case; it is not 26 Rust test harness entries.
 The author part runs `cargo test --locked -j 2 -p yours-adapter-postgres --lib --
---ignored --test-threads=1 --nocapture`: **14 real database tests**. The 3 offline
+--ignored --test-threads=1 --nocapture`: **23 real database tests**. The 8 offline
 library tests remain part of ordinary workspace `cargo test`.
 
 ## Ordering, fixture choices and limits
@@ -169,7 +170,7 @@ bounds travel through core's typed `Read`/`Write` and are not retested as getter
 | Repeat retention 24 hours after successful save; forms expire before purge can permit a second action | I(`repeats_keep_the_first_answer_for_the_full_retention_period`) uses injected age 86,399s. Actual cleanup scheduling/form-registry coordination untested: no purge or form port here | Postgres; controller/cleanup gap |
 | Lost commit is Unknown, never empty success; retry still rechecks access | Lost-switch I test; crash-pause I test replays a durable save through open gate; P(`only_the_current_version_and_epoch_may_save`). Lost-save socket-specific cut is not separately exercised | Postgres; noted save-transport gap |
 | Each write one transaction; multiple page writes are not all-or-nothing | P(`two_saves_of_one_page_both_count`); full page partial-success handling belongs to guest/client/router and has no test here | Port; page E2E gap |
-| New privacy restrictions also apply to old contract versions | Current permission revocation tested; an additional teacher-only policy is not yet a defined storage input, so no hypothetical policy is invented here | Postgres for current rights; future-policy gap |
+| New privacy restrictions also apply to old contract versions | `contracts::both_contracts_pass_the_suite` | Port + Postgres |
 | Pause timeout leaves gate unchanged | I(`an_interrupted_pause_leaves_the_gate_open`) checks deterministic backend cancellation. An actual elapsed statement timeout is not tested: this task forbids real-time assertions | Postgres cancellation; timeout gap |
 | Sessions expire/end; jobs oldest first/uncompleted | P(`sessions_end`), P(`jobs_wait_until_they_are_finished`) | Port |
 | Switch atomically moves every person, clears trials, records operation; missing people/gate-open/wrong release change nothing | P(`a_switch_moves_everyone_at_once`), P(`a_switch_that_does_not_fit_changes_nothing`); both switch-reconciliation I tests | Port + Postgres |
@@ -206,7 +207,7 @@ Linux with the pinned Rust toolchain, Docker daemon/socket access, GNU `timeout`
 enough disk for fresh databases, a writable Cargo cache, and the pinned image (or
 network to pull it). Run the one command above after fmt/clippy with no other heavy
 build running. Each part uses serial Rust tests because crash tests restart their
-own container. The six independent parts run side by side; crashes cannot interrupt
+own container. The eight independent parts run side by side; crashes cannot interrupt
 another part. The runner must be allowed to launch the memory-limited containers
 and execute `pg_ctl` inside them.
 

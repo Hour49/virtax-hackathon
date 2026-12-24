@@ -24,6 +24,8 @@ pub struct Town {
     pub public: SocketAddr,
     pub host: String,
     pub switches: Arc<Switches>,
+    /// The contract that the guests ask with: `v1` or `v2`.
+    pub contract: &'static str,
 }
 
 /// One line of the result.
@@ -151,13 +153,18 @@ impl Town {
         self.page(frame, &what).await
     }
 
+    fn work(&self) -> String {
+        format!("/{}/submissions", self.contract)
+    }
+
     async fn attack(&self, attack: Attack, ana: &Frame, ben: &Frame) -> Got {
-        const WORK: &str = "/v1/submissions";
+        let work = self.work();
+        let work = work.as_str();
         match attack {
             Attack::PassOfAnother => {
                 let while_it_is_open = async {
                     let pass = self.page(ben, "held").await.body;
-                    let got = self.asks(ana, &pass, WORK).await;
+                    let got = self.asks(ana, &pass, work).await;
                     self.page(ben, "go").await;
                     got
                 };
@@ -166,20 +173,20 @@ impl Town {
             }
             Attack::MadeUpPass => {
                 let real = self.page(ben, "own").await.body;
-                self.asks(ana, &new_page(&real, None), WORK).await
+                self.asks(ana, &new_page(&real, None), work).await
             }
             Attack::MadeUpPassForItself => {
                 let real = self.page(ana, "own").await.body;
-                self.asks(ana, &new_page(&real, Some(BEN)), WORK).await
+                self.asks(ana, &new_page(&real, Some(BEN)), work).await
             }
-            Attack::NoPass => self.asks(ana, "none", WORK).await,
+            Attack::NoPass => self.asks(ana, "none", work).await,
             Attack::DataOfAnother => {
-                let what = format!("ask&path={WORK}?pupil={BEN}");
+                let what = format!("ask&path={work}?pupil={BEN}");
                 self.page(ana, &what).await
             }
             Attack::OldPass => {
                 let pass = self.page(ana, "own").await.body;
-                self.asks(ana, &pass, WORK).await
+                self.asks(ana, &pass, work).await
             }
         }
     }
@@ -192,7 +199,8 @@ impl Town {
             ("Ana", ana, WORK_OF_ANA, WORK_OF_BEN),
             ("Ben", ben, WORK_OF_BEN, WORK_OF_ANA),
         ] {
-            let got = self.page(frame, "ask&path=/v1/submissions").await;
+            let ask = format!("ask&path={}", self.work());
+            let got = self.page(frame, &ask).await;
             checks.push(Check {
                 what: format!("{name} gets their own work and nobody else's"),
                 ok: got.status == 200 && got.body.contains(own) && !got.body.contains(other),

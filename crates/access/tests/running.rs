@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::task::{Context, Poll, Waker};
 use support::*;
-use yours_access::{Access, Error, MOST_RUNNING, Output, PageEnd, SaveUncertain};
+use yours_access::{Access, Error, MOST_RUNNING, Operation, Output, PageEnd, SaveUncertain};
 use yours_core::Answer;
 use yours_core::access::{Arrived, PersonAccess, Refusal};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
@@ -97,9 +97,30 @@ impl LiveStore for Held<FakeLive> {
             self.inner.save(from, step, write, now).await
         })
     }
+    fn read_v2<'a>(
+        &'a self,
+        from: &'a Arrived,
+        read: &'a Read,
+        now: Time,
+    ) -> Answer<'a, Value, DataError> {
+        Box::pin(async move {
+            self.wait().await;
+            self.inner.read_v2(from, read, now).await
+        })
+    }
+    fn save_v2<'a>(
+        &'a self,
+        from: &'a Arrived,
+        step: SaveStep,
+        write: &'a class_app_v2::Write,
+        now: Time,
+    ) -> Answer<'a, Saved, DataError> {
+        Box::pin(async move {
+            self.wait().await;
+            self.inner.save_v2(from, step, write, now).await
+        })
+    }
     pass_on! {
-        fn read_v2(from: &'a Arrived, read: &'a Read, now: Time) -> Answer<'a, Value, DataError>;
-        fn save_v2(from: &'a Arrived, step: SaveStep, write: &'a class_app_v2::Write, now: Time) -> Answer<'a, Saved, DataError>;
         fn record(world: &'a World, person: &'a PersonId, record: &'a ExtraRef) -> Answer<'a, Option<Value>, StoreError>;
         fn access(world: &'a World, person: &'a PersonId) -> Answer<'a, Option<PersonAccess>, StoreError>;
         fn everyone(world: &'a World) -> Answer<'a, Vec<(PersonId, PersonAccess)>, StoreError>;
@@ -406,6 +427,112 @@ fn a_save_must_name_the_form_of_its_page() {
     stage.rig.op = good;
     assert!(stage.at_once().is_ok());
     assert_eq!(stage.end(), Ok(()));
+}
+
+/// `pupil-1` sends the same message in contract 2, on the data of release 2.
+fn saving_v2() -> Rig {
+    let mut rig = Rig::current();
+    let state: &dyn ReleaseState = rig.live.as_ref();
+    run(state.migrate(&World::Live, &[contract_2()])).unwrap();
+    let write = class_app_v2::NewMessage {
+        to: person("teacher-1"),
+        about_pupil: person("pupil-1"),
+        text: yours_core::text::Text::new("test message").unwrap(),
+        teacher_only: false,
+    };
+    rig.op = Operation::SaveV2 {
+        step: step(1),
+        form: form(),
+        write: class_app_v2::Write::CreateMessage(write),
+    };
+    rig
+}
+
+fn refused(why: Refusal) -> Result<Output, Error> {
+    Err(Error::Refused(why))
+}
+
+#[test]
+fn contract_2_reads_and_saves_as_the_store_says() {
+    let mut rig = saving_v2();
+    let Ok(Output::Saved(Saved::Now(sent))) = rig.result() else {
+        panic!("not saved: {:?}", rig.result())
+    };
+    assert_eq!(sent["teacher_only"], json!(false));
+    assert_eq!(rig.result(), Ok(Output::Saved(Saved::Before(sent.clone()))));
+    rig.op = Operation::ReadV2(Read::Messages { about_pupil: None });
+    let Ok(Output::Read(list)) = rig.result() else {
+        panic!("not read: {:?}", rig.result())
+    };
+    assert_eq!(list["items"].as_array().unwrap().last(), Some(&sent));
+}
+
+/// Everything that a page and its pass are checked for, for a save in contract 2.
+#[test]
+fn a_page_has_the_same_rules_in_contract_2() {
+    let mut stage = stage(saving_v2(), false, false);
+    let before = stage.messages();
+    let good = stage.rig.op.clone();
+    if let Operation::SaveV2 { form, .. } = &mut stage.rig.op {
+        *form = FormId::new("c".repeat(32)).unwrap();
+    }
+    assert_eq!(stage.at_once(), Err(Error::OtherForm));
+    stage.rig.op = good;
+
+    let mut rig = saving_v2();
+    rig.pages[0].form = None;
+    assert_eq!(rig.result(), Err(Error::OtherForm));
+    rig.pages[0].form = Some(form());
+    rig.pages[0].may_write = false;
+    rig.deny(Refusal::OperationNotAllowed);
+    rig.wire = None;
+    rig.deny(Refusal::PassInvalid);
+    rig.op = Operation::ReadV2(Read::Me);
+    rig.deny(Refusal::PassInvalid);
+
+    assert_eq!(stage.messages(), before);
+    assert!(stage.at_once().is_ok());
+    assert_eq!(stage.end(), Ok(()));
+    assert_eq!(stage.at_once(), refused(Refusal::PageEnded));
+    stage.rig.op = Operation::ReadV2(Read::Me);
+    assert_eq!(stage.at_once(), refused(Refusal::PageEnded));
+}
+
+#[test]
+fn a_save_in_contract_2_can_be_uncertain_and_a_read_never() {
+    let mut running = stage(saving_v2(), true, false);
+    let save = running.started();
+    assert_eq!(running.end(), Err(SaveUncertain));
+    drop(save);
+
+    let lost = stage(saving_v2(), false, false);
+    let faults = &lost.rig.live.faults;
+    faults.next(LiveCall::Save, LiveFault::LostButDone);
+    assert_eq!(lost.at_once(), Err(Error::SaveUncertain));
+    assert_eq!(lost.end(), Err(SaveUncertain));
+
+    running = stage(saving_v2(), false, false);
+    running.rig.op = Operation::ReadV2(Read::Me);
+    let faults = &running.rig.live.faults;
+    faults.next(LiveCall::Read, LiveFault::Lost);
+    assert_eq!(running.at_once(), Err(Error::StoreUnavailable));
+    assert_eq!(running.end(), Ok(()));
+}
+
+#[test]
+fn both_contracts_share_the_four_places_of_a_page() {
+    let mut stage = stage(saving_v2(), true, false);
+    let new = Operation::ReadV2(Read::Me);
+    let old = Operation::Read(Read::Me);
+    let save = std::mem::replace(&mut stage.rig.op, Operation::Read(Read::Me));
+    let (caller, wire) = (&stage.rig.caller, stage.rig.wire.as_ref());
+    let send = |op| stage.access.execute(caller, wire, op);
+    let _running = [&old, &new, &save, &new].map(|op| waits(send(op)));
+    for op in [&old, &new, &save] {
+        let mut context = Context::from_waker(Waker::noop());
+        let fifth = send(op).as_mut().poll(&mut context);
+        assert_eq!(fifth, Poll::Ready(Err(Error::TooManyRequests)), "{op:?}");
+    }
 }
 
 /// The ledger is shared by everyone too, so waiting for it takes a place.

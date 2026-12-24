@@ -1,16 +1,20 @@
 #![allow(clippy::unwrap_used)]
 mod support;
 
+use serde_json::json;
 use std::io::{self, Write};
 use std::sync::{Arc, Mutex};
 use support::*;
 use yours_access::{Error, GuestRefusal, Operation, Output, sign, verify};
 use yours_core::access::Refusal;
 use yours_core::formats::class_app_v1::Read;
+use yours_core::formats::class_app_v2;
 use yours_core::machine::{MachineState, Purpose};
+use yours_core::ports::live::ReleaseState;
 use yours_core::secret::Secret;
-use yours_core::serves::Serves;
+use yours_core::serves::{Serves, World};
 use yours_testkit::build::*;
+use yours_testkit::run;
 
 fn public_refusal() -> GuestRefusal {
     GuestRefusal {
@@ -145,6 +149,28 @@ fn every_decision_line_logs_its_first_refusal() {
         .map(|(reason, _)| (Err(Error::Refused(reason)), true))
         .collect();
     assert_eq!(results, expected);
+}
+
+/// A refused save in contract 2 leaves the reason in the log and nothing of what was written.
+#[test]
+fn the_log_holds_nothing_of_a_save_in_contract_2() {
+    let mut rig = Rig::current();
+    let write = json!({
+        "to": "teacher-2", "about_pupil": "pupil-1", "text": "a private note", "teacher_only": true
+    });
+    rig.op = Operation::SaveV2 {
+        step: step(1),
+        form: form(),
+        write: class_app_v2::Write::CreateMessage(serde_json::from_value(write).unwrap()),
+    };
+    run(rig.live.migrate(&World::Live, &[contract_2()])).unwrap();
+    let (result, log) = audited(&rig);
+    assert_eq!(result, Err(Error::Refused(Refusal::AppRule)));
+    assert!(log.contains("AppRule"), "{log}");
+    assert_no_secrets(&log, &rig);
+    for word in ["private", "teacher-2", "teacher_only"] {
+        assert!(!log.contains(word), "{log}");
+    }
 }
 
 #[test]
