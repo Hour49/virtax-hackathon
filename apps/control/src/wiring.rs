@@ -10,7 +10,7 @@ pub mod releases;
 pub mod system;
 pub mod tidying;
 
-use crate::frame::{self, Frame, Pages, TestPerson};
+use crate::frame::{self, Frame, Pages, StartSteps, TestPerson};
 use crate::router::{self, Router};
 use crate::shell::settings::{Outside, Scheme, Settings};
 use crate::shell::site::{Answered, Site, Sites};
@@ -127,6 +127,8 @@ fn invented_people() -> Vec<TestPerson> {
         id: one.id,
         name: one.name,
         role: one.role,
+        // Not built yet.
+        about: None,
     });
     people.collect()
 }
@@ -170,10 +172,15 @@ pub enum WiringError {
 }
 
 /// `port` is where the public listener really is: the settings may leave the choice to the system.
-pub async fn connect(settings: &Settings, port: u16) -> Result<Parts, WiringError> {
+/// `steps` hears where the start is.
+pub async fn connect(
+    settings: &Settings,
+    port: u16,
+    steps: &StartSteps,
+) -> Result<Parts, WiringError> {
     match &settings.outside {
         Outside::Fakes => offline(visitors(settings, port)).await,
-        Outside::Real(real) => live::connect(real, visitors(settings, port)).await,
+        Outside::Real(real) => live::connect(real, visitors(settings, port), steps).await,
     }
 }
 

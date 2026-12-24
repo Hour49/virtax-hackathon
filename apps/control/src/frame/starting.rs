@@ -6,12 +6,47 @@ use crate::shell::site::{Answered, Site};
 use http::request::Parts;
 use http::{HeaderValue, Request, StatusCode};
 use std::sync::Arc;
+use tokio::sync::watch;
 use yours_core::ids::FormId;
 use yours_core::ports::system::Ids;
+
+/// What a start with virtax does, in this order. The last two come only as long as the live release has no base.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StartStep {
+    Virtax,
+    Database,
+    /// What an earlier run left in the middle, such as an update.
+    Unfinished,
+    School,
+    App,
+}
+
+/// The steps that have begun. `wiring` says it, and the page shows it.
+#[derive(Debug, Default)]
+pub struct StartSteps(watch::Sender<Vec<StartStep>>);
+
+impl StartSteps {
+    /// The step before is over then. A step that has begun already changes nothing.
+    pub fn begins(&self, step: StartStep) {
+        self.0.send_if_modified(|begun| {
+            let is_new = !begun.contains(&step);
+            if is_new {
+                begun.push(step);
+            }
+            is_new
+        });
+    }
+
+    pub fn begun(&self) -> Vec<StartStep> {
+        self.0.borrow().clone()
+    }
+}
 
 /// A page that asks again by itself. It stands in for all our sites.
 pub struct Starting {
     pub ids: Arc<dyn Ids>,
+    /// Not shown yet.
+    pub steps: Arc<StartSteps>,
 }
 
 /// How many seconds until the browser asks again.

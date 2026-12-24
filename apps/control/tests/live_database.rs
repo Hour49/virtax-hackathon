@@ -3,7 +3,7 @@
 //! the databases afterwards.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
-use control::frame::{FORM_ID, SIGN_IN};
+use control::frame::{FORM_ID, SIGN_IN, StartStep, StartSteps};
 use control::shell::data::DataEndpoint;
 use control::shell::serve::{Entrance, Shell};
 use control::shell::settings::{Outside, Real, Settings};
@@ -134,7 +134,13 @@ impl Server {
 
     async fn starts(&self, real: &Real, port: u16) -> Result<Parts, WiringError> {
         let router = wiring::visitors(&self.settings, port);
-        live::start(real, self.platform.clone(), self.containers.clone(), router).await
+        let (platform, streams) = (self.platform.clone(), self.containers.clone());
+        let steps = StartSteps::default();
+        let parts = live::start(real, platform, streams, router, &steps).await?;
+        let begun = steps.begun();
+        let always = [StartStep::Database, StartStep::Unfinished];
+        assert!(begun.starts_with(&always), "{begun:?}");
+        Ok(parts)
     }
 
     async fn opens(&self) -> Open {

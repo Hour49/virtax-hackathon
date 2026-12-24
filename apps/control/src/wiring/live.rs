@@ -7,6 +7,7 @@ use super::recovering::Recovering;
 use super::system::{SystemClock, SystemIds};
 use super::tidying::Tidying;
 use super::{Mounted, Parts, Ports, WiringError, installation, mount, random};
+use crate::frame::StartSteps;
 use crate::router;
 use crate::shell::settings::{self, Real};
 use std::collections::BTreeSet;
@@ -70,9 +71,13 @@ fn not_connected(part: &'static str) -> impl Fn(&dyn Display) -> WiringError {
     }
 }
 
-pub(super) async fn connect(real: &Real, router: router::Settings) -> Result<Parts, WiringError> {
+pub(super) async fn connect(
+    real: &Real,
+    router: router::Settings,
+    steps: &StartSteps,
+) -> Result<Parts, WiringError> {
     let virtax = Arc::new(virtax(&marked(real).await?).await?);
-    start(real, virtax.clone(), virtax, router).await
+    start(real, virtax.clone(), virtax, router, steps).await
 }
 
 /// Everything after virtax itself. A test brings its own platform.
@@ -81,6 +86,7 @@ pub async fn start<P: Platform>(
     platform: Arc<P>,
     streams: Arc<dyn Streams>,
     router: router::Settings,
+    steps: &StartSteps,
 ) -> Result<Parts, WiringError> {
     let databases = Databases {
         streams,
@@ -103,7 +109,8 @@ pub async fn start<P: Platform>(
         connect_live(&parts.database, &live.store).await?;
     }
     let (ledger, store) = (live.ledger.as_ref(), live.store.as_ref());
-    complete(real, ledger, store, &parts.copier, live.fleet.as_ref()).await?;
+    let fleet = live.fleet.as_ref();
+    complete(real, ledger, store, &parts.copier, fleet, steps).await?;
     if !is_over {
         mounted.work.push(Arc::new(recovering));
     }
@@ -358,7 +365,10 @@ pub async fn complete(
     release: &dyn ReleaseState,
     copier: &Copier,
     fleet: &dyn Fleet,
+    steps: &StartSteps,
 ) -> Result<(), WiringError> {
+    // Not built yet.
+    let _ = steps;
     let failed = not_connected("the live database");
     let live = release.live(&World::Live).await;
     let live = live.map_err(|error| failed(&error))?.release;

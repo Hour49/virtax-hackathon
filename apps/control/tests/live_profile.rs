@@ -3,6 +3,7 @@
 //! the part with a real Postgres.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
+use control::frame::{StartStep, StartSteps};
 use control::shell::settings::{
     DATABASE_PASSWORD, DOORMAN_KEY, Outside, Real, Restarts, Settings, VIRTAX_KEY,
 };
@@ -365,7 +366,9 @@ impl Server {
         }
     }
 
-    async fn starts(&self, live: &Arc<FakeLive>) -> Result<(), WiringError> {
+    /// The steps that the page of a start would show.
+    async fn starts(&self, live: &Arc<FakeLive>) -> Result<Vec<StartStep>, WiringError> {
+        let steps = StartSteps::default();
         let program = self.program(live, Arc::new(NoHook)).await;
         assert!(program.recovering.pass().await);
         let (ledger, fleet) = (self.ledger.as_ref(), program.fleet.as_ref());
@@ -375,8 +378,10 @@ impl Server {
             program.live.as_ref(),
             &program.copier,
             fleet,
+            &steps,
         )
-        .await
+        .await?;
+        Ok(steps.begun())
     }
 
     async fn points(&self) -> usize {
@@ -401,6 +406,16 @@ async fn the_first_start_makes_the_school_and_the_base_and_the_next_one_finds_th
     let now = server.ledger.base(&release("release-1")).await.unwrap();
     assert_eq!(now, Some(made));
     assert_eq!(server.points().await, 2);
+}
+
+/// Whoever waits sees which of the two it is. A start that finds them must not name them.
+#[tokio::test(start_paused = true)]
+async fn the_school_and_the_app_are_steps_only_when_they_are_made() {
+    let (server, live) = (Server::new(), live_on("release-1"));
+    let first = server.starts(&live).await.unwrap();
+    assert_eq!(first, [StartStep::School, StartStep::App]);
+    let next = server.starts(&live).await.unwrap();
+    assert_eq!(next, []);
 }
 
 /// Each piece that can't be made ends the start, and the next start tries again.

@@ -47,6 +47,7 @@ pub fn people() -> Vec<TestPerson> {
         id: person(id),
         name: name.to_owned(),
         role,
+        about: None,
     })
     .into()
 }
@@ -57,6 +58,7 @@ pub fn pupil(id: &str, name: &str) -> TestPerson {
         id: person(id),
         name: name.to_owned(),
         role: Role::Pupil,
+        about: None,
     }
 }
 

@@ -35,7 +35,19 @@ pub struct Settings {
     pub limits: Limits,
     /// Who may see the owner's pages. Empty if the setting is missing: then nobody is the owner.
     pub owners: Vec<PersonId>,
+    /// What a new live database begins with. One that is there already keeps what it has.
+    pub school: LiveSchool,
     pub outside: Outside,
+}
+
+/// Test worlds always have the first one, whatever this says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LiveSchool {
+    /// `contracts/seed.json`
+    #[default]
+    Test,
+    /// `contracts/demo-school.json`
+    Demo,
 }
 
 /// How a browser reaches us.
@@ -161,6 +173,8 @@ impl Settings {
                 restarts: restarts(&fields)?,
             },
             owners: owners(&fields)?,
+            // Not built yet.
+            school: LiveSchool::Test,
             outside: if profile == "offline" {
                 Outside::Fakes
             } else {
