@@ -15,7 +15,16 @@ use std::path::{Path, PathBuf};
 #[derive(Debug)]
 #[must_use = "the lock ends when this is dropped"]
 pub struct Alone {
-    _locked: File,
+    locked: File,
+}
+
+/// A program that is just being started has a copy of our open file for a moment. Closing ours would not end the
+/// lock then.
+impl Drop for Alone {
+    fn drop(&mut self) {
+        // If it can't, the end of the program does it.
+        let _ = self.locked.unlock();
+    }
 }
 
 impl Alone {
@@ -26,7 +35,7 @@ impl Alone {
         };
         let file = beside(ledger).and_then(File::create).map_err(not_locked)?;
         match file.try_lock() {
-            Ok(()) => Ok(Self { _locked: file }),
+            Ok(()) => Ok(Self { locked: file }),
             Err(TryLockError::WouldBlock) => Err(WiringError::LedgerInUse {
                 file: ledger.to_owned(),
             }),
@@ -104,15 +113,19 @@ mod tests {
     fn a_program_that_we_have_started_does_not_hold_it() {
         let folder = folder("started");
         let ledger = folder.join("ledger.sqlite");
-        let first = Alone::with(&ledger).unwrap();
+        let ours = Alone::with(&ledger).unwrap();
         // It ends when nobody writes to it any more.
         let mut started = Command::new("cat").stdin(Stdio::piped()).spawn().unwrap();
-        drop(first);
-        let next = Alone::with(&ledger);
-        assert!(started.try_wait().unwrap().is_none(), "it still runs");
+        let has_it = |process: u32| {
+            let open = fs::read_dir(format!("/proc/{process}/fd")).unwrap();
+            let mut files = open.filter_map(|one| fs::read_link(one.ok()?.path()).ok());
+            files.any(|file| file == beside(&ledger).unwrap())
+        };
+        assert!(has_it(std::process::id()), "we look for the wrong file");
+        assert!(!has_it(started.id()));
         drop(started.stdin.take());
         started.wait().unwrap();
-        drop(next.unwrap());
+        drop(ours);
         fs::remove_dir_all(folder).unwrap();
     }
 
