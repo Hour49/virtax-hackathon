@@ -10,6 +10,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use yours_core::access::Role;
 use yours_core::formats::Label;
+use yours_core::formats::check::SavedCheck;
 use yours_core::ids::{BuildHash, Epoch, VersionId};
 use yours_core::ports::live::ReleaseState;
 use yours_core::ports::platform::Points;
@@ -63,16 +64,29 @@ fn a_checked_wish_can_be_tried() {
     assert_eq!(build.release, checked.release);
     assert_eq!(build.change, checked.change);
     assert_eq!(build.files, checked.files);
-    assert_eq!(build.check, checked.check);
+    let check = SavedCheck::from(checked.check);
+    assert_eq!(build.check, check);
     assert_eq!(build.made_by, checked.made_by);
     let on = BuiltOn::Release(checked.release);
-    let hash = BuildHash::of(&on, &checked.files, &checked.check);
+    let hash = BuildHash::of(&on, &checked.files, &check);
     assert_eq!(build.hash, hash.unwrap());
 
     // A second click changes nothing, and nobody pays for a question.
     assert_eq!(trying(run(trials.start(&ana(), &steps()))), first);
     assert_eq!(stage.row(&ana()), row);
     assert_eq!(stage.model.asked().len(), asked);
+}
+
+/// No release has changed a label since its check was frozen. The value was counted by another program (Python's `json`
+/// and `hashlib`), from what a build had before a label could change. If it is another one, no yes counts any more.
+#[test]
+fn a_first_build_has_no_new_label_and_the_hash_of_today() {
+    let stage = Stage::new();
+    trying(run(stage.program().start(&ana(), &steps())));
+    let build = stage.record("steps").build.unwrap();
+    assert!(build.check.labels().is_empty(), "{:?}", build.check);
+    let counted = "92e144f4d8d2a32833ef4ee114f840ace1098f20ba6854a70ead25b277811706";
+    assert_eq!(build.hash.0.as_str(), counted);
 }
 
 #[test]

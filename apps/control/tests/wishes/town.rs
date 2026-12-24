@@ -386,6 +386,7 @@ pub fn with_check(steps: &Value) -> FakeReleases {
         contract: 1.try_into().unwrap(),
         keeps: vec![],
         renames: vec![],
+        label_renames: vec![],
     });
     releases
 }

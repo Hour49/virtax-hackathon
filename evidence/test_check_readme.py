@@ -329,7 +329,7 @@ def a_pair_less_for_each_question():
 def a_page_less_was_only_named():
     """Each step on it is on a page now that was named already."""
     name = f"{update()}.txt"
-    line = next(line for line in read(name).splitlines() if re.match(r" +missed-deadlines: \d+ pairs of pages", line))
+    line = next(line for line in read(name).splitlines() if re.match(r" +missed-deadlines: (?:asked \"[^\"]*\", )?\d+ pairs of pages", line))
     return once(name, line, line.replace(" on /upcoming", " on /messages"))
 
 
@@ -354,15 +354,15 @@ def a_planted_run_that_passed():
     return {"evidence/golden-2/results/golden-2-2099-01-01-000000.txt": once(f"{update()}.txt", NOT_PLANTED, f"{PLANTED}missed-deadlines")[f"{update()}.txt"]}
 
 
-def did_not_pass(after):
-    """The one stored run of the update without a planted mistake that did not pass: between the runs that passed, or after the last of them."""
+def did_not_pass(newest):
+    """The first or the newest stored run of the update without a planted mistake that did not pass, between the runs that passed."""
     runs = [(str(path.relative_to(ROOT)), path.read_text(encoding="utf-8")) for path in sorted((ROOT / "evidence/golden-2/results").glob("golden-2-*.txt"))]
     runs = [(name, said) for name, said in runs if re.search(r"\nended with: \d+\n\Z", said) and (PLANTED not in said or NOT_PLANTED in said)]
     passed = [name for name, said in runs if said.endswith("\nended with: 0\n")]
-    found = [name for name, _ in runs if name not in passed and (name > max(passed) if after else min(passed) < name < max(passed))]
-    if len(found) != 1:
-        raise AssertionError(f"one such run was wanted, and there are {found}: change this test")
-    return found[0]
+    found = [name for name, _ in runs if name not in passed and min(passed) < name < max(passed)]
+    if len(found) < 2:
+        raise AssertionError(f"two such runs were wanted, and there are {found}: change this test")
+    return found[-1 if newest else 0]
 
 
 def it_passed(name):
@@ -475,8 +475,8 @@ CHANGES = {
     "a page less was only named": ([UPDATE], a_page_less_was_only_named, [-1]),
     "the other run that passed didn't": ([UPDATE], the_other_run_that_passed_did_not, [-1]),
     "the first planted run is a normal one": ([UPDATE, PLANTED_ROW], the_planted_run_is_a_normal_one, [-1, 1, -1]),
-    "the run between them passed": ([UPDATE], lambda: it_passed(did_not_pass(after=False)), [-1, 1]),
-    "the run after them passed": ([UPDATE], lambda: it_passed(did_not_pass(after=True)), [-1, 1]),
+    "the first run between them passed": ([UPDATE], lambda: it_passed(did_not_pass(newest=False)), [-1, 1]),
+    "the newest run between them passed": ([UPDATE], lambda: it_passed(did_not_pass(newest=True)), [-1, 1]),
     "a new version doesn't run at the end": ([UPDATE], one_new_version_that_does_not_run, [-1]),
     "a save was given back": ([UPDATE], lambda: once(f"{update()}-saves.txt", " saved\n", " given-back\n"), [-1]),
     "a save is on no page": ([UPDATE], lambda: looks(lambda saves, save: [one for one in saves if one != save]), [-1]),
@@ -650,18 +650,19 @@ class CheckReadme(unittest.TestCase):
             self.assertIn("planted mistake", line)
 
     def test_one_more_run_after_all_others_that_did_not_pass_is_a_run_after_them_only(self):
-        """Without a planted mistake it is one more run after them. With one it is one more planted run, and never a run after them."""
+        """Without a planted mistake it is a run after them, and the row has to say so. With one it is one more planted run, and never a run after them."""
         before = counts(check()[1])
-        new = "evidence/golden-2/results/golden-2-2099-01-01-000000.txt"
-        normal = read(did_not_pass(after=True))
-        for said, what in ((normal, "after the last that passed"), (once(did_not_pass(after=True), NOT_PLANTED, f"{PLANTED}missed-deadlines")[did_not_pass(after=True)], "planted mistake")):
-            with self.subTest(what=what):
-                code, said = check({new: said})
-                differ = [now - then for then, now in zip(before, counts(said), strict=True) if None not in (then, now) and now != then]
-                self.assertEqual((code, differ), (1, [1]), said)
-                self.assertEqual(len(failed(said)), 1, said)
-                self.assertTrue(failed(said)[0][0].startswith(UPDATE), said)
-                self.assertIn(what, failed(said)[0][1])
+        new, normal = "evidence/golden-2/results/golden-2-2099-01-01-000000.txt", did_not_pass(newest=True)
+        code, said = check({new: read(normal)})
+        self.assertEqual(code, 1, said)
+        [(where, line)] = [red for red in failed(said) if red[0].startswith(UPDATE)]
+        self.assertIn('it has "{} after them" 0 times, and once was wanted', line)
+        code, said = check({new: once(normal, NOT_PLANTED, f"{PLANTED}missed-deadlines")[normal]})
+        differ = [now - then for then, now in zip(before, counts(said), strict=True) if None not in (then, now) and now != then]
+        self.assertEqual((code, differ), (1, [1]), said)
+        [(where, line)] = failed(said)
+        self.assertTrue(where.startswith(UPDATE), said)
+        self.assertIn("planted mistake", line)
 
     def test_a_planted_mistake_that_something_else_stopped_too_was_not_stopped_by_the_comparison_alone(self):
         planted = len(its_planted()[1])
@@ -697,7 +698,7 @@ class CheckReadme(unittest.TestCase):
                 self.assertEqual([row for row in CHANGES[name][0] if not any(row in where for where in red)], [], said)
 
     def test_the_lines_are_counted_and_not_the_sum_below_them(self):
-        code, said = check(once(f"{update()}.txt", "    ok  control stopped cleanly\n", ""))
+        code, said = check(once(f"{update()}.txt", re.search(r"^    ok  control stopped cleanly.*\n", read(f"{update()}.txt"), re.M)[0], ""))
         self.assertEqual(code, 1, said)
         self.assertTrue(failed(said)[0][0].startswith("An update"), said)
 

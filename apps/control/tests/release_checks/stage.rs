@@ -273,6 +273,7 @@ fn release_of(id: &str, letter: &str) -> NewRelease {
         contract: serde_json::from_value(part(&contract["version"])).unwrap(),
         keeps: serde_json::from_value(part(&contract["keeps"])).unwrap(),
         renames: serde_json::from_value(part(&manifest["operation_renames"])).unwrap(),
+        label_renames: vec![],
     }
 }
 

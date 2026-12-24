@@ -1,4 +1,4 @@
-//! The stage of `whole_update` for a wish: one release, the AI of the profile, and a look behind the pages.
+//! The stage of `whole_update` for a wish: one release or two, the AI of the profile, and a look behind the pages.
 
 use crate::apps::{ClassApp, source};
 use crate::docker::{Container, Docker};
@@ -9,6 +9,7 @@ use control::shell::data::DataEndpoint;
 use control::shell::serve::{Entrance, Shell};
 use control::shell::settings::{Outside, Real, Settings};
 use control::shell::site::Public;
+use control::updates::OwnersUpdate;
 use control::wiring::alone::Alone;
 use control::wiring::databases::Databases;
 use control::wiring::live::{self, Live};
@@ -49,6 +50,7 @@ pub struct Open {
     pub address: SocketAddr,
     /// Its own connection. Whoever opens the file a second time holds up its commits.
     pub ledger: Arc<dyn Ledger>,
+    pub update: Option<Arc<OwnersUpdate>>,
     shell: Shell,
     /// The ledger is ours until then.
     alone: Alone,
@@ -86,19 +88,25 @@ impl Server {
         let door = TcpListener::bind((gateway.as_str(), 9000)).await.unwrap();
         let line = Arc::<Line>::default();
         tokio::spawn(line.clone().serve(door));
-        let app = ClassApp {
-            image: format!("{run}:release-1"),
+        let app_of = |release: &str| ClassApp {
+            image: format!("{run}:{release}"),
             docker: docker.clone(),
-            scratch: PathBuf::from(setting("VX_WISH_SCRATCH")),
+            scratch: PathBuf::from(setting("VX_WISH_SCRATCH")).join(release),
             line: line.clone(),
             running: Default::default(),
         };
-        let files = Inside {
-            files: source("class-app"),
-            ..Inside::default()
+        let app = app_of("release-1");
+        let add = |image: String, app: ClassApp, guest: &str| {
+            let files = Inside {
+                files: source(guest),
+                ..Inside::default()
+            };
+            fake.add_image(&ImageRef::new(image).unwrap(), Arc::new(app), files);
         };
-        let image = ImageRef::new(setting("VX_WISH_APP")).unwrap();
-        fake.add_image(&image, Arc::new(app.clone()), files);
+        add(setting("VX_WISH_APP"), app.clone(), "class-app");
+        if let Ok(next) = std::env::var("VX_WISH_NEXT_APP") {
+            add(next, app_of("release-2"), "class-app-v2");
+        }
         let database = real(&settings).database_image.clone();
         // The database itself is in the container of the machine.
         fake.add_image(&database, Arc::new(PlainApp), Inside::default());
@@ -145,6 +153,7 @@ impl Server {
         Open {
             address,
             ledger: parts.ledger,
+            update: parts.owners_update,
             shell: Shell::start(public, data, parts.work, self.settings.limits),
             alone,
         }

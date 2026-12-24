@@ -53,12 +53,21 @@ MONTHS = ("January", "February", "March", "April", "May", "June", "July", "Augus
 # a call in the owner's place or through the owner's own pages. The page has a sentence for each.
 BY_CALL = ("it has begun", "the owner says yes to each question")
 BY_PAGES = ('the owner presses "Begin" on their page', "the owner looks at the pages of each question and says yes there")
+# Since run 13. This line doesn't say what the answer was: the line of each wish does.
+BY_PAGES_ANSWERS = (BY_PAGES[0], "the owner opens each question, with its pairs of pages if it has any, and answers there")
 
+# Since run 13 a check that is ok also says what it got.
+GOT = r"(?:: wanted and got .*)?$"
 # How a stored run is named. The names of one day sort by their time.
 STORED = re.compile(r"golden-2-\d{4}-\d\d-\d\d-\d{6}\.txt")
 # Runs that failed between two that passed, and whose cause is written down as a mistake of ours: the run, and where
 # it says so. The page says "by a mistake of ours" of them, so a failed run that is not here writes nothing.
 OURS = {"golden-2-2026-12-24-160230": "evidence/golden-2/README.md, run 9"}
+# The same for a run that failed by something else, with its cause. We have repaired it (311ef5a2, #319), and each run that
+# passed after it had the repair: evidence/golden-2/README.md, runs 12 and 13.
+REPAIRED = {"golden-2-2026-12-24-181506": "our server waited for a busy disk"}
+# Its ledger was in /tmp, on the main disk. A run whose head has this line had it on another one.
+OTHER_DISK = re.compile(r"^folder: .* with the ledger, was in /data/", re.M)
 # What became of these wishes when they met the same release in an earlier test, in containers and without our server:
 # evidence/first-test-2/run/wish-01, wish-03 and evidence/fourth-wish/run/wish-11, each in move/result.json ("moved_by").
 KNOWN = {"missed-deadlines": "rebuilt", "this-week": "kept", "handed-in": "carried_over"}
@@ -119,6 +128,9 @@ def read(text):
     run["failed_checks"] = re.findall(r"^FAILED  (.+?): wanted ", text, re.M)
     if len(run["failed_checks"]) != run["failed"]:
         raise Missing(f"the failed checks: the count says {run['failed']}, and {len(run['failed_checks'])} lines begin with FAILED")
+    lines = len(re.findall(r"^(?:    ok|FAILED)  \S", text, re.M))
+    if lines != run["checks"]:
+        raise Missing(f"a check: the sum says {run['checks']} checks, and there are {lines} lines of checks")
     run["ended"] = int(one(text, r"^ended with: (\d+)$", "how the script ended"))
 
     # A save that got the answer "saved" during the update, and is there afterwards, once.
@@ -159,16 +171,19 @@ def read(text):
     # Who said "Begin" and "yes": in this script a test program does, in the owner's place, and the page says so.
     if run["command"].split()[0] != "apps/control/tests/golden-2-live.sh":
         raise Missing(f"the page says that a test program pressed the owner's buttons, and knows that only of golden-2-live.sh: {run['command']}")
-    begun = re.findall(r"^    ok  (%s)$" % "|".join(re.escape(way[0]) for way in (BY_CALL, BY_PAGES)), text, re.M)
-    said_yes = re.findall(r"^    ok  (%s)$" % "|".join(re.escape(way[1]) for way in (BY_CALL, BY_PAGES)), text, re.M)
-    for name, (begin, yes) in (("call", BY_CALL), ("pages", BY_PAGES)):
-        if begun == [begin] and said_yes == ([yes] if run["asked"] else []):
+    begun = re.findall((r"^    ok  (%s)" + GOT) % "|".join(re.escape(way[0]) for way in (BY_CALL, BY_PAGES)), text, re.M)
+    answered = re.findall((r"^    ok  (%s)" + GOT) % "|".join(re.escape(way[1]) for way in (BY_CALL, BY_PAGES, BY_PAGES_ANSWERS)), text, re.M)
+    yes = re.findall(r"^ +(\S+): asked \".*\", \d+ pairs of pages with content, said yes,", text, re.M)
+    if answered == [BY_PAGES_ANSWERS[1]] and sorted(yes) != sorted(run["asked"]):
+        raise Missing(f"the owner was asked about {', '.join(run['asked'])}, and said yes to: {', '.join(yes) or 'none'}")
+    for name, (begin, answers) in (("call", BY_CALL), ("pages", BY_PAGES), ("pages", BY_PAGES_ANSWERS)):
+        if begun == [begin] and answered == ([answers] if run["asked"] else []):
             run["owner_by"] = name
             break
     else:
-        raise Missing(f"how the owner's buttons were pressed can't be read: begun by {begun}, yes by {said_yes}")
+        raise Missing(f"how the owner's buttons were pressed can't be read: begun by {begun}, answered by {answered}")
     # Whether the run says that it kept each person's page, before the update and after it.
-    run["kept_pages"] = sorted(re.findall(r"^    ok  the page and the style sheet of each person are kept, (before|after) the update$", text, re.M))
+    run["kept_pages"] = sorted(re.findall(r"^    ok  the page and the style sheet of each person are kept, (before|after) the update" + GOT, text, re.M))
 
     record = one(text, r'^(\{"id":.*"versions":.*\})$', "the update's record")
     try:
@@ -185,7 +200,7 @@ def read(text):
     for line in re.findall(r'^\s+"live" (\{"app":\{"kind":"private".*\})$', text, re.M):
         app = json.loads(line)["app"]
         private[app["person"]] = app["version"]
-    on_main = set(re.findall(r"^    ok  (\S+) is on the main app$", text, re.M))
+    on_main = set(re.findall(r"^    ok  (\S+) is on the main app" + GOT, text, re.M))
 
     run["people"] = {}
     for person in sorted(set(used) | on_main):
@@ -275,10 +290,36 @@ def history(file):
     if not good:
         return apart | {"passes": 0, "between": 0, "earlier": len(went), "this": False}
     between = [name for name, ok in went[good[0]:good[-1]] if not ok]
-    unknown = [name for name in between if name not in OURS]
+    unknown = [name for name in between if name not in OURS and name not in REPAIRED]
     if unknown:
         raise Missing("a run failed between two that passed, and fill.py does not know whose mistake it was (OURS): " + ", ".join(unknown))
-    return apart | {"passes": len(good), "between": len(between), "earlier": good[0], "this": went[-1][1]}
+    repaired = [name for name in between if name in REPAIRED]
+    if len(repaired) > 1:
+        raise Missing("the page has no words for more than one run that failed by a cause like this (REPAIRED): " + ", ".join(repaired))
+    return apart | {"passes": len(good), "between": between_words(len(between), {name: dict(said)[name] for name in repaired},
+                                                                 [dict(said)[name] for name, ok in went if ok and repaired and name > repaired[0]]),
+                    "earlier": good[0], "this": went[-1][1]}
+
+
+def between_words(count, repaired, since):
+    """How often the update failed between two passes and why, as the rest of the sentence about the passes. `since` is
+    what the runs say that passed after the repair."""
+    if not count:
+        return "."
+    if not repaired:
+        return f", and failed {times(count)} in between by a mistake of ours."
+    [(name, text)] = repaired.items()
+    ours = f"{times(count - 1)} by a mistake of ours, and " if count > 1 else ""
+    seen = why_not(text).removeprefix(": ")
+    if not seen:
+        raise Missing(f"{name} failed by a known cause (REPAIRED), and its own lines don't say what people saw")
+    moved = sum(bool(OTHER_DISK.search(run)) for run in since)
+    if moved not in (0, len(since)):
+        raise Missing(f"{moved} of the {len(since)} runs since then had their ledger on another disk, and the page has no words for that")
+    disk = ", and the ledger on another disk," if moved else ""
+    runs = f"One normal run with the repair{disk} has" if len(since) == 1 else f"{len(since)} normal runs with the repair{disk} have"
+    return (f", and failed {times(count)} in between: {ours}once because {REPAIRED[name]}. In that run {seen}. "
+            f"{runs} passed, which does not prove that the cause is gone.")
 
 
 def planted_words(runs, stopped):
@@ -527,7 +568,7 @@ def marks(run, past, wish, draft_because):
         # Only a run that passed is told as one of those that passed. The draft of another one says nothing of them.
         "runs_words": "" if not past["this"] else (
             f"The whole update has passed {times(past['passes'])}"
-            + (f", and failed {times(past['between'])} in between by a mistake of ours" if past["between"] else "") + "."
+            + (past["between"] or ".")
             + (f" {past['earlier']} earlier run{'' if past['earlier'] == 1 else 's'} did not pass." if past["earlier"] else "")
             + (f" {past['later']} later run{'' if past['later'] == 1 else 's'} did not pass{past['later_why']}." if past["later"] else "")
             + planted_words(past["planted"], past["stopped"])),

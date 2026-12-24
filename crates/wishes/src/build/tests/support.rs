@@ -1,6 +1,7 @@
 //! The fakes that a builder works on, and a look at the questions that the AI got.
 
 use crate::build::{Ports, Settings};
+use crate::versions::Machines;
 use std::sync::Arc;
 use yours_core::formats::change::SourceFile;
 use yours_core::formats::class_app_v1::ExtraRef;
@@ -56,6 +57,8 @@ pub struct Fakes {
     pub live: Arc<FakeLive>,
     pub clock: Arc<FakeClock>,
     pub fleet: Arc<FakeFleet>,
+    /// What the builder gets as its fleet, and for the files in the machines.
+    pub machines: Arc<Machines>,
     pub connections: Arc<FakeConnections>,
     pub model: Arc<FakeModel>,
     /// Empty at first: then nobody knows the owner's checks.
@@ -84,13 +87,15 @@ impl Fakes {
         });
         let live = Arc::new(FakeLive::new(school, release("release-1")));
         let fleet = FakeFleet::new(platform.clone(), ledger.clone(), clock.clone());
+        let fleet = Arc::new(fleet.with_live(live.clone()));
         let connections = FakeConnections::new(platform.clone(), live.clone());
         let mut fakes = Self {
+            machines: Machines::new(&fleet, &platform, &ledger),
             connections: Arc::new(connections),
             platform,
             ledger,
             clock,
-            fleet: Arc::new(fleet.with_live(live.clone())),
+            fleet,
             live,
             model: Arc::new(FakeModel::new(answers)),
             releases: Arc::default(),
@@ -142,9 +147,9 @@ impl Fakes {
         Ports {
             model: self.model.clone(),
             checks,
-            fleet: self.fleet.clone(),
+            fleet: self.machines.clone(),
             connections: self.connections.clone(),
-            workspace: self.platform.clone(),
+            workspace: self.machines.clone(),
             dialer: self.platform.clone(),
             store: self.live.clone(),
             release: self.live.clone(),

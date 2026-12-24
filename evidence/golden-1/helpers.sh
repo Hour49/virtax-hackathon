@@ -32,9 +32,30 @@ marks_of() { # PERSON
 
 # What the wish's own test said in its last try with the whole change: "true true" if it ran twice and passed. No row keeps
 # that, so the builder says it in the log. After trouble of ours it runs again with the same number, so the last two runs count.
-own_test() { # PERSON
-    sed -n "s/.* a test ran with the change wish=$(of_wish "$1" .id) try_number=\([0-9]*\) own=true steps=[1-9][0-9]* passed=\([a-z]*\)\$/\1 \2/p" \
+own_test() { green_with "$(of_wish "$1" .id)"; } # PERSON
+green_with() { # VERSION
+    sed -n "s/.* a test ran with the change wish=$1 try_number=\([0-9]*\) own=true steps=[1-9][0-9]* passed=\([a-z]*\)\$/\1 \2/p" \
         "$work/control.said" | awk '$1 != try { try = $1; before = said = "" } { before = said; said = $2 } END { print before (before ? " " : "") said }'
+}
+# Was the wish's own test red without the change? `control` keeps a test as `frozen` only after two runs on the app without the
+# wish, in which an expectation failed, both times in the same way (crates/wishes/src/build/frozen.rs). `look_at` is a link
+# that was not on the first page then. What else those two runs said is stored nowhere. Ask when `control` has ended.
+red_without() { # LEDGER-FILE VERSION
+    python3 - "$1" "$2" <<'EOF' || echo "nobody knows"
+import json, sqlite3, sys
+base = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True)
+for (rest,) in base.execute("SELECT rest FROM operations WHERE kind = 'build-wish'"):
+    work = json.loads(rest)
+    if work["input"]["wish"]["version"] != sys.argv[2]:
+        continue
+    for state in (step["state"] for step in work["steps"]):
+        done = state.get("done") if isinstance(state, dict) else None
+        if isinstance(done, dict) and "frozen" in done:
+            link = done["frozen"]["look_at"]
+            print(f'red, and there was no link "{link}"' if link else "red")
+            sys.exit()
+sys.exit(1)
+EOF
 }
 
 # They don't get our end of the program's input, or it would not end with this script. Their browser puts its folder into

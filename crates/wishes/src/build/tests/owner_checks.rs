@@ -14,14 +14,13 @@ use yours_core::formats::Label;
 use yours_core::formats::check::{Check, FailureReason};
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::{FamilyId, Hash};
-use yours_core::ports::fleet::{Fleet, NewBuild, TestWorld};
-use yours_core::ports::ledger::Ledger;
+use yours_core::ports::fleet::TestWorld;
 use yours_core::ports::updates::{NewRelease, ReleaseError};
 use yours_core::ports::versions::{CheckError, CheckRun, Checks, StepRun};
 use yours_core::serves::AppVersion;
 use yours_core::text::Text;
-use yours_core::version::{VersionRecord, WishState};
-use yours_testkit::build::{built, file, release, version};
+use yours_core::version::WishState;
+use yours_testkit::build::{release, version};
 use yours_testkit::fleet::{FleetCall, FleetFault};
 use yours_testkit::run;
 
@@ -76,6 +75,7 @@ fn with_checks(setup: &Setup, checks: &[Check]) {
         contract: 1.try_into().unwrap(),
         keeps: vec![],
         renames: vec![],
+        label_renames: vec![],
     });
 }
 
@@ -185,20 +185,12 @@ fn a_check_that_fails_on_the_normal_app_too_says_nothing() {
 #[test]
 fn the_normal_app_is_the_one_without_any_wish() {
     let setup = setup(CODE);
-    let ledger = &setup.fakes.ledger;
-    let base = run(ledger.base(&release("release-1"))).unwrap().unwrap();
-    let files = vec![file("pages/tasks.php", "tomorrow\ntwo\n")];
-    let build = NewBuild {
-        version: version("first"),
-        parent: base.point,
-        files,
-    };
-    let point = run(setup.fakes.fleet.publish(&build)).unwrap();
-    let mut row: VersionRecord = built("first");
-    let first = row.build.as_mut().unwrap();
-    first.clean_point = point;
-    first.check = shows("teacher-1", "tomorrow");
-    run(ledger.save_version(&row)).unwrap();
+    let first = "CHANGE 1\nFILE pages/tasks.php\nSEARCH\none\nREPLACE\ntomorrow\nEND\nDONE";
+    let machines = &setup.fakes.machines;
+    machines.add_version("first", AppVersion::Main, "release-1", first);
+    machines.change_version("first", |row| {
+        row.build.as_mut().unwrap().check = shows("teacher-1", "tomorrow").into();
+    });
 
     let parent = AppVersion::Wish(version("first"));
     let made = checked(setup.start_with(NewWish { parent, ..wish() }));

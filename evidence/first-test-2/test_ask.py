@@ -3,6 +3,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,6 +13,28 @@ import ask
 import personal
 
 ADDRESS = "jane.doe" "@mail.invalid"  # in pieces, so that a search of this folder doesn't find it
+
+
+# Takes the place of claude. $HOW: `whole` sends its request, and another one after the refusal. It ends while the file that it was
+# told to write of its request is still empty, as the real one did on a busy computer. `cut-off` ends in the middle of its request.
+PROGRAM = f"""#!{sys.executable}
+import json, os, pathlib, socket, sys, urllib.error, urllib.parse, urllib.request
+to, body, how = os.environ["ANTHROPIC_BASE_URL"], json.dumps({{"asked": sys.stdin.read()}}).encode(), os.environ["HOW"]
+if dump := os.environ.get("OTEL_LOG_RAW_API_BODIES"):
+    pathlib.Path(dump.removeprefix("file:"), "1.request.json").touch()
+if how == "whole":
+    for one in (body, b'{{"asked": "in another form"}}'):
+        try:
+            urllib.request.urlopen(urllib.request.Request(to + "/v1/messages?beta=true", one))
+        except urllib.error.URLError:
+            pass
+    sys.exit(1)
+if how == "cut-off":
+    with socket.create_connection((urllib.parse.urlsplit(to).hostname, urllib.parse.urlsplit(to).port)) as line:
+        line.sendall(b"POST /v1/messages HTTP/1.1\\r\\nHost: x\\r\\nContent-Length: %d\\r\\n\\r\\n" % len(body) + body[:5])
+print("no login for {ADDRESS}", file=sys.stderr)
+sys.exit(3)
+"""
 
 
 class CleanCall(unittest.TestCase):
@@ -35,6 +58,23 @@ class CleanCall(unittest.TestCase):
         self.assertEqual(re.findall(r"^# (\w+)", address, re.M), ["userEmail"])  # no claudeMd, no memory
         self.assertTrue(computer.startswith("# Environment\n") and "Is a git repository: false" in computer)
         self.assertEqual(personal.kinds(computer), [])
+
+    def sent(self, how):
+        with tempfile.TemporaryDirectory() as folder:
+            program = Path(folder, "claude")
+            program.write_text(PROGRAM, encoding="utf-8")
+            program.chmod(0o755)
+            with mock.patch.dict("os.environ", {"HOW": how}), mock.patch.object(ask.shutil, "which", return_value=str(program)):
+                return ask.request("OUR QUESTION")
+
+    def test_the_request_is_whole_also_when_the_program_ends_before_its_own_file_is(self):
+        self.assertEqual(self.sent("whole"), {"asked": "OUR QUESTION"})
+
+    def test_a_program_that_sends_no_whole_request_is_a_failure_with_its_reason(self):
+        for how in ("nothing", "cut-off"):
+            with self.subTest(how), self.assertRaises(ask.NoRequest) as raised:
+                self.sent(how)
+            self.assertEqual(str(raised.exception), "exit 3, and not one whole request. The program said: no login for <e-mail address>")
 
     def answered(self, folder, **changes):
         report = {"subtype": "success", "is_error": False, "result": "text\n", "stop_reason": "end_turn", "session_id": "secret-session",
