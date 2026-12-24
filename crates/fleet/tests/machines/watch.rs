@@ -4,6 +4,7 @@
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 use tokio::sync::oneshot;
 use yours_core::Answer;
 use yours_core::formats::change::{FilePath, SourceFile};
@@ -110,6 +111,8 @@ struct State {
     loses: Option<(usize, Loses)>,
     /// The next questions to a machine that run into their time limit.
     silent: u32,
+    /// For each machine that has not answered since: how many health questions it got, and the limit of the last one.
+    unanswered: BTreeMap<MachineId, (u32, Duration)>,
     leases: BTreeMap<MachineId, u32>,
     limit_is_over: bool,
     wrong: Vec<String>,
@@ -373,6 +376,25 @@ impl Watch {
         }
     }
 
+    /// The first call to a new fork can hang, and then only a new one helps. So the first five questions are short. An
+    /// app can also be slow, so each later one may take twice as long as the one before, and 10 seconds at most.
+    fn may_take(&self, machine: &MachineId, time: Duration) {
+        let mut state = self.state();
+        let before = state.unanswered.get(machine).copied();
+        let (number, last) = before.unwrap_or_default();
+        let most = if number < 5 {
+            Duration::from_millis(999)
+        } else {
+            (last * 2).min(Duration::from_secs(10))
+        };
+        state.unanswered.insert(machine.clone(), (number + 1, time));
+        drop(state);
+        if time > most {
+            let number = number + 1;
+            self.wrong(format!("health question {number} may take {time:?}"));
+        }
+    }
+
     /// A question that nobody answers takes its whole time limit.
     async fn dial(
         &self,
@@ -380,8 +402,9 @@ impl Watch {
         request: &PageRequest,
         limits: Limits,
     ) -> Result<Page, DialError> {
-        if request.path == "/health" && limits.time.as_millis() >= 1000 {
-            self.wrong(format!("one health question may take {:?}", limits.time));
+        let is_health = request.path == "/health";
+        if is_health {
+            self.may_take(machine, limits.time);
         }
         let is_silent = {
             let mut state = self.state();
@@ -393,7 +416,14 @@ impl Watch {
             tokio::time::sleep(limits.time).await;
             return Err(DialError::no_answer());
         }
-        self.platform.send(machine, request, limits).await
+        let begin = tokio::time::Instant::now();
+        let answer = self.platform.send(machine, request, limits).await;
+        if matches!(answer, Err(DialError::NoAnswer { .. })) {
+            tokio::time::sleep_until(begin + limits.time).await;
+        } else if is_health && answer.is_ok() {
+            self.state().unanswered.remove(machine);
+        }
+        answer
     }
 }
 

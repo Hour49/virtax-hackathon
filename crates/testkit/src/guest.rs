@@ -5,6 +5,7 @@ use crate::platform::{FakePlatform, PlatformCall};
 use std::collections::BTreeMap;
 use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use yours_core::Answer;
 use yours_core::formats::change::{FilePath, SourceFile};
 use yours_core::ids::MachineId;
@@ -35,6 +36,11 @@ pub struct Visit<'a> {
 /// A program in a fake machine. The golden paths can use one that asks the data service.
 pub trait GuestApp: Send + Sync {
     fn answer<'a>(&'a self, visit: Visit<'a>) -> Answer<'a, Page, DialError>;
+
+    /// How long it needs for this request. Whoever waits less gets no answer.
+    fn takes(&self, _: &Inside, _: &PageRequest) -> Duration {
+        Duration::ZERO
+    }
 
     /// `Workspace::run`.
     fn command(&self, inside: &mut Inside, command: &[String]) -> CommandResult;
@@ -68,6 +74,13 @@ impl Guest {
 
 /// The text that breaks a `PlainApp` in any of its files.
 pub const BROKEN: &str = "SYNTAX ERROR";
+
+/// A `PlainApp` with this in one of its files needs so many seconds for its health page.
+pub fn slow(seconds: u64) -> String {
+    format!("{SLOW}{seconds}")
+}
+
+const SLOW: &str = "SECONDS FOR THE HEALTH PAGE: ";
 
 /// A small app without data. `/` shows the file `pages/home.php` as it is, and `/steps` shows
 /// `pages/steps.php`. It remembers what was sent to a page and shows it below. `/health` says if all
@@ -127,6 +140,17 @@ impl PlainApp {
 impl GuestApp for PlainApp {
     fn answer<'a>(&'a self, visit: Visit<'a>) -> Answer<'a, Page, DialError> {
         Box::pin(async move { Ok(Self::page(&visit)) })
+    }
+
+    fn takes(&self, inside: &Inside, request: &PageRequest) -> Duration {
+        if request.path != "/health" {
+            return Duration::ZERO;
+        }
+        let texts = inside.files.values().filter_map(|text| {
+            let text = String::from_utf8_lossy(text);
+            text.strip_prefix(SLOW)?.parse::<u64>().ok()
+        });
+        Duration::from_secs(texts.sum())
     }
 
     fn command(&self, inside: &mut Inside, _: &[String]) -> CommandResult {
@@ -257,6 +281,10 @@ impl Dialer for FakePlatform {
                 request,
                 inside: &guest.inside,
             };
+            if guest.app.takes(&lock(&guest.inside), request) > limits.time {
+                let why = "the time limit".to_owned();
+                return Err(DialError::NoAnswer { why });
+            }
             // The app may ask other fakes, and this one too, so nothing is locked while it works.
             let page = guest.app.answer(visit).await?;
             if let Some(lost) = lost {
