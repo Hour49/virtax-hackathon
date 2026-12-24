@@ -25,7 +25,7 @@ Cue, Forms, Shot, Wrong = subtitles.Cue, subtitles.Forms, subtitles.Shot, subtit
 
 PLAN = (subtitles.ROOT / "docs/DEMO.md").read_text(encoding="utf-8")
 README = (subtitles.ROOT / "README.md").read_text(encoding="utf-8")
-EVERYTHING = Forms(on=tuple(subtitles.SWITCHES), lost=(2, 90), pauses={"page-back": 3.0, "switch": 2.0})
+EVERYTHING = Forms(on=tuple(subtitles.SWITCHES), lost=(2, 90), pauses={"page-back": (6.5, 3.0), "switch": (17.0, 2.4)})
 
 FFPROBE = '#!/usr/bin/env bash\necho "${SIZE:-1920,1080}"\n'
 # It writes down its arguments and the subtitles it was given, and makes its last argument unless it has to fail.
@@ -166,22 +166,42 @@ class Plan(unittest.TestCase):
         self.assertIn(subtitles.NOT_ENDED, said(cut="165", forms=Forms(not_ended=True)))
         self.assertIn("lost N of M answered saves.", said(cut="165"))
 
-    def test_a_pause_from_the_take_moves_everything_after_it(self):
-        def starts(seconds):
-            return {shot.name: shot.start for shot in subtitles.shots(PLAN, "film", Forms(pauses={"switch": seconds}))}
-        short, long = starts(1.0), starts(3.5)
-        self.assertEqual(short["1:00"], long["1:00"])
-        for name in ("0:00", "2:02", "2:54"):
-            self.assertAlmostEqual(long[name] - short[name], 2.5)
+    def test_a_pause_changes_no_time_of_the_plan(self):
+        def times(pauses):
+            return [(shot.name, shot.start, shot.end) for shot in subtitles.shots(PLAN, "film", Forms(on=("kill",), pauses=pauses))]
+        self.assertEqual(times({}), times({"switch": (17.0, 2.4), "page-back": (6.5, 3.0)}))
+        for name, start, end in times({"switch": (17.0, 2.4)}):
+            self.assertEqual(start, subtitles.second(name))
+        self.assertEqual(times({})[-1][2], 180)
 
-    def test_the_pause_is_as_long_as_in_the_take_and_nothing_stands_there(self):
-        all_cues = subtitles.of_cut(PLAN, "film", Forms(pauses={"switch": 3.0}))
-        after = next(at for at, cue in enumerate(all_cues) if cue.text.startswith("Élia's change"))
-        self.assertAlmostEqual(all_cues[after].start - all_cues[after - 1].end, 3.0 + subtitles.GAP, places=2)
-        self.assertNotIn("[", said(forms=Forms(pauses={"switch": 3.0})))
+    def test_nothing_stands_in_the_pause_and_the_words_are_on_their_side_of_it(self):
+        for name, begins, last, first in (("switch", 60 + 17, "On that copy every wish", "Killed before this mark"), ("page-back", 6.5, "We kill it", "Nobody lost anything")):
+            with self.subTest(name=name):
+                all_cues = subtitles.of_cut(PLAN, "film", EVERYTHING)
+                lasts = EVERYTHING.pauses[name][1]
+                after = next(at for at, cue in enumerate(all_cues) if cue.text.startswith(first))
+                self.assertIn(last, all_cues[after - 1].text)
+                self.assertLessEqual(all_cues[after - 1].end, begins)
+                self.assertAlmostEqual(all_cues[after].start, begins + lasts, places=2)
+        self.assertNotIn("[", said(forms=EVERYTHING))
 
-    def test_a_pause_that_is_too_long_for_the_film_is_seen(self):
-        self.assertIn("it ends after 180 s", " ".join(subtitles.shape_and_time(subtitles.of_cut(PLAN, "film", Forms(pauses={"switch": 30.0})))))
+    def test_words_that_do_not_fit_beside_the_pause_are_red(self):
+        def wrong(*pause):
+            return " ".join(subtitles.shape_and_time(subtitles.of_cut(PLAN, "film", Forms(pauses={"switch": pause}))))
+        self.assertEqual(wrong(17.0, 2.4), "")
+        self.assertRegex(wrong(26.0, 2.4), "characters a second, at most 17: .Élia's change")
+        self.assertRegex(wrong(17.0, 11.0), "characters a second, at most 17: .Élia's change")
+        self.assertRegex(wrong(10.0, 2.4), "characters a second, at most 17: .Now the app itself")
+        with self.assertRaisesRegex(Wrong, "no time is left"):
+            wrong(40.0, 3.0)
+
+    def test_words_that_somebody_moved_into_the_pause_are_red(self):
+        forms = Forms(pauses={"switch": (17.0, 2.4)})
+        all_cues = subtitles.of_cut(PLAN, "film", forms)
+        self.assertEqual(subtitles.same_times(all_cues, PLAN, "film", forms), [])
+        for text, move in (("Élia's change", -1.0), ("On that copy", 1.5)):
+            moved = [cue._replace(start=cue.start + move, end=cue.end + move) if text in cue.text else cue for cue in all_cues]
+            self.assertRegex(" ".join(subtitles.same_times(moved, PLAN, "film", forms)), "words in the pause")
 
     def test_a_pause_that_nobody_has_measured_can_be_seen(self):
         self.assertIn("[the switch: its length comes from the take]", said())
@@ -190,8 +210,9 @@ class Plan(unittest.TestCase):
     def test_forms_that_do_not_fit_together_are_refused(self):
         right = {"on": [], "lost": [], "not_ended": False, "pauses": {}}
         subtitles.forms_from(right)
-        for why, wrong in (("nobody knows", {"on": ["kil"]}), ("nobody knows", {"pauses": {"swich": 1.0}}), ("--with kill", {"on": ["mark"]}), ("no such pause", {"pauses": {"page-back": 2.0}}),
-                           ("between 0 and 60", {"pauses": {"switch": -1.0}}), ("between 0 and 60", {"pauses": {"switch": float("nan")}}), ("N is at least 1", {"lost": [0, 90]}),
+        for why, wrong in (("nobody knows", {"on": ["kil"]}), ("nobody knows", {"pauses": {"swich": (1.0, 1.0)}}), ("--with kill", {"on": ["mark"]}), ("no such pause", {"pauses": {"page-back": (6.0, 2.0)}}),
+                           ("two numbers", {"pauses": {"switch": (17.0, -1.0)}}), ("two numbers", {"pauses": {"switch": (0.0, 2.0)}}), ("two numbers", {"pauses": {"switch": (17.0, float("nan"))}}),
+                           ("two numbers", {"pauses": {"switch": (2.4,)}}), ("N is at least 1", {"lost": [0, 90]}),
                            ("N is at least 1", {"lost": [91, 90]}), ("lost none", {"lost": [1, 90], "not_ended": True})):
             with self.subTest(wrong=wrong), self.assertRaisesRegex(Wrong, why):
                 subtitles.forms_from(right | wrong)
@@ -317,9 +338,9 @@ class Program(unittest.TestCase):
         return self.folder / "made", text
 
     def test_make_writes_both_files_and_the_forms_and_replaces_nothing(self):
-        made, text = self.make("--with", "leaf", "--lost", 2, 90, "--pause", "switch=2.5")
+        made, text = self.make("--with", "leaf", "--lost", 2, 90, "--pause", "switch=17,2.5")
         self.assertEqual(sorted(file.name for file in made.iterdir()), ["film-165.srt", "film.srt", "forms.json"])
-        self.assertEqual(json.loads((made / "forms.json").read_text()), {"on": ["leaf"], "lost": [2, 90], "not_ended": False, "pauses": {"switch": 2.5}})
+        self.assertEqual(json.loads((made / "forms.json").read_text()), {"on": ["leaf"], "lost": [2, 90], "not_ended": False, "pauses": {"switch": [17.0, 2.5]}})
         self.assertIn("   with leaf:", text.replace("  with", "   with"))
         self.assertIn("without kill:", text)
         self.assertIn("lost 2 of 90: from the command line", text)
@@ -366,7 +387,7 @@ class Program(unittest.TestCase):
                 self.assertEqual(code, 1, text)
                 self.assertIn(why, text)
 
-    def burnt(self, *more, forms=("--pause", "switch=2"), **environment):
+    def burnt(self, *more, forms=("--pause", "switch=17,2.4"), **environment):
         made, _ = self.make(*forms)
         return self.run_it("burn", "film", made / "film.srt", self.film, self.out, *more, **environment)
 
@@ -379,7 +400,8 @@ class Program(unittest.TestCase):
         self.assertRegex(given, r",low,,0,0,0,,We planted a mistake")
         self.assertRegex(given, r",above,,0,0,0,,One school app")
         self.assertRegex(given, r",above,,0,0,0,,Now the app itself")
-        self.assertRegex(given, r",low,,0,0,0,,We kill a test program")
+        # The terminal is a take too: the line about its failed checks stands in its strip.
+        self.assertRegex(given, r",above,,0,0,0,,We kill a test program")
         self.assertIn("ass=all.ass", (self.folder / "ffmpeg.said").read_text())
         self.assertFalse(list(self.folder.glob("*.part.mp4")))
 
@@ -399,7 +421,7 @@ class Program(unittest.TestCase):
         self.assertIn("N of M", text)
 
     def test_burn_refuses_a_file_that_failed(self):
-        made, _ = self.make("--pause", "switch=2")
+        made, _ = self.make("--pause", "switch=17,2.4")
         (made / "film.srt").write_text((made / "film.srt").read_text().replace("hostile", "friendly"))
         code, text = self.run_it("burn", "film", made / "film.srt", self.film, self.out)
         self.assertEqual((code, self.out.exists()), (1, False), text)

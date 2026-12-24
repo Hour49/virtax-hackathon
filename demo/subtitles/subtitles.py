@@ -13,7 +13,8 @@ FORMS: some sentences may be said only under a condition of the plan. If you don
   --with NAME            it is met. Names: kill, mark, red-check, leaf, all-stored, run-stored (the README says what each one asks for)
   --lost N M             the run that we recorded lost N of M answered saves (cut of 165 seconds)
   --not-ended            or: it lost none, but did not get to its end
-  --pause NAME=SECONDS   how long a pause is in the take: page-back (0:00) or switch (1:00). The shots after it move
+  --pause NAME=AT,LONG   a pause of the take: page-back (in the shot at 0:00) or switch (at 1:00). AT is the second of its shot in which it
+                         begins, LONG how many seconds it lasts. No shot gets longer or shorter by it: the plan's table cuts the film
 `make` writes them into forms.json beside the files, and `check` and `burn` read them there.
 
 Exit code: 0 if everything is right, 1 if a check failed, 2 if nothing could be made."""
@@ -77,7 +78,7 @@ class Wrong(Exception):
 
 
 class Forms(NamedTuple):
-    """Which conditional sentences this film has, and how long its pauses are in the take."""
+    """Which conditional sentences this film has, and its pauses: {name: (the second of its shot, how long)}."""
     on: tuple = ()
     lost: tuple = ()
     not_ended: bool = False
@@ -106,15 +107,15 @@ def second(text):
 
 def forms_from(raw):
     """The forms from the command line or from forms.json, if they fit together."""
-    forms = Forms(tuple(sorted(set(raw["on"]))), tuple(raw["lost"]), raw["not_ended"], dict(raw["pauses"]))
+    forms = Forms(tuple(sorted(set(raw["on"]))), tuple(raw["lost"]), raw["not_ended"], {name: tuple(pause) for name, pause in dict(raw["pauses"]).items()})
     if unknown := {*forms.on} - {*SWITCHES} | {*forms.pauses} - {*PAUSES}:
         raise Wrong(f"nobody knows this name: {', '.join(sorted(unknown))}")
     if "mark" in forms.on and "kill" not in forms.on:
         raise Wrong("the sentences about the mark need the stored kill too: --with kill")
     if "page-back" in forms.pauses and "kill" not in forms.on:
         raise Wrong("without the kill no page has to come back, so there is no such pause")
-    if any(not 0 <= seconds <= 60 for seconds in forms.pauses.values()):
-        raise Wrong("a pause is between 0 and 60 seconds")
+    if any(len(pause) != 2 or not all(0 < seconds < 60 for seconds in pause) for pause in forms.pauses.values()):
+        raise Wrong("a pause is two numbers above 0 and below 60: the second of its shot in which it begins, and how long it lasts")
     if forms.lost and (forms.not_ended or len(forms.lost) != 2 or not 0 < forms.lost[0] <= forms.lost[1]):
         raise Wrong("--lost N M: N is at least 1 and at most M, and --not-ended is for a run that lost none")
     return forms
@@ -157,7 +158,7 @@ def instead(shot, old, new):
 
 
 def shots(plan, cut, forms):
-    """The shots of this film: with the sentences that it may say, and where its pauses put them."""
+    """The shots of this film: with the sentences that it may say, at the times of the plan's table."""
     for words in (NOT_ENDED, NAME, OPENING, OTHER_KILL, *(without for *_, without in SENTENCES if without)):
         if f'"{words}"' not in plan:
             raise Wrong(f"the plan no longer has these words in quotes: {words}")
@@ -173,14 +174,11 @@ def shots(plan, cut, forms):
         name = kill._replace(name="the title", end=kill.start + NAME_SECONDS, said=f'"{NAME}"', screen="", place="low")
         windows = instead(windows, f'"{NAME} ', '"')._replace(end=windows.end - NAME_SECONDS)
         first = [name, mistake._replace(said=f'"{OPENING}"'), windows]
-        found[MISTAKE] = kill._replace(said=f'"{OTHER_KILL}"', screen="", place="low")
+        found[MISTAKE] = kill._replace(said=f'"{OTHER_KILL}"', screen="")  # A take too, with its line in the strip.
         found = dict(enumerate([*first, *(found[name] for name in sorted(found))]))
     now, placed = 0.0, []
     for shot in found.values():
         length = shot.end - shot.start
-        for kind, text in pieces(shot.said):
-            if kind == "note" and pause_of(text, forms) is not None:
-                length = letters(shot.said) / PACE + pause_of(text, forms)
         placed.append(shot._replace(start=now, end=now + length))
         now += length
     return placed
@@ -191,7 +189,7 @@ def lost(forms):
 
 
 def pause_of(note, forms):
-    """How long the pause with this note is in the take, or None."""
+    """(the second of its shot, how long) of the pause with this note in the take, or None."""
     return next((forms.pauses.get(name) for name, text in PAUSES.items() if text == note), None)
 
 
@@ -292,7 +290,8 @@ def lasting(weights, whole):
 
 
 def cues(shot, forms):
-    """The words fill the shot, but not slower than SLOWEST. If it has a pause, they come at PACE, and the pause gets what is left."""
+    """The words fill the shot, but not slower than SLOWEST. Before and after a pause of the take they fill what it leaves.
+    As long as nobody has measured the pause, they come at PACE, and the pause gets the rest."""
     parts = pieces(shot.said)
     begins = [(at, re.fullmatch(r"the (\w+) seconds begin", text)) for at, (kind, text) in enumerate(parts) if kind == "note"]
     if any(match for _, match in begins):  # No pause: what comes after it has these last seconds.
@@ -306,13 +305,19 @@ def cues(shot, forms):
     if len(notes) > 1 or {*notes} - {*PAUSES.values()}:
         raise Wrong(f"the shot at {shot.name} has a note that nobody knows: {notes}")
     length, all_letters = shot.end - shot.start, letters(shot.said)
+    if notes and pause_of(notes[0], forms):
+        begins, lasts = pause_of(notes[0], forms)
+        if begins + lasts >= length:
+            raise Wrong(f"the pause ({notes[0]}) ends at second {begins + lasts:g} of its shot, and the shot has {length:g}: no time is left for what is said after it")
+        before, after = (" ".join(f'"{text}"' for _, text in half) for half in (parts[:parts.index(("note", notes[0]))], parts[parts.index(("note", notes[0])) + 1:]))
+        middle = shot.start + begins
+        return cues(shot._replace(end=middle, said=before), forms) + cues(shot._replace(start=middle + lasts, said=after), forms)
     pace = max(all_letters / length, PACE if notes else SLOWEST)
     found, now = [], shot.start
     for kind, text in parts:
         if kind == "note":
             pause = length - all_letters / pace
-            if pause_of(text, forms) is None:
-                found.append(Cue(round(now, 3), round(now + pause - GAP, 3), open_pause(text)))
+            found.append(Cue(round(now, 3), round(now + pause - GAP, 3), open_pause(text)))
             now += pause
             continue
         own = texts(text)
@@ -419,6 +424,10 @@ def same_times(all_cues, plan, cut, forms):
             return [*wrong, f"{number}, {stamp(cue.start)}: it has words of two shots: {cue.text!r}"]
         if cue.start < shot.start - 0.0015 or cue.end > shot.end + 0.0015:
             wrong.append(f"{number}, {stamp(cue.start)}: not inside of its shot, which is from {stamp(shot.start)} to {stamp(shot.end)}: {cue.text!r}")
+        for note in (text for kind, text in pieces(shot.said) if kind == "note" and pause_of(text, forms)):
+            begins, lasts = pause_of(note, forms)
+            if cue.start < shot.start + begins + lasts - 0.0015 and cue.end > shot.start + begins + 0.0015:
+                wrong.append(f"{number}, {stamp(cue.start)}: words in the pause ({note}): {cue.text!r}")
     return wrong
 
 
@@ -616,8 +625,8 @@ def burn(plan, cut, all_cues, forms, film, out, begin):
 
 
 def a_pause(text):
-    name, _, seconds = text.partition("=")
-    return name, float(seconds)
+    name, _, numbers = text.partition("=")
+    return name, [float(number) for number in numbers.split(",")]
 
 
 def main(arguments):
@@ -630,7 +639,7 @@ def main(arguments):
     command.add_argument("--with", dest="on", action="append", default=[], choices=SWITCHES)
     command.add_argument("--lost", nargs=2, type=int, default=(), metavar=("N", "M"))
     command.add_argument("--not-ended", action="store_true")
-    command.add_argument("--pause", action="append", default=[], type=a_pause, metavar="NAME=SECONDS")
+    command.add_argument("--pause", action="append", default=[], type=a_pause, metavar="NAME=AT,LONG")
     for name in ("check", "burn"):
         command = commands.add_parser(name)
         command.add_argument("cut", choices=CUTS)
