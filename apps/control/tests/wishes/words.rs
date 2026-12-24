@@ -532,7 +532,10 @@ fn sentences() -> Vec<(No, &'static str)> {
             No::AtATime,
             "A wish can't do something by itself while the app is closed. It can show it when you open a page.",
         ),
-        (No::Scripts, "Pages change only after a click."),
+        (
+            No::Scripts,
+            "A wish can't make something move or change by itself. Pages change only after a click.",
+        ),
         (
             No::Outside,
             "A wish can't reach anything outside the app, such as payments, e-mail or other websites.",

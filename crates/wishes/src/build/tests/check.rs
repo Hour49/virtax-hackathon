@@ -42,7 +42,10 @@ const EIGHT: [(&str, &str); 8] = [
         r#"{"no":"at_a_time"}"#,
         "A wish can't do something by itself while the app is closed. It can show it when you open a page.",
     ),
-    (NO, "Pages change only after a click."),
+    (
+        NO,
+        "A wish can't make something move or change by itself. Pages change only after a click.",
+    ),
     (
         r#"{"no":"outside"}"#,
         "A wish can't reach anything outside the app, such as payments, e-mail or other websites.",

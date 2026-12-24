@@ -158,7 +158,9 @@ pub enum No {
          page."
     )]
     AtATime,
-    #[error("Pages change only after a click.")]
+    #[error(
+        "A wish can't make something move or change by itself. Pages change only after a click."
+    )]
     Scripts,
     #[error(
         "A wish can't reach anything outside the app, such as payments, e-mail or other websites."
