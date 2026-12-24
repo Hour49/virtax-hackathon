@@ -37,8 +37,8 @@ pub struct World {
     pub members: Vec<Member>,
     /// A disk stays unready until `settle_disks`.
     pub slow_disks: bool,
-    /// So many questions whether a disk is ready get no answer, for ever.
-    pub lost_answers: u32,
+    /// For each of these calls, one answer gets lost: virtax did what was asked, and we never hear of it.
+    pub lost_answers: Vec<&'static str>,
     /// What every new disk says about itself once it is ready.
     pub doubtful_disks: Option<String>,
     /// A disk from an image was asked for while another one was still being made.
@@ -61,10 +61,9 @@ impl World {
         self.names.push(name.unwrap_or_default());
     }
 
-    fn loses_an_answer(&mut self) -> bool {
-        let left = self.lost_answers.checked_sub(1);
-        self.lost_answers = left.unwrap_or(0);
-        left.is_some()
+    fn loses_the_answer(&mut self, call: &str) -> bool {
+        let lost = self.lost_answers.iter().position(|one| *one == call);
+        lost.map(|at| self.lost_answers.remove(at)).is_some()
     }
 }
 
@@ -299,6 +298,8 @@ async fn answer(shared: &Arc<Shared>, request: Request<Incoming>) -> Response<Bo
         "fs" | "inside" => inside_machine(shared, &call),
         _ => about_the_rest(shared, &call, &asked),
     };
+    let is_lost = shared.world().loses_the_answer(&call);
+    let said = if is_lost { Said::Nothing } else { said };
     let response = Response::builder().header("content-type", "application/grpc");
     let messages = match said {
         Said::All(messages) => messages,
@@ -388,12 +389,14 @@ async fn about_disks(shared: &Shared, call: &str, asked: &[u8]) -> Said {
                 disk
             }))
         }
+        "disk.Disk/List" => one(&disk::ListAnswer {
+            disks: shared.world().disks.clone(),
+        }),
         "disk.Disk/Remove" => {
             let disk = disk::RemoveRequest::decode(asked).unwrap().disk;
             shared.change(|world| world.disks.retain(|one| one.id != disk));
             one(&disk::RemoveAnswer { removed: disk })
         }
-        "disk.Disk/Ready" if shared.world().loses_an_answer() => Said::Nothing,
         "disk.Disk/Get" | "disk.Disk/Ready" => {
             let asked = disk::GetRequest::decode(asked).unwrap().disk;
             let waits = call == "disk.Disk/Ready";

@@ -80,26 +80,85 @@ async fn a_call_that_was_dropped_does_not_free_the_image() {
     assert!(!fake.world().images_at_once);
 }
 
+/// With a second for whatever takes long.
+async fn impatient(fake: &Fake) -> Virtax {
+    let mut settings = fake.settings();
+    settings.long = Duration::from_secs(1);
+    Virtax::connect(settings).await.unwrap()
+}
+
+async fn is_unknown(virtax: &Virtax) {
+    let made = create(virtax).await;
+    assert!(
+        matches!(made, Err(PlatformError::Unknown { .. })),
+        "{made:?}"
+    );
+}
+
+/// Only so that a test which fails also ends.
+async fn soon(what: impl Future<Output = ()>, otherwise: &str) {
+    let done = tokio::time::timeout(Duration::from_secs(30), what).await;
+    assert!(done.is_ok(), "{otherwise}");
+}
+
+/// On a busy computer one second can be too short for a good try too.
+async fn can_create(virtax: &Virtax) {
+    let made = async { while create(virtax).await.is_err() {} };
+    soon(made, "the image is still held").await;
+}
+
 /// Otherwise no machine could be made from an image until our program starts again.
-#[tokio::test]
-async fn an_answer_that_got_lost_does_not_keep_the_image_for_ever() {
+async fn the_image_is_free_after_a_lost(answer: &'static str) {
     let fake = Fake::new(World {
-        lost_answers: 1,
+        lost_answers: vec![answer],
         ..World::default()
     })
     .await;
-    let mut settings = fake.settings();
-    settings.long = Duration::from_secs(1);
-    let virtax = Virtax::connect(settings).await.unwrap();
-    let first = create(&virtax).await;
-    assert!(
-        matches!(first, Err(PlatformError::Unknown { .. })),
-        "{first:?}"
-    );
-    // On a busy computer one second can be too short for one of these too.
-    let next = async { while create(&virtax).await.is_err() {} };
-    let made = tokio::time::timeout(Duration::from_secs(30), next).await;
-    assert!(made.is_ok(), "the image is still held");
+    let virtax = impatient(&fake).await;
+    is_unknown(&virtax).await;
+    can_create(&virtax).await;
+}
+
+#[tokio::test]
+async fn a_lost_answer_about_a_disk_does_not_keep_the_image_for_ever() {
+    the_image_is_free_after_a_lost("disk.Disk/Ready").await;
+}
+
+#[tokio::test]
+async fn a_lost_answer_to_the_wish_for_a_disk_does_not_keep_the_image_for_ever() {
+    the_image_is_free_after_a_lost("disk.Disk/FromImage").await;
+}
+
+/// Our limit says nothing about virtax: it may still be writing the image.
+async fn the_image_is_held_until_the_disk_is_ready(lost_answers: Vec<&'static str>) {
+    let fake = Fake::new(World {
+        slow_disks: true,
+        lost_answers,
+        ..World::default()
+    })
+    .await;
+    let virtax = impatient(&fake).await;
+    is_unknown(&virtax).await;
+    let asked_again = fake.until(|world| {
+        let calls = world.calls.iter();
+        calls.filter(|call| *call == "disk.Disk/Ready").count() >= 2
+    });
+    soon(asked_again, "nobody asks about the disk any more").await;
+    is_unknown(&virtax).await;
+    assert_eq!(fake.count("disk.Disk/FromImage"), 1);
+    fake.settle_disks();
+    can_create(&virtax).await;
+    assert!(!fake.world().images_at_once);
+}
+
+#[tokio::test]
+async fn the_image_is_not_free_when_our_limit_is_over() {
+    the_image_is_held_until_the_disk_is_ready(vec![]).await;
+}
+
+#[tokio::test]
+async fn a_disk_that_we_never_heard_of_holds_the_image_too() {
+    the_image_is_held_until_the_disk_is_ready(vec!["disk.Disk/FromImage"]).await;
 }
 
 #[tokio::test]
