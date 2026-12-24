@@ -85,6 +85,7 @@ over at the first try, and Ana's (2) failed all three. The reason was a renamed 
 | If | Then |
 |---|---|
 | Reviewed renames (#144) are in, and Ana's wish passes live | Ana moves too, with her ticks. The one who fails is a version with a planted fault, and the video says "we broke this one on purpose" |
+| Ana's wish passes its check on release 2 because of #144 | That is a passed check and no more: the two judges looked at the frozen versions, and nobody judged this one. Somebody who did not write it looks at it on release 2, line by line, before the video says that it works |
 | Her old version turns out not to be safe with the new data | She gets the normal app with our notice, and the sentence is "her wish and her ticks are kept" |
 | Golden path 2 doesn't run on virtax by the freeze | The scene is recorded without virtax, and that stands on the screen the whole time |
 
