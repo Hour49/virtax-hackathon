@@ -516,6 +516,21 @@ impl LiveStore for FakeLive {
         })
     }
 
+    fn records<'a>(
+        &'a self,
+        world: &'a World,
+        person: &'a PersonId,
+        family: &'a FamilyId,
+    ) -> Answer<'a, Vec<ExtraKey>, StoreError> {
+        Box::pin(async move {
+            self.plain_read(LiveCall::Record, world, |database| {
+                let ids = database.extras.keys();
+                let its = ids.filter(|(who, of, _)| who == person && of == family);
+                Ok(its.map(|(_, _, key)| key.clone()).collect())
+            })
+        })
+    }
+
     fn access<'a>(
         &'a self,
         world: &'a World,

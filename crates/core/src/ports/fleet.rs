@@ -41,7 +41,7 @@ pub trait Fleet: Send + Sync {
     /// world is not replaced. There the answer is `CannotStart`, and the caller makes a new world.
     fn lease<'a>(&'a self, world: &'a World, serves: &'a Serves) -> Answer<'a, Lease, FleetError>;
 
-    /// A new test world with a database of its own.
+    /// A new test world with a database of its own. All its machines are ready, or none is left.
     fn copy_world<'a>(&'a self, copy: &'a WorldCopy) -> Answer<'a, TestWorld, FleetError>;
 
     /// Done when everything of it is gone. Repeating it does no harm.
@@ -66,6 +66,15 @@ pub struct WorldCopy {
     /// all test people use the same machine.
     pub serves: Serves,
     pub database: PointId,
+    /// A second app machine on the same database, for the test of an old version beside the new app.
+    pub beside: Option<SecondApp>,
+}
+
+/// It runs something else than the first one, because `lease` tells them apart by that.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SecondApp {
+    pub app: PointId,
+    pub serves: Serves,
 }
 
 /// What a test world is for.
@@ -83,6 +92,15 @@ pub struct TestWorld {
     pub id: TestWorldId,
     pub app: MachineId,
     pub database: MachineId,
+    /// There exactly if the `WorldCopy` had one.
+    pub beside: Option<SecondMachine>,
+}
+
+/// The second app machine of a test world, and what runs in it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SecondMachine {
+    pub app: MachineId,
+    pub serves: Serves,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

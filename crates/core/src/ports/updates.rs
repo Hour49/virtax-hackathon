@@ -2,7 +2,7 @@
 
 use crate::Answer;
 use crate::formats::check::Check;
-use crate::formats::release::{AppSource, Migration};
+use crate::formats::release::{AppSource, ContractVersion, Migration, Rename};
 use crate::ids::{FamilyId, PersonId, PointId, ReleaseId, UpdateId, VersionId};
 use crate::ports::fleet::TestWorld;
 use crate::ports::versions::{CheckError, LastFailure};
@@ -24,6 +24,12 @@ pub struct NewRelease {
     pub migrations: Vec<Migration>,
     /// The owner's checks of the plain new app, and never none.
     pub owner_checks: Vec<Check>,
+    /// The data contract that its app uses.
+    pub contract: ContractVersion,
+    /// Older contracts that old versions of the app may still use with its data.
+    pub keeps: Vec<ContractVersion>,
+    /// What has another name than in the release before. A person has read each one.
+    pub renames: Vec<Rename>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -137,6 +143,8 @@ pub trait FourWay: Send + Sync {
 #[derive(Debug, Clone)]
 pub struct Worlds<'a> {
     pub check: &'a Check,
+    /// What the two new worlds run. Its renames belong to the comparison.
+    pub release: &'a NewRelease,
     pub old: &'a TestWorld,
     pub old_again: &'a TestWorld,
     pub old_with_wish: &'a TestWorld,
@@ -163,7 +171,8 @@ pub struct Compared {
 /// rebuilt wish no longer finds the old ones.
 pub trait RecordsOfPeople: Send + Sync {
     /// Does the new version still find every small record that the old one finds? Somebody without any
-    /// has nothing to lose, so that is `Passed`. It never says `LooksDifferent`.
+    /// has nothing to lose, so that is `Passed`, and so is somebody whose records the old version does not
+    /// show any more. It never says `LooksDifferent`.
     fn are_found<'a>(&'a self, one: &'a OnePerson<'a>) -> Answer<'a, Verdict, CheckError>;
 }
 
@@ -180,8 +189,8 @@ pub struct OnePerson<'a> {
 /// The old version, mixed with the new app on one database with the new data (spec 05, "Is the old
 /// version still safe?").
 pub trait OldWithNew: Send + Sync {
-    /// Its worlds are made for this update, so the end of the update finds them. `Ok(None)`: we don't
-    /// know.
+    /// Its worlds are made for this update, so the end of the update finds them. After an answer they
+    /// are gone. `Ok(None)`: we don't know.
     fn test<'a>(
         &'a self,
         update: &'a UpdateId,

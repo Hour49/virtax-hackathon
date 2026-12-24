@@ -5,7 +5,9 @@ use crate::Answer;
 use crate::access::{AccessError, Arrived, PersonAccess, Refusal};
 use crate::formats::class_app_v1::{ExtraRef, Read, Write};
 use crate::formats::release::Migration;
-use crate::ids::{Epoch, FamilyId, JobId, OperationId, PersonId, ReleaseId, SaveStep, VersionId};
+use crate::ids::{
+    Epoch, ExtraKey, FamilyId, JobId, OperationId, PersonId, ReleaseId, SaveStep, VersionId,
+};
 use crate::secret::Secret;
 use crate::serves::{AppVersion, World};
 use crate::time::Time;
@@ -43,6 +45,15 @@ pub trait LiveStore: Send + Sync {
         person: &'a PersonId,
         record: &'a ExtraRef,
     ) -> Answer<'a, Option<Value>, StoreError>;
+
+    /// For the test of an update: the keys of all accepted small records that this person has of this wish,
+    /// sorted. A key can say something about the person, so it goes into no log and no error.
+    fn records<'a>(
+        &'a self,
+        world: &'a World,
+        person: &'a PersonId,
+        family: &'a FamilyId,
+    ) -> Answer<'a, Vec<ExtraKey>, StoreError>;
 
     /// `Ok(None)`: we don't know this person.
     fn access<'a>(

@@ -17,7 +17,7 @@ use yours_core::Answer;
 use yours_core::access::{Arrived, PersonAccess};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::release::ImageRef;
-use yours_core::ids::{JobId, MachineId, PersonId, SaveStep, TestWorldId};
+use yours_core::ids::{ExtraKey, FamilyId, JobId, MachineId, PersonId, SaveStep, TestWorldId};
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::ports::guest::{CommandResult, DialError, Method, Page, PageRequest};
 use yours_core::ports::ledger::Ledger;
@@ -106,6 +106,7 @@ impl LiveStore for Slow {
 
     passed_on! {
         record(world: &'a World, person: &'a PersonId, record: &'a ExtraRef) -> Option<Value>, StoreError;
+        records(world: &'a World, person: &'a PersonId, family: &'a FamilyId) -> Vec<ExtraKey>, StoreError;
         access(world: &'a World, person: &'a PersonId) -> Option<PersonAccess>, StoreError;
         everyone(world: &'a World) -> Vec<(PersonId, PersonAccess)>, StoreError;
         change_access(world: &'a World, person: &'a PersonId, change: &'a AccessChange, now: Time)

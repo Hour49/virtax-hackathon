@@ -27,7 +27,7 @@ use yours_core::lease::{GivenBack, Lease};
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::operation::{Operation, OperationState};
 use yours_core::ports::fleet::{
-    Fleet, FleetError, MadeFor, NewBuild, Retire, TestWorld, WorldCopy,
+    Fleet, FleetError, MadeFor, NewBuild, Retire, SecondMachine, TestWorld, WorldCopy,
 };
 use yours_core::ports::guest::{Dialer, Limits, Method, PageRequest, Workspace};
 use yours_core::ports::ledger::Ledger;
@@ -521,10 +521,13 @@ impl FakeFleet {
         serves: &Serves,
     ) -> Result<MachineId, FleetError> {
         let known = lock(&self.state).worlds.get(id).cloned();
-        let known = known.filter(|(_, runs)| runs == serves);
-        let (world, _) = known.ok_or(FleetError::NotBuilt)?;
-        if self.is_usable(&world.app).await? {
-            Ok(world.app)
+        let (world, runs) = known.ok_or(FleetError::NotBuilt)?;
+        let second = world.beside.filter(|second| second.serves == *serves);
+        let first = (runs == *serves).then_some(world.app);
+        let machine = first.or(second.map(|second| second.app));
+        let machine = machine.ok_or(FleetError::NotBuilt)?;
+        if self.is_usable(&machine).await? {
+            Ok(machine)
         } else {
             Err(cannot_start("the machine of the test world failed"))
         }
@@ -641,10 +644,19 @@ impl FakeFleet {
         let app = Purpose::App(copy.serves.clone());
         let app = self.fork(&copy.app, app, &place).await?;
         self.is_healthy(&app).await?;
+        let mut beside = None;
+        if let Some(second) = &copy.beside {
+            let purpose = Purpose::App(second.serves.clone());
+            let app = self.fork(&second.app, purpose, &place).await?;
+            self.is_healthy(&app).await?;
+            let serves = second.serves.clone();
+            beside = Some(SecondMachine { app, serves });
+        }
         Ok(TestWorld {
             id: id.clone(),
             app,
             database,
+            beside,
         })
     }
 
@@ -869,8 +881,14 @@ impl Fleet for FakeFleet {
             match what {
                 Retire::World(id) => {
                     let world = lock(&self.state).worlds.get(id).cloned();
-                    let machines = world.map(|(world, _)| vec![world.app, world.database]);
-                    self.remove_all(machines.unwrap_or_default()).await?;
+                    let machines = world.map_or_else(Vec::new, |(world, _)| {
+                        let second = world.beside.map(|second| second.app);
+                        [world.app, world.database]
+                            .into_iter()
+                            .chain(second)
+                            .collect()
+                    });
+                    self.remove_all(machines).await?;
                     lock(&self.state).worlds.remove(id);
                     Ok(())
                 }

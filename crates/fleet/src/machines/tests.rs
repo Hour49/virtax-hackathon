@@ -204,6 +204,7 @@ fn a_world_reserves_database_memory_before_starting_any_machine() {
             .await
             .unwrap();
         let copy = WorldCopy {
+            beside: None,
             made_for: MadeFor::Check(build::version("budget")),
             app: f.base,
             database,
@@ -237,6 +238,7 @@ fn failed_test_machine_is_reported_without_replacing_its_world() {
         let world = f
             .fleet
             .copy_world(&WorldCopy {
+                beside: None,
                 made_for: MadeFor::Check(build::version("test")),
                 app: f.base.clone(),
                 database: f.base.clone(),
@@ -269,6 +271,7 @@ fn retiring_an_app_keeps_the_network_until_its_database_is_retired() {
         let world = f
             .fleet
             .copy_world(&WorldCopy {
+                beside: None,
                 made_for: MadeFor::Check(version.clone()),
                 app: point,
                 database: f.base,

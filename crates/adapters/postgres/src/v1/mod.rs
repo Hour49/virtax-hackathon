@@ -32,7 +32,7 @@ use yours_core::Answer;
 use yours_core::access::{Arrived, PersonAccess};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::release::Migration;
-use yours_core::ids::{JobId, MachineId, PersonId, SaveStep};
+use yours_core::ids::{ExtraKey, FamilyId, JobId, MachineId, PersonId, SaveStep};
 use yours_core::ports::connections::Connections;
 use yours_core::ports::live::{
     AccessChange, ChangeError, DataError, Gate, Job, LiveRelease, LiveStore, ReleaseState, Saved,
@@ -150,6 +150,17 @@ impl LiveStore for Postgres {
     ) -> Answer<'a, Option<Value>, StoreError> {
         read!(self.pool(world), read, |tx| extras::find(
             &tx, person, record, None
+        ))
+    }
+
+    fn records<'a>(
+        &'a self,
+        world: &'a World,
+        person: &'a PersonId,
+        family: &'a FamilyId,
+    ) -> Answer<'a, Vec<ExtraKey>, StoreError> {
+        read!(self.pool(world), read, |tx| extras::keys(
+            &tx, person, family
         ))
     }
 

@@ -497,6 +497,8 @@ passes_on! { Fleet to fleet {
 passes_on! { LiveStore to live {
     read(from: &'a Arrived, read: &'a Read, now: Time) -> serde_json::Value, DataError;
     save(from: &'a Arrived, step: SaveStep, write: &'a Write, now: Time) -> Saved, DataError;
+    records(world: &'a World, person: &'a PersonId, family: &'a yours_core::ids::FamilyId)
+        -> Vec<yours_core::ids::ExtraKey>, StoreError;
     record(world: &'a World, person: &'a PersonId, record: &'a ExtraRef)
         -> Option<serde_json::Value>, StoreError;
     everyone(world: &'a World) -> Vec<(PersonId, PersonAccess)>, StoreError;

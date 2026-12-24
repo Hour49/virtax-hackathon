@@ -187,6 +187,7 @@ fn a_base_that_was_interrupted_keeps_its_school() {
 
 async fn copy(stage: &Stage) -> WorldCopy {
     WorldCopy {
+        beside: None,
         made_for: MadeFor::Check(version("steps")),
         app: stage.base().await,
         serves: main_app("release-1"),
