@@ -21,7 +21,9 @@ use yours_core::ports::updates::{
 use yours_core::ports::versions::{CheckError, VisitError};
 use yours_core::serves::{AppVersion, World};
 use yours_core::text::Few;
-use yours_core::version::{Build, MadeBy, OldVersionSafety, Verdict, VersionRecord, WishState};
+use yours_core::version::{
+    Build, MadeBy, NotSeen, OldVersionSafety, Verdict, VersionRecord, WishState,
+};
 
 #[derive(Default)]
 pub struct FakeReleases {
@@ -218,6 +220,8 @@ impl FakeFourWay {
         Self::new(|_| Compared {
             verdict: Verdict::Passed,
             failure: None,
+            differs: None,
+            not_seen: NotSeen::default(),
         })
     }
 }
