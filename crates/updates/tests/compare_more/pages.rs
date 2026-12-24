@@ -137,12 +137,22 @@ one that another new one has more in common with | <li>Map 2W</li><hr><li>Map 1<
     | <li>Map 1 AW</li><hr><li>Essay</li>
 one that has more in common with another new one | <li>Map 1 2W</li><li>Map 1 3 4 5</li> \
     | <li>Poem 2W</li><li>Map 1 3 4 6</li>
+one that is gone, and another one has its words now | <li>Map 1 2</li><li>Poem 3 4W</li> \
+    | <li>Map 3 4W</li><li>Essay 5 6</li>
+one that differs only in how often a word is there | <li>Star 1 2</li><li>Star Star 3 4W</li> \
+    | <li>Star 3 4W</li><li>Star Star 5 6</li>
+one whose own words are in two equal ones now | <li>Map 1 2</li><li>Poem 3 4W</li><li>Poem 5 6</li> \
+    | <li>Map 3 4W</li><li>Poem 7 8</li><li>Poem 7 8</li><li>Map 9 10</li>
 ";
 
 /// What stays in its place can change, and it is still known.
 const THIS_RECORD: &str = "
 by how often a word is there | <li>Marks 7 7 7W</li><li>Marks 7 8 9</li> \
     | <li class=x>Marks 7 7 7W</li><li class=x>Marks 7 8 9</li>
+a word of one title is in the new label of all | <li>Map, deadline: 5W</li><li>Poem and song, deadline: 6</li> \
+    | <li>Map, due date and time: 5W</li><li>Poem and song, due date and time: 6</li>
+one of three is done now | <li>Map 1, openW</li><li>Poem 2, open</li><li>Trip 3, open</li> \
+    | <li class=x>Map 1, doneW</li><li class=x>Poem 2, open</li><li class=x>Trip 3, open</li>
 a line without words is nothing to belong to | <li>Map</li>W<hr><li>Poem</li><hr><li>Trip</li> \
     | <li>Trip</li><hr><li>Map</li>W<hr><li>Poem</li>
 the text beside it is another one | <p>MapW</p> | <p>Map, 7aW</p>
@@ -164,6 +174,32 @@ fn a_place_does_not_say_which_record_it_is() {
             }
         }
     }
+}
+
+/// The release moves every day by one, so the first row now has the day of the second one. The wish marks Poem.
+#[test]
+fn a_mark_does_not_go_to_the_row_that_took_over_the_words_of_its_own() {
+    let list = |rows: [[&str; 3]; 2]| {
+        let row = |[title, day, mark]: [&str; 3]| {
+            format!("<tr><td>{title}</td><td>{day}</td>{mark}</tr>")
+        };
+        format!("<table><tbody>{}</tbody></table>", rows.map(row).concat())
+    };
+    let late = "<td>late</td>";
+    let old = |mark| {
+        list([
+            ["Map", "Monday 5 January", ""],
+            ["Poem", "Tuesday 6 January", mark],
+        ])
+    };
+    let new = |map, poem| {
+        list([
+            ["Map", "Tuesday 6 January", map],
+            ["Poem", "Wednesday 7 January", poem],
+        ])
+    };
+    let found = said(&mains(&old(""), &old(late), &new("", ""), &new(late, "")));
+    assert_eq!(found, DIFFERENT);
 }
 
 /// To know which row is which, we count for each word how many rows have it. Pages come from machines that nobody

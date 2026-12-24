@@ -12,8 +12,11 @@ use std::iter::zip;
 /// is which, so nothing that both changed there is ever the same.
 const MAX_LOOKS: usize = 4_000_000;
 
-/// An item that changed, with its number.
-type Changed<'i, T> = (usize, &'i T);
+/// An item that changed, with its number, and how many more of it are in the old list than in the new one.
+type Changed<'i, T> = (usize, &'i T, isize);
+
+/// A word with the name that it has there.
+type Word<'i> = (&'i str, &'i str);
 
 /// So many words of an item say which one it is, counted from its start. Elements can stand inside each other 256 times,
 /// and each one has all the words of those in it.
@@ -38,20 +41,21 @@ pub(super) fn became<T: Item>(items: &[&T], [old, new]: [&[usize]; 2]) -> HashMa
         };
         let [gone, come] = kinds.entry(kind).or_default();
         let list = if more > 0 { gone } else { come };
-        list.push((number, *item));
+        list.push((number, *item, more));
     }
     let pairs = kinds.into_values().map(|[gone, come]| pairs(&gone, &come));
     pairs.flatten().collect()
 }
 
-/// Two are the same one if they have more words in common than each of them has with any other one. If there is only
-/// one of the kind on each side, it is taken for the same one. That can be wrong, but only an ID could tell.
+/// Two are the same one if they have more words in common than each of them has with any other one, and no word has moved
+/// between them and the others. If there is only one of the kind on each side, it is taken for the same one. That can be
+/// wrong, but only an ID could tell.
 fn pairs<T: Item>(gone: &[Changed<T>], come: &[Changed<T>]) -> Vec<(usize, usize)> {
-    if let ([(old, _)], [(new, _)]) = (gone, come) {
+    if let ([(old, ..)], [(new, ..)]) = (gone, come) {
         return vec![(*old, *new)];
     }
     let [gone_words, come_words] = [gone, come].map(|items| {
-        let words = items.iter().map(|(_, item)| how_often(item.words()));
+        let words = items.iter().map(|(_, item, _)| how_often(item.words()));
         words.collect::<Vec<_>>()
     });
     // Which of the new ones have this word, and how often.
@@ -84,18 +88,47 @@ fn pairs<T: Item>(gone: &[Changed<T>], come: &[Changed<T>]) -> Vec<(usize, usize
         }
         best_of_old.push(best);
     }
+    let of_all = lost(
+        gone.iter()
+            .chain(come)
+            .map(|(_, item, more)| (*item, *more)),
+    );
     let mut pairs = Vec::new();
-    for (at_old, ((old, _), best)) in zip(gone, best_of_old).enumerate() {
+    for (at_old, (old, best)) in zip(gone, best_of_old).enumerate() {
         let new = best
             .at
             .and_then(|at| Some((come.get(at)?, best_of_new.get(at)?)));
-        if let Some(((new, _), best)) = new
+        if let Some((new, best)) = new
             && best.at == Some(at_old)
+            && !has_moved(&lost([(old.1, 1), (new.1, -1)]), &of_all)
         {
-            pairs.push((*old, *new));
+            pairs.push((old.0, new.0));
         }
     }
     pairs
+}
+
+/// How many more of each word are in the old items than in the new ones. Each item comes with the same number for itself.
+fn lost<'i, T: Item + 'i>(
+    items: impl IntoIterator<Item = (&'i T, isize)>,
+) -> HashMap<Word<'i>, isize> {
+    let mut lost = HashMap::new();
+    for (item, more) in items {
+        for word in item.words() {
+            *lost.entry(word).or_insert(0) += more;
+        }
+    }
+    lost
+}
+
+/// These two have lost a word that all others together have more often now, or the other way round. Then the old one can
+/// have become one of the others: if a release moves every date by a day, a task can have more words in common with the new
+/// row of the task before it than with its own. A word that is gone everywhere, or new everywhere, says nothing.
+fn has_moved(of_two: &HashMap<Word, isize>, of_all: &HashMap<Word, isize>) -> bool {
+    of_two.iter().any(|(word, two)| {
+        let others = of_all.get(word).unwrap_or(two) - two;
+        two.signum() * others.signum() < 0
+    })
 }
 
 /// Which one has the most words in common with an item?

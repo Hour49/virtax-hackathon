@@ -61,12 +61,14 @@ State them plainly. The README and the video script are written from this file.
 - If a wish adds something, and a new release takes away or moves what stood right beside it, nobody knows if the two belonged
   together. On a page a person decides. If it is a save, the version is not carried over, although it may be right.
 - Which row of a list became which one is known by its ID, or else by its words. If a release sorts a list anew and changes each
-  row, a person often decides. But in four cases a mark of the wish can stand at another record, and nobody is asked: there is
-  only one row of a kind and the new app shows another record in its place; the mark is a row of its own and the new app shows a
-  new record right beside it, as another row; the names stand in one list and the marks in another one, as in the columns of a
-  table, and only the names are sorted anew; or the release changes rows without an ID so that one has more words of another old
-  row than of its own, for example because every date moves by a day. The fourth case is there for saves too: then the wrong
-  message could be the urgent one.
+  row, a person often decides. But in three cases a mark of the wish can stand at another record, and nobody is asked: the new app
+  shows another record in the place of the old one, and it is the only row that changed or has the same words, such as the same
+  date; the mark is a row of its own and the new app shows a new record right beside it, as another row; or the names stand in one
+  list and the marks in another one, as in the columns of a table, and only the names are sorted anew. The first case is there for
+  saves too: then the wrong message could be the urgent one.
+- If a new release moves words from one row to another one, for example because every date moves by a day, it is often not clear
+  which row is which, unless the rows have an ID. On a page a person decides about the wish's change there. If these are the saves
+  of one step, the version is not carried over, although it may be right.
 - If a wish and a new release both add something at the same place of a page, and not the same kind of element (as two links in
   the menu), a person decides. Otherwise a mark of the wish could stand at a new record, and nobody would know. Only a style or
   a script is no question there: the wish's has to come last.
