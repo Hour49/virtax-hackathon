@@ -89,10 +89,21 @@ impl Updates {
         self.tell(going, &begins).await.map_err(not_now)?;
 
         let (old, release) = (self.row(id).await?, self.release(&going.record.to).await?);
-        let test = self
-            .parts
-            .old_with_new
-            .test(&going.record.id, &old, &release);
+        let test = async {
+            let test = &self.parts.old_with_new;
+            let safety = match test.test(&going.record.id, &old, &release).await {
+                Ok(safety) => safety,
+                Err(error) => match blame(error) {
+                    Blame::TheCode { .. } => Some(OldVersionSafety::Unsafe),
+                    Blame::Nobody { .. } => None,
+                    Blame::Us { why } => return Err(Halt::Unclear(why)),
+                },
+            };
+            if safety.is_none() {
+                self.server_is_quick(going).await?;
+            }
+            Ok(safety)
+        };
         let Ok(tested) = Abortable::new(test, may_end).await else {
             // Nobody needs it any more. We ended it, so the round does not count.
             self.retire_worlds(&going.record.id)
@@ -104,17 +115,9 @@ impl Updates {
             });
             return self.tell(going, &given_back).await.map_err(not_now);
         };
-        let safety = match tested {
-            Ok(safety) => safety,
-            Err(error) => match blame(error) {
-                Blame::TheCode { .. } => Some(OldVersionSafety::Unsafe),
-                Blame::Nobody { .. } => None,
-                Blame::Us { why } => return Err(Halt::Unclear(why)),
-            },
-        };
         // Without an answer, the next round asks again, if there is one.
-        let Some(safety) = safety else {
-            return self.server_is_quick(going).await;
+        let Some(safety) = tested? else {
+            return Ok(());
         };
         let found = about(VersionEvent::OldVersion {
             build: build.clone(),

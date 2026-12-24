@@ -1,15 +1,16 @@
 //! The owner and the run write into the same row. What one of them has read can be old when it writes.
 
-use crate::held::{HeldProgram, What};
+use crate::held::{HeldProgram, Step, What};
 use crate::outside::until_it_ends;
-use crate::stage::{BROKEN, GOOD, LOOKS_NEW, Now, Stage, a_wish, answer};
+use crate::stage::{BROKEN, GOOD, LOOKS_NEW, Now, Stage, TEACHER, a_wish, answer};
+use std::cell::Cell;
 use std::sync::atomic::Ordering;
 use yours_core::ports::ledger::Ledger;
 use yours_core::version::OldVersionSafety::Safe;
 use yours_core::version::{Sharing, UpdateRecord, VersionRecord};
 use yours_testkit::places::Places;
 use yours_testkit::run;
-use yours_updates::plan::{MOST_ROUNDS, Refused};
+use yours_updates::plan::{MOST_ROUNDS, Refused, rounds};
 use yours_updates::run::{Asks, NotDone, OldVersionCan, Question};
 
 /// The owner said no, and the program that builds it again has not begun yet. Whatever it removes waits.
@@ -205,4 +206,42 @@ fn nothing_is_asked_any_more_when_the_owner_went_on() {
     assert!(asks());
     run(held.program.updates.go_without_the_owner()).unwrap();
     assert!(!asks());
+}
+
+/// The test of the old version does not know, so we look whether our server is quick enough. After a yes nobody
+/// needs to know that, and the round does not count.
+#[test]
+fn a_yes_ends_the_look_at_the_speed_too() {
+    let stage = Stage::new(&[a_wish("asks", &["pupil-1"], &[LOOKS_NEW], None)]);
+    let held = HeldProgram::of(&stage);
+    while stage
+        .candidate("asks")
+        .is_none_or(|new| new.found.is_empty())
+    {
+        assert_eq!(held.one_call(|_| Some(0)), Some(Now::GoOn));
+    }
+    let new = stage.candidate("asks").unwrap();
+    let question = Question {
+        version: yours_testkit::build::version("asks"),
+        new: new.version,
+        build: new.build,
+    };
+    drop(held);
+    stage.trouble.removals_wait.store(true, Ordering::SeqCst);
+    let held = HeldProgram::starts(&stage, Places::default());
+    let is_tested = Cell::new(false);
+    let the_look_begins = |waiting: &[Step]| {
+        let is_test = waiting.iter().any(|step| step.is("asks", What::OldVersion));
+        is_tested.set(is_tested.get() || is_test);
+        is_tested.get() && waiting.iter().any(|step| step.is("worlds", What::Remove))
+    };
+    let yes = answer(&question, true);
+    let ended = held.one_call_with_an_answer(&yes, the_look_begins, |_, _| Some(0));
+    assert_eq!(ended, (Some(Now::GoOn), Some(Ok(()))));
+    assert_eq!(stage.speed_looks(TEACHER), 0, "it looks all the same");
+    let old = stage.version("asks").build.unwrap().hash;
+    assert_eq!(rounds(&stage.record(), &question.version, &old), 0);
+    held.to_the_end(|_| 0);
+    assert!(stage.check(&held.program));
+    assert_eq!(stage.uses("pupil-1"), "asks, new");
 }
