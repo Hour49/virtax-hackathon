@@ -1,4 +1,11 @@
 //! One step in all five worlds: everything that is wrong with it.
+//!
+//! - **A:** the old app. **A2:** the old app once more, so what differs between the two is noise.
+//! - **A+:** the old app with the wish.
+//! - **B:** the new app. **B+:** the new app with the wish. This is the version that is judged.
+//!
+//! This file puts the findings together. The rules for a page are in `pages.rs` and `lists.rs`, and docs/KNOWN.md says
+//! where they are still wrong: they stop changes that do no harm, and they miss some faults.
 
 use super::operations;
 use super::types::{Fault, Gap, NoPage, RecordedStep, StepKey};
