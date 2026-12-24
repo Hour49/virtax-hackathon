@@ -143,9 +143,10 @@ State them plainly. The README and the video script are written from this file.
   pages to one person in 30 seconds. If it can't, the test doesn't count, and the update waits as long as that lasts, until the owner stops
   it. If the server was slow only for a moment, the test counts against the version; after three of them, its people get the normal app
   although nothing may be wrong with it. The 30 seconds are a starting value, tested on fakes only.
-- If our doorman gives up before `control` has a request of a tested version, the app shows an error page (502), and that counts against the
-  version at once: `control` knows nothing of the request. The same happens with a 403 if the doorman doesn't hear in time which machine is
-  calling. Planned: a page with the status 502, 503 or 504 counts like no answer, so the first one proves nothing. That doesn't cover the 403.
+- An error page with the status 502, 503 or 504 can be our own silence, or broken code, and nobody can tell which. So the first one proves
+  nothing, and a second round that ends at the same place counts against the version. If our doorman gives up twice in the same place, a good
+  version loses a try. If the doorman doesn't hear in time which machine is calling, it says 403, and the app shows that at once as an error
+  of its own: that still counts against the version the first time.
 - While an update switches, every page waits. If the way back takes over 8 seconds to make, the switch is put off and comes again later.
   Then people have waited for nothing, and it can happen more than once. After 10 seconds they see "one moment, we are updating". The new order (the
   new app runs before anybody waits) has run on virtax twice, in runs 7 and 8 (`evidence/golden-2/`). The limit was not reached there, so it was tested on fakes only.
