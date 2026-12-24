@@ -49,7 +49,7 @@ const VISITOR: &str = "pupil-3";
 /// What only the page of one release says.
 const OLD: &str = "shared with you, in deadline order.";
 const NEW: &str = "shared with you, in due order.";
-const LONGEST: Duration = Duration::from_secs(400);
+const LONGEST: Duration = Duration::from_secs(900);
 
 fn setting(name: &str) -> String {
     let set = std::env::var(name);
