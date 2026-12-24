@@ -98,6 +98,8 @@ struct Stage {
     pool: Arc<Pool>,
     valve: Arc<Valve>,
     sql: Client,
+    /// Never in a transaction: within one, the server repeats its first look at `pg_stat_activity`.
+    looks: Client,
 }
 
 async fn stage() -> Stage {
@@ -127,7 +129,13 @@ async fn stage() -> Stage {
     sql.batch_execute("CREATE TABLE notes (text TEXT)")
         .await
         .unwrap();
-    Stage { pool, valve, sql }
+    let looks = connect(&settings).await;
+    Stage {
+        pool,
+        valve,
+        sql,
+        looks,
+    }
 }
 
 const OURS: &str = "datname = current_database() AND application_name = 'data-service'";
@@ -135,7 +143,7 @@ const OURS: &str = "datname = current_database() AND application_name = 'data-se
 impl Stage {
     async fn ours(&self, and: &str) -> i64 {
         let query = format!("SELECT count(*) FROM pg_stat_activity WHERE {OURS} AND {and}");
-        super::tests::count(&self.sql, &query).await
+        super::tests::count(&self.looks, &query).await
     }
 
     /// The backend of a read that ends well, and whether the server says that nothing is left of another one.
@@ -281,13 +289,14 @@ async fn reads_that_are_given_up_keep_the_limit_of_sixteen_connections() {
             }));
         }
         // Once as many as may run wait for the lock, these reads are given up, as after 1.5 seconds. If places
-        // are kept for the earlier ones, no new one gets there, so the look ends after a second.
+        // are kept for the earlier ones, no new one gets there, so the look ends after three seconds. All three
+        // rounds are over before the server's own limit of 10 seconds ends a statement.
         let all = async {
             while stage.ours("wait_event_type = 'Lock'").await < 16 * round {
                 tokio::task::yield_now().await;
             }
         };
-        let _ = tokio::time::timeout(Duration::from_secs(1), all).await;
+        let _ = tokio::time::timeout(Duration::from_secs(3), all).await;
         for read in &reads {
             read.abort();
         }
@@ -301,6 +310,10 @@ async fn reads_that_are_given_up_keep_the_limit_of_sixteen_connections() {
     let save = save.map(|tx| tx.map(|_| "begins"));
     eprintln!("connections after each round: {seen:?}; a save now: {save:?}");
     stage.sql.batch_execute("ROLLBACK").await.unwrap();
+    assert_eq!(
+        seen[0], 16,
+        "the first round has to fill the pool, or the rest shows nothing"
+    );
     assert!(
         seen.iter().all(|open| *open <= 16),
         "our connections on the server after each round: {seen:?}"
