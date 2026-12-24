@@ -85,5 +85,5 @@ uv run prove4.py $W <the built ft2-runner>
 ```
 
 `carry` was built as an example of `crates/wishes` (`cargo build --locked --example carry`), and the runner from
-`evidence/first-test-2/runner`. [build.log](build.log), [move.log](move.log) and [proof/prove4.log](proof/prove4.log) are what the
+`evidence/first-test-2/runner`. [output-build.txt](output-build.txt), [output-move.txt](output-move.txt) and [proof/output-prove4.txt](proof/output-prove4.txt) are what the
 commands printed. Docker 29 on Linux, on a desktop PC.
