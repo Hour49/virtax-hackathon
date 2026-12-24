@@ -121,9 +121,10 @@ pub(super) fn ledger(error: LedgerError) -> StepError {
     }
 }
 
+/// `Gone` is never `NotBuilt` here: it can also be the new machine that is gone. Whoever names a point has looked for it
+/// before the first step (`point_exists`), so if it is the point, the next call says so.
 pub(super) fn step_error(error: StepError) -> FleetError {
     match error {
-        StepError::Platform(PlatformError::Gone) => FleetError::NotBuilt,
         StepError::Platform(error) => FleetError::Platform(error),
         StepError::Failed { why } => FleetError::CannotStart { why },
         StepError::Unknown { why } => PlatformError::Unknown { why }.into(),
