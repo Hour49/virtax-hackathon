@@ -9,6 +9,11 @@ Each number is counted in the raw file, never read from a text about it. A row w
 --page also compares a built front page with the one that evidence/site/fill.py makes of the stored runs now. "-" reads it
 from a pipe: curl -s https://wishtree.bogdantruta.com | evidence/check-readme --page -
 
+What it does not see: outside of the table a number in words ("nine of ten") is compared only in the sentences that this
+command knows. A new sentence with a result in words is never red, so write a new result in digits. Days, versions, "release 2"
+and what a computer needs ("4 GB", "4 processors") are passed over, and so are code and, on the front page, its title, its
+descriptions and the texts of its pictures.
+
 Exit code: 0 if every number is the counted one, otherwise 1."""
 import argparse
 import difflib
@@ -31,10 +36,11 @@ NUMBER = rf"\b(?:\d+(?:,\d{{3}})*|{'|'.join(WORDS)})\b"
 RELEASE = r"\brelease \d+"
 # Outside of the table each number in digits has to be counted, and a word only where a sentence below names it.
 MORE_WORDS = WORDS | {"once": 1, "eleven": 11, "forty": 40}
-MORE = rf"\b(?:\d+(?:,\d{{3}})*|{'|'.join(MORE_WORDS)})\b"
+# Also "14MiB" and "_14_". Not the digits of a name, like F01.
+MORE = rf"(?<![^\W_])(?:\d+(?:,\d{{3}})*|(?:{'|'.join(MORE_WORDS)})(?![^\W_]))"
 # These are no results: a day, a year or a mark of the picture in brackets, a version, and what a computer needs.
 NO_RESULT = "|".join((
-    RELEASE, r"\b\d+ (?:January|December)(?: \d{4})?\b", r"\(\d+\)", r"\b\d+\.\d+\.\d+\b", r"\b(?:Apache|AGPL)-\d+\.\d+", r"\b(?:Debian|Python) \d+",
+    RELEASE, r"\b\d+ (?:January|December)(?: \d{4})?\b", r"\((?:[1-4]|20\d\d)\)", r"\b\d+\.\d+\.\d+\b", r"\b(?:Apache|AGPL)-\d+\.\d+", r"\b(?:Debian|Python) \d+",
     r"\b\d+ (?:processors|GB)\b", r"\b\d+ GiB of free memory\b",
 ))
 
@@ -653,7 +659,7 @@ def beside(root, words, functions):
 
 def outside(root, readme):
     """The README without its table, code, notes and the sentence that is compared with the history."""
-    left = re.sub(rf"(?ms)^{re.escape(HEADING)}\n\s*\|.*?(?:\n\n|\Z)", "\n", readme)
+    left = re.sub(rf"(?m)^{re.escape(HEADING)}\n\s*(?:^\|.*(?:\n|\Z))+", "\n", readme)
     left = re.sub(r"(?s)```.*?```|<!--.*?-->|`[^`\n]*`", " ", left)
     left = re.sub(r"(?m)^\d+\. ", "", left)
     return beside(root, SENTENCE.sub(" ", " ".join(plain(left).split())), OUTSIDE)

@@ -378,14 +378,16 @@ its file), and the one wish and one update for Pixelfed (the releases named in i
 When a row gets a new run, its raw file changes here, in the command and in the README together.
 
 **Outside of the table,** below `== Outside of the table`: each number in digits has to be counted, or the command is red with "nobody counts this number". A number in words ("twice", "three times") is
-compared only where the command knows the sentence, because most of them are no results ("in one moment"). If such a sentence is gone or has other words, that is red too, so whoever changes the sentence
-changes its words in the command. Not read: code, notes in `<!-- -->`, days, years in brackets, versions, and what a computer needs ("4 GB"). Counted there: how often the update and the way from a sentence to a
+compared only where the command knows the sentence, because most of them are no results ("in one moment"). **So a new sentence with a result in words, such as "nine of ten wishes survived", is never red:** a new result
+is written in digits. The help text of the command says so too. If such a sentence is gone or has other words, that is red too, so whoever changes the sentence
+changes its words in the command. A number is found also in "14MiB", "_14_" and "(14)". Not read: code, notes in `<!-- -->`, days, years and the marks 1 to 4 of the picture in brackets, versions, "release 2", and what a computer needs
+("4 GB", "4 processors"), also where such a number would be a result. Counted there: how often the update and the way from a sentence to a
 yes passed, the pages of the newest run and its broken ones (`-pages.txt`), the wishes, the faults, the answered saves of the newest run with kills, the latest save in a copy of the database, and what one more fork, container and whole machine need (`spikes/live/results/`, the middle of three runs, after 100 pages).
 
 **Not compared, and written in words:** that five of the eleven false alarms come from a renamed label or a new page. That is a judgement and stands in no raw file.
 
 **The front page's own words** are in `evidence/site/index.template.html`, and their numbers are read by the same rule. The 408 seconds of an idle fork are compared with the test of the rule in `crates/fleet`.
-All other numbers of that page are filled in by `evidence/site/fill.py`.
+All other numbers of that page are filled in by `evidence/site/fill.py`. Its title, its descriptions for search and previews, the texts of its pictures and what stands in `<code>` are not read, here and with `--page`.
 
 **A built front page** (`--page`) is compared piece by piece with the page that `fill.py` makes of the stored runs now, from the last update that passed. So a page that is older than the last run is red, with the
 number that it has and the one that the runs have, also when it was right on the day when it was made. It is no part of the tests of the README, because the page that is online is not in the repository: run

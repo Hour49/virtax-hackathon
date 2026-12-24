@@ -145,6 +145,22 @@ class OutsideOfTheTable(unittest.TestCase):
             code, said = check({"README.md": README.replace("\n## What was hard\n", f"\n{words}\n\n## What was hard\n", 1)})
             self.assertEqual((code, [line[2] for line in red(said, OUTSIDE)]), (1, [number]), said)
 
+    def test_a_number_is_found_however_it_is_written(self):
+        begin, end = table()
+        for words in ("It needs 77MiB.", "It is 77x faster.", "It took _77 tries_.", "It took __77__ tries.", "The other judge found more (77)."):
+            with self.subTest(words):
+                code, said = check({"README.md": README.replace("\n## What was hard\n", f"\n{words}\n\n## What was hard\n", 1)})
+                self.assertEqual((code, [line[2] for line in red(said, OUTSIDE)]), (1, ["77"]), said)
+        code, said = check({"README.md": README[:end].rstrip("\n") + "\nIt took 77 tries.\n" + README[end:]})
+        self.assertEqual((code, [line[2] for line in red(said, OUTSIDE)]), (1, ["77"]), said)
+
+    def test_the_help_text_says_that_a_result_in_words_is_never_red(self):
+        """This limit stays. If somebody closes it, the help text has to change too."""
+        code, said = check({"README.md": README.replace("\n## What was hard\n", "\nNine of ten wishes survived the update.\n\n## What was hard\n", 1)})
+        self.assertEqual((code, red(said, OUTSIDE)), (0, []), said)
+        told = subprocess.run([COMMAND, "--help"], capture_output=True, text=True, timeout=60, check=True).stdout
+        self.assertIn("A new sentence with a result in words is never red", " ".join(told.split()))
+
     def test_a_day_a_version_and_a_command_are_no_such_numbers(self):
         words = "On 24 December 2026, release 2 ran on Debian 13 with 4 processors (`sleep 99`), under Apache-2.0.\n\n```bash\nsleep 88\n```\n<!-- 77 -->\n"
         code, said = check({"README.md": README.replace("\n## What was hard\n", f"\n{words}\n## What was hard\n", 1)})
