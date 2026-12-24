@@ -33,7 +33,7 @@
 "apps/control/tests/recovery/live.sh" = "needs virtax: by hand"
 "apps/control/tests/saves-helpers.sh" = "no test: functions for the scripts that need virtax"
 "apps/control/tests/whole-update.sh" = "needs Docker: run by the CI job live-profile"
-"apps/control/tests/whole-wish.sh" = "needs Docker: by hand"
+"apps/control/tests/whole-wish.sh" = "needs Docker: run by the CI job live-profile"
 "apps/control/tests/whole_wish/stored_answers.py" = "no test: whole-wish.sh starts it in the place of claude"
 "crates/adapters/llm/src/tests/claude/fake.sh" = "no test: the Rust tests of this crate start it"
 "crates/adapters/llm/src/tests/claude/through.sh" = "no test: the Rust tests of this crate start it"
