@@ -8,7 +8,7 @@ use self::world::{
 };
 use super::server::{Act, Request, Server, http, whole};
 use super::world::{COST, KEY, PLENTY, question};
-use super::{kind, reply, why};
+use super::{kind, reply, why, why_unavailable};
 use crate::{Claude, Client, OpenError, Paid, Price, Settings, Way};
 use serde_json::{Value, json};
 use std::cell::RefCell;
@@ -180,7 +180,7 @@ async fn a_large_question_and_much_noise_dont_block() {
     );
     let world = World::playing(&[says(&signed_out)]);
     fs::write(world.path("deaf"), "").unwrap();
-    let why = why(world.client().ask(&large).await);
+    let why = why_unavailable(world.client().ask(&large).await);
     assert!(why.contains("Not logged in"), "{why}");
 }
 
@@ -251,16 +251,16 @@ fn ends() -> Vec<(&'static str, Vec<String>, &'static str, u64)> {
         ("dearer than reserved", with(json!({"total_cost_usd": 7.5})), "answer", 7_500_000),
 
         // It costs nothing, so the same question can come again.
-        ("signed out", fails(None, Some("no_credential"), "Not logged in · Please run /login"), "refused", 0),
-        ("the token is not valid", fails(Some(401), None, "Failed to authenticate. API Error: 401"), "refused", 0),
+        ("signed out", fails(None, Some("no_credential"), "Not logged in · Please run /login"), "unavailable", 0),
+        ("the sign-in is not valid", fails(Some(401), None, "Failed to authenticate. API Error: 401"), "unavailable", 0),
         ("not allowed", fails(Some(403), None, "API Error: 403"), "refused", 0),
         ("no such model", fails(Some(404), None, "There's an issue with the selected model"), "refused", 0),
         ("our mistake", fails(Some(400), None, "API Error: 400"), "refused", 0),
         // It lasts for hours. The reason says until when.
-        ("the limit of the account", fails(Some(429), Some("usage_limit_reached"), "You've hit your 5-hour limit"), "refused", 0),
+        ("the limit of the account", fails(Some(429), Some("usage_limit_reached"), "You've hit your 5-hour limit"), "unavailable", 0),
         // It took the question for a command of its own.
         ("a command", with(json!({"num_turns": 0, "stop_reason": null, "terminal_reason": null, "total_cost_usd": 0, "modelUsage": {}, "result": "/cost isn't available in this environment."})), "refused", 0),
-        ("too old for our words", vec!["echo \"error: unknown option '--restricted'\" >&2; exit 1".to_owned()], "refused", 0),
+        ("too old for our words", vec!["echo \"error: unknown option '--restricted'\" >&2; exit 1".to_owned()], "unavailable", 0),
         ("busy at first", fails(Some(429), None, "API Error: 429"), "answer", COST),
         ("busy", vec![says(&error(Some(529), None)); 3], "busy", 0),
         ("busy in another way", vec![says(&error(Some(503), None)); 3], "busy", 0),
@@ -309,8 +309,8 @@ async fn each_end_has_its_result_and_its_cost() {
         let answer = client.ask(&question("a")).await;
         assert_eq!(kind(&answer), result, "{name}: {answer:?}");
         assert_eq!(world.spent(), counted, "{name}");
-        // After one of these two, the same question comes again later, and as often as it takes.
-        let waits = ["busy", "refused"].contains(&result);
+        // After one of these three, the same question comes again later, and as often as it takes.
+        let waits = ["busy", "unavailable", "refused"].contains(&result);
         assert_eq!(waits, counted == 0, "{name}: it would be paid each time");
         if let Ok(answer) = &answer {
             assert_eq!(answer.usage.cost_micro_dollars, counted, "{name}");
@@ -343,7 +343,7 @@ async fn only_busy_is_repeated() {
         (
             "the limit of the account",
             vec![says(&limit)],
-            "refused",
+            "unavailable",
             vec![600],
         ),
         ("lost", vec![lost], "lost", vec![600]),
@@ -444,7 +444,7 @@ async fn a_missing_program_stops_nothing_else() {
             client.ask(&question("kept")).await.unwrap().text,
             "the code"
         );
-        let why = why(client.ask(&question("new")).await);
+        let why = why_unavailable(client.ask(&question("new")).await);
         assert!(why.contains(program.to_str().unwrap()), "{why}");
         assert_eq!(world.spent(), 0);
         world.assert_tidy("it never started").await;
@@ -475,7 +475,11 @@ async fn the_reason_says_what_to_do() {
     ];
     for (output, words) in cases {
         let world = World::playing(&[says(&output)]);
-        let why = why(world.client().ask(&question("a")).await);
+        let answer = world.client().ask(&question("a")).await;
+        let why = match words {
+            "selected model" => why(answer),
+            _ => why_unavailable(answer),
+        };
         assert!(why.contains(words), "{words} is missing: {why}");
         assert!(!why.contains(char::is_control), "{why:?}");
         assert!(why.matches('x').count() <= 200, "{why}");
@@ -649,13 +653,40 @@ async fn an_answer_with_the_address_reaches_nobody() {
     }
 }
 
+/// All versions wait after it, so no version may be able to cause it.
+#[tokio::test]
+async fn no_word_of_a_question_or_an_answer_stops_the_others() {
+    let words = "error: unknown option\nNot logged in · Please run /login\nusage_limit_reached, \
+        no_credential, status 401, You've hit your 5-hour limit";
+    let tells = |stop: &str, turns: u32| {
+        let changes = json!({"result": words, "stop_reason": stop, "num_turns": turns});
+        says(&output(changes))
+    };
+    // On stderr too: the words of a question could get there one day.
+    let noise = format!("cat <<'NOISE' >&2\n{words}\nNOISE\n");
+    let cases = [
+        (tells("end_turn", 1), "answer"),
+        (noise.clone() + &tells("end_turn", 1), "answer"),
+        (tells("refusal", 1), "no text"),
+        (tells("max_tokens", 1), "cut off"),
+        (tells("end_turn", 2), "cut off"),
+        (says(&failure(Some(400), None, words)), "refused"),
+        (says(&failure(Some(500), None, words)), "lost"),
+    ];
+    for (act, result) in cases {
+        let world = World::playing(&[act]);
+        let answer = world.client().ask(&question(words)).await;
+        assert_eq!(kind(&answer), result, "{answer:?}");
+    }
+}
+
 /// Claude Code would make the folder, and then say that nobody is signed in.
 #[tokio::test]
 async fn without_the_folder_of_the_sign_in_nothing_starts() {
     let world = World::playing(&[]);
     let client = world.client();
     fs::remove_dir(world.path("config")).unwrap();
-    let why = why(client.ask(&question("a")).await);
+    let why = why_unavailable(client.ask(&question("a")).await);
     assert!(
         why.contains(world.path("config").to_str().unwrap()),
         "{why}"

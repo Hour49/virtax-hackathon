@@ -218,6 +218,7 @@ impl Client {
         let (usage, result) = match got.ok_or(ModelError::TimedOut)? {
             Got::Reply(usage, result) => (usage, result),
             Got::Busy(_) => (price.usage(0, 0), Err(ModelError::Busy)),
+            Got::Unavailable(why) => (price.usage(0, 0), Err(ModelError::Unavailable { why })),
             Got::Refused(why) => (price.usage(0, 0), Err(refused(why))),
             Got::Lost(why) => return Err(ModelError::Lost { why }),
         };
@@ -404,6 +405,7 @@ fn outcome(result: &Result<Reply, ModelError>) -> &'static str {
         Err(ModelError::Busy) => "busy",
         Err(ModelError::TimedOut) => "timed out",
         Err(ModelError::Lost { .. }) => "lost",
+        Err(ModelError::Unavailable { .. }) => "unavailable",
         Err(ModelError::Refused { .. }) => "refused",
     }
 }

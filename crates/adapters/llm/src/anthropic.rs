@@ -65,6 +65,8 @@ pub(crate) enum Got {
     Reply(Usage, Result<String, ModelError>),
     /// It counts nothing. The service can say how many seconds to wait.
     Busy(Option<u64>),
+    /// It counts nothing, and any other question would get the same.
+    Unavailable(String),
     /// It counts nothing.
     Refused(String),
     /// Nobody knows if it was paid, so all that was reserved counts.
@@ -189,6 +191,8 @@ impl Service {
         let why = why(&[word("/error/type"), code, word("/error/message")]);
         if BUSY.contains(&status) && code != MONTH_IS_SPENT {
             Got::Busy(seconds)
+        } else if status == 401 || code == MONTH_IS_SPENT {
+            Got::Unavailable(why)
         } else if (300..500).contains(&status) {
             Got::Refused(why)
         } else {

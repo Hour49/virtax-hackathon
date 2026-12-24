@@ -75,7 +75,7 @@ impl Claude {
         // Claude Code would make it, at a wrong path too.
         if !self.config.is_dir() {
             let config = self.config.display();
-            return Got::Refused(format!(
+            return Got::Unavailable(format!(
                 "nobody has signed in to `claude`: there is no folder {config}"
             ));
         }
@@ -83,7 +83,7 @@ impl Claude {
             Ok(folder) => folder,
             Err(error) => {
                 let why = format!("a run of `claude` gets no folder: {error}");
-                return Got::Refused(why);
+                return Got::Unavailable(why);
             }
         };
         let budget = anthropic::most(question, body, price);
@@ -92,7 +92,7 @@ impl Claude {
             Ok(ended) => ends::judge(ended, &question.model, self.address.expose(), line),
             Err(error) => {
                 let program = self.program.display();
-                Got::Refused(format!("`claude` can't be started: {program}: {error}"))
+                Got::Unavailable(format!("`claude` can't be started: {program}: {error}"))
             }
         }
     }

@@ -80,7 +80,7 @@ fn read(ended: Ended) -> Result<(i32, Said), Got> {
     if code != 0 && output.is_empty() && ended.noise.starts_with(b"error: unknown option") {
         // It stops at the first word that it doesn't know, before it asks anything.
         let why = "this `claude` is too old: it doesn't know all of our words. A person updates it";
-        return Err(Got::Refused(why.to_owned()));
+        return Err(Got::Unavailable(why.to_owned()));
     }
     let said: Said =
         serde_json::from_slice(&output).map_err(|error| lost(format!("{status}, {error}")))?;
@@ -121,11 +121,11 @@ impl Said {
         let (status, error) = (self.api_error_status, self.api_error.as_deref());
         if error == Some("no_credential") || status == Some(401) {
             let why = "`claude` is signed out. A person starts `claude` and signs in with /login";
-            return Some(Got::Refused(format!("{why}: {words}")));
+            return Some(Got::Unavailable(format!("{why}: {words}")));
         }
         if error == Some("usage_limit_reached") {
             let why = "the limit of the account is reached";
-            return Some(Got::Refused(format!("{why}: {words}")));
+            return Some(Got::Unavailable(format!("{why}: {words}")));
         }
         if status.is_some_and(|status| BUSY.contains(&status)) {
             return Some(Got::Busy(None));
