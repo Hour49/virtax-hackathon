@@ -169,5 +169,5 @@ sudo journalctl -u virtax-worker -n 5 --no-pager >&2
 REMOTE
 )" = ready ] || die "the doorman did not start"
 
-say "== golden path 3 on virtax $(vx --version)"
+say "== golden path 3 on virtax $(vx version)"
 timeout 600 "$program"
