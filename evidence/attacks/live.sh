@@ -5,7 +5,9 @@
 #
 #     live.sh             on virtax, in the VM of infra/. Nobody else may be using the VM
 #     live.sh rehearse    the same scenes with containers. It shows that the script works, and nothing
-#                         about virtax. X6b and X7b have no rehearsal: containers have nothing like it
+#                         about virtax. X6b and X7b have no rehearsal: containers have nothing like it.
+#                         The numbers of X11b are measured and printed, but they decide nothing: they say
+#                         how busy this computer is. Only a missing one fails, or a page that doesn't answer
 #
 # Nothing goes to a computer that isn't ours. "The outside" is a listener on this computer, on 127.0.0.1.
 # For X6b, a rule in the VM sends the questions of virtax's name server to a name server of ours there.
@@ -270,12 +272,21 @@ if [ -n "$live" ]; then
 fi
 all_over
 
+# What a row of X11b has to show: on virtax the result, in the rehearsal only that there are numbers.
+wanted() { if [ -n "$live" ]; then echo "$1"; else echo measured; fi; }
+measured() { # NUMBER...
+    local number
+    for number in "$@"; do [[ $number =~ ^[0-9]+$ ]] || { echo 'no number'; return; }; done
+    echo measured
+}
+
 say "== X11b: the processor"
 # The page as the server sees it, in microseconds: the middle of 15 times, and the best of three such rounds,
-# because a busy computer can only add time.
+# because a busy computer can only add time. In the rehearsal, one page without an answer means no number.
 page_time() {
     local times
     times=$(on_server "http://$(address "$1")/health" <<<'for _ in $(seq 45); do curl -sf -m 10 -o /dev/null -w "%{time_total}\n" "$1" || echo 10; done')
+    if [ -z "$live" ] && grep -qx 10 <<<"$times"; then return; fi
     awk '{print int((NR - 1) / 15), int($1 * 1000000)}' <<<"$times" | sort -k1,1n -k2,2n |
         awk '{if (NR % 15 == 8) print $2}' | sort -n | head -1
 }
@@ -286,12 +297,14 @@ while_burning() { # MACHINE: what Ben sees meanwhile. "Works" is five times as l
     sleep 1.5
     now=$(page_time "$ben")
     wait "$burning" || true
-    if [ "$now" -ge $((quiet * 5)) ]; then seen=works; else seen=stopped; fi
-    note="Ben's page: $quiet us before, $now us during"
+    if [ -z "$live" ]; then seen=$(measured "$quiet" "$now")
+    elif [ "$now" -ge $((quiet * 5)) ]; then seen=works
+    else seen=stopped; fi
+    note="Ben's page: ${quiet:-?} us before, ${now:-?} us during"
 }
 what="all of the processor, so that the other person's page is five times slower"
-while_burning "$ana"; row X11b "$what" '' stopped "$seen" "$note" || true
-while_burning "$ben"; row X11b "$what" 'a machine for each person' works "$seen" "$note" || true
+while_burning "$ana"; row X11b "$what" '' "$(wanted stopped)" "$seen" "$note" || true
+while_burning "$ben"; row X11b "$what" 'a machine for each person' "$(wanted works)" "$seen" "$note" || true
 
 say "== X11b: the memory"
 large=$(whole large "$of_open" 1536M)
@@ -320,14 +333,37 @@ while_filling() { # MACHINE: what the server loses. "Works" is most of what the 
     got=$(taken "$1" "$free")
     if quietly answers "$ben"; then note="Ben's page answers"; else note="Ben's page DOES NOT answer"; fi
     wait "$filling" || true
-    if [ "$got" -ge $((TOO_MUCH * 85 / 100)) ]; then seen=works; else seen=stopped; fi
-    [ "$got" -ge 300 ] || die "it took only $got MiB, so the attack itself does not work"
-    note="it took $got MiB of the server (free before: $free), and wanted $TOO_MUCH. $note"
+    if [ -z "$live" ]; then
+        seen=$(measured "$got")
+        [[ $note = *"page answers" ]] || failed=1
+    else
+        if [ "$got" -ge $((TOO_MUCH * 85 / 100)) ]; then seen=works; else seen=stopped; fi
+        [ "$got" -ge 300 ] || die "it took only $got MiB, so the attack itself does not work"
+    fi
+    note="it took ${got:-?} MiB of the server (free before: $free), and wanted $TOO_MUCH. $note"
 }
 what="$TOO_MUCH MiB of the server's memory"
-while_filling "$ana"; row X11b "$what" '' stopped "$seen" "$note" || true
+while_filling "$ana"; row X11b "$what" '' "$(wanted stopped)" "$seen" "$note" || true
 [[ $note = *"page answers" ]] || failed=1
-while_filling "$large"; row X11b "$what" 'the size of a fork (512 MiB)' works "$seen" "$note" || true
+while_filling "$large"; row X11b "$what" 'the size of a fork (512 MiB)' "$(wanted works)" "$seen" "$note" || true
+
+if [ -z "$live" ]; then
+    say "== the rehearsal itself: it fails without a number, and when a page doesn't answer"
+    fails() { # WHAT SEEN FAILED COMMAND...: each scene runs in a shell of its own, so nothing of it stays
+        local got
+        got=$(failed=0; "${@:4}" >/dev/null 2>&1; echo "$seen, $failed")
+        if [ "$got" = "$2, $3" ]; then say "ok      $1"
+        else say "FAILED  $1: wanted $2, $3, saw $got"; failed=1; fi
+    }
+    judged() { "$@"; row X11b "$what" '' measured "$seen" "$note" || true; }
+    without_attack() { hostile() { :; }; taken() { echo 400; }; judged "$@"; }
+    fails 'with all numbers and a page that answers, it passes' measured 0 without_attack while_filling "$ana"
+    docker stop -t 0 "$large" >/dev/null
+    fails 'no number for the memory' 'no number' 1 judged while_filling "$large"
+    docker stop -t 0 "$ben" >/dev/null
+    fails "a page that doesn't answer during the memory attack" measured 1 without_attack while_filling "$ana"
+    fails "a page that doesn't answer during the processor attack" 'no number' 1 without_attack while_burning "$ana"
+fi
 
 if [ -n "$live" ]; then
     mkdir -p "$HERE/results"

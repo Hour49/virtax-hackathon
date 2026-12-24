@@ -8,6 +8,8 @@ evidence/attacks/live.sh            # X5, X6, X7a, X7b and X11b on virtax. Nobod
 evidence/attacks/live.sh rehearse   # the same in containers. It says nothing about virtax
 ```
 
+In the rehearsal, the page times and the memory of X11b are measured and printed, but they decide nothing: they depend on how busy the computer is. It fails when one of these numbers is missing or a page doesn't answer. On virtax the limits decide.
+
 The results are in [`results/`](results), with the command, versions, commit and date. The scenes of the first command are in [`offline/`](offline), and also run with `cargo test`. The attacker is [`guests/hostile/full`](../../guests/hostile/full/README.md).
 
 | # | Attack | Defence | How it is switched off | Where | State |
