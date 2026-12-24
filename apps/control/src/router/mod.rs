@@ -37,6 +37,7 @@ use yours_core::ports::live::{LiveStore, ReleaseState, StoreError};
 use yours_core::ports::router::PageGate;
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::secret::Secret;
+use yours_core::version::WishWords;
 
 pub(crate) use forms::field;
 pub(crate) use headers::{address, single};
@@ -193,6 +194,9 @@ pub struct View {
     /// The path and query to open first. It ends with a code that works once and becomes a cookie.
     pub enter: Secret<String>,
     pub notice: Option<Notice>,
+    /// The wish in its author's own words, if this view shows a version. `None`: the main app, also in place
+    /// of a version that cannot start.
+    pub words: Option<WishWords>,
     /// The live release, so that our page can tell if this browser saw another one before.
     pub release: ReleaseId,
 }
