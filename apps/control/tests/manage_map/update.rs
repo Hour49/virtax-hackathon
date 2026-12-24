@@ -1,0 +1,272 @@
+//! An update runs through the map, wish by wish, up to the switch.
+
+use crate::room::{
+    MapRoom, Says, again, fork, has_tree, main_machine, marks, on, row, says, shared, stands,
+    test_world, wish_says, without_build,
+};
+use crate::stage::play;
+use std::collections::BTreeSet;
+use yours_core::machine::{MachineState, Purpose};
+use yours_core::ports::ledger::Ledger;
+use yours_core::serves::Serves;
+use yours_core::version::{UpdateRecord, UpdateState, VersionResult};
+use yours_testkit::build::{built, release, update, version};
+use yours_updates::plan::new_update;
+
+const PASSED: Option<VersionResult> = Some(VersionResult::Passed);
+const FAILED: Option<VersionResult> = Some(VersionResult::Failed);
+
+/// `a`, and `b` that is built on it. Both have a new build, and only `a` passed.
+async fn tested(state: UpdateState) -> MapRoom {
+    let room = MapRoom::new().await;
+    let (a, b) = (built("a"), on("b", "a"));
+    let mut new_b = again(&b, "b-2");
+    new_b.parent = yours_testkit::build::wish("a-2");
+    for row in [&a, &b, &again(&a, "a-2"), &new_b] {
+        room.adds(row).await;
+    }
+    room.updates(state, vec![stands("a", PASSED, 1), stands("b", FAILED, 3)])
+        .await;
+    room
+}
+
+#[test]
+fn the_new_tree_is_there_only_until_the_switch() {
+    play(async {
+        let states = [
+            (UpdateState::Planned, true),
+            (UpdateState::Copied, true),
+            (UpdateState::Migrated, true),
+            (UpdateState::VersionsTested, true),
+            (UpdateState::Ready, true),
+            (UpdateState::Switching, true),
+            (UpdateState::Done, false),
+            (UpdateState::Stopped, false),
+        ];
+        let mut texts = BTreeSet::new();
+        for (state, is_there) in states {
+            let room = MapRoom::new().await;
+            room.adds(&built("a")).await;
+            room.updates(state, vec![]).await;
+            let page = room.page().await;
+            assert_eq!(has_tree(&page, "next"), is_there, "{state:?}");
+            let text = says(&page, "[data-update]").unwrap();
+            assert!(texts.insert(text), "{state:?} says the same as another one");
+        }
+        let page = MapRoom::new().await.page().await;
+        assert!(!has_tree(&page, "next"));
+        assert_eq!(says(&page, "[data-update]"), None);
+    });
+}
+
+#[test]
+fn an_update_that_is_cleared_up_is_over() {
+    play(async {
+        let room = MapRoom::new().await;
+        let over = UpdateRecord {
+            state: UpdateState::Migrated,
+            cleared_up: true,
+            ..new_update(update("old"), release("release-0"), release("release-9"))
+        };
+        room.ledger.save_update(&over).await.unwrap();
+        let page = room.page().await;
+        assert!(!has_tree(&page, "next"));
+        assert!(!page.html.contains("release-9"));
+        // The one that is going on counts, whatever the order is.
+        room.updates(UpdateState::Migrated, vec![]).await;
+        let page = room.page().await;
+        let next = says(&page, "svg[data-map=\"next\"]").unwrap();
+        assert!(next.contains("release-2"), "{next}");
+    });
+}
+
+#[test]
+fn each_result_is_shown_in_the_picture_and_in_words() {
+    play(async {
+        let results = [
+            (None, 0, "waits"),
+            (None, 1, "tested"),
+            (PASSED, 1, "passed"),
+            (FAILED, 3, "failed"),
+            // Another try comes, so it is not lost yet.
+            (FAILED, 1, "tested"),
+            (Some(VersionResult::NeedsPerson), 1, "differs"),
+            (Some(VersionResult::ParentFailed), 0, "parent-failed"),
+            (Some(VersionResult::Unsure), 1, "unsure"),
+        ];
+        let mut texts = BTreeSet::new();
+        for (result, tries, shown) in results {
+            let room = MapRoom::new().await;
+            room.adds(&built("a")).await;
+            let all = vec![stands("a", result, tries)];
+            room.updates(UpdateState::Migrated, all).await;
+            let page = room.page().await;
+            assert_eq!(marks(&page, "next")[&1].result, shown, "{result:?}");
+            assert!(texts.insert(wish_says(&page, 1)), "{result:?}, {tries}");
+        }
+    });
+}
+
+/// The same place in both trees: only so can everybody see which one is still missing.
+#[test]
+fn a_wish_has_the_same_place_and_number_in_both_trees() {
+    play(async {
+        let room = tested(UpdateState::Migrated).await;
+        let page = room.page().await;
+        let (now, next) = (marks(&page, "now"), marks(&page, "next"));
+        assert_eq!(now.len(), 2);
+        assert_eq!(next.len(), 2);
+        for (number, mark) in &now {
+            let twin = &next[number];
+            assert_eq!((mark.x, mark.y), (twin.x, twin.y), "wish {number}");
+            assert_eq!(mark.parent, twin.parent, "wish {number}");
+        }
+        assert_eq!(next[&1].result, "passed");
+        assert_eq!(next[&2].result, "failed");
+        // It says how many are through.
+        let text = says(&page, "[data-update]").unwrap();
+        assert!(text.contains("1 of 2"), "{text}");
+    });
+}
+
+/// The new builds are in the ledger before the switch, and nobody uses them yet.
+#[test]
+fn a_new_build_is_no_second_wish() {
+    play(async {
+        for state in [
+            UpdateState::Migrated,
+            UpdateState::Switching,
+            UpdateState::Stopped,
+        ] {
+            let page = tested(state).await.page().await;
+            assert_eq!(marks(&page, "now").len(), 2, "{state:?}");
+            assert!(!wish_says(&page, 1).contains("release-2"), "{state:?}");
+        }
+    });
+}
+
+/// `b` stays on its old build, because the new one failed. The ledger has both rows until the update is
+/// cleared up.
+#[test]
+fn after_the_switch_each_wish_has_the_build_that_people_get() {
+    play(async {
+        let room = tested(UpdateState::Done).await;
+        room.is_live("release-2");
+        let page = room.page().await;
+        let now = marks(&page, "now");
+        assert_eq!(now.len(), 2);
+        assert_eq!(now[&2].parent, "1");
+        assert!(
+            says(&page, "svg[data-map=\"now\"]")
+                .unwrap()
+                .contains("release-2")
+        );
+        let (a, b) = (wish_says(&page, 1), wish_says(&page, 2));
+        assert!(a.contains("release-2") && !a.contains("release-1"), "{a}");
+        assert!(b.contains("release-1"), "{b}");
+
+        // Cleared up: the old build of `a` and the new one of `b` are gone.
+        room.adds(&without_build(&built("a"))).await;
+        room.adds(&without_build(&again(&on("b", "a"), "b-2")))
+            .await;
+        let over = UpdateRecord {
+            state: UpdateState::Done,
+            cleared_up: true,
+            ..new_update(update("first"), release("release-1"), release("release-2"))
+        };
+        room.ledger.save_update(&over).await.unwrap();
+        let page = room.page().await;
+        assert_eq!(marks(&page, "now").len(), 2);
+        assert!(wish_says(&page, 1).contains("release-2"));
+        assert!(wish_says(&page, 2).contains("release-1"));
+    });
+}
+
+#[test]
+fn machines_of_the_tests_and_the_new_main_app_stand_at_the_new_tree() {
+    play(async {
+        let room = tested(UpdateState::Migrated).await;
+        let version = version("a-2");
+        let test = Purpose::App(Serves::Shared { version });
+        for one in [
+            fork("m-1", "a", MachineState::Sleeping),
+            row("m-2", test_world(), test, MachineState::Running),
+            main_machine("m-3", "release-1", MachineState::Running),
+            main_machine("m-4", "release-2", MachineState::Starting),
+        ] {
+            room.adds_machine(&one).await;
+        }
+        let page = room.page().await;
+        assert_eq!(marks(&page, "now")[&1].machines, ["asleep"]);
+        assert_eq!(marks(&page, "next")[&1].machines, ["awake"]);
+        let sun = |tree: &str| page.all(&format!("svg[data-map=\"{tree}\"]"), "data-main");
+        assert_eq!(
+            (sun("now"), sun("next")),
+            (vec!["awake".to_owned()], vec!["moving".to_owned()])
+        );
+    });
+}
+
+/// Without an update, the test of a new wish belongs to the wish.
+#[test]
+fn a_machine_that_checks_a_wish_stands_at_the_wish() {
+    play(async {
+        let room = MapRoom::new().await;
+        room.adds(&built("a")).await;
+        let mut check = shared("m-1", "a", MachineState::Running);
+        check.world = test_world();
+        room.adds_machine(&check).await;
+        let page = room.page().await;
+        assert_eq!(marks(&page, "now")[&1].machines, ["awake"]);
+        assert_ne!(
+            wish_says(&page, 1),
+            {
+                room.adds_machine(&shared("m-1", "a", MachineState::Running))
+                    .await;
+                wish_says(&room.page().await, 1)
+            },
+            "the words don't say that it is a test"
+        );
+    });
+}
+
+#[test]
+fn results_that_cannot_be_read_are_unknown_and_not_waiting() {
+    play(async {
+        let mut texts = BTreeSet::new();
+        let waiting = MapRoom::new().await;
+        waiting.adds(&built("a")).await;
+        waiting
+            .updates(UpdateState::Migrated, vec![stands("a", None, 0)])
+            .await;
+        texts.insert(waiting.page().await.text());
+        *waiting.script.results.lock().unwrap() = Says::Fails;
+        let page = waiting.page().await;
+        assert!(has_tree(&page, "next"));
+        assert!(marks(&page, "next").is_empty());
+        assert_eq!(marks(&page, "now").len(), 1);
+        let text = says(&page, "[data-update]").unwrap();
+        assert!(!text.contains(" of 0") && !text.contains("0 of"), "{text}");
+        assert!(texts.insert(page.text()));
+        // Nor does it look as if there were no versions.
+        *waiting.script.results.lock().unwrap() = Says::This(vec![]);
+        let none = says(&waiting.page().await, "[data-update]").unwrap();
+        assert_ne!(text, none);
+    });
+}
+
+/// During the switch, the live database can hold the answer back. Nobody may conclude it from the update.
+#[test]
+fn a_live_release_without_an_answer_is_unknown() {
+    play(async {
+        for live in [Says::Fails, Says::Hangs] {
+            let room = tested(UpdateState::Switching).await;
+            *room.script.live.lock().unwrap() = live;
+            let page = room.page().await;
+            let sun = says(&page, "svg[data-map=\"now\"]").unwrap();
+            assert!(!sun.contains("release-"), "{sun}");
+            assert!(says(&page, "#main-app").unwrap().contains("unknown"));
+            assert_eq!(marks(&page, "now").len(), 2);
+        }
+    });
+}
