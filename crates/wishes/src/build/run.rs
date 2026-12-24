@@ -1,18 +1,19 @@
 //! One run of a check, in a test world of its own.
 
 use super::app::App;
-use super::steps::{Job, Stop, later};
+use super::steps::{Job, Stop, later, left};
 use super::{No, NotUsable};
+use crate::kind::HasKind;
 use std::collections::BTreeSet;
 use std::future::poll_fn;
 use std::task::Poll;
 use std::time::Duration;
 use yours_core::formats::change::SourceFile;
 use yours_core::formats::check::Check;
-use yours_core::ids::{FamilyId, MachineId, TestWorldId, VersionId};
+use yours_core::ids::{FamilyId, MachineId, TestWorldId};
 use yours_core::ports::fleet::{MadeFor, Retire, TestWorld, WorldCopy};
 use yours_core::ports::guest::{DialError, Limits, Method, PageRequest};
-use yours_core::ports::live::{AccessChange, ChangeError, StoreError};
+use yours_core::ports::live::{AccessChange, ChangeError};
 use yours_core::ports::platform::PlatformError;
 use yours_core::ports::versions::{CheckError, CheckRun, VisitError};
 use yours_core::serves::{AppVersion, Serves, World};
@@ -51,7 +52,12 @@ impl Job {
         }
         // As our own trouble, a version that hangs up on purpose would keep its wish waiting for ever. One run
         // or two can still be our own trouble.
-        if is_silent && !files.is_empty() {
+        if let Err(silent @ Stop::NoAnswer { .. }) = &run
+            && is_silent
+            && !files.is_empty()
+        {
+            let (wish, kind) = (&self.asked.wish.version, silent.kind());
+            tracing::warn!(%wish, kind, "a changed app gave no answer in any run");
             let why = format!(
                 "With this change, a request of the test got no whole answer, or one that is too large. The \
                  test ran {RUNS} times."
@@ -79,9 +85,9 @@ impl Job {
             beside: None,
         };
         let run = match self.tools.ports.fleet.copy_world(&copy).await {
-            Ok(world) => match self.connect(&world).await {
+            Ok(world) => match self.tools.databases.connect(&copy.made_for, &world).await {
                 Ok(()) => self.run_in(&world, files, family, check).await,
-                Err(stop) => Err(stop),
+                Err(error) => Err(later(error)),
             },
             Err(error) => Err(error.into()),
         };
@@ -95,51 +101,15 @@ impl Job {
         MadeFor::Check(self.asked.wish.version.clone())
     }
 
-    /// Without it, `store` and `release` know no database for this world. If its machine has the database of another
-    /// world, such as the live one, that is an error and nothing in it is touched.
-    async fn connect(&self, world: &TestWorld) -> Result<(), Stop> {
-        // First, because a call that is cut off can have done it.
-        let ours = (self.asked.wish.version.clone(), world.id.clone());
-        self.tools.connected().push(ours);
-        let connections = &self.tools.ports.connections;
-        let id = World::Test(world.id.clone());
-        connections
-            .connect(&id, &world.database)
-            .await
-            .map_err(later)
-    }
-
     /// Every test world of this wish, also one that nobody can name. The database goes before its machine, and if
     /// that fails, the machine goes anyway.
     pub(super) async fn remove_worlds(&self) -> Result<(), Stop> {
-        let left = |why: String| Stop::Left { why };
-        let disconnected = self.disconnect().await;
-        let worlds = Retire::Worlds(self.made_for());
+        let made_for = self.made_for();
+        let disconnected = self.tools.databases.disconnect(&made_for).await;
+        let worlds = Retire::Worlds(made_for);
         let removed = self.tools.ports.fleet.retire(&worlds).await;
-        removed.map_err(|error| left(error.to_string()))?;
-        disconnected.map_err(|error| left(error.to_string()))
-    }
-
-    /// One that fails is tried again the next time.
-    async fn disconnect(&self) -> Result<(), StoreError> {
-        let version = &self.asked.wish.version;
-        let ours = |(of, _): &&(VersionId, TestWorldId)| of == version;
-        let ours: Vec<_> = self
-            .tools
-            .connected()
-            .iter()
-            .filter(ours)
-            .cloned()
-            .collect();
-        let mut all = Ok(());
-        for one in ours {
-            let world = World::Test(one.1.clone());
-            match self.tools.ports.connections.disconnect(&world).await {
-                Ok(()) => self.tools.connected().retain(|other| *other != one),
-                Err(error) => all = Err(error),
-            }
-        }
-        all
+        removed.map_err(left)?;
+        disconnected.map_err(left)
     }
 
     async fn run_in(
@@ -171,9 +141,10 @@ impl Job {
             // `without_the_wish` takes a step without a result for one that went well.
             Some(Ok(run)) if run.steps.len() != steps => {
                 let results = run.steps.len();
-                Err(later(format!(
-                    "a run has {results} results for {steps} steps"
-                )))
+                Err(Stop::Later {
+                    kind: "check: a run has not one result for each step",
+                    why: format!("a run has {results} results for {steps} steps"),
+                })
             }
             Some(Ok(run)) => Ok(run),
             // It cannot change any more, and the code is not at fault.
@@ -187,6 +158,7 @@ impl Job {
             // With the change, `/health` was fine in this world. If the machine is gone now, that can be the
             // version's doing, too.
             Some(Err(CheckError::Visit(error @ VisitError::Dial(_)))) => Err(Stop::NoAnswer {
+                kind: error.kind(),
                 why: error.to_string(),
             }),
             // The app answered, so another run would show the same.
@@ -194,6 +166,7 @@ impl Job {
                 Err(NotUsable(format!("With this change, {error}")).into())
             }
             Some(Err(CheckError::Visit(error))) => Err(Stop::Visit {
+                kind: error.kind(),
                 why: error.to_string(),
             }),
             None if is_with_it => Err(NotUsable(format!(
@@ -202,6 +175,7 @@ impl Job {
             .into()),
             // A slow app is not the fault of the check.
             None => Err(Stop::Visit {
+                kind: "check: a run without the wish took too long",
                 why: format!("a run without the wish took more than {LONGEST_RUN} seconds"),
             }),
         }
@@ -209,7 +183,7 @@ impl Job {
 
     /// Does the app start with these files? If not, the AI reads why.
     async fn starts(&self, machine: &MachineId, files: &[SourceFile]) -> Result<(), Stop> {
-        let ports = &self.tools.ports;
+        let (ports, wish) = (&self.tools.ports, &self.asked.wish.version);
         let request = PageRequest {
             method: Method::Get,
             path: "/health".to_owned(),
@@ -221,7 +195,12 @@ impl Job {
             // Only this one is our own trouble: nothing of the change has run yet. A page file that never ends
             // is no reason to wait.
             Err(error @ DialError::NotReached { .. }) => return Err(later(error)),
-            Ok(_) | Err(DialError::NoAnswer { .. } | DialError::TooLarge) => {}
+            // The AI hears only that the app does not start. It can be our own trouble all the same, so the log
+            // says what `/health` did.
+            Ok(page) => tracing::warn!(%wish, status = page.status, "a changed app is not healthy"),
+            Err(error @ (DialError::NoAnswer { .. } | DialError::TooLarge)) => {
+                tracing::warn!(%wish, kind = error.kind(), "a changed app is not healthy");
+            }
         }
         let mut said = String::new();
         for file in files {
@@ -232,6 +211,7 @@ impl Job {
                 PlatformError::Unknown { .. }
                 | PlatformError::NotNow { .. }
                 | PlatformError::Gone => Stop::NoAnswer {
+                    kind: error.kind(),
                     why: error.to_string(),
                 },
                 PlatformError::Refused { .. } | PlatformError::Full { .. } => later(error),
