@@ -9,7 +9,7 @@ use yours_core::formats::release::AppSource;
 use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, SecondApp, WorldCopy};
 use yours_core::ports::platform::{Machines, Phase, Which};
 use yours_fleet::machines::Settings;
-use yours_testkit::build::{main_app, version};
+use yours_testkit::build::{main_app, point, version};
 use yours_testkit::platform::{PlatformCall, PlatformFault, Server};
 
 const PEOPLE: [&str; 8] = ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8"];
@@ -254,6 +254,33 @@ fn a_test_world_for_two_apps_needs_room_for_both() {
                 assert_eq!(stage.platform.everything(), before);
             }
         }
+        stage.assert_clean();
+    });
+}
+
+/// Whoever is asleep would have to wake up again, and for nothing.
+#[test]
+fn a_second_app_without_a_clean_point_costs_nobody_their_machine() {
+    play(async {
+        // The machine that the database point comes from takes one place, and Ana's fork the other one.
+        let stage = Stage::with_room_for(2).await;
+        let copy = WorldCopy {
+            made_for: MadeFor::Check(version("steps")),
+            app: stage.base().await,
+            serves: main_app("release-1"),
+            database: stage.database().await,
+            beside: Some(SecondApp {
+                app: point("no-such-point"),
+                serves: main_app("release-2"),
+            }),
+        };
+        let ana = stage.visit(&fork_of("ana")).await.unwrap();
+        let before = stage.watch.calls().len();
+        let world = stage.fleet.copy_world(&copy).await;
+        assert_eq!(world.err(), Some(FleetError::NotBuilt));
+        let calls = stage.watch.calls().split_off(before);
+        assert!(calls.iter().all(|call| call.asks), "it only asked");
+        assert_eq!(stage.phase(&ana).await, Ok(Phase::Running));
         stage.assert_clean();
     });
 }
