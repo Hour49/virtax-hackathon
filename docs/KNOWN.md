@@ -40,11 +40,10 @@ State them plainly. The README and the video script are written from this file.
 - Making a disk from the Pixelfed image took 146 seconds. It has to be done once for each release, before anybody waits.
 - A copy of a Pixelfed server can't simply get a new address: Pixelfed stores full picture addresses in Redis and in its
   database (`media.thumbnail_url`). Until both are changed, the copy shows the original's pictures.
-- Golden path 3 (a hostile version gets nobody else's data) ran on virtax once, on 24 December: 51 of 51 checks. The pages
+- Golden path 3 (a hostile version gets nobody else's data) ran on virtax twice, on 24 December: 51 of 51 checks each. The pages
   came through a plain client and not a browser, `control` and Postgres ran outside the VM, and it was a test program made
   from the parts of `control`.
-- The doorman waits 0.5 seconds for virtax to say who is calling. On a very busy computer that was too short once, and an
-  honest request was refused. It is being measured.
+- There are no passwords in the class app: every visitor can choose every invented person.
 - A check can't say "this list doesn't offer Dorian": what a list offers counts as the value of a field, not as text of the
   page.
 - The AI client was tried against a small server of our own only, never against a real service or a real bill.
