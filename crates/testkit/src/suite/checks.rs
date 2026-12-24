@@ -9,9 +9,10 @@ use yours_core::ports::fleet::TestWorld;
 use yours_core::ports::versions::{CheckRun, CheckWorth, Checks, StepRun};
 
 /// What `crates/checks` tests by itself.
-pub const NOT_PROVEN: [&str; 3] = [
+pub const NOT_PROVEN: [&str; 4] = [
     "what each kind of step finds, and when a target is ambiguous",
-    "a page that never ends, or is too large, ends the check with an error",
+    "a page that never ends, or is too large, is a failed step, and the check goes on as after any other",
+    "a machine that cannot be reached is an error of the run: it says nothing about the version",
     "a record comes from the data service and not from the page",
 ];
 
