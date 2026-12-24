@@ -150,6 +150,12 @@ pub enum Data {
     School,
 }
 
+/// This check of the owner, `TYPES` or `READS`, fails on this data in the plain new app, or in a version.
+type OwnerFails = (&'static str, Data, &'static str);
+
+/// This check of the version `steps` opens so many pages, each of them slowly. `None`: the owner's.
+type Slow = (Option<FamilyId>, u64);
+
 /// How the check of a wish ends in the new app that the wish is not in.
 pub type Without = fn(&Check) -> Result<CheckRun, CheckError>;
 
@@ -201,10 +207,8 @@ pub struct Stage {
     pub asked_on: Arc<Mutex<Vec<(String, Data)>>>,
     /// The checks of these wishes count the tasks of the school, and were frozen on the invented one.
     pub counts: Arc<Mutex<BTreeSet<FamilyId>>>,
-    /// This check of the owner, `TYPES` or `READS`, fails on this data in the plain new app, or in a version.
-    pub owner_fails: Arc<Mutex<Option<(&'static str, Data, &'static str)>>>,
-    /// This check of the version `steps` opens so many pages, each of them slowly. `None`: the owner's.
-    pub slow: Arc<Mutex<Option<(Option<FamilyId>, u64)>>>,
+    pub owner_fails: Arc<Mutex<Option<OwnerFails>>>,
+    pub slow: Arc<Mutex<Option<Slow>>>,
     pub opened: Arc<Mutex<Vec<u64>>>,
     /// Who began to use a version after the copy was taken, so their records are not in it.
     pub joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
@@ -278,6 +282,15 @@ fn check_of(who: &str) -> Check {
     check_with(who, serde_json::json!({ "open": "/" }))
 }
 
+/// As the check runner says it.
+fn hung_up(check: &Check) -> CheckRun {
+    let mut run = check_run(check, &[(1, 1, FailureReason::RequestFailed)]).unwrap();
+    if let StepRun::Failed(failure) = &mut run.steps[0] {
+        failure.observed.status = None;
+    }
+    run
+}
+
 fn check_that_types(who: &str) -> Check {
     let form = serde_json::json!({ "form": { "label": "Send message" }, "fields": [] });
     check_with(who, serde_json::json!({ "submit": form }))
@@ -348,7 +361,7 @@ struct Eyes {
     asked: Asked,
     asked_on: Arc<Mutex<Vec<(String, Data)>>>,
     counts: Arc<Mutex<BTreeSet<FamilyId>>>,
-    owner_fails: Arc<Mutex<Option<(&'static str, Data, &'static str)>>>,
+    owner_fails: Arc<Mutex<Option<OwnerFails>>>,
     joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
     trouble: Arc<Trouble>,
     ran: Ran,
@@ -523,14 +536,7 @@ impl Eyes {
         let counts = wish.is_some_and(|wish| self.counts.lock().unwrap().contains(wish));
         let is_miscounted = counts && runs.data == Data::LiveCopy || owner_fails;
         let fails = match runs.text.as_str() {
-            // As the check runner says it.
-            HANGS_UP if is_own || own == "main" => {
-                let mut run = check_run(check, &[(1, 1, FailureReason::RequestFailed)]).unwrap();
-                if let StepRun::Failed(failure) = &mut run.steps[0] {
-                    failure.observed.status = None;
-                }
-                return Ok(run);
-            }
+            HANGS_UP if is_own || own == "main" => return Ok(hung_up(check)),
             BROKEN => is_own,
             BREAKS_PARENT => wish.is_some() && !is_own,
             BREAKS_APP => wish.is_none(),

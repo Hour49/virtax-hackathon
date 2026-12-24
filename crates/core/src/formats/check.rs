@@ -51,8 +51,8 @@ impl Check {
     }
 
     /// Other people's data can make such a check of the owner fail, although the app is right: it types, counts,
-    /// says an order, or expects that something is not there. So an update runs it on the invented school only
-    /// (spec 05, "Which data a test has").
+    /// says an order, expects that something is not there, or finds a link, a heading or a row by its text. So an
+    /// update runs it on the invented school only (spec 05, "Which data a test has").
     pub fn is_only_for_the_school(&self) -> bool {
         let mut scenes = self.scenes.as_slice().iter();
         scenes.any(|scene| scene.steps.as_slice().iter().any(Step::can_be_disturbed))
@@ -88,23 +88,31 @@ pub enum Step {
 }
 
 impl Step {
-    /// By what others have saved since. What was there before stays: nobody can change or delete it in the app. Every kind
-    /// of step is named here, so a new one doesn't compile until somebody has decided about it.
+    /// By what others have saved since. What was there before stays: nobody can change or delete it in the app. The title
+    /// of a task is a link and a heading, so a second one can fit, and a label belongs to the app. Every kind of step and
+    /// of target is named here, so a new one doesn't compile until somebody has decided about it.
     fn can_be_disturbed(&self) -> bool {
+        let is_by_text = |within: &Option<Within>| match within {
+            Some(Within::Item(_)) => true,
+            Some(Within::DataId(_)) | None => false,
+        };
         match self {
-            Self::Do(Action::Submit(_))
+            Self::Do(Action::Submit(_) | Action::Follow(LinkTarget::Link { .. }))
             | Self::Expect(
                 Expectation::ExpectCount(_)
                 | Expectation::ExpectOrder { .. }
                 | Expectation::ExpectAbsent { .. },
             ) => true,
-            Self::Do(Action::Open(_) | Action::Follow(_))
-            | Self::Expect(
-                Expectation::ExpectStatus(_)
-                | Expectation::ExpectText { .. }
-                | Expectation::ExpectField(_)
-                | Expectation::ExpectRecord { .. },
-            ) => false,
+            Self::Expect(Expectation::ExpectText { target, .. }) => match target {
+                Target::Link { .. } | Target::Heading { .. } => true,
+                Target::Label { within, .. } => is_by_text(within),
+                Target::DataId { .. } | Target::Page { .. } => false,
+            },
+            Self::Expect(Expectation::ExpectField(field)) => is_by_text(&field.within),
+            Self::Do(Action::Open(_) | Action::Follow(LinkTarget::DataId { .. }))
+            | Self::Expect(Expectation::ExpectStatus(_) | Expectation::ExpectRecord { .. }) => {
+                false
+            }
         }
     }
 

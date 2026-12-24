@@ -4,6 +4,7 @@
 use super::words::{self, Button, Open, Versions, open_questions, wish};
 use super::{HAVE_READ, Rows, UpdatePages};
 use crate::frame::escape;
+use crate::router::field;
 use crate::updates::Standing;
 use http::{Request, Response};
 use yours_core::ids::VersionId;
@@ -18,13 +19,18 @@ fn unread(update: &UpdateRecord, standing: &Standing, stands: &[Stands]) -> Vec<
     open
 }
 
-/// It names every build of the list. If another wish has joined it, the form of the old list does nothing.
-fn deed(update: Option<&UpdateRecord>, unread: &[Open]) -> String {
+/// The field with the builds that were on the list. Another wish can have joined it since the page was shown.
+const LIST: &str = "list";
+
+/// Another try has another build. An ID has no space in it.
+fn name_of(one: &Open) -> String {
+    format!("{}:{}", one.question.version, one.question.build.0)
+}
+
+/// The form ID is only good for this list, so nobody can add a build to it.
+fn deed(update: Option<&UpdateRecord>, list: &str) -> String {
     let update = update.map_or("none", |one| one.id.as_str());
-    let its = |one: &Open| format!(" {} {}", one.question.version, one.question.build.0);
-    let mut all: Vec<_> = unread.iter().map(its).collect();
-    all.sort_unstable();
-    format!("{HAVE_READ} {update}{}", all.concat())
+    format!("{HAVE_READ} {update} {list}")
 }
 
 /// As a paragraph. Empty if a world with live data has done the whole check.
@@ -58,38 +64,45 @@ impl UpdatePages {
             let (wish, step) = (wish(id, versions), step_of(update, id));
             format!("<li>{wish}{step}<p>{}</p></li>", one.without_an_answer())
         });
+        let list: Vec<_> = unread.iter().map(name_of).collect();
+        let list = list.join(" ");
+        let frame = &self.outside.frame;
         let button = Button {
             action: HAVE_READ,
             text: "I have read this",
-            field: self
-                .outside
-                .frame
-                .deed_field(session, &deed(Some(update), &unread)),
+            field: frame.deed_field(session, &deed(Some(update), &list)),
         };
+        let shown = format!(
+            "<input type=\"hidden\" name=\"{LIST}\" value=\"{}\">",
+            escape(&list)
+        );
         format!(
             "<h2>Nobody has seen these with live data</h2><p>These wishes have passed every test. But their own checks \
              need something that is not in your school, such as a task. So nobody has seen with your data what comes \
              after that, and their people get them only after you have read this:</p><ul>{}</ul>{}",
             wishes.collect::<String>(),
-            button.form("")
+            button.form(&shown)
         )
     }
 
-    /// The owner has read the list that was shown.
+    /// The owner has read the list that was shown. What has joined it since still waits.
     pub(super) async fn have_read(
         &self,
         request: &Request<Vec<u8>>,
         session: &Session,
         rows: &Rows,
     ) -> Response<Vec<u8>> {
-        let update = rows.open();
+        let (frame, update) = (&self.outside.frame, rows.open());
+        let list = field(request.body(), LIST).unwrap_or_default();
+        if let Err(answer) = frame.is_deed(request, session, &deed(update, &list)) {
+            return *answer;
+        }
         let unread = match update {
             None => vec![],
             Some(update) => {
                 let standing = self.outside.work.standing();
                 match self.outside.results.results(update).await {
                     Ok(stands) => unread(update, &standing, &stands),
-                    // Before the form is looked at: it names the list, and we don't know that now.
                     Err(error) => {
                         let text = "We can't read this list now, so nothing was changed. Please try again in a moment.";
                         return self.not_read(session, None, &error, text);
@@ -97,11 +110,9 @@ impl UpdatePages {
                 }
             }
         };
-        let frame = &self.outside.frame;
-        if let Err(answer) = frame.is_deed(request, session, &deed(update, &unread)) {
-            return *answer;
-        }
-        for (number, Open { question, .. }) in unread.into_iter().enumerate() {
+        let was_shown = |one: &Open| list.split(' ').any(|its| its == name_of(one));
+        let read = unread.into_iter().filter(was_shown);
+        for (number, Open { question, .. }) in read.enumerate() {
             let answer = OwnerSays {
                 version: question.version,
                 build: question.build,

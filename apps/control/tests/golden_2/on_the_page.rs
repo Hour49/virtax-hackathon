@@ -248,7 +248,22 @@ async fn a_wish_that_nobody_saw_with_live_data_goes_live_only_after_the_owner_ha
         assert!(town.sees(name).await.contains("old app"), "{name}");
     }
 
-    let body = format!("_form_id={}", field_of(&updates, HAVE_READ));
+    has_read(&town, &updates).await;
+    works_until(&town, |updates| updates.contains(IS_LIVE)).await;
+    for name in [ANA, BEN] {
+        assert!(town.sees(name).await.contains("the wish"), "{name}");
+    }
+}
+
+/// Presses "I have read this" on this page, as `says_yes` does. It sends every field of the form, as a browser does,
+/// because the page has to say which list it showed.
+async fn has_read(town: &Town, page: &str) {
+    let form = between(page, &format!("action=\"{HAVE_READ}\">"), "</form>");
+    let fields = form.split("<input ").skip(1).map(|input| {
+        let of = |what| in_a_form(between(input, &format!("{what}=\""), "\""));
+        format!("{}={}", of("name"), of("value"))
+    });
+    let body = fields.collect::<Vec<_>>().join("&");
     let mut said = Vec::new();
     while said.last().is_none_or(|last| last != "303") {
         let answer = town.sends(OWNER, HAVE_READ, &body).await;
@@ -257,6 +272,38 @@ async fn a_wish_that_nobody_saw_with_live_data_goes_live_only_after_the_owner_ha
         assert!(said.len() < 1_000, "it is put off for ever");
         sleep(Duration::from_millis(1)).await;
     }
+}
+
+fn in_a_form(text: &str) -> String {
+    text.bytes().map(|byte| format!("%{byte:02X}")).collect()
+}
+
+/// The owner has the page open while Ana's wish is built again. The button counts for the list that they saw, or her
+/// wish would go live and nobody has read about it.
+#[tokio::test(start_paused = true)]
+async fn the_button_of_an_old_page_does_not_count_for_a_wish_that_joined_the_list_later() {
+    let town = Town::where_a_wish_joins_the_list_later().await;
+    let field = field_of(&page(&town, UPDATES).await, BEGIN);
+    let body = format!("_form_id={field}&release=release-2");
+    assert_eq!(status(&town.sends(OWNER, BEGIN, &body).await), "303");
+    works_until(&town, |updates| updates.contains(GO_ON)).await;
+    let old_page = page(&town, UPDATES).await;
+    let count = |page: &str| page.matches(NOT_REACHED).count();
+    assert_eq!(count(&old_page), 1, "only Ben's: {old_page}");
+
+    let question = page(&town, &look("steps")).await;
+    let answer = answers(&town, &question, NOT_FINE, "steps").await;
+    assert_eq!(status(&answer), "303", "{answer}");
+    works_until(&town, |updates| count(updates) == 2).await;
+
+    has_read(&town, &old_page).await;
+    works_until(&town, |updates| updates.contains(GO_ON)).await;
+    let new_page = page(&town, UPDATES).await;
+    assert!(!new_page.contains(IS_LIVE), "{new_page}");
+    assert_eq!(count(&new_page), 1, "Ana's is still to be read: {new_page}");
+    assert!(town.sees(ANA).await.contains("old app"));
+
+    has_read(&town, &new_page).await;
     works_until(&town, |updates| updates.contains(IS_LIVE)).await;
     for name in [ANA, BEN] {
         assert!(town.sees(name).await.contains("the wish"), "{name}");

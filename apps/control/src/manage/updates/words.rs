@@ -464,7 +464,7 @@ fn failures(all: &BTreeMap<u8, LastFailure>) -> String {
     all.collect()
 }
 
-/// "It works" says nothing about these.
+/// "It works" says nothing about these. The step of its own check that nobody could do has a list of its own.
 fn not_seen(what: &NotSeen) -> String {
     let mut text = String::new();
     if !what.pages.is_empty() {
@@ -479,10 +479,6 @@ fn not_seen(what: &NotSeen) -> String {
             "<br>These journeys were not played, because somebody in them neither made the wish nor is in its check: \
              {journeys}"
         );
-    }
-    if let Some(step) = &what.check_step {
-        let step = escape(step);
-        text += &format!("<br>With live data, nobody could do its own check from here on: {step}");
     }
     text
 }
