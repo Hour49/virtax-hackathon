@@ -1,0 +1,31 @@
+# First test 2: scripts, prompts and raw output
+
+[PLAN.md](PLAN.md) says what is measured. This page says how to run it. You need Docker, git, [uv](https://docs.astral.sh/uv/) and a logged-in
+`claude`.
+
+| File | What it does |
+|---|---|
+| `ft2.py` | The test: build, cross, move, serve, summary. `uv run ft2.py --help` explains the commands |
+| `ask.py` | One clean call to the coding agent. `python ask.py` shows what is sent, without sending it. `proof/` has the answer of a real call that was asked what it got |
+| `world.py` | A fresh app with its development stand-in, in containers without a way out |
+| `stand_in.py` | Runs a check until the product's own runner can be called. The variable `CHECK_RUNNER` names the other program |
+| `personal.py` | Looks for personal data in everything we publish |
+| `prompts/` | Every text that the AI gets, and `judge.md` for the judge |
+| `test_ft2.py`, `test_ask.py` | Self-checks, without a model call: `uv run test_ft2.py`, `python -m unittest test_ask` |
+| `trial/` | A try of the scripts with one made-up wish. Nothing in it counts for the result |
+
+## The full test
+
+```sh
+uv run ft2.py build run --calls 120 --jobs 4                        # ten wishes, two builds each, on release 1
+uv run ft2.py cross run
+python personal.py run && git add run && git commit                 # before anybody opens release 2
+uv run ft2.py move run --release2 <checkout> --calls 30 --jobs 4
+uv run ft2.py serve run --only 3 --on 1                             # for the judge. Then --on 2, and --plain for the app without the wish
+uv run ft2.py clean
+uv run ft2.py summary run
+```
+
+A run that stopped, for example at a usage limit, goes on when the same command is given again. The judge's answers go into
+`run/wish-03/judge.json`, one value for each "Done when" line, and `null` for "gone":
+`{"release-1": [true, true, false], "release-2": [true, null, false]}`.
