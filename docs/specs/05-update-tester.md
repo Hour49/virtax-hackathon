@@ -93,7 +93,7 @@ The tries end with the update. The wish itself is always kept.
 - While versions are built or tested (`copied`, `migrated`), the piece is dropped. For the run this is the same as a crash, and it is made for that. Then the update is stopped, and the run clears up.
 - In every other state, the piece ends first. It takes seconds, and in the copy and the switch people are waiting. If the switch has begun, the stop comes too late, and the owner is told so. We do the same if we can't read the state.
 - **Once it was asked for, it is done,** also if the owner closes the page before the answer. Otherwise an update that somebody stopped could still switch everybody.
-- If the ledger fails and nobody waits for the answer any more, the stop is tried again after the same pauses, and no piece begins before it is done. An owner who is still there is told that nothing has changed.
+- If the ledger fails and nobody waits for the answer any more, the stop is tried again after the same pauses, and no piece begins before it is done. An owner who is still there sees the failure and can press the button again.
 
 While a piece is running, the owner can't begin or answer anything: the run says "busy", and nothing has changed. It never has a question then.
 

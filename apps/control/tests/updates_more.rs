@@ -198,7 +198,7 @@ async fn a_stop_that_fails_unheard_is_tried_again_before_any_piece() {
     assert!(matches!(stage.standing(), Standing::Over { .. }));
 }
 
-/// The owner was told that nothing has changed, so nothing may change later.
+/// The owner sees the failure and decides again. A stop that comes later by itself would be a surprise.
 #[tokio::test(start_paused = true)]
 async fn a_stop_that_fails_is_not_tried_again_when_the_owner_knows() {
     let stage = Stage::new([Piece::Runs(Now::GoOn), go_on(), over(How::Switched)]).await;
