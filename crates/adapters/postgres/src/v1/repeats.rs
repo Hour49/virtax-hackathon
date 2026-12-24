@@ -3,10 +3,15 @@
 use super::pool::{Tx, damaged, get, number};
 use crate::v2::Asked;
 use serde_json::{Value, json};
+use yours_core::formats::pass::MAX_LIFE;
 use yours_core::formats::save::Save;
 use yours_core::ids::Hash;
 use yours_core::ports::live::{DataError, StoreError};
 use yours_core::time::Time;
+
+/// How long an answer stays, in seconds (`contracts/save`). A form is over after 24 hours, and a page that was
+/// sent in its last second can still save as long as its pass lives.
+const STAYS: u64 = 24 * 60 * 60 + MAX_LIFE;
 
 /// The name of a save and the hash of its content.
 pub struct Name<'a> {
@@ -104,6 +109,21 @@ impl<'a> Name<'a> {
                 answer,
                 &number(now.seconds())?,
             ],
+        )
+        .await?;
+        Ok(())
+    }
+
+    /// Takes a few old answers of the same person away. Each save leaves one answer and takes up to 20, so they
+    /// don't pile up, and no save or switch waits for a long deletion. One that somebody else is deleting is left out.
+    pub async fn forget_old(&self, tx: &Tx, now: Time) -> Result<(), StoreError> {
+        let since = number(now.seconds().saturating_sub(STAYS))?;
+        tx.run(
+            "forget old answers",
+            "DELETE FROM applied_requests WHERE (person, action, step) IN (
+                 SELECT person, action, step FROM applied_requests
+                 WHERE person = $1 AND saved_at < $2 LIMIT 20 FOR UPDATE SKIP LOCKED)",
+            &[&self.save.person.as_str(), &since],
         )
         .await?;
         Ok(())

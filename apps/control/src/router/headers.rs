@@ -242,6 +242,9 @@ impl Router {
                 OurPage::SaveUnknown { .. } => OurPage::SaveUnknown {
                     typed: Typed(Vec::new()),
                 },
+                OurPage::TooManySaves { .. } => OurPage::TooManySaves {
+                    typed: Typed(Vec::new()),
+                },
                 OurPage::Refused
                 | OurPage::TooLarge
                 | OurPage::TooSlow

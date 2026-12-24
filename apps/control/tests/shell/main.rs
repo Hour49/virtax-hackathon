@@ -9,6 +9,7 @@ mod contracts;
 mod data;
 #[path = "../../../../crates/access/tests/support/held.rs"]
 mod held;
+mod held_commit;
 mod hosts;
 mod jobs;
 mod limits;

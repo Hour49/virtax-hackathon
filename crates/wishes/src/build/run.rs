@@ -4,6 +4,7 @@ use super::app::App;
 use super::steps::{Job, Stop, later, left};
 use super::{No, NotUsable};
 use crate::kind::HasKind;
+use crate::owner::ForOwner;
 use std::collections::BTreeSet;
 use std::future::poll_fn;
 use std::task::Poll;
@@ -149,7 +150,8 @@ impl Job {
             Some(Ok(run)) => Ok(run),
             // It cannot change any more, and the code is not at fault.
             Some(Err(CheckError::BadCheck { why })) if is_with_it => {
-                Err(Stop::No(No::Owner { why }))
+                let reason = ForOwner::CheckNotUsable;
+                Err(Stop::No(No::Owner { reason, why }))
             }
             Some(Err(CheckError::NotTyped { why })) if is_with_it => Err(Stop::NotTyped { why }),
             Some(Err(CheckError::BadCheck { why } | CheckError::NotTyped { why })) => {

@@ -107,6 +107,8 @@ pub fn worlds(a: &str, a_plus: &str, b: &str, b_plus: &str) -> CompareInput {
         renames: vec![],
         locked_check: LockedCheck::Passed,
         known_pages: BTreeSet::new(),
+        people: BTreeMap::new(),
+        typed: BTreeMap::new(),
     }
 }
 

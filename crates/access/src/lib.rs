@@ -7,6 +7,7 @@ mod error;
 mod operation;
 mod pages;
 mod pass;
+mod saves;
 mod service;
 mod watch;
 
