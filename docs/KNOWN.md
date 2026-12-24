@@ -44,6 +44,17 @@ State them plainly. The README and the video script are written from this file.
 - Whether a rebuilt wish still finds somebody's old records is seen only on pages that links lead to. We see that the version
   asks for the record, not that it shows it. If the old version shows none of somebody's records any more, that person's test
   passes without having compared anything. The log counts these cases.
+- The comparison in an update misses a failure that looks like "nothing": if a version says "nothing this week" because it could
+  not read the data, no normal journey shows it.
+- **That comparison is strict, so it also refuses rebuilt wishes that are fine** but save or work in another way than before: all
+  ticks of a task are saved in one go, old ticks are rewritten once in a new form, there are links instead of a box to choose from,
+  put-away messages are in a folded part of the same page, or a warning has a page of its own.
+- If a new release does by itself what a wish did, the wish never counts as "the same". On a page a person decides. If both save
+  the same, the version is not carried over, because it could send a message twice.
+- The list of new names in a release can't say that a field is gone. A wish that saved such a field is not carried over.
+- The comparison doesn't see spaces that only a style shows, such as line breaks in a message. Style files are compared line by
+  line, so we see that a wish's lines are all there and not that they still do something. A new release can bring a stronger rule,
+  or put a comment around their place. Then the wish has lost its look, and nobody is asked.
 - The test of an old version with the new data finds only what the owner's checks save. If they save nothing, no old version
   counts as safe. The same happens if the checks of the two releases get in each other's way, for example when both hand in
   the same assignment as the same pupil: that works only once.

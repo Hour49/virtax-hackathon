@@ -21,7 +21,8 @@ use yours_core::formats::journey::JourneyId;
 
 /// A pure function: no input or output, no clock, and it runs nothing.
 ///
-/// Reading five pages that want to be slow can take a second or two, so call it where that blocks nobody.
+/// If the wish and the release both change the largest pages that the limits let through, a step takes some
+/// seconds. So call it where that blocks nobody.
 pub fn compare(input: &CompareInput) -> Comparison {
     let runs = [&input.a, &input.a2, &input.a_plus, &input.b, &input.b_plus];
     let worlds = runs.map(World::new);
