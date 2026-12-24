@@ -11,6 +11,8 @@ mod migrate;
 #[cfg(test)]
 mod places_tests;
 pub(crate) mod pool;
+#[cfg(test)]
+mod read_slow;
 mod reads;
 mod release;
 mod repeats;
