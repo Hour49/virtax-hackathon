@@ -32,7 +32,7 @@ pub const ANA: &str = "pupil-1";
 pub const BEN: &str = "pupil-2";
 /// What the person typed into the form `text=hello`.
 pub fn hello() -> Option<Typed> {
-    Some(vec![("text".to_owned(), "hello".to_owned())])
+    Some(Typed(vec![("text".to_owned(), "hello".to_owned())]))
 }
 
 /// What our own pages begin with here.

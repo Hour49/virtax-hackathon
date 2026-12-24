@@ -32,7 +32,10 @@ pub(super) fn parse(body: &[u8]) -> Form {
         [id] => FormId::new(id).map_err(|_| InvalidForm),
         _ => Err(InvalidForm),
     };
-    Form { id, typed }
+    Form {
+        id,
+        typed: Typed(typed),
+    }
 }
 
 fn decode(bytes: &[u8]) -> String {
@@ -113,7 +116,7 @@ mod tests {
         let form = parse(b"x=caf%C3%A9+%26&x=two&%5fform_id=bad&_form_id=bad&empty=&raw=%xy");
         assert!(form.id.is_err());
         assert_eq!(
-            form.typed,
+            form.typed.0,
             vec![
                 ("x".into(), "café &".into()),
                 ("x".into(), "two".into()),

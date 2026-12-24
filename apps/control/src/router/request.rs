@@ -70,7 +70,11 @@ impl Visit {
 
     fn route_error(&self, error: ViewError) -> OurPage {
         match error {
-            ViewError::NoSession => OurPage::Refused,
+            // The session has ended. The text goes back, and nothing else does.
+            ViewError::NoSession => self
+                .form
+                .as_ref()
+                .map_or(OurPage::Refused, |form| form.give_back(GivenBack::FormOver)),
             ViewError::NoTrial => self.moved(),
             ViewError::Store(_) | ViewError::Ledger(_) => self.failed(),
         }
@@ -88,11 +92,39 @@ impl Router {
             return self.protect(self.our_page(OurPage::TooLarge), None);
         }
         let Ok(auth) = self.authenticate(&request) else {
-            return self.protect(self.our_page(OurPage::Refused), None);
+            return self.protect(self.our_page(self.at_the_door(&request)), None);
         };
         let show = auth.grant.show;
         let response = self.authenticated(request, auth).await;
         self.protect(response, Some(show))
+    }
+
+    /// We don't know this view, for example after a restart. Nothing is sent to an app. A form that
+    /// was sent from the same address gets its text back, because nobody else can see it there.
+    fn at_the_door(&self, request: &Request<Vec<u8>>) -> OurPage {
+        if request.body().len() > self.settings.request_bytes {
+            return OurPage::TooLarge;
+        }
+        match headers::address(request) {
+            Ok(address)
+                if request.method() == http::Method::POST
+                    && self.is_view_address(address)
+                    && self.is_form(request, address) =>
+            {
+                forms::parse(request.body()).give_back(GivenBack::FormOver)
+            }
+            Ok(_) | Err(_) => OurPage::Refused,
+        }
+    }
+
+    /// Any label directly under our host, whether or not there is such a view.
+    fn is_view_address(&self, address: &str) -> bool {
+        let label = address
+            .strip_suffix(&self.settings.host)
+            .and_then(|rest| rest.strip_suffix('.'));
+        label.is_some_and(|label| {
+            !label.is_empty() && label.bytes().all(|byte| byte.is_ascii_alphanumeric())
+        })
     }
 
     async fn authenticated(
@@ -105,7 +137,7 @@ impl Router {
         }
         let form = match *request.method() {
             http::Method::GET if request.body().is_empty() => None,
-            http::Method::POST if self.is_form(&request, &auth.grant) => {
+            http::Method::POST if self.is_form(&request, &auth.grant.address) => {
                 Some(forms::parse(request.body()))
             }
             _ => return self.our_page(OurPage::Refused),
@@ -169,8 +201,8 @@ impl Router {
         self.forward(visit, &route, &form).await
     }
 
-    fn is_form(&self, request: &Request<Vec<u8>>, grant: &Grant) -> bool {
-        let origin = format!("{}://{}", self.settings.scheme, grant.address);
+    fn is_form(&self, request: &Request<Vec<u8>>, address: &str) -> bool {
+        let origin = format!("{}://{address}", self.settings.scheme);
         let same_origin =
             headers::single(request.headers(), "origin").ok() == Some(origin.as_str());
         let kind = headers::single(request.headers(), "content-type").ok();
@@ -214,6 +246,10 @@ impl Router {
                     return Err(form.give_back(GivenBack::FormOver));
                 }
                 Ok(id.clone())
+            }
+            // The app always gets an ID, but nobody can send a form with this one.
+            None if headers::is_part_of_a_page(visit.request.headers()) => {
+                Ok(FormId::random(self.outside.ids.as_ref()))
             }
             None => self.issue_form(&visit.grant).map_err(|_| visit.failed()),
         }
@@ -342,7 +378,8 @@ impl Router {
         }
         match answer {
             Ok(Ok(page)) => {
-                headers::from_app(page, &visit.origin(self), self.settings.answer_bytes)
+                let (origin, limit) = (visit.origin(self), self.settings.answer_bytes);
+                headers::from_app(page, &origin, visit.request.uri(), limit)
                     .unwrap_or_else(|_| self.our_page(visit.unknown()))
             }
             Ok(Err(DialError::NotReached { .. })) => self.our_page(visit.failed()),

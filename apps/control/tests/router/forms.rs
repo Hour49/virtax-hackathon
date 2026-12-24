@@ -3,7 +3,7 @@
 
 use crate::requests::action;
 use crate::stage::{ANA, BEN, HOST, Stage, Tab, play};
-use control::router::{GivenBack, OurPage, Show};
+use control::router::{GivenBack, OurPage, Show, Typed};
 use yours_core::ports::live::AccessChange;
 use yours_core::serves::World;
 use yours_testkit::build::release;
@@ -15,11 +15,10 @@ fn form_over(typed: &[(&str, &str)]) -> OurPage {
 
 pub fn given_back(why: GivenBack, typed: &[(&str, &str)]) -> OurPage {
     let typed = typed.iter();
+    let typed = typed.map(|(name, value)| ((*name).to_owned(), (*value).to_owned()));
     OurPage::GivenBack {
         why,
-        typed: typed
-            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
-            .collect(),
+        typed: Typed(typed.collect()),
     }
 }
 

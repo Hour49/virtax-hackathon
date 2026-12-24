@@ -27,7 +27,7 @@ pub fn assert_protected(answer: &Response<Vec<u8>>) {
         values[0].to_lowercase()
     };
     assert_eq!(only("x-content-type-options"), "nosniff");
-    assert_eq!(only("referrer-policy"), "no-referrer");
+    assert_eq!(only("referrer-policy"), "same-origin");
     assert_eq!(only("cache-control"), "no-store");
     let allowlist: String = only("connection-allowlist").replace(' ', "");
     assert_eq!(allowlist, "(response-origin);redirects=allow");
@@ -61,7 +61,11 @@ fn assert_safe_policy(policy: &str) {
             words.contains(&source.as_str())
         };
         let fine = match name.as_str() {
-            "frame-ancestors" => sources.len() == 1,
+            // Our two outer pages and nobody else. A view that we know names only its own.
+            "frame-ancestors" => {
+                let ours = ["https://app.yours.test", "https://try.yours.test"];
+                !sources.is_empty() && sources.iter().all(|one| ours.contains(&one.as_str()))
+            }
             _ => !sources.is_empty() && sources.iter().all(is_ours),
         };
         assert!(fine, "{name} {sources:?}");
@@ -73,7 +77,7 @@ fn assert_safe_policy(policy: &str) {
     assert_eq!(*workers, ["'none'"], "service workers would stay");
 }
 
-fn ancestors(answer: &Response<Vec<u8>>) -> String {
+pub fn ancestors(answer: &Response<Vec<u8>>) -> String {
     let policy = all(answer, "content-security-policy")[0];
     directives(policy)["frame-ancestors"].join(" ")
 }

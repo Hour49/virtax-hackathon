@@ -227,20 +227,21 @@ impl Router {
     }
 }
 
+/// The value of our cookie. A page of another view can set cookies for the whole host, with any bytes
+/// in them, so what isn't ours is passed over and never refused.
 fn cookie(headers: &HeaderMap) -> Result<&str, ViewRefused> {
-    let mut found = None;
-    for header in headers.get_all("cookie") {
-        let text = header.to_str().map_err(|_| ViewRefused::Credential)?;
-        for pair in text.split(';') {
-            if let Some((COOKIE, value)) = pair.trim().split_once('=') {
-                if found.is_some() {
-                    return Err(ViewRefused::Credential);
-                }
-                found = Some(value);
-            }
-        }
+    let pairs = headers.get_all("cookie").into_iter();
+    let mut ours = pairs
+        .flat_map(|header| header.as_bytes().split(|byte| *byte == b';'))
+        .filter_map(|pair| {
+            pair.trim_ascii()
+                .strip_prefix(COOKIE.as_bytes())?
+                .strip_prefix(b"=")
+        });
+    match (ours.next(), ours.next()) {
+        (Some(value), None) => std::str::from_utf8(value).map_err(|_| ViewRefused::Credential),
+        (Some(_), Some(_)) | (None, _) => Err(ViewRefused::Credential),
     }
-    found.ok_or(ViewRefused::Credential)
 }
 
 #[cfg(test)]

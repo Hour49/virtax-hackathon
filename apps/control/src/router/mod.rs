@@ -21,6 +21,7 @@ mod views;
 #[cfg(test)]
 mod limits_tests;
 
+use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -122,7 +123,16 @@ pub enum OurPage {
 
 /// The fields of a save, in order and without our form ID. A person never loses what they typed, so
 /// every page of ours that stands in place of a save shows it again. `None`: it was a page view.
-pub type Typed = Vec<(String, String)>;
+///
+/// It prints only how many fields there are, so that no log shows what somebody wrote.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Typed(pub Vec<(String, String)>);
+
+impl fmt::Debug for Typed {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "Typed({} fields)", self.0.len())
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GivenBack {

@@ -32,7 +32,7 @@ fn page_257_retires_only_the_oldest_form_and_preserves_its_text() {
             fixture.said(),
             OurPage::GivenBack {
                 why: GivenBack::FormOver,
-                typed: vec![("text".into(), "my homework".into())],
+                typed: Typed(vec![("text".into(), "my homework".into())]),
             }
         );
         fixture.clean();
@@ -65,7 +65,7 @@ fn reload_33_retires_only_its_sessions_oldest_view() {
             fixture.said(),
             OurPage::GivenBack {
                 why: GivenBack::AppUpdated,
-                typed: vec![("text".into(), "my homework".into())],
+                typed: Typed(vec![("text".into(), "my homework".into())]),
             }
         );
         fixture.clean();
@@ -124,7 +124,7 @@ async fn session_limit(closed: bool) {
     assert_eq!(
         fixture.said(),
         OurPage::Updating {
-            typed: Some(vec![("text".into(), "my homework".into())]),
+            typed: Some(Typed(vec![("text".into(), "my homework".into())])),
         }
     );
     assert!(before.elapsed().is_zero());
@@ -165,6 +165,31 @@ fn a_dropped_request_releases_its_session_place() {
         assert!(before.elapsed().is_zero());
         drop(hanging);
         assert_eq!(fixture.guest.closed.load(Ordering::SeqCst), 17);
+        fixture.clean();
+    });
+}
+
+#[test]
+fn the_router_answers_at_most_256_requests_at_once() {
+    play(async {
+        let fixture = Fixture::new().await;
+        let mut tabs = Vec::new();
+        for index in 0..17 {
+            let key = fixture.login("pupil-1", &format!("session-{index}")).await;
+            tabs.push(fixture.tab(&key).await);
+        }
+        let mut hanging: Vec<ResponseFuture<'_>> = Vec::new();
+        for index in 0..256 {
+            let request = tabs[index / 16].page("/hold");
+            let mut answer: ResponseFuture<'_> = Box::pin(fixture.router.answer(request));
+            assert!(poll(answer.as_mut()).is_pending());
+            hanging.push(answer);
+        }
+        let last = &tabs[16];
+        assert_eq!(fixture.router.answer(last.page("/")).await.status(), 503);
+        drop(hanging.pop());
+        assert_eq!(fixture.router.answer(last.page("/")).await.status(), 200);
+        drop(hanging);
         fixture.clean();
     });
 }

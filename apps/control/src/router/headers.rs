@@ -1,7 +1,7 @@
 //! Rebuild both header lists. Nothing supplied by a guest can replace our browser protection.
 
 use super::{OurPage, Router, Show, TO_THE_APP, TO_THE_BROWSER};
-use http::{HeaderMap, HeaderValue, Request, Response, StatusCode};
+use http::{HeaderMap, HeaderValue, Request, Response, StatusCode, Uri};
 use yours_core::ports::guest::Page;
 
 pub(super) const HEADER_BYTES: usize = 32 * 1024;
@@ -62,25 +62,57 @@ pub(super) fn to_app(headers: &HeaderMap) -> Result<Vec<(String, String)>, Inval
     Ok(allowed)
 }
 
-pub(super) fn same_origin_location<'a>(value: &'a str, origin: &str) -> Result<&'a str, Invalid> {
+/// Does the browser want this for a page that it already shows? A page itself has another name here,
+/// or none in old browsers.
+pub(super) fn is_part_of_a_page(headers: &HeaderMap) -> bool {
+    const PARTS: [&str; 8] = [
+        "audio", "font", "image", "manifest", "script", "style", "track", "video",
+    ];
+    single(headers, "sec-fetch-dest").is_ok_and(|part| PARTS.contains(&part))
+}
+
+/// Where a redirect goes, as a path on the same address. `from` is what was asked for. Dots stay in
+/// the path: the browser takes them out, and cannot leave the address with them.
+pub(super) fn same_origin_location(
+    value: &str,
+    origin: &str,
+    from: &Uri,
+) -> Result<String, Invalid> {
+    // Browsers read a backslash as a slash, and drop tabs and line ends.
     if value.is_empty() || value.bytes().any(|b| b <= b' ' || b == 127 || b == b'\\') {
         return Err(Invalid::Redirect);
     }
-    let path = if value.starts_with('/') {
-        value
+    let before_path = value.split(['/', '?', '#']).next().unwrap_or_default();
+    let whole = if before_path.contains(':') {
+        // Anything with a scheme has to be our own origin.
+        match value.strip_prefix(origin).ok_or(Invalid::Redirect)? {
+            "" => "/".to_owned(),
+            rest => rest.to_owned(),
+        }
+    } else if value.starts_with('/') {
+        value.to_owned()
+    } else if value.starts_with('#') {
+        let query = from.query().map(|query| format!("?{query}"));
+        format!("{}{}{value}", from.path(), query.unwrap_or_default())
+    } else if value.starts_with('?') {
+        format!("{}{value}", from.path())
     } else {
-        let rest = value.strip_prefix(origin).ok_or(Invalid::Redirect)?;
-        if rest.is_empty() { "/" } else { rest }
+        let folder = from
+            .path()
+            .rsplit_once('/')
+            .map_or("", |(folder, _)| folder);
+        format!("{folder}/{value}")
     };
-    if !path.starts_with('/') || path.starts_with("//") {
+    if !whole.starts_with('/') || whole.starts_with("//") {
         return Err(Invalid::Redirect);
     }
-    Ok(path)
+    Ok(whole)
 }
 
 pub(super) fn from_app(
     page: Page,
     origin: &str,
+    from: &Uri,
     limit: usize,
 ) -> Result<Response<Vec<u8>>, Invalid> {
     let status = StatusCode::from_u16(page.status).map_err(|_| Invalid::Answer)?;
@@ -103,11 +135,11 @@ pub(super) fn from_app(
             return Err(Invalid::Header);
         }
         let value = if name == "location" {
-            same_origin_location(&value, origin)?
+            same_origin_location(&value, origin, from)?
         } else {
-            &value
+            value
         };
-        let value = HeaderValue::from_str(value).map_err(|_| Invalid::Header)?;
+        let value = HeaderValue::from_str(&value).map_err(|_| Invalid::Header)?;
         let name =
             http::header::HeaderName::from_bytes(name.as_bytes()).map_err(|_| Invalid::Header)?;
         response.headers_mut().insert(name, value);
@@ -132,7 +164,14 @@ impl Router {
         mut response: Response<Vec<u8>>,
         show: Option<Show>,
     ) -> Response<Vec<u8>> {
-        let parent = show.map_or_else(|| "'none'".to_owned(), |show| self.outer_origin(show));
+        // Without a known view, either of our outer pages may be the one around this frame.
+        let parent = show.map_or_else(
+            || {
+                let (app, trial) = (Show::Current, Show::Trial);
+                format!("{} {}", self.outer_origin(app), self.outer_origin(trial))
+            },
+            |show| self.outer_origin(show),
+        );
         let policy = format!(
             "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-src 'none'; object-src 'none'; worker-src 'none'; frame-ancestors {parent}"
         );
@@ -142,7 +181,8 @@ impl Router {
         headers.insert("content-security-policy", policy);
         for (name, value) in [
             ("connection-allowlist", "(response-origin); redirects=allow"),
-            ("referrer-policy", "no-referrer"),
+            // Not `no-referrer`: with that, browsers send `Origin: null` with our own forms too.
+            ("referrer-policy", "same-origin"),
             ("cache-control", "no-store"),
             ("x-content-type-options", "nosniff"),
         ] {
@@ -180,6 +220,7 @@ mod tests {
     #[test]
     fn redirects_compare_the_whole_origin_and_reject_browser_normalization() {
         let origin = "https://view.test";
+        let from = Uri::from_static("/");
         for bad in [
             "//evil.test",
             "/\\evil.test",
@@ -189,13 +230,13 @@ mod tests {
             "https://view.test:81/",
             "https://view.test@evil/",
         ] {
-            assert!(same_origin_location(bad, origin).is_err(), "{bad}");
+            assert!(same_origin_location(bad, origin, &from).is_err(), "{bad}");
         }
         assert_eq!(
-            same_origin_location("https://view.test/ok?x=//y#z", origin).unwrap(),
+            same_origin_location("https://view.test/ok?x=//y#z", origin, &from).unwrap(),
             "/ok?x=//y#z"
         );
-        assert_eq!(same_origin_location(origin, origin).unwrap(), "/");
+        assert_eq!(same_origin_location(origin, origin, &from).unwrap(), "/");
     }
 
     #[test]

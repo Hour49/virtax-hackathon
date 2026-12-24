@@ -5,6 +5,7 @@
 //! socket. What needs a real browser is tested with our own page (W1-16).
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
+mod browsers;
 mod bytes;
 mod forms;
 mod gate;
