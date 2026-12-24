@@ -88,12 +88,13 @@ pub async fn start<P: Platform>(
     let store = Arc::new(Postgres::on_machines(Arc::new(databases.clone())));
     let settings = machines::Settings::default();
     let live = Live::new(store, &real.ledger_file, platform.clone(), settings).await?;
-    let parts = UpdateParts::new(real, &live, &platform, &databases);
+    let database = live_machine(&live, &platform);
 
     // To end what was cut off, the live database is needed, except in the middle of a way back: then
     // there is no live one, and the way back connects the new one itself.
-    let connected = connect_live(&parts.database, &live.store).await;
+    let connected = connect_live(&database, &live.store).await;
     let mut mounted = mount(live.ports(), router, random()?).await;
+    let parts = UpdateParts::new(real, &live, &platform, &databases, database, &mounted);
     let updates = parts.connect(&live, platform, &mounted)?;
     let recovering = Recovering(updates.clone());
     let is_over = recovering.pass().await;
@@ -116,6 +117,18 @@ pub async fn start<P: Platform>(
     })
 }
 
+fn live_machine<P: Platform>(live: &Live, platform: &Arc<P>) -> Arc<LiveMachine> {
+    Arc::new(LiveMachine::new(MachineParts {
+        ledger: live.ledger.clone(),
+        machines: platform.clone(),
+        points: platform.clone(),
+        networks: platform.clone(),
+        disks: platform.clone(),
+        connections: live.store.clone(),
+        clock: Arc::new(SystemClock),
+    }))
+}
+
 /// The parts of an update that share something: one runner, and one pause at a time.
 struct UpdateParts {
     runner: Arc<Runner>,
@@ -130,16 +143,9 @@ impl UpdateParts {
         live: &Live,
         platform: &Arc<P>,
         databases: &Databases,
+        database: Arc<LiveMachine>,
+        mounted: &Mounted,
     ) -> Self {
-        let database = Arc::new(LiveMachine::new(MachineParts {
-            ledger: live.ledger.clone(),
-            machines: platform.clone(),
-            points: platform.clone(),
-            networks: platform.clone(),
-            disks: platform.clone(),
-            connections: live.store.clone(),
-            clock: Arc::new(SystemClock),
-        }));
         let runner = Arc::new(Runner::new(live.ledger.clone(), Arc::new(NoHook)));
         let one_pause = OnePause::default();
         let size = live.fleet.settings().database;
@@ -147,6 +153,7 @@ impl UpdateParts {
             runner: runner.clone(),
             ledger: live.ledger.clone(),
             release: live.store.clone(),
+            pages: mounted.gate.clone(),
             points: platform.clone(),
             database: database.clone(),
             fleet: live.fleet.clone(),

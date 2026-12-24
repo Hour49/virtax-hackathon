@@ -250,6 +250,7 @@ impl Outside {
             runner: runner.clone(),
             ledger: self.ledger.clone(),
             release: slowly.clone(),
+            pages: mounted.gate.clone(),
             points: self.database.clone(),
             database: self.database.clone(),
             fleet: self.fleet.clone(),

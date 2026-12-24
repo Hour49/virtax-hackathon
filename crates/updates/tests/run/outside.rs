@@ -212,6 +212,14 @@ impl PageGate for Seam<Pages> {
         self.inner.let_in.lock().unwrap().push(let_in);
         self.inner.gate.open();
     }
+    fn hold_saves(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        let holds = self.inner.gate.hold_saves();
+        Box::pin(self.places.around("hold saves", holds))
+    }
+    fn let_saves_go(&self) {
+        self.places.note("let saves go");
+        self.inner.gate.let_saves_go();
+    }
 }
 
 /// Nobody waits too long: no call hangs in these tests unless the program ends.

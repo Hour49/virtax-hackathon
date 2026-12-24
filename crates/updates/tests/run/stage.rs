@@ -631,6 +631,7 @@ impl Stage {
             runner: runner.clone(),
             ledger: ledger.clone(),
             release: live.clone(),
+            pages: seam(places, pages.clone()),
             points: database.clone(),
             database: database.clone(),
             fleet: fleet.clone(),

@@ -31,6 +31,7 @@ use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_fleet::machines;
 use yours_testkit::build::{operation, update};
+use yours_testkit::gate::FakeGate;
 use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::platform::{FakePlatform, PlatformCall, PlatformFault};
 use yours_updates::copy::{self, Copier, FirstFailed, LiveMachine, MachineParts, PauseLimit};
@@ -194,6 +195,7 @@ impl Server {
             runner: Arc::new(Runner::new(live.ledger.clone(), Arc::new(EndsAtThePoint))),
             ledger: live.ledger.clone(),
             release: live.store.clone(),
+            pages: Arc::new(FakeGate::default()),
             points: platform.clone(),
             database: Arc::new(LiveMachine::new(MachineParts {
                 ledger: live.ledger.clone(),
