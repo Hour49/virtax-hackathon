@@ -4,7 +4,7 @@ use crate::access::PersonAccess;
 use crate::ids::{Epoch, PersonId, ReleaseId, VersionId};
 use crate::serves::{AppVersion, Serves};
 use crate::time::Time;
-use crate::version::{UpdateRecord, UpdateState};
+use crate::version::{UpdateRecord, UpdateState, VersionRecord, WishState};
 
 /// Which of our addresses the person came through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,6 +82,56 @@ pub fn after_the_update(
     let is_on_main = *access.version() == AppVersion::Main;
     let is_left = is_on_main && updates.iter().any(brought_here);
     is_left.then_some(Notice::VersionLeftBehind)
+}
+
+/// Why a person can't go back to a version now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum NoReturn {
+    #[error("this version is somebody else's")]
+    NotTheirs,
+    /// They never said yes to it, or it is gone, or it does not work with the live release.
+    #[error("this version cannot be used")]
+    NotUsable,
+    /// Try again when the update is over.
+    #[error("an update is going on")]
+    Updating,
+}
+
+/// May this person go back to this accepted version? Ask it for every ID that a person sends, right before
+/// `AccessChange::MoveTo`. `updates` are all updates of the ledger.
+///
+/// The state alone does not say it: an update builds a version again with the state of the old one, before
+/// any test, and what failed stays in the ledger until the update is cleared up.
+pub fn may_return(
+    person: &PersonId,
+    version: &VersionRecord,
+    updates: &[UpdateRecord],
+) -> Result<(), NoReturn> {
+    if version.author != *person {
+        return Err(NoReturn::NotTheirs);
+    }
+    let is_accepted = matches!(version.state, WishState::Accepted | WishState::Live);
+    let build = version.build.as_ref().filter(|_| is_accepted);
+    let build = build.ok_or(NoReturn::NotUsable)?;
+    if version.cannot_start {
+        return Err(NoReturn::NotUsable);
+    }
+    let is_in_the_way = |update: &UpdateRecord| match update.state {
+        _ if update.cleared_up => false,
+        // Nobody has looked yet which versions are left.
+        UpdateState::Switching | UpdateState::Done => true,
+        // It is one of its new versions.
+        UpdateState::Planned
+        | UpdateState::Copied
+        | UpdateState::Migrated
+        | UpdateState::VersionsTested
+        | UpdateState::Ready
+        | UpdateState::Stopped => update.to == build.release,
+    };
+    if updates.iter().any(is_in_the_way) {
+        return Err(NoReturn::Updating);
+    }
+    Ok(())
 }
 
 pub fn wanted(address: Address, access: &PersonAccess, now: Time) -> Result<Wanted, NoTrial> {
