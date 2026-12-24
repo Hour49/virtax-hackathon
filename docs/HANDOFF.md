@@ -12,9 +12,9 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
   answers (#69), applying the AI's code change (#71), live database (#73), access check (#74), ledger (#75), `control`
   (#79), the plan of an update (#84), CI for contracts, infra and both class apps (#85), the doorman (#86), the router
   inside `control` (#83, which contains #80), the fleet (#82), the switch (#87), the virtax adapter
-  (#76), golden path 3 (#89).
+  (#76), golden path 3 (#89), the AI client (#93, it has never called a paid
+  service), the check runner (#81), Pixelfed with the bakery wish in containers (#94, which contains #67).
 - **M1 is reached:** golden path 3 passed on virtax on 24 December, 51 of 51 checks in one run (limits in KNOWN.md).
-- In review or being fixed: Pixelfed base (#67), check runner (#81, two serious points open).
 - Being built: the copy of the live system (#40), our page around the app (#35), the real connections of the
   `live` profile (part of #36).
 - CI scans all branches for secrets. `.gitleaks.toml` allows one line, the public fingerprints of the PHP image (#88).
