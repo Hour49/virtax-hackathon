@@ -4,10 +4,11 @@
 use crate::pages::Pages;
 use crate::{Error, Operation, Output};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::pass::Pass;
-use yours_core::formats::release::{ContractName, OperationKind, OperationName};
-use yours_core::ids::{Hash, PersonId, RequestId};
+use yours_core::formats::release::{ContractName, FieldName, OperationKind, OperationName};
+use yours_core::ids::{ClassId, Hash, PersonId, RequestId};
 use yours_core::ports::versions::DataOperation;
 
 /// The recording of one page. It lives and ends with the page.
@@ -161,10 +162,34 @@ fn describe(asks: &PersonId, operation: &Operation) -> Option<DataOperation> {
         operation: OperationName::new(name).ok()?,
         kind,
         about,
-        // A JSON object of ours has its names sorted.
-        content: Hash::of(fields.to_string().as_bytes()),
+        classes: class(operation).into_iter().collect(),
+        content: hashes(fields)?,
         allowed: false,
     })
+}
+
+/// The class that the request names.
+fn class(operation: &Operation) -> Option<ClassId> {
+    match operation {
+        Operation::Read(Read::Assignments { class }) => class.clone(),
+        Operation::Save {
+            write: Write::CreateAssignment(new),
+            ..
+        } => Some(new.class.clone()),
+        Operation::Read(_) | Operation::Save { .. } => None,
+    }
+}
+
+/// One for each field. The names in a JSON object of ours are sorted.
+fn hashes(fields: Value) -> Option<BTreeMap<FieldName, Hash>> {
+    let Value::Object(fields) = fields else {
+        return None;
+    };
+    let hashes = fields.into_iter().map(|(name, value)| {
+        let hash = Hash::of(value.to_string().as_bytes());
+        FieldName::new(name).ok().map(|name| (name, hash))
+    });
+    hashes.collect()
 }
 
 /// Only for the filters of a read: in a save, `null` is something that a person can keep.
