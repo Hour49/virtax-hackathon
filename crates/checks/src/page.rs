@@ -1,0 +1,576 @@
+//! Reads a page that nobody trusts: its elements in document order, and the text that a person sees.
+//! It stops as soon as a page costs too much. Nothing here knows about checks.
+
+use html5ever::tendril::{ByteTendril, StrTendril, TendrilSink};
+use html5ever::tree_builder::{ElementFlags, NodeOrText, QuirksMode, TreeSink};
+use html5ever::{Attribute, LocalName, ParseOpts, QualName};
+use scraper::{ElementRef, Html, HtmlTreeSink};
+use std::borrow::Cow;
+use std::cell::{Cell, RefCell};
+use std::collections::{HashMap, HashSet};
+use std::iter::successors;
+use std::ops::Range;
+
+/// The largest page. A table of 1,900 rows with a form in each fits.
+const MAX_BYTES: usize = 512 * 1024;
+/// Elements and attributes together. Whatever costs the parser more than others counts more.
+const MAX_PARTS: usize = 100_000;
+/// Elements inside each other.
+const MAX_DEPTH: usize = 256;
+/// Source that adds nothing to the page, such as one huge tag.
+const MAX_IDLE: usize = 64 * 1024;
+/// Different names of over 7 bytes. The parser keeps those in a table with short lists, and a page can
+/// choose names that all end up in the same list.
+const MAX_NAMES: usize = 500;
+/// The parser gets this much at once, and then we count. A few bytes can make it copy every open
+/// element, so a piece is small.
+const PIECE: usize = 256;
+
+/// The parser compares each new one of these with all open ones of its name, attribute by attribute.
+const COMPARED: [&str; 14] = [
+    "a", "b", "big", "code", "em", "font", "i", "nobr", "s", "small", "strike", "strong", "tt", "u",
+];
+
+/// The contract's list of elements inside a line of text. All others separate words.
+const IN_A_LINE: [&str; 25] = [
+    "a", "abbr", "b", "bdi", "bdo", "cite", "code", "data", "dfn", "em", "i", "kbd", "mark", "q",
+    "s", "samp", "small", "span", "strong", "sub", "sup", "time", "u", "var", "wbr",
+];
+
+const UNSEEN: [&str; 7] = [
+    "head", "script", "style", "template", "noscript", "iframe", "datalist",
+];
+
+/// The page is over one of the limits.
+pub struct TooMuch;
+
+/// Only `read` makes one with something in it, so no page gets around the limits.
+#[derive(Default)]
+pub struct Page {
+    elements: Vec<Element>,
+    seen: String,
+    /// The text of what nobody sees. Forms send some of it.
+    unseen: String,
+    /// What a person sees outside of fields and buttons.
+    labels: String,
+}
+
+pub struct Element {
+    name: LocalName,
+    attributes: Vec<(LocalName, String)>,
+    /// Its place in the page, and the first place after everything inside it.
+    pub index: usize,
+    pub end: usize,
+    /// A person sees it, as far as HTML decides that. Styles don't count.
+    pub visible: bool,
+    /// By itself, or by a `fieldset` or `optgroup` around it.
+    pub disabled: bool,
+    /// The place of the form that it belongs to.
+    pub form: Option<usize>,
+    fieldset: Option<usize>,
+    legend: Option<usize>,
+    /// Where its text stands in `Page::text`, if it is visible.
+    pub text: Range<usize>,
+    label: Range<usize>,
+}
+
+impl Element {
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn attribute(&self, name: &str) -> Option<&str> {
+        let mut attributes = self.attributes.iter();
+        let (_, value) = attributes.find(|(found, _)| **found == *name)?;
+        Some(value)
+    }
+
+    /// Is the other one inside it, or the same?
+    pub fn holds(&self, other: &Self) -> bool {
+        (self.index..self.end).contains(&other.index)
+    }
+}
+
+impl Page {
+    pub fn elements(&self) -> &[Element] {
+        &self.elements
+    }
+
+    pub fn visible(&self) -> impl Iterator<Item = &Element> {
+        self.elements.iter().filter(|element| element.visible)
+    }
+
+    /// Everything inside this element, at any depth.
+    pub fn inside(&self, element: &Element) -> &[Element] {
+        let inside = element.index + 1..element.end;
+        self.elements.get(inside).unwrap_or_default()
+    }
+
+    /// The visible elements directly inside this one.
+    pub fn children(&self, element: &Element) -> impl Iterator<Item = &Element> {
+        let first = self.inside(element).first();
+        let next = move |child: &&Element| self.elements.get(child.end);
+        successors(first, next)
+            .take_while(|child| element.holds(child))
+            .filter(|child| child.visible)
+    }
+
+    /// All that a person sees.
+    pub fn text(&self) -> &str {
+        &self.seen
+    }
+
+    pub fn text_of(&self, element: &Element) -> &str {
+        let text = if element.visible {
+            &self.seen
+        } else {
+            &self.unseen
+        };
+        text.get(element.text.clone()).unwrap_or_default()
+    }
+
+    /// Its text without what stands in fields and buttons.
+    pub fn label_text_of(&self, element: &Element) -> &str {
+        self.labels.get(element.label.clone()).unwrap_or_default()
+    }
+
+    pub fn form_of(&self, control: &Element) -> Option<&Element> {
+        self.elements.get(control.form?)
+    }
+
+    /// The `legend` of the nearest `fieldset`.
+    pub fn legend_of(&self, control: &Element) -> Option<&Element> {
+        let legend = self.elements.get(control.fieldset?)?.legend?;
+        self.elements.get(legend).filter(|legend| legend.visible)
+    }
+}
+
+pub fn read(html: &[u8]) -> Result<Page, TooMuch> {
+    let parsed = parse(html)?;
+    collect(&parsed.tree.finish(), &parsed.forms.into_inner())
+}
+
+/// `forms` has the form of each control that the parser gave to one.
+fn collect(html: &Html, forms: &HashMap<NodeId, NodeId>) -> Result<Page, TooMuch> {
+    let mut reader = Reader {
+        forms,
+        by_node: HashMap::new(),
+        page: Page::default(),
+        seen: Words::default(),
+        unseen: Words::default(),
+        labels: Words::default(),
+    };
+    for element in html.tree.root().children().filter_map(ElementRef::wrap) {
+        reader.element(element, Around::default())?;
+    }
+    Ok(reader.finish())
+}
+
+fn parse(html: &[u8]) -> Result<Counted, TooMuch> {
+    if html.len() > MAX_BYTES {
+        return Err(TooMuch);
+    }
+    // The parser would drop this mark at the start of every piece, and not only at the start.
+    let html = html.strip_prefix("\u{feff}".as_bytes()).unwrap_or(html);
+    let mut options = ParseOpts::default();
+    options.tokenizer.discard_bom = false;
+    let mut parser = html5ever::parse_document(Counted::new(), options).from_utf8();
+    let mut idle = 0;
+    for piece in html.chunks(PIECE) {
+        parser.process(ByteTendril::from(piece));
+        let counted = &parser.inner_sink.tokenizer.sink.sink;
+        idle = if counted.grew.take() {
+            0
+        } else {
+            idle + piece.len()
+        };
+        if idle > MAX_IDLE || counted.too_much() {
+            return Err(TooMuch);
+        }
+    }
+    Ok(parser.finish())
+}
+
+type NodeId = <HtmlTreeSink as TreeSink>::Handle;
+
+/// scraper's tree, which counts what the parser does to it.
+struct Counted {
+    tree: HtmlTreeSink,
+    /// The form of each control. In `<tr><form><td>` only the parser knows it.
+    forms: RefCell<HashMap<NodeId, NodeId>>,
+    names: RefCell<HashSet<LocalName>>,
+    parts: Cell<usize>,
+    too_deep: Cell<bool>,
+    grew: Cell<bool>,
+}
+
+impl Counted {
+    fn new() -> Self {
+        Self {
+            tree: HtmlTreeSink::new(Html::new_document()),
+            forms: RefCell::default(),
+            names: RefCell::default(),
+            parts: Cell::default(),
+            too_deep: Cell::default(),
+            grew: Cell::default(),
+        }
+    }
+
+    fn too_much(&self) -> bool {
+        self.parts.get() > MAX_PARTS || self.too_deep.get() || self.names.borrow().len() > MAX_NAMES
+    }
+
+    fn count(&self, parts: usize) {
+        self.parts.set(self.parts.get().saturating_add(parts));
+    }
+
+    fn count_name(&self, name: &LocalName) {
+        if name.len() > 7 {
+            self.names.borrow_mut().insert(name.clone());
+        }
+    }
+
+    /// 64 bytes of an attribute count as one more, because the parser copies some elements.
+    fn count_attributes(&self, attributes: &[Attribute], each: usize) {
+        for attribute in attributes {
+            self.count_name(&attribute.name.local);
+            self.count(each + (attribute.name.local.len() + attribute.value.len()) / 64);
+        }
+    }
+
+    /// Something new comes into this node, or beside it.
+    fn grow(&self, place: &NodeId, new: &NodeOrText<NodeId>) {
+        self.grew.set(true);
+        let NodeOrText::AppendNode(new) = new else {
+            return;
+        };
+        let html = self.tree.0.borrow();
+        let new = html.tree.get(*new).and_then(|new| new.value().as_element());
+        let compared = new.filter(|new| COMPARED.contains(&new.name()));
+        let (mut depth, mut compares) = (0, 0);
+        let around = successors(html.tree.get(*place), |node| node.parent());
+        for node in around.take(MAX_DEPTH + 1) {
+            depth += 1;
+            if let (Some(new), Some(open)) = (compared, node.value().as_element())
+                && new.name == open.name
+            {
+                compares += 1 + open.attrs.len();
+            }
+        }
+        self.count(compares / 16);
+        if depth > MAX_DEPTH {
+            self.too_deep.set(true);
+        }
+    }
+}
+
+/// Calls that go to scraper's tree as they are.
+macro_rules! pass_on {
+    ($($name:ident($($argument:ident: $kind:ty),*) $(-> $answer:ty)?;)*) => {$(
+        fn $name(&self, $($argument: $kind),*) $(-> $answer)? {
+            self.tree.$name($($argument),*)
+        }
+    )*};
+}
+
+impl TreeSink for Counted {
+    type Handle = NodeId;
+    type Output = Self;
+    type ElemName<'a> = <HtmlTreeSink as TreeSink>::ElemName<'a>;
+
+    pass_on! {
+        parse_error(message: Cow<'static, str>);
+        get_document() -> NodeId;
+        create_comment(text: StrTendril) -> NodeId;
+        create_pi(target: StrTendril, data: StrTendril) -> NodeId;
+        append_doctype_to_document(name: StrTendril, public: StrTendril, system: StrTendril);
+        get_template_contents(template: &NodeId) -> NodeId;
+        same_node(one: &NodeId, other: &NodeId) -> bool;
+        set_quirks_mode(mode: QuirksMode);
+        remove_from_parent(node: &NodeId);
+        reparent_children(from: &NodeId, to: &NodeId);
+    }
+
+    fn finish(self) -> Self {
+        self
+    }
+
+    fn elem_name<'a>(&'a self, element: &'a NodeId) -> Self::ElemName<'a> {
+        self.tree.elem_name(element)
+    }
+
+    fn create_element(
+        &self,
+        name: QualName,
+        attributes: Vec<Attribute>,
+        flags: ElementFlags,
+    ) -> NodeId {
+        self.count(1);
+        self.count_name(&name.local);
+        // The parser compares each attribute with all others of its tag.
+        self.count_attributes(&attributes, 1 + attributes.len() / 1000);
+        self.tree.create_element(name, attributes, flags)
+    }
+
+    /// For a second `<html>` or `<body>`. Each attribute moves all others of the element.
+    fn add_attrs_if_missing(&self, element: &NodeId, attributes: Vec<Attribute>) {
+        self.count_attributes(&attributes, 100);
+        if !self.too_much() {
+            self.tree.add_attrs_if_missing(element, attributes);
+        }
+    }
+
+    fn append(&self, parent: &NodeId, new: NodeOrText<NodeId>) {
+        self.grow(parent, &new);
+        self.tree.append(parent, new);
+    }
+
+    fn append_before_sibling(&self, sibling: &NodeId, new: NodeOrText<NodeId>) {
+        self.grow(sibling, &new);
+        self.tree.append_before_sibling(sibling, new);
+    }
+
+    fn append_based_on_parent_node(
+        &self,
+        table: &NodeId,
+        before: &NodeId,
+        new: NodeOrText<NodeId>,
+    ) {
+        self.grow(table, &new);
+        self.tree.append_based_on_parent_node(table, before, new);
+    }
+
+    fn associate_with_form(&self, control: &NodeId, form: &NodeId, _: (&NodeId, Option<&NodeId>)) {
+        self.forms.borrow_mut().insert(*control, *form);
+    }
+}
+
+/// Text as a person reads it: white space and the edges of elements become one space, and none stands
+/// at the ends.
+#[derive(Default)]
+struct Words {
+    text: String,
+    /// The next word needs a space before it.
+    gap: bool,
+}
+
+impl Words {
+    fn add(&mut self, text: &str, exact: bool) {
+        if exact {
+            return self.word(text);
+        }
+        for (number, word) in text.split(|c: char| c.is_ascii_whitespace()).enumerate() {
+            self.gap |= number > 0;
+            self.word(word);
+        }
+    }
+
+    fn word(&mut self, word: &str) {
+        if word.is_empty() {
+            return;
+        }
+        if self.gap && !self.text.is_empty() {
+            self.text.push(' ');
+        }
+        self.gap = false;
+        self.text.push_str(word);
+    }
+
+    /// What came since then, without the space before it.
+    fn since(&self, start: usize) -> Range<usize> {
+        let new = self.text.get(start..).unwrap_or_default();
+        let space = start > 0 && new.starts_with(' ');
+        start + usize::from(space)..self.text.len()
+    }
+}
+
+/// What an element gets from the ones around it.
+#[derive(Clone, Copy)]
+struct Around {
+    depth: usize,
+    visible: bool,
+    /// White space stays as it is.
+    exact: bool,
+    /// Inside of a field or a button.
+    in_control: bool,
+    disabled: bool,
+    /// The same outside of the nearest `fieldset`. It holds in its `legend`, too.
+    disabled_outside: bool,
+    parent: Option<usize>,
+    form: Option<usize>,
+    fieldset: Option<usize>,
+}
+
+impl Default for Around {
+    fn default() -> Self {
+        Self {
+            depth: 0,
+            visible: true,
+            exact: false,
+            in_control: false,
+            disabled: false,
+            disabled_outside: false,
+            parent: None,
+            form: None,
+            fieldset: None,
+        }
+    }
+}
+
+/// Goes through the parser's tree once.
+struct Reader<'a> {
+    forms: &'a HashMap<NodeId, NodeId>,
+    /// The places of the forms, and of the controls that the parser gave to one.
+    by_node: HashMap<NodeId, usize>,
+    page: Page,
+    seen: Words,
+    unseen: Words,
+    labels: Words,
+}
+
+impl Reader<'_> {
+    /// It calls itself for each element inside, and `MAX_DEPTH` ends that.
+    fn element(&mut self, node: ElementRef<'_>, around: Around) -> Result<(), TooMuch> {
+        if around.depth == MAX_DEPTH {
+            return Err(TooMuch);
+        }
+        let element = self.start(node, around);
+        let (index, visible) = (element.index, element.visible);
+        let inner = self.inner(&element, around);
+        self.page.elements.push(element);
+        if node.value().name() == "form" || self.forms.contains_key(&node.id()) {
+            self.by_node.insert(node.id(), index);
+        }
+        let separates = !IN_A_LINE.contains(&node.value().name());
+        self.separate(separates);
+        let start = self.words(visible).text.len();
+        let label = self.labels.text.len();
+        for child in node.children() {
+            if let Some(text) = child.value().as_text() {
+                self.words(visible).add(text, inner.exact);
+                if visible && !inner.in_control {
+                    self.labels.add(text, inner.exact);
+                }
+            } else if let Some(child) = ElementRef::wrap(child) {
+                self.element(child, inner)?;
+            }
+        }
+        self.separate(separates);
+        let text = self.words(visible).since(start);
+        let label = self.labels.since(label);
+        let end = self.page.elements.len();
+        if let Some(element) = self.page.elements.get_mut(index) {
+            (element.end, element.text, element.label) = (end, text, label);
+        }
+        Ok(())
+    }
+
+    fn start(&self, node: ElementRef<'_>, around: Around) -> Element {
+        let element = node.value();
+        let attributes = element.attrs.iter();
+        let index = self.page.elements.len();
+        let mut element = Element {
+            name: element.name.local.clone(),
+            attributes: attributes
+                .map(|(name, value)| (name.local.clone(), value.to_string()))
+                .collect(),
+            index,
+            end: index + 1,
+            visible: around.visible,
+            disabled: around.disabled,
+            form: around.form,
+            fieldset: around.fieldset,
+            legend: None,
+            text: 0..0,
+            label: 0..0,
+        };
+        let has = |name| element.attribute(name).is_some();
+        let kind = element.attribute("type").unwrap_or_default();
+        let hidden = has("hidden")
+            || UNSEEN.contains(&element.name())
+            || element.name() == "dialog" && !has("open")
+            || element.name() == "input" && kind.eq_ignore_ascii_case("hidden");
+        let disabled = has("disabled");
+        element.visible &= !hidden;
+        element.disabled |= disabled;
+        element
+    }
+
+    fn inner(&mut self, element: &Element, around: Around) -> Around {
+        let place = Some(element.index);
+        let mut inner = Around {
+            depth: around.depth + 1,
+            visible: element.visible,
+            parent: place,
+            ..around
+        };
+        match element.name() {
+            "pre" => inner.exact = true,
+            "textarea" => (inner.exact, inner.in_control) = (true, true),
+            "button" => inner.in_control = true,
+            // Its options can be chosen or not by themselves.
+            "select" => (inner.in_control, inner.disabled) = (true, false),
+            "optgroup" => inner.disabled = element.disabled,
+            "form" => inner.form = place,
+            "fieldset" => {
+                inner.fieldset = place;
+                inner.disabled_outside = around.disabled;
+                inner.disabled = element.disabled;
+            }
+            "legend" if around.parent == around.fieldset => {
+                let fieldset = around
+                    .fieldset
+                    .and_then(|at| self.page.elements.get_mut(at));
+                if let Some(fieldset) = fieldset.filter(|fieldset| fieldset.legend.is_none()) {
+                    fieldset.legend = place;
+                    inner.disabled = around.disabled_outside;
+                }
+            }
+            _ => {}
+        }
+        inner
+    }
+
+    fn words(&mut self, visible: bool) -> &mut Words {
+        if visible {
+            &mut self.seen
+        } else {
+            &mut self.unseen
+        }
+    }
+
+    fn separate(&mut self, separates: bool) {
+        for words in [&mut self.seen, &mut self.unseen, &mut self.labels] {
+            words.gap |= separates;
+        }
+    }
+
+    /// Only now every form is known: one that a control names can stand after it.
+    fn finish(mut self) -> Page {
+        let mut ids = HashMap::new();
+        for element in &self.page.elements {
+            if let Some(id) = element.attribute("id") {
+                ids.entry(id).or_insert(element);
+            }
+        }
+        let by_parser = self.forms.iter().filter_map(|(control, form)| {
+            let form = self.by_node.get(form)?;
+            Some((*self.by_node.get(control)?, Some(*form)))
+        });
+        // A `form` attribute goes before what the parser says.
+        let by_name = self.page.elements.iter().filter_map(|control| {
+            let form = ids.get(control.attribute("form")?);
+            let form = form.filter(|form| form.name() == "form");
+            Some((control.index, form.map(|form| form.index)))
+        });
+        for (control, form) in by_parser.chain(by_name).collect::<Vec<_>>() {
+            if let Some(control) = self.page.elements.get_mut(control) {
+                control.form = form;
+            }
+        }
+        self.page.seen = self.seen.text;
+        self.page.unseen = self.unseen.text;
+        self.page.labels = self.labels.text;
+        self.page
+    }
+}

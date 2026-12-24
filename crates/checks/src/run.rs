@@ -1,31 +1,309 @@
 //! The only door into this crate.
 
+use crate::address::destination;
+use crate::document::{self, Known, Problem, Stop};
+use crate::find::{self, Found};
+use crate::form;
+use crate::page::{self, Page, TooMuch};
 use std::sync::Arc;
 use yours_core::Answer;
-use yours_core::formats::check::Check;
+use yours_core::formats::check::{
+    Action, Check, Count, ExpectCount, Expectation, Failure, FailureReason, Observed, Scene,
+    SceneNumber, Status, Step, StepKind, StepNumber,
+};
+use yours_core::formats::{FormatOne, Route};
 use yours_core::ids::FamilyId;
 use yours_core::ports::fleet::TestWorld;
-use yours_core::ports::versions::{CheckError, CheckRun, Checks, Observations};
+use yours_core::ports::guest::{self, DialError, Method, PageRequest};
+use yours_core::ports::versions::{
+    CheckError, CheckRun, Checks, Observations, StepRun, VisitError,
+};
+
+const MAX_REDIRECTS: usize = 5;
+/// The most characters of a page that a failure shows.
+const MAX_SHOWN: usize = 4096;
 
 /// Runs checks through `Observations`. It holds no session, pass, clock or network code, and logs
 /// nothing.
-pub struct Runner;
+pub struct Runner {
+    known: Known,
+    observations: Arc<dyn Observations>,
+}
 
 impl Runner {
     /// Reads the app's names and the test people from `contracts/`. Both files are built in.
-    pub fn new(_: Arc<dyn Observations>) -> Result<Self, serde_json::Error> {
-        Ok(Self)
+    pub fn new(observations: Arc<dyn Observations>) -> Result<Self, serde_json::Error> {
+        let known = Known::read()?;
+        Ok(Self {
+            known,
+            observations,
+        })
     }
 }
 
-/// Not written yet: the tests in `tests/checks` say what it must do.
 impl Checks for Runner {
     fn run<'a>(
         &'a self,
-        _: &'a Check,
-        _: Option<&'a FamilyId>,
-        _: &'a TestWorld,
+        check: &'a Check,
+        wish: Option<&'a FamilyId>,
+        world: &'a TestWorld,
     ) -> Answer<'a, CheckRun, CheckError> {
-        Box::pin(async { Err(CheckError::BadCheck { why: String::new() }) })
+        Box::pin(async move {
+            self.known.accept(check, wish)?;
+            let mut steps = Vec::new();
+            for (number, scene) in (1..).zip(check.scenes.as_slice()) {
+                let play = Play {
+                    observations: &*self.observations,
+                    check,
+                    wish,
+                    world,
+                    scene,
+                };
+                steps.extend(play.run(number).await?);
+            }
+            Ok(CheckRun { steps })
+        })
     }
+}
+
+/// What a person has in front of them.
+struct Screen {
+    path: Route,
+    /// `None` until the first page is here.
+    status: Option<Status>,
+    page: Page,
+}
+
+impl Screen {
+    /// Where an address on this page leads. We follow none on a page that moves them with a `base`.
+    fn destination(&self, address: &str) -> Found<Route> {
+        let mut elements = self.page.elements().iter();
+        let moved =
+            elements.any(|element| element.name() == "base" && element.attribute("href").is_some());
+        let to = if moved {
+            None
+        } else {
+            destination(&self.path, address)
+        };
+        to.ok_or(FailureReason::RequestFailed)
+    }
+}
+
+/// One request. Every address is a `Route`, so none leaves the app. It is not `Clone`, and sending uses
+/// it up, so a form cannot go out twice.
+enum Request {
+    Get(Route),
+    Post(Route, String),
+}
+
+/// One scene of a check.
+struct Play<'a> {
+    observations: &'a dyn Observations,
+    check: &'a Check,
+    wish: Option<&'a FamilyId>,
+    world: &'a TestWorld,
+    scene: &'a Scene<Step>,
+}
+
+impl<'a> Play<'a> {
+    async fn run(&self, number: u64) -> Result<Vec<StepRun>, CheckError> {
+        let start = document::start(self.scene).map_err(|problem| problem.at(number, 1))?;
+        // A new person sees nothing yet, and never the page of the scene before.
+        let mut screen = Screen {
+            path: start.clone(),
+            status: None,
+            page: Page::default(),
+        };
+        let mut runs = Vec::new();
+        let mut ended = false;
+        for (step_number, step) in (1..).zip(self.scene.steps.as_slice()) {
+            if ended {
+                runs.push(StepRun::NotReached);
+                continue;
+            }
+            let result = match step {
+                Step::Do(action) => self.act(&screen, action).await.map(|next| screen = next),
+                Step::Expect(expectation) => self.expect(&screen, expectation).await,
+            };
+            let bad = |problem: Problem<'_>| problem.at(number, step_number);
+            runs.push(match result {
+                Ok(()) => StepRun::Passed,
+                Err(Stop::Failed(reason)) => {
+                    ended = matches!(step, Step::Do(_));
+                    let failure = failure((number, step_number), kind(step), reason, &screen);
+                    StepRun::Failed(failure.map_err(bad)?)
+                }
+                Err(Stop::BadCheck(problem)) => return Err(bad(problem)),
+                Err(Stop::Visit(error)) => return Err(error.into()),
+            });
+        }
+        Ok(runs)
+    }
+
+    /// The page after it.
+    async fn act(&self, screen: &Screen, action: &'a Action) -> Result<Screen, Stop<'a>> {
+        let request = match action {
+            Action::Open(path) => Request::Get(path.clone()),
+            Action::Follow(link) => {
+                let address = find::address(&screen.page, link)?;
+                Request::Get(screen.destination(address)?)
+            }
+            Action::Submit(submit) => {
+                let form = form::fill(&screen.page, submit)?;
+                Request::Post(screen.destination(form.address)?, form.body)
+            }
+        };
+        self.go(request).await
+    }
+
+    /// Follows every redirect with a GET.
+    async fn go(&self, mut request: Request) -> Result<Screen, Stop<'a>> {
+        for _ in 0..=MAX_REDIRECTS {
+            let is_form = matches!(request, Request::Post(..));
+            let (path, answer) = self.send(request).await?;
+            let status = Status::try_from(u64::from(answer.status));
+            let status = status.map_err(|_| FailureReason::RequestFailed)?;
+            let mut headers = answer.headers.iter();
+            let to = headers.find(|(name, _)| name.eq_ignore_ascii_case("location"));
+            let (Some((_, to)), 301 | 302 | 303 | 307 | 308) = (to, answer.status) else {
+                let page = page::read(&answer.body);
+                return Ok(Screen {
+                    path,
+                    status: Some(status),
+                    page: page.map_err(|TooMuch| FailureReason::RequestFailed)?,
+                });
+            };
+            // These two ask to send the form again.
+            if is_form && matches!(answer.status, 307 | 308) {
+                break;
+            }
+            let to = destination(&path, to).ok_or(FailureReason::RequestFailed)?;
+            request = Request::Get(to);
+        }
+        Err(FailureReason::RequestFailed.into())
+    }
+
+    /// Sends it once, whatever comes back.
+    async fn send(&self, request: Request) -> Result<(Route, guest::Page), Stop<'a>> {
+        let (method, path, headers, body) = match request {
+            Request::Get(path) => (Method::Get, path, vec![], String::new()),
+            Request::Post(path, body) => {
+                let encoding = "application/x-www-form-urlencoded".to_owned();
+                (
+                    Method::Post,
+                    path,
+                    vec![("content-type".to_owned(), encoding)],
+                    body,
+                )
+            }
+        };
+        let request = PageRequest {
+            method,
+            path: path.to_string(),
+            headers,
+            body: body.into_bytes(),
+        };
+        let person = &self.scene.person;
+        match self
+            .observations
+            .visit(&self.world.app, person, &request)
+            .await
+        {
+            Ok(observation) => Ok((path, observation.page)),
+            Err(VisitError::Dial(DialError::NoAnswer { .. } | DialError::TooLarge)) => {
+                Err(FailureReason::RequestFailed.into())
+            }
+            Err(
+                error @ (VisitError::NotATest
+                | VisitError::Dial(DialError::NotReached { .. })
+                | VisitError::Store(_)),
+            ) => Err(Stop::Visit(error)),
+        }
+    }
+
+    async fn expect(&self, screen: &Screen, expected: &'a Expectation) -> Result<(), Stop<'a>> {
+        let page = &screen.page;
+        let holds = match expected {
+            Expectation::ExpectStatus(status) => screen.status == Some(*status),
+            Expectation::ExpectText { target, contains } => {
+                form::text(page, target)?.contains(contains.as_str())
+            }
+            Expectation::ExpectAbsent { target, text } => {
+                !form::text(page, target)?.contains(text.as_str())
+            }
+            Expectation::ExpectCount(ExpectCount { place, count }) => {
+                let items = find::items(page, place)?.len();
+                match count {
+                    Count::Exactly(number) => items == usize::from(*number),
+                    Count::AtLeast(number) => items >= usize::from(*number),
+                    Count::AtMost(number) => items <= usize::from(*number),
+                }
+            }
+            Expectation::ExpectOrder { place, texts } => {
+                let items = find::items(page, place)?;
+                let texts = texts.as_slice();
+                let mut both = items.iter().zip(texts);
+                items.len() == texts.len()
+                    && both.all(|(item, text)| page.text_of(item).contains(text.as_str()))
+            }
+            Expectation::ExpectField(field) => form::holds(page, field)?,
+            Expectation::ExpectRecord {
+                record,
+                parameters,
+                equals,
+            } => {
+                let extra = document::extra(&self.check.names, self.wish, record, parameters)?;
+                let (world, person) = (&self.world.id, &self.scene.person);
+                let saved = self.observations.record(world, person, &extra).await;
+                let saved = saved.map_err(|error| Stop::Visit(error.into()))?;
+                saved.ok_or(FailureReason::RecordNotFound)? == *equals.as_json()
+            }
+        };
+        if holds {
+            Ok(())
+        } else {
+            Err(FailureReason::ExpectationFailed.into())
+        }
+    }
+}
+
+fn kind(step: &Step) -> StepKind {
+    match step {
+        Step::Do(Action::Open(_)) => StepKind::Open,
+        Step::Do(Action::Follow(_)) => StepKind::Follow,
+        Step::Do(Action::Submit(_)) => StepKind::Submit,
+        Step::Expect(Expectation::ExpectStatus(_)) => StepKind::ExpectStatus,
+        Step::Expect(Expectation::ExpectText { .. }) => StepKind::ExpectText,
+        Step::Expect(Expectation::ExpectCount(_)) => StepKind::ExpectCount,
+        Step::Expect(Expectation::ExpectOrder { .. }) => StepKind::ExpectOrder,
+        Step::Expect(Expectation::ExpectAbsent { .. }) => StepKind::ExpectAbsent,
+        Step::Expect(Expectation::ExpectRecord { .. }) => StepKind::ExpectRecord,
+        Step::Expect(Expectation::ExpectField(_)) => StepKind::ExpectField,
+    }
+}
+
+/// Makes every failure. It gets the kind of the step and never the step, so nothing that was expected
+/// can get in.
+fn failure<'a>(
+    (scene, step): (u64, u64),
+    operation: StepKind,
+    reason: FailureReason,
+    screen: &Screen,
+) -> Result<Failure, Problem<'a>> {
+    let text = screen.page.text();
+    let end = text.char_indices().nth(MAX_SHOWN).map(|(end, _)| end);
+    let shown = end.and_then(|end| text.get(..end)).unwrap_or(text);
+    Ok(Failure {
+        version: FormatOne,
+        scene: SceneNumber::try_from(scene).map_err(|_| Problem::TooManySteps)?,
+        step: StepNumber::try_from(step).map_err(|_| Problem::TooManySteps)?,
+        operation,
+        reason,
+        observed: Observed {
+            path: screen.path.clone(),
+            status: screen.status,
+            text: shown.to_owned(),
+            truncated: end.is_some(),
+        },
+    })
 }
