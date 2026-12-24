@@ -102,8 +102,17 @@ Until `switching`, live users are not touched, apart from the short pause for th
 
 | What failed | Whose it is |
 |---|---|
-| The ledger; reading the release; no room; removing something; the world of a main app; the database in a world before anybody opened a page there, so its changes, its switch and its gate, and the question who is in the school; `NoBuild::Ours`: the AI is busy, the money for it is used up, or nobody can ask it now (`Unavailable`) | Ours, for certain. Given back at once |
+| The ledger; reading the release; no room; removing something; the world of a main app; the database in a world before anybody opened a page there, so its changes, its switch and its gate, and the question who is in the school; `NoBuild::Ours` (below) | Ours, for certain. Given back at once |
 | Building the version (`NoBuild::NotNow`); starting its machine in a test world; the database during a visit; the test of the old version | The version can cause it. **We look at the plain new app** |
+
+**While a version is built again,** `NoBuild` says which of the two it is. No code of a wish runs in the machine of a main app, so trouble with it is ours if it can be over a moment later. What stays the same however often we ask keeps the limit of three goes. Otherwise the update would wait for it for ever. The question who is in the school has no limit, although a damaged row stays damaged. It is the same for every version, so a limit would leave all of them behind, and only the owner can repair it.
+
+| Where | `Ours`: given back at once, without a limit | `NotNow`: we look at the plain new app |
+|---|---|---|
+| Asking the AI | It is busy, the money for it is used up, or nobody can ask it now (`Unavailable`) | It refuses the question. What is in the version can be why |
+| Reading a main app: the new one, the old one for the merge, and the one that `Rebuild` reads | The ledger, no room, still starting. Virtax says "not now", has no room or gives no answer, or the machine is gone | It has no clean point (without the old one, the same try asks the AI) or another base, it can't start, or virtax refuses |
+| Publishing the new version. The change runs there, and the wish below it too | The ledger, and no room in the fleet | Everything else that costs no try, also "still starting" |
+| Removing what a go has left | Always | |
 
 **The look at the plain new app** asks for the same without the version. If that works now, the failure counts against the version. If anything in it fails, it was ours:
 
@@ -312,8 +321,8 @@ Parents first. For each version:
 
 | | Something of it is gone | The files are not as they were built | The main app gives no files |
 |---|---|---|---|
-| The old side, for the merge | The same try asks the AI | The same try asks the AI | Not now |
-| The new side, to build on | The update waits | Not usable, in each try, and no question is paid | Not now |
+| The old side, for the merge | The same try asks the AI | The same try asks the AI | Ours or not now ("Whose fault is it?") |
+| The new side, to build on | The update waits | Not usable, in each try, and no question is paid | Ours or not now ("Whose fault is it?") |
 
 "Not as built" never means "later", because the ledger says the same tomorrow. The log names the version, the build and the file, and no line of anybody's code.
 
@@ -323,8 +332,8 @@ Try 1 is the merge. If it does not fit, the same try asks the AI. It also does s
 |---|---|
 | Carried over, or rebuilt | The run tests this build. The ledger keeps which of the two it was, beside the number of the try (`Candidate::how`). If it fails, the next try gets the reason |
 | Not usable | It costs a try. After the third one the version has failed. The owner sees the reason of each |
-| Not now: something could not be reached, and we don't know why | It costs no try. The same one comes again later, three times at most if the version can be the reason ("Whose fault is it?") |
-| Ours: the AI is busy, the money for it is used up, or nobody can ask it now (`Unavailable`) | It costs no try. The same one comes again later, without a limit |
+| Not now: something could not be reached, and we don't know why, or it stays the same however often we ask | It costs no try. The same one comes again later, three times at most if the version can be the reason ("Whose fault is it?") |
+| Ours: nobody can ask the AI now, a main app can't be read for a moment, or our own side has trouble ("Whose fault is it?") | It costs no try. The same one comes again later, without a limit |
 
 The AI may not change the check. If the check itself no longer fits, for example because the page moved, that is a decision for a person.
 
