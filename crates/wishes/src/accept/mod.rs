@@ -41,7 +41,7 @@ pub struct Ports {
     pub runner: Arc<Runner>,
 }
 
-/// How a wish stands.
+/// How a wish stands. Don't log it: `Debug` shows what the AI wrote.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Stands {
     Trying(Box<Trying>),
@@ -51,7 +51,8 @@ pub enum Stands {
     Ended,
 }
 
-/// All that the page shows before a yes. The last three come from `Checked`.
+/// All that the page shows before a yes. The last three come from `Checked`. Don't log it: `Debug` shows
+/// what the AI wrote.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Trying {
     pub wish: VersionId,
@@ -61,7 +62,8 @@ pub struct Trying {
     pub not_looked_at: Vec<u8>,
 }
 
-/// The text is what the person reads. `why` is for the owner.
+/// The text is what the person reads. `why` is for the owner. It can quote what the AI wrote, so a log gets
+/// only the kind of the problem.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum Problem {
     /// Also for somebody else's wish.
@@ -79,8 +81,9 @@ pub enum Problem {
     /// The trial goes on.
     #[error("You saved too much with this wish. Delete something, then say yes again.")]
     TooManyRecords,
-    /// Our own side is in trouble. `Trials::tidy` goes on with it.
-    #[error("We can't do this right now. We will try again.")]
+    /// Our own side is in trouble. `Trials::tidy` goes on with a start that the ledger has, and with an
+    /// answer that the row has. Everything else is forgotten, so the person has to send it again.
+    #[error("We can't do this right now. Please try again in a minute.")]
     Later { why: String },
 }
 
