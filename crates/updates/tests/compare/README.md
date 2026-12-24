@@ -1,0 +1,131 @@
+# Tests of the page comparison
+
+`compare` gets five recordings of the same journeys and says for every step, and for the whole version: same, a person
+decides, unsure or failed. People are switched to a new version on its word, so **a wrong "same" is the worst mistake it
+can make.** What may count as the same is listed here. Everything else has to be something else.
+
+| World | What was recorded |
+|---|---|
+| A and A2 | The old app, twice |
+| A+ | The old app with the wish |
+| B | The new app |
+| B+ | The new app with the wish: the version that is tested |
+
+Run them with `cargo test -p yours-updates --test compare`. They need no keys and no virtax. The spec is
+[05](../../../../docs/specs/05-update-tester.md), sections 3 and 5.
+
+## Which verdict
+
+| What is compared | The wish doesn't change it: A+ is like A | The wish changes it |
+|---|---|---|
+| A part of a page, a style file | B+ is like B. Otherwise **failed** | B+ differs from B as A+ differs from A. Otherwise **a person decides** |
+| Saves and reads | B+ is like B. Otherwise **failed** | The same difference. Otherwise **failed** |
+| Whether the step is possible, status, headers | B+ is like B. Otherwise **failed** | B+ is like A+. Otherwise **failed** |
+
+If A and A2 differ, nobody knows what is right there. In a page or a style file **a person decides**. In all else we are
+**unsure**, because nobody can see it on a page. We are also unsure if a run, a step or the answer of the check is missing,
+or if our own list of renames or shared parts is wrong.
+
+**A step without a page that somebody can read:** the page is too much or not UTF-8, the router does not show the answer, or
+none came in time. If another world has such trouble in this step too, we are **unsure**. If only the version has it, it
+**failed**, because testing again would show the same without end, and the AI would never hear of it. Only a silence can be a
+hiccup, so then we are **unsure** too: the reason is `SilentVersion` with its step, and the whole update counts it. The same
+step in two rounds is a fault.
+
+The worst verdict counts: failed, then unsure, then a person, then the same. The owner's yes settles "a person decides" and
+nothing else.
+
+## Rules and their tests
+
+| Rule | Tests |
+|---|---|
+| **Everything on a page counts,** also what nobody sees: comments, templates, scripts, hidden elements, the doctype, every attribute. Letters that only look alike are different letters | `everything_else_counts`, `a_change_is_found_everywhere` |
+| **Three things don't count:** the order of attributes, spaces that mean nothing, and the form ID. Several spaces in a line of text are one, and at the edge of a block they are none. In `pre`, `textarea`, `script` and `style` every one counts | `the_same_page_can_be_written_in_other_ways`, `everything_else_counts` |
+| The form ID is the `value` of a hidden `_form_id`, with 32 digits from 0 to f. The field itself has to be there | `only_the_form_id_is_ignored` |
+| What the parser drops, such as a second `class`, was sent all the same. So the number of its errors is compared like a part of the page | `what_a_browser_drops_was_still_sent` |
+| What all pages share is compared on its own: `head`, `header`, `nav`, `footer`. The rest of the page keeps a mark where such a part stood | `the_menu_is_compared_on_its_own`, `the_head_is_compared_on_its_own`, `a_change_is_found_everywhere` |
+| A part that the wish doesn't change is the one of the new app | `a_page_without_the_wish_is_the_one_of_the_new_app` |
+| The same difference: everything that the wish adds, changes or takes away, at its place, and everything new of the release | `the_wish_has_to_make_the_same_difference`, `one_change_anywhere_is_never_the_same` |
+| If the wish and the release add something at the same place, either may come first. **Of styles and scripts the wish's comes last,** because the last style wins and could take away what the wish did | `the_menu_is_compared_on_its_own`, `the_head_is_compared_on_its_own`, `the_style_of_the_wish_comes_last`, `saves_of_the_app_stay_with_the_wish` |
+| Noise excuses only the part of the page that it is in | `an_app_that_differs_from_itself_is_for_a_person`, `noise_excuses_nothing_else` |
+| Style files are compared line by line. A file that only the version has is for a person, because a rebuilt wish may name its file in another way. If its page must not link to it, the page fails | `styles_are_compared_too`, `a_style_file_can_come_and_go` |
+| Saves are the same exactly: operation, person, class, content, order, how often, and if they were allowed | `saves_are_the_same_or_wrong`, `saves_of_the_app_stay_with_the_wish` |
+| If the wish and the release change the same save, the version needs both changes, each in its own field. So a new value that the new app saves itself has to be there too | `a_save_that_the_release_changes_too_is_compared_by_field` |
+| Of reads we compare what kind, whose, and if they were allowed. How often, in which order and with which question doesn't matter. A list that names neither a person nor a class is another read than the one of a class, because there can be more in it | `reads_are_compared_by_kind_and_by_whose_data`, `reads_of_the_app_are_no_fault_of_the_wish` |
+| An operation gets another name only through the reviewed list, for its contract and its kind. A list that gives one name two meanings isn't used at all | `a_reviewed_rename_changes_the_name_and_nothing_else`, `a_rename_is_for_reads_too_and_for_the_app`, `a_list_that_gives_one_name_two_meanings_is_not_used` |
+| **The fields of a save get other names only through the list, too,** all at once, also if the operation keeps its name. A new field is as before only with the value of the list. One that isn't sent counts as `null`, because the list doesn't say what the new app does without it. Two fields with one name are a bad list, because one would hide the other | `a_reviewed_rename_can_name_fields`, `a_list_that_gives_one_name_two_meanings_is_not_used` |
+| Whether a step is possible, its status and its headers | `a_step_is_possible_or_not_as_before`, `a_status_is_as_before`, `headers_are_as_before` |
+| The old app does the same twice | `the_old_app_has_to_do_the_same_twice` |
+| Nothing hides behind something else: every step, every visit, every finding | `the_worst_step_counts`, `nothing_hides_behind_a_page_that_looks_different`, `every_visit_of_every_person_counts` |
+| What is missing is never the same. A fault that we saw still counts | `what_is_missing_is_never_the_same`, `a_fault_that_we_saw_counts_in_a_run_that_was_cut_off` |
+| The check of the wish counts for the whole version | `the_check_counts_for_the_whole_version` |
+| A step without a page that somebody can read is never the same, in whichever world. It is the fault of the version only if all others have one | `a_page_that_is_too_much_is_never_the_same`, `a_page_that_nobody_can_read_is_never_the_same`, `a_fault_that_we_saw_counts_in_a_run_that_was_cut_off` |
+| **A silent step proves what was recorded and no more.** Its saves have to be the first ones of the right saves. What is missing could still have come. If another world has no page, its saves and reads are no measure | `a_silent_step_proves_only_what_was_recorded`, `a_world_without_a_page_is_no_measure_for_saves` |
+| After a silent step, the rest of the journey counts as missing in that world. Nobody knows what it saved, so later pages could differ for that reason alone | `nothing_counts_after_a_silent_step` |
+| The silence of the version is named, with its step, before all that testing again may settle. The whole update can't count what it doesn't see | `the_silence_of_the_version_is_named_with_its_step` |
+| Pages just under the limits are compared to their end, and long lists come to an end | `a_page_that_is_almost_too_much_is_compared`, `a_large_page_is_compared_to_its_end`, `long_lists_that_differ_everywhere_come_to_an_end` |
+| A reason names the cause and not what came of it. It says where, and nothing that a page chose | `the_reason_counts_more_than_what_came_of_it`, `a_reason_says_where_and_nothing_of_the_page` |
+| Pages that no step opened are listed and change no verdict | `pages_that_no_step_opened_are_listed` |
+
+## The planted faults
+
+`evidence.rs` has a small recording for each line of [faults.md](../../../../evidence/plans/faults.md), written by hand.
+How many a real update shows is measured later (#53).
+
+| Verdict | Planted faults | Harmless changes |
+|---|---|---|
+| Failed | F06 to F12, F15, F21, F22, F26, F27, F29 | H12, H13, H21, H22, H23: **false alarms** |
+| A person decides | F01 to F05, F13, F14, F16 to F20, F23 to F25, F28, F30 | H03, H08, H09, H14 to H20, H24, H25, H27, H28, H30 |
+| Same | none | H01, H02, H04 to H07, H10, H11, H26, H29 |
+
+### What a page can't show
+
+| Lines | Why not | Where it shows |
+|---|---|---|
+| F07 to F12, F15, F27, H05, H10 to H13 | What was saved or read is not on the page. A page can also claim it, as in F10 | In the saves and reads that our own data service wrote down |
+| F03, H15 | The source of the page is as it should be | In the style files |
+| F21, H21, H22, H23 | The page only looks different. That the journey can't go on shows when somebody tries | In whether the next step is possible |
+
+### Journeys that these need
+
+| Fault | The journey |
+|---|---|
+| F26, a fixed answer | The teacher opens "who handed in". A pupil on that list hands in. The teacher opens it again |
+| F29, a failure that looks like nothing | One read of the data service fails on purpose, the same one in all five worlds. `Observations` in core has no way to ask for that yet |
+| F04, works for only one user | The same steps once more as another person with this wish |
+| F18, another order at each visit | The same page twice |
+| F19 and F20, records from before | A person who had records before the update |
+
+## What the recorder has to deliver
+
+- **A page for every planned step in every world.** If a step can't be done in a world, it opens the address where the step
+  ended with the wish, or without it if the wish took it away, and sets `possible` to false. Otherwise a wish with a page
+  of its own would never have anything to compare with. The [journey contract](../../../../contracts/journey/README.md) has
+  the whole rule.
+- The style files of each page whole, also those that another one imports.
+- A page over the router's limit as one that is too much here too. `visit` gives none then (`TooLarge`), and a missing step
+  would be unsure each time.
+- A step without a page as `NotShown` or `NoAnswer`, with the operations that are known. If there are none, that proves
+  nothing.
+- Only the headers that count, and the same fixed time for every world.
+- Every operation as the data service wrote it down. A field with a default has to be in it with the value that was used,
+  also if nobody sent it: the comparison doesn't know defaults.
+
+## Limits
+
+- **F29 is published as missed.** No normal journey shows a failure that looks like nothing. The comparison would notice it,
+  as `evidence.rs` shows, if a read failed on purpose.
+- **Spaces that only a style makes visible don't count.** In the class app that is `.prose`, with the line breaks in a
+  message or a piece of work.
+- Of what the parser drops we compare only how often. Two pages that drop other things equally often are the same, and what
+  stands in or after a `frameset` isn't counted at all.
+- Scripts and images that a page loads are not compared, only that it loads them. The class app has no scripts, and a change
+  can only bring `.php`, `.css` and `.html` files.
+- Of a read we only know whose data it was as far as the request says it. The list of handed-in work names its task and not
+  the class, so the work of another class shows only on the page.
+- The list of renames can't say that a field is gone. A wish that saved such a field fails.
+- The address where a step ended is not compared. It shows in its page, and a new number in it is harmless (H28).
+- Noise is excused in the whole part of the page that it is in, and not only at its place. A person sees that part.
+- A style file that gets another address with the release is another file. A wish that changed the old one then fails.
+- Not decided, so both answers pass the tests: a read that the wish made needless and that the new version still does, and
+  something that the wish takes away and the release changes.
