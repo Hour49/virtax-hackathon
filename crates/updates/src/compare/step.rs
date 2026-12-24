@@ -58,26 +58,18 @@ fn as_before<T: PartialEq>([a, a2, a_plus, b, b_plus]: [T; 5], fault: Fault) -> 
 
 fn answers_fit(five: [&Page; 5]) -> impl Iterator<Item = Found> {
     let status = as_before(five.map(|page| page.status), Fault::Status);
-    let [a, _, a_plus, ..] = five.map(|page| &page.headers);
-    let headers = if a == a_plus {
-        as_before(five.map(|page| &page.headers), Fault::Headers)
-            .into_iter()
-            .collect()
-    } else {
-        // Each name on its own. Otherwise a header that the release changed could be missing.
-        let names = five
-            .iter()
-            .flat_map(|page| page.headers.iter().map(|(name, _)| name));
-        let names: BTreeSet<_> = names.collect();
-        let values = |page: &Page, name: &String| -> Vec<String> {
-            let of_it = page.headers.iter().filter(|(found, _)| found == name);
-            of_it.map(|(_, value)| value.clone()).collect()
-        };
-        let found = names
-            .into_iter()
-            .filter_map(|name| as_before(five.map(|page| values(page, name)), Fault::Headers));
-        found.collect::<Vec<_>>()
+    // Each name on its own, because their order means nothing. And a header that the release changed can't be missing.
+    let names = five
+        .iter()
+        .flat_map(|page| page.headers.iter().map(|(name, _)| name));
+    let names: BTreeSet<_> = names.collect();
+    let values = move |page: &Page, name: &String| -> Vec<String> {
+        let of_it = page.headers.iter().filter(|(found, _)| found == name);
+        of_it.map(|(_, value)| value.clone()).collect()
     };
+    let headers = names
+        .into_iter()
+        .filter_map(move |name| as_before(five.map(|page| values(page, name)), Fault::Headers));
     status.into_iter().chain(headers)
 }
 

@@ -40,6 +40,27 @@ fn each_header_is_compared_on_its_own() {
     }
 }
 
+/// The order of headers with different names means nothing, whether the wish changes one of them or not. Of two with
+/// one name, the order counts.
+#[test]
+fn headers_can_come_in_another_order() {
+    for (a_plus, now, verdict) in [
+        ("a=1 b=1 a=2", "b=1 a=1 a=2", Same),
+        ("a=1 b=2 a=2", "b=2 a=1 a=2", Same),
+        ("a=1 b=1 a=2", "a=2 b=1 a=1", Failed(Fault::Headers)),
+        ("a=1 b=1 a=2", "a=1 b=1", Failed(Fault::Headers)),
+        ("a=1 b=1 a=2", "a=1 b=1 a=2 c=1", Failed(Fault::Headers)),
+    ] {
+        let old = "a=1 b=1 a=2";
+        let input = set(untouched(), [old, a_plus, old, now], |step, list| {
+            let headers = list.split(' ').filter_map(|header| header.split_once('='));
+            let headers = headers.map(|(name, value)| (name.into(), value.into()));
+            shown(step).headers = headers.collect();
+        });
+        assert_eq!(said(&input), verdict, "{a_plus}: {now}");
+    }
+}
+
 /// Every journey starts anew, so a silence in one of them says nothing about another one.
 #[test]
 fn a_silence_ends_only_its_own_journey() {
