@@ -85,10 +85,9 @@ fn judge(key: &StepKey, worlds: &[World; 5], lists: &OwnLists) -> Verdict {
                 .collect()
         }
     };
-    let worst =
-        findings
-            .into_iter()
-            .reduce(|worst, next| if next.0 > worst.0 { next } else { worst });
+    let worst = findings
+        .into_iter()
+        .reduce(|worst, next| if next.0 > worst.0 { next } else { worst });
     let worst = worst.map(|(found, place)| found.verdict(Some(key), place));
     let wrong = lists.wrong().map(|found| found.verdict(None, None));
     worst

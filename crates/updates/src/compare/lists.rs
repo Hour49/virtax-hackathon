@@ -371,3 +371,43 @@ fn table(old: &[Number], new: &[Number]) -> Vec<Move> {
     }
     moves
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    impl Item for usize {
+        type Kind = ();
+
+        fn kind(&self) -> Option<()> {
+            None
+        }
+
+        fn has_both(_: [&Self; 4], _: Reading) -> Result<(), usize> {
+            Err(0)
+        }
+
+        fn last_wins(&self) -> bool {
+            false
+        }
+    }
+
+    /// The wish changes the first item and the release the last one. So each needs a table of the whole list once,
+    /// and 4,000 items are the most that fit. Above that nothing is the same, whatever the version has.
+    #[test]
+    fn a_list_that_is_too_long_is_never_the_same() {
+        for (length, is_same) in [(4_000, true), (4_001, false)] {
+            let old: Vec<_> = (0..length).collect();
+            let new_start = [&[length], &old[1..]].concat();
+            let new_end = [&old[..length - 1], &[length + 1]].concat();
+            let both = [&[length], &old[1..length - 1], &[length + 1]].concat();
+            let is_right = |version: &[usize]| {
+                same_difference([&old[..], &new_start, &new_end, version]).is_ok()
+            };
+            assert_eq!(is_right(&both), is_same, "{length}");
+            for wrong in [&old, &new_start, &new_end] {
+                assert!(!is_right(wrong), "{length}");
+            }
+        }
+    }
+}
