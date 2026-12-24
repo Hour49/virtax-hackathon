@@ -8,6 +8,7 @@ use crate::build::{End, NewWish, No, NotYet};
 use crate::versions::{GONE, WRONG};
 use serde_json::json;
 use std::collections::BTreeMap;
+use std::slice;
 use yours_core::operation::StepState;
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::model::ModelError;
@@ -87,7 +88,7 @@ fn every_test_world_starts_from_the_main_app_with_the_files_of_all_below() {
         let more = has_more.then(|| file("pages/more.php", "more\n"));
         let second = file("pages/second.php", "second\n");
         let expected: Vec<_> = [home].into_iter().chain(more).chain([second]).collect();
-        assert_eq!(world.written, [expected.clone()], "run {number}");
+        assert_eq!(world.written, slice::from_ref(&expected), "run {number}");
         // All that the main app has besides them is there, too.
         let all = app().into_iter().chain(expected).map(|file| {
             let text = String::from_utf8(file.content).unwrap();
