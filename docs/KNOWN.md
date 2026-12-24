@@ -324,6 +324,8 @@ State them plainly. The README and the video script are written from this file.
   once, on a busy computer, with three forks. That one waited second is worth 1 GiB of memory for a minute is our choice. For the
   112 ms of a wake the output is not stored. Apart from the sleeps the times are the same for every fork, because virtax doesn't say
   how much memory one machine uses.
+- After a yes, the fork of the trial stays until these times are over, beside the new fork of its person. Nobody can reach it any
+  more, and it needs its memory and its disk until then.
 - An open page or a text that somebody is writing doesn't keep a fork awake, because nobody can see an open tab. The text is in the
   browser, so nothing is lost, but the next click waits until the fork is awake again, or for a new one.
 - The rule was compared with fixed choices on invented clicks only, as a calculation. We have no recorded clicks. In one of the nine
