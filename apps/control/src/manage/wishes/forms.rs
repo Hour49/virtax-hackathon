@@ -1,7 +1,7 @@
 //! The buttons of these pages that change something. **Nothing changes before `Frame::is_deed` has said that it is
 //! our own button, pressed in this session, for exactly this deed.**
 
-use super::stands::{Now, Unclear};
+use super::stands::{Facts, Now, Unclear};
 use super::words::{NUMBER, NotSent, Shows, VERSION, WORDS};
 use super::{Answer, Asks, THE_APP, Wishes};
 use crate::router::field;
@@ -9,7 +9,7 @@ use http::{Request, StatusCode};
 use std::fmt;
 use yours_core::ids::{FamilyId, Hash, PersonId, VersionId};
 use yours_core::serves::AppVersion;
-use yours_core::version::WishWords;
+use yours_core::version::{VersionRecord, WishWords};
 use yours_wishes::accept::Problem;
 use yours_wishes::build::NewWish;
 
@@ -21,11 +21,19 @@ pub enum Deed<'a> {
         number: &'a str,
     },
     Decide(Decision, &'a VersionId),
-    /// `ends`: the open wish of which they know that it ends with this.
+    /// `ends`: what they know that it ends with this.
     Use {
         to: &'a AppVersion,
-        ends: Option<&'a VersionId>,
+        ends: Option<Ends<'a>>,
     },
+}
+
+/// An open wish that ends if its author goes to another app.
+#[derive(Debug, Clone, Copy)]
+pub struct Ends<'a> {
+    pub wish: &'a VersionId,
+    /// They try it, so what they saved there goes away, too.
+    pub is_tried: bool,
 }
 
 /// About the version that they try.
@@ -44,8 +52,11 @@ impl fmt::Display for Deed<'_> {
             Self::Use { to, ends: None } => write!(f, "use {to}"),
             Self::Use {
                 to,
-                ends: Some(wish),
-            } => write!(f, "use {to} and end {wish}"),
+                ends: Some(Ends { wish, is_tried }),
+            } => {
+                let what = if *is_tried { "the trial of " } else { "" };
+                write!(f, "use {to} and end {what}{wish}")
+            }
         }
     }
 }
@@ -75,8 +86,8 @@ impl Wishes {
         }
         let typed = &field(request.body(), WORDS).unwrap_or_default();
         let shows = match answer.status() {
-            // On the way to `app`, where they can sign in.
-            StatusCode::SEE_OTHER => Shows::SignedOut { typed },
+            // They are not signed in. The frame sends them on their way to `app`, or says that the form did not work.
+            StatusCode::SEE_OTHER | StatusCode::FORBIDDEN => Shows::SignedOut { typed },
             StatusCode::BAD_GATEWAY => Shows::NoAnswer { typed },
             _ => return answer,
         };
@@ -128,7 +139,7 @@ impl Wishes {
         }
     }
 
-    /// Behind one lock, or two tabs could both find that no wish is open. It works on nothing: `Wishing` does.
+    /// Behind a lock, or two tabs could both find that no wish is open. It works on nothing: `Wishing` does.
     async fn take(
         &self,
         person: &PersonId,
@@ -136,7 +147,7 @@ impl Wishes {
         words: WishWords,
     ) -> Result<Taken, Unclear> {
         let version = version(person, number, &words)?;
-        let _one_at_a_time = self.taking.lock().await;
+        let _one_at_a_time = self.locks.of(person).await;
         let facts = self.facts(person).await?;
         if facts.mine().any(|wish| wish.id == version) {
             return Ok(Taken::Yes);
@@ -206,40 +217,53 @@ impl Wishes {
         let Ok(to) = AppVersion::try_from(asks.sent(VERSION)) else {
             return frame.manage_has_no_such_page();
         };
+        let knows = |ends: Option<Ends<'_>>| self.is_deed(asks, &Deed::Use { to: &to, ends });
+        // This comes before the lock. A foreign page could press all day, and their own buttons would have to wait.
+        if let (false, Err(refused)) = (frame.is_from_manage(asks.request), knows(None)) {
+            return *refused;
+        }
+        // Or a wish from another tab could be made for the app that they are leaving.
+        let _one_at_a_time = self.locks.of(asks.person()).await;
         let facts = match self.facts(asks.person()).await {
             Ok(facts) => facts,
             Err(unclear) => return frame.manage_failed(&unclear),
         };
-        let deed = |ends| self.is_deed(asks, &Deed::Use { to: &to, ends });
-        // The wish that the question was about. By now it can have ended, and another one can be open.
-        let may_end = facts.mine().find(|wish| deed(Some(&wish.id)).is_ok());
-        if let (Err(refused), None) = (deed(None), may_end) {
+        // They can have read about a wish that has ended since, and now another one is open.
+        let has_read = facts.mine().any(|wish| {
+            let wish = &wish.id;
+            let mut either = [false, true].into_iter();
+            either.any(|is_tried| knows(Some(Ends { wish, is_tried })).is_ok())
+        });
+        if let (Err(refused), false) = (knows(None), has_read) {
             return *refused;
         }
         // Going there once more would end what they try.
         if to == *facts.access.version() {
             return frame.manage_goes_to(THE_APP);
         }
-        // If nobody can say how it stands, they are asked, too. So no wish ends by accident, and trouble with one
-        // doesn't close the way back.
-        let has_ended = self
-            .page(&facts)
-            .await
-            .is_ok_and(|page| !page.now.is_open());
-        match facts.wish().filter(|_| !has_ended) {
-            Some(open) if may_end.is_none_or(|wish| wish.id != open.id) => {
-                let (wish, words) = (&open.id, &open.words);
-                self.shows(
-                    asks,
-                    &Shows::EndsTheWish {
-                        wish,
-                        words,
-                        to: &to,
-                    },
-                )
-            }
-            Some(_) | None => self.go_to(asks, &to).await,
+        let Some(open) = self.open_wish(&facts).await else {
+            return self.go_to(asks, &to).await;
+        };
+        let (wish, is_tried) = (&open.id, facts.is_tried(open));
+        if knows(Some(Ends { wish, is_tried })).is_ok() {
+            return self.go_to(asks, &to).await;
         }
+        let shows = Shows::EndsTheWish {
+            wish,
+            is_tried,
+            words: &open.words,
+            to: &to,
+        };
+        self.shows(asks, &shows)
+    }
+
+    /// The wish that ends if they go to another app now. If its row calls it open and nobody can say how it stands,
+    /// it counts, too: so no wish ends by accident, and trouble with one doesn't close the way back.
+    async fn open_wish<'a>(&self, facts: &'a Facts) -> Option<&'a VersionRecord> {
+        let open = facts.open()?;
+        let page = self.page(facts).await;
+        let has_ended = page.is_ok_and(|page| !page.now.is_open());
+        (!has_ended).then_some(open)
     }
 
     async fn go_to(&self, asks: &Asks<'_>, to: &AppVersion) -> Answer {

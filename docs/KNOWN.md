@@ -112,7 +112,8 @@ State them plainly. The README and the video script are written from this file.
   open wish, but we still build it to its end, and its questions to the AI are paid. If they go back to the app that it
   was made for before it is built, it goes on, although the page said that it ends.
 - Nothing limits how many wishes one person makes, one after the other. All wishes share one spend cap.
-- We work on two wishes at the same time, and the others wait in line. Two is a guess.
+- We work on two wishes at the same time, and the others wait in line. Two is a guess. A wish that had trouble comes after
+  all that had none, so it can wait for long while many new ones come.
 - A wish that has to wait because of trouble on our side is tried again after 5 seconds, then after longer and longer
   pauses of up to 5 minutes. So it can wait for 5 more minutes after the repair. A restart of `control` tries everything
   at once.
@@ -125,6 +126,8 @@ State them plainly. The README and the video script are written from this file.
   same place, but the focus of the keyboard is lost. A link on the page stops the reloading.
 - If we can't read who is signed in, the page that says so doesn't load itself again. Whoever waits for a wish has to do
   that.
+- A wish that somebody sends while `control` starts is not sent, and nobody says so: they see "The app is starting", and
+  then their first page without it. In Chromium, going back brings the words back.
 - Each view of the pages for wishes reads all versions in the ledger, every 10 seconds while somebody waits. The list
   "Earlier wishes" has no limit.
 - If the database hangs just when somebody goes back to another version, and meanwhile they try a new wish in a second tab

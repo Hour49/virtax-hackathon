@@ -302,8 +302,7 @@ fn what_does_not_fit_comes_back() {
         is(&page, "too long");
         assert_eq!(typed(&page), long);
         assert_eq!(town.made().await, []);
-        // The page that comes back works. Its field lets 4,096 characters through and counts a line break once,
-        // but a browser sends it as two.
+        // The page that comes back works. A line break counts once, but a browser sends it as two.
         let most = format!("{}\r\nă", "ă".repeat(4_094));
         is(&ben.sends(&page, &most).await, "in line, it is next");
         assert_eq!(town.made().await[0].words.as_str(), most.replace('\r', ""));

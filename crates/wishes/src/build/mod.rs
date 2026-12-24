@@ -158,7 +158,9 @@ pub enum No {
          page."
     )]
     AtATime,
-    #[error("Pages change only after a click.")]
+    #[error(
+        "A wish can't make something move or change by itself. Pages change only after a click."
+    )]
     Scripts,
     #[error(
         "A wish can't reach anything outside the app, such as payments, e-mail or other websites."
@@ -173,7 +175,10 @@ pub enum No {
          which page."
     )]
     NoCheck,
-    #[error("We tried three times and it didn't work. Your app is as it was.")]
+    /// So it says nothing about their words. Also if the last answer was cut off.
+    #[error("We asked the AI three times and got no answer that we could use. Please ask again.")]
+    NoAnswer,
+    #[error("We tried three times and it didn't work.")]
     NoCode,
     #[error("The app was updated while we worked on your wish. Please ask again.")]
     Updated,
@@ -240,7 +245,7 @@ impl Builder {
     /// Writes a wish down and does nothing else: first its row, then the operation. The same ID again changes
     /// nothing. After a crash in between there is a row without an operation: that is no wish.
     ///
-    /// Whoever calls it lets one in at a time.
+    /// Whoever calls it lets the same wish in only one at a time.
     pub async fn take(&self, wish: NewWish) -> Result<(), NotYet> {
         let ledger = &self.tools.ports.ledger;
         let row = wish.row(WishState::Asked);
