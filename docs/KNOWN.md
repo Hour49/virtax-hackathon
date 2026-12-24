@@ -8,6 +8,7 @@ State them plainly. The README and the video script are written from this file.
 - Checks see pages built on the server. Wishes that need scripts in the browser are not supported at first.
 - A check does not see styles. Text that only a style hides counts as visible.
   So a wish that changes only the looks is refused: no check could tell whether it works.
+- A check applies no rules that only a browser applies, such as `required` or a number field with letters in it.
 - A hostile page can misuse saves its user is allowed to make, and can show a fake login form inside its frame.
 - Without Chrome 152 or later, a link opened in a new tab can carry data out of a hostile page.
 - On a normal domain, a hostile version could fill the browser with cookies for all our addresses and lock its user out
@@ -23,14 +24,35 @@ State them plainly. The README and the video script are written from this file.
 - A new fork answers about 150 ms after virtax calls it running (middle of 40, nested VM). A call that starts
   earlier can hang, because the fork still has the address of the machine it was copied from. We ask again instead
   of waiting.
+- virtax's worker mostly says within a millisecond which machine is calling. While it makes and removes forks, a single
+  answer took up to 0.58 s (nested VM, three runs, `apps/doorman/results/`). The doorman waits 1.5 s for its two
+  questions together and then refuses. So on a very busy server an honest page can be refused. Nothing is saved then.
 - Putting all machines to sleep before the server stops can't see a wake that is asked for at the very last moment.
 - Database changes have to finish within 10 seconds, or the update fails and nothing changes.
 - Old answers to repeated saves and expired sessions are not deleted yet.
 - Text with the character U+0000 can't be saved.
+- A save that takes longer than 10 seconds to arrive, or is larger than 1 MB or 1,000 fields, is not read. The page says
+  that nothing was saved. We don't have the text then, but going back in the browser usually brings it back.
+- An update cuts off a save that is still running after 5 seconds. The person is told that we don't know whether it was
+  saved.
 - The connection to the database is not encrypted. It stays on one server.
-- The Pixelfed numbers so far come from Docker on a desktop PC, without virtax.
-- A copy of a Pixelfed server has to keep the original's address, because Pixelfed stores full picture addresses in
-  Redis. Under a new address it shows the original's pictures until Redis is cleared.
+- Pixelfed ran on virtax twice without a wish (24 December, plain update in a fork, one round with 2 GiB and one with 1 GiB, all
+  15 checks passed). Times come from a busy desktop and are not for publishing.
+- The bakery wish survived the real update in a fork on virtax, in two rounds on 24 December (28 and 30 checks, the second one
+  with a real browser). It doesn't show the whole product: scripts did it and not `control`, nobody was switched to the new
+  version, and the wish was built again for the new release before, so the fork only got the finished files.
+  It is one wish and one update, built by coding agents and not by our product (`experiments/pixelfed/wish/README.md`).
+- During its update, a Pixelfed fork shows no page for 9 to 22 seconds. The original keeps answering.
+- Making a disk from the Pixelfed image took 58 to 146 seconds. It has to be done once for each release, before anybody waits.
+- A copy of a Pixelfed server can't simply get a new address: Pixelfed stores full picture addresses in Redis and in its
+  database (`media.thumbnail_url`). Until both are changed, the copy shows the original's pictures.
+- Golden path 3 (a hostile version gets nobody else's data) ran on virtax twice, on 24 December: 51 of 51 checks each. The pages
+  came through a plain client and not a browser, `control` and Postgres ran outside the VM, and it was a test program made
+  from the parts of `control`.
+- There are no passwords in the class app: every visitor can choose every invented person.
+- A check can't say "this list doesn't offer Dorian": what a list offers counts as the value of a field, not as text of the
+  page.
+- The AI client was tried against a small server of our own only, never against a real service or a real bill.
 
 ## Declare in the submission
 

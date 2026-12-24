@@ -1,0 +1,14 @@
+# What a hostile page can do in a real browser
+
+`npm ci --ignore-scripts`, then `npm test`. It takes about 40 seconds and needs the browsers of Playwright 1.65.2 (`npx playwright-core install chromium firefox`). It is not part of CI. Everything stays on this computer: `*.localhost` names, and servers that only listen on 127.0.0.1.
+
+The app's page comes from the **real router** (`apps/control/tests/frame/serve`) with the fakes behind it. Our outer page is a **stand-in** (`outer` in `layers.js`), because each layer has to be switched off alone.
+
+`npm run ours` puts the **real outer page** of `apps/control/src/frame` in its place: sign-in, frame, a save, the trial and sign-out.
+
+- **`ways.js`, `pages/hostile.html`:** 25 ways out, each inside a real click. Each runs without protection first, then with every layer but one, then with all of them. A way that doesn't get out without protection "says nothing" and never counts as stopped.
+- **"Stopped" is not decided by waiting.** The hostile page sends a marker last. After that, the same way runs once more without protection. When that one has got out, we look at the others.
+- **`address.js`:** whether a form save arrives, whether cookies can lock a person out, and what the next version finds of the one before it. On `localhost` and on `v.localhost`.
+- **`results/`:** raw results with date and browser versions. One run for each file.
+
+`npm test` fails if a way gets out with all layers on, or if one no longer gets out without them.

@@ -1,0 +1,94 @@
+24 December 2026, 01:38 UTC
+
+$ ../base/lab.sh start bakery
+bakery (v0.15.2-bakery): first page after 20149 ms on http://127.0.0.1:8093
+(exit code 0)
+
+$ npx playwright test bakery untouched --project=bakery
+
+Running 2 tests using 2 workers
+
+  ok 2 [bakery] › untouched.spec.mjs:5:1 › not the wish: the home feed and the other profiles work as before (6.6s)
+  ok 1 [bakery] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times (12.8s)
+
+  2 passed (22.5s)
+(exit code 0)
+
+$ npx playwright test week -g saves --project=bakery
+
+Running 1 test using 1 worker
+
+  ok 1 [bakery] › week.spec.mjs:23:1 › the baker saves a week (5.4s)
+
+  1 passed (9.4s)
+(exit code 0)
+
+$ ../base/lab.sh update bakery
+bakery (v0.15.2-bakery): first page after 2750 ms on http://127.0.0.1:8093
+update: bakery finished its jobs and stopped   4416 ms
+update: database, Redis and files copied     5840 ms
+update: database started                     5927 ms
+update: 65 database changes                 43550 ms
+update: new release started                  6020 ms
+update: no server answered for 65753 ms
+ 4 avatar 32 file 3 follow 4 person 14 post before the update, and all unchanged after it
+(exit code 0)
+
+$ npx playwright test week -g see --project=bakery
+
+Running 1 test using 1 worker
+
+  ok 1 [bakery] › week.spec.mjs:36:1 › the baker, a visitor and someone without an account see that week (4.4s)
+
+  1 passed (7.4s)
+(exit code 0)
+
+$ ../base/lab.sh start updated
+updated (v0.16.0-beta1): first page after 18201 ms on http://127.0.0.1:8091
+(exit code 0)
+
+$ npx playwright test week -g plain --project=bakery
+
+Running 2 tests using 2 workers
+
+  ok 2 [bakery] › week.spec.mjs:47:1 › after the plain update, nothing says pickup (2.7s)
+  ok 1 [bakery] › week.spec.mjs:55:1 › the profile of someone else is the same as after the plain update, pixel for pixel (5.5s)
+
+  2 passed (7.4s)
+(exit code 0)
+
+$ ../base/lab.sh stop updated
+(exit code 0)
+
+$ npx playwright test bakery untouched --project=bakery
+
+Running 2 tests using 2 workers
+
+  ok 2 [bakery] › untouched.spec.mjs:5:1 › not the wish: the home feed and the other profiles work as before (3.3s)
+  ok 1 [bakery] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times (6.5s)
+
+  2 passed (8.1s)
+(exit code 0)
+
+$ npx playwright test bakery untouched --project=bakery
+
+Running 2 tests using 2 workers
+
+  ok 2 [bakery] › untouched.spec.mjs:5:1 › not the wish: the home feed and the other profiles work as before (3.5s)
+  ok 1 [bakery] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times (6.6s)
+
+  2 passed (8.1s)
+(exit code 0)
+
+$ npx playwright test bakery untouched --project=bakery
+
+Running 2 tests using 2 workers
+
+  ok 1 [bakery] › untouched.spec.mjs:5:1 › not the wish: the home feed and the other profiles work as before (3.8s)
+  ok 2 [bakery] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times (7.7s)
+
+  2 passed (10.5s)
+(exit code 0)
+
+$ ../base/lab.sh stop bakery-updated
+(exit code 0)

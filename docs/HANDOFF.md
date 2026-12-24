@@ -9,13 +9,29 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
 - Nothing is merged to `main` yet. The branch `next` holds everything that is reviewed and green. Start from there.
 - On `next`: the plan (#8), workspace and CI (#60), virtax scripts (#61), core types and ports (#62, #65, #77), ten
   wishes and planted faults (#63), formats (#64, #70, #78), fakes (#66), class app releases 1 and 2 (#68, #72), live
-  answers (#69), applying the AI's code change (#71), live database (#73), access check (#74), ledger (#75).
-- In review or being fixed: Pixelfed base (#67), virtax adapter (#76, half done).
-- Being built against finished tests: fleet (#21), router (#26), `control` around it all (#31).
-- Tests finished, nobody builds yet: doorman (#23), the plan of an update (#30).
-- Tests begun and paused: page comparison (#29), our page around the app (#35).
+  answers (#69), applying the AI's code change (#71), live database (#73), access check (#74), ledger (#75), `control`
+  (#79), the plan of an update (#84), CI for contracts, infra and both class apps (#85), the doorman (#86), the router
+  inside `control` (#83, which contains #80), the fleet (#82), the switch (#87), the virtax adapter
+  (#76), golden path 3 (#89), the AI client (#93, it has never called a paid
+  service), the check runner (#81), Pixelfed with the bakery wish in containers (#94, which contains #67),
+  the connections of the `live` profile (#92), our page around the app (#95), the copy of the live system (#97), a byte
+  stream to a machine by its ID (#98), one hash for a build (#99), our Postgres image (#100), the real `Observations` (#101),
+  the class app's stub with the product's rules (#102), and the first machine of the live database (#103).
+- **M1 is reached:** golden path 3 passed on virtax on 24 December, 51 of 51 checks in each of two runs, the second with
+  the real connections of `control` (limits in KNOWN.md).
+- First test 2: the ten wishes are built and frozen (`w0-11-first-test-2`). The move to release 2 is running (#19).
+- Running: the first start of `control` itself on virtax (#36). With real Postgres and a fake virtax it starts, signs somebody
+  in and starts again.
+- Being built: recovery after a crash (#45). Tests being written: the whole update, golden path 2 (#48, `w2-14-run`), and
+  database changes with contract `v2` (#43). With Tudor's agents: the wish builder (#38), trying and accepting a wish (#46),
+  the pages for wishes (#39), and one try to build a version again (#41; the port is on `w2-14-run`).
+- CI scans all branches for secrets. `.gitleaks.toml` allows two exact lines: the public fingerprints of the PHP image and an
+  invented test key (#88).
+- **First test 3 is passed (gate G4):** the bakery wish survived the real Pixelfed update in a fork on virtax, twice, and the
+  check refused the update without it. Raw files: branch `pixelfed-vm-results-2`, limits in KNOWN.md.
+- The page comparison (#29) is with Tudor's agents.
 - Gates G1 and G2 are answered with yes. Next gate: G3 on 26 December, which needs both class app releases.
-- Next: page comparison (#29), our page around the app (#35), the measurement tool (#32).
+- Next: the copy and the switch live, then the measurement tool (#32).
 - Open for the owner: AI provider, model and spend limit. Until then, nothing calls a paid API.
 
 ## Owners

@@ -1,0 +1,18 @@
+{
+  "profile": "live",
+  "host": "localhost",
+  "scheme": "http",
+  "public_address": "127.0.0.1:8080",
+  "data_address": "127.0.0.1:8081",
+  "request_seconds": 10,
+  "stop_seconds": 20,
+  "work_restarts": 5,
+  "work_restarts_within_seconds": 60,
+  "ledger_file": "ledger.sqlite",
+  "virtax_api": "127.0.0.1",
+  "virtax_mark": "yours-live",
+  "virtax_long_seconds": 300,
+  "release": "release-1",
+  "app_image": "class-app@sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "database_image": "postgres@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+}

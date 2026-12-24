@@ -10,7 +10,9 @@ use yours_core::Answer;
 use yours_core::access::{Admitted, Arrived, PersonAccess, Refusal};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::release::{Migration, MigrationId};
-use yours_core::ids::{ActionId, ExtraKey, FamilyId, JobId, PersonId, ReleaseId, SaveStep};
+use yours_core::ids::{
+    ActionId, ExtraKey, FamilyId, JobId, OperationId, PersonId, ReleaseId, SaveStep,
+};
 use yours_core::ports::live::{
     AccessChange, ChangeError, CopyRecords, DataError, Gate, Job, LiveRelease, LiveStore,
     ReleaseState, Saved, Session, StoreError, Switch, SwitchError,
@@ -78,6 +80,16 @@ struct Database {
 /// A database as it was at one moment.
 #[derive(Debug, Clone)]
 pub struct DatabasePoint(Database);
+
+impl DatabasePoint {
+    pub fn gate(&self) -> Gate {
+        self.0.gate
+    }
+
+    pub fn last_switch(&self) -> Option<&OperationId> {
+        self.0.live.last_switch.as_ref()
+    }
+}
 
 #[derive(Default)]
 struct State {
@@ -172,6 +184,13 @@ impl FakeLive {
         state.worlds.insert(world, point.0.clone());
     }
 
+    /// The world has no database any more. This is what it had.
+    pub fn take_world(&self, world: &World) -> Option<DatabasePoint> {
+        let mut state = lock(&self.state);
+        state.land();
+        state.worlds.remove(world).map(DatabasePoint)
+    }
+
     /// The database changes that are in place.
     pub fn migrations(&self, world: &World) -> Result<Vec<MigrationId>, StoreError> {
         Ok(lock(&self.state).database(world)?.migrations.clone())
@@ -236,7 +255,7 @@ impl FakeLive {
         }
     }
 
-    /// For rows that belong to no world.
+    /// For sessions and jobs. They are in the live database only.
     fn global<T>(
         &self,
         call: LiveCall,
@@ -248,7 +267,9 @@ impl FakeLive {
             Some(LiveFault::Lost) => return Err(no_answer()),
             None | Some(LiveFault::LostButDone | LiveFault::Late) => {}
         }
-        let answer = change(&mut lock(&self.state));
+        let mut state = lock(&self.state);
+        state.database(&World::Live)?;
+        let answer = change(&mut state);
         match fault {
             None => Ok(answer),
             Some(_) => Err(no_answer()),

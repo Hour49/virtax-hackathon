@@ -1,0 +1,792 @@
+diff --git a/app/Http/Controllers/Api/V1Dot2/ProfileController.php b/app/Http/Controllers/Api/V1Dot2/ProfileController.php
+index 269d784..6383323 100644
+--- a/app/Http/Controllers/Api/V1Dot2/ProfileController.php
++++ b/app/Http/Controllers/Api/V1Dot2/ProfileController.php
+@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
+ use App\Models\Profile;
+ use App\Models\RemoteVideo;
+ use App\Models\StarterKit;
++use App\Models\UserSetting;
+ use App\Services\AccountService;
+ use App\Services\CollectionService;
+ use App\Services\Federation\ProfileBackfillService;
+@@ -109,6 +110,7 @@ class ProfileController extends Controller
+             'links' => ProfileFieldService::links($pid),
+             'video_channel' => $videoChannel,
+             'posts_backfill' => $remote && ! $group ? $this->backfill($remote, $viewerId) : null,
++            ...($local && $account['username'] === config('instance.pickup_username') ? ['pickup' => $this->pickup((int) $profile->user_id)] : []),
+         ]);
+     }
+ 
+@@ -171,6 +173,14 @@ class ProfileController extends Controller
+         ];
+     }
+ 
++    /**
++     * @return list<array{day: string, from: string, to: string}>
++     */
++    private function pickup(int $userId): array
++    {
++        return UserSetting::query()->where('user_id', $userId)->first()?->other['pickup'] ?? [];
++    }
++
+     private function showsCountsToSelf(int $userId): bool
+     {
+         $other = DB::table('user_settings')->where('user_id', $userId)->value('other');
+diff --git a/app/Http/Controllers/Api/V1Dot2/Settings/PickupController.php b/app/Http/Controllers/Api/V1Dot2/Settings/PickupController.php
+new file mode 100644
+index 0000000..92592b4
+--- /dev/null
++++ b/app/Http/Controllers/Api/V1Dot2/Settings/PickupController.php
+@@ -0,0 +1,39 @@
++<?php
++
++namespace App\Http\Controllers\Api\V1Dot2\Settings;
++
++use Illuminate\Http\JsonResponse;
++use Illuminate\Http\Request;
++
++class PickupController extends BaseSettingsController
++{
++    public const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
++
++    public function update(Request $request): JsonResponse
++    {
++        $user = $this->authorizeRequest($request, 'write');
++        abort_if($user->username !== config('instance.pickup_username'), 404);
++
++        $rules = [];
++        foreach (self::DAYS as $day) {
++            $rules["{$day}_from"] = "nullable|required_with:{$day}_to|date_format:H:i";
++            $rules["{$day}_to"] = "nullable|required_with:{$day}_from|date_format:H:i|after:{$day}_from";
++        }
++        $this->validate($request, $rules, ['after' => 'The :attribute time must be later than :date.']);
++
++        $pickup = [];
++        foreach (self::DAYS as $day) {
++            if ($request->filled("{$day}_from")) {
++                $pickup[] = ['day' => $day, 'from' => $request->input("{$day}_from"), 'to' => $request->input("{$day}_to")];
++            }
++        }
++
++        $settings = $this->userSettings($user);
++        $other = is_array($settings->other) ? $settings->other : [];
++        $other['pickup'] = $pickup;
++        $settings->other = $other;
++        $settings->save();
++
++        return $this->json($pickup);
++    }
++}
+diff --git a/app/Http/Controllers/WebUiController.php b/app/Http/Controllers/WebUiController.php
+index 3bf683d..614143d 100644
+--- a/app/Http/Controllers/WebUiController.php
++++ b/app/Http/Controllers/WebUiController.php
+@@ -26,6 +26,13 @@ class WebUiController extends Controller
+         return redirect($query ? $to.'?'.$query : $to);
+     }
+ 
++    public function pickup(Request $request): View
++    {
++        abort_if($request->user()->username !== config('instance.pickup_username'), 404);
++
++        return view('webui');
++    }
++
+     public function parentalManage(Request $request, string $id): RedirectResponse
+     {
+         return redirect('/settings/parental-controls/manage/'.$id);
+diff --git a/config/instance.php b/config/instance.php
+index 7ded945..e4b2555 100644
+--- a/config/instance.php
++++ b/config/instance.php
+@@ -201,6 +201,12 @@ return [
+         'pid' => env('PF_ADMIN_PID', null),
+     ],
+ 
++    /*
++     * The account whose profile shows pickup times. This version of Pixelfed was made
++     * for this one person, so no other account says anything about pickup.
++     */
++    'pickup_username' => 'morningcrust',
++
+     'custom_filters' => [
+         /*
+          * The maximum number of characters from a status that will be scanned
+diff --git a/resources/js/__tests__/pickup.test.ts b/resources/js/__tests__/pickup.test.ts
+new file mode 100644
+index 0000000..2b75357
+--- /dev/null
++++ b/resources/js/__tests__/pickup.test.ts
+@@ -0,0 +1,191 @@
++import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
++import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
++import { AxiosError, type AxiosResponse } from 'axios'
++import { beforeEach, describe, expect, it, vi } from 'vitest'
++import { createMemoryHistory, createRouter } from 'vue-router'
++import { fetchProfile } from '@/api/accounts'
++import { keys } from '@/api/keys'
++import { updatePickup } from '@/api/settings'
++import ProfilePickup from '@/components/profile/ProfilePickup.vue'
++import ProfileViewSwitch from '@/components/ProfileViewSwitch.vue'
++import { useProfile } from '@/composables/useAccount'
++import ProfileShow from '@/pages/profile/show.vue'
++import PickupPage from '@/pages/settings/pickup.vue'
++import type { PickupTime, ProfilePage } from '@/types/pixelfed'
++
++vi.mock('@/api/accounts')
++vi.mock('@/api/settings')
++// Its default picture is a file that only the server has.
++vi.mock('@/components/Avatar.vue', () => ({ default: { template: '<img />' } }))
++
++const times = [
++  { day: 'Tuesday', from: '07:00', to: '11:00' },
++  { day: 'Sunday', from: '08:00', to: '10:30' },
++]
++
++const page = { template: '<div />' }
++
++function createTestRouter() {
++  return createRouter({
++    history: createMemoryHistory(),
++    routes: [
++      { path: '/settings/pickup', name: 'settingsPickup', component: page },
++      { path: '/@:username', name: 'profile', component: page },
++    ],
++  })
++}
++
++describe('ProfilePickup', () => {
++  function panel(props: { times: PickupTime[]; isSelf: boolean }) {
++    return mount(ProfilePickup, { props, global: { stubs: { RouterLink: RouterLinkStub } } })
++  }
++
++  it('shows visitors the days that have times', () => {
++    const wrapper = panel({ times, isSelf: false })
++    expect(wrapper.get('h2').text()).toBe('Pickup')
++    expect(wrapper.findAll('dl > div').map((day) => day.text())).toEqual([
++      'Tuesday07:00 – 11:00',
++      'Sunday08:00 – 10:30',
++    ])
++    expect(wrapper.text()).not.toContain('Edit pickup times')
++  })
++
++  it('shows visitors nothing when no day has times', () => {
++    expect(panel({ times: [], isSelf: false }).find('section').exists()).toBe(false)
++  })
++
++  it('gives the owner the link to the form, also without times', () => {
++    const link = panel({ times: [], isSelf: true }).getComponent(RouterLinkStub)
++    expect(link.text()).toBe('Edit pickup times')
++    expect(link.props('to')).toEqual({ name: 'settingsPickup' })
++  })
++})
++
++describe('pickup settings', () => {
++  let queryClient: QueryClient
++
++  async function form() {
++    const router = createTestRouter()
++    await router.push('/settings/pickup')
++    const wrapper = mount(PickupPage, { global: { plugins: [router, [VueQueryPlugin, { queryClient }]] } })
++    await flushPromises()
++    const field = (label: string) => {
++      const id = wrapper
++        .findAll('label')
++        .find((item) => item.text() === label)
++        ?.attributes('for')
++      return wrapper.get<HTMLInputElement>(`[id="${id}"]`)
++    }
++    return { wrapper, router, field }
++  }
++
++  function savedOnServer(pickup: PickupTime[]) {
++    vi.mocked(fetchProfile).mockResolvedValue({ account: { id: '2' }, posts: [], pickup } as unknown as ProfilePage)
++  }
++
++  beforeEach(() => {
++    vi.clearAllMocks()
++    queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
++    queryClient.setQueryData(keys.session(), { id: '2', username: 'morningcrust' })
++    vi.mocked(updatePickup).mockResolvedValue([])
++    savedOnServer(times)
++  })
++
++  it('starts with the saved times, sends the whole week and goes back to the profile', async () => {
++    const { wrapper, router, field } = await form()
++    expect(wrapper.findAll('label')).toHaveLength(14)
++    expect(field('Tuesday from').element.value).toBe('07:00')
++    expect(field('Sunday to').element.value).toBe('10:30')
++    expect(field('Monday from').element.value).toBe('')
++
++    await field('Tuesday to').setValue('12:00')
++    await field('Sunday from').setValue('')
++    await field('Sunday to').setValue('')
++    await wrapper.get('form').trigger('submit')
++    await flushPromises()
++
++    expect(vi.mocked(updatePickup).mock.calls[0]?.[0]).toEqual({
++      Tuesday_from: '07:00',
++      Tuesday_to: '12:00',
++      Sunday_from: '',
++      Sunday_to: '',
++    })
++    expect(router.currentRoute.value.fullPath).toBe('/@morningcrust')
++  })
++
++  it('takes over newer times, but never what the baker is typing', async () => {
++    const { field } = await form()
++    savedOnServer([{ day: 'Tuesday', from: '07:00', to: '13:00' }])
++    await queryClient.invalidateQueries({ queryKey: keys.profiles() })
++    await flushPromises()
++    expect(field('Tuesday to').element.value).toBe('13:00')
++
++    await field('Tuesday to').setValue('14:00')
++    savedOnServer(times)
++    await queryClient.invalidateQueries({ queryKey: keys.profiles() })
++    await flushPromises()
++    expect(field('Tuesday to').element.value).toBe('14:00')
++  })
++
++  it('stays on the form and shows what the server refuses', async () => {
++    const error = new AxiosError('failed')
++    error.response = { status: 422, data: { errors: { Tuesday_to: ['Too early.'] } } } as AxiosResponse
++    vi.mocked(updatePickup).mockRejectedValue(error)
++    const { wrapper, router } = await form()
++
++    await wrapper.get('form').trigger('submit')
++    await flushPromises()
++
++    expect(wrapper.findAll('[role=alert]').map((alert) => alert.text())).toEqual(['Too early.', 'Too early.'])
++    expect(router.currentRoute.value.name).toBe('settingsPickup')
++  })
++})
++
++describe('visitors with an open app', () => {
++  const queryClient = new QueryClient()
++
++  beforeEach(() => {
++    queryClient.clear()
++    queryClient.setQueryData(keys.session(), null)
++    queryClient.setQueryData(keys.siteConfig(), {})
++    vi.mocked(fetchProfile)
++      .mockReset()
++      .mockImplementation(async (acct) => {
++        const account = { id: acct, acct, username: acct }
++        const pickup = acct === 'morningcrust' ? { pickup: times } : {}
++        return { account, posts: [], can_view_posts: true, ...pickup } as unknown as ProfilePage
++      })
++  })
++
++  it('get the times again each time they open the bakery', async () => {
++    async function open(acct: string) {
++      const profile = { setup: () => useProfile(acct), template: '<div />' }
++      const wrapper = mount(profile, { global: { plugins: [[VueQueryPlugin, { queryClient }]] } })
++      await flushPromises()
++      wrapper.unmount()
++    }
++    for (const acct of ['morningcrust', 'pia', 'morningcrust', 'pia']) {
++      await open(acct)
++    }
++    expect(vi.mocked(fetchProfile).mock.calls.flat()).toEqual(['morningcrust', 'pia', 'morningcrust'])
++  })
++
++  it('see the bakery as a grid after they picked "Feed" on another profile', async () => {
++    const router = createTestRouter()
++    await router.push('/@pia')
++    const wrapper = mount(ProfileShow, {
++      shallow: true,
++      props: { username: 'pia' },
++      global: { plugins: [router, [VueQueryPlugin, { queryClient }]] },
++    })
++    await flushPromises()
++    const views = []
++    wrapper.getComponent(ProfileViewSwitch).vm.$emit('update:modelValue', 'feed')
++    for (const username of ['morningcrust', 'pia']) {
++      await wrapper.setProps({ username })
++      await flushPromises()
++      views.push(wrapper.getComponent(ProfileViewSwitch).props('modelValue'))
++    }
++    expect(views).toEqual(['layout', 'feed'])
++  })
++})
+diff --git a/resources/js/api/settings.ts b/resources/js/api/settings.ts
+index 0aa0f83..0384c5d 100644
+--- a/resources/js/api/settings.ts
++++ b/resources/js/api/settings.ts
+@@ -1,6 +1,6 @@
+ import { deleteJson, getJson, http, postJson, putJson } from '@/lib/http'
+ import { getPaginated, type Paginated } from '@/lib/pagination'
+-import type { Account, ProfileDisplay, ProfileLayout } from '@/types/pixelfed'
++import type { Account, PickupTime, ProfileDisplay, ProfileLayout } from '@/types/pixelfed'
+ import type {
+   AccessibilitySettings,
+   AccountLogEntry,
+@@ -206,6 +206,10 @@ export function updateMediaSettings(patch: {
+   return putJson<MediaSettings>(`${BASE}/media`, patch)
+ }
+ 
++export function updatePickup(times: Record<string, string>): Promise<PickupTime[]> {
++  return putJson<PickupTime[]>(`${BASE}/pickup`, times)
++}
++
+ export function fetchAccessibilitySettings(): Promise<AccessibilitySettings> {
+   return getJson<AccessibilitySettings>(`${BASE}/accessibility`)
+ }
+diff --git a/resources/js/components/profile/ProfilePickup.vue b/resources/js/components/profile/ProfilePickup.vue
+new file mode 100644
+index 0000000..cf5f64f
+--- /dev/null
++++ b/resources/js/components/profile/ProfilePickup.vue
+@@ -0,0 +1,32 @@
++<script setup lang="ts">
++import type { PickupTime } from '@/types/pixelfed'
++import { textButton } from '@/utils/form'
++
++defineProps<{
++  times: PickupTime[]
++  isSelf: boolean
++}>()
++</script>
++
++<template>
++  <section
++    v-if="isSelf || times.length"
++    aria-labelledby="pickup-heading"
++    class="flex flex-col gap-3 rounded-2xl bg-tile p-5"
++    data-profile-pickup
++  >
++    <div class="flex items-center justify-between gap-3">
++      <h2 id="pickup-heading" class="text-[16px] font-semibold">Pickup</h2>
++      <RouterLink v-if="isSelf" :to="{ name: 'settingsPickup' }" :class="[textButton, '-my-3']">
++        Edit pickup times
++      </RouterLink>
++    </div>
++    <dl v-if="times.length" class="grid grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] gap-x-4 gap-y-3">
++      <div v-for="time in times" :key="time.day">
++        <dt class="text-small text-mute">{{ time.day }}</dt>
++        <dd class="text-[15px] font-semibold tabular-nums">{{ time.from }} – {{ time.to }}</dd>
++      </div>
++    </dl>
++    <p v-else class="text-small text-mute">No times yet. Only you can see this.</p>
++  </section>
++</template>
+diff --git a/resources/js/composables/useAccount.ts b/resources/js/composables/useAccount.ts
+index ebcb096..d6c7cb3 100644
+--- a/resources/js/composables/useAccount.ts
++++ b/resources/js/composables/useAccount.ts
+@@ -39,7 +39,7 @@ export function useProfile(acct: MaybeRefOrGetter<string>) {
+   const query = useQuery({
+     queryKey: computed(() => keys.profile(toValue(acct))),
+     queryFn: () => fetchProfile(toValue(acct)).then(settleProfile),
+-    staleTime: 60_000,
++    staleTime: (q) => (q.state.data?.pickup ? 0 : 60_000),
+   })
+ 
+   watch(
+diff --git a/resources/js/pages/profile/show.vue b/resources/js/pages/profile/show.vue
+index f37d616..0af4303 100644
+--- a/resources/js/pages/profile/show.vue
++++ b/resources/js/pages/profile/show.vue
+@@ -7,6 +7,7 @@ import AppIcon from '@/components/AppIcon.vue'
+ import BackfillLine from '@/components/BackfillLine.vue'
+ import CollectionList from '@/components/CollectionList.vue'
+ import ProfileHeaderSkeleton from '@/components/profile/ProfileHeaderSkeleton.vue'
++import ProfilePickup from '@/components/profile/ProfilePickup.vue'
+ import ProfileHeader from '@/components/ProfileHeader.vue'
+ import ProfilePinnedCollections from '@/components/ProfilePinnedCollections.vue'
+ import ProfilePosts from '@/components/ProfilePosts.vue'
+@@ -20,7 +21,7 @@ import { profileTitle, useDocumentTitle } from '@/composables/useDocumentTitle'
+ import { useRelationship } from '@/composables/useFollow'
+ import { useInfiniteScroll } from '@/composables/useInfiniteScroll'
+ import { useLayout } from '@/composables/useLayout'
+-import { useProfileView } from '@/composables/useProfileView'
++import { useProfileView, type ProfileView } from '@/composables/useProfileView'
+ import { useSession } from '@/composables/useSession'
+ import { useSiteConfig } from '@/composables/useSiteConfig'
+ import { useTextPosts } from '@/composables/useTextPosts'
+@@ -97,7 +98,17 @@ watch(
+ )
+ 
+ onBeforeUnmount(() => clearTimeout(pinTimer))
+-const { view: chosenView } = useProfileView()
++const pickup = computed(() => profile.data.value?.pickup)
++const { view: lastView } = useProfileView()
++const shopView = ref<ProfileView>('layout')
++// A feed picked on another profile stays there, so the shop window always opens as a grid.
++const chosenView = computed<ProfileView>({
++  get: () => (pickup.value ? shopView.value : lastView.value),
++  set: (view) => {
++    const target = pickup.value ? shopView : lastView
++    target.value = view
++  },
++})
+ const postsView = computed(() => (display.value.switch ? chosenView.value : 'layout'))
+ const origin = computed(() => remoteOrigin(account.value?.url))
+ const accountId = computed(() => account.value?.id)
+@@ -276,6 +287,8 @@ useInfiniteScroll(sentinel, () => {
+       :statuses="headerStatuses"
+     />
+ 
++    <ProfilePickup v-if="pickup" :times="pickup" :is-self="isSelf" :class="wideHeader ? 'mb-7' : ''" />
++
+     <section
+       v-if="isPrivate"
+       class="flex flex-col items-center gap-3 border-t border-line py-14 text-center"
+diff --git a/resources/js/pages/settings/pickup.vue b/resources/js/pages/settings/pickup.vue
+new file mode 100644
+index 0000000..1bd4805
+--- /dev/null
++++ b/resources/js/pages/settings/pickup.vue
+@@ -0,0 +1,89 @@
++<script setup lang="ts">
++import { useMutation, useQueryClient } from '@tanstack/vue-query'
++import { computed, ref, watch } from 'vue'
++import { useRouter } from 'vue-router'
++import { keys } from '@/api/keys'
++import { updatePickup } from '@/api/settings'
++import FormField from '@/components/FormField.vue'
++import SettingsLoadError from '@/components/Settings/SettingsLoadError.vue'
++import SettingsPage from '@/components/Settings/SettingsPage.vue'
++import SettingsSkeleton from '@/components/Settings/SettingsSkeleton.vue'
++import { useProfile } from '@/composables/useAccount'
++import { useSession } from '@/composables/useSession'
++import { getErrorMessage, getValidationErrors } from '@/lib/http'
++import type { PickupTime } from '@/types/pixelfed'
++import { inputClass, primaryBlockButton } from '@/utils/form'
++
++const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
++
++const { user } = useSession()
++const queryClient = useQueryClient()
++const router = useRouter()
++
++const username = computed(() => user.value?.username ?? '')
++const profile = useProfile(username)
++const profileRoute = computed(() => ({ name: 'profile', params: { username: username.value } }))
++const saved = computed(() => profile.data.value?.pickup)
++const form = ref<Record<string, string>>({})
++
++function toForm(times: PickupTime[] = []): Record<string, string> {
++  return Object.fromEntries(
++    times.flatMap(({ day, from, to }) => [
++      [`${day}_from`, from],
++      [`${day}_to`, to],
++    ]),
++  )
++}
++
++watch(
++  saved,
++  (next, previous) => {
++    const untouched = JSON.stringify(form.value) === JSON.stringify(toForm(previous))
++    if (untouched) {
++      form.value = toForm(next)
++    }
++  },
++  { immediate: true },
++)
++
++const save = useMutation({
++  mutationFn: updatePickup,
++  onSuccess: async () => {
++    await queryClient.invalidateQueries({ queryKey: keys.profiles() })
++    await router.push(profileRoute.value)
++  },
++})
++const errors = computed(() => getValidationErrors(save.error.value))
++</script>
++
++<template>
++  <SettingsPage
++    page="Profile"
++    title="Pickup"
++    description="Your profile shows the days you fill in. Leave the other days empty."
++    :back="{ to: profileRoute, label: 'Profile' }"
++  >
++    <SettingsSkeleton v-if="profile.isPending.value" :rows="7" />
++    <SettingsLoadError v-else-if="!saved" @retry="profile.refetch()" />
++
++    <form v-else aria-label="Pickup" class="flex flex-col gap-5" @submit.prevent="save.mutate(form)">
++      <div v-for="day in DAYS" :key="day" class="grid grid-cols-2 gap-3">
++        <FormField
++          v-for="end in ['from', 'to']"
++          :key="end"
++          :label="`${day} ${end}`"
++          :for="`pickup-${day}-${end}`"
++          :error="errors[`${day}_${end}`]?.[0]"
++        >
++          <input :id="`pickup-${day}-${end}`" v-model="form[`${day}_${end}`]" type="time" :class="inputClass" />
++        </FormField>
++      </div>
++
++      <p v-if="save.isError.value" class="text-small text-like" role="alert">{{ getErrorMessage(save.error.value) }}</p>
++
++      <button type="submit" :class="primaryBlockButton" :disabled="save.isPending.value">
++        {{ save.isPending.value ? 'Saving' : 'Save' }}
++      </button>
++    </form>
++  </SettingsPage>
++</template>
+diff --git a/resources/js/router/index.ts b/resources/js/router/index.ts
+index 5c55ee6..9b9d953 100644
+--- a/resources/js/router/index.ts
++++ b/resources/js/router/index.ts
+@@ -384,6 +384,12 @@ const routes: RouteRecordRaw[] = [
+             component: () => import('@/pages/settings/profile-layout.vue'),
+             meta: { title: 'Profile layout', full: true },
+           },
++          {
++            path: 'pickup',
++            name: 'settingsPickup',
++            component: () => import('@/pages/settings/pickup.vue'),
++            meta: { title: 'Pickup' },
++          },
+           {
+             path: 'portfolio',
+             name: 'settingsPortfolio',
+diff --git a/resources/js/types/pixelfed.ts b/resources/js/types/pixelfed.ts
+index eb7d312..6b99655 100644
+--- a/resources/js/types/pixelfed.ts
++++ b/resources/js/types/pixelfed.ts
+@@ -296,6 +296,13 @@ export interface ProfilePage {
+   links?: ProfileLink[]
+   video_channel?: VideoChannelInfo | null
+   posts_backfill?: BackfillState | null
++  pickup?: PickupTime[]
++}
++
++export interface PickupTime {
++  day: string
++  from: string
++  to: string
+ }
+ 
+ export interface BackfillState {
+diff --git a/routes/api.php b/routes/api.php
+index cd21c8a..08d5e07 100644
+--- a/routes/api.php
++++ b/routes/api.php
+@@ -90,6 +90,7 @@ use App\Http\Controllers\Api\V1Dot2\Settings\MigrationController as SettingsMigr
+ use App\Http\Controllers\Api\V1Dot2\Settings\NotificationsController as SettingsNotificationsController;
+ use App\Http\Controllers\Api\V1Dot2\Settings\ParentalControlsController as SettingsParentalControlsController;
+ use App\Http\Controllers\Api\V1Dot2\Settings\PasswordController as SettingsPasswordController;
++use App\Http\Controllers\Api\V1Dot2\Settings\PickupController as SettingsPickupController;
+ use App\Http\Controllers\Api\V1Dot2\Settings\PortfolioController as SettingsPortfolioController;
+ use App\Http\Controllers\Api\V1Dot2\Settings\PrivacyController as SettingsPrivacyController;
+ use App\Http\Controllers\Api\V1Dot2\Settings\SecurityController as SettingsSecurityController;
+@@ -959,6 +960,8 @@ Route::prefix('api')->group(function () use ($middleware) {
+             Route::get('media', [SettingsMediaController::class, 'show']);
+             Route::put('media', [SettingsMediaController::class, 'update']);
+ 
++            Route::put('pickup', [SettingsPickupController::class, 'update']);
++
+             Route::get('portfolio', [SettingsPortfolioController::class, 'show']);
+             Route::put('portfolio', [SettingsPortfolioController::class, 'update']);
+             Route::get('portfolio/items', [SettingsPortfolioController::class, 'items']);
+diff --git a/routes/web.php b/routes/web.php
+index 7f52bce..b58ed00 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -276,6 +276,7 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
+             Route::get('profile', [WebUiController::class, 'show'])->name('settings.profile');
+             Route::get('profile/edit', [WebUiController::class, 'show'])->name('settings.profile.edit');
+             Route::get('profile-layout', [WebUiController::class, 'show']);
++            Route::get('pickup', [WebUiController::class, 'pickup'])->name('settings.pickup');
+             Route::get('privacy-and-safety', [WebUiController::class, 'show'])->name('settings.privacy-and-safety');
+             Route::get('blocked-and-muted', [WebUiController::class, 'show'])->name('settings.blocked-and-muted');
+             Route::get('feeds-and-media', [WebUiController::class, 'show'])->name('settings.feeds-and-media');
+diff --git a/tests/Feature/Settings/PickupTimesTest.php b/tests/Feature/Settings/PickupTimesTest.php
+new file mode 100644
+index 0000000..0fd9a90
+--- /dev/null
++++ b/tests/Feature/Settings/PickupTimesTest.php
+@@ -0,0 +1,188 @@
++<?php
++
++use App\Models\Profile;
++use App\Models\User;
++use App\Models\UserSetting;
++use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
++use Illuminate\Support\Facades\Auth;
++use Illuminate\Support\Facades\DB;
++use Laravel\Passport\Passport;
++
++uses(LazilyRefreshDatabase::class);
++
++/*
++|--------------------------------------------------------------------------
++| Pickup times
++|--------------------------------------------------------------------------
++|
++| One account, the bakery, shows on its profile when customers can pick up
++| their orders. Only its owner can change the times, and no other account
++| says anything about pickup.
++|
++*/
++
++beforeEach(function () {
++    $this->baker = User::factory()->create(['username' => config('instance.pickup_username')])->refresh();
++    $this->visitor = User::factory()->create()->refresh();
++});
++
++/** Reads the user from the database, like a real request does. */
++function signInTo(User $user)
++{
++    Passport::actingAs($user->fresh(), ['read', 'write']);
++
++    return test();
++}
++
++function savePickup(array $times)
++{
++    return signInTo(test()->baker)->putJson('/api/v1.2/settings/pickup', $times);
++}
++
++/** The profile page as someone without an account gets it. */
++function guestPage(string $acct): array
++{
++    Auth::forgetGuards();
++
++    return test()->getJson('/api/v1.2/profiles/'.$acct)->assertOk()->json();
++}
++
++it('shows everyone the chosen days in the order of the week', function () {
++    savePickup([
++        'Sunday_from' => '08:00', 'Sunday_to' => '10:30',
++        'Tuesday_from' => '07:00', 'Tuesday_to' => '11:00',
++        'Wednesday_from' => '', 'Wednesday_to' => '',
++    ])->assertOk();
++
++    $times = [
++        ['day' => 'Tuesday', 'from' => '07:00', 'to' => '11:00'],
++        ['day' => 'Sunday', 'from' => '08:00', 'to' => '10:30'],
++    ];
++    expect(guestPage($this->baker->username)['pickup'])->toBe($times);
++
++    signInTo($this->visitor)->getJson('/api/v1.2/profiles/'.$this->baker->username)->assertOk()->assertJsonPath('pickup', $times);
++});
++
++it('shows the times that were saved before the update to v0.16', function () {
++    DB::table('user_settings')->where('user_id', $this->baker->id)->update([
++        'other' => '{"enable_reblogs":true,"pickup":[{"day":"Tuesday","from":"07:00","to":"11:00"},{"day":"Sunday","from":"08:00","to":"10:30"}]}',
++    ]);
++
++    expect(guestPage($this->baker->username)['pickup'])->toBe([
++        ['day' => 'Tuesday', 'from' => '07:00', 'to' => '11:00'],
++        ['day' => 'Sunday', 'from' => '08:00', 'to' => '10:30'],
++    ]);
++});
++
++it('shows changed times at once', function () {
++    savePickup(['Friday_from' => '07:00', 'Friday_to' => '11:00']);
++    expect(guestPage($this->baker->username)['pickup'][0]['to'])->toBe('11:00');
++
++    savePickup(['Friday_from' => '07:00', 'Friday_to' => '12:00']);
++    expect(guestPage($this->baker->username)['pickup'][0]['to'])->toBe('12:00');
++
++    savePickup([]);
++    expect(guestPage($this->baker->username)['pickup'])->toBe([]);
++});
++
++it('keeps the other settings, and other forms keep the times', function () {
++    $this->baker->settings->update(['other' => ['enable_reblogs' => true], 'crawlable' => false]);
++
++    savePickup(['Monday_from' => '07:00', 'Monday_to' => '11:00'])->assertOk();
++    $settings = $this->baker->settings->refresh();
++    expect($settings->other['enable_reblogs'])->toBeTrue()
++        ->and((bool) $settings->crawlable)->toBeFalse();
++
++    foreach ([
++        'privacy' => ['disable_embeds' => true],
++        'media' => ['license_view' => 'off'],
++        'notifications' => ['notify_collections' => false],
++        'account' => ['profile_display' => ['columns' => 4]],
++    ] as $form => $change) {
++        signInTo($this->baker)->putJson('/api/v1.2/settings/'.$form, $change)->assertOk();
++    }
++    signInTo($this->baker)->postJson('/api/v2.1/account/timeline/settings', ['photo_reblogs_only' => true])->assertOk();
++
++    expect(guestPage($this->baker->username)['pickup'])->toHaveCount(1);
++});
++
++it('works for a baker without a settings row', function () {
++    UserSetting::whereUserId($this->baker->id)->delete();
++    expect(guestPage($this->baker->username)['pickup'])->toBe([]);
++
++    savePickup(['Monday_from' => '07:00', 'Monday_to' => '11:00'])->assertOk();
++    expect(guestPage($this->baker->username)['pickup'])->toHaveCount(1);
++});
++
++it('refuses bad times and keeps the old ones', function (array $times, string $field) {
++    savePickup(['Monday_from' => '07:00', 'Monday_to' => '11:00']);
++
++    savePickup($times)->assertUnprocessable()->assertJsonValidationErrors($field);
++
++    expect(guestPage($this->baker->username)['pickup'])->toBe([['day' => 'Monday', 'from' => '07:00', 'to' => '11:00']]);
++})->with([
++    'not a time' => [['Monday_from' => 'early', 'Monday_to' => '11:00'], 'Monday_from'],
++    'no such hour' => [['Monday_from' => '07:00', 'Monday_to' => '25:00'], 'Monday_to'],
++    'markup' => [['Monday_from' => '07:00', 'Monday_to' => '11:00<script>alert(1)</script>'], 'Monday_to'],
++    'a list' => [['Monday_from' => ['07:00'], 'Monday_to' => '11:00'], 'Monday_from'],
++    'to before from' => [['Monday_from' => '11:00', 'Monday_to' => '07:00'], 'Monday_to'],
++    'to is from' => [['Monday_from' => '07:00', 'Monday_to' => '07:00'], 'Monday_to'],
++    'only from' => [['Monday_from' => '07:00'], 'Monday_to'],
++    'only to' => [['Monday_to' => '11:00'], 'Monday_from'],
++    'one bad day among good ones' => [
++        ['Monday_from' => '08:00', 'Monday_to' => '12:00', 'Friday_from' => '9', 'Friday_to' => '10:00'], 'Friday_from',
++    ],
++]);
++
++it('tells the baker which time is wrong', function () {
++    savePickup(['Monday_from' => '11:00', 'Monday_to' => '07:00'])
++        ->assertJsonPath('errors.Monday_to.0', 'The monday to time must be later than monday from.');
++});
++
++it('refuses everyone but the owner', function () {
++    savePickup(['Monday_from' => '07:00', 'Monday_to' => '11:00']);
++    $change = [
++        'Monday_from' => '01:00', 'Monday_to' => '02:00',
++        'username' => $this->baker->username, 'user_id' => $this->baker->id, 'id' => $this->baker->profile_id,
++    ];
++
++    foreach ([$this->visitor, User::factory()->admin()->create()->refresh()] as $other) {
++        signInTo($other)->putJson('/api/v1.2/settings/pickup', $change)->assertNotFound();
++        expect($other->settings->refresh()->other)->toBeNull();
++    }
++
++    Passport::actingAs($this->baker->fresh(), ['read']);
++    $this->putJson('/api/v1.2/settings/pickup', $change)->assertForbidden();
++
++    Auth::forgetGuards();
++    $this->putJson('/api/v1.2/settings/pickup', $change)->assertUnauthorized();
++
++    expect(guestPage($this->baker->username)['pickup'])->toBe([['day' => 'Monday', 'from' => '07:00', 'to' => '11:00']]);
++});
++
++it('opens the form for the owner only', function () {
++    $this->get('/settings/pickup')->assertRedirect('/login');
++    $this->actingAs($this->visitor)->get('/settings/pickup')->assertNotFound();
++
++    $this->flushSession(); // Laravel logs out whoever takes over another person's session.
++    $this->actingAs($this->baker)->get('/settings/pickup')->assertOk();
++});
++
++it('adds nothing to other accounts', function () {
++    // Pickup times that got into someone else's settings must not show either.
++    $this->visitor->settings->update(['other' => ['pickup' => [['day' => 'Monday', 'from' => '07:00', 'to' => '11:00']]]]);
++    expect(guestPage($this->visitor->username))->not->toHaveKey('pickup');
++
++    signInTo($this->visitor)->getJson('/api/v1.2/profiles/'.$this->visitor->username)->assertOk()->assertJsonMissingPath('pickup');
++
++    // Another server can have an account with the same name.
++    $name = $this->baker->username;
++    Profile::factory()->remote()->create([
++        'username' => "@{$name}@remote.example",
++        'domain' => 'remote.example',
++        'remote_url' => "https://remote.example/users/{$name}",
++    ]);
++    $page = guestPage("{$name}@remote.example");
++    expect($page['account']['username'])->toBe($name)
++        ->and($page)->not->toHaveKey('pickup');
++});

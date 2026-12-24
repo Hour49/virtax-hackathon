@@ -93,8 +93,7 @@ class SchoolTests(unittest.TestCase):
         self.assertEqual(self.school.call('pupil-1', 'DELETE', path, {}, None, 'b', 1), (204, None))
         with self.assertRaises(Refused):
             self.school.call('pupil-1', 'PUT', path, {}, {'value': 1.5}, 'c', 1)
-        with self.assertRaises(Refused):
-            self.school.call('pupil-1', 'GET', '/v1/extras/unknown/a', {}, None)
+        self.assertEqual(self.school.call('pupil-1', 'GET', '/v1/extras/unknown/a', {}, None)[1], {'found': False})
 
 
 if __name__ == '__main__':

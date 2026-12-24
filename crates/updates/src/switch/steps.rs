@@ -1,0 +1,354 @@
+//! The steps of the switch. The ledger has their names, so a changed list can't end a switch that
+//! an older program began.
+
+use super::{Order, Parts};
+use crate::plan::{Event, Versions, apply, people};
+use serde_json::Value;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+use yours_core::Answer;
+use yours_core::ids::{OperationId, PointId, VersionId};
+use yours_core::machine::{MachineState, Purpose};
+use yours_core::operation::{Found, Made, SoFar, Step, StepError};
+use yours_core::ports::fleet::{FleetError, Retire};
+use yours_core::ports::ledger::LedgerError;
+use yours_core::ports::live::{StoreError, Switch};
+use yours_core::ports::platform::Which;
+use yours_core::serves::{AppVersion, Serves, World};
+use yours_core::version::{UpdateRecord, UpdateState};
+
+/// One `lease` waits about 5 seconds for a machine that starts, and a start may take 30.
+const ASKS_FOR_THE_APP: u8 = 7;
+
+const TAKE_THE_POINT: &str = "take the point";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Does {
+    /// The ledger says that this switch has begun.
+    Begin,
+    HoldPages,
+    PauseSaves,
+    TakeThePoint,
+    /// Before that, changes to the database could still get into the point.
+    PointIsReady,
+    Migrate,
+    /// The one moment that decides.
+    Switch,
+    StartTheApp,
+    LetSavesIn,
+    /// Lets the pages in first. That is not a step of its own, because every restart closes them
+    /// again.
+    ClearUp,
+}
+
+const ALL: [(Does, &str); 10] = [
+    (Does::Begin, "begin"),
+    (Does::HoldPages, "hold pages"),
+    (Does::PauseSaves, "pause saves"),
+    (Does::TakeThePoint, TAKE_THE_POINT),
+    (Does::PointIsReady, "wait for the point"),
+    (Does::Migrate, "change the database"),
+    (Does::Switch, "switch"),
+    (Does::StartTheApp, "start the new main app"),
+    (Does::LetSavesIn, "let saves in"),
+    (Does::ClearUp, "let pages in and clear up"),
+];
+
+struct Work {
+    does: Does,
+    name: &'static str,
+    parts: Parts,
+    /// As it was when the switch or its repair began. Its releases never change.
+    update: UpdateRecord,
+    order: Option<Arc<Order>>,
+}
+
+/// `order` is only there while the switch runs for the first time. After a crash nobody needs it: a
+/// switch that did not happen is taken back, and never sent again.
+pub(super) fn steps(
+    parts: &Parts,
+    update: &UpdateRecord,
+    order: Option<Order>,
+) -> Vec<Box<dyn Step>> {
+    let order = order.map(Arc::new);
+    let steps = ALL.into_iter().map(|(does, name)| {
+        Box::new(Work {
+            does,
+            name,
+            parts: parts.clone(),
+            update: update.clone(),
+            order: order.clone(),
+        }) as Box<dyn Step>
+    });
+    steps.collect()
+}
+
+impl Step for Work {
+    fn name(&self) -> &str {
+        self.name
+    }
+
+    fn run<'a>(&'a self, so_far: &'a SoFar) -> Answer<'a, Made, StepError> {
+        Box::pin(self.act(so_far))
+    }
+
+    fn look<'a>(&'a self, so_far: &'a SoFar) -> Answer<'a, Found, StepError> {
+        Box::pin(async move {
+            match self.does {
+                Does::Switch => self.ask_the_database(&so_far.tag.operation).await,
+                // Without a clear answer, all of this is taken back.
+                Does::Begin
+                | Does::HoldPages
+                | Does::PauseSaves
+                | Does::TakeThePoint
+                | Does::PointIsReady
+                | Does::Migrate => Ok(Found::Unsure),
+                Does::StartTheApp | Does::LetSavesIn | Does::ClearUp => Ok(Found::RunAgain),
+            }
+        })
+    }
+
+    fn undo<'a>(&'a self, so_far: &'a SoFar, made: Option<&'a Made>) -> Answer<'a, (), StepError> {
+        Box::pin(async move {
+            match self.does {
+                Does::Begin => self.never_happened(&so_far.tag.operation).await,
+                Does::PauseSaves => {
+                    let opened = self.parts.release.open_gate(&World::Live).await;
+                    opened.map_err(store)
+                }
+                Does::TakeThePoint => self.remove_points(so_far, made).await,
+                Does::Migrate => {
+                    let point = point(so_far)?;
+                    self.parts.database.go_back(&point, &so_far.tag).await
+                }
+                // The pages are let in when all of this is over. The others change nothing, or come
+                // only after the switch.
+                Does::HoldPages
+                | Does::PointIsReady
+                | Does::Switch
+                | Does::StartTheApp
+                | Does::LetSavesIn
+                | Does::ClearUp => Ok(()),
+            }
+        })
+    }
+
+    fn is_point_of_no_return(&self) -> bool {
+        self.does == Does::Switch
+    }
+}
+
+impl Work {
+    async fn act(&self, so_far: &SoFar) -> Result<Made, StepError> {
+        let parts = &self.parts;
+        let operation = &so_far.tag.operation;
+        match self.does {
+            Does::Begin => {
+                let event = Event::SwitchBegins(operation.clone());
+                self.tell_the_update(&event).await?;
+            }
+            Does::HoldPages => parts.pages.close().await,
+            Does::PauseSaves => {
+                let paused = parts.release.close_gate(&World::Live).await;
+                paused.map_err(store)?;
+            }
+            Does::TakeThePoint => {
+                let machine = parts.database.machine().await?;
+                let point = parts.points.capture(&machine, &so_far.tag).await?;
+                return Ok(Value::String(point.as_str().to_owned()));
+            }
+            Does::PointIsReady => parts.points.ready(&point(so_far)?).await?,
+            Does::Migrate => {
+                let migrations = &self.order()?.migrations;
+                let migrated = parts.release.migrate(&World::Live, migrations).await;
+                migrated.map_err(store)?;
+            }
+            Does::Switch => self.switch(operation).await?,
+            Does::StartTheApp => self.start_the_app().await?,
+            Does::LetSavesIn => {
+                let opened = parts.release.open_gate(&World::Live).await;
+                opened.map_err(store)?;
+            }
+            Does::ClearUp => {
+                parts.pages.open();
+                self.tell_the_update(&Event::Switched(operation.clone()))
+                    .await?;
+                self.retire_the_old().await?;
+                parts.points.remove(&point(so_far)?).await?;
+            }
+        }
+        Ok(Value::Null)
+    }
+
+    fn order(&self) -> Result<&Order, StepError> {
+        self.order
+            .as_deref()
+            .ok_or_else(|| failed("a switch that was cut off never goes on to this step"))
+    }
+
+    async fn record(&self) -> Result<UpdateRecord, StepError> {
+        let record = self.parts.ledger.update(&self.update.id).await;
+        record
+            .map_err(ledger)?
+            .ok_or_else(|| ledger(LedgerError::Missing))
+    }
+
+    async fn tell_the_update(&self, event: &Event) -> Result<(), StepError> {
+        // The versions count only for other events.
+        let versions = Versions::new(BTreeMap::new()).map_err(failed)?;
+        let next = apply(&self.record().await?, &versions, event).map_err(failed)?;
+        let saved = self.parts.ledger.save_update(&next).await;
+        saved.map_err(ledger)
+    }
+
+    async fn never_happened(&self, operation: &OperationId) -> Result<(), StepError> {
+        let record = self.record().await?;
+        if record.state == UpdateState::Ready && record.switch.is_none() {
+            // The program ended before the update knew of it.
+            return Ok(());
+        }
+        let event = Event::SwitchNeverHappened(operation.clone());
+        self.tell_the_update(&event).await
+    }
+
+    /// Nobody can change the people any more since the saves are paused, so the list is read here.
+    async fn switch(&self, operation: &OperationId) -> Result<(), StepError> {
+        let rows = self.parts.live.everyone(&World::Live).await;
+        // Nothing was sent yet, so it can't have happened.
+        let rows = rows.map_err(failed)?;
+        let rows: Vec<_> = rows
+            .into_iter()
+            .map(|(person, access)| (person, access.version().clone()))
+            .collect();
+        let record = self.record().await?;
+        let switch = Switch {
+            operation: operation.clone(),
+            from: record.from.clone(),
+            to: record.to.clone(),
+            people: people(&record, &self.order()?.versions, &rows),
+        };
+        let answer = self.parts.release.switch(&World::Live, &switch).await;
+        let Err(error) = answer else {
+            return Ok(());
+        };
+        // Whatever the error says, only this look decides.
+        let why = error.to_string();
+        match self.ask_the_database(operation).await {
+            Ok(Found::Done(_)) => Ok(()),
+            Ok(Found::Never) => Err(StepError::Failed { why }),
+            Ok(Found::RunAgain | Found::Unsure) | Err(_) => Err(StepError::Unknown { why }),
+        }
+    }
+
+    /// `live` waits for a switch that is still being saved, so what it says is final.
+    async fn ask_the_database(&self, operation: &OperationId) -> Result<Found, StepError> {
+        let live = self.parts.release.live(&World::Live).await;
+        let live = live.map_err(|error| StepError::Unknown {
+            why: error.to_string(),
+        })?;
+        Ok(if live.last_switch.as_ref() == Some(operation) {
+            Found::Done(Value::Null)
+        } else if live.release == self.update.from {
+            Found::Never
+        } else {
+            // Somebody else switched. Nobody knows what may be undone.
+            Found::Unsure
+        })
+    }
+
+    async fn start_the_app(&self) -> Result<(), StepError> {
+        let release = self.update.to.clone();
+        let app = Serves::Everyone { release };
+        let mut asked = 1;
+        loop {
+            match self.parts.fleet.lease(&World::Live, &app).await {
+                Ok(lease) => {
+                    lease.finish();
+                    return Ok(());
+                }
+                Err(FleetError::StillStarting) if asked < ASKS_FOR_THE_APP => asked += 1,
+                Err(error) => return Err(fleet(error)),
+            }
+        }
+    }
+
+    /// The old main app, and the machines of every version that nobody uses or tries now. People are
+    /// back in already, so somebody may have chosen an old version again.
+    async fn retire_the_old(&self) -> Result<(), StepError> {
+        let everyone = self.parts.live.everyone(&World::Live).await;
+        let mut used = BTreeSet::new();
+        for (_, access) in everyone.map_err(store)? {
+            if let AppVersion::Wish(version) = access.version() {
+                used.insert(version.clone());
+            }
+            used.extend(access.stored_trial().map(|trial| trial.version.clone()));
+        }
+        let rows = self.parts.ledger.machines().await.map_err(ledger)?;
+        let there = rows
+            .into_iter()
+            .filter(|row| row.world == World::Live && row.state != MachineState::Gone);
+        let versions: BTreeSet<VersionId> = there
+            .filter_map(|row| match row.purpose {
+                Purpose::App(serves) => match serves.app_version() {
+                    AppVersion::Wish(version) => Some(version),
+                    AppVersion::Main => None,
+                },
+                Purpose::Database | Purpose::Workspace { .. } => None,
+            })
+            .collect();
+        let old = versions.difference(&used).cloned().map(Retire::Machines);
+        let release = Retire::Release(self.update.from.clone());
+        for what in old.chain([release]) {
+            self.parts.fleet.retire(&what).await.map_err(fleet)?;
+        }
+        Ok(())
+    }
+
+    async fn remove_points(&self, so_far: &SoFar, made: Option<&Made>) -> Result<(), StepError> {
+        let points = &self.parts.points;
+        if let Some(made) = made {
+            points.remove(&read_point(made)?).await?;
+        }
+        for one in points.list(&Which::MadeBy(so_far.tag.clone())).await? {
+            points.remove(&one.id).await?;
+        }
+        Ok(())
+    }
+}
+
+fn point(so_far: &SoFar) -> Result<PointId, StepError> {
+    let made = so_far.made(TAKE_THE_POINT);
+    read_point(made.ok_or_else(|| failed("the ledger does not know the point"))?)
+}
+
+fn read_point(made: &Made) -> Result<PointId, StepError> {
+    serde_json::from_value(made.clone()).map_err(failed)
+}
+
+fn failed(why: impl ToString) -> StepError {
+    let why = why.to_string();
+    StepError::Failed { why }
+}
+
+fn store(error: StoreError) -> StepError {
+    match error {
+        StoreError::Unknown { why } => StepError::Unknown { why },
+        StoreError::Failed { .. } | StoreError::Damaged { .. } => failed(error),
+    }
+}
+
+fn ledger(error: LedgerError) -> StepError {
+    failed(format!("the ledger: {error}"))
+}
+
+fn fleet(error: FleetError) -> StepError {
+    match error {
+        FleetError::Platform(error) => error.into(),
+        FleetError::Full
+        | FleetError::StillStarting
+        | FleetError::CannotStart { .. }
+        | FleetError::NotBuilt
+        | FleetError::OtherBase
+        | FleetError::Ledger(_) => failed(error),
+    }
+}

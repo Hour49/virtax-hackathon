@@ -128,8 +128,8 @@ implementation; it makes no claim about virtax fork behavior or isolation.
 `teacher_only: false`). Its local validator loads only the v1/common schemas and
 its own v2 schema; it does not scan other contract directories. Both API versions
 operate on that single v2 data set. It holds data in memory and loses all changes on restart. It provides scoped
-rosters, contacts, assignment/submission/message permissions, extras for the
-seed's `family-steps`, uniform refusals and repeat-save handling. Each operation
+rosters, contacts, assignment/submission/message permissions, extras for every
+wish family, uniform refusals and repeat-save handling. Each operation
 holds a lock, and permissions are rechecked before a repeated answer is returned.
 
 The development router issues form IDs, remembers their person/session for at
