@@ -11,20 +11,33 @@
 //! **A copy begins with the memory of the live database,** also with the connections that were open
 //! in it. They hold their locks, and nobody may use them. `Connections` ends them first.
 
+mod live_machine;
+mod school_machine;
+mod steps;
+
+pub use live_machine::LiveMachine;
+pub use school_machine::{SchoolFiller, SchoolMachine, SchoolParts};
+
 use super::pause::OnePause;
-use std::future::Future;
-use std::pin::Pin;
-use std::sync::Arc;
+use super::switch;
+use serde_json::Value;
+use std::collections::BTreeMap;
+use std::future::{Future, poll_fn};
+use std::pin::{Pin, pin};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::task::Poll;
 use yours_core::Answer;
 use yours_core::ids::{MachineId, OperationId, PointId, ReleaseId, TestWorldId, UpdateId};
-use yours_core::operation::{RunError, Runner, StepError};
+use yours_core::operation::{
+    NewOperation, Operation, OperationState, Outcome, Resume, RunError, Runner, Step, StepError,
+};
 use yours_core::ports::connections::Connections;
-use yours_core::ports::fleet::{Fleet, FleetError, TestWorld};
+use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, Retire, TestWorld, WorldCopy};
 use yours_core::ports::ledger::{Ledger, LedgerError};
-use yours_core::ports::live::{ReleaseState, StoreError};
+use yours_core::ports::live::{Gate, ReleaseState, StoreError};
 use yours_core::ports::live_database::LiveDatabase;
-use yours_core::ports::platform::{Disks, Machines, Networks, PlatformError, Points, Tag};
-use yours_core::serves::Serves;
+use yours_core::ports::platform::{Disks, Machines, Networks, PlatformError, Points, Tag, Which};
+use yours_core::serves::{Serves, World};
 
 /// The kind of the operation that takes a copy. While one is open, no switch may begin.
 pub const KIND: &str = "updates/copy";
@@ -146,11 +159,20 @@ pub enum SchoolFailed {
 
 pub struct Copier {
     parts: Parts,
+    /// One test school at a time, before the ledger knows of it.
+    making: OnePause,
+    /// The worlds that the data service may be connected to. Its connections are gone after a restart
+    /// too.
+    worlds: Mutex<BTreeMap<TestWorldId, UpdateId>>,
 }
 
 impl Copier {
     pub fn new(parts: Parts) -> Self {
-        Self { parts }
+        Self {
+            parts,
+            making: OnePause::default(),
+            worlds: Mutex::default(),
+        }
     }
 
     /// Takes the point that all test worlds of this update start from. If it has one already, that
@@ -163,15 +185,132 @@ impl Copier {
         update: &UpdateId,
         operation: &OperationId,
     ) -> Result<Taken, CopyFailed> {
-        let _ = (&self.parts, update, operation);
-        not_built()
+        let parts = &self.parts;
+        let _pausing = parts.one_pause.take().ok_or(CopyFailed::Paused)?;
+        let open = parts.ledger.open_operations().await?;
+        if open
+            .iter()
+            .any(|one| [KIND, switch::KIND].contains(&&*one.kind))
+        {
+            return Err(CopyFailed::Paused);
+        }
+        match self.complete_point(KIND, update.as_str()).await {
+            Ok(Some(point)) => return Ok(Taken::Point(point)),
+            Ok(None) => {}
+            Err(NotFound::Points(error)) => {
+                let why = error.to_string();
+                return Ok(Taken::GivenUp { why });
+            }
+            Err(NotFound::Ledger(error)) => return Err(error.into()),
+        }
+        let new = NewOperation {
+            id: operation.clone(),
+            kind: KIND.to_owned(),
+            input: Value::String(update.as_str().to_owned()),
+        };
+        let steps = steps::copy(parts);
+        // Counted from here, because whoever saves waits from the first try to close the gate.
+        let limit = parts.limit.over();
+        let outcome = match before(limit, parts.runner.start(new, &steps)).await {
+            Some(outcome) => outcome?,
+            // The call that takes so long was dropped. That is as after a crash.
+            None => Outcome::StillOpen {
+                step: String::new(),
+                why: StepError::Failed {
+                    why: "people waited for too long".to_owned(),
+                },
+            },
+        };
+        Ok(match self.end(operation, &steps, outcome).await? {
+            End::Point(point) => Taken::Point(point),
+            End::Nothing { why } => Taken::GivenUp { why },
+            End::NotOver { step, why } => Taken::NotOver { step, why },
+        })
     }
 
     /// Ends what was cut off: a copy, or the making of a school. Called at every start, and again
     /// after `NotOver`. Saving is the first thing that goes on. A pause that belongs to a switch is
     /// left alone.
     pub async fn recover(&self) -> Result<Recovered, RunError> {
-        not_built()
+        let parts = &self.parts;
+        let open = parts.ledger.open_operations().await?;
+        let of_kind = |kind| open.iter().filter(move |one| one.kind == kind);
+        let mut recovered = Recovered::Nothing;
+        for operation in of_kind(KIND).chain(of_kind(SCHOOL)) {
+            let steps = if operation.kind == KIND {
+                steps::copy(parts)
+            } else {
+                steps::school(parts, &named(operation)?)
+            };
+            let resumed = parts.runner.resume(&operation.id, &steps, Resume::Undo);
+            let end = self.end(&operation.id, &steps, resumed.await?).await?;
+            recovered = match (recovered, end) {
+                // The first one that is not over is the answer.
+                (before @ Recovered::NotOver { .. }, _) => before,
+                (_, End::NotOver { step, why }) => Recovered::NotOver { step, why },
+                (_, End::Point(_) | End::Nothing { .. }) => Recovered::Ended,
+            };
+        }
+        Ok(recovered)
+    }
+
+    /// `Undo` finishes a point that is complete, and takes everything else back. If a step failed or
+    /// got no answer, it is tried once more.
+    async fn end(
+        &self,
+        id: &OperationId,
+        steps: &[Box<dyn Step>],
+        outcome: Outcome,
+    ) -> Result<End, RunError> {
+        let (outcome, first) = match outcome {
+            Outcome::StillOpen { why, .. } => {
+                let again = self.parts.runner.resume(id, steps, Resume::Undo).await?;
+                (again, Some(why))
+            }
+            Outcome::Done(_) | Outcome::Undone { .. } => (outcome, None),
+        };
+        Ok(match outcome {
+            Outcome::Done(made) => {
+                let point = made.get(steps::TAKE_THE_POINT).and_then(Value::as_str);
+                let point = PointId::new(point.unwrap_or_default());
+                End::Point(point.map_err(|error| damaged(id, error))?)
+            }
+            Outcome::Undone { why } => {
+                let why = first.or(why).map(|why| why.to_string());
+                let why = why.unwrap_or_else(|| "it was cut off".to_owned());
+                End::Nothing { why }
+            }
+            Outcome::StillOpen { step, why } => End::NotOver { step, why },
+        })
+    }
+
+    /// The points of all operations of this kind that are about this, and how each operation stands.
+    async fn points_for(
+        &self,
+        kind: &str,
+        about: &str,
+    ) -> Result<Vec<(PointId, OperationState)>, NotFound> {
+        let mut found = Vec::new();
+        for point in self.parts.points.list(&Which::AllOurs).await? {
+            let Some(tag) = point.tag else { continue };
+            let operation = self.parts.ledger.operation(&tag.operation).await?;
+            if let Some(operation) = operation
+                && operation.kind == kind
+                && operation.input.as_str() == Some(about)
+            {
+                found.push((point.id, operation.state));
+            }
+        }
+        Ok(found)
+    }
+
+    /// Only an operation that is done has waited until its point was ready.
+    async fn complete_point(&self, kind: &str, about: &str) -> Result<Option<PointId>, NotFound> {
+        let points = self.points_for(kind, about).await?;
+        let mut done = points
+            .into_iter()
+            .filter(|(_, state)| *state == OperationState::Done);
+        Ok(done.next().map(|(point, _)| point))
     }
 
     /// A fresh test world, from the update's point and this clean point of an app. The data service
@@ -183,22 +322,73 @@ impl Copier {
         app: &PointId,
         serves: &Serves,
     ) -> Result<TestWorld, WorldFailed> {
-        let _ = (update, app, serves);
-        not_built()
+        let point = self.complete_point(KIND, update.as_str()).await?;
+        let copy = WorldCopy {
+            made_for: MadeFor::Update(update.clone()),
+            app: app.clone(),
+            serves: serves.clone(),
+            database: point.ok_or(WorldFailed::NoPoint)?,
+        };
+        // Asked first: without an answer, nobody could say that the new one is another one.
+        let live = self.parts.database.machine().await?;
+        let world = self.parts.fleet.copy_world(&copy).await?;
+        if world.database == live {
+            // Removing this world would remove the live database.
+            return Err(WorldFailed::NotACopy);
+        }
+        lock(&self.worlds).insert(world.id.clone(), update.clone());
+        if let Err(error) = self.connect(&world).await {
+            // If this fails too, `clear` finds the world.
+            let _ = self.drop_world(&world.id).await;
+            return Err(error);
+        }
+        Ok(world)
+    }
+
+    async fn connect(&self, world: &TestWorld) -> Result<(), WorldFailed> {
+        let id = World::Test(world.id.clone());
+        self.parts.connections.connect(&id, &world.database).await?;
+        match self.parts.release.gate(&id).await? {
+            Gate::Closed => Ok(()),
+            Gate::Open => Err(WorldFailed::NotPaused),
+        }
     }
 
     /// Before the next version is tested, its worlds start fresh. Repeating it does no harm.
     pub async fn drop_world(&self, world: &TestWorldId) -> Result<(), WorldFailed> {
-        let _ = world;
-        not_built()
+        self.disconnect(world).await?;
+        self.parts
+            .fleet
+            .retire(&Retire::World(world.clone()))
+            .await?;
+        Ok(())
+    }
+
+    async fn disconnect(&self, world: &TestWorldId) -> Result<(), StoreError> {
+        let id = World::Test(world.clone());
+        self.parts.connections.disconnect(&id).await?;
+        lock(&self.worlds).remove(world);
+        Ok(())
     }
 
     /// Everything of the update's copy is gone: each world, also a half-made one, and the point. For
     /// the end of an update, also one that was called off. Call `recover` first if something was cut
     /// off. Repeating it does no harm.
     pub async fn clear(&self, update: &UpdateId) -> Result<(), WorldFailed> {
-        let _ = update;
-        not_built()
+        let its: Vec<_> = lock(&self.worlds)
+            .iter()
+            .filter(|(_, made_for)| *made_for == update)
+            .map(|(world, _)| world.clone())
+            .collect();
+        for world in &its {
+            self.disconnect(world).await?;
+        }
+        let worlds = Retire::Worlds(MadeFor::Update(update.clone()));
+        self.parts.fleet.retire(&worlds).await?;
+        for (point, _) in self.points_for(KIND, update.as_str()).await? {
+            self.parts.points.remove(&point).await?;
+        }
+        Ok(())
     }
 
     /// The clean point of this release's test school, for `Fleet::build_base`. It is made once: if
@@ -208,9 +398,123 @@ impl Copier {
         release: &ReleaseId,
         operation: &OperationId,
     ) -> Result<PointId, SchoolFailed> {
-        let _ = (release, operation);
-        not_built()
+        let parts = &self.parts;
+        if let Some(base) = parts.ledger.base(release).await? {
+            return Ok(base.school);
+        }
+        let _making = self.making.take().ok_or(SchoolFailed::Busy)?;
+        let open = parts.ledger.open_operations().await?;
+        let is_its =
+            |one: &Operation| one.kind == SCHOOL && one.input.as_str() == Some(release.as_str());
+        if open.iter().any(is_its) {
+            return Err(SchoolFailed::Busy);
+        }
+        if let Some(point) = self.complete_point(SCHOOL, release.as_str()).await? {
+            return Ok(point);
+        }
+        let new = NewOperation {
+            id: operation.clone(),
+            kind: SCHOOL.to_owned(),
+            input: Value::String(release.as_str().to_owned()),
+        };
+        let steps = steps::school(parts, release);
+        let outcome = parts.runner.start(new, &steps).await?;
+        match self.end(operation, &steps, outcome).await? {
+            End::Point(point) => Ok(point),
+            End::Nothing { why } => Err(SchoolFailed::NotMade { why }),
+            End::NotOver { why, .. } => Err(SchoolFailed::NotOver { why }),
+        }
     }
+}
+
+/// How an operation of this module ended.
+enum End {
+    Point(PointId),
+    Nothing { why: String },
+    NotOver { step: String, why: StepError },
+}
+
+enum NotFound {
+    Points(PlatformError),
+    Ledger(LedgerError),
+}
+
+impl From<PlatformError> for NotFound {
+    fn from(error: PlatformError) -> Self {
+        Self::Points(error)
+    }
+}
+
+impl From<LedgerError> for NotFound {
+    fn from(error: LedgerError) -> Self {
+        Self::Ledger(error)
+    }
+}
+
+impl From<NotFound> for WorldFailed {
+    fn from(error: NotFound) -> Self {
+        match error {
+            NotFound::Points(error) => error.into(),
+            NotFound::Ledger(error) => error.into(),
+        }
+    }
+}
+
+impl From<NotFound> for SchoolFailed {
+    fn from(error: NotFound) -> Self {
+        match error {
+            NotFound::Points(error) => error.into(),
+            NotFound::Ledger(error) => error.into(),
+        }
+    }
+}
+
+/// Only for a few lines without an `await`.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The release that the plan of a school is about.
+fn named(operation: &Operation) -> Result<ReleaseId, LedgerError> {
+    let name = operation.input.as_str().unwrap_or_default();
+    ReleaseId::new(name).map_err(|error| damaged(&operation.id, error))
+}
+
+fn damaged(operation: &OperationId, why: impl std::fmt::Display) -> LedgerError {
+    let why = format!("the operation {operation}: {why}");
+    LedgerError::Damaged { why }
+}
+
+/// `None`: the limit was over first, and the work was dropped where it was.
+async fn before<T>(limit: impl Future<Output = ()>, work: impl Future<Output = T>) -> Option<T> {
+    let (mut limit, mut work) = (pin!(limit), pin!(work));
+    poll_fn(|context| {
+        if let Poll::Ready(done) = work.as_mut().poll(context) {
+            return Poll::Ready(Some(done));
+        }
+        limit.as_mut().poll(context).map(|()| None)
+    })
+    .await
+}
+
+/// Removes every machine, disk and network that carries this tag, in this order. No point.
+async fn remove_made_by(
+    tag: &Tag,
+    machines: &dyn Machines,
+    disks: &dyn Disks,
+    networks: &dyn Networks,
+) -> Result<(), StepError> {
+    let its = Which::MadeBy(tag.clone());
+    for machine in machines.list(&its).await? {
+        machines.remove(&machine.id).await?;
+    }
+    for disk in disks.list(&its).await? {
+        disks.remove(&disk.id).await?;
+    }
+    for network in networks.list(&its).await? {
+        networks.remove(&network.id).await?;
+    }
+    Ok(())
 }
 
 /// What the way back needs.
@@ -223,38 +527,4 @@ pub struct MachineParts {
     pub disks: Arc<dyn Disks>,
     pub connections: Arc<dyn Connections>,
     pub clock: Arc<dyn yours_core::ports::system::Clock>,
-}
-
-/// The machine of the live database. The ledger says which one it is: the row of a `Database` in the
-/// live world that is `Running`. There is never more than one.
-///
-/// The way back disconnects the data service before anything else, and connects it again only when the
-/// new machine runs and is in the ledger. So no save can go to the old one meanwhile. The old
-/// machine, its disk and its network are gone in the end.
-pub struct LiveMachine {
-    parts: MachineParts,
-}
-
-impl LiveMachine {
-    pub fn new(parts: MachineParts) -> Self {
-        Self { parts }
-    }
-}
-
-impl LiveDatabase for LiveMachine {
-    fn machine(&self) -> Answer<'_, MachineId, PlatformError> {
-        let _ = &self.parts;
-        not_built()
-    }
-
-    fn go_back<'a>(&'a self, point: &'a PointId, tag: &'a Tag) -> Answer<'a, (), StepError> {
-        let _ = (point, tag);
-        not_built()
-    }
-}
-
-/// Goes away with the first real code.
-#[allow(clippy::panic)]
-fn not_built<T>() -> T {
-    panic!("the copy is not built yet")
 }
