@@ -1,0 +1,518 @@
+{
+  "publishing": {
+    "yes": false,
+    "why_not": [
+      "it is only a try: without virtax, or with fewer runs than spec 09 wants",
+      "run 1: the computer was busy: everything outside of the VM used 15.8 processors, and 1 is the most",
+      "run 2: the computer was busy: everything outside of the VM used 15.8 processors, and 1 is the most"
+    ],
+    "failed": 0,
+    "disturbed": 0
+  },
+  "setup": {
+    "experiment": "sleep",
+    "processor": "AMD Ryzen 7 9800X3D 8-Core Processor",
+    "processors": 8,
+    "memory_bytes": 8320028672,
+    "in_a_virtual_machine": true,
+    "outer": {
+      "processor": "AMD Ryzen 7 9800X3D 8-Core Processor",
+      "processors": 16,
+      "memory_bytes": 33273241600,
+      "kernel": "7.3.4+deb13-amd64",
+      "hypervisor": "QEMU emulator version 10.0.13 (Debian 1:10.0.13+ds-0+deb13u1)",
+      "governor": "performance"
+    },
+    "kernel": "7.0.0-48-generic",
+    "virtax": "vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.",
+    "container_engine": "podman version 5.7.0",
+    "commit": "73f893a531dd75950526c2373503ab773e2cebdb",
+    "app_image": "10.0.2.15:5000/bench-app@sha256:b2a574b8713e1d9caefeef75837567c027fb79fa8c5e4f341c4f9a7392865622",
+    "container_image": "10.0.2.15:5000/bench-container@sha256:4e2d5b46a3ac94853c5cc36f68dc75187afa92b18814d30e10755513825a2c92",
+    "database_image": "10.0.2.15:5000/bench-db@sha256:832ccbcfca221573db76c8d6c7d7bc88727a4a47acff2d9cf6686fc59f629ce6",
+    "app_memory_bytes": 268435456,
+    "app_processors": 1,
+    "seed": 20261224,
+    "rounds": 1,
+    "times_in_a_round": 1,
+    "people": [
+      1,
+      2
+    ],
+    "notes": [
+      "A private fork is a fork of the person's own version, which has one small file more than the base. The shared machine and the containers have the same file.",
+      "All memory is compared with the moment before anybody came. The live database and virtax itself run at that moment already.",
+      "Counted: for machines, virtax's module, in which a shared page is there once, points included. For containers, memory.current of their common control group.",
+      "Containers have it easier in the measured time: their network exists already, nothing is written down, and they are asked every few milliseconds.",
+      "Waiting is measured from the request for a machine until the whole and correct page. The router's session and frame are not in it.",
+      "With virtax, the file cache is emptied before each crowd. Without virtax it is not, and then containers look cheaper than they are. For the waiting it stays as it is: images and disks can be in it.",
+      "The doorman for containers is the same code, but runs in the measuring program.",
+      "In a VM inside another computer, nothing here says how fast or how small it is on real hardware. Both sides ran in the same VM."
+    ]
+  },
+  "commands": [
+    {
+      "at": 1798131805,
+      "command": "apps/bench/src/machines/run.sh sleep small",
+      "virtax_since": {
+        "virtax-console.service": 1798110305,
+        "virtax-control.service": 1798131784,
+        "virtax-ingress.service": 1798131801,
+        "virtax-storage.service": 1798110306,
+        "virtax-worker.service": 1798131797
+      }
+    }
+  ],
+  "planned_runs": 2,
+  "summary": {
+    "sizes": [
+      {
+        "people": 1,
+        "moment": "awake",
+        "each_mib": {
+          "runs": 1,
+          "lowest": 64.0,
+          "median": 64.0,
+          "highest": 64.0
+        }
+      },
+      {
+        "people": 1,
+        "moment": "asleep",
+        "each_mib": {
+          "runs": 1,
+          "lowest": 256.0,
+          "median": 256.0,
+          "highest": 256.0
+        }
+      },
+      {
+        "people": 1,
+        "moment": "woken",
+        "each_mib": {
+          "runs": 1,
+          "lowest": 256.0,
+          "median": 256.0,
+          "highest": 256.0
+        }
+      },
+      {
+        "people": 1,
+        "moment": "removed",
+        "each_mib": {
+          "runs": 1,
+          "lowest": 0.0,
+          "median": 0.0,
+          "highest": 0.0
+        }
+      },
+      {
+        "people": 2,
+        "moment": "awake",
+        "each_mib": {
+          "runs": 1,
+          "lowest": 64.0,
+          "median": 64.0,
+          "highest": 64.0
+        }
+      },
+      {
+        "people": 2,
+        "moment": "asleep",
+        "each_mib": {
+          "runs": 1,
+          "lowest": 256.0,
+          "median": 256.0,
+          "highest": 256.0
+        }
+      },
+      {
+        "people": 2,
+        "moment": "woken",
+        "each_mib": {
+          "runs": 1,
+          "lowest": 256.0,
+          "median": 256.0,
+          "highest": 256.0
+        }
+      },
+      {
+        "people": 2,
+        "moment": "removed",
+        "each_mib": {
+          "runs": 1,
+          "lowest": 0.0,
+          "median": 0.0,
+          "highest": 0.0
+        }
+      }
+    ],
+    "one_more_asleep_mib": {
+      "runs": 1,
+      "lowest": 256.0,
+      "median": 256.0,
+      "highest": 256.0
+    },
+    "new_ms": {
+      "runs": 3,
+      "lowest": 2066.705056,
+      "median": 2473.128547,
+      "highest": 3830.504102
+    },
+    "running_ms": {
+      "runs": 3,
+      "lowest": 342.163565,
+      "median": 467.402783,
+      "highest": 472.647636
+    },
+    "woken_ms": {
+      "runs": 3,
+      "lowest": 1440.8129279999998,
+      "median": 4238.707383999999,
+      "highest": 5612.361047
+    },
+    "not_calm": 0,
+    "failed": 0
+  },
+  "method_checks": [],
+  "delays": [
+    {
+      "at": 1798131969,
+      "empty_mib": [
+        192.0,
+        192.0,
+        192.0,
+        192.0
+      ],
+      "touched_mib": 80.0,
+      "full_mib": 256.0,
+      "seen_after_ms": 1
+    },
+    {
+      "at": 1798132042,
+      "empty_mib": [
+        192.0,
+        192.0,
+        192.0,
+        192.0
+      ],
+      "touched_mib": 80.0,
+      "full_mib": 256.0,
+      "seen_after_ms": 0
+    },
+    {
+      "at": 1798132113,
+      "empty_mib": [
+        192.0,
+        192.0,
+        192.0,
+        192.0
+      ],
+      "touched_mib": 80.0,
+      "full_mib": 256.0,
+      "seen_after_ms": 6
+    }
+  ],
+  "disturbed": [],
+  "runs": [
+    {
+      "number": 1,
+      "round": 1,
+      "case": {
+        "kind": "private_forks",
+        "people": 1
+      },
+      "at": 1798132184,
+      "until": 1798132248,
+      "outside": {
+        "others": 15.81957326434609,
+        "others_most": 15.936788211788212,
+        "waited_for_memory": 0.00008169108503436861,
+        "waited_most": 0.0026073926073926076,
+        "is_short": false,
+        "is_whole": true
+      },
+      "outcome": {
+        "worked": {
+          "pool": [
+            [
+              "before",
+              {
+                "stored": {
+                  "used": 3087007744,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 10000,
+                "waited_ms": 10099,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 3087007744,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              }
+            ],
+            [
+              "awake",
+              {
+                "stored": {
+                  "used": 3154116608,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 10000,
+                "waited_ms": 10087,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 3154116608,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              }
+            ],
+            [
+              "asleep",
+              {
+                "stored": {
+                  "used": 3355443200,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 10000,
+                "waited_ms": 10371,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 3355443200,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              }
+            ],
+            [
+              "woken",
+              {
+                "stored": {
+                  "used": 3355443200,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 10000,
+                "waited_ms": 10162,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 3355443200,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              }
+            ],
+            [
+              "removed",
+              {
+                "stored": {
+                  "used": 3087007744,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 10000,
+                "waited_ms": 10481,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 3087007744,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              }
+            ]
+          ],
+          "new_ms": [
+            2473.128547
+          ],
+          "running_ms": [
+            342.163565
+          ],
+          "woken_ms": [
+            4238.707383999999
+          ]
+        }
+      }
+    },
+    {
+      "number": 2,
+      "round": 1,
+      "case": {
+        "kind": "private_forks",
+        "people": 2
+      },
+      "at": 1798132248,
+      "until": 1798132327,
+      "outside": {
+        "others": 15.785725955490756,
+        "others_most": 15.929761714855434,
+        "waited_for_memory": 0.00004901125703564728,
+        "waited_most": 0.0022947052947052946,
+        "is_short": false,
+        "is_whole": true
+      },
+      "outcome": {
+        "worked": {
+          "pool": [
+            [
+              "before",
+              {
+                "stored": {
+                  "used": 3087007744,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 10000,
+                "waited_ms": 10351,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 3087007744,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              }
+            ],
+            [
+              "awake",
+              {
+                "stored": {
+                  "used": 3221225472,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 10000,
+                "waited_ms": 10435,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 3221225472,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              }
+            ],
+            [
+              "asleep",
+              {
+                "stored": {
+                  "used": 3623878656,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 10000,
+                "waited_ms": 10545,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 3623878656,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              }
+            ],
+            [
+              "woken",
+              {
+                "stored": {
+                  "used": 3623878656,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 10000,
+                "waited_ms": 10109,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 3623878656,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              }
+            ],
+            [
+              "removed",
+              {
+                "stored": {
+                  "used": 3087007744,
+                  "put_away": null,
+                  "unpushed": 0
+                },
+                "calm": true,
+                "still_ms": 10000,
+                "waited_ms": 10373,
+                "looks": [
+                  [
+                    0,
+                    {
+                      "used": 3087007744,
+                      "put_away": null,
+                      "unpushed": 0
+                    }
+                  ]
+                ]
+              }
+            ]
+          ],
+          "new_ms": [
+            3830.504102,
+            2066.705056
+          ],
+          "running_ms": [
+            472.647636,
+            467.402783
+          ],
+          "woken_ms": [
+            5612.361047,
+            1440.8129279999998
+          ]
+        }
+      }
+    }
+  ]
+}

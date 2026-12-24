@@ -2,6 +2,7 @@
 
 use crate::stage::{ANA, BEN, Plan, Stage, all, hello, html, play, settle, text};
 use control::router::{OurPage, Saves, Show, Typed};
+use http::HeaderValue;
 use std::time::Duration;
 use tokio::time::Instant;
 use yours_core::formats::pass::MAX_LIFE;
@@ -212,6 +213,61 @@ fn a_machine_that_is_not_there_has_a_page_of_ours() {
         let answer = tab.post("/", &body).await;
         assert_eq!(stage.ours(&answer), starting(hello()));
         assert_eq!(stage.watch.sent().len(), 1);
+        stage.watch.assert_clean();
+    });
+}
+
+/// Nobody has to press anything until the machine is there. A form that comes again could save something twice, and
+/// what somebody typed would be gone.
+#[test]
+fn only_a_page_view_that_waits_for_its_machine_loads_itself_again() {
+    play(async {
+        let stage = Stage::new().await;
+        stage.moves_to(ANA, "steps").await;
+        let tab = stage.opens(ANA, Show::Current).await;
+        let body = format!("_form_id={}&text=hello", tab.form().await);
+        let starts = || {
+            stage
+                .fleet
+                .faults
+                .next(FleetCall::Lease, FleetFault::StillStarting);
+        };
+        for from_a_frame in [true, false] {
+            starts();
+            let mut request = tab.page("/days?day=1");
+            if from_a_frame {
+                let headers = request.headers_mut();
+                headers.insert("sec-fetch-dest", HeaderValue::from_static("iframe"));
+            }
+            let answer = stage.ask(request).await;
+            assert_eq!(stage.ours(&answer), OurPage::Starting { typed: None });
+            // Without an address: it is the same page again.
+            assert_eq!(all(&answer, "refresh"), ["5"], "{from_a_frame}");
+        }
+        starts();
+        let answer = tab.post("/", &body).await;
+        assert_eq!(stage.ours(&answer), OurPage::Starting { typed: hello() });
+        assert!(all(&answer, "refresh").is_empty(), "a form");
+        // "empty" is what a script in the page asks for.
+        for part in ["image", "style", "script", "font", "empty"] {
+            starts();
+            let mut request = tab.page("/a-part");
+            let part = HeaderValue::from_static(part);
+            request.headers_mut().insert("sec-fetch-dest", part);
+            let answer = stage.ask(request).await;
+            assert_eq!(answer.status(), 503);
+            assert!(all(&answer, "refresh").is_empty(), "a part of a page");
+        }
+        // Loading this one again would not help.
+        let faults = &stage.fleet.faults;
+        faults.next(FleetCall::Lease, FleetFault::CannotStart);
+        let answer = tab.get("/").await;
+        assert_eq!(answer.status(), 502);
+        assert!(all(&answer, "refresh").is_empty(), "a failure");
+        // And now the machine is there.
+        let answer = tab.get("/").await;
+        assert_eq!(text(&answer), "steps");
+        assert!(all(&answer, "refresh").is_empty(), "the app");
         stage.watch.assert_clean();
     });
 }

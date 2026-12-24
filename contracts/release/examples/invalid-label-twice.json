@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "release-8",
+  "previous": "release-7",
+  "app": {
+    "kind": "image",
+    "reference": "example.test/class-app@sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+  },
+  "migrations": [],
+  "data_contract": {
+    "name": "class-app",
+    "version": 1,
+    "schema": {
+      "path": "contracts/class-app-v1/schema.json",
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    },
+    "keeps": []
+  },
+  "policy_revision": "policy-2",
+  "owner_checks": [
+    {
+      "path": "checks/main.json",
+      "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+    }
+  ],
+  "operation_renames": [],
+  "label_renames": [
+    {
+      "from": "Title",
+      "to": "Headline",
+      "reviewed_by": "owner-1",
+      "reviewed_at": "2026-12-23T12:00:00Z"
+    },
+    {
+      "from": "Work",
+      "to": "Headline",
+      "reviewed_by": "owner-1",
+      "reviewed_at": "2026-12-23T12:00:00Z"
+    }
+  ]
+}

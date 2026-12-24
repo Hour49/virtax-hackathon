@@ -1,6 +1,7 @@
 //! The recorder: plays the same journeys in five worlds, and gives what it saw to the comparison (spec 05,
 //! "Who makes the recordings"). It decides nothing about a page itself.
 
+mod counts;
 mod facts;
 mod kept;
 mod said;
@@ -276,7 +277,9 @@ impl FourWay for Recorder {
     fn compare<'a>(&'a self, worlds: &'a Worlds<'a>) -> Answer<'a, Compared, CheckError> {
         Box::pin(async move {
             let input = self.record(worlds).await?;
-            let mut compared = compared(&input, &(self.outside.compare)(&input))?;
+            let comparison = (self.outside.compare)(&input);
+            counts::logs_a_failure(&input, &comparison);
+            let mut compared = compared(&input, &comparison)?;
             if matches!(compared.verdict, Said::Passed | Said::LooksDifferent) {
                 let journeys = self.app.journeys.iter();
                 let left = journeys.filter(|journey| !is_played(journey, worlds.people));

@@ -24,6 +24,8 @@ POSTGRES = "crates/adapters/postgres/src/v2"
 APP_FILES = ["Dockerfile", ".dockerignore"]
 APP_FOLDERS = ["config", "lib", "pages", "public"]
 IMAGE = re.compile(r"[a-z0-9][a-z0-9./:_-]*@sha256:[0-9a-f]{64}")
+# Who has read a rename, and when. A person writes it, and only into the manifest.
+REVIEW = ("reviewed_by", "reviewed_at")
 
 
 class Problem(Exception):
@@ -33,12 +35,13 @@ class Problem(Exception):
 class Release:
     """One release in the repo. A person writes its manifest and its checks."""
 
-    def __init__(self, name, app, files, renames=None):
+    def __init__(self, name, app, files, proposals):
         self.place = f"releases/{name}/release.json"
         self.app = app
         # Files that stand somewhere else in the repo, by their path in the release.
         self.files = files
-        self.proposals = renames
+        # The files that propose renames, by the list in the manifest that they are for.
+        self.proposals = proposals
         self.manifest = json.loads(read(self.place))
 
     def file(self, path):
@@ -53,14 +56,16 @@ class Release:
         app = [manifest["app"]] if manifest["app"]["kind"] == "source" else []
         return [*app, *manifest["migrations"], manifest["data_contract"]["schema"], *manifest["owner_checks"]]
 
-    def renames(self):
-        """The proposals. Who has read one stays as long as it is still what was read."""
-        if self.proposals is None:
-            return self.manifest["operation_renames"]
+    def renames(self, kind):
+        """The proposals for this list. Who has read one stays as long as it is still what was read."""
         renames = []
-        for proposal in json.loads(read(self.proposals)):
+        for proposal in json.loads(read(self.proposals[kind])):
+            signed = " and ".join(field for field in REVIEW if field in proposal)
+            if signed:
+                entry = f'the entry from "{proposal.get("from")}" to "{proposal.get("to")}"'
+                raise Problem(f"{self.proposals[kind]}: {entry} has {signed}. Only a person adds that, in {self.place}")
             proposal.pop("why", None)
-            read_ones = (one for one in self.manifest["operation_renames"] if without_review(one) == proposal)
+            read_ones = (one for one in self.manifest.get(kind, []) if without_review(one) == proposal)
             renames.append(next(read_ones, proposal))
         return renames
 
@@ -73,9 +78,13 @@ class Release:
             if part["sha256"] != digest:
                 old.append(f"{self.place}: {source} is not the one that it names")
                 part["sha256"] = digest
-        manifest["operation_renames"] = self.renames()
-        if manifest["operation_renames"] != self.manifest["operation_renames"]:
-            old.append(f"{self.place}: {self.proposals} proposes other renames")
+        for kind, proposals in self.proposals.items():
+            manifest[kind] = self.renames(kind)
+            if kind == "label_renames" and not manifest[kind]:
+                # A release that renames no label does not mention them. So it keeps its bytes and its hash.
+                del manifest[kind]
+            if manifest.get(kind) != self.manifest.get(kind):
+                old.append(f"{self.place}: {proposals} proposes other renames")
         return manifest, old
 
 
@@ -83,7 +92,7 @@ def releases():
     schema_1 = "contracts/class-app-v1/schema.json"
     schema_2 = "guests/class-app-v2/stub/schema-v2.json"
     return [
-        Release("release-1", "guests/class-app", {"contracts/class-app-v1.json": schema_1}),
+        Release("release-1", "guests/class-app", {"contracts/class-app-v1.json": schema_1}, {}),
         Release(
             "release-2",
             "guests/class-app-v2",
@@ -91,7 +100,10 @@ def releases():
                 "contracts/class-app-v2.json": schema_2,
                 "migrations/class-app-v2.sql": f"{POSTGRES}/change.sql",
             },
-            f"{POSTGRES}/renames.json",
+            {
+                "operation_renames": f"{POSTGRES}/renames.json",
+                "label_renames": "guests/class-app-v2/label-renames.json",
+            },
         ),
     ]
 
@@ -104,7 +116,7 @@ def read(path):
 
 
 def without_review(rename):
-    return {key: value for key, value in rename.items() if key not in ("reviewed_by", "reviewed_at")}
+    return {key: value for key, value in rename.items() if key not in REVIEW}
 
 
 def tar(app):

@@ -5,7 +5,7 @@
 checks=0 failed=0
 expect() { # TEXT WANTED GOT
     checks=$((checks + 1))
-    if [ "$2" = "$3" ]; then echo "    ok  $1"; else echo "FAILED  $1: wanted '$2', got '$3'"; failed=$((failed + 1)); fi
+    if [ "$2" = "$3" ]; then echo "    ok  $1: wanted and got '$3'"; else echo "FAILED  $1: wanted '$2', got '$3'"; failed=$((failed + 1)); fi
 }
 ms() { date +%s%3N; }
 took() { printf '%7d ms  %s\n' $(($(ms) - $1)) "$2"; } # SINCE TEXT
@@ -56,6 +56,23 @@ profile() { # NAME MARK: a profile of its own, with a ledger of its own. With `n
         --arg public "$PUBLIC" --arg data "$DATA" --arg releases "$work/releases" '.releases = $releases | .ledger_file = $ledger | .virtax_mark = $mark
         | .app_image = $app | .database_image = $database | .public_address = $public | .data_address = $data' \
         "$ROOT/apps/control/profiles/live.json" >"$work/$1.json"
+}
+# Which of these wishes does the owner have to refuse, because the build that they are asked about has the mistake that we
+# planted (PLANTED)? One that the AI has repaired since then has it no more. They are in `mistaken` then.
+finds_mistaken() { # WISH...
+    local wish file
+    mistaken=''
+    for wish in "$@"; do
+        [[ " $PLANTED " == *" $wish "* ]] || continue
+        for file in "$ROOT/evidence/golden-2/planted/$wish"/*.json; do
+            desk has-mistake "$wish" "$file"
+            case "$heard" in
+            yes) mistaken+="$wish " ;;
+            no) ;;
+            *) die "nobody knows if $wish has the planted mistake: $heard" ;;
+            esac
+        done
+    done
 }
 answers() { [ "$(sql "$1" 'SELECT 1')" = 1 ]; }             # MACHINE
 
