@@ -131,6 +131,20 @@ fn a_new_wish_is_not_hidden_by_a_trial_that_is_over() {
     assert_eq!(about, Some(version("clock")));
 }
 
+/// Nobody can build on the wish of somebody else yet, nor on a version that the ledger doesn't know.
+#[test]
+fn only_the_normal_app_and_their_own_can_get_a_wish() {
+    let theirs = built("steps");
+    let other = VersionRecord {
+        author: person("pupil-2"),
+        ..built("clock")
+    };
+    let versions = vec![theirs, other];
+    let refused = |uses| facts(uses, versions.clone()).uses_another_wish();
+    assert!(!refused(AppVersion::Main) && !refused(wish("steps")));
+    assert!(refused(wish("clock")) && refused(wish("nowhere")));
+}
+
 /// The time of the older one is up, and nobody has tidied up yet. "What you saved while you tried it" would be about
 /// the wrong wish.
 #[test]

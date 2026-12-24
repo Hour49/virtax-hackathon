@@ -56,7 +56,7 @@ The AI that wrote the test says:
 /// The name of a page, how it is answered, and all that a person reads on it. The wish in it is always
 /// `Tick off steps.`, and the version made of it is `steps`.
 #[rustfmt::skip]
-const PAGES: [(&str, Says, &str); 61] = [
+const PAGES: [(&str, Says, &str); 62] = [
     ("no wish, a pupil", Says::Fine, "
 # Make a wish
 What should your app do for you?
@@ -434,6 +434,11 @@ We can't go on with your wish right now. It is kept. We try again by ourselves.
 Your first wish is not done yet, so this one was not sent. You can copy it from here:
 [to copy: And a clock.]
 [*See my first wish*](/)"),
+    ("on the wish of somebody else", Says::NotPossible, "
+# You can't change this app yet
+Your app is made from the wish of somebody else, and we can't add to such an app yet. Your own wish was not sent. You can copy it from here:
+[to copy: And a clock.]
+[*Choose another app*](/?app)"),
     ("nothing typed", Says::NotUnderstood, "
 # Make a wish
 ! Write your wish first.
@@ -860,6 +865,7 @@ fn answer(name: &str) -> ManagePage<'static> {
         "another app, but an update" => not_there(&Problem::Updating),
         "another app, but trouble" => not_there(&later()),
         "one at a time" => made(&Shows::OneAtATime { typed }),
+        "on the wish of somebody else" => made(&Shows::OnAnotherWish { typed }),
         "nothing typed" => not_sent("", NotSent::Empty),
         "too long" => not_sent(typed, NotSent::TooLong),
         "a form from another session" => not_sent(typed, NotSent::TooOld),
