@@ -28,10 +28,12 @@ fn a_copy_holds_every_save_from_before_the_pause_and_none_from_after() {
     let calls = program.places.calls();
     let order = [
         "the pause begins",
+        "hold saves",
         "pause saves",
         "take a point",
         "point is ready",
         "let saves in",
+        "let saves go",
     ];
     for two in order.windows(2) {
         assert!(
@@ -54,6 +56,7 @@ fn nobody_can_save_while_the_point_is_not_ready() {
         let calls = program.places.calls();
         if calls.contains(&"take a point".into()) && !calls.contains(&"let saves in".into()) {
             assert_eq!(stage.save("meanwhile"), Err(DataError::GateClosed));
+            assert!(program.pages.gate.holds_saves(), "nobody lets it wait");
             paused += 1;
         }
     }
@@ -64,7 +67,13 @@ fn nobody_can_save_while_the_point_is_not_ready() {
 /// cleared up.
 #[test]
 fn a_pause_that_takes_too_long_is_given_up() {
-    for name in ["pause saves", "take a point", "point is ready"] {
+    let calls = [
+        "hold saves",
+        "pause saves",
+        "take a point",
+        "point is ready",
+    ];
+    for name in calls {
         for when in [Hangs::Before, Hangs::After] {
             let stage = Stage::new();
             let program = stage.start(Places::hanging_at(name, when));
@@ -89,6 +98,57 @@ fn a_pause_that_takes_too_long_is_given_up() {
             assert_eq!(stage.copies(), 1);
         }
     }
+}
+
+/// It began before the copy. The database is paused only when it is done, or when its short time is
+/// over.
+#[test]
+fn a_running_save_can_finish_before_the_database_is_paused() {
+    for takes_too_long in [false, true] {
+        let stage = Stage::new();
+        let program = stage.start(Places::default());
+        let gate = &program.pages.gate;
+        let running = run(gate.save());
+        let (update, id) = (the_update(), operation("copy-1"));
+        let mut taking = Going::new(program.copier.take(&update, &id));
+        assert!(taking.go_on().is_none(), "nobody waited for it");
+        assert_eq!(stage.gate(), Gate::Open);
+        let running = if takes_too_long {
+            gate.hold_takes_too_long();
+            Some(running)
+        } else {
+            stage.save("running").unwrap();
+            drop(running);
+            None
+        };
+        let Some(Ok(Taken::Point(point))) = taking.go_on() else {
+            panic!("no copy, takes too long: {takes_too_long}");
+        };
+        drop(taking);
+        assert!(running.is_none_or(|save| !save.was_ended()));
+        stage.check(&program);
+        stage.check_point(&point);
+    }
+}
+
+/// The router gives them back after a while. The other order would send them to a database that
+/// refuses them.
+#[test]
+fn saves_stay_held_until_the_database_takes_them_again() {
+    let stage = Stage::new();
+    // Once at the end of the copy, once on the way back, and once more.
+    for _ in 0..3 {
+        stage.live.faults.next(LiveCall::OpenGate, LiveFault::Fails);
+    }
+    let program = stage.start(Places::default());
+    let taken = run(program.copier.take(&the_update(), &operation("copy-1")));
+    assert!(matches!(taken, Ok(Taken::NotOver { .. })), "{taken:?}");
+    assert_eq!(stage.gate(), Gate::Closed);
+    assert!(program.pages.gate.holds_saves());
+    // Also without a restart.
+    assert_eq!(run(program.copier.recover()), Ok(Recovered::Ended));
+    stage.check(&program);
+    assert_eq!(stage.left(), [].into());
 }
 
 #[test]
@@ -256,6 +316,10 @@ fn the_pause_of_a_switch_is_left_alone() {
     assert_eq!(stage.gate(), Gate::Closed, "it opens the gate of a switch");
     assert_eq!(run(stage.ledger.open_operations()), Ok(vec![plan]));
     assert_eq!(stage.left(), [].into());
+    let calls = program.places.calls();
+    for call in ["hold saves", "let saves go"] {
+        assert!(!calls.contains(&call.into()), "{calls:?}");
+    }
 }
 
 /// Wherever it is cut off: as long as its operation is open, nobody else may pause.

@@ -1,6 +1,6 @@
 //! A live school, and the programs that take copies of it.
 
-use crate::outside::{FakeSchools, Limit, OddFleet, Oddity, Seam, State};
+use crate::outside::{FakeSchools, Limit, OddFleet, Oddity, Pages, Seam, State};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use yours_core::formats::release::{AppSource, ImageRef};
@@ -49,6 +49,7 @@ pub struct Program {
     pub one_pause: OnePause,
     pub places: Arc<Places>,
     pub connections: Arc<FakeConnections>,
+    pub pages: Arc<Pages>,
 }
 
 pub fn the_update() -> UpdateId {
@@ -117,8 +118,10 @@ impl Stage {
         let connections = Arc::new(connections);
         let live = run(self.database.machine()).unwrap();
         connections.starts_with(World::Live, live);
+        let pages = Arc::new(Pages::new(self.live.clone()));
         let state = State {
             live: self.live.clone(),
+            pages: pages.clone(),
             connections: connections.clone(),
         };
         let fleet = OddFleet {
@@ -132,6 +135,7 @@ impl Stage {
             runner: Arc::new(Runner::new(self.ledger.clone(), places.clone())),
             ledger: self.ledger.clone(),
             release: seam(&places, Arc::new(state)),
+            pages: seam(&places, pages.clone()),
             points: seam(&places, self.database.clone()),
             database: seam(&places, self.database.clone()),
             fleet: seam(&places, Arc::new(fleet)),
@@ -145,6 +149,7 @@ impl Stage {
             one_pause,
             places,
             connections,
+            pages,
         }
     }
 
@@ -216,6 +221,8 @@ impl Stage {
     /// What has to hold when no copy is running: people can save, and nothing is half done.
     pub fn check(&self, program: &Program) {
         assert_eq!(self.gate(), Gate::Open, "the pause never ends");
+        assert!(!program.pages.gate.holds_saves(), "saves are held for ever");
+        assert_eq!(*program.pages.refused.lock().unwrap(), [""; 0]);
         assert!(self.has(&World::Live, "kept"));
         self.save("after").unwrap();
         assert_eq!(run(self.ledger.open_operations()).unwrap(), vec![]);

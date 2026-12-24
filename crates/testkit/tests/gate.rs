@@ -51,6 +51,10 @@ impl Visitors for People {
         Box::pin(async { self.gate.saves_take_too_long() })
     }
 
+    fn hold_takes_too_long(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(async { self.gate.hold_takes_too_long() })
+    }
+
     fn settle(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
         Box::pin(async {
             let ended = |(page, _): &mut (OpenPage, bool)| page.was_ended();

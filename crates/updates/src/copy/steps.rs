@@ -122,6 +122,8 @@ impl Work {
         match &self.does {
             Does::Begin => {}
             Does::PauseSaves => {
+                // Whoever saves from now on waits, and is not refused.
+                parts.pages.hold_saves().await;
                 let paused = parts.release.close_gate(&World::Live).await;
                 paused.map_err(store)?;
             }
@@ -157,7 +159,10 @@ impl Work {
 
     async fn let_saves_in(&self) -> Result<(), StepError> {
         let opened = self.parts.release.open_gate(&World::Live).await;
-        opened.map_err(store)
+        opened.map_err(store)?;
+        // Before that, the database would refuse them. If it does not open, the router gives them back.
+        self.parts.pages.let_saves_go();
+        Ok(())
     }
 
     /// Also one whose answer got lost. One that shows up later has the tag of an operation that was

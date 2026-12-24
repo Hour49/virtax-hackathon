@@ -1,7 +1,7 @@
 //! One request owns its admission, lease and pass. Only a complete, checked answer reaches a browser.
 
 use super::forms::{self, Form};
-use super::gate::Running;
+use super::gate::{Kind, Running};
 use super::headers;
 use super::routing::Route;
 use super::views::{Authenticated, COOKIE, Grant};
@@ -209,10 +209,13 @@ impl Router {
     /// A page view that runs when the gate closes ends at once, whatever its app does. Then it waits like
     /// a new one and asks again, because it cannot have saved anything.
     async fn admitted(&self, visit: &Visit) -> Response<Vec<u8>> {
+        let kind = match visit.form {
+            Some(_) => Kind::Save,
+            None => Kind::View,
+        };
+        let (places, time) = (self.settings.gate_places, self.settings.gate_time);
         loop {
-            let entered = self
-                .gate
-                .enter(self.settings.gate_places, self.settings.gate_time);
+            let entered = self.gate.enter(kind, places, time);
             let Ok(running) = entered.await else {
                 return self.our_page(visit.updating());
             };
@@ -277,9 +280,8 @@ impl Router {
         let mut route = self.route(&visit.grant.session, visit.grant.show).await;
         if matches!(route, Err(ViewError::Store(_) | ViewError::Ledger(_))) && self.gate.is_closed()
         {
-            let waits = self
-                .gate
-                .enter(self.settings.gate_places, self.settings.gate_time);
+            let (places, time) = (self.settings.gate_places, self.settings.gate_time);
+            let waits = self.gate.enter(Kind::View, places, time);
             if waits.await.is_err() {
                 return self.our_page(visit.updating());
             }
