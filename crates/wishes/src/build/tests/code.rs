@@ -12,7 +12,6 @@ use yours_core::access::Role;
 use yours_core::formats::change::{FilePath, SourceFile};
 use yours_core::formats::check::{Check, Failure, FailureReason, StepKind};
 use yours_core::ids::{Hash, PointId};
-use yours_core::ports::fleet::{Fleet, NewBuild};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{LiveStore, ReleaseState};
 use yours_core::ports::model::Question;
@@ -20,7 +19,7 @@ use yours_core::ports::versions::CheckError;
 use yours_core::serves::{AppVersion, World};
 use yours_core::text::Text;
 use yours_core::version::{MadeBy, Sharing, VersionRecord, WishState};
-use yours_testkit::build::{built, family, file, looks_for, person, release, renamed, version};
+use yours_testkit::build::{family, file, looks_for, person, release, renamed, version};
 use yours_testkit::model::Recording;
 use yours_testkit::run;
 
@@ -43,7 +42,7 @@ fn check_in(answer: &str) -> Check {
     serde_json::from_value(answer["check"].clone()).unwrap()
 }
 
-fn checked(end: Result<End, crate::build::NotYet>) -> Checked {
+pub fn checked(end: Result<End, crate::build::NotYet>) -> Checked {
     match end {
         Ok(End::Checked(checked)) => *checked,
         other => panic!("{other:?}"),
@@ -526,34 +525,16 @@ fn a_wish_cannot_approve_itself() {
 
 /// An accepted version with one page more than its parent, and a check that looks for this page.
 fn accepted(setup: &mut Setup, id: &str, parent: AppVersion) -> PointId {
-    let ledger = setup.fakes.ledger.clone();
-    let from = match &parent {
-        AppVersion::Main => {
-            run(ledger.base(&release("release-1")))
-                .unwrap()
-                .unwrap()
-                .point
-        }
-        AppVersion::Wish(parent) => setup.record(parent).build.unwrap().clean_point,
-    };
-    let page = file(&format!("pages/{id}.php"), &format!("Page of {id}\n"));
-    let build = NewBuild {
-        version: version(id),
-        parent: from,
-        files: vec![page],
-    };
-    let point = run(setup.fakes.fleet.publish(&build)).unwrap();
-    let mut row = VersionRecord {
-        parent,
-        ..built(id)
-    };
-    let build = row.build.as_mut().unwrap();
-    build.clean_point = point.clone();
+    let page = format!("CHANGE 1\nNEW pages/{id}.php\nCONTENT\nPage of {id}\nEND\nDONE");
+    let machines = &setup.fakes.machines;
+    let row = machines.add_version(id, parent, "release-1", &page);
     let check = CHECK.replace("My notes", &format!("Page of {id}"));
-    build.check = check_in(&check.replace("Hello", id)).into();
-    run(ledger.save_version(&row)).unwrap();
+    let check = check_in(&check.replace("Hello", id));
+    machines.change_version(id, |row| {
+        row.build.as_mut().unwrap().check = check.into();
+    });
     setup.fakes.nothing_is_ours();
-    point
+    row.build.unwrap().clean_point
 }
 
 #[test]

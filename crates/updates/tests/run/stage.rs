@@ -172,6 +172,8 @@ pub struct Stage {
     pub database: Arc<FakeDatabase>,
     pub releases: Arc<FakeReleases>,
     pub builds: Arc<FakeBuildAgain>,
+    /// Builds versions again in place of `builds`.
+    pub real_builds: Mutex<Option<Arc<dyn BuildAgain>>>,
     pub checks: Arc<FakeChecks>,
     pub four_way: Arc<FakeFourWay>,
     pub old_with_new: Arc<FakeOldWithNew>,
@@ -716,6 +718,7 @@ impl Stage {
         let stage = Self {
             visits: visits(eyes.clone(), speed.clone(), clock.clone()),
             builds: Arc::new(FakeBuildAgain::new(fleet.clone())),
+            real_builds: Mutex::default(),
             checks: Arc::new(FakeChecks::new(move |check, wish, world| {
                 checks.check(check, wish, world)
             })),
@@ -1051,8 +1054,9 @@ impl Stage {
     }
 
     fn written_first(&self) -> Arc<WrittenFirst> {
+        let real = self.real_builds.lock().unwrap().clone();
         Arc::new(WrittenFirst {
-            builds: self.builds.clone(),
+            builds: real.unwrap_or_else(|| self.builds.clone()),
             ledger: self.ledger.clone(),
             trouble: self.trouble.clone(),
         })
@@ -1247,7 +1251,7 @@ fn uses(id: &str) -> AppVersion {
 
 /// Looks into the ledger before each try: a try that nobody wrote down would be given away by a crash.
 struct WrittenFirst {
-    builds: Arc<FakeBuildAgain>,
+    builds: Arc<dyn BuildAgain>,
     ledger: Arc<FakeLedger>,
     trouble: Arc<Trouble>,
 }

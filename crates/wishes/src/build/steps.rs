@@ -1,7 +1,7 @@
 //! The plan of a wish, and what its steps do. All that a step knows is the input and what the done steps
 //! say.
 
-use super::app::{App, as_text, clean_point, read};
+use super::app::{App, as_text, read};
 use super::blocks::Missed;
 use super::code::Built;
 use super::frozen::{self, FrozenCheck};
@@ -12,7 +12,8 @@ use crate::owner::ForOwner;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use yours_core::Answer;
-use yours_core::ids::{OperationId, PersonId};
+use yours_core::files::{MadeOf, NoWay, files_of, made_of};
+use yours_core::ids::{OperationId, PersonId, ReleaseId};
 use yours_core::operation::{Found, Made, Outcome, RunError, SoFar, Step, StepError};
 use yours_core::ports::fleet::FleetError;
 use yours_core::ports::ledger::{Change, change_version};
@@ -65,6 +66,11 @@ enum Does {
 /// The check and the code have as many tries each.
 pub const LAST_TRY: u8 = 3;
 
+/// So many wishes can stand on each other, with the new one. An update tests each of them with the checks of all that
+/// it stands on, each in a world of its own: for 32 that is 528 worlds. Only a first build has this limit, because in
+/// an update it would leave people behind. A starting value.
+const MOST_ON_EACH_OTHER: usize = 32;
+
 const PLAN: [(&str, Does); 8] = [
     ("app", Does::App),
     ("check-1", Does::Check(1)),
@@ -112,6 +118,10 @@ pub(super) enum Stop {
     Visit { kind: Kind, why: String },
     /// The same again, but a version can cause it on purpose.
     NoAnswer { kind: Kind, why: String },
+    /// The same, but whoever made the version below can cause it on purpose: no test world started with that one.
+    NoStart { kind: Kind, why: String },
+    /// The wish has ended, because none ever starts with the version below. That says nothing about its own code.
+    Below(No),
     /// A test world can still be there. No wish ends before it is gone.
     Left { kind: Kind, why: String },
 }
@@ -134,8 +144,9 @@ impl Stop {
             | Self::Later { why, .. }
             | Self::Visit { why, .. }
             | Self::NoAnswer { why, .. }
+            | Self::NoStart { why, .. }
             | Self::Left { why, .. } => why,
-            Self::No(no) => no.to_string(),
+            Self::No(no) | Self::Below(no) => no.to_string(),
         }
     }
 
@@ -144,7 +155,9 @@ impl Stop {
             Self::Later { kind, .. }
             | Self::Visit { kind, .. }
             | Self::NoAnswer { kind, .. }
+            | Self::NoStart { kind, .. }
             | Self::Left { kind, .. } => kind,
+            Self::Below(_) => "fleet: the version below never starts",
             // These end a try or the wish, so none of them gets here.
             Self::Unusable(_) | Self::No(_) | Self::NotTyped { .. } => "builder: no end for a try",
         }
@@ -299,7 +312,7 @@ impl Step for WishStep {
             let stand = stand.map_err(|error| self.waits(later(error)))?;
             let done = match self.job.work(self.does, stand).await {
                 Ok(done) => done,
-                Err(Stop::No(no)) => Done::No(no),
+                Err(Stop::No(no) | Stop::Below(no)) => Done::No(no),
                 Err(stop) => return Err(self.waits(stop)),
             };
             serde_json::to_value(&done).map_err(|error| self.waits(later(error)))
@@ -398,23 +411,52 @@ impl Job {
         }
         let base = ports.ledger.base(&release).await.map_err(later)?;
         let school = base.ok_or(FleetError::NotBuilt)?.school;
-        let parent = clean_point(&*ports.ledger, &self.asked.wish.parent, &release).await?;
         // If one of them is gone, nobody pays for a question.
         self.earlier().await?;
-        let files = match read(ports, &parent).await {
+        let made_of = self.made_of(&release).await?;
+        let owner = |reason, why| Stop::No(No::Owner { reason, why });
+        // Nothing of any wish is in this machine. So if virtax refuses its start, that is about us, and the wish waits.
+        let lease = ports.fleet.workspace(&made_of.main).await?;
+        let main = match read(ports, lease).await {
             // It has a link in it, say, or a file of another kind.
-            Err(FleetError::Platform(PlatformError::Refused { why })) => {
-                Err((ForOwner::AppNotRead, why))
-            }
-            files => as_text(files?).map_err(|NotUsable(why)| (ForOwner::AppFiles, why)),
+            Err(PlatformError::Refused { why }) => return Err(owner(ForOwner::AppNotRead, why)),
+            main => main.map_err(later)?,
         };
-        let files = files.map_err(|(reason, why)| Stop::No(No::Owner { reason, why }))?;
+        let files = files_of(main, &made_of.builds)
+            .map_err(|error| owner(ForOwner::BelowHasOtherFiles, error.to_string()))?;
+        let files = as_text(files).map_err(|NotUsable(why)| owner(ForOwner::AppFiles, why))?;
         Ok(App {
             release,
-            parent,
+            parent: made_of.point().clone(),
             school,
             files,
         })
+    }
+
+    /// What the files of the parent are made of. Its own machine could say anything about them, because somebody's
+    /// wish runs there.
+    async fn made_of(&self, release: &ReleaseId) -> Result<MadeOf, Stop> {
+        let parent = &self.asked.wish.parent;
+        let made_of = made_of(&*self.tools.ports.ledger, parent, release).await;
+        let made_of = made_of.map_err(|error| match error {
+            NoWay::Ledger(error) => later(error),
+            NoWay::NoBase(_) => Stop::No(No::Updated),
+            // An update has built the parent again. It never does that with one below it alone.
+            NoWay::NotBuilt(id) if *parent == AppVersion::Wish(id.clone()) => Stop::No(No::Updated),
+            error @ NoWay::NotBuilt(_) => {
+                let (reason, why) = (ForOwner::BelowIsGone, error.to_string());
+                Stop::No(No::Owner { reason, why })
+            }
+        })?;
+        let below = made_of.builds.len();
+        if below >= MOST_ON_EACH_OTHER {
+            let why = format!(
+                "It would stand on {below} other wishes, and at most {MOST_ON_EACH_OTHER} can stand on each other."
+            );
+            let reason = ForOwner::TooManyBelow;
+            return Err(Stop::No(No::Owner { reason, why }));
+        }
+        Ok(made_of)
     }
 
     /// The inner error: there is no answer, and the try is used up. `advice` is for one that got too long.

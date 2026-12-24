@@ -28,9 +28,11 @@ State them plainly. The README and the video script are written from this file.
   So a wish that changes only the looks is refused: no check could tell whether it works.
 - A check applies no rules that only a browser applies, such as `required` or a number field with letters in it.
 - A hostile page can misuse saves its user is allowed to make, and can show a fake login form inside its frame.
-- **The code of a wish also runs in the machine of each wish that is built on it,** and nobody can check what it does there. An update
-  believes nothing that such a machine says about its files: it makes them from the ledger. But the first build of a wish on another
-  one, "Try it", and the question to the AI in an update still ask the machine of the other wish for its files.
+- **The code of a wish also runs in the machine of each wish that is built on it,** and nobody can check what it does there. We
+  believe nothing that such a machine says about its files: a first build, "Try it" and an update make them from the ledger.
+- At most 32 wishes can stand on each other (a starting value). The next one ends before anybody pays for a question, and the owner
+  has to look at it. An update tests each version with the checks of all that it stands on, each in a world of its own, so 32 of
+  them need 528 worlds.
 - Without Chrome 152 or later, a link opened in a new tab can carry data out of a hostile page.
 - On a normal domain, a hostile version could fill the browser with cookies for all our addresses and lock its user out
   until they delete them. A real installation needs a domain on the Public Suffix List.
