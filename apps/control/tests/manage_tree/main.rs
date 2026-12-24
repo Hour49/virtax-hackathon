@@ -26,6 +26,8 @@
     clippy::indexing_slicing
 )]
 
+#[path = "show/alone.rs"]
+mod alone;
 #[path = "../frame/browser.rs"]
 mod browser;
 mod doubt;

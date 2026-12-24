@@ -3,7 +3,7 @@
 use crate::browser::{MANAGE, Shown};
 use crate::office::{OWNER, Office, buttons, record};
 use crate::stage::play;
-use control::manage::updates::{FINE, LOOK, NOT_FINE, NOT_SHOWN, VERSION};
+use control::manage::updates::{FINE, LOOK, NO_PAGE, NOT_FINE, NOT_SHOWN, VERSION};
 use yours_core::ids::{BuildHash, Hash};
 use yours_core::ports::kept_pages::{Differs, KeptPage, KeptPages, PagePair, SideBySide};
 use yours_core::ports::ledger::Ledger;
@@ -15,7 +15,6 @@ use yours_updates::run::{Asks, Now, OldVersionCan, Question, Stands};
 
 const PROVES_NOTHING: &str = "Without this wish, its check does not fail in the way that it should. Perhaps the new \
                               app does this by itself now, or the check does not see the difference.";
-const NO_PAGE: &str = "The comparison found no page that looks different.";
 const NOT_AGAIN: &str =
     "If you leave it behind, we don't build it again: its check would say the same.";
 

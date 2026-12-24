@@ -913,6 +913,17 @@ impl Stage {
     /// The same, and each step of a version waits.
     pub fn start_with(&self, places: Places, steps: Option<&Steps>) -> Program {
         let places = Arc::new(places);
+        let ledger = seam(&places, self.ledger.clone());
+        self.start_on(places, ledger, steps)
+    }
+
+    /// The run reads and writes through this ledger, and everything else as always.
+    pub fn start_on(
+        &self,
+        places: Arc<Places>,
+        ledger: Arc<dyn Ledger>,
+        steps: Option<&Steps>,
+    ) -> Program {
         let gate = FakeGate::default();
         run(gate.close());
         let pages = Arc::new(Pages {
@@ -924,7 +935,7 @@ impl Stage {
         let (copier, switcher) = self.copier_and_switcher(&places, &pages);
         let live = seam(&places, self.live.clone());
         let updates = Updates::new(Parts {
-            ledger: seam(&places, self.ledger.clone()),
+            ledger,
             live: live.clone(),
             release: live,
             fleet: self.held_fleet(&places, steps),

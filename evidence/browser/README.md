@@ -8,6 +8,8 @@ The app's page comes from the **real router** (`apps/control/tests/frame/serve`)
 
 `npm run shown` opens the **pages that the owner compares** in an update (spec 03, "Two pages side by side") on their real addresses (`apps/control/src/manage/updates/shown.rs`). They are hostile: 12 ways out while they load, and 6 with a click. The page around them is a stand-in.
 
+`npm run starting` shows what a person sees while their machine **still starts**: the page in the frame comes back to the app by itself, and the answer to a form stays, with what was typed.
+
 `npm run bar` looks at our bar on a phone and on a wide screen: its height, what can be seen, and what the button "More" shows. Its pictures go into `scratch/`.
 
 `npm run slow` looks whether our page "This is taking longer than usual" (spec 03, "When the data takes too long") loads itself again in the real closed frame: once, the same address, and with the cookie of the view.

@@ -6,6 +6,8 @@
     clippy::indexing_slicing
 )]
 
+#[path = "../../../core/tests/files/calls.rs"]
+mod calls;
 mod crash;
 mod end;
 mod gone;

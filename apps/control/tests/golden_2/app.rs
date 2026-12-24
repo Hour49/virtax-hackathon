@@ -3,6 +3,7 @@
 
 use crate::shell::{DOORMAN, Street, status};
 use control::shell::data::{KEY_HEADER, MACHINE_HEADER};
+use std::sync::atomic::{AtomicU8, Ordering::SeqCst};
 use std::sync::{Arc, Weak};
 use yours_core::Answer;
 use yours_core::ports::guest::{CommandResult, DialError, Identity, Method, Page};
@@ -20,6 +21,8 @@ pub struct App {
     /// What the plain app says. A check looks for it.
     pub says: &'static str,
     pub data: Street,
+    /// For so many requests, the doorman gives up before `control` has them.
+    pub gives_up: Arc<AtomicU8>,
     pub platform: Weak<FakePlatform>,
     pub ledger: Arc<FakeLedger>,
     pub live: Arc<FakeLive>,
@@ -89,6 +92,10 @@ impl App {
         headers: &str,
         body: &str,
     ) -> String {
+        let fewer = |left: u8| left.checked_sub(1);
+        if self.gives_up.try_update(SeqCst, SeqCst, fewer).is_ok() {
+            return "HTTP/1.1 504 Gateway Timeout\r\nconnection: close\r\n\r\n".to_owned();
+        }
         let (pass, length) = (header(visit, "x-app-pass"), body.len());
         let ask = format!(
             "{line} HTTP/1.1\r\nHost: data\r\nConnection: close\r\n{KEY_HEADER}: {DOORMAN}\r\n\

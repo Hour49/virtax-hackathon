@@ -144,6 +144,11 @@ impl<T, const MIN: usize, const MAX: usize> Few<T, MIN, MAX> {
     pub fn as_slice(&self) -> &[T] {
         &self.0
     }
+
+    /// The items can change, and how many there are can't.
+    pub(crate) fn as_mut_slice(&mut self) -> &mut [T] {
+        &mut self.0
+    }
 }
 
 impl<T, const MIN: usize, const MAX: usize> TryFrom<Vec<T>> for Few<T, MIN, MAX> {

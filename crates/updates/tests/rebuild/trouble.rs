@@ -17,6 +17,8 @@ const WORDS: &str = "words of somebody else";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Ends {
+    /// As without the trouble.
+    Well,
     /// The same try asks the AI, and builds what it says.
     AsksTheAi,
     NotUsable,
@@ -81,29 +83,52 @@ fn our_own() -> [FleetError; 4] {
     ]
 }
 
-/// The old apps are only read for the merge, and the new parent in every try.
-fn by_a_machine() -> Vec<Case> {
+/// How many questions each try pays for when nothing goes wrong.
+const TRIES: [(u8, usize); 3] = [(1, 0), (2, 1), (3, 1)];
+
+/// The old main app is only read for the merge, and the new one in every try, also for a wish on another wish. Nobody
+/// can break them on purpose, so this is our own trouble, and no question is paid for it.
+fn by_a_main_app() -> Vec<Case> {
     let mut all = vec![];
-    for broken in a_machine_that_does_not_help(App::OldParent) {
-        let wish = Story::fits().on_a_wish();
-        all.push(case(wish, 1, broken.clone(), Ends::AsksTheAi, 1));
-        // Nobody can break the main app on purpose, so this is our own trouble, and no question is paid for it.
-        all.push(case(Story::fits(), 1, broken, Ends::NotNow, 0));
-    }
-    let mut always_asks = a_machine_that_does_not_help(App::WithWish);
-    // What is gone does not come back.
-    always_asks.extend([App::OldParent, App::WithWish].map(|app| start(app, FleetError::NotBuilt)));
-    for broken in always_asks {
-        for story in [Story::fits(), Story::fits().on_a_wish()] {
-            all.push(case(story, 1, broken.clone(), Ends::AsksTheAi, 1));
+    for story in [Story::fits(), Story::fits().on_a_wish()] {
+        for broken in a_machine_that_does_not_help(App::OldMain) {
+            all.push(case(story.clone(), 1, broken, Ends::NotNow, 0));
         }
+        for broken in a_machine_that_does_not_help(App::NewMain) {
+            for number in 1..=3 {
+                all.push(case(story.clone(), number, broken.clone(), Ends::NotNow, 0));
+            }
+        }
+        // What is gone does not come back.
+        let gone = start(App::OldMain, FleetError::NotBuilt);
+        all.push(case(story, 1, gone, Ends::AsksTheAi, 1));
     }
-    for number in 1..=3 {
+    all
+}
+
+/// Whoever made a wish can let its machine do each of these. Nobody needs that machine for its files, so nothing
+/// happens, until the new version is published from the new parent.
+fn by_a_wish() -> Vec<Case> {
+    let mut all = vec![];
+    let wish = || Story::fits().on_a_wish();
+    for (number, questions) in TRIES {
+        for app in [App::OldParent, App::WithWish] {
+            let gone = start(app, FleetError::NotBuilt);
+            for broken in a_machine_that_does_not_help(app).into_iter().chain([gone]) {
+                all.push(case(wish(), number, broken, Ends::Well, questions));
+            }
+        }
+        for broken in a_machine_that_does_not_help(App::WithWish) {
+            all.push(case(Story::fits(), number, broken, Ends::Well, questions));
+        }
         for broken in a_machine_that_does_not_help(App::NewParent) {
-            let wish = Story::fits().on_a_wish();
-            all.push(case(wish, number, broken.clone(), Ends::NotUsable, 0));
-            // Nobody can break the main app on purpose.
-            all.push(case(Story::fits(), number, broken, Ends::NotNow, 0));
+            let does_not_start = broken.start.is_some();
+            let ends = if does_not_start {
+                Ends::NotUsable
+            } else {
+                Ends::Well
+            };
+            all.push(case(wish(), number, broken, ends, questions));
         }
     }
     all
@@ -111,17 +136,25 @@ fn by_a_machine() -> Vec<Case> {
 
 fn by_us_or_the_ai() -> Vec<Case> {
     let mut all = vec![];
+    let wish = || Story::fits().on_a_wish();
     for error in our_own() {
-        for app in [App::OldParent, App::WithWish] {
-            let broken = start(app, error.clone());
-            all.push(case(Story::fits(), 1, broken.clone(), Ends::NotNow, 0));
-            all.push(case(Story::fits(), 2, broken, Ends::AsksTheAi, 1));
+        for story in [Story::fits(), wish()] {
+            let broken = start(App::OldMain, error.clone());
+            all.push(case(story.clone(), 1, broken.clone(), Ends::NotNow, 0));
+            all.push(case(story.clone(), 2, broken, Ends::AsksTheAi, 1));
+            for number in 1..=3 {
+                let broken = start(App::NewMain, error.clone());
+                all.push(case(story.clone(), number, broken, Ends::NotNow, 0));
+            }
         }
-        for number in 1..=3 {
+        for (number, questions) in TRIES {
+            for app in [App::OldParent, App::WithWish] {
+                let broken = start(app, error.clone());
+                all.push(case(wish(), number, broken, Ends::Well, questions));
+            }
+            // Only when the new version is published from it.
             let broken = start(App::NewParent, error.clone());
-            let wish = Story::fits().on_a_wish();
-            all.push(case(wish, number, broken.clone(), Ends::NotNow, 0));
-            all.push(case(Story::fits(), number, broken, Ends::NotNow, 0));
+            all.push(case(wish(), number, broken, Ends::NotNow, questions));
         }
         // The new parent was read before, so this is not its fault.
         let broken = answer(error.into());
@@ -191,6 +224,7 @@ fn play(case: &Case, looks: impl FnOnce(&Stage)) {
     stage.breaks(case.broken.clone());
     let answer = stage.tries(&order);
     match (case.ends, &answer) {
+        (Ends::Well, Ok(made)) => assert_eq!(same(made.clone()), build, "{what}"),
         (Ends::AsksTheAi, Ok(made)) => assert_eq!(made.how, How::Rebuilt, "{what}"),
         (Ends::NotUsable, Err(NoBuild::NotUsable { why })) => {
             assert!(!why.is_empty() && !why.contains(WORDS), "{what}: {why}");
@@ -214,10 +248,17 @@ fn every_error_has_its_answer() {
     }
 }
 
+#[test]
+fn trouble_with_a_main_app_waits_and_pays_for_nothing() {
+    for case in &by_a_main_app() {
+        play(case, |_| {});
+    }
+}
+
 /// It does not start, or it runs and hides its files. That holds up nobody.
 #[test]
-fn a_hostile_machine_ends_a_try_or_leaves_it_to_the_ai() {
-    for case in &by_a_machine() {
+fn a_hostile_machine_can_only_spoil_the_try_that_is_published_from_it() {
+    for case in &by_a_wish() {
         play(case, |_| {});
     }
 }
@@ -225,10 +266,15 @@ fn a_hostile_machine_ends_a_try_or_leaves_it_to_the_ai() {
 /// Only a removal that failed leaves something, and then the answer is `NotNow`.
 #[test]
 fn nothing_is_left_after_an_error() {
-    let all = [by_a_machine(), by_us_or_the_ai(), while_it_is_published()];
+    let all = [
+        by_a_main_app(),
+        by_a_wish(),
+        by_us_or_the_ai(),
+        while_it_is_published(),
+    ];
     for case in all.iter().flatten() {
         let removes = case.broken.retire.is_none();
-        if removes && case.ends != Ends::AsksTheAi {
+        if removes && !matches!(case.ends, Ends::Well | Ends::AsksTheAi) {
             play(case, |stage| {
                 let what = format!("try {}, {:?}", case.number, case.broken);
                 assert_eq!(stage.left(), NOTHING, "{what}");
