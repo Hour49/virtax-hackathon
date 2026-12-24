@@ -1,6 +1,6 @@
 //! What is sent when a check fills in a form.
 
-use crate::site::{Site, check, lost, outcomes, page, redirect, run, step, steps};
+use crate::site::{Site, check, document, lost, outcomes, page, read, redirect, run, step, steps};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use yours_core::ports::guest::DialError;
@@ -466,6 +466,60 @@ fn two_names_for_one_control_are_ambiguous() {
         assert_eq!(site.posts(), [], "{submit}");
         // Without the wish it is a bad check, as every ambiguous target.
         assert_eq!(run.without_the_wish(&check), CheckWorth::Ambiguous);
+    }
+}
+
+/// Only the page shows what a field is. What a step chose in a list is no text that it typed.
+#[test]
+fn what_a_step_chose_was_not_typed() {
+    let fields = r#"
+<label>Title <input name="t"></label>
+<label>Text <textarea name="x"></textarea></label>
+<label>Class <select name="c"><option>7a</option></select></label>
+<fieldset><legend>Size</legend> <label><input type="radio" name="s"> Small</label></fieldset>
+<label>Urgent <input type="checkbox" name="u"></label>"#;
+    let links = ["7a", "Small", "on"].map(|text| format!("\n<a href=\"/a\">{text}</a>"));
+    let main = form(fields) + &links.concat();
+    for (set, text, typed) in [
+        (vec![("Title", "7a")], "7a", true),
+        (vec![("Text", "7a")], "7a", true),
+        (vec![("Title", "7a"), ("Class", "7a")], "7a", true),
+        (vec![("Class", "7a"), ("Title", "7a")], "7a", true),
+        (vec![("Class", "7a")], "7a", false),
+        (vec![("Size", "Small")], "Small", false),
+        (vec![("Urgent", "on")], "on", false),
+        // The form is never sent, because a field is missing. The page still shows the list.
+        (vec![("Class", "7a"), ("Missing", "")], "7a", false),
+    ] {
+        let fields = set.iter();
+        let fields = fields.map(|(label, value)| json!({"label": label, "value": value}));
+        let fields: Vec<_> = fields.collect();
+        let submit = json!({"submit": {"form": {"heading": "Plan"}, "fields": fields}});
+        let follow = json!({"follow": {"link": text}});
+        let mut document = document(json!([
+            {"as": "teacher-1", "steps": [{"open": "/"}, submit]},
+            {"as": "pupil-1", "steps": [{"open": "/"}, follow, {"expect_status": 200}]},
+        ]));
+        document["names"]["links"] = json!([]);
+        let site = Site::new().page("/", &main).page("/a", "<p>A</p>");
+        let site = Arc::new(site.on("POST /plan", redirect(303, "/")));
+        let run = run(&site, &read(document));
+        assert_eq!(
+            site.asked().contains(&"GET /a".to_owned()),
+            typed,
+            "{set:?}"
+        );
+        match run {
+            Ok(run) => assert!(typed && run.passed(), "{set:?}: {:?}", outcomes(&run)),
+            Err(CheckError::BadCheck { why }) => {
+                assert!(
+                    !typed && why.starts_with("Scene 2, step 2:"),
+                    "{set:?}: {why}"
+                );
+                assert!(!why.contains('"'), "it repeats a value: {why}");
+            }
+            Err(error) => panic!("{set:?}: {error}"),
+        }
     }
 }
 

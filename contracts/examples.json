@@ -13,6 +13,10 @@
   },
   {
     "format": "check",
+    "file": "check/examples/valid-typed-title.json"
+  },
+  {
+    "format": "check",
     "file": "check/examples/invalid-unknown-name.json",
     "error": "check.name_unknown",
     "reason": "Falling behind"
@@ -22,6 +26,18 @@
     "file": "check/examples/invalid-more-than-the-name.json",
     "error": "check.name_unknown",
     "reason": "Falling behind →"
+  },
+  {
+    "format": "check",
+    "file": "check/examples/invalid-title-typed-later.json",
+    "error": "check.name_unknown",
+    "reason": "neither in names nor typed by an earlier step"
+  },
+  {
+    "format": "check",
+    "file": "check/examples/invalid-part-of-a-title.json",
+    "error": "check.name_unknown",
+    "reason": "neither in names nor typed by an earlier step"
   },
   {
     "format": "check",

@@ -122,13 +122,21 @@ pub struct Filled<'p> {
     pub body: String,
 }
 
-/// Fills in a form and presses its button. The first thing that is wrong gives the reason.
-pub fn fill<'p, 'a>(page: &'p Page, submit: &'a Submit) -> Result<Filled<'p>, Stop<'a>> {
+/// Fills in a form and presses its button. The first thing that is wrong gives the reason. `chosen` gets the
+/// fields that take no text, such as lists and boxes, as far as the page shows them.
+pub fn fill<'p, 'a>(
+    page: &'p Page,
+    submit: &'a Submit,
+    chosen: &mut Vec<&'a Field>,
+) -> Result<Filled<'p>, Stop<'a>> {
     let (form, found_by) = find::form(page, &submit.form)?;
     let mut state = State::new(page, form);
     for field in submit.fields.as_slice() {
         let within = field.within.as_ref();
         let control = find::field(page, &field.label, within, Some(form))?;
+        if !matches!(kind(control.first), Some(Kind::Text | Kind::Area)) {
+            chosen.push(field);
+        }
         if let Some((label, _)) = state.set.get(&control.first.index) {
             // Two names for one thing come from the page, and one name twice from the check.
             return Err(if *label == &field.label {
@@ -317,7 +325,7 @@ mod tests {
         ));
         let submit = json!({"form": {"label": "Go"}, "fields": set});
         let submit: Submit = from_value(submit).unwrap();
-        match fill(&page, &submit) {
+        match fill(&page, &submit, &mut Vec::new()) {
             Ok(filled) => filled.body,
             Err(Stop::Failed(reason)) => format!("{reason:?}"),
             Err(Stop::BadCheck(problem)) => problem.to_string(),
