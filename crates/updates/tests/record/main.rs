@@ -12,6 +12,7 @@ mod impossible;
 mod journeys;
 mod kept;
 mod limits;
+mod names;
 mod outcomes;
 mod place;
 mod site;
