@@ -82,6 +82,7 @@ class Group(NamedTuple):
     has_x10: bool = False
     later: str = ""  # which faults only a later rule notices, and the file from before it
     before: str = ""
+    plain: str = ""  # what went wrong, for somebody who doesn't read the checks
 
 
 # Reading the files
@@ -241,6 +242,24 @@ def golden_card(attack, seen):
     return Card(attack, words, STOPPED, f"Stopped by {' or '.join(names)}", f"Works without {without}")
 
 
+# Why a run failed is in no result file, so each sentence is for one run. Where the cause is written down: evidence/copy-switch/README.md.
+LEFT_OVER = "nothing else is left"
+WHY_LEFT_OVER = {
+    "live-switch-2026-12-24-190446.txt":
+        "In plain words: an app that nobody needed was left over until the next start of our controller, because our test script "
+        "began updates before the last one was cleared up. Each of {} answered saves was there.",
+}
+
+
+def plain_words(name, run):
+    """The sentence of this run, only if every failed check is about what was left over and the last count of the saves is fine."""
+    checks = [check for _, checks in run.parts for check in checks]
+    saves = [found[1] for ok, text in checks if ok and (found := re.match(r"at the end: each of (\d+) answered saves is there once\b", text))]
+    if name not in WHY_LEFT_OVER or len(saves) != 1 or not all(ok or LEFT_OVER in text for ok, text in checks):
+        return ""
+    return WHY_LEFT_OVER[name].format(saves[0])
+
+
 def kills(path):
     run = log(path)
     cards = [Kill(sentence(title), checks) for title, checks in run.parts if "kill -9" in title]
@@ -251,7 +270,7 @@ def kills(path):
     others = [f"FAILED: {text}" for title, checks in run.parts if "kill -9" not in title for ok, text in checks if not ok]
     counted = f"{run.checks} checks, {run.failed} failed, "
     line = recorded(run.head["date"], run.head["virtax"], None, run.head["commit"], path.name, counted)
-    return Group(path.name, line, cards, run.head.get("note", ""), (*others, *code_of(run)))
+    return Group(path.name, line, cards, run.head.get("note", ""), (*others, *code_of(run)), plain=plain_words(path.name, run))
 
 
 CHECKS = ("the app's own checks", "the check of the wish")
@@ -476,6 +495,8 @@ def group_html(group, cards):
     html = [f'<div class="group" data-source="{escape(group.file)}">',
             f'<p class="recorded" data-recorded><b>{escape(where)}</b> {escape(rest)}</p>']
     html += [f'<p class="wrong"><b>NOT AS EXPECTED.</b> {escape(text)}</p>' for text in group.wrong]
+    if group.plain:
+        html.append(f'<p data-plain>{escape(group.plain)}</p>')
     if group.note:
         html.append(f'<p class="wrong">The file says about itself: {escape(group.note)}</p>')
     return "\n".join([*html, '<div class="cards">', *cards, "</div>", "</div>"])

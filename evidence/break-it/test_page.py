@@ -451,6 +451,39 @@ class Kills(unittest.TestCase):
         self.assertIn("FAILED", made.page.marked("data-kill")[1].text)
         self.assertEqual(made.count("not-as-expected"), 1)
 
+    LEFT_OVER = HERE.parent / "copy-switch/results/live-switch-2026-12-24-190446.txt"
+    PLAIN_WORDS = ("In plain words: an app that nobody needed was left over until the next start of our controller, because our test script "
+                   "began updates before the last one was cleared up. Each of 90 answered saves was there.")
+
+    def named(self, *pairs, name=None):
+        """The page of the stored run in which an app was left over, with this text changed, under its own name or another one."""
+        text = self.LEFT_OVER.read_text(encoding="utf-8")
+        for old, new in pairs:
+            self.assertEqual(text.count(old), 1, old)
+            text = text.replace(old, new)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, name or self.LEFT_OVER.name)
+            path.write_text(text, encoding="utf-8")
+            return Made("--attacks", OFFLINE, "--kills", path)
+
+    def test_the_run_that_left_an_app_over_says_so_in_plain_words(self):
+        made = self.named()
+        self.assertEqual(made.code, 1)
+        self.assertEqual(made.page.one("data-plain").text, self.PLAIN_WORDS)
+        self.assertEqual(made.count("not-as-expected"), 2)
+
+    def test_no_other_run_gets_the_plain_words_of_that_one(self):
+        self.assertEqual(everything().page.marked("data-plain"), [])
+        self.assertEqual(self.named(name="live-switch-2026-12-31-120000.txt").page.marked("data-plain"), [])
+
+    def test_the_plain_words_are_gone_if_something_else_failed_too(self):
+        counted = ("49 checks, 2 failed", "49 checks, 3 failed")
+        for text in ("at the end: each of 90 answered saves is there once", "after going back: every line of the people can be read"):
+            with self.subTest(text=text):
+                made = self.named((f"    ok  {text}: wanted and got '0'", f"FAILED  {text}: wanted '0', got '1'"), counted)
+                self.assertEqual(made.page.marked("data-plain"), [])
+                self.assertIn("FAILED", made.page.one("data-part", "kills").text)
+
     def test_a_kill_log_that_did_not_end_makes_no_page(self):
         path = rewritten(KILLS, ("\nended with: 0\n", "\n"))
         try:
