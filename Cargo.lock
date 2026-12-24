@@ -3119,8 +3119,10 @@ dependencies = [
 name = "yours-sharing"
 version = "0.1.0"
 dependencies = [
+ "serde",
  "serde_json",
  "thiserror",
+ "tracing",
  "yours-core",
  "yours-testkit",
 ]

@@ -10,7 +10,9 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use std::path::Path;
 use std::sync::Arc;
-use table::{APPROVALS, BASES, MACHINES, OPEN, OPERATIONS, Table, UPDATES, VERSIONS};
+use table::{
+    APPROVALS, BASES, MACHINES, OPEN, OPERATIONS, SHARED_WISHES, Table, UPDATES, VERSIONS,
+};
 use thread::Thread;
 use yours_core::Answer;
 use yours_core::ids::{
@@ -23,7 +25,7 @@ use yours_core::sharing::{FactoryReport, SharedWish};
 use yours_core::time::Time;
 use yours_core::version::{Approval, Base, Sharing, UpdateRecord, VersionRecord};
 
-/// Errors opening the file, before a ledger port exists. Format 1 uses SQLite user_version.
+/// Errors opening the file, before a ledger port exists. The format is SQLite's user_version.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum OpenError {
     #[error("damaged ledger: {why}")]
@@ -59,13 +61,8 @@ fn failed(why: impl ToString) -> LedgerError {
     }
 }
 
-/// Until shared wishes have their table (format 2).
-fn not_built<'a, T: Send + 'a>() -> Answer<'a, T, LedgerError> {
-    Box::pin(async { Err(failed("shared wishes are not built yet")) })
-}
-
 impl SqliteLedger {
-    /// Create a missing file in format 1, or validate and open an existing file.
+    /// Create a missing file, or validate and open an existing file. One in format 1 is brought to format 2.
     /// Invalid files are rejected without changing them or adding sidecar files.
     pub async fn open(path: &Path) -> Result<Self, OpenError> {
         Thread::start(path, None).await.map(Self)
@@ -103,6 +100,21 @@ impl SqliteLedger {
         T: Serialize + DeserializeOwned + Send + 'static,
     {
         self.0.read(|on| table.all(on))
+    }
+
+    /// As `change_operation`.
+    fn change_shared_wish<'a>(
+        &'a self,
+        family: &FamilyId,
+        change: impl FnOnce(&mut SharedWish) + Send + 'static,
+    ) -> Answer<'a, (), LedgerError> {
+        let family = family.clone();
+        self.0.write(move |on| {
+            let found = SHARED_WISHES.get(on, family.as_str())?;
+            let mut wish = found.ok_or(LedgerError::Missing)?;
+            change(&mut wish);
+            SHARED_WISHES.put(on, &SHARED_WISHES.cells(&wish)?)
+        })
     }
 
     /// Reads and writes in one transaction, so that two changes at once both count.
@@ -187,42 +199,62 @@ impl Ledger for SqliteLedger {
 
     fn set_sharing<'a>(
         &'a self,
-        _version: &'a VersionId,
-        _from: Sharing,
-        _to: Sharing,
+        version: &'a VersionId,
+        from: Sharing,
+        to: Sharing,
     ) -> Answer<'a, (), LedgerError> {
-        not_built()
+        let version = version.clone();
+        self.0.write(move |on| {
+            let found = VERSIONS.get::<VersionRecord>(on, version.as_str())?;
+            let row = found.ok_or(LedgerError::Missing)?;
+            if row.sharing != from && row.sharing != to {
+                return Err(LedgerError::Changed);
+            }
+            let row = VersionRecord { sharing: to, ..row };
+            VERSIONS.put(on, &VERSIONS.cells(&row)?)
+        })
     }
 
-    fn add_shared_wish<'a>(&'a self, _wish: &'a SharedWish) -> Answer<'a, (), LedgerError> {
-        not_built()
+    fn add_shared_wish<'a>(&'a self, wish: &'a SharedWish) -> Answer<'a, (), LedgerError> {
+        let cells = SHARED_WISHES.cells(wish);
+        self.0.write(move |on| {
+            if SHARED_WISHES.insert(on, &cells?)? {
+                Ok(())
+            } else {
+                Err(LedgerError::AlreadyThere)
+            }
+        })
     }
 
     fn shared_wish<'a>(
         &'a self,
-        _family: &'a FamilyId,
+        family: &'a FamilyId,
     ) -> Answer<'a, Option<SharedWish>, LedgerError> {
-        not_built()
+        self.find(&SHARED_WISHES, family.as_str())
     }
 
     fn shared_wishes(&self) -> Answer<'_, Vec<SharedWish>, LedgerError> {
-        not_built()
+        self.all(&SHARED_WISHES)
     }
 
     fn set_factory_report<'a>(
         &'a self,
-        _family: &'a FamilyId,
-        _report: &'a FactoryReport,
+        family: &'a FamilyId,
+        report: &'a FactoryReport,
     ) -> Answer<'a, (), LedgerError> {
-        not_built()
+        let report = report.clone();
+        self.change_shared_wish(family, move |wish| wish.factory = Some(report))
     }
 
     fn add_joined<'a>(
         &'a self,
-        _family: &'a FamilyId,
-        _person: &'a PersonId,
+        family: &'a FamilyId,
+        person: &'a PersonId,
     ) -> Answer<'a, (), LedgerError> {
-        not_built()
+        let person = person.clone();
+        self.change_shared_wish(family, move |wish| {
+            wish.joined.insert(person);
+        })
     }
 
     fn save_update<'a>(&'a self, update: &'a UpdateRecord) -> Answer<'a, (), LedgerError> {

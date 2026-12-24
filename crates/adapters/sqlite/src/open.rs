@@ -1,7 +1,7 @@
 //! Opening the file. A file that is not ours, not whole or of another format is left as it is.
 
 use crate::OpenError;
-use rusqlite::{Connection, ErrorCode, MAIN_DB, OpenFlags, ffi};
+use rusqlite::{Connection, ErrorCode, MAIN_DB, OpenFlags, TransactionBehavior, ffi};
 use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::ErrorKind;
@@ -11,8 +11,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
-const FORMAT: u32 = 1;
-const SCHEMA: &str = include_str!("schema.sql");
+/// What each format adds to the one before it. The first is format 1. Each sets `user_version` itself.
+const FORMATS: [&str; 2] = [include_str!("schema.sql"), include_str!("format_2.sql")];
+const FORMAT: u32 = FORMATS.len() as u32;
 /// How long a call waits for another process that is writing.
 const BUSY: Duration = Duration::from_secs(5);
 
@@ -90,7 +91,31 @@ pub fn open(path: &Path) -> Result<Connection, OpenError> {
         });
     }
     make_durable(&connection)?;
+    upgrade(connection)
+}
+
+/// Brings a file of an older format to ours, or leaves it as it was. Another process can do the same at this
+/// moment, so the format is read again under the lock for writing.
+fn upgrade(mut connection: Connection) -> Result<Connection, OpenError> {
+    if format(&connection)? < FORMAT {
+        let begin = TransactionBehavior::Immediate;
+        let changing = connection.transaction_with_behavior(begin).map_err(sql)?;
+        for step in steps_after(format(&changing)?) {
+            changing.execute_batch(step).map_err(sql)?;
+        }
+        changing.commit().map_err(sql)?;
+    }
     Ok(connection)
+}
+
+/// What a file of this format still needs. 0 is a new file.
+fn steps_after(format: u32) -> impl Iterator<Item = &'static str> {
+    FORMATS.into_iter().skip(format as usize)
+}
+
+fn format(connection: &Connection) -> Result<u32, OpenError> {
+    let format = connection.pragma_query_value(None, "user_version", |row| row.get(0));
+    format.map_err(sql)
 }
 
 fn connect(path: &Path, mode: OpenFlags) -> Result<Connection, OpenError> {
@@ -159,23 +184,27 @@ fn look_at_copy(path: &Path) -> Result<(), OpenError> {
 }
 
 fn check(connection: &Connection) -> Result<(), OpenError> {
+    // Another process can bring the file to our format meanwhile. In one transaction, all of this is about the
+    // same moment.
+    let reading = connection.unchecked_transaction().map_err(sql)?;
     // First of all: the header of a half-written file reads as format 0.
-    let answer = connection.pragma_query_value(None, "integrity_check", |row| row.get(0));
+    let answer = reading.pragma_query_value(None, "integrity_check", |row| row.get(0));
     let answer: String = answer.map_err(sql)?;
     if answer != "ok" {
         return Err(damaged(answer));
     }
-    let version = connection.pragma_query_value(None, "user_version", |row| row.get(0));
-    let (found, supported) = (version.map_err(sql)?, FORMAT);
-    if found < supported {
+    let (found, supported) = (format(&reading)?, FORMAT);
+    if found == 0 {
         return Err(OpenError::OldFormat { found, supported });
     }
     if found > supported {
         return Err(OpenError::NewerFormat { found, supported });
     }
     let expected = Connection::open_in_memory().map_err(sql)?;
-    expected.execute_batch(SCHEMA).map_err(sql)?;
-    if tables(connection)? != tables(&expected)? {
+    for step in FORMATS.into_iter().take(found as usize) {
+        expected.execute_batch(step).map_err(sql)?;
+    }
+    if tables(&reading)? != tables(&expected)? {
         return Err(damaged("its tables are not those of the ledger"));
     }
     Ok(())
@@ -221,6 +250,8 @@ fn create(path: &Path) -> Result<(), OpenError> {
 fn write_new(path: &Path) -> Result<(), OpenError> {
     let connection = Connection::open(path).map_err(sql)?;
     make_durable(&connection)?;
-    connection.execute_batch(SCHEMA).map_err(sql)?;
+    for step in steps_after(0) {
+        connection.execute_batch(step).map_err(sql)?;
+    }
     connection.close().map_err(|(_, error)| sql(error))
 }

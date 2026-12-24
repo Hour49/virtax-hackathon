@@ -51,6 +51,7 @@ pub const MACHINES: Table = table!("machines", "id", "state", "operation");
 pub const BASES: Table = table!("bases", "release", "point");
 pub const VERSIONS: Table = table!("versions", "id", "state", "sharing");
 pub const APPROVALS: Table = table!("approvals", "build", "by", "at", "taken_back");
+pub const SHARED_WISHES: Table = table!("shared_wishes", "family");
 pub const UPDATES: Table = table!("updates", "id", "state");
 pub const OPERATIONS: Table = table!("operations", "id", "kind", "state");
 
