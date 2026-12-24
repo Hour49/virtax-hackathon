@@ -847,6 +847,13 @@ impl Stage {
         self.releases.add(new);
     }
 
+    /// The only check of the owner in the new release opens a page and types nothing.
+    pub fn owner_only_reads(&self) {
+        let mut new = run(self.releases.release(&release(NEW))).unwrap();
+        new.owner_checks = vec![check_of(TEACHER)];
+        self.releases.add(new);
+    }
+
     fn add(&self, wish: &Wish) {
         let id = version(wish.id);
         for (number, makes) in (1..).zip(wish.tries) {
