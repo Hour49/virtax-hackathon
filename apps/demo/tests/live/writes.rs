@@ -18,10 +18,14 @@ const PLACES: [&str; 6] = [
     "/dev/shm",
     "/etc",
 ];
-/// Bytes in one place, from both together. These tests write no more, also if nothing stops them, so they can't fill a disk.
+/// Bytes and empty files in one place, from both together. These tests write no more, also if nothing stops them, so they can't
+/// fill a disk.
 const MOST: u32 = 20 << 20;
-/// Less than this in all places together.
+const MOST_FILES: u32 = 20_000;
+/// In all places together it is less than this. A full table of files stops a program as well as a full memory, so they have a
+/// limit too: 2,000 for each of the four places that are in memory.
 const LITTLE: u64 = 16_000_000;
+const FEW: u64 = 8_000;
 
 /// Writes into each place until it is refused, and says how much it was. Everybody has a file of their own: a system can
 /// refuse root a file that somebody else has made in `/tmp`.
@@ -34,8 +38,26 @@ const FILLS: &str = r#"
         echo "$place $(stat -c %s "$file" 2>/dev/null || echo 0)"
     done
 "#;
+/// The same with empty files. A shell would need a process for each of them.
+const MAKES_FILES: &str = r#"
+    $most = (int) $argv[1];
+    foreach (array_slice($argv, 2) as $place) {
+        $there = count(glob("$place/files-of-a-test-*/*", GLOB_NOSORT));
+        [$mine, $made] = ["$place/files-of-a-test-" . posix_getuid(), 0];
+        if (@mkdir($mine)) {
+            while ($there + $made < $most && @touch("$mine/$made")) {
+                $made++;
+            }
+        }
+        echo "$place $made\n";
+    }
+"#;
 /// Only its owner may remove a file in `/tmp`.
-const EMPTIES: &str = r#"for place in "$@"; do rm -f "$place/filled-by-a-test-$(id -u)"; done"#;
+const EMPTIES: &str = r#"
+    for place in "$@"; do
+        rm -rf "$place/filled-by-a-test-$(id -u)" "$place/files-of-a-test-$(id -u)"
+    done
+"#;
 
 /// Tries to change the files of the app, and names each way that works. "Nothing" is about whoever asks, because the page is there.
 const CHANGES: &str = r#"
@@ -55,70 +77,63 @@ const CHANGES: &str = r#"
     echo implode(', ', array_keys(array_filter($ways, fn ($way) => @$way() !== false))) ?: 'nothing';
 "#;
 
-/// A version in which the app's user and root have written as much as they can.
-struct Full<'a> {
-    container: &'a str,
-    /// Who, where, and how many bytes.
-    wrote: Vec<(&'static str, String, u64)>,
-}
+/// Who, where, and how much.
+type Took = (&'static str, String, u64);
 
-impl<'a> Full<'a> {
-    fn new(container: &'a str) -> Self {
-        // Before anything is written, so that it goes again whatever happens.
-        let mut full = Self {
-            container,
-            wrote: vec![],
-        };
+/// A version in which the app's user and root write as much as they can. All of it goes again at the end, also when the test
+/// fails: then the container stays until the next start.
+struct Full<'a>(&'a str);
+
+impl Full<'_> {
+    fn takes(&self, program: &[&str], most: u32) -> Vec<Took> {
+        let (most, mut took) = (most.to_string(), vec![]);
         for user in [APP, ROOT] {
-            let most = MOST.to_string();
-            let line = ["exec", "--user", user, container, "sh", "-c", FILLS, "sh"];
-            let said = docker(&[&line[..], &[most.as_str()], &PLACES].concat());
-            for line in said.lines() {
-                let (place, bytes) = line.split_once(' ').unwrap();
-                let bytes = bytes.parse().unwrap();
-                full.wrote.push((user, place.to_owned(), bytes));
-            }
+            let line = ["exec", "--user", user, self.0];
+            let said = docker(&[&line[..], program, &[most.as_str()], &PLACES].concat());
+            took.extend(said.lines().map(|line| {
+                let (place, number) = line.split_once(' ').unwrap();
+                (user, place.to_owned(), number.parse().unwrap())
+            }));
         }
         // The app may always write there. Without this, "little" could be a look that is broken.
-        let first = full
-            .wrote
-            .iter()
-            .find(|(who, place, _)| (*who, place.as_str()) == (APP, "/tmp"));
-        assert!(first.is_some_and(|(.., bytes)| *bytes > 0), "{full:?}");
-        full
+        let in_tmp =
+            |(who, place, number): &Took| (*who, place.as_str()) == (APP, "/tmp") && *number > 0;
+        assert!(took.iter().any(in_tmp), "nothing in /tmp: {took:?}");
+        took
     }
-}
 
-impl std::fmt::Debug for Full<'_> {
-    fn fmt(&self, to: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let name = docker(&["inspect", "-f", "{{.Name}}", self.container]);
-        write!(to, "{name}:")?;
-        let some = self.wrote.iter().filter(|(.., bytes)| *bytes > 0);
-        some.into_iter().try_for_each(|(who, place, bytes)| {
-            write!(to, " user {who} wrote {bytes} bytes into {place};")
-        })
+    fn bytes(&self) -> Vec<Took> {
+        self.takes(&["sh", "-c", FILLS, "sh"], MOST)
+    }
+
+    fn files(&self) -> Vec<Took> {
+        self.takes(&["php", "-n", "-r", MAKES_FILES, "--"], MOST_FILES)
     }
 }
 
 impl Drop for Full<'_> {
-    /// Also when the test fails: then its containers stay until the next start.
     fn drop(&mut self) {
         for user in [APP, ROOT] {
-            let line = ["exec", "--user", user, self.container, "sh", "-c"];
-            let mut empties = Command::new("docker");
-            let _ = empties
-                .args(line)
-                .args([EMPTIES, "sh"])
-                .args(PLACES)
-                .output();
+            let line = ["exec", "--user", user, self.0, "sh", "-c", EMPTIES, "sh"];
+            let _ = Command::new("docker").args(line).args(PLACES).output();
         }
     }
 }
 
+fn is_less_than(limit: u64, took: &[Took], what: &str) {
+    let all: u64 = took.iter().map(|(.., number)| number).sum();
+    let some: Vec<_> = took.iter().filter(|(.., number)| *number > 0).collect();
+    assert!(all < limit, "{all} {what} in all: {some:?}");
+}
+
 fn can_write_only_a_little(container: &str) {
-    let full = Full::new(container);
-    let all: u64 = full.wrote.iter().map(|(.., bytes)| bytes).sum();
-    assert!(all < LITTLE, "{all} bytes in all. {full:?}");
+    let full = Full(container);
+    is_less_than(LITTLE, &full.bytes(), "bytes");
+}
+
+fn can_make_only_a_few_files(container: &str) {
+    let full = Full(container);
+    is_less_than(FEW, &full.files(), "files");
 }
 
 fn can_not_change_its_files(container: &str) {
@@ -127,9 +142,10 @@ fn can_not_change_its_files(container: &str) {
     assert_eq!(docker(&line), "nothing", "what the app's user can do");
 }
 
-/// Both looks, for each version that a test has.
+/// All three looks, for a version that another test has.
 pub fn is_closed_from_inside(version: &str) {
     can_write_only_a_little(version);
+    can_make_only_a_few_files(version);
     can_not_change_its_files(version);
 }
 
@@ -151,6 +167,12 @@ fn a_version_can_write_only_a_little() {
 
 #[test]
 #[ignore = "needs Docker: demo/test"]
+fn a_version_can_make_only_a_few_files() {
+    in_each_version(can_make_only_a_few_files);
+}
+
+#[test]
+#[ignore = "needs Docker: demo/test"]
 fn a_version_can_not_change_its_own_files() {
     in_each_version(can_not_change_its_files);
 }
@@ -160,7 +182,9 @@ fn a_version_can_not_change_its_own_files() {
 async fn a_full_version_still_answers_and_so_do_the_others() {
     let program = Program::start();
     let (versions, _) = both_kinds(&program.label());
-    let full = Full::new(hostile(&versions));
+    let full = Full(hostile(&versions));
+    full.bytes();
+    full.files();
     for (person, path, sees) in [
         // The full one, and it asks for data on its way.
         (
