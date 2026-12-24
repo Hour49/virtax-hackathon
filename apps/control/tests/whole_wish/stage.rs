@@ -24,7 +24,7 @@ use yours_core::formats::release::ImageRef;
 use yours_core::ids::MachineId;
 use yours_core::operation::StepState;
 use yours_core::ports::connections::Connections;
-use yours_core::ports::ledger::Ledger;
+use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::serves::World;
 use yours_fleet::machines;
 use yours_testkit::guest::{Inside, PlainApp};

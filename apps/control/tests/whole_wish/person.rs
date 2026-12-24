@@ -110,7 +110,6 @@ fn split(address: &str, here: &str) -> (String, String) {
 }
 
 pub struct Person {
-    pub id: &'static str,
     address: SocketAddr,
     cookies: BTreeMap<String, BTreeMap<String, String>>,
 }
@@ -118,11 +117,7 @@ pub struct Person {
 impl Person {
     pub async fn signs_in(id: &'static str, address: SocketAddr) -> Self {
         let cookies = BTreeMap::new();
-        let mut person = Self {
-            id,
-            address,
-            cookies,
-        };
+        let mut person = Self { address, cookies };
         let page = person.opens_ours().await;
         // The button has the person's ID as its value.
         person.presses(&page, id, None).await;
