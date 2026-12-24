@@ -5,7 +5,7 @@
 #     first-wish.sh ai FOLDER [N]   one attempt with the real AI, through `claude -p`. Up to half an hour. N is the number
 #                                   of a wish in evidence/plans/wishes.md: only its role and its words are read
 #     first-wish.sh cards FOLDER N WHO   one question about wish N of evidence/ten-wishes: what did the words leave open?
-#                                   WHO is writer or reader (evidence/ten-wishes/cards)
+#                                   WHO is writer or reader (evidence/ten-wishes/cards), or product: the text of the builder
 #
 # `ai` and `cards` need CLAUDE_PROGRAM, CLAUDE_CONFIG_DIR and CLAUDE_ADDRESS (docs/specs/04-wish-builder.md), and cost a part of
 # the plan of that account. All attempts with one FOLDER share its ledger, client/spent.jsonl, with a cap of
@@ -28,7 +28,7 @@ case $what in
         tests=(a_wish_through_claude_p) limit=4200
         if [ "$what" = cards ]; then
             tests=(cards::the_cards_of_a_stored_wish)
-            export FIRST_WISH_ASKED=${4:?writer or reader}
+            export FIRST_WISH_ASKED=${4:?writer, reader or product}
         fi
         FIRST_WISH_FOLDER=$(realpath "${2:?a folder}")
         export FIRST_WISH_FOLDER
@@ -36,7 +36,7 @@ case $what in
         export FIRST_WISH_CAP=${FIRST_WISH_CAP:-5000000}
         : "${CLAUDE_PROGRAM:?}" "${CLAUDE_CONFIG_DIR:?}" "${CLAUDE_ADDRESS:?}"
         ;;
-    *) echo "usage: $0 stage | ai FOLDER [N] | cards FOLDER N writer|reader" >&2; exit 2 ;;
+    *) echo "usage: $0 stage | ai FOLDER [N] | cards FOLDER N writer|reader|product" >&2; exit 2 ;;
 esac
 cd "$ROOT"
 

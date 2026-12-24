@@ -43,3 +43,14 @@ Those who build this answered on #179, and it was agreed. So:
   by a card whose steps didn't show it. And, by looking at the test school, for which of the seven steps can't make the case at all.
 - The question of the product gets the words, the change **and the app**, so the writer's parts. We try the reader on the three wishes all the same.
 - The stop stays: fewer than three of the seven, by cards of either kind among the first three.
+
+## A second round, written before its first question (24 December, after the result of the first)
+
+The text of the product is another one than `ask-writer.md`: at most three cards, a change is for one person only, and the last scene is by somebody
+with the role of the person who asked. The reason is the false card of wish 5. So the new text, `crates/wishes/src/build/prompts/wish-cards-1.md`, is asked **once** about each of
+the nine wishes (`product`). We expect about $1.50 at list price, in the same ledger, so the cap of $5 holds for both rounds together.
+
+- The same counts as above: wrong lines named by a card that is shown, useful, noise, false.
+- Also counted: cards that the rules of [the text](../../../docs/specs/04-wish-builder.md) drop, and how many of those would have been useful.
+- **It is published however it ends, and the text isn't changed after it.** If it names fewer than three of the seven, we say so to those who build it, before they begin.
+- It is no fresh test: whoever changed the text knew the answers of the first round.

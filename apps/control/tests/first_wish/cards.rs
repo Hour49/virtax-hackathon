@@ -58,7 +58,7 @@ fn school() -> String {
 fn question(who: &str, wish: &Wish, change: &str) -> Question {
     let part = |name: &str, text: &str| (name.to_owned(), text.to_owned());
     let mut parts = Vec::new();
-    if who == "writer" {
+    if who != "reader" {
         for (path, text) in app() {
             parts.push((format!("THE APP: {path}"), String::from_utf8(text).unwrap()));
         }
@@ -76,11 +76,19 @@ fn question(who: &str, wish: &Wish, change: &str) -> Question {
         part("THE WISH", &wish.words),
         part("THE CHANGE", change),
     ]);
+    // The text of the product (docs/specs/04-wish-builder.md), or one of the two of the first try.
+    let (prompt, instructions) = if who == "product" {
+        let text = include_str!("../../../../crates/wishes/src/build/prompts/wish-cards-1.md");
+        ("wish-cards".to_owned(), text.to_owned())
+    } else {
+        let text = evidence(&format!("cards/ask-{who}.md"));
+        (format!("cards-{who}"), text)
+    };
     Question {
         model: MODEL.to_owned(),
-        prompt: format!("cards-{who}"),
+        prompt,
         prompt_version: 1,
-        instructions: evidence(&format!("cards/ask-{who}.md")),
+        instructions,
         input: input(&parts),
         try_number: 1,
         max_answer_tokens: 16_000,
