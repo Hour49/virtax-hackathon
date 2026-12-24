@@ -380,9 +380,17 @@ State them plainly. The README and the video script are written from this file.
 - If an answer is longer than allowed, Claude Code asks a second time by itself before we can stop it. So such a failure costs up to twice as much.
 - If our own program is killed while it asks through `claude -p`, that one process goes on until its answer is there. The answer is lost and counts in full.
 - **Many of our tests with Docker make networks of their own and remove them:** `guests/class-app/test` (also with `--serve`), `releases/test`,
-  `evidence/faults/run.sh`, `apps/control/tests/whole-update.sh` and others, and so does the demo. On a computer with Tailscale, each network that is
+  `evidence/faults/run.sh`, `apps/control/tests/whole-update.sh` and others. On a computer with Tailscale, each network that is
   made or removed resets the DNS. Many runs in a row made web pages fail to load there (one desktop, 24 December, seen in the log of `tailscaled`, no stored
   result). `docker build`, and a container on Docker's default bridge, did not do that.
+- **`demo/start` shows the product, and nothing about isolation, memory or speed.** Our whole server runs on the fakes, and the real PHP app in containers without
+  a network. A container shares the kernel of the computer, so a hole in that kernel is a way out. Linux only, and nobody can make a wish in it yet (#213).
+  - Tried on 24 December with Docker Engine 29.10.2 only.
+    Not tried: Docker Desktop, WSL, rootless Docker, SELinux or AppArmor.
+  - Two demos that share one Docker and not one `/proc` take each other's containers away: two WSL distributions with Docker Desktop, or two computers with one
+    remote Docker.
+  - After `kill -9`, four containers stay until the next start. [Spec 09](specs/09-evidence.md#the-demo-without-virtax) has the command that removes them.
+  - If the relay beside a version turns bad, the demo gives that version up. The relay itself runs on until the demo ends, with half a processor at most.
 
 - **The data service knows only the class app.** Its port has the operations of the class app's two contracts by name (`LiveStore` in
   `crates/core/src/ports/live.rs`). So another app can't use it without a change in the core, in the Postgres side and in the fake. Pixelfed ran
