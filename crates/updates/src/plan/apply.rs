@@ -1,0 +1,325 @@
+//! From one record to the next.
+
+use super::standing::{Parent, candidate, last_try, parent, result, tested, tries};
+use super::work::{is_open_for_versions, needs_old_version};
+use super::{Event, InUse, MOST_TRIES, Refused, VersionEvent, Versions};
+use std::collections::BTreeMap;
+use yours_core::ids::{BuildHash, OperationId, VersionId};
+use yours_core::serves::AppVersion;
+use yours_core::version::{
+    Candidate, OldVersionSafety, OldVersionTest, OwnerAnswer, Part, Tries, Try, UpdateRecord,
+    UpdateState, Verdict, VersionResult,
+};
+
+/// The next record. The caller stores it before it does anything else.
+///
+/// A verdict about a build only gets worse, from `Passed` to `LooksDifferent` to `Failed`, because a
+/// test that gives two answers proves nothing. `Unsure` gives way to any other. An old version that
+/// was found unsafe stays unsafe.
+pub fn apply(
+    record: &UpdateRecord,
+    versions: &Versions,
+    event: &Event,
+) -> Result<UpdateRecord, Refused> {
+    let mut next = record.clone();
+    if let Event::Version(id, event) = event {
+        if !is_open_for_versions(record.state) {
+            return Err(Refused::WrongState(record.state));
+        }
+        let info = versions.get(id).ok_or(Refused::UnknownVersion)?;
+        Change {
+            record,
+            versions,
+            id,
+            info,
+        }
+        .apply(event, &mut next)?;
+    } else {
+        next.state = next_state(record, versions, event)?;
+        if let Event::SwitchBegins(operation) = event {
+            next.switch = Some(operation.clone());
+        }
+    }
+    Ok(next)
+}
+
+/// A step that comes a second time stays where it led to.
+fn next_state(
+    record: &UpdateRecord,
+    versions: &Versions,
+    event: &Event,
+) -> Result<UpdateState, Refused> {
+    use UpdateState::{Copied, Done, Migrated, Planned, Ready, Stopped, Switching, VersionsTested};
+    let state = record.state;
+    match (event, state) {
+        (Event::Copied, Planned | Copied) => Ok(Copied),
+        (Event::Migrated { new_app }, Copied | Migrated) => match new_app {
+            Verdict::Passed => Ok(Migrated),
+            Verdict::Failed => Ok(Stopped),
+            Verdict::Unsure | Verdict::LooksDifferent => Err(Refused::WrongVerdict),
+        },
+        (
+            Event::Migrated {
+                new_app: Verdict::Failed,
+            },
+            Stopped,
+        ) => Ok(Stopped),
+        (Event::Tested { without_the_owner }, Migrated) => {
+            tests_are_over(record, versions, *without_the_owner)?;
+            Ok(VersionsTested)
+        }
+        (Event::Tested { .. }, VersionsTested) => Ok(VersionsTested),
+        (Event::Prepared, VersionsTested | Ready) => Ok(Ready),
+        (Event::SwitchBegins(_), Ready) => Ok(Switching),
+        (Event::SwitchBegins(operation), Switching) => same_switch(record, operation, Switching),
+        (Event::Switched(operation), Switching | Done) => same_switch(record, operation, Done),
+        (Event::SwitchNeverHappened(operation), Switching) => {
+            same_switch(record, operation, Stopped)
+        }
+        // Only a switch that had begun can have ended like this.
+        (Event::SwitchNeverHappened(operation), Stopped) if record.switch.is_some() => {
+            same_switch(record, operation, Stopped)
+        }
+        (Event::Stopped, Planned | Copied | Migrated | VersionsTested | Ready | Stopped) => {
+            Ok(Stopped)
+        }
+        (
+            Event::Copied
+            | Event::Migrated { .. }
+            | Event::Version(..)
+            | Event::Tested { .. }
+            | Event::Prepared
+            | Event::SwitchBegins(_)
+            | Event::Switched(_)
+            | Event::SwitchNeverHappened(_)
+            | Event::Stopped,
+            _,
+        ) => Err(Refused::WrongState(state)),
+    }
+}
+
+fn same_switch(
+    record: &UpdateRecord,
+    operation: &OperationId,
+    then: UpdateState,
+) -> Result<UpdateState, Refused> {
+    if record.switch.as_ref() == Some(operation) {
+        Ok(then)
+    } else {
+        Err(Refused::OtherSwitch)
+    }
+}
+
+/// An unsure version does not hold up the update: its people don't go to the new one.
+fn tests_are_over(
+    record: &UpdateRecord,
+    versions: &Versions,
+    without_the_owner: bool,
+) -> Result<(), Refused> {
+    let which = |is_meant: &dyn Fn(&VersionId) -> bool| -> Vec<VersionId> {
+        let all = versions.parents_first().into_iter();
+        all.filter(|id| is_meant(id)).cloned().collect()
+    };
+    let testing = which(&|id| {
+        result(record, versions, id).is_none() || needs_old_version(record, versions, id)
+    });
+    if !testing.is_empty() {
+        return Err(Refused::StillTesting(testing));
+    }
+    let asked = which(&|id| result(record, versions, id) == Some(VersionResult::NeedsPerson));
+    if !without_the_owner && !asked.is_empty() {
+        return Err(Refused::OwnerIsAsked(asked));
+    }
+    Ok(())
+}
+
+/// Something about one version.
+struct Change<'a> {
+    record: &'a UpdateRecord,
+    versions: &'a Versions,
+    id: &'a VersionId,
+    info: &'a InUse,
+}
+
+impl Change<'_> {
+    fn apply(&self, event: &VersionEvent, next: &mut UpdateRecord) -> Result<(), Refused> {
+        let tries = match event {
+            VersionEvent::OldVersion { build, safety } => {
+                let test = self.old_version(build, *safety)?;
+                let row = next.versions.entry(self.id.clone()).or_default();
+                row.old_version = Some(test);
+                return Ok(());
+            }
+            VersionEvent::TryBegins { parent, number } => self.begin(parent, *number)?,
+            VersionEvent::NotUsable { number } => self.end(*number, Try::NotUsable)?,
+            VersionEvent::Built {
+                number,
+                version,
+                build,
+            } => self.built(*number, version, build)?,
+            VersionEvent::Found {
+                build,
+                part,
+                verdict,
+            } => self.on_candidate(build, |new| {
+                if *verdict == Verdict::LooksDifferent && *part != Part::Comparison {
+                    return Err(Refused::WrongVerdict);
+                }
+                note(&mut new.found, part, *verdict);
+                Ok(())
+            })?,
+            VersionEvent::RecordsOf {
+                build,
+                person,
+                verdict,
+            } => self.on_candidate(build, |new| {
+                if *verdict == Verdict::LooksDifferent {
+                    return Err(Refused::WrongVerdict);
+                }
+                note(&mut new.records_of, person, *verdict);
+                Ok(())
+            })?,
+            VersionEvent::OwnerSays { build, by, is_fine } => self.on_candidate(build, |new| {
+                if tested(new, self.info) != Some(Verdict::LooksDifferent) {
+                    return Err(Refused::NotAsked);
+                }
+                new.owner = Some(OwnerAnswer {
+                    by: by.clone(),
+                    is_fine: *is_fine,
+                });
+                Ok(())
+            })?,
+        };
+        let row = next.versions.entry(self.id.clone()).or_default();
+        row.tries = Some(tries);
+        Ok(())
+    }
+
+    fn old_version(
+        &self,
+        build: &BuildHash,
+        safety: OldVersionSafety,
+    ) -> Result<OldVersionTest, Refused> {
+        if *build != self.info.build {
+            return Err(Refused::OtherBuild);
+        }
+        let row = self.record.versions.get(self.id);
+        let before = row.and_then(|row| row.old_version.as_ref());
+        let was_unsafe = OldVersionTest {
+            build: build.clone(),
+            safety: OldVersionSafety::Unsafe,
+        };
+        if before == Some(&was_unsafe) {
+            return Ok(was_unsafe);
+        }
+        Ok(OldVersionTest {
+            build: build.clone(),
+            safety,
+        })
+    }
+
+    /// The build of the parent that a try begins on, or that its outcome is for.
+    fn parent(&self) -> Result<Option<BuildHash>, Refused> {
+        match parent(self.record, self.versions, self.info) {
+            Parent::Ready(build) => Ok(build),
+            Parent::GivesNone | Parent::NotKnownYet => Err(Refused::ParentNotReady),
+        }
+    }
+
+    fn begin(&self, on: &Option<BuildHash>, number: u8) -> Result<Tries, Refused> {
+        if self.parent()? != *on {
+            return Err(Refused::ParentNotReady);
+        }
+        let last = tries(self.record, self.id).filter(|tries| tries.parent == *on);
+        let next = match last {
+            None => 1,
+            Some(tries) if tries.number == number => return Ok(tries.clone()),
+            Some(tries) if last_try(tries, self.info) == Some(VersionResult::Failed) => {
+                tries.number.saturating_add(1)
+            }
+            Some(_) => return Err(Refused::NotTheNextTry),
+        };
+        if number != next {
+            return Err(Refused::NotTheNextTry);
+        }
+        if number > MOST_TRIES {
+            return Err(Refused::NoTryLeft);
+        }
+        Ok(Tries {
+            parent: on.clone(),
+            number,
+            last: Try::Running,
+        })
+    }
+
+    /// The try with this number, if it was for the build that the parent has now.
+    fn current(&self, number: u8) -> Result<&Tries, Refused> {
+        let parent = self.parent()?;
+        let tries = tries(self.record, self.id).ok_or(Refused::NotTheNextTry)?;
+        if tries.parent != parent {
+            return Err(Refused::ParentNotReady);
+        }
+        if tries.number != number {
+            return Err(Refused::NotTheNextTry);
+        }
+        Ok(tries)
+    }
+
+    fn end(&self, number: u8, last: Try) -> Result<Tries, Refused> {
+        let tries = self.current(number)?;
+        if tries.last != Try::Running && tries.last != last {
+            return Err(Refused::NotTheNextTry);
+        }
+        Ok(Tries {
+            last,
+            ..tries.clone()
+        })
+    }
+
+    fn built(&self, number: u8, version: &VersionId, build: &BuildHash) -> Result<Tries, Refused> {
+        let tries = self.current(number)?;
+        if let Some(new) = candidate(tries) {
+            // Again the same: what was found out since then stays.
+            let is_same = new.build == *build && new.version == *version;
+            return is_same.then(|| tries.clone()).ok_or(Refused::OtherBuild);
+        }
+        self.end(
+            number,
+            Try::Built(Candidate {
+                version: version.clone(),
+                build: build.clone(),
+                found: BTreeMap::new(),
+                records_of: BTreeMap::new(),
+                owner: None,
+            }),
+        )
+    }
+
+    /// Changes what we know about this build, if it is the newest one, on the newest one of its
+    /// parent. The parent need not be ready: what a test found out stays true while its owner thinks.
+    fn on_candidate(
+        &self,
+        build: &BuildHash,
+        change: impl FnOnce(&mut Candidate) -> Result<(), Refused>,
+    ) -> Result<Tries, Refused> {
+        let newest = |id| tries(self.record, id).and_then(candidate);
+        let parent = match &self.info.parent {
+            AppVersion::Main => None,
+            AppVersion::Wish(id) => Some(newest(id).ok_or(Refused::OtherBuild)?.build.clone()),
+        };
+        let mut all = tries(self.record, self.id)
+            .ok_or(Refused::OtherBuild)?
+            .clone();
+        match &mut all.last {
+            Try::Built(new) if new.build == *build && all.parent == parent => change(new)?,
+            Try::Built(_) | Try::Running | Try::NotUsable => return Err(Refused::OtherBuild),
+        }
+        Ok(all)
+    }
+}
+
+/// The later one in the order of `Verdict` counts.
+fn note<K: Ord + Clone>(all: &mut BTreeMap<K, Verdict>, key: &K, verdict: Verdict) {
+    let known = all.entry(key.clone()).or_insert(verdict);
+    *known = verdict.max(*known);
+}

@@ -3,21 +3,28 @@
 //!
 //! Everything here is a pure function of the ledger's `UpdateRecord` and of who uses what. Whoever
 //! runs an update does one piece of `work`, puts what came out into `apply`, and stores the new
-//! record. After a crash it reads the record and goes on. Only the signatures are here. `tests/plan`
-//! says what they have to do.
+//! record. After a crash it reads the record and goes on.
+//!
+//! The record keeps only what happened. How a version stands (`standing.rs`) follows from it each
+//! time, so nothing can say "passed" that the answers don't show.
 
+mod apply;
+mod comparison;
 mod decide;
+mod standing;
 mod versions;
+mod work;
 
+pub use apply::apply;
+pub use comparison::{PageFinding, verdict_of};
 pub use decide::{Decision, GoesTo, Then, decide};
+pub use standing::{cannot_start, decision, people, result};
 pub use versions::{InUse, TreeError, Versions};
+pub use work::work;
 
 use std::collections::{BTreeMap, BTreeSet};
 use yours_core::ids::{BuildHash, OperationId, PersonId, ReleaseId, UpdateId, VersionId};
-use yours_core::serves::AppVersion;
-use yours_core::version::{
-    OldVersionSafety, Part, Sharing, UpdateRecord, UpdateState, Verdict, VersionResult,
-};
+use yours_core::version::{OldVersionSafety, Part, Sharing, UpdateRecord, UpdateState, Verdict};
 
 /// How often one version is built again on one build of its parent (starting value).
 pub const MOST_TRIES: u8 = 3;
@@ -79,7 +86,7 @@ pub enum VersionEvent {
         version: VersionId,
         build: BuildHash,
     },
-    /// A test of this new build has ended.
+    /// A test of this new build has ended. For the comparison, `verdict_of` makes the verdict.
     Found {
         build: BuildHash,
         part: Part,
@@ -135,15 +142,6 @@ pub enum Refused {
     OtherSwitch,
 }
 
-/// The next record. The caller stores it before it does anything else.
-///
-/// A verdict about a build only gets worse, from `Passed` to `LooksDifferent` to `Failed`, because a
-/// test that gives two answers proves nothing. `Unsure` gives way to any other. An old version that
-/// was found unsafe stays unsafe.
-pub fn apply(_: &UpdateRecord, _: &Versions, _: &Event) -> Result<UpdateRecord, Refused> {
-    not_built()
-}
-
 /// Something that can be done now. All of it can be done in any order, and side by side.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Work {
@@ -171,51 +169,19 @@ pub enum Work {
     },
 }
 
-/// What is left to do for the versions, parents first. Nothing before the database changes, during
-/// the switch, and after the update was stopped.
-pub fn work(_: &UpdateRecord, _: &Versions) -> Vec<Work> {
-    not_built()
-}
-
-/// How a version came through so far. `None`: we don't know it yet, also when we don't know it of its
-/// parent. While a second or third try is on its way, the last one counts.
-pub fn result(_: &UpdateRecord, _: &Versions, _: &VersionId) -> Option<VersionResult> {
-    not_built()
-}
-
-/// What happens to the people of a version. Without a result it is as for `Unsure`.
-pub fn decision(_: &UpdateRecord, _: &Versions, _: &VersionId) -> Decision {
-    not_built()
-}
-
-/// Where everyone goes at the switch, in the same order and with nobody left out. `people` are the
-/// rows of the live database, read after its gate was closed. Whoever joined a version after its
-/// tests has no test of their own records, so they don't go to the new one yet. A version that is
-/// not part of the update gives way to the main app.
-pub fn people(
-    _: &UpdateRecord,
-    _: &Versions,
-    _: &[(PersonId, AppVersion)],
-) -> Vec<(PersonId, AppVersion)> {
-    not_built()
-}
-
-/// The versions that stay impossible, so the ledger's `cannot_start` is set for them: the old build
-/// was found unsafe, and no try is left for the version, or for the one it is built on. Nobody is in
-/// here before the switch, because until then all old versions work.
-pub fn cannot_start(_: &UpdateRecord, _: &Versions) -> BTreeSet<VersionId> {
-    not_built()
-}
-
 /// How a new build may be used, when the old one was used like this. What the factory found and what
 /// the owner said count for one build only, so code that changed goes through both again. A refused
 /// version stays refused.
-pub fn sharing_of_new_build(_: Sharing, _is_same_build: bool) -> Sharing {
-    not_built()
-}
-
-/// Goes away with the first real code.
-#[allow(clippy::panic)]
-fn not_built<T>() -> T {
-    panic!("the plan of an update is not built yet")
+pub fn sharing_of_new_build(before: Sharing, is_same_build: bool) -> Sharing {
+    if is_same_build {
+        return before;
+    }
+    match before {
+        Sharing::Private | Sharing::OwnerRefused => before,
+        Sharing::Candidate
+        | Sharing::InFactory
+        | Sharing::FactoryFailed
+        | Sharing::WaitingForOwner
+        | Sharing::Shared => Sharing::Candidate,
+    }
 }

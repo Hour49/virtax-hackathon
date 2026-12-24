@@ -16,7 +16,10 @@ pub struct InUse {
 
 /// Every parent is there, and nobody is their own ancestor.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Versions(BTreeMap<VersionId, InUse>);
+pub struct Versions {
+    all: BTreeMap<VersionId, InUse>,
+    parents_first: Vec<VersionId>,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum TreeError {
@@ -28,17 +31,39 @@ pub enum TreeError {
 }
 
 impl Versions {
-    pub fn new(_: BTreeMap<VersionId, InUse>) -> Result<Self, TreeError> {
-        super::not_built()
+    pub fn new(all: BTreeMap<VersionId, InUse>) -> Result<Self, TreeError> {
+        let mut children: BTreeMap<&VersionId, Vec<&VersionId>> = BTreeMap::new();
+        let mut parents_first = Vec::new();
+        for (id, version) in &all {
+            match &version.parent {
+                AppVersion::Main => parents_first.push(id.clone()),
+                AppVersion::Wish(parent) if all.contains_key(parent) => {
+                    children.entry(parent).or_default().push(id);
+                }
+                AppVersion::Wish(_) => return Err(TreeError::ParentMissing(id.clone())),
+            }
+        }
+        let mut next = 0;
+        while let Some(parent) = parents_first.get(next) {
+            let its = children.remove(parent).unwrap_or_default();
+            parents_first.extend(its.into_iter().cloned());
+            next += 1;
+        }
+        // Whoever has children left was never reached from the main app, and neither were they.
+        let lost: BTreeSet<_> = children.into_values().flatten().cloned().collect();
+        if !lost.is_empty() {
+            return Err(TreeError::Circle(lost));
+        }
+        Ok(Self { all, parents_first })
     }
 
     pub fn get(&self, version: &VersionId) -> Option<&InUse> {
-        self.0.get(version)
+        self.all.get(version)
     }
 
     /// Every version once, and each parent before its children. The same versions always give the
     /// same order.
     pub fn parents_first(&self) -> Vec<&VersionId> {
-        super::not_built()
+        self.parents_first.iter().collect()
     }
 }

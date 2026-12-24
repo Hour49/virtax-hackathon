@@ -29,6 +29,25 @@ pub struct Decision {
     pub then: Then,
 }
 
-pub fn decide(_: VersionResult, _: OldVersionSafety, _has_tries_left: bool) -> Decision {
-    super::not_built()
+pub fn decide(
+    result: VersionResult,
+    old_version: OldVersionSafety,
+    has_tries_left: bool,
+) -> Decision {
+    let without_new = match old_version {
+        OldVersionSafety::Safe => GoesTo::OldVersion,
+        OldVersionSafety::Unsafe => GoesTo::MainApp,
+    };
+    let (goes_to, then) = match result {
+        VersionResult::Passed => (GoesTo::NewVersion, Then::Nothing),
+        VersionResult::Failed if has_tries_left => (without_new, Then::TryAgain),
+        VersionResult::Failed => match old_version {
+            OldVersionSafety::Safe => (without_new, Then::TellOwner),
+            OldVersionSafety::Unsafe => (without_new, Then::TellOwnerAndUser),
+        },
+        VersionResult::NeedsPerson => (without_new, Then::AskOwner),
+        VersionResult::ParentFailed => (without_new, Then::WaitForParent),
+        VersionResult::Unsure => (without_new, Then::TestAgain),
+    };
+    Decision { goes_to, then }
 }
