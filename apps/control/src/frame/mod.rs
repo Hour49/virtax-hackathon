@@ -80,6 +80,9 @@ pub struct Settings {
     /// The same as in the router's settings: with the port if it is not the usual one.
     pub host: String,
     pub people: Vec<TestPerson>,
+    /// Text that stands on top of each page of ours, for example what kind of demo this is. `None`: nothing does.
+    /// The app in the frame never has it.
+    pub sentence: Option<String>,
     /// How long a session lasts. (guess)
     pub session_life: Duration,
     /// How long a code works that carries a session from `app` to `try` or `manage`. (guess)
@@ -96,6 +99,7 @@ impl Settings {
             scheme: scheme.to_owned(),
             host: host.to_owned(),
             people,
+            sentence: None,
             session_life: Duration::from_secs(7 * 24 * 60 * 60),
             code_life: Duration::from_secs(60),
             person_codes: 8,

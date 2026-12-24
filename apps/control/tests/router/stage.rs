@@ -387,6 +387,7 @@ fn passed(id: &str, person: &PersonId) -> Candidate {
     Candidate {
         version: version(id),
         build: Stage::hash(id),
+        how: None,
         found: parts.map(|part| (part, Verdict::Passed)).into(),
         records_of: [(person.clone(), Verdict::Passed)].into(),
         owner: None,
