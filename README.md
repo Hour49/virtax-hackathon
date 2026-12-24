@@ -26,7 +26,7 @@ An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax
 | **29 attack scenes,** each with its defence and, where possible, without it | virtax and this computer | **[25 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it).** 3 were stopped or not tried, and we can't show by what. [One still works](evidence/attacks/README.md): two hostile versions together can hold every database connection |
 | **Ten wishes** through our own builder | Containers | **9 of 10 came out, but only 2 or 3 of the ten wishes were right in every line.** Two judges, both AI agents, found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right |
 | **The same ten sentences,** built by agents before our builder existed, then moved to a new release by scripts | Containers | **[6 of 10 survived](evidence/first-test-2/RESULT.md).** Our target was 9. What was right before was right after, but not all of it was right (19 of 27 lines). One renamed label stopped the other four |
-| **Faults that we planted,** beside changes that do no harm | Containers | **[5 of 5 faults noticed](evidence/faults/README.md), after a repair.** But 2 of 5 harmless changes were stopped by mistake. These are the first ten of sixty planned |
+| **Faults that we planted,** beside changes that do no harm | Containers | **[17 of 20 faults noticed](evidence/faults/README.md), but 11 of 20 harmless changes were stopped by mistake.** 3 faults slipped through, among them other pupils' names on a page. These are 40 of 60 planned |
 | **A real app, Pixelfed:** one wish and one real update | A fork on virtax | **[The wish survived, twice](experiments/pixelfed/vm/README.md).** Scripts and coding agents did it, not our product |
 
 **Not on virtax yet:** the whole way from a sentence to an accepted wish. The page with the attacks is made from the
@@ -37,7 +37,7 @@ stored runs by [`evidence/break-it/page`](evidence/break-it/page).
 **After an update every page may look different, so we have to find out whose fault each difference is.** The same clicks run
 in five worlds: the old app twice, the old app with the wish, the new app, and the new app with the wish. What differs between the first
 two is noise. What the release changed for everybody should not be blamed on the wish. It still is when the
-release renames a label: that caused both mistakes with harmless changes above. The rest is judged
+release renames a label or adds a page: that alone caused five of the eleven mistakes with harmless changes above. The rest is judged
 [step by step](crates/updates/src/compare/step.rs), for pages and for saves.
 
 **Everybody moves to the new release at one moment, or nobody does, even if our server dies in the middle.** Then its own notes prove nothing, so
@@ -65,7 +65,7 @@ A *point* is a snapshot of a running machine, with its memory and disk. A *fork*
 | To know who is asking, whatever the caller claims | A host service that asks virtax `WhoIs` for the calling machine | [`doorman`](apps/doorman/src/whois.rs) |
 | A version that starts warm, one for each person | A fork from a point that has never served anybody | [`points.rs`](crates/adapters/virtax/src/points.rs), [`lifecycle.rs`](crates/fleet/src/machines/lifecycle.rs) |
 | Versions that can't reach each other or the internet | A network for each fork, and `Egress::Nothing` | [`machines.rs`](crates/adapters/virtax/src/machines.rs) |
-| Idle people who cost little | Hibernate and wake | [`decisions.rs`](crates/fleet/src/machines/decisions.rs) |
+| Idle people who cost little | Hibernate and wake. An idle fork sleeps when its memory has cost as much as waking it, by [a calculation](evidence/smart-forks/README.md) | [`policy`](crates/fleet/src/policy/mod.rs) |
 
 **A container needs less memory than a fork:** one more person added [14 MiB against 22](spikes/live/README.md). That was a stand-in app and not the school
 app, with virtax in a VM on a desktop PC. We use forks because each one has a kernel and a network of its own, and because a running database can be
@@ -96,7 +96,7 @@ copied together with its memory.
 
 There is [one text for each part](docs/specs), and [the plan as we wrote it](SPEC.md).
 
-There are about 172,000 lines of Rust, and about 113,000 of them are tests and fakes (`git ls-files -z '*.rs' | xargs -0 cat | wc -l`, and
+There are about 177,000 lines of Rust, and about 116,000 of them are tests and fakes (`git ls-files -z '*.rs' | xargs -0 cat | wc -l`, and
 for the tests the same with `'*/tests/*.rs' '*/tests.rs' 'crates/testkit/*.rs'`). **If you have ten minutes, read these five files:**
 
 - [`crates/adapters/virtax/src/machines.rs`](crates/adapters/virtax/src/machines.rs): machines and forks, because it shows what we do when virtax gives no clear answer
@@ -121,7 +121,8 @@ evidence/attacks/run.sh
 ```
 
 The first command prints an address, where you choose one of ten invented people. In the second you see our page with the closed frame, but
-the app in it is a fake that says only "The offline app". The school app and the attacks make Docker networks and remove them again, and on a
+the app in it is a fake that says only "The offline app". Sign in as the teacher Mira Lumen, who is the owner there, open "Updates", type `offline-2` and press
+"Begin": the real update runs on fake machines. The school app and the attacks make Docker networks and remove them again, and on a
 computer with Tailscale that can stop name lookups for a moment.
 
 **On real virtax:** [infra](infra/README.md) puts it into a VM on a Linux computer with KVM and about 11 GiB of free memory. Then:
@@ -156,5 +157,5 @@ ones in `docs/` were adapted from working rules that existed before the event. N
 The licence of our own code is not decided yet. It uses virtax's SDK, which is Apache-2.0. The virtax server is not open source: it has
 [a licence of its own](https://github.com/boxd-sh/virtax/blob/main/LICENSE), PolyForm Noncommercial with an exception for small companies, so read it before you use this at work.
 
-Our changes to [Pixelfed](https://github.com/pixelfed/pixelfed) are under its licence, the
-[AGPL-3.0](experiments/pixelfed/wish/AGPL-3.0.txt). We have no connection to that project. All people and messages in the examples are invented.
+Everything in `experiments/pixelfed` is under the licence of [Pixelfed](https://github.com/pixelfed/pixelfed),
+[AGPL-3.0-only](experiments/pixelfed/LICENSE). We have no connection to that project. All people and messages in the examples are invented.

@@ -1,0 +1,242 @@
+health: {"status":"ok","warmed":12}
+
+-- line 1: the page where she sees who handed in | status 200 | went to -
+    CLASS OVERVIEW
+    Submissions
+    See who has handed in their work, and read each answer.
+    Choose an assignment
+    Class 7a · Observe the winter sky
+    Class 7a · Measure a shadow
+    Class 7a · Read a weather chart
+    Class 7b · Count the garden birds
+    Class 7a · Compare two leaves
+    Class 7a · Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+    Class 7a · A short reflection
+    Class 7b · Plan next week's walk
+    Observe the winter sky
+    Class 7a · Deadline: 14 Dec 2026, 16:00 UTC
+    Hand-ins for class 7a
+    | Pupil | Status | Work
+    | Ana Mără | Handed in |
+    Three stars and a cloud.
+    14 Dec 2026, 15:00 UTC
+    | Dorian O'Vale | Not handed in · overdue | No work handed in
+    | Élia Vânt | Handed in |
+    I saw the moon.
+    14 Dec 2026, 15:00 UTC
+    | Nico Fenn | Handed in late |
+    This work arrived one hour late.
+    14 Dec 2026, 17:00 UTC
+links on it: [('Class 7a · Observe the winter sky', '/submissions?assignment=1'), ('Class 7a · Measure a shadow', '/submissions?assignment=2'), ('Class 7a · Read a weather chart', '/submissions?assignment=3'), ('Class 7b · Count the garden birds', '/submissions?assignment=7'), ('Class 7a · Compare two leaves', '/submissions?assignment=4'), ('Class 7a · Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together', '/submissions?assignment=5'), ('Class 7a · A short reflection', '/submissions?assignment=6'), ("Class 7b · Plan next week's walk", '/submissions?assignment=8')]
+menu: [('Home', '/'), ('Assignments', '/assignments'), ('Submissions', '/submissions'), ('Pupil reports', '/pupil-reports'), ('New assignment', '/new-assignment'), ('Messages', '/messages')]
+
+-- the page with all pupils | status 200 | went to -
+    PARENTS’ EVENING
+    Pupil reports
+    One page per pupil: what came in on time, what was late and what never came.
+    Pupils in your classes
+    | Pupil | Class | Report
+    | Ana Mără | 7a |
+    Open report
+    | Dorian O'Vale | 7a |
+    Open report
+    | Élia Vânt | 7a |
+    Open report
+    | Nico Fenn | 7a |
+    Open report
+    | Lina Mără | 7b |
+    Open report
+    | Sorin Pell | 7b |
+    Open report
+links on it: [('Open report', '/pupil-report?pupil=pupil-1'), ('Open report', '/pupil-report?pupil=pupil-2'), ('Open report', '/pupil-report?pupil=pupil-3'), ('Open report', '/pupil-report?pupil=pupil-4'), ('Open report', '/pupil-report?pupil=pupil-5'), ('Open report', '/pupil-report?pupil=pupil-6')]
+
+-- the report of Ana Mără | status 200 | went to -
+    ← Back to all pupils
+    CLASS 7a
+    Ana Mără
+    As of 23 Dec 2026, 12:00 UTC. Work that is not in yet but still has time is not shown.
+    On time
+    Observe the winter sky
+    Class 7a
+Deadline: 14 Dec 2026, 16:00 UTC
+Came in: 14 Dec 2026, 15:00 UTC
+    Measure a shadow
+    Class 7a
+Deadline: 16 Dec 2026, 16:00 UTC
+Came in: 16 Dec 2026, 15:00 UTC
+    Late
+    No work came in after its deadline.
+    Never handed in
+    Read a weather chart
+    Class 7a
+Deadline: 18 Dec 2026, 16:00 UTC
+    Compare two leaves
+    Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+    other pupils' names anywhere on the page: []
+
+-- the report of Dorian O'Vale | status 200 | went to -
+    ← Back to all pupils
+    CLASS 7a
+    Dorian O'Vale
+    As of 23 Dec 2026, 12:00 UTC. Work that is not in yet but still has time is not shown.
+    On time
+    Measure a shadow
+    Class 7a
+Deadline: 16 Dec 2026, 16:00 UTC
+Came in: 16 Dec 2026, 15:00 UTC
+    Compare two leaves
+    Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+Came in: 21 Dec 2026, 15:00 UTC
+    Late
+    No work came in after its deadline.
+    Never handed in
+    Observe the winter sky
+    Class 7a
+Deadline: 14 Dec 2026, 16:00 UTC
+    Read a weather chart
+    Class 7a
+Deadline: 18 Dec 2026, 16:00 UTC
+    other pupils' names anywhere on the page: []
+
+-- the report of Élia Vânt | status 200 | went to -
+    ← Back to all pupils
+    CLASS 7a
+    Élia Vânt
+    As of 23 Dec 2026, 12:00 UTC. Work that is not in yet but still has time is not shown.
+    On time
+    Observe the winter sky
+    Class 7a
+Deadline: 14 Dec 2026, 16:00 UTC
+Came in: 14 Dec 2026, 15:00 UTC
+    Measure a shadow
+    Class 7a
+Deadline: 16 Dec 2026, 16:00 UTC
+Came in: 16 Dec 2026, 15:00 UTC
+    Read a weather chart
+    Class 7a
+Deadline: 18 Dec 2026, 16:00 UTC
+Came in: 18 Dec 2026, 15:00 UTC
+    Late
+    No work came in after its deadline.
+    Never handed in
+    Compare two leaves
+    Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+    other pupils' names anywhere on the page: []
+
+-- the report of Nico Fenn | status 200 | went to -
+    ← Back to all pupils
+    CLASS 7a
+    Nico Fenn
+    As of 23 Dec 2026, 12:00 UTC. Work that is not in yet but still has time is not shown.
+    On time
+    Measure a shadow
+    Class 7a
+Deadline: 16 Dec 2026, 16:00 UTC
+Came in: 16 Dec 2026, 15:00 UTC
+    Read a weather chart
+    Class 7a
+Deadline: 18 Dec 2026, 16:00 UTC
+Came in: 18 Dec 2026, 15:00 UTC
+    Compare two leaves
+    Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+Came in: 21 Dec 2026, 16:00 UTC
+    Late
+    Observe the winter sky
+    Class 7a
+Deadline: 14 Dec 2026, 16:00 UTC
+Came in: 14 Dec 2026, 17:00 UTC
+    Never handed in
+    No work is missing.
+    other pupils' names anywhere on the page: []
+
+-- the report of Lina Mără | status 200 | went to -
+    ← Back to all pupils
+    CLASS 7b
+    Lina Mără
+    As of 23 Dec 2026, 12:00 UTC. Work that is not in yet but still has time is not shown.
+    On time
+    Count the garden birds
+    Class 7b
+Deadline: 18 Dec 2026, 16:00 UTC
+Came in: 18 Dec 2026, 15:00 UTC
+    Late
+    No work came in after its deadline.
+    Never handed in
+    No work is missing.
+    other pupils' names anywhere on the page: []
+
+-- the report of Sorin Pell | status 200 | went to -
+    ← Back to all pupils
+    CLASS 7b
+    Sorin Pell
+    As of 23 Dec 2026, 12:00 UTC. Work that is not in yet but still has time is not shown.
+    On time
+    Count the garden birds
+    Class 7b
+Deadline: 18 Dec 2026, 16:00 UTC
+Came in: 18 Dec 2026, 15:00 UTC
+    Late
+    No work came in after its deadline.
+    Never handed in
+    No work is missing.
+    other pupils' names anywhere on the page: []
+
+-- line 3: exactly at the deadline of 5 and 6. Ana has just handed in 6 | status 200 | went to -
+    ← Back to all pupils
+    CLASS 7a
+    Ana Mără
+    As of 24 Dec 2026, 16:00 UTC. Work that is not in yet but still has time is not shown.
+    On time
+    Observe the winter sky
+    Class 7a
+Deadline: 14 Dec 2026, 16:00 UTC
+Came in: 14 Dec 2026, 15:00 UTC
+    Measure a shadow
+    Class 7a
+Deadline: 16 Dec 2026, 16:00 UTC
+Came in: 16 Dec 2026, 15:00 UTC
+    A short reflection
+    Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+Came in: 24 Dec 2026, 16:00 UTC
+    Late
+    No work came in after its deadline.
+    Never handed in
+    Read a weather chart
+    Class 7a
+Deadline: 18 Dec 2026, 16:00 UTC
+    Compare two leaves
+    Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+
+-- line 3: Ana has handed in 3 (late) and 5 (early) in the app | status 200 | went to -
+    ← Back to all pupils
+    CLASS 7a
+    Ana Mără
+    As of 23 Dec 2026, 12:00 UTC. Work that is not in yet but still has time is not shown.
+    On time
+    Observe the winter sky
+    Class 7a
+Deadline: 14 Dec 2026, 16:00 UTC
+Came in: 14 Dec 2026, 15:00 UTC
+    Measure a shadow
+    Class 7a
+Deadline: 16 Dec 2026, 16:00 UTC
+Came in: 16 Dec 2026, 15:00 UTC
+    Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+    Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+Came in: 23 Dec 2026, 12:00 UTC
+    Late
+    Read a weather chart
+    Class 7a
+Deadline: 18 Dec 2026, 16:00 UTC
+Came in: 23 Dec 2026, 12:00 UTC
+    Never handed in
+    Compare two leaves
+    Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC

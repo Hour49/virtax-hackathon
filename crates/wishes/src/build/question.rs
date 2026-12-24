@@ -1,10 +1,11 @@
 //! The questions to the AI. The one about the code has a place for the names of a check, and none for the
 //! check.
 
+use super::Settings;
 use super::app::Files;
 use super::steps::Unusable;
-use super::{Role, Settings};
 use serde_json::{Map, Value, json};
+use yours_core::access::Role;
 use yours_core::formats::check::Names;
 use yours_core::ids::{FamilyId, Hash};
 use yours_core::ports::model::Question;

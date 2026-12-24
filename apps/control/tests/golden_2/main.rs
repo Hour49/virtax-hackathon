@@ -5,7 +5,8 @@
 //! fails each try. The router, the access check, the check runner and its visits, the copy, the switch
 //! and the run are the real ones. virtax, the databases, the rebuild and the comparison of pages are
 //! fakes (`updates::rebuild` and `updates::compare` have tests of their own). So is the test school of the
-//! new release: `live-database.sh` makes the real one on Postgres.
+//! new release: `live-database.sh` makes the real one on Postgres. `whole-update.sh` runs one update with all of
+//! that real, except virtax.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,
@@ -16,6 +17,7 @@
 mod app;
 mod by_itself;
 mod lost_answer;
+mod on_the_page;
 #[allow(dead_code)]
 #[path = "../../../../crates/updates/tests/run/outside.rs"]
 mod outside;
@@ -125,6 +127,29 @@ async fn the_update_moves_whom_it_can_and_keeps_the_others_safe() {
 
     assert_eq!(town.live.gate(&World::Live).await, Ok(Gate::Open));
     assert_eq!(town.updates.go_on().await, Now::NoUpdate);
+}
+
+/// Nobody has set up an AI, and the new release has a file of its own where Zoe's wish has one. "Not now" would be
+/// the wrong answer for her: it would hold up the update for everybody, for ever.
+#[tokio::test(start_paused = true)]
+async fn without_an_ai_a_wish_that_does_not_fit_is_left_behind_and_the_update_goes_on() {
+    let town = Town::without_an_ai().await;
+    town.saves(ZOE, "before the update").await;
+    town.updates.begin(&release("release-2")).await.unwrap();
+    goes_on_while_people_use_the_app(&town).await;
+    for (name, wish) in [(ANA, "steps"), (BEN, "notes")] {
+        let page = town.sees(name).await;
+        assert!(page.contains("new app"), "{page}");
+        assert!(page.contains(&format!("the wish {wish} works")), "{page}");
+    }
+    let page = town.sees(ZOE).await;
+    assert!(
+        page.contains("new app") && !page.contains("the wish"),
+        "{page}"
+    );
+    assert!(town.frame_of(ZOE).await.contains(LEFT_BEHIND));
+    let saved = town.record(ZOE, "dark").await;
+    assert_eq!(saved, Some("before the update".into()));
 }
 
 /// Everybody has the app open while the update goes on, and does nothing. The next click says what happened to

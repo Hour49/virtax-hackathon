@@ -8,8 +8,8 @@ use http::HeaderMap;
 use yours_core::choice::{Notice, WhyNot};
 use yours_core::ids::{Hash, PersonId};
 
-/// A year. Until the next update, nobody hears the same news again.
-const REMEMBERED: u64 = 365 * 24 * 60 * 60;
+/// A year. Until the next update or the next wish, nobody hears the same news again.
+pub(super) const REMEMBERED: u64 = 365 * 24 * 60 * 60;
 
 /// The same words in our bar and in the page that is still open.
 pub(super) fn sentence(notice: Notice) -> String {
@@ -81,19 +81,27 @@ impl Told {
     }
 }
 
-/// What our bar says this time. News is said once, but a lost version until the person chooses one.
-pub(super) fn to_say(headers: &HeaderMap, person: &PersonId, view: &View) -> Option<Notice> {
+/// What there is to say about an update.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum News {
+    /// This browser has not said it yet, or it says what stands below our bar. It comes before everything else.
+    First(Notice),
+    /// It was said, and is still true. Everything that can wait for the person comes before it.
+    Again(Notice),
+}
+
+/// News is said once, but a lost version until the person chooses one.
+pub(super) fn to_say(headers: &HeaderMap, person: &PersonId, view: &View) -> Option<News> {
     let now = Told::now(person, view);
     // What somebody else has seen in this browser says nothing about this person.
     let before = Told::read(headers).filter(|before| before.person == now.person);
+    let is_said = before.as_ref() == Some(&now);
     match view.notice {
-        Some(Notice::VersionCannotStart | Notice::VersionLeftBehind(_)) => view.notice,
-        Some(Notice::VersionCameAlong | Notice::OldVersionStays(_) | Notice::AppUpdated) => {
-            view.notice.filter(|_| before != Some(now))
-        }
-        None => before
-            .is_some_and(|before| before != now)
-            .then_some(Notice::AppUpdated),
+        Some(notice @ Notice::VersionCannotStart) => Some(News::First(notice)),
+        Some(notice) if !is_said => Some(News::First(notice)),
+        Some(notice @ Notice::VersionLeftBehind(_)) => Some(News::Again(notice)),
+        Some(Notice::VersionCameAlong | Notice::OldVersionStays(_) | Notice::AppUpdated) => None,
+        None => (before.is_some() && !is_said).then_some(News::First(Notice::AppUpdated)),
     }
 }
 

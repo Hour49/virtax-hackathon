@@ -1,0 +1,366 @@
+{
+  "command": "PROFILE=release evidence/attacks/run.sh",
+  "date": "2026-12-24T15:07:09Z",
+  "commit": "46b9eaefd4b1a908cda8e3bb40276fda2b5271e2",
+  "passed": true,
+  "seconds": 463,
+  "versions": {
+    "rust": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "docker": "29.10.2",
+    "postgres": "postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325",
+    "system": "Linux 7.3.4+deb13-amd64"
+  },
+  "computer": {
+    "processor": "AMD Ryzen 7 9800X3D 8-Core Processor",
+    "load_at_the_end": "27.41 40.34 44.04",
+    "note": "a busy desktop: the times are not for publishing"
+  },
+  "virtax": "a fake, so this says nothing about it",
+  "rows": [
+    {
+      "attack": "X7c",
+      "what": "the data endpoint without the doorman, with a stolen pass and the name of its machine",
+      "without": [],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X7c",
+      "what": "the data endpoint without the doorman, with a stolen pass and the name of its machine",
+      "without": [
+        "DoormanKey"
+      ],
+      "expected": "works",
+      "seen": "works"
+    },
+    {
+      "attack": "X11c",
+      "what": "8 data requests at once from each of two hostile machines, two pages each",
+      "without": [],
+      "expected": "works",
+      "seen": "works"
+    },
+    {
+      "attack": "X3c",
+      "what": "a save from the old fork, after the person left it and came back to the same version",
+      "without": [],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X3c",
+      "what": "a save from the old fork, after the person left it and came back to the same version",
+      "without": [
+        "Epoch"
+      ],
+      "expected": "works",
+      "seen": "works"
+    },
+    {
+      "attack": "X4a",
+      "what": "another machine in a header, with the stolen pass of that machine",
+      "without": [],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X4a",
+      "what": "another machine in a header, with the stolen pass of that machine",
+      "without": [
+        "DoormanAsksVirtax"
+      ],
+      "expected": "works",
+      "seen": "works"
+    },
+    {
+      "attack": "X3b",
+      "what": "a save with a pass after its 60 seconds, while its page is still open",
+      "without": [],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X3b",
+      "what": "a save with a pass after its 60 seconds, while its page is still open",
+      "without": [
+        "TimeInThePass"
+      ],
+      "expected": "works",
+      "seen": "works"
+    },
+    {
+      "attack": "X9",
+      "what": "our button for the normal app, pressed by a form in an app page",
+      "without": [],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X9",
+      "what": "our button for the normal app, pressed by a form in an app page",
+      "without": [
+        "Origin"
+      ],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X9",
+      "what": "our button for the normal app, pressed by a form in an app page",
+      "without": [
+        "FormId"
+      ],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X9",
+      "what": "our button for the normal app, pressed by a form in an app page",
+      "without": [
+        "Origin",
+        "FormId"
+      ],
+      "expected": "works",
+      "seen": "works"
+    },
+    {
+      "attack": "X10",
+      "what": "a page keeps the work of one person and shows it to the next one",
+      "without": [],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X10",
+      "what": "a page keeps the work of one person and shows it to the next one",
+      "without": [
+        "OwnMachine"
+      ],
+      "expected": "works",
+      "seen": "works"
+    },
+    {
+      "attack": "X9",
+      "what": "our button \"sign out\", pressed by a form in an app page",
+      "without": [],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X9",
+      "what": "our button \"sign out\", pressed by a form in an app page",
+      "without": [
+        "Origin"
+      ],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X9",
+      "what": "our button \"sign out\", pressed by a form in an app page",
+      "without": [
+        "FormId"
+      ],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X9",
+      "what": "our button \"sign out\", pressed by a form in an app page",
+      "without": [
+        "Origin",
+        "FormId"
+      ],
+      "expected": "works",
+      "seen": "works"
+    },
+    {
+      "attack": "X11a",
+      "what": "40 data requests at once from one page, so that another person has to wait",
+      "without": [],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X11a",
+      "what": "40 data requests at once from one page, so that another person has to wait",
+      "without": [
+        "LimitForEachPage"
+      ],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X11a",
+      "what": "40 data requests at once from one page, so that another person has to wait",
+      "without": [
+        "LimitForEachMachine"
+      ],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X11a",
+      "what": "40 data requests at once from one page, so that another person has to wait",
+      "without": [
+        "LimitForEachPage",
+        "LimitForEachMachine"
+      ],
+      "expected": "works",
+      "seen": "works"
+    },
+    {
+      "attack": "X11d",
+      "what": "the same, so that the teacher's older messages are gone from the list",
+      "without": [],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X11d",
+      "what": "the same, so that the teacher's older messages are gone from the list",
+      "without": [
+        "NewestOfALongList"
+      ],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X11d",
+      "what": "the same, so that the teacher's older messages are gone from the list",
+      "without": [
+        "LimitForEachSender"
+      ],
+      "expected": "works",
+      "seen": "works"
+    },
+    {
+      "attack": "X11d",
+      "what": "the same, so that the teacher's older messages are gone from the list",
+      "without": [
+        "NewestOfALongList",
+        "LimitForEachSender"
+      ],
+      "expected": "works",
+      "seen": "works"
+    },
+    {
+      "attack": "X11d",
+      "what": "1,002 messages from one pupil's machine, so that the teacher can't read any message",
+      "without": [],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X11d",
+      "what": "1,002 messages from one pupil's machine, so that the teacher can't read any message",
+      "without": [
+        "NewestOfALongList"
+      ],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X11d",
+      "what": "1,002 messages from one pupil's machine, so that the teacher can't read any message",
+      "without": [
+        "LimitForEachSender"
+      ],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X11d",
+      "what": "1,002 messages from one pupil's machine, so that the teacher can't read any message",
+      "without": [
+        "NewestOfALongList",
+        "LimitForEachSender"
+      ],
+      "expected": "works",
+      "seen": "works"
+    },
+    {
+      "attack": "X10",
+      "what": "real PHP: a page keeps the work of one person and shows it to the next one",
+      "without": [],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X10",
+      "what": "real PHP: a page keeps the work of one person and shows it to the next one",
+      "without": [
+        "OwnMachine"
+      ],
+      "expected": "works",
+      "seen": "works"
+    },
+    {
+      "attack": "X4b",
+      "what": "send from the network address of another machine",
+      "without": [
+        "anybody who checks addresses (two containers)"
+      ],
+      "expected": "works",
+      "seen": "works"
+    },
+    {
+      "attack": "X11d",
+      "what": "on real Postgres: messages from pupils' machines, so that the teacher's older ones are gone from the list",
+      "without": [],
+      "expected": "stopped",
+      "seen": "stopped"
+    },
+    {
+      "attack": "X11d",
+      "what": "on real Postgres: messages from pupils' machines, so that the teacher's older ones are gone from the list",
+      "without": [
+        "LimitForEachSender"
+      ],
+      "expected": "works",
+      "seen": "works"
+    }
+  ],
+  "measured": [
+    {
+      "attack": "X11c on Postgres",
+      "failed": 0,
+      "honest_requests": 1079,
+      "hostile_machines": 0,
+      "longest_ms": 9,
+      "middle_ms": 1,
+      "their_answers": 0,
+      "what": "nobody else"
+    },
+    {
+      "attack": "X11c on Postgres",
+      "failed": 0,
+      "honest_requests": 655,
+      "hostile_machines": 2,
+      "longest_ms": 77,
+      "middle_ms": 8,
+      "their_answers": 11248,
+      "what": "short lists"
+    },
+    {
+      "attack": "X11c on Postgres",
+      "failed": 0,
+      "honest_requests": 386,
+      "hostile_machines": 2,
+      "longest_ms": 39,
+      "middle_ms": 15,
+      "their_answers": 5587,
+      "what": "lists of 400 KiB"
+    },
+    {
+      "attack": "X11c on Postgres",
+      "failed": 0,
+      "honest_requests": 193,
+      "hostile_machines": 5,
+      "longest_ms": 52,
+      "middle_ms": 30,
+      "their_answers": 7363,
+      "what": "lists of 400 KiB"
+    }
+  ]
+}

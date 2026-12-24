@@ -16,7 +16,8 @@ impl Updates {
         release: &NewRelease,
         one: Wanted<'_>,
     ) -> Result<(), Halt> {
-        let mut people = self.parts.four_way.people();
+        let people = self.parts.four_way.people(release).await;
+        let mut people = people.map_err(not_now)?;
         people.extend(one.people);
         let two = [(); 2].map(|()| Wanted {
             app: one.app.clone(),

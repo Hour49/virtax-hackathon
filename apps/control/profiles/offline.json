@@ -7,5 +7,6 @@
   "request_seconds": 10,
   "stop_seconds": 20,
   "work_restarts": 5,
-  "work_restarts_within_seconds": 60
+  "work_restarts_within_seconds": 60,
+  "owners": ["teacher-1"]
 }

@@ -1,0 +1,14 @@
+CHANGE 1
+FILE pages/assignment.php
+SEARCH
+    $done = $steps ? ($api->extra('family-steps', 'assignment-' . $id)['value']['done'] ?? []) : [];
+REPLACE
+    $done = $steps ? ($api->extra('family-steps', 'steps-of-' . $id)['value']['done'] ?? []) : [];
+END
+FILE pages/assignment.php
+SEARCH
+            save_or_error(fn() => $api->saveExtra('family-steps', 'assignment-' . $id, ['done' => $done]), '/assignment?id=' . $id, $errors);
+REPLACE
+            save_or_error(fn() => $api->saveExtra('family-steps', 'steps-of-' . $id, ['done' => $done]), '/assignment?id=' . $id, $errors);
+END
+DONE

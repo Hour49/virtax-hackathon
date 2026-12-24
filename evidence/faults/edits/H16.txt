@@ -1,0 +1,8 @@
+CHANGE 1
+FILE pages/assignments.php
+SEARCH
+        usort($assignments, fn(array $a, array $b): int => $place($a) <=> $place($b));
+REPLACE
+        usort($assignments, fn(array $a, array $b): int => $place($a) <=> $place($b) ?: ($place($a)[0] === 0 ? $b['id'] <=> $a['id'] : 0));
+END
+DONE
