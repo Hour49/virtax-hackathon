@@ -79,7 +79,7 @@ impl GuestApp for App {
     }
 }
 
-/// What the owner wrote down about the app, as in #137.
+/// What the owner wrote down about the app, as in #167.
 struct Facts {
     journeys: Vec<Journey>,
     shared_parts: Vec<String>,
