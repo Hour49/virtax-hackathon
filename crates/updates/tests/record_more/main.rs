@@ -1,0 +1,176 @@
+//! What the first tests of the recorder (`tests/record`) leave open, on the same site. Here the real comparison
+//! reads the recordings.
+#![allow(
+    dead_code,
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
+
+#[path = "../record/site.rs"]
+mod site;
+
+use serde_json::json;
+use site::*;
+use std::collections::BTreeSet;
+use yours_core::ports::guest::DialError;
+use yours_core::ports::updates::Itself;
+use yours_core::ports::versions::CheckError;
+use yours_core::version::Verdict;
+use yours_updates::compare::{Comparison, Gap, Reason, Verdict as Compared, compare};
+use yours_updates::record::{FORM_ID, itself};
+
+fn id(world: usize) -> String {
+    format!("{:032x}", 0xabc0 + world)
+}
+
+fn form(id: &str) -> String {
+    format!(
+        "<form method=\"post\" action=\"/save\"><input type=\"hidden\" name=\"_form_id\" value=\"{id}\">\
+         <button>Save</button></form>"
+    )
+}
+
+/// Every world has the same page, and each its own form ID.
+fn five_with_a_form() -> Stage {
+    let mut stage = stage(json!([{"open": "/form"}]));
+    stage.compare = compare;
+    for world in 0..5 {
+        stage.at(
+            world,
+            "GET /form",
+            html(&form(&id(world))).given(&id(world)),
+        );
+    }
+    stage
+}
+
+/// It has the right shape, and the router has never given it to anybody: nothing could be saved there.
+#[test]
+fn a_version_that_makes_up_a_form_id_is_not_the_same() {
+    let stage = five_with_a_form();
+    assert_eq!(stage.compares().unwrap().verdict, Verdict::Passed);
+    for wrong in ["f".repeat(32), id(B), FORM_ID.to_owned()] {
+        let stage = five_with_a_form();
+        let page = html(&form(&wrong)).given(&id(B_PLUS));
+        stage.at(B_PLUS, "GET /form", page);
+        assert_eq!(
+            stage.compares().unwrap().verdict,
+            Verdict::Failed,
+            "{wrong}"
+        );
+    }
+}
+
+/// Whatever it writes around our word, what is recorded never has it by itself.
+#[test]
+fn no_page_can_put_our_word_together() {
+    let (start, end) = FORM_ID.split_at(9);
+    let nested = format!("{start}{FORM_ID}{end}");
+    let twice = format!("{start}{start}{FORM_ID}{end}{end}");
+    for text in [FORM_ID.to_owned(), nested, twice, FORM_ID.repeat(3)] {
+        let stage = stage(json!([{"open": "/"}]));
+        stage.all("GET /", html(&text).given(&id(0)));
+        let input = stage.records();
+        assert!(!text_of(&input).contains(FORM_ID), "{text}");
+    }
+}
+
+fn text_of(input: &yours_updates::compare::CompareInput) -> String {
+    text(input.b_plus.steps.values().next().unwrap())
+}
+
+/// Nobody reads such a page, and it has the same rule.
+#[test]
+fn a_page_that_is_too_large_to_read_has_our_word_too() {
+    let stage = stage(json!([{"open": "/"}]));
+    let page = format!("{}{}", form(&id(0)), "<p>much</p>".repeat(60_000));
+    stage.all("GET /", html(&page).given(&id(0)));
+    let input = stage.records();
+    assert_eq!(text_of(&input).matches(FORM_ID).count(), 1);
+}
+
+/// The plain new app with one check of the owner. Both worlds show and read the same.
+fn new_app() -> Stage {
+    let mut stage = stage(json!([{"open": "/of-the-wish"}]));
+    stage.compare = compare;
+    stage.owner_checks = vec![check(&[("pupil-1", json!([{"open": "/form"}]))])];
+    stage.app.known_pages = BTreeSet::from(["/form".to_owned()]);
+    for world in [B, B_PLUS] {
+        let page = html(&form(&id(world))).with(&["me.get"]);
+        stage.at(world, "GET /form", page.given(&id(world)));
+    }
+    stage
+}
+
+#[test]
+fn the_real_comparison_finds_what_a_release_does_differently_each_time() {
+    assert_eq!(new_app().compares_with_itself(), Ok(Itself::Same));
+    let page = |more: &str| html(&format!("{}{more}", form(&id(B_PLUS)))).given(&id(B_PLUS));
+    let others = [
+        page("<p>Your lucky number is 7</p>").with(&["me.get"]),
+        page("").with(&["me.get", "messages.list"]),
+        page(""),
+        with_status(500, "broken").given(&id(B_PLUS)),
+        html(&form(&"f".repeat(32)))
+            .with(&["me.get"])
+            .given(&id(B_PLUS)),
+    ];
+    for (number, other) in others.into_iter().enumerate() {
+        let stage = new_app();
+        stage.at(B_PLUS, "GET /form", other);
+        let says = stage.compares_with_itself();
+        let Ok(Itself::Differs { why }) = says else {
+            panic!("{number}: {says:?}");
+        };
+        assert!(why.contains("step 1, on /form: "), "{number}: {why}");
+        assert!(!why.contains("lucky"), "{why}");
+    }
+}
+
+/// A moment later it can answer again. That is so in both worlds.
+#[test]
+fn a_new_app_that_gives_no_answer_is_asked_again() {
+    for world in [B, B_PLUS] {
+        let stage = new_app();
+        let why = "it hung up".to_owned();
+        stage.at(world, "GET /form", fails(DialError::NoAnswer { why }));
+        let says = stage.compares_with_itself();
+        assert!(matches!(says, Ok(Itself::Unknown { .. })), "{says:?}");
+    }
+}
+
+/// Then nothing is sent, as with five worlds.
+#[test]
+fn what_cannot_be_played_twice_is_refused_at_once() {
+    let mut too_many = new_app();
+    too_many.app.journeys = vec![journey("all", &[("pupil-1", json!([{"open": "/form"}]))])];
+    too_many.limits.steps = 1;
+    let mut not_opened = new_app();
+    let follow = json!([{"follow": {"link": "On"}}]);
+    not_opened.owner_checks = vec![check(&[("pupil-1", follow)])];
+    for stage in [too_many, not_opened] {
+        let refused = stage.tries_twice();
+        assert!(matches!(refused, Err(CheckError::BadCheck { .. })));
+        assert_eq!(stage.seen(), []);
+    }
+}
+
+#[test]
+fn a_difference_without_a_step_is_about_the_whole_app() {
+    let input = new_app().tries_twice().unwrap();
+    let whole = Comparison {
+        steps: Default::default(),
+        overall: Compared::Unsure(Reason {
+            kind: Gap::MissingRun,
+            step: None,
+            place: None,
+        }),
+        unreached: BTreeSet::new(),
+    };
+    let Ok(Itself::Unknown { why }) = itself(&input, &whole) else {
+        panic!("a second time can settle it");
+    };
+    assert_eq!(why, "the whole app: it was cut off");
+}
