@@ -95,6 +95,8 @@ fn real(ledger: &str) -> Real {
         },
         release: release("release-1"),
         app_image: ImageRef::new(setting("RECOVERY_IMAGE")).unwrap(),
+        releases: PathBuf::new(),
+        ai: None,
     }
 }
 

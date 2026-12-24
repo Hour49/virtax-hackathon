@@ -1,11 +1,13 @@
 //! The recorder: plays the same journeys in five worlds, and gives what it saw to the comparison (spec 05,
 //! "Who makes the recordings"). It decides nothing about a page itself.
 
+mod facts;
 mod kept;
 mod said;
 mod styles;
 mod world;
 
+pub use facts::BadFacts;
 pub use said::{compared, itself};
 
 use crate::compare::{CompareInput, Comparison, LockedCheck, StepKey};
@@ -23,7 +25,7 @@ use yours_core::ids::PersonId;
 use yours_core::ports::fleet::TestWorld;
 use yours_core::ports::live::StoreError;
 use yours_core::ports::system::Clock;
-use yours_core::ports::updates::{Compared, FourWay, Itself, Twice, Worlds};
+use yours_core::ports::updates::{Compared, FourWay, Itself, NewRelease, Twice, Worlds};
 use yours_core::ports::versions::{CheckError, Observations, VisitError};
 use yours_core::version::Verdict as Said;
 
@@ -55,7 +57,7 @@ pub struct Outside {
 }
 
 /// What the owner wrote down about the app. None of it comes from a version.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct AppFacts {
     /// Played after the one from the check, in this order.
     pub journeys: Vec<Journey>,
@@ -109,24 +111,28 @@ pub struct Recorder {
     limits: Limits,
 }
 
+fn check_journeys(journeys: &[Journey]) -> Result<(), BadJourney> {
+    let mut ids = BTreeSet::from([FROM_THE_CHECK]);
+    for journey in journeys {
+        let id = &journey.id;
+        if id.as_str().starts_with(FROM_THE_OWNERS_CHECKS) || !ids.insert(id.as_str()) {
+            return Err(BadJourney::IdTwice(id.clone()));
+        }
+        if matches!(journey.source, Source::Person { .. }) {
+            return Err(BadJourney::OfAPerson(id.clone()));
+        }
+        let is_opened =
+            |scene: &Scene<Action>| matches!(scene.steps.as_slice().first(), Some(Action::Open(_)));
+        if !journey.scenes.as_slice().iter().all(is_opened) {
+            return Err(BadJourney::NotOpened(id.clone()));
+        }
+    }
+    Ok(())
+}
+
 impl Recorder {
     pub fn new(outside: Outside, app: AppFacts, limits: Limits) -> Result<Self, BadJourney> {
-        let mut ids = BTreeSet::from([FROM_THE_CHECK]);
-        for journey in &app.journeys {
-            let id = &journey.id;
-            if id.as_str().starts_with(FROM_THE_OWNERS_CHECKS) || !ids.insert(id.as_str()) {
-                return Err(BadJourney::IdTwice(id.clone()));
-            }
-            if matches!(journey.source, Source::Person { .. }) {
-                return Err(BadJourney::OfAPerson(id.clone()));
-            }
-            let is_opened = |scene: &Scene<Action>| {
-                matches!(scene.steps.as_slice().first(), Some(Action::Open(_)))
-            };
-            if !journey.scenes.as_slice().iter().all(is_opened) {
-                return Err(BadJourney::NotOpened(id.clone()));
-            }
-        }
+        check_journeys(&app.journeys)?;
         Ok(Self {
             outside,
             app,
@@ -252,10 +258,12 @@ impl FourWay for Recorder {
         })
     }
 
-    fn people(&self) -> BTreeSet<PersonId> {
+    /// The recorder has the facts of one release, and whoever made it chose them.
+    fn people<'a>(&'a self, _: &'a NewRelease) -> Answer<'a, BTreeSet<PersonId>, CheckError> {
         let journeys = self.app.journeys.iter();
         let scenes = journeys.flat_map(|journey| journey.scenes.as_slice());
-        scenes.map(|scene| scene.person.clone()).collect()
+        let people = scenes.map(|scene| scene.person.clone()).collect();
+        Box::pin(async move { Ok(people) })
     }
 
     fn with_itself<'a>(&'a self, twice: &'a Twice<'a>) -> Answer<'a, Itself, CheckError> {
