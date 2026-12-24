@@ -33,6 +33,15 @@ Each one works alone, and they are built in this order.
 | 3. Joining | Trying the shared version, yes with copied records, going back, a personal layer on top | Three people in one machine, on fakes |
 | 4. Factory | The marker test with its planted fault, the attacks, the notes for the owner | The owner can approve a real version |
 | 5. Live | The whole way on virtax, also through an update | The list under "Done when" |
+| 6. One version for all | The wish builder makes one version that passes everyone's check, unchanged. It needs parts 1 and 2 and the AI | The way out when the answer is "different" |
+
+**What part 6 needs.** It can come any time after part 2.
+
+- **One question to the AI** with the words, the declared names and the change of each wish, and never what a check expects. Three tries at most, each with the reason of the last failure, as in an update ([05](05-update-tester.md)).
+- **One check:** the scenes of all checks one after the other, unchanged, with all their names. A check has 10 scenes at most. If that is not enough, or if two wishes use one record name with different keys, the answer is "can't be done", before anything is paid.
+- **A new version** with a family of its own, because this is new code. So here everybody's records are copied when they join.
+- **Then the runs of part 1** decide, as for any other version. The AI is never the one who says that it fits.
+- Everybody whose wish went in counts as part of the build, so none of them can approve it.
 
 ### Where a version stands
 
@@ -70,7 +79,7 @@ One failure counts, whatever the other round says. If several versions pass ever
 
 This is evidence for the owner, not proof. A check that looks for a name its own wish invented fails on every other version of the same wish. The AI is therefore told to prefer visible text and saved records over invented names.
 
-**"Different" will be common.** In first test 2, nine wishes with a check were built twice from exactly the same words (`evidence/first-test-2/RESULT.md`). 9 of the 18 runs against the other build's check passed. By the table above, 4 of the 9 pairs are the same, in 1 pair one build covers the other, and 4 are different. By our own reading, all failures came from names: the two builds called a button, a link or a heading differently. Wishes in different words can only do worse. So sharing needs the way out in the table, one version built for all checks. It has no part of its own yet.
+**"Different" will be common.** In first test 2, nine wishes with a check were built twice from exactly the same words (`evidence/first-test-2/RESULT.md`). 9 of the 18 runs against the other build's check passed. By the table above, 4 of the 9 pairs are the same, in 1 pair one build covers the other, and 4 are different. By our own reading, all failures came from names: the two builds called a button, a link or a heading differently. Wishes in different words can only do worse. So sharing needs the way out in the table, one version built for all checks. That is part 6.
 
 ## What approval means
 
@@ -99,6 +108,43 @@ Trying a version is no yes. An owner who approved may join later, and the approv
 **What does not end an approval:** the one who gave it is no owner any more. Any other owner can take it back.
 
 **A limit:** we know accounts, not people. An owner with a second account can approve their own wish.
+
+## Carrying it out
+
+`Shares` (`crates/sharing/src/shares.rs`) gathers the facts, asks the decisions, and saves what they say. The program has one of it. Whatever takes more than one write is an operation in the ledger ([Architecture](../ARCHITECTURE.md)), so after a crash at any moment it is finished or taken back.
+
+| Call | What it does | After a crash |
+|---|---|---|
+| `compare` | Makes the runs, one after the other, and picks | Results that were written down count. At most one run is made again |
+| `tidy`, every minute | Finishes what was cut off, puts wrong rows right, and sends the oldest candidate into the factory | The same again |
+| `inspect` | The owner sends a version into the factory again | It goes on in the factory |
+| `approve` | Stores the approval, then the state | Both, or the approval is taken back |
+| `refuse` | One write | It happened, or not |
+| `take_back` | Ends the approval, then the state, then the machines | It always goes forward. It is never undone |
+
+**Safe at every moment:** the router and the fleet each ask for the approval of the build themselves. So the end of the approval is what counts, and everything after it may take its time. If the machine can't be removed now, the owner still hears "done": nobody comes to it any more, and `tidy` removes it later. Until then, a new approval of this build has to wait, because its machine would go away with the old one.
+
+**`Ledger::set_sharing`** changes only the state of a version, and only from the state that we saw. `save_version` replaces the whole row, and an update writes such rows too. If it overwrites our change at the same moment, the approval still decides, and `tidy` corrects the row.
+
+**One run** has a fresh world: the clean point of the version, and the test school of its release. The world is removed before the next one starts. If it can't be removed, the comparison waits, because otherwise the server fills up.
+
+| What the run shows | It counts as |
+|---|---|
+| Every step passed | Passed |
+| A step failed, or the check can't be used on this version's pages, or the router would show the page to nobody | Failed |
+| No answer, a run that was cut off or took over 120 seconds (starting value), no room, no world, any trouble of our own | Unsure |
+
+**Comparing the same wishes again** gives the old answer and costs nothing. Only after "we don't know" are runs made again, and only those that can still change the answer. **Right before it picks,** it looks again whether all wishes can still be named. The runs take minutes, and meanwhile an author can have left or an update can have come.
+
+**What waits for what:**
+
+- One comparison or visit to the factory at a time, because each takes the room of whole machines.
+- Neither begins while an update is open. That includes the time until it is cleared up, because its new versions are private until then.
+- Answers of the owner don't wait for a comparison. Two answers about the same version do wait for each other.
+
+**The factory** is a port. Whatever a version does, also silence, is in its report. An error is our own trouble and says nothing about the version: it stays in the factory, and the next `tidy` asks again. A report about another build passes nothing.
+
+**The ledger file** gets a table `shared_wishes`, which makes it format 2. A file in format 1 is changed when it is opened, in one transaction, and keeps all its rows.
 
 ## The shared VM
 
