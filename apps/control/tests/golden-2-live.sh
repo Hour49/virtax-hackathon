@@ -39,7 +39,7 @@ clean() {
     # One that was just starting can be back for a moment after the stop, so there is a second try.
     remove_ours "$RUN" || remove_ours "$RUN" || code=1
     clean_vm || code=1
-    if [ -n "${KEEP:-}" ]; then cp "$work"/{*.said,saves,seen,memory,found} "$KEEP"/ || true; fi
+    if [ -n "${KEEP:-}" ]; then cp "$work"/{*.said,saves,seen,memory,found,steps} "$KEEP"/ || true; fi
     rm -r "${work:?}"
     [ "$code" = 0 ] && say "all checks passed, everything removed" || say "FAILED, see above"
     exit "$code"
@@ -108,7 +108,7 @@ memory() { # TEXT: what virtax gave, and what is really in use
 row() { sql "$1" "SELECT concat_ws(' ', (SELECT release FROM release), (SELECT open FROM gate),
     (SELECT count(*) FROM information_schema.columns WHERE table_name = 'messages' AND column_name = 'teacher_only'),
     (SELECT count(*) FROM information_schema.columns WHERE table_name = 'assignments' AND column_name = 'deadline'))"; } # MACHINE
-of_wish() { jq -r --arg wish "$1" ".versions[\$wish] | $2" "$work/found"; } # WISH FILTER
+of_wish() { jq -r --arg wish "$1" ".versions[\$wish] | $2" "$work/found" || true; } # WISH FILTER
 
 use_our_vm
 nobody_uses_the_vm
@@ -156,7 +156,7 @@ echo "            machines, disks, networks, points: $before"
 memory "before the update"
 
 part "the owner begins the update"
-begun=$(ms) stands='' copied='' asked='' measured=0
+begun=$(ms) stands='' copied='' asked='' switching='' measured=0
 desk begin release-2
 echo "            $heard"
 expect "it has begun" yes "$([[ "$heard" == "Ok("* ]] && echo yes)"
@@ -209,6 +209,8 @@ done
 expect "it has switched, and everything is cleared up" "Done over Switched" "$stands"
 expect "the owner was asked, and two versions were compared" "yes 2" "${asked:+yes} $measured"
 some_saves 6
+# Without a question to the owner nobody marked the moment of the switch.
+switching=${switching:-$begun}
 echo "            a save during the switch waited $(longest "$switching")"
 stop_savers
 
@@ -216,6 +218,8 @@ part "what became of the three versions"
 desk found
 echo "$heard" >"$work/found"
 jq -c . "$work/found"
+echo "            what failed, with the page (from the start of the program, how long it took):"
+grep -E 'FAILED|no result' "$work/steps" | sed 's/^/            /' || true
 expect "missed-deadlines passed by itself, at its first try" "1 passed passed passed null" "$(of_wish missed-deadlines \
     '[.tries.number, (.tries.last.built | .found.own_check, .found.owner_checks, .found.comparison, .owner)] | map(tostring) | join(" ")')"
 expect "put-away passed its checks, and the owner decided" "1 passed passed looks_different true" "$(of_wish put-away \
@@ -239,7 +243,8 @@ switched=$(ms)
 sleep 10
 for one in teacher-1:new-with-wish-says-nothing parent-1:new-with-wish-says-nothing parent-2:$shows teacher-2:new-plain-says-nothing; do
     who=${one%%:*}
-    soon 60 sees "$who" "${one#*:}"
+    # In a shell of its own: the checks after it have to run also if this one fails.
+    (soon 60 sees "$who" "${one#*:}") || true
     expect "$who sees" "page ${one#*:}" "$(last_seen "$who")"
     case "$who:$safety" in parent-2:safe) wanted=old ;; *) wanted='old new' ;; esac
     expect "$who had each release once, in this order" "$wanted" "$(order "$who")"

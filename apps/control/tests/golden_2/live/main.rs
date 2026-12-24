@@ -24,6 +24,7 @@ mod seen;
 #[path = "../../copy_switch/live/stage.rs"]
 mod stage;
 mod stand_ins;
+mod steps;
 mod wishes;
 
 use control::shell::settings::{Outside, Settings};

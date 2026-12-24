@@ -3,6 +3,7 @@
 
 use crate::stage::{NobodySaidYes, Stage};
 use crate::stand_ins::{Recorded, SchoolOfNext, Told};
+use crate::steps::{Steps, Written};
 use crate::wishes;
 use control::shell::data::DataEndpoint;
 use control::shell::serve::{Entrance, Shell};
@@ -76,7 +77,11 @@ fn updates(
         yeses: Arc::new(NobodySaidYes),
         one_pause: stage.one_pause.clone(),
     });
-    let checks = Arc::new(CheckRunner::new(seen.clone()).unwrap());
+    let steps = Steps::new(&places.work.join("steps"));
+    let checks = Arc::new(Written {
+        checks: Arc::new(CheckRunner::new(seen.clone()).unwrap()),
+        steps: steps.clone(),
+    });
     let mixed = Mixed::new(old_version::Parts {
         ledger: live.ledger.clone(),
         live: live.store.clone(),
@@ -98,11 +103,13 @@ fn updates(
         build: Arc::new(Recorded {
             fleet: live.fleet.clone(),
             wishes: places.wishes.to_owned(),
+            steps: steps.clone(),
         }),
         checks,
         four_way: Arc::new(Told {
             observations: seen.clone(),
             work: places.work.to_owned(),
+            steps,
         }),
         records: Arc::new(Records {
             live: live.store.clone(),

@@ -329,7 +329,7 @@ People who stay on their old version get a fresh fork of it.
 
 | Side | Here | So this run does not show |
 |---|---|---|
-| Building again (#41) | The answers of the AI from first test 2, in the same order | The merge, and a new question to the AI |
+| Building again (#41) | The answers of the AI from first test 2, in the same order. When none is left, the first one again | The merge, and a new question to the AI |
 | The comparison (#47) | Opens every page of the five worlds, and then gives a verdict that was fixed before | That a difference is found |
 | Open yeses (#147) | Says that there are none, which is true here | A yes in the last moment |
 | The test school of release 2 (#43). Added after the first run, which stopped there | The school of release 1, brought to release 2 as an update does it | That the adapter can make one |
@@ -346,6 +346,8 @@ When a real side is there, it takes the place of its stand-in, and the script st
 | `teacher-2` | None | Gets the new main app |
 
 Three people save all the time during the copy and the switch, one of them through a version, and one while the versions are tested. Another program opens the app as the four people above, one after the other, from the beginning to the end.
+
+The ledger keeps only the last failure of a version. So the program also writes down every try and every check with its time, and each failure with the page that it saw (`steps.rs`). This came after the second run, which had lost the reason of a failure.
 
 **What is checked, and what it would show:**
 

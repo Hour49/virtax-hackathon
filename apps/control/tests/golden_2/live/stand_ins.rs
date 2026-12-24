@@ -3,12 +3,13 @@
 //! of release 2 (`SchoolOfNext`, #43). `OpenYeses` (#147) is `stage::NobodySaidYes`, which is
 //! true here: nobody tries a wish during the run.
 
+use crate::steps::Steps;
 use crate::wishes::{MISSED, PUT_AWAY, app_files, hashes, wish_of};
 use control::wiring::databases::Databases;
 use control::wiring::system::{SystemClock, SystemIds};
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::time::sleep;
 use yours_adapter_postgres::v1::Postgres;
 use yours_adapter_postgres::v1::school::RELEASE;
@@ -28,11 +29,13 @@ use yours_updates::copy::SchoolFiller;
 use yours_updates::crawl::{Shows, look_around};
 use yours_wishes::change::apply;
 
-/// Gives the answers that the AI gave in first test 2, in the same order. The files, the clean point and
+/// Gives the answers that the AI gave in first test 2, in the same order, and the first one again when no
+/// other is left. The files, the clean point and
 /// the hash are made as the real one has to make them. There is no merge and no call to an AI.
 pub struct Recorded {
     pub fleet: Arc<dyn Fleet>,
     pub wishes: PathBuf,
+    pub steps: Steps,
 }
 
 impl BuildAgain for Recorded {
@@ -40,8 +43,11 @@ impl BuildAgain for Recorded {
         Box::pin(async move {
             let unusable = |why: String| NoBuild::NotUsable { why };
             let wish = wish_of(order.old.id.as_str());
+            let begun = Instant::now();
             let change = wish.answer(&self.wishes, order.number);
-            let change = change.ok_or_else(|| unusable("no recorded answer is left".to_owned()))?;
+            let change = change.or_else(|| wish.answer(&self.wishes, 1));
+            let change =
+                change.ok_or_else(|| unusable("there is no recorded answer".to_owned()))?;
             let files = apply(&app_files("class-app-v2"), change.as_slice());
             let files = files.map_err(|error| unusable(error.to_string()))?;
             let old = order.old.build.as_ref().unwrap();
@@ -65,6 +71,8 @@ impl BuildAgain for Recorded {
                 clean_point,
                 made_by: old.made_by.clone(),
             };
+            let what = format!("build {} for try {}", wish.id, order.number);
+            self.steps.write(begun, &what);
             Ok(BuiltAgain {
                 build,
                 how: How::Rebuilt,
@@ -79,12 +87,15 @@ impl BuildAgain for Recorded {
 pub struct Told {
     pub observations: Arc<dyn Observations>,
     pub work: PathBuf,
+    pub steps: Steps,
 }
 
 impl Told {
     async fn looks(&self, name: &str, worlds: &Worlds<'_>, one: &TestWorld) -> String {
         let person = &worlds.check.scenes.as_slice()[0].person;
+        let begun = Instant::now();
         let look = look_around(&*self.observations, &SystemClock, &one.app, person).await;
+        self.steps.write(begun, &format!("look around in {name}"));
         match look {
             Ok(look) => {
                 let good = |shows: &Shows| matches!(shows, Shows::Page { status: 200, .. });
