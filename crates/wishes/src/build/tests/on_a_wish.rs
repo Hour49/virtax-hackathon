@@ -4,12 +4,17 @@
 use super::code::{CODE, checked, code_says};
 use super::runs::{CHECK, Setup, check_says, honest, wish};
 use super::support::{NOTHING, app, as_part, part};
-use crate::build::{End, NewWish, No};
+use crate::build::{End, NewWish, No, NotYet};
 use crate::versions::{GONE, WRONG};
+use serde_json::json;
+use std::collections::BTreeMap;
+use yours_core::operation::StepState;
 use yours_core::ports::ledger::{Ledger, OperationLog};
+use yours_core::ports::model::ModelError;
 use yours_core::serves::AppVersion;
-use yours_core::version::{VersionRecord, WishState};
-use yours_testkit::build::{operation, release, version, wish as version_of};
+use yours_core::version::{Base, VersionRecord, WishState};
+use yours_testkit::build::{file, operation, release, version, wish as version_of};
+use yours_testkit::model::Recording;
 use yours_testkit::run;
 
 /// The first wish has changed a page of the main app, and the second one has made a page. The new one changes the page of
@@ -17,8 +22,10 @@ use yours_testkit::run;
 const FIRST: &str = "CHANGE 1\nFILE pages/home.php\nSEARCH\nhome\nREPLACE\nhome\nfirst\nEND\nDONE";
 const SECOND: &str = "CHANGE 1\nNEW pages/second.php\nCONTENT\nsecond\nEND\nDONE";
 /// It has what `CHECK` looks for.
-const THIRD: &str =
+pub const THIRD: &str =
     "CHANGE 1\nFILE pages/home.php\nSEARCH\nfirst\nREPLACE\nfirst\nMy notes\nHello\nEND\nDONE";
+/// The same, and a page that the check does not miss.
+pub const TWO_BLOCKS: &str = "CHANGE 1\nFILE pages/home.php\nSEARCH\nfirst\nREPLACE\nfirst\nMy notes\nHello\nEND\nNEW pages/more.php\nCONTENT\nmore\nEND\nDONE";
 
 /// Somebody uses `second`, which stands on `first`.
 pub fn on_two_wishes() -> Setup {
@@ -27,7 +34,11 @@ pub fn on_two_wishes() -> Setup {
 
 /// The same, and this change is the answer about the code of the third one.
 pub fn on_two_wishes_with(change: &str) -> Setup {
-    let answers = vec![check_says(1, CHECK), code_says(1, change)];
+    on_two_wishes_saying(vec![check_says(1, CHECK), code_says(1, change)])
+}
+
+/// The same, with all answers of the AI.
+pub fn on_two_wishes_saying(answers: Vec<Recording>) -> Setup {
     let mut setup = Setup::new(app(), answers, honest);
     let machines = &setup.fakes.machines;
     machines.add_version("first", AppVersion::Main, "release-1", FIRST);
@@ -40,6 +51,92 @@ pub fn third() -> NewWish {
     NewWish {
         parent: version_of("second"),
         ..wish()
+    }
+}
+
+fn main_app(setup: &Setup) -> Base {
+    let base = run(setup.fakes.ledger.base(&release("release-1")));
+    base.unwrap().unwrap()
+}
+
+/// The machine of another wish has more than its files, and the version that people get doesn't have that. So each test
+/// world starts from the main app. The files of the wishes below and of the change come in one go, each once: PHP sees by
+/// the time of a file that it has changed.
+#[test]
+fn every_test_world_starts_from_the_main_app_with_the_files_of_all_below() {
+    let setup = on_two_wishes_with(TWO_BLOCKS);
+    checked(setup.start_with(third()));
+    let machines = &setup.fakes.machines;
+    for id in ["first", "second"] {
+        let point = setup.record(&version(id)).build.unwrap().clean_point;
+        assert_eq!(machines.wanted(&point), 0, "{id}");
+    }
+    let (worlds, runs) = (machines.worlds(), setup.runs());
+    // Two without the change. With it, its own check and those of the two below, twice. One without each of its blocks.
+    assert_eq!((worlds.len(), runs.len()), (10, 10));
+    for (number, (world, found)) in (1..).zip(worlds.iter().zip(&runs)) {
+        assert_eq!(world.from, main_app(&setup).point, "run {number}");
+        let (has_notes, has_more) = match number {
+            1 | 2 => (false, false),
+            9 => (false, true),
+            10 => (true, false),
+            _ => (true, true),
+        };
+        let notes = if has_notes { "My notes\nHello\n" } else { "" };
+        let home = file("pages/home.php", &format!("home\nfirst\n{notes}"));
+        let more = has_more.then(|| file("pages/more.php", "more\n"));
+        let second = file("pages/second.php", "second\n");
+        let expected: Vec<_> = [home].into_iter().chain(more).chain([second]).collect();
+        assert_eq!(world.written, [expected.clone()], "run {number}");
+        // All that the main app has besides them is there, too.
+        let all = app().into_iter().chain(expected).map(|file| {
+            let text = String::from_utf8(file.content).unwrap();
+            (file.path.to_string(), text)
+        });
+        assert_eq!(found.files, BTreeMap::from_iter(all), "run {number}");
+    }
+}
+
+/// What the step "app" says in a program from before the worlds started at the main app: `parent` is the clean point of the
+/// wish below, and nothing says which files are from there. Such a wish goes on, and nobody pays twice.
+#[test]
+fn a_wish_that_an_older_program_has_begun_goes_on() {
+    let undisturbed = on_two_wishes();
+    let made = checked(undisturbed.start_with(third()));
+    // Before the question about the check, and before the one about the code.
+    for after_run in [0, 2] {
+        let setup = on_two_wishes();
+        setup.after_run(after_run, |setup| {
+            setup.fakes.model.faults.next((), ModelError::Busy);
+        });
+        let end = setup.start_with(third());
+        assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
+        let parent = setup.record(&version("second")).build.unwrap();
+        let said = json!({ "app": {
+            "release": "release-1",
+            "parent": parent.clean_point,
+            "school": main_app(&setup).school,
+            "files": {
+                "pages/home.php": "home\nfirst\n",
+                "pages/second.php": "second\n",
+                "pages/tasks.php": "one\ntwo\n",
+            },
+        } });
+        let (id, done) = (operation("notes"), StepState::Done(said));
+        run(setup.fakes.ledger.set_step(&id, 0, &done)).unwrap();
+
+        assert_eq!(checked(setup.go_on()), made, "after run {after_run}");
+        for found in setup.runs() {
+            let page = |name: &str| found.files.get(&format!("pages/{name}.php"));
+            let second = page("second").map(String::as_str);
+            assert_eq!(second, Some("second\n"), "after run {after_run}");
+            let home = page("home").unwrap();
+            assert!(home.starts_with("home\nfirst\n"), "{home}");
+        }
+        let [spent, expected] =
+            [&setup, &undisturbed].map(|one| one.fakes.model.spent_micro_dollars());
+        assert_eq!(spent, expected, "after run {after_run}");
+        assert_eq!(setup.fakes.left(), NOTHING, "after run {after_run}");
     }
 }
 
