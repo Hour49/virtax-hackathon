@@ -13,6 +13,7 @@ mod ours;
 #[macro_use]
 #[path = "../run/outside.rs"]
 mod outside;
+mod room;
 mod side_by_side;
 mod stage;
 mod texts;
