@@ -1,0 +1,55 @@
+{
+  "asked": "product",
+  "cards": [
+    {
+      "says": "Work that was handed in late counts as missed, so a pupil who handed in two tasks in a row late is on the list too.",
+      "with the wish": "shown",
+      "without it": {
+        "not shown": {
+          "observed": {
+            "path": "/missed-two",
+            "status": 404,
+            "text": "Skip to content C Classroom YOUR CLASSROOM Home Assignments Submissions New assignment Messages Page unavailable We could not find this page. Use the menu to return to your classroom. Return home Classroom One place for schoolwork and conversations.",
+            "truncated": false
+          },
+          "operation": "expect_text",
+          "reason": "expectation_failed",
+          "scene": 2,
+          "step": 2,
+          "version": 1
+        }
+      }
+    },
+    {
+      "says": "The list has a page of its own that you open from the menu; your home page doesn't show these pupils.",
+      "with the wish": "shown",
+      "without it": {
+        "not shown": {
+          "observed": {
+            "path": "/",
+            "status": 200,
+            "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM Home Assignments Submissions New assignment Messages Teacher home Hello, Mira Lumen. A clear view of your classes. Set work, follow hand-ins and keep in touch. School time: 23 Dec 2026, 12:00 UTC YOUR NEXT STEP Make room for learning. Create an assignment for your class, then see who has handed it in. Set new work → SCHOOLWORK 8 Assignments to view All the work shared with you, in deadline order. CONVERSATIONS 4 Messages to read Keep questions and answers together. Your classes Class 7aMira Lumen Class 7bMira Lumen, Toma Brin Classroom One place for schoolwork and conversations.",
+            "truncated": false
+          },
+          "operation": "follow",
+          "reason": "not_found",
+          "scene": 1,
+          "step": 3,
+          "version": 1
+        }
+      }
+    }
+  ],
+  "question": [
+    {
+      "got": "an answer",
+      "input_tokens": 27894,
+      "list_price_micro_dollars": 150416,
+      "output_tokens": 1942,
+      "prompt": "wish-cards-1",
+      "seconds": 16,
+      "try": 1
+    }
+  ],
+  "wish": "1"
+}
