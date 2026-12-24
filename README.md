@@ -41,8 +41,8 @@ You have no reason to believe a table that we wrote. So:
 
 1. **Recount it.** `evidence/check-readme` needs only Python and git, and a clone with the whole history. It takes less than a second and counts every
    number of the table above in the raw files. Change one number in the README and run it again: it names the file that says otherwise.
-2. **Plant a fault.** `evidence/faults/run.sh F01 H03` puts one fault and one harmless change in front of our tests. It needs Rust, Docker, uv and jq.
-   [`lines.json`](evidence/faults/lines.json) has all forty, with the three faults that nobody notices.
+2. **Plant a fault.** `evidence/faults/run.sh F01 H03` puts one fault and one harmless change in front of our tests. It needs Rust, Docker, uv and jq,
+   and its last line names a file. `python3 evidence/faults/show.py` with that file shows which test noticed what. [`lines.json`](evidence/faults/lines.json) has all forty, with the three faults that nobody notices.
 
 Neither needs virtax. What ran on virtax ran on our desktop, and there you have only the raw files.
 
