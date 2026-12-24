@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# The doorman on real virtax: L1 to L3 of tests/README.md, in the VM of infra/.
+# The doorman on real virtax: L1 to L4 of tests/README.md, in the VM of infra/.
 # Nobody else may be using the VM: a host service needs every machine asleep or
 # stopped, so the script starts only when there is none. However it ends, it
 # removes its machines, the host service, its secret and its stand-in.
 #
-# `control` is a stand-in that knows one rule: the pass "pass-of-ID" is good for
-# machine ID only. That the real one refuses is not shown here.
+# In L1 to L3, `control` is a stand-in that knows one rule: the pass "pass-of-ID"
+# is good for machine ID only. After that, the real data endpoint and the real
+# access check take its place, with real passes and a made-up school in memory
+# (apps/control/examples/data_endpoint.rs).
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -14,6 +16,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 use_our_vm
 AT=10.64.255.201
 PORT=9107
+DESK=9108 # where the script gets real passes
 RUN=doorman-$(random)
 LABEL=live=$RUN
 TARGET=x86_64-unknown-linux-gnu
@@ -39,7 +42,7 @@ if [ -e ~/doorman-live/cluster.toml ]; then
     ./virtax-install up cluster.toml </dev/null >~/doorman-live/up 2>&1 || { tail -5 ~/doorman-live/up >&2; exit 1; }
 fi
 sudo systemctl stop doorman-live-control 2>/dev/null || true
-rm -f ~/doorman-live/{cluster.toml,up,key,control.py,calls.jsonl}
+rm -f ~/doorman-live/{cluster.toml,up,key,control.py,calls.jsonl,data_endpoint,heard}
 if [ -d ~/doorman-live ]; then rmdir ~/doorman-live; fi
 echo removed
 REMOTE
@@ -63,6 +66,9 @@ say "== build and install"
     systemd-run --user --scope -q -p MemoryMax=6G nice -n 15 cargo build -q --release --locked -p doorman --target "$TARGET")
 built=$(cd "$HERE/../.." && cargo metadata --format-version 1 --no-deps | jq -er .target_directory)/$TARGET/release/doorman
 cp "$built" "${context:?}/doorman"
+(cd "$HERE/../.." && RUSTFLAGS="-C target-feature=+crt-static" CARGO_BUILD_JOBS=4 CARGO_PROFILE_DEV_DEBUG=0 \
+    systemd-run --user --scope -q -p MemoryMax=6G nice -n 15 cargo build -q --locked -p control --example data_endpoint --target "$TARGET")
+endpoint=${built%/release/doorman}/debug/examples/data_endpoint
 printf 'FROM scratch\nCOPY doorman /doorman\nENTRYPOINT ["/doorman"]\n' >"${context:?}/Dockerfile"
 docker build -q -t "$VIRTAX_REGISTRY_PUSH/doorman:live" "${context:?}" >/dev/null
 docker push -q "$VIRTAX_REGISTRY_PUSH/doorman:live" >/dev/null
@@ -268,10 +274,120 @@ say "        $((($(date +%s%N) - from) / 1000000)) ms after the point, F sent th
 expect "control never heard of it" "" "$(heard /l3/other)"
 expect "a new connection of F works" 200 "$(call "$f" /l3/new "pass-of-$f")"
 
+say "== L2 again and L4: the real data endpoint, with real passes"
+in_vm 'cat >~/doorman-live/data_endpoint && chmod 700 ~/doorman-live/data_endpoint' <"$endpoint"
+[ "$(in_vm bash -s -- "$PORT" "$DESK" <<'REMOTE'
+set -euo pipefail
+sudo systemctl stop doorman-live-control
+cd ~/doorman-live
+sudo systemd-run -q --collect --unit=doorman-live-control -p User=ubuntu "$PWD/data_endpoint" "$PWD/key" "$PWD/heard" "$1" "$2" </dev/null
+for _ in $(seq 50); do
+    curl -s -o /dev/null "http://127.0.0.1:$2/" && echo ready && exit
+    sleep 0.1
+done
+REMOTE
+)" = ready ] || die "the real data endpoint did not start"
+desk() { # QUESTION
+    local said
+    said=$(in_vm curl -sf -m 5 "http://127.0.0.1:$DESK/$1") && echo "$said"
+}
+heard_count() { in_vm 'wc -l <doorman-live/heard'; }
+# The status, and the person that the answer is for.
+me() { # MACHINE PASS
+    local said
+    said=$(inside "$1" sh -c "printf 'GET /v1/me HTTP/1.1\r\nHost: x\r\n${LIES}x-app-pass: $2\r\n\r\n' | nc -w 5 $AT 80" | tr -d '\r')
+    printf '%s %s\n' "$(head -1 <<<"$said" | cut -d ' ' -f 2)" "$(sed '1,/^$/d' <<<"$said" | jq -r '.person.id // "nobody"')"
+}
+save() { # MACHINE PASS FORM PUPIL TEXT
+    local body="{\"to\":\"teacher-1\",\"about_pupil\":\"$4\",\"text\":\"$5\"}"
+    inside "$1" sh -c "printf 'POST /v1/messages HTTP/1.1\r\nHost: x\r\nx-app-pass: $2\r\nx-app-form-id: $3\r\nx-app-step: 1\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: ${#body}\r\n\r\n%s' '$body' |
+        nc -w 5 $AT 80 | head -1 | cut -d ' ' -f 2"
+}
+
+a=$(fork "$point" real-a)
+at=$(address "$a")
+read -r pass_a form_a < <(desk "pass/$a/pupil-1")
+expect "A reads as the person of its pass" "200 pupil-1" "$(me "$a" "$pass_a")"
+expect "A saves" "201 1" "$(save "$a" "$pass_a" "$form_a" pupil-1 from-a) $(desk saved/from-a)"
+remove_machine "$a"
+b=$(fork "$point" real-b "$at")
+expect "B has the address of A" "$at" "$(address "$b")"
+expect "B is refused with the real pass of A, which is still good" "403 nobody" "$(me "$b" "$pass_a")"
+expect "B saves nothing with it" "403 0" "$(save "$b" "$pass_a" "$form_a" pupil-1 stolen) $(desk saved/stolen)"
+expect "control was told that it is B" "/v1/messages $b 403" "$(in_vm tail -1 doorman-live/heard)"
+read -r pass_b form_b < <(desk "pass/$b/pupil-2")
+expect "B reads as the person of its own pass" "200 pupil-2" "$(me "$b" "$pass_b")"
+c=$(fork "$point" real-c)
+read -r pass_c _ < <(desk "pass/$c/pupil-3")
+expect "C is refused with the pass of B, which runs" "403 nobody" "$(me "$c" "$pass_b")"
+expect "B is refused with the pass of C, which runs" "403 nobody" "$(me "$b" "$pass_c")"
+vx machine hibernate "$b" --wait >/dev/null
+vx machine wake "$b" --wait >/dev/null
+sleep 1
+expect "after it slept, B is still B" "200 pupil-2" "$(me "$b" "$pass_b")"
+expect "and is still refused with the pass of A" "403 nobody" "$(me "$b" "$pass_a")"
+
+# In the VM, past the doorman. The machine and the pass are right, only the key differs.
+direct() { # KEY...
+    in_vm bash -s -- "$PORT" "$b" "$pass_b" "$form_b" "$@" <<'REMOTE'
+at=http://127.0.0.1:$1 machine=$2 pass=$3 form=$4; shift 4
+keys=()
+for key in "$@"; do
+    [ "$key" != right ] || key=$(cat ~/doorman-live/key)
+    keys+=(-H "x-doorman-key: $key")
+done
+ask() { curl -s -m 5 -o /dev/null -w '%{http_code}' "${keys[@]}" -H "x-vm-id: $machine" -H "x-app-pass: $pass" "$@"; }
+echo "$(ask "$at/v1/me") $(ask -H "x-app-form-id: $form" -H 'x-app-step: 1' -H 'content-type: application/json; charset=utf-8' \
+    -d '{"to":"teacher-1","about_pupil":"pupil-2","text":"direct"}' "$at/v1/messages")"
+REMOTE
+}
+expect "control refuses without the key of the doorman" "403 403" "$(direct)"
+expect "control refuses a wrong key" "403 403" "$(direct guess-guess-guess-guess-guess-guess)"
+expect "control refuses the right key twice" "403 403" "$(direct right right)"
+expect "control refuses a wrong key next to the right one" "403 403" "$(direct guess right)"
+expect "none of that was saved" 0 "$(desk saved/direct)"
+expect "with the right key, the same requests work" "200 201 1" "$(direct right) $(desk saved/direct)"
+
+# C takes the address of B as a second one and calls from it, with the pass of B.
+from() { # MACHINE ADDRESS PASS
+    inside "$1" sh -c "printf 'GET /v1/me HTTP/1.1\r\nHost: x\r\nx-app-pass: $3\r\n\r\n' | nc -w 5 -s $2 $AT 80 2>&1 | head -1 | cut -d ' ' -f 2"
+}
+read -r pass_c2 _ < <(desk "pass/$c/pupil-4")
+expect "C can choose the address that it calls from" 200 "$(from "$c" "$(address "$c")" "$pass_c2")"
+before=$(heard_count)
+inside "$c" ip address add "$(address "$b")/32" dev eth0
+expect "but from the address of B it gets no answer" "" "$(from "$c" "$(address "$b")" "$pass_b" || true)"
+expect "control never heard of it" "$before" "$(heard_count)"
+inside "$c" ip address del "$(address "$b")/32" dev eth0
+expect "with its own address, C is C" "200 pupil-4" "$(me "$c" "$pass_c2")"
+expect "B still gets its data" "200 pupil-2" "$(me "$b" "$pass_b")"
+
+# The worker does not answer: its socket has another name for a moment.
+socket() { # off|on
+    in_vm bash -s -- "$1" "$FILES" <<'REMOTE'
+set -euo pipefail
+socket=$(sudo cat /proc/"$(pgrep -f "^$2/files/doorman")"/cmdline | tr '\0' '\n' | sed -n 's/^--worker=//p')
+case $1 in off) sudo mv "$socket" "$socket.off" ;; on) sudo mv "$socket.off" "$socket" ;; esac
+REMOTE
+}
+before=$(heard_count)
+socket off
+expect "without the first answer of the worker, B is refused" "403 nobody" "$(me "$b" "$pass_b")"
+socket on
+expect "with the worker back, B gets its data" "200 pupil-2" "$(me "$b" "$pass_b")"
+expect "control heard only the second one" $((before + 1)) "$(heard_count)"
+half "$b" /l4/half
+sleep 1 # the first answer comes within half a second, or never
+socket off
+expect "without the second answer of the worker, B is refused" 403 "$(rest "$b")"
+expect "control never heard of it" $((before + 1)) "$(heard_count)"
+socket on
+expect "and B gets its data again" "200 pupil-2" "$(me "$b" "$pass_b")"
+
 say "== the log of the doorman"
 log=$(in_vm sudo cat "$FILES/log")
 say "$log"
 expect "F was refused for being another machine, not for being late" 1 "$(grep -c 'the address changed its machine' <<<"$log" || true)"
 expect "neither the key nor anything of a request is in it" "" \
-    "$(grep -F -e "$key" -e pass- -e /l1/ -e /l2/ -e /l3/ -e impostor <<<"$log" || true)"
+    "$(grep -F -e "$key" -e "$pass_a" -e "$pass_b" -e "$pass_c" -e /v1/ -e /l4/ -e pass- -e /l1/ -e /l2/ -e /l3/ -e impostor <<<"$log" || true)"
 [ "$failed" = 0 ]

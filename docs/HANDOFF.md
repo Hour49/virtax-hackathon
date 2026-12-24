@@ -12,7 +12,8 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
   answers (#69), applying the AI's code change (#71), live database (#73), access check (#74), ledger (#75), `control`
   (#79), the plan of an update (#84), CI for contracts, infra and both class apps (#85), the doorman (#86), the router
   inside `control` (#83, which contains #80), the fleet (#82), the switch (#87), the virtax adapter
-  (#76), golden path 3 offline (#89).
+  (#76), golden path 3 (#89).
+- **M1 is reached:** golden path 3 passed on virtax on 24 December, 51 of 51 checks in one run (limits in KNOWN.md).
 - In review or being fixed: Pixelfed base (#67), check runner (#81, two serious points open).
 - Being built: the copy of the live system (#40), our page around the app (#35), the real connections of the
   `live` profile (part of #36).
@@ -21,8 +22,7 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
   `pixelfed-vm-results`). Still without the wish; Tudor's agents add it, due by 27 December.
 - The page comparison (#29) is with Tudor's agents.
 - Gates G1 and G2 are answered with yes. Next gate: G3 on 26 December, which needs both class app releases.
-- Next: the first request through everything on virtax (#36), with `golden_3/live.sh`. Then the measurement
-  tool (#32).
+- Next: `control` itself on virtax with its `live` profile, then the measurement tool (#32).
 - Open for the owner: AI provider, model and spend limit. Until then, nothing calls a paid API.
 
 ## Owners
