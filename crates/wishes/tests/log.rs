@@ -7,13 +7,14 @@ use serde_json::json;
 use std::io::{self, Write};
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
+use yours_core::Answer;
 use yours_core::access::Role;
 use yours_core::formats::check::Check;
 use yours_core::formats::check::FailureReason::NotFound;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::operation::{NoHook, Runner, StepState};
 use yours_core::ports::fleet::Fleet;
-use yours_core::ports::guest::DialError;
+use yours_core::ports::guest::{CommandResult, DialError, Page};
 use yours_core::ports::ledger::OperationLog;
 use yours_core::ports::model::ModelError;
 use yours_core::ports::versions::{CheckError, CheckRun, VisitError};
@@ -22,11 +23,11 @@ use yours_core::text::Text;
 use yours_testkit::answers::{FakeChecks, check_run};
 use yours_testkit::build::{family, file, operation, person, release, school_time, version};
 use yours_testkit::fleet::FakeFleet;
-use yours_testkit::guest::{Inside, PlainApp};
+use yours_testkit::guest::{GuestApp, Inside, PlainApp, Visit};
 use yours_testkit::ledger::{FakeLedger, LedgerCall, LedgerFault};
 use yours_testkit::live::FakeLive;
 use yours_testkit::model::{FakeModel, Recording};
-use yours_testkit::platform::{FakePlatform, PlatformCall, PlatformFault};
+use yours_testkit::platform::FakePlatform;
 use yours_testkit::run;
 use yours_testkit::school::School;
 use yours_testkit::system::FakeClock;
@@ -48,6 +49,27 @@ const TWO: &str =
 const BROKEN: &str =
     "CHANGE 1\nNEW pages/a.php\nCONTENT\nSYNTAX ERROR Dorian at 10.0.0.7\nEND\nDONE\n";
 
+/// Then `/health` gives no answer.
+const HANGS: &str = "CHANGE 1\nNEW pages/a.php\nCONTENT\nHANGS\nEND\nDONE\n";
+
+struct App;
+
+impl GuestApp for App {
+    fn answer<'a>(&'a self, visit: Visit<'a>) -> Answer<'a, Page, DialError> {
+        let files = visit.inside.lock().unwrap().files.clone();
+        let hangs = files.values().any(|text| text.starts_with(b"HANGS"));
+        if hangs && visit.request.path == "/health" {
+            let why = PLANTED.to_owned();
+            return Box::pin(async { Err(DialError::NoAnswer { why }) });
+        }
+        PlainApp.answer(visit)
+    }
+
+    fn command(&self, inside: &mut Inside, command: &[String]) -> CommandResult {
+        PlainApp.command(inside, command)
+    }
+}
+
 #[derive(Clone, Default)]
 struct Log(Arc<Mutex<Vec<u8>>>);
 
@@ -62,7 +84,6 @@ impl Write for Log {
 }
 
 struct Setup {
-    platform: Arc<FakePlatform>,
     ledger: Arc<FakeLedger>,
     model: Arc<FakeModel>,
     builder: Builder,
@@ -83,7 +104,7 @@ fn setup(codes: &[&str], silent_from: u8) -> Setup {
         files: [(page.path, page.content)].into(),
         ..Inside::default()
     };
-    fleet.add_app(&source, Arc::new(PlainApp), inside).unwrap();
+    fleet.add_app(&source, Arc::new(App), inside).unwrap();
     run(async {
         let release = release("release-1");
         let school = fleet.capture_school(&release).await.unwrap();
@@ -104,7 +125,7 @@ fn setup(codes: &[&str], silent_from: u8) -> Setup {
         checks: Arc::new(checks),
         fleet,
         workspace: platform.clone(),
-        dialer: platform.clone(),
+        dialer: platform,
         store: live.clone(),
         release: live,
         ledger: ledger.clone(),
@@ -116,7 +137,6 @@ fn setup(codes: &[&str], silent_from: u8) -> Setup {
         max_answer_tokens: 16_000,
     };
     Setup {
-        platform,
         ledger,
         model,
         builder: Builder::new(ports, settings).unwrap(),
@@ -166,10 +186,7 @@ fn all_that_can_go_wrong() {
 
     // `/health` ran the change, so both of these use up a try.
     setup(&[BROKEN, ONE], u8::MAX).is_built("health-500");
-    let silent = setup(&[ONE, ONE], u8::MAX);
-    let faults = &silent.platform.faults;
-    faults.next(PlatformCall::Send, PlatformFault::Lost);
-    silent.is_built("health-silent");
+    setup(&[HANGS, ONE], u8::MAX).is_built("health-silent");
 
     // Four runs, and then the ones without a block. Nobody has to know what they would have shown.
     setup(&[TWO], 5).is_built("block-silent");
