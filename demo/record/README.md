@@ -103,8 +103,9 @@ stored runs it is, as the stored files say on that day. The strip covers nothing
 is fixed in the script, so no take of such a run is made without it. It refuses a film of another size and a line of more
 than 95 signs (a longer one can lose its beginning), draws a `%` as it is written, and replaces nothing. The tab's film
 is full-range video, and the take is limited range. The line and where the take came from are written beside it.
-`python3 demo/record/test_label.py` tests it with a fake ffmpeg. One
-real take was made from a film of the offline rehearsal on 24 December 2026 and looked at; none from a run on virtax yet.
+`python3 demo/record/test_label.py` tests it with a fake ffmpeg. Real takes were made on 24 December 2026 and looked at:
+from a film of the offline rehearsal, and from the film of the third run of golden path 1 on virtax (`docs/DEMO.md` says
+how that one was cut before it came here). The takes are not in the repository.
 
 ## Rules for a take
 
