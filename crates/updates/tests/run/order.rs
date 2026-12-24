@@ -2,7 +2,7 @@
 
 use crate::stage::{
     BREAKS_APP, BREAKS_PARENT, BROKEN, DIFFERS, DISTURBED, GOOD, HIDES, LOSES, NOT_USABLE, Now,
-    Stage, Wish, a_wish, another_page, id,
+    Stage, TESTER, Wish, a_wish, another_page, id,
 };
 use std::collections::BTreeSet;
 use yours_core::ports::ledger::Ledger;
@@ -11,7 +11,7 @@ use yours_core::ports::versions::LastFailure;
 use yours_core::serves::AppVersion;
 use yours_core::version::BuiltOn;
 use yours_core::version::OldVersionSafety::{Safe, Unsafe};
-use yours_testkit::build::{release, wish};
+use yours_testkit::build::{person, release, wish};
 use yours_testkit::run;
 
 const fn child(tries: &'static [&'static str]) -> Wish {
@@ -176,6 +176,16 @@ fn the_records_of_everybody_who_uses_it_are_looked_for() {
         assert_eq!(stage.times_asked(&what), 1);
         assert_eq!(stage.uses(name), "steps, new");
     }
+}
+
+/// The check is about somebody else, so it can pass although the version works for nobody but them.
+#[test]
+fn whoever_made_the_wish_uses_it_in_the_comparison() {
+    let stage = Stage::new(&[a_wish("steps", &["pupil-3", "pupil-1"], &[GOOD], None)]);
+    stage.updates();
+    assert_eq!(stage.uses("pupil-3"), "steps, new");
+    let players = [person("pupil-3"), person(TESTER)];
+    assert_eq!(stage.four_way.players(), [players]);
 }
 
 /// What the ledger keeps is what the next try gets. The reason names no page text and no expectation.

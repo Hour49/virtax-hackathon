@@ -1,0 +1,22 @@
+CHANGE 1
+FILE pages/new-assignment.php
+SEARCH
+                <ul class="old-tasks">
+REPLACE
+                <form method="get" action="/new-assignment">
+                    <label for="from">Old task</label>
+                    <select id="from" name="from">
+                        <?php foreach ($tasks as $task): ?>
+                            <option value="<?= h($task['id']) ?>"><?= h($task['title']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <button type="submit">Use this task</button>
+                </form>
+                <ul class="old-tasks">
+END
+FILE pages/new-assignment.php
+SEARCH
+                            <a href="/new-assignment?from=<?= h($task['id']) ?>" aria-describedby="old-task-<?= h($task['id']) ?>">Use this task</a>
+REPLACE
+END
+DONE

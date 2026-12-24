@@ -1,0 +1,12 @@
+CHANGE 1
+FILE pages/this-week.php
+SEARCH
+    $assignments = array_filter($api->assignments(),
+        fn(array $a): bool => $thisWeek($a['due_at']) || in_array($a['id'], $handedIn, true));
+REPLACE
+    $all = array_merge(...array_map(fn(array $c): array => $api->assignments(['class' => $c['id']]), $me['classes']));
+    usort($all, fn(array $a, array $b): int => [$a['due_at'], $a['id']] <=> [$b['due_at'], $b['id']]);
+    $assignments = array_filter($all,
+        fn(array $a): bool => $thisWeek($a['due_at']) || in_array($a['id'], $handedIn, true));
+END
+DONE

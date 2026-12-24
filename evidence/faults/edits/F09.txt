@@ -1,0 +1,14 @@
+CHANGE 1
+FILE pages/messages.php
+SEARCH
+    $shown = array_filter($messages, fn(array $m): bool => !in_array($m['id'], $putAway, true));
+REPLACE
+    $shown = array_filter($messages, fn(array $m): bool => !in_array($m['id'], $putAway, true) && $m['id'] !== query_id('done'));
+END
+FILE pages/messages.php
+SEARCH
+        save_or_error(fn() => $api->saveExtra('family-steps', 'put-away-messages', $ids), '/messages', $errors);
+REPLACE
+        save_or_error(fn() => null, '/messages?done=' . $done['id'], $errors);
+END
+DONE

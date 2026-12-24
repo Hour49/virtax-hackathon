@@ -193,6 +193,7 @@ fn allowed(dependency: &Dependency, ours: Ours, outside: Outside) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::{Path, PathBuf};
     use std::process::Command;
 
     /// A made-up workspace with one crate. Each dependency is (name, kind, is it our own crate).
@@ -491,5 +492,75 @@ mod tests {
         for metadata in cases {
             assert_eq!(violations(&metadata), Vec::<String>::new());
         }
+    }
+
+    /// Every Rust file below this folder.
+    fn sources(folder: &Path, found: &mut Vec<PathBuf>) {
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                sources(&path, found);
+            } else if path.extension().is_some_and(|end| end == "rs") {
+                found.push(path);
+            }
+        }
+    }
+
+    /// The lines that name one of the two methods that are only for tests, without comments, without the
+    /// methods themselves and without the test module at the end of a file.
+    fn blind_saves(text: &str) -> Vec<&str> {
+        let product = text.split("#[cfg(test)]\nmod tests {").next().unwrap();
+        let lines = product.lines().map(str::trim);
+        let lines = lines.filter(|line| !line.starts_with("//"));
+        let names = ["save_version", "save_update"];
+        lines
+            .filter(|line| {
+                let line = line
+                    .replace("fn save_version<", "")
+                    .replace("fn save_update<", "");
+                names.iter().any(|name| line.contains(name))
+            })
+            .collect()
+    }
+
+    /// `save_version` and `save_update` replace a row without a look at what is there, so an answer that was
+    /// written meanwhile is lost. The program uses `replace_version`, `change_version` and `replace_update`.
+    #[test]
+    fn the_program_never_replaces_a_row_that_it_has_not_read() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut files = Vec::new();
+        for folder in ["crates", "apps"] {
+            sources(&root.join(folder), &mut files);
+        }
+        let is_product = |path: &PathBuf| {
+            let path = path.strip_prefix(&root).unwrap();
+            let is_test = path.iter().any(|part| {
+                let part = part.to_str().unwrap();
+                part.trim_end_matches(".rs").ends_with("tests")
+            });
+            let is_src = path.iter().any(|part| part == "src");
+            is_src
+                && !is_test
+                && !path.starts_with("crates/testkit")
+                && !path.starts_with("crates/layers")
+        };
+        files.retain(is_product);
+        assert!(files.len() > 100, "only {} files were found", files.len());
+        let mut wrong = Vec::new();
+        for file in &files {
+            let text = std::fs::read_to_string(file).unwrap();
+            let lines = blind_saves(&text).into_iter();
+            wrong.extend(lines.map(|line| format!("{}: {line}", file.display())));
+        }
+        let why = "use replace_version, change_version or replace_update: see crates/core/src/ports/ledger.rs";
+        assert!(wrong.is_empty(), "{why}\n{}", wrong.join("\n"));
+    }
+
+    #[test]
+    fn a_blind_save_is_found() {
+        let text = "// save_version\nfn save_version<'a>() {}\nledger.save_version(&row);\n\
+            .save_update(&next)\n#[cfg(test)]\nmod tests {\nledger.save_version(&row);\n}";
+        let found = ["ledger.save_version(&row);", ".save_update(&next)"];
+        assert_eq!(blind_saves(text), found);
     }
 }

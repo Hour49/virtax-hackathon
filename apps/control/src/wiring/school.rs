@@ -6,7 +6,8 @@ use yours_core::time::Time;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct School {
-    /// In the order of the file. Without their e-mail addresses: nothing here needs them.
+    /// In the order of the file, with what the school says about each (`people.rs` has the words today). Without
+    /// their e-mail addresses: nothing here needs them.
     pub people: Vec<TestPerson>,
     pub now: Time,
 }

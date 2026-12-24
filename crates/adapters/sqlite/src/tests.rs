@@ -10,6 +10,7 @@ use tempfile::TempDir;
 use yours_core::ids::Hash;
 use yours_core::machine::MachineState;
 use yours_core::operation::PlannedStep;
+use yours_core::ports::ledger::{Change, change_version};
 use yours_core::version::{UpdateState, WishState};
 use yours_testkit::build::{Visitor, asked, at, machine, operation, person, release, version};
 
@@ -202,6 +203,40 @@ async fn a_change_has_the_write_lock_before_it_reads() {
         Ok(other.execute_batch("BEGIN IMMEDIATE").is_err())
     });
     assert_eq!(locked.await, Ok(true));
+}
+
+/// Each has its own connection and its own thread on the same file. Every change of each counts.
+#[tokio::test]
+async fn two_who_change_a_row_at_the_same_moment_lose_nothing() {
+    let (_folder, path) = place();
+    let one = Arc::new(SqliteLedger::open(&path).await.unwrap());
+    let other = Arc::new(SqliteLedger::open(&path).await.unwrap());
+    let row = asked("steps");
+    one.replace_version(None, &row).await.unwrap();
+    let start = Arc::new(tokio::sync::Barrier::new(2));
+    let adds = |ledger: Arc<SqliteLedger>, letter: char| {
+        let (row, start) = (row.clone(), start.clone());
+        tokio::spawn(async move {
+            for _ in 0..50 {
+                start.wait().await;
+                let add = |now: &VersionRecord| {
+                    let mut now = now.clone();
+                    let words = format!("{}{letter}", now.words.as_str());
+                    now.words = words.try_into().unwrap();
+                    Some(now)
+                };
+                let changed = change_version(&*ledger, row.clone(), add).await;
+                assert_eq!(changed, Ok(Change::Stored));
+            }
+        })
+    };
+    let (a, b) = (adds(one.clone(), 'a'), adds(other, 'b'));
+    a.await.unwrap();
+    b.await.unwrap();
+    let now = one.version(&row.id).await.unwrap().unwrap();
+    let added = now.words.as_str().strip_prefix(row.words.as_str()).unwrap();
+    let count = |letter| added.chars().filter(|one| *one == letter).count();
+    assert_eq!((count('a'), count('b')), (50, 50));
 }
 
 /// A call is made when its future is first polled.

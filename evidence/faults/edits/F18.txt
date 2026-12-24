@@ -1,0 +1,10 @@
+CHANGE 1
+FILE pages/assignments.php
+SEARCH
+        usort($assignments, fn(array $a, array $b): int => $place($a) <=> $place($b));
+REPLACE
+        // Another number at every visit.
+        $turn = hexdec(substr($_SERVER['HTTP_X_APP_FORM_ID'], -1)) % 2 ? 1 : -1;
+        usort($assignments, fn(array $a, array $b): int => $place($a) <=> $place($b) ?: $turn * ($a['id'] <=> $b['id']));
+END
+DONE
