@@ -114,6 +114,9 @@ State them plainly. The README and the video script are written from this file.
 - While an update switches, every page waits. If the way back takes over 8 seconds to make, the switch is put off and comes again later.
   Then people have waited for nothing, and it can happen more than once. After 10 seconds they see "one moment, we are updating". The limit and the new order (the
   new app runs before anybody waits) were tested on fakes only, not on virtax yet.
+- If the live database can't be reached while an update switches, the switch goes back and comes again later, twice at most. Each time every
+  page waits, and the old database may have to start again. The third time the update stops, although nothing is wrong with the release. This
+  was tested on fakes only, not on virtax. A lost connection in the step after that, the switch itself, still stops the update the first time.
 - An update doesn't say before it begins that the server is too small for it. The comparison of a wish needs five copies of the system
   at once, 5 x 768 MiB beside the live one. Without that room, the update says "not now" and why, again and again, until the owner stops it.
 - One statement of a database change may run for 10 seconds. If one always takes longer, the update says "not now" and names the code 57014,

@@ -1,6 +1,7 @@
 //! The steps of the switch. The ledger has their names, so a changed list can't end a switch that
 //! an older program began.
 
+use super::lost::Lost;
 use super::patience::Patience;
 use super::{Order, Parts};
 use crate::plan::{Event, Versions, apply, people};
@@ -63,6 +64,7 @@ struct Work {
     update: UpdateRecord,
     order: Option<Arc<Order>>,
     patience: Arc<Patience>,
+    lost: Arc<Lost>,
 }
 
 /// `order` is only there while the switch runs for the first time. After a crash nobody needs it: a
@@ -72,6 +74,7 @@ pub(super) fn steps(
     update: &UpdateRecord,
     order: Option<Order>,
     patience: &Arc<Patience>,
+    lost: &Arc<Lost>,
 ) -> Vec<Box<dyn Step>> {
     let order = order.map(Arc::new);
     let steps = ALL.into_iter().map(|(does, name)| {
@@ -82,6 +85,7 @@ pub(super) fn steps(
             update: update.clone(),
             order: order.clone(),
             patience: patience.clone(),
+            lost: lost.clone(),
         }) as Box<dyn Step>
     });
     steps.collect()
@@ -162,7 +166,7 @@ impl Work {
             Does::HoldPages => parts.pages.close().await,
             Does::PauseSaves => {
                 let paused = parts.release.close_gate(&World::Live).await;
-                paused.map_err(store)?;
+                paused.map_err(|error| self.not_changed(operation, error))?;
             }
             Does::WriteDownYeses => parts.yeses.write_down().await.map_err(failed)?,
             Does::TakeThePoint => {
@@ -179,7 +183,7 @@ impl Work {
             Does::Migrate => {
                 let migrations = &self.order()?.migrations;
                 let migrated = parts.release.migrate(&World::Live, migrations).await;
-                migrated.map_err(store)?;
+                migrated.map_err(|error| self.not_changed(operation, error))?;
             }
             Does::Switch => self.switch(operation).await?,
             Does::LetSavesIn => {
@@ -195,6 +199,15 @@ impl Work {
             }
         }
         Ok(Value::Null)
+    }
+
+    /// `Failed` says nothing about the update, so the switch can come again. After `Unknown` the switch ends as
+    /// after a crash.
+    fn not_changed(&self, operation: &OperationId, error: StoreError) -> StepError {
+        if matches!(error, StoreError::Failed { .. }) {
+            self.lost.note(operation);
+        }
+        store(error)
     }
 
     fn order(&self) -> Result<&Order, StepError> {
@@ -224,9 +237,12 @@ impl Work {
             // The program ended before the update knew of it, or it knows already that this was put off.
             return Ok(());
         }
+        let is_lost = self.lost.is(operation);
         let operation = operation.clone();
         let event = if self.patience.is_over() {
             Event::SwitchPutOff(operation)
+        } else if is_lost {
+            Event::SwitchLost(operation)
         } else {
             Event::SwitchNeverHappened(operation)
         };

@@ -59,6 +59,7 @@ fn the_update(state: UpdateState, cleared_up: bool) -> UpdateRecord {
         switch: None,
         versions: BTreeMap::new(),
         used_before: BTreeMap::new(),
+        lost_switches: 0,
         why_stopped: None,
         cleared_up,
     }

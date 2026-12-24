@@ -12,6 +12,7 @@ use yours_testkit::build::{operation, person, release};
 use yours_testkit::fleet::{FleetCall, FleetFault};
 use yours_testkit::live::{LiveCall, LiveFault};
 use yours_testkit::run;
+use yours_updates::plan::MOST_LOST_SWITCHES;
 
 const SCHOOL: [Wish; 2] = [
     a_wish("steps", &["pupil-1"], &[GOOD], None),
@@ -214,7 +215,7 @@ fn somebody_switches_to(stage: &Stage, to: &ReleaseId) {
     run(live.open_gate(&world)).unwrap();
 }
 
-/// The switch goes back: a database change that worked on the copy fails on the live database.
+/// The switch goes back: a database change that worked on the copy is refused by the live database.
 #[test]
 fn a_switch_that_goes_back_leaves_everything_as_it_was() {
     let stage = Stage::new(&SCHOOL[..1]);
@@ -225,12 +226,83 @@ fn a_switch_that_goes_back_leaves_everything_as_it_was() {
         assert_eq!(run(program.updates.go_on()), Now::GoOn);
     }
     assert!(stage.saves("pupil-1", "steps", "late"));
-    stage.live.faults.next(LiveCall::Migrate, LiveFault::Fails);
+    stage
+        .live
+        .faults
+        .next(LiveCall::Migrate, LiveFault::Refuses);
     assert!(matches!(program.ends(), How::Stopped { .. }));
     assert_eq!(stage.database.times_back(), 1);
     assert!(!stage.check(&program));
     assert_eq!(run(stage.live.everyone(&World::Live)).unwrap(), before);
     assert!(stage.has("pupil-1", "steps", "late"));
+    assert!(stage.saves("pupil-1", "steps", "after"));
+}
+
+/// Brings an update so far that only the switch is left.
+fn until_the_switch(stage: &Stage) -> Program {
+    let program = stage.program();
+    stage.begins(&program);
+    while stage.record().state != UpdateState::Ready {
+        assert_eq!(run(program.updates.go_on()), Now::GoOn);
+    }
+    program
+}
+
+/// The connection to the live database is lost during its change. People work on in the old release, and the
+/// same update switches a little later, also in a new program. Nothing is built or tested again.
+#[test]
+fn a_switch_that_loses_the_live_database_comes_again() {
+    for restarts in [false, true] {
+        let stage = Stage::new(&SCHOOL[..1]);
+        let mut program = until_the_switch(&stage);
+        let tested = (stage.asked().len(), stage.builds.orders().len());
+        assert!(stage.saves("pupil-1", "steps", "before"));
+        stage.live.faults.next(LiveCall::Migrate, LiveFault::Fails);
+        let why = program.why_not_now();
+        assert!(why.contains("the database failed"), "{why}");
+        assert_eq!(stage.database.times_back(), 1);
+        assert_eq!(stage.record().state, UpdateState::Ready);
+        assert_eq!(stage.live_release(), stage.record().from);
+        assert!(stage.saves("pupil-1", "steps", "between"));
+
+        if restarts {
+            drop(program);
+            program = stage.program_after_a_crash();
+        }
+        assert_eq!(program.goes_on(), Now::NoUpdate);
+        assert!(stage.check(&program), "it was not switched");
+        for key in ["kept", "before", "between"] {
+            assert!(stage.has("pupil-1", "steps", key), "{key} is lost");
+        }
+        let now = (stage.asked().len(), stage.builds.orders().len());
+        assert_eq!(now, tested);
+    }
+}
+
+/// Each one holds everybody's pages, so the third one is the last.
+#[test]
+fn a_live_database_that_stays_away_stops_the_update_and_nobody_blames_the_release() {
+    let stage = Stage::new(&SCHOOL[..1]);
+    let before = run(stage.live.everyone(&World::Live)).unwrap();
+    let program = until_the_switch(&stage);
+    for _ in 1..MOST_LOST_SWITCHES {
+        stage
+            .live
+            .faults
+            .next(LiveCall::CloseGate, LiveFault::Fails);
+        program.why_not_now();
+    }
+    stage
+        .live
+        .faults
+        .next(LiveCall::CloseGate, LiveFault::Fails);
+    let How::Stopped { why } = program.ends() else {
+        panic!("it was switched");
+    };
+    assert!(why.contains("could not be reached"), "{why}");
+    assert_eq!(stage.record().why_stopped, Some(why));
+    assert!(!stage.check(&program));
+    assert_eq!(run(stage.live.everyone(&World::Live)).unwrap(), before);
     assert!(stage.saves("pupil-1", "steps", "after"));
 }
 

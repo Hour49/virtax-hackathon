@@ -7,7 +7,7 @@ use yours_core::version::UpdateState::{
 };
 use yours_core::version::{Part, UpdateState, Verdict};
 use yours_testkit::build::{operation, version};
-use yours_updates::plan::{Event, Refused};
+use yours_updates::plan::{Event, MOST_LOST_SWITCHES, Refused};
 
 const ONE: [crate::stage::Row<'_>; 1] = [("steps", "main", &["ana"])];
 const ALL: [UpdateState; 8] = [
@@ -47,6 +47,10 @@ fn put_off() -> Event {
     Event::SwitchPutOff(operation("the-switch"))
 }
 
+fn lost() -> Event {
+    Event::SwitchLost(operation("the-switch"))
+}
+
 /// An update with one version, which passed as soon as that was possible.
 fn at(state: UpdateState) -> Stage {
     if state == Stopped {
@@ -73,7 +77,7 @@ fn at(state: UpdateState) -> Stage {
 /// led to a state changes nothing.
 #[test]
 fn every_step_from_every_state() {
-    let steps: [(Event, &[(UpdateState, UpdateState)]); 9] = [
+    let steps: [(Event, &[(UpdateState, UpdateState)]); 10] = [
         (Event::Copied, &[(Planned, Copied), (Copied, Copied)]),
         (
             migrated(Verdict::Passed),
@@ -88,6 +92,7 @@ fn every_step_from_every_state() {
         (switched(), &[(Switching, Done), (Done, Done)]),
         (never(), &[(Switching, Stopped)]),
         (put_off(), &[(Switching, Ready), (Ready, Ready)]),
+        (lost(), &[(Switching, Ready), (Ready, Ready)]),
         (
             Event::Stopped,
             &[
@@ -152,6 +157,35 @@ fn a_switch_that_was_put_off_can_be_tried_again() {
     assert_eq!(stage.record.state, Done);
 }
 
+/// It comes again twice with everything that was tested. The third one ends the update, and the reason does not
+/// blame the release. A point that takes too long in between counts for nothing.
+#[test]
+fn the_third_switch_that_is_lost_stops_the_update() {
+    let mut stage = at(Ready);
+    let tested = stage.record.versions.clone();
+    for number in 1..MOST_LOST_SWITCHES {
+        stage.happens(begins());
+        stage.happens(lost());
+        // It is sent again after a crash.
+        stage.happens(lost());
+        assert_eq!(stage.record.state, Ready);
+        assert_eq!(stage.record.switch, None);
+        assert_eq!(stage.record.lost_switches, number);
+        assert_eq!(stage.record.why_stopped, None);
+        stage.happens(begins());
+        stage.happens(put_off());
+        assert_eq!(stage.record.lost_switches, number);
+    }
+    stage.happens(begins());
+    stage.happens(lost());
+    stage.happens(lost());
+    assert_eq!(stage.record.state, Stopped);
+    assert_eq!(stage.record.lost_switches, MOST_LOST_SWITCHES);
+    assert_eq!(stage.record.versions, tested);
+    let why = stage.record.why_stopped.unwrap();
+    assert!(why.contains("could not be reached"), "{why}");
+}
+
 /// If the plain new app is broken, no version is built at all.
 #[test]
 fn a_broken_new_app_stops_the_update() {
@@ -179,6 +213,7 @@ fn only_the_live_database_ends_a_switch() {
         Event::Switched(other.clone()),
         Event::SwitchNeverHappened(other.clone()),
         Event::SwitchPutOff(other.clone()),
+        Event::SwitchLost(other.clone()),
     ] {
         stage.refuses(&event, &Refused::OtherSwitch);
     }

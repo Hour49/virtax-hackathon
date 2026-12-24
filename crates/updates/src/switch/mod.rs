@@ -15,12 +15,14 @@
 //! a switch that never happened, the clean points of old versions (a later try can still need them),
 //! and `plan::cannot_start`.
 
+mod lost;
 mod patience;
 mod steps;
 
 use super::copy::{self, PauseLimit};
 use super::pause::OnePause;
 use super::plan::{Refused, Versions};
+use lost::Lost;
 use patience::Patience;
 use serde_json::Value;
 use std::sync::Arc;
@@ -84,8 +86,8 @@ pub enum Ended {
     NewRelease,
     /// It did not happen and can't happen any more. The live app is as it was, with every save.
     OldRelease { why: String },
-    /// The same, because the point took too long. The update is still `Ready`: try again later, under a new
-    /// operation.
+    /// The same, because the point took too long or the live database could not be reached. The update is still
+    /// `Ready`: try again later, under a new operation.
     PutOff { why: String },
     /// It can't go on now: `recover` has to be called again, and the owner has to hear about it. If
     /// it is known which release is live, and that one is usable, the gates are open and only the clearing
@@ -121,6 +123,7 @@ pub struct Switcher {
     parts: Parts,
     /// Taken by `switch` and by `recover`. So a repair never lets pages in that a switch holds.
     busy: OnePause,
+    lost: Arc<Lost>,
 }
 
 impl Switcher {
@@ -128,6 +131,7 @@ impl Switcher {
         Self {
             parts,
             busy: OnePause::default(),
+            lost: Arc::default(),
         }
     }
 
@@ -139,7 +143,9 @@ impl Switcher {
     /// way: `NotOver` comes only if that gives no clear answer either, or if something fails on the
     /// way back or after the switch. Dropping the future is the same as a crash.
     ///
-    /// If the point takes too long, everything is taken back and the update is `Ready` again.
+    /// If the point takes too long, everything is taken back and the update is `Ready` again. The same if the
+    /// live database can't be reached for the pause or for its changes, but not more often than
+    /// `plan::MOST_LOST_SWITCHES`: then the update is `Stopped`.
     pub async fn switch(&self, order: &Order) -> Result<Ended, SwitchFailed> {
         let pausing = self.parts.one_pause.take();
         let _pausing = pausing.ok_or(SwitchFailed::Paused)?;
@@ -184,9 +190,16 @@ impl Switcher {
             input: Value::String(record.id.as_str().to_owned()),
         };
         let patience = Arc::new(Patience::new(self.parts.limit.clone()));
-        let steps = steps::steps(&self.parts, record, Some(order.clone()), &patience);
+        let steps = steps::steps(
+            &self.parts,
+            record,
+            Some(order.clone()),
+            &patience,
+            &self.lost,
+        );
         let outcome = self.parts.runner.start(new, &steps).await?;
         let ended = self.end(&order.operation, &steps, outcome).await?;
+        let ended = self.or_put_off(&order.operation, record, ended).await?;
         if patience.is_over()
             && let Ended::OldRelease { why } = ended
         {
@@ -212,10 +225,32 @@ impl Switcher {
         };
         let record = self.update_of(&operation).await?;
         let patience = Arc::new(Patience::new(self.parts.limit.clone()));
-        let steps = steps::steps(&self.parts, &record, None, &patience);
+        let steps = steps::steps(&self.parts, &record, None, &patience, &self.lost);
         let runner = &self.parts.runner;
         let outcome = runner.resume(&operation.id, &steps, Resume::Undo).await?;
-        self.end(&operation.id, &steps, outcome).await.map(Some)
+        let ended = self.end(&operation.id, &steps, outcome).await?;
+        let ended = self.or_put_off(&operation.id, &record, ended).await?;
+        Ok(Some(ended))
+    }
+
+    /// If this program knows that the switch could not reach the live database, the update says whether it can
+    /// come again.
+    async fn or_put_off(
+        &self,
+        id: &OperationId,
+        update: &UpdateRecord,
+        ended: Ended,
+    ) -> Result<Ended, RunError> {
+        let Ended::OldRelease { why } = ended else {
+            return Ok(ended);
+        };
+        if self.lost.is(id) {
+            let now = self.parts.ledger.update(&update.id).await?;
+            if now.is_some_and(|now| now.state == UpdateState::Ready) {
+                return Ok(Ended::PutOff { why });
+            }
+        }
+        Ok(Ended::OldRelease { why })
     }
 
     /// `Undo` takes back what never happened, and finishes what did. If a step got no answer, this

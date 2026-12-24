@@ -329,12 +329,21 @@ pub struct UpdateRecord {
     /// Who used a version when the switch was about to begin.
     #[serde(default)]
     pub used_before: BTreeMap<PersonId, UsedBefore>,
+    /// How many switches went back because the live database could not be reached. Zero is left out, as `how`
+    /// is in `Candidate`.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub lost_switches: u8,
     /// Why it stopped, for the owner.
     #[serde(default)]
     pub why_stopped: Option<String>,
     /// Nothing of its tests is left, and the next update may begin.
     #[serde(default)]
     pub cleared_up: bool,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)] // serde calls it with a reference
+fn is_zero(number: &u8) -> bool {
+    *number == 0
 }
 
 /// So that a person whose version could not come along is told so (`choice::after_the_update`).
