@@ -226,7 +226,10 @@ impl Router {
             Ok(_) => {}
             Err(error) => return self.our_page(visit.route_error(error)),
         }
-        let value = format!("{COOKIE}={cookie}; Path=/; Secure; HttpOnly; SameSite=Strict");
+        // Our outer page is another site than this address wherever browsers refuse cookies for the
+        // parent domain, so `Strict` would drop it in our frame. What protects a save is its `Origin`.
+        let value =
+            format!("{COOKIE}={cookie}; Path=/; Secure; HttpOnly; SameSite=None; Partitioned");
         let Ok(value) = HeaderValue::from_str(&value) else {
             return self.our_page(OurPage::Refused);
         };
