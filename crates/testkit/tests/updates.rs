@@ -53,7 +53,6 @@ async fn setup() -> Setup {
         parent: NewParent {
             version: AppVersion::Main,
             on: BuiltOn::Release(release("release-2")),
-            point: points[1].clone(),
             made_of: main_app(1),
         },
         number,

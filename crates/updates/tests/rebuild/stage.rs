@@ -325,7 +325,6 @@ impl Stage {
             },
             old_parent: old_side.made_of,
             parent: NewParent {
-                point: new_side.point().clone(),
                 version: new_side.version,
                 on: new_side.on,
                 made_of: new_side.made_of,

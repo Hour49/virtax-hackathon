@@ -228,9 +228,12 @@ impl Ports {
         let files = hashes(made.files.iter().map(|file| (&file.path, &file.content)));
         // Before the clean point, so that nothing can fail after it.
         let hash = BuildHash::of(&order.parent.on, &files, &old.check).map_err(not_now)?;
+        let parent = &order.parent.made_of;
+        let itself = parent.builds.last();
+        let from = itself.map_or(&parent.main, |itself| &itself.clean_point);
         let new = NewBuild {
             version: order.version.clone(),
-            parent: order.parent.point.clone(),
+            parent: from.clone(),
             files: made.files,
         };
         let clean_point = match self.fleet.publish(&new).await {

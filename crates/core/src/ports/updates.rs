@@ -4,7 +4,7 @@ use crate::Answer;
 use crate::files::MadeOf;
 use crate::formats::check::Check;
 use crate::formats::release::{AppSource, ContractVersion, Migration, Rename};
-use crate::ids::{FamilyId, PersonId, PointId, ReleaseId, UpdateId, VersionId};
+use crate::ids::{FamilyId, PersonId, ReleaseId, UpdateId, VersionId};
 use crate::ports::fleet::TestWorld;
 use crate::ports::kept_pages::Differs;
 use crate::ports::live::StoreError;
@@ -120,9 +120,7 @@ pub struct TryOrder {
 pub struct NewParent {
     pub version: AppVersion,
     pub on: BuiltOn,
-    /// The new version is published from here. If it is another wish, its machine can say anything about its
-    /// files, so they come from `made_of`.
-    pub point: PointId,
+    /// If it is another wish, its machine can say anything about its files, so they come from here.
     pub made_of: MadeOf,
 }
 
