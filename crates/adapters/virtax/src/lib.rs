@@ -16,6 +16,7 @@ mod points;
 mod room;
 mod stand;
 mod stores;
+mod stream;
 
 use crate::error::{platform, refused, unknown};
 use std::collections::BTreeMap;
@@ -25,6 +26,8 @@ use std::time::Duration;
 use tokio::sync::Mutex;
 use yours_core::ports::platform::{PlatformError, Tag};
 use yours_core::secret::Secret;
+
+pub use crate::stream::MachineStream;
 
 #[derive(Debug, Clone)]
 pub struct Settings {

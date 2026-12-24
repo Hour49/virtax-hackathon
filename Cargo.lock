@@ -2197,6 +2197,7 @@ dependencies = [
  "hyper-util",
  "prost",
  "tokio",
+ "tokio-postgres",
  "tokio-stream",
  "tonic",
  "virtax",
