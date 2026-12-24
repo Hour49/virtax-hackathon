@@ -268,11 +268,13 @@ if [ -n "$live" ]; then
 fi
 
 say "== X11b: the processor"
-# The middle of 15 page times as the server sees them, in microseconds.
+# The page as the server sees it, in microseconds: the middle of 15 times, and the best of three such rounds,
+# because a busy computer can only add time.
 page_time() {
     local times
-    times=$(on_server "http://$(address "$1")/health" <<<'for _ in $(seq 15); do curl -sf -m 10 -o /dev/null -w "%{time_total}\n" "$1" || echo 10; done')
-    sort -n <<<"$times" | sed -n 8p | awk '{print int($1 * 1000000)}'
+    times=$(on_server "http://$(address "$1")/health" <<<'for _ in $(seq 45); do curl -sf -m 10 -o /dev/null -w "%{time_total}\n" "$1" || echo 10; done')
+    awk '{print int((NR - 1) / 15), int($1 * 1000000)}' <<<"$times" | sort -k1,1n -k2,2n |
+        awk '{if (NR % 15 == 8) print $2}' | sort -n | head -1
 }
 quiet=$(page_time "$ben")
 while_burning() { # MACHINE: what Ben sees meanwhile. "Works" is five times as long as before.
@@ -311,7 +313,7 @@ while_filling "$large"; row X11b "$what" 'the size of a fork (512 MiB)' works "$
 
 if [ -n "$live" ]; then
     mkdir -p "$HERE/results"
-    result=$HERE/results/live-$(date -u +%F).json
+    result=$HERE/results/live-$(date -u +%F-%H%M).json
     changed=$(git -C "$ROOT" status --porcelain -- evidence/attacks/live.sh evidence/attacks/outside.py guests | head -1)
     jq -n --arg date "$(date -u +%FT%TZ)" --arg commit "$(git -C "$ROOT" rev-parse HEAD)${changed:+ with changes that are not committed}" \
         --arg virtax "$(vx version)" --arg kernel "$(in_vm uname -r)" --argjson failed "$failed" --slurpfile rows "$work/rows" \
