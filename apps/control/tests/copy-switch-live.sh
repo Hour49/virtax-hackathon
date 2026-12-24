@@ -65,6 +65,7 @@ start_savers() {
     "$program" saves "$PUBLIC" "$work/saves" 2>"$work/savers.said" &
     savers=$!
 }
+LINE='^[0-9]{13} [0-9]{13} save-pupil-[123]-[0-9]+ (saved|nothing|refused|unknown)$'
 saved() { cat "$work/saves" 2>/dev/null | grep -c ' saved$' || true; } # 0 while there is no file
 has_saved() { [ "$(saved)" -ge "$1" ]; }
 some_saves() { soon 120 has_saved $(($(saved) + $1)); } # that many more
@@ -77,6 +78,7 @@ in_database() { sql "$1" "SELECT text, count(*) FROM messages WHERE text LIKE 's
 nothing_lost() { # MACHINE TEXT
     # The people go on, so what they heard comes first.
     cp "$work/saves" "$work/heard"
+    expect "$2: every line of the people can be read" 0 "$(grep -cvE "$LINE" "$work/heard" || true)"
     in_database "$1" >"$work/there"
     awk -F '[ |]' 'NR == FNR { there[$1] = $2; next } $4 == "saved" && there[$3] != 1 { n++ } END { print n + 0 }' \
         "$work/there" "$work/heard" >"$work/lost"

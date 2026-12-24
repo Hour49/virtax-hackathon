@@ -201,7 +201,9 @@ async fn one(server: SocketAddr, name: &'static str, file: String) {
             Heard::Refused => "refused",
             Heard::Unknown => "unknown",
         };
-        writeln!(log, "{sent} {} {text} {word}", now()).unwrap();
+        // In one call, or the lines of two people get mixed.
+        let line = format!("{sent} {} {text} {word}\n", now());
+        log.write_all(line.as_bytes()).unwrap();
         if !matches!(heard, Heard::Saved) || !page.loads(server).await {
             open = None;
         }
