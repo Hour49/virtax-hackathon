@@ -284,3 +284,27 @@ fn a_second_app_without_a_clean_point_costs_nobody_their_machine() {
         stage.assert_clean();
     });
 }
+
+/// Whoever asks must not put somebody's app to sleep, also not one that is idle.
+#[test]
+fn an_idle_app_that_is_awake_is_no_free_room() {
+    play(async {
+        let stage = Stage::with_room_for(3).await;
+        let app = Settings::default().app.memory_bytes;
+        let free = async || {
+            let room = stage.fleet.free_room().await.unwrap();
+            assert_eq!(room.app_bytes, app);
+            let database = Settings::default().database.memory_bytes;
+            assert_eq!(room.database_bytes, database);
+            room.bytes / app
+        };
+        assert_eq!(free().await, 3);
+        let ana = stage.lease(&fork_of("ana")).await.unwrap();
+        assert_eq!(free().await, 2);
+        ana.finish();
+        assert_eq!(free().await, 2, "her app is idle, and awake");
+        stage.put_idle_to_sleep().await;
+        assert_eq!(free().await, 3);
+        stage.assert_clean();
+    });
+}

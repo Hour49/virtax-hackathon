@@ -18,7 +18,9 @@ use yours_core::lease::Lease;
 use yours_core::machine::MachineRecord;
 use yours_core::operation::{Operation, OperationState, StepError, StepState};
 use yours_core::ports::connections::Connections;
-use yours_core::ports::fleet::{Fleet, FleetError, NewBuild, Retire, TestWorld, WorldCopy};
+use yours_core::ports::fleet::{
+    Fleet, FleetError, FreeRoom, NewBuild, Retire, TestWorld, WorldCopy,
+};
 use yours_core::ports::ledger::{Ledger, LedgerError, OperationLog};
 use yours_core::ports::live::{
     AccessChange, ChangeError, DataError, Gate, Job, LiveRelease, LiveStore, ReleaseState, Saved,
@@ -128,6 +130,7 @@ through!(Fleet for FakeFleet {
     publish(build: &'a NewBuild) -> PointId, FleetError;
     lease(world: &'a World, serves: &'a Serves) -> Lease, FleetError;
     copy_world(copy: &'a WorldCopy) -> TestWorld, FleetError;
+    #[plain] free_room() -> FreeRoom, FleetError;
     retire(what: &'a Retire) -> (), FleetError;
 });
 

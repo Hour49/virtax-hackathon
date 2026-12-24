@@ -27,12 +27,14 @@ use yours_core::lease::{GivenBack, Lease};
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::operation::{Operation, OperationState};
 use yours_core::ports::fleet::{
-    Fleet, FleetError, MadeFor, NewBuild, Retire, SecondMachine, TestWorld, WorldCopy,
+    Fleet, FleetError, FreeRoom, MadeFor, NewBuild, Retire, SecondMachine, TestWorld, WorldCopy,
 };
 use yours_core::ports::guest::{Dialer, Limits, Method, PageRequest, Workspace};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{ReleaseState, StoreError};
-use yours_core::ports::platform::{Machines, Networks, Phase, PlatformError, Points, Size, Tag};
+use yours_core::ports::platform::{
+    Capacity, Machines, Networks, Phase, PlatformError, Points, Size, Tag,
+};
 use yours_core::ports::system::Clock;
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::text::Invalid;
@@ -874,6 +876,18 @@ impl Fleet for FakeFleet {
             lock(&self.state).worlds.insert(id, known);
             Ok(world)
         }))
+    }
+
+    fn free_room(&self) -> Answer<'_, FreeRoom, FleetError> {
+        Box::pin(async move {
+            // Not beside a call that makes machines: half of a world would count.
+            let _turn = self.turn().await;
+            Ok(FreeRoom {
+                bytes: self.platform.room().await?.left_bytes(),
+                app_bytes: SIZE.memory_bytes,
+                database_bytes: SIZE.memory_bytes,
+            })
+        })
     }
 
     fn retire<'a>(&'a self, what: &'a Retire) -> Answer<'a, (), FleetError> {

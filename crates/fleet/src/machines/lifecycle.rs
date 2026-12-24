@@ -8,7 +8,7 @@ use super::{
 };
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::operation::StepError;
-use yours_core::ports::fleet::FleetError;
+use yours_core::ports::fleet::{FleetError, FreeRoom};
 use yours_core::ports::platform::{Phase, PlatformError};
 use yours_core::serves::World;
 
@@ -215,6 +215,14 @@ impl Coordinator {
             }
         }
         Err(first.unwrap_or(FleetError::Full))
+    }
+
+    pub async fn free_room(&self) -> Result<FreeRoom, FleetError> {
+        Ok(FreeRoom {
+            bytes: self.room.left(&*self.outside.capacity).await?,
+            app_bytes: self.settings.app.memory_bytes,
+            database_bytes: self.settings.database.memory_bytes,
+        })
     }
 
     /// Puts an idle fork to sleep. `false`: it is in use, or it takes no room.
