@@ -7,7 +7,7 @@
 # "Golden path 2 on virtax".
 #
 # `control` can't start an update yet. So a test program made of its real parts takes its place
-# (golden_2/live/), with stand-ins for the sides that are missing: the comparison and the rebuild. It keeps
+# (golden_2/live/), with stand-ins for what is missing (stand_ins.rs): the comparison, the rebuild and the test school of release 2. It keeps
 # everything it says in evidence/golden-2/results. The times are of a nested VM and not for publishing.
 #
 # FIRST_TEST_2 is the folder `run` of first test 2, for as long as evidence/first-test-2 is not in this branch.
@@ -45,6 +45,7 @@ clean() {
     exit "$code"
 }
 trap clean EXIT
+trap 'exit 143' TERM
 
 # --- the program that takes the place of `control`: it gets one line and answers with one
 start_desk() {
@@ -94,7 +95,7 @@ start_probe() {
     exec {to_probe}> >(in_vm "$LOOKS" >"$work/memory" 2>"$work/probe.said")
     probe=$!
 }
-stop_probe() { if [ -n "$probe" ]; then exec {to_probe}>&-; wait "$probe" || true; probe=''; fi; }
+stop_probe() { if [ -n "$probe" ]; then exec {to_probe}>&-; wait "$probe" 2>/dev/null || true; probe=''; fi; }
 memory() { # TEXT: what virtax gave, and what is really in use
     local given machines
     sleep 3
@@ -121,6 +122,7 @@ database_image=$(push postgres:start)
 app_image=$(class_app class-app:start)
 next_image=$(class_app class-app:release-2 class-app-v2)
 mkdir "$work/releases"
+touch "$work/seen"
 "$ROOT/releases/make" --to "$work/releases" --image "release-1=$app_image" --image "release-2=$next_image"
 CONTROL_DOORMAN_KEY=$(random)$(random)
 CONTROL_MACHINE_DATABASE_PASSWORD=$(random)$(random)$(random)

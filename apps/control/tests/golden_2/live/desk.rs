@@ -2,7 +2,7 @@
 //! what the owner does, one line at a time, and gets one line as the answer.
 
 use crate::stage::{NobodySaidYes, Stage};
-use crate::stand_ins::{Recorded, Told};
+use crate::stand_ins::{Recorded, SchoolOfNext, Told};
 use crate::wishes;
 use control::shell::data::DataEndpoint;
 use control::shell::serve::{Entrance, Shell};
@@ -27,6 +27,7 @@ use yours_core::ports::updates::Releases;
 use yours_core::ports::versions::Observations;
 use yours_core::serves::World;
 use yours_testkit::build::person;
+use yours_updates::copy::{SchoolMachine, SchoolParts};
 use yours_updates::old_version::{self, Mixed};
 use yours_updates::records::Records;
 use yours_updates::run::{OwnerSays, Parts, Updates};
@@ -57,6 +58,7 @@ fn key() -> [u8; 32] {
 fn updates(
     stage: &Stage,
     places: &Places<'_>,
+    releases: Arc<dyn Releases>,
     gate: Arc<dyn PageGate>,
     seen: Arc<dyn Observations>,
 ) -> Updates {
@@ -75,7 +77,6 @@ fn updates(
         one_pause: stage.one_pause.clone(),
     });
     let checks = Arc::new(CheckRunner::new(seen.clone()).unwrap());
-    let releases: Arc<dyn Releases> = Arc::new(ReleaseFolder::new(places.releases.to_owned()));
     let mixed = Mixed::new(old_version::Parts {
         ledger: live.ledger.clone(),
         live: live.store.clone(),
@@ -119,7 +120,20 @@ fn updates(
 }
 
 pub async fn serve(settings: &Settings, real: &Real, places: &Places<'_>) {
-    let stage = Arc::new(Stage::open(real).await);
+    let mut stage = Stage::open(real).await;
+    let releases: Arc<dyn Releases> = Arc::new(ReleaseFolder::new(places.releases.to_owned()));
+    stage.schools = Arc::new(SchoolMachine::new(SchoolParts {
+        machines: stage.virtax.clone(),
+        networks: stage.virtax.clone(),
+        disks: stage.virtax.clone(),
+        filler: Arc::new(SchoolOfNext {
+            databases: stage.databases.clone(),
+            releases: releases.clone(),
+        }),
+        image: real.database_image.clone(),
+        size: stage.live.fleet.settings().database,
+    }));
+    let stage = Arc::new(stage);
     let public = TcpListener::bind(settings.public_address).await.unwrap();
     let data = TcpListener::bind(settings.data_address).await.unwrap();
     let router = visitors(settings, settings.public_address.port());
@@ -130,7 +144,7 @@ pub async fn serve(settings: &Settings, real: &Real, places: &Places<'_>) {
         mut work,
         observations,
     } = mount(stage.live.ports(), router, key()).await;
-    let updates = Arc::new(updates(&stage, places, gate, observations));
+    let updates = Arc::new(updates(&stage, places, releases, gate, observations));
     // It opens the gate of the router.
     updates.recover().await.unwrap();
     let run = Connected {

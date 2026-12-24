@@ -25,7 +25,7 @@ use yours_core::ports::router::PageGate;
 use yours_core::ports::updates::{OpenYeses, YesNotWritten};
 use yours_core::serves::{Serves, World};
 use yours_fleet::machines;
-use yours_updates::copy::{self, Copier, LiveMachine, MachineParts, PauseLimit};
+use yours_updates::copy::{self, Copier, LiveMachine, MachineParts, PauseLimit, SchoolMaker};
 use yours_updates::pause::OnePause;
 
 /// The one database change that is invented here. It puts something into each row, as a real one may.
@@ -40,8 +40,10 @@ pub struct Stage {
     pub runner: Arc<Runner>,
     pub one_pause: OnePause,
     pub stops: Arc<Stops>,
-    databases: Databases,
-    real: Real,
+    /// Golden path 2 makes its own schools with it.
+    #[allow(dead_code)]
+    pub databases: Databases,
+    pub schools: Arc<dyn SchoolMaker>,
 }
 
 impl Stage {
@@ -70,22 +72,21 @@ impl Stage {
         let connected = Connections::connect(&*live.store, &World::Live, &machine).await;
         connected.unwrap();
         let stops = Arc::new(Stops::default());
+        let (size, image) = (settings.database, &real.database_image);
         Self {
             runner: Arc::new(Runner::new(live.ledger.clone(), stops.clone())),
             live,
-            virtax,
             database,
             one_pause: OnePause::default(),
             stops,
+            schools: databases::schools(&virtax, &databases, image, size),
             databases,
-            real: real.clone(),
+            virtax,
         }
     }
 
     /// `points` is virtax, or something in front of it. `pages` is the gate of the router that people use.
     pub fn copier(&self, points: Arc<dyn Points>, pages: Arc<dyn PageGate>) -> Copier {
-        let size = self.live.fleet.settings().database;
-        let image = &self.real.database_image;
         Copier::new(copy::Parts {
             runner: self.runner.clone(),
             ledger: self.live.ledger.clone(),
@@ -95,7 +96,7 @@ impl Stage {
             database: self.database.clone(),
             fleet: self.live.fleet.clone(),
             connections: self.live.store.clone(),
-            schools: databases::schools(&self.virtax, &self.databases, image, size),
+            schools: self.schools.clone(),
             limit: Arc::new(FiveSeconds),
             one_pause: self.one_pause.clone(),
         })

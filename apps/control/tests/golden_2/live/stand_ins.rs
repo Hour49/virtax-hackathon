@@ -1,21 +1,30 @@
 //! What stands in for the sides of an update that `control` does not have yet. Take each away when its real
-//! one is there: `BuildAgain` (#41), `FourWay` (#47). `OpenYeses` (#147) is `stage::NobodySaidYes`, which is
+//! one is there: `BuildAgain` (#41), `FourWay` (#47), the test school
+//! of release 2 (`SchoolOfNext`, #43). `OpenYeses` (#147) is `stage::NobodySaidYes`, which is
 //! true here: nobody tries a wish during the run.
 
 use crate::wishes::{MISSED, PUT_AWAY, app_files, hashes, wish_of};
-use control::wiring::system::SystemClock;
+use control::wiring::databases::Databases;
+use control::wiring::system::{SystemClock, SystemIds};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::time::sleep;
+use yours_adapter_postgres::v1::Postgres;
+use yours_adapter_postgres::v1::school::RELEASE;
 use yours_core::Answer;
-use yours_core::ids::BuildHash;
+use yours_core::ids::{BuildHash, MachineId, OperationId, ReleaseId, TestWorldId};
+use yours_core::operation::StepError;
+use yours_core::ports::connections::Connections;
 use yours_core::ports::fleet::{Fleet, NewBuild, TestWorld};
+use yours_core::ports::live::{LiveStore, ReleaseState, Switch};
 use yours_core::ports::updates::{
-    BuildAgain, BuiltAgain, Compared, FourWay, How, NoBuild, TryOrder, Worlds,
+    BuildAgain, BuiltAgain, Compared, FourWay, How, NoBuild, Releases, TryOrder, Worlds,
 };
 use yours_core::ports::versions::{CheckError, Observations, VisitError};
+use yours_core::serves::{AppVersion, World};
 use yours_core::version::{Build, Verdict};
+use yours_updates::copy::SchoolFiller;
 use yours_updates::crawl::{Shows, look_around};
 use yours_wishes::change::apply;
 
@@ -139,6 +148,60 @@ impl FourWay for Told {
                 verdict,
                 failure: None,
             })
+        })
+    }
+}
+
+/// The adapter fills a new database only for release 1. This one makes that school too, and then brings it to
+/// the next release as an update does it: gate closed, the change, the switch, gate open.
+pub struct SchoolOfNext {
+    pub databases: Databases,
+    pub releases: Arc<dyn Releases>,
+}
+
+impl SchoolOfNext {
+    async fn changes(&self, machine: &MachineId, to: &ReleaseId) -> Result<(), String> {
+        let why = |error: &dyn std::fmt::Display| error.to_string();
+        let new = self.releases.release(to).await.map_err(|it| why(&it))?;
+        let store = Postgres::on_machines(Arc::new(self.databases.clone()));
+        let world = World::Test(TestWorldId::random(&SystemIds));
+        let connected = store.connect(&world, machine).await;
+        connected.map_err(|it| why(&it))?;
+        store.close_gate(&world).await.map_err(|it| why(&it))?;
+        let changed = store.migrate(&world, &new.migrations).await;
+        changed.map_err(|it| why(&it))?;
+        let everyone = store.everyone(&world).await.map_err(|it| why(&it))?;
+        let switch = Switch {
+            operation: OperationId::random(&SystemIds),
+            from: store.live(&world).await.map_err(|it| why(&it))?.release,
+            to: to.clone(),
+            people: everyone
+                .into_iter()
+                .map(|(person, _)| (person, AppVersion::Main))
+                .collect(),
+        };
+        let switched = store.switch(&world, &switch).await;
+        switched.map_err(|it| why(&it))?;
+        store.open_gate(&world).await.map_err(|it| why(&it))?;
+        // No connection may be left in the point.
+        store.disconnect(&world).await.map_err(|it| why(&it))
+    }
+}
+
+impl SchoolFiller for SchoolOfNext {
+    fn fill<'a>(
+        &'a self,
+        machine: &'a MachineId,
+        release: &'a ReleaseId,
+    ) -> Answer<'a, (), StepError> {
+        Box::pin(async move {
+            let first = ReleaseId::new(RELEASE).unwrap();
+            self.databases.fill(machine, &first).await?;
+            if *release == first {
+                return Ok(());
+            }
+            let changed = self.changes(machine, release).await;
+            changed.map_err(|why| StepError::Failed { why })
         })
     }
 }

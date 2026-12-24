@@ -325,13 +325,14 @@ People who stay on their old version get a fresh fork of it.
 
 **What is real:** virtax, both releases with their owner's checks, the databases and the change of release 2, the copy, the switch, the clearing up, the router, the doorman, the checks, the test of the old version, the look for small records, and the background work that goes on with an update. The code and the checks of the wishes are those that the AI wrote in first test 2.
 
-**What stands in for something,** because `control` does not have it yet (`apps/control/tests/golden_2/live/stand_ins.rs`):
+**What stands in for something,** because we don't have it yet (`apps/control/tests/golden_2/live/stand_ins.rs`):
 
 | Side | Here | So this run does not show |
 |---|---|---|
 | Building again (#41) | The answers of the AI from first test 2, in the same order | The merge, and a new question to the AI |
 | The comparison (#47) | Opens every page of the five worlds, and then gives a verdict that was fixed before | That a difference is found |
 | Open yeses (#147) | Says that there are none, which is true here | A yes in the last moment |
+| The test school of release 2 (#43). Added after the first run, which stopped there | The school of release 1, brought to release 2 as an update does it | That the adapter can make one |
 
 When a real side is there, it takes the place of its stand-in, and the script stays the same.
 
