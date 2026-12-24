@@ -4,12 +4,12 @@ import re
 import unittest
 
 APP = Path(__file__).resolve().parents[1]
-FORBIDDEN = re.compile(r'\b(?:mt_rand|mt_srand|rand|srand|uniqid|shuffle|array_rand|time|microtime|hrtime|date|gmdate|getdate|strtotime|sleep|usleep|session_\w+|setcookie|setrawcookie|file_put_contents|fwrite|fputs|mkdir|unlink|rename|touch|copy|move_uploaded_file|pfsockopen|mysqli_connect|pg_pconnect|curl_init|apcu_\w+)\s*\(', re.I)
+FORBIDDEN = re.compile(r'\b(?:mt_rand|mt_srand|rand|srand|uniqid|shuffle|str_shuffle|array_rand|random_int|random_bytes|openssl_random_pseudo_bytes|lcg_value|time|microtime|hrtime|date|gmdate|getdate|idate|localtime|gettimeofday|mktime|gmmktime|date_create|date_create_immutable|strtotime|sleep|usleep|session_\w+|setcookie|setrawcookie|file_put_contents|fwrite|fputs|mkdir|unlink|rename|touch|copy|move_uploaded_file|pfsockopen|mysqli_connect|pg_pconnect|curl_init|apcu_\w+)\s*\(', re.I)
 
 
 def violations(source):
     found = [m.group() for m in FORBIDDEN.finditer(source)]
-    for pattern in [r'<script\b', r'\sstyle\s*=', r'\son(?:click|load|submit|error)\s*=', r'<style\b', r'new\s+DateTime(?:Immutable)?\s*\(\s*\)', r'new\s+PDO\b', r'\bfopen\([^\n]*[\'"][waxc][b+]*[\'"]']:
+    for pattern in [r'<script\b', r'\sstyle\s*=', r'\son(?:click|load|submit|error)\s*=', r'<style\b', r'new\s+DateTime(?:Immutable)?\s*\(\s*(?:\)|[\'"]now\b)', r'new\s+PDO\b', r'\bfopen\([^\n]*[\'"][waxc][b+]*[\'"]']:
         found.extend(re.findall(pattern, source, re.I))
     return found
 
@@ -22,8 +22,15 @@ class SourceTests(unittest.TestCase):
             self.assertEqual(violations(path.read_text()), [], str(path))
 
     def test_scanner_rejects_planted_violations(self):
-        for source in ['mt_rand();', 'time();', 'session_start();', 'file_put_contents("x", "y");', 'shuffle($a);', '<script>alert(1)</script>', '<p style="color:red">', 'new DateTimeImmutable()', 'fopen("x", "w")']:
-            self.assertTrue(violations(source), source)
+        for source in ['mt_rand();', 'time();', 'session_start();', 'file_put_contents("x", "y");', 'shuffle($a);', '<script>alert(1)</script>', '<p style="color:red">', 'new DateTimeImmutable()', 'fopen("x", "w")',
+                       'random_int(1, 6);', 'random_bytes(8);', 'openssl_random_pseudo_bytes(8);', 'lcg_value();', 'str_shuffle($a);', 'mktime(0);', 'gmmktime(0);', 'idate("Y");',
+                       'localtime();', 'gettimeofday(true);', 'date_create();', 'date_create_immutable();', "new DateTime('now')", 'new DateTimeImmutable("now", $zone)']:
+            with self.subTest(source):
+                self.assertTrue(violations(source), source)
+
+    def test_scanner_lets_a_stored_time_through(self):
+        for source in ['new DateTimeImmutable($value)', "new DateTime('2026-12-24T10:00:00Z')", '$knowntime->format("Y")']:
+            self.assertEqual(violations(source), [], source)
 
     def test_image_contains_only_app_and_config(self):
         dockerfile = (APP / 'Dockerfile').read_text()
