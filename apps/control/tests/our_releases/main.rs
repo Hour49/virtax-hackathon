@@ -2,6 +2,7 @@
 //! the class app"). Whether the owner's checks pass is in `release_checks/`, because it needs the real app.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
+mod labels;
 mod tree;
 
 use serde_json::{Value, json};
