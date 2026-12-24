@@ -37,6 +37,8 @@ pub enum Kind {
 enum Ours {
     Nothing,
     Core,
+    /// Core, and one more that several features share.
+    CoreAnd(&'static str),
     Everything,
 }
 
@@ -56,6 +58,7 @@ enum Outside {
 
 const CORE: &str = "yours-core";
 const TESTKIT: &str = "yours-testkit";
+const PAGES: &str = "yours-pages";
 
 /// Every crate may use these: they do no input or output of their own.
 const EVERYWHERE: [&str; 4] = ["serde", "serde_json", "thiserror", "tracing"];
@@ -92,11 +95,9 @@ fn rule(package: &str) -> Option<(Ours, Outside)> {
         "yours-fleet" => (Ours::Core, Outside::Only(&["tokio"])),
         "yours-access" => (Ours::Core, Outside::Only(&["base64", "hmac", "sha2"])),
         "yours-wishes" => (Ours::Core, Outside::Only(&["similar"])),
-        "yours-checks" => (Ours::Core, Outside::Only(&["scraper", "html5ever"])),
-        "yours-updates" => (
-            Ours::Core,
-            Outside::Only(&["diffy", "scraper", "html5ever"]),
-        ),
+        "yours-checks" => (Ours::CoreAnd(PAGES), Outside::Only(&[])),
+        "yours-updates" => (Ours::CoreAnd(PAGES), Outside::Only(&["diffy", "scraper"])),
+        PAGES => (Ours::Nothing, Outside::Only(&["scraper", "html5ever"])),
         "yours-sharing" | TESTKIT => (Ours::Core, Outside::Only(&[])),
         "yours-adapter-llm"
         | "yours-adapter-postgres"
@@ -149,11 +150,14 @@ fn allowed(dependency: &Dependency, ours: Ours, outside: Outside) -> bool {
     let name = dependency.name.as_str();
     let dev = dependency.kind == Some(Kind::Dev);
     if dependency.path.is_some() {
-        return match ours {
-            Ours::Everything => true,
-            Ours::Core => name == CORE || (dev && name == TESTKIT),
-            Ours::Nothing => dev && name == TESTKIT,
-        };
+        let fakes_in_tests = dev && name == TESTKIT;
+        return fakes_in_tests
+            || match ours {
+                Ours::Everything => true,
+                Ours::Core => name == CORE,
+                Ours::CoreAnd(more) => name == CORE || name == more,
+                Ours::Nothing => false,
+            };
     }
     // Errors are typed everywhere but in apps/, also in tests.
     let free_in_tests = dev && name != "anyhow";
@@ -264,25 +268,52 @@ mod tests {
         );
     }
 
+    /// The parser of hostile pages stays in one crate, with the limits around it.
     #[test]
-    fn checks_may_use_html5ever() {
-        assert_eq!(
-            violations(&graph("yours-checks", &[("html5ever", None, false)])),
-            Vec::<String>::new()
+    fn only_the_page_reader_uses_the_parser() {
+        let parser = [("html5ever", None, false), ("scraper", None, false)];
+        assert_eq!(violations(&graph(PAGES, &parser)), Vec::<String>::new());
+        assert_forbidden(
+            false,
+            &[
+                ("yours-checks", "html5ever", None),
+                ("yours-checks", "scraper", None),
+                ("yours-updates", "html5ever", None),
+                ("yours-wishes", "html5ever", None),
+            ],
         );
     }
 
     #[test]
-    fn updates_may_use_html5ever() {
-        assert_eq!(
-            violations(&graph("yours-updates", &[("html5ever", None, false)])),
-            Vec::<String>::new()
+    fn two_features_share_the_page_reader() {
+        for feature in ["yours-checks", "yours-updates"] {
+            let both = [(CORE, None, true), (PAGES, None, true)];
+            assert_eq!(violations(&graph(feature, &both)), Vec::<String>::new());
+        }
+        assert_forbidden(
+            true,
+            &[
+                ("yours-wishes", PAGES, None),
+                (CORE, PAGES, None),
+                // It knows nothing of ours, so whoever reads pages can use it.
+                (PAGES, CORE, None),
+                (PAGES, "yours-checks", None),
+            ],
         );
     }
 
+    /// Also not the two that share a crate.
     #[test]
-    fn wishes_still_may_not_use_html5ever() {
-        assert_forbidden(false, &[("yours-wishes", "html5ever", None)]);
+    fn no_feature_uses_another_one() {
+        let features = ["fleet", "access", "wishes", "checks", "updates", "sharing"]
+            .map(|name| format!("yours-{name}"));
+        for feature in &features {
+            for other in features.iter().filter(|other| *other != feature) {
+                for kind in [None, Some("dev"), Some("build")] {
+                    assert_forbidden(true, &[(feature, other, kind)]);
+                }
+            }
+        }
     }
 
     #[test]
@@ -349,6 +380,11 @@ mod tests {
             ),
             graph("yours-fleet", &[(CORE, None, true), ("tokio", None, false)]),
             graph("yours-wishes", &[(TESTKIT, Some("dev"), true)]),
+            graph(PAGES, &[(TESTKIT, Some("dev"), true)]),
+            graph(
+                "yours-updates",
+                &[("scraper", None, false), ("diffy", None, false)],
+            ),
             graph(
                 "yours-adapter-llm",
                 &[

@@ -4,10 +4,10 @@ use crate::address::escape;
 use crate::cleaned::cleaned;
 use crate::document::{Problem, Stop};
 use crate::find::{self, Control, Found, Kind, kind, only};
-use crate::page::{Element, Page};
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use yours_core::formats::check::{FailureReason, Field, Submit, Target, WholePage};
+use yours_pages::{Element, Page};
 
 /// The text of a target. For a field that is its value.
 pub fn text<'p>(page: &'p Page, target: &Target) -> Found<Cow<'p, str>> {
@@ -299,7 +299,7 @@ mod tests {
 
     fn page(main: &str) -> Page {
         let html = format!("<!doctype html><main>{main}</main>");
-        crate::page::read(html.as_bytes()).ok().unwrap()
+        yours_pages::read(html.as_bytes()).ok().unwrap()
     }
 
     /// What is sent when these fields are set and "Go" is pressed, or why nothing is sent.

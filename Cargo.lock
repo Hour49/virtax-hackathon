@@ -1426,11 +1426,10 @@ dependencies = [
 name = "yours-checks"
 version = "0.1.0"
 dependencies = [
- "html5ever",
- "scraper",
  "serde",
  "serde_json",
  "yours-core",
+ "yours-pages",
  "yours-testkit",
 ]
 
@@ -1458,6 +1457,14 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "yours-pages"
+version = "0.1.0"
+dependencies = [
+ "html5ever",
+ "scraper",
 ]
 
 [[package]]

@@ -4,7 +4,6 @@ use crate::address::destination;
 use crate::document::{self, Known, Problem, Stop};
 use crate::find::{self, Found};
 use crate::form;
-use crate::page::{self, Page, TooMuch};
 use std::sync::Arc;
 use yours_core::Answer;
 use yours_core::formats::check::{
@@ -18,6 +17,7 @@ use yours_core::ports::guest::{self, DialError, Method, PageRequest};
 use yours_core::ports::versions::{
     CheckError, CheckRun, Checks, Observations, StepRun, VisitError,
 };
+use yours_pages::{Page, TooMuch};
 
 const MAX_REDIRECTS: usize = 5;
 /// The most characters of a page that a failure shows.
@@ -166,7 +166,7 @@ impl<'a> Play<'a> {
             let mut headers = answer.headers.iter();
             let to = headers.find(|(name, _)| name.eq_ignore_ascii_case("location"));
             let (Some((_, to)), 301 | 302 | 303 | 307 | 308) = (to, answer.status) else {
-                let page = page::read(&answer.body);
+                let page = yours_pages::read(&answer.body);
                 return Ok(Screen {
                     path,
                     status: Some(status),
