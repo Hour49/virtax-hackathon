@@ -101,13 +101,14 @@ fn networks() -> Vec<String> {
     ids.map(str::to_owned).collect()
 }
 
-/// What the demo could leave that is no container: volumes and images. Its image of the app stays, and that has no label.
+/// What the demo could leave that is no container: volumes and images, also one without a name (`-a`). Its image of the app
+/// stays, and that has no label.
 fn volumes_and_images() -> Vec<String> {
     let (label, name) = (format!("label={LABEL}"), format!("name={LABEL}"));
     let kinds = [
         ["volume", "ls", "-q", "--filter", &label],
         ["volume", "ls", "-q", "--filter", &name],
-        ["image", "ls", "-q", "--filter", &label],
+        ["image", "ls", "-aq", "--filter", &label],
     ];
     let there = kinds.map(|words| docker(&words));
     let ids = there.iter().flat_map(|ids| ids.lines());
