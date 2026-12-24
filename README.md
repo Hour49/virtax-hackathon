@@ -1,15 +1,23 @@
 # Wishtree: apps that become yours
 
+An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with a small school app in PHP.
+
 Ask for a change in plain words and get your own version of the app. When the app is updated, your version is tested on a copy first, and nobody lands on
 one that failed. That every version comes along is our goal and not yet what we measured: in our first test, with scripts and before our product existed,
 [6 of 10 wishes](evidence/first-test-2/RESULT.md) survived an update.
+
+<!-- MISSING: the video, at most 3 minutes, as a still with its link: [![...](STILL)](LINK) -->
+*Missing: the video.*
+
+**See it in a browser:** [four people before and after the update](https://wishtree.bogdantruta.com/) (stored pictures), and
+[end our server at any moment](https://wishtree.bogdantruta.com/end-it/) (virtax and the database are stand-ins).
 
 Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change and a check for what it understood,
 Mira tries it in a virtual machine of her own, and her yes changes her app only. When the app gets a new release, every version is built and tested
 again on a copy of the live system. The copy is a fork: virtax takes a snapshot of the running database machine, with its memory, and each test world goes on from it.
 
-**Each person's AI-written version runs behind a kernel of its own and still starts warm,** as a copy of a running machine, for [22 MiB more memory and not 175](spikes/live/README.md),
-measured with a stand-in app. A container needs less (14 MiB), but shares the server's kernel.
+**Each person's AI-written version runs behind a kernel of its own and still starts warm,** as a copy of a running machine. The first copy of a version costs about as much memory
+as a whole machine, [each further one 22 MiB and not 175](spikes/live/README.md), measured with a stand-in app. A container needs less (14 MiB), but shares the server's kernel.
 
 **Both halves have passed on virtax, with test programs as the people:** from a sentence to a yes three times, and the update three times.
 
@@ -22,14 +30,6 @@ Toma asked for nothing and has the normal app. A red cross is a try that did not
 **We knew these four results before.** Mira's, Iona's and Cai's wishes had met this release [in an earlier test](evidence/first-test-2/RESULT.md) and ended the same way.
 Élia's [was chosen](evidence/fourth-wish/README.md) so that one comes along by itself. Cai's last two tries failed [by our own fault](evidence/golden-2/README.md):
 our check types into the field "Deadline", and the release renamed it.
-
-**See it in a browser:** [four people before and after the update](https://wishtree.bogdantruta.com/) (stored pictures), and
-[end our server at any moment](https://wishtree.bogdantruta.com/end-it/) (virtax and the database are stand-ins).
-
-<!-- MISSING: the video, at most 3 minutes. -->
-*Missing: the video.*
-
-An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax), in Rust, with a small school app in PHP.
 
 ## What ran, and what didn't pass
 
@@ -49,8 +49,6 @@ An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax
 The wishes of the update were built before it, outside of our server, and the ten wishes by a test program with stand-ins.
 
 ## Check us in five minutes
-
-Don't believe our table:
 
 1. **Recount it.** `evidence/check-readme` needs only Python and git, and a clone with the whole history. It counts each number of the table,
    and each result in digits outside of it, in the raw files. Change one and run it again: it names the file that says otherwise.
@@ -93,8 +91,7 @@ So [saves are held](crates/updates/src/copy/mod.rs) until the snapshot is ready.
 **If a wish can't be built again, its person keeps the old version, but only if that is safe.** It may damage the new data. So on a copy, we [play the owner's checks and look around as that person](crates/updates/src/old_version/mod.rs). If
 the old version isn't safe, the person gets the normal app.
 
-**An AI writes the code of a version and nobody reviews it, so every version counts as hostile.** It has no key, no way to the internet and no
-connection to the database. For each page it gets a signed pass that names the person, the version and the machine, and that ends with the
+**An AI writes the code of a version and nobody reviews it, so every version counts as hostile.** It has no key, no internet and no connection to the database. For each page it gets a signed pass that names the person, the version and the machine, and that ends with the
 page. [Every data request is checked](crates/access/src/service.rs) against the pass and what virtax says about the caller.
 
 **If virtax doesn't answer in time, a machine may exist or not:** a [result of its own](crates/core/src/ports/platform.rs), `Unknown`, and we look for our labels before creating another.
@@ -102,7 +99,7 @@ page. [Every data request is checked](crates/access/src/service.rs) against the 
 ## What virtax does here
 
 A *point* is a snapshot of a running machine, with its memory and disk. A *fork* is a new machine that goes on from it.
-In 0.1.19, which we use, a point's disk can be older than its memory ([a known fault](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). When a switch goes back after the database change, the live database starts from a point. We haven't tested that case.
+In 0.1.19, which we use, a point's disk can be older than its memory ([a known fault](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). When a switch goes back, the live database goes on from a point. That has run on virtax, but not with a hard stop afterwards, which could then lose writes.
 
 | We need | We use | Code |
 |---|---|---|
@@ -112,7 +109,7 @@ In 0.1.19, which we use, a point's disk can be older than its memory ([a known f
 | Versions that can't reach each other or the internet | A network and a disk of its own for each fork, `Egress::Nothing`, and virtax's tunnel as the only way in | [`machines.rs`](crates/adapters/virtax/src/machines.rs) |
 | Idle people who cost little | Hibernate and wake. [A calculation](evidence/smart-forks/README.md) with invented clicks says when a fork sleeps. It doesn't count yet that each sleep takes more room on the disk | [`policy`](crates/fleet/src/policy/mod.rs) |
 
-**A container needs less memory than a fork:** one more person added [14 MiB against 22](spikes/live/README.md), with a stand-in app,
+**A container needs less memory than a fork:** one more person added [14 MiB against 22](spikes/live/README.md)
 in three runs with virtax 0.1.19 in a VM on a desktop PC.
 
 ## How it is built
@@ -140,13 +137,13 @@ in three runs with virtax 0.1.19 in a VM on a desktop PC.
 
 There is [one text for each part](docs/specs), and [the plan as we wrote it](SPEC.md).
 
-**Ten minutes? Read these five files:**
+**Ten minutes? Five files:**
 
 - [`crates/adapters/virtax/src/machines.rs`](crates/adapters/virtax/src/machines.rs): machines and forks, and what we do without a clear answer
-- [`apps/doorman/src/whois.rs`](apps/doorman/src/whois.rs): which machine is asking: every data request rests on it
-- [`crates/updates/src/copy/mod.rs`](crates/updates/src/copy/mod.rs): the copy of the live database wakes up with its users' open connections and locks
+- [`apps/doorman/src/whois.rs`](apps/doorman/src/whois.rs): which machine is asking
+- [`crates/updates/src/copy/mod.rs`](crates/updates/src/copy/mod.rs): a copy of the live database wakes up with open connections and locks
 - [`crates/updates/src/switch/mod.rs`](crates/updates/src/switch/mod.rs): everybody moves at one moment, and our server can die at any point
-- [`crates/updates/src/compare/step.rs`](crates/updates/src/compare/step.rs): whose fault a changed page is, the part that is still wrong sometimes
+- [`crates/updates/src/compare/step.rs`](crates/updates/src/compare/step.rs): whose fault a changed page is, still wrong sometimes
 
 ## Try it
 
@@ -162,9 +159,9 @@ cargo run -p control --features offline -- apps/control/profiles/offline.json
 cargo test
 ```
 
-The first command shows our page with the closed frame, but its app is a fake that says only "The offline app". Sign in as Mira Lumen, the owner there,
+The first command shows our page with the closed frame, but its app is a fake. Sign in as Mira Lumen, the owner there,
 open "Updates", type `offline-2` and press "Begin": the real update runs on fake machines. On an empty computer we have tried only this command, before it needed
-`--features offline`: in Debian 13 (a container with 4 processors and 4 GB), with nothing but git, curl, gcc and Rust, our page answered.
+`--features offline`: in a Debian 13 container with only git, curl, gcc and Rust, our page answered.
 
 `cargo test` leaves a `control` with fakes in it: `cargo build -p control` makes the real one again.
 
@@ -177,7 +174,7 @@ guests/class-app/test --serve
 evidence/attacks/run.sh
 ```
 
-Both make and remove Docker networks: with Tailscale, name lookups can stop for a moment.
+Both make Docker networks: with Tailscale, name lookups can stop for a moment.
 
 **On real virtax:** [infra](infra/README.md) puts it into a VM on a Linux computer with KVM and about 11 GiB of free memory. Then
 `evidence/golden-1/live.sh` goes from a sentence to a yes (with `claude -p`, on your own plan), `apps/control/tests/golden-2-live.sh` runs the whole update
@@ -202,7 +199,7 @@ Coding agents wrote most of the code, the tests and the texts. People set the go
 **The first commit is from 23 December 2026, and on the evening of 24 December there were about 191,000 lines of Rust,** about 126,000 of them tests and fakes
 (`git ls-files -z '*.rs' | xargs -0 cat | wc -l`, and for the tests the same with `'*/tests/*.rs' '*/tests.rs' 'crates/testkit/*.rs'`). That is more than anybody can read.
 
-Our rule is that an agent that is not the author reads each change. Since 24 December that reader comes from the same AI
+Our rule: an agent that is not the author reads each change. Since 24 December that reader comes from the same AI
 provider as the author. You can't check most of this on GitHub, because many pull requests have no comment.
 <!-- MISSING: what a person has read. Ask the owner, don't guess. -->
 We know of no person who has read all of it. The agents' rules are in [CLAUDE.md](CLAUDE.md). That file and the first
@@ -211,7 +208,7 @@ ones in `docs/` were adapted from working rules that existed before the event. N
 ## Licences
 
 Our own code is under [Apache-2.0](LICENSE), like virtax's SDK, which it uses. The virtax server is not open source: it has
-[its own licence](https://github.com/boxd-sh/virtax/blob/main/LICENSE), PolyForm Noncommercial.
+[its own licence](https://github.com/boxd-sh/virtax/blob/main/LICENSE), PolyForm Noncommercial with an exception for small companies.
 
 Everything in `experiments/pixelfed`, our own scripts there too, is under the licence of [Pixelfed](https://github.com/pixelfed/pixelfed),
 [AGPL-3.0-only](experiments/pixelfed/LICENSE). We have no connection to that project. All people and messages in the examples are invented.
