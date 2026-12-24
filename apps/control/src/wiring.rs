@@ -3,6 +3,7 @@
 pub mod databases;
 mod installation;
 pub mod live;
+pub mod missing;
 mod passes;
 pub mod recovering;
 pub mod system;
@@ -37,6 +38,7 @@ use yours_testkit::platform::FakePlatform;
 use yours_testkit::school::{Role, School};
 use yours_testkit::system::{FakeClock, FakeIds};
 use yours_updates::copy::FirstFailed;
+use yours_updates::run::Updates;
 
 /// Everything outside of this program, real or fake.
 pub struct Ports {
@@ -148,6 +150,8 @@ pub struct Parts {
     pub access: Arc<Access>,
     pub sites: Sites,
     pub work: Vec<Arc<dyn Work>>,
+    /// `None`: this profile has no updates.
+    pub updates: Option<Arc<Updates>>,
     pub doorman_key: Secret<String>,
 }
 
@@ -206,6 +210,7 @@ async fn offline(router: router::Settings) -> Result<Parts, WiringError> {
         access: mounted.access,
         sites: mounted.sites,
         work: mounted.work,
+        updates: None,
         doorman_key: Secret::new(random()?.iter().map(|byte| format!("{byte:02x}")).collect()),
     })
 }

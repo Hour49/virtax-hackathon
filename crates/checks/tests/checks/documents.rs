@@ -101,7 +101,7 @@ fn contract_examples() {
         let site = Arc::new(school());
         match (run(&site, &check), case["reason"].as_str()) {
             (Ok(run), None) => {
-                assert!(run.passed(), "{file}: {:?}", outcomes(&run));
+                assert!(run.passed(&check), "{file}: {:?}", outcomes(&run));
                 passed += 1;
             }
             (Err(CheckError::BadCheck { why }), Some(reason)) => {
@@ -258,8 +258,9 @@ fn bad_documents_send_nothing() {
     of_the_app["names"] = json!({"links": [], "headings": [], "labels": [], "records": []});
     for good in [of_the_app, of_steps(200), of_bytes(65_536)] {
         let site = Arc::new(school().page("/messages", NEW_MESSAGE));
-        let run = run(&site, &read(good)).unwrap();
-        assert!(run.passed(), "{:?}", outcomes(&run));
+        let good = read(good);
+        let run = run(&site, &good).unwrap();
+        assert!(run.passed(&good), "{:?}", outcomes(&run));
     }
 }
 
@@ -301,8 +302,9 @@ fn a_link_can_have_a_text_that_an_earlier_step_typed() {
         let pupil = scene("pupil-1", &looks_at(&step));
         let further_down = scene("teacher-1", &[&sets_it()[..], &looks_at(&step)].concat());
         for good in [vec![teacher.clone(), pupil.clone()], vec![further_down]] {
-            let run = run(&Arc::new(school()), &read(without_names(&good))).unwrap();
-            assert!(run.passed(), "{step}: {:?}", outcomes(&run));
+            let good = read(without_names(&good));
+            let run = run(&Arc::new(school()), &good).unwrap();
+            assert!(run.passed(&good), "{step}: {:?}", outcomes(&run));
         }
         let too_early = scene("teacher-1", &[&looks_at(&step)[..], &sets_it()].concat());
         for bad in [vec![pupil, teacher.clone()], vec![too_early]] {

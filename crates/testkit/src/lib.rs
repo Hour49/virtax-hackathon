@@ -18,6 +18,7 @@ pub mod platform;
 pub mod school;
 pub mod suite;
 pub mod system;
+pub mod updates;
 
 use std::future::Future;
 use std::pin::pin;

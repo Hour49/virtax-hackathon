@@ -124,10 +124,9 @@ impl Job {
             }
             run.as_mut().poll(context).map(Some)
         });
-        let scenes = check.scenes.as_slice().iter();
-        let steps: usize = scenes.map(|scene| scene.steps.as_slice().len()).sum();
+        let steps = check.count_steps();
         match ended.await {
-            // Whoever reads a run takes a step without a result for one that went well.
+            // `without_the_wish` takes a step without a result for one that went well.
             Some(Ok(run)) if run.steps.len() != steps => {
                 let results = run.steps.len();
                 Err(later(format!(

@@ -1,0 +1,249 @@
+//! Which version comes when, what each test is about, and what a try gets.
+
+use crate::stage::{
+    BREAKS_APP, BREAKS_PARENT, BROKEN, DIFFERS, GOOD, LOSES, NOT_USABLE, Now, Stage, Wish, a_wish,
+    another_page, id,
+};
+use std::collections::BTreeSet;
+use yours_core::ports::ledger::Ledger;
+use yours_core::ports::updates::TryOrder;
+use yours_core::ports::versions::LastFailure;
+use yours_core::serves::AppVersion;
+use yours_core::version::BuiltOn;
+use yours_core::version::OldVersionSafety::{Safe, Unsafe};
+use yours_testkit::build::{release, wish};
+use yours_testkit::run;
+
+const fn child(tries: &'static [&'static str]) -> Wish {
+    Wish {
+        parent: "top",
+        ..a_wish("child", &["pupil-1"], tries, Some(Safe))
+    }
+}
+
+const fn top(tries: &'static [&'static str]) -> Wish {
+    a_wish("top", &["pupil-2"], tries, Some(Unsafe))
+}
+
+fn orders(stage: &Stage) -> Vec<(String, u8)> {
+    let orders = stage.builds.orders().into_iter();
+    orders
+        .map(|order| (order.old.id.to_string(), order.number))
+        .collect()
+}
+
+#[test]
+fn the_parent_comes_first_and_its_child_is_built_on_the_new_one() {
+    let stage = Stage::new(&[top(&[BROKEN, GOOD]), child(&[GOOD])]);
+    let program = stage.updates();
+    assert!(stage.check(&program));
+    let expected = [("top", 1), ("top", 2), ("child", 1)];
+    assert_eq!(
+        orders(&stage),
+        expected.map(|(id, number)| (id.to_owned(), number))
+    );
+    let orders = stage.builds.orders();
+    let base = run(stage.ledger.base(&release("release-2"))).unwrap();
+    let base = base.unwrap();
+    for order in &orders[..2] {
+        assert_eq!(order.parent.version, AppVersion::Main);
+        assert_eq!(order.parent.on, BuiltOn::Release(release("release-2")));
+        assert_eq!(order.parent.point, base.point);
+    }
+    let new = stage.candidate("top").unwrap();
+    let parent = &orders[2].parent;
+    assert_eq!(parent.version, wish(new.version.as_str()));
+    assert_eq!(parent.on, BuiltOn::Version(new.build));
+    let point = stage.version(new.version.as_str()).build.unwrap();
+    assert_eq!(parent.point, point.clean_point);
+    let versions: BTreeSet<_> = orders.iter().map(|order| &order.version).collect();
+    assert_eq!(versions.len(), 3, "each try makes a version of its own");
+}
+
+/// The first worlds of a version come after the last ones of the version before are gone.
+#[test]
+fn one_version_is_tested_at_a_time() {
+    let stage = Stage::new(&[
+        top(&[GOOD]),
+        child(&[GOOD]),
+        a_wish("other", &["pupil-3"], &[GOOD], None),
+    ]);
+    stage.updates();
+    let versions = stage.asked().into_iter().filter_map(|asked| {
+        let on = asked.split(" on ").nth(1);
+        on.map(ToOwned::to_owned)
+    });
+    let mut order: Vec<_> = versions.collect();
+    order.dedup();
+    let first = order.remove(0);
+    assert_eq!(first, "main");
+    let all: BTreeSet<_> = order.iter().collect();
+    assert_eq!(all.len(), order.len(), "they are mixed: {order:?}");
+    assert_eq!(all.len(), 3);
+    let place = |id: &str| order.iter().position(|one| one == id);
+    assert!(place("top") < place("child"));
+}
+
+#[test]
+fn a_child_waits_when_its_parent_does_not_make_it() {
+    let stage = Stage::new(&[top(&[BROKEN; 3]), child(&[GOOD])]);
+    let program = stage.updates();
+    assert!(stage.check(&program));
+    assert!(orders(&stage).iter().all(|(id, _)| id == "top"));
+    assert_eq!(stage.uses("pupil-1"), "child, old");
+    assert_eq!(stage.uses("pupil-2"), "main");
+}
+
+/// Its own check, that of its parent and the owner's one. The parent has no such parent.
+#[test]
+fn a_new_version_has_to_pass_every_test() {
+    let stage = Stage::new(&[top(&[GOOD]), child(&[GOOD])]);
+    stage.updates();
+    let asked: BTreeSet<_> = stage.asked().into_iter().collect();
+    let expected = [
+        "the owner's check on main",
+        "check of top on top",
+        "the owner's check on top",
+        "comparison of top with main",
+        "records of pupil-2 in top",
+        "check of child on child",
+        "check of top on child",
+        "the owner's check on child",
+        "comparison of child with top",
+        "records of pupil-1 in child",
+    ];
+    assert_eq!(asked, expected.map(ToOwned::to_owned).into());
+    assert_eq!(stage.asked().len(), expected.len(), "nothing twice");
+}
+
+#[test]
+fn each_test_alone_can_make_a_try_fail() {
+    for fault in [
+        BROKEN,
+        BREAKS_PARENT,
+        BREAKS_APP,
+        DIFFERS,
+        LOSES,
+        NOT_USABLE,
+    ] {
+        let tries: &'static [&'static str] = vec![fault; 3].leak();
+        let stage = Stage::new(&[top(&[GOOD]), child(tries)]);
+        let program = stage.updates();
+        assert!(stage.check(&program));
+        assert_eq!(stage.uses("pupil-1"), "child, old", "it {fault}");
+        assert_eq!(stage.uses("pupil-2"), "top, new");
+        assert_eq!(orders(&stage).len(), 4, "it {fault}");
+    }
+}
+
+/// The people of the version, and nobody else. Each in a copy of their own.
+#[test]
+fn the_records_of_everybody_who_uses_it_are_looked_for() {
+    let people = &["pupil-1", "pupil-2", "pupil-3"];
+    let stage = Stage::new(&[a_wish("steps", people, &[GOOD], None)]);
+    stage.updates();
+    for name in people {
+        let what = format!("records of {name} in steps");
+        assert_eq!(stage.times_asked(&what), 1);
+        assert_eq!(stage.uses(name), "steps, new");
+    }
+}
+
+/// What the ledger keeps is what the next try gets. The reason names no page text and no expectation.
+#[test]
+fn the_next_try_gets_the_reason() {
+    let reason = |fault: &'static str| -> TryOrder {
+        let tries: &'static [&'static str] = vec![fault, GOOD].leak();
+        let stage = Stage::new(&[top(&[GOOD]), child(tries)]);
+        stage.updates();
+        assert_eq!(stage.uses("pupil-1"), "child, new", "it {fault}");
+        let mut orders = stage.builds.orders();
+        assert_eq!(orders[1].last_failure, None);
+        orders.remove(2)
+    };
+    for fault in [
+        BROKEN,
+        BREAKS_PARENT,
+        BREAKS_APP,
+        DIFFERS,
+        LOSES,
+        NOT_USABLE,
+    ] {
+        let order = reason(fault);
+        assert_eq!((order.old.id, order.number), (id("child"), 2));
+        let why = order.last_failure.unwrap();
+        match fault {
+            BROKEN => assert!(matches!(why, LastFailure::CheckFailed(_)), "{why:?}"),
+            DIFFERS => assert_eq!(why, another_page()),
+            NOT_USABLE => assert!(matches!(why, LastFailure::NotUsable { .. }), "{why:?}"),
+            _ => {
+                let LastFailure::OtherTest { why } = why else {
+                    panic!("it {fault}: {why:?}");
+                };
+                assert!(!why.is_empty());
+                // A page, or the name of a real person.
+                assert!(!why.contains("What the page showed"), "{why}");
+                assert!(!why.contains("pupil-1"), "{why}");
+            }
+        }
+    }
+}
+
+/// An update before this one left the version on its old release, and then that release went away. So
+/// nobody has the app without the wish any more.
+#[test]
+fn a_version_from_before_the_last_release_has_no_old_parent() {
+    let stage = Stage::new(&[a_wish("steps", &["pupil-1"], &[GOOD], None)]);
+    stage.change_version("steps", |record| {
+        record.build.as_mut().unwrap().release = release("release-0");
+    });
+    let program = stage.updates();
+    assert!(stage.check(&program));
+    assert_eq!(stage.builds.orders()[0].old_parent, None);
+
+    let stage = Stage::new(&[top(&[GOOD]), child(&[GOOD])]);
+    let base = run(stage.ledger.base(&release("release-1"))).unwrap();
+    let parent = stage.version("top").build.unwrap().clean_point;
+    stage.updates();
+    let points = stage.builds.orders().into_iter();
+    let points: Vec<_> = points.map(|order| order.old_parent).collect();
+    assert_eq!(points, [Some(base.unwrap().point), Some(parent)]);
+}
+
+/// The AI could not be reached. That is no try, and the same one comes again.
+#[test]
+fn a_try_that_cannot_begin_now_costs_nothing() {
+    use yours_testkit::updates::Makes;
+    let stage = Stage::new(&[a_wish("steps", &["pupil-1"], &[GOOD], None)]);
+    stage.builds.plan(&id("steps"), 1, Makes::NotNow);
+    let program = stage.program();
+    stage.begins(&program);
+    for _ in 0..4 {
+        assert!(!program.why_not_now().is_empty());
+    }
+    stage.builds.plan(&id("steps"), 1, Makes::CarriedOver);
+    assert_eq!(program.goes_on(), Now::NoUpdate);
+    assert_eq!(stage.uses("pupil-1"), "steps, new");
+    let orders = stage.builds.orders();
+    assert_eq!(orders.len(), 5);
+    assert!(orders.iter().all(|order| *order == orders[0]));
+}
+
+/// A person who starts to use a version during the tests goes on with it. What they saved is newer than
+/// the copy, as everything is that anybody saves from then on.
+#[test]
+fn somebody_who_joins_during_the_tests_is_tested_too() {
+    let stage = Stage::new(&[a_wish("steps", &["pupil-1"], &[GOOD], None)]);
+    let program = stage.program();
+    stage.begins(&program);
+    while stage.candidate("steps").is_none() {
+        run(program.updates.go_on());
+    }
+    let who = yours_testkit::build::person("pupil-2");
+    stage.joined_later.lock().unwrap().insert(who);
+    stage.moves("pupil-2", "steps");
+    assert!(stage.saves("pupil-2", "steps", "kept"));
+    assert_eq!(program.goes_on(), Now::NoUpdate);
+    assert_eq!(stage.times_asked("records of pupil-2 in steps"), 1);
+    assert_eq!(stage.uses("pupil-2"), "steps, new");
+}

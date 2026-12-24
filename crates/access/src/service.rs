@@ -148,8 +148,8 @@ impl Access {
         let machine = self.ledger.machine(machine).await?;
         let now = self.clock.now();
         let form = match operation {
-            Operation::Read(_) => None,
-            Operation::Save { form, .. } => Some(form),
+            Operation::Read(_) | Operation::ReadV2(_) => None,
+            Operation::Save { form, .. } | Operation::SaveV2 { form, .. } => Some(form),
         };
         let saves = form.is_some();
         let names = pass.map(|pass| &pass.request);
@@ -205,6 +205,14 @@ impl Access {
             }
             Operation::Save { step, write, .. } => {
                 let saved = self.live.save(arrived, *step, write, now).await;
+                saved.map(Output::Saved).map_err(Error::from_save)
+            }
+            Operation::ReadV2(read) => {
+                let value = self.live.read_v2(arrived, read, now).await;
+                value.map(Output::Read).map_err(Error::from_read)
+            }
+            Operation::SaveV2 { step, write, .. } => {
+                let saved = self.live.save_v2(arrived, *step, write, now).await;
                 saved.map(Output::Saved).map_err(Error::from_save)
             }
         }

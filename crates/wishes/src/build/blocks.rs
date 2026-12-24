@@ -40,7 +40,7 @@ impl Job {
             }
             let run = self.run(app, &rest, &self.asked.wish.family, check.check());
             match run.await {
-                Ok(run) if run.passed() => {
+                Ok(run) if run.passed(check.check()) => {
                     let (Block::Edit { file, .. } | Block::New { file, .. }) = block;
                     missed.not_noticed.push(NotNoticed {
                         block: number,

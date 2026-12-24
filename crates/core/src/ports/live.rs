@@ -4,6 +4,7 @@
 use crate::Answer;
 use crate::access::{AccessError, Arrived, PersonAccess, Refusal};
 use crate::formats::class_app_v1::{ExtraRef, Read, Write};
+use crate::formats::class_app_v2;
 use crate::formats::release::Migration;
 use crate::ids::{Epoch, FamilyId, JobId, OperationId, PersonId, ReleaseId, SaveStep, VersionId};
 use crate::secret::Secret;
@@ -11,6 +12,9 @@ use crate::serves::{AppVersion, World};
 use crate::time::Time;
 use serde_json::Value;
 
+/// It serves every contract that fits the data (spec 02, "An older contract on newer data"). `read` and
+/// `save` are contract 1, on the data of release 1 and of release 2. Which data it is, the store finds out
+/// in the same transaction, also between the change and the switch.
 pub trait LiveStore: Send + Sync {
     /// Checks lines 5 to 7 of the decision, then reads. A trial sees its own small records first,
     /// then the accepted ones. The current version sees only the accepted ones. `now` is also what
@@ -32,6 +36,26 @@ pub trait LiveStore: Send + Sync {
         from: &'a Arrived,
         step: SaveStep,
         write: &'a Write,
+        now: Time,
+    ) -> Answer<'a, Saved, DataError>;
+
+    /// As `read`, in contract 2. On data that has not been changed yet it is refused with
+    /// `OperationNotAllowed`.
+    fn read_v2<'a>(
+        &'a self,
+        from: &'a Arrived,
+        read: &'a class_app_v2::Read,
+        now: Time,
+    ) -> Answer<'a, Value, DataError>;
+
+    /// As `save`, in contract 2. The repeat record is the same one, and the contract counts as part of
+    /// the content: a save that comes again through the other contract is `OtherContent`, because its old
+    /// answer would have the wrong fields.
+    fn save_v2<'a>(
+        &'a self,
+        from: &'a Arrived,
+        step: SaveStep,
+        write: &'a class_app_v2::Write,
         now: Time,
     ) -> Answer<'a, Saved, DataError>;
 

@@ -402,7 +402,9 @@ fn one_control_twice_is_a_bad_check() {
         let submit = json!({"form": {"heading": "Plan"}, "fields": [first, second]});
         let site = Arc::new(Site::new().page("/", &form(TWO_STEPS)));
         let steps = json!([{"open": "/"}, {"submit": submit}, {"expect_status": 404}]);
-        (run(&site, &check(steps)), site.posts())
+        let check = check(steps);
+        let run = run(&site, &check);
+        (check, run, site.posts())
     };
     let chart = json!({"label": "Done", "within": {"item": "Read the chart"}, "value": "on"});
     let plant = json!({"label": "Done", "within": {"item": "Choose a plant"}, "value": "on"});
@@ -410,7 +412,7 @@ fn one_control_twice_is_a_bad_check() {
     let ready = json!({"label": "Ready", "value": ""});
     let ready_there = json!({"label": "Ready", "within": {"item": "Choose a plant"}, "value": ""});
     for (first, second) in [(&plant, &same_row), (&ready, &ready_there)] {
-        let (run, posts) = fields(first.clone(), second.clone());
+        let (_, run, posts) = fields(first.clone(), second.clone());
         let Err(CheckError::BadCheck { why }) = run else {
             panic!("{first} and {second}: {run:?}")
         };
@@ -418,8 +420,8 @@ fn one_control_twice_is_a_bad_check() {
         assert_eq!(posts, []);
     }
     // Two boxes with the same label are fine.
-    let (run, posts) = fields(chart, plant);
-    assert!(run.unwrap().passed());
+    let (check, run, posts) = fields(chart, plant);
+    assert!(run.unwrap().passed(&check));
     assert_eq!(posts[0].body, "a=on&b=on");
 }
 
@@ -505,14 +507,15 @@ fn what_a_step_chose_was_not_typed() {
         document["names"]["links"] = json!([]);
         let site = Site::new().page("/", &main).page("/a", "<p>A</p>");
         let site = Arc::new(site.on("POST /plan", redirect(303, "/")));
-        let run = run(&site, &read(document));
+        let check = read(document);
+        let run = run(&site, &check);
         assert_eq!(
             site.asked().contains(&"GET /a".to_owned()),
             typed,
             "{set:?}"
         );
         match run {
-            Ok(run) => assert!(typed && run.passed(), "{set:?}: {:?}", outcomes(&run)),
+            Ok(run) => assert!(typed && run.passed(&check), "{set:?}: {:?}", outcomes(&run)),
             Err(CheckError::NotTyped { why }) => {
                 assert!(
                     !typed && why.starts_with("Scene 2, step 2:"),

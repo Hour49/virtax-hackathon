@@ -59,7 +59,11 @@ pub async fn open(
         work,
         limits(),
     );
-    let town = Town { public, host };
+    let town = Town {
+        public,
+        host,
+        contract: "v1",
+    };
     (town, switches, shell)
 }
 

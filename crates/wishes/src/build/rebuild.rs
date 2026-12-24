@@ -48,7 +48,7 @@ impl From<NotUsable> for RebuildError {
 fn what_happened(failure: &LastFailure) -> String {
     match failure {
         LastFailure::CheckFailed(failure) => json!(failure).to_string(),
-        LastFailure::NotUsable { why } => why.clone(),
+        LastFailure::NotUsable { why } | LastFailure::OtherTest { why } => why.clone(),
     }
 }
 

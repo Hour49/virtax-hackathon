@@ -5,46 +5,23 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::time::sleep;
 use yours_core::Answer;
-use yours_updates::copy::{Copier, Recovered};
-use yours_updates::switch::{Ended, Switcher};
+use yours_updates::run::Updates;
 
 /// The first pass is before anybody comes. If something is not over then, the pages stay closed as
 /// long as they have to, and this goes on until it is.
-pub struct Recovering {
-    pub copier: Arc<Copier>,
-    pub switcher: Arc<Switcher>,
-}
+pub struct Recovering(pub Arc<Updates>);
 
 impl Recovering {
     /// A guess. Each pass asks virtax and the live database again.
     pub const EVERY: Duration = Duration::from_secs(60);
 
-    /// `true`: nothing is cut off any more. The copy goes first, because it only lets people save
-    /// again. The switch lets the pages in when it is over.
+    /// `true`: nothing is cut off any more.
     pub async fn pass(&self) -> bool {
-        let copy = match self.copier.recover().await {
-            Ok(Recovered::Nothing | Recovered::Ended) => true,
-            Ok(Recovered::NotOver { step, why }) => {
-                tracing::error!(step, %why, "a copy is not over");
-                false
-            }
-            Err(error) => {
-                tracing::error!(%error, "a copy is not over");
-                false
-            }
-        };
-        let switch = match self.switcher.recover().await {
-            Ok(None | Some(Ended::NewRelease | Ended::OldRelease { .. })) => true,
-            Ok(Some(Ended::NotOver { step, why })) => {
-                tracing::error!(step, %why, "a switch is not over");
-                false
-            }
-            Err(error) => {
-                tracing::error!(%error, "a switch is not over");
-                false
-            }
-        };
-        copy && switch
+        let recovered = self.0.recover().await;
+        if let Err(error) = &recovered {
+            tracing::error!(%error, "an update is not recovered");
+        }
+        recovered.is_ok()
     }
 }
 

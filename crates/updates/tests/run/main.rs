@@ -1,0 +1,19 @@
+//! The whole update on fakes (spec 05, "The run").
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    clippy::indexing_slicing
+)]
+
+mod crash;
+mod end;
+mod order;
+mod outside;
+mod owner;
+mod stage;
+mod stops;
+mod two;
+mod unsure;
+mod walk;
+mod yes;

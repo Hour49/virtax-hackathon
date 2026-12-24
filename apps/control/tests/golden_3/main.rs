@@ -22,10 +22,10 @@ use town::Doors;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ports::fleet::{Fleet, NewBuild};
 use yours_core::ports::ledger::Ledger;
-use yours_core::ports::live::{AccessChange, LiveStore, Session};
+use yours_core::ports::live::{AccessChange, LiveStore, ReleaseState, Session};
 use yours_core::secret::Secret;
 use yours_core::serves::World;
-use yours_testkit::build::{built, file, person, release, school_time, version, wish};
+use yours_testkit::build::{built, contract_2, file, person, release, school_time, version, wish};
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::Inside;
 use yours_testkit::ledger::FakeLedger;
@@ -77,7 +77,7 @@ async fn versions(fleet: &FakeFleet, ledger: &FakeLedger, live: &FakeLive, app: 
     }
 }
 
-async fn offline() -> (Town, Arc<Switches>, Shell) {
+async fn offline() -> (Town, Arc<Switches>, Shell, Arc<FakeLive>) {
     let live = Arc::new(FakeLive::new(School::invented(), release("release-1")));
     let ledger = Arc::new(FakeLedger::default());
     let clock = Arc::new(FakeClock::new(school_time()));
@@ -102,7 +102,7 @@ async fn offline() -> (Town, Arc<Switches>, Shell) {
     ));
     let ports = Ports {
         live: live.clone(),
-        release: live,
+        release: live.clone(),
         ledger,
         fleet: Arc::new(fleet),
         dialer: platform,
@@ -111,7 +111,9 @@ async fn offline() -> (Town, Arc<Switches>, Shell) {
     };
     let doors = Doors { public, data };
     let key = Secret::new(DOORMAN.to_owned());
-    town::open(ports, doors, key, PASS_KEY, release("release-1")).await
+    let (town, switches, shell) =
+        town::open(ports, doors, key, PASS_KEY, release("release-1")).await;
+    (town, switches, shell, live)
 }
 
 /// Those of the program are private to it. Only the times are longer, for a busy computer.
@@ -132,7 +134,7 @@ fn doorman_limits() -> doorman::Limits {
 /// long as one of them is there.
 #[tokio::test]
 async fn a_hostile_version_gets_nothing_and_each_defence_is_why() {
-    let (town, switches, shell) = offline().await;
+    let (town, switches, shell, _) = offline().await;
     let checks = town.plays_every_scene(&switches).await;
     let wrong = checks.iter().filter(|check| !check.ok);
     let wrong: Vec<_> = wrong.map(|check| &check.what).collect();
@@ -140,4 +142,22 @@ async fn a_hostile_version_gets_nothing_and_each_defence_is_why() {
     // 3 for the two people, then 6 attacks in 8 ways.
     assert_eq!(checks.len(), 51);
     assert_eq!(shell.stop().await, CutOff::default());
+}
+
+/// The same attacks on the data of the next release, through each contract that is served then.
+#[tokio::test]
+async fn a_hostile_version_gets_nothing_through_either_contract_after_the_change() {
+    for contract in ["v1", "v2"] {
+        let (mut town, switches, shell, live) = offline().await;
+        town.contract = contract;
+        let change = [contract_2()];
+        let changed = live.migrate(&World::Live, &change);
+        changed.await.unwrap();
+        let checks = town.plays_every_scene(&switches).await;
+        let wrong = checks.iter().filter(|check| !check.ok);
+        let wrong: Vec<_> = wrong.map(|check| &check.what).collect();
+        assert!(wrong.is_empty(), "{contract}: {wrong:#?}");
+        assert_eq!(checks.len(), 51);
+        assert_eq!(shell.stop().await, CutOff::default());
+    }
 }
