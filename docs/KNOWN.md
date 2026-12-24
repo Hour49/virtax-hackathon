@@ -55,9 +55,8 @@ State them plainly. The README and the video script are written from this file.
   10 seconds, or when 200 requests wait already, the person gets their text back instead. A save that was already running and is
   slower than 1 second is refused; nothing of it is stored, and it can be sent again.
 - After a switch, nobody can go back to an older version of theirs until the update is cleared up.
-- The tests of an update run in a copy of the live data. What a page showed, and what stands after the `?` of its address, is never
-  stored and never reaches the AI. But a hostile version chooses the addresses of its own links, so it can still put a word from a
-  page into the path itself. This has to be closed before an AI is connected to updates.
+- The tests of an update run in a copy of the live data. What a page showed never reaches the AI, and neither does an address that is not
+  on the owner's list of pages. In the `live` profile that list is still empty, so the AI hears only which step failed and not on which page.
 - The class app has no passwords: everybody picks who they are. So on a public demo, whoever picks a person from the setting `owners`
   can start and stop an update. Leave that list empty there, or put the whole demo behind a login.
 - A trial of a wish lasts 7 days. Without a yes by then, the wish goes away with everything that was saved in it.
