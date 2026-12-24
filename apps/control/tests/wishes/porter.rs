@@ -1,15 +1,38 @@
-//! Stands in front of the AI. A question can wait here for its turn, for as long as a test wants.
+//! Stands in front of the AI. Each question is written down here with its time. It can wait for its turn, and it
+//! can be sent away, for as long as a test wants.
 
-use std::sync::Arc;
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
+use tokio::time::Instant;
 use yours_core::Answer;
 use yours_core::ports::model::{Model, ModelError, Question, Reply};
 use yours_testkit::model::FakeModel;
 use yours_testkit::orders::Turns;
 
+/// What happens to every question about a wish.
+#[derive(Debug, Clone)]
+pub enum Bad {
+    Says(ModelError),
+    Panics,
+}
+
+/// A question, also one that got no answer.
+#[derive(Debug, Clone)]
+pub struct Came {
+    /// The words of the wish that it is about.
+    wish: String,
+    /// In whole seconds, since the town is there.
+    pub at: u64,
+    pub question: Question,
+}
+
 pub struct Porter {
     model: Arc<FakeModel>,
     /// Whoever waits has the words of their wish as a name.
     pub turns: Turns,
+    since: Instant,
+    came: Mutex<Vec<Came>>,
+    bad: Mutex<BTreeMap<String, Bad>>,
 }
 
 impl Porter {
@@ -17,7 +40,32 @@ impl Porter {
         Self {
             model,
             turns: Turns::default(),
+            since: Instant::now(),
+            came: Mutex::default(),
+            bad: Mutex::default(),
         }
+    }
+
+    /// The questions about this wish so far.
+    pub fn came(&self, wish: &str) -> Vec<Came> {
+        let mut came = self.came.lock().unwrap().clone();
+        came.retain(|one| one.wish == wish);
+        came
+    }
+
+    /// When they came.
+    pub fn times(&self, wish: &str) -> Vec<u64> {
+        self.came(wish).iter().map(|one| one.at).collect()
+    }
+
+    /// From now on, every question about this wish goes wrong like this.
+    pub fn sends_away(&self, wish: &str, how: Bad) {
+        self.bad.lock().unwrap().insert(wish.to_owned(), how);
+    }
+
+    /// Everything goes well again.
+    pub fn is_kind(&self) {
+        self.bad.lock().unwrap().clear();
     }
 }
 
@@ -31,8 +79,19 @@ fn wish_of(question: &Question) -> String {
 impl Model for Porter {
     fn ask<'a>(&'a self, question: &'a Question) -> Answer<'a, Reply, ModelError> {
         Box::pin(async move {
-            self.turns.turn(wish_of(question)).await;
-            self.model.ask(question).await
+            let wish = wish_of(question);
+            self.came.lock().unwrap().push(Came {
+                wish: wish.clone(),
+                at: self.since.elapsed().as_secs(),
+                question: question.clone(),
+            });
+            self.turns.turn(wish.as_str()).await;
+            let bad = self.bad.lock().unwrap().get(&wish).cloned();
+            match bad {
+                Some(Bad::Says(error)) => Err(error),
+                Some(Bad::Panics) => panic!("planned, about: {wish}"),
+                None => self.model.ask(question).await,
+            }
         })
     }
 }

@@ -20,6 +20,10 @@ mod others;
 mod porter;
 mod town;
 
+// What goes on while nobody looks, and what a stop does to it.
+mod restart;
+mod work;
+
 // Shared with other tests, and not all of it is needed here.
 #[allow(dead_code)]
 #[path = "../frame/browser.rs"]
