@@ -19,6 +19,12 @@
   },
   {
     "format": "check",
+    "file": "check/examples/invalid-more-than-the-name.json",
+    "error": "check.name_unknown",
+    "reason": "Falling behind →"
+  },
+  {
+    "format": "check",
     "file": "check/examples/invalid-invented-id.json",
     "error": "schema.oneOf",
     "reason": "follow"

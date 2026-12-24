@@ -18,8 +18,8 @@ uses none of our crates, so that both can use it.
 
 - `tree` gives out types of `scraper`. Take the same version of it, without its default features.
 - The parser leaves out what has no place, such as the second attribute of one name or a cell without a table. In a tree that
-  shows only in `errors`, which says how often and not what. It leaves out text in two places, in a `frameset` and behind a
-  `<col>` in a `template`, and that isn't in the number.
+  shows only in `errors`, which says how often and not what. It leaves out text in two places, in or after a `frameset` and
+  behind a `<col>` in a `template`, and that isn't in the number.
 
 ## What counts as visible
 
