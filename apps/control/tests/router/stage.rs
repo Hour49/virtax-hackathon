@@ -156,8 +156,14 @@ impl Stage {
 
     /// The program ended and starts again. Views, forms and the gate are only in its memory.
     pub async fn restart(&mut self) {
-        let settings = Settings::new("https", HOST);
-        self.router = Arc::new(Router::start(self.outside.clone(), settings).await);
+        self.restart_with(|_, _| {}).await;
+    }
+
+    /// The same, with other settings or other parts outside.
+    pub async fn restart_with(&mut self, change: impl FnOnce(&mut Settings, &mut Outside)) {
+        let (mut settings, mut outside) = (Settings::new("https", HOST), self.outside.clone());
+        change(&mut settings, &mut outside);
+        self.router = Arc::new(Router::start(outside, settings).await);
     }
 
     pub fn hash(id: &str) -> BuildHash {
@@ -230,6 +236,12 @@ impl Stage {
         };
         self.live.add_session(&session).await.unwrap();
         session.key
+    }
+
+    /// The key now belongs to another person. No sign-in does that: a key is random and used once.
+    pub async fn gives_the_key_to(&self, key: &Secret<String>, name: &str) {
+        self.live.end_session(key).await.unwrap();
+        self.signs_in(name, key.expose()).await;
     }
 
     /// Signs in and asks for a view.

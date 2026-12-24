@@ -60,6 +60,17 @@ pub enum Plan {
     Saves,
 }
 
+/// How the store answers when somebody asks for a session.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub enum Sessions {
+    #[default]
+    Right,
+    /// It never answers.
+    Silent,
+    /// It doesn't look at the time.
+    AlsoOver,
+}
+
 #[derive(Default)]
 struct State {
     plans: BTreeMap<String, Plan>,
@@ -72,6 +83,9 @@ struct State {
     open: BTreeMap<String, OpenPage>,
     opened: Vec<RequestId>,
     said: Vec<OurPage>,
+    /// How many requests were in machines when each pass was closed.
+    closed_with: Vec<usize>,
+    sessions: Sessions,
     /// The database gives no answer to saves.
     saves_are_uncertain: bool,
     in_machines: usize,
@@ -143,12 +157,40 @@ impl Watch {
         self.state().sent.clone()
     }
 
+    pub fn sessions_are(&self, sessions: Sessions) {
+        self.state().sessions = sessions;
+    }
+
+    pub fn closed_with(&self) -> Vec<usize> {
+        self.state().closed_with.clone()
+    }
+
+    async fn find_session(
+        &self,
+        key: &Secret<String>,
+        now: Time,
+    ) -> Result<Option<Session>, StoreError> {
+        let sessions = self.state().sessions;
+        match sessions {
+            Sessions::Right => self.live.session(key, now).await,
+            Sessions::Silent => std::future::pending().await,
+            Sessions::AlsoOver => {
+                let long_ago = yours_testkit::build::school_time();
+                self.live.session(key, long_ago).await
+            }
+        }
+    }
+
     pub fn in_machines(&self) -> usize {
         self.state().in_machines
     }
 
     pub fn said(&self, number: usize) -> OurPage {
         self.state().said[number].clone()
+    }
+
+    pub fn last_said(&self) -> OurPage {
+        self.state().said.last().unwrap().clone()
     }
 
     pub fn wrong(&self, what: impl Into<String>) {
@@ -332,6 +374,8 @@ impl Passes for Watch {
 
     fn close(&self, request: &RequestId) -> Saves {
         let mut state = self.state();
+        let in_machines = state.in_machines;
+        state.closed_with.push(in_machines);
         let mut wrote = false;
         state.open.retain(|_, page| {
             let is_it = page.pass.request == *request;
@@ -459,7 +503,6 @@ passes_on! { LiveStore to live {
     change_access(world: &'a World, person: &'a PersonId, change: &'a AccessChange, now: Time)
         -> PersonAccess, ChangeError;
     add_session(session: &'a Session) -> (), StoreError;
-    session(key: &'a Secret<String>, now: Time) -> Option<Session>, StoreError;
     end_session(key: &'a Secret<String>) -> (), StoreError;
     add_job(job: &'a Job) -> (), StoreError;
     waiting_jobs() -> Vec<Job>, StoreError;
@@ -471,6 +514,13 @@ passes_on! { LiveStore to live {
         person: &'a PersonId,
     ) -> Answer<'a, Option<PersonAccess>, StoreError> {
         Box::pin(self.read_access(person))
+    }
+    fn session<'a>(
+        &'a self,
+        key: &'a Secret<String>,
+        now: Time,
+    ) -> Answer<'a, Option<Session>, StoreError> {
+        Box::pin(self.find_session(key, now))
     }
 }
 

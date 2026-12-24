@@ -13,7 +13,8 @@ impl Site for Router {
     fn in_place_of_an_answer(&self, head: &Parts, why: NoAnswer) -> Response<Vec<u8>> {
         let page = match why {
             NoAnswer::TooLarge => OurPage::TooLarge,
-            NoAnswer::TooSlow | NoAnswer::Malformed => OurPage::Refused,
+            NoAnswer::TooSlow => OurPage::TooSlow,
+            NoAnswer::Malformed => OurPage::Refused,
             // The app may have saved before our mistake, and the text is gone.
             NoAnswer::Panicked if head.method == Method::POST => OurPage::SaveUnknown {
                 typed: Typed(Vec::new()),
