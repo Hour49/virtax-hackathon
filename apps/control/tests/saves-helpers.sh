@@ -25,10 +25,11 @@ nothing_lost() { # MACHINE TEXT
     cp "$work/saves" "$work/heard"
     expect "$2: every line of the people can be read" 0 "$(grep -cvE "$LINE" "$work/heard" || true)"
     in_database "$1" >"$work/there"
-    awk -F '[ |]' 'NR == FNR { there[$1] = $2; next } $4 == "saved" && there[$3] != 1 { n++ } END { print n + 0 }' \
-        "$work/there" "$work/heard" >"$work/lost"
-    awk -F '[ |]' 'NR == FNR { there[$1] = $2; next } ($4 == "nothing" || $4 == "refused") && $3 in there { n++ } END { print n + 0 }' \
-        "$work/there" "$work/heard" >"$work/wrong"
+    # Not `NR == FNR` for the first file: without a single save in the database, that is true for the second one.
+    awk -F '[ |]' 'rows { there[$1] = $2; next } $4 == "saved" { all++; if (there[$3] != 1) n++ } END { print all ? n + 0 : "no answered save" }' \
+        rows=1 "$work/there" rows=0 "$work/heard" >"$work/lost"
+    awk -F '[ |]' 'rows { there[$1] = $2; next } ($4 == "nothing" || $4 == "refused") && $3 in there { n++ } END { print n + 0 }' \
+        rows=1 "$work/there" rows=0 "$work/heard" >"$work/wrong"
     expect "$2: each of $(grep -c " saved$" "$work/heard") answered saves is there once" 0 "$(<"$work/lost")"
     expect "$2: none that was given back or refused is there, and none is there twice" "0 0" \
         "$(<"$work/wrong") $(awk -F '|' '$2 > 1' "$work/there" | wc -l)"
@@ -45,10 +46,19 @@ nobody_sent_too_much() { # MACHINE
         "$([ "$count" -gt 0 ] && [ "$count" -lt "$most" ] && [ "$sent" -lt "$size" ] && echo yes)"
 }
 address() { vx machine get "$1" --json | jq -er '[.shape.devices[] | select(.kind == "net") | .address][0] // error("no address")'; }
-# Our database machines are the ones with 512 MiB. Ask while there is no test world.
+# Our database machines are the ones with 512 MiB. Ask while there is no test world. A machine that virtax says nothing
+# about could be one, so then this says "no-answer" and fails. One that went away since the list is none any more.
 live_database() {
-    local one
-    for one in $(our_ids machine "$RUN"); do
-        vx machine get "$one" --json | jq -r 'select([.. | numbers] | any(. == 536870912)) | .id'
+    local all left one got its
+    all=$(our_ids machine "$RUN") || { echo no-answer; return 1; }
+    for one in $all; do
+        if got=$(vx machine get "$one" --json) && its=$(jq -rs 'if length == 1 and .[0].id then .[0] else error("not a machine") end
+            | select([.. | numbers] | any(. == 536870912)) | .id' <<<"$got"); then
+            [ -z "$its" ] || echo "$its"
+        elif ! left=$(our_ids machine "$RUN") || grep -qxF "$one" <<<"$left"; then
+            say "virtax says nothing about the machine $one"
+            echo no-answer
+            return 1
+        fi
     done
 }
