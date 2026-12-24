@@ -168,8 +168,8 @@ impl Coordinator {
         }
         let bytes = self.settings.app.memory_bytes;
         let leaving = self.room.leave(&*self.outside.capacity, bytes).await?;
-        // Counted before virtax is asked. So after a crash or without an answer it is one too many at most, and
-        // never one too few.
+        // Counted before virtax is asked. So each try that ends in a crash, in an error or without an answer can
+        // make it one too many, and none makes it one too few.
         let mut counted = row.clone();
         counted.sleeps = counted.sleeps.saturating_add(1);
         self.change(&mut counted, MachineState::Draining).await?;

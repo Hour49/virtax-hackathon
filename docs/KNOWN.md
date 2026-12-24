@@ -312,7 +312,13 @@ State them plainly. The README and the video script are written from this file.
   how much time that takes.
 - Each time a fork sleeps, it takes more room on the disk (192 MiB in our one measurement), and only removing the fork gives it back.
   We don't know if virtax clears it up by itself later. So we count the sleeps: a fork sleeps at most seven times, and then
-  it is removed. Its person waits a little longer for a new one. Nothing of theirs is in a fork.
+  it is removed, and its person gets a new one. Nothing of theirs is in a fork.
+- **The run that gave us these 192 MiB also speaks against the rule.** The rule rests on waking being faster than a new fork: 112 against 294 ms,
+  from other runs. In this run waking took longer for two of three forks: 4,239 ms against 2,473 for a new one, 5,612 against 3,831, and 1,441 against 2,067 the other way
+  round. The computer was busy, so these times prove little, but the 192 MiB come from the same run. If waking is not faster, sleeping never pays,
+  and the rule would remove idle forks without ever putting one to sleep.
+- Once a fork has slept, a `control` from before we counted sleeps can't read the machines in that ledger any more: it takes the new field for
+  damage. The format number of the file is the same, so nothing says that the program is too old.
 - An idle private fork goes to sleep after 379 seconds and is removed after 2,184 (36 minutes), or sooner if it has slept before. A rule
   works these times out from what a fork costs, and they are only as good as its numbers. The room that a sleep takes was measured
   once, on a busy computer, with three forks. That one waited second is worth 1 GiB of memory for a minute is our choice. For the

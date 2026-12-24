@@ -50,6 +50,17 @@ five of six cases.
 - **What a second of waiting is worth is our choice:** as much as 1 GiB of memory for one minute. No measurement can give that.
 - **The room of a sleep was measured once,** on a busy computer, with three forks that slept four times each: 64 MiB for the disk of a fork and
   192 more for each sleep. If virtax clears old sleeps up by itself after a longer time, the rule removes forks too soon. We have not looked at that.
+- **The same run speaks against the rule in its times.** The rule rests on waking being faster than a new fork. In this run it was slower for two of
+  the three forks, from the request to the whole page:
+
+  | Fork | New | Woken |
+  |---|---|---|
+  | 1 | 2,473 ms | 4,239 ms |
+  | 2 | 3,831 ms | 5,612 ms |
+  | 3 | 2,067 ms | 1,441 ms |
+
+  Other programs used 15.8 of the computer's 16 processors, so these times prove little. But the 192 MiB come from the same run. If waking is
+  not faster, sleeping never pays: the rule would then remove idle forks without ever putting one to sleep, and the results above would not hold.
 - 22 MiB for an awake fork, 112 ms for a wake and 294 ms for a new fork come from a virtax in a VM, with a stand-in for the app or a tiny
   program. That a byte on disk costs a fiftieth of one in memory is a guess.
 - [`make.py`](../../apps/bench/src/policy/clicks/make.py) wrote the clicks before the rule was built, and they have not changed since. We have no recorded ones.

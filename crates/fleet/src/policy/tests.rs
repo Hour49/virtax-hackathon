@@ -169,6 +169,19 @@ fn a_sleeping_fork_goes_sooner_the_more_often_it_slept() {
     }
 }
 
+/// One busy run on virtax looked like this for two of three forks.
+#[test]
+fn if_waking_is_not_faster_than_a_new_fork_nobody_is_put_to_sleep() {
+    for wake in [294, 500] {
+        let slow = Costs {
+            wake: Duration::from_millis(wake),
+            ..that_grow()
+        };
+        assert!(!slow.is_worth_a_sleep(0), "{wake} ms");
+        assert_eq!(seconds(slow), (776, 776), "{wake} ms");
+    }
+}
+
 #[test]
 fn what_costs_nothing_is_kept_for_ever_and_nothing_overflows() {
     let for_ever = |time: Duration| time.as_secs() > 100 * 365 * 86_400;

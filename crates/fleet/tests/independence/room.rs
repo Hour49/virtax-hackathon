@@ -122,6 +122,30 @@ fn two_starts_remove_two_forks_that_slept_often_in_every_order() {
     });
 }
 
+/// Ana's fork slept so often that it goes away when Bea needs its room, and Ana comes back at that moment. One of them
+/// gets the place, with a machine that runs.
+#[test]
+fn whoever_comes_back_while_their_fork_makes_room_for_somebody_in_every_order() {
+    in_every_order(async |order| {
+        let stage = Stage::with_room_for(1).await;
+        let machine = stage.visit(&fork_of("ana")).await.unwrap();
+        let mut row = stage.row(&machine).await;
+        row.sleeps = 100;
+        stage.ledger.save_machine(&row).await.unwrap();
+        stage.clock.pass(1);
+        let got = Arc::<Mutex<Got>>::default();
+        let actors = ["ana", "bea"].map(|name| stays(name, &stage, &got));
+        order.play(&stage, actors.into()).await;
+        let (held, full) = {
+            let mut got = got.lock().unwrap();
+            (std::mem::take(&mut got.held), got.full)
+        };
+        assert_eq!((held.len(), full), (1, 1));
+        assert_eq!(stage.phase(&held[0].machine).await, Ok(Phase::Running));
+        assert_eq!(stage.watch.count("sleep"), 0);
+    });
+}
+
 /// Waking needs room like starting.
 #[test]
 fn a_wake_and_a_start_with_room_for_one_in_every_order() {
