@@ -188,6 +188,10 @@ def an_update(root, row):
     moved = [one for one in built if one.get("version") in at_the_end]
     # The comparison could not decide about these, and the owner's yes did.
     needed = [one for one in moved if one["found"].get("comparison") == "looks_different" and (one.get("owner") or {}).get("is_fine") is True]
+    # What the owner got to see for each question: the pairs of pages, and the steps that differ too and were only named.
+    looked = re.findall(r"^ +(\S+): (\d+) pairs of pages with content, said yes, .*? counts without being shown for (.+)$", text(root / run), re.M)
+    named = only([steps for wish, _, steps in looked if wish == "missed-deadlines"], "what the owner did not see of missed-deadlines")
+    pages = {step.rsplit(" on ", 1)[1] for step in named.split("; ")}
     runs = updates(root)
     return [
         Count("with {} wishes", [(len(versions), "wishes in the ledger's row of the update", run)]),
@@ -199,6 +203,8 @@ def an_update(root, row):
         ]),
         Count("each of {} confirmed saves", [(len(seen_once(root, saves, looks)), "saves that were saved, and are on a page of the new release and on none twice", f"{saves}, {looks}")]),
         Count("{} of the wishes needed the owner's yes", [(len(needed), "wishes that came along, that looked different and that the owner said yes to", run)]),
+        Count("at most {} pairs of pages", [(max(int(pairs) for _, pairs, _ in looked), "pairs of pages that the owner got for one question, at most", run)]),
+        Count("{} more that differ were only named", [(len(pages), "pages of the steps of missed-deadlines that were only named", run)]),
         Count("{} run between the passes", [runs.did_not_pass("between", "between the first and the last that passed, that did not pass")]),
         Count("{} after them", [runs.did_not_pass("after", "after the last that passed")]),
         Count("{} before them", [runs.did_not_pass("earlier", "before the first that passed")]),
