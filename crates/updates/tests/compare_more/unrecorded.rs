@@ -52,6 +52,7 @@ a style attribute | <b style='background: url(/more.php)'>More</b>
 the same with capitals and blanks | <b style='background: URL( \"/more.php\" )'>More</b>
 the same with the code of a letter | <b style='background: \\75 rl(/more.php)'>More</b>
 the same without url | <b style='background: image-set(\"/more.php\" 1x)'>More</b>
+one of several pictures in a style | <b style='background: image-set(\"data:,a\" 9x, \"/more.php\" 1x)'>More</b>
 the same behind a text that looks like a picture in the page \
     | <b style='--a: \"url(data:\"; background: url(/more.php)'>More</b>
 a style | <style>p { background: url(/more.php) }</style><p>More</p>

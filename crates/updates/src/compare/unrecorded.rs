@@ -156,16 +156,17 @@ fn loads_of(css: &[u8], is_style: bool) -> impl Iterator<Item = String> {
 }
 
 fn first_load(css: &str, is_style: bool) -> Option<usize> {
-    let names = ["url(", "image-set("].into_iter();
-    let found = names.flat_map(|name| css.match_indices(name));
-    let is_load = |(at, name): &(usize, &str)| {
+    let places = |name| css.match_indices(name).map(|(at, _)| at);
+    let is_load = |at: &usize| {
         let before = css.get(..*at).unwrap_or_default();
-        let address = from_start(css.get(at + name.len()..).unwrap_or_default());
+        let address = from_start(css.get(at + "url(".len()..).unwrap_or_default());
         let address = address.strip_prefix(['"', '\'']).unwrap_or(address);
         let is_part = !is_style && from_start(address).starts_with('#');
         !is_part && !is_in_page(address) && !before.trim_end().ends_with("@import")
     };
-    found.filter(is_load).map(|(at, _)| at).min()
+    // An `image-set` has several addresses, so the first one says nothing about the others.
+    let sets = places("image-set(");
+    places("url(").filter(is_load).chain(sets).min()
 }
 
 /// With the letters that their codes mean.
