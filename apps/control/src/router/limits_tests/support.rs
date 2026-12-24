@@ -109,8 +109,9 @@ impl Fixture {
         fleet
             .add_app(&source, Arc::new(PlainApp), Inside::default())
             .unwrap();
+        let school = fleet.capture_school(&release("release-1")).await.unwrap();
         fleet
-            .build_base(&release("release-1"), &source)
+            .build_base(&release("release-1"), &source, &school)
             .await
             .unwrap();
         let guest = Arc::new(Guest::default());

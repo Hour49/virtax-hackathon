@@ -138,7 +138,9 @@ impl Stage {
         let watch = Arc::downgrade(&self.watch);
         let site = Arc::new(Site { watch });
         self.fleet.add_app(&app(letter), site, inside).unwrap();
-        let base = self.fleet.build_base(&release(id), &app(letter)).await;
+        let id = release(id);
+        let school = self.fleet.capture_school(&id).await.unwrap();
+        let base = self.fleet.build_base(&id, &app(letter), &school).await;
         base.unwrap()
     }
 

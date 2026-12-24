@@ -239,7 +239,7 @@ impl Router {
             Ok(Err(
                 FleetError::CannotStart { .. }
                 | FleetError::NotBuilt
-                | FleetError::OtherApp
+                | FleetError::OtherBase
                 | FleetError::Platform(_)
                 | FleetError::Ledger(_),
             )) => return self.our_page(visit.failed()),

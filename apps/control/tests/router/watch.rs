@@ -439,7 +439,7 @@ macro_rules! passes_on {
 }
 
 passes_on! { Fleet to fleet {
-    build_base(release: &'a ReleaseId, app: &'a AppSource) -> PointId, FleetError;
+    build_base(release: &'a ReleaseId, app: &'a AppSource, school: &'a PointId) -> PointId, FleetError;
     workspace(from: &'a PointId) -> Lease, FleetError;
     publish(build: &'a NewBuild) -> PointId, FleetError;
     copy_world(copy: &'a WorldCopy) -> TestWorld, FleetError;
