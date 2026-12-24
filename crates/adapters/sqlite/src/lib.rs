@@ -10,7 +10,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use std::path::Path;
 use std::sync::Arc;
-use table::{APPROVALS, BASES, MACHINES, OPEN, OPERATIONS, Table, UPDATES, VERSIONS};
+use table::{APPROVALS, BASES, MACHINES, OPEN, OPERATIONS, THERE, Table, UPDATES, VERSIONS};
 use thread::Thread;
 use yours_core::Answer;
 use yours_core::ids::{BuildHash, MachineId, OperationId, ReleaseId, UpdateId, VersionId};
@@ -124,6 +124,10 @@ impl Ledger for SqliteLedger {
 
     fn machines(&self) -> Answer<'_, Vec<MachineRecord>, LedgerError> {
         self.all(&MACHINES)
+    }
+
+    fn machines_there(&self) -> Answer<'_, Vec<MachineRecord>, LedgerError> {
+        self.0.read(|on| MACHINES.list(on, THERE))
     }
 
     fn save_base<'a>(&'a self, base: &'a Base) -> Answer<'a, (), LedgerError> {

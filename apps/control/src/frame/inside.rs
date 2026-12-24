@@ -1,8 +1,10 @@
 //! What we say inside the frame, in place of the app. The page is on the app's address, so it has no
-//! form, and its links stay there. The way to a new address is the link "Open again" above the frame.
+//! form, and its links stay there. The way to a new address is the button "Open again" above the frame.
 
 use super::html::{escape, inside};
+use super::news;
 use crate::router::{GivenBack, OurPage, OurPages, Typed};
+use std::borrow::Cow;
 use std::fmt::Write;
 
 /// The pages in the frame that are ours. They come from the app's address, so they must not ask for
@@ -10,13 +12,8 @@ use std::fmt::Write;
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Pages;
 
-struct Words<'a> {
-    title: &'a str,
-    text: &'a str,
-    typed: Option<&'a Typed>,
-}
-
-const LINK_ABOVE: &str = "Use the link \"Open again\" above.";
+const BUTTON_ABOVE: &str = "Press \"Open again\" above.";
+const COPY_FIRST: &str = "What you typed is below. Copy it before you press \"Open again\".";
 const NOTHING_SAVED: &str = "Nothing was saved.";
 
 const NORMAL_APP: &str = "Your version of the app has a problem here. You can do it in the normal app: use the \
@@ -35,43 +32,37 @@ fn given_back(why: GivenBack) -> (&'static str, &'static str) {
     }
 }
 
-fn words(page: &OurPage) -> Words<'_> {
-    let (title, text, typed) = match page {
+/// The title and the text.
+fn words(page: &OurPage) -> (&'static str, Cow<'static, str>) {
+    let (title, text) = match page {
         OurPage::Refused => (
             "This is not allowed",
             "The request did not come from a page that you opened here. Nothing was sent to the app.",
-            None,
         ),
         OurPage::TooLarge => (
             "That was too large",
             "It is too much for one page, so nothing was saved. If you go back, your browser usually still has what you typed. Make it \
              shorter and send it again.",
-            None,
         ),
         OurPage::TooSlow => (
             "That took too long to arrive",
             "We did not get all of it, so nothing was saved. If you go back, your browser usually still has what you typed. Then send \
              it again.",
-            None,
         ),
         OurPage::Moved => (
             "This page is out of date",
             "Your app has changed since you opened it.",
-            None,
         ),
-        OurPage::Starting { typed } => (
-            "The app is starting",
-            "Please try again in a moment.",
-            typed.as_ref(),
-        ),
-        OurPage::Updating { typed } => (
+        OurPage::AfterUpdate { notice } => {
+            return (news::heading(*notice), news::sentence(*notice).into());
+        }
+        OurPage::Starting { .. } => ("The app is starting", "Please try again in a moment."),
+        OurPage::Updating { .. } => (
             "One moment, we are updating",
             "Please try again in a moment.",
-            typed.as_ref(),
         ),
         OurPage::Failed {
-            offers_normal_app,
-            typed,
+            offers_normal_app, ..
         } => (
             "This page could not be shown",
             if *offers_normal_app {
@@ -79,32 +70,49 @@ fn words(page: &OurPage) -> Words<'_> {
             } else {
                 "Something went wrong. Please try again."
             },
-            typed.as_ref(),
         ),
-        OurPage::SaveUnknown { typed } => (
+        OurPage::SaveUnknown { .. } => (
             "Was it saved?",
             "We don't know whether this was saved. Please look before you send it again.",
-            Some(typed),
         ),
-        OurPage::GivenBack { why, typed } => {
-            let (title, text) = given_back(*why);
-            (title, text, Some(typed))
-        }
+        OurPage::GivenBack { why, .. } => given_back(*why),
     };
-    Words { title, text, typed }
+    (title, text.into())
+}
+
+fn typed(page: &OurPage) -> Option<&Typed> {
+    match page {
+        OurPage::Refused
+        | OurPage::TooLarge
+        | OurPage::TooSlow
+        | OurPage::Moved
+        | OurPage::AfterUpdate { .. } => None,
+        OurPage::Starting { typed }
+        | OurPage::Updating { typed }
+        | OurPage::Failed { typed, .. } => typed.as_ref(),
+        OurPage::SaveUnknown { typed } | OurPage::GivenBack { typed, .. } => Some(typed),
+    }
 }
 
 impl OurPages for Pages {
     fn html(&self, page: &OurPage) -> Vec<u8> {
-        let Words { title, text, typed } = words(page);
-        let mut body = format!("<main><h1>{}</h1><p>{}</p>", escape(title), escape(text));
+        let ((title, text), typed) = (words(page), typed(page));
+        let mut body = format!("<main><h1>{}</h1><p>{}</p>", escape(title), escape(&text));
         if typed.is_some() && !matches!(page, OurPage::SaveUnknown { .. }) {
             // Writing to a `String` cannot fail.
             let _ = write!(body, "<p>{NOTHING_SAVED}</p>");
         }
+        let has_text = typed.is_some_and(|typed| !typed.0.is_empty());
         let _ = match page {
-            OurPage::Moved | OurPage::GivenBack { .. } | OurPage::Refused => {
-                write!(body, "<p>{}</p>", escape(LINK_ABOVE))
+            // "Open again" opens a new page, and the text here is gone then.
+            OurPage::GivenBack { .. } if has_text => {
+                write!(body, "<p>{}</p>", escape(COPY_FIRST))
+            }
+            OurPage::Moved
+            | OurPage::AfterUpdate { .. }
+            | OurPage::GivenBack { .. }
+            | OurPage::Refused => {
+                write!(body, "<p>{}</p>", escape(BUTTON_ABOVE))
             }
             OurPage::TooLarge | OurPage::TooSlow => Ok(()),
             OurPage::Starting { .. }

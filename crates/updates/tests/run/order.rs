@@ -102,6 +102,7 @@ fn a_new_version_has_to_pass_every_test() {
     let asked: BTreeSet<_> = stage.asked().into_iter().collect();
     let expected = [
         "the owner's check on main",
+        "the new app with itself",
         "check of top on top",
         "the owner's check on top",
         "comparison of top with main",
@@ -238,12 +239,12 @@ fn a_version_from_before_the_last_release_has_no_old_parent() {
     assert_eq!(points, [Some(base.unwrap().point), Some(parent)]);
 }
 
-/// The AI could not be reached. That is no try, and the same one comes again.
+/// The AI is busy. That is no try, and the same one comes again, however often.
 #[test]
 fn a_try_that_cannot_begin_now_costs_nothing() {
     use yours_testkit::updates::Makes;
     let stage = Stage::new(&[a_wish("steps", &["pupil-1"], &[GOOD], None)]);
-    stage.builds.plan(&id("steps"), 1, Makes::NotNow);
+    stage.builds.plan(&id("steps"), 1, Makes::Ours);
     let program = stage.program();
     stage.begins(&program);
     for _ in 0..4 {

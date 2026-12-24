@@ -179,6 +179,7 @@ fn observations() -> FakeObservations {
             body: b"home".to_vec(),
         },
         operations: vec![operation("me.get"), operation("assignments.list")],
+        form_id: None,
     };
     let ana = person("pupil-1");
     fake.shows(&world().app, &ana, "/", shown);

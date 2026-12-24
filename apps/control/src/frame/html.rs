@@ -25,7 +25,10 @@ border:1px solid var(--line);border-radius:.5rem;background:var(--soft);color:in
 text-align:left;cursor:pointer}\
 button:hover,.button:hover{border-color:var(--strong)}\
 .main{background:var(--strong);color:var(--on-strong);border-color:var(--strong)}\
-.people{display:grid;gap:.5rem}\
+.people{display:grid;gap:1.25rem}\
+.people fieldset{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(14rem,100%),1fr));gap:.5rem;\
+min-width:0;margin:0;padding:0;border:0}\
+.people legend{padding:0;margin:0 0 .5rem;font-weight:600}\
 .app{height:100vh;height:100dvh;display:flex;flex-direction:column}\
 .app iframe{flex:1;width:100%;min-height:0;border:0}\
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1rem;padding:.25rem 1rem;\

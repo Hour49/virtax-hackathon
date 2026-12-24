@@ -5,7 +5,7 @@ use std::fmt::Display;
 use std::future::Future;
 use std::time::Duration;
 use yours_core::ids::ReleaseId;
-use yours_core::machine::{MachineRecord, MachineState};
+use yours_core::machine::MachineRecord;
 use yours_core::ports::ledger::LedgerError;
 use yours_core::ports::platform::Room;
 use yours_core::serves::World;
@@ -36,8 +36,7 @@ pub(super) async fn all(outside: &Outside) -> Result<Facts, LedgerError> {
     let updates = outside.ledger.updates().await?;
     let update = updates.into_iter().find(|one| !one.cleared_up);
     let versions = outside.ledger.versions().await?;
-    let mut machines = outside.ledger.machines().await?;
-    machines.retain(|one| one.state != MachineState::Gone);
+    let machines = outside.ledger.machines_there().await?;
 
     let results = async {
         match (&update, &outside.results) {

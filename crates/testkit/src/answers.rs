@@ -306,6 +306,7 @@ pub fn html(status: u16, body: &str) -> Observation {
             body: body.as_bytes().to_vec(),
         },
         operations: vec![],
+        form_id: None,
     }
 }
 

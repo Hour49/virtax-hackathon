@@ -1,0 +1,101 @@
+//! Containers in place of what runs in the machines. Each name begins with the one of the run, so that
+//! `whole-update.sh` finds what is left.
+
+use std::process::Command;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
+use tokio::time::sleep;
+
+/// `docker` with these words. What it says is trimmed.
+async fn docker(words: Vec<String>) -> Result<String, String> {
+    let done = tokio::task::spawn_blocking(move || Command::new("docker").args(words).output());
+    let done = done.await.unwrap().unwrap();
+    if !done.status.success() {
+        return Err(String::from_utf8_lossy(&done.stderr).into_owned());
+    }
+    Ok(String::from_utf8(done.stdout).unwrap().trim().to_owned())
+}
+
+fn words(all: &[&str]) -> Vec<String> {
+    all.iter().map(|word| (*word).to_owned()).collect()
+}
+
+pub struct Docker {
+    /// The name of the run, and of its network.
+    run: String,
+    /// Where the apps find "data".
+    gateway: String,
+    number: AtomicUsize,
+}
+
+#[derive(Debug, Clone)]
+pub struct Container {
+    pub name: String,
+    pub address: String,
+}
+
+impl Docker {
+    pub fn new(run: String, gateway: String) -> Arc<Self> {
+        Arc::new(Self {
+            run,
+            gateway,
+            number: AtomicUsize::new(0),
+        })
+    }
+
+    pub async fn create(&self, image: &str) -> Container {
+        let number = self.number.fetch_add(1, Ordering::Relaxed);
+        let name = format!("{}-{number}", self.run);
+        let data = format!("data:{}", self.gateway);
+        let made = words(&["create", "--name", &name, "--network", &self.run]);
+        let made = [made, words(&["--memory", "256m", "--add-host", &data])].concat();
+        docker([made, words(&[image])].concat()).await.unwrap();
+        Container {
+            name,
+            address: String::new(),
+        }
+    }
+
+    pub async fn copy_in(&self, container: &Container, folder: &str, to: &str) {
+        let to = format!("{}:{to}", container.name);
+        docker(words(&["cp", folder, &to])).await.unwrap();
+    }
+
+    /// Returns when this command works inside.
+    pub async fn start(&self, mut container: Container, works: &[&str]) -> Container {
+        let name = container.name.clone();
+        docker(words(&["start", &name])).await.unwrap();
+        let address = "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}";
+        let address = docker(words(&["inspect", "-f", address, &name])).await;
+        container.address = address.unwrap();
+        for _ in 0..200 {
+            let asked = [words(&["exec", &name]), words(works)].concat();
+            if docker(asked).await.is_ok() {
+                return container;
+            }
+            sleep(Duration::from_millis(50)).await;
+        }
+        panic!("{name} does not start")
+    }
+
+    /// Everything that is on its disk now, as after a power cut. The container stands still meanwhile.
+    pub async fn commit(&self, container: &Container, point: &str) -> String {
+        let image = format!("{}:{point}", self.run);
+        docker(words(&["commit", &container.name, &image]))
+            .await
+            .unwrap();
+        image
+    }
+
+    pub async fn remove(&self, container: &Container) {
+        docker(words(&["rm", "-fv", &container.name]))
+            .await
+            .unwrap();
+    }
+
+    pub async fn forget(&self, image: &str) {
+        // A machine that was made from it can still be there. The script removes the rest.
+        let _ = docker(words(&["image", "rm", image])).await;
+    }
+}

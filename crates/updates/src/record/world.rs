@@ -1,12 +1,12 @@
 //! One of the five worlds: what is sent there, and what is written down.
 
-use super::{Limits, Outside, Planned, styles};
+use super::{FORM_ID, Limits, Outside, Planned, styles};
 use crate::compare::{NoPage, RecordedStep, Run, RunState, StepKey};
 use crate::crawl::{is_moved, redirects_to};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use yours_core::formats::Route;
 use yours_core::formats::check::Action;
-use yours_core::ids::{MachineId, PersonId};
+use yours_core::ids::{FormId, MachineId, PersonId};
 use yours_core::ports::guest::{DialError, Method, Page, PageRequest};
 use yours_core::ports::live::StoreError;
 use yours_core::ports::versions::{CheckError, DataOperation, VisitError};
@@ -57,9 +57,19 @@ impl Request {
 
 /// How a request ended, after its redirects.
 enum End {
-    Page(Page),
+    /// With the form ID that the app was given for it.
+    Page(Page, Option<FormId>),
     TooLarge,
     None(NoPage),
+}
+
+impl End {
+    fn form_id(&self) -> Option<FormId> {
+        match self {
+            Self::Page(_, form_id) => form_id.clone(),
+            Self::TooLarge | Self::None(_) => None,
+        }
+    }
 }
 
 /// The style files of a page.
@@ -175,11 +185,12 @@ impl<'a> World<'a> {
         };
         let mut files = BTreeMap::new();
         let mut read = None;
+        let given = end.form_id();
         let page = match end {
             End::None(why) => Err(why),
             // Nobody knows its status.
             End::TooLarge => Ok(too_much(200, vec![])),
-            End::Page(page) => match yours_pages::read(&page.body) {
+            End::Page(page, _) => match yours_pages::read(&page.body) {
                 Err(TooMuch) => Ok(page),
                 Ok(its) => {
                     let ahead = styles::of_page(&its, &path);
@@ -208,7 +219,8 @@ impl<'a> World<'a> {
         let step = RecordedStep {
             possible,
             address: path.to_string(),
-            page,
+            // Only what is written down. The person goes on from the page as it came.
+            page: page.map(|page| with_our_word(page, given.as_ref())),
             operations,
             styles: files,
         };
@@ -273,10 +285,10 @@ impl<'a> World<'a> {
             }
             let observations = &self.outside.observations;
             let sent = request.to_send();
-            let page = match observations.visit(self.app, person, &sent).await {
+            let (page, form_id) = match observations.visit(self.app, person, &sent).await {
                 Ok(seen) => {
                     operations.extend(seen.operations);
-                    seen.page
+                    (seen.page, seen.form_id)
                 }
                 Err(VisitError::NotShown { .. }) => {
                     return Ok(Some((request.path, End::None(NoPage::NotShown))));
@@ -293,7 +305,7 @@ impl<'a> World<'a> {
                 Err(VisitError::Store(error)) => return Err(error),
             };
             let Some(to) = redirects_to(&page) else {
-                return Ok(Some((request.path, End::Page(page))));
+                return Ok(Some((request.path, End::Page(page, form_id))));
             };
             // These two ask to send the form again.
             let wants_form = request.form.is_some() && matches!(page.status, 307 | 308);
@@ -339,7 +351,7 @@ impl<'a> World<'a> {
                 return Ok(Styles::Over);
             };
             match end {
-                End::Page(file) if styles::is_used(&file) => {
+                End::Page(file, _) if styles::is_used(&file) => {
                     size += file.body.len();
                     if !self.has_room(size) {
                         return Ok(Styles::Over);
@@ -347,13 +359,36 @@ impl<'a> World<'a> {
                     ahead.extend(styles::of_file(&file.body, &at));
                     files.insert(address.to_string(), file.body);
                 }
-                End::Page(_) | End::None(NoPage::NotShown) => {}
+                End::Page(..) | End::None(NoPage::NotShown) => {}
                 End::TooLarge => return Ok(Styles::TooMuch),
                 End::None(NoPage::NoAnswer) => return Ok(Styles::NoAnswer(at)),
             }
         }
         Ok(Styles::All(files))
     }
+}
+
+/// It stands where a page had `FORM_ID` by itself. None of its ends can become a part of that word again.
+const NOT_FROM_US: &str = "(our word)";
+
+/// The page with `FORM_ID` in the place of the form ID that it was given. Nothing gets longer by this.
+fn with_our_word(page: Page, given: Option<&FormId>) -> Page {
+    let mut body = Vec::with_capacity(page.body.len());
+    let mut left = &*page.body;
+    while let Some((first, rest)) = left.split_first() {
+        let after = given.and_then(|given| left.strip_prefix(given.as_str().as_bytes()));
+        if let Some(after) = after {
+            body.extend_from_slice(FORM_ID.as_bytes());
+            left = after;
+        } else if let Some(after) = left.strip_prefix(FORM_ID.as_bytes()) {
+            body.extend_from_slice(NOT_FROM_US.as_bytes());
+            left = after;
+        } else {
+            body.push(*first);
+            left = rest;
+        }
+    }
+    Page { body, ..page }
 }
 
 /// The reader of pages gives up on it, as it would on the real one. This one is small, so many of them take

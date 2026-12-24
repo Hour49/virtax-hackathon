@@ -41,15 +41,24 @@ State them plainly. The README and the video script are written from this file.
 - What people save after an update has taken its copy is not in the tests of their new version.
 - The tries to bring a wish along end with the update. Whoever is left behind gets another chance with the next release, or
   by making the wish again.
-- A wish that touches a file of over 2,000 lines or 256 KiB is never merged into a new release. The AI is asked instead, so
+- A wish that touches a file of over 2,000 lines is never merged into a new release. The AI is asked instead, so
   each update costs a question for it.
+- The AI gets no app of over 200 KiB, all its files together. In a larger one nobody can make a wish. If a new release makes the
+  app that large, an older wish comes along only if it can be merged. Otherwise, and always if it touches a file of over 256 KiB,
+  it is left behind without a question.
 - If our own program is ended three times while it tests the same version, that version is not carried over, although nothing
-  may be wrong with it. We can't tell whether the version ended it. Its people stay safe. A failure that our program can still
-  report, such as a database that does not answer, costs the version nothing: the update waits.
+  may be wrong with it. We can't tell whether the version ended it. Its people stay safe.
+- After a failure that a version could have caused, such as a machine that is gone, an update looks whether the plain new app
+  can be built and tested now. If it can't, the failure was ours and costs the version nothing: the update waits. If it can, the
+  failure counts against the version. So three short failures of ours that hit the same version, and are over a moment later,
+  leave it behind for this update, although nothing may be wrong with it.
 - A question to the AI can be paid without us getting the answer: the connection breaks, the service fails, or it takes over
   ten minutes. We can't tell, so it uses up one of the three tries. Three of these in one update leave a version behind,
   although nothing is wrong with it. A wish that is being built ends the same way. A service that fails quickly can do that
   within seconds. If it only says that it is busy, nothing is paid and we wait.
+- Before an update builds any version, it compares the plain new app with itself, so that something random in a release isn't
+  blamed on a wish. It sees only the pages that the owner's checks and journeys open. If something random is on a page that only
+  the check of a wish opens, that wish does not come along, and the reason blames its code.
 - Whether a rebuilt wish still finds somebody's old records is seen only on pages that links lead to. We see that the version
   asks for the record, not that it shows it. If the old version shows none of somebody's records any more, that person's test
   passes without having compared anything. The log counts these cases.
@@ -152,16 +161,28 @@ State them plainly. The README and the video script are written from this file.
 - The comparison of pages and the building again of a wish by the AI have run on virtax once, with two wishes. The comparison said "looks
   different" about both, so a person had to decide each time. It has not been seen to pass a wish by itself, or to find a planted fault, there.
 - An update is slow. In that run it took about 30 minutes, on a busy desktop: 335 to 600 seconds for the test of each old version alone.
+- `apps/control/tests/whole-update.sh` runs a whole update without virtax, through the `live` wiring of `control` with real
+  Postgres databases and the real class app in both releases (24 December, one run: switched, one wish carried over by git, one kept on its old
+  version). What is not real there: **virtax** (a fake, and containers in place of its machines, so it says nothing about isolation, forks of
+  memory, room or times), the doorman, and how the two wishes came to be (the test writes them, and no AI builds one again).
+- The faster tests of golden path 2 (`apps/control/tests/golden_2`) have more fakes: the databases, the releases, the comparison of pages, the
+  search for people's records, the test of an old version, and in all but one of them the building again.
 - The way from a sentence to an accepted version works only offline, in the tests of our pages
   (`apps/control/tests/wishes`). Golden path 1 as a whole, with the router and with other people, has no test of its own
   yet. A whole update ran on virtax five times on 24 December. In the last run two wishes were rebuilt by the AI and came along,
   through `control` itself, but the script had to be helped by hand, so golden path 2 has not passed there in one piece yet:
   `evidence/golden-2/results`.
+- After an update, each browser remembers for itself what it has told a person. So on a second device, or after deleting the
+  cookies, they hear once more that their version came along or stays. The reason is one of four short ones and doesn't say which
+  test failed.
+- On a phone, a tap into the app doesn't close the menu "More" in our bar: that tap never reaches our page, and our pages have no
+  script. "More" itself and Escape close it. The bar was measured in Chromium and Firefox, not in Safari or with a screen reader.
 - The live map is built, but nothing leads to it yet: `control` has to connect it to the real ledger, virtax and the live database.
   It was seen with invented wishes only, in Chromium, not in Firefox, Safari or with a screen reader.
-- The map reads all rows of machines every 3 seconds, also those that are gone, and these only grow. With 10,000 rows that took 84 ms in
-  the ledger and 28 ms for the page, with 50,000 rows 372 and 80 ms (middle of 20, not an optimised build, busy desktop, not for publishing).
-  Everybody else who needs the ledger waits for that long.
+- Rows of machines that are gone stay in the ledger and only grow in number. The map leaves them out: with 10,000 rows, 200 of them
+  still there, that took 2.7 ms in the ledger instead of 87, with 50,000 rows 6.4 instead of 455 (middle of 20, not an optimised
+  build, a file in memory, busy desktop, not for publishing). The cleanup and the start of a machine still read them all, and
+  everybody else who needs the ledger waits for that long.
 - An idle private fork goes to sleep after 10 minutes and is removed after 24 hours. Both are guesses. The rule that weighs
   memory against the time to wake a fork isn't built.
 - A list of messages or assignments shows only the newest items, at most 1,000 with 400 KiB of text, and the page doesn't
