@@ -34,7 +34,7 @@ use tracing_subscriber::util::SubscriberInitExt;
 use yours_core::ids::Epoch;
 use yours_core::machine::{MachineRecord, Purpose};
 use yours_core::serves::{Serves, World};
-use yours_core::version::{VersionRecord, WishState};
+use yours_core::version::{Build, VersionRecord, WishState};
 
 /// Wish 3 of `evidence/ten-wishes`, and who asked for it.
 const WISH: &str = "Show me one page with everything for this week.";
@@ -90,18 +90,8 @@ fn everything(server: &Server) -> BTreeSet<String> {
     server.virtax.fake.everything().into_iter().collect()
 }
 
-async fn from_the_sentence_to_the_yes(server: Arc<Server>, open: Arc<Open>) {
-    let mut author = Person::signs_in(AUTHOR, open.address).await;
-    let mut others = Vec::new();
-    for id in OTHERS {
-        others.push(Person::signs_in(id, open.address).await);
-    }
-    for who in others.iter_mut().chain([&mut author]) {
-        is_the_normal_app(&who.opens_the_app().await);
-    }
-    assert_eq!(not_on_the_main_app(&server), "");
-    let before = everything(&server);
-
+/// Until it is ready to try. The others stay on the normal app all the time.
+async fn sends_the_wish(author: &mut Person, others: &mut [Person]) -> Page {
     let ours = author.opens_ours().await;
     // The bar calls it that for whoever has no wish yet.
     let wishes = author.follows(&ours, "Make a wish").await;
@@ -117,7 +107,7 @@ async fn from_the_sentence_to_the_yes(server: Arc<Server>, open: Arc<Open>) {
             break;
         }
         last = heading;
-        for who in &mut others {
+        for who in others.iter_mut() {
             is_the_normal_app(&who.opens_the_app().await);
         }
         assert!(since.elapsed() < LONGEST, "not ready in time: {last}");
@@ -130,6 +120,37 @@ async fn from_the_sentence_to_the_yes(server: Arc<Server>, open: Arc<Open>) {
         "{}",
         page.text()
     );
+    page
+}
+
+/// How many of the apps that run have the changed files as they passed the test.
+async fn apps_with(server: &Server, build: &Build) -> usize {
+    let files = build.files.iter();
+    let wanted: Vec<_> = files
+        .map(|(path, hash)| (path.as_str(), hash.as_str()))
+        .collect();
+    let apps = server.files().await;
+    let has_it = |app: &&std::collections::BTreeMap<String, String>| {
+        wanted
+            .iter()
+            .all(|(path, hash)| app.get(*path).is_some_and(|there| there == hash))
+    };
+    apps.iter().filter(has_it).count()
+}
+
+async fn from_the_sentence_to_the_yes(server: Arc<Server>, open: Arc<Open>) {
+    let mut author = Person::signs_in(AUTHOR, open.address).await;
+    let mut others = Vec::new();
+    for id in OTHERS {
+        others.push(Person::signs_in(id, open.address).await);
+    }
+    for who in others.iter_mut().chain([&mut author]) {
+        is_the_normal_app(&who.opens_the_app().await);
+    }
+    assert_eq!(not_on_the_main_app(&server), "");
+    let before = everything(&server);
+
+    let page = sends_the_wish(&mut author, &mut others).await;
     assert_eq!(asked(&server), ["wish-check-2", "wish-code-3"]);
 
     let trial = author.follows(&page, "Try it").await;
@@ -142,18 +163,8 @@ async fn from_the_sentence_to_the_yes(server: Arc<Server>, open: Arc<Open>) {
         not_on_the_main_app(&server),
         format!("{AUTHOR} main {}", tried.id)
     );
-    // What they try is what passed the test, and no other app that runs has any of it.
-    let files = build.files.iter();
-    let wanted: Vec<_> = files
-        .map(|(path, hash)| (path.as_str(), hash.as_str()))
-        .collect();
-    let apps = server.files().await;
-    let has_it = |app: &&std::collections::BTreeMap<String, String>| {
-        wanted
-            .iter()
-            .all(|(path, hash)| app.get(*path).is_some_and(|there| there == hash))
-    };
-    assert_eq!(apps.iter().filter(has_it).count(), 1, "{wanted:?}");
+    // Only the trial runs what passed the test.
+    assert_eq!(apps_with(&server, &build).await, 1, "{:?}", build.files);
     for who in others.iter_mut().chain([&mut author]) {
         is_the_normal_app(&who.opens_the_app().await);
     }
