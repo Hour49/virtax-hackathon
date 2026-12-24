@@ -377,7 +377,7 @@ fn a_ledger_that_fails_is_no_old_side_that_is_gone() {
             assert_eq!(run(program.updates.go_on()), Now::GoOn);
         }
         let ledger = Arc::new(Calls::new(stage.ledger.open_again(), fails));
-        let program = stage.start_with(Arc::default(), ledger.clone());
+        let program = stage.start_on(Arc::default(), ledger.clone(), None);
         for _ in 0..100 {
             if stage.builds.orders().len() == 2 {
                 break;
