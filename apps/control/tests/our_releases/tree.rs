@@ -111,6 +111,18 @@ impl Tree {
         folder
     }
 
+    /// As before anybody has read the renames.
+    pub fn nobody_has_read(&self) {
+        let mut manifest: Value = serde_json::from_slice(&self.read(MANIFESTS[1])).unwrap();
+        for rename in manifest["operation_renames"].as_array_mut().unwrap() {
+            for field in ["reviewed_by", "reviewed_at"] {
+                rename.as_object_mut().unwrap().remove(field);
+            }
+        }
+        self.write(MANIFESTS[1], &serde_json::to_vec_pretty(&manifest).unwrap());
+        self.make(&[]).unwrap();
+    }
+
     /// As a person does it, with an editor.
     pub fn reads_rename(&self, number: usize) {
         let mut manifest: Value = serde_json::from_slice(&self.read(MANIFESTS[1])).unwrap();

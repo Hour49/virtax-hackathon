@@ -36,7 +36,7 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
 - **Collected on the integrator's local `next`, not on GitHub's:** the sides of #108 (#126, #127), a smaller and faster CI (#128, #132),
   page times of the attacks (#129), long lists (#111: #130), docs and README draft (#133), release files (#124: #134), live tests of
   copy and switch (#123), an update that goes on by itself (#117: #135). Each one was read by an agent who did not write it.
-- **No update can start** until a person has read the renamed operations and signed them in the release file (`reviewed_by`, `reviewed_at`).
+- The owner has read both renamed operations of release 2 (24 December), so the release can be used. A changed rename needs a new reading.
   An agent never does that.
 - **Also there:** the shared parts of all pages on `manage` (#136), the owner's page about
   updates (#138), the role of a person and versions oldest first (#139), no page text in the reason for the next try
