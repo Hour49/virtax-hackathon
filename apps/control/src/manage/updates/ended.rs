@@ -12,6 +12,8 @@ use yours_wishes::owner::ForOwner;
 
 /// How many of them are on the page. (starting value)
 const MOST: usize = 5;
+/// So many of those that were not built it looks at, because each costs up to three questions to the ledger. (guess)
+const LOOKS_AT: usize = 50;
 
 /// Nothing if there is none.
 pub(super) async fn list(ledger: &dyn Ledger) -> String {
@@ -27,6 +29,7 @@ pub(super) async fn list(ledger: &dyn Ledger) -> String {
     };
     let not_built = rows.iter().rev();
     let not_built = not_built.filter(|row| row.state == WishState::NotBuilt);
+    let not_built = not_built.take(LOOKS_AT);
     let mut lines = vec![];
     for row in not_built {
         let says = match why(ledger, &row.id).await {
@@ -48,7 +51,7 @@ pub(super) async fn list(ledger: &dyn Ledger) -> String {
     }
     section(&format!(
         "<p>Whoever made one of these wishes has read that you have to look at it. The newest is on top, and there \
-         are at most {MOST} here. The log has a line about each, with the same ID.</p><ul>{}</ul>",
+         are at most {MOST} here. If the log has a line about one, it is with the same ID.</p><ul>{}</ul>",
         lines.concat()
     ))
 }
