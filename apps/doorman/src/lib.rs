@@ -33,7 +33,7 @@ pub struct Limits {
     pub response_bytes: usize,
     pub per_address_connections: usize,
     pub total_connections: usize,
-    /// For each of the two lookups.
+    /// For the two lookups of a request together.
     pub identity_timeout: Duration,
     /// For reading the whole request, and again for writing the answer.
     pub request_timeout: Duration,

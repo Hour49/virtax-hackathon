@@ -36,13 +36,14 @@ clean() {
     # Back to the file as it was, which also ends the doorman and removes its files.
     [ "$(in_vm bash -s <<'REMOTE'
 set -euo pipefail
+if [ -e ~/doorman-live/socket-back ]; then bash ~/doorman-live/socket-back; fi
 cd ~/virtax
 if [ -e ~/doorman-live/cluster.toml ]; then
     cp ~/doorman-live/cluster.toml cluster.toml
     ./virtax-install up cluster.toml </dev/null >~/doorman-live/up 2>&1 || { tail -5 ~/doorman-live/up >&2; exit 1; }
 fi
 sudo systemctl stop doorman-live-control 2>/dev/null || true
-rm -f ~/doorman-live/{cluster.toml,up,key,control.py,calls.jsonl,data_endpoint,heard}
+rm -f ~/doorman-live/{cluster.toml,up,key,control.py,calls.jsonl,data_endpoint,heard,socket-back}
 if [ -d ~/doorman-live ]; then rmdir ~/doorman-live; fi
 echo removed
 REMOTE
@@ -76,6 +77,16 @@ docker push -q "$VIRTAX_REGISTRY_PUSH/doorman:live" >/dev/null
 key=$(random)$(random)
 store=$(printf %s "$key" | vx secret store create --name "$RUN" --label "$LABEL" --secret key=- --json | made)
 in_vm "mkdir -m 700 ~/doorman-live && cat >~/doorman-live/key" <<<"$key"
+# Gives the worker's socket its name back, if it has another one (see `socket`).
+in_vm 'cat >~/doorman-live/socket-back' <<'REMOTE'
+set -euo pipefail
+cd ~/doorman-live
+[ -e socket ] || exit 0
+socket=$(cat socket)
+sudo systemctl stop doorman-live-silent 2>/dev/null || true
+if sudo test -S "${socket:?}.off"; then sudo mv -f "$socket.off" "$socket"; fi
+rm -f socket
+REMOTE
 in_vm 'cat >~/doorman-live/control.py' <<'PYTHON'
 import json, os, sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -152,7 +163,20 @@ capture() { # MACHINE
     vx point wait "$point" >/dev/null
     printf %s "$point"
 }
+# "Running" is too early for a call: the fork still has the address of the machine it was copied from
+# (docs/KNOWN.md), and the call gets lost before the doorman. So this returns when one got through.
 fork() { # POINT NAME [ADDRESS]
+    local new
+    new=$(fork_now "$@")
+    for _ in $(seq 20); do
+        if inside "$new" sh -c "printf 'GET /new HTTP/1.1\r\nHost: x\r\n\r\n' | nc -w 1 $AT 80 | head -1 | grep -q ' 403 '"; then
+            printf %s "$new"
+            return
+        fi
+    done
+    die "$new does not reach the doorman"
+}
+fork_now() { # POINT NAME [ADDRESS]
     local copy frozen
     frozen=$(vx point get "$1" --json | jq -er '.disks[] | select(.name == "boot") | .disk')
     copy=$(vx disk copy "$frozen" --name "$2" --label "$LABEL" --json | made)
@@ -261,16 +285,25 @@ rest() { # MACHINE
 half "$c" /l3/same
 sleep 1
 expect "the same machine may send the rest later" 200 "$(rest "$c")"
-at=$(address "$c")
-half "$c" /l3/other
-from=$(date +%s%N)
-point=$(capture "$c") # with the open connection in its memory
-remove_machine "$c"
-f=$(fork "$point" f "$at")
-expect "F has the address of C" "$at $f" "$(address "$f") $(who_is "$at")"
-say "        open connections of $at at the doorman: $(in_vm ss -Htn state established src "$AT:80" | grep -c "$at" || true)"
-got=$(rest "$f")
-say "        $((($(date +%s%N) - from) / 1000000)) ms after the point, F sent the rest and got: $got"
+# The doorman waits 5 seconds for a request. On a busy computer the next machine can need longer, and then
+# nothing was tried, so it is done again. The pause is for the log: one line in 10 seconds.
+for try in 1 2 3; do
+    at=$(address "$c")
+    half "$c" /l3/other
+    from=$(date +%s%N)
+    point=$(capture "$c") # with the open connection in its memory
+    remove_machine "$c"
+    f=$(fork_now "$point" "f$try" "$at")
+    expect "F has the address of C" "$at $f" "$(address "$f") $(who_is "$at")"
+    say "        open connections of $at at the doorman: $(in_vm ss -Htn state established src "$AT:80" | grep -c "$at" || true)"
+    got=$(rest "$f")
+    took=$((($(date +%s%N) - from) / 1000000))
+    say "        $took ms after the point, F sent the rest and got: $got"
+    [ "$took" -ge 4500 ] || break
+    say "        too late to show anything"
+    c=$f
+    sleep 11
+done
 expect "control never heard of it" "" "$(heard /l3/other)"
 expect "a new connection of F works" 200 "$(call "$f" /l3/new "pass-of-$f")"
 
@@ -362,12 +395,28 @@ inside "$c" ip address del "$(address "$b")/32" dev eth0
 expect "with its own address, C is C" "200 pupil-4" "$(me "$c" "$pass_c2")"
 expect "B still gets its data" "200 pupil-2" "$(me "$b" "$pass_b")"
 
-# The worker does not answer: its socket has another name for a moment.
-socket() { # off|on
+# The worker does not answer: its socket has another name for a moment. `silent` puts one in its place
+# that never says anything. The cleaning up puts it back if the script ends in between.
+socket() { # off|silent|on
     in_vm bash -s -- "$1" "$FILES" <<'REMOTE'
 set -euo pipefail
-socket=$(sudo cat /proc/"$(pgrep -f "^$2/files/doorman")"/cmdline | tr '\0' '\n' | sed -n 's/^--worker=//p')
-case $1 in off) sudo mv "$socket" "$socket.off" ;; on) sudo mv "$socket.off" "$socket" ;; esac
+cd ~/doorman-live
+case $1 in
+on) bash socket-back ;;
+*)
+    socket=$(sudo cat /proc/"$(pgrep -f "^$2/files/doorman")"/cmdline | tr '\0' '\n' | sed -n 's/^--worker=//p')
+    printf '%s' "${socket:?}" >socket
+    sudo mv "$socket" "$socket.off"
+    ;;
+esac
+[ "$1" = silent ] || exit 0
+sudo systemd-run -q --collect --unit=doorman-live-silent python3 -c 'import socket, sys, os, time
+listener = socket.socket(socket.AF_UNIX)
+listener.bind(sys.argv[1])
+os.chmod(sys.argv[1], 0o666)
+listener.listen(64)
+time.sleep(600)' "$socket"
+until sudo test -S "$socket"; do sleep 0.1; done
 REMOTE
 }
 before=$(heard_count)
@@ -383,6 +432,24 @@ expect "without the second answer of the worker, B is refused" 403 "$(rest "$b")
 expect "control never heard of it" $((before + 1)) "$(heard_count)"
 socket on
 expect "and B gets its data again" "200 pupil-2" "$(me "$b" "$pass_b")"
+
+# The app must be able to tell "refused" from "don't know", also when it is still sending.
+answers() { # MACHINE BYTES: what 20 requests with so long a body get, four at a time
+    inside "$1" sh -c "head -c $2 /dev/zero | tr '\\0' x >/dev/shm/body
+        for four in 1 2 3 4 5; do
+            for one in 1 2 3 4; do
+                { s=\$({ printf 'POST /l4/silent HTTP/1.1\r\nHost: x\r\nContent-Length: $2\r\n\r\n'; cat /dev/shm/body; } |
+                    nc -w 5 $AT 80 | head -1 | cut -d ' ' -f 2); echo \${s:-nothing}; } &
+            done; wait
+        done" | sort | uniq -c | xargs
+}
+before=$(heard_count)
+socket silent
+expect "a worker that never answers: 20 requests hear that they are refused" "20 403" "$(answers "$b" 0)"
+expect "20 requests of 1,000,000 bytes too" "20 403" "$(answers "$b" 1000000)"
+expect "control never heard of them" "$before" "$(heard_count)"
+socket on
+expect "with the worker back, B gets its data once more" "200 pupil-2" "$(me "$b" "$pass_b")"
 
 say "== the log of the doorman"
 log=$(in_vm sudo cat "$FILES/log")

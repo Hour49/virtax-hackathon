@@ -1,6 +1,6 @@
 use super::*;
 use std::io::Write;
-use tokio::io::AsyncReadExt;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpSocket;
 use yours_core::Answer;
 use yours_core::secret::Secret;
@@ -81,6 +81,67 @@ async fn a_machine_that_does_not_take_its_answer_loses_its_place() {
     let served = door.serve(stream, "10.0.0.1".parse().unwrap());
     let ended = timeout(Duration::from_secs(3600 * 24), served).await;
     assert!(ended.is_ok(), "it waits forever");
+}
+
+/// Takes this long for each answer.
+struct Slow(Duration);
+
+impl Identity for Slow {
+    fn who_is(&self, _: IpAddr) -> Answer<'_, MachineId, IdentityError> {
+        Box::pin(async {
+            tokio::time::sleep(self.0).await;
+            Ok(MachineId::new("fork-a").unwrap())
+        })
+    }
+}
+
+/// The app waits 4 seconds for all of it, so two slow lookups may not take the time of control.
+#[tokio::test(start_paused = true)]
+async fn the_two_lookups_share_their_time() {
+    let hour = 3600;
+    for (each, wanted) in [
+        // Found after both, and before control is asked.
+        (
+            hour * 4 / 10,
+            Failure::Refused("an app header is there twice"),
+        ),
+        (hour * 6 / 10, Failure::Refused("the worker took too long")),
+    ] {
+        let identity = Arc::new(Slow(Duration::from_secs(each)));
+        let door = Door::new(identity, config("a key")).unwrap();
+        let request = b"GET / HTTP/1.1\r\nx-app-step: 1\r\nx-app-step: 1\r\n\r\n";
+        let answer = door.answer(&request[..], "10.0.0.1".parse().unwrap());
+        assert_eq!(answer.await.err(), Some(wanted), "{each} s for each");
+    }
+}
+
+/// Otherwise its request meets a closed connection, and it cannot tell "refused" from "don't know".
+#[tokio::test(start_paused = true)]
+async fn a_refused_machine_can_still_send_its_request() {
+    let (mut machine, stream) = tokio::io::duplex(1024);
+    let door = door(false);
+    let asks = async {
+        let mut head = [0; 12];
+        machine.read_exact(&mut head).await.unwrap();
+        machine.write_all(&[b'x'; 150]).await.unwrap();
+        let mut rest = String::new();
+        machine.read_to_string(&mut rest).await.unwrap();
+        drop(machine);
+        (head, rest)
+    };
+    let ((), (head, rest)) = tokio::join!(door.serve(stream, "10.0.0.1".parse().unwrap()), asks);
+    assert_eq!(&head, b"HTTP/1.1 403");
+    assert!(rest.ends_with(r#"{"error":"refused"}"#));
+}
+
+/// Waiting for the rest of a refused request must not give a machine more time than any other gets.
+#[tokio::test(start_paused = true)]
+async fn a_refused_machine_that_stays_loses_its_place_in_time() {
+    let (_machine, stream) = tokio::io::duplex(1024);
+    let door = door(false);
+    let start = Instant::now();
+    door.serve(stream, "10.0.0.1".parse().unwrap()).await;
+    assert_eq!(start.elapsed().as_secs(), 3600);
 }
 
 #[derive(Clone, Default)]

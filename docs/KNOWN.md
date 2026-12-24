@@ -24,6 +24,9 @@ State them plainly. The README and the video script are written from this file.
 - A new fork answers about 150 ms after virtax calls it running (middle of 40, nested VM). A call that starts
   earlier can hang, because the fork still has the address of the machine it was copied from. We ask again instead
   of waiting.
+- virtax's worker mostly says within a millisecond which machine is calling. While it makes and removes forks, a single
+  answer took up to 0.58 s (nested VM, three runs, `apps/doorman/results/`). The doorman waits 1.5 s for its two
+  questions together and then refuses. So on a very busy server an honest page can be refused. Nothing is saved then.
 - Putting all machines to sleep before the server stops can't see a wake that is asked for at the very last moment.
 - Database changes have to finish within 10 seconds, or the update fails and nothing changes.
 - Old answers to repeated saves and expired sessions are not deleted yet.

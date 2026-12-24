@@ -31,11 +31,12 @@ const LIMITS: Limits = Limits {
     // 32 machines at their limit. If each held the largest request and the largest answer, that
     // would be 1.5 GiB. One machine can hold 48 MiB.
     total_connections: 256,
-    // The worker answers from its own memory, on this server.
-    identity_timeout: Duration::from_millis(500),
+    // Mostly 0.2 ms, but up to 0.58 s while the worker makes and removes forks (results/README.md).
+    // Two slow ones in one request are rare, so they share this.
+    identity_timeout: Duration::from_millis(1500),
     // An app sends its request in one go. This leaves room for a machine on a busy server.
     request_timeout: Duration::from_secs(5),
-    control_timeout: Duration::from_millis(2500),
+    control_timeout: Duration::from_secs(2),
 };
 
 pub struct Settings {
@@ -170,7 +171,7 @@ mod tests {
 
     #[test]
     fn the_app_hears_from_us_before_it_stops_waiting() {
-        let at_most = LIMITS.identity_timeout * 2 + LIMITS.control_timeout;
-        assert!(at_most < Duration::from_secs(4));
+        let at_most = LIMITS.identity_timeout + LIMITS.control_timeout;
+        assert!(at_most <= Duration::from_millis(3500));
     }
 }
