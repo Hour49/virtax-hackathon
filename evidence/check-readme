@@ -59,6 +59,7 @@ TEN_WISHES = "evidence/ten-wishes/run/wish-*"
 SECOND_JUDGE = "evidence/ten-wishes/second-judge/answers.json"
 FIRST_TEST_2 = "evidence/first-test-2/run/wish-*"
 TARGET = "evidence/first-test-2/PLAN.md"
+THEIR_MERGES = "evidence/others/brun-2013-figure-4.json"
 FAULTS = "evidence/faults/results/2026-12-24-190301.json"
 # The last run without the rule about names, which we wrote for two of the faults that it missed.
 FAULTS_BEFORE = "evidence/faults/results/2026-12-24-162200.json"
@@ -438,7 +439,7 @@ def planted_faults(root, _):
             (sum(row["with"].startswith("stops") for row in harmless), "harmless changes that the comparison stops", FAULTS),
             (len(harmless), "harmless changes", FAULTS),
         ]),
-        Count("{} fault slipped through", [(len(faults) - len(noticed), "faults that no test notices", FAULTS)]),
+        Count("a person is asked about {} more", [(sum(row["with"] == "asks" for row in harmless), "harmless changes about which the comparison asks a person", FAULTS)]),
     ]
 
 
@@ -565,6 +566,16 @@ def our_merges(root):
     ])]
 
 
+def their_merges(root):
+    """Of the merges of others. Not our measurement: the file has the rows of their figure."""
+    rows = data(root / THEIR_MERGES)["projects"].values()
+    broken = sum(row["clean, did not build"] + row["clean, failed a test"] for row in rows)
+    return [Count("{} of {} such merges did not build or failed a test", [
+        (broken, "merges without a conflict that did not build or failed a test, in the figure of others", THEIR_MERGES),
+        (broken + sum(row["clean, passed"] for row in rows), "merges without a conflict, in the figure of others", THEIR_MERGES),
+    ])]
+
+
 def our_faults(root):
     rows = list(show.rows(data(root / FAULTS)))
     stopped = sum(row["id"].startswith("H") and row["with"].startswith("stops") for row in rows)
@@ -592,11 +603,12 @@ def our_memory(root):
     fork = one_more_fork(root)
     return [
         Count("one more person added {} MiB against {}", [one_more_container(root), fork]),
-        Count("one more whole machine ({} MiB against {})", [fork, one_more_machine(root)]),
+        Count("each further one {} MiB and not {}, measured with a stand-in app", [fork, one_more_machine(root)]),
+        Count("A container needs less ({} MiB)", [one_more_container(root)]),
     ]
 
 
-OUTSIDE = (our_updates, our_ways, our_tens, our_merges, our_faults, our_kills, our_copies, our_memory)
+OUTSIDE = (our_updates, our_ways, our_tens, our_merges, their_merges, our_faults, our_kills, our_copies, our_memory)
 
 
 def the_pages_memory(root):
