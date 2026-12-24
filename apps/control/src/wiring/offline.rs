@@ -198,7 +198,7 @@ impl Fakes {
         let build = Rebuilder::new(rebuild::Ports {
             fleet: self.fleet.clone(),
             workspace: self.platform.clone(),
-            rebuild: mounted.builder.clone(),
+            rebuild: mounted.rebuild.clone(),
         });
         Ok(Updates::new(run::Parts {
             ledger: self.ledger.clone(),

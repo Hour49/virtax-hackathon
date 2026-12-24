@@ -1,10 +1,9 @@
 //! Connects the features to the ports they use. Live never substitutes a fake.
 
 pub mod databases;
-mod facts;
+pub mod facts;
 mod installation;
 pub mod live;
-pub mod missing;
 mod offline;
 mod passes;
 pub mod recovering;
@@ -41,7 +40,7 @@ use yours_core::ports::platform::Capacity;
 use yours_core::ports::router::PageGate;
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::ports::updates::OpenYeses;
-use yours_core::ports::versions::Observations;
+use yours_core::ports::versions::{Observations, Rebuild};
 use yours_core::secret::Secret;
 use yours_testkit::school::{Role, School};
 use yours_updates::copy::FirstFailed;
@@ -87,8 +86,10 @@ pub struct Mounted {
     pub work: Vec<Arc<dyn Work>>,
     /// Visits to test worlds, for checks and for the tests of an update.
     pub observations: Arc<dyn Observations>,
-    /// Makes wishes, and builds them again for an update.
+    /// Makes wishes.
     pub builder: Arc<Builder>,
+    /// Builds them again for an update. Without an AI it is one that builds nothing.
+    pub rebuild: Arc<dyn Rebuild>,
     /// It also writes down each open yes, which an update asks for (`OpenYeses`).
     pub trials: Arc<Trials>,
     for_owner: ForOwner,
@@ -217,6 +218,7 @@ pub async fn mount(
             Arc::new(Settling(made.trials.clone())),
         ],
         observations,
+        rebuild: made.rebuild,
         builder: made.builder,
         trials: made.trials,
         for_owner,
@@ -242,6 +244,7 @@ fn visits_to_test_worlds(ports: &Ports, access: Arc<Access>) -> Arc<Visits> {
 /// What makes a wish and lets people try it.
 struct Made {
     builder: Arc<Builder>,
+    rebuild: Arc<dyn Rebuild>,
     trials: Arc<Trials>,
     wishing: Arc<Wishing>,
     has_ai: bool,
@@ -292,8 +295,13 @@ impl Made {
             ledger: ports.ledger.clone(),
             at_once,
         });
+        let rebuild: Arc<dyn Rebuild> = match &ports.ai {
+            Some(_) => builder.clone(),
+            None => Arc::new(NoAi),
+        };
         Ok(Self {
             builder,
+            rebuild,
             trials,
             wishing: Arc::new(wishing),
             has_ai: ports.ai.is_some(),

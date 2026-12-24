@@ -368,14 +368,17 @@ async fn the_live_profile_starts_with_its_database_in_a_machine() {
     let always = ["jobs", "wishing", "settling"];
     assert_eq!(
         names(&parts),
-        [&always[..], &["recovering", "tidying"]].concat()
+        [&always[..], &["recovering", "update", "tidying"]].concat()
     );
     drop(parts);
     assert_eq!(server.platform.faults.left(), 0);
     assert_eq!(server.gate().await, Gate::Open);
     assert_eq!(server.points().await.len(), 3);
     let parts = server.starts(server.real(), 80).await.unwrap();
-    assert_eq!(names(&parts), [&always[..], &["tidying"]].concat());
+    assert_eq!(
+        names(&parts),
+        [&always[..], &["update", "tidying"]].concat()
+    );
     assert_eq!(server.points().await, made);
     drop(parts);
 

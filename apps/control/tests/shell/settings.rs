@@ -92,6 +92,7 @@ fn the_live_profile_says_where_virtax_is_and_which_app_is_ours() {
     changed.insert("app_image".into(), json!(image));
     let postgres = format!("registry.example/postgres@sha256:{}", "6".repeat(64));
     changed.insert("database_image".into(), json!(postgres));
+    changed.insert("releases".into(), json!("/srv/releases"));
     let read = Settings::read(&Value::Object(changed).to_string(), &secrets);
     let Outside::Real(real) = read.unwrap().outside else {
         panic!("live must never get the fakes")
@@ -102,6 +103,7 @@ fn the_live_profile_says_where_virtax_is_and_which_app_is_ours() {
     assert_eq!(real.release.as_str(), "release-7");
     assert_eq!(real.app_image.as_str(), image);
     assert_eq!(real.database_image.as_str(), postgres);
+    assert_eq!(real.releases, std::path::Path::new("/srv/releases"));
 }
 
 #[test]
@@ -187,6 +189,14 @@ fn every_wrong_value_is_named() {
         let read = Settings::read(&Value::Object(changed).to_string(), &secrets);
         assert_field(read, field, Problem::Wrong);
     }
+}
+
+#[test]
+fn the_folder_of_the_releases_has_a_name() {
+    let mut changed = fields(LIVE);
+    changed.insert("releases".into(), json!(""));
+    let read = Settings::read(&Value::Object(changed).to_string(), &secrets);
+    assert_field(read, "releases", Problem::Wrong);
 }
 
 #[test]
