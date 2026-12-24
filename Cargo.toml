@@ -38,12 +38,20 @@ yours-adapter-sqlite = { path = "crates/adapters/sqlite" }
 yours-adapter-llm = { path = "crates/adapters/llm" }
 
 # A crate takes one of these with `<name>.workspace = true`, and adds the features it needs.
+http = "1"
+http-body-util = "0.1"
+hyper = "1"
+hyper-util = "0.1"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# float_roundtrip: a number that is written and read again stays the same.
+serde_json = { version = "1", features = ["float_roundtrip"] }
 sha2 = "0.11"
 thiserror = "2"
 tokio = "1"
+tokio-stream = "0.1"
 tracing = "0.1"
+# The version that the server runs.
+virtax = "=0.1.19"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

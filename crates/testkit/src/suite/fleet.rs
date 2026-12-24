@@ -2,7 +2,7 @@
 
 use super::cases;
 use super::guest::{get, shows};
-use crate::build::{epoch, main_app, person, point, release, version};
+use crate::build::{approved, built, epoch, main_app, person, point, release, update, version};
 use crate::fleet::private;
 use crate::ledger::{FakeLedger, LedgerCall, LedgerFault};
 use std::sync::Arc;
@@ -10,12 +10,12 @@ use std::time::Duration;
 use yours_core::Answer;
 use yours_core::formats::change::{FilePath, SourceFile};
 use yours_core::formats::release::AppSource;
-use yours_core::ids::{MachineId, PointId, TestWorldId};
+use yours_core::ids::{MachineId, PointId, ReleaseId, TestWorldId};
 use yours_core::lease::Lease;
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, NewBuild, Retire, WorldCopy};
 use yours_core::ports::guest::{DialError, Dialer, Limits, Page, Workspace};
-use yours_core::ports::ledger::Ledger;
+use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::platform::PlatformError;
 use yours_core::serves::{Serves, World};
 
@@ -52,7 +52,18 @@ pub struct Setup {
     pub broken: String,
     /// A point of a database, for test worlds.
     pub database: PointId,
+    /// Makes a new point with the test school of this release.
+    pub make_school: MakeSchool,
+    /// Begins a `copy_world` and ends it in the middle, as a crash does. `fleet` goes on. If only a
+    /// new fleet can do that on the real side, `fleet` passes on to that one.
+    pub crash_in_copy: CrashInCopy,
+    /// All that the platform has.
+    pub everything: Everything,
 }
+
+pub type MakeSchool = Box<dyn for<'a> Fn(&'a ReleaseId) -> Answer<'a, PointId, FleetError>>;
+pub type CrashInCopy = Box<dyn for<'a> Fn(&'a WorldCopy) -> Answer<'a, (), FleetError>>;
+pub type Everything = Box<dyn Fn() -> Answer<'static, Vec<String>, PlatformError>>;
 
 pub type BreakMachine = Box<dyn for<'a> Fn(&'a MachineId) -> Answer<'a, (), PlatformError>>;
 
@@ -63,12 +74,18 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
         everyone_shares_the_main_app
         two_releases_stand_side_by_side
         a_retired_release_is_gone_and_its_forks_stay
+        a_release_has_one_test_school
+        a_test_school_has_one_release
         a_private_fork_is_for_one_person_version_and_epoch
         a_version_has_its_files_and_its_parent_has_not
         what_happens_in_a_fork_stays_there
         a_workspace_touches_no_version
         a_version_that_cannot_start_is_not_published
         a_test_world_has_machines_of_its_own
+        all_worlds_for_one_thing_go_together
+        a_half_made_world_goes_too
+        a_half_made_world_goes_when_it_is_the_only_one
+        a_retirement_of_worlds_can_fail_twice
         machines_go_and_the_version_stays
         a_retired_version_is_gone
         a_retirement_that_failed_can_be_repeated
@@ -99,13 +116,49 @@ impl Setup {
             parent: parent.clone(),
             files: self.text(text),
         };
-        self.fleet.publish(&build).await
+        self.publish_approved(&build).await
+    }
+
+    /// A shared machine needs the record and the owner's "yes".
+    async fn publish_approved(&self, new: &NewBuild) -> Result<PointId, FleetError> {
+        let point = self.fleet.publish(new).await?;
+        let mut record = built(new.version.as_str());
+        if let Some(build) = &mut record.build {
+            build.clean_point = point.clone();
+        }
+        self.ledger.save_version(&record).await?;
+        self.ledger.approve(&approved(&record).unwrap()).await?;
+        Ok(point)
     }
 
     /// The main app of `release-1`.
     async fn base(&self) -> PointId {
-        let first = release("release-1");
-        self.fleet.build_base(&first, &self.app).await.unwrap()
+        self.build("release-1", &self.app).await.unwrap()
+    }
+
+    /// Builds a release, or asks for it again with the same school.
+    async fn build(&self, id: &str, app: &AppSource) -> Result<PointId, FleetError> {
+        let release = release(id);
+        let school = match self.ledger.base(&release).await? {
+            Some(base) => base.school,
+            None => (self.make_school)(&release).await?,
+        };
+        self.fleet.build_base(&release, app, &school).await
+    }
+
+    fn copy_for(&self, made_for: MadeFor, app: &PointId) -> WorldCopy {
+        WorldCopy {
+            made_for,
+            app: app.clone(),
+            serves: shared("steps"),
+            database: self.database.clone(),
+        }
+    }
+
+    async fn assert_gone(&self, machine: &MachineId) {
+        assert_eq!(self.in_ledger(machine).await.state, MachineState::Gone);
+        let page = self.try_page(machine, "/").await;
+        assert!(matches!(page, Err(DialError::NotReached { .. })));
     }
 
     /// The main app, and the version `steps` that shows this text.
@@ -185,17 +238,16 @@ async fn everyone_shares_the_main_app(setup: Setup) {
 
 /// While an update is tested, and until the last person has left the old release.
 async fn two_releases_stand_side_by_side(setup: Setup) {
-    let (one, two) = (release("release-1"), release("release-2"));
     let first = setup.base().await;
     let old = setup.lease(&main_app("release-1")).await;
-    let second = setup.fleet.build_base(&two, &setup.next_app).await.unwrap();
+    let second = setup.build("release-2", &setup.next_app).await.unwrap();
     assert_ne!(first, second);
     // Repeating it gives the same point, and a release never changes.
     assert_eq!(setup.base().await, first);
-    let again = setup.fleet.build_base(&two, &setup.next_app).await;
+    let again = setup.build("release-2", &setup.next_app).await;
     assert_eq!(again, Ok(second));
-    let other = setup.fleet.build_base(&one, &setup.next_app).await;
-    assert_eq!(other, Err(FleetError::OtherApp));
+    let other = setup.build("release-1", &setup.next_app).await;
+    assert_eq!(other, Err(FleetError::OtherBase));
 
     let new = setup.lease(&main_app("release-2")).await;
     assert_ne!(old.machine(), new.machine());
@@ -212,9 +264,7 @@ async fn two_releases_stand_side_by_side(setup: Setup) {
 
 async fn a_retired_release_is_gone_and_its_forks_stay(setup: Setup) {
     let (base, _) = setup.with_steps("the steps").await;
-    let next = release("release-2");
-    let next = setup.fleet.build_base(&next, &setup.next_app).await;
-    next.unwrap();
+    setup.build("release-2", &setup.next_app).await.unwrap();
     let new = setup.lease(&main_app("release-2")).await;
     let steps = setup.lease(&shared("steps")).await;
     let old = setup.lease(&main_app("release-1")).await;
@@ -247,6 +297,85 @@ async fn a_retired_release_is_gone_and_its_forks_stay(setup: Setup) {
     let again = setup.lease(&main_app("release-1")).await;
     assert_ne!(*again.machine(), machine);
     setup.assert_front(again.machine(), false).await;
+}
+
+/// Nobody records a release without one, it never changes, and it goes with the release.
+async fn a_release_has_one_test_school(setup: Setup) {
+    let (one, two) = (release("release-1"), release("release-2"));
+    let nowhere = point("no-such-point");
+    let refused = setup.fleet.build_base(&one, &setup.app, &nowhere).await;
+    assert_eq!(refused, Err(FleetError::NotBuilt));
+    assert_eq!(setup.ledger.bases().await, Ok(vec![]));
+
+    let before = (setup.everything)().await.unwrap();
+    let school = (setup.make_school)(&one).await.unwrap();
+    let base = setup.fleet.build_base(&one, &setup.app, &school).await;
+    let base = base.unwrap();
+    let row = setup.ledger.base(&one).await.unwrap().unwrap();
+    assert_eq!((row.point, row.school), (base.clone(), school.clone()));
+    let other = (setup.make_school)(&two).await.unwrap();
+    let refused = setup.fleet.build_base(&one, &setup.app, &other).await;
+    assert_eq!(refused, Err(FleetError::OtherBase));
+    let row = setup.ledger.base(&one).await.unwrap().unwrap();
+    assert_eq!(row.school, school);
+    let built = setup.fleet.build_base(&two, &setup.next_app, &other).await;
+    built.unwrap();
+
+    let world = |app: &PointId, database: &PointId, id: &str| WorldCopy {
+        made_for: MadeFor::Check(version("steps")),
+        app: app.clone(),
+        serves: main_app(id),
+        database: database.clone(),
+    };
+    let copy = world(&base, &school, "release-1");
+    let made = setup.fleet.copy_world(&copy).await.unwrap();
+    let what = Retire::World(made.id);
+    setup.fleet.retire(&what).await.unwrap();
+    for _ in 0..2 {
+        setup
+            .fleet
+            .retire(&Retire::Release(one.clone()))
+            .await
+            .unwrap();
+    }
+    // The school of the other release is still there.
+    let next = setup.ledger.base(&two).await.unwrap().unwrap();
+    let left = world(&next.point, &school, "release-2");
+    let gone = setup.fleet.copy_world(&left).await;
+    assert_eq!(gone.err(), Some(FleetError::NotBuilt));
+    let fine = world(&next.point, &next.school, "release-2");
+    let made = setup.fleet.copy_world(&fine).await.unwrap();
+    setup.fleet.retire(&Retire::World(made.id)).await.unwrap();
+    setup.fleet.retire(&Retire::Release(two)).await.unwrap();
+    assert_eq!((setup.everything)().await.unwrap(), before);
+}
+
+/// Otherwise the first release would take the school of the second one with it.
+async fn a_test_school_has_one_release(setup: Setup) {
+    let (one, two) = (release("release-1"), release("release-2"));
+    let school = (setup.make_school)(&one).await.unwrap();
+    let built = setup.fleet.build_base(&one, &setup.app, &school).await;
+    built.unwrap();
+    let before = (setup.everything)().await.unwrap();
+    for app in [&setup.next_app, &setup.app] {
+        let refused = setup.fleet.build_base(&two, app, &school).await;
+        assert_eq!(refused, Err(FleetError::OtherBase));
+        assert_eq!(setup.ledger.base(&two).await, Ok(None));
+        assert_eq!((setup.everything)().await.unwrap(), before);
+    }
+
+    let app = setup.build("release-2", &setup.next_app).await.unwrap();
+    setup.fleet.retire(&Retire::Release(one)).await.unwrap();
+    let base = setup.ledger.base(&two).await.unwrap().unwrap();
+    assert_eq!(base.point, app);
+    let copy = WorldCopy {
+        made_for: MadeFor::Check(version("steps")),
+        app,
+        serves: main_app("release-2"),
+        database: base.school,
+    };
+    let world = setup.fleet.copy_world(&copy).await.unwrap();
+    setup.assert_front(&world.app, true).await;
 }
 
 async fn a_private_fork_is_for_one_person_version_and_epoch(setup: Setup) {
@@ -302,7 +431,7 @@ async fn what_happens_in_a_fork_stays_there(setup: Setup) {
         parent: steps,
         files: vec![],
     };
-    setup.fleet.publish(&child).await.unwrap();
+    setup.publish_approved(&child).await.unwrap();
     let child = setup.lease(&shared("child")).await;
     assert!(shows(&setup.page(child.machine()).await, "the steps"));
 }
@@ -387,6 +516,139 @@ async fn a_test_world_has_machines_of_its_own(setup: Setup) {
     setup.fleet.retire(&unknown).await.unwrap();
 }
 
+/// Two for one wish, and one each for another wish and an update.
+async fn all_worlds_for_one_thing_go_together(setup: Setup) {
+    let (_, steps) = setup.with_steps("the steps").await;
+    let before = (setup.everything)().await.unwrap();
+    let wish = MadeFor::Check(version("steps"));
+    // The same name for something else is something else.
+    let others = [
+        MadeFor::Check(version("other")),
+        MadeFor::Update(update("steps")),
+    ];
+    let make = async |made_for: &MadeFor| {
+        let copy = setup.copy_for(made_for.clone(), &steps);
+        setup.fleet.copy_world(&copy).await.unwrap()
+    };
+    let nothing = setup.fleet.retire(&Retire::Worlds(wish.clone())).await;
+    nothing.unwrap();
+    let stay = [make(&others[0]).await, make(&others[1]).await];
+    let without_mine = (setup.everything)().await.unwrap();
+    let mine = [make(&wish).await, make(&wish).await];
+    for _ in 0..2 {
+        let what = Retire::Worlds(wish.clone());
+        setup.fleet.retire(&what).await.unwrap();
+        for world in &mine {
+            setup.assert_gone(&world.app).await;
+            setup.assert_gone(&world.database).await;
+            let id = World::Test(world.id.clone());
+            let lease = setup.fleet.lease(&id, &shared("steps")).await;
+            assert_eq!(lease.err(), Some(FleetError::NotBuilt));
+        }
+        // The databases of the others too.
+        assert_eq!((setup.everything)().await.unwrap(), without_mine);
+        for world in &stay {
+            for machine in [&world.app, &world.database] {
+                let state = setup.in_ledger(machine).await.state;
+                assert_eq!(state, MachineState::Running);
+            }
+            assert!(shows(&setup.page(&world.app).await, "the steps"));
+            let id = World::Test(world.id.clone());
+            let lease = setup.fleet.lease(&id, &shared("steps")).await;
+            assert_eq!(*lease.unwrap().machine(), world.app);
+        }
+    }
+    for made_for in others {
+        let what = Retire::Worlds(made_for);
+        setup.fleet.retire(&what).await.unwrap();
+    }
+    assert_eq!((setup.everything)().await.unwrap(), before);
+}
+
+/// Nobody got its name. The next try begins from nothing, also when the ledger fails at first.
+async fn a_half_made_world_goes_too(setup: Setup) {
+    let (_, steps) = setup.with_steps("the steps").await;
+    let before = (setup.everything)().await.unwrap();
+    let wish = MadeFor::Check(version("steps"));
+    let copy = setup.copy_for(wish.clone(), &steps);
+    let other = MadeFor::Update(update("update-1"));
+    let faults = [
+        None,
+        Some((LedgerCall::ReadOperation, LedgerFault::Fails)),
+        Some((LedgerCall::Read, LedgerFault::Fails)),
+        Some((LedgerCall::Save, LedgerFault::Fails)),
+        Some((LedgerCall::Save, LedgerFault::FailsButDone)),
+        Some((LedgerCall::SaveOperation, LedgerFault::Fails)),
+        Some((LedgerCall::SaveOperation, LedgerFault::FailsButDone)),
+    ];
+    for fault in faults {
+        (setup.crash_in_copy)(&copy).await.unwrap();
+        let whole = setup.fleet.copy_world(&copy).await.unwrap();
+        let half = (setup.everything)().await.unwrap();
+        let what = Retire::Worlds(other.clone());
+        setup.fleet.retire(&what).await.unwrap();
+        assert_eq!((setup.everything)().await.unwrap(), half, "not its own");
+
+        let what = Retire::Worlds(wish.clone());
+        if let Some((call, fault)) = fault {
+            setup.ledger.faults.next(call, fault);
+            // A fleet that finds out by itself what happened may succeed at once.
+            if setup.fleet.retire(&what).await.is_ok() {
+                assert_eq!((setup.everything)().await.unwrap(), before);
+            }
+        }
+        setup.fleet.retire(&what).await.unwrap();
+        assert_eq!((setup.everything)().await.unwrap(), before, "{fault:?}");
+        setup.assert_gone(&whole.app).await;
+        let rows = setup.ledger.machines().await.unwrap();
+        let is_left = |row: &MachineRecord| {
+            matches!(row.world, World::Test(_)) && row.state != MachineState::Gone
+        };
+        assert!(!rows.iter().any(is_left), "{fault:?}");
+    }
+}
+
+/// No finished world leads to it.
+async fn a_half_made_world_goes_when_it_is_the_only_one(setup: Setup) {
+    let (_, steps) = setup.with_steps("the steps").await;
+    let before = (setup.everything)().await.unwrap();
+    let wish = MadeFor::Check(version("steps"));
+    let copy = setup.copy_for(wish.clone(), &steps);
+    (setup.crash_in_copy)(&copy).await.unwrap();
+    assert_ne!((setup.everything)().await.unwrap(), before);
+    for _ in 0..2 {
+        let what = Retire::Worlds(wish.clone());
+        setup.fleet.retire(&what).await.unwrap();
+        assert_eq!((setup.everything)().await.unwrap(), before);
+        assert_eq!(setup.ledger.open_operations().await, Ok(vec![]));
+    }
+}
+
+/// Each time, one more machine is written down as gone, and the answer gets lost. The third try has
+/// to find the world although none of its machines is left.
+async fn a_retirement_of_worlds_can_fail_twice(setup: Setup) {
+    let (_, steps) = setup.with_steps("the steps").await;
+    let before = (setup.everything)().await.unwrap();
+    let wish = MadeFor::Check(version("steps"));
+    let copy = setup.copy_for(wish.clone(), &steps);
+    let world = setup.fleet.copy_world(&copy).await.unwrap();
+    let what = Retire::Worlds(wish);
+    for _ in 0..2 {
+        let fault = LedgerFault::FailsButDone;
+        setup.ledger.faults.next(LedgerCall::Save, fault);
+        // A fleet that finds out by itself what happened may succeed at once.
+        let _may_fail = setup.fleet.retire(&what).await;
+    }
+    setup.fleet.retire(&what).await.unwrap();
+    assert_eq!((setup.everything)().await.unwrap(), before);
+    setup.assert_gone(&world.app).await;
+    setup.assert_gone(&world.database).await;
+    assert_eq!(setup.ledger.open_operations().await, Ok(vec![]));
+    let id = World::Test(world.id);
+    let lease = setup.fleet.lease(&id, &shared("steps")).await;
+    assert_eq!(lease.err(), Some(FleetError::NotBuilt));
+}
+
 async fn machines_go_and_the_version_stays(setup: Setup) {
     setup.with_steps("the steps").await;
     let ana = lease_for("ana", "steps", 2);
@@ -443,8 +705,10 @@ async fn a_retirement_that_failed_can_be_repeated(setup: Setup) {
             (Retire::Release(release("release-1")), vec![main_machine]),
         ] {
             setup.ledger.faults.next(call, fault);
-            setup.fleet.retire(&what).await.unwrap_err();
-            setup.fleet.retire(&what).await.unwrap();
+            // A fleet that finds out by itself what happened may succeed at once.
+            if setup.fleet.retire(&what).await.is_err() {
+                setup.fleet.retire(&what).await.unwrap();
+            }
             for machine in machines {
                 let state = setup.in_ledger(&machine).await.state;
                 assert_eq!(state, MachineState::Gone, "{what:?} {fault:?}");

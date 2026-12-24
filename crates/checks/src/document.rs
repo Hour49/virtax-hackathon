@@ -1,0 +1,284 @@
+//! The rules for a check that core leaves open. A check that breaks one causes no request.
+
+use serde::Deserialize;
+use std::collections::BTreeSet;
+use std::fmt;
+use yours_core::formats::check::{
+    Action, Check, ExpectCount, Expectation, FailureReason, Field, FormTarget, LinkTarget, Names,
+    Place, Scene, Step, Target,
+};
+use yours_core::formats::class_app_v1::ExtraRef;
+use yours_core::formats::record::{Parameters, RecordName};
+use yours_core::formats::{Label, Route};
+use yours_core::ids::{FamilyId, PersonId};
+use yours_core::ports::versions::{CheckError, VisitError};
+
+const MAX_BYTES: usize = 64 * 1024;
+const MAX_STEPS: usize = 200;
+
+/// Why a check cannot be used. Its writer reads this, and so may the AI that writes the code. It has
+/// room for names and IDs only, so no expected text, value or place can get in.
+pub enum Problem<'a> {
+    TooLong,
+    TooManySteps,
+    NoExpectation,
+    NameTwice(&'a Label),
+    RecordTwice(&'a RecordName),
+    NoSuchPerson(&'a PersonId),
+    NotOpened,
+    NotInNames(List, &'a Label),
+    NoSuchRecord(&'a RecordName),
+    WrongParameters(&'a RecordName),
+    NoWish,
+    FieldTwice(&'a Label),
+}
+
+/// The list in `names` that a name belongs to.
+#[derive(Clone, Copy)]
+pub enum List {
+    Links,
+    Headings,
+    Labels,
+}
+
+impl fmt::Display for Problem<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::TooLong => write!(f, "the check is over 64 KiB."),
+            Self::TooManySteps => write!(f, "the check has over {MAX_STEPS} steps."),
+            Self::NoExpectation => write!(f, "the check has no expectation."),
+            Self::NameTwice(name) => write!(f, "\"{name}\" is twice in one list of names."),
+            Self::RecordTwice(name) => write!(f, "the record \"{name}\" is declared twice."),
+            Self::NoSuchPerson(id) => write!(f, "\"{id}\" is nobody in the test data."),
+            Self::NotOpened => write!(f, "a scene starts with `open`."),
+            Self::NotInNames(list, name) => {
+                let kind = match list {
+                    List::Links => "link",
+                    List::Headings => "heading",
+                    List::Labels => "label",
+                };
+                write!(f, "the {kind} \"{name}\" is not in names.")
+            }
+            Self::NoSuchRecord(name) => write!(f, "the record \"{name}\" is not in names."),
+            Self::WrongParameters(name) => {
+                write!(
+                    f,
+                    "the parameters don't fit the key of the record \"{name}\"."
+                )
+            }
+            Self::NoWish => write!(f, "only the check of a wish has records."),
+            Self::FieldTwice(label) => write!(f, "the field \"{label}\" is set twice."),
+        }
+    }
+}
+
+impl Problem<'_> {
+    /// For a problem of one step. Both numbers start at 1.
+    pub fn at(self, scene: u64, step: u64) -> CheckError {
+        let why = format!("Scene {scene}, step {step}: {self}");
+        CheckError::BadCheck { why }
+    }
+}
+
+/// Why a step did not pass. This has no room for what was expected, either.
+pub enum Stop<'a> {
+    Failed(FailureReason),
+    BadCheck(Problem<'a>),
+    /// Our own trouble. It says nothing about the version.
+    Visit(VisitError),
+}
+
+impl From<FailureReason> for Stop<'_> {
+    fn from(reason: FailureReason) -> Self {
+        Self::Failed(reason)
+    }
+}
+
+impl<'a> From<Problem<'a>> for Stop<'a> {
+    fn from(problem: Problem<'a>) -> Self {
+        Self::BadCheck(problem)
+    }
+}
+
+/// What a check can use without declaring it.
+#[derive(Deserialize)]
+struct Vocabulary {
+    links: BTreeSet<Label>,
+    headings: BTreeSet<Label>,
+    labels: BTreeSet<Label>,
+}
+
+#[derive(Deserialize)]
+struct Seed {
+    people: Vec<Person>,
+}
+
+#[derive(Deserialize)]
+struct Person {
+    id: PersonId,
+}
+
+/// The app's names and the test people.
+pub struct Known {
+    app: Vocabulary,
+    people: BTreeSet<PersonId>,
+}
+
+impl Known {
+    pub fn read() -> Result<Self, serde_json::Error> {
+        let app = include_str!("../../../contracts/check/app-names.json");
+        let seed = include_str!("../../../contracts/seed.json");
+        let seed: Seed = serde_json::from_str(seed)?;
+        Ok(Self {
+            app: serde_json::from_str(app)?,
+            people: seed.people.into_iter().map(|person| person.id).collect(),
+        })
+    }
+
+    pub fn accept(&self, check: &Check, wish: Option<&FamilyId>) -> Result<(), CheckError> {
+        whole(check).map_err(|problem| CheckError::BadCheck {
+            why: problem.to_string(),
+        })?;
+        for (number, scene) in (1..).zip(check.scenes.as_slice()) {
+            start(scene).map_err(|problem| problem.at(number, 1))?;
+            if !self.people.contains(&scene.person) {
+                return Err(Problem::NoSuchPerson(&scene.person).at(number, 1));
+            }
+            for (step_number, step) in (1..).zip(scene.steps.as_slice()) {
+                self.step(&check.names, wish, step)
+                    .map_err(|problem| problem.at(number, step_number))?;
+            }
+        }
+        Ok(())
+    }
+
+    fn step<'a>(
+        &self,
+        names: &Names,
+        wish: Option<&FamilyId>,
+        step: &'a Step,
+    ) -> Result<(), Problem<'a>> {
+        for (list, name) in names_in(step) {
+            let (app, declared) = match list {
+                List::Links => (&self.app.links, &names.links),
+                List::Headings => (&self.app.headings, &names.headings),
+                List::Labels => (&self.app.labels, &names.labels),
+            };
+            if !app.contains(name) && !declared.as_slice().contains(name) {
+                return Err(Problem::NotInNames(list, name));
+            }
+        }
+        if let Step::Do(Action::Submit(submit)) = step {
+            let fields = submit.fields.as_slice().iter();
+            let mut places = Vec::new();
+            for Field { label, within, .. } in fields {
+                if places.contains(&(label, within)) {
+                    return Err(Problem::FieldTwice(label));
+                }
+                places.push((label, within));
+            }
+        }
+        if let Step::Expect(Expectation::ExpectRecord {
+            record, parameters, ..
+        }) = step
+        {
+            extra(names, wish, record, parameters)?;
+        }
+        Ok(())
+    }
+}
+
+/// The rules that need no single step.
+fn whole(check: &Check) -> Result<(), Problem<'_>> {
+    // A `Check` came from JSON, so it can be written as JSON.
+    if serde_json::to_string(check).map_or(true, |text| text.len() > MAX_BYTES) {
+        return Err(Problem::TooLong);
+    }
+    let names = &check.names;
+    for list in [&names.links, &names.headings, &names.labels] {
+        if let Some(name) = twice(list.as_slice()) {
+            return Err(Problem::NameTwice(name));
+        }
+    }
+    let records = names.records.as_slice().iter().map(|kind| &kind.name);
+    if let Some(name) = twice(records) {
+        return Err(Problem::RecordTwice(name));
+    }
+    let scenes = check.scenes.as_slice().iter();
+    let steps = scenes.flat_map(|scene| scene.steps.as_slice());
+    if steps.clone().count() > MAX_STEPS {
+        return Err(Problem::TooManySteps);
+    }
+    if !steps.clone().any(|step| matches!(step, Step::Expect(_))) {
+        return Err(Problem::NoExpectation);
+    }
+    Ok(())
+}
+
+fn twice<T: Ord + Copy>(all: impl IntoIterator<Item = T>) -> Option<T> {
+    let mut seen = BTreeSet::new();
+    all.into_iter().find(|one| !seen.insert(*one))
+}
+
+/// The address that a scene opens first.
+pub fn start(scene: &Scene<Step>) -> Result<&Route, Problem<'_>> {
+    match scene.steps.as_slice().first() {
+        Some(Step::Do(Action::Open(path))) => Ok(path),
+        Some(Step::Do(Action::Follow(_) | Action::Submit(_)) | Step::Expect(_)) | None => {
+            Err(Problem::NotOpened)
+        }
+    }
+}
+
+/// The record that a step means: the one of this wish, whatever the page says.
+pub fn extra<'a>(
+    names: &Names,
+    wish: Option<&FamilyId>,
+    record: &'a RecordName,
+    parameters: &Parameters,
+) -> Result<ExtraRef, Problem<'a>> {
+    let family = wish.ok_or(Problem::NoWish)?.clone();
+    let mut kinds = names.records.as_slice().iter();
+    let kind = kinds.find(|kind| kind.name == *record);
+    let kind = kind.ok_or(Problem::NoSuchRecord(record))?;
+    let key = kind.key_pattern.key(parameters);
+    let key = key.map_err(|_| Problem::WrongParameters(record))?;
+    Ok(ExtraRef { family, key })
+}
+
+/// Every link, heading and label that a step looks for. Places and texts are no names.
+fn names_in(step: &Step) -> Vec<(List, &Label)> {
+    let one = match step {
+        Step::Do(Action::Submit(submit)) => {
+            let form = match &submit.form {
+                FormTarget::Heading { heading } => Some((List::Headings, heading)),
+                FormTarget::Label { label, .. } => Some((List::Labels, label)),
+                FormTarget::DataId { .. } => None,
+            };
+            let fields = submit.fields.as_slice().iter().map(|field| &field.label);
+            let labels = fields.chain(&submit.button);
+            let labels = labels.map(|label| (List::Labels, label));
+            return form.into_iter().chain(labels).collect();
+        }
+        Step::Do(Action::Follow(LinkTarget::Link { link, .. })) => Some((List::Links, link)),
+        Step::Expect(
+            Expectation::ExpectText { target, .. } | Expectation::ExpectAbsent { target, .. },
+        ) => match target {
+            Target::Link { link, .. } => Some((List::Links, link)),
+            Target::Heading { heading } => Some((List::Headings, heading)),
+            Target::Label { label, .. } => Some((List::Labels, label)),
+            Target::DataId { .. } | Target::Page { .. } => None,
+        },
+        Step::Expect(
+            Expectation::ExpectCount(ExpectCount { place, .. })
+            | Expectation::ExpectOrder { place, .. },
+        ) => match place {
+            Place::Heading(heading) => Some((List::Headings, heading)),
+            Place::DataId(_) | Place::Page(_) => None,
+        },
+        Step::Expect(Expectation::ExpectField(field)) => Some((List::Labels, &field.label)),
+        Step::Do(Action::Open(_) | Action::Follow(LinkTarget::DataId { .. }))
+        | Step::Expect(Expectation::ExpectStatus(_) | Expectation::ExpectRecord { .. }) => None,
+    };
+    one.into_iter().collect()
+}

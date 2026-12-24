@@ -2,9 +2,11 @@
 #![allow(clippy::unwrap_used)]
 
 use std::sync::Arc;
+use std::task::{Context, Waker};
 use std::thread;
 use yours_core::access::PersonAccess;
 use yours_core::formats::release::{AppSource, ImageRef};
+use yours_core::ids::PointId;
 use yours_core::lease::GivenBack;
 use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, NewBuild, Retire, WorldCopy};
 use yours_core::ports::ledger::Ledger;
@@ -61,6 +63,13 @@ fn fakes() -> Fakes {
     }
 }
 
+/// With a new test school.
+async fn build(fleet: &FakeFleet, id: &str, app: &AppSource) -> Result<PointId, FleetError> {
+    let release = release(id);
+    let school = fleet.capture_school(&release).await?;
+    fleet.build_base(&release, app, &school).await
+}
+
 fn shared(id: &str) -> Serves {
     let version = version(id);
     Serves::Shared { version }
@@ -71,7 +80,24 @@ fn the_fake_passes_the_suite() {
     run(suite::fleet::run(async || {
         let fakes = fakes();
         let platform = fakes.platform.clone();
+        let there = fakes.platform.clone();
+        let (makes, crashes) = (fakes.fleet.clone(), fakes.fleet.clone());
         suite::fleet::Setup {
+            make_school: Box::new(move |release| {
+                let fleet = makes.clone();
+                Box::pin(async move { fleet.capture_school(release).await })
+            }),
+            crash_in_copy: Box::new(move |copy| {
+                crashes.faults.next(FleetCall::CopyWorld, FleetFault::Crash);
+                let mut context = Context::from_waker(Waker::noop());
+                let half = crashes.copy_world(copy).as_mut().poll(&mut context);
+                assert!(half.is_pending());
+                Box::pin(async { Ok(()) })
+            }),
+            everything: Box::new(move || {
+                let everything = there.everything();
+                Box::pin(async { Ok(everything) })
+            }),
             break_machine: Box::new(move |machine| {
                 let broken = platform.break_machine(machine);
                 Box::pin(async { broken })
@@ -95,7 +121,7 @@ fn the_fake_passes_the_suite() {
 fn a_lease_ends_once_and_tells_how() {
     run(async {
         let Fakes { fleet, app, .. } = fakes();
-        fleet.build_base(&release("release-1"), &app).await.unwrap();
+        build(&fleet, "release-1", &app).await.unwrap();
         let one = fleet
             .lease(&World::Live, &main_app("release-1"))
             .await
@@ -128,7 +154,7 @@ fn a_full_server_puts_the_longest_idle_machine_to_sleep() {
     run(async {
         let fakes = fakes();
         let Fakes { fleet, app, .. } = &fakes;
-        let base = fleet.build_base(&release("release-1"), app).await.unwrap();
+        let base = build(fleet, "release-1", app).await.unwrap();
         for id in ["a", "b", "c"] {
             let build = NewBuild {
                 version: version(id),
@@ -164,7 +190,7 @@ fn a_failed_start_leaves_nothing_behind() {
     run(async {
         let fakes = fakes();
         let Fakes { fleet, app, .. } = &fakes;
-        fleet.build_base(&release("release-1"), app).await.unwrap();
+        build(fleet, "release-1", app).await.unwrap();
         let before = fakes.platform.everything();
         for call in [
             PlatformCall::CreateNetwork,
@@ -210,7 +236,7 @@ fn a_planned_failure_happens_or_not_as_it_says() {
                 platform,
                 ..
             } = fakes();
-            fleet.build_base(&release("release-1"), &app).await.unwrap();
+            build(&fleet, "release-1", &app).await.unwrap();
             let before = platform.everything().len();
             fleet.faults.next(FleetCall::Lease, fault);
             let error = fleet.lease(&World::Live, &main_app("release-1")).await;
@@ -222,6 +248,8 @@ fn a_planned_failure_happens_or_not_as_it_says() {
                 FleetFault::Lost | FleetFault::LostButDone => {
                     matches!(error, FleetError::Platform(PlatformError::Unknown { .. }))
                 }
+                // A crash has no answer at all. The suite plays it.
+                FleetFault::Crash => false,
             };
             assert!(fits, "{fault:?}");
             assert_eq!(platform.everything().len() > before, happened, "{fault:?}");
@@ -238,7 +266,7 @@ fn a_planned_failure_happens_or_not_as_it_says() {
 #[test]
 fn many_threads_get_the_same_machine() {
     let Fakes { fleet, app, .. } = fakes();
-    run(fleet.build_base(&release("release-1"), &app)).unwrap();
+    run(build(&fleet, "release-1", &app)).unwrap();
     let threads: Vec<_> = (0..8)
         .map(|_| {
             let fleet = fleet.clone();
@@ -266,16 +294,21 @@ fn a_base_that_could_not_be_saved_leaves_no_point() {
                 app,
                 ..
             } = fakes();
-            let before = platform.everything();
+            let nothing = platform.everything();
             let release = release("release-1");
+            let school = fleet.capture_school(&release).await.unwrap();
+            // The school belongs to the caller until the base is there.
+            let before = platform.everything();
             ledger.faults.next(LedgerCall::Save, fault);
-            fleet.build_base(&release, &app).await.unwrap_err();
+            let failed = fleet.build_base(&release, &app, &school).await;
+            failed.unwrap_err();
             assert_eq!(platform.everything(), before, "{fault:?}");
-            fleet.build_base(&release, &app).await.unwrap();
+            let built = fleet.build_base(&release, &app, &school).await;
+            built.unwrap();
             let main = main_app("release-1");
             drop(fleet.lease(&World::Live, &main).await.unwrap());
             fleet.retire(&Retire::Release(release)).await.unwrap();
-            assert_eq!(platform.everything(), before, "{fault:?}");
+            assert_eq!(platform.everything(), nothing, "{fault:?}");
         });
     }
 }
@@ -292,7 +325,7 @@ fn a_point_that_could_not_be_removed_is_removed_the_next_time() {
         } = fakes();
         let before = platform.everything();
         let release = release("release-1");
-        let parent = fleet.build_base(&release, &app).await.unwrap();
+        let parent = build(&fleet, "release-1", &app).await.unwrap();
         let build = NewBuild {
             version: version("steps"),
             parent,
@@ -320,7 +353,7 @@ fn a_replaced_machine_leaves_nothing_and_does_not_stop_others() {
             app,
             ..
         } = fakes();
-        fleet.build_base(&release("release-1"), &app).await.unwrap();
+        build(&fleet, "release-1", &app).await.unwrap();
         let main = main_app("release-1");
         let lease = async || {
             let lease = fleet.lease(&World::Live, &main).await.unwrap();
@@ -345,14 +378,14 @@ fn a_replaced_machine_leaves_nothing_and_does_not_stop_others() {
 fn a_restarted_fleet_knows_the_bases() {
     run(async {
         let fakes = fakes();
-        let base = fakes
-            .fleet
-            .build_base(&release("release-1"), &fakes.app)
-            .await;
+        let release = release("release-1");
+        let school = fakes.fleet.capture_school(&release).await.unwrap();
+        let base = fakes.fleet.build_base(&release, &fakes.app, &school);
+        let base = base.await;
         let clock = Arc::new(FakeClock::new(school_time()));
         let ledger = Arc::new(fakes.ledger.open_again());
         let again = FakeFleet::new(fakes.platform.clone(), ledger, clock);
-        let same = again.build_base(&release("release-1"), &fakes.app).await;
+        let same = again.build_base(&release, &fakes.app, &school).await;
         assert_eq!(same, base);
         drop(
             again
@@ -376,7 +409,7 @@ fn a_broken_base_is_not_kept() {
             ..Inside::default()
         };
         fleet.add_app(&app, Arc::new(PlainApp), inside).unwrap();
-        let base = fleet.build_base(&release("release-1"), &app).await;
+        let base = build(&fleet, "release-1", &app).await;
         assert!(matches!(base, Err(FleetError::CannotStart { .. })));
         assert_eq!(ledger.bases().await, Ok(vec![]));
     });
@@ -388,7 +421,7 @@ fn a_test_world_starts_with_the_rows_of_its_point_and_a_closed_gate() {
         let Fakes {
             fleet, app, live, ..
         } = fakes();
-        let base = fleet.build_base(&release("release-1"), &app).await.unwrap();
+        let base = build(&fleet, "release-1", &app).await.unwrap();
         let database = fleet.capture_database().await.unwrap();
         let (ana, moves) = (person("pupil-1"), AccessChange::MoveTo(wish("steps")));
         let moved = live
@@ -407,5 +440,35 @@ fn a_test_world_starts_with_the_rows_of_its_point_and_a_closed_gate() {
         assert_eq!(live.gate(&World::Live).await, Ok(Gate::Open));
         let access = live.access(&world, &ana).await.unwrap();
         assert_eq!(access, Some(PersonAccess::new_person()));
+    });
+}
+
+/// The live database has moved on. A test school has not.
+#[test]
+fn a_test_school_has_the_rows_of_the_invented_school() {
+    run(async {
+        let Fakes {
+            fleet,
+            app,
+            live,
+            ledger,
+            ..
+        } = fakes();
+        let (ana, moves) = (person("pupil-1"), AccessChange::MoveTo(wish("steps")));
+        let moved = live.change_access(&World::Live, &ana, &moves, school_time());
+        moved.await.unwrap();
+        let next = release("release-2");
+        let app = build(&fleet, next.as_str(), &app).await.unwrap();
+        let base = ledger.base(&next).await.unwrap().unwrap();
+        let copy = WorldCopy {
+            made_for: MadeFor::Check(version("steps")),
+            app,
+            serves: main_app("release-2"),
+            database: base.school,
+        };
+        let world = World::Test(fleet.copy_world(&copy).await.unwrap().id);
+        assert_eq!(live.live(&world).await.unwrap().release, next);
+        let row = live.access(&world, &ana).await.unwrap();
+        assert_eq!(row, Some(PersonAccess::new_person()));
     });
 }

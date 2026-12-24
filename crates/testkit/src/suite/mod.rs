@@ -12,7 +12,9 @@
 )]
 
 pub mod checks;
+pub mod connections;
 pub mod fleet;
+pub mod gate;
 pub mod guest;
 pub mod identity;
 pub mod ledger;

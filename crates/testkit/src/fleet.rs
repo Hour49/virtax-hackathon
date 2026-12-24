@@ -7,10 +7,13 @@
 use crate::fault::Faults;
 use crate::guest::{GuestApp, Inside, PlainApp};
 use crate::live::{DatabasePoint, FakeLive};
+use crate::live_database::FakeDatabase;
 use crate::lock;
 use crate::platform::FakePlatform;
+use crate::school::School;
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
-use std::future::poll_fn;
+use std::future::{pending, poll_fn};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::Poll;
@@ -22,7 +25,10 @@ use yours_core::ids::{
 };
 use yours_core::lease::{GivenBack, Lease};
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
-use yours_core::ports::fleet::{Fleet, FleetError, NewBuild, Retire, TestWorld, WorldCopy};
+use yours_core::operation::{Operation, OperationState};
+use yours_core::ports::fleet::{
+    Fleet, FleetError, MadeFor, NewBuild, Retire, TestWorld, WorldCopy,
+};
 use yours_core::ports::guest::{Dialer, Limits, Method, PageRequest, Workspace};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{ReleaseState, StoreError};
@@ -50,6 +56,9 @@ pub enum FleetCall {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FleetFault {
+    /// The program ends in the middle, so the call never comes back: drop it. `copy_world` has made
+    /// one machine then, and nobody has written it down.
+    Crash,
     Full,
     CannotStart,
     /// It takes too long and goes on. The next call finds it done.
@@ -83,8 +92,10 @@ pub struct FakeFleet {
     ledger: Arc<dyn Ledger>,
     clock: Arc<dyn Clock>,
     live: Option<Arc<FakeLive>>,
+    database: Option<Arc<FakeDatabase>>,
     state: Arc<Mutex<State>>,
     busy: AtomicBool,
+    crashes: AtomicBool,
     pub faults: Faults<FleetCall, FleetFault>,
 }
 
@@ -120,6 +131,9 @@ fn image_of(app: &AppSource) -> Result<ImageRef, FleetError> {
     }
 }
 
+/// The kind of the operation that makes a test world. Its input is the `MadeFor`.
+const COPY_WORLD: &str = "copy-world";
+
 /// Where a new machine belongs.
 struct Place<'a> {
     operation: &'a OperationId,
@@ -138,8 +152,10 @@ impl FakeFleet {
             ledger,
             clock,
             live: None,
+            database: None,
             state: Arc::default(),
             busy: AtomicBool::new(false),
+            crashes: AtomicBool::new(false),
             faults: Faults::default(),
         }
     }
@@ -147,6 +163,12 @@ impl FakeFleet {
     /// Test worlds then have rows too: `copy_world` makes a world of the same name in this database.
     pub fn with_live(mut self, live: Arc<FakeLive>) -> Self {
         self.live = Some(live);
+        self
+    }
+
+    /// A test world from a point of this database then has the rows that the point holds.
+    pub fn with_database(mut self, database: Arc<FakeDatabase>) -> Self {
+        self.database = Some(database);
         self
     }
 
@@ -163,14 +185,26 @@ impl FakeFleet {
 
     /// A point of the live database, for `WorldCopy`. With `with_live`, it holds the rows of now.
     pub async fn capture_database(&self) -> Result<PointId, FleetError> {
+        let live = self.live.as_ref();
+        let rows = live.map(|live| live.point(&World::Live)).transpose();
+        self.point_of_database(rows.map_err(store)?).await
+    }
+
+    /// The test school of this release, for `build_base`.
+    pub async fn capture_school(&self, release: &ReleaseId) -> Result<PointId, FleetError> {
+        let school = FakeLive::new(School::invented(), release.clone());
+        let rows = school.point(&World::Live).map_err(store)?;
+        self.point_of_database(Some(rows)).await
+    }
+
+    async fn point_of_database(&self, rows: Option<DatabasePoint>) -> Result<PointId, FleetError> {
         let _turn = self.turn().await;
         let image = ImageRef::new(format!("database@sha256:{}", "d".repeat(64)));
         let image = image.map_err(invalid)?;
         self.platform
             .add_image(&image, Arc::new(PlainApp), Inside::default());
         let point = self.point_of_image(&image).await?;
-        if let Some(live) = &self.live {
-            let rows = live.point(&World::Live).map_err(store)?;
+        if let Some(rows) = rows {
             lock(&self.state).rows.insert(point.clone(), rows);
         }
         Ok(point)
@@ -216,6 +250,11 @@ impl FakeFleet {
         let _turn = self.turn().await;
         match self.faults.take(&call) {
             None => work.await,
+            Some(FleetFault::Crash) => {
+                self.crashes.store(true, Ordering::Release);
+                let _done = work.await;
+                pending().await
+            }
             Some(FleetFault::Full) => Err(FleetError::Full),
             Some(FleetFault::CannotStart) => Err(cannot_start("a planned failure")),
             Some(FleetFault::Lost) => Err(no_answer()),
@@ -292,6 +331,9 @@ impl FakeFleet {
             }
         };
         self.platform.arrived(&machine).await?;
+        if self.crashes.swap(false, Ordering::AcqRel) {
+            pending::<()>().await;
+        }
         self.record(&machine, disk, purpose, place).await?;
         Ok(machine)
     }
@@ -572,6 +614,8 @@ impl FakeFleet {
         let database = self.fork(&copy.database, Purpose::Database, &place).await?;
         if let Some(live) = &self.live {
             let kept = lock(&self.state).rows.get(&copy.database).cloned();
+            let database = self.database.as_ref();
+            let kept = kept.or_else(|| database?.rows(&copy.database));
             // A point that was taken with `Points::capture` has the rows of now.
             let rows = kept.map_or_else(|| live.point(&World::Live), Ok);
             live.start_from(&rows.map_err(store)?, world.clone());
@@ -585,6 +629,53 @@ impl FakeFleet {
             app,
             database,
         })
+    }
+
+    async fn begin(&self, operation: &OperationId, input: Value) -> Result<(), FleetError> {
+        let operation = Operation {
+            id: operation.clone(),
+            kind: COPY_WORLD.to_owned(),
+            input,
+            steps: vec![],
+            state: OperationState::Open,
+        };
+        Ok(self.ledger.add_operation(&operation).await?)
+    }
+
+    /// The operations that are open, and those that the machines in the ledger name. An operation
+    /// becomes `Undone` last, so whatever fails before is found again, also when all its machines are
+    /// gone already.
+    async fn retire_worlds(&self, made_for: &MadeFor) -> Result<(), FleetError> {
+        let mut found = self.ledger.open_operations().await?;
+        let rows = self.ledger.machines().await?;
+        for row in &rows {
+            if found.iter().all(|one| one.id != row.operation) {
+                found.extend(self.ledger.operation(&row.operation).await?);
+            }
+        }
+        let input = json!(made_for);
+        let undone = OperationState::Undone;
+        found.retain(|one| one.kind == COPY_WORLD && one.input == input && one.state != undone);
+        for operation in found {
+            self.platform.discard(&operation.id);
+            let its = rows.iter().filter(|row| row.operation == operation.id);
+            for row in its.filter(|row| row.state != MachineState::Gone) {
+                self.note(&row.id, MachineState::Gone).await?;
+            }
+            lock(&self.state)
+                .worlds
+                .retain(|world, _| world.as_str() != operation.id.as_str());
+            self.ledger.set_state(&operation.id, undone).await?;
+        }
+        Ok(())
+    }
+
+    /// `NotBuilt` for a point that is gone or never was.
+    async fn is_there(&self, point: &PointId) -> Result<(), FleetError> {
+        match self.platform.ready(point).await {
+            Err(PlatformError::Gone) => Err(FleetError::NotBuilt),
+            other => Ok(other?),
+        }
     }
 
     async fn remove_all(&self, machines: Vec<MachineId>) -> Result<(), FleetError> {
@@ -649,16 +740,23 @@ impl Fleet for FakeFleet {
         &'a self,
         release: &'a ReleaseId,
         app: &'a AppSource,
+        school: &'a PointId,
     ) -> Answer<'a, PointId, FleetError> {
         Box::pin(self.planned(FleetCall::BuildBase, async move {
             if let Some(base) = self.ledger.base(release).await? {
-                let is_same = base.app == *app;
-                return is_same.then_some(base.point).ok_or(FleetError::OtherApp);
+                let is_same = base.app == *app && base.school == *school;
+                return is_same.then_some(base.point).ok_or(FleetError::OtherBase);
             }
+            let bases = self.ledger.bases().await?;
+            if bases.iter().any(|base| base.school == *school) {
+                return Err(FleetError::OtherBase);
+            }
+            self.is_there(school).await?;
             let base = Base {
                 release: release.clone(),
                 app: app.clone(),
                 point: self.point_of_image(&image_of(app)?).await?,
+                school: school.clone(),
             };
             if let Err(error) = self.ledger.save_base(&base).await {
                 // Nobody would know the point any more. The row goes first: it may be stored after
@@ -701,8 +799,13 @@ impl Fleet for FakeFleet {
         Box::pin(self.planned(FleetCall::CopyWorld, async move {
             let operation = self.operation()?;
             let id = TestWorldId::new(operation.as_str()).map_err(invalid)?;
+            // After a crash, only this says what the machines are for.
+            let made_for = json!(copy.made_for);
+            self.begin(&operation, made_for).await?;
             let world = self.start_world(copy, &id, &operation).await;
             let world = world.inspect_err(|_| self.platform.discard(&operation))?;
+            let done = OperationState::Done;
+            self.ledger.set_state(&operation, done).await?;
             let known = (world.clone(), copy.serves.clone());
             lock(&self.state).worlds.insert(id, known);
             Ok(world)
@@ -719,6 +822,7 @@ impl Fleet for FakeFleet {
                     lock(&self.state).worlds.remove(id);
                     Ok(())
                 }
+                Retire::Worlds(made_for) => self.retire_worlds(made_for).await,
                 Retire::Machines(version) => {
                     self.retire_machines(|serves| runs(serves, version)).await
                 }
@@ -729,6 +833,7 @@ impl Fleet for FakeFleet {
                     self.retire_machines(is_its).await?;
                     if let Some(base) = self.ledger.base(release).await? {
                         Points::remove(&*self.platform, &base.point).await?;
+                        Points::remove(&*self.platform, &base.school).await?;
                     }
                     Ok(self.ledger.remove_base(release).await?)
                 }

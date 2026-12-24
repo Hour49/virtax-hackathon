@@ -32,7 +32,7 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
     cases! { make;
         each_address_names_its_machine
         an_address_that_is_used_again_names_the_new_machine
-        a_machine_that_sleeps_keeps_its_address
+        a_machine_that_sleeps_is_nobody_and_keeps_its_address
         an_address_without_a_machine_is_nobody
     }
 }
@@ -65,12 +65,14 @@ async fn an_address_that_is_used_again_names_the_new_machine(setup: Setup) {
     }
 }
 
-async fn a_machine_that_sleeps_keeps_its_address(setup: Setup) {
+/// It opens no connections, so nobody can speak for it, and no other machine gets its address.
+async fn a_machine_that_sleeps_is_nobody_and_keeps_its_address(setup: Setup) {
     let (sleeper, address) = (setup.start)().await.unwrap();
     setup.machines.sleep(&sleeper).await.unwrap();
     let (other, its_address) = (setup.start)().await.unwrap();
     assert_ne!(its_address, address);
-    assert_eq!(setup.identity.who_is(address).await, Ok(sleeper.clone()));
+    let asleep = setup.identity.who_is(address).await;
+    assert_eq!(asleep, Err(IdentityError::Nobody));
     assert_eq!(setup.identity.who_is(its_address).await, Ok(other));
     setup.machines.wake(&sleeper).await.unwrap();
     assert_eq!(setup.identity.who_is(address).await, Ok(sleeper));

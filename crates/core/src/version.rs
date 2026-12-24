@@ -63,7 +63,8 @@ pub struct VersionRecord {
     pub words: WishWords,
     pub state: WishState,
     pub sharing: Sharing,
-    /// Set once a fork of it failed to start. Its people get the main app.
+    /// Set by the update tester, once no try is left and the old build is unsafe with the new data. Its
+    /// people get the main app. A fork that does not start right now is no reason (spec 03).
     pub cannot_start: bool,
     /// Set when the check has passed and the clean point is taken.
     pub build: Option<Build>,
@@ -90,6 +91,9 @@ pub struct Base {
     pub release: ReleaseId,
     pub app: AppSource,
     pub point: PointId,
+    /// The clean point of a database with this release's schema and the invented school. The test
+    /// worlds of a wish start from it.
+    pub school: PointId,
 }
 
 /// The owner's "yes" to one exact build.
@@ -116,33 +120,108 @@ pub enum UpdateState {
     Stopped,
 }
 
-/// How a version came through an update's tests.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+/// How a version came through an update's tests. It follows from `TestedVersion`, so it is never
+/// stored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum VersionResult {
     Passed,
     Failed,
     /// It passed its check, but a page looks different. The owner decides before the switch.
     NeedsPerson,
+    /// The parent has no new version that people go to, so there is nothing to build on.
     ParentFailed,
+    /// A test ran and we don't know what it says. It never counts as passed.
+    Unsure,
 }
 
 /// Does a test show that the old version works with the new data? "We don't know" is unsafe.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OldVersionSafety {
     Safe,
     Unsafe,
 }
 
-/// The result of one version in one update.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// How far one version came in one update: enough to go on after a restart.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TestedVersion {
-    pub result: VersionResult,
-    pub old_version: OldVersionSafety,
-    pub tries_left: u8,
-    /// The version rebuilt on the new release, if there is one.
-    pub rebuilt: Option<VersionId>,
+    /// `None`: no try has begun.
+    pub tries: Option<Tries>,
+    /// `None`: not tested, so it counts as unsafe.
+    pub old_version: Option<OldVersionTest>,
+}
+
+/// The tries to build a version again on one build of its parent. When the parent is built again,
+/// they begin at 1.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Tries {
+    /// The new build of the parent. `None`: the main app of the new release.
+    pub parent: Option<BuildHash>,
+    /// Of the last try. It is stored before the try begins, so a crash gives none away.
+    pub number: u8,
+    pub last: Try,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Try {
+    /// It has begun. After a crash it goes on with the same number.
+    Running,
+    /// No version came out of it.
+    NotUsable,
+    Built(Candidate),
+}
+
+/// A new build and everything that was found out about exactly this build.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Candidate {
+    pub version: VersionId,
+    pub build: BuildHash,
+    pub found: BTreeMap<Part, Verdict>,
+    /// Are the small records of each person who uses the version still found?
+    pub records_of: BTreeMap<PersonId, Verdict>,
+    pub owner: Option<OwnerAnswer>,
+}
+
+/// The tests that a new build has to pass (spec 05, "Build every version again" and "Four-way
+/// check").
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Part {
+    /// The locked check of its own wish.
+    OwnCheck,
+    /// The checks of the versions that it is built on. Only for a version with such a parent.
+    ParentChecks,
+    /// The owner's checks for the new release.
+    OwnerChecks,
+    /// The four-way comparison.
+    Comparison,
+}
+
+/// What a test says, from the one that counts least to the one that counts most.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Verdict {
+    /// It could not run to its end.
+    Unsure,
+    Passed,
+    /// Only the comparison says this: a page of the wish looks different, and all else fits.
+    LooksDifferent,
+    Failed,
+}
+
+/// What the owner said about a page that looks different. It is not an approval for sharing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OwnerAnswer {
+    pub by: PersonId,
+    pub is_fine: bool,
+}
+
+/// The test of the old version with the new data. It counts for this build only.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OldVersionTest {
+    pub build: BuildHash,
+    pub safety: OldVersionSafety,
 }
 
 /// One row of the ledger's `updates` table.
