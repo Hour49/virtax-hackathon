@@ -86,6 +86,10 @@ impl DatabasePoint {
         self.0.gate
     }
 
+    pub fn release(&self) -> &ReleaseId {
+        &self.0.live.release
+    }
+
     pub fn last_switch(&self) -> Option<&OperationId> {
         self.0.live.last_switch.as_ref()
     }
