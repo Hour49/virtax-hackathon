@@ -1,5 +1,6 @@
 //! Tests for the acceptance criteria of #38, through the public interface only.
 
+mod cards;
 mod check;
 mod code;
 mod look;

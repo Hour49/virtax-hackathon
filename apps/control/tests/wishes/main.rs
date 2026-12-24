@@ -14,6 +14,7 @@ mod back;
 mod before;
 mod buttons;
 mod decide;
+mod decided;
 mod follow;
 mod make;
 mod more_pages;

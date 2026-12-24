@@ -11,7 +11,7 @@ use yours_core::serves::AppVersion;
 use yours_core::time::Time;
 use yours_core::version::{UpdateRecord, UpdateState, VersionRecord, WishState, WishWords};
 use yours_wishes::accept::{Problem, Stands, Trying};
-use yours_wishes::build::{Doing, End, Look, No, NotYet};
+use yours_wishes::build::{Card, Doing, End, Look, No, NotYet};
 
 /// What the stores say about one person, read for one page.
 #[derive(Debug, Clone, PartialEq)]
@@ -93,6 +93,8 @@ pub enum Now {
     /// They want to ask for an earlier wish again.
     Again {
         words: WishWords,
+        /// They said "Not like this" to it, so it stands below their words.
+        card: Option<Card>,
     },
     /// Nobody has begun with it.
     InLine {
@@ -261,6 +263,7 @@ impl Facts {
             Some(found) if !page.now.is_open() => Page {
                 now: Now::Again {
                     words: found.words.clone(),
+                    card: None,
                 },
                 earlier: self.earlier(Some(&found.family)),
                 ..page

@@ -78,6 +78,7 @@ fn states() -> Vec<(Now, bool)> {
         says: "It ticks two steps.".to_owned(),
         not_noticed: vec![],
         not_looked_at: vec![],
+        cards: vec![],
     };
     let ready = Now::Ready {
         words: words(),
@@ -94,7 +95,13 @@ fn states() -> Vec<(Now, bool)> {
     };
     vec![
         (Now::NoWish, true),
-        (Now::Again { words: words() }, true),
+        (
+            Now::Again {
+                words: words(),
+                card: None,
+            },
+            true,
+        ),
         (in_line, false),
         (working, false),
         (Now::Waits { words: words() }, false),

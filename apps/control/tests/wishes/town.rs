@@ -39,6 +39,10 @@ use yours_wishes::build::{End, Settings};
 /// What the AI can build. `STEPS` has two parts, and its test doesn't notice the second one.
 pub const STEPS: &str = "Tick off steps.";
 pub const CLOCK: &str = "Show a clock.";
+/// The AI names two things that it decided (`DECIDED`), and one that isn't true. For the other wishes it has no answer to
+/// that question.
+pub const LINES: &str = "Show my lines.";
+pub const DECIDED: [&str; 2] = ["Old lines aren't shown.", "The page has \"One\" on it."];
 /// The AI says that no wish can do this.
 pub const SCRIPTS: &str = "Blink all the time.";
 
@@ -65,10 +69,29 @@ fn page_and_test(words: &str, heading: &str, more: &str) -> [Recording; 2] {
     ]
 }
 
+/// The second one isn't on the page, so nobody may read it.
+fn decided() -> Recording {
+    let card = |says: &str, text: &str| {
+        json!({ "says": says, "scenes": [{ "as": "pupil-2", "steps": [
+            { "open": "/lines" },
+            { "expect_text": { "target": { "heading": "Lines" }, "contains": text } },
+        ] }] })
+    };
+    let [one, two] = DECIDED;
+    let cards = [
+        card(one, "One"),
+        card("There are two lines.", "Two"),
+        card(two, "One"),
+    ];
+    Recording::new("wish-cards", &json!({ "cards": cards }).to_string()).about(LINES)
+}
+
 fn answers() -> Vec<Recording> {
     let style = "NEW public/app.css\nCONTENT\np { margin: 0 }\nEND\n";
     let mut answers = Vec::from(page_and_test(STEPS, "Steps", style));
     answers.extend(page_and_test(CLOCK, "Clock", ""));
+    answers.extend(page_and_test(LINES, "Lines", ""));
+    answers.push(decided());
     answers.push(Recording::new("wish-check", r#"{"no":"scripts"}"#).about(SCRIPTS));
     // The same, if the first answer did not arrive.
     let again: Vec<_> = answers.iter().cloned().map(|one| one.on_try(2)).collect();

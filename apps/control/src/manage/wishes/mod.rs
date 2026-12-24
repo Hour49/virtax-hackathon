@@ -195,6 +195,7 @@ impl Wishes {
             Decision::No => Shows::No {
                 wish: &trying.wish,
                 words,
+                card: None,
                 problem,
             },
         };
