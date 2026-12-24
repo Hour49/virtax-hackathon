@@ -97,7 +97,7 @@ A *point* is a snapshot of a running machine, with its memory and disk. A *fork*
 | Idle people who cost little | Hibernate and wake. [A calculation](evidence/smart-forks/README.md) with invented clicks says when a fork sleeps. It doesn't count yet that each sleep takes more room on the disk | [`policy`](crates/fleet/src/policy/mod.rs) |
 
 **A container needs less memory than a fork:** one more person added [14 MiB against 22](spikes/live/README.md). That was a stand-in app and not the school
-app, with virtax in a VM on a desktop PC. We use forks because each one has a kernel and a network of its own, and one
+app, in three runs with virtax 0.1.19 in a VM on a desktop PC. We use forks because each has its own kernel and network, and one
 more takes an eighth of the memory of one more whole machine (22 MiB against 175).
 
 ## How it is built
