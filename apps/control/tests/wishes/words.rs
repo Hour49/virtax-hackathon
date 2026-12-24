@@ -148,7 +148,7 @@ You sent it 4 minutes ago. It can take a while.
 # We are working on your wish
 > Tick off steps.
 - ✓ | The test is written
-- ● | We are building it again, because it didn't pass the test (try 3 of 3)
+- ● | We are building it again (try 3 of 3)
 - ○ | Then we test it in an invented school
 - ○ | Then you try it
 You sent it 4 minutes ago. It can take a while.
@@ -192,7 +192,7 @@ The test can't tell if this is right:
 - the new page
 - how it looks: colours, sizes and spaces
 + How we know that
-  We took out one part of the change at a time and ran the test again. It still passed without part 2. It still passed without part 4.
+  We take out one part of the change at a time and run the test again. It still passed without part 2. It still passed without part 4.
 {tried}
 ## Did you try it?
 [Keep it](/trial/yes) [Remove it](/trial/no)"),
@@ -215,7 +215,7 @@ The test can't tell if this is right:
 - the new page
 - how it looks: colours, sizes and spaces
 + How we know that
-  We took out one part of the change at a time and ran the test again. It still passed without part 2. It still passed without part 4.
+  We take out one part of the change at a time and run the test again. It still passed without part 2. It still passed without part 4.
 {tried}
 It becomes your app. You can go back at any time.
 <*Keep it*>(/trial/yes; yes steps; version=steps) [Try some more](https://try.yours.test/)"),
