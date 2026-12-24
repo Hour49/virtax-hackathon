@@ -81,7 +81,7 @@ async fn ask(virtax: &Virtax, machine: &MachineId) -> (String, String) {
         Ok(page) => {
             let text = String::from_utf8_lossy(&page.body).into_owned();
             let parts = text.split_once('|');
-            let (own, said) = parts.unwrap_or_else(|| panic!("the page said {text:?}"));
+            let (own, said) = parts.expect("the page says two things");
             (own.to_owned(), said.to_owned())
         }
         Err(error) => ("?".to_owned(), format!("no page: {error}")),
