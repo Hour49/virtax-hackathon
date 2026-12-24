@@ -175,28 +175,20 @@ fn only_a_line_that_the_change_adds_counts() {
     }
 }
 
-/// What a new line means depends on the old ones before it.
+/// What a new line means depends on the old ones before it, and each of their line breaks counts.
 #[test]
 fn a_new_line_is_read_with_the_whole_file() {
-    for (before, place, line) in [
-        (
-            "<?php\necho <<<TEXT\nHello\nTEXT;\n",
-            "Hello\n",
-            "What time (UTC)?\n",
-        ),
-        ("<?php\n/*\nHello\n*/\n", "Hello\n", "time();\n"),
-        (
-            "<?php\n?>\n<p>\nHello\n</p>\n",
-            "Hello\n",
-            "It's time (UTC)\n",
-        ),
+    for (before, line) in [
+        ("<?php\necho <<<TEXT\nHello\nTEXT;\n", "What time (UTC)?\n"),
+        ("<?php\necho 'One\nHello\nTwo';\n", "What time (UTC)?\n"),
+        ("<?php\n/*\nHello\n*/\n", "time();\n"),
+        ("<?php\n?>\n<p>\nHello\n</p>\n<?php\n", "It's time (UTC)\n"),
     ] {
-        let inside = before.replace(place, &format!("{place}{line}"));
+        let inside = before.replace("Hello\n", &format!("Hello\n{line}"));
         assert_eq!(look(before, &inside), None, "{inside}");
+        let behind = format!("{before}time();\n");
+        assert_eq!(look(before, &behind), call("time", Clock), "{behind}");
     }
-    let before = "<?php\necho <<<TEXT\nHello\nTEXT;\n";
-    let behind = format!("{before}time();\n");
-    assert_eq!(look(before, &behind), call("time", Clock));
 }
 
 #[test]
