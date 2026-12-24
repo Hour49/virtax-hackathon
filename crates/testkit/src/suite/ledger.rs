@@ -11,8 +11,8 @@ use yours_core::machine::MachineState;
 use yours_core::operation::{Operation, OperationState, PlannedStep, StepState};
 use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::version::{
-    Approval, Base, OldVersionSafety, TestedVersion, UpdateRecord, UpdateState, VersionResult,
-    WishState,
+    Approval, Base, Candidate, OldVersionSafety, OldVersionTest, OwnerAnswer, Part, TestedVersion,
+    Tries, Try, UpdateRecord, UpdateState, Verdict, WishState,
 };
 
 /// What the real side tests on a real disk.
@@ -59,11 +59,31 @@ fn plan(id: &str) -> Operation {
 }
 
 fn an_update() -> UpdateRecord {
+    let build = |text: &str| BuildHash(Hash::of(text.as_bytes()));
+    let found = [
+        (Part::OwnCheck, Verdict::Passed),
+        (Part::Comparison, Verdict::LooksDifferent),
+    ];
+    let candidate = Candidate {
+        version: version("steps-2"),
+        build: build("the new build"),
+        found: found.into(),
+        records_of: [(person("pupil-1"), Verdict::Unsure)].into(),
+        owner: Some(OwnerAnswer {
+            by: person("owner-1"),
+            is_fine: true,
+        }),
+    };
     let tested = TestedVersion {
-        result: VersionResult::NeedsPerson,
-        old_version: OldVersionSafety::Unsafe,
-        tries_left: 2,
-        rebuilt: Some(version("steps-2")),
+        tries: Some(Tries {
+            parent: Some(build("the parent")),
+            number: 2,
+            last: Try::Built(candidate),
+        }),
+        old_version: Some(OldVersionTest {
+            build: build("the old build"),
+            safety: OldVersionSafety::Unsafe,
+        }),
     };
     UpdateRecord {
         id: update("update-1"),

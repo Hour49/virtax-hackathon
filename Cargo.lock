@@ -199,6 +199,18 @@ checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
 name = "control"
 version = "0.1.0"
 dependencies = [
+ "hmac",
+ "http",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
  "yours-access",
  "yours-adapter-llm",
  "yours-adapter-postgres",
@@ -2228,6 +2240,8 @@ dependencies = [
 name = "yours-updates"
 version = "0.1.0"
 dependencies = [
+ "serde_json",
+ "thiserror",
  "yours-core",
  "yours-testkit",
 ]
