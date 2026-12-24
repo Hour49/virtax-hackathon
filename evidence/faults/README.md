@@ -20,6 +20,10 @@ They are the first five of each kind on the list, not picked. [EXPECTED.md](EXPE
 (40d9c25) and has not changed. Two runs
 ([first](results/2026-12-24-124114.json), [again](results/2026-12-24-125242.json)) gave the same answer in every step.
 
+Each result file names the commit that ran, so also the comparison that gave the answers: 3c0d3e1 for the second run and for the one with the old label. The
+first ran on 40d9c25 with a runner that was not committed yet. When the comparison or the recorder changes, the numbers can change too, so we run it again then
+and keep the old results.
+
 | Line | App's checks | Check of the wish | Comparison | Seen by |
 |---|---|---|---|---|
 | F01, the wish's list is gone | through | **stops** | asks | check, comparison |
