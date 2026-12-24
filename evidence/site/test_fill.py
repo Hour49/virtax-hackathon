@@ -498,6 +498,16 @@ class Writes(unittest.TestCase):
         fewer = WISH_2.replace("the page of parent-2's wish shows", "the page of parent-2's wish was open and shows", 1)
         filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={NAME_WISH_2: fewer, f"{NAME_WISH_2}-wishes.json": WISHES_2})
         self.assertIn("the page of the wish was looked at three times:", html.unescape(filled.page))
+        # A run that lets a handed-in task be on the page says nothing about handed-in tasks: only its open tasks are told.
+        either = re.sub(r', "Draw a cloud, no\. \d, [0-9:]+"$', "", WISH_2.replace("may be on its page: never", "may be on its page: either"), flags=re.M)
+        self.assertEqual((either.count("Draw a cloud"), either.count("may be on its page: either")), (0, 1))
+        third = "golden-1-2026-12-24-200000"
+        filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={NAME_WISH_2: WISH_2, f"{NAME_WISH_2}-wishes.json": WISHES_2, third: either, f"{third}-wishes.json": WISHES_2})
+        self.assertEqual(filled.code, 0, filled.said)
+        self.assertIn("In two of them new tasks were set while it ran, and the page of the wish was looked at 8 times in all: a new open task was on it each time. "
+                      "In one of these runs a task that was handed in was not allowed on the page, and at its four looks it was not there. None of them", html.unescape(filled.page))
+        filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={third: either, f"{third}-wishes.json": WISHES_2})
+        self.assertIn("looked at four times: a new open task was on it each time. None of them", html.unescape(filled.page))
         # The same sentence twice on one day is told once.
         same = "golden-1-2026-12-24-200000"
         filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={same: WISH, f"{same}-wishes.json": WISHES})
