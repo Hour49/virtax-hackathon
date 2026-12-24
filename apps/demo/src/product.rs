@@ -3,6 +3,7 @@
 
 use crate::cast::{ANA, MIRA, SAYS, TOMA};
 use crate::containers::{Container, Containers, Line};
+use crate::recorded::{Player, Recorded, note};
 use crate::school::school;
 use crate::versions::{Finished, RELEASE};
 use control::router;
@@ -12,18 +13,20 @@ use control::shell::settings::{Limits, Restarts};
 use control::shell::site::Public;
 use control::shell::work::Background;
 use control::wiring::system::SystemIds;
-use control::wiring::{Ports, mount_with};
+use control::wiring::{Ai, Ports, mount_with};
 use http::HeaderValue;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::TcpListener;
+use yours_core::formats::change::SourceFile;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::{PersonId, PointId, ReleaseId};
 use yours_core::operation::{NoHook, Runner};
 use yours_core::ports::fleet::{Fleet, NewBuild};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{AccessChange, LiveStore};
+use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::secret::Secret;
 use yours_core::serves::{AppVersion, World};
@@ -33,8 +36,10 @@ use yours_testkit::guest::Inside;
 use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::live::FakeLive;
+use yours_testkit::live_database::FakeDatabase;
 use yours_testkit::platform::FakePlatform;
 use yours_testkit::system::FakeClock;
+use yours_wishes::build;
 
 /// As in the profiles.
 const LIMITS: Limits = Limits {
@@ -71,27 +76,35 @@ struct Outside {
     fleet: Arc<FakeFleet>,
     platform: Arc<FakePlatform>,
     clock: Arc<FakeClock>,
+    /// The test worlds of a wish get their databases through it.
+    connections: Arc<FakeConnections>,
 }
 
 impl Outside {
     /// The time stands still at the school's "now", as in the offline profile.
-    fn new(release: &ReleaseId) -> Self {
+    async fn new(release: &ReleaseId) -> Result<Self, String> {
         let school = school();
         let clock = Arc::new(FakeClock::new(school.now.0));
         let live = Arc::new(FakeLive::new(school, release.clone()));
         let ledger = Arc::new(FakeLedger::default());
         let platform = Arc::new(FakePlatform::default());
         let fleet = FakeFleet::new(platform.clone(), ledger.clone(), clock.clone());
-        Self {
+        // The live database has a machine too, so no test world can get that one.
+        let database = FakeDatabase::start(platform.clone(), live.clone()).await;
+        let machine = database.map_err(text)?.machine().await.map_err(text)?;
+        let connections = FakeConnections::new(platform.clone(), live.clone());
+        connections.starts_with(World::Live, machine);
+        Ok(Self {
             fleet: Arc::new(fleet.with_live(live.clone())),
+            connections: Arc::new(connections),
             live,
             ledger,
             platform,
             clock,
-        }
+        })
     }
 
-    /// The main app. Its files are those of the image, so none is named here.
+    /// The main app. Its files run in its container, and the builder reads them here.
     async fn main_app(
         &self,
         release: &ReleaseId,
@@ -102,9 +115,11 @@ impl Outside {
         let app = AppSource::Image {
             reference: image.map_err(text)?,
         };
-        let added = self
-            .fleet
-            .add_app(&app, Arc::new(containers), Inside::default());
+        let inside = Inside {
+            files: containers.image.clone(),
+            ..Inside::default()
+        };
+        let added = self.fleet.add_app(&app, Arc::new(containers), inside);
         added.map_err(text)?;
         let school = self.fleet.capture_school(release).await.map_err(text)?;
         let base = self.fleet.build_base(release, &app, &school).await;
@@ -146,15 +161,24 @@ impl Outside {
         Ok(())
     }
 
-    fn ports(&self) -> Ports {
-        // Only the builder of wishes connects a database, and nobody can make a wish here.
-        let connections = FakeConnections::new(self.platform.clone(), self.live.clone());
+    fn ports(&self, recorded: Vec<Recorded>) -> Ports {
+        let ai = Ai {
+            note: Some(note(&recorded)),
+            settings: build::Settings {
+                // It stands in the row of each version. Nobody asks this AI here.
+                model: "claude-opus-5-6, recorded on 24 December 2026".to_owned(),
+                max_answer_tokens: 0,
+            },
+            // Two pupils' wishes at once would need more containers than the demo keeps.
+            at_once: 1,
+            model: Arc::new(Player { wishes: recorded }),
+        };
         Ports {
             live: self.live.clone(),
             release: self.live.clone(),
             ledger: self.ledger.clone(),
             fleet: self.fleet.clone(),
-            connections: Arc::new(connections),
+            connections: self.connections.clone(),
             workspace: self.platform.clone(),
             dialer: self.platform.clone(),
             // No update runs here, so nothing is ever kept.
@@ -162,7 +186,7 @@ impl Outside {
             clock: self.clock.clone(),
             ids: Arc::new(SystemIds),
             runner: Arc::new(Runner::new(self.ledger.clone(), Arc::new(NoHook))),
-            ai: None,
+            ai: Some(ai),
         }
     }
 }
@@ -179,17 +203,27 @@ fn key() -> [u8; 32] {
 }
 
 impl Product {
-    /// `homes`: the containers, each with its line. All of them have to be up. `Err` says what failed.
+    /// `homes`: the containers, each with its line. All of them have to be up. `app`: the files of the normal one.
+    /// `recorded`: the wishes that can be made. `Err` says what failed.
     pub async fn open(
         door: TcpListener,
         homes: Vec<(Arc<Container>, Line)>,
+        app: Vec<SourceFile>,
         versions: Vec<Finished>,
+        recorded: Vec<Recorded>,
     ) -> Result<Self, String> {
         let port = door.local_addr().map_err(text)?.port();
         let release = ReleaseId::new(RELEASE).map_err(text)?;
-        let outside = Outside::new(&release);
-        let containers = homes.iter().map(|(container, _)| container.clone());
-        let main = outside.main_app(&release, Containers(containers.collect()));
+        let outside = Outside::new(&release).await?;
+        let all = homes.iter().map(|(container, _)| container.clone());
+        let containers = Containers {
+            all: all.collect(),
+            image: app
+                .into_iter()
+                .map(|file| (file.path, file.content))
+                .collect(),
+        };
+        let main = outside.main_app(&release, containers);
         let main = main.await?;
         for version in versions {
             outside.give(version, &main).await?;
@@ -199,7 +233,7 @@ impl Product {
         let router = router::Settings::new("http", &host(port));
         let sentence = Some(SAYS.to_owned());
         // Nobody is the owner here: their pages are about updates.
-        let mounted = mount_with(outside.ports(), router, vec![], key(), sentence);
+        let mounted = mount_with(outside.ports(recorded), router, vec![], key(), sentence);
         let mounted = mounted.await.map_err(text)?;
         let doorman: String = key().iter().map(|byte| format!("{byte:02x}")).collect();
         let header = HeaderValue::from_str(&doorman).map_err(text)?;

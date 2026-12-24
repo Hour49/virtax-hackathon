@@ -118,15 +118,24 @@ impl Container {
     }
 }
 
-/// Every container of a run. The files in a fake machine say which one it is.
-pub struct Containers(pub Vec<Arc<Container>>);
+/// Every container of a run. What is different in the files of a fake machine says which one it is.
+pub struct Containers {
+    pub all: Vec<Arc<Container>>,
+    /// The files of the image. They are in every machine too, because the builder reads the app there.
+    pub image: BTreeMap<FilePath, Vec<u8>>,
+}
 
 impl GuestApp for Containers {
     fn answer<'a>(&'a self, visit: Visit<'a>) -> Answer<'a, Page, DialError> {
         Box::pin(async move {
             let its = {
                 let inside = lock(visit.inside);
-                self.0.iter().find(|one| one.files == inside.files)
+                let changed = || {
+                    let files = inside.files.iter();
+                    files.filter(|(path, content)| self.image.get(*path) != Some(*content))
+                };
+                let mut all = self.all.iter();
+                all.find(|one| one.files.iter().eq(changed()))
             };
             let Some(container) = its else {
                 let why = "no container has the files of this machine".to_owned();
@@ -136,7 +145,7 @@ impl GuestApp for Containers {
         })
     }
 
-    /// Nobody builds a version here.
+    /// Only the builder asks, why an app does not start. No second answer is recorded, so nobody reads this one.
     fn command(&self, _: &mut Inside, _: &[String]) -> CommandResult {
         CommandResult {
             exit_code: 127,

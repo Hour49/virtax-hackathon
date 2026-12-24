@@ -7,13 +7,14 @@ use crate::product::{Product, host};
 use crate::recorded::Recorded;
 use crate::remove::remove;
 use crate::run::Run;
-use crate::versions::{Finished, VersionsError, finished, hostile};
+use crate::versions::{Finished, VersionsError, finished, hostile, normal_app};
 use std::future::{pending, ready};
 use std::io::{self, ErrorKind, Write};
 use std::path::PathBuf;
 use std::pin::{Pin, pin};
 use std::sync::Arc;
 use tokio::net::TcpListener;
+use yours_core::access::Role;
 use yours_core::formats::change::SourceFile;
 
 #[cfg(test)]
@@ -266,6 +267,7 @@ impl Demo<'_> {
     async fn goes(&mut self, door: TcpListener) -> Result<(), Ended> {
         let port = door.local_addr().map_err(broken(ADDRESS))?.port();
         // Our own files come first: if they don't fit, nobody has to wait for Docker to hear it.
+        let app = normal_app(&self.settings.app).map_err(Failed::from)?;
         let mut versions = finished(&self.settings.app).map_err(Failed::from)?;
         versions.push(hostile(&self.settings.app).map_err(Failed::from)?);
         self.removes_what_is_over().await?;
@@ -274,7 +276,7 @@ impl Demo<'_> {
         let image = image.map_err(at(Step::Image))?;
         self.ok("the school app is built")?;
 
-        let product = self.opens(door, &image, versions).await?;
+        let product = self.opens(door, &image, app, versions).await?;
         self.ok("Ana and Mira have their versions, Toma has the normal app")?;
         self.stop.or(checks::three_pages(port)).await??;
         self.ok("the same address gives three different pages")?;
@@ -304,6 +306,7 @@ impl Demo<'_> {
         &mut self,
         door: TcpListener,
         image: &Image,
+        app: Vec<SourceFile>,
         versions: Vec<Finished>,
     ) -> Result<Product, Ended> {
         let mut homes = vec![self.home("normal-app", image, vec![]).await?];
@@ -312,11 +315,12 @@ impl Demo<'_> {
             homes.push(self.home(name, image, files).await?);
         }
         let containers: Vec<_> = homes.iter().map(|(one, _)| one.clone()).collect();
+        let recorded = self.settings.recorded.clone();
         let ready = async {
             for container in containers {
                 container.is_up().await?;
             }
-            Product::open(door, homes, versions).await
+            Product::open(door, homes, app, versions, recorded).await
         };
         Ok(self.stop.or(ready).await?.map_err(Failed::Broken)?)
     }
@@ -351,13 +355,23 @@ impl Demo<'_> {
 
     fn says_what_to_open(&mut self, port: u16) -> Result<(), Failed> {
         let address = format!("http://app.{}", host(port));
+        let mut wishes = self.settings.recorded.iter();
+        // The three places are taken, so Iona takes the one of Toma, who uses the normal app like her.
+        let wish = wishes.find(|wish| wish.role == Role::Parent);
+        let wish = wish.map_or(String::new(), |wish| {
+            format!(
+                "\nThen make a wish. No AI is asked: the answers were recorded on 24 December 2026.\n\
+                 \x20 4  sign Toma out       choose Iona Mără    \"Make a wish\", and type: {}\n",
+                wish.words
+            )
+        });
         writeln!(
             self.says,
             "\nOpen {address} in three places. All private windows of one browser share their sign-in, so the third needs another browser:\n\
              \x20 1  a normal window     choose Ana Mără     the task \"Keep a field notebook\" has steps to tick\n\
              \x20 2  a private window    choose Mira Lumen   the menu has \"Missed deadlines\"\n\
              \x20 3  another browser     choose Toma Brin    the normal app (or sign out in 1 or 2 and choose Toma there)\n\
-             \n{READY}"
+             {wish}\n{READY}"
         )
         .and_then(|()| self.says.flush())
         .map_err(broken(PRINT))

@@ -79,7 +79,7 @@ const ATTACK: Wish = Wish {
 
 /// Ana's and Mira's, in this order. `app` is the folder of the first release.
 pub fn finished(app: &Path) -> Result<Vec<Finished>, VersionsError> {
-    let before = files_of(app)?;
+    let before = normal_app(app)?;
     let all = WISHES.iter().map(|(wish, build)| {
         let folder = app.join(FIRST_TEST_2).join(build);
         let change = std::fs::read_to_string(folder.join("change.txt"))?;
@@ -155,8 +155,8 @@ fn build_of(change: Change, check: Check, files: &[SourceFile]) -> Result<Build,
     })
 }
 
-/// Everything that a change may touch. The rest, such as a picture, is only in the image.
-fn files_of(app: &Path) -> io::Result<Vec<SourceFile>> {
+/// The app without a wish: everything that a change may touch. The rest, such as a picture, is only in the image.
+pub fn normal_app(app: &Path) -> Result<Vec<SourceFile>, VersionsError> {
     let files = below(app, &FOLDERS)?.into_iter();
     let files = files.filter_map(|(path, content)| {
         let path = FilePath::new(path).ok()?;
