@@ -1,6 +1,7 @@
 //! Runs checks in a test world.
 
 use super::Updates;
+use crate::crawl::can_be_our_silence;
 use yours_core::formats::check::{Check, Failure, FailureReason};
 use yours_core::ids::FamilyId;
 use yours_core::ports::fleet::TestWorld;
@@ -85,7 +86,7 @@ pub(crate) fn says(run: CheckRun, check: &Check, number: usize) -> Says {
     let mut silent = None;
     for step in run.steps {
         match step {
-            StepRun::Failed(failure) if failure.reason == FailureReason::RequestFailed => {
+            StepRun::Failed(failure) if is_silent(&failure) => {
                 silent.get_or_insert(failure);
             }
             StepRun::Failed(failure) => return Says::Failed(Failed::AtStep(failure)),
@@ -102,6 +103,12 @@ pub(crate) fn says(run: CheckRun, check: &Check, number: usize) -> Says {
             Says::Unsure { why }
         }
     }
+}
+
+/// The reason and the page stay in it, for the next try.
+fn is_silent(failure: &Failure) -> bool {
+    let status = failure.observed.status;
+    failure.reason == FailureReason::RequestFailed || status.is_some_and(can_be_our_silence)
 }
 
 impl Says {
