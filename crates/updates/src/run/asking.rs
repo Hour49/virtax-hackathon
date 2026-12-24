@@ -107,7 +107,7 @@ pub(crate) fn says(run: CheckRun, check: &Check, number: usize) -> Says {
 }
 
 /// The reason and the page stay in it, for the next try.
-fn is_silent(failure: &Failure) -> bool {
+pub(super) fn is_silent(failure: &Failure) -> bool {
     let status = failure.observed.status;
     failure.reason == FailureReason::RequestFailed || status.is_some_and(can_be_our_silence)
 }
