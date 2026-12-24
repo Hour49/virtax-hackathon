@@ -94,6 +94,8 @@ if name == "docker":
     if change(cut_off):
         interrupt()
     if args[0] == "ps":
+        if os.environ.get("FAULT") == "no docker at the end" and "-aq" in args:
+            sys.exit("no docker")
         print("\n".join(i for i, label in see()["containers"].items() if f"label={label}" == flag("--filter")))
     if args[0] == "kill":
         change(lambda state: [state["containers"].pop(i, None) for i in args[1:]])
@@ -222,6 +224,11 @@ class Scripts(unittest.TestCase):
     def test_a_vx_that_gives_no_list_does_not_say_that_nobody_uses_the_vm(self):
         run = Run("what-is-left", FAULT="no first list")
         self.assertEqual((run.code, run.state["count"], run.left), (1, 0, []), run.said)
+
+    def test_a_docker_that_gives_no_list_does_not_say_that_no_container_is_left(self):
+        run = Run("what-is-left", FAULT="no docker at the end")
+        self.assertEqual((run.code, run.left), (1, []), run.said)
+        self.assertIn("NOBODY KNOWS if there are still containers", run.said)
 
     def test_nothing_is_left_wherever_it_is_cut_off(self):
         cuts = []

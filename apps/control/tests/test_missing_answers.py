@@ -136,6 +136,26 @@ class Scripts(unittest.TestCase):
             with self.subTest(files):
                 self.assertEqual(run(ask, **files), (0, wanted + "\n"))
 
+    def test_only_the_expected_refusal_says_that_nobody_is_reached(self):
+        # copy.sh, "with the old ID, nobody is reached". `does` is a fake that says for each machine what the test wants.
+        text = COPY.read_text()
+        block = text.split('soon 20 answers "$other"\n')[1].split("remove_labelled")[0]
+        gone = 'Err(Failed { why: "the machine could not be reached: it does not exist" })'
+        asked = 'Err(Failed { why: "connect: SQLSTATE 28P01" })'
+        does = 'gone=gone other=other\ndoes() { heard="1 ms $(cat "$work/says-$2")"; }\n'
+        for old, own, red in (
+            (gone, asked, 0),
+            ('Err(Failed { why: "the machine could not be reached: no connection" })', asked, 1),
+            ('Err(Failed { why: "connect: no answer in time" })', asked, 1),
+            (asked, asked, 1),
+            ("Ok(())", asked, 1),
+            (gone, gone, 1),
+            (gone, 'Err(Failed { why: "connect: no answer in time" })', 1),
+        ):
+            with self.subTest(old=old, own=own):
+                code, said = run(lines_of(COPY, "asked_in() ") + "\n" + does + block, says_gone=old, says_other=own, log="ready\n")
+                self.assertEqual((code, said.count("FAILED")), (0, red), said)
+
     def test_a_page_that_does_not_come_is_not_the_old_app(self):
         # switch.sh, "people see the old app".
         for title, wanted in (("false", "no-answer"), ("true", "no-answer"), ("echo Classroom", "0"), ("echo Classroom, the next one", "1")):
