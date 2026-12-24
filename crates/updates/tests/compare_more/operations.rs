@@ -115,29 +115,64 @@ fn a_save_that_both_still_do_is_not_lost() {
 /// them in another order. Then the place of a save doesn't say which one it was.
 #[test]
 fn a_change_in_another_save_is_never_the_same() {
-    let of = |people: [&str; 2], urgent: &str, more: &str| -> Vec<_> {
-        let remind = |pupil: &str| {
-            let fields = format!("text=Map urgent={}{more}", pupil == urgent);
-            with(operation(Write, "reminders.create", &[pupil]), &fields)
+    type Save = fn(&str) -> DataOperation;
+    // What says whose it is: the person, the class or a field.
+    let ways: [(&str, Save); 3] = [
+        ("person", |whose| {
+            operation(Write, "reminders.create", &[whose])
+        }),
+        ("class", |whose| {
+            in_class(operation(Write, "reminders.create", &[]), whose)
+        }),
+        ("field", |_| operation(Write, "reminders.create", &[])),
+    ];
+    let (one, other, new) = ("pupil-1", "pupil-2", " lang=1");
+    for ((name, way), (order, urgent, verdict)) in ways.iter().flat_map(|way| {
+        [
+            ([one, other], one, Same),
+            ([one, other], other, SAVES),
+            ([other, one], other, SAVES),
+            // It is right, but nobody knows which of the two has moved. A person can't see saves, so it has failed.
+            ([other, one], one, SAVES),
+        ]
+        .map(|case| (way, case))
+    }) {
+        let of = |whose: [&str; 2], urgent: &str, more: &str| -> Vec<_> {
+            let remind = |whose: &str| {
+                let title = if *name == "field" { whose } else { "Map" };
+                let fields = format!("title={title} urgent={}{more}", whose == urgent);
+                with(way(whose), &fields)
+            };
+            whose.map(remind).into()
         };
-        people.map(remind).into()
-    };
-    let (ana, bo) = ("pupil-1", "pupil-2");
-    let new = " lang=1";
-    for (order, urgent, verdict) in [
-        ([ana, bo], ana, Same),
-        ([ana, bo], bo, SAVES),
-        ([bo, ana], bo, SAVES),
-        // It is right, but nobody knows which of the two has moved. A person can't see saves, so it has failed.
-        ([bo, ana], ana, SAVES),
-    ] {
+        let old = [one, other];
         let four = [
-            of([ana, bo], "", ""),
-            of([ana, bo], ana, ""),
+            of(old, "", ""),
+            of(old, one, ""),
             of(order, "", new),
             of(order, urgent, new),
         ];
-        assert_eq!(said(&operations(four)), verdict, "{order:?}: {urgent}");
+        assert_eq!(
+            said(&operations(four)),
+            verdict,
+            "{name}, {order:?}: {urgent}"
+        );
+    }
+}
+
+/// The wish saves the same in another way, and the release has a new field in the old one. Nobody knows what is right.
+#[test]
+fn a_save_that_is_another_operation_now_is_not_lost() {
+    let of = |name: &str, fields| vec![with(operation(Write, name, &["pupil-1"]), fields)];
+    let (old, new) = ("title=Map", "title=Map urgent=true");
+    let (a, a_plus, b) = (
+        of("tasks.create", old),
+        of("tasks.plan", old),
+        of("tasks.create", new),
+    );
+    for b_plus in [b.clone(), a_plus.clone(), of("tasks.plan", new)] {
+        let four = [a.clone(), a_plus.clone(), b.clone(), b_plus];
+        assert_eq!(said(&operations(four)), SAVES);
     }
 }
 
