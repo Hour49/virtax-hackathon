@@ -322,6 +322,8 @@ def cues(shot, forms):
             continue
         own = texts(text)
         whole = max(len(text) / pace, 0 if notes else min(length, len(own) * (SHORTEST + GAP)))
+        if whole < len(own) * (SHORTEST + GAP) - 0.0005:
+            raise Wrong(f"{whole:.1f} s are left in the shot at {shot.name} for {text!r}, and its {len(own)} subtitles need at least {len(own) * (SHORTEST + GAP):.1f}")
         for one, time in zip(own, lasting([*map(len, own)], whole)):
             found.append(Cue(round(now, 3), round(now + min(time - GAP, LONGEST), 3), one))
             now += time

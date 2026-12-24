@@ -44,7 +44,8 @@ The plan lets some sentences be said only if something is true. A condition coun
 In the cut of 165 seconds the recorded run needs one of two: `--lost N M` (answered saves), or `--not-ended` if it lost none but did not get to its end.
 
 **The two pauses** are measured in the take: `--pause page-back=AT,LONG` (0:00, only with `kill`) and `--pause switch=AT,LONG` (1:00). `AT` is the second of its shot in which the pause begins, `LONG`
-how many seconds it lasts. **The film is cut by the plan's table, and a pause changes no shot.** The words before it and after it get the time that it leaves. If they don't fit, they are too fast and the check is red:
+how many seconds it lasts. **The film is cut by the plan's table, and a pause changes no shot.** The words before it and after it get the time that it leaves. If they don't fit, they are too fast and the check is red
+(with hardly any time left, `make` writes no file at all):
 then the take is cut differently, or the plan needs other words or times. Until somebody measured a pause, a line in square brackets stands in the file. `burn` refuses such a line, and also "N of M".
 
 `make` writes the forms into `forms.json`. `check` and `burn` read it, so it has to stay beside the SRT files.

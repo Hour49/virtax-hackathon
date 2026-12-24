@@ -195,6 +195,11 @@ class Plan(unittest.TestCase):
         with self.assertRaisesRegex(Wrong, "no time is left"):
             wrong(40.0, 3.0)
 
+    def test_a_pause_that_leaves_no_time_makes_no_file(self):
+        for pause in ((40.0, 2.4), (0.5, 2.4)):
+            with self.subTest(pause=pause), self.assertRaisesRegex(Wrong, "need at least"):
+                subtitles.of_cut(PLAN, "film", Forms(pauses={"switch": pause}))
+
     def test_words_that_somebody_moved_into_the_pause_are_red(self):
         forms = Forms(pauses={"switch": (17.0, 2.4)})
         all_cues = subtitles.of_cut(PLAN, "film", forms)
