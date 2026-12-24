@@ -137,7 +137,7 @@ def one_broken_page_more():
 
 
 GOLDEN_3 = "evidence/golden-3/results/golden-3-2026-12-24-054058.txt"
-OFFLINE = "evidence/attacks/results/offline-2026-12-24-0539.json"
+OFFLINE = "evidence/attacks/results/offline-2026-12-24-1507.json"
 SECOND_JUDGE = "evidence/ten-wishes/second-judge/answers.json"
 MOVED = "evidence/first-test-2/run/wish-06/move/result.json"
 PIXELFED = "experiments/pixelfed/vm/results/try-20261224-043610.txt"
@@ -166,7 +166,7 @@ CHANGES = {
     "a check less in one of the runs": ("A hostile version", lambda: {
         GOLDEN_3: once(GOLDEN_3, "    ok  each of them has a machine of their own\n", "")[GOLDEN_3].replace("51 checks", "50 checks")
     }, []),
-    "a defence that did not matter": ("28 attack", lambda: with_json(OFFLINE, defence_that_did_not_matter), [-1]),
+    "a defence that did not matter": ("29 attack", lambda: with_json(OFFLINE, defence_that_did_not_matter), [-1]),
     "a line less is right": ("Ten wishes", lambda: with_json(SECOND_JUDGE, lambda rows: next(row for row in rows if row["holds"]).update(holds=False)), [-1]),
     "a wish was not moved": ("The same ten", lambda: with_json(MOVED, lambda result: result.update(moved_by=None)), []),
     "a harmless change less": ("Faults", lambda: with_json(faults(), one_harmless_change_less), [-1, -1]),
