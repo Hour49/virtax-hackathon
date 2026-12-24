@@ -181,18 +181,28 @@ async fn from_the_sentence_to_the_yes(server: Arc<Server>, open: Arc<Open>) {
     has_the_wish(&mut author, &inside).await;
 }
 
-/// Of all that the wish needed, only the clean point of the version and the machine of its user are left.
+/// Of all that the wish needed, only the clean point of the version and the forks of its user are left: the one that
+/// they use, and the one of the trial. The yes doesn't end that one. Nobody can reach it any more, and like any
+/// other fork that nobody uses it goes to sleep and is removed later, after more time than this test has.
 async fn is_cleared(server: &Server, open: &Open, before: &BTreeSet<String>, wish: &VersionRecord) {
     let since = Instant::now();
     loop {
         let mut wanted = before.clone();
         wanted.insert(wish.build.as_ref().unwrap().clean_point.to_string());
+        let mut epochs = BTreeSet::new();
         let machines = open.ledger.machines_there().await.unwrap();
         for one in &machines {
-            let Purpose::App(Serves::Private { version, .. }) = &one.purpose else {
+            let Purpose::App(Serves::Private {
+                version,
+                person,
+                epoch,
+            }) = &one.purpose
+            else {
                 continue;
             };
-            if *version == wish.id && one.world == World::Live {
+            let is_its = (version, person) == (&wish.id, &wish.author);
+            // One fork for each epoch, and no more.
+            if is_its && one.world == World::Live && epochs.insert(*epoch) {
                 let its = [
                     one.id.to_string(),
                     one.disk.to_string(),
@@ -205,7 +215,7 @@ async fn is_cleared(server: &Server, open: &Open, before: &BTreeSet<String>, wis
         let operations = open.ledger.open_operations().await.unwrap();
         let databases = server.virtax.databases.lock().unwrap().len();
         if there == wanted
-            && there.len() == before.len() + 4
+            && (1..=2).contains(&epochs.len())
             && operations.is_empty()
             && databases == 1
         {
@@ -218,8 +228,8 @@ async fn is_cleared(server: &Server, open: &Open, before: &BTreeSet<String>, wis
         assert!(
             since.elapsed() < CLEARED,
             "left over: {:?}, gone: {:?}, databases: {databases}, open: {operations:?}, the ledger: {machines:?}",
-            there.difference(&wanted),
-            wanted.difference(&there),
+            there.difference(&wanted).collect::<Vec<_>>(),
+            wanted.difference(&there).collect::<Vec<_>>(),
         );
         sleep(Duration::from_secs(1)).await;
     }
