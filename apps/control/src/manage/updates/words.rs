@@ -56,7 +56,7 @@ fn not_possible(why: &str) -> Refusal {
 }
 
 pub(super) fn no_release_id() -> Refusal {
-    let why = "Please type the ID of one release, such as release-2. It has only small letters, digits and hyphens.";
+    let why = "Please type the ID of one release, such as release-2. It has only small letters, digits, - and _.";
     Refusal::Says(Says::NotUnderstood, why.to_owned())
 }
 
