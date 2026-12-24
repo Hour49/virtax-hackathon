@@ -8,30 +8,40 @@
 //! Until the switch, everything can be taken back. After it, nothing goes back to the point any
 //! more, also when everything else fails, because newer saves would be lost.
 //!
+//! **The new main app runs before anybody's page is held.** If it can't be had, nothing has begun. It
+//! answers nobody before the switch: the router asks the live database which release is live.
+//!
 //! What it leaves to the run of the update (W2-14): the machines and points of the new release after
 //! a switch that never happened, the clean points of old versions (a later try can still need them),
 //! and `plan::cannot_start`.
 
+mod patience;
 mod steps;
 
-use super::copy;
+use super::copy::{self, PauseLimit};
 use super::pause::OnePause;
 use super::plan::{Refused, Versions};
+use patience::Patience;
 use serde_json::Value;
 use std::sync::Arc;
 use yours_core::formats::release::Migration;
-use yours_core::ids::{OperationId, UpdateId};
+use yours_core::ids::{OperationId, ReleaseId, UpdateId};
+use yours_core::lease::Lease;
 use yours_core::operation::{
     NewOperation, Operation, Outcome, Resume, RunError, Runner, Step, StepError,
 };
-use yours_core::ports::fleet::Fleet;
+use yours_core::ports::fleet::{Fleet, FleetError};
 use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::live::{LiveStore, ReleaseState};
 use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::Points;
 use yours_core::ports::router::PageGate;
 use yours_core::ports::updates::OpenYeses;
+use yours_core::serves::{Serves, World};
 use yours_core::version::{UpdateRecord, UpdateState};
+
+/// One `lease` waits about 5 seconds for a machine that starts, and a start may take 30.
+const ASKS_FOR_THE_APP: u8 = 7;
 
 /// The kind of the operation in the ledger. `recover` looks for it, and leaves all others alone.
 pub const KIND: &str = "updates/switch";
@@ -48,6 +58,8 @@ pub struct Parts {
     pub database: Arc<dyn LiveDatabase>,
     pub fleet: Arc<dyn Fleet>,
     pub yeses: Arc<dyn OpenYeses>,
+    /// How long everybody waits for the point at most (starting value: 8 seconds).
+    pub limit: Arc<dyn PauseLimit>,
     /// The same one as in the copy.
     pub one_pause: OnePause,
 }
@@ -65,16 +77,19 @@ pub struct Order {
     pub migrations: Vec<Migration>,
 }
 
-/// How a switch ended. In the first two cases, both gates are open.
+/// How a switch ended. In the first three cases, both gates are open.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Ended {
     /// The new release is live. The old machines are gone, and so is the point.
     NewRelease,
     /// It did not happen and can't happen any more. The live app is as it was, with every save.
     OldRelease { why: String },
+    /// The same, because the point took too long. The update is still `Ready`: try again later, under a new
+    /// operation.
+    PutOff { why: String },
     /// It can't go on now: `recover` has to be called again, and the owner has to hear about it. If
-    /// the new release is known to be live and usable, the gates are open and only the clearing up
-    /// is left. In every other case they stay closed.
+    /// it is known which release is live, and that one is usable, the gates are open and only the clearing
+    /// up is left. In every other case they stay closed.
     NotOver { step: String, why: StepError },
 }
 
@@ -88,6 +103,10 @@ pub enum SwitchFailed {
     /// Nothing was done.
     #[error("the ledger has no such update")]
     NoSuchUpdate,
+    /// The new main app can't be had now. Nobody's page was held, and the update is still `Ready`: try again
+    /// later.
+    #[error("the new main app can't be had: {0}")]
+    NoNewApp(FleetError),
     /// Nothing was done. For example, the update is not `Ready`.
     #[error(transparent)]
     Refused(#[from] Refused),
@@ -119,6 +138,8 @@ impl Switcher {
     /// When a step fails, or gives no answer, it asks the live database itself and goes the right
     /// way: `NotOver` comes only if that gives no clear answer either, or if something fails on the
     /// way back or after the switch. Dropping the future is the same as a crash.
+    ///
+    /// If the point takes too long, everything is taken back and the update is `Ready` again.
     pub async fn switch(&self, order: &Order) -> Result<Ended, SwitchFailed> {
         let pausing = self.parts.one_pause.take();
         let _pausing = pausing.ok_or(SwitchFailed::Paused)?;
@@ -136,14 +157,42 @@ impl Switcher {
         if record.state != UpdateState::Ready {
             return Err(Refused::WrongState(record.state).into());
         }
+        // Until the switch is over, nobody puts it away.
+        let app = self.new_main_app(&record.to).await;
+        let app = app.map_err(SwitchFailed::NoNewApp)?;
+        let ended = self.carry_out(order, &record).await;
+        app.finish();
+        Ok(ended?)
+    }
+
+    async fn new_main_app(&self, release: &ReleaseId) -> Result<Lease, FleetError> {
+        let release = release.clone();
+        let app = Serves::Everyone { release };
+        let mut asked = 1;
+        loop {
+            match self.parts.fleet.lease(&World::Live, &app).await {
+                Err(FleetError::StillStarting) if asked < ASKS_FOR_THE_APP => asked += 1,
+                answer => return answer,
+            }
+        }
+    }
+
+    async fn carry_out(&self, order: &Order, record: &UpdateRecord) -> Result<Ended, RunError> {
         let new = NewOperation {
             id: order.operation.clone(),
             kind: KIND.to_owned(),
             input: Value::String(record.id.as_str().to_owned()),
         };
-        let steps = steps::steps(&self.parts, &record, Some(order.clone()));
+        let patience = Arc::new(Patience::new(self.parts.limit.clone()));
+        let steps = steps::steps(&self.parts, record, Some(order.clone()), &patience);
         let outcome = self.parts.runner.start(new, &steps).await?;
-        Ok(self.end(&order.operation, &steps, outcome).await?)
+        let ended = self.end(&order.operation, &steps, outcome).await?;
+        if patience.is_over()
+            && let Ended::OldRelease { why } = ended
+        {
+            return Ok(Ended::PutOff { why });
+        }
+        Ok(ended)
     }
 
     /// Ends a switch that was cut off. It is called at every start, while the router's gate is still
@@ -162,7 +211,8 @@ impl Switcher {
             return Ok(None);
         };
         let record = self.update_of(&operation).await?;
-        let steps = steps::steps(&self.parts, &record, None);
+        let patience = Arc::new(Patience::new(self.parts.limit.clone()));
+        let steps = steps::steps(&self.parts, &record, None, &patience);
         let runner = &self.parts.runner;
         let outcome = runner.resume(&operation.id, &steps, Resume::Undo).await?;
         self.end(&operation.id, &steps, outcome).await.map(Some)
