@@ -246,7 +246,9 @@ jobs:
       - name: The owner's checks of both releases, on the real app in containers
         run: releases/test 2>&1 | tee "$RUNNER_TEMP/suite.log"
       - name: Tests ran and none was skipped
-        run: grep -E '^test result: ok\. [1-9][0-9]* passed; 0 failed; 0 ignored' "$RUNNER_TEMP/suite.log"
+        # A block, because YAML reads ": " in a plain line as a key.
+        run: |
+          grep -E '^test result: ok\. [1-9][0-9]* passed; 0 failed; 0 ignored' "$RUNNER_TEMP/suite.log"
 
   hostile-guest:
     runs-on: ubuntu-24.04

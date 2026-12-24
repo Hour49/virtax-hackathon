@@ -15,7 +15,7 @@ const KNOWN: [&str; 2] = [SCHEMA, crate::v2::CHANGE];
 fn sql_of(migration: &Migration) -> Result<&'static str, StoreError> {
     let known = KNOWN.into_iter();
     let mut known = known.filter(|sql| Hash::of(sql.as_bytes()) == migration.sha256);
-    known.next().ok_or_else(|| StoreError::Failed {
+    known.next().ok_or_else(|| StoreError::Refused {
         why: format!("migration {}: we have no SQL with this hash", migration.id),
     })
 }
@@ -38,11 +38,11 @@ pub async fn change(tx: &Tx, id: &str, sql: &'static str) -> Result<(), StoreErr
     let table = "CREATE TABLE IF NOT EXISTS migrations (id text PRIMARY KEY, sha256 text NOT NULL)";
     tx.batch("table of migrations", table).await?;
     // An ID that ran before is an error, and the primary key says so.
-    tx.run(
+    tx.run_change(
         "record the migration",
         "INSERT INTO migrations (id, sha256) VALUES ($1, $2)",
         &[&id, &Hash::of(sql.as_bytes()).as_str()],
     )
     .await?;
-    tx.batch("migration", sql).await
+    tx.batch_change("migration", sql).await
 }

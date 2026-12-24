@@ -1,7 +1,7 @@
 //! The owner looks at the two pages of a question side by side, and answers (spec 03, "Two pages side by side").
 
 use super::shown::{Address, SANDBOX, Side, Which};
-use super::words::{self, Refusal, open_questions, wish};
+use super::words::{self, PROVES_NOTHING, Refusal, doubt_about, open_questions, wish};
 use super::{FINE, LOOK, NOT_FINE, NOT_SHOWN, Rows, UPDATES, UpdatePages, VERSION, Versions};
 use crate::frame::{ManagePage, Says, escape};
 use crate::router::field;
@@ -10,11 +10,11 @@ use yours_core::ids::VersionId;
 use yours_core::ports::kept_pages::Differs;
 use yours_core::ports::live::Session;
 use yours_core::version::UpdateRecord;
-use yours_updates::plan::MOST_TRIES;
+use yours_updates::plan::{Doubt, MOST_TRIES};
 use yours_updates::run::{OwnerSays, Question};
 
 const STYLE: &str = include_str!("look.css");
-const TITLE: &str = "Is the new page fine?";
+const NO_PAGE: &str = "The comparison found no page that looks different.";
 
 /// Where the owner sees the pages of this version.
 pub(super) fn link(version: &VersionId) -> String {
@@ -71,8 +71,18 @@ impl UpdatePages {
                 rows,
             });
         let words = wish(&asked.question.version, versions.as_ref().ok());
-        let (shown, frames) = self.pairs(&asked, &differs);
-        let answers = [(FINE, "It is fine"), (NOT_FINE, "Not like this")].map(|(action, text)| {
+        let doubt = doubt_about(asked.update, &asked.question.version);
+        let (shown, frames) = match doubt {
+            Doubt::Check => (format!("<p>{NO_PAGE}</p>"), vec![]),
+            Doubt::Page | Doubt::CheckAndPage => self.pairs(&asked, &differs),
+        };
+        let Texts {
+            title,
+            why,
+            yes,
+            no,
+        } = texts(doubt);
+        let answers = [(FINE, yes), (NOT_FINE, no)].map(|(action, text)| {
             let id = frame.deed_field(session, &asked.deed(action));
             let version = escape(asked.question.version.as_str());
             format!(
@@ -81,18 +91,18 @@ impl UpdatePages {
             )
         });
         let body = format!(
-            "{}<main><p><a href=\"{UPDATES}\">Back to the update</a></p><h1>{TITLE}</h1>\
+            "{}<main><p><a href=\"{UPDATES}\">Back to the update</a></p><h1>{title}</h1>\
              <blockquote class=\"said wish\" dir=\"auto\">{words}</blockquote>\
-             <p>This wish works with the new release, but it looks different there.</p>{shown}{}\
+             <p>{why}</p>{shown}{}\
              <div class=\"act\">{}</div><p>{}</p></main>",
             frame.manage_bar(session, LOOK),
             left_out(&differs.left_out),
             answers.concat(),
-            after_a_no(&asked)
+            after_a_no(&asked, doubt)
         );
         let page = ManagePage {
             says: Says::Fine,
-            title: TITLE,
+            title,
             body,
             // It would throw away the place that somebody has scrolled to.
             again_after: None,
@@ -216,7 +226,43 @@ fn left_out(places: &[String]) -> String {
     )
 }
 
-fn after_a_no(asked: &Asked<'_>) -> String {
+/// What the page says around the question.
+struct Texts {
+    title: &'static str,
+    why: String,
+    yes: &'static str,
+    no: &'static str,
+}
+
+fn texts(doubt: Doubt) -> Texts {
+    let differs = "This wish works with the new release, but it looks different there.";
+    let why = match doubt {
+        Doubt::Page => {
+            return Texts {
+                title: "Is the new page fine?",
+                why: differs.to_owned(),
+                yes: "It is fine",
+                no: "Not like this",
+            };
+        }
+        Doubt::Check => PROVES_NOTHING.to_owned(),
+        Doubt::CheckAndPage => format!("{PROVES_NOTHING} And a page of it looks different now."),
+    };
+    Texts {
+        title: "Does this wish come along?",
+        why,
+        yes: "Take it along",
+        no: "Leave it behind",
+    }
+}
+
+fn after_a_no(asked: &Asked<'_>, doubt: Doubt) -> String {
+    if matches!(doubt, Doubt::Check | Doubt::CheckAndPage) {
+        return "If you leave it behind, we don't build it again: its check would say the same. Its people keep \
+                the old version if it is safe with the new data. Otherwise they get the normal app. The wish is \
+                kept."
+            .to_owned();
+    }
     let row = asked.update.versions.get(&asked.question.version);
     match row.and_then(|row| row.tries.as_ref()) {
         None => "If you don't want it like this, we build it again if a try is left.".to_owned(),

@@ -13,6 +13,7 @@ mod browser;
 mod buttons;
 mod look;
 mod office;
+mod proves;
 mod refusals;
 mod shows;
 #[path = "../router/stage.rs"]
