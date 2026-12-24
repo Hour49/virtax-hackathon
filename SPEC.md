@@ -121,7 +121,7 @@ For new and personal changes, whose code nobody has reviewed.
 
 **Why this can be affordable:** forks of the same point share its memory and store only what they change. In our first measurement, with a stand-in app, one more fork cost 22 MiB, one more whole machine 175 and one more container 14 (virtax in a VM, [raw files](spikes/live/README.md)). So a fork costs about an eighth of a whole machine, but more than a container. How much a real app changes is not measured yet.
 
-**What limits it:** virtax decides whether a machine fits by its *declared* size, not by what it really uses. So our machines are small, and the number of running forks has a hard limit. Sleeping forks don't count there. **24 December:** but each sleep of a fork took room in virtax's storage, and only removing the fork gave it back (one try on a busy computer, [raw values](evidence/machines/tries/sleep-small-2026-12-24-73f893a5.json)).
+**What limits it:** virtax starts a machine only if its *declared* size fits beside the memory in use now, and if the declared sizes of all running machines together stay under a limit. A machine counts there with its whole size, however little it really uses. So our machines are small, and the number of running forks has a hard limit. Sleeping forks don't count there. **24 December:** but each sleep of a fork took room in virtax's storage, and only removing the fork gave it back (one try on a busy computer, [raw values](evidence/machines/tries/sleep-small-2026-12-24-73f893a5.json)).
 
 ### Smart forks: keep, sleep or delete
 
@@ -234,7 +234,7 @@ If the parent is a shared version that failed too, it is rebuilt first. Rebuilt 
 
 ### Router
 
-Every request goes through it. It knows who is logged in and which version they use, and it starts or wakes their fork. virtax can wake a machine by itself only behind its own ingress, so our router does it.
+Every request goes through it. It knows who is logged in and which version they use, and it starts or wakes their fork. virtax can wake a machine by itself only behind its own ingress, at a host that was made for it (`--wakes`), so our router does it.
 
 It also protects the browser. A hostile page could send its user's own data somewhere else. So each version is shown in a closed frame on its own random address, and may only talk to that address.
 

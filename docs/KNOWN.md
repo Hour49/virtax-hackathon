@@ -40,6 +40,10 @@ State them plainly. The README and the video script are written from this file.
   switch.
 - We build and test on one virtax server. It runs in a virtual machine on a desktop PC, so times measured there are
   not for publishing without saying so.
+- **We work around a mistake of virtax 0.1.19.** When two disks need the same new image at the same moment, it sometimes writes the
+  image's layer twice, and then no machine can read it. So we make one disk from an image at a time (the lock `image` in
+  `crates/adapters/virtax/src/lib.rs`). By its title and its code, a change in 0.1.20 (`193b39dd`) seems to repair this. We haven't
+  tried it, and we stay on 0.1.19 until the event is over, because all our runs were made with it.
 - **Forks need more memory than containers.** In our first live test (virtax 0.1.19, nested VM, stand-in app), one more
   person added 22 MiB as a fork, 14 as a container and 175 as a whole machine (middle of three runs). One more run,
   which also checked every page fully, gave 25.8 for a fork and 12.9 for a container. The first fork costs
