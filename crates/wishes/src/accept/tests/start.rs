@@ -74,6 +74,18 @@ fn a_checked_wish_can_be_tried() {
     assert_eq!(stage.model.asked().len(), asked);
 }
 
+/// No release has changed a label since its check was frozen. The value was counted by another program (Python's `json`
+/// and `hashlib`), from what a build had before a label could change. If it is another one, no yes counts any more.
+#[test]
+fn a_first_build_has_no_new_label_and_the_hash_of_today() {
+    let stage = Stage::new();
+    trying(run(stage.program().start(&ana(), &steps())));
+    let build = stage.record("steps").build.unwrap();
+    assert!(build.check.labels().is_empty(), "{:?}", build.check);
+    let counted = "92e144f4d8d2a32833ef4ee114f840ace1098f20ba6854a70ead25b277811706";
+    assert_eq!(build.hash.0.as_str(), counted);
+}
+
 #[test]
 fn the_same_files_are_checked_and_tried() {
     let stage = Stage::new();

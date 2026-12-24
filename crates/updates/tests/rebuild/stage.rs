@@ -151,6 +151,8 @@ fn check() -> SavedCheck {
         "scenes": [{ "as": "pupil-1", "steps": [
             { "open": "/notes" },
             { "expect_text": { "target": { "page": true }, "contains": "The notes" } },
+            // A label of the app, so no name of the wish.
+            { "expect_field": { "label": "Colour", "value": "" } },
         ] }],
     });
     serde_json::from_value(check).unwrap()
@@ -426,12 +428,12 @@ impl Stage {
         let made = self.tries(order).unwrap();
         let build = &made.build;
         assert_eq!(self.left(), [build.clean_point.as_str()]);
-        let old = order.old.build.as_ref().unwrap();
-        assert_eq!((&build.release, &build.check), (&order.release, &old.check));
+        assert_eq!(build.release, order.release);
+        assert_eq!(build.check, order.check, "the check of the new build");
 
         let changed = apply(&self.new_app, &build.change).unwrap();
         assert_eq!(build.files, hashes(&changed));
-        let hash = BuildHash::of(&order.parent.on, &build.files, &build.check);
+        let hash = BuildHash::of(&order.parent.on, &build.files, &order.check);
         assert_eq!(build.hash, hash.unwrap());
         let mut app = self.new_app.clone();
         app.extend(changed);

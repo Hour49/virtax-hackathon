@@ -30,7 +30,8 @@ use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::version::{OldVersionSafety, VersionRecord};
 use yours_testkit::answers::{Asked, FakeApp, FakeChecks, check_run, html};
 use yours_testkit::build::{
-    built, family, file, main_app, operation, person, release, school_time, update, version, wish,
+    built, family, file, main_app, operation, person, release, renamed, school_time, update,
+    version, wish,
 };
 use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::{FakeFleet, SIZE, private};
@@ -189,6 +190,8 @@ struct Saved {
 struct Happened {
     saved: BTreeMap<TestWorldId, Vec<Saved>>,
     did: Vec<Did>,
+    /// Every check that ran, and whose it is. `None`: an owner's.
+    asked: Vec<(Option<FamilyId>, Check)>,
 }
 
 impl Happened {
@@ -312,6 +315,7 @@ impl Eyes {
         assert_eq!((app, wish), (on, of.as_ref()), "{name}");
 
         let mut happened = self.happened.lock().unwrap();
+        happened.asked.push((wish.cloned(), check.clone()));
         let hides = self.plan.hides_for_others.filter(|hides| *hides != name);
         let is_hidden = happened.did.iter().any(|did| {
             let after = |hides| did.what == What::Check { name: hides };
@@ -728,8 +732,28 @@ impl Stage {
     }
 
     fn old(&self) -> VersionRecord {
+        self.version("steps")
+    }
+
+    pub fn version(&self, id: &str) -> VersionRecord {
         let rows = self.ledger.open_again();
-        run(rows.version(&version("steps"))).unwrap().unwrap()
+        run(rows.version(&version(id))).unwrap().unwrap()
+    }
+
+    /// The release of this version has given a label another text.
+    pub fn renames(&self, id: &str, from: &str, to: &str) {
+        let mut row = self.version(id);
+        let build = row.build.as_mut().unwrap();
+        build.check = renamed(&build.check, from, to);
+        run(self.ledger.save_version(&row)).unwrap();
+    }
+
+    /// The checks that ran for this wish.
+    pub fn asked(&self, wish: &str) -> Vec<Check> {
+        let happened = self.eyes.happened.lock().unwrap();
+        let its = happened.asked.iter();
+        let its = its.filter(|(of, _)| *of == Some(family(wish)));
+        its.map(|(_, check)| check.clone()).collect()
     }
 
     fn mixed(&self, places: &Arc<Places>, turnstile: Option<&Arc<Turnstile<Waits>>>) -> Mixed {
