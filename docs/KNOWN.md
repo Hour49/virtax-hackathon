@@ -93,14 +93,15 @@ State them plainly. The README and the video script are written from this file.
   on the owner's list of pages. `control` reads that list when it starts, so it says nothing about a page of a release that came later: then
   the AI hears only which step failed, and not on which page.
 - Without an AI, a wish comes along to a new release only if git can carry it over. Otherwise its person stays on the old version while that one is
-  safe, or gets the normal app. In the `live` profile there is no AI yet.
+  safe, or gets the normal app. In our `live` profile the AI is off.
+- With an AI that nobody can ask for a while (the plan is used up, or nobody is signed in), an update waits for it. The owner can stop the update.
 - The class app has no passwords: everybody picks who they are. So on a public demo, whoever picks a person from the setting `owners`
   can start and stop an update. Leave that list empty there, or put the whole demo behind a login.
 - A trial of a wish lasts 7 days. Without a yes by then, the wish goes away with everything that was saved in it.
 - While the start of a trial waits, for example for room, its author can't try another wish, and can't say no to this one
   yet.
-- The pages for wishes have run only offline: on fakes, with recorded answers of an AI. The `live` profile has no AI
-  yet, so there they say that nobody can make a wish.
+- The pages for wishes have run only offline: on fakes, with recorded answers of an AI. In our `live` profile the AI is
+  off, so there they say that nobody can make a wish. It can be turned on, and `control` has not built a wish with a real AI yet.
 - Whoever chooses the same invented person sees that person's wishes, with their words.
 - A wish can't be stopped while it is built, and its words can't be deleted. Whoever changes to another app ends their
   open wish, but we still build it to its end, and its questions to the AI are paid. If they go back to the app that it
@@ -115,8 +116,8 @@ State them plainly. The README and the video script are written from this file.
 - If the ledger can't say how somebody's wish ended, because its operation can't be read or was taken back by hand,
   their first page says that it can't be shown, and they can't make another wish until it is repaired. Their app and the
   way back still work.
-- While somebody waits for a wish, the page loads itself again every 10 seconds. In Chromium it stays at the same place,
-  but the focus of the keyboard is lost. A link on the page stops the reloading.
+- While somebody waits for a wish, the page loads itself again every 10 seconds. In Chromium and Firefox it stays at the
+  same place, but the focus of the keyboard is lost. A link on the page stops the reloading.
 - If we can't read who is signed in, the page that says so doesn't load itself again. Whoever waits for a wish has to do
   that.
 - Each view of the pages for wishes reads all versions in the ledger, every 10 seconds while somebody waits. The list
@@ -148,11 +149,11 @@ State them plainly. The README and the video script are written from this file.
 - What a person can do on virtax today: open the class app in a browser, choose an invented person, use its pages, save, and
   find it again after a restart of `control`. They can't make a wish, get a version of their own or see an update yet.
 - Not built yet: sharing a version, the pages for the owner, and the tool for the final measurements.
-- The comparison of pages and the building again of a wish are connected in the `live` profile, and no update has run there yet.
+- The comparison of pages and the building again of a wish by the AI are connected in the `live` profile, and have not run on virtax yet.
 - The way from a sentence to an accepted version works only offline, in the tests of our pages
   (`apps/control/tests/wishes`). Golden path 1 as a whole, with the router and with other people, has no test of its own
-  yet. A whole update ran on virtax three times on 24 December, with stand-ins for some of its sides, and golden path 2
-  has not passed there yet: `evidence/golden-2/results`.
+  yet. A whole update ran on virtax four times on 24 December, the last time through `control` itself without an AI, so
+  no wish came along. Golden path 2 has not passed there yet: `evidence/golden-2/results`.
 - The live map is built, but nothing leads to it yet: `control` has to connect it to the real ledger, virtax and the live database.
   It was seen with invented wishes only, in Chromium, not in Firefox, Safari or with a screen reader.
 - The map reads all rows of machines every 3 seconds, also those that are gone, and these only grow. With 10,000 rows that took 84 ms in
@@ -186,6 +187,19 @@ State them plainly. The README and the video script are written from this file.
   because that can be our own trouble. So a version that is silent now and then can still pass.
 - The wish builder has never asked a real AI by itself. Its tests use recorded answers.
 - The AI client was tried against a small server of our own only, never against a real service or a real bill.
+- **The way to the AI through `claude -p` is for the owner's own wishes.** Anthropic doesn't permit sending the requests of other people
+  through a personal plan ([its page](https://code.claude.com/docs/en/legal-and-compliance), read on 24 December). A public demo needs a key, or no AI.
+- That way has answered two tiny questions of a test (24 December, one run, Claude Code 2.1.358). It has not built a wish yet.
+- **On that way, Claude Code tells the AI the e-mail address of the account in each question.** Asked for it, the AI said it. We look for it in each answer and hold back one
+  that has it, also in the usual encodings. An answer that hides it in another way, such as code that joins two halves, gets past. If the address
+  in our settings is not the one of the account, nothing is found.
+- It uses the normal sign-in of the computer, so our questions use up the same plan as the owner's own work. If we end Claude Code in the moment
+  when it renews the sign-in, the owner may have to sign in again. This has not happened, and we have not tried to provoke it.
+- On a subscription, the costs in the ledger are list prices that Claude Code computes. Nobody paid them, and they can differ from a bill.
+- Claude Code tells the AI the path of the empty folder that it runs in, the kind of system and the date. It updates itself, and a new version
+  can add more. One test shows what it sends, and somebody has to start that test by hand.
+- If an answer is longer than allowed, Claude Code asks a second time by itself before we can stop it. So such a failure costs up to twice as much.
+- If our own program is killed while it asks through `claude -p`, that one process goes on until its answer is there. The answer is lost and counts in full.
 
 ## Declare in the submission
 

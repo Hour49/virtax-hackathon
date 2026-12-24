@@ -26,9 +26,9 @@ use yours_testkit::run;
 /// Something goes wrong with the next call of one kind.
 pub type Trouble = (&'static str, fn(&Setup));
 
-/// Our own side fails. After each of these the wish waits, and nothing may be left behind. The three from the
+/// Our own side fails. After each of these the wish waits, and nothing may be left behind. The four from the
 /// AI cost nothing.
-pub const OURS: [Trouble; 15] = [
+pub const OURS: [Trouble; 16] = [
     ("the AI is busy", |s| {
         s.fakes.model.faults.next((), ModelError::Busy)
     }),
@@ -38,6 +38,13 @@ pub const OURS: [Trouble; 15] = [
     ("the AI refuses", |s| {
         let why = "not today".to_owned();
         s.fakes.model.faults.next((), ModelError::Refused { why });
+    }),
+    ("nobody can ask the AI", |s| {
+        let why = "the limit of the account is reached".to_owned();
+        s.fakes
+            .model
+            .faults
+            .next((), ModelError::Unavailable { why });
     }),
     ("three visits fail", |s| s.break_runs(3)),
     ("no workspace", |s| {

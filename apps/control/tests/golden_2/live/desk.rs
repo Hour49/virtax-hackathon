@@ -19,6 +19,7 @@ use tokio::net::TcpListener;
 use tokio::time::sleep;
 use yours_adapter_sqlite::SqliteLedger;
 use yours_core::ids::ReleaseId;
+use yours_core::machine::MachineState;
 use yours_core::ports::ledger::Ledger;
 use yours_testkit::build::person;
 use yours_updates::run::OwnerSays;
@@ -74,7 +75,8 @@ async fn write_down(ledger: SqliteLedger, steps: PathBuf) {
     let (mut file, start) = (file.unwrap(), Instant::now());
     let mut rows = BTreeMap::new();
     loop {
-        let updates = ledger.updates().await.unwrap();
+        // Now and then `control` holds the file for longer. The next look sees the same row.
+        let updates = ledger.updates().await.unwrap_or_default();
         for (version, row) in updates.iter().flat_map(|one| &one.versions) {
             let row = serde_json::to_string(row).unwrap();
             if rows.get(version) != Some(&row) {
@@ -117,6 +119,12 @@ impl Desk {
             ["found"] => {
                 let updates = self.ledger.updates().await.unwrap();
                 serde_json::to_string(&updates.last()).unwrap()
+            }
+            // Every machine that is not gone, as JSON.
+            ["machines"] => {
+                let mut machines = self.ledger.machines().await.unwrap();
+                machines.retain(|one| one.state != MachineState::Gone);
+                serde_json::to_string(&machines).unwrap()
             }
             _ => panic!("not {words:?}"),
         }

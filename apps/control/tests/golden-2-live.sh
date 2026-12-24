@@ -10,6 +10,9 @@
 # of that page call. The script keeps everything it says in evidence/golden-2/results. The times are of a nested
 # VM and not for publishing.
 #
+# AI=claude sets up `claude -p` with the sign-in of whoever starts this (spec 04). That is for their own wishes and
+# their own computer only, and it uses their plan. Its ledger allows 3 dollars at list prices.
+#
 # COMES has the wishes that have to come along ("missed-deadlines put-away"). Without an AI none can: git alone
 # can't move any of these three.
 #
@@ -18,7 +21,8 @@ set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
-COMES=${COMES:-}
+COMES=${COMES:-} AI=${AI:-off}
+case $AI in off | claude) ;; *) echo "AI is off or claude" >&2; exit 2 ;; esac
 . "$ROOT/infra/lib.sh"
 [ $# = 0 ] || die "usage: $0"
 wishes=${FIRST_TEST_2:-$ROOT/evidence/first-test-2/run}
@@ -43,7 +47,7 @@ clean() {
     # One that was just starting can be back for a moment after the stop, so there is a second try.
     remove_ours "$RUN" || remove_ours "$RUN" || code=1
     clean_vm || code=1
-    if [ -n "${KEEP:-}" ]; then cp "$work"/{*.said,saves,seen,memory,found,steps} "$KEEP"/ || true; fi
+    if [ -n "${KEEP:-}" ]; then cp "$work"/{*.said,saves,seen,memory,found,steps,machines} "$KEEP"/ || true; fi
     rm -r "${work:?}"
     [ "$code" = 0 ] && say "all checks passed, everything removed" || say "FAILED, see above"
     exit "$code"
@@ -140,6 +144,21 @@ doorman "$CONTROL_DOORMAN_KEY" "$DATA"
 start_probe
 memory "before anything of ours is there"
 profile live "$RUN"
+if [ "$AI" = claude ]; then
+    signed_in=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
+    account=$HOME/.claude.json
+    [ -z "${CLAUDE_CONFIG_DIR:-}" ] || account=$CLAUDE_CONFIG_DIR/.claude.json
+    CONTROL_CLAUDE_ADDRESS=$(jq -er .oauthAccount.emailAddress "$account")
+    export CONTROL_CLAUDE_ADDRESS
+    mkdir -m 700 "$work/ai" "$work/ai/scratch"
+    echo '{"spent_before_micro_dollars":0}' >"$work/ai/spent.jsonl"
+    jq --arg ai "$work/ai" --arg program "$(command -v claude)" --arg config "$signed_in" '. + {ai: "claude",
+        ai_model: "claude-opus-5-6", ai_max_answer_tokens: 32000, ai_at_once: 1, ai_input_price: 4000000,
+        ai_output_price: 20000000, ai_cap: 3000000, ai_folder: $ai, claude_program: $program,
+        claude_scratch: ($ai + "/scratch"), claude_config: $config}' "$work/live.json" >"$work/with-ai.json"
+    mv "$work/with-ai.json" "$work/live.json"
+fi
+echo "            the AI: $AI, wishes that have to come along: ${COMES:-none}"
 "$bin/first-database" "$work/live.json" >"$work/first.said" 2>&1
 start_control
 ready
@@ -230,7 +249,7 @@ stands_for() { # WISH PERSON: did it come along or not as it had to, and is its 
     new=$(version_of "$who")
     [ -n "$new" ] || new='no answer from the database'
     [ "$new" != "$(of_wish "$wish" '.tries.last | objects | .built.version')" ] || came=yes
-    expect "$wish came along" "$wanted" "$came"
+    expect "$wish: did it come along" "$wanted" "$came"
     if [ "$came" = yes ]; then
         expect "$wish: each of its tests has an answer that allows it" true "$(of_wish "$wish" '.tries.last.built
             | .found.own_check == "passed" and .found.owner_checks == "passed" and (.found.comparison == "passed" or .owner.is_fine == true)')"
@@ -280,8 +299,20 @@ expect "there is one database: no test world is left" 1 "$(wc -w <<<"$database")
 expect "release 2 is live, its gate is open, and its change was done" "release-2 t 1 0" "$(row "$database")"
 nothing_lost "$database" "at the end"
 nobody_sent_too_much "$database"
-echo "            machines, disks, networks, points: $(things "$RUN"), before the update $before"
-expect "as many machines, disks and networks as before" "${before% *}" "$(things "$RUN" | cut -d ' ' -f 1-3)"
+after=$(things "$RUN")
+echo "            machines, disks, networks, points: $after, before the update $before"
+desk machines
+echo "$heard" >"$work/machines"
+jq -r '.[] | "            \(.world | tojson) \(.purpose | tojson)"' "$work/machines"
+count=$(jq length "$work/machines")
+expect "virtax has the machines of the ledger, each with one disk and one network" "$count $count $count" "${after% *}"
+# At a switch everybody gets a new epoch, and a machine for an older one lets nobody in any more.
+expect "no machine is left that nobody can use any more" 0 "$(jq '[.[].purpose | objects | .app | select(.kind == "private")]
+    | group_by(.person) | map((map(.epoch) | max) as $now | map(select(.epoch < $now)) | length) | add // 0' "$work/machines")"
+if [ "$AI" = claude ]; then
+    echo "            the questions to the AI:"
+    sed 's/^/            /' "$work/ai/spent.jsonl"
+fi
 memory "after the update"
 end_desk() { exec {to_desk}>&-; wait "$desk"; desk=''; exec {from_desk}<&-; }
 end_desk

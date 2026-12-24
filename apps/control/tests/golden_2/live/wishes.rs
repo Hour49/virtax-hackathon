@@ -25,7 +25,7 @@ pub struct Wish {
     pub author: &'static str,
     /// Under which its small records are stored. The code of first test 2 has this name in it.
     family: &'static str,
-    /// Not the person's own words: only what the page of our results calls it.
+    /// The person's own, as in first test 2.
     words: &'static str,
 }
 
@@ -35,7 +35,7 @@ pub const MISSED: Wish = Wish {
     folder: "wish-01",
     author: "teacher-1",
     family: "family-missed",
-    words: "Two deadlines missed in a row",
+    words: "Show me who has missed two deadlines in a row.",
 };
 /// Its check fills in a label that release 2 has renamed, so it can't pass there.
 pub const WEEK: Wish = Wish {
@@ -43,7 +43,7 @@ pub const WEEK: Wish = Wish {
     folder: "wish-03",
     author: "parent-2",
     family: "family-week",
-    words: "One page for this week",
+    words: "Show me one page with everything for this week.",
 };
 /// It saves small records, and git can't put it into release 2. In first test 2 the AI adapted it at its first try.
 pub const PUT_AWAY: Wish = Wish {
@@ -51,7 +51,7 @@ pub const PUT_AWAY: Wish = Wish {
     folder: "wish-09",
     author: "parent-1",
     family: "family-steps",
-    words: "Put messages away",
+    words: "Let me put away messages I've dealt with, so I only see the ones I still have to do something about.",
 };
 pub const ALL: [Wish; 3] = [MISSED, WEEK, PUT_AWAY];
 

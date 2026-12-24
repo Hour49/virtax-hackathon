@@ -1,7 +1,12 @@
 //! The settings, read once at start. A profile is a JSON file. Secrets come only from the
 //! environment.
 
+mod ai;
+
+pub use ai::{AI_KEY, AiSettings, CLAUDE_ADDRESS, Way};
+
 use super::work::PAUSE;
+use ai::Choice;
 use serde::de::{Deserialize, Deserializer, MapAccess, Visitor};
 use serde_json::{Map, Value};
 use std::ffi::OsString;
@@ -87,6 +92,8 @@ pub struct Real {
     pub app_image: ImageRef,
     /// The folder with the owner's releases (`releases/make --to` fills it).
     pub releases: PathBuf,
+    /// `None`: `"ai": "off"`. Nobody can make a wish then, and everything else works.
+    pub ai: Option<AiSettings>,
 }
 
 #[derive(Debug, Clone)]
@@ -123,7 +130,8 @@ pub enum Problem {
 }
 
 impl Settings {
-    /// `environment` is asked for the three names above, and only by the `live` profile.
+    /// `environment` is asked for the names above and for the one that the way to the AI needs, and only by the
+    /// `live` profile.
     pub fn read(
         file: &str,
         environment: &dyn Fn(&str) -> Option<OsString>,
@@ -154,7 +162,6 @@ impl Settings {
         }
         Ok(Self {
             scheme: scheme(&fields, &host)?,
-            host,
             public_address,
             data_address,
             limits: Limits {
@@ -166,8 +173,9 @@ impl Settings {
             outside: if profile == "offline" {
                 Outside::Fakes
             } else {
-                Outside::Real(Box::new(real(&fields, environment)?))
+                Outside::Real(Box::new(real(&fields, environment, is_here(&host))?))
             },
+            host,
         })
     }
 }
@@ -226,10 +234,16 @@ fn known_fields(fields: &Map<String, Value>, profile: &str) -> Result<(), Settin
         "app_image",
         "database_image",
         "releases",
+        "ai",
     ];
+    let ai = match profile {
+        "live" => Choice::read(fields)?,
+        _ => Choice::Off,
+    };
     for field in fields.keys() {
         if !COMMON.contains(&field.as_str())
             && !(profile == "live" && LIVE.contains(&field.as_str()))
+            && !ai.has(field)
         {
             return Err(SettingsError::Field {
                 field: field.clone(),
@@ -294,11 +308,15 @@ fn owners(fields: &Map<String, Value>) -> Result<Vec<PersonId>, SettingsError> {
     Ok(owners)
 }
 
+/// Browsers look for these names on their own computer.
+fn is_here(host: &str) -> bool {
+    host == "localhost" || host.ends_with(".localhost")
+}
+
 fn scheme(fields: &Map<String, Value>, host: &str) -> Result<Scheme, SettingsError> {
-    let is_here = host == "localhost" || host.ends_with(".localhost");
     match word(fields, "scheme")? {
         "https" => Ok(Scheme::Https),
-        "http" if is_here => Ok(Scheme::Http),
+        "http" if is_here(host) => Ok(Scheme::Http),
         _ => Err(wrong("scheme")),
     }
 }
@@ -354,6 +372,7 @@ fn port_fits(url: &http::Uri) -> bool {
 fn real(
     fields: &Map<String, Value>,
     environment: &dyn Fn(&str) -> Option<OsString>,
+    is_here: bool,
 ) -> Result<Real, SettingsError> {
     let ledger_file = word(fields, "ledger_file")?;
     Ok(Real {
@@ -370,6 +389,7 @@ fn real(
         app_image: image(fields, "app_image")?,
         database_image: image(fields, "database_image")?,
         releases: word(fields, "releases")?.into(),
+        ai: ai::read(fields, environment, is_here)?,
     })
 }
 

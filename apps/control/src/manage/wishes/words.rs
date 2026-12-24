@@ -203,7 +203,7 @@ fn told(shows: &Shows<'_>, around: &Around<'_>) -> Told {
             ..Told::new(
                 Says::Failed,
                 "We can't show this page right now",
-                "<p>Something went wrong on our side. Nothing was changed. We try again by ourselves.</p>".to_owned(),
+                "<p>Something went wrong on our side. We try again by ourselves.</p>".to_owned(),
             )
         },
     }
