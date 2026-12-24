@@ -94,7 +94,6 @@ pub async fn read(
 
     if let Read::Extra(extra) = read {
         let trial = access.stored_trial().filter(|_| admitted.is_trial());
-        let trial = trial.map(|trial| trial.epoch);
         return Ok(match extras::find(tx, person, extra, trial).await? {
             Some(value) => json!({ "found": true, "value": value }),
             None => json!({ "found": false }),

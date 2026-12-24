@@ -130,7 +130,8 @@ pub async fn switch(tx: &Tx, switch: &Switch) -> Result<(), SwitchError> {
     tx.run(
         "move everyone",
         "UPDATE access SET version = new.version, epoch = new.epoch, last_epoch = new.epoch,
-             trial_version = NULL, trial_epoch = NULL, trial_until = NULL
+             trial_version = NULL, trial_epoch = NULL, trial_until = NULL,
+             trial_copies_from = NULL, trial_copies_to = NULL
          FROM unnest($1::text[], $2::text[], $3::bigint[]) AS new (person, version, epoch)
          WHERE access.person = new.person",
         &[&names, &versions, &epochs],

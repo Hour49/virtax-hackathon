@@ -4,8 +4,8 @@ use super::extras;
 use super::pool::{Tx, damaged, get, number};
 use super::release::hold_gate;
 use tokio_postgres::Row;
-use yours_core::access::{PersonAccess, Trial};
-use yours_core::ids::{Epoch, PersonId, VersionId};
+use yours_core::access::{CopyRecords, PersonAccess, Trial};
+use yours_core::ids::{Epoch, FamilyId, PersonId, VersionId};
 use yours_core::ports::live::{AccessChange, ChangeError, Gate, StoreError};
 use yours_core::serves::AppVersion;
 use yours_core::time::Time;
@@ -13,7 +13,8 @@ use yours_core::time::Time;
 macro_rules! select {
     ($rest:literal) => {
         concat!(
-            "SELECT person, version, epoch, last_epoch, trial_version, trial_epoch, trial_until
+            "SELECT person, version, epoch, last_epoch, trial_version, trial_epoch, trial_until,
+                 trial_copies_from, trial_copies_to
              FROM access ",
             $rest
         )
@@ -30,17 +31,30 @@ fn trial(row: &Row) -> Result<Option<Trial>, StoreError> {
     let version: Option<String> = get(row, "trial_version")?;
     let number: Option<i64> = get(row, "trial_epoch")?;
     let until: Option<i64> = get(row, "trial_until")?;
-    match (version, number, until) {
-        (None, None, None) => Ok(None),
-        (Some(version), Some(number), Some(until)) => Ok(Some(Trial {
+    match (version, number, until, copies(row)?) {
+        (None, None, None, None) => Ok(None),
+        (Some(version), Some(number), Some(until), copies) => Ok(Some(Trial {
             version: VersionId::new(version).map_err(damaged)?,
             epoch: epoch(number)?,
             until: u64::try_from(until)
                 .map_err(damaged)
                 .and_then(|until| Time::from_seconds(until).map_err(damaged))?,
-            copies: None,
+            copies,
         })),
         _ => Err(damaged("a trial with a part missing")),
+    }
+}
+
+fn copies(row: &Row) -> Result<Option<CopyRecords>, StoreError> {
+    let from: Option<String> = get(row, "trial_copies_from")?;
+    let to: Option<String> = get(row, "trial_copies_to")?;
+    match (from, to) {
+        (None, None) => Ok(None),
+        (Some(from), Some(to)) => Ok(Some(CopyRecords {
+            from: FamilyId::new(from).map_err(damaged)?,
+            to: FamilyId::new(to).map_err(damaged)?,
+        })),
+        _ => Err(damaged("a trial that copies records with a part missing")),
     }
 }
 
@@ -108,18 +122,11 @@ pub async fn change(
         .await?
         .ok_or(ChangeError::NoSuchPerson)?;
     let access = match change {
-        // The row has no place for it yet, so nobody can join a shared version.
-        AccessChange::StartTrial {
-            copies: Some(_), ..
-        } => {
-            let why = "a trial with records of an old wish is not built yet".to_owned();
-            return Err(StoreError::Failed { why }.into());
-        }
         AccessChange::StartTrial {
             version,
             until,
-            copies: None,
-        } => access.start_trial(version.clone(), None, *until, now)?,
+            copies,
+        } => access.start_trial(version.clone(), copies.clone(), *until, now)?,
         AccessChange::Accept { epoch } => {
             let accepted = access.accept_trial(*epoch, now)?;
             if let Some(copy) = access
@@ -148,10 +155,12 @@ async fn store(tx: &Tx, person: &PersonId, access: &PersonAccess) -> Result<(), 
     let trial_until = trial
         .map(|trial| number(trial.until.seconds()))
         .transpose()?;
+    let copies = trial.and_then(|trial| trial.copies.as_ref());
     tx.run(
         "change access",
         "UPDATE access SET version = $2, epoch = $3, last_epoch = $4,
-             trial_version = $5, trial_epoch = $6, trial_until = $7
+             trial_version = $5, trial_epoch = $6, trial_until = $7,
+             trial_copies_from = $8, trial_copies_to = $9
          WHERE person = $1",
         &[
             &person.as_str(),
@@ -161,6 +170,8 @@ async fn store(tx: &Tx, person: &PersonId, access: &PersonAccess) -> Result<(), 
             &trial.map(|trial| trial.version.as_str()),
             &trial_epoch,
             &trial_until,
+            &copies.map(|copies| copies.from.as_str()),
+            &copies.map(|copies| copies.to.as_str()),
         ],
     )
     .await?;

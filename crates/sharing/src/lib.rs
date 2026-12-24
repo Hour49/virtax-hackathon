@@ -9,9 +9,3 @@ pub mod factory;
 pub mod joining;
 pub mod joins;
 pub mod shares;
-
-/// Until it is built.
-#[allow(clippy::panic)]
-fn not_built() -> ! {
-    panic!("sharing is not built yet")
-}
