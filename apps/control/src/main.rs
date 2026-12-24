@@ -5,8 +5,9 @@ use control::router;
 use control::shell::data::DataEndpoint;
 use control::shell::log::log;
 use control::shell::serve::{Entrance, Shell, Waiting};
-use control::shell::settings::{Settings, SettingsError};
+use control::shell::settings::{Outside, Settings, SettingsError};
 use control::shell::site::{Public, Sites};
+use control::wiring::alone::Alone;
 use control::wiring::system::SystemIds;
 use control::wiring::{self, WiringError};
 use std::io::{ErrorKind, Read, Write};
@@ -87,6 +88,10 @@ async fn run() -> Result<(), StartError> {
     let data_address = data
         .local_addr()
         .map_err(|_| StartError::Listen { part: "data" })?;
+    if let Outside::Real(real) = &settings.outside {
+        // Only the end of the program gives it back: what a stop cuts off can write until then.
+        std::mem::forget(Alone::with(&real.ledger_file)?);
+    }
     // Both take from the same queue, so nobody is turned away when the second one takes over.
     let (public, meanwhile) = twice(public).map_err(|_| StartError::Listen { part: "public" })?;
     let starting = Arc::new(Starting {

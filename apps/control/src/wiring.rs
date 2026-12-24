@@ -1,5 +1,6 @@
 //! Connects the features to the ports they use. Live never substitutes a fake.
 
+pub mod alone;
 pub mod databases;
 pub mod facts;
 mod installation;
@@ -25,6 +26,7 @@ use crate::visits::{self, Visits};
 use http::request::Parts as Head;
 use http::{Request, Response};
 use std::fmt::Display;
+use std::path::PathBuf;
 use std::sync::Arc;
 use yours_access::Access;
 use yours_checks::run::Runner as CheckRunner;
@@ -354,6 +356,13 @@ fn not_connected(part: &'static str) -> impl Fn(&dyn Display) -> WiringError {
 pub enum WiringError {
     #[error("no connection to {part}: {why}")]
     NotConnected { part: &'static str, why: String },
+    #[error(
+        "the ledger {} is in use: another control or first-database runs with it. Stop that one first.",
+        file.display()
+    )]
+    LedgerInUse { file: PathBuf },
+    #[error("cannot lock the ledger {}: {why}", file.display())]
+    LedgerNotLocked { file: PathBuf, why: String },
     /// Only the image of the first release is in the settings.
     #[error("{release} is live and has no base, and app_image is of another release")]
     NoBase { release: ReleaseId },

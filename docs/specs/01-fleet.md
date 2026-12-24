@@ -88,7 +88,7 @@ The fleet keeps its own count and reserves room **before** it starts or wakes a 
 
 1. Every operation of the fleet that began and did not end is ended: a removal is finished, everything else is undone (`tidy`).
 2. We list all machines, points, disks and networks with our mark, and **then** read the ledger: first the operations, then the rows.
-3. What is left over is removed (the table below). **Something without our mark is never touched.** The mark belongs to one ledger: it ends with a random name that the ledger got at its first use, so two programs with the same settings don't remove each other's machines. A copy of the ledger file has the same name, so only one of the two may ever be used.
+3. What is left over is removed (the table below). **Something without our mark is never touched.** The mark belongs to one ledger: it ends with a random name that the ledger got at its first use, so two programs with the same settings don't remove each other's machines. A copy of the ledger file has the same name, so only one of the two may ever be used. Two programs on the same file would finish or take back each other's work, so `control` and `first-database` lock an empty file beside it (`.in-use`), and the second one does not start. The operating system holds the lock, so a killed program leaves nothing behind.
 4. A machine that has a row and is in no list is asked how it is. Only "it does not exist" counts. Then its row becomes `gone`, and its disk and its network are removed. The live database's row is never changed: its loss is only reported.
 5. A base, a test school or a version whose point is gone is reported. Only whoever made the point can make it again.
 
