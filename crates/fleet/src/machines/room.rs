@@ -5,6 +5,9 @@
 //! away, and not counting it would start too many. So we remember what the others took before, and
 //! believe the new number only as far as it cannot be one of ours.
 //!
+//! In the same way, a machine that is going to sleep counts as there until its answer has come. Its
+//! place is for whoever put it to sleep, and nobody finds it free earlier.
+//!
 //! Nothing is locked while we ask the platform.
 
 use super::coordinator::lock;
@@ -19,7 +22,9 @@ struct State {
     planned: u64,
     /// The call is on its way: the platform counts it, or not yet.
     sent: u64,
-    /// What everything else takes. The platform counts it for sure.
+    /// The call that puts it to sleep is on its way: the platform counts it still, or not any more.
+    leaving: u64,
+    /// What everything else takes, with all of `leaving`.
     others: Option<Taken>,
 }
 
@@ -35,10 +40,12 @@ pub(super) struct Book {
 }
 
 impl State {
-    fn reserve(&mut self, seen: &Room, bytes: u64) -> bool {
-        let sent = self.sent;
+    /// What the platform would say if everything had happened that is reserved or on its way.
+    fn expect(&mut self, seen: &Room) -> Room {
+        let (sent, leaving) = (self.sent, self.leaving);
         let others = |seen: u64, before: Option<u64>| {
-            before.map_or(seen, |before| before.clamp(seen.saturating_sub(sent), seen))
+            let (least, most) = (seen.saturating_sub(sent), seen.saturating_add(leaving));
+            before.map_or(seen, |before| before.clamp(least, most))
         };
         let used = seen.total_bytes.saturating_sub(seen.free_bytes);
         let others = Taken {
@@ -51,16 +58,11 @@ impl State {
         self.others = Some(others);
         let ours = self.planned.saturating_add(self.sent);
         let taken = others.used.saturating_add(ours);
-        let expected = Room {
+        Room {
             free_bytes: seen.total_bytes.saturating_sub(taken),
             declared_bytes: others.declared.saturating_add(ours),
             ..*seen
-        };
-        let fits = expected.fits(bytes);
-        if fits {
-            self.planned = self.planned.saturating_add(bytes);
         }
-        fits
     }
 
     fn change_others(&mut self, change: impl Fn(u64) -> u64) {
@@ -73,28 +75,94 @@ impl State {
 }
 
 impl Book {
-    /// `None`: it does not fit.
-    pub async fn reserve(
-        self: &Arc<Self>,
+    /// Asks the platform, and again if the answer is from before a change that we know of.
+    async fn look<T>(
+        &self,
         capacity: &dyn Capacity,
-        bytes: u64,
-    ) -> Result<Option<Reservation>, PlatformError> {
+        then: impl FnOnce(&mut State, Room) -> T,
+    ) -> Result<T, PlatformError> {
         loop {
             let before = lock(&self.state).changes;
             let seen = capacity.room().await?;
             let mut state = lock(&self.state);
             if state.changes == before {
-                return Ok(state.reserve(&seen, bytes).then(|| Reservation {
-                    book: self.clone(),
-                    left: Mutex::new(bytes),
-                }));
+                let expected = state.expect(&seen);
+                return Ok(then(&mut state, expected));
             }
         }
     }
 
-    /// The platform said that a machine of this size sleeps now.
-    pub fn slept(&self, bytes: u64) {
-        lock(&self.state).change_others(|taken| taken.saturating_sub(bytes));
+    pub async fn reserve(
+        self: &Arc<Self>,
+        capacity: &dyn Capacity,
+        bytes: u64,
+    ) -> Result<Result<Reservation, NoRoom>, PlatformError> {
+        let reserve = |state: &mut State, expected: Room| {
+            if !expected.fits(bytes) {
+                return Err(NoRoom(expected));
+            }
+            state.planned = state.planned.saturating_add(bytes);
+            Ok(Reservation {
+                book: self.clone(),
+                left: Mutex::new(bytes),
+            })
+        };
+        self.look(capacity, reserve).await
+    }
+
+    /// Call this right before the call that puts a machine of this size to sleep. It asks the
+    /// platform, because what we remember of the others can be old when nothing was on its way.
+    pub async fn leave(
+        self: &Arc<Self>,
+        capacity: &dyn Capacity,
+        bytes: u64,
+    ) -> Result<Leaving, PlatformError> {
+        let leave = |state: &mut State, _| state.leaving = state.leaving.saturating_add(bytes);
+        self.look(capacity, leave).await?;
+        Ok(Leaving {
+            book: self.clone(),
+            bytes,
+            slept: false,
+        })
+    }
+}
+
+/// What the platform would say now, and it is not enough.
+pub(super) struct NoRoom(Room);
+
+impl NoRoom {
+    /// Would it be enough if this went away?
+    pub fn is_enough_without(&self, leaves: u64, bytes: u64) -> bool {
+        let Self(expected) = self;
+        let without = Room {
+            free_bytes: expected.free_bytes.saturating_add(leaves),
+            declared_bytes: expected.declared_bytes.saturating_sub(leaves),
+            ..*expected
+        };
+        without.fits(bytes)
+    }
+}
+
+/// Settle it when the answer is there. Without a clear "yes", the machine counts as awake.
+pub(super) struct Leaving {
+    book: Arc<Book>,
+    bytes: u64,
+    slept: bool,
+}
+
+impl Leaving {
+    pub fn settle(mut self, answer: &Result<(), PlatformError>) {
+        self.slept = answer.is_ok();
+    }
+}
+
+impl Drop for Leaving {
+    fn drop(&mut self) {
+        let mut state = lock(&self.book.state);
+        state.leaving -= self.bytes;
+        if self.slept {
+            state.change_others(|taken| taken.saturating_sub(self.bytes));
+        }
     }
 }
 
@@ -176,7 +244,12 @@ mod tests {
 
     fn ask(book: &Arc<Book>, places: u64, taken: u64) -> Option<Reservation> {
         let says = Says(places, Mutex::new([taken].into()));
-        yours_testkit::run(book.reserve(&says, 1)).unwrap()
+        yours_testkit::run(book.reserve(&says, 1)).unwrap().ok()
+    }
+
+    fn leave(book: &Arc<Book>, places: u64, taken: u64) -> Leaving {
+        let says = Says(places, Mutex::new([taken].into()));
+        yours_testkit::run(book.leave(&says, 1)).unwrap()
     }
 
     #[test]
@@ -231,8 +304,48 @@ mod tests {
         let first = ask(&book, 2, 1).unwrap();
         let _sent = first.send(1);
         assert!(ask(&book, 2, 2).is_none());
-        book.slept(1);
+        leave(&book, 2, 2).settle(&Ok(()));
         assert!(ask(&book, 2, 1).is_some());
+    }
+
+    /// Two places, both taken. One machine goes to sleep, and its answer comes late. So the second
+    /// person sees a free place, and the first one hears later that there is one. It is the same.
+    #[test]
+    fn a_sleep_that_others_saw_first_is_counted_once() {
+        let book = Arc::<Book>::default();
+        assert!(ask(&book, 2, 2).is_none());
+        let leaving = leave(&book, 2, 2);
+        let _busy = ask(&book, 3, 1).unwrap().send(1);
+        assert!(ask(&book, 3, 1).is_none(), "it is not free yet");
+        leaving.settle(&Ok(()));
+        let first = ask(&book, 3, 1);
+        assert!(first.is_some());
+        assert!(ask(&book, 3, 1).is_none(), "one place, not two");
+    }
+
+    /// What we remember is from a time when nobody was there.
+    #[test]
+    fn a_machine_that_leaves_counts_also_when_nobody_asked_for_long() {
+        let book = Arc::<Book>::default();
+        drop(ask(&book, 2, 0));
+        let _leaving = leave(&book, 2, 2);
+        assert!(ask(&book, 2, 1).is_none());
+    }
+
+    #[test]
+    fn a_machine_that_did_not_go_to_sleep_still_counts() {
+        let why = String::new;
+        for error in [
+            PlatformError::NotNow { why: why() },
+            PlatformError::Unknown { why: why() },
+        ] {
+            let book = Arc::<Book>::default();
+            let _other = ask(&book, 3, 1).unwrap().send(1);
+            leave(&book, 3, 2).settle(&Err(error));
+            // Nobody knows which of the two the platform counts.
+            let _last = ask(&book, 3, 1).unwrap();
+            assert!(ask(&book, 3, 1).is_none());
+        }
     }
 
     /// Somebody else's machines come and go while ours keep starting.
@@ -266,7 +379,7 @@ mod tests {
         assert!(
             yours_testkit::run(slow.0.reserve(&slow, 1))
                 .unwrap()
-                .is_none()
+                .is_err()
         );
     }
 }

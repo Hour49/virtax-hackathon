@@ -349,3 +349,54 @@ fn a_test_world_that_is_retired_holds_up_no_other_world() {
         stage.assert_clean();
     });
 }
+
+/// A test world of the live release never answers, and somebody asks for the base of that release
+/// again. A lock lets nobody new in while somebody waits to have it alone.
+#[test]
+fn asking_for_a_finished_base_again_holds_up_nobody() {
+    play(async {
+        let stage = Stage::new().await;
+        let base = stage.base().await;
+        let copy = copy(&stage).await;
+        stage.watch.silence(u32::MAX);
+        let person = stage.clone();
+        let copies = tokio::spawn(async move { person.fleet.copy_world(&copy).await.is_ok() });
+        settle().await;
+        let person = stage.clone();
+        let again = tokio::spawn(async move { person.base().await });
+        settle().await;
+        assert!(again.is_finished());
+        assert_eq!(again.await.unwrap(), base);
+        stage.watch.silence(0);
+        stage.visit(&main_app("release-1")).await.unwrap();
+        assert!(copies.await.unwrap());
+        stage.assert_clean();
+    });
+}
+
+/// The base is there until the last step of its retirement, and it must not be promised any more.
+#[test]
+fn a_base_that_is_being_retired_is_not_given_out() {
+    play(async {
+        let stage = Stage::new().await;
+        let old = stage.base().await;
+        let app_of = main_app("release-1");
+        let stuck = stage.lease(&app_of).await.unwrap();
+        let person = stage.clone();
+        let what = Retire::Release(release("release-1"));
+        let retires = tokio::spawn(async move { person.fleet.retire(&what).await });
+        settle().await;
+        let school = stage.new_school().await;
+        let person = stage.clone();
+        let again = tokio::spawn(async move {
+            let (first, app) = (release("release-1"), app("a"));
+            person.fleet.build_base(&first, &app, &school).await
+        });
+        settle().await;
+        assert!(!again.is_finished());
+        stuck.finish();
+        retires.await.unwrap().unwrap();
+        assert_ne!(again.await.unwrap().unwrap(), old);
+        stage.assert_clean();
+    });
+}

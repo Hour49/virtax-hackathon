@@ -19,6 +19,28 @@ use yours_core::serves::{Serves, World};
 pub(super) type Key = (World, Serves);
 type Waiting = Vec<oneshot::Sender<Result<Lease, FleetError>>>;
 
+/// The entry in `flights` for a task that works on it. When the task ends in any way, a panic too,
+/// the entry is gone: whoever waited hears of it at once, and the next request begins again.
+struct Flight<'a> {
+    flights: &'a Mutex<BTreeMap<Key, Waiting>>,
+    /// `None` once it has landed. A new flight for the same key may have begun since then.
+    key: Option<&'a Key>,
+}
+
+impl Flight<'_> {
+    fn land(&mut self) -> Waiting {
+        let key = self.key.take();
+        key.and_then(|key| lock(self.flights).remove(key))
+            .unwrap_or_default()
+    }
+}
+
+impl Drop for Flight<'_> {
+    fn drop(&mut self) {
+        self.land();
+    }
+}
+
 pub(super) struct Coordinator {
     pub outside: Outside,
     pub settings: Settings,
@@ -83,8 +105,12 @@ impl Coordinator {
     }
 
     async fn answer(self: Arc<Self>, key: Key) {
+        let mut flight = Flight {
+            flights: &self.flights,
+            key: Some(&key),
+        };
         let ready = self.ready(&key).await;
-        let waiting = lock(&self.flights).remove(&key).unwrap_or_default();
+        let waiting = flight.land();
         // The names are still held, so nobody puts the machine to sleep before the leases count.
         for send in waiting {
             if !send.is_closed() {

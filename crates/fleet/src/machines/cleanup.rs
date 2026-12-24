@@ -2,13 +2,13 @@ use super::{
     coordinator::{Coordinator, lock},
     decisions,
     locks::{Held, Name, Names},
-    operations::{Action, COPY_WORLD, REMOVAL, Retirement, Work, ledger},
+    operations::{Action, COPY_WORLD, REMOVAL, Retirement, Work, ledger, step_error, taken_back},
     unfinished::input,
 };
 use std::collections::BTreeSet;
 use yours_core::ids::{MachineId, OperationId, PointId, ReleaseId, VersionId};
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
-use yours_core::operation::StepError;
+use yours_core::operation::{Outcome, StepError};
 use yours_core::ports::fleet::{FleetError, Retire};
 use yours_core::ports::ledger::LedgerError;
 use yours_core::ports::platform::Which;
@@ -41,10 +41,6 @@ impl Work {
     }
 
     async fn delete_resources(&self, rows: &[MachineRecord]) -> Result<(), StepError> {
-        // All machines precede disks and networks, including a test world's shared network.
-        for row in rows {
-            self.outside.machines.remove(&row.id).await?;
-        }
         for row in rows {
             self.outside.disks.remove(&row.disk).await?;
         }
@@ -83,14 +79,18 @@ impl Work {
                 self.mark(row, MachineState::Retiring).await?;
             }
         }
-        self.delete_resources(&rows).await?;
+        // All machines precede disks and networks, including a test world's shared network.
+        for row in &rows {
+            self.outside.machines.remove(&row.id).await?;
+        }
+        // From here on, a disk or a network that stays holds up nobody. The operation knows them.
         for row in &mut rows {
             if row.state != MachineState::Gone {
                 self.mark(row, MachineState::Gone).await?;
             }
             self.leases.forget(&row.id);
         }
-        Ok(())
+        self.delete_resources(&rows).await
     }
 
     async fn mark(&self, row: &mut MachineRecord, state: MachineState) -> Result<(), StepError> {
@@ -132,16 +132,19 @@ struct Build {
 }
 
 impl Coordinator {
+    /// Done when nothing of it is left.
     pub async fn remove(&self, held: &Held, row: &MachineRecord) -> Result<(), FleetError> {
-        self.remove_with(held, row, Retirement::Wait).await
+        let late = self.remove_with(held, row, Retirement::Wait).await?;
+        late.map_or(Ok(()), Err)
     }
 
+    /// Done when the machine is gone. The answer is the error if a disk or a network is left.
     pub async fn remove_with(
         &self,
         held: &Held,
         row: &MachineRecord,
         retirement: Retirement,
-    ) -> Result<(), FleetError> {
+    ) -> Result<Option<FleetError>, FleetError> {
         let machines = vec![row.id.clone()];
         self.delete(held, machines, Build::default(), retirement)
             .await
@@ -153,7 +156,7 @@ impl Coordinator {
         machines: Vec<MachineId>,
         build: Build,
         retirement: Retirement,
-    ) -> Result<(), FleetError> {
+    ) -> Result<Option<FleetError>, FleetError> {
         let action = Action::Delete {
             machines,
             points: build.points,
@@ -162,8 +165,12 @@ impl Coordinator {
             retirement,
         };
         let plan = vec![("delete".to_owned(), action)];
-        self.perform(held, REMOVAL, plan, None).await?;
-        Ok(())
+        let (id, outcome) = self.begin(held, REMOVAL, plan, None).await?;
+        match outcome {
+            Outcome::Done(_) => Ok(None),
+            Outcome::StillOpen { why, .. } => self.still_open(&id, why).await,
+            Outcome::Undone { why } => Err(why.map_or_else(taken_back, step_error)),
+        }
     }
 
     /// First nobody new can come in, then everybody who works on one of the machines ends, and then
@@ -175,7 +182,7 @@ impl Coordinator {
             Retire::Version(version) | Retire::Machines(version) => Name::Version(version.clone()),
             Retire::Release(release) => Name::Release(release.clone()),
         };
-        let (mut held, late) = self.enter(Names::alone([name.clone()])).await?;
+        let (mut held, late) = self.enter_after_all(Names::alone([name.clone()])).await?;
         let mut rows = self.outside.ledger.machines().await?;
         rows.retain(|row| row.state != MachineState::Gone);
         if let Retire::Worlds(_) = &what {
@@ -200,13 +207,14 @@ impl Coordinator {
         });
         self.locks.add(&mut held, Names::alone(more)).await;
         let build = self.build_of(&what).await?;
-        self.delete(&held, machines, build, Retirement::Wait)
+        let left = self
+            .delete(&held, machines, build, Retirement::Wait)
             .await?;
         if let Retire::Version(version) = &what {
             lock(&self.published).remove(version);
         }
-        // Something of it is still being undone, so not everything is gone.
-        late.map_or(Ok(()), Err)
+        // Something of it is still being undone or removed, so not everything is gone.
+        late.or(left).map_or(Ok(()), Err)
     }
 
     /// The operations that made these test machines and had this name.

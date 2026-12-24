@@ -1,7 +1,7 @@
 use super::*;
 use yours_core::formats::release::ImageRef;
 use yours_core::machine::MachineState;
-use yours_core::operation::NoHook;
+use yours_core::operation::{Go, Moment, NoHook};
 use yours_core::ports::fleet::MadeFor;
 use yours_core::ports::platform::{Phase, PlatformError, Size, Tag, Which};
 use yours_testkit::{
@@ -297,5 +297,37 @@ fn retiring_an_app_keeps_the_network_until_its_database_is_retired() {
                 .unwrap()
                 .is_empty()
         );
+    });
+}
+
+/// Everybody who waited hears of it at once, and the next request begins again.
+#[test]
+fn a_panic_blocks_the_machine_for_nobody() {
+    struct PanicsOnce(std::sync::atomic::AtomicBool);
+    impl Hook for PanicsOnce {
+        fn at(&self, _: &Moment<'_>) -> Go {
+            let is_first = !self.0.swap(true, std::sync::atomic::Ordering::Relaxed);
+            assert!(!is_first, "a planned panic");
+            Go::On
+        }
+    }
+    run(async {
+        let f = Fixture::new().await;
+        let outside = Outside {
+            hook: Arc::new(PanicsOnce(false.into())),
+            ..f.fleet.inner.outside.clone()
+        };
+        let fleet = MachineFleet::new(outside, Settings::default());
+        let begin = tokio::time::Instant::now();
+        let both = [(); 2].map(|()| {
+            let (fleet, serves) = (fleet.clone(), f.serves.clone());
+            tokio::spawn(async move { fleet.lease(&World::Live, &serves).await.err() })
+        });
+        for asked in both {
+            let error = asked.await.unwrap();
+            assert!(matches!(error, Some(FleetError::Ledger(_))), "{error:?}");
+        }
+        assert_eq!(tokio::time::Instant::now(), begin);
+        drop(fleet.lease(&World::Live, &f.serves).await.unwrap());
     });
 }

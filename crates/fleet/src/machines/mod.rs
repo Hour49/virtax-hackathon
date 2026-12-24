@@ -22,6 +22,7 @@
 //! - **Room** (`room.rs`) is reserved before a machine starts or wakes, and no lock is held for it.
 //! - **After a crash or a lost answer** (`unfinished.rs`), an operation keeps its names on paper. Who
 //!   needs one of them ends the operation first. The recovery (W2-10) does it for all of them.
+//!   Once the machines of a removal are gone, a disk or a network that is left holds up nobody.
 
 mod activity;
 mod build;

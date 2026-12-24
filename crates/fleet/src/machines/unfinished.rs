@@ -2,15 +2,19 @@
 //!
 //! Such an operation still has the names that it was working under, on paper. Whoever needs one of
 //! them ends the operation first. Nobody else has to care about it.
+//!
+//! A removal of machines whose machines are gone, and only a disk or a network is **left**, holds up
+//! nobody any more. The regular work tries it again, and so does a retirement that needs its names.
 
 use super::coordinator::{Coordinator, lock};
 use super::locks::{Held, Names};
-use super::operations::{Input, KIND, REMOVAL, run_error, step_error};
+use super::operations::{Action, Input, KIND, REMOVAL, run_error, step_error};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 use tokio::sync::OnceCell;
 use yours_core::ids::OperationId;
-use yours_core::operation::{Operation, OperationState, Outcome, Resume, RunError};
+use yours_core::machine::MachineState;
+use yours_core::operation::{Operation, OperationState, Outcome, Resume, RunError, StepError};
 use yours_core::ports::fleet::FleetError;
 use yours_core::ports::ledger::LedgerError;
 
@@ -18,6 +22,15 @@ use yours_core::ports::ledger::LedgerError;
 struct Open {
     names: Names,
     removes: bool,
+    /// Found out when it could not end. After a restart, somebody has to find it out again.
+    is_left: bool,
+}
+
+/// Which unfinished operations have to end first.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Whom {
+    InTheWay,
+    All,
 }
 
 /// Also what is running just now. Then somebody holds its names.
@@ -32,6 +45,7 @@ impl Unfinished {
         let open = Open {
             names: names.clone(),
             removes: kind == REMOVAL,
+            is_left: false,
         };
         lock(&self.operations).insert(id.clone(), open);
     }
@@ -40,14 +54,28 @@ impl Unfinished {
     pub fn removes(&self, names: &Names) -> bool {
         let operations = lock(&self.operations);
         let mut all = operations.values();
-        all.any(|open| open.removes && open.names.meet(names))
+        all.any(|open| open.removes && !open.is_left && open.names.meet(names))
     }
 
-    fn first(&self, names: &Names, except: &BTreeSet<OperationId>) -> Option<OperationId> {
+    fn first(
+        &self,
+        names: &Names,
+        whom: Whom,
+        except: &BTreeSet<OperationId>,
+    ) -> Option<OperationId> {
         let operations = lock(&self.operations);
         let mut all = operations.iter();
-        let found = all.find(|(id, open)| !except.contains(id) && open.names.meet(names));
+        let found = all.find(|(id, open)| {
+            let counts = !open.is_left || whom == Whom::All;
+            counts && !except.contains(id) && open.names.meet(names)
+        });
         found.map(|(id, _)| id.clone())
+    }
+
+    fn leave(&self, id: &OperationId) {
+        if let Some(open) = lock(&self.operations).get_mut(id) {
+            open.is_left = true;
+        }
     }
 
     fn names(&self, id: &OperationId) -> Option<Names> {
@@ -101,11 +129,27 @@ impl Coordinator {
     /// error of a creation that is being undone and cannot end now. It never goes forward again, and
     /// what it made carries its label, so new work may begin.
     pub async fn enter(&self, names: Names) -> Result<(Held, Option<FleetError>), FleetError> {
+        self.enter_after(Whom::InTheWay, names).await
+    }
+
+    /// For a retirement, which has to say if anything is left.
+    pub async fn enter_after_all(
+        &self,
+        names: Names,
+    ) -> Result<(Held, Option<FleetError>), FleetError> {
+        self.enter_after(Whom::All, names).await
+    }
+
+    async fn enter_after(
+        &self,
+        whom: Whom,
+        names: Names,
+    ) -> Result<(Held, Option<FleetError>), FleetError> {
         self.load().await?;
         let (mut tried, mut late) = (BTreeSet::new(), None);
         loop {
             let held = self.locks.take(names.clone()).await;
-            let Some(id) = self.unfinished.first(&names, &tried) else {
+            let Some(id) = self.unfinished.first(&names, whom, &tried) else {
                 return Ok((held, late));
             };
             // It may need more names than these.
@@ -136,13 +180,54 @@ impl Coordinator {
         let Outcome::StillOpen { why, .. } = outcome.map_err(run_error)? else {
             return Ok(None);
         };
+        self.still_open(id, why).await
+    }
+
+    /// `Ok`: it could not end, and that holds up nobody.
+    pub async fn still_open(
+        &self,
+        id: &OperationId,
+        why: StepError,
+    ) -> Result<Option<FleetError>, FleetError> {
         let now = self.outside.ledger.operation(id).await?;
         let now = now.ok_or(LedgerError::Missing)?;
         let error = step_error(why);
-        if now.kind == REMOVAL || now.state != OperationState::Undoing {
+        if now.kind == REMOVAL {
+            if !self.has_removed_all(&now).await? {
+                return Err(error);
+            }
+            self.unfinished.leave(id);
+        } else if now.state != OperationState::Undoing {
             return Err(error);
         }
         Ok(Some(error))
+    }
+
+    /// Only for a removal of machines. That of a version or a release goes on keeping everybody out
+    /// until its point is gone too, or somebody could start a new machine from it.
+    async fn has_removed_all(&self, removal: &Operation) -> Result<bool, FleetError> {
+        for (_, action) in input(removal)?.plan {
+            let Action::Delete {
+                machines,
+                points,
+                release: None,
+                version: None,
+                ..
+            } = action
+            else {
+                return Ok(false);
+            };
+            if !points.is_empty() {
+                return Ok(false);
+            }
+            for machine in machines {
+                let row = self.outside.ledger.machine(&machine).await?;
+                if row.is_some_and(|row| row.state != MachineState::Gone) {
+                    return Ok(false);
+                }
+            }
+        }
+        Ok(true)
     }
 
     async fn go_on(&self, operation: &Operation, how: Resume) -> Result<Outcome, RunError> {

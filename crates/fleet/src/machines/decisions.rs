@@ -1,5 +1,5 @@
 use super::Settings;
-use yours_core::machine::{MachineRecord, Purpose};
+use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::ports::fleet::Retire;
 use yours_core::serves::{Serves, World};
 use yours_core::time::Time;
@@ -13,6 +13,15 @@ pub(super) enum Idle {
 
 pub(super) fn private(row: &MachineRecord) -> bool {
     matches!(row.purpose, Purpose::App(Serves::Private { .. })) && row.world == World::Live
+}
+
+/// Could room be made with it? A fork that sleeps or goes away takes none for long.
+pub(super) fn may_sleep(row: &MachineRecord) -> bool {
+    private(row)
+        && !matches!(
+            row.state,
+            MachineState::Sleeping | MachineState::Retiring | MachineState::Gone
+        )
 }
 
 /// For a machine without a lease.

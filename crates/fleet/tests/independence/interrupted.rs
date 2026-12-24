@@ -8,12 +8,18 @@ use crate::watch::Loses;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::task::JoinHandle;
-use yours_core::ids::{PointId, TestWorldId};
+use yours_core::ids::{DiskId, NetworkId, PointId, TestWorldId};
 use yours_core::machine::MachineState;
 use yours_core::operation::OperationState;
 use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, Retire, WorldCopy};
+use yours_core::ports::guest::Workspace;
 use yours_core::ports::ledger::{Ledger, OperationLog};
-use yours_testkit::build::{main_app, release, version};
+use yours_core::ports::platform::{Disks, Machines, Networks, Phase};
+use yours_core::ports::system::Clock;
+use yours_core::serves::World;
+use yours_core::version::Approval;
+use yours_testkit::build::{built, file, main_app, person, release, version};
+use yours_testkit::guest::BROKEN;
 use yours_testkit::ledger::{LedgerCall, LedgerFault};
 use yours_testkit::platform::{PlatformCall, PlatformFault};
 
@@ -216,7 +222,7 @@ fn a_fork_that_is_just_starting_goes_with_its_version() {
 }
 
 /// Begins `work` and holds it back after this many calls.
-async fn begin(
+pub async fn begin(
     stage: &Stage,
     calls: usize,
     work: impl Future<Output = ()> + Send + 'static,
@@ -234,7 +240,7 @@ async fn begin(
 }
 
 /// What waits longest keeps waiting until nobody else can do anything. Then all go on.
-async fn only_the_newest_goes_on(stage: &Stage) {
+pub async fn only_the_newest_goes_on(stage: &Stage) {
     settle().await;
     while stage.watch.waiting().len() > 1 {
         stage.watch.let_go(1);
@@ -352,4 +358,192 @@ fn retiring_worlds_says_when_something_is_left() {
         assert!(open.iter().all(|one| one.state == OperationState::Undone));
         stage.assert_clean();
     });
+}
+
+/// It was woken and the answer got lost, so its health is only asked for later. The app in it is
+/// broken, and a new machine would work.
+#[test]
+fn a_machine_that_was_woken_and_is_broken_gets_replaced() {
+    for serves in [main_app("release-1"), shared(), fork_of("ana")] {
+        play(async {
+            let stage = Stage::new().await;
+            let old = stage.visit(&serves).await.unwrap();
+            let broken = file("pages/home.php", BROKEN);
+            let platform = &*stage.platform;
+            platform.write(&old, &[broken]).await.unwrap();
+            Machines::sleep(platform, &old).await.unwrap();
+            let (call, fault) = (PlatformCall::Wake, PlatformFault::LostButDone);
+            platform.faults.next(call, fault);
+            stage.visit(&serves).await.unwrap_err();
+            let error = stage.visit(&serves).await.unwrap_err();
+            assert!(matches!(error, FleetError::CannotStart { .. }), "{error:?}");
+            assert_eq!(stage.row(&old).await.state, MachineState::Gone);
+            assert_ne!(stage.visit(&serves).await.unwrap(), old);
+            stage.assert_clean();
+        });
+    }
+}
+
+/// "Only the machine of a test world is not replaced. There the answer is `CannotStart`"
+/// (`Fleet::lease`).
+#[test]
+fn a_broken_machine_of_a_test_world_stays() {
+    for loses in [false, true] {
+        play(async {
+            let stage = Stage::new().await;
+            let world = stage.fleet.copy_world(&copy(&stage).await).await.unwrap();
+            let broken = file("pages/home.php", BROKEN);
+            let platform = &*stage.platform;
+            platform.write(&world.app, &[broken]).await.unwrap();
+            Machines::sleep(platform, &world.app).await.unwrap();
+            let (serves, inside) = (main_app("release-1"), World::Test(world.id));
+            if loses {
+                let (call, fault) = (PlatformCall::Wake, PlatformFault::LostButDone);
+                platform.faults.next(call, fault);
+                stage.lease_in(&inside, &serves).await.err().unwrap();
+            }
+            for _ in 0..2 {
+                let error = stage.lease_in(&inside, &serves).await.err();
+                let is_broken = matches!(error, Some(FleetError::CannotStart { .. }));
+                assert!(is_broken, "{error:?}");
+            }
+            assert_eq!(stage.phase(&world.app).await, Ok(Phase::Running));
+            stage.assert_clean();
+        });
+    }
+}
+
+/// The router read "approved" just before the owner took it back.
+#[test]
+fn no_shared_machine_starts_after_the_approval_was_taken_back() {
+    play(async {
+        let stage = Stage::new().await;
+        stage.visit(&shared()).await.unwrap();
+        let yes = Approval {
+            build: built("steps").build.unwrap().hash,
+            by: person("owner-1"),
+            at: stage.clock.now(),
+            taken_back: None,
+        };
+        stage.ledger.approve(&yes).await.unwrap();
+        let now = stage.clock.now();
+        stage.ledger.take_back(&yes.build, now).await.unwrap();
+        let what = Retire::Machines(version("steps"));
+        stage.fleet.retire(&what).await.unwrap();
+        let late = stage.visit(&shared()).await;
+        assert_eq!(late, Err(FleetError::NotBuilt));
+        assert_eq!(stage.rows().await, []);
+        // Private forks and the test of an update need no approval.
+        stage.visit(&fork_of("ana")).await.unwrap();
+        let mut world = copy(&stage).await;
+        world.serves = shared();
+        stage.fleet.copy_world(&world).await.unwrap();
+        stage.ledger.approve(&yes).await.unwrap();
+        stage.visit(&shared()).await.unwrap();
+        stage.assert_clean();
+    });
+}
+
+/// How often the platform refuses. More than everybody together asks for it.
+const OFTEN: usize = 50;
+
+fn refuse(stage: &Stage, call: PlatformCall) {
+    for _ in 0..OFTEN {
+        stage.platform.faults.next(call, PlatformFault::Refused);
+    }
+}
+
+async fn works_again(stage: &Stage, call: PlatformCall) {
+    let platform = &*stage.platform;
+    while platform.faults.left() > 0 {
+        let refused = match call {
+            PlatformCall::RemoveDisk => {
+                let nothing = DiskId::new("nothing").unwrap();
+                Disks::remove(platform, &nothing).await
+            }
+            _ => {
+                let nothing = NetworkId::new("nothing").unwrap();
+                Networks::remove(platform, &nothing).await
+            }
+        };
+        refused.unwrap_err();
+    }
+}
+
+/// The machine is gone, and only its disk or its network can't be removed yet.
+#[test]
+fn what_is_left_of_a_removed_machine_holds_up_nobody() {
+    for call in [PlatformCall::RemoveDisk, PlatformCall::RemoveNetwork] {
+        for restarts in [false, true] {
+            let first = runtime();
+            let (stage, before) = first.block_on(async {
+                let stage = Stage::new().await;
+                let before = stage.platform.everything();
+                let old = stage.visit(&fork_of("ana")).await.unwrap();
+                stage.platform.break_machine(&old).unwrap();
+                refuse(&stage, call);
+                let new = stage.visit(&fork_of("ana")).await.unwrap();
+                assert_eq!(stage.visit(&fork_of("ana")).await, Ok(new));
+                assert_eq!(stage.row(&old).await.state, MachineState::Gone);
+                (stage, before)
+            });
+            drop(first);
+            let stage = if restarts { stage.restart() } else { stage };
+            play(async {
+                let left = stage.platform.faults.left();
+                stage.visit(&fork_of("ana")).await.unwrap();
+                let tried = left - stage.platform.faults.left();
+                assert!(tried <= usize::from(restarts), "not for every page");
+                // It stays open, and the regular work says so and tries again.
+                stage.fleet.tidy().await.unwrap_err();
+                assert_eq!(stage.ledger.open_operations().await.unwrap().len(), 1);
+                works_again(&stage, call).await;
+                stage.fleet.tidy().await.unwrap();
+                assert_eq!(stage.ledger.open_operations().await.unwrap(), []);
+                let what = Retire::Machines(version("steps"));
+                stage.fleet.retire(&what).await.unwrap();
+                assert_eq!(stage.platform.everything(), before);
+                stage.assert_clean();
+            });
+        }
+    }
+}
+
+/// "Done when everything of it is gone" (`Fleet::retire`).
+#[test]
+fn a_retirement_says_when_a_disk_is_left_and_repeating_it_tries_again() {
+    play(async {
+        let stage = Stage::new().await;
+        let before = stage.platform.everything();
+        stage.visit(&fork_of("ana")).await.unwrap();
+        let call = PlatformCall::RemoveDisk;
+        refuse(&stage, call);
+        let what = Retire::Machines(version("steps"));
+        for _ in 0..2 {
+            let left = stage.platform.faults.left();
+            stage.fleet.retire(&what).await.unwrap_err();
+            assert!(stage.platform.faults.left() < left);
+        }
+        works_again(&stage, call).await;
+        stage.fleet.retire(&what).await.unwrap();
+        assert_eq!(stage.platform.everything(), before);
+        stage.assert_clean();
+    });
+}
+
+/// Its machines are gone, but its point is not. A new fork must not start from it.
+#[test]
+fn a_version_that_is_half_retired_starts_no_fork() {
+    for call in [PlatformCall::RemoveDisk, PlatformCall::RemovePoint] {
+        play(async {
+            let stage = Stage::new().await;
+            stage.visit(&fork_of("ana")).await.unwrap();
+            refuse(&stage, call);
+            let what = Retire::Version(version("steps"));
+            stage.fleet.retire(&what).await.unwrap_err();
+            stage.visit(&fork_of("ana")).await.unwrap_err();
+            assert_eq!(stage.rows().await, []);
+            stage.assert_clean();
+        });
+    }
 }

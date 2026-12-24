@@ -160,7 +160,6 @@ impl Coordinator {
             .collect()
     }
 
-    /// Runs a new operation under these names.
     pub async fn perform(
         &self,
         held: &Held,
@@ -168,6 +167,21 @@ impl Coordinator {
         plan: Plan,
         room: Option<Reservation>,
     ) -> Result<BTreeMap<String, Made>, FleetError> {
+        match self.begin(held, kind, plan, room).await?.1 {
+            Outcome::Done(made) => Ok(made),
+            Outcome::StillOpen { why, .. } => Err(step_error(why)),
+            Outcome::Undone { why } => Err(why.map_or_else(taken_back, step_error)),
+        }
+    }
+
+    /// Runs a new operation under these names.
+    pub async fn begin(
+        &self,
+        held: &Held,
+        kind: &str,
+        plan: Plan,
+        room: Option<Reservation>,
+    ) -> Result<(OperationId, Outcome), FleetError> {
         let names = held.names().clone();
         let input = Input { names, plan };
         let new = NewOperation {
@@ -180,17 +194,15 @@ impl Coordinator {
         let steps = self.steps(input.plan, room);
         let outcome = self.runner.start(new, &steps).await.map_err(run_error)?;
         self.unfinished.note(&id, &outcome);
-        match outcome {
-            Outcome::Done(made) => Ok(made),
-            Outcome::Undone { why: Some(why) } | Outcome::StillOpen { why, .. } => {
-                Err(step_error(why))
-            }
-            Outcome::Undone { why: None } => Err(PlatformError::Unknown {
-                why: "operation was taken back".to_owned(),
-            }
-            .into()),
-        }
+        Ok((id, outcome))
     }
+}
+
+pub(super) fn taken_back() -> FleetError {
+    PlatformError::Unknown {
+        why: "operation was taken back".to_owned(),
+    }
+    .into()
 }
 
 pub(super) fn result<T: DeserializeOwned>(

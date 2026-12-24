@@ -7,6 +7,7 @@ use super::{
     steps::health,
 };
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
+use yours_core::operation::StepError;
 use yours_core::ports::fleet::FleetError;
 use yours_core::ports::platform::{Phase, PlatformError};
 use yours_core::serves::World;
@@ -33,7 +34,23 @@ impl Coordinator {
         Ok(())
     }
 
-    async fn observe(&self, row: &mut MachineRecord) -> Result<Phase, FleetError> {
+    /// For a machine that runs and has no healthy app: the next request gets a new one. Only that of
+    /// a test world stays, because whoever made the world removes it as a whole.
+    async fn cannot_start(
+        &self,
+        held: &Held,
+        row: &MachineRecord,
+        health: StepError,
+    ) -> FleetError {
+        if row.world == World::Live
+            && let Err(error) = self.remove_with(held, row, Retirement::Wait).await
+        {
+            return error;
+        }
+        step_error(health)
+    }
+
+    async fn observe(&self, held: &Held, row: &mut MachineRecord) -> Result<Phase, FleetError> {
         let phase = self.outside.machines.phase(&row.id).await?;
         let target = match phase {
             Phase::Running => MachineState::Running,
@@ -43,10 +60,10 @@ impl Coordinator {
         };
         if row.state != target {
             self.change(row, MachineState::Unknown).await?;
-            if target == MachineState::Running {
-                health(&self.outside, self.settings, &row.id)
-                    .await
-                    .map_err(step_error)?;
+            if target == MachineState::Running
+                && let Err(error) = health(&self.outside, self.settings, &row.id).await
+            {
+                return Err(self.cannot_start(held, row, error).await);
             }
             self.change(row, target).await?;
         }
@@ -88,6 +105,7 @@ impl Coordinator {
         }
         match world {
             World::Live => {
+                self.may_start(serves).await?;
                 let point = self.point_for(serves).await?;
                 self.start(held, point, World::Live, purpose).await
             }
@@ -102,7 +120,7 @@ impl Coordinator {
     ) -> Result<Option<MachineRecord>, FleetError> {
         let mut retirement = Retirement::Wait;
         if row.state != MachineState::Retiring {
-            match self.observe(&mut row).await {
+            match self.observe(held, &mut row).await {
                 Ok(Phase::Running | Phase::Asleep) => {
                     if row.state == MachineState::Sleeping {
                         self.wake(held, &mut row).await?;
@@ -120,7 +138,8 @@ impl Coordinator {
                 why: "test machine failed; make a new world".to_owned(),
             });
         }
-        self.remove_with(held, &row, retirement).await?;
+        // Its disk or its network may still be there. That is no reason to wait.
+        let _late = self.remove_with(held, &row, retirement).await?;
         Ok(None)
     }
 
@@ -130,12 +149,15 @@ impl Coordinator {
             self.change(row, MachineState::Unknown).await?;
             self.change(row, MachineState::Running).await?;
         }
+        let bytes = self.settings.app.memory_bytes;
+        let leaving = self.room.leave(&*self.outside.capacity, bytes).await?;
         self.change(row, MachineState::Draining).await?;
-        if let Err(error) = self.outside.machines.sleep(&row.id).await {
+        let asleep = self.outside.machines.sleep(&row.id).await;
+        leaving.settle(&asleep);
+        if let Err(error) = asleep {
             self.change(row, MachineState::Unknown).await?;
             return Err(error.into());
         }
-        self.room.slept(self.settings.app.memory_bytes);
         self.change(row, MachineState::Sleeping).await
     }
 
@@ -151,31 +173,40 @@ impl Coordinator {
             return Err(error.into());
         }
         if let Err(error) = health(&self.outside, self.settings, &row.id).await {
-            self.remove(held, row).await?;
-            return Err(step_error(error));
+            return Err(self.cannot_start(held, row, error).await);
         }
         self.change(row, MachineState::Running).await
     }
 
     /// Reserves room, and puts idle forks to sleep for it, the one that was idle longest first. A
     /// fork that somebody works on is passed over, so this never waits for another machine's names.
+    /// If not even all of them make enough room, they stay awake.
     pub async fn make_room(&self, bytes: u64) -> Result<Reservation, FleetError> {
         let capacity = &*self.outside.capacity;
-        if let Some(room) = self.room.reserve(capacity, bytes).await? {
-            return Ok(room);
-        }
+        let no_room = match self.room.reserve(capacity, bytes).await? {
+            Ok(room) => return Ok(room),
+            Err(no_room) => no_room,
+        };
         let mut idle = self.outside.ledger.machines().await?;
         for row in &mut idle {
             self.last_used(row);
         }
-        idle.retain(decisions::private);
+        idle.retain(|row| decisions::may_sleep(row) && self.leases.open(&row.id) == 0);
+        let all = self
+            .settings
+            .app
+            .memory_bytes
+            .saturating_mul(idle.len() as u64);
+        if !no_room.is_enough_without(all, bytes) {
+            return Err(FleetError::Full);
+        }
         idle.sort_by_key(|row| (row.last_used, row.id.clone()));
         let mut first = None;
         for row in idle {
             match self.put_aside(&row).await {
                 Ok(false) => {}
                 Ok(true) => {
-                    if let Some(room) = self.room.reserve(capacity, bytes).await? {
+                    if let Ok(room) = self.room.reserve(capacity, bytes).await? {
                         return Ok(room);
                     }
                 }

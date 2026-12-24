@@ -1,13 +1,15 @@
 //! Room is reserved without a lock, so two starts at once must not count wrong.
 
+use crate::interrupted::{begin, only_the_newest_goes_on};
 use crate::orders::actors::{Actor, actor};
 use crate::orders::in_every_order;
 use crate::stage::{Held, Stage, fork_of, play, settle};
 use crate::watch::Loses;
 use std::sync::{Arc, Mutex};
 use tokio::time::Instant;
-use yours_core::ports::fleet::FleetError;
+use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, WorldCopy};
 use yours_core::ports::platform::{Capacity, Phase};
+use yours_testkit::build::{main_app, version};
 use yours_testkit::platform::{PlatformCall, PlatformFault};
 
 /// Who got a machine and keeps it, and how many were sent away.
@@ -152,6 +154,121 @@ fn a_fork_that_takes_for_ever_to_sleep_is_passed_over() {
         assert_eq!(Instant::now(), now);
         assert_eq!(stage.phase(&machines[1]).await, Ok(Phase::Asleep));
         assert!(!slow.is_finished());
+        stage.assert_clean();
+    });
+}
+
+/// Bea comes and stops after any number of calls, or before the answer of one: also when her call
+/// has happened and nobody told her. Cleo comes and stops somewhere too. Then Bea does all that she
+/// can, and Cleo goes on last. The watch says if a machine starts or wakes without room.
+///
+/// The orders above rarely let anybody wait for so long: each step of it is a difference.
+fn both_pause(places: u64, idle: &[&str], bea_sleeps: bool, gets: (usize, usize)) {
+    let scene = async |[first, second]: [usize; 2]| {
+        let stage = Stage::new().await;
+        if bea_sleeps {
+            stage.visit(&fork_of("bea")).await.unwrap();
+            stage.put_idle_to_sleep().await;
+        }
+        stage.platform.set_server(crate::stage::room_for(places));
+        let _busy = stage.lease(&fork_of("busy")).await.unwrap();
+        for name in idle {
+            stage.visit(&fork_of(name)).await.unwrap();
+            stage.clock.pass(1);
+        }
+        let got = Arc::<Mutex<Got>>::default();
+        let [bea, cleo] = ["bea", "cleo"].map(|name| stays(name, &stage, &got));
+        let bea = begin(&stage, first, bea.does).await;
+        let cleo = tokio::spawn(cleo.does);
+        settle().await;
+        for _ in 0..second {
+            if stage.watch.waiting().len() > 1 {
+                stage.watch.let_go(1);
+                settle().await;
+            }
+        }
+        let paused = [!bea.is_finished(), !cleo.is_finished()];
+        if !stage.watch.waiting().is_empty() {
+            stage.watch.let_go(0);
+        }
+        only_the_newest_goes_on(&stage).await;
+        bea.await.unwrap();
+        cleo.await.unwrap();
+        let got = got.lock().unwrap();
+        let numbers = (got.held.len(), got.full);
+        assert_eq!(numbers, gets, "after {first} and {second} calls");
+        stage.assert_clean();
+        paused
+    };
+    let mut played = 0;
+    for first in 0.. {
+        let mut paused = [true; 2];
+        for second in 0.. {
+            paused = play(scene([first, second]));
+            played += 1;
+            if !paused[1] || second > 60 {
+                break;
+            }
+        }
+        if !paused[0] {
+            break;
+        }
+    }
+    assert!(played > 100, "{played}");
+}
+
+#[test]
+fn one_place_and_a_late_start() {
+    both_pause(2, &[], false, (1, 1));
+}
+
+#[test]
+fn two_places_and_a_late_start() {
+    both_pause(3, &[], false, (2, 0));
+}
+
+#[test]
+fn one_idle_fork_and_a_late_sleep() {
+    both_pause(2, &["ana"], false, (1, 1));
+}
+
+#[test]
+fn two_idle_forks_and_a_late_sleep() {
+    both_pause(3, &["ana", "dora"], false, (2, 0));
+}
+
+#[test]
+fn one_idle_fork_and_a_late_wake() {
+    both_pause(2, &["ana"], true, (1, 1));
+}
+
+#[test]
+fn two_idle_forks_and_a_late_wake() {
+    both_pause(3, &["ana", "dora"], true, (2, 0));
+}
+
+/// A test world needs three places. Not even all idle forks together make so much room.
+#[test]
+fn nobody_goes_to_sleep_for_something_that_does_not_fit_anyway() {
+    play(async {
+        let stage = Stage::new().await;
+        let copy = WorldCopy {
+            made_for: MadeFor::Check(version("steps")),
+            app: stage.base().await,
+            serves: main_app("release-1"),
+            database: stage.school("release-1").await,
+        };
+        let _main = stage.lease(&main_app("release-1")).await.unwrap();
+        let ana = stage.visit(&fork_of("ana")).await.unwrap();
+        let _bea = stage.lease(&fork_of("bea")).await.unwrap();
+        stage.platform.set_server(crate::stage::room_for(4));
+        let full = stage.fleet.copy_world(&copy).await;
+        assert_eq!(full, Err(FleetError::Full));
+        assert_eq!(stage.phase(&ana).await, Ok(Phase::Running));
+        // One place more, and it is worth it.
+        stage.platform.set_server(crate::stage::room_for(5));
+        stage.fleet.copy_world(&copy).await.unwrap();
+        assert_eq!(stage.phase(&ana).await, Ok(Phase::Asleep));
         stage.assert_clean();
     });
 }

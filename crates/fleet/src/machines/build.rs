@@ -64,6 +64,22 @@ impl Coordinator {
         }
     }
 
+    /// The router asks for an approval too, but it can be taken back since then. `held` has the name of
+    /// the version, and the retirement that follows needs it alone. So it finds every machine that
+    /// started before, and none starts after it.
+    pub async fn may_start(&self, serves: &Serves) -> Result<(), FleetError> {
+        let ledger = &self.outside.ledger;
+        if let Serves::Shared { version } = serves
+            && let Some(row) = ledger.version(version).await?
+            && let Some(build) = row.build
+            && let Some(approval) = ledger.approval(&build.hash).await?
+            && approval.taken_back.is_some()
+        {
+            return Err(FleetError::NotBuilt);
+        }
+        Ok(())
+    }
+
     pub async fn point_for(&self, serves: &Serves) -> Result<PointId, FleetError> {
         let ledger = &self.outside.ledger;
         let point = match serves {
@@ -79,6 +95,16 @@ impl Coordinator {
         Ok(point)
     }
 
+    async fn finished(&self, new: &NewBase) -> Result<Option<PointId>, FleetError> {
+        let Some(base) = self.outside.ledger.base(&new.release).await? else {
+            return Ok(None);
+        };
+        let is_same = base.app == new.app && base.school == new.school;
+        is_same
+            .then_some(Some(base.point))
+            .ok_or(FleetError::OtherBase)
+    }
+
     /// Two calls at the same moment for one school wait for each other, and so does one that was
     /// interrupted. So whoever comes second sees the row of the first.
     pub async fn build_base(&self, new: NewBase) -> Result<PointId, FleetError> {
@@ -86,10 +112,18 @@ impl Coordinator {
             Name::School(new.school.clone()),
             Name::Release(new.release.clone()),
         ];
-        let (held, _late) = self.enter(Names::alone(names)).await?;
-        if let Some(base) = self.outside.ledger.base(&new.release).await? {
-            let is_same = base.app == new.app && base.school == new.school;
-            return is_same.then_some(base.point).ok_or(FleetError::OtherBase);
+        let names = Names::alone(names);
+        self.load().await?;
+        // Whoever waits for a name alone keeps everybody else out. A base that is there and stays is
+        // no reason for that.
+        if !self.unfinished.removes(&names)
+            && let Some(base) = self.finished(&new).await?
+        {
+            return Ok(base);
+        }
+        let (held, _late) = self.enter(names).await?;
+        if let Some(base) = self.finished(&new).await? {
+            return Ok(base);
         }
         let bases = self.outside.ledger.bases().await?;
         if bases.iter().any(|base| base.school == new.school) {
