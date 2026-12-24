@@ -223,6 +223,9 @@ State them plainly. The README and the video script are written from this file.
 - Two hostile versions together, each inside its limits, can hold all 16 connections to the database. Everybody else then waits
   in line. With five of them, reading lists of 8 MB (longer than #111 allows), an honest request took up to 0.35 seconds and none failed
   (two runs, busy desktop, not for publishing). We did not try more.
+- When the database stands still, saves wait too. A read that we give up after 1.5 seconds keeps its connection until the
+  database has answered or ended it (after 10 seconds, or 15 if it says nothing at all). 16 such reads hold every connection, and a save waits behind them.
+  The doorman ends it after 2 seconds, and the person reads "Was it saved?", also if nothing was saved. Saves have no connections of their own.
 - In a machine that several people share, a hostile page can keep what one person saw and show it to the next. That is why a
   version is shared only after a review. A review can miss code that hides well.
 - The attack on our own buttons was tried with "sign out" and with "The normal app" on the pages for wishes, both
