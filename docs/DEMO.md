@@ -120,8 +120,11 @@ that we add is subtitles. The drawing in `.agents/reports/look-1/` is a sketch o
   are invented), the four pages as HTML before and after, the commit, and the version of virtax.
 - **Look before it is used:** does each sentence in our bar fit what the row of the update says? Two people check it with the files, and not with the film.
 
-**Not proven today, so the scene waits for it:** no wish has come through an update on virtax yet, no old version of a wish was found safe there with the ticks of
-its person, and nothing leads to the tree yet: `control` has to connect it.
+**Shown on virtax so far,** in run 8 of 24 December 2026 (`evidence/golden-2/results/golden-2-2026-12-24-150835.txt`): one wish came along by itself, two were
+rebuilt by the AI and came along after the yes, and one stayed on its old version, which was found safe with the new data. The tree is connected in `control`, and the map has a link to it.
+
+**Not shown yet, so the scene waits for it:** Ana's wish and her ticks were in no run on virtax, a test program called what "Begin" and "Yes" call, and nobody has
+opened the tree during a run. The tree of run 8 was drawn afterwards from its stored ledger.
 
 ### Shots, 180 seconds
 
