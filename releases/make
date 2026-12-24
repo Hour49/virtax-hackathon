@@ -5,8 +5,8 @@ class app").
     releases/make            write the hashes and the renames into both release.json
     releases/make --check    change nothing, and fail if one of them is old
     releases/make --to FOLDER [--image ID=REFERENCE]...
-                             put both releases into the folder that `control` reads. An image takes the place
-                             of the source of the app
+                             put both releases into the folder that `control` reads, and what the owner says
+                             about each app beside them. An image takes the place of the source of the app
 """
 
 import argparse
@@ -178,6 +178,9 @@ def put(ours, folder, given):
         content["release.json"] = text(manifest)
         if not is_there(folder, name, content):
             new.append(content)
+    # No hash covers what the owner says about an app, so it can get better without a new release.
+    names = [f"{release.manifest['id']}.facts.json" for release in ours]
+    facts = {name: read(f"releases/{name}") for name in names}
     for content in new:
         its = folder / hashlib.sha256(content["release.json"]).hexdigest()
         # The manifest comes last, and at once: without it, nobody takes this for a release.
@@ -188,6 +191,10 @@ def put(ours, folder, given):
         unfinished = its / "release.json.new"
         unfinished.write_bytes(manifest)
         unfinished.replace(its / "release.json")
+    for name, content in facts.items():
+        unfinished = folder / f"{name}.new"
+        unfinished.write_bytes(content)
+        unfinished.replace(folder / name)
 
 
 def main():

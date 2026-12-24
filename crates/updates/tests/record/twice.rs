@@ -108,7 +108,9 @@ fn a_step_that_only_one_can_do_is_a_difference() {
 fn the_run_hears_who_is_in_the_journeys() {
     let stage = a_release();
     let people = [person("teacher-2"), person("pupil-1")];
-    assert_eq!(stage.recorder().people(), people.into());
+    let release = new_release();
+    let hears = yours_testkit::run(stage.recorder().people(&release));
+    assert_eq!(hears, Ok(people.into()));
 }
 
 /// Otherwise its steps would hide those of a check.

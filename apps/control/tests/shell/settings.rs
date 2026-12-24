@@ -1,5 +1,6 @@
+use control::frame::StartSteps;
 use control::shell::settings::{
-    DATABASE_PASSWORD, DATABASE_URL, DOORMAN_KEY, Outside, Problem, Restarts, Settings,
+    DATABASE_PASSWORD, DATABASE_URL, DOORMAN_KEY, LiveSchool, Outside, Problem, Restarts, Settings,
     SettingsError, VIRTAX_KEY, database_url,
 };
 use control::wiring::{WiringError, connect};
@@ -92,6 +93,7 @@ fn the_live_profile_says_where_virtax_is_and_which_app_is_ours() {
     changed.insert("app_image".into(), json!(image));
     let postgres = format!("registry.example/postgres@sha256:{}", "6".repeat(64));
     changed.insert("database_image".into(), json!(postgres));
+    changed.insert("releases".into(), json!("/srv/releases"));
     let read = Settings::read(&Value::Object(changed).to_string(), &secrets);
     let Outside::Real(real) = read.unwrap().outside else {
         panic!("live must never get the fakes")
@@ -102,13 +104,15 @@ fn the_live_profile_says_where_virtax_is_and_which_app_is_ours() {
     assert_eq!(real.release.as_str(), "release-7");
     assert_eq!(real.app_image.as_str(), image);
     assert_eq!(real.database_image.as_str(), postgres);
+    assert_eq!(real.releases, std::path::Path::new("/srv/releases"));
 }
 
 #[test]
 fn every_missing_field_is_named() {
     for (profile, environment) in PROFILES {
         assert!(Settings::read(profile, &environment).is_ok());
-        for field in fields(profile).keys() {
+        // Without `owners`, nobody is one: see owners.rs.
+        for field in fields(profile).keys().filter(|field| *field != "owners") {
             let mut less = fields(profile);
             less.remove(field);
             let read = Settings::read(&Value::Object(less).to_string(), &environment);
@@ -189,6 +193,14 @@ fn every_wrong_value_is_named() {
 }
 
 #[test]
+fn the_folder_of_the_releases_has_a_name() {
+    let mut changed = fields(LIVE);
+    changed.insert("releases".into(), json!(""));
+    let read = Settings::read(&Value::Object(changed).to_string(), &secrets);
+    assert_field(read, "releases", Problem::Wrong);
+}
+
+#[test]
 fn the_shortest_window_that_can_fill_is_fine() {
     let mut changed = fields(LIVE);
     changed.insert("work_restarts_within_seconds".into(), json!(6));
@@ -264,7 +276,26 @@ fn only_names_on_this_computer_do_without_a_certificate() {
         if fits {
             assert!(read.is_ok(), "{host}: {read:?}");
         } else {
-            assert_field(read, "scheme", Problem::Wrong);
+            assert_field(read, "scheme", Problem::NotOnlyHere);
+        }
+    }
+}
+
+/// Whoever says nothing gets the school that the tests know.
+#[test]
+fn a_profile_can_ask_for_the_school_of_the_demo() {
+    for (profile, environment) in PROFILES {
+        let with = |school: Value| {
+            let mut more = fields(profile);
+            more.insert("school".into(), school);
+            Settings::read(&Value::Object(more).to_string(), &environment)
+        };
+        let without = Settings::read(profile, &environment).unwrap();
+        assert_eq!(without.school, LiveSchool::Test);
+        assert_eq!(with(json!("test")).unwrap().school, LiveSchool::Test);
+        assert_eq!(with(json!("demo")).unwrap().school, LiveSchool::Demo);
+        for wrong in [json!("Demo"), json!(""), json!(true), Value::Null] {
+            assert_field(with(wrong), "school", Problem::Wrong);
         }
     }
 }
@@ -351,7 +382,7 @@ async fn live_without_virtax_does_not_start_with_fakes() {
     let ledger = concat!(env!("CARGO_TARGET_TMPDIR"), "/without-virtax.sqlite");
     changed.insert("ledger_file".into(), json!(ledger));
     let settings = Settings::read(&Value::Object(changed).to_string(), &secrets).unwrap();
-    let error = connect(&settings, 8080).await.err();
+    let error = connect(&settings, 8080, &StartSteps::default()).await.err();
     let Some(WiringError::NotConnected { part, why }) = error else {
         panic!("{error:?}")
     };
@@ -362,10 +393,10 @@ async fn live_without_virtax_does_not_start_with_fakes() {
 #[tokio::test]
 async fn offline_connects_without_anything_outside_and_with_a_new_key_each_time() {
     let settings = Settings::read(OFFLINE, &no_environment).unwrap();
-    let first = connect(&settings, 8080)
+    let first = connect(&settings, 8080, &StartSteps::default())
         .await
         .map(|parts| parts.doorman_key);
-    let second = connect(&settings, 8080)
+    let second = connect(&settings, 8080, &StartSteps::default())
         .await
         .map(|parts| parts.doorman_key);
     let (first, second) = (first.unwrap(), second.unwrap());

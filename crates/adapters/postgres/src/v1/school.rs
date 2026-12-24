@@ -1,4 +1,5 @@
-//! Fills an empty database with the tables of a release and the invented school of `contracts/seed.json`.
+//! Fills an empty database with the tables of a release and an invented school: `contracts/seed.json`, or the
+//! one of the demo.
 //! The school of release 2 is the one of release 1 with the change that an update makes, so that a wish is
 //! tested on the same data as people have after it.
 
@@ -18,7 +19,24 @@ use yours_core::secret::Secret;
 pub const RELEASE: &str = "release-1";
 const SECOND: &str = "release-2";
 const IS_SECOND: &str = "UPDATE release SET release = 'release-2'";
-const SEED: &str = include_str!("../../../../../contracts/seed.json");
+
+/// What a new database begins with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Seed {
+    /// `contracts/seed.json`. Every test world has it.
+    Test,
+    /// `contracts/demo-school.json`, only for the live database of a demo.
+    Demo,
+}
+
+impl Seed {
+    const fn text(self) -> &'static str {
+        match self {
+            Self::Test => include_str!("../../../../../contracts/seed.json"),
+            Self::Demo => include_str!("../../../../../contracts/demo-school.json"),
+        }
+    }
+}
 
 /// Any table, view, index or sequence, also of somebody else. A list of our own names would miss the
 /// tables of the next release.
@@ -59,7 +77,7 @@ const SET_PASSWORD: &str = "DO $$ BEGIN
 /// The database at this address, whose password stays the same.
 pub async fn fill(url: &Secret<String>) -> Result<(), StoreError> {
     let pool = Arc::new(Pool::new(url)?);
-    let filled = fill_empty(&pool, Tables::First, None).await;
+    let filled = fill_empty(&pool, Tables::First, Seed::Test, None).await;
     pool.close().await;
     filled
 }
@@ -71,6 +89,7 @@ pub async fn fill_machine(
     tunnels: Arc<dyn Tunnels>,
     machine: &MachineId,
     release: &ReleaseId,
+    seed: Seed,
     starting: &Secret<String>,
     limit: Duration,
 ) -> Result<(), StoreError> {
@@ -83,7 +102,7 @@ pub async fn fill_machine(
     let pool = Arc::new(Pool::in_machine(tunnels, machine, &start));
     let filled = async {
         pool.answers(limit).await?;
-        fill_empty(&pool, tables, Some(&ours.password)).await
+        fill_empty(&pool, tables, seed, Some(&ours.password)).await
     };
     let filled = filled.await;
     pool.close().await;
@@ -114,11 +133,12 @@ impl Tables {
 async fn fill_empty(
     pool: &Arc<Pool>,
     tables: Tables,
+    seed: Seed,
     password: Option<&Secret<String>>,
 ) -> Result<(), StoreError> {
     let tx = pool.write().await?;
     let steps = async {
-        school(&tx).await?;
+        school(&tx, seed).await?;
         if let Tables::Second = tables {
             change(&tx, v2::CHANGE_ID, v2::CHANGE).await?;
             tx.batch("the release", IS_SECOND).await?;
@@ -132,8 +152,8 @@ async fn fill_empty(
     tx.finish(filled).await
 }
 
-async fn school(tx: &Tx) -> Result<(), StoreError> {
-    let seed: Value = serde_json::from_str(SEED).map_err(damaged)?;
+async fn school(tx: &Tx, seed: Seed) -> Result<(), StoreError> {
+    let seed: Value = serde_json::from_str(seed.text()).map_err(damaged)?;
     let row = tx.row("look for tables", HAS_SOMETHING, &[]).await?;
     let row = row.ok_or_else(|| failed("look for tables", "no answer"))?;
     if get(&row, "something")? {

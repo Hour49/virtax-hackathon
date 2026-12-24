@@ -1,0 +1,60 @@
+# What scripts-test/run can't know by itself. A Python test that needs no package is found by its name and run.
+
+[run]
+"contracts/test_contracts.py" = "uv run --quiet --locked --script contracts/validate.py"
+"contracts/test_renamed_labels.py" = "uv run --quiet --no-project --with jsonschema==4.26.0 contracts/test_renamed_labels.py"
+"guests/class-app/tests/test_like_the_product.py" = "uv run --quiet --no-project --with jsonschema==4.26.0 guests/class-app/tests/test_like_the_product.py"
+"guests/class-app/tests/test_stub.py" = "uv run --quiet --no-project --with jsonschema==4.26.0 guests/class-app/tests/test_stub.py"
+"guests/class-app-v2/tests/test_http_privacy.py" = "uv run --quiet --no-project --with jsonschema==4.26.0 guests/class-app-v2/tests/test_http_privacy.py"
+"guests/class-app-v2/tests/test_like_the_product.py" = "uv run --quiet --no-project --with jsonschema==4.26.0 guests/class-app-v2/tests/test_like_the_product.py"
+"guests/class-app-v2/tests/test_stub.py" = "uv run --quiet --no-project --with jsonschema==4.26.0 guests/class-app-v2/tests/test_stub.py"
+"guests/class-app-v2/tests/test_v2.py" = "uv run --quiet --no-project --with jsonschema==4.26.0 guests/class-app-v2/tests/test_v2.py"
+"infra/test.sh" = "bash infra/test.sh" # its vx is a fake, and no file of it calls docker
+
+[may_skip]
+"evidence/first-test-2/test_ask.py" = { tests = 1, why = "it needs the claude program" }
+
+[may_call]
+"evidence/first-test-2/test_ask.py" = { claude = "its request goes to a closed port of this computer, so to no model" }
+
+[not_here]
+"apps/control/tests/copy-switch-live.sh" = "needs virtax: by hand, results in evidence/"
+"apps/control/tests/copy_switch/copy.sh" = "needs virtax: run by copy-switch-live.sh"
+"apps/control/tests/copy_switch/switch.sh" = "needs virtax: run by copy-switch-live.sh"
+"apps/control/tests/first-wish.sh" = "needs Docker, and its other half the AI: by hand"
+"apps/control/tests/golden_3/live.sh" = "needs Docker or virtax: `rehearse` is run by the CI job live-profile, the rest by hand"
+"apps/control/tests/in-the-vm.sh" = "no test: functions for the scripts that need virtax"
+"apps/control/tests/live-database.sh" = "needs Docker: run by the CI job live-profile"
+"apps/control/tests/live-helpers.sh" = "no test: functions for the scripts that need virtax"
+"apps/control/tests/live-start.sh" = "needs virtax: by hand, results in evidence/golden-3"
+"apps/control/tests/load-school.sh" = "needs Docker: run by the CI job live-profile"
+"apps/control/tests/recovery/live.sh" = "needs virtax: by hand"
+"apps/control/tests/whole-update.sh" = "needs Docker: run by the CI job live-profile"
+"crates/adapters/llm/src/tests/claude/fake.sh" = "no test: the Rust tests of this crate start it"
+"crates/adapters/llm/src/tests/claude/through.sh" = "no test: the Rust tests of this crate start it"
+"crates/adapters/postgres/tests/run-postgres.sh" = "needs Docker: run by the CI job postgres"
+"crates/adapters/sqlite/tests/run.sh" = "starts Rust tests, which `cargo test` runs too"
+"evidence/browser/package.json" = "needs a build and the browsers of Playwright: `npm test` and its other scripts by hand (README.md beside it)"
+"evidence/what-is-left/test-scan.py" = "needs Docker: by hand"
+"experiments/pixelfed/base/test.sh" = "needs Docker and an image of Pixelfed: by hand"
+"experiments/pixelfed/vm/test-fake-vx.py" = "no test: the fake vx of experiments/pixelfed/vm/test.sh"
+"experiments/pixelfed/vm/test.sh" = "needs Docker: by hand"
+"experiments/pixelfed/wish/bakery.spec.mjs" = "needs a running Pixelfed: run by experiments/pixelfed/wish/results.sh"
+"experiments/pixelfed/wish/selftest.spec.mjs" = "needs a running Pixelfed: by hand (CHECK.md beside it)"
+"experiments/pixelfed/wish/untouched.spec.mjs" = "needs a running Pixelfed: run by experiments/pixelfed/wish/results.sh"
+"experiments/pixelfed/wish/week.spec.mjs" = "needs a running Pixelfed: run by experiments/pixelfed/wish/results.sh"
+"guests/class-app-v2/test" = "needs Docker: run by the CI job class-app"
+"guests/class-app-v2/tests/browser.py" = "needs Docker: run by guests/class-app-v2/test"
+"guests/class-app-v2/tests/review.py" = "needs Docker: run by guests/class-app-v2/test"
+"guests/class-app-v2/tests/run.py" = "needs Docker: run by guests/class-app-v2/test"
+"guests/class-app-v2/tests/runtime.py" = "needs Docker: run by guests/class-app-v2/test"
+"guests/class-app/test" = "needs Docker: run by the CI job class-app"
+"guests/class-app/tests/browser.py" = "needs Docker: run by guests/class-app/test"
+"guests/class-app/tests/review.py" = "needs Docker: run by guests/class-app/test"
+"guests/class-app/tests/run.py" = "needs Docker: run by guests/class-app/test"
+"guests/class-app/tests/runtime.py" = "needs Docker: run by guests/class-app/test"
+"guests/hostile/full/test" = "needs Docker: run by the CI job hostile-guest"
+"guests/hostile/minimal/test" = "needs Docker: run by the CI job hostile-guest"
+"infra/images/postgres/test" = "needs Docker: by hand"
+"infra/test-fakes.py" = "no test: the fake programs of infra/test.sh"
+"releases/test" = "needs Docker: run by the CI job release-checks"

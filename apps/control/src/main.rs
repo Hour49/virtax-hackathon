@@ -1,6 +1,6 @@
 //! `control <profile.json>` starts both listeners, prints their bound addresses, and drains on a signal.
 
-use control::frame::Starting;
+use control::frame::{StartSteps, Starting};
 use control::router;
 use control::shell::data::DataEndpoint;
 use control::shell::log::log;
@@ -89,22 +89,15 @@ async fn run() -> Result<(), StartError> {
         .map_err(|_| StartError::Listen { part: "data" })?;
     // Both take from the same queue, so nobody is turned away when the second one takes over.
     let (public, meanwhile) = twice(public).map_err(|_| StartError::Listen { part: "public" })?;
-    let starting = Arc::new(Starting {
-        ids: Arc::new(SystemIds),
-    });
-    let sites = Sites {
-        app: starting.clone(),
-        trial: starting.clone(),
-        manage: starting.clone(),
-        views: starting,
-    };
+    let steps = Arc::new(StartSteps::default());
+    let sites = starting(&steps);
     let meanwhile = Entrance {
         door: Box::new(meanwhile),
         site: Arc::new(Public::new(&settings.host, sites)),
     };
     let waiting = Waiting::start(meanwhile, settings.limits);
     let parts = tokio::select! {
-        parts = wiring::connect(&settings, public_address.port()) => parts?,
+        parts = wiring::connect(&settings, public_address.port(), &steps) => parts?,
         // What is half made then, the next start takes away, as after a crash.
         _ = terminate.recv() => return Ok(()),
         _ = interrupt.recv() => return Ok(()),
@@ -171,6 +164,20 @@ async fn bind(
             }
         }
     })
+}
+
+/// What stands at all our addresses until the parts are connected.
+fn starting(steps: &Arc<StartSteps>) -> Sites {
+    let page = Arc::new(Starting {
+        ids: Arc::new(SystemIds),
+        steps: steps.clone(),
+    });
+    Sites {
+        app: page.clone(),
+        trial: page.clone(),
+        manage: page.clone(),
+        views: page,
+    }
 }
 
 fn twice(listener: TcpListener) -> std::io::Result<(TcpListener, TcpListener)> {

@@ -6,7 +6,7 @@ use control::frame::SESSION_COOKIE;
 use control::router;
 use control::shell::data::DataEndpoint;
 use control::shell::serve::{CutOff, Entrance, Shell};
-use control::shell::site::{Public, Site};
+use control::shell::site::{Public, Sites};
 use control::wiring::{Ports, mount};
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
@@ -15,6 +15,7 @@ use tokio::net::TcpListener;
 use yours_core::Answer;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::MachineId;
+use yours_core::operation::{NoHook, Runner};
 use yours_core::ports::fleet::{Fleet, NewBuild};
 use yours_core::ports::guest::{CommandResult, DialError, Identity, IdentityError, Page};
 use yours_core::ports::ledger::Ledger;
@@ -171,11 +172,8 @@ async fn version_for_both(
 }
 
 impl Town {
-    /// `in_front` may stand in front of our own page, with the host that a browser sees.
-    pub async fn new(
-        shared: bool,
-        in_front: impl FnOnce(Arc<dyn Site>, &str) -> Arc<dyn Site>,
-    ) -> Self {
+    /// `in_front` may put something in front of our own pages. It gets the host that a browser sees.
+    pub async fn new(shared: bool, in_front: impl FnOnce(&mut Sites, &str)) -> Self {
         let live = Arc::new(FakeLive::new(School::invented(), release("release-1")));
         let ledger = Arc::new(FakeLedger::default());
         let clock = Arc::new(FakeClock::new(school_time()));
@@ -199,16 +197,20 @@ impl Town {
         let ports = Ports {
             live: live.clone(),
             release: live.clone(),
+            runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
             ledger,
             fleet: Arc::new(fleet),
+            workspace: platform.clone(),
             dialer: platform,
             kept: Arc::new(yours_testkit::kept_pages::FakeKeptPages::default()),
             clock,
             ids: Arc::new(FakeIds::default()),
+            ai: None,
         };
         let host = format!("localhost:{}", public_at.port());
-        let mut mounted = mount(ports, router::Settings::new("http", &host), [3; 32]).await;
-        mounted.sites.app = in_front(mounted.sites.app, &host);
+        let mounted = mount(ports, router::Settings::new("http", &host), vec![], [3; 32]).await;
+        let mut mounted = mounted.unwrap();
+        in_front(&mut mounted.sites, &host);
         let public = Entrance {
             door: Box::new(public),
             site: Arc::new(Public::new("localhost", mounted.sites)),

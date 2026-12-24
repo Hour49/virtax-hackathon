@@ -1,0 +1,37 @@
+CHANGE 1
+FILE lib/html.php
+SEARCH
+function posted(string $name): string
+REPLACE
+// What the school does together. It is the same for everybody.
+function school_events(): array
+{
+    return [
+        ['title' => 'Winter fair', 'at' => '2026-12-23T17:00:00Z'],
+        ['title' => 'Open day', 'at' => '2027-01-20T10:00:00Z'],
+    ];
+}
+
+function posted(string $name): string
+END
+NEW pages/events.php
+CONTENT
+<?php
+declare(strict_types=1);
+
+$handler = static function (DataApi $api, array $me): string
+{
+    echo '<h1>School events</h1>'
+        . '<ul class="cards">';
+    foreach (school_events() as $event) {
+        echo '<li class="panel">'
+            . '<h2>' . h($event['title']) . '</h2>'
+            . '<p class="muted">' . h(when($event['at'])) . '</p>'
+            . '</li>';
+    }
+    echo '</ul>';
+    return 'School events';
+};
+return ['menu' => 'School events', 'roles' => ['pupil', 'teacher', 'parent'], 'order' => 45, 'handler' => $handler];
+END
+DONE

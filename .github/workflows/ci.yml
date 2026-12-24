@@ -106,7 +106,7 @@ jobs:
   # Also Postgres, but it builds all of `control`, so it has a job and a cache of its own.
   live-profile:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     defaults:
       run:
         shell: bash # with pipefail, so that tee doesn't hide a failure
@@ -123,8 +123,11 @@ jobs:
         run: apps/control/tests/golden_3/live.sh rehearse 2>&1 | tee "$RUNNER_TEMP/rehearsal.log"
       - name: The first start of the live profile, with its databases in machines
         run: apps/control/tests/live-database.sh 2>&1 | tee "$RUNNER_TEMP/start.log"
-      - name: Checks ran in all three
+      - name: Golden path 2 with everything real except virtax
+        run: apps/control/tests/whole-update.sh 2>&1 | tee "$RUNNER_TEMP/update.log"
+      - name: Checks ran in all four
         run: |
+          grep -E '^test result: ok\. 1 passed' "$RUNNER_TEMP/update.log"
           grep -E '^[1-9][0-9]* checks, 0 failed$' "$RUNNER_TEMP/start.log"
           grep -E '^[1-9][0-9]* checks, 0 failed$' "$RUNNER_TEMP/school.log"
           grep -E '^[1-9][0-9]* checks, 0 failed$' "$RUNNER_TEMP/rehearsal.log"
@@ -159,6 +162,30 @@ jobs:
         run: |
           grep -E '^PASS: .* [1-9][0-9]* tests;' "$RUNNER_TEMP/suite.log"
           if grep -E 'skipped=' "$RUNNER_TEMP/suite.log"; then exit 1; fi
+
+  # Every test that is not Rust and needs no Docker. A new one that nobody runs is an error here, if it is found:
+  # by its file name, or by a script `test` in a package.json.
+  scripts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      UV_VERSION: 0.12.6
+      UV_SHA256: 8681d8921e7d520fb368991dcf5f9c1905b80f5bf2a265a0ed085c8d8e342477
+      UV_PYTHON_DOWNLOADS: never # use the Python of the image
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install uv
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL --retry 3 -o uv.tar.gz "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${UV_SHA256}  uv.tar.gz" | sha256sum --check
+          mkdir uv
+          tar -xzf uv.tar.gz -C uv --strip-components=1
+          echo "$RUNNER_TEMP/uv" >> "$GITHUB_PATH"
+      - name: All script tests, side by side
+        run: scripts-test/run
 
   infra:
     runs-on: ubuntu-24.04

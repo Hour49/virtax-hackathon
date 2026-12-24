@@ -58,6 +58,27 @@ fn the_bar_says_who_it_is_and_leads_to_the_other_pages() {
     });
 }
 
+/// For everybody else there are no such pages, so nothing says that there are.
+#[test]
+fn only_an_owner_has_links_to_the_map_and_to_the_updates() {
+    play(async {
+        let ours = Ours::with(|settings| settings.owners = vec![person(ANA)]).await;
+        let app = || link("https://app.yours.test/", "Open my app");
+        let [wishes, map, updates] = [
+            ("/", "My wishes"),
+            ("/map", "The map"),
+            ("/updates", "Updates"),
+        ]
+        .map(|(to, text)| link(to, text));
+        let bar = |who, path| links(&ours.frame.manage_bar(&session(who), path));
+        assert_eq!(bar(ANA, "/"), [map.clone(), updates.clone(), app()]);
+        assert_eq!(bar(ANA, "/map"), [wishes.clone(), updates.clone(), app()]);
+        assert_eq!(bar(ANA, "/updates"), [wishes.clone(), map, app()]);
+        assert_eq!(bar("parent-1", "/"), [app()]);
+        assert_eq!(bar("parent-1", "/trial/yes"), [wishes, app()]);
+    });
+}
+
 #[test]
 fn a_name_in_the_bar_is_only_a_text() {
     play(async {

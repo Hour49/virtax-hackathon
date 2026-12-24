@@ -43,7 +43,27 @@ shows what kind of thing goes wrong, and not how often.
 "Seen" means that a test says something else than about the same wish without the fault. That is stricter than "stopped": F04 is stopped, but so is the
 right version.
 
-## Why
+## After the first repair, 24 December 2026
+
+F04 showed that nobody looks as the person who asked for the wish. So whoever made it now uses the version in the comparison too, whoever is in the check. Our guesses are in
+[EXPECTED-2.md](EXPECTED-2.md), committed before the runs (10429f4). The comparison itself is the same as before, and so are the ten lines.
+
+| | Before ([3c0d3e1](results/2026-12-24-125242.json)) | The author plays their own day ([10429f4](results/2026-12-24-131752.json)) | and opens the pages of the check ([88bece1](results/2026-12-24-133800.json)) |
+|---|---|---|---|
+| Faults seen by at least one test, of 5 | 4 | 4 | **5** |
+| F04, works only for the people in the check | nobody | **nobody** | the comparison |
+| Harmless changes that the comparison stops, of 5 | 2 (H03, H05) | 2 | 2 |
+| Harmless changes that it asks a person about, of 5 | 2 (H02, H04) | 2 | 2 |
+| Steps in each world, wish 2 | 68 | 77 | 82 |
+| Steps in each world, wish 5 | 67 | 76 | 81 |
+
+- **The first step wasn't enough,** although we had promised it. The owner's journeys know nothing of a wish. For pupil-3 they open two short tasks, and the wish only
+  shows on long ones. So the author now also opens every page where a step of the check ended.
+- **What it costs:** up to 14 steps more in each of the five worlds, about a fifth. Nothing if the author is in the check, as in wishes 1 and 8. We have not measured the time on virtax.
+- **The author here is chosen by a rule,** because nobody wrote down who made the wishes: the first person with that role who isn't in the check.
+- The author only opens those pages. If a version *saves* wrongly for its author alone, the comparison sees it only where their own day saves something.
+
+## Why, in the first run
 
 1. **One renamed label causes both false alarms.** Release 2 calls a field "Due date and time" and no longer "Deadline". A check knows one name, so its step works in one of
    the two releases only. After that the two sides show different things, and the version is blamed. With the old label kept ([result](results/2026-12-24-125739.json)), the comparison stops
@@ -52,8 +72,8 @@ right version.
    rule wins in a browser, so a person has to look. But the file is on every page: 47 of 68 steps ask because of it, for one cause.
 3. **A wish that also covers a page that is new in the release is stopped.** Wish 5 takes away dates "wherever the app shows one". Its rebuilt version does so on the new page "Upcoming work",
    too, as it should. The old app has no such page, so nothing says that this belongs to the wish. It is stopped with and without F02.
-4. **Nobody looks as somebody else.** Only the people in the check use the version in the test worlds. F04 works for exactly these. If the person who
-   made the wish isn't one of them, nobody notices that it doesn't work for them.
+4. **Nobody looks as somebody else.** Only the people in the check used the version in the test worlds. F04 works for exactly these. If the person who
+   made the wish wasn't one of them, nobody noticed that it doesn't work for them. This is repaired (above).
 5. **The app's own checks expect a date** on a page that wish 5 changes for everybody. So they refuse its right version.
 
 ## Where our guesses were wrong
