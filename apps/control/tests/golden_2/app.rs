@@ -25,9 +25,9 @@ pub struct App {
     pub live: Arc<FakeLive>,
 }
 
-/// The file of a wish: its family, and what it shows.
+/// The file of a wish: its family, and what it shows. Without a line end, no merge would take it.
 pub fn wish_file(family: &str, shows: &str) -> String {
-    format!("{family}|{shows}")
+    format!("{family}|{shows}\n")
 }
 
 impl App {
@@ -44,8 +44,10 @@ impl App {
             return html(500, "broken");
         }
         let files = visit.inside.lock().unwrap().files.clone();
-        let wish = files.values().next();
-        let wish = wish.map(|text| String::from_utf8(text.clone()).unwrap());
+        let texts = files
+            .into_values()
+            .map(|text| String::from_utf8(text).unwrap());
+        let wish = texts.into_iter().find(|text| text.contains('|'));
         let form = header(visit, "x-app-form-id");
         let mut body = format!("<p>{}</p>", self.says);
         if let Some((family, shows)) = wish.as_deref().and_then(|text| text.split_once('|')) {

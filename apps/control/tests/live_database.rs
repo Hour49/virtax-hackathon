@@ -3,7 +3,10 @@
 //! the databases afterwards.
 #![allow(clippy::unwrap_used, clippy::panic)]
 
-use control::frame::{FORM_ID, SIGN_IN};
+mod browser;
+
+use browser::Browser;
+use control::frame::{StartStep, StartSteps};
 use control::shell::data::DataEndpoint;
 use control::shell::serve::{Entrance, Shell};
 use control::shell::settings::{Outside, Real, Settings};
@@ -16,7 +19,6 @@ use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, OnceLock};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use yours_adapter_postgres::v1::{Postgres, Tunnel};
 use yours_core::Answer;
@@ -129,12 +131,19 @@ impl Server {
 
     async fn makes_the_database(&self) -> Result<MachineId, WiringError> {
         let streams = self.containers.clone();
-        live::first_database(self.real(), self.platform.clone(), streams).await
+        let (school, platform) = (self.settings.school, self.platform.clone());
+        live::first_database(self.real(), school, platform, streams).await
     }
 
     async fn starts(&self, real: &Real, port: u16) -> Result<Parts, WiringError> {
         let router = wiring::visitors(&self.settings, port);
-        live::start(real, self.platform.clone(), self.containers.clone(), router).await
+        let (platform, streams) = (self.platform.clone(), self.containers.clone());
+        let steps = StartSteps::default();
+        let parts = live::start(real, platform, streams, router, vec![], &steps).await?;
+        let begun = steps.begun();
+        let always = [StartStep::Database, StartStep::Unfinished];
+        assert!(begun.starts_with(&always), "{begun:?}");
+        Ok(parts)
     }
 
     async fn opens(&self) -> Open {
@@ -255,58 +264,27 @@ struct Open {
     shell: Shell,
 }
 
-fn between<'a>(text: &'a str, before: &str, after: &str) -> &'a str {
-    let rest = text.split_once(before);
-    let found = rest.and_then(|(_, rest)| rest.split_once(after));
-    found.unwrap_or_else(|| panic!("no {before:?} in {text}")).0
+async fn shows_the_app(open: &Open, session: &str) {
+    let page = open.browser().opens(session, "/").await;
+    assert!(page.starts_with("HTTP/1.1 200"), "{page}");
+    assert!(page.contains(HOME), "{page}");
 }
 
 impl Open {
-    fn app(&self) -> String {
-        format!("app.localhost:{}", self.address.port())
-    }
-
-    async fn ask(&self, line: &str, host: &str, cookie: &str, form: &str) -> String {
-        let request = format!(
-            "{line} HTTP/1.1\r\nHost: {host}\r\nOrigin: http://{host}\r\nCookie: {cookie}\r\n\
-             Content-Type: application/x-www-form-urlencoded\r\nContent-Length: {}\r\n\
-             Connection: close\r\n\r\n{form}",
-            form.len()
-        );
-        let mut browser = TcpStream::connect(self.address).await.unwrap();
-        browser.write_all(request.as_bytes()).await.unwrap();
-        let mut answer = String::new();
-        browser.read_to_string(&mut answer).await.unwrap();
-        answer
-    }
-
-    /// The cookie of the session, which is in the live database from then on.
-    async fn signs_in(&self) -> String {
-        let page = self.ask("GET /", &self.app(), "", "").await;
-        let browser = between(&page, "set-cookie: ", ";");
-        let form = between(&page, &format!("name=\"{FORM_ID}\" value=\""), "\"");
-        let form = format!("{FORM_ID}={form}&person=pupil-1");
-        let line = format!("POST {SIGN_IN}");
-        let answer = self.ask(&line, &self.app(), browser, &form).await;
-        between(&answer, "set-cookie: ", ";").to_owned()
-    }
-
-    /// Our page, and then the page of the app in its frame, from a fork of the base.
-    async fn shows_the_app(&self, session: &str) {
-        let page = self.ask("GET /", &self.app(), session, "").await;
-        let frame = between(&page, "src=\"http://", "\"");
-        let (host, path) = frame.split_once('/').unwrap();
-        let entered = self.ask(&format!("GET /{path}"), host, "", "").await;
-        let cookie = between(&entered, "set-cookie: ", ";");
-        let page = self.ask("GET /", host, cookie, "").await;
-        assert!(page.starts_with("HTTP/1.1 200"), "{page}");
-        assert!(page.contains(HOME), "{page}");
+    fn browser(&self) -> Browser {
+        Browser {
+            address: self.address,
+        }
     }
 
     async fn stops(self) {
         let cut_off = self.shell.stop().await;
         assert!(cut_off.work.is_empty(), "{:?}", cut_off.work);
     }
+}
+
+fn and_always(more: &[&'static str]) -> Vec<&'static str> {
+    [&["jobs", "wishing", "settling"], more].concat()
 }
 
 fn names(parts: &Parts) -> Vec<&'static str> {
@@ -336,13 +314,13 @@ async fn the_live_profile_starts_with_its_database_in_a_machine() {
     let made = server.points().await;
     assert_eq!(made.len(), 2, "a school and a base");
     assert_eq!(server.machines().await, std::slice::from_ref(&machine));
-    let session = open.signs_in().await;
-    open.shows_the_app(&session).await;
+    let session = open.browser().signs_in("pupil-1").await;
+    shows_the_app(&open, &session).await;
     open.stops().await;
 
     // The next start finds everything, and whoever was signed in still is.
     let open = server.opens().await;
-    open.shows_the_app(&session).await;
+    shows_the_app(&open, &session).await;
     open.stops().await;
     assert_eq!(server.containers.used(), 2);
     assert_eq!(server.points().await, made);
@@ -358,13 +336,16 @@ async fn the_live_profile_starts_with_its_database_in_a_machine() {
         faults.next(PlatformCall::RemovePoint, PlatformFault::Refused);
     }
     let parts = server.starts(server.real(), 80).await.unwrap();
-    assert_eq!(names(&parts), ["jobs", "recovering", "tidying"]);
+    assert_eq!(
+        names(&parts),
+        and_always(&["recovering", "update", "tidying"])
+    );
     drop(parts);
     assert_eq!(server.platform.faults.left(), 0);
     assert_eq!(server.gate().await, Gate::Open);
     assert_eq!(server.points().await.len(), 3);
     let parts = server.starts(server.real(), 80).await.unwrap();
-    assert_eq!(names(&parts), ["jobs", "tidying"]);
+    assert_eq!(names(&parts), and_always(&["update", "tidying"]));
     assert_eq!(server.points().await, made);
     drop(parts);
 

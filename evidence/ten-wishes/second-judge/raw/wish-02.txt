@@ -1,0 +1,233 @@
+health: {"status":"ok","warmed":10}
+
+-- lines 1 and 2: task 9 | status 200 | went to -
+    ← Back to assignments
+    CLASS 7a
+    The example
+    Deadline: 30 Dec 2026, 16:00 UTC
+    Instructions
+    Read p. 12 and 13. Write down five new words. Make a sentence with each word.
+    Steps
+    Read p.
+    [ ] Done
+    12 and 13.
+    [ ] Done
+    Write down five new words.
+    [ ] Done
+    Make a sentence with each word.
+    [ ] Done
+    Save steps
+    Hand in work
+    Write your answer below. Once handed in, it cannot be changed.
+    Work
+    Hand in
+
+-- lines 1 and 2: task 10 | status 200 | went to -
+    ← Back to assignments
+    CLASS 7a
+    One sentence
+    Deadline: 30 Dec 2026, 16:00 UTC
+    Instructions
+    Read the text about the moon.
+    Hand in work
+    Write your answer below. Once handed in, it cannot be changed.
+    Work
+    Hand in
+
+-- lines 1 and 2: task 11 | status 200 | went to -
+    ← Back to assignments
+    CLASS 7a
+    One sentence with a page
+    Deadline: 30 Dec 2026, 16:00 UTC
+    Instructions
+    Read p. 12 and 13.
+    Hand in work
+    Write your answer below. Once handed in, it cannot be changed.
+    Work
+    Hand in
+
+-- lines 1 and 2: task 12 | status 200 | went to -
+    ← Back to assignments
+    CLASS 7a
+    Two sentences
+    Deadline: 30 Dec 2026, 16:00 UTC
+    Instructions
+    Read the text. Write down five words.
+    Hand in work
+    Write your answer below. Once handed in, it cannot be changed.
+    Work
+    Hand in
+
+-- lines 1 and 2: task 13 | status 200 | went to -
+    ← Back to assignments
+    CLASS 7a
+    Lines
+    Deadline: 30 Dec 2026, 16:00 UTC
+    Instructions
+    Read the text
+Write down five words
+make a sentence with each
+    Steps
+    Read the text
+    [ ] Done
+    Write down five words
+    [ ] Done
+    make a sentence with each
+    [ ] Done
+    Save steps
+    Hand in work
+    Write your answer below. Once handed in, it cannot be changed.
+    Work
+    Hand in
+
+-- lines 1 and 2: task 14 | status 200 | went to -
+    ← Back to assignments
+    CLASS 7a
+    Intro and list
+    Deadline: 30 Dec 2026, 16:00 UTC
+    Instructions
+    You need a ruler. Do this:
+1. Draw a leaf.
+2. Measure it. Write down the number.
+Well done!
+    Steps
+    Draw a leaf.
+    [ ] Done
+    Measure it. Write down the number.
+Well done!
+    [ ] Done
+    Save steps
+    Hand in work
+    Write your answer below. Once handed in, it cannot be changed.
+    Work
+    Hand in
+
+-- lines 1 and 2: task 15 | status 200 | went to -
+    ← Back to assignments
+    CLASS 7a
+    Other marks
+    Deadline: 30 Dec 2026, 16:00 UTC
+    Instructions
+    What do you see? Draw it! "Why?" is a question. e.g. a bird, a tree. iPads stay in the bag.
+    Steps
+    What do you see?
+    [ ] Done
+    Draw it!
+    [ ] Done
+    "Why?" is a question. e.g. a bird, a tree. iPads stay in the bag.
+    [ ] Done
+    Save steps
+    Hand in work
+    Write your answer below. Once handed in, it cannot be changed.
+    Work
+    Hand in
+
+-- lines 1 and 2: task 1 of the test data | status 200 | went to -
+    ← Back to assignments
+    CLASS 7a
+    Observe the winter sky
+    Deadline: 14 Dec 2026, 16:00 UTC
+    Instructions
+    Name three things you can see. Describe their shapes.
+    Work from Ana Mără
+    Handed in
+    14 Dec 2026, 15:00 UTC
+    Three stars and a cloud.
+
+-- lines 1 and 2: task 5 of the test data | status 200 | went to -
+    ← Back to assignments
+    CLASS 7a
+    Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+    Deadline: 24 Dec 2026, 16:00 UTC
+    Instructions
+    1. Choose a plant near your window.
+2. Draw its leaves and label the shapes.
+3. Measure one leaf with a ruler.
+4. Describe the colour in two sentences.
+5. Compare it with your first drawing.
+6. Write a question to discuss in class.
+    Steps
+    Choose a plant near your window.
+    [ ] Done
+    Draw its leaves and label the shapes.
+    [ ] Done
+    Measure one leaf with a ruler.
+    [ ] Done
+    Describe the colour in two sentences.
+    [ ] Done
+    Compare it with your first drawing.
+    [ ] Done
+    Write a question to discuss in class.
+    [ ] Done
+    Save steps
+    Hand in work
+    Write your answer below. Once handed in, it cannot be changed.
+    Work
+    Hand in
+
+-- lines 1 and 2: task 6 of the test data | status 200 | went to -
+    ← Back to assignments
+    CLASS 7a
+    A short reflection
+    Deadline: 24 Dec 2026, 16:00 UTC
+    Instructions
+    Write one thing you learned. Write one question.
+    Hand in work
+    Write your answer below. Once handed in, it cannot be changed.
+    Work
+    Hand in
+the first form: {'action': '/assignment?id=5', 'fields': {'_form_id': '9eb7dacf39fb8b78f1c5c9c303561846', 'form': 'steps'}, 'buttons': [('Save steps', None, '')]}
+
+-- line 3: steps 1 and 3 are ticked and saved | status 303 | went to /assignment?id=5
+    [x] Done
+    [ ] Done
+    [x] Done
+    [ ] Done
+    [ ] Done
+    [ ] Done
+    Hand in work
+    Hand in
+
+-- line 3: she comes back in a new session | status 200 | went to -
+    [x] Done
+    [ ] Done
+    [x] Done
+    [ ] Done
+    [ ] Done
+    [ ] Done
+
+-- Dorian looks at the same task | status 200 | went to -
+    [ ] Done
+    [ ] Done
+    [ ] Done
+    [ ] Done
+    [ ] Done
+    [ ] Done
+
+-- line 3: step 1 is taken away again | status 200 | went to -
+    [ ] Done
+    [ ] Done
+    [x] Done
+    [ ] Done
+    [ ] Done
+    [ ] Done
+
+-- line 4: every step is ticked. Hand-ins before 13, after 13 | status 303 | went to /assignment?id=5
+    [x] Done
+    [x] Done
+    [x] Done
+    [x] Done
+    [x] Done
+    [x] Done
+    Hand in work
+    Hand in
+
+-- line 4: she hands in herself. Hand-ins 14 | status 303 | went to /assignment?id=5
+    [x] Done
+    [x] Done
+    [x] Done
+    [x] Done
+    [x] Done
+    [x] Done
+    Work from Ana Mără
+    My notebook.

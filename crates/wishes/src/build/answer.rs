@@ -7,8 +7,10 @@ use super::{No, NotUsable};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
+use yours_core::access::Role;
 use yours_core::formats::Label;
 use yours_core::formats::check::{Check, Names, Step};
+use yours_core::ids::PersonId;
 use yours_core::text::Text;
 
 const SHAPE: &str = r#"The answer needs "says" with 1 to 600 characters and "check", or "no" with one of the eight words."#;
@@ -22,6 +24,8 @@ pub(super) struct Known {
     /// The words of each person's name and of each assignment's title. In a name of the check, they would
     /// tell the writer of the code what the test expects. Each has at least one word.
     answers: Vec<Vec<String>>,
+    /// What each person of the test school is.
+    roles: BTreeMap<PersonId, Role>,
 }
 
 /// Every field that an answer can have. They mean something in two combinations only.
@@ -44,7 +48,9 @@ impl Known {
         }
         #[derive(Deserialize)]
         struct Person {
+            id: PersonId,
             name: String,
+            role: Role,
         }
         #[derive(Deserialize)]
         struct Assignment {
@@ -57,10 +63,16 @@ impl Known {
         let people = people.flat_map(|person| person.name.split_whitespace());
         let titles = school.assignments.iter().map(|one| one.title.as_str());
         let answers = people.chain(titles).map(words);
+        let roles = school.people.iter().map(|one| (one.id.clone(), one.role));
         Ok(Self {
+            roles: roles.collect(),
             app_names: app_names.into_values().flatten().collect(),
             answers: answers.filter(|words| !words.is_empty()).collect(),
         })
+    }
+
+    pub(super) fn role(&self, person: &PersonId) -> Option<Role> {
+        self.roles.get(person).copied()
     }
 
     /// A "no" ends the wish, so it comes as `Stop::No`.
@@ -219,7 +231,7 @@ mod tests {
     #[test]
     fn the_ai_cannot_end_a_wish_with_our_own_words() {
         let known = Known::read().unwrap();
-        for word in ["no_check", "no_code", "updated", "owner"] {
+        for word in ["no_check", "no_answer", "no_code", "updated", "owner"] {
             let answer = json!({ "no": word }).to_string();
             let Err(Stop::Unusable(NotUsable(why))) = known.draft(&answer) else {
                 panic!("{word} ends the wish")

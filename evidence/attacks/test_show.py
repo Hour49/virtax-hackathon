@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).parent
-OFFLINE = HERE / "results/offline-2026-12-24-0539.json"
+OFFLINE = HERE / "results/offline-2026-12-24-1507.json"
 ON_VIRTAX = HERE / "results/live-2026-12-24-0625.json"
 FAILED = HERE / "results/live-2026-12-24-0417.json"  # the processor attack didn't work without its defence
 PLAIN = {key: value for key, value in os.environ.items() if key not in ("NO_COLOR", "TERM")} | {"TERM": "xterm"}
@@ -43,9 +43,10 @@ class Table(unittest.TestCase):
         got = show(OFFLINE)
         self.assertEqual((got.returncode, got.stderr), (0, ""))
         self.assertRegex(line(got, "X3b "), r"^   X3b .*stopped by the time in the pass +works without it$")
-        self.assertRegex(line(got, "X9 "), r"stopped by origin or form check +works without both$")
+        for button in ("sign out", "Use this"):
+            self.assertRegex(line(got, f'X9   Press our "{button}"'), r"stopped by origin or form check +works without both$")
         self.assertRegex(line(got, "older messages out"), r"stopped by the sender limit +works without it$")
-        self.assertIn("13 attacks. 11 stopped", got.stdout)
+        self.assertIn("14 attacks. 12 stopped", got.stdout)
         self.assertNotIn("!!", got.stdout)
 
     def test_what_still_works_and_what_is_not_shown_stand_in_the_table_and_in_the_sum(self):
@@ -57,7 +58,7 @@ class Table(unittest.TestCase):
 
     def test_it_says_where_and_when(self):
         without = show(OFFLINE).stdout
-        for text in ("without virtax: a fake", "Ryzen", "2026-12-24T05:39:27Z", "09e1164e0af5", OFFLINE.name):
+        for text in ("without virtax: a fake", "Ryzen", "2026-12-24T15:07:09Z", "46b9eaefd4b1", OFFLINE.name):
             self.assertIn(text, without)
         real = show(ON_VIRTAX).stdout
         for text in ("on virtax: vx 0.1.19", "in a VM", "2026-12-24T06:25:41Z", "1ee96c1636d8", ON_VIRTAX.name):
@@ -79,7 +80,7 @@ class NotAsExpected(unittest.TestCase):
         got = changed(through)
         self.assertEqual(got.returncode, 1)
         self.assertRegex(line(got, "X3b  "), r"^!! X3b .*IT GOT THROUGH THE DEFENCE")
-        self.assertIn("10 stopped", got.stdout)
+        self.assertIn("11 stopped", got.stdout)
         self.assertIn("!! 1 GOT THROUGH THE DEFENCE.", got.stdout)
         self.assertIn("!! NOT AS EXPECTED\n!! X3b, a save with a pass", got.stdout)
 
@@ -107,11 +108,13 @@ class NotAsExpected(unittest.TestCase):
 
     def test_one_defence_that_was_not_enough_alone_is_seen(self):
         def weaker(result):
-            row(result, "X9", "Origin")["seen"] = "works"
+            [only] = [one for one in result["rows"] if "sign out" in one["what"] and one["without"] == ["Origin"]]
+            only["seen"] = "works"
 
         got = changed(weaker)
         self.assertEqual(got.returncode, 1)
-        self.assertRegex(line(got, "X9  "), r"^!! .*stopped by the origin check")
+        self.assertRegex(line(got, 'X9   Press our "sign out"'), r"^!! .*stopped by the origin check")
+        self.assertRegex(line(got, 'X9   Press our "Use this"'), r"^   .*stopped by origin or form check")
 
     def test_what_the_file_says_about_the_whole_run_counts_too(self):
         got = changed(lambda result: result.update(passed=False))

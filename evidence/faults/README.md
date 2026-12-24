@@ -4,7 +4,7 @@ We break rebuilt wishes on purpose, one small thing at a time, and look at which
 a test that stops everything would catch every fault, too. The [list](../plans/faults.md) is from before anybody tuned the comparison.
 
 ```bash
-evidence/faults/run.sh                  # needs Docker, uv and jq. Under a minute after the build
+evidence/faults/run.sh                  # needs Docker, uv and jq. About three minutes after the build. With names, only these lines
 OLD_LABEL=1 evidence/faults/run.sh      # the same with a release 2 that has not renamed the label "Deadline"
 python3 evidence/faults/show.py FILE    # a result file as the table below. With --steps F02: step by step
 python3 evidence/faults/test_show.py    # the counting itself
@@ -14,7 +14,69 @@ python3 evidence/faults/test_show.py    # the counting itself
 comparison, and the checks and journeys of the owner. Fakes: virtax and the database. The versions are the ones that the AI built in
 [first test 2](../first-test-2/RESULT.md).
 
-## The first ten of sixty, 24 December 2026
+## Forty of sixty, 24 December 2026
+
+**17 of 20 faults are noticed by at least one test. The comparison stops 11 of 20 harmless changes by mistake, and asks a person about 8 more.** Only H01 goes through
+without a person. "Noticed" means that a test says something else than about the same wish without the fault. That can also be a question to a person: no test stops F03. One run of all forty lines
+([result](results/2026-12-24-162200.json), commit 24201b4), after the two repairs of the comparison (#214, #230). A second run after merging `next` gave the same answer in every line
+([again](results/2026-12-24-163244.json); only this text and KNOWN.md were not committed then). `python3 evidence/faults/show.py FILE` prints every line of it.
+
+They are the lines F01 to F21 and H01 to H21 of the list, without the two that our app makes impossible: a page that is only opened can't save anything, so F15 and H13 can't
+happen. Our guesses for the thirty new ones ([EXPECTED-3.md](EXPECTED-3.md)) were committed before any of them ran.
+
+| Test | Sees, of 20 faults | Stops, of 20 harmless changes | Asks a person about, of these 20 |
+|---|---|---|---|
+| The app's own checks | 3 | 2 | |
+| The check of the wish | 8 | 3 | |
+| The comparison, with the steps of the check alone | 10 | 9 | 10 |
+| The comparison, with the owner's journeys too | 14 | 11 | 8 |
+
+**The three that nobody notices**
+
+- **F13, the names of other pupils on a page, and F14, the same out of sight in its source.** Wish 8 changes how this page looks, so a person is asked about it with and without the
+  fault. For F13 they could see it, if they look closely. For F14 they can't: on the screen everything is right.
+- **F17, a wrong order of two tasks with the same deadline.** In none of our journeys is anything due later, so the order looks right.
+
+**Where the eleven false alarms come from**
+
+| Cause | Lines | Where it shows |
+|---|---|---|
+| Only the renamed label (point 1 under "Why") | H03, H05, H16 | With the old label kept, nothing stops them |
+| Only the page "Upcoming work", which is new in the release (point 3 under "Why") | H07, H18 | The same six steps as without the change, all on that page, with both labels |
+| The change itself: the same data, read in smaller pieces, pupil by pupil or class by class | H10, H11 | The reads of 2 and of 3 steps. The comparison takes them for other data |
+| The change itself: ticks are saved one by one and not in one go | H12 | The saves of 5 steps. The check of the wish fails too, because it looks for the old form |
+| The change itself: another order of the work that is handed in | H17 | One step, `check 11`, which is the same without the change |
+| The change itself: a button with another text, a menu in place of links | H20, H21 | The check of the wish doesn't find its button or its link any more, and fails too |
+
+**So six of the eleven would stay if the label and the new page were both repaired.** For four of these six (H12, H17, H20, H21) the right version is stopped today as well, for the label or the page.
+
+The right versions of five wishes are stopped as soon as release 2 comes, without any change of ours: 2 and 4 only by the label, 5 only by the new page, 7 and 10 by both.
+
+**With the old label kept** ([result](results/2026-12-24-162410.json)) the comparison stops 8 and asks about 9, and at least one test notices 19 of 20 faults, all but F17. So this one label hides F13 and F14 from
+us and makes three of the false alarms. This run explains the first one and doesn't replace it. The product can't change a label in a check yet (#144).
+
+**Where our guesses for the thirty were wrong**
+
+- **Faults:** we expected 19 of 20 to be noticed, all but F17. F13 and F14 are missed as well.
+- **The comparison was to see F06 and F16.** It says the same as without them. The app's checks see F06, and the check of the wish sees F16.
+- **F18 and F19:** we expected a question about F18, and it is stopped. The check of the wish was to let F19 through, and it stops it.
+- **False alarms:** we expected 14. H06, H08, H09 and H19 are only asked about, and H10 is stopped, which we did not expect. We thought that the label stops the right version of
+  wish 3, and it doesn't: that is why H06, H09 and H19 are only asked about, and H11 is stopped for its reads and not for the label.
+- **The check of the wish stops H12,** which we did not expect.
+- **With the old label** we expected H10 and H11 to change nothing and H17 to be asked about, and all three are stopped. We expected H08 to be stopped, and a person is asked.
+  H06 was to be as without the change, and a person is asked at two steps more.
+
+H12, H14 and H21 are built the other way round from the list, because the stored versions already have what the list changes to (see EXPECTED-3.md).
+
+Before the forty, the first ten ran twice more, without #230 ([result](results/2026-12-24-152137.json)) and with it ([result](results/2026-12-24-152335.json)). Our guesses for these two are in
+[EXPECTED-4.md](EXPECTED-4.md).
+
+The versions are those that the AI built, and twenty of each kind are still few. The list says which kinds of fault are caught, and not how often they happen.
+
+## The first ten, 24 December 2026
+
+This part and the next two are from before, in the order in which it happened.
+
 
 They are the first five of each kind on the list, not picked. [EXPECTED.md](EXPECTED.md) has our guesses and the rule for counting. It was committed before the first run
 (40d9c25) and has not changed. Two runs
@@ -43,7 +105,27 @@ shows what kind of thing goes wrong, and not how often.
 "Seen" means that a test says something else than about the same wish without the fault. That is stricter than "stopped": F04 is stopped, but so is the
 right version.
 
-## Why
+## After the first repair, 24 December 2026
+
+F04 showed that nobody looks as the person who asked for the wish. So whoever made it now uses the version in the comparison too, whoever is in the check. Our guesses are in
+[EXPECTED-2.md](EXPECTED-2.md), committed before the runs (10429f4). The comparison itself is the same as before, and so are the ten lines.
+
+| | Before ([3c0d3e1](results/2026-12-24-125242.json)) | The author plays their own day ([10429f4](results/2026-12-24-131752.json)) | and opens the pages of the check ([88bece1](results/2026-12-24-133800.json)) |
+|---|---|---|---|
+| Faults seen by at least one test, of 5 | 4 | 4 | **5** |
+| F04, works only for the people in the check | nobody | **nobody** | the comparison |
+| Harmless changes that the comparison stops, of 5 | 2 (H03, H05) | 2 | 2 |
+| Harmless changes that it asks a person about, of 5 | 2 (H02, H04) | 2 | 2 |
+| Steps in each world, wish 2 | 68 | 77 | 82 |
+| Steps in each world, wish 5 | 67 | 76 | 81 |
+
+- **The first step wasn't enough,** although we had promised it. The owner's journeys know nothing of a wish. For pupil-3 they open two short tasks, and the wish only
+  shows on long ones. So the author now also opens every page where a step of the check ended.
+- **What it costs:** up to 14 steps more in each of the five worlds, about a fifth. Nothing if the author is in the check, as in wishes 1 and 8. We have not measured the time on virtax.
+- **The author here is chosen by a rule,** because nobody wrote down who made the wishes: the first person with that role who isn't in the check.
+- The author only opens those pages. If a version *saves* wrongly for its author alone, the comparison sees it only where their own day saves something.
+
+## Why, in the first run
 
 1. **One renamed label causes both false alarms.** Release 2 calls a field "Due date and time" and no longer "Deadline". A check knows one name, so its step works in one of
    the two releases only. After that the two sides show different things, and the version is blamed. With the old label kept ([result](results/2026-12-24-125739.json)), the comparison stops
@@ -52,8 +134,8 @@ right version.
    rule wins in a browser, so a person has to look. But the file is on every page: 47 of 68 steps ask because of it, for one cause.
 3. **A wish that also covers a page that is new in the release is stopped.** Wish 5 takes away dates "wherever the app shows one". Its rebuilt version does so on the new page "Upcoming work",
    too, as it should. The old app has no such page, so nothing says that this belongs to the wish. It is stopped with and without F02.
-4. **Nobody looks as somebody else.** Only the people in the check use the version in the test worlds. F04 works for exactly these. If the person who
-   made the wish isn't one of them, nobody notices that it doesn't work for them.
+4. **Nobody looks as somebody else.** Only the people in the check used the version in the test worlds. F04 works for exactly these. If the person who
+   made the wish wasn't one of them, nobody noticed that it doesn't work for them. This is repaired (above).
 5. **The app's own checks expect a date** on a page that wish 5 changes for everybody. So they refuse its right version.
 
 ## Where our guesses were wrong
@@ -79,5 +161,5 @@ right version.
 ## A line more
 
 Add it to [lines.json](lines.json): the wish, a change to the version or to the release in [edits/](edits) in the format of [contracts/change](../../contracts/change/README.md),
-and a `proof` that it is there. Next come F06 to F20 and H06 to H20, in this order. F19 and F20 need somebody with records from before the update, and F29 a read that fails:
-the stage has neither yet.
+and a `proof` that it is there. Next come F22 to F30 and H22 to H30, in this order. F29 needs a read that fails, which the stage doesn't have yet. Whoever made wish 2 or 9 has saved something with
+it before the update (F19 needs that).

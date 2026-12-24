@@ -107,6 +107,17 @@ impl FreeRoom {
         let fit = self.bytes.saturating_sub(kept).checked_div(world);
         fit.map_or(0, |fit| usize::try_from(fit).unwrap_or(usize::MAX))
     }
+
+    /// What so many test worlds with one app machine each take.
+    pub fn taken_by(&self, worlds: usize) -> u64 {
+        let world = self.app_bytes.saturating_add(self.database_bytes);
+        world.saturating_mul(worlds as u64)
+    }
+
+    /// What there is for them if every idle fork goes to sleep.
+    pub fn with_idle(&self) -> u64 {
+        self.bytes.saturating_add(self.idle_bytes)
+    }
 }
 
 /// What a test world is for.

@@ -1,7 +1,7 @@
 //! Filling the database in a new machine. As in tests.rs, the ignored ones need the container of
 //! tests/run-postgres.sh.
 
-use super::school::{RELEASE, fill_machine};
+use super::school::{RELEASE, Seed, fill_machine};
 use super::tests::{MESSAGES, connect, count, database, machine};
 use super::*;
 use std::io;
@@ -160,6 +160,7 @@ impl Machine {
             self.clone(),
             &machine("machine-1"),
             &release,
+            Seed::Test,
             &starting,
             limit,
         )
@@ -197,7 +198,7 @@ async fn a_release_whose_tables_we_do_not_have_is_refused_before_anything_is_ope
     let (tunnels, starting) = (dead.clone(), Secret::new(STARTING.to_owned()));
     let third = release("release-3");
     let first = machine("machine-1");
-    let filled = fill_machine(tunnels, &first, &third, &starting, LIMIT).await;
+    let filled = fill_machine(tunnels, &first, &third, Seed::Test, &starting, LIMIT).await;
     let why = why(filled);
     assert!(why.contains("release-3"), "{why}");
     assert_eq!(dead.tries.load(Ordering::SeqCst), 0);
@@ -247,7 +248,15 @@ async fn a_server_that_says_it_is_starting_is_asked_again() {
     let new = Arc::new(StillStarting(AtomicUsize::new(0)));
     let starting = Secret::new(STARTING.to_owned());
     let first = machine("machine-1");
-    let filled = fill_machine(new.clone(), &first, &release(RELEASE), &starting, LIMIT).await;
+    let filled = fill_machine(
+        new.clone(),
+        &first,
+        &release(RELEASE),
+        Seed::Test,
+        &starting,
+        LIMIT,
+    )
+    .await;
     let why = why(filled);
     assert!(why.contains("57P03"), "{why}");
     assert!(new.0.load(Ordering::SeqCst) > 10, "it asked too rarely");

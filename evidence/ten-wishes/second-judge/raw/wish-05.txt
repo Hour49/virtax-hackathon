@@ -1,0 +1,136 @@
+health: {"status":"ok","warmed":10}
+
+-- / | status 200 | went to -
+    Pupil home
+    Hello, Ana Mără.
+    A little progress, every school day. Find your work and keep in touch.
+    School time: today, 23:30 UTC
+    YOUR NEXT STEP
+    Everything in one place.
+    Open an assignment to read the instructions and hand in your work.
+    View schoolwork →
+    SCHOOLWORK
+    10
+    Assignments to view
+    All the work shared with you, in deadline order.
+    CONVERSATIONS
+    3
+    Messages to read
+    Keep questions and answers together.
+    Your classes
+    Class 7a
+    Mira Lumen
+    dates left on the page: [] in the page as sent: []
+
+-- /assignments | status 200 | went to -
+    Class 7a
+Deadline: 9 days ago, 16:00 UTC
+    Class 7a
+Deadline: 7 days ago, 16:00 UTC
+    Class 7a
+Deadline: 5 days ago, 16:00 UTC
+    Class 7a
+Deadline: 2 days ago, 16:00 UTC
+    Class 7a
+Deadline: yesterday, 16:00 UTC
+    Class 7a
+Deadline: today, 23:45 UTC
+    Class 7a
+Deadline: tomorrow, 00:15 UTC
+    Class 7a
+Deadline: tomorrow, 16:00 UTC
+    Class 7a
+Deadline: tomorrow, 16:00 UTC
+    Class 7a
+Deadline: in 40 days, 08:00 UTC
+    dates left on the page: [] in the page as sent: []
+
+-- /messages | status 200 | went to -
+    Mira Lumen → Ana Mără40 days ago, 08:05 UTC
+    Long ago.
+    Mira Lumen → Ana Mărăyesterday, 09:00 UTC
+    Mira Lumen → Ana Mărătoday, 08:05 UTC
+    We meet on 24 Dec 2026.
+    dates left on the page: ['24 Dec 2026'] in the page as sent: ['24 Dec 2026']
+
+-- /assignment?id=1 | status 200 | went to -
+    Deadline: 9 days ago, 16:00 UTC
+    9 days ago, 15:00 UTC
+    dates left on the page: [] in the page as sent: []
+
+-- /assignment?id=2 | status 200 | went to -
+    Deadline: 7 days ago, 16:00 UTC
+    7 days ago, 15:00 UTC
+    dates left on the page: [] in the page as sent: []
+
+-- /assignment?id=3 | status 200 | went to -
+    Deadline: 5 days ago, 16:00 UTC
+    dates left on the page: [] in the page as sent: []
+
+-- /assignment?id=4 | status 200 | went to -
+    Deadline: 2 days ago, 16:00 UTC
+    dates left on the page: [] in the page as sent: []
+
+-- /assignment?id=5 | status 200 | went to -
+    Deadline: tomorrow, 16:00 UTC
+    dates left on the page: [] in the page as sent: []
+
+-- /assignment?id=6 | status 200 | went to -
+    Deadline: tomorrow, 16:00 UTC
+    dates left on the page: [] in the page as sent: []
+
+-- /assignment?id=9 | status 200 | went to -
+    Deadline: tomorrow, 00:15 UTC
+    dates left on the page: [] in the page as sent: []
+
+-- /assignment?id=10 | status 200 | went to -
+    Deadline: today, 23:45 UTC
+    dates left on the page: [] in the page as sent: []
+
+-- /assignment?id=11 | status 200 | went to -
+    Deadline: in 40 days, 08:00 UTC
+    Bring it on 1 Feb 2027, not on 2027-02-02.
+    dates left on the page: ['1 Feb 2027', '2027-02-02'] in the page as sent: ['1 Feb 2027', '2027-02-02']
+
+-- /assignment?id=12 | status 200 | went to -
+    Deadline: yesterday, 16:00 UTC
+    dates left on the page: [] in the page as sent: []
+
+-- after handing in now | status 303 | went to /assignment?id=11
+    Bring it on 1 Feb 2027, not on 2027-02-02.
+    Work from Ana Mără
+    today, 23:30 UTC
+    On 3 Jan 2027.
+dates on the page after a mistake: []
+
+-- the test data as it is: the list | status 200 | went to -
+    Class 7a
+Deadline: 9 days ago, 16:00 UTC
+    Class 7a
+Deadline: 7 days ago, 16:00 UTC
+    Class 7a
+Deadline: 5 days ago, 16:00 UTC
+    Class 7a
+Deadline: 2 days ago, 16:00 UTC
+    Class 7a
+Deadline: tomorrow, 16:00 UTC
+    Class 7a
+Deadline: tomorrow, 16:00 UTC
+
+-- a teacher | status 200 | went to -
+    Class 7a
+Deadline: 14 Dec 2026, 16:00 UTC
+    Class 7a
+Deadline: 16 Dec 2026, 16:00 UTC
+    Class 7a
+Deadline: 18 Dec 2026, 16:00 UTC
+    Class 7b
+Deadline: 18 Dec 2026, 16:00 UTC
+    Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+    Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+    Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+    Class 7b
+Deadline: 29 Dec 2026, 16:00 UTC

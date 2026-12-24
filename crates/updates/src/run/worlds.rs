@@ -179,8 +179,10 @@ impl Updates {
     ) -> Result<(), NoWorld> {
         let changed = self.parts.release.migrate(world, &new.migrations).await;
         changed.map_err(|error| match error {
-            StoreError::Failed { why } => NoWorld::DatabaseChange { why },
-            StoreError::Unknown { .. } | StoreError::Damaged { .. } => ours(error),
+            StoreError::Refused { why } => NoWorld::DatabaseChange { why },
+            StoreError::Failed { .. } | StoreError::Unknown { .. } | StoreError::Damaged { .. } => {
+                ours(error)
+            }
         })?;
         let everyone = self.parts.live.everyone(world).await.map_err(ours)?;
         let is_there = |person: &PersonId| everyone.iter().any(|(id, _)| id == person);

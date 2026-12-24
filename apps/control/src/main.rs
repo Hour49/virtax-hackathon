@@ -1,12 +1,13 @@
 //! `control <profile.json>` starts both listeners, prints their bound addresses, and drains on a signal.
 
-use control::frame::Starting;
+use control::frame::{StartSteps, Starting};
 use control::router;
 use control::shell::data::DataEndpoint;
 use control::shell::log::log;
 use control::shell::serve::{Entrance, Shell, Waiting};
-use control::shell::settings::{Settings, SettingsError};
+use control::shell::settings::{Outside, Settings, SettingsError};
 use control::shell::site::{Public, Sites};
+use control::wiring::alone::Alone;
 use control::wiring::system::SystemIds;
 use control::wiring::{self, WiringError};
 use std::io::{ErrorKind, Read, Write};
@@ -31,7 +32,8 @@ enum StartError {
     Wiring(#[from] WiringError),
     #[error("cannot bind {part}_address")]
     Listen { part: &'static str },
-    /// Most often it is the same program, started twice.
+    /// With the `offline` profile, most often it is the same program, started twice. With `live`, the ledger is
+    /// in use then, and that comes first.
     #[error(
         "{address} is taken. Stop the program that uses it, or change {part}_address in {}.",
         profile.display()
@@ -79,6 +81,11 @@ async fn run() -> Result<(), StartError> {
     let (settings, profile) = settings()?;
     let mut terminate = stop_signal(SignalKind::terminate())?;
     let mut interrupt = stop_signal(SignalKind::interrupt())?;
+    // Before the addresses: whoever starts the same program twice should not go and change its address.
+    if let Outside::Real(real) = &settings.outside {
+        // Only the end of the program gives it back: what a stop cuts off can write until then.
+        std::mem::forget(Alone::with(&real.ledger_file)?);
+    }
     let public = bind(settings.public_address, "public", &profile).await?;
     let data = bind(settings.data_address, "data", &profile).await?;
     let public_address = public
@@ -89,22 +96,15 @@ async fn run() -> Result<(), StartError> {
         .map_err(|_| StartError::Listen { part: "data" })?;
     // Both take from the same queue, so nobody is turned away when the second one takes over.
     let (public, meanwhile) = twice(public).map_err(|_| StartError::Listen { part: "public" })?;
-    let starting = Arc::new(Starting {
-        ids: Arc::new(SystemIds),
-    });
-    let sites = Sites {
-        app: starting.clone(),
-        trial: starting.clone(),
-        manage: starting.clone(),
-        views: starting,
-    };
+    let steps = Arc::new(StartSteps::default());
+    let sites = starting(&steps);
     let meanwhile = Entrance {
         door: Box::new(meanwhile),
         site: Arc::new(Public::new(&settings.host, sites)),
     };
     let waiting = Waiting::start(meanwhile, settings.limits);
     let parts = tokio::select! {
-        parts = wiring::connect(&settings, public_address.port()) => parts?,
+        parts = wiring::connect(&settings, public_address.port(), &steps) => parts?,
         // What is half made then, the next start takes away, as after a crash.
         _ = terminate.recv() => return Ok(()),
         _ = interrupt.recv() => return Ok(()),
@@ -171,6 +171,20 @@ async fn bind(
             }
         }
     })
+}
+
+/// What stands at all our addresses until the parts are connected.
+fn starting(steps: &Arc<StartSteps>) -> Sites {
+    let page = Arc::new(Starting {
+        ids: Arc::new(SystemIds),
+        steps: steps.clone(),
+    });
+    Sites {
+        app: page.clone(),
+        trial: page.clone(),
+        manage: page.clone(),
+        views: page,
+    }
 }
 
 fn twice(listener: TcpListener) -> std::io::Result<(TcpListener, TcpListener)> {

@@ -4,6 +4,7 @@
 //! everything waits.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::panic)]
 
+mod ai;
 mod contracts;
 mod data;
 mod hosts;
@@ -11,6 +12,7 @@ mod jobs;
 mod limits;
 mod owners;
 mod refusals;
+mod school;
 mod sentence;
 mod serve;
 mod settings;

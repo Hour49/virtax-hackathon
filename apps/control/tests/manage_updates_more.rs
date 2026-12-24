@@ -24,6 +24,7 @@ mod headers {
 use browser::{MANAGE, NASTY, Shown};
 use control::manage::updates::{GO_ON, STOP, UPDATES};
 use office::{OWNER, Office, buttons, presses, record};
+use serde_json::json;
 use stage::play;
 use yours_core::ports::ledger::Ledger;
 use yours_core::text::Text;
@@ -115,6 +116,7 @@ fn each_version_has_its_own_words_and_so_far_only_while_tries_are_left() {
             tries,
             failures: Default::default(),
             not_seen: Default::default(),
+            asks: None,
         };
         let results = vec![failed("steps", 2), failed("dark", 3)];
         *office.script.results.lock().unwrap() = Some(Ok(results));
@@ -122,5 +124,89 @@ fn each_version_has_its_own_words_and_so_far_only_while_tries_are_left() {
         let (steps, dark) = text.split_once("Try 2 of 3.").unwrap();
         assert!(steps.contains("Only the next step") && steps.contains("so far"));
         assert!(dark.contains("Dark mode") && !dark.contains("so far"));
+    });
+}
+
+/// What `/updates` says about `steps` after this try, when its tests and the owner said this.
+async fn after_a_try(
+    number: u8,
+    result: VersionResult,
+    found: serde_json::Value,
+    owner: Option<bool>,
+) -> String {
+    let office = Office::during(UpdateState::Migrated, None).await;
+    let new = json!({
+        "version": "steps-2",
+        "build": built("steps").build.unwrap().hash,
+        "found": found,
+        "records_of": {},
+        "owner": owner.map(|is_fine| json!({ "by": OWNER, "is_fine": is_fine })),
+    });
+    let tries = json!({ "parent": null, "number": number, "last": { "built": new } });
+    let tested = json!({ "tries": tries, "old_version": null });
+    let mut row = record("first", UpdateState::Migrated);
+    let tested = serde_json::from_value(tested).unwrap();
+    row.versions.insert(version("steps"), tested);
+    office.saves(&row).await;
+    *office.script.results.lock().unwrap() = Some(Ok(vec![Stands {
+        version: version("steps"),
+        result: Some(result),
+        tries: number,
+        failures: Default::default(),
+        not_seen: Default::default(),
+        asks: None,
+    }]));
+    office.page().await.text()
+}
+
+fn nothing_proved() -> serde_json::Value {
+    json!({ "own_check": "looks_different", "comparison": "passed" })
+}
+
+fn and_fails() -> serde_json::Value {
+    json!({ "own_check": "looks_different", "owner_checks": "failed" })
+}
+
+fn page_differs() -> serde_json::Value {
+    json!({ "own_check": "passed", "comparison": "looks_different" })
+}
+
+/// The question said that it is not built again then, and nothing shows that it does not work. After any other
+/// failure, the next try comes as long as one is left.
+#[test]
+fn after_a_no_to_a_check_that_proves_nothing_no_other_try_is_announced() {
+    const SAID_NO: &str = "It stays behind, because the owner said no.";
+    const SO_FAR: &str = "It does not work with the new release so far. Try 1 of 3.";
+    const OVER: &str = "It does not work with the new release. Try 3 of 3.";
+    play(async {
+        for (found, owner, number, words) in [
+            (nothing_proved(), Some(false), 1, SAID_NO),
+            (nothing_proved(), Some(false), 3, SAID_NO),
+            // Somebody joined after the no.
+            (and_fails(), Some(false), 1, SAID_NO),
+            (and_fails(), None, 1, SO_FAR),
+            (and_fails(), None, 3, OVER),
+            (page_differs(), Some(false), 1, SO_FAR),
+            (page_differs(), Some(false), 3, OVER),
+        ] {
+            let text = after_a_try(number, VersionResult::Failed, found, owner).await;
+            for other in [SAID_NO, SO_FAR, OVER] {
+                assert_eq!(text.contains(other), other == words, "{other}: {text}");
+            }
+            assert_eq!(text.contains(" of 3."), words != SAID_NO, "{text}");
+        }
+    });
+}
+
+/// Nobody has shown that it works.
+#[test]
+fn after_a_yes_to_a_check_that_proves_nothing_it_comes_along_and_no_more_is_said() {
+    play(async {
+        for (found, is_shown) in [(nothing_proved(), false), (page_differs(), true)] {
+            let text = after_a_try(1, VersionResult::Passed, found, Some(true)).await;
+            assert_eq!(text.contains("It works with the new release."), is_shown);
+            let yes = "It comes along, because the owner said yes.";
+            assert_eq!(text.contains(yes), !is_shown, "{text}");
+        }
     });
 }

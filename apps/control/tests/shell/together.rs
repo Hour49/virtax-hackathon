@@ -16,6 +16,7 @@ use tokio::time::sleep;
 use yours_core::Answer;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::PointId;
+use yours_core::operation::{NoHook, Runner};
 use yours_core::ports::fleet::{Fleet, NewBuild};
 use yours_core::ports::guest::{CommandResult, DialError, Identity, Method, Page};
 use yours_core::ports::ledger::Ledger;
@@ -26,6 +27,7 @@ use yours_core::serves::World;
 use yours_testkit::build::{built, file, person, release, school_time, version, wish};
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::{GuestApp, Inside, PlainApp, Visit};
+use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::live::{FakeLive, LiveCall, LiveFault};
 use yours_testkit::platform::FakePlatform;
@@ -147,24 +149,16 @@ async fn together() -> Together {
     let parent = main_app(&fleet, app).await;
     anas_version(&fleet, &ledger, parent).await;
     sign_in(&live).await;
-    let ports = Ports {
-        live: live.clone(),
-        release: live.clone(),
-        ledger,
-        fleet: Arc::new(fleet),
-        dialer: platform,
-        kept: Arc::new(yours_testkit::kept_pages::FakeKeptPages::default()),
-        clock,
-        ids: Arc::new(FakeIds::default()),
-    };
-    let settings = router::Settings::new("http", HOST);
+    let ports = ports(&live, ledger, fleet, platform, clock);
     let Mounted {
         access,
         sites,
         gate,
         work,
         ..
-    } = mount(ports, settings, [3; 32]).await;
+    } = mount(ports, router::Settings::new("http", HOST), vec![], [3; 32])
+        .await
+        .unwrap();
     let shell = Shell::start(
         Entrance {
             door: public_door,
@@ -188,6 +182,29 @@ async fn together() -> Together {
     let steps = AccessChange::MoveTo(wish("steps"));
     together.change(ANA, &steps).await;
     together
+}
+
+/// Everything outside of the program.
+fn ports(
+    live: &Arc<FakeLive>,
+    ledger: Arc<FakeLedger>,
+    fleet: FakeFleet,
+    platform: Arc<FakePlatform>,
+    clock: Arc<FakeClock>,
+) -> Ports {
+    Ports {
+        live: live.clone(),
+        release: live.clone(),
+        runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
+        ledger,
+        fleet: Arc::new(fleet),
+        workspace: platform.clone(),
+        dialer: platform,
+        clock,
+        ids: Arc::new(FakeIds::default()),
+        ai: None,
+        kept: Arc::new(FakeKeptPages::default()),
+    }
 }
 
 async fn sign_in(live: &FakeLive) {
@@ -429,7 +446,7 @@ async fn without_a_session_there_is_no_frame() {
     let twice = format!("{SESSION_COOKIE}=session-of-{ANA}; {SESSION_COOKIE}=session-of-{ANA}");
     for cookie in ["", &format!("{SESSION_COOKIE}=another"), &twice] {
         let page = program.get(&format!("app.{HOST}"), "/", cookie).await;
-        assert!(page.contains("not signed in"), "{page}");
+        assert!(page.contains("Who do you want to be?"), "{page}");
         // People sign in on `app` only.
         let asks = program.get(&format!("try.{HOST}"), "/", cookie).await;
         assert_eq!(status(&asks), "303", "{asks}");

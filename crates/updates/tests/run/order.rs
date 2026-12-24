@@ -2,7 +2,7 @@
 
 use crate::stage::{
     BREAKS_APP, BREAKS_PARENT, BROKEN, DIFFERS, DISTURBED, GOOD, HIDES, LOSES, NOT_USABLE, Now,
-    Stage, Wish, a_wish, another_page, id,
+    Stage, TESTER, Wish, a_wish, another_page, id,
 };
 use std::collections::BTreeSet;
 use yours_core::ports::ledger::Ledger;
@@ -11,7 +11,7 @@ use yours_core::ports::versions::LastFailure;
 use yours_core::serves::AppVersion;
 use yours_core::version::BuiltOn;
 use yours_core::version::OldVersionSafety::{Safe, Unsafe};
-use yours_testkit::build::{release, wish};
+use yours_testkit::build::{person, release, wish};
 use yours_testkit::run;
 
 const fn child(tries: &'static [&'static str]) -> Wish {
@@ -94,7 +94,8 @@ fn a_child_waits_when_its_parent_does_not_make_it() {
     assert_eq!(stage.uses("pupil-2"), "main");
 }
 
-/// Its own check, that of its parent and the owner's one. The parent has no such parent.
+/// Its own check, that of its parent and the owner's one. The parent has no such parent. And its own check once
+/// more, in the app that it is built on, where the wish is missing.
 #[test]
 fn a_new_version_has_to_pass_every_test() {
     let stage = Stage::new(&[top(&[GOOD]), child(&[GOOD])]);
@@ -105,11 +106,13 @@ fn a_new_version_has_to_pass_every_test() {
         "the new app with itself",
         "check of top on top",
         "the owner's check on top",
+        "check of top without it, in main",
         "comparison of top with main",
         "records of pupil-2 in top",
         "check of child on child",
         "check of top on child",
         "the owner's check on child",
+        "check of child without it, in top",
         "comparison of child with top",
         "records of pupil-1 in child",
     ];
@@ -176,6 +179,16 @@ fn the_records_of_everybody_who_uses_it_are_looked_for() {
         assert_eq!(stage.times_asked(&what), 1);
         assert_eq!(stage.uses(name), "steps, new");
     }
+}
+
+/// The check is about somebody else, so it can pass although the version works for nobody but them.
+#[test]
+fn whoever_made_the_wish_uses_it_in_the_comparison() {
+    let stage = Stage::new(&[a_wish("steps", &["pupil-3", "pupil-1"], &[GOOD], None)]);
+    stage.updates();
+    assert_eq!(stage.uses("pupil-3"), "steps, new");
+    let players = [person("pupil-3"), person(TESTER)];
+    assert_eq!(stage.four_way.players(), [players]);
 }
 
 /// What the ledger keeps is what the next try gets. The reason names no page text and no expectation.
