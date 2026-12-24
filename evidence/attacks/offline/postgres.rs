@@ -3,6 +3,7 @@
 //!
 //! The times are of a busy desktop and not for publishing.
 
+use crate::Attack;
 use crate::room::{ANA, BEN, CEM, Room, WORK_OF_BEN, doorman_limits};
 use serde_json::json;
 use std::sync::Arc;
@@ -11,6 +12,8 @@ use std::time::{Duration, Instant};
 use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
 use yours_adapter_postgres::v1::Postgres;
+use yours_core::access::Refusal;
+use yours_core::ports::live::DataError;
 use yours_core::secret::Secret;
 use yours_core::serves::World;
 
@@ -102,6 +105,16 @@ async fn floods(
     (seen, answered.load(Ordering::Relaxed))
 }
 
+async fn fills_the_list(room: Arc<Room>, name: &'static str) {
+    let text = "x".repeat(LONGEST);
+    let written = room.messages(name).await.unwrap().len();
+    let pass = room.opens(name, &format!("{name}-writes"));
+    for step in 1..=(1000 - written) {
+        assert_eq!(room.sends_a_message(name, &pass, step, &text).await, 201);
+    }
+    assert_eq!(room.messages(name).await.unwrap().len(), 1000);
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "needs the database of evidence/attacks/run.sh"]
 async fn an_honest_person_during_a_flood() {
@@ -123,19 +136,26 @@ async fn an_honest_person_during_a_flood() {
     failed += ben.failed;
 
     // The longest list that a person can have: every question for it reads 8 MB.
-    let text = "x".repeat(LONGEST);
+    let mut writing = JoinSet::new();
     for name in FIVE {
-        let written = room.messages(name).await.unwrap().len();
-        let writes = room.opens(name, &format!("{name}-writes"));
-        for step in 1..=(1000 - written) {
-            assert_eq!(room.sends_a_message(name, &writes, step, &text).await, 201);
-        }
-        assert_eq!(room.messages(name).await.unwrap().len(), 1000);
+        writing.spawn(fills_the_list(room.clone(), name));
     }
+    writing.join_all().await;
     for attackers in [TWO, FIVE] {
         let (ben, answered) = floods(&room, attackers, "/v1/messages", &pass).await;
         ben.says("lists of 8 MB", attackers.len(), answered);
         failed += ben.failed;
     }
     assert_eq!(failed, 0, "honest requests that failed");
+
+    // All these messages went to one teacher.
+    let attack = Attack {
+        name: "X11d",
+        what: "on real Postgres: messages from pupils' machines, so that the teacher can't read any message",
+        without: &[&[]],
+        works: |_| true,
+    };
+    let refused = Err(DataError::Refused(Refusal::AppRule));
+    let plays = async |_| room.messages("teacher-1").await == refused;
+    attack.runs(plays).await;
 }

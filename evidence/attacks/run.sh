@@ -67,7 +67,7 @@ part offline "$program" --show-output
 part containers guests/hostile/full/test
 part postgres "$program" --ignored --show-output
 
-sed -n 's/^row //p' "$work/offline" "$work/containers" >"$work/rows"
+sed -n 's/^row //p' "$work"/{offline,containers,postgres} >"$work/rows"
 sed -n 's/^measured //p' "$work/postgres" >"$work/measured"
 rows=$(wc -l <"$work/rows") measured=$(wc -l <"$work/measured")
 # An empty run must not look like a good one.

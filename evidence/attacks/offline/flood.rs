@@ -108,7 +108,7 @@ async fn a_flood_from_two_machines() {
     attack.runs(plays).await;
 }
 
-/// **Nothing of ours stops this one.** A list has at most 1,000 items, and a longer one is refused and not
+/// **Nothing of ours stops this one yet.** #111 is the fix, and then `works` has to say so. A list has at most 1,000 items, and a longer one is refused and not
 /// cut off (`contracts/class-app-v1`). So a hostile version of a pupil can take the teacher's messages away,
 /// with saves that the pupil is allowed to make. One page may save 1,000 times.
 #[tokio::test]
