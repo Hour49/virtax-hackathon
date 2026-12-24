@@ -6,9 +6,9 @@
 |---|---|---|
 | `apps/control/tests/golden_1` | All of `control`, through its front door. virtax, the databases, the clock and the AI are fakes | In every `cargo test` |
 | `evidence/golden-1/rehearse.sh` | The same, and Chromium and Firefox, and Chromium once more with a film. The people are also stopped in the middle, and no browser may be left | By hand, one to two minutes |
-| `evidence/golden-1/live.sh` | Everything: `control`'s own wiring, virtax, Postgres, the class app, `claude -p` and Chromium | By hand, about three minutes. **Two runs, on 24 December 2026, each with another sentence. Both passed** |
+| `evidence/golden-1/live.sh` | Everything: `control`'s own wiring, virtax, Postgres, the class app, `claude -p` and Chromium | By hand, about three minutes. **Three runs, on 24 December 2026, with two sentences. All three passed** |
 
-## The two runs of 24 December 2026
+## The three runs of 24 December 2026
 
 ### The first: "Show me one page with everything for this week."
 
@@ -46,7 +46,25 @@ dollars at list prices.
 
 The [kept files](results/golden-1-2026-12-24-183109) are the same as of the first run. The file with the wishes had a name that was one second later, and we gave it the name of its run.
 
-**Two runs are two runs,** with one sentence each, and the people were test programs in browsers. They say nothing about how often it works, or about other words.
+### The third, with a film: the first sentence again
+
+At commit `8839683c`, from 18:50:24 UTC, 187 seconds: 26 checks of the script and 32 in Chromium, 0 failed
+([output](results/golden-1-2026-12-24-185024.txt), [the wishes with their tests and code](results/golden-1-2026-12-24-185024-wishes.json)).
+It was made for the video, with `FILM=yes` (below). Both wishes were ready at the first try, after 60 and 30 seconds. 3 questions to the AI, 0.50 dollars at list prices.
+
+- **The new checks saw the first sentence for the first time.** The open task that a teacher had just set was on the page at each of the four looks, and the wish's own test ran
+  twice and passed both times, for each of the two wishes. The task that was handed in was on the page too. That is right for "everything for this week", and the page says
+  "Handed in" beside it.
+- The two people got different code for the same words: one question to the AI for each, and one check for both.
+- The film is 67 seconds of `parent-1`'s tab, uncut, nearly all of it waiting. It isn't in the repo. We looked at each of its 132 different pictures: our pages and the
+  invented school, nothing else.
+
+The [kept files](results/golden-1-2026-12-24-185024) are the same as of the other two
+([the trial](results/golden-1-2026-12-24-185024/shots/02-parent-1-tries.png), [their own app](results/golden-1-2026-12-24-185024/shots/04-parent-1-own.png),
+[the second trial](results/golden-1-2026-12-24-185024/shots/06-parent-2-tries.png), [after the no](results/golden-1-2026-12-24-185024/shots/07-parent-2-decided.png)). The pictures of
+`parent-1` are larger, because of the film.
+
+**Three runs are three runs,** with two sentences, and the people were test programs in browsers. They say nothing about how often it works, or about other words.
 
 ## How it is run
 
@@ -104,7 +122,7 @@ each answer are 2 to 12 questions. On a subscription nobody pays these dollars.
 
 **What is kept,** in `results/`: everything the script says, also when it fails, and the wishes from the ledger with their tests and their
 code. The people and the school are invented. `KEEP` gets the pictures, the logs (also the whole one of the doorman, and
-what happened in the cluster), the last look into the ledger with its open operations, the ledger itself (once `control` has ended), and the answers of the AI with their costs. If a wait runs out, there is also the address, the beginning of the text and a picture of each open tab. The folder stays out of the repo; of the two runs above, a part was looked through and copied by hand. A run that fails keeps them without `KEEP` too, in a new folder that it names. No file may have the name of the account that
+what happened in the cluster), the last look into the ledger with its open operations, the ledger itself (once `control` has ended), and the answers of the AI with their costs. If a wait runs out, there is also the address, the beginning of the text and a picture of each open tab. The folder stays out of the repo; of the three runs above, a part was looked through and copied by hand. A run that fails keeps them without `KEEP` too, in a new folder that it names. No file may have the name of the account that
 `claude` is signed in with, the part before the @, in it or in its own name (the path of the home folder doesn't count). The script looks for it at the end, and a search that fails counts
 as a failure.
 
@@ -113,7 +131,8 @@ ctrl+c doesn't end that.
 
 **With a film.** `FILM=yes` films the one tab in which `parent-1` makes the wish, from the empty field to "This is your app now". The pictures are the ones
 that Chromium draws, 1920x1200, with their times, and lie in `KEEP/shots/film`. The people click, wait and check as without it, and `rehearse.sh` compares the
-two each time. What goes wrong with the film is written down there (`trouble`) and stops nobody. Only our pages and the app are in it, no address, no terminal
+two each time. What goes wrong while it is filmed is written down there (`trouble`) and stops
+nobody, but a film that can't start, or a picture that can't be written, can fail the run. Only our pages and the app are in it, no address, no terminal
 and no pointer. The text of the pages lies beside the pictures, so that the search for the account reads it too.
 `evidence/golden-1/film.py KEEP/shots/film results/golden-1-DATE-TIME.txt FILM.mp4` makes one film of it, uncut and at the real times. It refuses a run that did
 not end with 0, and one with a `trouble`.
