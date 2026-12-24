@@ -119,7 +119,7 @@ over at the first try, and Ana's (2) failed all three. The reason was a renamed 
 
 ## One command
 
-A text for [spec 09](specs/09-evidence.md), ready for tests.
+Step 1 has its exact text in [spec 09](specs/09-evidence.md#the-demo-without-virtax). Where the two differ, spec 09 is right.
 
 ```bash
 demo/start              # without virtax. Needs Docker and Rust
@@ -135,9 +135,9 @@ profiles: the demo without virtax is a program of its own (`apps/demo`) that use
 | | Without virtax | With `--virtax` |
 |---|---|---|
 | Router, frame, access rules, wishes, update | Ours, real | Ours, real |
-| The class app, both releases | Real PHP in containers, one for each set of files | In forks |
+| The class app, in step 1 the first release only | Real PHP in containers, one for each set of files | In forks |
 | Machines, points, sleep | The fake fleet. **It shows nothing about isolation, memory or speed** | virtax |
-| Who is asking for data | The address of the container | The doorman and `WhoIs` |
+| Who is asking for data | A network and a line of its own for each container. Linux only | The doorman and `WhoIs` |
 | Database | In memory, gone at the end | Postgres in a machine |
 | The AI | The stored answers of first test 2, marked "recorded" | The same. `--ai` asks `claude -p`, and says before what it can cost |
 
