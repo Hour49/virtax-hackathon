@@ -287,13 +287,16 @@ fn a_version_from_before_the_last_release_has_no_old_parent() {
 
     let stage = Stage::new(&[top(&[GOOD]), child(&[GOOD])]);
     let base = run(stage.ledger.base(&release("release-1"))).unwrap();
-    let parent = stage.version("top").build.unwrap().clean_point;
+    let main = base.unwrap().point;
+    let parent = stage.version("top").build.unwrap();
     stage.updates();
-    let points = stage.builds.orders().into_iter();
-    let points: Vec<_> = points
-        .map(|order| order.old_parent.map(|made_of| made_of.main))
-        .collect();
-    assert_eq!(points, [Some(base.unwrap().point), Some(parent)]);
+    let sides = stage.builds.orders().into_iter();
+    let sides: Vec<_> = sides.map(|order| order.old_parent.unwrap()).collect();
+    let made_of = |builds| MadeOf {
+        main: main.clone(),
+        builds,
+    };
+    assert_eq!(sides, [made_of(vec![]), made_of(vec![parent])]);
 }
 
 /// The other wish still has its clean point. But the main app under it is gone, and its machine could say anything. The
