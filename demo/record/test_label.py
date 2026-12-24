@@ -61,6 +61,8 @@ class Label(unittest.TestCase):
         self.assertNotIn("scale", picture)
         # The line is there from the first picture to the last: nothing switches it on or off.
         self.assertNotIn("enable", picture)
+        # Its box hides the page under it: through a box of 75 % the page's own letters stood between the line's.
+        self.assertIn(":boxcolor=black:", picture)
         self.assertEqual((self.folder / "line.said").read_text(), f"{LINE} One run, 24 December 2026.")
         self.assertIn("-xerror", asked)
         self.assertEqual(sorted(file.name for file in self.folder.glob("take*")), ["take.line", "take.mp4", "take.txt"])

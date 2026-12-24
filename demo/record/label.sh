@@ -27,7 +27,7 @@ size=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -o
 [ "$size" = 1920,1200 ] || die "$in is $size, and the film of a tab is 1920,1200: nothing is scaled here"
 printf '%s %s' "$LINE" "$rest" >"$to.line"
 ffmpeg -hide_banner -loglevel error -xerror -y -i "$in" -an \
-    -vf "crop=1920:1080:0:0,drawtext=fontfile=$font:textfile=$to.line:fontsize=34:fontcolor=white:box=1:boxcolor=black@0.75:boxborderw=18:x=(w-text_w)/2:y=h-text_h-54" \
+    -vf "crop=1920:1080:0:0,drawtext=fontfile=$font:textfile=$to.line:fontsize=34:fontcolor=white:box=1:boxcolor=black:boxborderw=18:x=(w-text_w)/2:y=h-text_h-54" \
     -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p "$to.part.mp4" || die "the take failed, and $to.part.mp4 is not a take"
 mv "$to.part.mp4" "$out"
 # What it can be made from again.
