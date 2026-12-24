@@ -65,6 +65,7 @@ fn every_reason_has_its_own_sentence() {
         for reason in [
             "not_stored",
             "app_files",
+            "app_not_read",
             "earlier_check",
             "check_not_usable",
             "no_text_field",
@@ -123,6 +124,22 @@ fn the_newest_five_are_there() {
             "{text}"
         );
         assert!(!text.contains("other-"), "{text}");
+    });
+}
+
+/// Each one costs a look into the ledger, and the page must not get slower with every wish.
+#[test]
+fn it_looks_only_at_the_newest_fifty() {
+    play(async {
+        let office = Office::new().await;
+        ends(&office, "wish-old", for_the_owner("refused")).await;
+        ends(&office, "wish-new", for_the_owner("refused")).await;
+        for number in 1..50 {
+            ends(&office, &format!("other-{number}"), json!("no_change")).await;
+        }
+        let text = office.page().await.text();
+        assert!(text.contains("wish-new"), "{text}");
+        assert!(!text.contains("wish-old"), "{text}");
     });
 }
 

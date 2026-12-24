@@ -186,5 +186,7 @@ fn the_log_and_the_owner_hear_why_a_wish_has_ended() {
     );
     for words in [STEPS, CLOCK] {
         assert!(!page.contains(words), "{words:?} is on the page:\n{page}");
+        assert!(!log.contains(words), "{words:?} is in the log:\n{log}");
     }
+    assert!(!page.contains(BEN), "whose wish it is:\n{page}");
 }

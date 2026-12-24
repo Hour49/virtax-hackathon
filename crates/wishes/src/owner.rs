@@ -12,8 +12,10 @@ pub enum ForOwner {
     /// The wish ended before 24 December 2026, when this list came.
     #[default]
     NotStored,
-    /// The AI can't get them: too large, or one is no plain text.
+    /// We have them, but the AI can't get them: too large, or one is no plain text.
     AppFiles,
+    /// virtax refused the machine or the files. That can be our key, a full disk, or a link among the files.
+    AppNotRead,
     /// The check of an earlier wish, on which this one is built.
     EarlierCheck,
     /// The check itself is at fault.
@@ -38,6 +40,10 @@ impl ForOwner {
             Self::NotStored => "No reason was stored for this wish.",
             Self::AppFiles => {
                 "The AI can't get the files of the app: they are too large, or one of them is not plain text."
+            }
+            Self::AppNotRead => {
+                "We couldn't read the files of the app, because virtax refused it. It can be about our key, a full disk, \
+                 or a file that is no normal one."
             }
             Self::EarlierCheck => {
                 "The check of an earlier wish is gone, and this wish is built on that one."

@@ -719,6 +719,20 @@ fn an_app_that_cannot_be_read_is_for_the_owner() {
     assert_eq!(setup.platform.everything(), setup.before);
 }
 
+/// It can be our key or a full disk, and then nobody has to look for a large file.
+#[test]
+fn a_refusal_of_virtax_is_no_fault_of_the_files() {
+    for refused in [PlatformCall::Fork, PlatformCall::Files] {
+        let setup = setup();
+        setup.platform.faults.next(refused, PlatformFault::Refused);
+        let end = run(setup.builder.start(wish()));
+        let Ok(End::No(No::Owner { reason, .. })) = end else {
+            panic!("{refused:?}: {end:?}")
+        };
+        assert_eq!(reason, ForOwner::AppNotRead, "{refused:?}");
+    }
+}
+
 /// Its code is for the older release, and the test school is the one of the live release.
 #[test]
 fn a_wish_on_a_version_for_an_older_release_ends_before_the_first_question() {
