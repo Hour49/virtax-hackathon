@@ -12,7 +12,7 @@ use yours_fleet::recover::{Pass, Recovery};
 pub struct Tidying(pub Recovery);
 
 impl Tidying {
-    /// A guess. A fork may be idle for ten minutes, so a minute more or less is no loss.
+    /// A guess. A private fork may be idle for some minutes (`yours_fleet::policy`), so one more is no great loss.
     pub const EVERY: Duration = Duration::from_secs(60);
 }
 

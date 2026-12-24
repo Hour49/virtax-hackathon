@@ -6,6 +6,8 @@ use super::{
     room::Reservation,
     steps::health,
 };
+use crate::policy::{Fork, sleep_first};
+use std::collections::BTreeMap;
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::operation::StepError;
 use yours_core::ports::fleet::FleetError;
@@ -187,11 +189,23 @@ impl Coordinator {
             Ok(room) => return Ok(room),
             Err(no_room) => no_room,
         };
-        let mut idle = self.outside.ledger.machines().await?;
-        for row in &mut idle {
-            self.last_used(row);
+        let mut rows = BTreeMap::new();
+        let mut forks = Vec::new();
+        for mut row in self.outside.ledger.machines().await? {
+            if !decisions::may_sleep(&row) {
+                continue;
+            }
+            self.last_used(&mut row);
+            let fork = Fork {
+                // Or about to be. `put_aside` asks virtax.
+                is_awake: true,
+                open_leases: self.leases.open(&row.id),
+                last_used: row.last_used,
+            };
+            forks.push((row.id.clone(), fork));
+            rows.insert(row.id.clone(), row);
         }
-        idle.retain(|row| decisions::may_sleep(row) && self.leases.open(&row.id) == 0);
+        let idle = sleep_first(forks);
         let all = self
             .settings
             .app
@@ -200,10 +214,9 @@ impl Coordinator {
         if !no_room.is_enough_without(all, bytes) {
             return Err(FleetError::Full);
         }
-        idle.sort_by_key(|row| (row.last_used, row.id.clone()));
         let mut first = None;
-        for row in idle {
-            match self.put_aside(&row).await {
+        for row in idle.iter().filter_map(|id| rows.get(id)) {
+            match self.put_aside(row).await {
                 Ok(false) => {}
                 Ok(true) => {
                     if let Ok(room) = self.room.reserve(capacity, bytes).await? {

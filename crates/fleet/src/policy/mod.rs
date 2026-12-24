@@ -50,13 +50,45 @@ pub struct Times {
 }
 
 impl Costs {
-    /// Not built yet (#52): these are the guesses that the rule replaces.
     pub fn times(&self) -> Times {
+        // Everything is multiplied by `disk_per_memory`, so that nothing is divided before the end.
+        let per_memory = u128::from(self.disk_per_memory.max(1));
+        let awake = u128::from(self.memory_bytes) * per_memory;
+        let asleep = u128::from(self.stored_bytes);
+        let price = |wait: Duration| {
+            wait.as_nanos()
+                .saturating_mul(u128::from(self.waiting_bytes))
+                .saturating_mul(per_memory)
+        };
+        let (wake, start) = (price(self.wake), price(self.start));
+        let sleep_after = until_it_costs(wake, awake.saturating_sub(asleep));
+        let remove_after = until_it_costs(start.saturating_sub(wake), asleep);
+        if sleep_after < remove_after {
+            return Times {
+                sleep_after,
+                remove_after,
+            };
+        }
+        // Gone is cheaper than asleep before sleeping has paid off.
+        let remove_after = until_it_costs(start, awake);
         Times {
-            sleep_after: Duration::from_secs(600),
-            remove_after: Duration::from_secs(86_400),
+            sleep_after: remove_after,
+            remove_after,
         }
     }
+}
+
+/// How long until holding something has cost `price`, in whole seconds and rounded up. What costs nothing to hold is
+/// held for ever.
+fn until_it_costs(price: u128, for_each_nanosecond: u128) -> Duration {
+    const SECOND: u128 = 1_000_000_000;
+    let seconds = match (price, for_each_nanosecond) {
+        (0, _) => 0,
+        (_, 0) => u128::MAX,
+        // At most 2^64 x 2^32 x 2^30, so this product fits.
+        (price, each) => price.div_ceil(each * SECOND),
+    };
+    Duration::from_secs(u64::try_from(seconds).unwrap_or(u64::MAX))
 }
 
 /// What the rule has to know about one private fork.
@@ -76,14 +108,27 @@ pub enum Next {
     Remove,
 }
 
-/// Not built yet (#52).
-pub fn next(_fork: &Fork, _now: Time, _times: Times) -> Next {
-    Next::Keep
+/// What happens to a fork now. Whoever asks does it, and asks again at the next pass.
+pub fn next(fork: &Fork, now: Time, times: Times) -> Next {
+    let idle = Duration::from_secs(now.since(fork.last_used));
+    if fork.open_leases > 0 {
+        Next::Keep
+    } else if idle >= times.remove_after {
+        Next::Remove
+    } else if fork.is_awake && idle >= times.sleep_after {
+        Next::Sleep
+    } else {
+        Next::Keep
+    }
 }
 
 /// Which forks may be put to sleep when room is short, and in which order: the one that was idle longest first.
-///
-/// Not built yet (#52).
-pub fn sleep_first<K: Ord>(_forks: Vec<(K, Fork)>) -> Vec<K> {
-    Vec::new()
+pub fn sleep_first<K: Ord>(forks: Vec<(K, Fork)>) -> Vec<K> {
+    let mut idle: Vec<_> = forks
+        .into_iter()
+        .filter(|(_, fork)| fork.is_awake && fork.open_leases == 0)
+        .map(|(key, fork)| (fork.last_used, key))
+        .collect();
+    idle.sort();
+    idle.into_iter().map(|(_, key)| key).collect()
 }

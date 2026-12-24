@@ -372,7 +372,7 @@ A pure function, for each version:
 6. Run the database changes.
 7. **The switch:** in one transaction, set the new release, and for every person their version and the next epoch. It only works if the old release is still the one in the plan.
 8. Open the gate, and let the held requests go. Pages come from the **new** version, with new passes. A held save is not sent to new code: the person gets their text back and is asked to check it and send it again ([03](03-router.md), "The gate").
-9. Retire the old forks, and the old release's main app. **An old fork is every private machine from before the switch,** also of a person who stays on their old version: the switch gave everybody a new epoch, so nobody can use it any more, and it would take up room until it was idle for ten minutes, just when room is short (seen on virtax, 24 December 2026). A page that is still on its way gets its whole answer first, for 30 seconds at most. A machine of somebody's epoch of now is never touched. A pass of the old release is refused, also from the main app and from shared VMs.
+9. Retire the old forks, and the old release's main app. **An old fork is every private machine from before the switch,** also of a person who stays on their old version: the switch gave everybody a new epoch, so nobody can use it any more, and it would take up room until it was idle long enough to sleep, just when room is short (seen on virtax, 24 December 2026). A page that is still on its way gets its whole answer first, for 30 seconds at most. A machine of somebody's epoch of now is never touched. A pass of the old release is refused, also from the main app and from shared VMs.
 
 **After a crash:** the router starts closed. Then we look at the live database:
 

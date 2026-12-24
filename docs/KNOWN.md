@@ -161,8 +161,14 @@ State them plainly. The README and the video script are written from this file.
   everybody else who needs the ledger waits for that long.
 - Each page of a running fork costs three calls to virtax before the app gets it (is the machine running, twice, and the tunnel), and nobody has measured
   how much time that takes.
-- An idle private fork goes to sleep after 10 minutes and is removed after 24 hours. Both are guesses. The rule that weighs
-  memory against the time to wake a fork isn't built.
+- An idle private fork goes to sleep after 408 seconds and is removed after 2,184 (36 minutes). A rule works these times out from
+  what a fork costs, and they are only as good as its numbers. The size of a sleeping fork was never measured: we take 256 MiB, the
+  most that it can be, and with 22 MiB it would be removed after 7 hours. That one waited second is worth 1 GiB of memory for a
+  minute is our choice. The times are the same for every fork, because virtax doesn't say how much memory one machine uses.
+- An open page or a text that somebody is writing doesn't keep a fork awake, because nobody can see an open tab. The text is in the
+  browser, so nothing is lost, but the next click waits until the fork is awake again, or for a new one.
+- The rule was compared with fixed choices on invented clicks only, as a calculation. We have no recorded clicks. In one of the nine
+  cases our old guesses (10 minutes, 24 hours) cost less than the rule (`evidence/smart-forks/README.md`).
 - A list of messages or assignments shows only the newest items, at most 1,000 with 400 KiB of text, and the page doesn't
   say so yet (#111). Nobody can delete a message, so older ones can still be pushed out of the list: with the
   longest messages one person needs six days, and six users of one shared hostile version need one.

@@ -1,15 +1,11 @@
 use super::Settings;
+use crate::policy::{self, Fork, Times};
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::ports::fleet::Retire;
 use yours_core::serves::{Serves, World};
 use yours_core::time::Time;
 
-#[derive(Debug, PartialEq, Eq)]
-pub(super) enum Idle {
-    Keep,
-    Sleep,
-    Remove,
-}
+pub(super) use crate::policy::Next as Idle;
 
 pub(super) fn private(row: &MachineRecord) -> bool {
     matches!(row.purpose, Purpose::App(Serves::Private { .. })) && row.world == World::Live
@@ -29,14 +25,16 @@ pub(super) fn idle(row: &MachineRecord, is_awake: bool, now: Time, settings: Set
     if !private(row) {
         return Idle::Keep;
     }
-    let elapsed = now.since(row.last_used);
-    if elapsed >= settings.remove_after.as_secs() {
-        Idle::Remove
-    } else if is_awake && elapsed >= settings.sleep_after.as_secs() {
-        Idle::Sleep
-    } else {
-        Idle::Keep
-    }
+    let fork = Fork {
+        is_awake,
+        open_leases: 0,
+        last_used: row.last_used,
+    };
+    let times = Times {
+        sleep_after: settings.sleep_after,
+        remove_after: settings.remove_after,
+    };
+    policy::next(&fork, now, times)
 }
 
 pub(super) fn matches(row: &MachineRecord, what: &Retire) -> bool {
