@@ -36,6 +36,23 @@ pub enum ReleaseError {
     Failed { why: String },
 }
 
+/// Every "yes" is given in the live database first, and then written into the ledger. In between, the
+/// ledger does not know it. `wishes` does this, and the switch asks for it.
+pub trait OpenYeses: Send + Sync {
+    /// Writes down each yes that the ledger does not know yet: the version is `Accepted` then. It touches
+    /// no machine. Doing it again changes nothing.
+    ///
+    /// The switch calls it when nobody can say yes any more, and before it reads who uses what. After an
+    /// error there is no switch: otherwise a wish could end as refused although the person said yes.
+    fn write_down(&self) -> Answer<'_, (), YesNotWritten>;
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("an open yes could not be written down: {why}")]
+pub struct YesNotWritten {
+    pub why: String,
+}
+
 /// One try to bring a wish to the new release (spec 05, "Build every version again"). `updates::rebuild`
 /// does it, and the run of the update asks for it.
 ///

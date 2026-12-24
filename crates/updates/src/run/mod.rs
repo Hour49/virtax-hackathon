@@ -9,6 +9,7 @@
 //! - `plan::work` says what comes next. The run never decides itself that something has passed.
 //! - A try and a round of tests are stored before they begin.
 //! - "We don't know" is never a pass, and never costs a try. The rounds have a limit.
+//! - A failure of our own costs nobody their version: its round is given back before `go_on` answers.
 //! - Only the live database says which release is live. The run asks it before every switch.
 
 mod asking;
@@ -30,7 +31,7 @@ use record::{Going, Halt, not_now};
 use rounds::Round;
 use std::sync::Arc;
 use yours_core::ids::{BuildHash, PersonId, ReleaseId, UpdateId, VersionId};
-use yours_core::ports::fleet::{Fleet, MadeFor, Retire};
+use yours_core::ports::fleet::Fleet;
 use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::live::{LiveStore, ReleaseState, StoreError};
 use yours_core::ports::system::{Clock, Ids};
@@ -263,7 +264,7 @@ impl Updates {
         if record.state != UpdateState::Migrated {
             return Err(Refused::WrongState(record.state).into());
         }
-        let versions = self.versions(&record.to).await?;
+        let versions = self.versions(&record).await?;
         Ok((busy, Going { record, versions }))
     }
 
@@ -288,8 +289,7 @@ impl Updates {
         let Some(record) = self.going_on().await.map_err(not_recovered)? else {
             return Ok(None);
         };
-        let worlds = Retire::Worlds(MadeFor::Update(record.id.clone()));
-        let retired = self.parts.fleet.retire(&worlds).await;
+        let retired = self.retire_worlds(&record.id).await;
         retired.map_err(not_recovered)?;
         let why = went_back.unwrap_or_else(|| "the switch did not happen".to_owned());
         let record = self.says_why(record, &why).await;
@@ -302,7 +302,7 @@ impl Updates {
         };
         let versions = match record.state {
             UpdateState::Migrated | UpdateState::VersionsTested | UpdateState::Ready => {
-                self.versions(&record.to).await.map_err(not_now)?
+                self.versions(&record).await.map_err(not_now)?
             }
             UpdateState::Planned
             | UpdateState::Copied

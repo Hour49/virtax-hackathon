@@ -41,6 +41,7 @@ use yours_testkit::live_database::FakeDatabase;
 use yours_testkit::platform::{FakePlatform, PlatformCall, PlatformFault};
 use yours_testkit::school::School;
 use yours_testkit::system::{FakeClock, FakeIds};
+use yours_testkit::updates::FakeOpenYeses;
 use yours_updates::copy::{
     self, Copier, LiveMachine, MachineParts, PauseLimit, SchoolFiller, SchoolMachine, SchoolParts,
 };
@@ -282,6 +283,33 @@ impl PauseLimit for NoLimit {
 }
 
 impl Server {
+    /// As in the live profile: the sides that nobody has built are missing.
+    fn updates(
+        &self,
+        live: &Arc<FakeLive>,
+        fleet: Arc<MachineFleet>,
+        copier: Arc<Copier>,
+        switcher: Arc<Switcher>,
+    ) -> Arc<Updates> {
+        let missing = Arc::new(NotBuilt);
+        Arc::new(Updates::new(run::Parts {
+            ledger: self.ledger.clone(),
+            live: live.clone(),
+            release: live.clone(),
+            fleet,
+            releases: missing.clone(),
+            build: missing.clone(),
+            checks: Arc::new(FakeChecks::new(|_, _, _| panic!("no check runs"))),
+            four_way: missing.clone(),
+            records: missing.clone(),
+            old_with_new: missing,
+            copier,
+            switcher,
+            clock: Arc::new(FakeClock::new(school_time())),
+            ids: Arc::new(FakeIds::default()),
+        }))
+    }
+
     async fn program(&self, live: &Arc<FakeLive>, hook: Arc<dyn Hook>) -> Program {
         let fleet = self.fleet();
         let database = FakeDatabase::start(self.platform.clone(), live.clone()).await;
@@ -318,25 +346,10 @@ impl Server {
             points: self.platform.clone(),
             database,
             fleet: fleet.clone(),
+            yeses: Arc::new(FakeOpenYeses::new(live.clone(), self.ledger.clone())),
             one_pause,
         }));
-        let missing = Arc::new(NotBuilt);
-        let updates = Arc::new(Updates::new(run::Parts {
-            ledger: self.ledger.clone(),
-            live: live.clone(),
-            release: live.clone(),
-            fleet: fleet.clone(),
-            releases: missing.clone(),
-            build: missing.clone(),
-            checks: Arc::new(FakeChecks::new(|_, _, _| panic!("no check runs"))),
-            four_way: missing.clone(),
-            records: missing.clone(),
-            old_with_new: missing,
-            copier: copier.clone(),
-            switcher,
-            clock: Arc::new(FakeClock::new(school_time())),
-            ids: Arc::new(FakeIds::default()),
-        }));
+        let updates = self.updates(live, fleet.clone(), copier.clone(), switcher);
         let recovering = Recovering(updates.clone());
         let live = live.clone();
         Program {
@@ -498,6 +511,7 @@ async fn no_update_begins_while_a_side_of_it_is_not_built() {
         "BuildAgain",
         "FourWay",
         "OldWithNew",
+        "OpenYeses",
         "RecordsOfPeople",
         "Releases",
     ] {

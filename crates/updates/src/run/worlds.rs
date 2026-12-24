@@ -3,8 +3,8 @@
 use super::Updates;
 use crate::copy::WorldFailed;
 use yours_core::formats::check::Check;
-use yours_core::ids::{OperationId, PersonId, PointId};
-use yours_core::ports::fleet::{FleetError, TestWorld};
+use yours_core::ids::{OperationId, PersonId, PointId, UpdateId};
+use yours_core::ports::fleet::{FleetError, MadeFor, Retire, TestWorld};
 use yours_core::ports::live::{AccessChange, StoreError, Switch};
 use yours_core::ports::updates::NewRelease;
 use yours_core::serves::{Serves, World};
@@ -74,6 +74,12 @@ pub(super) fn people_of<'a>(checks: impl IntoIterator<Item = &'a Check>) -> Vec<
 }
 
 impl Updates {
+    /// Every test world of this update, also one that nobody can name.
+    pub(super) async fn retire_worlds(&self, update: &UpdateId) -> Result<(), FleetError> {
+        let worlds = Retire::Worlds(MadeFor::Update(update.clone()));
+        self.parts.fleet.retire(&worlds).await
+    }
+
     pub(super) async fn world(
         &self,
         record: &UpdateRecord,
@@ -81,7 +87,14 @@ impl Updates {
     ) -> Result<TestWorld, NoWorld> {
         let App { point, serves } = &wanted.app;
         let world = self.parts.copier.world(&record.id, point, serves).await;
-        let world = world.map_err(|error| not_made(error, serves))?;
+        let world = match world.map_err(|error| not_made(error, serves)) {
+            Err(error @ NoWorld::NotReady { .. }) => {
+                // It goes on starting, and nobody can name it. If this fails, the next call does it.
+                let _ = self.retire_worlds(&record.id).await;
+                return Err(error);
+            }
+            made => made?,
+        };
         let id = World::Test(world.id.clone());
         if let Err(error) = self.make_ready(record, wanted, &id).await {
             // If this fails too, the next call finds it: it is made for this update.

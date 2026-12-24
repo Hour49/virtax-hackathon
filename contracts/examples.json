@@ -329,6 +329,10 @@
   },
   {
     "format": "release",
+    "file": "release/examples/valid-renamed-fields.json"
+  },
+  {
+    "format": "release",
     "file": "release/examples/invalid-floating-image-tag.json",
     "error": "schema.oneOf",
     "reason": "reference"

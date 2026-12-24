@@ -38,8 +38,9 @@ State them plainly. The README and the video script are written from this file.
 - What people save after an update has taken its copy is not in the tests of their new version.
 - The tries to bring a wish along end with the update. Whoever is left behind gets another chance with the next release, or
   by making the wish again.
-- Three failures of our own in a row, such as a database that does not answer, use up the rounds of tests of a version. It is
-  not carried over then, although nothing is wrong with it. Its people stay safe.
+- If our own program is ended three times while it tests the same version, that version is not carried over, although nothing
+  may be wrong with it. We can't tell whether the version ended it. Its people stay safe. A failure that our program can still
+  report, such as a database that does not answer, costs the version nothing: the update waits.
 - The connection to the database is not encrypted. It stays on one server.
 - Pixelfed ran on virtax twice without a wish (24 December, plain update in a fork, one round with 2 GiB and one with 1 GiB, all
   15 checks passed). Times come from a busy desktop and are not for publishing.

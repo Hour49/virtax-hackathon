@@ -1,7 +1,7 @@
 //! An update that ends before the switch: nobody is touched, and nothing is left over.
 
 use crate::stage::{
-    BREAKS_APP, GOOD, How, LOOKS_NEW, NEW, Now, Program, Stage, Wish, a_wish, migrations,
+    BREAKS_APP, GOOD, How, LOOKS_NEW, NEW, Now, Program, Stage, Wish, a_wish, migrations, not_typed,
 };
 use yours_core::formats::release::Migration;
 use yours_core::ids::ReleaseId;
@@ -58,6 +58,13 @@ fn a_new_app_that_fails_the_owners_check_stops_the_update() {
     assert!(why.contains("check"), "{why}");
     assert_eq!(stage.builds.orders().len(), 0, "no version was built");
     assert_eq!(stage.asked(), ["the owner's check on main"]);
+}
+
+/// The release made the field a list, so the check of the owner does not fit the new app.
+#[test]
+fn a_new_app_without_the_field_of_the_check_stops_the_update() {
+    let (_, why) = stops_after(|stage| stage.checks.faults.next((), not_typed()));
+    assert!(why.contains("the field is a list"), "{why}");
 }
 
 #[test]

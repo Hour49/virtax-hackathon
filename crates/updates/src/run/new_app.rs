@@ -2,7 +2,7 @@
 //! passed the owner's checks.
 
 use super::Updates;
-use super::asking::{Question, Says};
+use super::asking::{Failed, Question, Says};
 use super::record::{Going, Halt, not_now};
 use super::worlds::{App, NoWorld, Wanted, people_of};
 use crate::copy::Taken;
@@ -62,10 +62,13 @@ impl Updates {
         let dropped = self.drop_worlds(&[world]).await;
         match says.map_err(Halt::NotNow)? {
             Says::Passed => dropped.map_err(not_now)?,
-            // What the page showed stays in the test: this text is for the owner and the ledger.
-            Says::Failed(failure) => {
-                let why = failure.reason;
-                let why = format!("the new app does not pass the owner's check: {why:?}");
+            Says::Failed(failed) => {
+                // What the page showed stays in the test: this text is for the owner and the ledger.
+                let why = match failed {
+                    Failed::AtStep(failure) => format!("{:?}", failure.reason),
+                    Failed::NotTyped { why } => why,
+                };
+                let why = format!("the new app does not pass the owner's check: {why}");
                 return Err(Halt::Stop(why));
             }
             Says::Unsure { why } => return Err(Halt::NotNow(why)),

@@ -399,6 +399,16 @@ class ContractTests(unittest.TestCase):
         value["operation_renames"].append(rename)
         self.rejected("release", value, "release.rename_collision")
 
+    def test_release_renames_name_each_field_once(self):
+        def upgrade(**fields):
+            value = self.example("release", "valid-renamed-fields")
+            value["operation_renames"][0].update(fields)
+            return value
+        validate("release", upgrade())
+        self.rejected("release", upgrade(renamed_fields={"a": "c", "b": "c"}), "release.rename_field")
+        self.rejected("release", upgrade(renamed_fields={"a": "c"}, new_fields={"c": 1}), "release.rename_field")
+        self.rejected("release", upgrade(renamed_fields={"Text": "words"}), "schema.pattern")
+
 
 if __name__ == "__main__":
     unittest.main()

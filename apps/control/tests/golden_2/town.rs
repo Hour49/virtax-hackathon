@@ -46,7 +46,7 @@ use yours_testkit::platform::FakePlatform;
 use yours_testkit::school::School;
 use yours_testkit::system::{FakeClock, FakeIds};
 use yours_testkit::updates::{
-    FakeBuildAgain, FakeFourWay, FakeOldWithNew, FakeRecords, FakeReleases, Makes,
+    FakeBuildAgain, FakeFourWay, FakeOldWithNew, FakeOpenYeses, FakeRecords, FakeReleases, Makes,
 };
 use yours_updates::copy::{self, Copier};
 use yours_updates::pause::OnePause;
@@ -270,6 +270,7 @@ impl Outside {
             points: self.database.clone(),
             database: self.database.clone(),
             fleet: self.fleet.clone(),
+            yeses: Arc::new(FakeOpenYeses::new(self.live.clone(), self.ledger.clone())),
             one_pause,
         });
         let checks = CheckRunner::new(mounted.observations.clone()).unwrap();

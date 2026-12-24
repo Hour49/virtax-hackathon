@@ -6,17 +6,18 @@ use yours_core::ids::{ReleaseId, UpdateId};
 use yours_core::ports::live::StoreError;
 use yours_core::ports::updates::{
     BuildAgain, BuiltAgain, Compared, FourWay, NewRelease, NoBuild, OldWithNew, OnePerson,
-    RecordsOfPeople, ReleaseError, Releases, TryOrder, Worlds,
+    OpenYeses, RecordsOfPeople, ReleaseError, Releases, TryOrder, Worlds, YesNotWritten,
 };
 use yours_core::ports::versions::{CheckError, VisitError};
 use yours_core::version::{OldVersionSafety, Verdict, VersionRecord};
 
-const MISSING: [&str; 5] = [
+const MISSING: [&str; 6] = [
     "Releases",
     "BuildAgain",
     "FourWay",
     "RecordsOfPeople",
     "OldWithNew",
+    "OpenYeses",
 ];
 
 pub struct NotBuilt;
@@ -62,5 +63,12 @@ impl OldWithNew for NotBuilt {
         _: &'a NewRelease,
     ) -> Answer<'a, Option<OldVersionSafety>, CheckError> {
         Box::pin(async { no_test() })
+    }
+}
+
+/// The wish builder does it. Without an update there is no switch that asks for it.
+impl OpenYeses for NotBuilt {
+    fn write_down(&self) -> Answer<'_, (), YesNotWritten> {
+        Box::pin(async { Err(YesNotWritten { why: why() }) })
     }
 }

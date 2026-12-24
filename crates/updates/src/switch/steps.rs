@@ -28,6 +28,8 @@ enum Does {
     Begin,
     HoldPages,
     PauseSaves,
+    /// Nobody can say yes any more, and who uses what is not read yet.
+    WriteDownYeses,
     TakeThePoint,
     /// Before that, changes to the database could still get into the point.
     PointIsReady,
@@ -41,10 +43,11 @@ enum Does {
     ClearUp,
 }
 
-const ALL: [(Does, &str); 10] = [
+const ALL: [(Does, &str); 11] = [
     (Does::Begin, "begin"),
     (Does::HoldPages, "hold pages"),
     (Does::PauseSaves, "pause saves"),
+    (Does::WriteDownYeses, "write down open yeses"),
     (Does::TakeThePoint, TAKE_THE_POINT),
     (Does::PointIsReady, "wait for the point"),
     (Does::Migrate, "change the database"),
@@ -100,6 +103,7 @@ impl Step for Work {
                 Does::Begin
                 | Does::HoldPages
                 | Does::PauseSaves
+                | Does::WriteDownYeses
                 | Does::TakeThePoint
                 | Does::PointIsReady
                 | Does::Migrate => Ok(Found::Unsure),
@@ -121,9 +125,10 @@ impl Step for Work {
                     let point = point(so_far)?;
                     self.parts.database.go_back(&point, &so_far.tag).await
                 }
-                // The pages are let in when all of this is over. The others change nothing, or come
+                // The pages are let in when all of this is over. A yes stays a yes. The others change nothing, or come
                 // only after the switch.
                 Does::HoldPages
+                | Does::WriteDownYeses
                 | Does::PointIsReady
                 | Does::Switch
                 | Does::StartTheApp
@@ -152,6 +157,7 @@ impl Work {
                 let paused = parts.release.close_gate(&World::Live).await;
                 paused.map_err(store)?;
             }
+            Does::WriteDownYeses => parts.yeses.write_down().await.map_err(failed)?,
             Does::TakeThePoint => {
                 let machine = parts.database.machine().await?;
                 let point = parts.points.capture(&machine, &so_far.tag).await?;

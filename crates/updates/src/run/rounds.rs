@@ -1,7 +1,7 @@
 //! One round of tests of a new build: everything that has no answer yet, until something fails.
 
 use super::Updates;
-use super::asking::{Question, Says, who_failed};
+use super::asking::{Blame, Failed, Question, Says, blame};
 use super::new_app::owner_checks;
 use super::record::{Going, Halt, not_now};
 use super::tries::{build_of, made_by};
@@ -60,9 +60,26 @@ pub(super) fn unsure_without(error: NoWorld) -> Result<Found, Halt> {
     }
 }
 
-fn unsure_after(error: CheckError) -> Result<Found, Halt> {
-    who_failed(error).map_err(Halt::NotNow)?;
-    Ok((Verdict::Unsure, None))
+fn found_by(error: CheckError) -> Result<Found, Halt> {
+    match blame(error) {
+        Blame::TheCode { why } => Ok((Verdict::Failed, Some(other_test(why)))),
+        Blame::Nobody { .. } => Ok((Verdict::Unsure, None)),
+        Blame::Us { why } => Err(Halt::NotNow(why)),
+    }
+}
+
+fn why_failed(part: Part, failed: Failed) -> LastFailure {
+    let what = match part {
+        Part::OwnCheck => "its own check",
+        Part::ParentChecks => "the check of a wish that it is built on",
+        Part::OwnerChecks | Part::Comparison => "the owner's check",
+    };
+    match failed {
+        Failed::AtStep(failure) if part == Part::OwnCheck => LastFailure::CheckFailed(failure),
+        // What the page showed is only for the wish whose check it is.
+        Failed::AtStep(failure) => other_test(format!("{what} failed: {:?}", failure.reason)),
+        Failed::NotTyped { why } => other_test(format!("{what} failed: {why}")),
+    }
 }
 
 fn app_of(row: &VersionRecord) -> Result<App, Halt> {
@@ -76,9 +93,38 @@ fn app_of(row: &VersionRecord) -> Result<App, Halt> {
 
 impl Updates {
     pub(super) async fn round(&self, going: &mut Going, round: &Round) -> Result<(), Halt> {
+        let number = rounds(&going.record, &round.version, &round.build) + 1;
+        let ended = self.tests(going, round, number).await;
+        if ended.is_err() {
+            self.give_back(going, &round.version, &round.build, number)
+                .await;
+        }
+        ended
+    }
+
+    /// The round ended because of us, so it does not count.
+    pub(super) async fn give_back(
+        &self,
+        going: &mut Going,
+        version: &VersionId,
+        build: &BuildHash,
+        round: u8,
+    ) {
+        // The failure can have been a save that was done, and nobody said so.
+        if let Ok(Some(record)) = self.going_on().await {
+            going.record = record;
+        }
+        let build = build.clone();
+        let given_back = VersionEvent::RoundGivenBack { build, round };
+        let event = Event::Version(version.clone(), given_back);
+        // If this fails too, the round stays used, as after a crash.
+        let _ = self.tell(going, &[event]).await;
+    }
+
+    async fn tests(&self, going: &mut Going, round: &Round, number: u8) -> Result<(), Halt> {
         let begins = VersionEvent::TestsBegin {
             build: round.build.clone(),
-            round: rounds(&going.record, &round.version, &round.build) + 1,
+            round: number,
         };
         let begins = Event::Version(round.version.clone(), begins);
         self.tell(going, &[begins]).await.map_err(not_now)?;
@@ -205,17 +251,7 @@ impl Updates {
             let found = match says {
                 Says::Passed => (Verdict::Passed, None),
                 Says::Unsure { .. } => (Verdict::Unsure, None),
-                Says::Failed(failure) => {
-                    let what = match part {
-                        Part::OwnCheck => None,
-                        Part::ParentChecks => Some("the check of a wish that it is built on"),
-                        Part::OwnerChecks | Part::Comparison => Some("the owner's check"),
-                    };
-                    let reason = failure.reason;
-                    let why = what.map(|what| other_test(format!("{what} failed: {reason:?}")));
-                    let why = why.unwrap_or(LastFailure::CheckFailed(failure));
-                    (Verdict::Failed, Some(why))
-                }
+                Says::Failed(failed) => (Verdict::Failed, Some(why_failed(*part, failed))),
             };
             if !self.found(going, round, *part, found).await? {
                 return Ok(false);
@@ -304,7 +340,7 @@ impl Updates {
                     .then(|| compared.failure.unwrap_or_else(differs));
                 Ok((compared.verdict, why))
             }
-            Err(error) => unsure_after(error),
+            Err(error) => found_by(error),
         }
     }
 
@@ -363,7 +399,7 @@ impl Updates {
                 let lost = || other_test("small records that somebody has saved are not found");
                 Ok((verdict, (verdict == Verdict::Failed).then(lost)))
             }
-            Err(error) => unsure_after(error),
+            Err(error) => found_by(error),
         }
     }
 }

@@ -7,7 +7,7 @@ use yours_core::access::PersonAccess;
 use yours_core::ids::{PersonId, ReleaseId, VersionId};
 use yours_core::ports::ledger::LedgerError;
 use yours_core::serves::{AppVersion, World};
-use yours_core::version::{Sharing, VersionRecord, WishState};
+use yours_core::version::{UpdateRecord, VersionRecord, WishState};
 
 /// Which version each person uses. Whoever is not in it is on the main app.
 pub(super) type Uses = BTreeMap<PersonId, VersionId>;
@@ -34,36 +34,49 @@ pub(super) fn is_accepted(row: &VersionRecord) -> bool {
     }
 }
 
-/// Its author is on the main app and can go back to it at any time.
-pub(super) fn may_come_back(row: &VersionRecord, uses: &Uses) -> bool {
-    is_accepted(row) && !uses.contains_key(&row.author)
+fn is_for(row: &VersionRecord, release: &ReleaseId) -> bool {
+    row.build
+        .as_ref()
+        .is_some_and(|build| build.release == *release)
 }
 
-/// The versions that go to this release, from the rows of the ledger: those that somebody uses, that
-/// their author may come back to, or that everybody may join, and all that these are built on. What the
+/// A newer version of the same wish is accepted and runs on the live release, and this one does not. An
+/// earlier update has made it, and nobody goes back from it.
+pub(super) fn is_replaced(row: &VersionRecord, rows: &[VersionRecord], live: &ReleaseId) -> bool {
+    let is_newer = |other: &VersionRecord| {
+        other.family == row.family && is_accepted(other) && is_for(other, live)
+    };
+    !is_for(row, live) && rows.iter().any(is_newer)
+}
+
+/// Where an update begins and ends, and who uses what between them.
+pub(super) struct Moment<'a> {
+    pub from: &'a ReleaseId,
+    pub to: &'a ReleaseId,
+    pub uses: &'a Uses,
+    pub everyone: &'a [(PersonId, PersonAccess)],
+}
+
+/// The versions that go to the new release, from the rows of the ledger: those that somebody uses, all
+/// that are accepted, because the author may come back to them, and all that these are built on. What the
 /// update itself has built is of the new release already, so it is none of them.
 pub(super) fn carried_over(
     rows: &[VersionRecord],
-    uses: &Uses,
-    to: &ReleaseId,
+    moment: &Moment<'_>,
 ) -> Result<BTreeMap<VersionId, InUse>, LedgerError> {
     let mut people: BTreeMap<VersionId, BTreeSet<PersonId>> = BTreeMap::new();
-    for (person, version) in uses {
+    for (person, version) in moment.uses {
         let its = people.entry(version.clone()).or_default();
         its.insert(person.clone());
     }
-    let has_old_build = |row: &&VersionRecord| {
-        let build = row.build.as_ref();
-        build.is_some_and(|build| build.release != *to)
-    };
-    for row in rows.iter().filter(has_old_build) {
-        if may_come_back(row, uses) {
-            let its = people.entry(row.id.clone()).or_default();
-            its.insert(row.author.clone());
-        }
-        if row.sharing == Sharing::Shared {
-            people.entry(row.id.clone()).or_default();
-        }
+    let accepted = rows
+        .iter()
+        .filter(|row| row.build.is_some() && !is_for(row, moment.to) && is_accepted(row));
+    for row in accepted.filter(|row| !is_replaced(row, rows, moment.from)) {
+        let its = people.entry(row.id.clone()).or_default();
+        // Somebody who has left the school has no records to look for.
+        let is_there = moment.everyone.iter().any(|(id, _)| *id == row.author);
+        its.extend(is_there.then(|| row.author.clone()));
     }
     let mut all = BTreeMap::new();
     while let Some((id, people_of_it)) = people.pop_first() {
@@ -89,10 +102,15 @@ pub(super) fn carried_over(
 
 impl Updates {
     /// The versions as they are used now.
-    pub(super) async fn versions(&self, to: &ReleaseId) -> Result<Versions, NotDone> {
+    pub(super) async fn versions(&self, record: &UpdateRecord) -> Result<Versions, NotDone> {
         let everyone = self.parts.live.everyone(&World::Live).await?;
         let rows = self.parts.ledger.versions().await?;
-        let all = carried_over(&rows, &uses(&everyone), to)?;
-        Ok(Versions::new(all)?)
+        let moment = Moment {
+            from: &record.from,
+            to: &record.to,
+            uses: &uses(&everyone),
+            everyone: &everyone,
+        };
+        Ok(Versions::new(carried_over(&rows, &moment)?)?)
     }
 }

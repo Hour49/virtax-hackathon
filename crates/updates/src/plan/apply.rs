@@ -157,6 +157,10 @@ impl Change<'_> {
                 self.may_begin_tests(build, *round)?;
                 row.rounds.insert(build.clone(), *round);
             }
+            VersionEvent::RoundGivenBack { build, round } => {
+                let left = self.give_back(build, *round)?;
+                row.rounds.insert(build.clone(), left);
+            }
             VersionEvent::TryFails { number, why } => {
                 self.current(*number)?;
                 row.last_failure = Some(why.clone());
@@ -257,9 +261,7 @@ impl Change<'_> {
     }
 
     fn may_begin_tests(&self, build: &BuildHash, round: u8) -> Result<(), Refused> {
-        if *build != self.info.build {
-            self.on_candidate(build, |_| Ok(()))?;
-        }
+        self.is_tested_now(build)?;
         let begun = rounds(self.record, self.id, build);
         if round > MOST_ROUNDS {
             return Err(Refused::NoRoundLeft);
@@ -268,6 +270,24 @@ impl Change<'_> {
         let is_next = round == begun.saturating_add(1);
         let fits = is_same || is_next;
         fits.then_some(()).ok_or(Refused::NotTheNextRound)
+    }
+
+    /// How many rounds have begun without this one. Only the last one can be given back.
+    fn give_back(&self, build: &BuildHash, round: u8) -> Result<u8, Refused> {
+        self.is_tested_now(build)?;
+        let left = round.checked_sub(1).ok_or(Refused::NotTheNextRound)?;
+        let begun = rounds(self.record, self.id, build);
+        // Again the same: it is given back already.
+        let fits = begun == round || begun == left;
+        fits.then_some(left).ok_or(Refused::NotTheNextRound)
+    }
+
+    /// The old build, or the newest new one.
+    fn is_tested_now(&self, build: &BuildHash) -> Result<(), Refused> {
+        if *build != self.info.build {
+            self.on_candidate(build, |_| Ok(()))?;
+        }
+        Ok(())
     }
 
     /// The build of the parent that a try begins on, or that its outcome is for.

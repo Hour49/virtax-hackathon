@@ -96,6 +96,8 @@ pub enum VersionEvent {
         /// From 1 to `MOST_ROUNDS`.
         round: u8,
     },
+    /// This round ended because of a failure of our own, so it does not count. What it found out stays.
+    RoundGivenBack { build: BuildHash, round: u8 },
     /// The try made no version. When the platform or the AI could not be reached, nothing is sent:
     /// the same try goes on later.
     NotUsable { number: u8 },

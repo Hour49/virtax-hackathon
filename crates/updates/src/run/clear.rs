@@ -2,12 +2,12 @@
 
 use super::record::{Going, Halt, not_now};
 use super::tries::made_by;
-use super::used::{Uses, carried_over, is_accepted, may_come_back, uses};
+use super::used::{Moment, Uses, carried_over, is_accepted, is_replaced, uses};
 use super::{How, Now, Updates};
 use crate::plan::{Event, Versions, left_behind, result, sharing_of_new_build};
 use std::collections::{BTreeMap, BTreeSet};
 use yours_core::access::PersonAccess;
-use yours_core::ids::{PersonId, VersionId};
+use yours_core::ids::{PersonId, ReleaseId, VersionId};
 use yours_core::ports::fleet::Retire;
 use yours_core::serves::{AppVersion, World};
 use yours_core::version::{Sharing, UpdateRecord, UpdateState, VersionRecord, VersionResult};
@@ -26,27 +26,40 @@ fn made_in(record: &UpdateRecord) -> Result<Made, Halt> {
     Ok(made)
 }
 
+/// What the ledger and the live database say when the clearing up begins.
+struct Found {
+    rows: Vec<VersionRecord>,
+    everyone: Vec<(PersonId, PersonAccess)>,
+}
+
 /// The versions as they were at the switch. Everybody has moved since then, but the update knows who used
 /// what. An old version without a build is settled: only one whose new build passed loses it.
-fn at_the_switch(record: &UpdateRecord, rows: &[VersionRecord]) -> Result<Versions, Halt> {
+fn at_the_switch(record: &UpdateRecord, found: &Found) -> Result<Versions, Halt> {
+    let rows = &found.rows;
     let has_build = |id: &VersionId| rows.iter().any(|row| row.id == *id && row.build.is_some());
     let used = record.used_before.iter();
     let used: Uses = used
         .filter(|(_, before)| has_build(&before.version))
         .map(|(person, before)| (person.clone(), before.version.clone()))
         .collect();
-    let all = carried_over(rows, &used, &record.to).map_err(not_now)?;
+    let moment = Moment {
+        from: &record.from,
+        to: &record.to,
+        uses: &used,
+        everyone: &found.everyone,
+    };
+    let all = carried_over(rows, &moment).map_err(not_now)?;
     Versions::new(all).map_err(not_now)
 }
 
 /// The new builds that people can use, by the ID of the old one.
-fn successors(record: &UpdateRecord, rows: &[VersionRecord], made: &Made) -> Result<Made, Halt> {
+fn successors(record: &UpdateRecord, found: &Found, made: &Made) -> Result<Made, Halt> {
     if record.state != UpdateState::Done {
         return Ok(Made::new());
     }
-    let versions = at_the_switch(record, rows)?;
+    let versions = at_the_switch(record, found)?;
     let passed = |old: &VersionId| {
-        let row = rows.iter().find(|row| row.id == *old);
+        let row = found.rows.iter().find(|row| row.id == *old);
         let is_settled = row.is_some_and(|row| row.build.is_none());
         is_settled || result(record, &versions, old) == Some(VersionResult::Passed)
     };
@@ -54,23 +67,25 @@ fn successors(record: &UpdateRecord, rows: &[VersionRecord], made: &Made) -> Res
     Ok(all.map(|(old, new)| (old.clone(), new.clone())).collect())
 }
 
-/// Everything that somebody uses, tries or can come back to, and what it is built on.
+/// Everything that somebody uses or tries, every accepted version that no newer one has replaced, and
+/// what these are built on. `rows` has no new build that failed.
 fn needed(
     rows: &[VersionRecord],
     everyone: &[(PersonId, PersonAccess)],
+    live: &ReleaseId,
     successors: &Made,
 ) -> BTreeSet<VersionId> {
-    let now = uses(everyone);
     let trials = everyone.iter().filter_map(|(_, access)| {
         let trial = access.stored_trial()?;
         Some(trial.version.clone())
     });
     let mut open: Vec<_> = trials.collect();
-    open.extend(now.values().cloned());
+    open.extend(uses(everyone).into_values());
     open.extend(successors.values().cloned());
-    let old = rows.iter().filter(|row| !successors.contains_key(&row.id));
-    let old = old.filter(|row| row.sharing == Sharing::Shared || may_come_back(row, &now));
-    open.extend(old.map(|row| row.id.clone()));
+    let kept = rows.iter().filter(|row| {
+        is_accepted(row) && !successors.contains_key(&row.id) && !is_replaced(row, rows, live)
+    });
+    open.extend(kept.map(|row| row.id.clone()));
 
     let mut needed = BTreeSet::new();
     while let Some(id) = open.pop() {
@@ -99,12 +114,15 @@ fn depth(rows: &[VersionRecord], of: &VersionRecord) -> usize {
 impl Updates {
     /// All of it can be repeated, and `cleared_up` comes last.
     pub(super) async fn clear_up(&self, going: &mut Going) -> Result<Now, Halt> {
+        let everyone = self.parts.live.everyone(&World::Live).await;
         let rows = self.parts.ledger.versions().await.map_err(not_now)?;
+        let everyone = everyone.map_err(not_now)?;
+        let found = Found { rows, everyone };
         let made = made_in(&going.record)?;
-        let successors = successors(&going.record, &rows, &made)?;
+        let successors = successors(&going.record, &found, &made)?;
         // First of all, so that nobody goes back to one of them meanwhile.
-        self.mark_left_behind(&going.record, &rows).await?;
-        self.offer_to_share(&rows, &successors).await?;
+        self.mark_left_behind(&going.record, &found).await?;
+        self.offer_to_share(&found.rows, &successors).await?;
         let cleared = self.parts.copier.clear(&going.record.id).await;
         cleared.map_err(not_now)?;
 
@@ -113,7 +131,8 @@ impl Updates {
                 self.retire_version(new).await?;
             }
         }
-        self.retire_unused(&rows, &made, &successors).await?;
+        self.retire_unused(&going.record, &made, &successors)
+            .await?;
         let how = match &going.record.why_stopped {
             _ if going.record.state == UpdateState::Done => How::Switched,
             why => {
@@ -128,15 +147,12 @@ impl Updates {
         Ok(Now::Over { update, how })
     }
 
-    async fn mark_left_behind(
-        &self,
-        record: &UpdateRecord,
-        rows: &[VersionRecord],
-    ) -> Result<(), Halt> {
+    async fn mark_left_behind(&self, record: &UpdateRecord, found: &Found) -> Result<(), Halt> {
         if record.state != UpdateState::Done {
             return Ok(());
         }
-        let left = left_behind(record, &at_the_switch(record, rows)?);
+        let left = left_behind(record, &at_the_switch(record, found)?);
+        let rows = &found.rows;
         let marked = rows
             .iter()
             .filter(|row| left.contains(&row.id) && !row.cannot_start);
@@ -172,21 +188,37 @@ impl Updates {
         Ok(())
     }
 
+    /// Asks again who uses what: people are back in, and somebody may have begun to try a version.
     async fn retire_unused(
         &self,
-        rows: &[VersionRecord],
+        record: &UpdateRecord,
         made: &Made,
         successors: &Made,
     ) -> Result<(), Halt> {
+        let live = match record.state {
+            UpdateState::Done => &record.to,
+            UpdateState::Planned
+            | UpdateState::Copied
+            | UpdateState::Migrated
+            | UpdateState::VersionsTested
+            | UpdateState::Ready
+            | UpdateState::Switching
+            | UpdateState::Stopped => &record.from,
+        };
+        let failed: BTreeSet<_> = made
+            .iter()
+            .filter(|(old, _)| !successors.contains_key(*old))
+            .map(|(_, new)| new)
+            .collect();
+        let mut rows = self.parts.ledger.versions().await.map_err(not_now)?;
+        rows.retain(|row| !failed.contains(&row.id));
         let everyone = self.parts.live.everyone(&World::Live).await;
-        let needed = needed(rows, &everyone.map_err(not_now)?, successors);
-        let is_new = |id| made.values().any(|new| new == id);
+        let needed = needed(&rows, &everyone.map_err(not_now)?, live, successors);
         let mut unused: Vec<_> = rows
             .iter()
-            .filter(|row| row.build.is_some() && is_accepted(row))
-            .filter(|row| !is_new(&row.id) && !needed.contains(&row.id))
+            .filter(|row| row.build.is_some() && is_accepted(row) && !needed.contains(&row.id))
             .collect();
-        unused.sort_by_key(|row| std::cmp::Reverse(depth(rows, row)));
+        unused.sort_by_key(|row| std::cmp::Reverse(depth(&rows, row)));
         for row in unused {
             self.retire_version(&row.id).await?;
         }
