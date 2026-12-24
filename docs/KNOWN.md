@@ -23,8 +23,8 @@ State them plainly. The README and the video script are written from this file.
 - Without Chrome 152 or later, a link opened in a new tab can carry data out of a hostile page.
 - On a normal domain, a hostile version could fill the browser with cookies for all our addresses and lock its user out
   until they delete them. A real installation needs a domain on the Public Suffix List.
-- Our crash tests cover a crash of our controller, not a power cut. A test for power cuts of a machine is written
-  (`evidence/power-cuts/`) and has not run on virtax yet.
+- Our crash tests cover a crash of our controller, not a power cut. A test for power cuts of a machine ran on virtax
+  once, on 24 December: 8 cuts, and no answered save was missing (`evidence/power-cuts/`). It doesn't cut the power of the server.
 - We build and test on one virtax server. It runs in a virtual machine on a desktop PC, so times measured there are
   not for publishing without saying so.
 - **Forks need more memory than containers.** In our first live test (virtax 0.1.19, nested VM, stand-in app), one more
@@ -191,7 +191,7 @@ State them plainly. The README and the video script are written from this file.
   about an update is built, but `control` doesn't connect it yet: in the runs on virtax, a test program called what its buttons call.
 - The building again of wishes by the AI has run on virtax twice (runs 5 and 7), with the same three wishes. Two came along each time, and the third
   failed its own check three times. So the comparison of pages judged only the first two. It said "looks different" each time, and the test program gave
-  the owner's yes. It has not been seen to pass a wish by itself, or to find a planted fault, there.
+  the owner's yes. In a later run of 24 December it found two planted mistakes and passed a fourth wish by itself, but that run did not get to the switch.
 - An update is slow. In run 7 it took 24 minutes from "Begin" to the end, on a busy desktop. The test of an old version took 100 to 340 seconds of that.
 - `apps/control/tests/whole-update.sh` runs a whole update without virtax, through the `live` wiring of `control` with real
   Postgres databases and the real class app in both releases (24 December, six runs with two wishes and one with three: each switched; git

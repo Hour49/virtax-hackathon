@@ -33,6 +33,7 @@ RESULTS=evidence/golden-2/results
 . "$HERE/live-helpers.sh"
 . "$HERE/saves-helpers.sh"
 keep_output golden-2
+LONGEST=120 # minutes for the update. The longest so far took 35
 PUBLIC=127.0.0.1:18180
 DATA=127.0.0.1:18110
 
@@ -48,7 +49,7 @@ clean() {
     remove_ours "$RUN" || remove_ours "$RUN" || code=1
     clean_vm || code=1
     if [ -n "${KEEP:-}" ]; then cp "$work"/{*.said,saves,seen,memory,found,steps,machines,people,live.ledger,waits,reads} "$KEEP"/ || true; fi
-    if [ -n "${KEEP:-}" ] && [ -d "$work/ai/answers" ]; then cp -r "$work/ai/answers" "$KEEP"/ || true; fi
+    if [ -n "${KEEP:-}" ] && [ -d "$work/ai/answers" ]; then cp -r "$work/ai/"{answers,spent.jsonl} "$KEEP"/ || true; fi
     rm -r "${work:?}"
     [ "$code" = 0 ] && say "all checks passed, everything removed" || say "FAILED, see above"
     exit "$code"
@@ -77,6 +78,8 @@ save_with() { # PAUSE FROM TO AT_ONCE PERSON...
     "$program" saves "$PUBLIC" "$work/saves" "$@" 2>>"$work/savers.said" &
     savers=$!
 }
+# One after the other, so far apart that they last this long. test_savers_last.py works it out for each group here.
+save_for() { save_with "$(($1 * 60000 / (($3 - $2 + 1) * ($# - 3)) + 1))" "$2" "$3" 1 "${@:4}"; } # MINUTES FROM TO PERSON...
 last_seen() { awk -v who="$1" '$3 == who { seen = $4 " " $5 } END { print seen }' "$work/seen"; }           # PERSON
 sees() { [ "$(last_seen "$1")" = "page $2" ]; }                                                             # PERSON WHAT
 # How often somebody saw something since then, without the last line, which may be half there.
@@ -176,7 +179,7 @@ watcher=$!
 for who in teacher-1 parent-1 parent-2 pupil-3; do soon 60 sees "$who" old-with-wish-says-nothing; done
 soon 60 sees teacher-2 old-plain-says-nothing
 echo "            each sees the old release, four with their wish and one without"
-save_with 800 1 25 3 teacher-1 pupil-1 pupil-2 teacher-2 pupil-6
+save_with 3000 1 25 4 teacher-1 pupil-1 pupil-2 teacher-2
 away=save-pupil-1-1
 is_saved() { grep -q " $away saved\$" "$work/saves" 2>/dev/null; }
 soon 60 is_saved
@@ -192,13 +195,13 @@ python3 "$HERE/control_waits.py" "$desk" "$work/live.ledger" "$work/waits" \
     vx machine exec "$(live_database)" --no-terminal --timeout 10s -- su postgres -c 'psql -qAtc "SELECT 1"' 2>"$work/waits.said" &
 waits=$!
 load "when the update begins"
-begun=$(ms) stands='' copied='' asked='' switching='' switches=''
+begun=$(ms) stands='' copied='' asked='' switching='' switches='' quick='' slow_again=''
 desk begin release-2
 echo "            $heard"
 expect "it has begun" yes "$([[ "$heard" == "Ok("* ]] && echo yes)"
-end=$(($(ms) + 45 * 60 * 1000))
+end=$(($(ms) + LONGEST * 60 * 1000))
 while :; do
-    [ "$(ms)" -lt "$end" ] || die "the update takes longer than 45 minutes: $stands"
+    [ "$(ms)" -lt "$end" ] || die "the update takes longer than $LONGEST minutes: $stands"
     desk stands
     if [ "$heard" != "$stands" ]; then
         stands=$heard
@@ -206,6 +209,18 @@ while :; do
         load "then"
     fi
     case "$stands" in Switching* | Done*) switches=${switches:-$(ms)} ;; esac
+    # Many saves for the switch alone. The state before it comes some seconds earlier.
+    case "$stands" in VersionsTested* | Ready* | Switching* | Done*) if [ -z "$quick" ]; then
+        quick=yes
+        stop_savers
+        save_with 1500 26 48 4 teacher-1 pupil-1 pupil-2 teacher-2
+    fi ;; esac
+    case "$stands" in Done*) if [ -z "$slow_again" ]; then
+        slow_again=yes
+        some_saves 6
+        stop_savers
+        save_for 10 31 48 pupil-4 pupil-5 pupil-6
+    fi ;; esac
     case "$stands" in
     Planned* | '') ;;
     *) if [ -z "$copied" ]; then
@@ -214,9 +229,8 @@ while :; do
         stop_savers
         echo "            a save during the copy waited $(longest "$begun")"
         expect "nobody who saved during the copy was refused" 0 "$(not_saved "$begun")"
-        # Two people save now and then while the versions are tested.
-        # Each may send 50 a day, and this is enough for the 45 minutes of the loop.
-        save_with 46000 1 40 2 pupil-4 pupil-5 pupil-6
+        # Somebody saves now and then while the versions are tested.
+        save_for "$LONGEST" 1 30 pupil-4 pupil-5 pupil-6
     fi ;;
     esac
     case "$stands" in
@@ -226,9 +240,6 @@ while :; do
         for who in teacher-1 parent-1 parent-2 pupil-3; do expect "$who still sees their old version" "page old-with-wish-says-nothing" "$(last_seen "$who")"; done
         desk found
         echo "$heard" >"$work/found"
-        stop_savers
-        save_with 1500 26 40 3 teacher-1 pupil-1 pupil-2 teacher-2
-        some_saves 6
         switching=$(ms)
         desk says yes
         expect "the owner says yes to each question" said "$heard"
@@ -239,11 +250,7 @@ while :; do
 done
 expect "it has switched, and everything is cleared up" "Done over Switched" "$stands"
 echo "            the owner was asked: ${asked:-never}"
-if [ -z "$asked" ]; then
-    stop_savers
-    save_with 1500 26 40 3 teacher-1 pupil-1 pupil-2 teacher-2
-fi
-some_saves 6
+some_saves 3
 # Without a question to the owner nobody marked the moment of the switch.
 switching=${switching:-$begun}
 echo "            a save during the switch waited $(longest "$switching")"

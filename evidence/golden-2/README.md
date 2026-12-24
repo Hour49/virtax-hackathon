@@ -12,6 +12,39 @@ The times are of a nested VM on a busy desktop and not for publishing.
 
 **Golden path 2 has not passed yet.** It passes when one run gets to its end by itself and every check is ok.
 
+## The run with planted mistakes, 24 December 2026, 15:59 (`results/golden-2-2026-12-24-135925*`, commit a688ab9)
+
+**It found both mistakes, both were repaired, and it did not get to the switch.** `planted/` has two answers of the AI, each with one mistake that we put in with
+`plant.py`. `PLANTED="missed-deadlines put-away"` puts them where `control` keeps the answers it already has, so no part of `control` is replaced.
+
+| Wish | The mistake | What the comparison said | Then |
+|---|---|---|---|
+| 1 | A teacher's message is sent twice | "journey day-of-teacher-2, step 12, on /messages: it saves something else (save 2)" | The real AI got this reason, and its next answer passed |
+| 9 | "Upcoming work" is in the wrong order | "journey day-of-pupil-3, step 9, on /upcoming: other content (node 23)" | The same |
+
+- In both cases the wish's own check and the owner's checks had passed. Only the comparison saw the mistake. "Passed" for the next answer means: both checks passed, and the
+  comparison said "looks different", so a person has to decide.
+- Elia's wish (`handed-in`) was moved by git alone at the first try, and the comparison passed it. That is the first wish on virtax that needs no yes from the owner.
+- The third wish failed its own check three times, as in the runs before.
+- **Why it stopped:** a mistake of our script. The people who save while the versions are tested had 40 messages each, enough for 31 minutes, and the owner was asked after
+  34 minutes. So nobody said yes, nothing was switched, and the last checks did not run. Until then 8 checks were ok and none failed, and no page of 1,210 was broken.
+  They last for two hours now (`apps/control/tests/test_savers_last.py`).
+
+**What it says about the 502 of run 7:** it doesn't explain it. Nothing here took 2 s, which is when the doorman gives up. But it shows where waiting comes from.
+`control` and its ledger are on the computer itself, the machines are in the VM. Load 29 to 46, 16 processors.
+
+| | While a version is built (its worlds and its point), 179 s | The rest, 1,914 s |
+|---|---|---|
+| Commits into the ledger | 4.0 a second | 1.3 a second |
+| One commit: middle, 99% under, longest | 25, 149, 702 ms | 24, 84, 623 ms |
+| Our look into the ledger, in the same queue as the data requests | 0.5, 91, 861 ms | 0.5, 33, 628 ms |
+| `SELECT 1` in the live database, through virtax | 52, 254, 389 ms | 59, 248, 1,273 ms |
+
+- The longest looks came right with the longest commits: 861 ms with 702, 628 with 623. So whoever asks the ledger does wait behind its commits.
+- The database did not get slower while versions were built.
+- Run 7's 502 came while a version was built, too. There our script also read the ledger file from outside, about 13 times a second, and now it doesn't. That fits the ledger as
+  the cause, and it is no proof: this run had no 502 to look at. When exactly virtax made a point is not written down, only when a version was built.
+
 ## Run 7, 24 December 2026, 15:10 (`results/golden-2-2026-12-24-131008*`, commit 6e3604e)
 
 The script ended by itself after 1,572 s. **34 of 35 checks were ok, and one failed: two of 1,028 pages were not the app.** Two wishes were rebuilt by
@@ -33,8 +66,3 @@ Stopped in the middle, about 8 minutes after "Begin", by a mistake of the script
 ## Runs 1 to 5
 
 They are in the table of the spec. Run 5 was helped by hand at its end (`-115037-by-hand.txt`), so it doesn't count.
-
-## Planted mistakes
-
-`planted/` has two answers of the AI, each with one mistake that we put in with `plant.py`. `PLANTED="missed-deadlines put-away"` puts them where `control` keeps the
-answers it already has, so no part of `control` is replaced. Only the comparison should see them. **This has not run yet.**

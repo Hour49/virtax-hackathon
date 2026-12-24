@@ -273,6 +273,10 @@ async fn one(server: SocketAddr, name: String, file: &str, group: &Group) {
         if !matches!(heard, Heard::Saved) || !page.loads(server).await {
             open = None;
         }
-        sleep(group.pause).await;
+        // Whoever is told to stop does so at once, however long the pause is.
+        let pause = tokio::time::Instant::now() + group.pause;
+        while tokio::time::Instant::now() < pause && !is_over(file) {
+            sleep(Duration::from_millis(100).min(group.pause)).await;
+        }
     }
 }
