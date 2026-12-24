@@ -5,7 +5,7 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
-use tokio::time::timeout;
+use tokio::time::{Instant, timeout, timeout_at};
 use tokio_postgres::error::{Severity, SqlState};
 use tokio_postgres::types::{FromSql, ToSql};
 use tokio_postgres::{Client, Config, Error, NoTls, Row};
@@ -205,7 +205,7 @@ impl Tx {
     pub async fn finish<T, E: From<StoreError>>(self, result: Result<T, E>) -> Result<T, E> {
         match result {
             Ok(value) => {
-                self.commit().await?;
+                self.commit_until(Instant::now() + ANSWER_LIMIT).await?;
                 Ok(value)
             }
             Err(error) => {
@@ -215,8 +215,13 @@ impl Tx {
         }
     }
 
-    async fn commit(self) -> Result<(), StoreError> {
-        match timeout(ANSWER_LIMIT, self.client.batch_execute("COMMIT")).await {
+    /// Before `end`, or not at all: without time left it sends nothing, and the server undoes the
+    /// transaction. Once the commit is sent, no answer by then means that it may have happened.
+    pub async fn commit_until(self, end: Instant) -> Result<(), StoreError> {
+        if Instant::now() >= end {
+            return Err(failed("commit", "no time is left"));
+        }
+        match timeout_at(end, self.client.batch_execute("COMMIT")).await {
             Ok(Ok(())) => {
                 self.give_back();
                 Ok(())

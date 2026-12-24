@@ -613,6 +613,75 @@ async fn a_pause_that_gave_up_keeps_no_save_out() {
     assert_eq!(limit_of(&next).await, "10s");
 }
 
+/// The gate comes after four of the five seconds, and then the commit hangs.
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn the_commit_of_a_pause_gets_only_the_time_that_is_left() {
+    let (settings, sql) = school().await;
+    pause_in(&sql, "messages", LOCK, false).await;
+    let hang = format!(
+        "CREATE FUNCTION hang() RETURNS trigger LANGUAGE plpgsql AS $$
+         BEGIN PERFORM pg_advisory_xact_lock({LOCK} + 1); RETURN NEW; END $$;
+         CREATE CONSTRAINT TRIGGER hang AFTER UPDATE ON gate DEFERRABLE INITIALLY DEFERRED
+         FOR EACH ROW WHEN (NOT NEW.open) EXECUTE FUNCTION hang()"
+    );
+    sql.batch_execute(&hang).await.unwrap();
+    let holder = hold(&sql, LOCK).await;
+    hold(&sql, LOCK + 1).await;
+    let mut saving = sending(adapter(&settings, "save").await);
+    waiting(&sql, "save", &mut saving).await;
+    let store = adapter(&settings, "pause").await;
+    let start = tokio::time::Instant::now();
+    let mut closing = tokio::spawn(async move { store.close_gate(&World::Live).await });
+    waiting(&sql, "pause", &mut closing).await;
+    tokio::time::pause();
+    tokio::time::advance(Duration::from_secs(4)).await;
+    tokio::time::resume();
+    locks::release(&sql, LOCK).await;
+    assert!(matches!(saving.await.unwrap(), Ok(Saved::Now(_))));
+    while !waiting(&sql, "pause", &mut closing)
+        .await
+        .1
+        .contains(&holder)
+    {}
+
+    tokio::time::pause();
+    let closed = closing.await.unwrap();
+    let waited = start.elapsed();
+    tokio::time::resume();
+    assert!(
+        matches!(closed, Err(StoreError::Unknown { .. })),
+        "{closed:?}"
+    );
+    assert!(waited.as_secs() <= 5, "{waited:?}");
+
+    // Asking waits for that commit, so its answer is final. Then the gate can be opened again.
+    let store = adapter(&settings, "ask").await;
+    let ask = store.clone();
+    let mut asking = tokio::spawn(async move { ask.gate(&World::Live).await });
+    waiting(&sql, "ask", &mut asking).await;
+    locks::release(&sql, LOCK + 1).await;
+    assert_eq!(asking.await.unwrap(), Ok(Gate::Closed));
+    store.open_gate(&World::Live).await.unwrap();
+    let again = send(&store, "after", &message("Hello")).await;
+    assert!(matches!(again, Ok(Saved::Now(_))), "{again:?}");
+}
+
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn a_commit_without_time_left_is_not_sent() {
+    let (settings, _sql) = school().await;
+    let store = adapter(&settings, "late").await;
+    let tx = store.pool(&World::Live).unwrap().write().await.unwrap();
+    release::set_gate(&tx, Gate::Closed).await.unwrap();
+    let committed = tx.commit_until(tokio::time::Instant::now()).await;
+    assert!(
+        matches!(committed, Err(StoreError::Failed { .. })),
+        "{committed:?}"
+    );
+    assert_eq!(store.gate(&World::Live).await, Ok(Gate::Open));
+}
+
 /// Someone's right ends, and then a message is written, all between the two steps of a read.
 #[tokio::test]
 #[ignore = "needs real Postgres"]

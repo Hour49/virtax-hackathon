@@ -46,8 +46,8 @@ pub async fn begin_until(pool: &Arc<Pool>, end: Instant) -> Result<Tx, StoreErro
     Ok(tx)
 }
 
-/// It waits at most this long in all. Then the gate stays open. Only a commit without an answer can
-/// take longer, and that is `Unknown`.
+/// It takes at most this long in all. Then the gate stays open. If the commit is already on its way,
+/// the answer is `Unknown`: `hold_gate` waits for that commit, so asking then tells the truth.
 pub async fn close_gate(pool: &Arc<Pool>, limit: Duration) -> Result<(), StoreError> {
     let end = Instant::now() + limit;
     let closing = timeout_at(end, async {
@@ -61,7 +61,7 @@ pub async fn close_gate(pool: &Arc<Pool>, limit: Duration) -> Result<(), StoreEr
         }
     });
     match closing.await {
-        Ok(tx) => tx?.finish(Ok(())).await,
+        Ok(tx) => tx?.commit_until(end).await,
         Err(_) => Err(StoreError::Failed {
             why: "close the gate: saves are still running".to_owned(),
         }),
