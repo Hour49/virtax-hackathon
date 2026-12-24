@@ -118,7 +118,7 @@ struct Element<'a> {
 
 impl<'a> Item for Node<'a> {
     /// Its name and its ID. So what has an ID never becomes something else. The class app gives one to a task, a
-    /// message, a person and a piece of work, but not to a class, and not to each link to one of these.
+    /// message, a person and a piece of work, but not to a class, and not to each link to one of these. A text has no name.
     type Kind = (Name<'a>, Option<&'a str>);
 
     fn kind(&self) -> Option<Self::Kind> {
@@ -127,6 +127,7 @@ impl<'a> Item for Node<'a> {
                 let id = element.attributes.get(&["", "id"]);
                 Some((element.name, id.copied().flatten()))
             }
+            Self::Text(_) if self.says_something() => Some((["", ""], None)),
             Self::Text(_)
             | Self::Comment(_)
             | Self::Doctype(_)
@@ -171,8 +172,17 @@ impl<'a> Item for Node<'a> {
             || !Self::fields(wish).is_disjoint(&Self::fields(release))
     }
 
-    /// A line beside a task can be about it.
-    const HAS_NEIGHBORS: bool = true;
+    fn says_something(&self) -> bool {
+        match self {
+            Self::Element(element) => {
+                let mut inside = element.inside.iter();
+                !element.attributes.is_empty() || inside.any(Self::says_something)
+            }
+            Self::Text(text) => text.contains(char::is_alphanumeric),
+            Self::Shared(_) => true,
+            Self::Comment(_) | Self::Doctype(_) | Self::Instruction(_) => false,
+        }
+    }
 
     fn size(&self) -> usize {
         match self {

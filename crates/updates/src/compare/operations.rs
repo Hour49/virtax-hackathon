@@ -151,8 +151,10 @@ impl<'a> Item for Operation<'a> {
         false
     }
 
-    /// A save says itself whom it is about.
-    const HAS_NEIGHBORS: bool = false;
+    /// A save says by itself whom it is about. So what stands beside it is another matter.
+    fn says_something(&self) -> bool {
+        false
+    }
 }
 
 /// What kind of data was read, if that was allowed, and whose it was: of a person, of a class, or without a

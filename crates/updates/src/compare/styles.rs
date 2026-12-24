@@ -34,7 +34,9 @@ impl Item for Line<'_> {
         true
     }
 
-    const HAS_NEIGHBORS: bool = false;
+    fn says_something(&self) -> bool {
+        false
+    }
 }
 
 /// The page chose the addresses, so a file only gets its number among all of them.

@@ -4,8 +4,8 @@
 use crate::support::Said::{Failed, Same};
 use crate::support::*;
 
-/// How a page shows one task. `NAME` is its name, `MARK` is what one side adds at one of them, and `NEW` is what the
-/// other side changes in each.
+/// How a page shows one task. `NAME` is its name, `MARK` is what one side adds at one of them, `LINE` and `EMPTY` are
+/// lines that it takes away there, and `NEW` is what the other side changes in each.
 const SHARED_PARTS: &str = "
 the name in a header | <article NEW><header>NAME</header><p>Do it.</p>MARK</article>
 the mark in a header | <article NEW><header>Task MARK</header><p>NAME</p></article>
@@ -13,10 +13,26 @@ only headers | <header NEW>NAME</header>MARK
 a menu in each row | <div NEW><nav><a href='/task?of=NAME'>Open</a></nav>MARK</div>
 ";
 
+/// The name doesn't stand around the rest of the task here. So all but the name is as at the other tasks.
+const FLAT: &str = "
+below a line | <h2 NEW>NAME</h2><p>Open</p>MARK
+between two lines | <h2 NEW>NAME</h2><p>Open</p>MARK<p>7a</p>
+in the first of two lines | <h2 NEW>NAME</h2><p>Open MARK</p><p>7a</p>
+the first of two lines is gone | <h2 NEW>NAME</h2>LINE<p>7a</p>
+in a line that is empty at the others | <h2 NEW>NAME</h2><p>MARK</p><p>7a</p>
+an empty line is gone | <h2 NEW>NAME</h2>EMPTY<p>7a</p>
+above the name | <hr>MARK<h2 NEW>NAME</h2><p>Open</p>
+the name comes last | <p>Open</p>MARK<p>7a</p><h2 NEW>NAME</h2>
+a header, and two lines below it | <header NEW>NAME</header><p>Open</p>MARK<p>7a</p>
+a word before two others | NAME: <i NEW>open</i>MARK, <i>7a</i><br>
+a link and a button | <a href='/task?of=NAME' NEW>Open</a><button>Hide</button>MARK<hr>
+";
+
 /// The tasks in the old app and in the new one.
-const ORDERS: [[&[&str]; 2]; 7] = [
+const ORDERS: [[&[&str]; 2]; 8] = [
     [&["Map", "Poem"], &["Map", "Poem"]],
     [&["Map", "Poem"], &["Poem", "Map"]],
+    [&["Map", "Poem"], &["Poem"]],
     [&["Map", "Poem"], &["Poem", "Essay"]],
     [&["Map", "Poem"], &["Essay", "Map", "Poem"]],
     [&["Map", "Poem", "Trip"], &["Trip", "Map", "Poem"]],
@@ -27,8 +43,10 @@ const ORDERS: [[&[&str]; 2]; 7] = [
 fn list(shape: &str, tasks: &[&str], marked: &str, new: &str) -> String {
     let task = |task: &&str| {
         let mark = if *task == marked { "<b>Soon</b>" } else { "" };
+        let line = |line| if *task == marked { "" } else { line };
         let shown = shape.replace("NAME", task).replace("MARK", mark);
-        shown.replace("NEW", new)
+        let shown = shown.replace("LINE", line("<p>Open</p>"));
+        shown.replace("EMPTY", line("<p></p>")).replace("NEW", new)
     };
     tasks.iter().map(task).collect()
 }
@@ -68,6 +86,11 @@ fn check(shapes: &'static str) {
 #[test]
 fn a_mark_stays_with_its_record_if_a_shared_part_is_in_it() {
     check(SHARED_PARTS);
+}
+
+#[test]
+fn a_mark_stays_with_its_record_in_a_flat_list() {
+    check(FLAT);
 }
 
 /// The list of shared parts can find an element in two ways. Its first line counts, also if that one finds several.

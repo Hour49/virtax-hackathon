@@ -7,7 +7,7 @@
 //! what it is compared with.
 
 use super::became::became;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::hash::Hash;
 use std::iter::zip;
 use std::ops::Range;
@@ -40,9 +40,9 @@ pub(super) trait Item: Eq + Hash {
     where
         Self: Sized;
 
-    /// What stands beside an item can belong to it. So if the one adds something beside an item that the other one has
-    /// moved, nobody knows where that has to be.
-    const HAS_NEIGHBORS: bool;
+    /// Could what stands beside this item belong to it, like a line below the name of a task? Not if it says nothing, as a
+    /// space or an empty line, and not if all items say by themselves whom they are about.
+    fn says_something(&self) -> bool;
 
     /// How many nodes, lines or saves it is.
     fn size(&self) -> usize {
@@ -138,22 +138,29 @@ fn walk<T: Item>(four: [&[T]; 4], reading: Reading, is_cut_off: bool) -> Result<
         version.has(a_plus)?;
         return version.ends();
     }
-    let changes = |new| changes(a, new, reading);
+    let changes = |new| Changes::new(a, new, reading);
     let (Some(wish), Some(release)) = (changes(a_plus), changes(b)) else {
         // Too long. The number only says where the version is no longer like the new app.
         version.has(b)?;
         return Err(version.right);
     };
-    let (mut wish, mut release) = (wish.iter().peekable(), release.iter().peekable());
+    let is_sorted = wish.is_sorted || release.is_sorted;
+    let mut by_wish = wish.places.iter().peekable();
+    let mut by_release = release.places.iter().peekable();
     let mut done = 0;
-    while wish.peek().is_some() || release.peek().is_some() {
-        let w = wish.next_if(|w| release.peek().is_none_or(|r| !r.is_before(w)));
-        let r = release.next_if(|r| w.is_none_or(|w| !w.is_before(r)));
+    while by_wish.peek().is_some() || by_release.peek().is_some() {
+        let w = by_wish.next_if(|w| by_release.peek().is_none_or(|r| !r.is_before(w)));
+        let r = by_release.next_if(|r| w.is_none_or(|w| !w.is_before(r)));
         let places = [w, r].into_iter().flatten().map(|change| &change.old);
         let begin = places.clone().map(|place| place.start).min();
         version.has(part(a, done..begin.unwrap_or(done)))?;
         done = places.map(|place| place.end).max().unwrap_or(done);
+        let is_known = w.is_none_or(|w| release.knows(a, w)) && r.is_none_or(|r| wish.knows(a, r));
         match (w, r) {
+            _ if !is_known => version.stops()?,
+            (Some(w), Some(r)) if w.old.is_empty() && r.old.is_empty() && !is_sorted => {
+                version.has_in_any_order(part(a_plus, w.new.clone()), part(b, r.new.clone()))?;
+            }
             (Some(w), Some(r)) => version.has_both([a, a_plus, b], [w, r], reading)?,
             (Some(w), None) => version.has(part(a_plus, w.new.clone()))?,
             (None, Some(r)) => version.has(part(b, r.new.clone()))?,
@@ -174,13 +181,8 @@ fn walk<T: Item>(four: [&[T]; 4], reading: Reading, is_cut_off: bool) -> Result<
 /// Nobody knows what is right then. A text or a line has no kind and doesn't count here: a space or a `}` comes and
 /// goes with many changes.
 fn is_as_often<T: Item>([a_plus, b, b_plus]: [&[T]; 3], is_cut_off: bool) -> Result<(), usize> {
-    let [wish, release] = [a_plus, b].map(|list| {
-        let mut numbers = HashMap::new();
-        for item in list.iter().filter(|item| item.kind().is_some()) {
-            *numbers.entry(item).or_insert(0) += 1;
-        }
-        numbers
-    });
+    let [wish, release] =
+        [a_plus, b].map(|list| how_often(list.iter().filter(|item| item.kind().is_some())));
     let mut found = HashMap::new();
     let mut before = 0;
     for item in b_plus {
@@ -199,6 +201,14 @@ fn is_as_often<T: Item>([a_plus, b, b_plus]: [&[T]; 3], is_cut_off: bool) -> Res
         return Err(before);
     }
     Ok(())
+}
+
+fn how_often<'a, T: Item>(items: impl Iterator<Item = &'a T>) -> HashMap<&'a T, usize> {
+    let mut numbers = HashMap::new();
+    for item in items {
+        *numbers.entry(item).or_insert(0) += 1;
+    }
+    numbers
 }
 
 /// The list of the version, on the way through it.
@@ -234,7 +244,7 @@ impl<'a, T: Item> Version<'a, T> {
         Ok(())
     }
 
-    /// The wish and the release both changed something at this place.
+    /// The wish and the release both changed something that was here.
     fn has_both(
         &mut self,
         [a, a_plus, b]: [&[T]; 3],
@@ -243,9 +253,6 @@ impl<'a, T: Item> Version<'a, T> {
     ) -> Result<(), usize> {
         let old = part(a, w.old.clone());
         let (wish, release) = (part(a_plus, w.new.clone()), part(b, r.new.clone()));
-        if w.old.is_empty() && r.old.is_empty() && !w.has_moved && !r.has_moved {
-            return self.has_in_any_order(wish, release);
-        }
         match (old, wish, release) {
             ([a], [a_plus], [b]) if w.same_kind && r.same_kind => {
                 let Some((found, left)) = self.left.split_first() else {
@@ -311,77 +318,123 @@ struct Change {
     new: Range<usize>,
     /// One item became another one of its kind, and we know that it is this one.
     same_kind: bool,
-    /// An item that was here could be at another place now, because one of its kind has come. Or one that came here
-    /// could be from another place, because one of its kind is gone.
-    has_moved: bool,
 }
 
 impl Change {
-    /// Neither is before the other one if they overlap, if both only add something at the same place, or if one adds
-    /// something beside an item that the other one has moved.
+    /// Neither is before the other one if they overlap, or if both only add something at the same place.
     fn is_before(&self, other: &Self) -> bool {
-        let adds = |change: &Self| !change.same_kind && !change.new.is_empty();
-        let is_beside = self.old.end == other.old.start
-            && (self.has_moved && adds(other) || other.has_moved && adds(self));
-        self.old.end <= other.old.start && self.old != other.old && !is_beside
+        self.old.end <= other.old.start && self.old != other.old
     }
 }
 
-/// `None`: the lists are too long.
-fn changes<T: Item>(old: &[T], new: &[T], reading: Reading) -> Option<Vec<Change>> {
-    let stays = if reading.is_backwards {
-        let [backwards, new_backwards] =
-            [old, new].map(|list| list.iter().rev().collect::<Vec<_>>());
-        let pairs = pairs(&backwards, &new_backwards, reading)?
-            .into_iter()
-            .rev();
-        let [last, last_new] = [old, new].map(|list| list.len().saturating_sub(1));
-        pairs
-            .map(|(at_old, at_new)| (last - at_old, last_new - at_new))
-            .collect()
-    } else {
-        let [old, new] = [old, new].map(|list| list.iter().collect::<Vec<_>>());
-        pairs(&old, &new, reading)?
-    };
-    let mut changes = Vec::new();
+/// What the wish or the release has done with a list.
+struct Changes {
+    places: Vec<Change>,
+    /// Something is gone at one place, and something has come at another one. It can be the same thing.
+    is_sorted: bool,
+    /// Is this item of the old list surely there still?
+    stays: Vec<bool>,
+}
+
+impl Changes {
+    /// `None`: the lists are too long.
+    fn new<T: Item>(old: &[T], new: &[T], reading: Reading) -> Option<Self> {
+        let pairs = stays(old, new, reading)?;
+        let places = places(old, new, &pairs);
+        let is_sorted = is_sorted(old, new, &places);
+        // In a sorted list, one of several equal items could have been any of them.
+        let numbers = is_sorted.then(|| [old, new].map(|list| how_often(list.iter())));
+        let mut stays = vec![false; old.len()];
+        for (at_old, at_new) in pairs {
+            let is_sure = numbers.as_ref().is_none_or(|[in_old, in_new]| {
+                let is_once = |numbers: &HashMap<_, _>, item| numbers.get(item) == Some(&1);
+                let (Some(old), Some(new)) = (old.get(at_old), new.get(at_new)) else {
+                    return false;
+                };
+                is_once(in_old, old) && is_once(in_new, new)
+            });
+            if let Some(stays) = stays.get_mut(at_old) {
+                *stays = is_sure;
+            }
+        }
+        Some(Self {
+            places,
+            is_sorted,
+            stays,
+        })
+    }
+
+    /// The other side changes something at this place. Is it clear where that is after the changes of this side?
+    ///
+    /// What it changes or takes away has to be there still. What it adds can belong to what stands before it or to what
+    /// stands after it, so both have to be there still. An item that says nothing is only known by these two as well.
+    fn knows<T: Item>(&self, old: &[T], change: &Change) -> bool {
+        let says_something = |at: &usize| old.get(*at).is_some_and(T::says_something);
+        let Range { start, end } = change.old;
+        let mut items: Vec<_> = (start..end).filter(says_something).collect();
+        let adds = !change.same_kind && !change.new.is_empty();
+        if adds || items.len() < change.old.len() {
+            items.extend((0..start).rev().find(says_something));
+            items.extend((end..old.len()).find(says_something));
+        }
+        items.iter().all(|at| self.stays.get(*at) == Some(&true))
+    }
+}
+
+/// Something is gone at one place, and something has come at another one.
+fn is_sorted<T: Item>(old: &[T], new: &[T], places: &[Change]) -> bool {
+    let has = |list, place: &Range<usize>| part(list, place.clone()).iter().any(T::says_something);
+    let (mut has_gone, mut has_come) = (false, false);
+    for change in places.iter().filter(|change| !change.same_kind) {
+        let (goes, comes) = (has(old, &change.old), has(new, &change.new));
+        if has_gone && comes || has_come && goes {
+            return true;
+        }
+        has_gone |= goes;
+        has_come |= comes;
+    }
+    false
+}
+
+/// All that lies between the items that stay, and those of them that are another one now.
+fn places<T: Item>(old: &[T], new: &[T], stays: &[(usize, usize)]) -> Vec<Change> {
+    let mut places = Vec::new();
     let (mut from_old, mut from_new) = (0, 0);
-    for (at_old, at_new) in stays.into_iter().chain([(old.len(), new.len())]) {
+    let end = (old.len(), new.len());
+    for (at_old, at_new) in stays.iter().copied().chain([end]) {
         if from_old < at_old || from_new < at_new {
-            changes.push(Change {
+            places.push(Change {
                 old: from_old..at_old,
                 new: from_new..at_new,
                 same_kind: false,
-                has_moved: false,
             });
         }
         if old.get(at_old) != new.get(at_new) {
-            changes.push(Change {
+            places.push(Change {
                 old: at_old..at_old + 1,
                 new: at_new..at_new + 1,
                 same_kind: true,
-                has_moved: false,
             });
         }
         (from_old, from_new) = (at_old + 1, at_new + 1);
     }
-    if T::HAS_NEIGHBORS {
-        let kinds = |list, place: &Range<usize>| {
-            let items = part(list, place.clone()).iter();
-            items.filter_map(T::kind).collect::<Vec<_>>()
-        };
-        let moves = || changes.iter().filter(|change| !change.same_kind);
-        let gone: HashSet<_> = moves().flat_map(|one| kinds(old, &one.old)).collect();
-        let come: HashSet<_> = moves().flat_map(|one| kinds(new, &one.new)).collect();
-        for change in changes.iter_mut().filter(|change| !change.same_kind) {
-            change.has_moved = kinds(old, &change.old)
-                .iter()
-                .any(|kind| come.contains(kind))
-                || kinds(new, &change.new)
-                    .iter()
-                    .any(|kind| gone.contains(kind));
-        }
+    places
+}
+
+/// Which item stays as which one, in this reading. `None`: the lists are too long.
+fn stays<T: Item>(old: &[T], new: &[T], reading: Reading) -> Option<Vec<(usize, usize)>> {
+    if !reading.is_backwards {
+        let [old, new] = [old, new].map(|list| list.iter().collect::<Vec<_>>());
+        return pairs(&old, &new, reading);
     }
-    Some(changes)
+    let [last_old, last_new] = [old, new].map(|list| list.len().saturating_sub(1));
+    let [old, new] = [old, new].map(|list| list.iter().rev().collect::<Vec<_>>());
+    let pairs = pairs(&old, &new, reading)?.into_iter().rev();
+    Some(
+        pairs
+            .map(|(at_old, at_new)| (last_old - at_old, last_new - at_new))
+            .collect(),
+    )
 }
 
 /// Which item stays as which one: as many equal ones as possible, and then as many as possible of those that became
@@ -499,7 +552,9 @@ mod tests {
             false
         }
 
-        const HAS_NEIGHBORS: bool = false;
+        fn says_something(&self) -> bool {
+            false
+        }
     }
 
     /// The wish changes the first item and the release the last one. So each needs a table of the whole list once,
