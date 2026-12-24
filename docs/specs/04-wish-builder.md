@@ -158,14 +158,14 @@ A reason is for the owner. It can have words of Claude Code in it, so one with t
 
 **If `claude` is missing or signed out, or the plan is used up,** `control` starts, and each new question is `Unavailable` with the reason. Kept answers still come, and versions, updates without a rebuild and all pages work.
 
-**Settings of `control`.** `Ai { model, settings, at_once }` stays as it is: `model` is the `Client`, as `Arc<dyn Model>`, and doesn't show which way it goes. The proposal for the `live` profile:
+**Settings of `control`.** `Ai { model, settings, at_once }` stays as it is: `model` is the `Client`, as `Arc<dyn Model>`, and doesn't show which way it goes. The `live` profile (`apps/control/src/shell/settings/ai.rs`):
 
 | Setting | |
 |---|---|
-| `ai` | `"off"`, `"claude"` or `"key"`. Without a default, like everything there |
+| `ai` | `"off"`, `"claude"` or `"key"`. Without a default, like everything there. Our profile says `"off"`, and then no other field of this table may be there. **`"claude"` is refused unless `host` is `localhost` or ends with `.localhost`, and `public_address` is a loopback address (127.0.0.0/8 or ::1):** a personal sign-in is for the wishes of its owner. The name alone is not enough, because anybody can write it into a request. Plain `http` has the same rule |
 | `ai_model`, `ai_max_answer_tokens`, `ai_at_once` | For `Ai::settings` and `Ai::at_once` |
 | `ai_input_price`, `ai_output_price`, `ai_cap` | In micro-dollars |
-| `ai_folder` | The ledger and the kept answers |
+| `ai_folder` | The ledger and the kept answers. A person makes the folder and writes the first line of `spent.jsonl`, or `control` doesn't start and says so |
 | `claude_program`, `claude_scratch`, `claude_config` | Whole paths. Only with `"claude"`. The last one is the folder of the sign-in |
 | `CONTROL_CLAUDE_ADDRESS` or `CONTROL_AI_KEY` | The address of the account, or the key. From the environment, because neither may be in a file of the repo |
 

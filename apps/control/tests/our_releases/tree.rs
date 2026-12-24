@@ -141,7 +141,8 @@ pub async fn read(releases: &Path, id: &str) -> Result<NewRelease, ReleaseError>
 
 pub fn folder_of(releases: &Path, id: &str) -> PathBuf {
     let folders = fs::read_dir(releases).unwrap();
-    let mut folders = folders.map(|entry| entry.unwrap().path());
+    let folders = folders.map(|entry| entry.unwrap().path());
+    let mut folders = folders.filter(|path| path.is_dir());
     let is_it = |folder: &PathBuf| {
         let manifest = fs::read(folder.join("release.json")).unwrap();
         serde_json::from_slice::<Value>(&manifest).unwrap()["id"] == json!(id)

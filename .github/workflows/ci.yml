@@ -106,7 +106,7 @@ jobs:
   # Also Postgres, but it builds all of `control`, so it has a job and a cache of its own.
   live-profile:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     defaults:
       run:
         shell: bash # with pipefail, so that tee doesn't hide a failure
@@ -123,8 +123,11 @@ jobs:
         run: apps/control/tests/golden_3/live.sh rehearse 2>&1 | tee "$RUNNER_TEMP/rehearsal.log"
       - name: The first start of the live profile, with its databases in machines
         run: apps/control/tests/live-database.sh 2>&1 | tee "$RUNNER_TEMP/start.log"
-      - name: Checks ran in all three
+      - name: Golden path 2 with everything real except virtax
+        run: apps/control/tests/whole-update.sh 2>&1 | tee "$RUNNER_TEMP/update.log"
+      - name: Checks ran in all four
         run: |
+          grep -E '^test result: ok\. 1 passed' "$RUNNER_TEMP/update.log"
           grep -E '^[1-9][0-9]* checks, 0 failed$' "$RUNNER_TEMP/start.log"
           grep -E '^[1-9][0-9]* checks, 0 failed$' "$RUNNER_TEMP/school.log"
           grep -E '^[1-9][0-9]* checks, 0 failed$' "$RUNNER_TEMP/rehearsal.log"
