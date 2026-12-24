@@ -235,7 +235,9 @@ fn a_version_from_before_the_last_release_has_no_old_parent() {
     let parent = stage.version("top").build.unwrap().clean_point;
     stage.updates();
     let points = stage.builds.orders().into_iter();
-    let points: Vec<_> = points.map(|order| order.old_parent).collect();
+    let points: Vec<_> = points
+        .map(|order| order.old_parent.map(|made_of| made_of.main))
+        .collect();
     assert_eq!(points, [Some(base.unwrap().point), Some(parent)]);
 }
 

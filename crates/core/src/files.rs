@@ -1,7 +1,12 @@
-//! A change on files in memory.
+//! The files of an app in memory: a change on them, and how the files of a version are made again from what the
+//! ledger keeps. The machine of a version is never asked for them, because whoever made it decides what it says.
 
-use crate::formats::change::{Block, FilePath, MAX_CHANGE, SourceFile};
+use crate::formats::change::{Block, Change, FilePath, MAX_CHANGE, SourceFile};
+use crate::ids::{BuildHash, Hash, PointId, ReleaseId, VersionId};
+use crate::ports::ledger::{Ledger, LedgerError};
+use crate::serves::AppVersion;
 use crate::text::Text;
+use crate::version::Build;
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 
@@ -104,6 +109,71 @@ fn edit(content: &[u8], find: &Text<MAX_CHANGE>, replace: &str) -> Result<String
         }
     }
     Err(Misfit::NoMatch { start })
+}
+
+/// What the files of an app are made of, from the ledger.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MadeOf {
+    /// The clean point of the main app of its release. Only a fresh machine from here is asked for files: no
+    /// person has ever used it, and only the owner's code ran in it.
+    pub main: PointId,
+    /// From the one on the main app up to the version itself. Empty: it is the main app.
+    pub builds: Vec<Build>,
+}
+
+/// Why the ledger does not say what an app is made of.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum NoWay {
+    /// No row, no build, or one for another release.
+    #[error("the version {0} has no build for this release")]
+    NotBuilt(VersionId),
+    #[error("the release {0} has no clean point")]
+    NoBase(ReleaseId),
+    #[error(transparent)]
+    Ledger(#[from] LedgerError),
+}
+
+/// The way from the main app of this release to this version. It asks nobody but the ledger. If versions are built
+/// on each other in a circle, the ledger is `Damaged`.
+pub async fn made_of(_: &dyn Ledger, _: &AppVersion, _: &ReleaseId) -> Result<MadeOf, NoWay> {
+    let why = "not written yet".to_owned();
+    Err(LedgerError::Failed { why }.into())
+}
+
+/// Every file of the app, sorted by path: those of the main app, and then the change of each build on the way.
+/// `main` is what the machine from `MadeOf::main` says. Each build has to make exactly the files that it names.
+pub fn files_of(_: Vec<SourceFile>, _: &[Build]) -> Result<Vec<SourceFile>, NotAsBuilt> {
+    // Not written yet.
+    Ok(vec![])
+}
+
+/// Every file that this change makes or changes, whole. They have to be exactly the ones in `built`.
+pub fn changed_by(
+    _: &[SourceFile],
+    _: &Change,
+    _: &BTreeMap<FilePath, Hash>,
+) -> Result<Vec<SourceFile>, Differs> {
+    // Not written yet.
+    Ok(vec![])
+}
+
+/// A build that does not make the files that it names. That stays so: a build never changes. The text of this error
+/// names the build and the file, and repeats no line of anybody's code.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("the build {} does not make its files again: {why}", .build.0)]
+pub struct NotAsBuilt {
+    pub build: BuildHash,
+    pub why: Differs,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum Differs {
+    /// `ApplyError` has a text for the AI that wrote the block. It is not in this one.
+    #[error("block {} does not fit {}", .0.block, .0.file)]
+    Misfit(ApplyError),
+    /// Another file, one too many, or one too few.
+    #[error("{0} is another file")]
+    OtherFile(FilePath),
 }
 
 /// What an error repeats of a text. A long line would flood the prompt.

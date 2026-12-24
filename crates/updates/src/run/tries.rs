@@ -4,6 +4,7 @@ use super::Updates;
 use super::look::Begun;
 use super::record::{Going, Halt, not_now};
 use crate::plan::{Event, VersionEvent};
+use yours_core::files::MadeOf;
 use yours_core::ids::{BuildHash, Hash, PointId, ReleaseId, UpdateId, VersionId};
 use yours_core::ports::fleet::Retire;
 use yours_core::ports::ledger::LedgerError;
@@ -169,7 +170,7 @@ impl Updates {
         Ok(TryOrder {
             parent: self.new_parent(record, &old.parent, parent).await?,
             old,
-            old_parent,
+            old_parent: old_parent.map(only_this_point),
             version,
             release: record.to.clone(),
             number,
@@ -185,10 +186,12 @@ impl Updates {
     ) -> Result<NewParent, Halt> {
         let missing = || Halt::NotNow("what the version is built on is not there".to_owned());
         let (AppVersion::Wish(old), Some(build)) = (old, build) else {
+            let point = self.base(&record.to).await?.ok_or_else(missing)?;
             return Ok(NewParent {
                 version: AppVersion::Main,
                 on: BuiltOn::Release(record.to.clone()),
-                point: self.base(&record.to).await?.ok_or_else(missing)?,
+                made_of: only_this_point(point.clone()),
+                point,
             });
         };
         let new = the_tries(record, old).and_then(|tries| match &tries.last {
@@ -196,12 +199,20 @@ impl Updates {
             Try::Built(_) | Try::Running | Try::NotUsable => None,
         });
         let row = self.row(new.ok_or_else(missing)?).await?;
+        let point = build_of(&row)?.clean_point.clone();
         Ok(NewParent {
-            point: build_of(&row)?.clean_point.clone(),
+            made_of: only_this_point(point.clone()),
+            point,
             version: AppVersion::Wish(row.id),
             on: BuiltOn::Version(build.clone()),
         })
     }
+}
+
+/// Until the code is written: the machine of the app itself, whatever it says.
+fn only_this_point(main: PointId) -> MadeOf {
+    let builds = vec![];
+    MadeOf { main, builds }
 }
 
 /// The same wish of the same person. Nobody shares it before its tests are over.

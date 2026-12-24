@@ -1,6 +1,7 @@
 //! What the run of an update asks for and does not do itself. `apps/control` connects the sides.
 
 use crate::Answer;
+use crate::files::MadeOf;
 use crate::formats::check::Check;
 use crate::formats::release::{AppSource, ContractVersion, Migration, Rename};
 use crate::ids::{FamilyId, PersonId, PointId, ReleaseId, UpdateId, VersionId};
@@ -93,9 +94,9 @@ pub struct TryOrder {
     /// The version as it runs now. Its build has the change, the locked check and the clean point of the
     /// app **with** the wish.
     pub old: VersionRecord,
-    /// The clean point that `old` was built on: the app **without** the wish, for the merge. `None`: it is
-    /// gone, because an earlier update left this version on its old release. Then try 1 asks the AI too.
-    pub old_parent: Option<PointId>,
+    /// What `old` was built on: the app **without** the wish, for the merge. `None`: something of it is gone,
+    /// because an earlier update left this version on its old release. Then try 1 asks the AI too.
+    pub old_parent: Option<MadeOf>,
     /// The ID that the new one gets.
     pub version: VersionId,
     pub release: ReleaseId,
@@ -109,11 +110,14 @@ pub struct TryOrder {
 
 /// What it is built on now. When its parent is a wish too, this is the parent's new build, and it has
 /// passed.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct NewParent {
     pub version: AppVersion,
     pub on: BuiltOn,
+    /// The new version is published from here. If it is another wish, its machine can say anything about its
+    /// files, so they come from `made_of`.
     pub point: PointId,
+    pub made_of: MadeOf,
 }
 
 #[derive(Debug, Clone, PartialEq)]
