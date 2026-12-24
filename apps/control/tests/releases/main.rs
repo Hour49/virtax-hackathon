@@ -2,6 +2,7 @@
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 mod files;
+mod labels;
 mod stage;
 
 use control::wiring::releases::ReleaseFolder;

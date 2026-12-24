@@ -13,6 +13,10 @@ const MAP: &str = "/map";
 const TREE: &str = "/map/tree";
 const UPDATES: &str = "/updates";
 const BEGIN: &str = "/updates/begin";
+const FINE: &str = "/updates/fine";
+const NOT_FINE: &str = "/updates/not-fine";
+/// Only an update that waits for the owner has this button.
+const GO_ON: &str = "action=\"/updates/go-on\"";
 /// The tree of the new release.
 const NEXT: &str = "data-map=\"next\"";
 
@@ -113,4 +117,105 @@ async fn an_update_that_the_owner_begins_on_the_page_is_seen_on_the_map_until_it
     for name in [ANA, BEN, ZOE, VISITOR] {
         assert!(town.sees(name).await.contains("new app"), "{name}");
     }
+}
+
+fn look(wish: &str) -> String {
+    format!("/updates/look?version={wish}")
+}
+
+/// Presses a button on the page of this question, as it was when it was opened.
+async fn answers(town: &Town, page: &str, button: &str, wish: &str) -> String {
+    let body = format!("_form_id={}&version={wish}", field_of(page, button));
+    town.sends(OWNER, button, &body).await
+}
+
+/// The owner has the page of both questions open, each in a tab.
+async fn asked_twice() -> (Town, [String; 2]) {
+    let town = Town::where_new_pages_look_different().await;
+    let field = field_of(&page(&town, UPDATES).await, BEGIN);
+    let body = format!("_form_id={field}&release=release-2");
+    assert_eq!(status(&town.sends(OWNER, BEGIN, &body).await), "303");
+    works_until(&town, |updates| updates.contains(GO_ON)).await;
+    let updates = page(&town, UPDATES).await;
+    for wish in ["steps", "notes"] {
+        assert!(updates.contains(&look(wish)), "{wish}: {updates}");
+    }
+    let tabs = [
+        page(&town, &look("steps")).await,
+        page(&town, &look("notes")).await,
+    ];
+    (town, tabs)
+}
+
+/// How often the page of the update was opened until then.
+async fn works_until(town: &Town, is_so: impl Fn(&str) -> bool) -> usize {
+    for looks in 0..100_000 {
+        if is_so(&page(town, UPDATES).await) {
+            return looks;
+        }
+        sleep(Duration::from_millis(1)).await;
+    }
+    panic!("it never came")
+}
+
+/// Presses "It is fine" on this page until the yes is taken. While a piece of work runs, it can be put
+/// off: the owner is told so, and the same button works a moment later.
+async fn says_yes(town: &Town, page: &str, wish: &str) {
+    let mut said = Vec::new();
+    while said.last().is_none_or(|last| last != "303") {
+        let answer = answers(town, page, FINE, wish).await;
+        said.push(status(&answer).to_owned());
+        assert!(
+            ["303", "409"].contains(&status(&answer)),
+            "{said:?}: {answer}"
+        );
+        assert!(said.len() < 1_000, "it is put off for ever");
+        sleep(Duration::from_millis(1)).await;
+    }
+}
+
+/// Run 9 on virtax, 24 December 2026: after the first yes, the page of the second question was a 404.
+#[tokio::test(start_paused = true)]
+async fn after_one_answer_the_page_of_the_other_question_is_still_there() {
+    let (town, [steps, _]) = asked_twice().await;
+    assert_eq!(status(&answers(&town, &steps, FINE, "steps").await), "303");
+    let updates = page(&town, UPDATES).await;
+    assert!(!updates.contains(GO_ON), "the run has looked again already");
+    let other = page(&town, &look("notes")).await;
+    says_yes(&town, &other, "notes").await;
+    works_until(&town, |updates| updates.contains("The new release is live")).await;
+    for name in [ANA, BEN] {
+        assert!(town.sees(name).await.contains("the wish"), "{name}");
+    }
+}
+
+/// It never was a wrong form.
+#[tokio::test(start_paused = true)]
+async fn after_one_answer_the_other_open_page_can_still_be_answered() {
+    let (town, [steps, notes]) = asked_twice().await;
+    assert_eq!(status(&answers(&town, &steps, FINE, "steps").await), "303");
+    let updates = page(&town, UPDATES).await;
+    assert!(!updates.contains(GO_ON), "the run has looked again already");
+    says_yes(&town, &notes, "notes").await;
+}
+
+/// A new try takes minutes, and the owner can look at the other question meanwhile.
+#[tokio::test(start_paused = true)]
+async fn while_a_wish_is_built_again_the_page_of_the_other_question_is_there() {
+    let (town, [steps, _]) = asked_twice().await;
+    let answer = answers(&town, &steps, NOT_FINE, "steps").await;
+    assert_eq!(status(&answer), "303", "{answer}");
+    let mut meanwhile = 0;
+    loop {
+        // `page` wants a 200.
+        let other = page(&town, &look("notes")).await;
+        assert!(other.contains(FINE), "{other}");
+        if page(&town, UPDATES).await.contains(GO_ON) {
+            break;
+        }
+        meanwhile += 1;
+        assert!(meanwhile < 100_000, "it never asked again");
+        sleep(Duration::from_millis(1)).await;
+    }
+    assert!(meanwhile > 0, "nobody looked while it was built");
 }

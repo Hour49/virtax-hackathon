@@ -142,6 +142,21 @@ fn only_the_pages_that_know_say_that_nothing_was_saved() {
     }
 }
 
+/// The router makes a page view that waits for its machine load itself again, and nothing else (`router/requests.rs`).
+#[test]
+fn only_the_page_that_loads_itself_again_says_so() {
+    let says = |page: &OurPage| text(&html(page)).contains("looks again by itself");
+    for (page, _) in without_text() {
+        let loads_again = matches!(page, OurPage::Starting { typed: None });
+        assert_eq!(says(&page), loads_again, "{page:?}");
+    }
+    for typed in [typed(), Typed(vec![])] {
+        for (page, _) in pages(Some(typed)) {
+            assert!(!says(&page), "{page:?}");
+        }
+    }
+}
+
 /// We don't have the text any more, but the browser usually does.
 #[test]
 fn a_save_that_was_not_read_says_so_and_how_to_get_the_text_back() {

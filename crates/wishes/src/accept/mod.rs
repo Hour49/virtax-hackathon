@@ -10,6 +10,7 @@ mod steps;
 pub(crate) mod tests;
 
 use crate::build::{Builder, End, NotNoticed, NotYet};
+use crate::kind::Kind;
 use ports::{later, refused};
 use settle::is_accepted;
 use std::collections::BTreeMap;
@@ -84,7 +85,11 @@ pub enum Problem {
     /// Our own side is in trouble. `Trials::tidy` goes on with a start that the ledger has, and with an
     /// answer that the row has. Everything else is forgotten, so the person has to send it again.
     #[error("We can't do this right now. Please try again in a minute.")]
-    Later { why: String },
+    Later {
+        /// This may go into a log.
+        kind: Kind,
+        why: String,
+    },
 }
 
 /// Lets people try their checked versions, and keep them or not. The program has only one of these: it
@@ -360,9 +365,15 @@ impl Trials {
         match self.builder.go_on(&record.id).await {
             Ok(End::Checked(checked)) => Ok(Asked::new(record, *checked)),
             Ok(End::No(_)) | Err(NotYet::NoSuchWish) => Err(Problem::NoSuchWish),
-            Err(NotYet::Later { why }) => Err(Problem::Later { why }),
+            Err(NotYet::Later { why }) => Err(Problem::Later {
+                kind: "the builder can't go on",
+                why,
+            }),
             Err(NotYet::Ledger(error)) => Err(later(error)),
-            Err(error @ NotYet::Running) => Err(later(error)),
+            Err(error @ NotYet::Running) => Err(Problem::Later {
+                kind: "somebody else works on it",
+                why: error.to_string(),
+            }),
         }
     }
 

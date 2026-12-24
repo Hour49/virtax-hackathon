@@ -39,6 +39,8 @@ pub const FINE: &str = "/updates/fine";
 pub const NOT_FINE: &str = "/updates/not-fine";
 /// What the owner reads in place of the two pages, if they are too large, missing or can't be read.
 pub const NOT_SHOWN: &str = "We can't show you the two pages.";
+/// What they read there if the question is only about the check of the wish.
+pub const NO_PAGE: &str = "The comparison found no page that looks different.";
 /// The field with the ID of the version that people use now.
 pub const VERSION: &str = "version";
 /// The field with the ID of the release.

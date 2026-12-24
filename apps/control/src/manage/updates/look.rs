@@ -2,7 +2,9 @@
 
 use super::shown::{Address, SANDBOX, Side, Which};
 use super::words::{self, PROVES_NOTHING, Refusal, doubt_about, open_questions, wish};
-use super::{FINE, LOOK, NOT_FINE, NOT_SHOWN, Rows, UPDATES, UpdatePages, VERSION, Versions};
+use super::{
+    FINE, LOOK, NO_PAGE, NOT_FINE, NOT_SHOWN, Rows, UPDATES, UpdatePages, VERSION, Versions,
+};
 use crate::frame::{ManagePage, Says, escape};
 use crate::router::field;
 use http::{Request, Response};
@@ -11,10 +13,9 @@ use yours_core::ports::kept_pages::Differs;
 use yours_core::ports::live::Session;
 use yours_core::version::UpdateRecord;
 use yours_updates::plan::{Doubt, MOST_TRIES};
-use yours_updates::run::{OwnerSays, Question};
+use yours_updates::run::{NotDone, OwnerSays, Question};
 
 const STYLE: &str = include_str!("look.css");
-const NO_PAGE: &str = "The comparison found no page that looks different.";
 
 /// Where the owner sees the pages of this version.
 pub(super) fn link(version: &VersionId) -> String {
@@ -37,18 +38,49 @@ impl Asked<'_> {
 
 impl UpdatePages {
     /// `None`: nothing is asked about it.
-    async fn asked<'a>(&self, rows: &'a Rows, version: Option<String>) -> Option<Asked<'a>> {
-        let (update, version) = (rows.open()?, version?);
+    async fn asked<'a>(
+        &self,
+        rows: &'a Rows,
+        version: Option<&str>,
+    ) -> Result<Option<Asked<'a>>, NotDone> {
+        let Some((update, version)) = rows.open().zip(version) else {
+            return Ok(None);
+        };
         let standing = self.outside.work.standing();
-        let stands = self.outside.results.results(update).await;
-        let stands = stands.unwrap_or_else(|error| {
-            tracing::warn!(%error, "the results of an update can't be read");
-            vec![]
-        });
-        let open = open_questions(update, &standing, &stands).into_iter();
+        let results = self.outside.results.results(update).await;
+        // The run knows a question that it waits for, also without the results.
+        let stands = results.as_deref().unwrap_or(&[]);
+        let open = open_questions(update, &standing, stands).into_iter();
         let mut questions = open.map(|one| one.question);
-        let question = questions.find(|one| one.version.as_str() == version)?;
-        Some(Asked { update, question })
+        let question = questions.find(|one| one.version.as_str() == version);
+        match (question, results) {
+            (Some(question), results) => {
+                if let Err(error) = results {
+                    tracing::warn!(%error, "the results of an update can't be read");
+                }
+                Ok(Some(Asked { update, question }))
+            }
+            (None, Ok(_)) => Ok(None),
+            (None, Err(error)) => Err(error),
+        }
+    }
+
+    /// In place of a page that can be there: nobody knows now whether something is asked.
+    fn not_read(
+        &self,
+        session: &Session,
+        version: Option<&str>,
+        error: &NotDone,
+        text: &str,
+    ) -> Response<Vec<u8>> {
+        tracing::error!(%error, "the results of an update can't be read");
+        let version = version.and_then(|version| VersionId::new(version).ok());
+        let link = version.map_or_else(String::new, |version| {
+            let link = link(&version);
+            format!("<p><a href=\"{link}\">Open the question again</a></p>")
+        });
+        let main = format!("<p>{text}</p>{link}");
+        self.says(session, Says::Failed, "One moment", &main, None)
     }
 
     pub(super) async fn look(
@@ -59,8 +91,14 @@ impl UpdatePages {
     ) -> Response<Vec<u8>> {
         let frame = &self.outside.frame;
         let query = request.uri().query().unwrap_or_default();
-        let Some(asked) = self.asked(rows, field(query.as_bytes(), VERSION)).await else {
-            return frame.manage_has_no_such_page();
+        let version = field(query.as_bytes(), VERSION);
+        let asked = match self.asked(rows, version.as_deref()).await {
+            Ok(Some(asked)) => asked,
+            Ok(None) => return frame.manage_has_no_such_page(),
+            Err(error) => {
+                let text = "We can't read this question now. Please try again in a moment.";
+                return self.not_read(session, version.as_deref(), &error, text);
+            }
         };
         let differs = self.differs(&asked).await;
         let versions = self.outside.ledger.versions().await;
@@ -173,7 +211,16 @@ impl UpdatePages {
         button: &str,
     ) -> Response<Vec<u8>> {
         let frame = &self.outside.frame;
-        let asked = self.asked(rows, field(request.body(), VERSION)).await;
+        let version = field(request.body(), VERSION);
+        let asked = match self.asked(rows, version.as_deref()).await {
+            Ok(asked) => asked,
+            // Before the form is looked at: it names the build, and we don't know that now.
+            Err(error) => {
+                let text = "We can't read this question now, so nothing was changed. Please answer again in a \
+                            moment.";
+                return self.not_read(session, version.as_deref(), &error, text);
+            }
+        };
         let deed = asked.as_ref().map(|asked| asked.deed(button));
         // Without a question, nobody has a form for it.
         let deed = deed.unwrap_or_else(|| format!("{button} nothing"));

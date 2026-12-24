@@ -185,7 +185,7 @@ fn a_status_is_as_before() {
         ("now the app has it too", [404, 200, 200, 200], true),
         ("the release takes a page away", [200, 200, 404, 404], true),
         ("the version still has it", [200, 200, 404, 200], false),
-        ("another error", [404, 404, 404, 502], false),
+        ("another error", [404, 404, 404, 500], false),
         ("not allowed, and not missing", [404, 404, 404, 403], false),
     ] {
         let input = set(untouched(), of, |step, status| shown(step).status = status);
@@ -246,7 +246,7 @@ fn the_old_app_has_to_do_the_same_twice() {
     type Change = fn(&mut RecordedStep);
     let changes: [(&str, Change); 5] = [
         ("a step that is not possible", |step| step.possible = false),
-        ("another status", |step| shown(step).status = 502),
+        ("another status", |step| shown(step).status = 500),
         ("another header", |step| {
             shown(step).headers = vec![("age".into(), "1".into())]
         }),

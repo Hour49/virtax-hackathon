@@ -18,9 +18,11 @@ mod tests;
 pub use frozen::FrozenCheck;
 pub use steps::LAST_TRY;
 
+use crate::kind::{HasKind, Kind};
 use answer::Known;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::fmt::Display;
 use std::sync::Arc;
 use steps::Asked;
 use yours_core::access::Role;
@@ -31,6 +33,7 @@ use yours_core::ids::{FamilyId, Hash, OperationId, PersonId, PointId, ReleaseId,
 use yours_core::operation::{
     NewOperation, Operation, OperationState, PlannedStep, Resume, Runner, Step, StepState,
 };
+use yours_core::ports::connections::{Connections, TestDatabases};
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::{Dialer, Workspace};
 use yours_core::ports::ledger::{Ledger, LedgerError};
@@ -47,6 +50,8 @@ pub struct Ports {
     pub model: Arc<dyn Model>,
     pub checks: Arc<dyn Checks>,
     pub fleet: Arc<dyn Fleet>,
+    /// The same as `store` and `release` find their databases with. A new test world has none before `connect`.
+    pub connections: Arc<dyn Connections>,
     pub workspace: Arc<dyn Workspace>,
     pub dialer: Arc<dyn Dialer>,
     pub store: Arc<dyn LiveStore>,
@@ -210,6 +215,19 @@ pub enum NotYet {
     Ledger(#[from] LedgerError),
 }
 
+impl NotYet {
+    /// This may go into a log. What was wrong before a `Later`, the log has heard already.
+    #[must_use]
+    pub fn kind(&self) -> Kind {
+        match self {
+            Self::Later { .. } => "it can't be built now",
+            Self::Running => "somebody else works on it",
+            Self::NoSuchWish => "nobody knows it",
+            Self::Ledger(error) => error.kind(),
+        }
+    }
+}
+
 /// Makes a checked version from a sentence.
 pub struct Builder {
     tools: Arc<Tools>,
@@ -222,6 +240,8 @@ struct Tools {
     /// The test school as the AI gets it.
     school: String,
     known: Known,
+    /// Those of the test worlds that the builder makes.
+    databases: TestDatabases,
 }
 
 /// Why an answer cannot be used, for the AI's next try. Or why an app cannot, for the owner.
@@ -235,6 +255,7 @@ impl Builder {
     /// Reads the test school and the names that the app keeps. Both are built in.
     pub fn new(ports: Ports, settings: Settings) -> Result<Self, serde_json::Error> {
         let tools = Tools {
+            databases: TestDatabases::new(ports.connections.clone()),
             ports,
             school: question::school()?,
             known: Known::read()?,
@@ -261,7 +282,7 @@ impl Builder {
         if let Some(there) = &there
             && (there.state != WishState::Asked || there.author != row.author)
         {
-            return Err(later("another version has this ID"));
+            return Err(later(&row.id, "another version has this ID"));
         }
         ledger.replace_version(there.as_ref(), &row).await?;
         let steps = steps.iter().map(|step| PlannedStep {
@@ -288,7 +309,8 @@ impl Builder {
     /// minutes, so it needs a task of its own: dropping it with a page request is like a crash.
     pub async fn start(&self, wish: NewWish) -> Result<End, NotYet> {
         let (new, steps) = self.plan(wish)?;
-        steps::end(self.tools.ports.runner.start(new, &steps).await)
+        let wish = new.id.clone();
+        steps::end(&wish, self.tools.ports.runner.start(new, &steps).await)
     }
 
     /// Every wish that was taken and has not ended, the oldest first. The program calls `go_on` for each of them:
@@ -304,21 +326,23 @@ impl Builder {
     /// Goes on after a crash or after `Later`. If the wish has ended, it only says how.
     pub async fn go_on(&self, wish: &VersionId) -> Result<End, NotYet> {
         let Operation { id, input, .. } = operation(&*self.tools.ports.ledger, wish).await?;
-        let asked = serde_json::from_value(input).map_err(later)?;
+        let asked = serde_json::from_value(input).map_err(|error| later(wish, error))?;
         let steps = steps::plan(&self.tools, asked);
         let runner = &self.tools.ports.runner;
-        steps::end(runner.resume(&id, &steps, Resume::Finish).await)
+        steps::end(&id, runner.resume(&id, &steps, Resume::Finish).await)
     }
 
     /// The operation of a new wish, and its steps.
     fn plan(&self, wish: NewWish) -> Result<(NewOperation, Vec<Box<dyn Step>>), NotYet> {
-        let id = OperationId::new(wish.version.as_str()).map_err(later)?;
+        let id = OperationId::new(wish.version.as_str());
+        let id = id.map_err(|error| later(&wish.version, error))?;
         let settings = self.settings.clone();
         let asked = Asked { wish, settings };
+        let input = serde_json::to_value(&asked);
         let new = NewOperation {
+            input: input.map_err(|error| later(&id, error))?,
             id,
             kind: KIND.to_owned(),
-            input: serde_json::to_value(&asked).map_err(later)?,
         };
         Ok((new, steps::plan(&self.tools, asked)))
     }
@@ -333,13 +357,15 @@ pub async fn look(ledger: &dyn Ledger, wish: &VersionId) -> Result<Look, NotYet>
 }
 
 async fn operation(ledger: &dyn Ledger, wish: &VersionId) -> Result<Operation, NotYet> {
-    let id = OperationId::new(wish.as_str()).map_err(later)?;
+    let id = OperationId::new(wish.as_str()).map_err(|error| later(wish, error))?;
     let found = ledger.operation(&id).await?;
     let found = found.filter(|found| found.kind == KIND);
     found.ok_or(NotYet::NoSuchWish)
 }
 
-fn later(why: impl ToString) -> NotYet {
-    let why = why.to_string();
+/// Whoever gets this has only a text, and nobody may log that, so the log hears the kind here.
+fn later(wish: &impl Display, error: impl HasKind + ToString) -> NotYet {
+    tracing::warn!(%wish, kind = error.kind(), "our own side is in trouble");
+    let why = error.to_string();
     NotYet::Later { why }
 }

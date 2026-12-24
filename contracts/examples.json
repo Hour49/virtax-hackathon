@@ -362,6 +362,28 @@
     "reason": "assignments.list"
   },
   {
+    "format": "release",
+    "file": "release/examples/valid-renamed-label.json"
+  },
+  {
+    "format": "release",
+    "file": "release/examples/invalid-unreviewed-label.json",
+    "error": "schema.required",
+    "reason": "reviewed_by"
+  },
+  {
+    "format": "release",
+    "file": "release/examples/invalid-label-twice.json",
+    "error": "release.label_twice",
+    "reason": "Headline"
+  },
+  {
+    "format": "release",
+    "file": "release/examples/invalid-label-not-new.json",
+    "error": "release.label_not_new",
+    "reason": "Class"
+  },
+  {
     "format": "seed",
     "file": "seed/examples/valid-school.json"
   },

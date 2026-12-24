@@ -14,7 +14,7 @@ impl Look {
             OperationState::Open if row != Some(WishState::NotBuilt) => working(operation, row),
             OperationState::Open | OperationState::Done => {
                 let step = |name: &str| operation.steps.iter().find(|step| step.name == name);
-                let end = ended(|name| match &step(name)?.state {
+                let end = ended(&operation.id, |name| match &step(name)?.state {
                     StepState::Done(made) => Some(made),
                     StepState::Waiting | StepState::Started | StepState::Undone => None,
                 });
@@ -29,13 +29,14 @@ impl Look {
 /// It counts the answers that were no good, and not the steps: a step that has nothing to do is a step too, and
 /// "try 3 of 3" would frighten somebody whose wish is as good as built.
 fn working(operation: &Operation, row: Option<WishState>) -> Result<Look, NotYet> {
-    let asked = Asked::deserialize(&operation.input).map_err(later)?;
+    let unread = |error| later(&operation.id, error);
+    let asked = Asked::deserialize(&operation.input).map_err(unread)?;
     let (mut test, mut code, mut is_frozen) = (1, 1, false);
     for step in &operation.steps {
         let StepState::Done(made) = &step.state else {
             break;
         };
-        match Done::deserialize(made).map_err(later)? {
+        match Done::deserialize(made).map_err(unread)? {
             Done::Unusable(_) if is_frozen => code += 1,
             Done::Unusable(_) => test += 1,
             Done::Frozen(_) => is_frozen = true,

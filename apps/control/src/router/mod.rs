@@ -14,6 +14,7 @@ mod admission;
 pub(crate) mod forms;
 mod gate;
 pub(crate) mod headers;
+mod no_machine;
 mod request;
 mod routing;
 mod site;
@@ -49,6 +50,9 @@ pub const TO_THE_APP: [&str; 3] = ["accept", "accept-language", "content-type"];
 /// The only headers of the app that the browser gets. The router checks `location`, and adds the
 /// browser protection.
 pub const TO_THE_BROWSER: [&str; 2] = ["content-type", "location"];
+
+/// After so many seconds, the browser asks again for a page that waits for something of ours to start.
+pub(crate) const AGAIN: &str = "5";
 
 /// Everything that the router reaches outside of itself.
 #[derive(Clone)]
@@ -286,6 +290,7 @@ pub struct Router {
     views: std::sync::Mutex<views::Views>,
     gate: gate::Gate,
     requests: admission::Requests,
+    no_machine: no_machine::NoMachine,
 }
 
 impl Router {
@@ -304,6 +309,7 @@ impl Router {
             views: std::sync::Mutex::default(),
             gate: gate::Gate::new(closed),
             requests: admission::Requests::default(),
+            no_machine: no_machine::NoMachine::default(),
         }
     }
 
