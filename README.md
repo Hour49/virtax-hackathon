@@ -9,21 +9,21 @@ moved only if their version passes.
 
 That is the goal. Not all of it works yet: [What works today](#what-works-today) says which parts do.
 
-> **GAP: picture.** Two people at the same address with two versions, side by side. Waits until a person can make a wish in the browser.
-
-> **GAP: link to the video.**
-
 Built on [virtax](https://github.com/boxd-sh/virtax) for its holiday hackathon, in Rust, with a small school app in PHP as the app that
 changes.
 
 ## What works today
 
-> **GAP.** A table with one row for each claim: where it ran (on virtax, or only on fakes), the command, and the raw file. Waits for
-> the final runs. A row without a raw file does not go in.
->
-> Below it, a list of what is planned and not built.
+| | Where it ran | Look here |
+|---|---|---|
+| A hostile version asks for another person's data in six ways and gets nothing | On virtax, 51 of 51 checks in each of two runs. One of the six never works, also without our defences | [evidence/golden-3](evidence/golden-3/README.md) |
+| Attacks run with their defence on, and again with it off where that is possible, to show what stops them | On this computer and on virtax. Two attacks still work | [evidence/attacks](evidence/attacks/README.md) |
+| Ten wishes built, then moved to a new release | In containers, by scripts. **6 of 10 moved, our target was 9** | [evidence/first-test-2](evidence/first-test-2/RESULT.md) |
+| A wish in Pixelfed survives a real update | In a fork on virtax, twice, by scripts. Nobody was moved | [experiments/pixelfed](experiments/pixelfed/vm/README.md) |
+| A whole update: copy, test, switch, and one version that fails | Only on fakes so far. The switch alone also ran on virtax | [golden path 2](apps/control/tests/golden_2) |
 
-Until this table is there, [docs/KNOWN.md](docs/KNOWN.md) says what works and what doesn't.
+**Not finished:** the pages for making a wish, the connection to a real AI in our server, sharing a version, and a whole update on virtax.
+[docs/KNOWN.md](docs/KNOWN.md) has every limit that we know.
 
 ## What makes this hard
 
@@ -88,14 +88,7 @@ More: [architecture](docs/ARCHITECTURE.md), [what we set out to build](SPEC.md),
 
 ## Attacks
 
-> **GAP.** How many attacks were tried, each with its defence on and off, and the ones that still work. Waits for the final runs.
-> Until then: [evidence/attacks](evidence/attacks/README.md).
-
-## Numbers
-
-> **GAP.** Memory of a fork, a container and a whole machine side by side, and the time to the first page. The heading has to say that virtax
-> ran in a VM on a desktop PC. The first sentence has to say that containers need less memory. Waits for the final measurements with
-> the real app.
+[evidence/attacks](evidence/attacks/README.md) lists every attack with its defence on and off, and the ones that still work.
 
 ## A real app: Pixelfed
 
@@ -158,19 +151,23 @@ the second one needs.
 
 ## Known limits
 
-> **GAP.** The five that matter most, in plain words, once the runs are final.
+- A passed check shows that the app does what the AI understood, not what the person meant. In our test, two judges found something
+  wrong in 6 of 9 wishes that had passed.
+- A container needs less memory than a fork.
+- Our virtax server runs in a VM on a desktop PC, so we publish no speed from it yet.
 
 All of them are in [docs/KNOWN.md](docs/KNOWN.md).
 
 ## How we worked
 
-Coding agents wrote most of this, led by people who set the goals and took the open decisions. The rules
+Coding agents wrote most of this, led by people who set the goals and took the open decisions. An agent that is not the author reads each
+part before it goes in. We know of no person who has read all of it. The rules
 that the agents follow are in [CLAUDE.md](CLAUDE.md). That file and the ones in `docs/` were adapted from working rules that existed before the
 event. No code was brought in.
 
 ## Licences
 
-> **GAP: the licence of our own code is to be decided.**
+The licence of our own code is not decided yet.
 
 Our changes to Pixelfed, in [`experiments/pixelfed/wish`](experiments/pixelfed/wish), are under its licence, the
 [AGPL-3.0](experiments/pixelfed/wish/AGPL-3.0.txt). We have no connection to the Pixelfed project, and they have not looked at or approved

@@ -40,9 +40,6 @@ pub struct Stage {
     pub runner: Arc<Runner>,
     pub one_pause: OnePause,
     pub stops: Arc<Stops>,
-    /// Golden path 2 makes its own schools with it.
-    #[allow(dead_code)]
-    pub databases: Databases,
     pub schools: Arc<dyn SchoolMaker>,
 }
 
@@ -80,7 +77,6 @@ impl Stage {
             one_pause: OnePause::default(),
             stops,
             schools: databases::schools(&virtax, &databases, image, size),
-            databases,
             virtax,
         }
     }

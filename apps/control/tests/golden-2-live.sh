@@ -7,7 +7,7 @@
 # "Golden path 2 on virtax".
 #
 # `control` can't start an update yet. So a test program made of its real parts takes its place
-# (golden_2/live/), with stand-ins for what is missing (stand_ins.rs): the comparison, the rebuild and the test school of release 2. It keeps
+# (golden_2/live/), with stand-ins for what is missing (stand_ins.rs): the comparison and the rebuild. It keeps
 # everything it says in evidence/golden-2/results. The times are of a nested VM and not for publishing.
 #
 # FIRST_TEST_2 is the folder `run` of first test 2, for as long as evidence/first-test-2 is not in this branch.

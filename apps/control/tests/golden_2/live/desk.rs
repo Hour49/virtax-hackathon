@@ -2,7 +2,7 @@
 //! what the owner does, one line at a time, and gets one line as the answer.
 
 use crate::stage::{NobodySaidYes, Stage};
-use crate::stand_ins::{Recorded, SchoolOfNext, Told};
+use crate::stand_ins::{Recorded, Told};
 use crate::steps::{Steps, Written};
 use crate::wishes;
 use control::shell::data::DataEndpoint;
@@ -28,7 +28,6 @@ use yours_core::ports::updates::Releases;
 use yours_core::ports::versions::Observations;
 use yours_core::serves::World;
 use yours_testkit::build::person;
-use yours_updates::copy::{SchoolMachine, SchoolParts};
 use yours_updates::old_version::{self, Mixed};
 use yours_updates::records::Records;
 use yours_updates::run::{OwnerSays, Parts, Updates};
@@ -55,7 +54,7 @@ fn key() -> [u8; 32] {
     key
 }
 
-/// The run of an update as in `control::wiring::live`, with the three stand-ins.
+/// The run of an update as in `control::wiring::live`, with the stand-ins.
 fn updates(
     stage: &Stage,
     places: &Places<'_>,
@@ -127,19 +126,8 @@ fn updates(
 }
 
 pub async fn serve(settings: &Settings, real: &Real, places: &Places<'_>) {
-    let mut stage = Stage::open(real).await;
+    let stage = Stage::open(real).await;
     let releases: Arc<dyn Releases> = Arc::new(ReleaseFolder::new(places.releases.to_owned()));
-    stage.schools = Arc::new(SchoolMachine::new(SchoolParts {
-        machines: stage.virtax.clone(),
-        networks: stage.virtax.clone(),
-        disks: stage.virtax.clone(),
-        filler: Arc::new(SchoolOfNext {
-            databases: stage.databases.clone(),
-            releases: releases.clone(),
-        }),
-        image: real.database_image.clone(),
-        size: stage.live.fleet.settings().database,
-    }));
     let stage = Arc::new(stage);
     let public = TcpListener::bind(settings.public_address).await.unwrap();
     let data = TcpListener::bind(settings.data_address).await.unwrap();

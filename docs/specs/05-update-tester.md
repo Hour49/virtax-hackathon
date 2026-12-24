@@ -152,7 +152,7 @@ Worlds: **A** (old), **A2** (old again), **A+** (old with the wish), **B** (new)
 2. **Find the noise.** What differs between A and A2 is a *candidate* for noise, on that page and in that place only. The kinds of noise we ignore, such as times and random IDs, are a short list that a person has read. **Never ignored:** rights, names, numbers that mean something, and how many saves were made. Noise that is not on the list makes the result "a person decides". **If the old app differs from itself where nobody can see it** (saves, reads, status, headers, whether a step is possible), the result is "unsure", because the owner can't judge that on a page. **A page that only the tested version makes too large or unreadable is "failed",** because testing again would end the same way. If it can't be read in another world either, it is "unsure".
 3. **Sort the pages.** If A and A+ are the same on a page, the wish did not touch it.
 4. **Untouched pages:** B+ must equal B, in content and in data operations. **The menu and the other parts that every page shares are compared on their own.** Otherwise a wish that adds a page would "touch" every page through the menu, and this strict rule would never apply. **Style files are compared too,** because a wish may change nothing else.
-5. **Touched pages:** the locked check must pass on B+, and the wish must make the same difference: B to B+ like A to A+.
+5. **Touched pages:** the locked check must pass on B+, and the wish must make the same difference: B to B+ like A to A+. If B+ has a script that B doesn't have on that page, a person decides, because nobody recorded what it does.
 
 **Operations are compared as differences too.** A wish that saves its own records makes extra operations in both rows, and that is right. **Saves** must be the same exactly: what, for whom, how often, in which order. For **reads** we compare only what kind of data and whose, because a rebuilt wish is new code and may read in another order, or once more. Release 2 may rename an operation or a field, so each release brings a short, reviewed list of old and new names. That is why the recording has one hash for each field and not one for all.
 
@@ -188,11 +188,32 @@ The reason and the log name no person, no key and no text. The log line says how
 
 **Who makes the recordings.** The real side of the port `FourWay` does, and ticket #47 builds it, because it is the first to need it. It plays the journeys through `Observations`, one step at a time in all five worlds, and gives the recordings to `updates::compare`, which has no I/O. The run records nothing: it makes the five worlds with the right data and people, throws them away afterwards, and gets one verdict and the reason for the next try.
 
-For the recordings:
+**Which journeys.** First the one from the check of the wish: its steps that open, follow or submit something, in their order, without its expectations. Its ID is `check`. Then the journeys that the owner wrote for the app, on the pages as the check left them. Only the test people of the check use the version in the worlds with the wish, so a journey with anybody else in it is not played, and its pages can show up as not opened. Journeys of real people are not played here at all.
 
-- If a step can't be done in a world, the journey opens the address where that step ended with the wish, says "not possible", and goes on.
-- Style files are recorded whole, also imported ones.
-- Every world has the same fixed time. `Observations` takes care of that.
+**One step at a time.** A step begins when all worlds are done with the one before. Within a step the worlds may be asked side by side, but each machine gets one request at a time. Each world finds the link or the form on **its own** page, with the form ID of that page. What a step means on a page, what a form sends and which redirects are followed is as in the check runner: at most five, always with a GET, and none that wants the form again.
+
+| What came back in a world | It is recorded as | And then |
+|---|---|---|
+| A page, with any status | The page where the step ended, with all operations of the step: those of the redirects, of the page and of its style files | The next step |
+| `NotShown`, or a redirect that nobody follows | `NotShown`, at the address that was asked for | The next step. Nothing can be followed or submitted from here, only opened |
+| `TooLarge` | A page that is over the limit of the page reader. Its status is written down as 200, because nobody knows it | The same |
+| `NoAnswer` | `NoAnswer`, with the operations of the requests before it in this step | **This world gets no request any more,** in no journey: nobody knows what was saved, so any later page could differ for that reason alone. Its run is cut off, unless this was the last step. The others go on |
+| The machine can't be reached, or is not the app of a test world | Nothing | Its run is cut off, or missing if nothing was recorded yet. The others go on |
+| The database or the ledger failed | Nothing | It all ends at once with that error. It is our failure, so the run of the update gives the round back |
+
+**A step that can't be done** has no link, form, field or button that fits, or several, or one that leads out of the app. First every world that can do the step does it. Then each of the others opens, with a GET, the address where the step ended in the first world that could do it, in the order A+, A, A2, B, B+, and the step is recorded as not possible. If no world can do it, nothing is sent: each world records what it has in front of it once more, as not possible and without operations.
+
+**Style files** are recorded whole, by the address that the page or the file names: those that the page links, and those that a `style` element or another style file imports, each once. They are found as a browser finds them, also with `..` in the address, which a link may not have (`contracts/check`). They are asked for as a browser does it, so they use up no form ID. A file counts only if a browser would use it, with a status from 200 to 299 and the type `text/css`. Otherwise it is not there. If one gives no answer, the step has no answer. If one is too large, or there are more than 20, the page is too much.
+
+**Limits (starting values):** 400 steps in all journeys together, 10 minutes, and 32 MiB of pages and style files for each world. With more steps nothing is sent. After the time no new request begins, and the runs are cut off. A world that sends more than its share is cut off alone. So a hostile version can make itself unsure, and no more.
+
+**What comes out.** "The same" is passed. "A person decides" is `LooksDifferent`. A cut-off run, a silent control and everything else that nobody knows is unsure, without a reason. The silence of the tested version alone is unsure with its place. A fault is failed with its place. If our own list of renames or of shared parts is wrong, that is our failure and an error, because testing again would not help and no version is at fault.
+
+**The place goes to the AI and into the log.** It is the journey, the number of the step, what kind of thing is wrong, and the page if it is on our own list of pages. The page is the one of the first world that has one, in the order A+, A, A2, B, B+. So the tested version can't choose the words, and the same silence has the same place in the next round. No text of a page, of a form or of a person is in it, or in an error.
+
+The check itself ran before, in a world of its own, and nobody moves to a version whose check has not passed. So the recorder tells the comparison that it passed.
+
+Every world has the same fixed time. `Observations` takes care of that.
 
 **Limits:** we only find what the journeys reach. The journeys come from test users and from the checks. We report which pages no journey opened.
 
@@ -332,9 +353,8 @@ People who stay on their old version get a fresh fork of it.
 | Building again (#41) | The answers of the AI from first test 2, in the same order. When none is left, the first one again | The merge, and a new question to the AI |
 | The comparison (#47) | Opens every page of the five worlds, and then gives a verdict that was fixed before | That a difference is found |
 | Open yeses (#147) | Says that there are none, which is true here | A yes in the last moment |
-| The test school of release 2 (#43). Added after the first run, which stopped there | The school of release 1, brought to release 2 as an update does it | That the adapter can make one |
 
-When a real side is there, it takes the place of its stand-in, and the script stays the same.
+When a real side is there, it takes the place of its stand-in, and the script stays the same. The second run had a fourth stand-in, for the test school of release 2. It is gone since the adapter makes that school (#161).
 
 **Who is in it:**
 

@@ -57,7 +57,7 @@ Up to 8 agents build at the same time, next to one **integrator**, who merges, a
 |---|---|---|---|
 | **G1** | 25 Dec | Can the doorman tell two forks apart? | Stop and redesign access. Nothing else is safe without it |
 | **G2** | 25 Dec | How many forks really start on our server, and does each cost clearly less memory than a full copy, after real requests? | Smaller machines, sleep and delete sooner, lead with shared VMs |
-| **G3** | 26 Dec | Do at least 6 of 10 wishes survive one hard update? That is the least we need to go on. The goal in SPEC.md is 9 | Improve what we save with a wish before building M3 |
+| **G3** | 26 Dec | Do at least 6 of 10 wishes survive one hard update? That is the least we need to go on. The goal in SPEC.md is 9. **6 of 10, 24 December:** just enough to go on. The four others were stopped by their checks, which still had a label that release 2 renames | Improve what we save with a wish before building M3 |
 | **G4** | 27 Dec | Does one Pixelfed wish work? **Yes, 24 December:** the bakery wish passes the same check on v0.15.2 and, built again, on v0.16.0-beta1, in containers. On virtax, the same day, in two rounds: the pickup times saved on the old release are there after the real update in a fork, and the check refused the update without the wish. Pixelfed stays in the entry | Class app only |
 | **G5** | 30 Dec | Does golden path 2 work, live? | M4 is reduced to one shared version by hand. Everyone helps on M3 |
 
@@ -97,7 +97,7 @@ L5 to L7 change virtax itself and are research. They may turn out not to be poss
 | Question | Answer for now |
 |---|---|
 | Who takes which packages? | Whoever claims the issue first. Integrator and live operator are proposed on the board |
-| Which AI provider and model, and what is the spend limit? | **Open, the owner decides.** Until then, nothing calls a paid API: tests use recorded answers, and first test 2 is run by our coding agents |
+| Which AI provider and model, and what is the spend limit? | `claude -p` (the owner, 24 December), behind the same port, with cache, ledger and limit. Tests use recorded answers. First test 2 was run by our coding agents |
 | Which machine runs virtax? | A nested VM for development. A machine without nesting for the published numbers, if we have one |
 | PHP for the class app? | Yes |
 | Where do we track work? | GitHub issues, one for each package, listed on the board issue |

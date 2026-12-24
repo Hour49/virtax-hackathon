@@ -129,18 +129,21 @@ impl Ahead {
 }
 
 /// The same answers as in a check (`contracts/check`).
-fn redirects_to(page: &guest::Page) -> Option<&str> {
+pub(crate) fn redirects_to(page: &guest::Page) -> Option<&str> {
     let mut headers = page.headers.iter();
     let to = headers.find(|(name, _)| name.eq_ignore_ascii_case("location"));
     to.filter(|_| matches!(page.status, 301 | 302 | 303 | 307 | 308))
         .map(|(_, to)| to.as_str())
 }
 
-/// None of a page with a `base`, because it moves them all.
-fn links(page: &Page) -> impl Iterator<Item = &str> {
+/// It has a `base`, which moves all its links and forms, so we follow none of them.
+pub(crate) fn is_moved(page: &Page) -> bool {
     let mut elements = page.elements().iter();
-    let is_moved =
-        elements.any(|element| element.name() == "base" && element.attribute("href").is_some());
+    elements.any(|element| element.name() == "base" && element.attribute("href").is_some())
+}
+
+fn links(page: &Page) -> impl Iterator<Item = &str> {
+    let is_moved = is_moved(page);
     let links = page.visible().filter(|element| element.name() == "a");
     links
         .filter(move |_| !is_moved)
