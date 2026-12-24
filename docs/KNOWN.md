@@ -5,6 +5,9 @@ State them plainly. The README and the video script are written from this file.
 - The numbers in SPEC.md are targets, not results.
 - A wish check can be satisfied by a page that simply prints the expected text. Reading the check and the four-way
   comparison lower this risk and do not remove it.
+- **First test 2: 6 of 10 wishes moved to the new release, and the target was 9.** The other four were stopped by their own checks, which still
+  looked for a label that the release had renamed. The product can't handle a renamed label yet (#144). "Moved" doesn't mean right: judges
+  found something wrong in 4 of the 5 moved wishes that have a check. Details: `evidence/first-test-2/RESULT.md`.
 - Checks see pages built on the server. Wishes that need scripts in the browser are not supported at first.
 - A check does not see styles. Text that only a style hides counts as visible.
   So a wish that changes only the looks is refused: no check could tell whether it works.
@@ -48,6 +51,33 @@ State them plainly. The README and the video script are written from this file.
 - Whether a rebuilt wish still finds somebody's old records is seen only on pages that links lead to. We see that the version
   asks for the record, not that it shows it. If the old version shows none of somebody's records any more, that person's test
   passes without having compared anything. The log counts these cases.
+- The comparison in an update misses a failure that looks like "nothing": if a version says "nothing this week" because it could
+  not read the data, no normal journey shows it.
+- **That comparison is strict, so it also refuses rebuilt wishes that are fine** but save or work in another way than before: all
+  ticks of a task are saved in one go, old ticks are rewritten once in a new form, there are links instead of a box to choose from,
+  put-away messages are in a folded part of the same page, or a warning has a page of its own.
+- If a new release does by itself what a wish did, the wish never counts as "the same". On a page a person decides. If both save
+  the same, the version is not carried over, because it could send a message twice.
+- If a wish adds something, and a new release takes away or moves what stood right beside it, nobody knows if the two belonged
+  together. On a page a person decides. If it is a save, the version is not carried over, although it may be right.
+- Which row of a list became which one is known by its ID, or else by its words. If a release sorts a list anew and changes each
+  row, a person often decides. But in four cases a mark of the wish can stand at another record, and nobody is asked: there is
+  only one row of a kind and the new app shows another record in its place; the new app shows a new record right beside the mark;
+  the names stand in one list and the marks in another one, as in the columns of a table, and only the names are sorted anew; or
+  the release changes rows without an ID so that one has more words of another old row than of its own, for example because every
+  date moves by a day. The fourth case is there for saves too: then the wrong message could be the urgent one.
+- The comparison runs no scripts. If a version has a script that the new app doesn't have on that page, a person decides, because
+  nobody recorded what it does. Of a script file or a picture we see only that a page loads it, and not what is in it.
+- The comparison takes any 32 digits in a form for the form's ID, also those that the router never gave. A version that makes them
+  up passes, and then nothing can be saved on that page.
+- If a wish and a new release both add a page title, a base address or an automatic reload at the same place, the browser takes the
+  first one. We don't check which one that is.
+- If a wish makes a page open another one by itself after some seconds, we compare the page and not where it leads, unless a
+  journey opens that one too.
+- The list of new names in a release can't say that a field is gone. A wish that saved such a field is not carried over.
+- The comparison doesn't see spaces that only a style shows, such as line breaks in a message. Style files are compared line by
+  line, so we see that a wish's lines are all there and not that they still do something. A new release can bring a stronger rule,
+  or put a comment around their place. Then the wish has lost its look, and nobody is asked.
 - The test of an old version with the new data finds only what the owner's checks save. If they save nothing, no old version
   counts as safe. The same happens if the checks of the two releases get in each other's way, for example when both hand in
   the same assignment as the same pupil: that works only once.
@@ -110,11 +140,16 @@ State them plainly. The README and the video script are written from this file.
   Raw output: `evidence/golden-3/`.
 - What a person can do on virtax today: open the class app in a browser, choose an invented person, use its pages, save, and
   find it again after a restart of `control`. They can't make a wish, get a version of their own or see an update yet.
-- Not built yet: sharing a version, the pages for the owner, the live map, the comparison of pages in an update,
+- Not built yet: sharing a version, the pages for the owner, the comparison of pages in an update,
   building a wish again after an update, and the tool for the final measurements.
 - The way from a sentence to an accepted version works only offline, in the tests of our pages
   (`apps/control/tests/wishes`). Golden path 1 as a whole, with the router and with other people, has no test of its own
   yet. A whole update has passed only on fakes.
+- The live map is built, but nothing leads to it yet: `control` has to connect it to the real ledger, virtax and the live database.
+  It was seen with invented wishes only, in Chromium, not in Firefox, Safari or with a screen reader.
+- The map reads all rows of machines every 3 seconds, also those that are gone, and these only grow. With 10,000 rows that took 84 ms in
+  the ledger and 28 ms for the page, with 50,000 rows 372 and 80 ms (middle of 20, not an optimised build, busy desktop, not for publishing).
+  Everybody else who needs the ledger waits for that long.
 - An idle private fork goes to sleep after 10 minutes and is removed after 24 hours. Both are guesses. The rule that weighs
   memory against the time to wake a fork isn't built.
 - A list of messages or assignments shows only the newest items, at most 1,000 with 400 KiB of text, and the page doesn't
