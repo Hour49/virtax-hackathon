@@ -351,7 +351,7 @@ fn the_checks_of_the_crash_tests_look_too() {
     let program = stage.updates();
     ends::check(&stage, &program);
     let tag = Tag {
-        operation: operation("nobody knows it"),
+        operation: operation("nobody-knows-it"),
         step: 0,
     };
     run(Networks::create(&*stage.platform, &tag)).unwrap();
