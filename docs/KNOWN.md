@@ -28,6 +28,9 @@ State them plainly. The README and the video script are written from this file.
   until they delete them. A real installation needs a domain on the Public Suffix List.
 - Our crash tests cover a crash of our controller, not a power cut. A test for power cuts of a machine ran on virtax
   once, on 24 December: 8 cuts, and no answered save was missing (`evidence/power-cuts/`). It doesn't cut the power of the server.
+- **No stored run on virtax shows yet that a switch survives the death of `control`.** The only stored run with `kill -9` around the switch (24 December, `evidence/copy-switch/`)
+  failed: our script expected wrong numbers, and its test people ran out of messages. A test program made of `control`'s parts was killed once before the switch, the real `control` went back, and no answered save was lost. The kill right
+  after the switch was not reached. Earlier runs kept no output. The script is repaired and has not run on virtax since. On fakes, tests end the program at each step of the switch.
 - We build and test on one virtax server. It runs in a virtual machine on a desktop PC, so times measured there are
   not for publishing without saying so.
 - **Forks need more memory than containers.** In our first live test (virtax 0.1.19, nested VM, stand-in app), one more
