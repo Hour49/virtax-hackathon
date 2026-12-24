@@ -349,12 +349,15 @@ fn ago(seconds: u64) -> String {
     }
 }
 
-/// Rounded down, so that no page promises more time than there is.
+/// Rounded down, so that no page promises more time than there is. Days come with their hours, or a new trial of 7
+/// days would have "6 more days".
 fn left(seconds: u64) -> String {
-    match seconds {
-        0..HOUR => "less than an hour".to_owned(),
-        HOUR..DAY => count(seconds / HOUR, "more hour"),
-        DAY.. => count(seconds / DAY, "more day"),
+    let (days, hours) = (seconds / DAY, seconds % DAY / HOUR);
+    match (days, hours) {
+        (0, 0) => "less than an hour".to_owned(),
+        (0, _) => count(hours, "more hour"),
+        (_, 0) => count(days, "more day"),
+        (_, _) => format!("{} and {}", count(days, "more day"), count(hours, "hour")),
     }
 }
 

@@ -810,7 +810,7 @@ fn state(name: &str) -> Option<Now> {
         "it waits" => Now::Waits { words },
         "ready" => ready(trying(7), some_parts()),
         "ready, all noticed" => ready(trying(7), Unsure::default()),
-        "ready, one more day" => ready(left(2 * 86_400 - 1), Unsure::default()),
+        "ready, one more day" => ready(left(86_400 + 3_599), Unsure::default()),
         "ready, less than an hour" => ready(left(3_599), Unsure::default()),
         "the trial is over" => Now::Over { words },
         "not built" => Now::NotBuilt {
@@ -1040,11 +1040,16 @@ fn times_are_told_in_whole_numbers() {
     }
     for (seconds, says) in [
         (604_800, "7 more days"),
-        (604_799, "6 more days"),
+        (604_799, "6 more days and 23 hours"),
+        (176_399, "2 more days"),
         (172_800, "2 more days"),
-        (172_799, "1 more day"),
+        (172_799, "1 more day and 23 hours"),
+        (93_600, "1 more day and 2 hours"),
+        (90_000, "1 more day and 1 hour"),
+        (89_999, "1 more day"),
         (86_400, "1 more day"),
         (86_399, "23 more hours"),
+        (18_000, "5 more hours"),
         (7_199, "1 more hour"),
         (3_600, "1 more hour"),
         (3_599, "less than an hour"),
