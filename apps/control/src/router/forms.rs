@@ -3,38 +3,57 @@
 use super::{GivenBack, OurPage, Typed};
 use yours_core::ids::{ActionId, FormId, Hash};
 
+const FORM_ID: &str = "_form_id";
+/// More than any form of ours or of an app has. A megabyte of `a&a&a` would become half a million
+/// fields, and 64 MB of memory.
+const MOST_FIELDS: usize = 1000;
+
+/// Only what the router needs while a request waits or runs. What was typed stays in the body, and is
+/// read again when it has to be given back.
 pub(super) struct Form {
     pub id: Result<FormId, InvalidForm>,
-    pub typed: Typed,
 }
 
 #[derive(Debug, thiserror::Error)]
 #[error("the form ID is missing, repeated or malformed")]
 pub(super) struct InvalidForm;
 
-pub(super) fn parse(body: &[u8]) -> Form {
-    let mut typed = Vec::new();
-    let mut ids = Vec::new();
-    for pair in body
-        .split(|byte| *byte == b'&')
-        .filter(|pair| !pair.is_empty())
-    {
+#[derive(Debug, thiserror::Error)]
+#[error("the form has more than {MOST_FIELDS} fields")]
+pub(super) struct TooManyFields;
+
+fn pairs(body: &[u8]) -> impl Iterator<Item = (&[u8], &[u8])> {
+    let pairs = body.split(|byte| *byte == b'&');
+    pairs.filter(|pair| !pair.is_empty()).map(|pair| {
         let mut parts = pair.splitn(2, |byte| *byte == b'=');
-        let name = decode(parts.next().unwrap_or_default());
-        let value = decode(parts.next().unwrap_or_default());
-        if name == "_form_id" {
-            ids.push(value);
-        } else {
-            typed.push((name, value));
-        }
+        let name = parts.next().unwrap_or_default();
+        (name, parts.next().unwrap_or_default())
+    })
+}
+
+/// Counts the fields before anything is decoded or copied.
+pub(super) fn parse(body: &[u8]) -> Result<Form, TooManyFields> {
+    if pairs(body).nth(MOST_FIELDS).is_some() {
+        return Err(TooManyFields);
     }
-    let id = match ids.as_slice() {
-        [id] => FormId::new(id).map_err(|_| InvalidForm),
-        _ => Err(InvalidForm),
+    let mut ids = pairs(body).filter(|(name, _)| decode(name) == FORM_ID);
+    let id = match (ids.next(), ids.next()) {
+        (Some((_, id)), None) => FormId::new(decode(id)).map_err(|_| InvalidForm),
+        (Some(_), Some(_)) | (None, _) => Err(InvalidForm),
     };
-    Form {
-        id,
-        typed: Typed(typed),
+    Ok(Form { id })
+}
+
+/// Call it only for a body that `parse` took.
+pub(super) fn typed(body: &[u8]) -> Typed {
+    let fields = pairs(body).map(|(name, value)| (decode(name), decode(value)));
+    Typed(fields.filter(|(name, _)| name != FORM_ID).collect())
+}
+
+pub(super) fn give_back(why: GivenBack, body: &[u8]) -> OurPage {
+    OurPage::GivenBack {
+        why,
+        typed: typed(body),
     }
 }
 
@@ -98,25 +117,16 @@ fn base64_digit(digit: u8) -> char {
     })
 }
 
-impl Form {
-    pub fn give_back(&self, why: GivenBack) -> OurPage {
-        OurPage::GivenBack {
-            why,
-            typed: self.typed.clone(),
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn decoding_keeps_duplicate_fields_and_treats_encoded_names_as_names() {
-        let form = parse(b"x=caf%C3%A9+%26&x=two&%5fform_id=bad&_form_id=bad&empty=&raw=%xy");
-        assert!(form.id.is_err());
+        let body = b"x=caf%C3%A9+%26&x=two&%5fform_id=bad&_form_id=bad&empty=&raw=%xy";
+        assert!(parse(body).unwrap().id.is_err());
         assert_eq!(
-            form.typed.0,
+            typed(body).0,
             vec![
                 ("x".into(), "café &".into()),
                 ("x".into(), "two".into()),
@@ -124,6 +134,15 @@ mod tests {
                 ("raw".into(), "%xy".into()),
             ]
         );
+    }
+
+    #[test]
+    fn a_thousand_fields_are_counted_before_they_are_read() {
+        let fields = |count: usize| vec!["a"; count].join("&");
+        assert!(parse(fields(1000).as_bytes()).is_ok());
+        assert!(parse(fields(1001).as_bytes()).is_err());
+        // Empty ones cost nothing.
+        assert!(parse("&".repeat(1 << 20).as_bytes()).is_ok());
     }
 
     #[test]

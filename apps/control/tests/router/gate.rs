@@ -1,8 +1,8 @@
 //! The gate during the switch of an update (spec 03, "The gate"; spec 05, "Switch").
 
 use crate::forms::given_back;
-use crate::stage::{ANA, BEN, Plan, Stage, Tab, hello, play, settle, text};
-use control::router::{GivenBack, OurPage, Show};
+use crate::stage::{ANA, BEN, Plan, Stage, Tab, enter, hello, html, play, settle, text};
+use control::router::{GivenBack, OurPage, Saves, Show};
 use http::Response;
 use std::future::Future;
 use std::pin::Pin;
@@ -36,18 +36,19 @@ fn updated() -> OurPage {
     given_back(GivenBack::AppUpdated, &[("text", "hello")])
 }
 
-/// Running pages finish, and so do their saves. New ones wait, and nobody waits for ever.
+/// Running saves finish. New requests wait, and nobody waits for ever.
 #[test]
-fn closing_waits_for_running_pages_and_holds_new_ones() {
+fn closing_waits_for_running_saves_and_holds_new_requests() {
     play(async {
         let stage = Stage::new().await;
         let tab = stage.opens(ANA, Show::Current).await;
-        stage.watch.plan("/page", Plan::Saves);
+        let form = tab.form().await;
+        stage.watch.plan("/steps", Plan::Saves);
         stage.turns.hold(true);
-        let running = gets(&tab, "/page");
+        let running = posts(&tab, &form);
         // Whatever the router reads first, it goes on until the page is on its way to a machine.
         settle().await;
-        while stage.turns.waiting() != ["send /page"] {
+        while stage.turns.waiting() != ["send /steps"] {
             stage.turns.let_go(0);
             settle().await;
         }
@@ -56,8 +57,8 @@ fn closing_waits_for_running_pages_and_holds_new_ones() {
         settle().await;
         let held = gets(&tab, "/");
         settle().await;
-        assert!(!closes.is_finished(), "a page is still running");
-        assert_eq!(stage.turns.waiting(), ["send /page"]);
+        assert!(!closes.is_finished(), "a save is still running");
+        assert_eq!(stage.turns.waiting(), ["send /steps"]);
 
         stage.turns.hold(false);
         closes.await.unwrap();
@@ -72,22 +73,135 @@ fn closing_waits_for_running_pages_and_holds_new_ones() {
     });
 }
 
-/// Also when the page fails, or the visitor leaves.
+/// Also when the visitor leaves, or the app never answers. The pass ends while the request may still run
+/// in the machine, and only then the save counts as gone.
 #[test]
-fn a_running_page_that_ends_badly_does_not_keep_the_gate() {
+fn a_running_save_gets_five_seconds() {
+    play(async {
+        let stage = Stage::new().await;
+        let tab = stage.opens(ANA, Show::Current).await;
+        let form = tab.form().await;
+        stage.watch.plan("/steps", Plan::Never);
+        for saves in [Saves::Known, Saves::Uncertain] {
+            stage.watch.saves_are(saves);
+            let leaves = posts(&tab, &form);
+            let hangs = posts(&tab, &form);
+            settle().await;
+            leaves.abort();
+            settle().await;
+            let begin = Instant::now();
+            stage.router.close().await;
+            assert_eq!(begin.elapsed(), Duration::from_secs(5));
+            stage.watch.assert_clean();
+            assert_eq!(stage.watch.in_machines(), 0);
+            assert_eq!(stage.watch.closed_with().last(), Some(&1));
+            let answer = hangs.await.unwrap();
+            let typed = hello().unwrap();
+            assert_eq!(stage.ours(&answer), OurPage::SaveUnknown { typed });
+            stage.router.open();
+        }
+        // Nobody sent it again.
+        assert_eq!(stage.watch.sent().len(), 1 + 4);
+        stage.watch.assert_clean();
+    });
+}
+
+/// It waits for a machine and was not sent yet. So the person hears that, and has the text back.
+#[test]
+fn a_save_without_a_machine_is_given_back_after_five_seconds() {
+    play(async {
+        let stage = Stage::new().await;
+        let tab = stage.opens(ANA, Show::Current).await;
+        let form = tab.form().await;
+        stage.watch.machines_take(Duration::from_secs(9));
+        let save = posts(&tab, &form);
+        settle().await;
+        let begin = Instant::now();
+        stage.router.close().await;
+        assert_eq!(begin.elapsed(), Duration::from_secs(5));
+        let updating = OurPage::Updating { typed: hello() };
+        assert_eq!(stage.ours(&save.await.unwrap()), updating);
+        assert_eq!(stage.watch.sent().len(), 1);
+        stage.watch.assert_clean();
+    });
+}
+
+/// A hostile version needs only one page that never ends to make everybody miss a switch.
+#[test]
+fn a_page_view_that_hangs_ends_at_once_and_asks_again() {
+    play(async {
+        let stage = Stage::new().await;
+        let tab = stage.opens(ANA, Show::Current).await;
+        let other = stage.opens(BEN, Show::Current).await;
+        stage.watch.plan("/never", Plan::Never);
+        let hangs = gets(&tab, "/never");
+        settle().await;
+        assert_eq!(stage.watch.in_machines(), 1);
+        let begin = Instant::now();
+        stage.router.close().await;
+        assert!(begin.elapsed().is_zero());
+        stage.watch.machines_must_be_empty(true);
+        stage.watch.assert_clean();
+        let waits = gets(&other, "/");
+        settle().await;
+        assert!(!hangs.is_finished() && !waits.is_finished());
+        stage.watch.machines_must_be_empty(false);
+        // The app is well again after the switch.
+        stage.watch.plan("/never", Plan::Page(html(200, "again")));
+        stage.router.open();
+        assert_eq!(text(&hangs.await.unwrap()), "again");
+        assert_eq!(waits.await.unwrap().status(), 200);
+        stage.watch.assert_clean();
+    });
+}
+
+/// It has waited at the gate for ten seconds, like a new one.
+#[test]
+fn a_page_view_that_was_ended_hears_that_we_are_updating() {
     play(async {
         let stage = Stage::new().await;
         let tab = stage.opens(ANA, Show::Current).await;
         stage.watch.plan("/never", Plan::Never);
-        let leaves = gets(&tab, "/never");
-        let fails = gets(&tab, "/never");
+        let hangs = gets(&tab, "/never");
         settle().await;
-        leaves.abort();
-        let begin = Instant::now();
         stage.router.close().await;
-        assert!(begin.elapsed() < Duration::from_secs(MAX_LIFE));
-        assert_eq!(stage.watch.sent().len(), 2);
-        assert_eq!(fails.await.unwrap().status(), 502);
+        let answer = hangs.await.unwrap();
+        assert_eq!(stage.ours(&answer), OurPage::Updating { typed: None });
+    });
+}
+
+/// While a switch goes back, the database may be away. That is no reason to say that a page failed.
+#[test]
+fn whoever_cannot_be_looked_up_waits_at_a_closed_gate() {
+    play(async {
+        let stage = Stage::new().await;
+        let tab = stage.opens(ANA, Show::Current).await;
+        let form = tab.form().await;
+        let view = stage.view(BEN, Show::Current).await.unwrap();
+        stage.router.close().await;
+        let faults = &stage.live.faults;
+        let mut waiting = vec![];
+        for asks in 0..3 {
+            faults.next(LiveCall::Session, LiveFault::Fails);
+            let (tab, form, view) = (tab.clone(), form.clone(), view.clone());
+            waiting.push(tokio::spawn(async move {
+                match asks {
+                    0 => tab.get("/").await,
+                    1 => tab.post("/", &format!("_form_id={form}")).await,
+                    _ => tab.stage.ask(enter(&view)).await,
+                }
+            }));
+            settle().await;
+        }
+        assert_eq!(faults.left(), 0);
+        assert!(waiting.iter().all(|one| !one.is_finished()));
+        stage.router.open();
+        for (one, status) in waiting.into_iter().zip([200, 200, 303]) {
+            assert_eq!(one.await.unwrap().status(), status);
+        }
+        // With an open gate, it is a failure.
+        faults.next(LiveCall::Session, LiveFault::Fails);
+        assert_eq!(tab.get("/").await.status(), 502);
         stage.watch.assert_clean();
     });
 }
@@ -255,11 +369,20 @@ fn the_gate_can_be_closed_and_opened_again() {
 /// Pages that stay in their machine until the suite lets them go.
 struct People {
     tab: Tab,
+    form: String,
 }
 
 impl Visitors for People {
     fn one_comes(&self) {
         gets(&self.tab, "/stays");
+    }
+
+    fn one_saves(&self) {
+        posts(&self.tab, &self.form);
+    }
+
+    fn saves_take_too_long(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(tokio::time::sleep(Duration::from_secs(5)))
     }
 
     fn in_machines(&self) -> usize {
@@ -279,11 +402,14 @@ impl Visitors for People {
 fn the_router_passes_the_suite_of_the_gate() {
     play(suite::gate::run(async || {
         let stage = Stage::new().await;
-        stage.watch.plan("/stays", Plan::Stays);
         let tab = stage.opens(ANA, Show::Current).await;
+        let form = tab.form().await;
+        for path in ["/stays", "/steps"] {
+            stage.watch.plan(path, Plan::Stays);
+        }
         Setup {
             gate: stage.router.clone(),
-            visitors: Arc::new(People { tab }),
+            visitors: Arc::new(People { tab, form }),
         }
     }));
 }
@@ -331,8 +457,8 @@ async fn switches(stage: Stage) {
     stage.router.open();
 }
 
-/// A page that saves while it runs, a save, and a switch. The watch says if somebody is in a machine
-/// while the gate is closed, if the page cannot save, or if a pass is not for the live release.
+/// A page view, a save that needs its machine for a while, and a switch. The watch says if somebody is in a machine
+/// while the gate is closed, if the save cannot save, or if a pass is not for the live release.
 #[test]
 fn a_page_a_save_and_a_switch_in_every_order() {
     in_every_order(|order| {
@@ -342,7 +468,7 @@ fn a_page_a_save_and_a_switch_in_every_order() {
             let ana = stage.opens(ANA, Show::Current).await;
             let ben = stage.opens(BEN, Show::Current).await;
             let form = ben.form().await;
-            stage.watch.plan("/page", Plan::Saves);
+            stage.watch.plan("/steps", Plan::Saves);
             stage.turns.hold(true);
             let answers = Arc::new(Mutex::new(Vec::<(&str, Response<Vec<u8>>)>::new()));
             let mut everybody = Everybody::default();
@@ -365,7 +491,10 @@ fn a_page_a_save_and_a_switch_in_every_order() {
             for (who, answer) in answers.lock().unwrap().iter() {
                 let is_shown = answer.status() == 200;
                 let path = if *who == "page" { "/page" } else { "/steps" };
-                assert_eq!(count(path), usize::from(is_shown), "{who}");
+                // A page view that the gate ended was sent once more. A save never is.
+                let is_view = *who == "page";
+                assert!(count(path) <= 1 + usize::from(is_view), "{who}");
+                assert!(count(path) > 0 || !is_shown, "{who}");
                 if !is_shown {
                     let over = [OurPage::Moved, updated()];
                     let over = &over[usize::from(*who == "save")];
@@ -409,7 +538,8 @@ fn nobody_waits_for_ever_in_any_order() {
                 }
             });
             everybody.play(&stage, order).await;
-            assert_eq!(stage.watch.sent().len(), 2);
+            // Some were ended by the gate and asked again.
+            assert!(stage.watch.sent().len() >= 2);
             stage.watch.assert_clean();
         });
     });

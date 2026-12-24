@@ -1,10 +1,12 @@
 //! Rebuild both header lists. Nothing supplied by a guest can replace our browser protection.
 
-use super::{OurPage, Router, Show, TO_THE_APP, TO_THE_BROWSER};
+use super::{OurPage, Router, Show, TO_THE_APP, TO_THE_BROWSER, Typed};
 use http::{HeaderMap, HeaderValue, Request, Response, StatusCode, Uri};
-use yours_core::ports::guest::Page;
+use yours_core::ports::guest::{APP_HOST, Page};
 
 pub(super) const HEADER_BYTES: usize = 32 * 1024;
+/// Room for our own markup around a thousand fields.
+const MARKUP_BYTES: usize = 256 * 1024;
 
 #[derive(Debug, thiserror::Error)]
 pub(super) enum Invalid {
@@ -84,8 +86,12 @@ pub(super) fn same_origin_location(
     }
     let before_path = value.split(['/', '?', '#']).next().unwrap_or_default();
     let whole = if before_path.contains(':') {
-        // Anything with a scheme has to be our own origin.
-        match value.strip_prefix(origin).ok_or(Invalid::Redirect)? {
+        // Anything with a scheme has to be our own origin, or the name that the app has for itself.
+        let own_name = format!("http://{APP_HOST}");
+        let rest = [origin, &own_name]
+            .into_iter()
+            .find_map(|own| value.strip_prefix(own));
+        match rest.ok_or(Invalid::Redirect)? {
             "" => "/".to_owned(),
             rest => rest.to_owned(),
         }
@@ -191,8 +197,27 @@ impl Router {
         response
     }
 
-    pub(super) fn our_page(&self, page: OurPage) -> Response<Vec<u8>> {
-        let mut response = Response::new(self.outside.pages.html(&page));
+    /// A form that a browser made becomes at most twice as long when it is escaped. One that becomes much
+    /// longer was made to use up our memory while somebody doesn't take the answer.
+    pub(super) fn our_page(&self, mut page: OurPage) -> Response<Vec<u8>> {
+        let mut html = self.outside.pages.html(&page);
+        if html.len() > 2 * self.settings.request_bytes + MARKUP_BYTES {
+            page = match page {
+                OurPage::SaveUnknown { .. } => OurPage::SaveUnknown {
+                    typed: Typed(Vec::new()),
+                },
+                OurPage::Refused
+                | OurPage::TooLarge
+                | OurPage::TooSlow
+                | OurPage::Moved
+                | OurPage::Starting { .. }
+                | OurPage::Updating { .. }
+                | OurPage::Failed { .. }
+                | OurPage::GivenBack { .. } => OurPage::TooLarge,
+            };
+            html = self.outside.pages.html(&page);
+        }
+        let mut response = Response::new(html);
         *response.status_mut() =
             StatusCode::from_u16(page.status()).unwrap_or(StatusCode::BAD_GATEWAY);
         response.headers_mut().insert(

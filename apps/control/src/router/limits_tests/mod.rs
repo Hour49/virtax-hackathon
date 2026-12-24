@@ -40,18 +40,20 @@ fn page_257_retires_only_the_oldest_form_and_preserves_its_text() {
 }
 
 #[test]
-fn reload_33_retires_only_its_sessions_oldest_view() {
+fn reload_33_retires_only_its_persons_oldest_view() {
     play(async {
         let fixture = Fixture::new().await;
         let key = fixture.login("pupil-1", "one").await;
-        // Same person, different session: neither credentials nor capacity are interchangeable.
-        let other_key = fixture.login("pupil-1", "another session").await;
+        let other_key = fixture.login("pupil-2", "two").await;
         let other = fixture.tab(&other_key).await;
+        // Signing in once more gives nobody more views.
+        let again = fixture.login("pupil-1", "another session").await;
         let first = fixture.tab(&key).await;
         let old_form = first.form(&fixture).await;
         let second = fixture.tab(&key).await;
-        for _ in 2..33 {
-            fixture.tab(&key).await.form(&fixture).await;
+        for reload in 2..33 {
+            let key = if reload % 2 == 0 { &key } else { &again };
+            fixture.tab(key).await.form(&fixture).await;
         }
         assert_eq!(fixture.router.answer(second.page("/")).await.status(), 200);
         assert_eq!(fixture.router.answer(other.page("/")).await.status(), 200);

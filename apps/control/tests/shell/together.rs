@@ -10,14 +10,17 @@ use control::shell::settings::Settings;
 use control::shell::site::Public;
 use control::wiring::simple_pages::SESSION_COOKIE;
 use control::wiring::{Mounted, Ports, mount, visitors};
-use std::sync::{Arc, Weak};
+use std::sync::{Arc, Mutex, Weak};
+use std::time::Duration;
+use tokio::time::sleep;
 use yours_core::Answer;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::PointId;
 use yours_core::ports::fleet::{Fleet, NewBuild};
 use yours_core::ports::guest::{CommandResult, DialError, Identity, Method, Page};
 use yours_core::ports::ledger::Ledger;
-use yours_core::ports::live::{AccessChange, LiveStore, Session};
+use yours_core::ports::live::{AccessChange, LiveStore, ReleaseState, Session};
+use yours_core::ports::router::PageGate;
 use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_testkit::build::{built, file, person, release, school_time, version, wish};
@@ -33,26 +36,34 @@ const HOST: &str = "localhost:8080";
 const ANA: &str = "pupil-1";
 const BEN: &str = "pupil-2";
 
+/// A save that a machine still wants to send when nobody waits for its page any more.
+type Late = Arc<Mutex<Option<String>>>;
+
 /// The class app in small. `/` shows whose version it is, the person's messages and a form. Sending
 /// the form saves a message.
 struct ClassApp {
     data: Street,
+    late: Late,
     platform: Weak<FakePlatform>,
 }
 
 impl ClassApp {
-    /// What the doorman makes of the app's request: it adds its key, and who the machine really is.
     async fn ask(&self, visit: &Visit<'_>, line: &str, headers: &str, body: &str) -> String {
+        let ask = self.request(visit, line, headers, body).await;
+        self.data.ask(ask.as_bytes()).await
+    }
+
+    /// What the doorman makes of the app's request: it adds its key, and who the machine really is.
+    async fn request(&self, visit: &Visit<'_>, line: &str, headers: &str, body: &str) -> String {
         let platform = self.platform.upgrade().unwrap();
         let machine = platform.who_is(visit.address).await.unwrap();
         let pass = header(visit, "x-app-pass");
         let length = body.len();
-        let ask = format!(
+        format!(
             "{line} HTTP/1.1\r\nHost: data\r\nConnection: close\r\n{KEY_HEADER}: {DOORMAN}\r\n\
              {MACHINE_HEADER}: {machine}\r\nx-app-pass: {pass}\r\n{headers}\
              Content-Length: {length}\r\n\r\n{body}"
-        );
-        self.data.ask(ask.as_bytes()).await
+        )
     }
 
     async fn page(&self, visit: &Visit<'_>) -> Page {
@@ -67,8 +78,13 @@ impl ClassApp {
                 "x-app-form-id: {form}\r\nx-app-step: 1\r\n\
                  Content-Type: application/json; charset=utf-8\r\n"
             );
-            self.ask(visit, "POST /v1/messages", &headers, MESSAGE)
-                .await;
+            let line = "POST /v1/messages";
+            if visit.request.path == "/late" {
+                let save = self.request(visit, line, &headers, MESSAGE).await;
+                *self.late.lock().unwrap() = Some(save);
+                std::future::pending::<()>().await;
+            }
+            self.ask(visit, line, &headers, MESSAGE).await;
             // It says so whatever it heard, as a careless app does.
             return html(200, "saved");
         }
@@ -108,6 +124,9 @@ impl GuestApp for ClassApp {
 struct Together {
     shell: Shell,
     public: Street,
+    data: Street,
+    late: Late,
+    gate: Arc<dyn PageGate>,
     live: Arc<FakeLive>,
 }
 
@@ -119,18 +138,14 @@ async fn together() -> Together {
     let fleet = FakeFleet::new(platform.clone(), ledger.clone(), clock.clone());
     let (public, public_door) = door();
     let (data, data_door) = door();
+    let late = Late::default();
     let app = ClassApp {
-        data,
+        data: data.clone(),
+        late: late.clone(),
         platform: Arc::downgrade(&platform),
     };
-    let base = main_app(&fleet, app).await;
-    let build = NewBuild {
-        version: version("steps"),
-        parent: base,
-        files: vec![file("pages/who.php", "Ana's own version")],
-    };
-    fleet.publish(&build).await.unwrap();
-    ledger.save_version(&built("steps")).await.unwrap();
+    let parent = main_app(&fleet, app).await;
+    anas_version(&fleet, &ledger, parent).await;
     sign_in(&live).await;
     let ports = Ports {
         live: live.clone(),
@@ -145,6 +160,7 @@ async fn together() -> Together {
     let Mounted {
         access,
         sites,
+        gate,
         work,
     } = mount(ports, settings, [3; 32]).await;
     let shell = Shell::start(
@@ -162,6 +178,9 @@ async fn together() -> Together {
     let together = Together {
         shell,
         public,
+        data,
+        late,
+        gate,
         live,
     };
     let steps = AccessChange::MoveTo(wish("steps"));
@@ -178,6 +197,16 @@ async fn sign_in(live: &FakeLive) {
         };
         live.add_session(&session).await.unwrap();
     }
+}
+
+async fn anas_version(fleet: &FakeFleet, ledger: &FakeLedger, parent: PointId) {
+    let build = NewBuild {
+        version: version("steps"),
+        parent,
+        files: vec![file("pages/who.php", "Ana's own version")],
+    };
+    fleet.publish(&build).await.unwrap();
+    ledger.save_version(&built("steps")).await.unwrap();
 }
 
 async fn main_app(fleet: &FakeFleet, app: ClassApp) -> PointId {
@@ -348,6 +377,38 @@ async fn an_uncertain_save_shows_our_page_and_the_text() {
     assert!(!answer.contains("<script"), "{answer}");
 }
 
+/// The gate cut a save, and then the update went back. The release, the version and the epoch fit again,
+/// so nothing but the closed pass refuses what the machine sends now. Without the gate, the same save
+/// is good.
+#[tokio::test(start_paused = true)]
+async fn a_save_that_the_gate_cut_cannot_save_after_the_update_went_back() {
+    for is_cut in [false, true] {
+        let program = together().await;
+        let ana = program.opens(ANA, "app").await;
+        let page = program.shows(&ana).await;
+        let body = format!("_form_id={}&text=hello", between(&page, "form=", " "));
+        let ask = program.save_head(&ana, "/late", body.len()) + &body;
+        let update_goes_back = async {
+            sleep(Duration::from_millis(1)).await;
+            if is_cut {
+                program.gate.close().await;
+                program.live.close_gate(&World::Live).await.unwrap();
+                program.live.open_gate(&World::Live).await.unwrap();
+                program.gate.open();
+            }
+            let late = program.late.lock().unwrap().take().unwrap();
+            program.data.ask(late.as_bytes()).await
+        };
+        let (page, late) = tokio::join!(program.public.ask(ask.as_bytes()), update_goes_back);
+        assert_eq!(status(&late), if is_cut { "403" } else { "201" }, "{late}");
+        // Both hear the same: the app never answered.
+        assert_eq!(status(&page), "502", "{page}");
+        assert!(page.contains("know whether this was saved"), "{page}");
+        let shown = program.shows(&ana).await;
+        assert_eq!(shown.contains(SAVED), !is_cut, "{shown}");
+    }
+}
+
 /// The listener stops reading, and the router says it: with its page and its protection.
 #[tokio::test(start_paused = true)]
 async fn a_save_that_is_too_large_gets_our_page() {
@@ -356,7 +417,7 @@ async fn a_save_that_is_too_large_gets_our_page() {
     let head = program.save_head(&ana, "/", MOST_BYTES + 1);
     let answer = program.public.ask(head.as_bytes()).await;
     assert_eq!(status(&answer), "413", "{answer}");
-    assert!(answer.contains("too large to send"), "{answer}");
+    assert!(answer.contains("nothing was saved"), "{answer}");
     assert!(answer.contains("content-security-policy: "), "{answer}");
 }
 
