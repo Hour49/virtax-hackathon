@@ -141,7 +141,7 @@ impl Setup {
 async fn what_is_made_is_found_by_its_labels(setup: Setup) {
     let (machine, network) = setup.machine().await;
     let point = setup.point(&machine).await;
-    let disk = setup.disks.create(1 << 20, &setup.tag(3)).await.unwrap();
+    let disk = setup.disks.create(16 << 20, &setup.tag(3)).await.unwrap();
     let seen = |step| Some(setup.tag(step));
 
     let which = Which::MadeBy(setup.tag(1));

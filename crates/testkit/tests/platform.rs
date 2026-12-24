@@ -195,6 +195,19 @@ fn a_plain_refusal_changes_nothing() {
     });
 }
 
+/// virtax puts a file system on a new disk, and that does not fit on a very small one.
+#[test]
+fn a_disk_that_is_too_small_is_refused() {
+    run(async {
+        let fake = fake();
+        let smallest = 6_311_936;
+        let refused = Disks::create(&*fake, smallest - 1, &tag(1)).await;
+        assert!(matches!(refused, Err(PlatformError::Refused { .. })));
+        assert_eq!(fake.everything(), Vec::<String>::new());
+        Disks::create(&*fake, smallest, &tag(1)).await.unwrap();
+    });
+}
+
 #[test]
 fn a_creation_can_happen_twice_or_with_wrong_labels() {
     run(async {

@@ -1637,6 +1637,7 @@ name = "yours-adapter-virtax"
 version = "0.1.0"
 dependencies = [
  "tokio",
+ "tokio-stream",
  "virtax",
  "yours-core",
  "yours-testkit",

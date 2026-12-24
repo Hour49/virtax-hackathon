@@ -23,6 +23,9 @@ use yours_core::ports::platform::{
 };
 use yours_core::text::Invalid;
 
+/// What the file system needs that virtax 0.1.19 puts on every new disk.
+const SMALLEST_DISK: u64 = 6_311_936;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum PlatformCall {
     CreateMachine,
@@ -832,9 +835,12 @@ impl Networks for FakePlatform {
 
 impl Disks for FakePlatform {
     /// The fake does not count bytes on disks.
-    fn create<'a>(&'a self, _: u64, tag: &'a Tag) -> Answer<'a, DiskId, PlatformError> {
+    fn create<'a>(&'a self, bytes: u64, tag: &'a Tag) -> Answer<'a, DiskId, PlatformError> {
         Box::pin(async move {
             let one = |state: &mut State, labels: Labels, late: bool| {
+                if bytes < SMALLEST_DISK {
+                    return Err(refused("the disk is too small for its file system"));
+                }
                 state.add_disk(labels, late, Disk::default())
             };
             FakePlatform::create(self, PlatformCall::CreateDisk, tag, |_| None, one)
