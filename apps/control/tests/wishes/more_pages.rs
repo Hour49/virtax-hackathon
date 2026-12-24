@@ -1,12 +1,13 @@
 //! What the tests of the pages leave open: two tabs that are about different wishes, answers that get lost, and
 //! trouble with one wish.
 
-use crate::browser::Numbers;
+use crate::browser::{MANAGE, Numbers};
 use crate::buttons::kept;
 use crate::elsewhere::FROM_ELSEWHERE;
 use crate::outside::Trouble;
 use crate::stage::{ANA, BEN, play, settle};
 use crate::town::{CLOCK, SCRIPTS, STEPS, Town, fields, is, reads, shown, typed};
+use control::frame::SESSION_COOKIE;
 use control::manage::wishes::words::VERSION;
 use control::manage::wishes::work::{self, Wishing};
 use control::manage::wishes::{Parts, Wishes};
@@ -15,7 +16,8 @@ use std::pin::pin;
 use std::sync::Arc;
 use yours_core::operation::OperationState;
 use yours_core::ports::ledger::OperationLog;
-use yours_core::ports::live::ReleaseState;
+use yours_core::ports::live::{LiveStore, ReleaseState};
+use yours_core::secret::Secret;
 use yours_core::serves::{AppVersion, World};
 use yours_core::version::WishState;
 use yours_testkit::build::operation;
@@ -279,6 +281,38 @@ fn a_wish_comes_back_whatever_the_frame_says_about_the_session() {
             }
         }
         assert_eq!(town.made().await, []);
+    });
+}
+
+/// They have signed out in another tab. Our policy lets no form go on to `app`, so a browser would stay on the page and
+/// say nothing. The frame has a page for that, and "Keep it", "Remove it" and "Use this" lead to it.
+#[test]
+fn whoever_is_signed_out_hears_it_after_every_button() {
+    play(async {
+        let (town, mut ben) = kept().await;
+        let first = ben.opens("/").await;
+        ben.sends(&first, CLOCK).await;
+        town.builds().await;
+        let pages = [
+            ("/trial/yes", None, ben.opens("/trial/yes").await),
+            ("/trial/no", None, ben.opens("/trial/no").await),
+            ("/use", Some("main"), first),
+        ];
+        let key = ben.browser.cookies[MANAGE][SESSION_COOKIE].clone();
+        let ended = town.stage().live.end_session(&Secret::new(key)).await;
+        ended.unwrap();
+        let before = town.rows().await;
+        for (action, version, page) in pages {
+            let request = ben.form(action, &fields(&page, action, version));
+            let says = ben.browser.send(request).await;
+            assert_eq!((says.status, says.host.as_str()), (403, MANAGE), "{action}");
+            assert!(
+                says.text().contains("not signed in here"),
+                "{}",
+                says.text()
+            );
+            assert_eq!(town.rows().await, before, "{action}");
+        }
     });
 }
 
