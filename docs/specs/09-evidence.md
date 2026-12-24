@@ -116,7 +116,8 @@ It is only a reader of two files, so it costs a run nothing.
   `save-pupil-1-10` is not taken for `save-pupil-1-1`. A page of ours that asks to wait is no look.
 - In the same file, when somebody puts a message away with their wish: `{"asked": ..., "had": ..., "who": "parent-1", "away": "save-pupil-1-1"}`. This line is there whatever the answer was: if it got
   lost, the message can be away all the same.
-- **After each save that heard `saved`, its sender opens the page again,** at least 1 ms after the answer, and again until a whole page comes. Also at the end of the run.
+- **After each save that heard `saved`, its sender opens the page again,** at least 1 ms after the answer, and again until a whole page comes. Also at the end of the run. If none has come after
+  60 seconds, the run has failed.
 - Other fields may be there. The checker leaves them alone.
 
 All times come from one computer. **What overlaps in time is never a mistake:** "before" means that the one was over, by at least 1 ms, when the other one began.
