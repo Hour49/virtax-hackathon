@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>End our server at any moment · Wishtree</title>
+<meta name="description" content="End the part of our server that updates everybody's app, at any place, in your own browser, and see what it repairs.">
+<link rel="stylesheet" href="page.css">
+<script type="module" src="page.js"></script>
+</head>
+<body>
+<main data-engine="loading">
+<header>
+<p class="whose">Wishtree</p>
+<h1>End our server at any moment</h1>
+<p class="lead">In this page runs the part of our server that carries out updates. <b>Press a bar, and it dies there.</b> Then it starts again and has to put everything right. virtax and the database are stand-ins here.</p>
+</header>
+
+<div class="stage">
+<div class="over"><button type="button" class="mark" data-mark="0" hidden></button></div>
+<canvas class="strip" data-strip data-bars="" tabindex="0" role="slider" aria-label="The place where our server dies" aria-valuemin="1" aria-valuemax="1" aria-valuenow="1" aria-valuetext="loading"></canvas>
+<div class="parts" id="parts"></div>
+</div>
+<ul class="key">
+<li><i class="none"></i>no update had begun</li>
+<li><i class="old"></i>back to the old release</li>
+<li><i class="new"></i>on to the new release</li>
+<li><i class="lost"></i>something is lost</li>
+</ul>
+
+<div class="press">
+<button type="button" data-all disabled>Try every place</button>
+<label><input type="checkbox" data-off disabled>Switch one rule off: no saves from before the backup until after the switch</label>
+</div>
+
+<p class="says" id="hint">Loading the engine ...</p>
+<noscript><p class="says bad">This page needs its script, because the engine runs in your browser.</p></noscript>
+<p class="says" data-sweep="" role="status" hidden></p>
+<section data-result="" hidden>
+<p class="says" data-part="sentence" aria-live="polite"></p>
+<div class="three">
+<div class="died"><h2>When it died</h2><ul data-part="died"></ul></div>
+<div class="repair"><h2>What it did after its restart</h2><ul data-part="repair"></ul></div>
+<div class="now"><h2>What people have now</h2><ul data-part="after"></ul></div>
+</div>
+</section>
+
+<footer>
+<div data-real>
+<p><b>What is real here:</b> the engine, <code>crates/updates</code>, compiled for the browser without a change. <b>What is not:</b> virtax, the database and the AI are the fakes of our tests, and the people are invented. Our router is not here either. On our server it holds saves back too while an update switches, so this page shows the rule of the database alone. So you see that the order of the steps holds, and nothing about virtax, speed or memory.</p>
+<p>Each bar is one place in the same update with three wishes, before or after a call or between two steps. The switch is the hard part, so it gets half of the width. At each of the last 60 places up to the end, and at each of the first 60 after the restart, one of the three people tries to save something. A save that got an answer has to be there at the end. The checks of our crash tests also look for machines and backups that nobody needs any more.</p>
+<p>Nothing is sent anywhere. Once it is open, the page needs no network.</p>
+</div>
+<!--virtax-->
+<!--commit-->
+</footer>
+</main>
+</body>
+</html>

@@ -51,6 +51,7 @@ pub async fn save(
     let trial = trial.map(|trial| trial.epoch);
     let (status, answer) = change(tx, person, (asked, data), write, trial, now).await?;
     name.store(tx, status, &answer, now).await?;
+    name.forget_old(tx, now).await?;
     Ok(Saved::Now(answer))
 }
 

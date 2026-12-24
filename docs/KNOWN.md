@@ -11,10 +11,17 @@ State them plainly. The README and the video script are written from this file.
 - **Ten wishes through our own builder: 9 of 10 came out, and that doesn't mean right.** 30 to 33 of 40 lines, two judges, 2 or 3 of 10 wishes right
   in every line. The first judge counts 33 lines and 3 wishes, the second 30 and 2. All nine had passed their check. Both judges are Claude agents.
   Details: `evidence/ten-wishes/README.md`.
+- **Why 7 to 10 of these 40 lines are wrong** (read from the stored runs by the agent that works on the builder, not by a judge): three are our fault alone, because
+  our check never looked at a child without a task, and no rule of ours says that what one puts away must come back. Seven need something that the
+  sentence doesn't say, such as on which page, or if late work counts as missed. In two of the seven the code has a mistake of its own too. So better
+  prompts alone can't get all 40 right: the person has to look, and say it another way.
+- **We tried three more rules in the prompts, and they are not in the product.** Wishes 1, 3 and 9, one run each, 24 December: two of the three known faults were
+  gone, the one in wish 1 was not, and two things got worse: in wish 3 the tasks of two children were no longer in one
+  order by deadline, and in wish 1 only the latest two missed tasks stood beside a name, also if there were three. No judge has looked. Branch `w3-45-prompt-edges`.
 - **The list "missed two deadlines in a row" (wish 1, the one in the film) can leave a pupil out.** Two tasks have the same deadline, the pupil hands in
   the one that was set first, and misses the other and the task before. That is two in a row by the wish's own text, and the pupil isn't on the
   list. The film's version does this on both releases, and so does the one of the ten wishes (`evidence/ten-wishes/second-judge/raw/same-deadline.txt`).
-  All of them also count late work as missed. The page says that, the wish means it otherwise.
+  All of them also count late work as missed. The page says that; the lines that we wrote down for this wish mean it otherwise.
 - Checks see pages built on the server. Wishes that need scripts in the browser are not supported at first.
 - A check does not see styles. Text that only a style hides counts as visible.
   So a wish that changes only the looks is refused: no check could tell whether it works.
@@ -40,6 +47,10 @@ State them plainly. The README and the video script are written from this file.
   switch.
 - We build and test on one virtax server. It runs in a virtual machine on a desktop PC, so times measured there are
   not for publishing without saying so.
+- **We work around a mistake of virtax 0.1.19.** When two disks need the same new image at the same moment, it sometimes writes the
+  image's layer twice, and then no machine can read it. So we make one disk from an image at a time (the lock `image` in
+  `crates/adapters/virtax/src/lib.rs`). By its title and its code, a change in 0.1.20 (`193b39dd`) seems to repair this. We haven't
+  tried it, and we stay on 0.1.19 until the event is over, because all our runs were made with it.
 - **Forks need more memory than containers.** In our first live test (virtax 0.1.19, nested VM, stand-in app), one more
   person added 22 MiB as a fork, 14 as a container and 175 as a whole machine (middle of three runs). One more run,
   which also checked every page fully, gave 25.8 for a fork and 12.9 for a container. The first fork costs
@@ -54,12 +65,15 @@ State them plainly. The README and the video script are written from this file.
   person who was saving reads "Was it saved?", because the app can't tell this from a save without an answer.
 - Putting all machines to sleep before the server stops can't see a wake that is asked for at the very last moment.
 - Database changes have to finish within 10 seconds, or the update fails and nothing changes.
-- Old answers to repeated saves and expired sessions are not deleted yet.
+- A person can save 5,000 times in 24 hours through one version (a starting value). After that, saving is refused until
+  older saves are a day old, and the person sees our page. The count is in memory, so a restart of our server begins it again.
+- The answers to saves stay for a day. 5,000 of the largest ones that we tried take 29.5 MB. A person's next saves then
+  delete them, up to 20 each. Those of people who never save again stay.
 - Text with the character U+0000 can't be saved.
 - A save that takes longer than 10 seconds to arrive, or is larger than 1 MB or 1,000 fields, is not read. The page says
   that nothing was saved. We don't have the text then. In Chromium, going back in the browser brings it back. **In Firefox
-  it is gone,** although our page says that the browser usually still has it: all our pages forbid the browser to store
-  them, and then Firefox forgets what was typed there, too (tried on 24 December, Firefox 162).
+  it is gone:** all our pages forbid the browser to store them, and then Firefox forgets what was typed there, too (tried
+  on 24 December, Firefox 162). Our page says that only some browsers still have it, and to copy it before sending again.
 - **A wish or a save of over 1 MiB mostly ends in the browser's own error, "The connection was reset", and not on our
   page.** That is about a million letters, or 175,000 like "ă". We refuse it by its size, read no more and close, and our
   answer can get lost on the way. Nothing is saved then, and nobody works on such a wish. On 24 December, with browsers on
@@ -218,6 +232,17 @@ State them plainly. The README and the video script are written from this file.
   open wish, but we still build it to its end, and its questions to the AI are paid. If they go back to the app that it
   was made for before it is built, it goes on, although the page said that it ends.
 - Nothing limits how many wishes one person makes, one after the other. All wishes share one spend cap.
+- **A wish can wait without an end because of the spend cap.** Before each question to the AI, we set aside the most that
+  it can cost. Through `claude -p` that is almost 2 dollars, while the 19 questions of our run of ten wishes cost 0.11 to
+  0.22 each. If the answer gets lost, all of it stays counted, because we can't know what was paid. When the next question
+  doesn't fit under the cap any more, the wish waits and tries again, and that never ends by itself. The page says only
+  that the wish has to wait. Only a higher cap helps, and that is for the owner to decide.
+- **A version whose health page computes for more than about 5 seconds can pass its test and then not start for the
+  trial.** The test asks that page once and waits 10 seconds. A start asks twice with 0.3 seconds and then with 10 seconds
+  each, for 30 seconds in all, and the machine goes on with each question that we gave up. With the class app
+  in a container (1 processor, 256 MB, 24 December 2026), a page that computes for 3 seconds started after 9.1 to 9.4
+  seconds and one that computes for 5 seconds after 26.9 to 28.4, in four runs each. With 6 seconds it never started, in
+  three runs. The author then reads that the owner has to look at the wish.
 - We work on two wishes at the same time, and the others wait in line. Two is a guess. A wish that had trouble comes after
   all that had none, so it can wait for long while many new ones come.
 - A wish that has to wait because of trouble on our side is tried again after 5 seconds, then after longer and longer
@@ -298,7 +323,7 @@ State them plainly. The README and the video script are written from this file.
   for some parts or without an AI, and run 5 was finished by hand. In run 7 the script got to its end by itself, two wishes were
   rebuilt by the AI and came along, and no save was lost. But one person got an error page (502), because a data request took over 2 seconds.
   **It passed twice (runs 8 and 10), with 42 and 46 checks; and once more with two mistakes that we planted (run 11, 51 checks),** both stopped before anybody had them. In run 11, 52 of 699 pages took over 2 seconds (4.3 at most), and we don't know why. Run 9 failed: after the owner's first yes, the page of the second question was
-  a 404, and that is repaired. **Run 12 failed too:** 1 of 685 pages was our own error page (503), because a data request waited 1.5 seconds for the ledger while the disk was busy. A slow disk under the ledger holds up everybody's pages, and that is not repaired. Two passes, and one with planted mistakes, are few, on a busy desktop but with no other build of ours beside them. In run 8 the test program called what the owner's
+  a 404, and that is repaired. **Run 12 failed too:** 1 of 685 pages was our own error page (503), because a data request waited 1.5 seconds for the ledger while the disk was busy. Since then a read of a machine or a version no longer waits for the commits of others, if that row was read before and nobody has written it since. The first read after a start or after a write of the row still waits. That is tested without virtax only, and no run there has shown yet that it is enough. A page that wakes or starts a machine still waits for the disk. Two passes, and one with planted mistakes, are few, on a busy desktop but with no other build of ours beside them. In run 8 the test program called what the owner's
   buttons call, and in runs 10 and 11 it used the owner's pages. One of the four wishes stayed on its old version each time, as expected. We don't know what the 502 of run 7 waited for: `evidence/golden-2/README.md`.
 - After an update, each browser remembers for itself what it has told a person. So on a second device, or after deleting the
   cookies, they hear once more that their version came along or stays. The reason is one of four short ones and doesn't say which
@@ -350,6 +375,8 @@ State them plainly. The README and the video script are written from this file.
   each time. Before that, with a worse measure, only one run of seven had shown it. We changed the measure and wrote down its limits
   before those three runs (`evidence/attacks/README.md`). One of the old failures, too little memory taken in a used fork, isn't fully explained.
 - There are no passwords in the class app: every visitor can choose every invented person.
+- A person has at most 10,000 sessions (a starting value). So 10,000 sign-ins as one person sign out everybody else who is that
+  person. Sessions that have run out count too, and are deleted only when newer ones push them out.
 - A check can't say "this list doesn't offer Dorian": what a list offers counts as the value of a field, not as text of the
   page.
 - A wish counts as checked when its check passes twice. If the version gives no answer, the run is done again up to two times,

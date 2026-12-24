@@ -19,6 +19,7 @@ use yours_core::version::WishWords;
 use yours_testkit::build::{school_time, version, wish};
 use yours_wishes::accept::{Problem, Trying};
 use yours_wishes::build::No;
+use yours_wishes::owner::ForOwner;
 
 /// These stand on several pages.
 const PARTS: [(&str, &str); 6] = [
@@ -556,7 +557,10 @@ fn sentences() -> Vec<(No, &'static str)> {
             "Your version still waits for the last update of the app. You can make a new wish when it is done.",
         ),
         (
-            No::Owner { why },
+            No::Owner {
+                reason: ForOwner::CheckNotUsable,
+                why,
+            },
             "We can't finish this wish. The owner of the app has to look at it.",
         ),
     ]

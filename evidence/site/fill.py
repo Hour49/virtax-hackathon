@@ -59,6 +59,14 @@ STORED = re.compile(r"golden-2-\d{4}-\d\d-\d\d-\d{6}\.txt")
 # Runs that failed between two that passed, and whose cause is written down as a mistake of ours: the run, and where
 # it says so. The page says "by a mistake of ours" of them, so a failed run that is not here writes nothing.
 OURS = {"golden-2-2026-12-24-160230": "evidence/golden-2/README.md, run 9"}
+# What became of these wishes when they met the same release in an earlier test, in containers and without our server:
+# evidence/first-test-2/run/wish-01, wish-03 and evidence/fourth-wish/run/wish-11, each in move/result.json ("moved_by").
+KNOWN = {"missed-deadlines": "rebuilt", "this-week": "kept", "handed-in": "carried_over"}
+# The wish that we chose with the release known, so that one comes along by itself (evidence/fourth-wish/README.md).
+CHOSEN = "handed-in"
+# Steps of a wish's frozen check that no version can pass, because the release renamed what they look for: the wish, the
+# scene and the step, and what the page says of it (evidence/golden-2/README.md, run 8).
+OUR_CHECK = {("this-week", 4, 2): "the check types into “Deadline”, a field that the release renamed"}
 # A run says in its own file which wishes got an answer that we made wrong on purpose. Such a run is no normal update:
 # the page names it apart, and never counts it as one that passed or did not pass.
 PLANTED = re.compile(r"wishes with a planted mistake: (?!none\b)\S")
@@ -202,7 +210,10 @@ def read(text):
             became = "left"
         else:
             raise Missing(f"{person} is on {now}, which is neither the old version nor the new one of {wish}")
+        failed = [((way or {}).get("check_failed") or {}) for way in (version.get("failures") or {}).values()]
+        renamed = [OUR_CHECK.get((wish, step.get("scene"), step.get("step"))) for step in failed if step.get("reason") == "not_found"]
         run["people"][person] = {
+            "our_check": [words for words in renamed if words],
             "wish": wish, "became": became, "tries": tries, "found": last.get("found", {}),
             "owner_said_fine": (last.get("owner") or {}).get("is_fine"), "old": (version.get("old_version") or {}).get("safety"),
         }
@@ -315,9 +326,11 @@ def wish_run(file, text):
     for line in sorted(set(lines)):
         if len(re.findall(rf"^    ok  {re.escape(line[0])}{line[1] or '(?:: wanted and got .*)?$'}", text, re.M)) != lines.count(line):
             raise Missing(f'the wish\'s run does not say {lines.count(line)} times "ok  {line[0]}"')
-    # A newer run sets new tasks before each look at the wish's page, and one of them is handed in.
+    # A newer run sets new tasks before each look at the wish's page, and one of them is handed in. Only a run that says
+    # "never" looked whether the handed-in one was missing: with "either" it may be there, and the look says nothing about it.
     looks = len(re.findall(r"^    ok  .*: the page of \S+'s wish shows \".*\", and not \"", text, re.M))
-    return day, sentences.pop(), len(kept), len(refused), looks
+    never = bool(re.search(r"^\s+a task that the child has handed in may be on its page: never$", text, re.M))
+    return day, sentences.pop(), len(kept), len(refused), looks, looks if never else 0
 
 
 def count(number):
@@ -344,7 +357,7 @@ def wish_words(file):
                 f"and {'it did not pass' if rest == 1 else 'none of them passed'}.")
     others = f" {count(rest).capitalize()} other run{'' if rest == 1 else 's'} did not pass." if rest else ""
     if len(runs) == 1:
-        day, sentence, kept, refused, _ = runs[0]
+        day, sentence, kept, refused, _, _ = runs[0]
         asked = f"{count(kept + refused).capitalize()} {'person' if kept + refused == 1 else 'people'} asked for it"
         asked += " and kept it." if not refused else f": {count(kept)} kept it, and {count(refused)} said no and stayed on the main app."
         return (f"Our server has taken a new wish from its sentence to the yes once on virtax, on {on(day)}: "
@@ -363,10 +376,17 @@ def wish_words(file):
         kept, refused = (sum(run[at] for run in runs) for at in (2, 3))
         asked = f"{count(kept + refused).capitalize()} wishes were made in them: {count(kept)} {'was' if kept == 1 else 'were'} kept"
         asked += "." if not refused else f", and {count(refused)} {'was' if refused == 1 else 'were'} refused by the person who had asked, who stayed on the main app."
-    looked = [run[4] for run in runs if run[4]]
+    looked, strict = ([run[at] for run in runs if run[at]] for at in (4, 5))
+    if strict == looked:
+        handed = ", and the tasks that were handed in were not."
+    elif not strict:
+        handed = "."
+    else:
+        handed = (f". In {count(len(strict))} of these runs a task that was handed in was not allowed on the page, "
+                  f"and at {'its' if len(strict) == 1 else 'their'} {count(sum(strict))} looks it was not there.")
     shown = "" if not looked else (
         f" In {'each run' if len(looked) == len(runs) else count(len(looked)) + ' of them'} new tasks were set while it ran, and the page of the wish was looked at "
-        f"{count(sum(looked))} times{' in all' if len(looked) > 1 else ''}: a new open task was on it each time, and the tasks that were handed in were not.")
+        f"{count(sum(looked))} times{' in all' if len(looked) > 1 else ''}: a new open task was on it each time{handed}")
     return (f"Our server has taken a new wish from its sentence to the yes in {count(len(runs))} of {count(len(stored))} runs on virtax, {when}, {told} "
             f"{asked} An AI wrote each change, and test programs made the clicks.{shown} "
             f"None of them is the run of this page, and {count(len(runs))} runs say little about other wishes.")
@@ -387,11 +407,18 @@ def attacks(page, template):
         raise Missing(f"a card is in a state that nobody knows: {sorted({state for _, state, _ in cards} - known)}")
     shown = sum(1 for _, state, body in cards if state == "stopped" and "data-without" in body)
     still = sum(1 for _, state, _ in cards if state == "still-works")
+    # Each group of cards says once where it was recorded.
+    groups = [(re.findall(r"data-recorded><b>Recorded (on|without) virtax</b>", group), len(re.findall(card, group, re.S)))
+              for group in re.split(r'<div class="group" data-source=', page)[1:]]
+    if any(number and len(where) != 1 for where, number in groups) or sum(number for _, number in groups) != len(cards):
+        raise Missing('a card of the page "Try to break it" does not say if it was recorded on virtax')
+    on_virtax = sum(number for where, number in groups if where == ["on"])
     there = {(attack, state) for attack, state, _ in cards}
     for attack, state, _ in re.findall(card, template, re.S):
         if (attack, state) not in there:
             raise Missing(f'the template shows the card {attack} as "{state}", and the page "Try to break it" has no such card')
-    return {"scenes": str(len(cards)), "stopped_shown": str(shown), "not_shown": str(len(cards) - shown - still), "still_works": str(still)}
+    return {"scenes": str(len(cards)), "stopped_shown": str(shown), "not_shown": str(len(cards) - shown - still), "still_works": str(still),
+            "scenes_on_virtax": str(on_virtax), "scenes_without": str(len(cards) - on_virtax)}
 
 
 def refusals(run, shown, beside):
@@ -438,22 +465,34 @@ def outcome(person, run):
     if became == "carried_over":
         if they["tries"] != 1:
             raise Missing(f"{person}: carried over, and {they['tries']} tries")
-        return "good", "Came along by itself", "The change still fitted the new release. Its check passed there, and nobody asked the AI."
+        chosen = " We chose this wish with the release known, so that one comes along by itself." if they["wish"] == CHOSEN else ""
+        return "good", "Came along by itself", f"The change still fitted the new release. Its check passed there, and nobody asked the AI.{chosen}"
     if became == "rebuilt":
         if they["tries"] == 1:
             words = "The AI wrote the change again for the new release, and its check passed at the first try."
         else:
             words = f"The AI wrote the change again for the new release. Its check passed at try {they['tries']}."
         if asked:
-            words += " The new version looked different from the old one, so the owner was asked first."
+            words += " It looked different from the old version, so it needed the owner's yes, and a test program gave it."
         return "good", "Written again by the AI", words
     if became == "kept":
         if they["old"] != "safe":
             raise Missing(f"{person} keeps an old version that was not found safe: {they['old']}")
         tries = "One try" if they["tries"] == 1 else f"{they['tries']} tries"
-        return "stay", "Keeps the old version", (f"{tries} for the new release failed the check of this wish. So nobody was moved: "
-                                                 "the old version was tested with the new data first, and it stays.")
+        ours = they["our_check"]
+        why = "" if not ours else f" {'Each time' if len(ours) == they['tries'] else times(len(ours)).capitalize()} the fault was ours and not the version's: {ours[0]}."
+        return "stay", "Keeps the old version", (f"{tries} for the new release failed the check of this wish.{why} "
+                                                 "The old version was tested with the new data, and it stays.")
     return "stay", "Back on the main app", "No new version passed its check, and the old one was not safe with the new data. Our page says why."
+
+
+def known_words(run):
+    """That the wishes of the page had met this release before. "The same way" only if it is so for each of them."""
+    became = {they["wish"]: they["became"] for person, they in run["people"].items() if person in PEOPLE and they["wish"]}
+    if not became.keys() <= KNOWN.keys():
+        raise Missing("nobody has written down if these wishes had met the release before (KNOWN): " + ", ".join(sorted(became.keys() - KNOWN.keys())))
+    same = ", and they ended the same way" if all(KNOWN[wish] == way for wish, way in became.items()) else ""
+    return f"We had tried these wishes with it before{same}."
 
 
 def marks(run, past, wish, draft_because):
@@ -493,7 +532,7 @@ def marks(run, past, wish, draft_because):
             + (f" {past['later']} later run{'' if past['later'] == 1 else 's'} did not pass{past['later_why']}." if past["later"] else "")
             + planted_words(past["planted"], past["stopped"])),
         "numbers_of": "the last run that passed" if past["this"] else "one run",
-        "wish_words": wish,
+        "wish_words": wish, "known_words": known_words(run),
         "owner_words": {"call": "A test program pressed the owner's buttons: “Begin”",
                         "pages": "A test program sent the clicks through the owner's real pages: “Begin”"}[run["owner_by"]]
                        + ("" if not asked else (", and the yes when the owner was asked about "

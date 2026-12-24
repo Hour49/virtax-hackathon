@@ -11,7 +11,7 @@ use yours_core::ports::ledger::LedgerError;
 
 /// Its SQL is written out by the macro below, so data can reach it only as a parameter.
 pub struct Table {
-    name: &'static str,
+    pub name: &'static str,
     /// The first one is the key.
     columns: &'static [&'static str],
     insert: &'static str,

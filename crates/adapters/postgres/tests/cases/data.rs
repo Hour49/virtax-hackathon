@@ -670,3 +670,57 @@ async fn an_error_about_the_people_of_a_school_names_nobody() {
         }
     }
 }
+
+/// The answers to saves stay for a day, and as long as a page may still save that was sent in its last second.
+/// After that the person's own next saves take them away, a few each time.
+#[tokio::test]
+async fn a_save_takes_some_old_answers_of_the_same_person_away() {
+    let case = Case::new().await;
+    let store = case.adapter("forget").await;
+    let sql = case.raw("inspect").await;
+    let now = i64::try_from(school_time().seconds()).unwrap();
+    let old = now - 24 * 60 * 60 - 60;
+    for (who, form, count, saved_at) in [
+        ("pupil-1", "old", 45, old - 1),
+        ("pupil-1", "young", 30, old),
+        ("pupil-2", "old", 5, old - 1),
+    ] {
+        sql.execute(
+            "INSERT INTO applied_requests SELECT $1, $2, n, 'x', 200, '1', $4
+             FROM generate_series(1, $3::integer) n",
+            &[&who, &form, &count, &saved_at],
+        )
+        .await
+        .unwrap();
+    }
+    let left = async || {
+        let rows = sql.query(
+            "SELECT person || ' ' || action, count(*) FROM applied_requests
+             WHERE action IN ('old', 'young') GROUP BY 1 ORDER BY 1",
+            &[],
+        );
+        let rows = rows.await.unwrap();
+        let rows = rows.iter().map(|row| (row.get(0), row.get(1)));
+        rows.collect::<Vec<(String, i64)>>()
+    };
+    let pupil = Visitor::new("pupil-1").sends("a new form");
+    let write = Write::CreateMessage(NewMessage {
+        to: person("teacher-1"),
+        about_pupil: person("pupil-1"),
+        text: Text::new("Hello").unwrap(),
+    });
+    for (number, old_left) in [(1, 25), (2, 5), (3, 0), (4, 0)] {
+        let saved = save(&store, &pupil, number, &write).await;
+        assert!(matches!(saved, Ok(Saved::Now(_))), "{saved:?}");
+        let mut all = vec![
+            ("pupil-1 old".to_owned(), old_left),
+            ("pupil-1 young".to_owned(), 30),
+            ("pupil-2 old".to_owned(), 5),
+        ];
+        all.retain(|(_, count)| *count > 0);
+        assert_eq!(left().await, all, "after save {number}");
+    }
+    // Its own answer is new, so a repeat still gets it.
+    let again = save(&store, &pupil, 1, &write).await;
+    assert!(matches!(again, Ok(Saved::Before(_))), "{again:?}");
+}

@@ -6,6 +6,7 @@ use super::support::{app, settings};
 use super::trouble::At;
 use crate::accept::tests::outside::{Outside, Through};
 use crate::build::{Builder, Doing, End, Look, NewWish, No, NotYet, Ports};
+use crate::owner::ForOwner;
 use std::sync::{Arc, Mutex, OnceLock};
 use yours_core::operation::{Go, Hook, Moment, NoHook};
 use yours_core::ports::ledger::{Ledger, LedgerError, OperationLog};
@@ -117,7 +118,8 @@ fn a_wish_that_comes_to_nothing_never_goes_back() {
         _ => Err(CheckError::BadCheck { why: why() }),
     });
     let code = [(WritesCode, 1), (WritesCode, 2), (RunsTest, 2)];
-    is_shown(&setup, &code, No::Owner { why: why() });
+    let reason = ForOwner::CheckNotUsable;
+    is_shown(&setup, &code, No::Owner { reason, why: why() });
 
     // The answers are cut off, so nobody tests them.
     let setup = Setup::new(app(), with_code(bad), honest);

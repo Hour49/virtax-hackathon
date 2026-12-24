@@ -6,7 +6,7 @@
 #
 #     evidence/power-cuts/live.sh       in the VM of infra/, alone. 1 machine of 512 MiB, then 4 more at a time
 #
-# The rule for "no save is missing" is in `judge`, and test.sh shows that it finds a missing one.
+# The rule for "no save is missing" is in `judge`, and evidence/test_live_run.py shows that it finds a missing one.
 set -euo pipefail
 
 CUTS=8 AT_ONCE=4 CLIENTS=4
