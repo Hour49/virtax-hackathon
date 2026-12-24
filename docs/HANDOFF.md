@@ -16,7 +16,8 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
   points open).
 - Tests being written: the copy of the live system (#40), the first run through everything (#36). Tests ready, not built
   yet: our page around the app (#35). Being built: the switch (#42).
-- Pixelfed in one machine (branch `pixelfed-vm`) waits for its first run on virtax.
+- Pixelfed ran on virtax: a fork, the real update in it, 15 of 15 checks, twice (branches `pixelfed-vm` and
+  `pixelfed-vm-results`). Still without the wish; Tudor's agents add it, due by 27 December.
 - The page comparison (#29) is with Tudor's agents.
 - Gates G1 and G2 are answered with yes. Next gate: G3 on 26 December, which needs both class app releases.
 - Next: the first request through everything on virtax (#36), as soon as #76 is on `next`. Then the

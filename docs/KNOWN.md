@@ -33,7 +33,10 @@ State them plainly. The README and the video script are written from this file.
 - An update cuts off a save that is still running after 5 seconds. The person is told that we don't know whether it was
   saved.
 - The connection to the database is not encrypted. It stays on one server.
-- The Pixelfed numbers so far come from Docker on a desktop PC, without virtax.
+- Pixelfed ran on virtax twice so far (24 December, plain update in a fork, one round with 2 GiB and one with 1 GiB, all
+  15 checks passed). Our bakery wish ran in containers only. Times come from a busy desktop and are not for publishing.
+- During its update, a Pixelfed fork shows no page for about 20 seconds. The original keeps answering.
+- Making a disk from the Pixelfed image took 146 seconds. It has to be done once for each release, before anybody waits.
 - A copy of a Pixelfed server can't simply get a new address: Pixelfed stores full picture addresses in Redis and in its
   database (`media.thumbnail_url`). Until both are changed, the copy shows the original's pictures.
 
