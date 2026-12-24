@@ -14,8 +14,8 @@ use yours_core::operation::{Operation, OperationState, PlannedStep, StepState};
 use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::versions::LastFailure;
 use yours_core::version::{
-    Approval, Base, Candidate, OldVersionSafety, OldVersionTest, OwnerAnswer, Part, TestedVersion,
-    Tries, Try, UpdateRecord, UpdateState, UsedBefore, Verdict, WishState,
+    Approval, Base, Candidate, OldVersionSafety, OldVersionTest, OwnerAnswer, Part, Silence,
+    TestedVersion, Tries, Try, UpdateRecord, UpdateState, UsedBefore, Verdict, WishState,
 };
 
 /// What the real side tests on a real disk.
@@ -88,6 +88,17 @@ fn an_update() -> UpdateRecord {
             safety: OldVersionSafety::Unsafe,
         }),
         rounds: [(build("the new build"), 2), (build("the old build"), 1)].into(),
+        silent: [(
+            Part::Comparison,
+            Silence {
+                build: build("the new build"),
+                round: 1,
+                why: LastFailure::NotUsable {
+                    why: "no answer at /steps".to_owned(),
+                },
+            },
+        )]
+        .into(),
         last_failure: Some(LastFailure::OtherTest {
             why: "a page differs".to_owned(),
         }),
