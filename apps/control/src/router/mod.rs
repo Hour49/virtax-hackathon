@@ -1,6 +1,6 @@
 //! The router: sessions, random addresses, choice of version, the gate and headers (spec 03).
 //!
-//! `transport` bounds HTTP input; `views` authenticates an address and its one-use entry code;
+//! `site` is the way in from the shell, which bounds HTTP input; `views` authenticates an address and its one-use entry code;
 //! `forms` validates saves; `admission` bounds each session and the process; `gate` holds whole
 //! requests before `routing` reads current rights.
 //! `request` then leases a machine, opens a pass and calls the dialer. `headers` filters the whole
@@ -15,7 +15,7 @@ mod gate;
 mod headers;
 mod request;
 mod routing;
-mod transport;
+mod site;
 mod views;
 
 #[cfg(test)]
@@ -36,6 +36,8 @@ use yours_core::ports::live::{LiveStore, ReleaseState, StoreError};
 use yours_core::ports::router::PageGate;
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::secret::Secret;
+
+pub(crate) use views::cookie;
 
 /// The only headers of the browser that the app gets. The router adds `x-app-pass` and
 /// `x-app-form-id`.
@@ -195,13 +197,13 @@ pub enum ViewError {
 /// The starting values are from spec 03. Those marked with (guess) are ours.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settings {
-    /// `https`. Without a certificate, on `*.v.localhost`, `http`.
+    /// `https`. Without a certificate, on `*.localhost`, `http`.
     pub scheme: String,
     /// What comes after the label, with the port if it is not the usual one.
     pub host: String,
     pub request_bytes: usize,
     pub answer_bytes: usize,
-    /// How long a browser may take to send its request. (guess)
+    /// How long one look into the database may take. (guess)
     pub request_time: Duration,
     /// How long the app may take to answer. Less than the life of a pass. (guess)
     pub answer_time: Duration,

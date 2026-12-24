@@ -1,19 +1,100 @@
 //! Connects the features to the ports they use. Live never substitutes a fake.
 
-use crate::shell::settings::{Outside, Settings};
+mod passes;
+pub mod simple_pages;
+
+use crate::router::{self, Router, Show};
+use crate::shell::settings::{Outside, Scheme, Settings};
 use crate::shell::site::{Answered, Site, Sites};
 use crate::shell::work::{Jobs, Work};
-use http::{HeaderValue, Request, Response, StatusCode};
+use http::{HeaderValue, Request, Response};
+use simple_pages::{OuterPage, SimplePages};
 use std::io::Read;
 use std::sync::Arc;
 use yours_access::Access;
+use yours_core::formats::change::FilePath;
+use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::ReleaseId;
+use yours_core::ports::fleet::Fleet;
+use yours_core::ports::guest::Dialer;
+use yours_core::ports::ledger::Ledger;
+use yours_core::ports::live::{LiveStore, ReleaseState};
+use yours_core::ports::system::{Clock, Ids};
 use yours_core::secret::Secret;
 use yours_core::time::Time;
+use yours_testkit::fleet::FakeFleet;
+use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::live::FakeLive;
+use yours_testkit::platform::FakePlatform;
 use yours_testkit::school::School;
-use yours_testkit::system::FakeClock;
+use yours_testkit::system::{FakeClock, FakeIds};
+
+/// Everything outside of this program, real or fake.
+pub struct Ports {
+    pub live: Arc<dyn LiveStore>,
+    pub release: Arc<dyn ReleaseState>,
+    pub ledger: Arc<dyn Ledger>,
+    pub fleet: Arc<dyn Fleet>,
+    pub dialer: Arc<dyn Dialer>,
+    pub clock: Arc<dyn Clock>,
+    pub ids: Arc<dyn Ids>,
+}
+
+/// The parts that work on the ports, the same for real ones and fakes.
+pub struct Mounted {
+    pub access: Arc<Access>,
+    pub sites: Sites,
+    pub work: Vec<Arc<dyn Work>>,
+}
+
+/// `pass_key` signs the passes. It is random and made at every start.
+pub async fn mount(ports: Ports, router: router::Settings, pass_key: [u8; 32]) -> Mounted {
+    let access = Arc::new(Access::new(
+        Secret::new(pass_key),
+        ports.clock.clone(),
+        ports.ledger.clone(),
+        ports.live.clone(),
+        vec![],
+    ));
+    let jobs = Jobs::new(ports.live.clone(), ports.release.clone(), vec![]);
+    let outside = router::Outside {
+        live: ports.live,
+        release: ports.release,
+        ledger: ports.ledger,
+        fleet: ports.fleet,
+        dialer: ports.dialer,
+        passes: access.clone(),
+        pages: Arc::new(SimplePages),
+        clock: ports.clock,
+        ids: ports.ids,
+    };
+    let router = Arc::new(Router::start(outside, router).await);
+    let outer = |show| {
+        let router = router.clone();
+        Arc::new(OuterPage { router, show })
+    };
+    Mounted {
+        access,
+        sites: Sites {
+            app: outer(Show::Current),
+            trial: outer(Show::Trial),
+            manage: Arc::new(ManagePage),
+            views: router.clone(),
+        },
+        work: vec![Arc::new(jobs)],
+    }
+}
+
+/// The addresses that a browser sees.
+pub fn visitors(settings: &Settings, port: u16) -> router::Settings {
+    match settings.scheme {
+        Scheme::Https => router::Settings::new("https", &settings.host),
+        // Browsers leave out the usual port, also in `Origin`.
+        Scheme::Http if port == 80 => router::Settings::new("http", &settings.host),
+        Scheme::Http => router::Settings::new("http", &format!("{}:{port}", settings.host)),
+    }
+}
 
 pub struct Parts {
     pub access: Arc<Access>,
@@ -32,9 +113,10 @@ pub enum WiringError {
     OfflineSeed,
 }
 
-pub async fn connect(settings: &Settings) -> Result<Parts, WiringError> {
+/// `port` is where the public listener really is: the settings may leave the choice to the system.
+pub async fn connect(settings: &Settings, port: u16) -> Result<Parts, WiringError> {
     match &settings.outside {
-        Outside::Fakes => offline(),
+        Outside::Fakes => offline(visitors(settings, port)).await,
         // The real adapters do not implement these ports yet. Do not connect any fake beside them.
         Outside::Real(_) => Err(WiringError::NotConnected {
             part: "postgres adapter",
@@ -42,29 +124,60 @@ pub async fn connect(settings: &Settings) -> Result<Parts, WiringError> {
     }
 }
 
-fn offline() -> Result<Parts, WiringError> {
-    let release = ReleaseId::new("offline-1").map_err(|_| WiringError::OfflineSeed)?;
-    let time = Time::from_seconds(1_798_027_200).map_err(|_| WiringError::OfflineSeed)?;
-    let live = Arc::new(FakeLive::new(School::invented(), release));
-    let access = Arc::new(Access::new(
-        Secret::new(random()?),
-        Arc::new(FakeClock::new(time)),
-        Arc::new(FakeLedger::default()),
-        live.clone(),
-        vec![],
+/// Nobody can sign in yet (#35), so `app.` says that.
+async fn offline(router: router::Settings) -> Result<Parts, WiringError> {
+    let seed = |_| WiringError::OfflineSeed;
+    let release = ReleaseId::new("offline-1").map_err(seed)?;
+    let time = Time::from_seconds(1_798_027_200).map_err(seed)?;
+    let live = Arc::new(FakeLive::new(School::invented(), release.clone()));
+    let ledger = Arc::new(FakeLedger::default());
+    let clock = Arc::new(FakeClock::new(time));
+    let platform = Arc::new(FakePlatform::default());
+    let fleet = Arc::new(FakeFleet::new(
+        platform.clone(),
+        ledger.clone(),
+        clock.clone(),
     ));
-    let page = Arc::new(OfflinePage);
+    main_app(&fleet, &release).await?;
+    let ports = Ports {
+        live: live.clone(),
+        release: live,
+        ledger,
+        fleet,
+        dialer: platform,
+        clock,
+        ids: Arc::new(FakeIds::default()),
+    };
+    let mounted = mount(ports, router, random()?).await;
     Ok(Parts {
-        access,
-        sites: Sites {
-            app: page.clone(),
-            trial: page.clone(),
-            manage: page,
-            views: Arc::new(NoView),
-        },
-        work: vec![Arc::new(Jobs::new(live.clone(), live, vec![]))],
+        access: mounted.access,
+        sites: mounted.sites,
+        work: mounted.work,
         doorman_key: Secret::new(random()?.iter().map(|byte| format!("{byte:02x}")).collect()),
     })
+}
+
+/// A small app without data stands in for the class app.
+async fn main_app(fleet: &FakeFleet, release: &ReleaseId) -> Result<(), WiringError> {
+    let seed = |_| WiringError::OfflineSeed;
+    let image = format!("offline-app@sha256:{}", "0".repeat(64));
+    let reference = ImageRef::new(image).map_err(seed)?;
+    let app = AppSource::Image { reference };
+    let home = FilePath::new("pages/home.php").map_err(seed)?;
+    let inside = Inside {
+        files: [(home, b"<h1>The offline app</h1>".to_vec())].into(),
+        ..Inside::default()
+    };
+    let seed = |_| WiringError::OfflineSeed;
+    fleet
+        .add_app(&app, Arc::new(PlainApp), inside)
+        .map_err(seed)?;
+    let school = fleet.capture_school(release).await.map_err(seed)?;
+    fleet
+        .build_base(release, &app, &school)
+        .await
+        .map_err(seed)?;
+    Ok(())
 }
 
 fn random() -> Result<[u8; 32], WiringError> {
@@ -75,10 +188,10 @@ fn random() -> Result<[u8; 32], WiringError> {
     Ok(bytes)
 }
 
-/// The startup page until the frame/manage features mount their own sites.
-struct OfflinePage;
+/// Until the pages of `manage` are there.
+struct ManagePage;
 
-impl Site for OfflinePage {
+impl Site for ManagePage {
     fn answer<'a>(&'a self, _: Request<Vec<u8>>) -> Answered<'a> {
         Box::pin(async {
             let mut answer = Response::new(b"<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>Control offline</title><h1>Control is running offline</h1><p>The local services are ready.</p></html>".to_vec());
@@ -95,13 +208,5 @@ impl Site for OfflinePage {
             );
             answer
         })
-    }
-}
-
-struct NoView;
-
-impl Site for NoView {
-    fn answer<'a>(&'a self, _: Request<Vec<u8>>) -> Answered<'a> {
-        Box::pin(async { crate::shell::site::empty(StatusCode::NOT_FOUND) })
     }
 }

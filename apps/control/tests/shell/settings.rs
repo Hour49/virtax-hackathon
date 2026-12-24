@@ -52,7 +52,7 @@ fn the_offline_profile_needs_no_keys_and_asks_for_none() {
     .unwrap();
     assert!(matches!(settings.outside, Outside::Fakes));
     assert_eq!(asked.get(), 0);
-    assert_eq!(settings.host, "v.localhost");
+    assert_eq!(settings.host, "localhost");
     assert_eq!(settings.public_address, "127.0.0.1:8080".parse().unwrap());
     assert_eq!(settings.data_address, "127.0.0.1:8081".parse().unwrap());
     assert_eq!(settings.limits.request_time, Duration::from_secs(10));
@@ -98,6 +98,8 @@ fn every_wrong_value_is_named() {
         ("host", json!("")),
         ("host", json!("v.localhost:8080")),
         ("host", json!("https://v.localhost")),
+        ("scheme", json!("HTTP")),
+        ("scheme", json!("ftp")),
         ("public_address", json!("localhost")),
         ("public_address", json!(8080)),
         ("data_address", json!("127.0.0.1")),
@@ -162,6 +164,28 @@ fn a_field_that_is_there_twice_is_named() {
         for (field, value) in fields(profile) {
             let twice = profile.replacen('{', &format!("{{\"{field}\": {value},"), 1);
             assert_field(Settings::read(&twice, &environment), &field, Problem::Twice);
+        }
+    }
+}
+
+/// Browsers would send our cookies over the net for all to read, or refuse them.
+#[test]
+fn only_names_on_this_computer_do_without_a_certificate() {
+    for (host, scheme, fits) in [
+        ("localhost", "http", true),
+        ("V.LOCALHOST", "http", true),
+        ("yours.example", "https", true),
+        ("yours.example", "http", false),
+        ("notlocalhost", "http", false),
+    ] {
+        let mut changed = fields(OFFLINE);
+        changed.insert("host".into(), json!(host));
+        changed.insert("scheme".into(), json!(scheme));
+        let read = Settings::read(&Value::Object(changed).to_string(), &no_environment);
+        if fits {
+            assert!(read.is_ok(), "{host}: {read:?}");
+        } else {
+            assert_field(read, "scheme", Problem::Wrong);
         }
     }
 }
@@ -242,7 +266,7 @@ fn a_file_that_is_no_object_is_an_error() {
 #[tokio::test]
 async fn live_without_its_database_does_not_start_with_fakes() {
     let settings = Settings::read(LIVE, &secrets).unwrap();
-    let error = connect(&settings).await.err();
+    let error = connect(&settings, 8080).await.err();
     assert!(
         matches!(error, Some(WiringError::NotConnected { .. })),
         "{error:?}"
@@ -252,8 +276,12 @@ async fn live_without_its_database_does_not_start_with_fakes() {
 #[tokio::test]
 async fn offline_connects_without_anything_outside_and_with_a_new_key_each_time() {
     let settings = Settings::read(OFFLINE, &no_environment).unwrap();
-    let first = connect(&settings).await.map(|parts| parts.doorman_key);
-    let second = connect(&settings).await.map(|parts| parts.doorman_key);
+    let first = connect(&settings, 8080)
+        .await
+        .map(|parts| parts.doorman_key);
+    let second = connect(&settings, 8080)
+        .await
+        .map(|parts| parts.doorman_key);
     let (first, second) = (first.unwrap(), second.unwrap());
     assert!(first.expose().len() >= 32);
     assert_ne!(first.expose(), second.expose());

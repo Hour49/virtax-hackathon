@@ -164,6 +164,33 @@ async fn a_body_that_never_ends_is_cut_at_the_limit() {
     assert_eq!(app.count(), 0);
 }
 
+/// Two requests on one connection, unless the first one leaves room for two opinions about its end.
+#[tokio::test(start_paused = true)]
+async fn nothing_is_read_after_a_chunked_request() {
+    let app = Named::new("app");
+    let program = program(app.clone(), vec![]);
+    for (headers, body, count) in [
+        ("Content-Length: 2\r\n", "{}", 2),
+        ("Transfer-Encoding: chunked\r\n", "2\r\n{}\r\n0\r\n\r\n", 1),
+    ] {
+        let before = app.count();
+        let first = format!("POST / HTTP/1.1\r\nHost: {APP}\r\n{headers}\r\n{body}");
+        let both = [first.into_bytes(), get(APP)].concat();
+        assert_eq!(status(&program.public.ask(&both).await), "200");
+        assert_eq!(app.count() - before, count, "{headers}");
+    }
+}
+
+/// Nobody reads a body for an address that isn't ours.
+#[tokio::test(start_paused = true)]
+async fn an_unknown_host_is_answered_before_the_body() {
+    let program = program(Named::new("app"), vec![]);
+    let head = post("example.test", "Transfer-Encoding: chunked\r\n", b"");
+    let (answer, sent) = program.public.ask_without_end(&head).await;
+    assert_eq!(status(&answer), "404");
+    assert!(sent < MOST_BYTES / 4, "{sent}");
+}
+
 /// One byte each second is not "nothing is coming", but it is too slow all the same.
 #[tokio::test(start_paused = true)]
 async fn a_body_that_comes_too_slowly_is_given_up() {

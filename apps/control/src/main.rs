@@ -1,6 +1,7 @@
 //! `control <profile.json>` starts both listeners, prints their bound addresses, and drains on a signal.
 
 use control::shell::data::DataEndpoint;
+use control::shell::log::log;
 use control::shell::serve::{Entrance, Shell};
 use control::shell::settings::{Settings, SettingsError};
 use control::shell::site::Public;
@@ -11,6 +12,8 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use tokio::net::TcpListener;
 use tokio::signal::unix::{Signal, SignalKind, signal};
+use tracing_subscriber::filter::LevelFilter;
+use tracing_subscriber::util::SubscriberInitExt;
 
 #[derive(Debug, thiserror::Error)]
 enum StartError {
@@ -44,10 +47,7 @@ async fn main() -> ExitCode {
 }
 
 async fn run() -> Result<(), StartError> {
-    tracing_subscriber::fmt()
-        .without_time()
-        .with_ansi(false)
-        .with_writer(std::io::stderr)
+    log(LevelFilter::INFO, std::io::stderr)
         .try_init()
         .map_err(|_| StartError::Logging)?;
     // Rust's default hook prints arbitrary panic payloads, which may contain a request or a key.
@@ -56,7 +56,6 @@ async fn run() -> Result<(), StartError> {
         tracing::error!(place, "task panicked");
     }));
     let settings = settings()?;
-    let parts = wiring::connect(&settings).await?;
     let mut terminate = stop_signal(SignalKind::terminate())?;
     let mut interrupt = stop_signal(SignalKind::interrupt())?;
     let public = bind(settings.public_address, "public").await?;
@@ -67,6 +66,7 @@ async fn run() -> Result<(), StartError> {
     let data_address = data
         .local_addr()
         .map_err(|_| StartError::Listen { part: "data" })?;
+    let parts = wiring::connect(&settings, public_address.port()).await?;
     let shell = Shell::start(
         Entrance {
             door: Box::new(public),

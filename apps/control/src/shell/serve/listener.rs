@@ -4,6 +4,7 @@ use super::patient::Patient;
 use super::{ANSWER_TIME, Connection, Entrance, MOST_BYTES, MOST_CONNECTIONS};
 use crate::shell::site::{NoAnswer, Site};
 use crate::shell::task::{Task, contain};
+use http::header::{CONNECTION, HeaderValue, TRANSFER_ENCODING};
 use http::{Request, Response};
 use http_body_util::{BodyExt, Full};
 use hyper::body::{Body, Bytes, Incoming};
@@ -144,7 +145,12 @@ async fn respond(request: Request<Incoming>, site: Arc<dyn Site>, request_time: 
             Err(NoAnswer::Panicked)
         }
     };
-    let answer = answer.unwrap_or_else(|why| site.in_place_of_an_answer(&head, why));
+    let mut answer = answer.unwrap_or_else(|why| site.in_place_of_an_answer(&head, why));
+    // Others may have read another end of such a request, so nothing after it counts as a new one.
+    if head.headers.contains_key(TRANSFER_ENCODING) {
+        let close = HeaderValue::from_static("close");
+        answer.headers_mut().insert(CONNECTION, close);
+    }
     Ok(answer.map(|body| Full::new(Bytes::from(body))))
 }
 
