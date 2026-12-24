@@ -296,10 +296,11 @@ impl PageGate for Router {
         self.gate.open();
     }
 
-    /// Not built yet: saves go on, and the database refuses them while it is paused.
     fn hold_saves(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
-        Box::pin(std::future::ready(()))
+        Box::pin(self.gate.hold_saves(self.settings.hold_time))
     }
 
-    fn let_saves_go(&self) {}
+    fn let_saves_go(&self) {
+        self.gate.let_saves_go();
+    }
 }
