@@ -6,8 +6,8 @@
 use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fs;
-use std::io::{BufRead, BufReader, Read, Write};
-use std::net::TcpStream;
+use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
+use std::net::{TcpListener, TcpStream};
 use std::os::unix::ffi::OsStrExt;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -39,6 +39,9 @@ fn control(profile: &PathBuf) -> Command {
 
 fn ask(address: &str, host: &str) -> String {
     let mut stream = TcpStream::connect(address).unwrap();
+    // Longer than it may take, so that no answer is a failure and not a test that never ends.
+    let limit = Some(std::time::Duration::from_secs(5));
+    stream.set_read_timeout(limit).unwrap();
     let request = format!("GET / HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n");
     stream.write_all(request.as_bytes()).unwrap();
     let mut answer = String::new();
@@ -119,6 +122,62 @@ fn the_offline_profile_starts_answers_a_page_and_stops() {
     let told = Command::new("kill").args(["-TERM", &id]).status().unwrap();
     assert!(told.success());
     assert_eq!(program.0.wait().unwrap().code(), Some(0));
+}
+
+/// The first start makes machines and takes minutes. Whoever comes meanwhile gets a page that says so,
+/// and the owner can stop it. Here virtax takes the call and never answers.
+#[test]
+fn a_start_that_takes_long_says_so_and_can_be_stopped() {
+    let [_, high, low, _] = std::process::id().to_be_bytes().map(|part| part.max(1));
+    // An address of our own computer that no other run has. virtax's port is always this one.
+    let silent = format!("127.77.{high}.{low}");
+    let virtax = TcpListener::bind((silent.as_str(), 7400)).unwrap();
+    let free = TcpListener::bind("127.0.0.1:0").unwrap();
+    let public = free.local_addr().unwrap().to_string();
+    drop(free);
+    let mut settings: serde_json::Value =
+        serde_json::from_str(include_str!("../profiles/live.json")).unwrap();
+    settings["virtax_api"] = silent.into();
+    settings["public_address"] = public.clone().into();
+    settings["data_address"] = "127.0.0.1:0".into();
+    let ledger = format!("silent-{}.sqlite", std::process::id());
+    let ledger = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(ledger);
+    settings["ledger_file"] = ledger.to_str().unwrap().into();
+    let mut command = control(&profile("live-silent.json", &settings.to_string()));
+    let long = "synthetic-secret-for-tests-0123456789";
+    command.env("CONTROL_DOORMAN_KEY", long);
+    command.env("CONTROL_MACHINE_DATABASE_PASSWORD", long);
+    command.env("CONTROL_VIRTAX_KEY", "synthetic");
+    let mut program = Program(command.stdout(Stdio::piped()).spawn().unwrap());
+    // From now on it waits for virtax.
+    virtax.set_nonblocking(true).unwrap();
+    let _called = loop {
+        match virtax.accept() {
+            Ok(called) => break called,
+            Err(error) => assert_eq!(error.kind(), ErrorKind::WouldBlock),
+        }
+        let ended = program.0.try_wait().unwrap();
+        assert!(ended.is_none(), "it ended before it asked virtax");
+        std::thread::yield_now();
+    };
+
+    let page = ask(&public, "app.localhost");
+    assert!(page.starts_with("HTTP/1.1 503 "), "{page}");
+    let low = page.to_lowercase();
+    for part in ["is starting", "refresh: ", "retry-after: ", "no-store"] {
+        assert!(low.contains(part), "{part}: {page}");
+    }
+    assert!(ask(&public, "example.test").starts_with("HTTP/1.1 404 "));
+
+    let id = program.0.id().to_string();
+    let told = Command::new("kill").args(["-TERM", &id]).status().unwrap();
+    assert!(told.success());
+    assert_eq!(program.0.wait().unwrap().code(), Some(0));
+    let mut said = String::new();
+    let mut output = program.0.stdout.take().unwrap();
+    output.read_to_string(&mut said).unwrap();
+    assert_eq!(said, "", "it was never ready");
+    fs::remove_file(ledger).unwrap();
 }
 
 #[test]

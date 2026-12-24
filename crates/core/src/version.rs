@@ -4,8 +4,10 @@ use crate::formats::change::{Change, FilePath};
 use crate::formats::check::Check;
 use crate::formats::release::AppSource;
 use crate::ids::{
-    BuildHash, FamilyId, Hash, OperationId, PersonId, PointId, ReleaseId, UpdateId, VersionId,
+    BuildHash, Epoch, FamilyId, Hash, OperationId, PersonId, PointId, ReleaseId, UpdateId,
+    VersionId,
 };
+use crate::ports::versions::LastFailure;
 use crate::serves::AppVersion;
 use crate::text::Text;
 use crate::time::Time;
@@ -21,14 +23,15 @@ pub type WishWords = Text<4096>;
 pub enum WishState {
     Asked,
     Sorted,
-    /// A setting already does this, or we do not support it.
+    /// A setting already does this, or we do not support it, or the app changed before anybody tried it.
     NotBuilt,
     Building,
     Checking,
     Trying,
+    /// The user said yes. They may use another version now.
     Accepted,
     Live,
-    /// The user said no.
+    /// The user said no, the time was up, or an update ended the trial.
     Refused,
 }
 
@@ -175,6 +178,26 @@ pub struct TestedVersion {
     pub tries: Option<Tries>,
     /// `None`: not tested, so it counts as unsafe.
     pub old_version: Option<OldVersionTest>,
+    /// How many rounds of tests have begun, for each new build and for the old one. A round is stored
+    /// before it begins, so a crash uses it up. One that ended because of our own failure is taken off
+    /// again.
+    #[serde(default)]
+    pub rounds: BTreeMap<BuildHash, u8>,
+    /// Where a new build gave no answer. If another round ends in the same place, it has failed.
+    #[serde(default)]
+    pub silent: BTreeMap<Part, Silence>,
+    /// Why the last try did not pass, for the next one and for the owner.
+    #[serde(default)]
+    pub last_failure: Option<LastFailure>,
+}
+
+/// In one round of tests, only the tested version gave no answer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Silence {
+    pub build: BuildHash,
+    pub round: u8,
+    /// The place, and what the next try hears if it happens again.
+    pub why: LastFailure,
 }
 
 /// The tries to build a version again on one build of its parent. When the parent is built again,
@@ -260,4 +283,21 @@ pub struct UpdateRecord {
     /// The operation that carries out the switch. The live database keeps the same ID.
     pub switch: Option<OperationId>,
     pub versions: BTreeMap<VersionId, TestedVersion>,
+    /// Who used a version when the switch was about to begin.
+    #[serde(default)]
+    pub used_before: BTreeMap<PersonId, UsedBefore>,
+    /// Why it stopped, for the owner.
+    #[serde(default)]
+    pub why_stopped: Option<String>,
+    /// Nothing of its tests is left, and the next update may begin.
+    #[serde(default)]
+    pub cleared_up: bool,
+}
+
+/// So that a person whose version could not come along is told so (`choice::after_the_update`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UsedBefore {
+    pub version: VersionId,
+    /// The highest one that the person had. The switch gives the next one.
+    pub last_epoch: Epoch,
 }

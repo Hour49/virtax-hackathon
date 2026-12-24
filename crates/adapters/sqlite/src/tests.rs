@@ -56,6 +56,9 @@ fn an_update(id: &str) -> UpdateRecord {
         state: UpdateState::Planned,
         switch: None,
         versions: [].into(),
+        used_before: Default::default(),
+        why_stopped: None,
+        cleared_up: false,
     }
 }
 

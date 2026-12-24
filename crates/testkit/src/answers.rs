@@ -83,6 +83,8 @@ pub struct FakeChecks {
     runs: Mutex<Vec<(Option<FamilyId>, TestWorldId)>>,
     /// The next run fails like this.
     pub faults: Faults<(), CheckError>,
+    /// The next run shows this.
+    pub shows: Faults<(), CheckRun>,
 }
 
 impl FakeChecks {
@@ -96,6 +98,7 @@ impl FakeChecks {
             judge: Box::new(judge),
             runs: Mutex::default(),
             faults: Faults::default(),
+            shows: Faults::default(),
         }
     }
 
@@ -116,7 +119,10 @@ impl Checks for FakeChecks {
             lock(&self.runs).push((wish.cloned(), world.id.clone()));
             match self.faults.take(&()) {
                 Some(error) => Err(error),
-                None => (self.judge)(check, wish, world),
+                None => match self.shows.take(&()) {
+                    Some(run) => Ok(run),
+                    None => (self.judge)(check, wish, world),
+                },
             }
         })
     }

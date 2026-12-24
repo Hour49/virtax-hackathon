@@ -1,0 +1,53 @@
+CHANGE 1
+NEW pages/missed-two-in-a-row.php
+CONTENT
+<?php
+declare(strict_types=1);
+
+$handler = static function (DataApi $api, array $me): string
+{
+    if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+        throw new PageError('Open this page using a link.', 405);
+    }
+    // A deadline can only be missed once it has passed. Sorted by time, neighbours are two in a row.
+    $passed = array_filter($api->assignments(), fn(array $a): bool => $a['deadline'] < $me['now']);
+    usort($passed, fn(array $a, array $b): int => [$a['deadline'], $a['id']] <=> [$b['deadline'], $b['id']]);
+    $handedIn = [];
+    foreach ($api->submissions() as $submission) {
+        $handedIn[$submission['assignment']][$submission['pupil']] = $submission['submitted_at'];
+    }
+    $found = [];
+    foreach ($me['classes'] as $class) {
+        $deadlines = array_filter($passed, fn(array $a): bool => $a['class'] === $class['id']);
+        foreach ($class['pupils'] as $pupil) {
+            $missedLast = false;
+            foreach ($deadlines as $assignment) {
+                $time = $handedIn[$assignment['id']][$pupil['id']] ?? null;
+                $missed = $time === null || $time > $assignment['deadline'];
+                if ($missed && $missedLast) {
+                    $found[] = ['id' => $pupil['id'], 'name' => $pupil['name'], 'class' => $class['name']];
+                    break;
+                }
+                $missedLast = $missed;
+            }
+        }
+    }
+    echo '<h1>Missed two in a row</h1>'
+        . '<p class="lead">Pupils who missed two deadlines, one right after the other. Work handed in late counts as missed.</p>';
+    if (!$found) {
+        echo '<p class="empty">Nobody has missed two deadlines in a row.</p>';
+        return 'Missed two in a row';
+    }
+    echo '<ul class="cards">';
+    foreach ($found as $pupil) {
+        echo '<li class="panel" id="person-' . h($pupil['id']) . '">'
+            . '<h2>' . h($pupil['name']) . '</h2>'
+            . '<p class="muted">Class ' . h($pupil['class']) . '</p>'
+            . '</li>';
+    }
+    echo '</ul>';
+    return 'Missed two in a row';
+};
+return ['menu' => 'Missed two in a row', 'roles' => ['teacher'], 'order' => 50, 'handler' => $handler];
+END
+DONE

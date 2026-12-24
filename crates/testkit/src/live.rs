@@ -1,5 +1,6 @@
 //! The live database in memory, with a database copy for each test world. It cannot prove locking.
 
+use crate::build::contract_2;
 use crate::fault::Faults;
 use crate::lock;
 use crate::school::School;
@@ -9,9 +10,10 @@ use std::sync::Mutex;
 use yours_core::Answer;
 use yours_core::access::{Admitted, Arrived, PersonAccess, Refusal};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
+use yours_core::formats::class_app_v2;
 use yours_core::formats::release::{Migration, MigrationId};
 use yours_core::ids::{
-    ActionId, ExtraKey, FamilyId, JobId, OperationId, PersonId, ReleaseId, SaveStep,
+    ActionId, ExtraKey, FamilyId, JobId, OperationId, PersonId, ReleaseId, RowId, SaveStep,
 };
 use yours_core::ports::live::{
     AccessChange, ChangeError, CopyRecords, DataError, Gate, Job, LiveRelease, LiveStore,
@@ -62,19 +64,28 @@ fn extra_id(person: &PersonId, extra: &ExtraRef) -> ExtraId {
     (person.clone(), extra.family.clone(), extra.key.clone())
 }
 
+/// A save as it was asked for. The same one through the other contract is another content.
+#[derive(Debug, Clone, PartialEq)]
+enum Asked {
+    V1(Write),
+    V2(class_app_v2::Write),
+}
+
 /// One database.
 #[derive(Debug, Clone)]
 struct Database {
     live: LiveRelease,
     gate: Gate,
     migrations: Vec<MigrationId>,
+    /// Release 2 has changed the data, so it can be asked in contract 2.
+    is_changed: bool,
     school: School,
     people: BTreeMap<PersonId, PersonAccess>,
     /// The accepted small records.
     extras: BTreeMap<ExtraId, Value>,
     /// What running trials saved. `None` is a deletion.
     trials: BTreeMap<ExtraId, Option<Value>>,
-    repeats: BTreeMap<(PersonId, ActionId, SaveStep), (Write, Value)>,
+    repeats: BTreeMap<(PersonId, ActionId, SaveStep), (Asked, Value)>,
 }
 
 /// A database as it was at one moment.
@@ -84,6 +95,10 @@ pub struct DatabasePoint(Database);
 impl DatabasePoint {
     pub fn gate(&self) -> Gate {
         self.0.gate
+    }
+
+    pub fn release(&self) -> &ReleaseId {
+        &self.0.live.release
     }
 
     pub fn last_switch(&self) -> Option<&OperationId> {
@@ -161,6 +176,7 @@ impl FakeLive {
             },
             gate: Gate::Open,
             migrations: Vec::new(),
+            is_changed: false,
             people: people.collect(),
             extras: extras.collect(),
             trials: BTreeMap::new(),
@@ -277,6 +293,10 @@ impl FakeLive {
     }
 }
 
+fn number(row: &Value) -> Option<RowId> {
+    row.get("id")?.as_u64()?.try_into().ok()
+}
+
 impl Database {
     /// Line 5 of the access decision, with this database's rows.
     fn admit<'a>(&self, from: &'a Arrived, now: Time) -> Result<Admitted<'a>, Refusal> {
@@ -305,7 +325,7 @@ impl Database {
         &mut self,
         from: &Arrived,
         step: SaveStep,
-        write: &Write,
+        asked: &Asked,
         now: Time,
     ) -> Result<Saved, DataError> {
         if self.gate == Gate::Closed {
@@ -313,14 +333,29 @@ impl Database {
         }
         let admitted = self.admit(from, now).map_err(DataError::Refused)?;
         let person = from.person();
+        let write = &match asked {
+            Asked::V1(write) => write.clone(),
+            Asked::V2(_) if !self.is_changed => {
+                return Err(DataError::Refused(Refusal::OperationNotAllowed));
+            }
+            Asked::V2(write) => write.in_v1(),
+        };
+        let is_teacher_only = matches!(
+            asked,
+            Asked::V2(class_app_v2::Write::CreateMessage(new)) if new.teacher_only
+        );
         admitted.may_write(write).map_err(DataError::Refused)?;
         self.school
             .may_write(person, write)
             .map_err(DataError::Refused)?;
+        if is_teacher_only {
+            let may = self.school.may_be_teacher_only(person);
+            may.map_err(DataError::Refused)?;
+        }
 
         let key = (person.clone(), from.action().clone(), step);
         if let Some((before, answer)) = self.repeats.get(&key) {
-            return if before == write {
+            return if before == asked {
                 Ok(Saved::Before(answer.clone()))
             } else {
                 Err(DataError::OtherContent)
@@ -340,8 +375,43 @@ impl Database {
             }
         }
         .map_err(DataError::Refused)?;
-        self.repeats.insert(key, (write.clone(), answer.clone()));
+        if is_teacher_only {
+            self.school.teacher_only.extend(number(&answer));
+        }
+        let answer = match asked {
+            Asked::V1(_) => answer,
+            Asked::V2(_) => self.in_v2(answer),
+        };
+        self.repeats.insert(key, (asked.clone(), answer.clone()));
         Ok(Saved::Now(answer))
+    }
+
+    fn read_v2(&self, from: &Arrived, read: &Read, now: Time) -> Result<Value, Refusal> {
+        let mut answer = self.read(from, read, now)?;
+        if !self.is_changed {
+            return Err(Refusal::OperationNotAllowed);
+        }
+        // Small records and the person have no such list.
+        if let Some(Value::Array(items)) = answer.get_mut("items") {
+            for item in items {
+                *item = self.in_v2(item.take());
+            }
+        }
+        Ok(answer)
+    }
+
+    /// A row of contract 1 as contract 2 shows it.
+    fn in_v2(&self, mut row: Value) -> Value {
+        let is_teacher_only = number(&row).is_some_and(|id| self.school.teacher_only.contains(&id));
+        if let Value::Object(fields) = &mut row {
+            if let Some(time) = fields.remove("deadline") {
+                fields.insert("due_at".to_owned(), time);
+            }
+            if fields.contains_key("sent_at") {
+                fields.insert("teacher_only".to_owned(), is_teacher_only.into());
+            }
+        }
+        row
     }
 
     fn set_extra(
@@ -494,7 +564,35 @@ impl LiveStore for FakeLive {
     ) -> Answer<'a, Saved, DataError> {
         Box::pin(async move {
             self.transaction(Some(LiveCall::Save), from.world(), |database| {
-                database.save(from, step, write, now)
+                database.save(from, step, &Asked::V1(write.clone()), now)
+            })
+        })
+    }
+
+    fn read_v2<'a>(
+        &'a self,
+        from: &'a Arrived,
+        read: &'a class_app_v2::Read,
+        now: Time,
+    ) -> Answer<'a, Value, DataError> {
+        Box::pin(async move {
+            self.plain_read(LiveCall::Read, from.world(), |database| {
+                let answer = database.read_v2(from, read, now);
+                answer.map_err(DataError::Refused)
+            })
+        })
+    }
+
+    fn save_v2<'a>(
+        &'a self,
+        from: &'a Arrived,
+        step: SaveStep,
+        write: &'a class_app_v2::Write,
+        now: Time,
+    ) -> Answer<'a, Saved, DataError> {
+        Box::pin(async move {
+            self.transaction(Some(LiveCall::Save), from.world(), |database| {
+                database.save(from, step, &Asked::V2(write.clone()), now)
             })
         })
     }
@@ -645,6 +743,8 @@ impl ReleaseState for FakeLive {
             self.transaction(None, world, |database| {
                 let names = done.iter().map(|migration| migration.id.clone());
                 database.migrations.extend(names);
+                let change = contract_2().sha256;
+                database.is_changed |= done.iter().any(|one| one.sha256 == change);
                 Ok::<_, StoreError>(())
             })?;
             match fault {

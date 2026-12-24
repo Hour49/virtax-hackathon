@@ -19,11 +19,67 @@
 
 Until `switching`, live users are not touched, apart from the short pause for the copy. If the plain new app fails the owner's own checks, the update stops there.
 
+## The run
+
+`updates::run` ties the parts together. It is a function over the ports, and its only state is the update's row in the ledger. `Updates::go_on` does **one piece of work** and says how it stands, so the owner can answer between two pieces. The program calls it again until the update is over. Every call first ends what was cut off: `Copier::recover`, then `Switcher::recover`, then it removes the test worlds that a crash left behind.
+
+| Piece | Written down before it acts | What a restart finds |
+|---|---|---|
+| Begin | nothing. It is refused while another update is not cleared up | the row, `planned`, or none |
+| Copy | the copier's own operation | the point, or nothing. It takes another one then |
+| New main app: base, database changes on a copy, the owner's checks | nothing. All of it can be repeated | `copied`: the same base, and a fresh world |
+| One try of a version | `TryBegins` with its number. The build of the try before is removed first, because the row forgets it now | the same try again. The new version's ID follows from the update, the old version, the parent's build and the number, so whatever the first one left is found and removed first |
+| One round of tests | `TestsBegin` with its number | the answers so far. What is missing comes in the next round. The one that was cut off is used up |
+| The question to the owner | nothing | the same question. No answer never switches |
+| Go to the switch | who uses which version now | `ready` |
+| Switch | the switch's own operation | see "Switch". **Before it, the run asks the live database whether the old release is really live.** If not, the update stops, and nobody's pages are held |
+| Clear up | nothing. All of it can be repeated | `done` or `stopped`, not cleared up: it does all of it again, and `cleared_up` comes last |
+
+**The worlds.** Each world of an update is a fresh copy. In one with the new app, the run changes the database and makes the new release live there, while its gate is still closed. The switch in that world also gives the test people of the check the version that runs there, and then the gate opens. In a world with the old app nothing is switched. There the gate opens first, because nobody can be moved while it is closed, and then the test people are moved. No world is used for two versions, and none is there when the piece is over.
+
+**Which versions come along.** The ledger says who may return to a version, and not the person's row. Whoever said yes to a version can go back to it, also when they use the main app or another wish today. So an update carries over:
+
+- every version that is `accepted` and has a build, unless a newer one of the same wish family is accepted and its build is for the live release. While an update is tested, its own new versions replace nothing yet
+- every version that somebody uses, whatever the ledger says
+- the versions that these are built on
+
+**`accepted` alone gives nobody a version.** A new version has the state of the old one from its first moment, before any test, and one that failed is there until the update is cleared up. So whoever lets a person go back to a version asks `choice::may_return` right before the move. It says no to a new version until its update is cleared up, and to every version between the switch and then.
+
+**The author of an accepted version is one of its real people**, if they are still in the school, so their records are looked for too. After the switch, whoever was on the main app stays there and gets no notice, because it was their own choice. They can return to the new version. This has a price: each accepted wish is tested in every update, also when nobody uses it now.
+
+**One round of tests** of a new build, for whatever has no answer yet: its own check, the checks of its parents, and the owner's checks, in one world; then the comparison, in five worlds; then the records of each real person, in two worlds for each of them. A world that was not ready in time goes on starting and takes up room, so the run removes it too. It ends at the first failure, because the next try is new code. **Whatever people save after the copy was taken is not in these tests,** also when somebody starts to use a version during them.
+
+**"We don't know" has a limit.** It costs no try, so a hostile version could keep an update busy for ever: it switches its machine off in another place each time. So each build gets three rounds (starting value). After that it stays "unsure": its people go to the old version if that is safe, otherwise to the main app. An old version that is still unknown after three rounds counts as unsafe.
+
+| What went wrong | It counts as |
+|---|---|
+| Nobody knows which app gave no answer or too large a page; a machine could not start, was not ready in time or was gone during a visit; the check can't be used | Unsure. The round goes on with the next part, and it is used up |
+| **Only the tested version gave no answer in time**, in a check or in the comparison | Unsure the first time. If a second round, in new worlds, ends in the same place, this part has failed, and the next try hears where (`VersionEvent::Silent`). The place is stored, so it counts after a restart too |
+| Only the tested version gave an answer that the router would show to nobody (`NotShown`), or too large a page | It is the version's fault. In the comparison this try has failed at once. A check says only `request_failed`, as for no answer, so there it takes the second round |
+| The plain new app gave no answer | "Not now", as often as it happens. The owner can stop the update |
+| The check has to type into a field, and in this app it is a list or a box (`CheckError::NotTyped`) | The code is at fault. This try has failed, and the next one gets the reason. In the plain new app it stops the update |
+| Anything else: the database, also in a database change that worked for the plain new app, the ledger, the fleet, the platform, no room | Our own failure. The call ends with "not now", and the round is given back |
+| The program ended | The round is used up, because the version could be what ended it |
+
+**A failure of our own never costs anybody their version.** The run gives the round back before it answers "not now" (`RoundGivenBack`), and what the round had found out stays. It reads the row again for that, because the failure may have been a save whose answer got lost. If the round can't be given back either, it stays used, like after a crash. While our failure lasts, the update waits and answers "not now" each time. That has no limit, and the owner can stop the update.
+
+**When it is over**, also when it was stopped:
+
+1. After a switch, `cannot_start` is set for each old version that has no new one that passed and is not known to be safe. That includes one that was accepted in the last moment and is in no test. This comes first, so that nobody can go back to it while the rest is cleared up.
+2. A new version that passed becomes a candidate for sharing again, if the old one was shared.
+3. The test worlds and the point of the copy go away.
+4. The clean points of versions that nobody uses go away. **These count as used:** the version of everybody's row, also of a running trial; every accepted version, until a newer one of its family is accepted and works with the live release; and every version that one of these is built on. The row of a version stays, without its build.
+5. If the update stopped, all new versions and the new release go away, unless that release is live.
+
+The tries end with the update. The wish itself is always kept.
+
+**What the people see.** Whoever could not come along gets the main app, and our page around it says: "The app was updated, and your version could not come along. This is the normal app. Your wish and everything you saved are kept." It is shown until the person chooses a version. The run stores who used what just before the switch (`used_before`), and the router compares it with the person's epoch. Somebody who took up a version in the last moment before the gate closed goes to the right place too, but gets no such text.
+
 ## 1. Copy
 
-1. Close the gate for saves (see [02](02-data-service.md)). Requests that save wait, reads continue. Pause limit: 5 seconds (starting value), otherwise open it again and try later.
+1. The **router** holds new requests that save, and gives running ones 1 second to finish ([03](03-router.md), "The gate"). Reads continue. Then close the gate for saves in the **database** (see [02](02-data-service.md)). It is the last line of defence: whoever still saves is refused. Pause limit: 5 seconds for all of it (starting value), counted from the moment the router holds the first save. Otherwise open both again and try later.
 2. Take a point of the database machine, and **wait until it is ready.** The capture call returns before the memory is taken: in our live test, saves sent up to 127 ms after it returned were in the copies. "Ready" is the only signal virtax gives. It took 0.2 to 1.5 s.
-3. Open the gate.
+3. Open the database's gate, and only then let the held saves go. If the gate does not open, they stay held, and people get their text back after 10 seconds.
 4. Start the test databases from that point, and **end all old connections in each copy first.** They hold their locks: in 60 of 60 copies the gate could not be closed until they were ended.
 5. The copies start with a closed gate, and only the update tester opens it. Whether saving is open is read from the `gate` row, never from the lock.
 
@@ -41,6 +97,23 @@ Parents first. For each version:
 4. At most three tries, each from a new fork.
 5. A merge without conflicts is not enough. The version must still pass its check, the checks of its parent, and the owner's checks for the new release.
 
+**Who does what.** The run of the update asks for **one try at a time** (`BuildAgain::one_try` in `crates/core/src/ports/updates.rs`). `updates::rebuild` does this one try: the merge, or else the question to the AI, and the clean point. The run does the rest:
+
+| | One try (`updates::rebuild`) | The run |
+|---|---|---|
+| Counting to three | no | yes, written down before the try begins. A try can still fail long after it was built, for example in the comparison |
+| Checks | no | yes. They need a world with the new data, and the comparison uses the same one |
+| The reason for the next try | gets it | keeps it in the ledger, so that it is there after a restart |
+| After a crash | gets the same order again, and does not pay twice for the same question | retires what the first one left, then asks again |
+
+Try 1 is the merge. If it does not fit, the same try asks the AI. It also does so when the old parent's clean point is gone, because an earlier update left this version on its old release. Tries 2 and 3 always ask the AI. The answer is one of these:
+
+| Answer | Then |
+|---|---|
+| Carried over, or rebuilt | The run tests this build. If it fails, the next try gets the reason |
+| Not usable | It costs a try. After the third one the version has failed, and the last reason goes to the owner |
+| Not now: the platform or the AI could not be reached | It costs no try. The same one comes again later |
+
 The AI may not change the check. If the check itself no longer fits, for example because the page moved, that is a decision for a person.
 
 ## 3. Four-way check
@@ -50,7 +123,7 @@ Worlds: **A** (old), **A2** (old again), **A+** (old with the wish), **B** (new)
 **Compare in this order:**
 
 1. **Clean the pages.** Parse the HTML into a tree and ignore attribute order and meaningless spaces.
-2. **Find the noise.** What differs between A and A2 is a *candidate* for noise, on that page and in that place only. The kinds of noise we ignore, such as times and random IDs, are a short list that a person has read. **Never ignored:** rights, names, numbers that mean something, and how many saves were made. Noise that is not on the list makes the result "a person decides". **If the old app differs from itself where nobody can see it** (saves, reads, status, headers, whether a step is possible), the result is "unsure", because the owner can't judge that on a page. **A page that only the tested version makes too large or unreadable is "failed",** because testing again would end the same way.
+2. **Find the noise.** What differs between A and A2 is a *candidate* for noise, on that page and in that place only. The kinds of noise we ignore, such as times and random IDs, are a short list that a person has read. **Never ignored:** rights, names, numbers that mean something, and how many saves were made. Noise that is not on the list makes the result "a person decides". **If the old app differs from itself where nobody can see it** (saves, reads, status, headers, whether a step is possible), the result is "unsure", because the owner can't judge that on a page. **A page that only the tested version makes too large or unreadable is "failed",** because testing again would end the same way. If it can't be read in another world either, it is "unsure".
 3. **Sort the pages.** If A and A+ are the same on a page, the wish did not touch it.
 4. **Untouched pages:** B+ must equal B, in content and in data operations. **The menu and the other parts that every page shares are compared on their own.** Otherwise a wish that adds a page would "touch" every page through the menu, and this strict rule would never apply. **Style files are compared too,** because a wish may change nothing else.
 5. **Touched pages:** the locked check must pass on B+, and the wish must make the same difference: B to B+ like A to A+.
@@ -65,6 +138,14 @@ Worlds: **A** (old), **A2** (old again), **A+** (old with the wish), **B** (new)
 | A touched page looks different, but the check passes and the operations fit | **A person decides, before the switch,** looking at both side by side. This is normal when the release redesigns that page |
 
 **Extras of real people:** the check uses test users with new records. So we also open the version as each of its real users, in their own copy, and look whether their saved records are still found. Otherwise a rebuilt wish could lose ticks without failing a check.
+
+**Who makes the recordings.** The real side of the port `FourWay` does, and ticket #47 builds it, because it is the first to need it. It plays the journeys through `Observations`, one step at a time in all five worlds, and gives the recordings to `updates::compare`, which has no I/O. The run records nothing: it makes the five worlds with the right data and people, throws them away afterwards, and gets one verdict and the reason for the next try.
+
+For the recordings:
+
+- If a step can't be done in a world, the journey opens the address where that step ended with the wish, says "not possible", and goes on.
+- Style files are recorded whole, also imported ones.
+- Every world has the same fixed time. `Observations` takes care of that.
 
 **Limits:** we only find what the journeys reach. The journeys come from test users and from the checks. We report which pages no journey opened.
 
@@ -96,23 +177,24 @@ A pure function, for each version:
 
 ## 6. Switch
 
-**One moment decides:** the transaction in step 6. Before it, the old release counts. After it, the new one does. Nothing else, and no note in the ledger, can decide that.
+**One moment decides:** the transaction in step 7. Before it, the old release counts. After it, the new one does. Nothing else, and no note in the ledger, can decide that.
 
 1. Write the plan into the ledger: from which release, to which release.
 2. Close the gate in the **router**: it holds new requests, reads too, because the data format is about to change. Running page views end and wait too. Running saves get 5 seconds.
 3. Close the gate in the database and stop background jobs.
-4. Take a point of the live database, the way back, and wait until it is **ready**. Otherwise the changes of step 5 could end up in it.
-5. Run the database changes.
-6. **The switch:** in one transaction, set the new release, and for every person their version and the next epoch. It only works if the old release is still the one in the plan.
-7. Get the new machines ready, open the gate, and let the held requests go. Pages come from the **new** version, with new passes. A held save is not sent to new code: the person gets their text back and is asked to check it and send it again ([03](03-router.md), "The gate").
-8. Retire the old forks, and the old release's main app. A pass of the old release is refused, also from the main app and from shared VMs.
+4. **Write down open yeses** (`OpenYeses`; the wish builder does it). A yes is given in the live database first, and somebody may have said it a moment ago. Now nobody can say yes any more. If this fails, there is no switch: otherwise a wish could end as refused although the person said yes. Such a version was in no test, so the person gets the main app, and the wish is kept for the next update.
+5. Take a point of the live database, the way back, and wait until it is **ready**. Otherwise the changes of step 6 could end up in it.
+6. Run the database changes.
+7. **The switch:** in one transaction, set the new release, and for every person their version and the next epoch. It only works if the old release is still the one in the plan.
+8. Get the new machines ready, open the gate, and let the held requests go. Pages come from the **new** version, with new passes. A held save is not sent to new code: the person gets their text back and is asked to check it and send it again ([03](03-router.md), "The gate").
+9. Retire the old forks, and the old release's main app. A pass of the old release is refused, also from the main app and from shared VMs.
 
 **After a crash:** the router starts closed. Then we look at the live database:
 
 | What the database says | What we do |
 |---|---|
-| Still the old release | Go back: stop this database, start one from the point if step 5 had begun, and open again |
-| The new release | Go forward from step 7. **Never go back,** because newer saves could be lost |
+| Still the old release | Go back: stop this database, start one from the point if step 6 had begun, and open again |
+| The new release | Go forward from step 8. **Never go back,** because newer saves could be lost |
 | No clear answer | Stay closed and tell the owner |
 
 **"Still the old release" must be final.** The switch may still be running in the database when we look, and finish a moment later. So the question first takes the same lock as the switch and waits for it. Only when the switch did not happen **and can't happen any more** may we go back. If the new release is live through our own switch, that is a success, also when we never got the answer.
@@ -130,4 +212,5 @@ People who stay on their old version get a fresh fork of it.
 - [ ] Killing `control` after every step, and again during the repair, ends in exactly one of: old state, or new state. No save is lost or doubled.
 - [ ] The connection breaks while the switch is being saved, we look too early, and then it is saved after all: we go forward and lose nothing.
 - [ ] A page that waits during the switch is answered by the new version. A save that waits is either applied once, or given back to the person with a clear message. Never neither, never both.
+- [ ] A page opened while a copy is taken is answered at once. A save sent then waits and is applied once, or is given back to the person with a clear message.
 - [ ] A failing database change leaves the live app as it was.

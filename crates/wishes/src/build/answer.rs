@@ -1,0 +1,230 @@
+//! The first answer of the AI: a check, a "no", or a reason why it cannot be used.
+
+use super::frozen::Draft;
+use super::question::KNOWN_NAMES;
+use super::steps::Stop;
+use super::{No, NotUsable};
+use serde::Deserialize;
+use serde_json::{Map, Value, json};
+use std::collections::BTreeMap;
+use yours_core::formats::Label;
+use yours_core::formats::check::{Check, Names, Step};
+use yours_core::text::Text;
+
+const SHAPE: &str = r#"The answer needs "says" with 1 to 600 characters and "check", or "no" with one of the eight words."#;
+
+const LOOK_AT: &str = r#""look_at" has to be a text from KNOWN NAMES, letter for letter."#;
+
+/// What an answer is held against.
+pub(super) struct Known {
+    /// The links, headings and labels that the app keeps in every release.
+    app_names: Vec<Label>,
+    /// The words of each person's name and of each assignment's title. In a name of the check, they would
+    /// tell the writer of the code what the test expects. Each has at least one word.
+    answers: Vec<Vec<String>>,
+}
+
+/// Every field that an answer can have. They mean something in two combinations only.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Form {
+    says: Option<Text<600>>,
+    check: Option<Value>,
+    no: Option<String>,
+    look_at: Option<Label>,
+}
+
+impl Known {
+    pub(super) fn read() -> Result<Self, serde_json::Error> {
+        // With types, so that a seed of another form is an error and does not switch the rule off.
+        #[derive(Deserialize)]
+        struct School {
+            people: Vec<Person>,
+            assignments: Vec<Assignment>,
+        }
+        #[derive(Deserialize)]
+        struct Person {
+            name: String,
+        }
+        #[derive(Deserialize)]
+        struct Assignment {
+            title: String,
+        }
+        let school = include_str!("../../../../contracts/seed.json");
+        let school: School = serde_json::from_str(school)?;
+        let app_names: BTreeMap<String, Vec<Label>> = serde_json::from_str(KNOWN_NAMES)?;
+        let people = school.people.iter();
+        let people = people.flat_map(|person| person.name.split_whitespace());
+        let titles = school.assignments.iter().map(|one| one.title.as_str());
+        let answers = people.chain(titles).map(words);
+        Ok(Self {
+            app_names: app_names.into_values().flatten().collect(),
+            answers: answers.filter(|words| !words.is_empty()).collect(),
+        })
+    }
+
+    /// A "no" ends the wish, so it comes as `Stop::No`.
+    pub(super) fn draft(&self, answer: &str) -> Result<Draft, Stop> {
+        let object: Map<String, Value> = serde_json::from_str(answer)
+            .map_err(|error| NotUsable(format!("The answer is not one JSON object: {error}.")))?;
+        let shape = || NotUsable(SHAPE.to_owned());
+        let form = serde_json::from_value(Value::Object(object)).map_err(|_| shape())?;
+        match form {
+            Form {
+                says: Some(says),
+                check: Some(check),
+                no: None,
+                look_at: None,
+            } => {
+                let check = read_check(check)?;
+                self.hides_nothing(&check.names)?;
+                let says = says.into();
+                Ok(Draft { says, check })
+            }
+            Form {
+                says: None,
+                check: None,
+                no: Some(word),
+                look_at,
+            } => Err(self.no(&word, look_at).map_or_else(Stop::from, Stop::No)),
+            _ => Err(shape().into()),
+        }
+    }
+
+    /// Only these eight words. The other ends of a wish are ours to say.
+    fn no(&self, word: &str, look_at: Option<Label>) -> Result<No, NotUsable> {
+        Ok(match (word, look_at) {
+            ("already", Some(look_at)) if self.app_names.contains(&look_at) => {
+                No::Already { look_at }
+            }
+            ("already", Some(_)) => return Err(NotUsable(LOOK_AT.to_owned())),
+            ("other_people", None) => No::OtherPeople,
+            ("shared_data", None) => No::SharedData,
+            ("at_a_time", None) => No::AtATime,
+            ("scripts", None) => No::Scripts,
+            ("outside", None) => No::Outside,
+            ("only_looks", None) => No::OnlyLooks,
+            ("no_change", None) => No::NoChange,
+            _ => return Err(NotUsable(SHAPE.to_owned())),
+        })
+    }
+
+    /// The writer of the code gets the names of the check, so no answer may stand in one of them.
+    fn hides_nothing(&self, names: &Names) -> Result<(), NotUsable> {
+        let names = json!(names);
+        let mut all = Vec::new();
+        texts(&names, &mut all);
+        let shows = |text: &&str| {
+            let words = words(text);
+            let mut answers = self.answers.iter();
+            answers.any(|answer| words.windows(answer.len()).any(|some| some == answer))
+        };
+        match all.into_iter().find(shows) {
+            None => Ok(()),
+            Some(text) => Err(NotUsable(format!(
+                "\"{text}\" in names shows what the test expects. Choose a name without people and \
+                 titles from the test school."
+            ))),
+        }
+    }
+}
+
+/// Core reads the document as a whole and cannot say which step is wrong. So each step is read alone
+/// first.
+fn read_check(check: Value) -> Result<Check, NotUsable> {
+    fn list<'a>(value: &'a Value, name: &str) -> &'a [Value] {
+        let list = value.get(name).and_then(Value::as_array);
+        list.map(Vec::as_slice).unwrap_or_default()
+    }
+    for (scene, one) in (1_u32..).zip(list(&check, "scenes")) {
+        for (number, step) in (1_u32..).zip(list(one, "steps")) {
+            if Step::deserialize(step).is_err() {
+                let step: String = step.to_string().chars().take(200).collect();
+                return Err(NotUsable(format!(
+                    "Scene {scene}, step {number} is not one of the ten steps, or a field in it is \
+                     wrong: {step}."
+                )));
+            }
+        }
+    }
+    serde_json::from_value(check)
+        .map_err(|error| NotUsable(format!("The check breaks the format: {error}.")))
+}
+
+/// In small letters, because the name of a record can have no others.
+fn words(text: &str) -> Vec<String> {
+    let words = text.split(|c: char| !c.is_alphanumeric());
+    let words = words.filter(|word| !word.is_empty());
+    words.map(str::to_lowercase).collect()
+}
+
+/// Every text in it, also the names of fields.
+fn texts<'a>(value: &'a Value, found: &mut Vec<&'a str>) {
+    match value {
+        Value::String(text) => found.push(text),
+        Value::Array(items) => items.iter().for_each(|item| texts(item, found)),
+        Value::Object(fields) => {
+            for (name, value) in fields {
+                found.push(name);
+                texts(value, found);
+            }
+        }
+        Value::Null | Value::Bool(_) | Value::Number(_) => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The name of a record, its key and the field names of its example have small letters only.
+    #[test]
+    fn a_person_or_a_title_is_found_in_every_part_of_the_names() {
+        let known = Known::read().unwrap();
+        let names = |heading: &str, name: &str, key: &str, field: &str| {
+            let record = json!({
+                "name": name, "key_pattern": key, "meaning": "What was noted.", "example": { field: true },
+            });
+            let names =
+                json!({ "links": [], "headings": [heading], "labels": [], "records": [record] });
+            known.hides_nothing(&serde_json::from_value(names).unwrap())
+        };
+        // A person's ID is no name, and an example can need its shape. Half a title is none.
+        let fine = names("Read a chart: 7b", "note", "pupil-{pupil}", "pupil-1");
+        assert_eq!(fine, Ok(()));
+        for (found, text) in [
+            (names("ANA, 7a", "note", "note", "done"), "ANA, 7a"),
+            (
+                names("About Vale, O", "note", "vale-o.vale", "done"),
+                "vale-o.vale",
+            ),
+            (
+                names("Notes", "ana_is_behind", "note", "done"),
+                "ana_is_behind",
+            ),
+            (names("Notes", "note", "lina.{n}", "done"), "lina.{n}"),
+            (
+                names("Notes", "note", "note", "measure a shadow"),
+                "measure a shadow",
+            ),
+        ] {
+            let Err(NotUsable(why)) = found else {
+                panic!("{text} is not found")
+            };
+            assert!(why.starts_with(&format!("\"{text}\" in names")), "{why}");
+        }
+    }
+
+    /// With `updated`, a person would ask again and again, and pay each time.
+    #[test]
+    fn the_ai_cannot_end_a_wish_with_our_own_words() {
+        let known = Known::read().unwrap();
+        for word in ["no_check", "no_code", "updated", "owner"] {
+            let answer = json!({ "no": word }).to_string();
+            let Err(Stop::Unusable(NotUsable(why))) = known.draft(&answer) else {
+                panic!("{word} ends the wish")
+            };
+            assert_eq!(why, SHAPE);
+        }
+    }
+}

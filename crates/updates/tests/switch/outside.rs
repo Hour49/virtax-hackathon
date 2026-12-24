@@ -15,6 +15,7 @@ use yours_core::ports::live::{
 use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::{PlatformError, Points, Seen, Tag, Which};
 use yours_core::ports::router::PageGate;
+use yours_core::ports::updates::{OpenYeses, YesNotWritten};
 use yours_core::serves::{AppVersion, World};
 use yours_testkit::build::{person, school_time};
 use yours_testkit::fleet::FakeFleet;
@@ -23,6 +24,7 @@ use yours_testkit::live::FakeLive;
 use yours_testkit::live_database::FakeDatabase;
 use yours_testkit::places::Places;
 use yours_testkit::run;
+use yours_testkit::updates::FakeOpenYeses;
 
 /// One of the fakes, as the program sees it.
 pub struct Seam<T> {
@@ -182,6 +184,13 @@ impl Fleet for Seam<FakeFleet> {
     }
 }
 
+impl OpenYeses for Seam<FakeOpenYeses> {
+    fn write_down(&self) -> Answer<'_, (), YesNotWritten> {
+        let call = self.inner.write_down();
+        Box::pin(self.places.around("write down yeses", call))
+    }
+}
+
 /// What somebody finds whose page waited at the gate.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LetIn {
@@ -208,5 +217,15 @@ impl PageGate for Seam<Pages> {
             saves,
         });
         self.inner.gate.open();
+    }
+    fn hold_saves(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(
+            self.places
+                .around("hold saves", self.inner.gate.hold_saves()),
+        )
+    }
+    fn let_saves_go(&self) {
+        self.places.note("let saves go");
+        self.inner.gate.let_saves_go();
     }
 }

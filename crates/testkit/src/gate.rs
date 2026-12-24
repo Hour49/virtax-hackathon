@@ -31,6 +31,9 @@ impl Running {
 #[derive(Default)]
 struct State {
     is_closed: bool,
+    holds_saves: bool,
+    /// The short time of the running saves is over. Only while saves are held.
+    hold_is_over: bool,
     views: Running,
     saves: Running,
     waiting: Vec<Waker>,
@@ -44,6 +47,10 @@ impl State {
         }
     }
 
+    fn lets_in(&self, kind: Kind) -> bool {
+        !self.is_closed && !(self.holds_saves && kind == Kind::Save)
+    }
+
     fn wake_all(&mut self) {
         for waker in self.waiting.drain(..) {
             waker.wake();
@@ -52,7 +59,8 @@ impl State {
 }
 
 /// The fake of `PageGate`. It really waits: `close` is not done while a test keeps a save open. It has
-/// no clock, so the test says with `saves_take_too_long` when their time is over.
+/// no clock, so the test says with `saves_take_too_long` when their time is over. The same goes for
+/// `hold_saves` and `hold_takes_too_long`.
 #[derive(Clone, Default)]
 pub struct FakeGate(Arc<Mutex<State>>);
 
@@ -88,7 +96,7 @@ impl FakeGate {
         self.comes(Kind::View).await
     }
 
-    /// A save. It waits while the gate is closed.
+    /// A save. It waits while the gate is closed, and while saves are held.
     pub async fn save(&self) -> OpenPage {
         self.comes(Kind::Save).await
     }
@@ -99,7 +107,7 @@ impl FakeGate {
             running.count += 1;
             running.round
         };
-        let round = self.when(|state| !state.is_closed, enter).await;
+        let round = self.when(|state| state.lets_in(kind), enter).await;
         OpenPage {
             gate: self.clone(),
             kind,
@@ -114,6 +122,20 @@ impl FakeGate {
             state.saves.end_all();
             state.wake_all();
         }
+    }
+
+    /// The short time that a hold gives to running saves is over. They go on. Nothing happens if no
+    /// save is held.
+    pub fn hold_takes_too_long(&self) {
+        let mut state = lock(&self.0);
+        if state.holds_saves {
+            state.hold_is_over = true;
+            state.wake_all();
+        }
+    }
+
+    pub fn holds_saves(&self) -> bool {
+        lock(&self.0).holds_saves
     }
 
     pub fn is_closed(&self) -> bool {
@@ -153,6 +175,25 @@ impl PageGate for FakeGate {
     fn open(&self) {
         let mut state = lock(&self.0);
         state.is_closed = false;
+        state.wake_all();
+    }
+
+    fn hold_saves(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(async move {
+            {
+                let mut state = lock(&self.0);
+                state.holds_saves = true;
+                state.hold_is_over = false;
+            }
+            self.when(|state| state.saves.count == 0 || state.hold_is_over, |_| {})
+                .await;
+        })
+    }
+
+    fn let_saves_go(&self) {
+        let mut state = lock(&self.0);
+        state.holds_saves = false;
+        state.hold_is_over = false;
         state.wake_all();
     }
 }

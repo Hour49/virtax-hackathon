@@ -12,6 +12,7 @@ use yours_core::formats::record::{Parameters, RecordName};
 use yours_core::formats::{Label, Route};
 use yours_core::ids::{FamilyId, PersonId};
 use yours_core::ports::versions::{CheckError, VisitError};
+use yours_steps::form::NotFilled;
 
 const MAX_BYTES: usize = 64 * 1024;
 const MAX_STEPS: usize = 200;
@@ -80,8 +81,12 @@ impl fmt::Display for Problem<'_> {
 impl Problem<'_> {
     /// For a problem of one step. Both numbers start at 1.
     pub fn at(self, scene: u64, step: u64) -> CheckError {
-        let why = format!("Scene {scene}, step {step}: {self}");
+        let why = self.place(scene, step);
         CheckError::BadCheck { why }
+    }
+
+    pub fn place(&self, scene: u64, step: u64) -> String {
+        format!("Scene {scene}, step {step}: {self}")
     }
 }
 
@@ -102,6 +107,15 @@ impl From<FailureReason> for Stop<'_> {
 impl<'a> From<Problem<'a>> for Stop<'a> {
     fn from(problem: Problem<'a>) -> Self {
         Self::BadCheck(problem)
+    }
+}
+
+impl<'a> From<NotFilled<'a>> for Stop<'a> {
+    fn from(why: NotFilled<'a>) -> Self {
+        match why {
+            NotFilled::Failed(reason) => reason.into(),
+            NotFilled::FieldTwice(label) => Problem::FieldTwice(label).into(),
+        }
     }
 }
 

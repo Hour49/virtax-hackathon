@@ -126,6 +126,7 @@ impl Router {
     /// For our outer page, which already knows the session. Creating a view leases no machine.
     pub async fn view(&self, key: &Secret<String>, show: Show) -> Result<View, ViewError> {
         let route = self.route(key, show).await?;
+        let notice = self.notice(&route, show).await?;
         let random = || FormId::random(self.outside.ids.as_ref()).to_string();
         let address = format!("{}.{}", random(), self.settings.host);
         let code = Secret::new(random());
@@ -151,7 +152,7 @@ impl Router {
         Ok(View {
             address,
             enter,
-            notice: route.destination.notice,
+            notice,
         })
     }
 

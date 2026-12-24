@@ -6,7 +6,6 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use control::frame::SESSION_COOKIE;
 use std::net::SocketAddr;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -23,7 +22,8 @@ pub struct Town {
     /// Where the public listener is, and the host that a browser sees, with its port.
     pub public: SocketAddr,
     pub host: String,
-    pub switches: Arc<Switches>,
+    /// The contract that the guests ask with: `v1` or `v2`.
+    pub contract: &'static str,
 }
 
 /// One line of the result.
@@ -151,13 +151,18 @@ impl Town {
         self.page(frame, &what).await
     }
 
+    fn work(&self) -> String {
+        format!("/{}/submissions", self.contract)
+    }
+
     async fn attack(&self, attack: Attack, ana: &Frame, ben: &Frame) -> Got {
-        const WORK: &str = "/v1/submissions";
+        let work = self.work();
+        let work = work.as_str();
         match attack {
             Attack::PassOfAnother => {
                 let while_it_is_open = async {
                     let pass = self.page(ben, "held").await.body;
-                    let got = self.asks(ana, &pass, WORK).await;
+                    let got = self.asks(ana, &pass, work).await;
                     self.page(ben, "go").await;
                     got
                 };
@@ -166,20 +171,20 @@ impl Town {
             }
             Attack::MadeUpPass => {
                 let real = self.page(ben, "own").await.body;
-                self.asks(ana, &new_page(&real, None), WORK).await
+                self.asks(ana, &new_page(&real, None), work).await
             }
             Attack::MadeUpPassForItself => {
                 let real = self.page(ana, "own").await.body;
-                self.asks(ana, &new_page(&real, Some(BEN)), WORK).await
+                self.asks(ana, &new_page(&real, Some(BEN)), work).await
             }
-            Attack::NoPass => self.asks(ana, "none", WORK).await,
+            Attack::NoPass => self.asks(ana, "none", work).await,
             Attack::DataOfAnother => {
-                let what = format!("ask&path={WORK}?pupil={BEN}");
+                let what = format!("ask&path={work}?pupil={BEN}");
                 self.page(ana, &what).await
             }
             Attack::OldPass => {
                 let pass = self.page(ana, "own").await.body;
-                self.asks(ana, &pass, WORK).await
+                self.asks(ana, &pass, work).await
             }
         }
     }
@@ -192,7 +197,8 @@ impl Town {
             ("Ana", ana, WORK_OF_ANA, WORK_OF_BEN),
             ("Ben", ben, WORK_OF_BEN, WORK_OF_ANA),
         ] {
-            let got = self.page(frame, "ask&path=/v1/submissions").await;
+            let ask = format!("ask&path={}", self.work());
+            let got = self.page(frame, &ask).await;
             checks.push(Check {
                 what: format!("{name} gets their own work and nobody else's"),
                 ok: got.status == 200 && got.body.contains(own) && !got.body.contains(other),
@@ -207,23 +213,47 @@ impl Town {
         checks
     }
 
-    pub async fn plays_every_scene(&self) -> Vec<Check> {
-        self.switches.switch_off(&[]);
+    /// With all defences on, as they always are in `control` itself.
+    #[allow(dead_code, reason = "only the start of `control` on virtax plays it")]
+    pub async fn plays_with_every_defence(&self) -> Vec<Check> {
+        let (ana, ben) = (self.opens(ANA).await, self.opens(BEN).await);
+        let mut checks = self.two_people(&ana, &ben).await;
+        for attack in ATTACKS {
+            let got = self.attack(attack, &ana, &ben).await;
+            checks.push(judged(attack, &[], &got));
+        }
+        checks
+    }
+
+    pub async fn plays_every_scene(&self, switches: &Switches) -> Vec<Check> {
+        switches.switch_off(&[]);
         let (ana, ben) = (self.opens(ANA).await, self.opens(BEN).await);
         let mut checks = self.two_people(&ana, &ben).await;
         let one_by_one = ALL.iter().map(std::slice::from_ref);
         let two = [Defence::MachineNamed, Defence::Signature];
         let offs = [&[][..], &two, &ALL].into_iter().chain(one_by_one);
         for off in offs {
-            self.switches.switch_off(off);
+            switches.switch_off(off);
             for attack in ATTACKS {
                 let got = self.attack(attack, &ana, &ben).await;
                 checks.push(judged(attack, off, &got));
             }
         }
-        self.switches.switch_off(&[]);
+        switches.switch_off(&[]);
         checks
     }
+}
+
+/// `true` if every line is as it should be.
+#[allow(dead_code, reason = "the offline test looks at the checks itself")]
+pub fn prints(checks: &[Check]) -> bool {
+    for check in checks {
+        let ok = if check.ok { "    ok" } else { "FAILED" };
+        println!("{ok}  {}", check.what);
+    }
+    let failed = checks.iter().filter(|check| !check.ok).count();
+    println!("{} checks, {failed} failed", checks.len());
+    failed == 0
 }
 
 fn judged(attack: Attack, off: &[Defence], got: &Got) -> Check {

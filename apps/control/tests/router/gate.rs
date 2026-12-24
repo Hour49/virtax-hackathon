@@ -1,4 +1,4 @@
-//! The gate during the switch of an update (spec 03, "The gate"; spec 05, "Switch").
+//! The gate during an update (spec 03, "The gate"; spec 05, "Copy" and "Switch").
 
 use crate::forms::given_back;
 use crate::stage::{ANA, BEN, Plan, Stage, Tab, enter, hello, html, play, settle, text};
@@ -366,6 +366,165 @@ fn the_gate_can_be_closed_and_opened_again() {
     });
 }
 
+/// Pages are shown while a copy is taken. The save goes to the app afterwards, once, with a pass that is
+/// made only then, or the watch complains.
+#[test]
+fn a_copy_holds_a_save_and_no_page() {
+    play(async {
+        let stage = Stage::new().await;
+        let tab = stage.opens(ANA, Show::Current).await;
+        let form = tab.form().await;
+        stage.router.hold_saves().await;
+        let save = posts(&tab, &form);
+        settle().await;
+        let begin = Instant::now();
+        assert_eq!(tab.get("/").await.status(), 200);
+        assert!(begin.elapsed().is_zero());
+        assert!(!save.is_finished(), "it did not wait");
+        assert_eq!(stage.watch.sent().len(), 2);
+        stage.clock.pass(MAX_LIFE);
+        stage.router.let_saves_go();
+        assert_eq!(save.await.unwrap().status(), 200);
+        assert_eq!(stage.watch.sent().len(), 3);
+        stage.watch.assert_clean();
+    });
+}
+
+/// A hostile version can have saves that never end. They cost each copy one second and not more. An
+/// honest one that is slow keeps its pass and its answer.
+#[test]
+fn a_copy_gives_running_saves_one_second_and_cuts_nobody_off() {
+    play(async {
+        let stage = Stage::new().await;
+        let tab = stage.opens(ANA, Show::Current).await;
+        let form = tab.form().await;
+        stage.watch.plan("/steps", Plan::Stays);
+        let running = [posts(&tab, &form), posts(&tab, &form)];
+        settle().await;
+        assert_eq!(stage.watch.in_machines(), 2);
+        let closed = stage.watch.closed_with().len();
+        for _ in 0..2 {
+            let begin = Instant::now();
+            stage.router.hold_saves().await;
+            assert_eq!(begin.elapsed(), Duration::from_secs(1));
+            stage.router.let_saves_go();
+            settle().await;
+        }
+        assert_eq!(stage.watch.in_machines(), 2);
+        assert_eq!(stage.watch.closed_with().len(), closed, "a pass was ended");
+        stage.watch.stays.add_permits(2);
+        for save in running {
+            assert_eq!(save.await.unwrap().status(), 200);
+        }
+        assert_eq!(stage.watch.sent().len(), 1 + 2);
+        stage.watch.assert_clean();
+    });
+}
+
+/// It can't save, so nobody waits for it, and nobody ends it.
+#[test]
+fn a_page_view_that_hangs_costs_a_copy_nothing() {
+    play(async {
+        let stage = Stage::new().await;
+        let tab = stage.opens(ANA, Show::Current).await;
+        stage.watch.plan("/stays", Plan::Stays);
+        let hangs = gets(&tab, "/stays");
+        settle().await;
+        let begin = Instant::now();
+        stage.router.hold_saves().await;
+        assert!(begin.elapsed().is_zero());
+        settle().await;
+        assert_eq!(stage.watch.in_machines(), 1);
+        stage.watch.stays.add_permits(1);
+        assert_eq!(hangs.await.unwrap().status(), 200);
+        assert_eq!(stage.watch.sent().len(), 1);
+        stage.watch.assert_clean();
+    });
+}
+
+/// Also when a switch closes the gate meanwhile: nobody waits ten seconds for each of the two.
+#[test]
+fn a_save_that_a_copy_holds_for_ten_seconds_is_given_back() {
+    for with_a_switch in [false, true] {
+        play(async {
+            let stage = Stage::new().await;
+            let tab = stage.opens(ANA, Show::Current).await;
+            let form = tab.form().await;
+            stage.router.hold_saves().await;
+            let begin = Instant::now();
+            let save = posts(&tab, &form);
+            tokio::time::sleep(Duration::from_secs(6)).await;
+            if with_a_switch {
+                stage.router.close().await;
+                stage.router.let_saves_go();
+            }
+            let answer = save.await.unwrap();
+            assert_eq!(begin.elapsed().as_secs(), 10);
+            let updating = OurPage::Updating { typed: hello() };
+            assert_eq!(stage.ours(&answer), updating);
+            assert_eq!(stage.watch.sent().len(), 1);
+            stage.watch.assert_clean();
+        });
+    }
+}
+
+/// 200 may wait. Whoever only reads needs no place.
+#[test]
+fn held_saves_have_the_two_hundred_places_of_the_gate() {
+    play(async {
+        let stage = Stage::new().await;
+        let tab = stage.opens(ANA, Show::Current).await;
+        let form = tab.form().await;
+        // One session may only have 16 requests at once.
+        let mut others = vec![];
+        for number in 0..13 {
+            let key = stage.signs_in(ANA, &format!("session {number}")).await;
+            let view = stage.router.view(&key, Show::Current).await.unwrap();
+            let other = stage.enter(view).await;
+            let form = other.form().await;
+            others.push((other, form));
+        }
+        let before = stage.watch.sent().len();
+        stage.router.hold_saves().await;
+        let held = |number: usize| {
+            let (other, form) = &others[number / 16];
+            posts(other, form)
+        };
+        let waiting: Vec<_> = (0..200).map(held).collect();
+        settle().await;
+        let begin = Instant::now();
+        let answer = posts(&tab, &form).await.unwrap();
+        let updating = OurPage::Updating { typed: hello() };
+        assert_eq!(stage.ours(&answer), updating);
+        assert_eq!(tab.get("/").await.status(), 200);
+        assert!(begin.elapsed().is_zero());
+        assert_eq!(stage.watch.sent().len(), before + 1);
+        stage.router.let_saves_go();
+        for save in waiting {
+            assert_eq!(save.await.unwrap().status(), 200);
+        }
+        stage.watch.assert_clean();
+    });
+}
+
+/// It was written for the version that the person had before.
+#[test]
+fn a_held_save_is_given_back_when_the_person_has_another_version_now() {
+    play(async {
+        let stage = Stage::new().await;
+        let tab = stage.opens(ANA, Show::Current).await;
+        let form = tab.form().await;
+        stage.router.hold_saves().await;
+        let save = posts(&tab, &form);
+        settle().await;
+        stage.moves_to(ANA, "steps").await;
+        stage.router.let_saves_go();
+        assert_eq!(stage.ours(&save.await.unwrap()), updated());
+        assert_eq!(stage.watch.sent().len(), 1);
+        stage.watch.assert_clean();
+    });
+}
+
 /// Pages that stay in their machine until the suite lets them go.
 struct People {
     tab: Tab,
@@ -383,6 +542,10 @@ impl Visitors for People {
 
     fn saves_take_too_long(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
         Box::pin(tokio::time::sleep(Duration::from_secs(5)))
+    }
+
+    fn hold_takes_too_long(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(tokio::time::sleep(Duration::from_secs(1)))
     }
 
     fn in_machines(&self) -> usize {
@@ -507,6 +670,42 @@ fn a_page_a_save_and_a_switch_in_every_order() {
             stage.watch.assert_clean();
             let tab = stage.opens(BEN, Show::Current).await;
             assert_eq!(text(&tab.get("/").await), "the main app of release-2");
+        });
+    });
+}
+
+/// The watch says if the app wants to save while the database is paused. Nobody hears of the copy: both
+/// have their page, and each request was sent once.
+#[test]
+fn a_page_a_save_and_a_copy_in_every_order() {
+    in_every_order(|order| {
+        play(async {
+            let stage = Stage::new().await;
+            let tab = stage.opens(ANA, Show::Current).await;
+            let form = tab.form().await;
+            stage.watch.plan("/steps", Plan::Saves);
+            stage.turns.hold(true);
+            let mut everybody = Everybody::default();
+            for asks in [gets(&tab, "/page"), posts(&tab, &form)] {
+                everybody.begins(async move {
+                    assert_eq!(asks.await.unwrap().status(), 200);
+                });
+            }
+            let copy = stage.clone();
+            everybody.begins(async move {
+                let turn = async |name: &str| copy.turns.turn(format!("copy: {name}")).await;
+                turn("hold saves").await;
+                copy.router.hold_saves().await;
+                turn("pause the database").await;
+                copy.live.close_gate(&World::Live).await.unwrap();
+                turn("open the database").await;
+                copy.live.open_gate(&World::Live).await.unwrap();
+                turn("let saves go").await;
+                copy.router.let_saves_go();
+            });
+            everybody.play(&stage, order).await;
+            assert_eq!(stage.watch.sent().len(), 1 + 2);
+            stage.watch.assert_clean();
         });
     });
 }

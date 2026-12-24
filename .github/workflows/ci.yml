@@ -206,5 +206,13 @@ jobs:
           persist-credentials: false
       - name: The hostile page in the class app, in containers
         run: guests/hostile/minimal/test 2>&1 | tee "$RUNNER_TEMP/suite.log"
-      - name: Checks ran
-        run: grep -E '^ +ok  ' "$RUNNER_TEMP/suite.log"
+      - name: The attacks in containers, with real PHP
+        run: guests/hostile/full/test 2>&1 | tee "$RUNNER_TEMP/attacks.log"
+      - name: The script of the attacks on virtax, with containers in its place
+        run: evidence/attacks/live.sh rehearse 2>&1 | tee "$RUNNER_TEMP/rehearsal.log"
+      - name: Checks ran in all three
+        run: |
+          grep -E '^ +ok  ' "$RUNNER_TEMP/suite.log"
+          grep -E '^row ' "$RUNNER_TEMP/attacks.log"
+          test "$(grep -c '^{"attack":' "$RUNNER_TEMP/rehearsal.log")" = 14
+          test "$(grep -c '^ok      ' "$RUNNER_TEMP/rehearsal.log")" = 4

@@ -45,6 +45,11 @@ base64 = "0.22.1"
 doorman = { path = "../doorman" }
 tokio = { workspace = true, features = ["test-util"] }
 
+# The attacks that need no virtax. `evidence/attacks/run.sh` starts them and writes the result file.
+[[test]]
+name = "attacks"
+path = "../../evidence/attacks/offline/main.rs"
+
 # The real router on the fakes, for evidence/browser.
 [[example]]
 name = "frame-stage"
@@ -59,6 +64,11 @@ path = "tests/frame/log.rs"
 [[example]]
 name = "golden-3-live"
 path = "tests/golden_3/live/main.rs"
+
+# Golden path 3 at the real `control`. `tests/live-start.sh` starts it.
+[[example]]
+name = "live-start"
+path = "tests/golden_3/at_control/main.rs"
 
 # The recovery after a crash on virtax. `tests/recovery/live.sh` starts it.
 [[example]]

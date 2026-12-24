@@ -1,0 +1,195 @@
+//! What the run of an update asks for and does not do itself. `apps/control` connects the sides.
+
+use crate::Answer;
+use crate::formats::check::Check;
+use crate::formats::release::{AppSource, Migration, Rename};
+use crate::ids::{FamilyId, PersonId, PointId, ReleaseId, UpdateId, VersionId};
+use crate::ports::fleet::TestWorld;
+use crate::ports::versions::{CheckError, LastFailure};
+use crate::serves::AppVersion;
+use crate::version::{Build, BuiltOn, OldVersionSafety, Verdict, VersionRecord};
+
+/// Releases that are ready to be read. The ledger has only their IDs, and after a restart the run needs
+/// the rest again.
+pub trait Releases: Send + Sync {
+    fn release<'a>(&'a self, id: &'a ReleaseId) -> Answer<'a, NewRelease, ReleaseError>;
+}
+
+/// A release never changes, so asking twice gives the same.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NewRelease {
+    pub id: ReleaseId,
+    pub app: AppSource,
+    /// The database changes, in order.
+    pub migrations: Vec<Migration>,
+    /// The owner's checks of the plain new app, and never none.
+    pub owner_checks: Vec<Check>,
+    /// What has another name than in the release before. A person has read each one.
+    pub renames: Vec<Rename>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ReleaseError {
+    #[error("there is no such release")]
+    Missing,
+    #[error("the release cannot be used: {why}")]
+    Damaged { why: String },
+    #[error("the release cannot be read now: {why}")]
+    Failed { why: String },
+}
+
+/// Every "yes" is given in the live database first, and then written into the ledger. In between, the
+/// ledger does not know it. `wishes` does this, and the switch asks for it.
+pub trait OpenYeses: Send + Sync {
+    /// Writes down each yes that the ledger does not know yet: the version is `Accepted` then. It touches
+    /// no machine. Doing it again changes nothing.
+    ///
+    /// The switch calls it when nobody can say yes any more, and before it reads who uses what. After an
+    /// error there is no switch: otherwise a wish could end as refused although the person said yes.
+    fn write_down(&self) -> Answer<'_, (), YesNotWritten>;
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("an open yes could not be written down: {why}")]
+pub struct YesNotWritten {
+    pub why: String,
+}
+
+/// One try to bring a wish to the new release (spec 05, "Build every version again"). `updates::rebuild`
+/// does it, and the run of the update asks for it.
+///
+/// **What a try is:** a new fork of the new parent, the change in it, and a clean point.
+/// - Try 1 carries the change over with a three-way merge. If it does not fit, the same try asks the AI.
+/// - Tries 2 and 3 always ask the AI, because what the try before made did not pass.
+///
+/// **What the run does itself,** and nobody else: it counts the tries, writes each one down before it
+/// begins, makes the worlds with the new data, runs the checks and the comparison in them, and says when
+/// no try is left. A try can still fail long after this call, so only the run can count.
+pub trait BuildAgain: Send + Sync {
+    /// Nothing is stored about it in the ledger except by the fleet. After a crash the same order comes
+    /// again, and the run has retired whatever had `order.version` before. The same question must not be
+    /// paid twice then: the reply cache knows it by the version and the number of the try.
+    ///
+    /// After an error, nothing of this try is left, and no clean point has this version.
+    fn one_try<'a>(&'a self, order: &'a TryOrder) -> Answer<'a, BuiltAgain, NoBuild>;
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TryOrder {
+    /// The version as it runs now. Its build has the change, the locked check and the clean point of the
+    /// app **with** the wish.
+    pub old: VersionRecord,
+    /// The clean point that `old` was built on: the app **without** the wish, for the merge. `None`: it is
+    /// gone, because an earlier update left this version on its old release. Then try 1 asks the AI too.
+    pub old_parent: Option<PointId>,
+    /// The ID that the new one gets.
+    pub version: VersionId,
+    pub release: ReleaseId,
+    pub parent: NewParent,
+    /// From 1 to 3.
+    pub number: u8,
+    /// Why the try before did not pass. `None` only for try 1.
+    pub last_failure: Option<LastFailure>,
+}
+
+/// What it is built on now. When its parent is a wish too, this is the parent's new build, and it has
+/// passed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewParent {
+    pub version: AppVersion,
+    pub on: BuiltOn,
+    pub point: PointId,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BuiltAgain {
+    /// It has the old check, unchanged. `hash` is `BuildHash::of` the parent's `on`, `files` and the
+    /// check. `clean_point` was published as `order.version`. No check ran on it yet.
+    pub build: Build,
+    pub how: How,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum How {
+    /// The change still fitted, and nobody asked the AI. The build keeps the old `made_by`.
+    CarriedOver,
+    Rebuilt,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum NoBuild {
+    /// It costs a try: the answer of the AI breaks the format, or does not fit the files. The next try
+    /// gets the reason. It goes to the AI, so it has no expectation of the check and nobody's data.
+    #[error("nothing usable came out: {why}")]
+    NotUsable { why: String },
+    /// We don't know. It costs no try: the platform, the fleet or the AI could not be reached, or the
+    /// money for the AI is used up. The same try comes again later.
+    #[error("it cannot be built now: {why}")]
+    NotNow { why: String },
+}
+
+/// The comparison of the four worlds (spec 05, "Four-way check").
+pub trait FourWay: Send + Sync {
+    /// Sends all of them the same journeys. An `Ok` with `Unsure` says that they could not be compared
+    /// to the end.
+    fn compare<'a>(&'a self, worlds: &'a Worlds<'a>) -> Answer<'a, Compared, CheckError>;
+}
+
+/// The gate of each is open, and the test people of the check use the version in `with_wish` ones.
+#[derive(Debug, Clone)]
+pub struct Worlds<'a> {
+    pub check: &'a Check,
+    /// What the two new worlds run. Its renames belong to the comparison.
+    pub release: &'a NewRelease,
+    pub old: &'a TestWorld,
+    pub old_again: &'a TestWorld,
+    pub old_with_wish: &'a TestWorld,
+    pub new: &'a TestWorld,
+    pub new_with_wish: &'a TestWorld,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Compared {
+    pub verdict: Verdict,
+    /// For the next try, when it failed.
+    ///
+    /// With `Unsure`: only the tested version gave no answer in time, here, and the same request was
+    /// answered in the other worlds. If another round ends in the same place, the run counts it as
+    /// failed. `None`: nobody knows whose fault it is.
+    ///
+    /// An answer that nobody would see (`VisitError::NotShown`) or that is too large is `Failed` at once,
+    /// if only the tested version gives it.
+    pub failure: Option<LastFailure>,
+}
+
+/// Opens a version as one of its real users, in a copy of the live database of their own (spec 05,
+/// "Extras of real people"). The check has test people with new records only, so it would not see that a
+/// rebuilt wish no longer finds the old ones.
+pub trait RecordsOfPeople: Send + Sync {
+    /// Does the new version still find every small record that the old one finds? Somebody without any
+    /// has nothing to lose, so that is `Passed`. It never says `LooksDifferent`.
+    fn are_found<'a>(&'a self, one: &'a OnePerson<'a>) -> Answer<'a, Verdict, CheckError>;
+}
+
+/// The gate of both worlds is open, and the person uses the version there. Both are thrown away after it.
+#[derive(Debug, Clone)]
+pub struct OnePerson<'a> {
+    pub person: &'a PersonId,
+    /// Whose small records these are.
+    pub family: &'a FamilyId,
+    pub old_with_wish: &'a TestWorld,
+    pub new_with_wish: &'a TestWorld,
+}
+
+/// The old version, mixed with the new app on one database with the new data (spec 05, "Is the old
+/// version still safe?").
+pub trait OldWithNew: Send + Sync {
+    /// Its worlds are made for this update, so the end of the update finds them. `Ok(None)`: we don't
+    /// know.
+    fn test<'a>(
+        &'a self,
+        update: &'a UpdateId,
+        old: &'a VersionRecord,
+        release: &'a NewRelease,
+    ) -> Answer<'a, Option<OldVersionSafety>, CheckError>;
+}

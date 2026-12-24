@@ -1,7 +1,8 @@
 //! The copy of the live system that an update is tested on (spec 05, "Copy").
 //!
-//! 1. `Copier::take` pauses saving, takes a point of the live database and lets saving go on. People
-//!    wait meanwhile, so it gives up after a short time, and then nothing has changed.
+//! 1. `Copier::take` holds the saves in the router and pauses saving in the live database, takes a
+//!    point of it and lets saving go on. People wait meanwhile, so it gives up after a short time, and
+//!    then nothing has changed.
 //! 2. `Copier::world` starts a test world from that point, as often as the update needs one.
 //! 3. `Copier::clear` removes all of it.
 //! 4. `Copier::school` makes the point with the invented school that every release needs.
@@ -40,6 +41,7 @@ use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::live::{Gate, ReleaseState, StoreError};
 use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::{Disks, Machines, Networks, PlatformError, Points, Tag, Which};
+use yours_core::ports::router::PageGate;
 use yours_core::serves::{Serves, World};
 
 /// The kind of the operation that takes a copy. While one is open, no switch may begin.
@@ -49,7 +51,7 @@ pub const SCHOOL: &str = "updates/school";
 
 /// How long people wait at most (starting value: 5 seconds).
 pub trait PauseLimit: Send + Sync {
-    /// Called when the pause begins, before the gate is closed: whoever saves waits from then on.
+    /// Called when the pause begins, before the first save is held: whoever saves waits from then on.
     /// Done when it has lasted long enough.
     fn over(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>>;
 }
@@ -72,6 +74,9 @@ pub struct Parts {
     pub runner: Arc<Runner>,
     pub ledger: Arc<dyn Ledger>,
     pub release: Arc<dyn ReleaseState>,
+    /// The router's gate. It holds saves before the database is paused, and lets them go only when the
+    /// database takes them again. The pages of a switch are not the copy's business.
+    pub pages: Arc<dyn PageGate>,
     pub points: Arc<dyn Points>,
     pub database: Arc<dyn LiveDatabase>,
     pub fleet: Arc<dyn Fleet>,
@@ -389,6 +394,19 @@ impl Copier {
         let worlds = Retire::Worlds(MadeFor::Update(update.clone()));
         self.parts.fleet.retire(&worlds).await?;
         for (point, _) in self.points_for(KIND, update.as_str()).await? {
+            self.parts.points.remove(&point).await?;
+        }
+        Ok(())
+    }
+
+    /// The test school of a release that never got a base is gone. With a base, `Retire::Release` removes
+    /// it, and this does nothing. For the end of an update that was called off. Call `recover` first.
+    /// Repeating it does no harm.
+    pub async fn drop_school(&self, release: &ReleaseId) -> Result<(), WorldFailed> {
+        if self.parts.ledger.base(release).await?.is_some() {
+            return Ok(());
+        }
+        for (point, _) in self.points_for(SCHOOL, release.as_str()).await? {
             self.parts.points.remove(&point).await?;
         }
         Ok(())

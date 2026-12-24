@@ -1,9 +1,6 @@
 //! The only door into this crate.
 
-use crate::address::destination;
 use crate::document::{self, Known, Problem, Stop};
-use crate::find::{self, Found};
-use crate::form;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use yours_core::Answer;
@@ -19,6 +16,9 @@ use yours_core::ports::versions::{
     CheckError, CheckRun, Checks, Observations, StepRun, VisitError,
 };
 use yours_pages::{Page, TooMuch};
+use yours_steps::address::destination;
+use yours_steps::find::{self, Found};
+use yours_steps::form;
 
 const MAX_REDIRECTS: usize = 5;
 /// The most characters of a page that a failure shows.
@@ -140,6 +140,12 @@ impl<'a> Play<'a> {
                     let failure = failure((number, step_number), kind(step), reason, &screen);
                     StepRun::Failed(failure.map_err(bad)?)
                 }
+                // Before the run, the link was fine: an earlier step sets its text. Only the page shows that
+                // the field takes none.
+                Err(Stop::BadCheck(problem @ Problem::NoSuchLink)) => {
+                    let why = problem.place(number, step_number);
+                    return Err(CheckError::NotTyped { why });
+                }
                 Err(Stop::BadCheck(problem)) => return Err(bad(problem)),
                 Err(Stop::Visit(error)) => return Err(error.into()),
             });
@@ -242,9 +248,10 @@ impl<'a> Play<'a> {
             .await
         {
             Ok(observation) => Ok((path, observation.page)),
-            Err(VisitError::Dial(DialError::NoAnswer { .. } | DialError::TooLarge)) => {
-                Err(FailureReason::RequestFailed.into())
-            }
+            Err(
+                VisitError::NotShown { .. }
+                | VisitError::Dial(DialError::NoAnswer { .. } | DialError::TooLarge),
+            ) => Err(FailureReason::RequestFailed.into()),
             Err(
                 error @ (VisitError::NotATest
                 | VisitError::Dial(DialError::NotReached { .. })
@@ -350,7 +357,11 @@ mod tests {
     use yours_testkit::build::{machine, person};
 
     /// The home page, and what `/a` answers with. The steps use only names of the app.
-    fn run_on(home: &str, (status, answer): (u16, &str), steps: serde_json::Value) -> CheckRun {
+    fn run_on(
+        home: &str,
+        (status, answer): (u16, &str),
+        steps: serde_json::Value,
+    ) -> (Check, CheckRun) {
         let check = json!({
             "version": 1,
             "names": {"links": [], "headings": [], "labels": [], "records": []},
@@ -374,7 +385,8 @@ mod tests {
             site.shows(&world.app, &person("pupil-1"), path, shown);
         }
         let runner = Runner::new(Arc::new(site)).unwrap();
-        yours_testkit::run(runner.run(&check, None, &world)).unwrap()
+        let run = yours_testkit::run(runner.run(&check, None, &world));
+        (check, run.unwrap())
     }
 
     /// Without an address there is nowhere to send the form again, so nothing is refused.
@@ -386,7 +398,8 @@ mod tests {
             {"expect_text": {"target": {"page": true}, "contains": "Saved"}},
         ]);
         let form = "<form method=\"post\" action=\"/a\"><button>Send message</button></form>";
-        assert!(run_on(form, (307, "<main>Saved</main>"), steps).passed());
+        let (check, run) = run_on(form, (307, "<main>Saved</main>"), steps);
+        assert!(run.passed(&check));
     }
 
     /// The page that refuses a form shows it again, with all that was typed. That doesn't prove that
@@ -415,7 +428,7 @@ mod tests {
             sees("Mira"),
         ]);
         let refused = form("kestrel", " selected");
-        let run = run_on(&form("", ""), (422, &refused), steps);
+        let (_, run) = run_on(&form("", ""), (422, &refused), steps);
         assert_eq!(run.steps[..4], [const { StepRun::Passed }; 4]);
         for step in &run.steps[4..] {
             let StepRun::Failed(failure) = step else {

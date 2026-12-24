@@ -65,7 +65,9 @@ maps in one release. An operation with the same name and the same fields needs n
 value. `new_fields` holds each field that the old contract does not have, with the
 value that means "as before". A field name matches `[a-z][a-z0-9_]*`, at most 64
 characters, and no two fields may get the same new name. An operation that only
-has new fields keeps its name: `from` and `to` are equal then. The person who
+has new fields keeps its name: `from` and `to` are equal then. A field that is not in the
+recording counts as `null`, so it is "as before" only if the entry says `null`. The recording
+has the value that the service used, also when a contract gives a field a default. The person who
 reviews the entry reviews its fields too.
 
 The owner reviews the list before use. Verify that both operation names exist in

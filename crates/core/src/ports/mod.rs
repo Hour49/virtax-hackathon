@@ -11,4 +11,5 @@ pub mod model;
 pub mod platform;
 pub mod router;
 pub mod system;
+pub mod updates;
 pub mod versions;

@@ -1,0 +1,478 @@
+//! The whole program with a school that uses it, and the run of an update beside it.
+
+use crate::app::{App, BROKEN, wish_file};
+use crate::outside::{FakeSchools, NoLimit, Seam};
+use crate::shell::{DOORMAN, Street, door, status};
+use control::frame::SESSION_COOKIE;
+use control::router;
+use control::shell::data::DataEndpoint;
+use control::shell::serve::{Entrance, Shell};
+use control::shell::settings::{Limits, Restarts};
+use control::shell::site::Public;
+use control::wiring::{Mounted, Ports, mount};
+use serde_json::json;
+use std::collections::BTreeSet;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tokio::time::sleep;
+use yours_checks::run::Runner as CheckRunner;
+use yours_core::Answer;
+use yours_core::formats::change::Block;
+use yours_core::formats::check::Check;
+use yours_core::formats::release::{AppSource, ImageRef, Migration};
+use yours_core::ids::Hash;
+use yours_core::operation::{NoHook, Runner};
+use yours_core::ports::fleet::{Fleet, NewBuild};
+use yours_core::ports::ledger::{Ledger, OperationLog};
+use yours_core::ports::live::{
+    AccessChange, Gate, LiveRelease, LiveStore, ReleaseState, Session, StoreError, Switch,
+    SwitchError,
+};
+use yours_core::ports::live_database::LiveDatabase;
+use yours_core::ports::updates::NewRelease;
+use yours_core::secret::Secret;
+use yours_core::serves::World;
+use yours_core::text::Few;
+use yours_core::version::{OldVersionSafety, Verdict};
+use yours_testkit::build::{built, extra, file, person, release, school_time, version, wish};
+use yours_testkit::connections::FakeConnections;
+use yours_testkit::fleet::FakeFleet;
+use yours_testkit::guest::Inside;
+use yours_testkit::ledger::FakeLedger;
+use yours_testkit::live::FakeLive;
+use yours_testkit::live_database::FakeDatabase;
+use yours_testkit::places::Places;
+use yours_testkit::platform::FakePlatform;
+use yours_testkit::school::School;
+use yours_testkit::system::{FakeClock, FakeIds};
+use yours_testkit::updates::{
+    FakeBuildAgain, FakeFourWay, FakeOldWithNew, FakeOpenYeses, FakeRecords, FakeReleases, Makes,
+};
+use yours_updates::copy::{self, Copier};
+use yours_updates::pause::OnePause;
+use yours_updates::run::{Parts, Updates};
+use yours_updates::switch::{self, Switcher};
+
+const HOST: &str = "localhost:8080";
+pub const ANA: &str = "pupil-1";
+pub const BEN: &str = "pupil-2";
+pub const ZOE: &str = "pupil-3";
+/// Has no wish.
+pub const VISITOR: &str = "pupil-4";
+/// The checks are about this one, who has no wish either.
+const TESTER: &str = "pupil-6";
+
+pub struct Town {
+    pub updates: Updates,
+    pub live: Arc<FakeLive>,
+    /// Which apps `uses_the_app` has met.
+    pub seen: Mutex<BTreeSet<&'static str>>,
+    public: Street,
+    _shell: Shell,
+}
+
+/// The live database takes a moment for each call, so that people come in between.
+struct Slowly(Arc<FakeLive>);
+
+async fn a_moment() {
+    sleep(Duration::from_millis(2)).await;
+}
+
+macro_rules! slowly {
+    ($($name:ident($($arg:ident: $type:ty),*) -> $ok:ty, $error:ty;)*) => {
+        impl ReleaseState for Slowly {
+            $(fn $name<'a>(&'a self, $($arg: $type),*) -> Answer<'a, $ok, $error> {
+                Box::pin(async move {
+                    a_moment().await;
+                    let answer = ReleaseState::$name(&*self.0, $($arg),*).await;
+                    a_moment().await;
+                    answer
+                })
+            })*
+        }
+    };
+}
+slowly! {
+    live(world: &'a World) -> LiveRelease, StoreError;
+    gate(world: &'a World) -> Gate, StoreError;
+    close_gate(world: &'a World) -> (), StoreError;
+    open_gate(world: &'a World) -> (), StoreError;
+    migrate(world: &'a World, all: &'a [Migration]) -> (), StoreError;
+    switch(world: &'a World, switch: &'a Switch) -> (), SwitchError;
+}
+
+fn image(letter: &str) -> AppSource {
+    let image = format!("class-app@sha256:{}", letter.repeat(64));
+    let reference = ImageRef::new(image).unwrap();
+    AppSource::Image { reference }
+}
+
+fn migrations() -> Vec<Migration> {
+    let sha256 = Hash::of(b"an invented change");
+    let change = json!({ "id": "invented", "path": "migrations/001.sql", "sha256": sha256 });
+    vec![serde_json::from_value(change).unwrap()]
+}
+
+/// Opens the first page and looks for this text.
+fn check_for(text: &str) -> Check {
+    let check = json!({
+        "version": 1,
+        "names": { "links": [], "headings": [], "labels": [], "records": [] },
+        "scenes": [{ "as": TESTER, "steps": [
+            { "open": "/" },
+            { "expect_status": 200 },
+            { "expect_text": { "target": { "page": true }, "contains": text } },
+        ] }],
+    });
+    serde_json::from_value(check).unwrap()
+}
+
+/// As in the profiles.
+const LIMITS: Limits = Limits {
+    request_time: Duration::from_secs(10),
+    stop_time: Duration::from_secs(20),
+    restarts: Restarts {
+        most: 5,
+        within: Duration::from_secs(60),
+    },
+};
+
+/// Everything outside of the program.
+struct Outside {
+    platform: Arc<FakePlatform>,
+    ledger: Arc<FakeLedger>,
+    live: Arc<FakeLive>,
+    database: Arc<FakeDatabase>,
+    fleet: Arc<FakeFleet>,
+    clock: Arc<FakeClock>,
+    ids: Arc<FakeIds>,
+}
+
+impl Outside {
+    async fn new() -> Self {
+        let live = Arc::new(FakeLive::new(School::invented(), release("release-1")));
+        let ledger = Arc::new(FakeLedger::default());
+        let clock = Arc::new(FakeClock::new(school_time()));
+        let platform = Arc::new(FakePlatform::default());
+        let database = FakeDatabase::start(platform.clone(), live.clone()).await;
+        let database = Arc::new(database.unwrap());
+        let fleet = FakeFleet::new(platform.clone(), ledger.clone(), clock.clone())
+            .with_live(live.clone())
+            .with_database(database.clone());
+        Self {
+            fleet: Arc::new(fleet),
+            ids: Arc::default(),
+            platform,
+            ledger,
+            live,
+            database,
+            clock,
+        }
+    }
+
+    /// The old release is live, and the new one can be fetched.
+    async fn add_releases(&self, data: &Street, new_app: &'static str) -> FakeReleases {
+        let releases = FakeReleases::default();
+        for (id, letter, says) in [("release-1", "a", "old app"), ("release-2", "b", new_app)] {
+            let app = App {
+                is_new: id == "release-2",
+                says,
+                data: data.clone(),
+                platform: Arc::downgrade(&self.platform),
+                ledger: self.ledger.clone(),
+                live: self.live.clone(),
+            };
+            let inside = Inside::default();
+            self.fleet
+                .add_app(&image(letter), Arc::new(app), inside)
+                .unwrap();
+            releases.add(NewRelease {
+                id: release(id),
+                app: image(letter),
+                migrations: migrations(),
+                owner_checks: vec![check_for("new app")],
+                renames: vec![],
+            });
+        }
+        let first = release("release-1");
+        let school = self.fleet.capture_school(&first).await.unwrap();
+        let base = self.fleet.build_base(&first, &image("a"), &school).await;
+        base.unwrap();
+        releases
+    }
+
+    async fn add_wish(&self, id: &str, who: &str) {
+        let base = self.ledger.base(&release("release-1")).await.unwrap();
+        let text = wish_file(id, &format!("the wish {id} works"));
+        let page = file("pages/wish.php", &text);
+        let new = NewBuild {
+            version: version(id),
+            parent: base.unwrap().point,
+            files: vec![page.clone()],
+        };
+        let mut record = built(id);
+        record.author = person(who);
+        let build = record.build.as_mut().unwrap();
+        build.clean_point = self.fleet.publish(&new).await.unwrap();
+        build.check = check_for(&format!("the wish {id} works"));
+        build.files = [(page.path.clone(), Hash::of(&page.content))].into();
+        let block = Block::New {
+            file: page.path,
+            content: text,
+        };
+        build.change = Few::new(vec![block]).unwrap();
+        self.ledger.save_version(&record).await.unwrap();
+        let (person, uses) = (person(who), AccessChange::MoveTo(wish(id)));
+        let live = &self.live;
+        let moved = live.change_access(&World::Live, &person, &uses, school_time());
+        moved.await.unwrap();
+    }
+
+    async fn sign_in(&self) {
+        for name in [ANA, BEN, ZOE, VISITOR] {
+            let session = Session {
+                key: Secret::new(format!("session-of-{name}")),
+                person: person(name),
+                until: school_time().plus(3600),
+            };
+            self.live.add_session(&session).await.unwrap();
+        }
+    }
+
+    fn updates(&self, mounted: &Mounted, releases: FakeReleases) -> Updates {
+        let log: Arc<dyn OperationLog> = self.ledger.clone();
+        let runner = Arc::new(Runner::new(log, Arc::new(NoHook)));
+        let slowly = Arc::new(Slowly(self.live.clone()));
+        let connections = FakeConnections::new(self.platform.clone(), self.live.clone());
+        let machine = yours_testkit::run(self.database.machine()).unwrap();
+        connections.starts_with(World::Live, machine);
+        let one_pause = OnePause::default();
+        let copier = Copier::new(copy::Parts {
+            runner: runner.clone(),
+            ledger: self.ledger.clone(),
+            release: slowly.clone(),
+            pages: mounted.gate.clone(),
+            points: self.database.clone(),
+            database: self.database.clone(),
+            fleet: self.fleet.clone(),
+            connections: Arc::new(connections),
+            schools: Arc::new(Seam {
+                inner: Arc::new(FakeSchools(self.platform.clone())),
+                places: Arc::new(Places::default()),
+            }),
+            limit: Arc::new(NoLimit),
+            one_pause: one_pause.clone(),
+        });
+        let switcher = Switcher::new(switch::Parts {
+            runner,
+            ledger: self.ledger.clone(),
+            live: self.live.clone(),
+            release: slowly.clone(),
+            pages: mounted.gate.clone(),
+            points: self.database.clone(),
+            database: self.database.clone(),
+            fleet: self.fleet.clone(),
+            yeses: Arc::new(FakeOpenYeses::new(self.live.clone(), self.ledger.clone())),
+            one_pause,
+        });
+        let checks = CheckRunner::new(mounted.observations.clone()).unwrap();
+        Updates::new(Parts {
+            ledger: self.ledger.clone(),
+            live: self.live.clone(),
+            release: slowly,
+            fleet: self.fleet.clone(),
+            releases: Arc::new(releases),
+            build: Arc::new(self.builds()),
+            checks: Arc::new(checks),
+            four_way: Arc::new(FakeFourWay::all_same()),
+            records: Arc::new(FakeRecords::new(|_| Ok(Verdict::Passed))),
+            old_with_new: Arc::new(old_versions()),
+            copier: Arc::new(copier),
+            switcher: Arc::new(switcher),
+            clock: self.clock.clone(),
+            ids: self.ids.clone(),
+        })
+    }
+
+    /// Ana's wish still fits. Ben's has to be written again, and Zoe's is wrong each time.
+    fn builds(&self) -> FakeBuildAgain {
+        let builds = FakeBuildAgain::new(self.fleet.clone());
+        let fails = |id| Makes::Rebuilt(wish_file(id, "it forgot the wish"));
+        let works = Makes::Rebuilt(wish_file("notes", "the wish notes works again"));
+        builds.plan(&version("notes"), 1, fails("notes"));
+        builds.plan(&version("notes"), 2, works);
+        for number in 1..=3 {
+            builds.plan(&version("dark"), number, fails("dark"));
+        }
+        builds
+    }
+}
+
+/// The old app can't read the new data.
+fn old_versions() -> FakeOldWithNew {
+    let tests = FakeOldWithNew::default();
+    for id in ["steps", "notes", "dark"] {
+        tests.says(&version(id), Some(OldVersionSafety::Unsafe));
+    }
+    tests
+}
+
+fn between<'a>(text: &'a str, before: &str, after: &str) -> &'a str {
+    let (_, rest) = text.split_once(before).unwrap_or_else(|| panic!("{text}"));
+    rest.split_once(after).unwrap_or_else(|| panic!("{text}")).0
+}
+
+/// A frame that is open in a browser.
+struct Frame {
+    address: String,
+    cookie: String,
+}
+
+impl Town {
+    pub async fn new() -> Self {
+        Self::with_a_new_app_that("new app").await
+    }
+
+    pub async fn with_a_new_app_that(says: &'static str) -> Self {
+        let (public, public_door) = door();
+        let (data, data_door) = door();
+        let outside = Outside::new().await;
+        let releases = outside.add_releases(&data, says).await;
+        for (id, who) in [("steps", ANA), ("notes", BEN), ("dark", ZOE)] {
+            outside.add_wish(id, who).await;
+        }
+        outside.sign_in().await;
+        let ports = Ports {
+            live: outside.live.clone(),
+            release: outside.live.clone(),
+            ledger: outside.ledger.clone(),
+            fleet: outside.fleet.clone(),
+            dialer: outside.platform.clone(),
+            clock: outside.clock.clone(),
+            ids: outside.ids.clone(),
+        };
+        let settings = router::Settings::new("http", HOST);
+        let mounted = mount(ports, settings, [3; 32]).await;
+        let updates = outside.updates(&mounted, releases);
+        updates.recover().await.unwrap();
+        let Mounted {
+            access,
+            sites,
+            work,
+            ..
+        } = mounted;
+        let shell = Shell::start(
+            Entrance {
+                door: public_door,
+                site: Arc::new(Public::new("localhost", sites)),
+            },
+            Entrance {
+                door: data_door,
+                site: Arc::new(DataEndpoint::new(Secret::new(DOORMAN.into()), access)),
+            },
+            work,
+            LIMITS,
+        );
+        Self {
+            updates,
+            live: outside.live,
+            seen: Mutex::default(),
+            public,
+            _shell: shell,
+        }
+    }
+
+    async fn get(&self, host: &str, path: &str, cookie: &str) -> String {
+        let ask = format!(
+            "GET {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nCookie: {cookie}\r\n\r\n"
+        );
+        self.public.ask(ask.as_bytes()).await
+    }
+
+    /// Our page around the app.
+    pub async fn frame_of(&self, name: &str) -> String {
+        let session = format!("{SESSION_COOKIE}=session-of-{name}");
+        let page = self.get(&format!("app.{HOST}"), "/", &session).await;
+        assert_eq!(status(&page), "200", "{page}");
+        page
+    }
+
+    /// `Err`: the page that came instead of a view.
+    async fn opens(&self, name: &str) -> Result<Frame, String> {
+        let page = self.frame_of(name).await;
+        let source = between(&page, "src=\"http://", "\"");
+        let (address, path) = source.split_once('/').unwrap();
+        let entered = self.get(address, &format!("/{path}"), "").await;
+        if status(&entered) != "303" {
+            return Err(entered);
+        }
+        Ok(Frame {
+            address: address.to_owned(),
+            cookie: between(&entered, "set-cookie: ", ";").to_owned(),
+        })
+    }
+
+    /// Whatever this person sees after they opened the app.
+    pub async fn page(&self, name: &str) -> String {
+        match self.opens(name).await {
+            Ok(frame) => self.get(&frame.address, "/", &frame.cookie).await,
+            Err(page) => page,
+        }
+    }
+
+    /// The page of the app, when nothing goes on.
+    pub async fn sees(&self, name: &str) -> String {
+        let page = self.page(name).await;
+        assert_eq!(status(&page), "200", "{page}");
+        assert!(!page.contains(BROKEN), "{page}");
+        page
+    }
+
+    /// Opens the app at any moment of an update. If the release changes between the two requests, the
+    /// view is an old one, and our page asks to open it again. Then that works. The app itself never
+    /// shows a broken page.
+    pub async fn uses_the_app(&self, name: &str) {
+        for _ in 0..3 {
+            let page = self.page(name).await;
+            assert!(!page.contains(BROKEN), "{name}: {page}");
+            assert!(!status(&page).starts_with('5'), "{name}: {page}");
+            for app in ["old app", "new app"] {
+                if page.contains(app) {
+                    self.seen.lock().unwrap().insert(app);
+                    return;
+                }
+            }
+        }
+        panic!("{name} cannot open the app");
+    }
+
+    /// Fills in the form of the wish.
+    pub async fn saves(&self, name: &str, text: &str) {
+        let frame = self.opens(name).await.unwrap();
+        let Frame { address, cookie } = &frame;
+        let page = self.get(address, "/", cookie).await;
+        let form = between(&page, "form=", " ");
+        let body = format!("_form_id={form}&text={}", text.replace(' ', "+"));
+        let length = body.len();
+        let ask = format!(
+            "POST / HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\nCookie: {cookie}\r\n\
+             Origin: http://{address}\r\nContent-Type: application/x-www-form-urlencoded\r\n\
+             Content-Length: {length}\r\n\r\n{body}"
+        );
+        let answer = self.public.ask(ask.as_bytes()).await;
+        assert!(answer.contains("it is saved"), "{answer}");
+    }
+
+    /// What the live database has, past every app.
+    pub async fn record(&self, name: &str, family: &str) -> Option<serde_json::Value> {
+        let (person, note) = (person(name), extra(family, "note"));
+        let found = self.live.record(&World::Live, &person, &note).await;
+        found.unwrap()
+    }
+
+    /// Past the update, so the old release is still live.
+    pub async fn change_the_data(&self) {
+        let changes = migrations();
+        self.live.migrate(&World::Live, &changes).await.unwrap();
+    }
+}

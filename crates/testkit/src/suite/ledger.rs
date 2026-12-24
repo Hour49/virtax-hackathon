@@ -1,7 +1,9 @@
 //! The suite for `Ledger` and its part `OperationLog`.
 
 use super::cases;
-use crate::build::{Visitor, asked, at, built, operation, person, point, release, update, version};
+use crate::build::{
+    Visitor, asked, at, built, epoch, operation, person, point, release, update, version,
+};
 use serde_json::json;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -10,9 +12,10 @@ use yours_core::ids::{BuildHash, Hash};
 use yours_core::machine::MachineState;
 use yours_core::operation::{Operation, OperationState, PlannedStep, StepState};
 use yours_core::ports::ledger::{Ledger, LedgerError};
+use yours_core::ports::versions::LastFailure;
 use yours_core::version::{
-    Approval, Base, Candidate, OldVersionSafety, OldVersionTest, OwnerAnswer, Part, TestedVersion,
-    Tries, Try, UpdateRecord, UpdateState, Verdict, WishState,
+    Approval, Base, Candidate, OldVersionSafety, OldVersionTest, OwnerAnswer, Part, Silence,
+    TestedVersion, Tries, Try, UpdateRecord, UpdateState, UsedBefore, Verdict, WishState,
 };
 
 /// What the real side tests on a real disk.
@@ -84,6 +87,21 @@ fn an_update() -> UpdateRecord {
             build: build("the old build"),
             safety: OldVersionSafety::Unsafe,
         }),
+        rounds: [(build("the new build"), 2), (build("the old build"), 1)].into(),
+        silent: [(
+            Part::Comparison,
+            Silence {
+                build: build("the new build"),
+                round: 1,
+                why: LastFailure::NotUsable {
+                    why: "no answer at /steps".to_owned(),
+                },
+            },
+        )]
+        .into(),
+        last_failure: Some(LastFailure::OtherTest {
+            why: "a page differs".to_owned(),
+        }),
     };
     UpdateRecord {
         id: update("update-1"),
@@ -92,6 +110,16 @@ fn an_update() -> UpdateRecord {
         state: UpdateState::VersionsTested,
         switch: Some(operation("the-switch")),
         versions: [(version("steps"), tested)].into(),
+        used_before: [(
+            person("pupil-1"),
+            UsedBefore {
+                version: version("steps"),
+                last_epoch: epoch(3),
+            },
+        )]
+        .into(),
+        why_stopped: Some("the owner called it off".to_owned()),
+        cleared_up: true,
     }
 }
 
