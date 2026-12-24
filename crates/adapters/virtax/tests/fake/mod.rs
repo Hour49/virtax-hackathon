@@ -168,6 +168,14 @@ impl Fake {
         self.shared.until(|world| so(world).then_some(())).await;
     }
 
+    /// The machine gets to where it is wanted.
+    pub fn settle_machine(&self) {
+        self.shared.change(|world| {
+            let machine = world.machine.as_mut().unwrap();
+            machine.phase = machine.wanted;
+        });
+    }
+
     pub fn settle_disks(&self) {
         self.shared.change(|world| {
             world.slow_disks = false;
@@ -432,6 +440,9 @@ fn about_machine(shared: &Shared, call: &str, asked: &[u8]) -> Said {
                 ..Wanted::default()
             })
         }
+        "machine.Machine/Pause" => goes(shared, &now, Phase::Running, Phase::Paused),
+        "machine.Machine/Resume" => goes(shared, &now, Phase::Paused, Phase::Running),
+        "machine.Machine/Start" => goes(shared, &now, Phase::Stopped, Phase::Running),
         "machine.Machine/Remove" if shared.world().never_settles => {
             let phase = Phase::Stopped.into();
             let detail = model::WrongPhase {
@@ -450,6 +461,24 @@ fn about_machine(shared: &Shared, call: &str, asked: &[u8]) -> Said {
         }
         _ => panic!("the stand-in does not know {call}"),
     }
+}
+
+/// As virtax does it: only from this phase, and not while the machine is on its way.
+fn goes(shared: &Shared, now: &Placed, from: Phase, to: Phase) -> Said {
+    if (now.phase(), now.wanted()) != (from, from) {
+        let detail = model::WrongPhase {
+            phase: now.phase,
+            toward: (now.phase != now.wanted).then_some(now.wanted),
+        };
+        let name = "virtax.machine.WrongPhase";
+        return no(tonic::Code::FailedPrecondition, name, &detail);
+    }
+    shared.change(|world| world.machine = Some(placed(to, to)));
+    one(&Wanted {
+        machine: now.id.clone(),
+        wanted: to.into(),
+        ..Wanted::default()
+    })
 }
 
 fn inside_machine(shared: &Shared, call: &str) -> Said {

@@ -354,6 +354,7 @@ impl Stage {
         let log: Arc<dyn OperationLog> = self.ledger.clone();
         let state = State {
             live: self.live.clone(),
+            database: self.database.clone(),
             strange: self.strange.clone(),
         };
         let one_pause = OnePause::default();
@@ -464,6 +465,10 @@ impl Stage {
         let all: Vec<_> = migrations().into_iter().map(|one| one.id).collect();
         assert_eq!(changes, if switched { all } else { vec![] });
 
+        assert!(
+            !self.database.stands_still(),
+            "nothing in the live database runs"
+        );
         assert!(!program.pages.gate.is_closed(), "pages wait for ever");
         assert_eq!(run(self.live.gate(&world)), Ok(Gate::Open));
         for let_in in program.pages.let_in.lock().unwrap().iter() {

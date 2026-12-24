@@ -555,7 +555,7 @@ A pure function, for each version:
 2. Close the gate in the **router**: it holds new requests, reads too, because the data format is about to change. Running page views end and wait too. Running saves get 5 seconds.
 3. Close the gate in the database and stop background jobs.
 4. **Write down open yeses** (`OpenYeses`; the wish builder does it). A yes is given in the live database first, and somebody may have said it a moment ago. Now nobody can say yes any more. If this fails, there is no switch: otherwise a wish could end as refused although the person said yes. Such a version was in no test, so the person gets the main app, and the wish is kept for the next update. The step reads who uses what before it writes anything, and each yes is one row, so nothing is half written. What is written stays also when the switch goes back, because it is true. If the live database can't be reached for the reading, that is a lost switch, as in step 6.
-5. Take a point of the live database, the way back, and wait until it is **ready**. Otherwise the changes of step 6 could end up in it. **This may take 8 seconds** (starting value). After that the switch is taken back, the pages go on in the old release, and the update is `ready` again: nothing is wrong with it, so nothing that was tested is lost. Why 8: the router holds a page for 10 seconds, and on virtax a point took 1.2 to 3.7 seconds, and once more than 5. The time begins when the running saves are over, because a version whose saves hang could use it up otherwise. Database changes are not cut off: half of them could be done.
+5. Let the machine of the live database **stand still**, take a point of it, the way back, wait until it is **ready**, and let the machine go on ("The database stands still for its point"; text and red tests of 25 December 2026, not built yet: today the machine runs on). Without the wait, the changes of step 6 could end up in the point. **This may take 8 seconds** (starting value). After that the switch is taken back, the pages go on in the old release, and the update is `ready` again: nothing is wrong with it, so nothing that was tested is lost. Why 8: the router holds a page for 10 seconds, and on virtax a point took 1.2 to 3.7 seconds, and once more than 5. The time begins when the running saves are over, before the machine is asked to stand still, because a version whose saves hang could use it up otherwise. It does not cut off the machine's going on: without that, nothing else can go on either. Database changes are not cut off: half of them could be done.
 6. Run the database changes. **If the live database can't be reached here or in step 3 or 4,** or doesn't answer in time (`StoreError::Failed`), nothing is wrong with the update: the switch is taken back as always, the update is `ready` again with everything that was tested, and the switch comes again after the usual pause. Unlike a slow point this holds everybody's pages each time, and after step 6 the old database starts again from the point. So the third such switch of an update ends it (starting value, `MOST_LOST_SWITCHES`), and the owner reads why, with the reason of the last one: `Failed` can also be a full disk, a lock that somebody else holds, or a save that is still running. The count is in the update's row (`lost_switches`). If Postgres refuses a change (`Refused`), the update stops at once.
 7. **The switch:** in one transaction, set the new release, and for every person their version and the next epoch. It only works if the old release is still the one in the plan. **If the database can't be reached here,** the switch counts as lost, as in step 6, in two cases: the people could not be read, so nothing was sent; or the transaction gave no success, and the look under its lock says that it never happened. As long as that look gets no answer, nothing is counted and nothing goes back. If it says that the switch did happen, we go forward. If the database answers that the plan is wrong, the update stops at once.
 8. Open the gate, and let the held requests go. Pages come from the **new** version, with new passes. A held save is not sent to new code: the person gets their text back and is asked to check it and send it again ([03](03-router.md), "The gate").
@@ -565,7 +565,7 @@ A pure function, for each version:
 
 | What the database says | What we do |
 |---|---|
-| Still the old release | Go back: stop this database, start one from the point if step 6 had begun, and open again |
+| Still the old release | Go back: let the database's machine go on if it stands still, start one from the point in its place if step 6 had begun, and open again |
 | The new release | Go forward from step 8. **Never go back,** because newer saves could be lost |
 | No clear answer | Stay closed and tell the owner |
 
@@ -576,6 +576,34 @@ A crash before the switch stops the update, also while it waits for the point: w
 **"Still the old release" must be final.** The switch may still be running in the database when we look, and finish a moment later. So the question first takes the same lock as the switch and waits for it. Only when the switch did not happen **and can't happen any more** may we go back. If the new release is live through our own switch, that is a success, also when we never got the answer.
 
 People who stay on their old version get a fresh fork of it.
+
+### The database stands still for its point
+
+**Why.** In virtax 0.1.11 to 0.1.19, a point can be `ready` although its disk is older than its memory, and nothing in the point says so ([their issue #1987](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). It can happen when the worker is busy with
+another change while a **running** machine is captured. The report saw it in 3 of 150 such captures. After step 6, the way back starts the live database from this point, for good. It looks right at first, because it answers from memory. No new save falls between the two moments, because the
+saves are paused. But Postgres still writes older saves to their place then: the memory counts such a page as written, and the older disk does not have it. After the next checkpoint nothing writes it again, so an answered save can be missing after a later restart.
+
+**What we do** is the workaround of that report: the machine is paused before the capture and goes on when the point is ready. Nothing in a machine that stands still writes, so its disk and its memory can't differ. The report had 200 good captures that way, on 0.1.17. We have not measured it.
+
+1. The machine stands still after step 4, because writing down the yeses needs the database, and goes on before step 6. "It stands still" is virtax's answer that it does, and not only that it was asked. It goes on only when the point is ready: before that, nobody knows whether the capture is over.
+2. Whoever asks the database meanwhile gets no answer until it goes on. The pages are held already. Our own pages (`manage`, sign-in) are not, and wait for as long as the point takes.
+3. **Every way back lets the machine go on before it asks the database anything.** `control` can end while the machine stands still, and nobody else wakes it. This belongs to the same step as opening the database's gate, and is repeated with it: a pause whose answer got lost can still come after the
+   machine was seen running, and then the gate does not open. Once the gate has opened, the switch no longer looks. A pause that came even later would be found at the next start of `control`.
+4. **`control` lets the live database go on at its start, before it connects to it.** Otherwise the connection waits for its time limit (15 seconds), the way back finds no database, and the next try comes a minute later. It does no harm if the machine runs.
+5. If the server goes down in the pause, virtax 0.1.19 can leave the machine stopped, where it starts one that ran (read in its source, `transitioned` in `cluster/src/apply.rs`, not tried). So "go on" also starts a machine that is stopped, from its disk.
+6. If the pause or the going on fails, the switch goes back, and the update ends as it does today when the point itself is refused.
+7. The switch gets new steps by this, so a new `control` can't end a switch that an older one left open. It is put in place only when no switch is open.
+
+**Only the switch does this.** A copy for the test worlds lets people read meanwhile, and its worlds live for minutes. So a test world can have the fault, and then a test could see something wrong. No live data comes from there.
+
+**What only a run on virtax can show:**
+- One normal update passes with the pause (planned for 30 December), and its output says how long the machine stood still and how long the pages waited.
+- The connections that were open before the pause still work after it, and the clock in the machine is right again. We have found nothing about the clock in virtax's docs.
+- `control` is killed with -9 while the machine stands still: the next start lets it go on, and every answered save is there.
+- **After a way back, the new live database is stopped by force, started again, and the answered saves are counted.** Until now, every run has read them from the running machine, so none could have noticed the fault. One good run does not show that the fault is gone, because it is rare. It shows that the disk
+  of a way back can be used alone. `copy-switch-live.sh` has everything else for it. This one runs after the film.
+
+If this is not built, read and run once by 30 December, it stays out, and [KNOWN.md](../KNOWN.md) keeps the limit.
 
 **After the switch we never return to that point.** From then on, problems are fixed forward. Database changes must not send emails or do anything else outside the database, because a point cannot undo that.
 

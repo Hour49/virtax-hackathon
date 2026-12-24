@@ -125,9 +125,22 @@ impl LiveDatabase for LiveMachine {
         })
     }
 
+    fn stand_still(&self) -> Answer<'_, (), PlatformError> {
+        Box::pin(async { Err(not_built()) })
+    }
+
+    fn go_on(&self) -> Answer<'_, (), PlatformError> {
+        Box::pin(async { Err(not_built()) })
+    }
+
     fn go_back<'a>(&'a self, point: &'a PointId, tag: &'a Tag) -> Answer<'a, (), StepError> {
         Box::pin(self.replace(point, tag))
     }
+}
+
+fn not_built() -> PlatformError {
+    let why = "a pause of the live database is not built yet".to_owned();
+    PlatformError::Refused { why }
 }
 
 /// A row may be stored although the answer is an error, so nobody knows.

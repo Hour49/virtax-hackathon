@@ -1,4 +1,4 @@
-use crate::error::{after_a_change, platform, unknown};
+use crate::error::{after_a_change, platform, refused, unknown};
 use crate::stand::Stand;
 use crate::{Virtax, labels, or_gone, within};
 use std::time::Duration;
@@ -254,6 +254,14 @@ impl Machines for Virtax {
     fn wake<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
         let ask = self.client.machine(machine.as_str()).wake();
         Box::pin(self.bring_to(machine, virtax::Phase::Running, ask))
+    }
+
+    fn pause<'a>(&'a self, _: &'a MachineId) -> Answer<'a, (), PlatformError> {
+        Box::pin(async { Err(refused("a pause is not built yet")) })
+    }
+
+    fn resume<'a>(&'a self, _: &'a MachineId) -> Answer<'a, (), PlatformError> {
+        Box::pin(async { Err(refused("a pause is not built yet")) })
     }
 
     fn remove<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {

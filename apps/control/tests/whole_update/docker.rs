@@ -90,6 +90,11 @@ impl Docker {
         image
     }
 
+    /// `pause` or `unpause`. Its connections stay open meanwhile.
+    pub async fn holds(&self, container: &Container, how: &str) {
+        docker(words(&[how, &container.name])).await.unwrap();
+    }
+
     pub async fn remove(&self, container: &Container) {
         docker(words(&["rm", "-fv", &container.name]))
             .await
