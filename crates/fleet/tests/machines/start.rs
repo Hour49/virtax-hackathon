@@ -314,7 +314,12 @@ fn a_machine_that_is_lost_while_it_starts_is_no_app_that_was_never_built() {
                 stage.watch.let_go(0);
             }
             let machines = Machines::list(&*stage.platform, &Which::AllOurs).await;
+            // Not the one of the database.
+            let new = |id: &str| before.iter().all(|there| there != id);
             for machine in machines.unwrap() {
+                if !new(machine.id.as_str()) {
+                    continue;
+                }
                 let removed = Machines::remove(&*stage.platform, &machine.id).await;
                 removed.unwrap();
             }
