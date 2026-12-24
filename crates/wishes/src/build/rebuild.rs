@@ -25,6 +25,7 @@ impl Rebuild for Builder {
                 school: &self.tools.school,
                 names: &order.names,
                 family: &old.family,
+                role: None,
                 words: &order.words,
                 earlier: Some(as_reply(&order.old_change)),
                 happened: order.last_failure.as_ref().map(what_happened),
@@ -51,7 +52,7 @@ fn what_happened(failure: &LastFailure) -> String {
     }
 }
 
-fn made_by(question: &Question) -> MadeBy {
+pub(super) fn made_by(question: &Question) -> MadeBy {
     MadeBy {
         model: question.model.clone(),
         prompt_version: format!("{}-{}", question.prompt, question.prompt_version),

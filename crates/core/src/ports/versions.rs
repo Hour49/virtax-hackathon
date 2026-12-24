@@ -104,7 +104,8 @@ pub enum CheckError {
     #[error("the check cannot be used: {why}")]
     BadCheck { why: String },
     /// A link has the text that an earlier step had to type, and on this page the field is a list or a
-    /// box, say.
+    /// box, say. Without the wish, the check is bad. With it, the change built the field so, and another
+    /// one can repair that.
     #[error("the check cannot be used on this page: {why}")]
     NotTyped { why: String },
     #[error(transparent)]
