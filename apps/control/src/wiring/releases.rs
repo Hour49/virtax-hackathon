@@ -1,17 +1,46 @@
 //! Reads the owner's releases from a folder on our server (spec 05, "Where a release comes from").
 
-use std::path::PathBuf;
+use sha2::{Digest, Sha256};
+use std::collections::BTreeSet;
+use std::fs::{self, File};
+use std::io::{self, ErrorKind, Read};
+use std::path::{Path, PathBuf};
 use yours_core::Answer;
-use yours_core::ids::ReleaseId;
+use yours_core::formats::check::Check;
+use yours_core::formats::release::{
+    AppSource, AssetPath, Catalog, ContractName, Release, ReleaseError as Refused,
+};
+use yours_core::ids::{Hash, ReleaseId};
 use yours_core::ports::updates::{NewRelease, ReleaseError, Releases};
 
 /// We read no more of a file than this. The source of an app is only hashed, whatever its size is.
 pub const MOST_BYTES: u64 = 1024 * 1024;
 
+const MANIFEST: &str = "release.json";
+
+/// A data contract that our data service speaks.
+struct Contract {
+    version: u64,
+    operations: &'static str,
+    schema: &'static str,
+}
+
+const OURS: [Contract; 2] = [
+    Contract {
+        version: 1,
+        operations: include_str!("../../../../contracts/class-app-v1/operations.json"),
+        schema: include_str!("../../../../contracts/class-app-v1/schema.json"),
+    },
+    Contract {
+        version: 2,
+        operations: include_str!("../../../../guests/class-app-v2/stub/operations-v2.json"),
+        schema: include_str!("../../../../guests/class-app-v2/stub/schema-v2.json"),
+    },
+];
+
 /// Each release has a folder in it, and that one's name is the SHA-256 of the `release.json` inside. It is
 /// read again each time. An error names the rule and the file or field, and shows no content.
 pub struct ReleaseFolder {
-    #[expect(dead_code, reason = "reading is not built yet")]
     folder: PathBuf,
 }
 
@@ -22,8 +51,260 @@ impl ReleaseFolder {
 }
 
 impl Releases for ReleaseFolder {
-    fn release<'a>(&'a self, _: &'a ReleaseId) -> Answer<'a, NewRelease, ReleaseError> {
-        let why = "reading a release is not built yet".to_owned();
-        Box::pin(async { Err(ReleaseError::Failed { why }) })
+    fn release<'a>(&'a self, id: &'a ReleaseId) -> Answer<'a, NewRelease, ReleaseError> {
+        let (releases, id) = (self.folder.clone(), id.clone());
+        Box::pin(async move {
+            // It hashes a whole app, and people use the same threads.
+            let reading = tokio::task::spawn_blocking(move || Found::new(&releases, &id)?.read());
+            let read = reading.await;
+            read.unwrap_or_else(|error| Err(failed("the reading", &error)))
+        })
     }
+}
+
+fn damaged(why: impl Into<String>) -> ReleaseError {
+    ReleaseError::Damaged { why: why.into() }
+}
+
+fn failed(what: &str, error: &dyn std::error::Error) -> ReleaseError {
+    let why = format!("{what}: {error}");
+    ReleaseError::Failed { why }
+}
+
+/// Only where it is wrong. What the parser says about it can have a part of the content.
+fn not_the_format(what: &str, error: &serde_json::Error) -> ReleaseError {
+    let (line, column) = (error.line(), error.column());
+    damaged(format!(
+        "{what} does not follow its format, at line {line}, column {column}"
+    ))
+}
+
+/// The one folder that has the release.
+struct Found {
+    folder: PathBuf,
+    manifest: Vec<u8>,
+}
+
+impl Found {
+    fn new(releases: &Path, id: &ReleaseId) -> Result<Self, ReleaseError> {
+        let not_now = |error: io::Error| failed("the folder of the releases", &error);
+        let mut found = None;
+        // It may be the one, so nobody can say that the release is missing.
+        let mut unreadable = None;
+        for entry in fs::read_dir(releases).map_err(not_now)? {
+            let folder = entry.map_err(not_now)?.path();
+            let (its, manifest) = match manifest(&folder) {
+                Ok(Some(read)) => read,
+                Ok(None) => continue,
+                Err(why) => {
+                    // To try again is better than to give up.
+                    if !matches!(unreadable, Some(ReleaseError::Failed { .. })) {
+                        unreadable = Some(why);
+                    }
+                    continue;
+                }
+            };
+            if its == *id && found.replace(Self { folder, manifest }).is_some() {
+                return Err(damaged(format!("two folders have {id}")));
+            }
+        }
+        found.ok_or(unreadable.unwrap_or(ReleaseError::Missing))
+    }
+
+    fn read(&self) -> Result<NewRelease, ReleaseError> {
+        let name = Hash::of(&self.manifest).to_string();
+        if self.folder.file_name() != Some(name.as_ref()) {
+            return Err(damaged(format!(
+                "the name of its folder is not the SHA-256 of its {MANIFEST}"
+            )));
+        }
+        let text = std::str::from_utf8(&self.manifest);
+        let text = text.map_err(|_| damaged(format!("{MANIFEST} is not UTF-8")))?;
+        let release = Release::read(text, &catalogs()?).map_err(|error| match error {
+            Refused::NotReadable(error) => not_the_format(MANIFEST, &error),
+            Refused::Rename { .. } => damaged(error.to_string()),
+        })?;
+        fits_together(&release)?;
+        self.has_our_contract(&release)?;
+        if let AppSource::Source { path, sha256 } = &release.app {
+            self.has_app(path, sha256)?;
+        }
+        for one in release.migrations.as_slice() {
+            self.file(&one.path, &one.sha256)?;
+        }
+        let checks = release.owner_checks.as_slice().iter().map(|one| {
+            let text = self.file(&one.path, &one.sha256)?;
+            serde_json::from_slice::<Check>(&text)
+                .map_err(|error| not_the_format(one.path.as_str(), &error))
+        });
+        Ok(NewRelease {
+            owner_checks: checks.collect::<Result<_, _>>()?,
+            id: release.id,
+            app: release.app,
+            migrations: release.migrations.into(),
+            contract: release.data_contract.version,
+            keeps: release.data_contract.keeps.into(),
+            renames: release.operation_renames.into(),
+        })
+    }
+
+    fn has_our_contract(&self, release: &Release) -> Result<(), ReleaseError> {
+        let contract = &release.data_contract;
+        let version = u64::from(contract.version);
+        let ours = OURS.iter().find(|ours| ours.version == version);
+        let ours = ours.ok_or_else(|| damaged(format!("we have no data contract {version}")))?;
+        let path = &contract.schema.path;
+        if self.file(path, &contract.schema.sha256)? != ours.schema.as_bytes() {
+            return Err(damaged(format!(
+                "{path} is not our schema of data contract {version}"
+            )));
+        }
+        Ok(())
+    }
+
+    /// The app can be large, so it is never in the memory as a whole.
+    fn has_app(&self, path: &AssetPath, sha256: &Hash) -> Result<(), ReleaseError> {
+        let mut file = self.open(path)?;
+        let (mut hasher, mut part) = (Sha256::new(), vec![0; 64 * 1024]);
+        loop {
+            let read = file.read(&mut part);
+            let read = read.map_err(|error| failed(path.as_str(), &error))?;
+            match part.get(..read) {
+                Some(bytes) if read > 0 => hasher.update(bytes),
+                _ => break,
+            }
+        }
+        let hash = hasher.finalize();
+        let hash: Vec<_> = hash.iter().map(|byte| format!("{byte:02x}")).collect();
+        is_named(path, hash.concat() == sha256.as_str())
+    }
+
+    /// The whole file, if it is the one that the manifest names.
+    fn file(&self, path: &AssetPath, sha256: &Hash) -> Result<Vec<u8>, ReleaseError> {
+        let bytes = whole(self.open(path)?, path.as_str())?;
+        is_named(path, Hash::of(&bytes) == *sha256)?;
+        Ok(bytes)
+    }
+
+    fn open(&self, path: &AssetPath) -> Result<File, ReleaseError> {
+        let file = open(&self.folder, path.as_str())?;
+        file.ok_or_else(|| damaged(format!("{path} is not there")))
+    }
+}
+
+fn is_named(path: &AssetPath, is_it: bool) -> Result<(), ReleaseError> {
+    is_it.then_some(()).ok_or_else(|| {
+        damaged(format!(
+            "{path} does not have the hash that {MANIFEST} says"
+        ))
+    })
+}
+
+/// The ID in the manifest of this folder, and the manifest. `None`: this is no folder of a release.
+fn manifest(folder: &Path) -> Result<Option<(ReleaseId, Vec<u8>)>, ReleaseError> {
+    #[derive(serde::Deserialize)]
+    struct OnlyId {
+        id: ReleaseId,
+    }
+    let what = "a folder of the releases";
+    match fs::symlink_metadata(folder) {
+        Ok(entry) if entry.is_symlink() => return Err(damaged(format!("{what} is a link"))),
+        Ok(entry) if !entry.is_dir() => return Ok(None),
+        Ok(_) => {}
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(failed(what, &error)),
+    }
+    let Some(file) = open(folder, MANIFEST)? else {
+        return Ok(None);
+    };
+    let text = whole(file, MANIFEST)?;
+    let only: OnlyId =
+        serde_json::from_slice(&text).map_err(|error| not_the_format(MANIFEST, &error))?;
+    Ok(Some((only.id, text)))
+}
+
+/// An ordinary file. Nothing on the way to it is a link either, so it is in the folder. `None`: it is not
+/// there.
+fn open(folder: &Path, path: &str) -> Result<Option<File>, ReleaseError> {
+    let mut place = folder.to_owned();
+    let mut parts = path.split('/').peekable();
+    while let Some(part) = parts.next() {
+        place.push(part);
+        let entry = match fs::symlink_metadata(&place) {
+            Ok(entry) => entry,
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(failed(path, &error)),
+        };
+        let is_last = parts.peek().is_none();
+        if !(entry.is_file() && is_last || entry.is_dir() && !is_last) {
+            return Err(damaged(format!(
+                "{path} is not an ordinary file, or a link leads to it"
+            )));
+        }
+    }
+    let file = File::open(&place).map_err(|error| failed(path, &error))?;
+    Ok(Some(file))
+}
+
+fn whole(file: File, path: &str) -> Result<Vec<u8>, ReleaseError> {
+    let mut bytes = Vec::new();
+    // One more, to see that there is more.
+    let read = file.take(MOST_BYTES + 1).read_to_end(&mut bytes);
+    let read = read.map_err(|error| failed(path, &error))?;
+    if read as u64 > MOST_BYTES {
+        return Err(damaged(format!("{path} has over {MOST_BYTES} bytes")));
+    }
+    Ok(bytes)
+}
+
+fn catalogs() -> Result<Vec<Catalog>, ReleaseError> {
+    let all = OURS.iter().map(|ours| {
+        let what = format!("our data contract {}", ours.version);
+        let name = ContractName::new(format!("class-app-v{}", ours.version));
+        let name = name.map_err(|error| failed(&what, &error))?;
+        let catalog = Catalog::parse(name, ours.operations, ours.schema);
+        catalog.map_err(|error| failed(&what, &error))
+    });
+    all.collect()
+}
+
+/// The rules of `contracts/release/README.md` that look at more than one field. Those of the renames are
+/// in `Release::read`.
+fn fits_together(release: &Release) -> Result<(), ReleaseError> {
+    let migrations = release.migrations.as_slice().iter();
+    let checks = release.owner_checks.as_slice().iter();
+    let version = release.data_contract.version;
+    let keeps = release.data_contract.keeps.as_slice().iter();
+    let rules = [
+        (
+            release.previous.as_ref() != Some(&release.id),
+            "previous is the release itself",
+        ),
+        (
+            all_differ(migrations.clone().map(|one| &one.id)),
+            "two migrations have the same id",
+        ),
+        (
+            all_differ(migrations.map(|one| &one.path)),
+            "two migrations have the same path",
+        ),
+        (
+            all_differ(checks.map(|one| &one.path)),
+            "two owner_checks have the same path",
+        ),
+        (all_differ(keeps.clone()), "keeps has a contract twice"),
+        (
+            keeps.clone().all(|kept| *kept < version),
+            "keeps has a contract that is not older",
+        ),
+    ];
+    match rules.iter().find(|(holds, _)| !holds) {
+        Some((_, why)) => Err(damaged(format!("{MANIFEST}: {why}"))),
+        None => Ok(()),
+    }
+}
+
+fn all_differ<T: Ord>(all: impl IntoIterator<Item = T>) -> bool {
+    let mut seen = BTreeSet::new();
+    all.into_iter().all(|one| seen.insert(one))
 }

@@ -4,6 +4,7 @@ use super::FormatOne;
 use crate::ids::{Hash, PersonId, ReleaseId};
 use crate::text::{Few, checked_number, checked_text};
 use crate::time::TextTime;
+use serde::de::{Error as _, IgnoredAny};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -173,7 +174,53 @@ pub enum OperationKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Catalog {
     contract: ContractName,
-    operations: BTreeMap<OperationName, OperationKind>,
+    operations: BTreeMap<OperationName, Operation>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Operation {
+    kind: OperationKind,
+    fields: BTreeSet<FieldName>,
+}
+
+/// What we read of the schema of one request. Its headers are not here, because they say nothing about the
+/// content.
+#[derive(Deserialize)]
+struct Request {
+    properties: Parts,
+}
+
+#[derive(Deserialize)]
+struct Parts {
+    parameters: Part,
+    query: Part,
+    body: Part,
+}
+
+/// Anything else is an error, or a field could be missed.
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+enum Part {
+    Null,
+    Object {
+        properties: BTreeMap<FieldName, IgnoredAny>,
+    },
+}
+
+impl Request {
+    fn fields(self) -> BTreeSet<FieldName> {
+        let Parts {
+            parameters,
+            query,
+            body,
+        } = self.properties;
+        let parts = [parameters, query, body].into_iter();
+        let fields = parts.flat_map(|part| match part {
+            Part::Null => BTreeMap::new(),
+            Part::Object { properties } => properties,
+        });
+        fields.map(|(name, _)| name).collect()
+    }
 }
 
 impl Catalog {
@@ -181,25 +228,39 @@ impl Catalog {
     pub fn parse(
         contract: ContractName,
         operations: &str,
-        _schema: &str,
+        schema: &str,
     ) -> Result<Self, serde_json::Error> {
         #[derive(Deserialize)]
         struct Line {
             operation: OperationName,
             kind: OperationKind,
         }
+        #[derive(Deserialize)]
+        struct Schema {
+            #[serde(rename = "$defs")]
+            all: BTreeMap<String, Value>,
+        }
         let lines: Vec<Line> = serde_json::from_str(operations)?;
-        let operations = lines.into_iter().map(|line| (line.operation, line.kind));
+        let mut schema: Schema = serde_json::from_str(schema)?;
+        let operations = lines.into_iter().map(|Line { operation, kind }| {
+            let request = schema.all.remove(&format!("{operation}.request"));
+            let request = request.ok_or_else(|| {
+                serde_json::Error::custom(format!("the schema has no request of {operation}"))
+            })?;
+            let fields = serde_json::from_value::<Request>(request)?.fields();
+            Ok((operation, Operation { kind, fields }))
+        });
+        let operations = operations.collect::<Result<_, serde_json::Error>>()?;
         Ok(Self {
             contract,
-            operations: operations.collect(),
+            operations,
         })
     }
 
     /// What a request of this operation can hold: in its address, its query and its body. `None`: there is
     /// no such operation.
-    pub fn fields(&self, _: &OperationName) -> Option<BTreeSet<FieldName>> {
-        None
+    pub fn fields(&self, operation: &OperationName) -> Option<BTreeSet<FieldName>> {
+        self.operations.get(operation).map(|one| one.fields.clone())
     }
 }
 
@@ -270,23 +331,32 @@ impl Rename {
         if !is_older || self.to_contract.number() != version {
             return Err(RenameError::OtherContract);
         }
-        for (contract, name) in [
-            (&self.from_contract, &self.from),
-            (&self.to_contract, &self.to),
-        ] {
+        let fields = |contract: &ContractName, name: &OperationName| {
             let catalog = known.iter().find(|one| one.contract == *contract);
             let catalog = catalog.ok_or(RenameError::UnknownContract)?;
-            let kind = catalog.operations.get(name);
-            if *kind.ok_or(RenameError::UnknownOperation)? != self.kind {
-                return Err(RenameError::OtherKind);
+            let operation = catalog.operations.get(name);
+            let operation = operation.ok_or(RenameError::UnknownOperation)?;
+            if operation.kind == self.kind {
+                Ok(&operation.fields)
+            } else {
+                Err(RenameError::OtherKind)
             }
-        }
+        };
+        let old = fields(&self.from_contract, &self.from)?;
+        let new = fields(&self.to_contract, &self.to)?;
         let mut names = BTreeSet::new();
-        let mut fields = self.renamed_fields.values().chain(self.new_fields.keys());
-        if fields.all(|name| names.insert(name)) {
-            Ok(())
-        } else {
-            Err(RenameError::FieldTwice)
+        let mut in_new = self.renamed_fields.values().chain(self.new_fields.keys());
+        if !in_new.all(|name| names.insert(name)) {
+            return Err(RenameError::FieldTwice);
+        }
+        let unknown_old = self.renamed_fields.keys().find(|name| !old.contains(*name));
+        let unknown_new = names.into_iter().find(|name| !new.contains(*name));
+        if let Some(name) = unknown_old.or(unknown_new) {
+            return Err(RenameError::UnknownField(name.clone()));
+        }
+        match self.new_fields.keys().find(|name| old.contains(*name)) {
+            Some(name) => Err(RenameError::NotNew(name.clone())),
+            None => Ok(()),
         }
     }
 }
