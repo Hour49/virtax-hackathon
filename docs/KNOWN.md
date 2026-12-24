@@ -51,6 +51,13 @@ State them plainly. The README and the video script are written from this file.
   put-away messages are in a folded part of the same page, or a warning has a page of its own.
 - If a new release does by itself what a wish did, the wish never counts as "the same". On a page a person decides. If both save
   the same, the version is not carried over, because it could send a message twice.
+- Which row of a list became which one is known by its ID, or else by its words. If a release sorts a list anew and changes each
+  row, a person often decides. But if there is only one row of a kind and the new app shows another record in its place, we take
+  it for the same one. Then a mark of the wish can stand at another record, and nobody is asked.
+- The comparison takes any 32 digits in a form for the form's ID, also those that the router never gave. A version that makes them
+  up passes, and then nothing can be saved on that page.
+- If a wish and a new release both add a page title, a base address or an automatic reload at the same place, the browser takes the
+  first one. We don't check which one that is.
 - The list of new names in a release can't say that a field is gone. A wish that saved such a field is not carried over.
 - The comparison doesn't see spaces that only a style shows, such as line breaks in a message. Style files are compared line by
   line, so we see that a wish's lines are all there and not that they still do something. A new release can bring a stronger rule,
