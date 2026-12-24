@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Every attack that needs no virtax, with one command. It needs Docker, and nothing else may be busy with
-# the ports or the database. About a minute after the build. The result is in results/offline-DATE-TIME.json.
+# the ports or the database. About a minute after the build. The result is in results/offline-DATE-TIME.json,
+# and at the end as a table (./show).
 #
 #     evidence/attacks/run.sh            builds optimised, because one part measures waiting times
 #     PROFILE=dev evidence/attacks/run.sh   the quick build. The times say less then
@@ -60,7 +61,7 @@ failed=0
 part() { # NAME COMMAND...
     echo "== $1"
     if ! timeout 180 "${@:2}" >"$work/$1" 2>&1; then failed=1; cat "$work/$1"; fi
-    grep -E '^(row|measured|test result:|FAILED)' "$work/$1" || true
+    grep -E '^(test result:|FAILED)' "$work/$1" || true
 }
 # One after another: the last one measures times.
 part offline "$program" --show-output
@@ -85,5 +86,8 @@ jq -n --arg command "${PROFILE:+PROFILE=$PROFILE }evidence/attacks/run.sh" --arg
      versions: {rust: $rust, docker: $docker, postgres: $postgres, system: $system},
      computer: {processor: $processor, load_at_the_end: $load, note: "a busy desktop: the times are not for publishing"},
      virtax: "a fake, so this says nothing about it", rows: $rows, measured: $measured}' >"$result"
-echo "$rows runs, $measured measurements: ${result#"$ROOT"/}"
+echo "$rows runs, $measured measurements"
+echo
+"$HERE/show" "${result#"$ROOT"/}" || failed=1
+echo
 [ "$failed" = 0 ] && echo "all as expected" || { echo "NOT as expected, see above" >&2; exit 1; }
