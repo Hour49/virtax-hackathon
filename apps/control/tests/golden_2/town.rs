@@ -328,7 +328,7 @@ impl Outside {
     }
 
     /// Of the program. `live` holds back what the owner reads.
-    fn ports(&self, live: Arc<Held>) -> Ports {
+    fn ports(&self, live: Arc<Held<FakeLive>>) -> Ports {
         Ports {
             live,
             release: self.live.clone(),
