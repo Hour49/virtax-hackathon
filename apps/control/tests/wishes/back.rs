@@ -3,6 +3,7 @@
 
 use crate::browser::Shown;
 use crate::buttons::kept;
+use crate::reader::read;
 use crate::stage::{ANA, BEN, play};
 use crate::town::{CLOCK, SCRIPTS, Town, is};
 use std::collections::BTreeMap;
@@ -211,6 +212,60 @@ fn an_old_version_that_is_safe_can_be_used_again() {
         assert_eq!(*town.row(ANA).await.version(), wish("steps"));
         is(&ana.chooses(&old, "colours").await, "their own app");
         assert_eq!(town.rows().await, before);
+    });
+}
+
+/// What stands between the words of the wish and the button.
+fn about_the_yes(page: &Shown) -> String {
+    let text = read(&page.html);
+    let line = text
+        .lines()
+        .find(|line| line.ends_with("go back at any time."));
+    line.unwrap_or_else(|| panic!("{text}")).to_owned()
+}
+
+const ONLY_THEIRS: &str = "When you said yes, only your app changed. You can go back at any time.";
+
+/// The page stands for as long as they use their version, and an update changes the app of everybody. So it must not
+/// say that nobody else's app has changed.
+#[test]
+fn after_an_update_the_page_still_says_only_what_the_yes_did() {
+    play(async {
+        let town = Town::new().await;
+        town.stage().moves_to(ANA, "steps").await;
+        let mut ana = town.signs_in(ANA).await;
+        assert_eq!(about_the_yes(&ana.opens("/").await), ONLY_THEIRS);
+
+        is_updated(&town, &[]).await;
+        let stage = town.stage();
+        let mut again = VersionRecord {
+            family: family("steps"),
+            ..built("steps-again")
+        };
+        again.build.as_mut().unwrap().release = release("release-2");
+        stage.ledger.save_version(&again).await.unwrap();
+        stage.moves_to(ANA, "steps-again").await;
+        let page = ana.opens("/").await;
+        is(&page, "their own app");
+        assert_eq!(about_the_yes(&page), ONLY_THEIRS);
+    });
+}
+
+/// A shared version is the wish of one of them. Its author must not read that their wish has changed nobody else's
+/// app, and the others have not made it.
+#[test]
+fn the_page_is_true_also_when_somebody_else_uses_the_version() {
+    play(async {
+        let town = Town::new().await;
+        for name in [ANA, BEN] {
+            town.stage().moves_to(name, "steps").await;
+        }
+        let mut ana = town.signs_in(ANA).await;
+        assert_eq!(about_the_yes(&ana.opens("/").await), ONLY_THEIRS);
+        let mut ben = town.signs_in(BEN).await;
+        let page = ben.opens("/").await;
+        is(&page, "the app of somebody else");
+        assert_eq!(about_the_yes(&page), "You can go back at any time.");
     });
 }
 

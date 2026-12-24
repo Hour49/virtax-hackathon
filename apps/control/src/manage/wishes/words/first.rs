@@ -106,12 +106,14 @@ fn about(page: &Page, around: &Around<'_>) -> String {
         } => ready(words, trying, unsure, around),
         Now::Own { words } => {
             // It is somebody else's app if there are no words. Then they have said no yes.
+            // The page stands for as long as they use it. An update can have changed everybody's app since, and other
+            // people can have joined this version, so it says only what the yes did.
             let theirs = words
                 .as_ref()
-                .map(|words| (quote(words), "Nobody else's app has changed. "));
-            let (words, nobody) = theirs.unwrap_or_default();
+                .map(|words| (quote(words), "When you said yes, only your app changed. "));
+            let (words, only) = theirs.unwrap_or_default();
             let open = act(&[open_my_app(around)]);
-            format!("{words}<p>{nobody}You can go back at any time.</p>{open}")
+            format!("{words}<p>{only}You can go back at any time.</p>{open}")
         }
         Now::Normal => kept(&page.apps).to_owned(),
         Now::Over { words } => say_again(NOT_CHANGED, "Say it another way", words, around),

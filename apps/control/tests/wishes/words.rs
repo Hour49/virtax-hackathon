@@ -266,7 +266,7 @@ What you saved while you tried it goes away too. Your own app stays as it is.
     ("their own app", Says::Fine, "
 # This is your app now
 > Tick off steps.
-Nobody else's app has changed. You can go back at any time.
+When you said yes, only your app changed. You can go back at any time.
 [*Open my app*](https://app.yours.test/)
 ## Which app do you use?
 - The normal app | <Use this>(/use; use main; version=main)
@@ -275,7 +275,7 @@ Nobody else's app has changed. You can go back at any time.
     ("their own app, trouble with a wish", Says::Fine, "
 # This is your app now
 > Tick off steps.
-Nobody else's app has changed. You can go back at any time.
+When you said yes, only your app changed. You can go back at any time.
 [*Open my app*](https://app.yours.test/)
 ## Which app do you use?
 - The normal app | <Use this>(/use; use main; version=main)
@@ -299,7 +299,7 @@ You can go back at any time.
     ("their own app, no AI", Says::Fine, "
 # This is your app now
 > Tick off steps.
-Nobody else's app has changed. You can go back at any time.
+When you said yes, only your app changed. You can go back at any time.
 [*Open my app*](https://app.yours.test/)
 {no AI}"),
     ("the normal app", Says::Fine, "
