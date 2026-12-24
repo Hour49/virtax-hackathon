@@ -182,8 +182,8 @@ They are also the examples that the form shows to each of them. The start prints
 
 **Nobody pretends to work on it.** The builder's own ways to say no don't fit here: each of them says something about the wish, or that we try again.
 
-- **Before somebody types,** the form says it, where it otherwise says that the words go to an AI service: "There is no AI in this demo. It plays the answers that an AI gave on 24 December 2026 to three wishes, word for word, for somebody who uses the normal app." Then the three, each with who may make it, and: "Any other wish comes back to you, and nobody works on it."
-- **When it is sent all the same,** the demo answers it before `control` sees it, with a page of its own (409): why, what they typed, the wish that this person can make, and a link back to `/`. Nothing is written down. Three reasons:
+- **Before somebody types,** the form says it, where it otherwise says that the words go to an AI service: "There is no AI in this demo. It plays the answers that an AI gave on 24 December 2026 to three wishes, word for word, for somebody who uses the normal app." Then the three, each with who may make it, and: "Any other wish comes back to you, and nobody works on it." Each sentence that names a wish has a line of its own: in one block of text (tried in Chromium) nobody finds theirs.
+- **When it is sent all the same,** the demo answers it before `control` sees it, with a page of its own (409): why, what they typed, the wish that this person can make, and a link back to `/`. It should look like our other pages on `manage`. Nothing is written down. Three reasons:
 
 | Why | It says |
 |---|---|
@@ -193,11 +193,11 @@ They are also the examples that the form shows to each of them. The start prints
 
 - What they typed is shown only if the form came from our own page on `manage`, and as text, never as markup. Whoever isn't signed in, and every form that isn't ours, goes on to `control`, which has its own answers.
 - Spaces and line ends around the words don't count. Everything else does.
-- **Six is a guess.** Each one can need two more containers and two more networks, and Docker has only so many of those. The number comes from the ledger, so the same form sent twice counts once.
+- **Six is a guess.** Each one takes containers, memory and time. The number comes from the ledger, so the same form sent twice counts once.
 
 #### Containers for new versions
 
-A new set of files gets its container when the first page is asked for, usually by the test of the wish. The same files share one. It is made like the others, with the same label and the same wall. If Docker fails then, the wish waits as `control` lets it wait, the program prints why, and nobody else notices.
+A new set of files gets its container when the first page is asked for, usually by the test of the wish. The same files share one. It is made like the others, with the same label and the same wall. **One wish can need several:** the builder also tests a change without each of its blocks, and each of those is a set of files of its own. The pupil's wish has four blocks, so it can need five containers (seen on 24 December: one run with the parent's and the pupil's wish asked for more than eight networks for new files). **So the program keeps at most eight containers for new files.** Before it makes a ninth, it removes the one that nobody has asked for a page for the longest time. Whoever needs that one again waits until it is made again. The first four always stay. (Eight is a guess.) If Docker fails then, the wish waits as `control` lets it wait, the program prints why, and nobody else notices.
 
 #### What it needs from the pages of `manage` (#160)
 
