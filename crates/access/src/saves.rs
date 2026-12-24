@@ -91,7 +91,7 @@ impl Saves {
 mod tests {
     use super::*;
     use yours_core::ids::TestWorldId;
-    use yours_testkit::build::{Visitor, person, step};
+    use yours_testkit::build::{Visitor, person, school_time, step};
 
     fn who(number: usize) -> Who {
         let person = person(&format!("pupil-{number}"));
@@ -128,7 +128,7 @@ mod tests {
         let saves = Saves::default();
         let one_more = |world: &World, name: &str| {
             let pass = Visitor::new(name).pass();
-            saves.one_more(world, &pass, step(1), pass.until)
+            saves.one_more(world, &pass, step(1), school_time())
         };
         for number in 0..MOST_COUNTS {
             let world = TestWorldId::new(format!("copy-{number}")).unwrap();
