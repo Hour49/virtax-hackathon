@@ -163,8 +163,9 @@ class Run:
         root, fake, programs = self.folder / "repo", self.folder / "fake", self.folder / "bin"
         for folder in (root / "infra", fake, programs, self.folder / "tmp"):
             folder.mkdir(parents=True)
+        # Without the stored results: what lies there afterwards is from this run.
         shutil.copytree(HERE, root / "evidence", ignore=lambda folder, names: [
-            n for n in names if folder == str(HERE) and n not in ("live-run.sh", "power-cuts", "what-is-left")])
+            n for n in names if n == "results" or folder == str(HERE) and n not in ("live-run.sh", "power-cuts", "what-is-left")])
         shutil.copy(HERE.parent / "infra/lib.sh", root / "infra")
         (root / "infra/vm.sh").write_text("#!/bin/sh\n[ \"$1\" != env ] || echo VIRTAX_REGISTRY=r VIRTAX_REGISTRY_PUSH=p\n")
         (root / "infra/vm.sh").chmod(0o755)
