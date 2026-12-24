@@ -52,7 +52,12 @@ impl Job {
         }
         // As our own trouble, a version that hangs up on purpose would keep its wish waiting for ever. One run
         // or two can still be our own trouble.
-        if is_silent && !files.is_empty() {
+        if let Err(silent @ Stop::NoAnswer { .. }) = &run
+            && is_silent
+            && !files.is_empty()
+        {
+            let (wish, kind) = (&self.asked.wish.version, silent.kind());
+            tracing::warn!(%wish, kind, "a changed app gave no answer in any run");
             let why = format!(
                 "With this change, a request of the test got no whole answer, or one that is too large. The \
                  test ran {RUNS} times."

@@ -5,6 +5,7 @@
 
 use serde_json::json;
 use std::io::{self, Write};
+use std::ops::RangeInclusive;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 use yours_core::Answer;
@@ -16,6 +17,7 @@ use yours_core::operation::{NoHook, Runner, StepState};
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::{CommandResult, DialError, Page};
 use yours_core::ports::ledger::OperationLog;
+use yours_core::ports::live::StoreError;
 use yours_core::ports::model::ModelError;
 use yours_core::ports::versions::{CheckError, CheckRun, VisitError};
 use yours_core::serves::AppVersion;
@@ -83,14 +85,16 @@ impl Write for Log {
     }
 }
 
+type Broken = Option<(RangeInclusive<u8>, VisitError)>;
+
 struct Setup {
     ledger: Arc<FakeLedger>,
     model: Arc<FakeModel>,
     builder: Builder,
 }
 
-/// The AI's answers about the code. From the run with this number on, no visit gets an answer.
-fn setup(codes: &[&str], silent_from: u8) -> Setup {
+/// The AI's answers about the code, and the runs of a check that end with an error.
+fn setup(codes: &[&str], broken: Broken) -> Setup {
     let platform = Arc::new(FakePlatform::default());
     let ledger = Arc::new(FakeLedger::default());
     let clock = Arc::new(FakeClock::new(school_time()));
@@ -118,7 +122,7 @@ fn setup(codes: &[&str], silent_from: u8) -> Setup {
     let model = Arc::new(FakeModel::new(answers));
     let runs = AtomicU8::new(1);
     let checks = FakeChecks::new(move |check, _, _| {
-        judge(runs.fetch_add(1, Ordering::Relaxed), silent_from, check)
+        judge(runs.fetch_add(1, Ordering::Relaxed), &broken, check)
     });
     let ports = Ports {
         model: model.clone(),
@@ -144,10 +148,11 @@ fn setup(codes: &[&str], silent_from: u8) -> Setup {
 }
 
 /// The first two runs are without the wish, and there its link is missing.
-fn judge(number: u8, silent_from: u8, check: &Check) -> Result<CheckRun, CheckError> {
-    if number >= silent_from {
-        let why = PLANTED.to_owned();
-        return Err(VisitError::from(DialError::NoAnswer { why }).into());
+fn judge(number: u8, broken: &Broken, check: &Check) -> Result<CheckRun, CheckError> {
+    if let Some((runs, error)) = broken
+        && runs.contains(&number)
+    {
+        return Err(error.clone().into());
     }
     let fails: &[_] = if number < 3 { &[(1, 2, NotFound)] } else { &[] };
     Ok(check_run(check, fails).unwrap())
@@ -179,20 +184,27 @@ impl Setup {
 
 /// Each wish has the name of what goes wrong with it.
 fn all_that_can_go_wrong() {
-    let refused = setup(&[ONE], u8::MAX);
+    let refused = setup(&[ONE], None);
     let why = PLANTED.to_owned();
     refused.model.faults.next((), ModelError::Refused { why });
     refused.waits("ai-refuses");
 
     // `/health` ran the change, so both of these use up a try.
-    setup(&[BROKEN, ONE], u8::MAX).is_built("health-500");
-    setup(&[HANGS, ONE], u8::MAX).is_built("health-silent");
+    setup(&[BROKEN, ONE], None).is_built("health-500");
+    setup(&[HANGS, ONE], None).is_built("health-silent");
 
     // Four runs, and then the ones without a block. Nobody has to know what they would have shown.
-    setup(&[TWO], 5).is_built("block-silent");
+    let why = PLANTED.to_owned();
+    let failed = StoreError::Failed { why }.into();
+    setup(&[TWO], Some((5..=7, failed))).is_built("block-broken");
+
+    // The three runs with the first change. It uses up a try, and it can be our own trouble all the same.
+    let why = PLANTED.to_owned();
+    let silent = DialError::NoAnswer { why }.into();
+    setup(&[ONE, ONE], Some((3..=5, silent))).is_built("runs-silent");
 
     // A row that another program wrote in another form. The wish waits until somebody looks at it.
-    let unread = setup(&[ONE], u8::MAX);
+    let unread = setup(&[ONE], None);
     let why = PLANTED.to_owned();
     unread.model.faults.next((), ModelError::Refused { why });
     unread.waits("step-unread");
@@ -235,7 +247,8 @@ fn the_log_says_what_kind_of_trouble_it_was_and_nothing_of_its_text() {
         ["wish=health-500", "status=500", "not healthy"],
         ["wish=health-silent", "app: no whole answer", "not healthy"],
         // The first block has it, and then nobody looks at the others.
-        ["wish=block-silent", "block=1", "app: no whole answer"],
+        ["wish=block-broken", "block=1", "database: failed"],
+        ["wish=runs-silent", "in any run", "app: no whole answer"],
         [
             "wish=step-unread",
             "step=\"check-1\"",
