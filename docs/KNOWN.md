@@ -11,10 +11,17 @@ State them plainly. The README and the video script are written from this file.
 - **Ten wishes through our own builder: 9 of 10 came out, and that doesn't mean right.** 30 to 33 of 40 lines, two judges, 2 or 3 of 10 wishes right
   in every line. The first judge counts 33 lines and 3 wishes, the second 30 and 2. All nine had passed their check. Both judges are Claude agents.
   Details: `evidence/ten-wishes/README.md`.
+- **Why 7 to 10 of these 40 lines are wrong** (read from the stored runs by the agent that works on the builder, not by a judge): three are our fault alone, because
+  our check never looked at a child without a task, and no rule of ours says that what one puts away must come back. Seven need something that the
+  sentence doesn't say, such as on which page, or if late work counts as missed. In two of the seven the code has a mistake of its own too. So better
+  prompts alone can't get all 40 right: the person has to look, and say it another way.
+- **We tried three more rules in the prompts, and they are not in the product.** Wishes 1, 3 and 9, one run each, 24 December: two of the three known faults were
+  gone, the one in wish 1 was not, and two things got worse: in wish 3 the tasks of two children were no longer in one
+  order by deadline, and in wish 1 only the latest two missed tasks stood beside a name, also if there were three. No judge has looked. Branch `w3-45-prompt-edges`.
 - **The list "missed two deadlines in a row" (wish 1, the one in the film) can leave a pupil out.** Two tasks have the same deadline, the pupil hands in
   the one that was set first, and misses the other and the task before. That is two in a row by the wish's own text, and the pupil isn't on the
   list. The film's version does this on both releases, and so does the one of the ten wishes (`evidence/ten-wishes/second-judge/raw/same-deadline.txt`).
-  All of them also count late work as missed. The page says that, the wish means it otherwise.
+  All of them also count late work as missed. The page says that; the lines that we wrote down for this wish mean it otherwise.
 - Checks see pages built on the server. Wishes that need scripts in the browser are not supported at first.
 - A check does not see styles. Text that only a style hides counts as visible.
   So a wish that changes only the looks is refused: no check could tell whether it works.
