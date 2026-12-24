@@ -33,7 +33,7 @@ back() { echo "back $1" >>"$LOG"; }
 win() { echo "win $1 $6" >>"$LOG"; }
 point() { :; }
 type_in() { echo "type $1" >>"$LOG"; printf %s "$1" >"$MODEL/typed"; }
-click() { node pages.mjs - pressed; }
+click() { pages - pressed >/dev/null; }
 take() {
     echo "take $1" >>"$LOG"; echo film >"$STAGE_RUN/takes/$1.part.mp4"
     [ -z "${FILM_DIES:-}" ] || stage_die "the take $1 failed"
@@ -46,20 +46,11 @@ sleep() { command sleep 0.005; }
 NODE = r'''#!/usr/bin/env -S python3 -IS
 import json, os, pathlib, sys
 model = pathlib.Path(os.environ["MODEL"])
-file, what, *words = sys.argv[2:]
-last = model / "last"
+facts = pathlib.Path(os.environ["TAKE_FACTS"])
+windows, last = {}, None
 def log(text):
     with open(os.environ["LOG"], "a") as out: out.write(text + "\n")
-def fails(text):
-    print(text, file=sys.stderr); sys.exit(1)
-if what == "pressed":
-    name, selector = json.loads(last.read_text())
-else:
-    name = pathlib.Path(file).parent.name.removeprefix("profile-")
-state = model / name
-page = json.loads(state.read_text()) if state.exists() else {"at": "door", "born": 1}
-facts = pathlib.Path(os.environ["TAKE_FACTS"])
-def seen():
+def seen(page):
     at = page["at"]
     if at == "door": return ['button[value="']
     if at == "app": return ["app"] + (['a:text-is("Open again")'] if page.get("more") else ["button.more"])
@@ -68,31 +59,46 @@ def seen():
     if at == "busy": return ['h1:text-is("One moment")', "Look again", 'main a[href="/updates"]']
     asks = (facts / "asks").read_text().split() if (facts / "asks").exists() else []
     return ["Look again", 'main a[href="/updates"]'] + [f"look?version={one}\"" for one in asks if one not in page["answered"]]
-shown = lambda selector: any(one in selector for one in seen()) and not (page["at"] != "busy" and "One moment" in selector)
-if what == "where":
-    found = [one for one in words if shown(one)]
-    if not found: fails(f"nobody can see {words}")
-    last.write_text(json.dumps([name, found[0]])); print("10 20")
-elif what == "shows": print("yes" if any(map(shown, words)) else "no")
-elif what == "value": print((model / "typed").read_text() if (model / "typed").exists() else "", end="")
-elif what == "born": print(page["born"])
-elif what == "tells": print(json.dumps(page))
-elif what == "goes": page.update(at="begin", born=page["born"] + 1); print(words[0])
-elif what == "pressed":
+def shown(page, selector):
+    return any(one in selector for one in seen(page)) and not (page["at"] != "busy" and "One moment" in selector)
+def press(name, selector):
+    page = windows[name]
     log(f"press {name} {selector}")
     page["born"] += 1
     if page["at"] == "door": page["at"] = "app"
     elif "button.more" in selector: page.update(more=True, born=page["born"] - 1)
     elif "Open again" in selector: page.update(more=False)
     elif selector == "#release": page["born"] -= 1
-    elif "/updates/begin" in selector: page.update(at="updates", answered=[]); (model / "begun").touch()
+    elif "/updates/begin" in selector:
+        page.update(at="updates", answered=[]); (model / "begun").touch()
     elif "look?version" in selector: page.update(at="look", about=selector.split('version=')[1].strip('"]'))
     elif "/updates/fine" in selector:
         if os.environ.get("BUSY") and not (model / "was-busy").exists():
             (model / "was-busy").touch(); page["at"] = "busy"
-        else: page.update(at="updates", answered=page["answered"] + [page["about"]])
+        else:
+            page.update(at="updates", answered=page["answered"] + [page["about"]])
+            (model / "answered").write_text(" ".join(page["answered"]))
     else: page["at"] = "updates"
-state.write_text(json.dumps(page))
+def does(name, what, words):
+    global last
+    if what == "pressed": return press(*last)
+    page = windows.setdefault(name, {"at": "door", "born": 1})
+    if what == "where":
+        found = [one for one in words if shown(page, one)]
+        if not found: raise ValueError(f"nobody can see {words}")
+        last = name, found[0]
+        return "10 20"
+    if what == "shows": return "yes" if any(shown(page, one) for one in words) else "no"
+    if what == "value": return (model / "typed").read_text()
+    if what == "born": return page["born"]
+    if what == "tells": return json.dumps(page)
+    page.update(at="begin", born=page["born"] + 1)
+    return words[0]
+if os.environ.get("LATE"): print("1.1 ok yes", flush=True)  # an answer to somebody who has stopped waiting
+for line in sys.stdin:
+    number, name, what, *words = line.rstrip("\n").split("\t")
+    try: print(number, "ok", does(name, what, words), flush=True)
+    except ValueError as error: print(number, "no", error, flush=True)
 '''
 FACTS = {"public": "127.0.0.1:18180", "owner": "teacher-2", "release": "release-2", "mark": "golden2-x", "work": "/work", "stands_in": "REHEARSAL without virtax",
          "people": [{"person": one, "name": one, "says": "a wish"} for one in ("pupil-3", "teacher-1", "parent-2", "teacher-2")]}
@@ -151,14 +157,8 @@ def whole(take, asks="missed-deadlines put-away", facts=FACTS):
     take.waits_for("model", "begun")
     take.tells("asks", asks)
     # The run says it when each question has its answer.
-    end = time.monotonic() + PATIENCE
-    owner = take.folder / "model/owner"
-    while time.monotonic() < end:
-        try:
-            if json.loads(owner.read_text()).get("answered") == asks.split():
-                break
-        except (ValueError, FileNotFoundError):
-            pass
+    answered, end = take.folder / "model/answered", time.monotonic() + PATIENCE
+    while time.monotonic() < end and not (answered.exists() and answered.read_text() == asks):
         time.sleep(0.01)
     take.tells("switched", "Done over Switched")
 
@@ -200,7 +200,7 @@ class TheTake(unittest.TestCase):
                 self.assertEqual(sum(line.startswith("strip ") and line.endswith("/work golden2-x") for line in take.does), strips)
 
     def test_an_answer_that_our_page_did_not_take_is_given_again(self):
-        take = Take(lambda take: whole(take, asks="put-away"), BUSY="1")
+        take = Take(lambda take: whole(take, asks="put-away"), BUSY="1", LATE="1")
         self.assertEqual((take.code, take.filmed), (0, "complete"), take.said)
         self.assertEqual([button(line) for line in take.pressed()].count("owner yes"), 2)
 

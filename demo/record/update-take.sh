@@ -41,22 +41,45 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 gives_up() { step="$step: $*"; exit 1; }
 
-# waits SECONDS COMMAND...: until the command says yes. It gives up when the run or the film ends meanwhile.
-waits() {
+# Before each wait and each press, so nothing is pressed that nobody films.
+goes_on() {
+    [ ! -e "$TAKE_FACTS/over" ] || gives_up "the run has ended with $(<"$TAKE_FACTS/over")"
+    [ -z "$film" ] || kill -0 "$film" 2>/dev/null || gives_up "the film has ended"
+}
+waits() { # SECONDS COMMAND...: until the command says yes
     local end=$((SECONDS + $1))
     shift
+    goes_on
     until "$@"; do
-        [ ! -e "$TAKE_FACTS/over" ] || gives_up "the run has ended with $(<"$TAKE_FACTS/over")"
-        [ -z "$film" ] || kill -0 "$film" 2>/dev/null || gives_up "the film has ended"
+        goes_on
         [ "$SECONDS" -lt "$end" ] || gives_up "not in time: $*"
         sleep 0.2
     done
 }
 told() { [ -e "$TAKE_FACTS/$1" ]; }                      # NAME
 fact() { jq -er "$1" "$TAKE_FACTS/run.json"; }           # FILTER
+# One helper for the whole take answers about every window (pages.mjs). An answer that came too late for its question is
+# skipped by its number.
+starts_pages() {
+    local profiles=${STAGE_PROFILES:+$STAGE_PROFILES/${STAGE_RUN##*/}}
+    mkfifo "$STAGE_RUN/pages.in" "$STAGE_RUN/pages.out"
+    PLAYWRIGHT=$PLAYWRIGHT own node "$HERE/pages.mjs" "${profiles:-$STAGE_RUN}" <"$STAGE_RUN/pages.in" >"$STAGE_RUN/pages.out" 2>>"$STAGE_RUN/pages.txt" &
+    remember $!
+    exec {to_pages}>"$STAGE_RUN/pages.in" {from_pages}<"$STAGE_RUN/pages.out"
+}
 pages() { # WINDOW WHAT...
-    local profile=${STAGE_PROFILES:+$STAGE_PROFILES/${STAGE_RUN##*/}}
-    PLAYWRIGHT=$PLAYWRIGHT timeout 30 node "$HERE/pages.mjs" "${profile:-$STAGE_RUN}/profile-$1/DevToolsActivePort" "${@:2}" 2>>"$STAGE_RUN/pages.txt"
+    local number line rest
+    number=$BASHPID.$RANDOM$RANDOM
+    (IFS=$'\t'; printf '%s\n' "$number"$'\t'"$*") >&"$to_pages"
+    while IFS= read -r -t 30 line <&"$from_pages"; do
+        [ "${line%% *}" = "$number" ] || continue
+        rest=${line#* }
+        if [ "${rest%% *}" = ok ]; then echo "${rest#* }"; return 0; fi
+        echo "$1 ${rest#* }" >>"$STAGE_RUN/pages.txt"
+        return 1
+    done
+    echo "$1 $2: no answer" >>"$STAGE_RUN/pages.txt"
+    return 1
 }
 shows() { [ "$(pages "$1" shows "${@:2}")" = yes ]; }    # WINDOW app|SELECTOR...
 # The pointer goes there in small steps, so that somebody who watches can follow it. Where the button is, is asked
@@ -77,6 +100,7 @@ presses() { # WINDOW SELECTOR...
     # shellcheck disable=SC2086 # two numbers
     moves $place
     place=$(pages "$1" where "${@:2}") || gives_up "$1 has no $2 any more"
+    goes_on
     # shellcheck disable=SC2086
     click $place
 }
@@ -110,6 +134,7 @@ mapfile -t people < <(jq -r '.people[].person' "$TAKE_FACTS/run.json")
 
 says "the stage"
 stage_up
+starts_pages
 note="A script moves the pointer"
 [ -z "$stands_in" ] || note="$stands_in. $note"
 if [ -n "$stands_in" ]; then

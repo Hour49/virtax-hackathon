@@ -1,33 +1,47 @@
 // Says where something is in a window of the stage, and what a page shows. It presses and types nothing: the pointer
 // of the stage does that. update-take.sh calls it, one call for each question:
+// It runs as long as the take: a new program for each question took a second and more beside a busy computer.
 //
-//   node pages.mjs PORT_FILE where SELECTOR...        "X Y": the middle of the first of them that somebody can see, in
-//                                                      pixels of the screen. The page is scrolled there first
-//   node pages.mjs PORT_FILE shows app|SELECTOR...     "yes" when one of them can be seen. `app`: the app in our frame
-//   node pages.mjs PORT_FILE value SELECTOR            what is typed there
-//   node pages.mjs PORT_FILE tells                     one line of JSON for the notes of the take
-//   node pages.mjs PORT_FILE born                      when this page began to load: another number is another page
-//   node pages.mjs PORT_FILE goes ADDRESS              before the film only
+//   PLAYWRIGHT=FOLDER node pages.mjs PROFILES
 //
-// PORT_FILE is DevToolsActivePort in the profile of that window. PLAYWRIGHT is a folder with node_modules/playwright-core.
+// PROFILES has the folder profile-WINDOW of each browser, and PLAYWRIGHT has node_modules/playwright-core. Each line on
+// the input is a question, its words separated by tabs: NUMBER WINDOW WHAT WORD... The answer is one line: NUMBER, then
+// "ok" and the answer, or "no" and why not.
+//
+//   where SELECTOR...      "X Y": the middle of the first of them that somebody can see, in pixels of the screen. The
+//                          page is scrolled there first
+//   shows app|SELECTOR...  "yes" when one of them can be seen. `app`: the app in our frame
+//   value SELECTOR         what is typed there
+//   tells                  one line of JSON for the notes of the take
+//   born                   when this page began to load: another number is another page
+//   goes ADDRESS           before the film only
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
+import { createInterface } from "node:readline";
 
 const { chromium } = createRequire(`${process.env.PLAYWRIGHT}/`)("playwright-core");
-const [file, what, ...words] = process.argv.slice(2);
-const port = Number(readFileSync(file, "utf8").split("\n")[0]);
-const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 10_000 });
-const page = browser.contexts()[0].pages()[0];
-page.setDefaultTimeout(5_000);
+const profiles = process.argv[2];
+const windows = new Map();
 
-async function first(selectors) {
+// The browser writes its port into its profile when it is ready.
+async function windowOf(name) {
+  if (!windows.has(name)) {
+    const port = Number(readFileSync(`${profiles}/profile-${name}/DevToolsActivePort`, "utf8").split("\n")[0]);
+    const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 10_000 });
+    const page = browser.contexts()[0].pages()[0];
+    page.setDefaultTimeout(5_000);
+    windows.set(name, page);
+  }
+  return windows.get(name);
+}
+async function first(page, selectors) {
   for (const one of selectors) {
     for (const found of await page.locator(one).all()) if (await found.isVisible()) return found;
   }
   return null;
 }
 // The page of the app: a frame that has loaded and has a heading.
-async function app() {
+async function app(page) {
   for (const frame of page.frames().slice(1)) {
     const heading = frame.locator("h1").first();
     if (await heading.isVisible().catch(() => false)) return frame;
@@ -36,8 +50,8 @@ async function app() {
 }
 
 const does = {
-  async where() {
-    const found = await first(words);
+  async where(page, words) {
+    const found = await first(page, words);
     if (!found) throw new Error(`nobody can see ${words.join(" or ")}`);
     await found.scrollIntoViewIfNeeded();
     const box = await found.boundingBox();
@@ -48,30 +62,31 @@ const does = {
     if (x < 0 || y < 0 || x >= window.wide || y >= window.high) throw new Error(`${words.join(" or ")} is outside of the window`);
     return `${Math.round((window.x + x) * window.scale)} ${Math.round((window.y + y) * window.scale)}`;
   },
-  async shows() {
-    const seen = words[0] === "app" ? await app() : await first(words);
+  async shows(page, words) {
+    const seen = words[0] === "app" ? await app(page) : await first(page, words);
     return seen ? "yes" : "no";
   },
-  born: () => page.evaluate(() => performance.timeOrigin),
-  value: () => page.locator(words[0]).inputValue(),
-  async tells() {
-    const inside = await app();
+  born: (page) => page.evaluate(() => performance.timeOrigin),
+  value: (page, words) => page.locator(words[0]).inputValue(),
+  async tells(page) {
+    const inside = await app(page);
     const text = async (place, selector) => (await place.locator(selector).allInnerTexts()).join(" ").replace(/\s+/g, " ").trim();
     return JSON.stringify({ bar: await text(page, "header"), page: inside ? await text(inside, "h1") : "no app",
       upcoming_work: inside ? (await inside.getByRole("link", { name: "Upcoming work" }).count()) > 0 : null });
   },
-  async goes() {
+  async goes(page, words) {
     await page.goto(words[0]);
     return page.url();
   },
 };
 
-let code = 0;
-try {
-  console.log(await does[what]());
-} catch (error) {
-  console.error(`${what} ${words.join(" ")}: ${error.message.split("\n")[0]}`);
-  code = 1;
+for await (const line of createInterface({ input: process.stdin })) {
+  const [number, name, what, ...words] = line.split("\t");
+  try {
+    console.log(`${number} ok ${await does[what](await windowOf(name), words)}`);
+  } catch (error) {
+    console.log(`${number} no ${what} ${words.join(" ")}: ${error.message.split("\n")[0]}`);
+  }
 }
-// Only the connection ends: `browser.close()` can take the window with it.
-process.exit(code);
+// Only the connections end: `browser.close()` can take the windows with it.
+process.exit(0);
