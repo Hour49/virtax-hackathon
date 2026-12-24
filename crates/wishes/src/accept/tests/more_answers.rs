@@ -2,7 +2,7 @@
 //! and clicks at a bad moment.
 
 use super::outside::Trouble;
-use super::stage::{Idea, Stage, WEEK, ana, both, plans, play, steps, tried};
+use super::stage::{Idea, Stage, WEEK, ana, both, calls_of_a_start, plans, play, steps, tried};
 use crate::accept::{Problem, Stands, Trials};
 use std::collections::BTreeMap;
 use yours_core::ids::{PersonId, VersionId};
@@ -11,8 +11,8 @@ use yours_core::ports::live::{AccessChange, LiveStore, ReleaseState};
 use yours_core::ports::updates::OpenYeses;
 use yours_core::serves::{AppVersion, World};
 use yours_core::version::{
-    OldVersionSafety, OldVersionTest, TestedVersion, UpdateRecord, UpdateState, VersionRecord,
-    WishState,
+    OldVersionSafety, OldVersionTest, Sharing, TestedVersion, UpdateRecord, UpdateState,
+    VersionRecord, WishState,
 };
 use yours_testkit::build::{epoch, person, release, school_time, update, version, wish};
 use yours_testkit::fleet::{FleetCall, FleetFault};
@@ -359,7 +359,7 @@ fn an_update_gets_every_open_yes_written_down() {
     assert_eq!(run(trials.write_down()), Ok(()));
     assert_eq!(is_written(), 2);
     let calls = stage.outside.calls();
-    let is_quick = |name: &&str| ["everyone", "version", "save_version"].contains(name);
+    let is_quick = |name: &&str| ["everyone", "version", "replace_version"].contains(name);
     assert!(calls.iter().all(is_quick), "{calls:?}");
     // Once more changes nothing.
     stage.outside.forget();
@@ -406,7 +406,7 @@ fn a_yes_is_written_down_before_any_machine_is_asked() {
     // While the gate is closed, an error still says that the ledger did not take it.
     let stage = a_yes_and_a_start();
     run(stage.live.close_gate(&World::Live)).unwrap();
-    let save = first("save_version");
+    let save = first("replace_version");
     stage.outside.trouble(save, Trouble::Lost);
     let told = run(stage.program().tidy());
     assert!(matches!(told, Err(Problem::Later { .. })), "{told:?}");
@@ -590,4 +590,89 @@ fn a_wish_on_a_version_that_lost_its_build_has_changed() {
     let answer = run(trials.start(&ana(), &plans()));
     assert_eq!(answer, Err(Problem::Changed));
     assert_eq!(stage.record("plans").state, WishState::NotBuilt);
+}
+
+/// Before each of the first two tries to write this record, somebody else changes something else in it.
+fn others_change_it_twice(stage: &Stage, first: usize) {
+    let changes: [fn(&mut VersionRecord); 2] = [
+        |row| row.sharing = Sharing::OwnerRefused,
+        |row| row.cannot_start = true,
+    ];
+    // Between two tries it is read again.
+    for (number, change) in [first, first + 2].into_iter().zip(changes) {
+        let ledger = stage.ledger.clone();
+        stage.outside.before(number, move || {
+            let mut row = run(ledger.version(&steps())).unwrap().unwrap();
+            change(&mut row);
+            run(ledger.save_version(&row)).unwrap();
+        });
+    }
+}
+
+fn nothing_is_lost(stage: &Stage, state: WishState) {
+    let row = stage.record("steps");
+    let says = (row.state, row.sharing, row.cannot_start);
+    assert_eq!(says, (state, Sharing::OwnerRefused, true));
+}
+
+#[test]
+fn two_changes_in_a_row_are_not_lost_when_a_trial_begins_or_ends() {
+    // The wish becomes a version that can be tried.
+    let first = calls_of_a_start();
+    let first = first.iter().position(|one| *one == "replace_version");
+    let stage = Stage::new();
+    others_change_it_twice(&stage, first.unwrap());
+    run(stage.program().start(&ana(), &steps())).unwrap();
+    nothing_is_lost(&stage, WishState::Trying);
+    assert!(stage.record("steps").build.is_some());
+
+    for (is_yes, state) in [(true, WishState::Accepted), (false, WishState::Refused)] {
+        let answer = |stage: &Stage| {
+            let trials = stage.program();
+            match is_yes {
+                true => run(trials.yes(&ana(), &steps())),
+                false => run(trials.no(&ana(), &steps())),
+            }
+        };
+        let undisturbed = tried();
+        answer(&undisturbed).unwrap();
+        let stage = tried();
+        others_change_it_twice(&stage, undisturbed.number_of("replace_version"));
+        answer(&stage).unwrap();
+        nothing_is_lost(&stage, state);
+    }
+
+    // The yes that the update asks for.
+    let with_an_open_yes = || {
+        let stage = tried();
+        stage.lose_the_record_of_a_yes(Trouble::Lost);
+        stage.outside.forget();
+        stage
+    };
+    let undisturbed = with_an_open_yes();
+    run(undisturbed.program().write_down()).unwrap();
+    let stage = with_an_open_yes();
+    others_change_it_twice(&stage, undisturbed.number_of("replace_version"));
+    run(stage.program().write_down()).unwrap();
+    nothing_is_lost(&stage, WishState::Accepted);
+}
+
+/// Whoever ends a wish has read its record before the yes was written.
+#[test]
+fn an_end_never_takes_the_place_of_a_yes() {
+    let undisturbed = tried();
+    run(undisturbed.program().no(&ana(), &steps())).unwrap();
+    let stage = tried();
+    let ledger = stage.ledger.clone();
+    let says_yes = move || {
+        let mut row = run(ledger.version(&steps())).unwrap().unwrap();
+        row.state = WishState::Accepted;
+        run(ledger.save_version(&row)).unwrap();
+    };
+    stage
+        .outside
+        .before(undisturbed.number_of("replace_version"), says_yes);
+    let told = run(stage.program().no(&ana(), &steps()));
+    assert!(matches!(told, Err(Problem::Later { .. })), "{told:?}");
+    assert_eq!(stage.record("steps").state, WishState::Accepted);
 }

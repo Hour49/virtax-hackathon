@@ -7,7 +7,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use yours_core::machine::MachineState;
 use yours_core::ports::fleet::{Fleet, FleetError, Retire};
+use yours_core::ports::ledger::Ledger;
 use yours_core::ports::platform::{Phase, PlatformError};
+use yours_core::version::{Sharing, VersionRecord};
 use yours_fleet::machines::Settings;
 use yours_testkit::build::{epoch, person, version};
 
@@ -165,6 +167,43 @@ fn retiring_a_version_and_its_visitors_in_every_order() {
         assert_eq!(left, 2, "the points of the main app and its school");
         let late = stage.lease(&fork_of("ana")).await;
         assert_eq!(late.err(), Some(FleetError::NotBuilt));
+    });
+}
+
+/// The retirement takes the build out of the row. Somebody else changes something else in it, twice, also
+/// between the look at the row and the new one.
+#[test]
+fn a_retirement_loses_no_change_of_the_row() {
+    in_every_order(async |order| {
+        let stage = Stage::new().await;
+        let other = stage.clone();
+        let retire = actor("retiring", async move {
+            let what = Retire::Version(version("steps"));
+            other.fleet.retire(&what).await.unwrap();
+        });
+        let other = stage.clone();
+        let change = actor("somebody else", async move {
+            let changes: [fn(&mut VersionRecord); 2] = [
+                |row| row.sharing = Sharing::OwnerRefused,
+                |row| row.cannot_start = true,
+            ];
+            for change in changes {
+                other.watch.turn("a change".to_owned()).await;
+                let ledger = &other.ledger;
+                let row = ledger.version(&version("steps")).await;
+                let mut row = row.unwrap().unwrap();
+                change(&mut row);
+                ledger.save_version(&row).await.unwrap();
+            }
+        });
+        order.play(&stage, vec![retire, change]).await;
+        let row = stage.ledger.version(&version("steps")).await;
+        let row = row.unwrap().unwrap();
+        assert_eq!(
+            (row.sharing, row.cannot_start),
+            (Sharing::OwnerRefused, true)
+        );
+        assert_eq!(row.build, None);
     });
 }
 

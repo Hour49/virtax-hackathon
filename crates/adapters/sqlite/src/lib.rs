@@ -87,6 +87,26 @@ impl SqliteLedger {
         }
     }
 
+    /// Compares and writes in one transaction, so nobody can change the row in between.
+    fn replace<'a, T>(
+        &'a self,
+        table: &'static Table,
+        key: &str,
+        was: Option<&T>,
+        now: &T,
+    ) -> Answer<'a, (), LedgerError>
+    where
+        T: Serialize + DeserializeOwned + Clone + PartialEq + Send + 'static,
+    {
+        let (key, was, cells) = (key.to_owned(), was.cloned(), table.cells(now));
+        self.0.write(move |on| {
+            if table.get::<T>(on, &key)? != was {
+                return Err(LedgerError::Changed);
+            }
+            table.put(on, &cells?)
+        })
+    }
+
     fn find<'a, T>(&'a self, table: &'static Table, key: &str) -> Answer<'a, Option<T>, LedgerError>
     where
         T: Serialize + DeserializeOwned + Send + 'static,
@@ -173,6 +193,14 @@ impl Ledger for SqliteLedger {
 
     fn save_version<'a>(&'a self, version: &'a VersionRecord) -> Answer<'a, (), LedgerError> {
         self.save(&VERSIONS, version)
+    }
+
+    fn replace_version<'a>(
+        &'a self,
+        was: Option<&'a VersionRecord>,
+        now: &'a VersionRecord,
+    ) -> Answer<'a, (), LedgerError> {
+        self.replace(&VERSIONS, now.id.as_str(), was, now)
     }
 
     fn version<'a>(&'a self, id: &'a VersionId) -> Answer<'a, Option<VersionRecord>, LedgerError> {
@@ -263,6 +291,14 @@ impl Ledger for SqliteLedger {
 
     fn save_update<'a>(&'a self, update: &'a UpdateRecord) -> Answer<'a, (), LedgerError> {
         self.save(&UPDATES, update)
+    }
+
+    fn replace_update<'a>(
+        &'a self,
+        was: Option<&'a UpdateRecord>,
+        now: &'a UpdateRecord,
+    ) -> Answer<'a, (), LedgerError> {
+        self.replace(&UPDATES, now.id.as_str(), was, now)
     }
 
     fn update<'a>(&'a self, id: &'a UpdateId) -> Answer<'a, Option<UpdateRecord>, LedgerError> {

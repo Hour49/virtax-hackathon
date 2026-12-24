@@ -11,7 +11,7 @@ use yours_core::operation::{Go, Hook, Moment, NoHook};
 use yours_core::ports::ledger::{Ledger, LedgerError, OperationLog};
 use yours_core::ports::model::ModelError;
 use yours_core::ports::versions::CheckError;
-use yours_core::version::{VersionRecord, WishState};
+use yours_core::version::{Sharing, VersionRecord, WishState};
 use yours_testkit::build::{built, operation, person, wish as version_of};
 use yours_testkit::ledger::{LedgerCall, LedgerFault};
 use yours_testkit::run;
@@ -196,4 +196,98 @@ fn who_cannot_read_writes_nothing() {
         assert_eq!(run(ledger.versions()), Ok(vec![]), "{call:?}");
         assert_eq!(run(ledger.open_operations()), Ok(vec![]), "{call:?}");
     }
+}
+
+/// The program, with every call to the ledger going through `outside`.
+fn builder_through(setup: &Setup, outside: &Arc<Outside>) -> Builder {
+    let ports = Ports {
+        ledger: Arc::new(Through(setup.fakes.ledger.clone(), outside.clone())),
+        ..setup.fakes.ports(setup.checks(), Arc::new(NoHook))
+    };
+    Builder::new(ports, settings()).unwrap()
+}
+
+/// The numbers of the calls that save the row while the wish is worked on.
+fn saves(story: fn() -> Setup) -> Vec<usize> {
+    let (setup, outside) = (story(), Arc::<Outside>::default());
+    run(setup.builder().take(wish())).unwrap();
+    run(builder_through(&setup, &outside).go_on(&wish().version)).unwrap();
+    let calls = outside.calls().into_iter().enumerate();
+    let saves = calls.filter(|(_, name)| *name == "replace_version");
+    saves.map(|(number, _)| number).collect()
+}
+
+fn checked() -> Setup {
+    let answers = vec![check_says(1, CHECK), code_says(1, CODE)];
+    Setup::new(app(), answers, honest)
+}
+
+fn changes(setup: &Setup, change: fn(&mut VersionRecord)) -> impl FnOnce() + Send + 'static {
+    let ledger = setup.fakes.ledger.clone();
+    move || {
+        let mut row = run(ledger.version(&wish().version)).unwrap().unwrap();
+        change(&mut row);
+        run(ledger.save_version(&row)).unwrap();
+    }
+}
+
+/// Right before the builder writes, and once more before it tries again.
+#[test]
+fn what_others_change_in_the_row_of_a_wish_in_work_stays() {
+    let saves = saves(checked);
+    assert!(saves.len() >= 4, "{saves:?}");
+    for number in saves {
+        let (setup, outside) = (checked(), Arc::<Outside>::default());
+        run(setup.builder().take(wish())).unwrap();
+        outside.before(
+            number,
+            changes(&setup, |row| row.sharing = Sharing::OwnerRefused),
+        );
+        outside.before(number + 2, changes(&setup, |row| row.cannot_start = true));
+        let end = run(builder_through(&setup, &outside).go_on(&wish().version));
+        assert!(matches!(end, Ok(End::Checked(_))), "{number}: {end:?}");
+        let row = setup.record(&wish().version);
+        let says = (row.state, row.sharing, row.cannot_start);
+        let all = (WishState::Checking, Sharing::OwnerRefused, true);
+        assert_eq!(says, all, "{number}");
+    }
+}
+
+#[test]
+fn the_builder_never_takes_the_build_out_of_a_version() {
+    for number in saves(checked) {
+        let (setup, outside) = (checked(), Arc::<Outside>::default());
+        run(setup.builder().take(wish())).unwrap();
+        let is_built = |row: &mut VersionRecord| {
+            *row = VersionRecord {
+                author: wish().author,
+                ..built("notes")
+            }
+        };
+        outside.before(number, changes(&setup, is_built));
+        let end = run(builder_through(&setup, &outside).go_on(&wish().version));
+        assert!(end.is_err(), "{number}: {end:?}");
+        assert!(setup.record(&wish().version).build.is_some(), "{number}");
+    }
+}
+
+/// Two forms with one ID at the same moment: the second one has looked, and found nothing, before the first one
+/// was written.
+#[test]
+fn of_two_wishes_with_one_id_only_one_is_taken() {
+    let undisturbed = (checked(), Arc::<Outside>::default());
+    run(builder_through(&undisturbed.0, &undisturbed.1).take(wish())).unwrap();
+    let calls = undisturbed.1.calls();
+    let save = calls.iter().position(|one| *one == "replace_version");
+    let (setup, outside) = (checked(), Arc::<Outside>::default());
+    let first = setup.builder();
+    outside.before(save.unwrap(), move || run(first.take(wish())).unwrap());
+    let second = NewWish {
+        parent: version_of("colours"),
+        ..wish()
+    };
+    let told = run(builder_through(&setup, &outside).take(second));
+    assert_eq!(told, Err(NotYet::Ledger(LedgerError::Changed)));
+    assert_eq!(setup.record(&wish().version).parent, wish().parent);
+    assert_eq!(run(setup.builder().waiting()), Ok(vec![wish().version]));
 }

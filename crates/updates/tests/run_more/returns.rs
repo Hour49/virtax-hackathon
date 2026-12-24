@@ -113,7 +113,7 @@ fn nobody_gets_a_new_version_of_an_update_that_was_stopped() {
 #[test]
 fn nobody_gets_a_new_version_that_the_update_does_not_know_yet() {
     let stage = Stage::new(&SCHOOL[..1]);
-    let program = stage.start(Places::hanging_at("save_version", Hangs::After));
+    let program = stage.start(Places::hanging_at("replace_version", Hangs::After));
     run(program.updates.recover()).unwrap();
     stage.begins(&program);
     while until_it_ends(program.updates.go_on()).is_some() {}

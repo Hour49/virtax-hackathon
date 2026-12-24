@@ -487,6 +487,7 @@ watched! { Ledger on ledger;
     bases() -> Vec<Base>, LedgerError = Call::asks("read all bases");
     remove_base(release: &'a ReleaseId) -> (), LedgerError = Call::does("remove a base");
     save_version(version: &'a VersionRecord) -> (), LedgerError = Call::does("save a version");
+    replace_version(was: Option<&'a VersionRecord>, now: &'a VersionRecord) -> (), LedgerError = Call::does("save a version");
     version(id: &'a VersionId) -> Option<VersionRecord>, LedgerError = Call::asks("read a version");
     versions() -> Vec<VersionRecord>, LedgerError = Call::asks("read all versions");
     approve(approval: &'a Approval) -> (), LedgerError = Call::does("approve");
@@ -499,6 +500,7 @@ watched! { Ledger on ledger;
     set_factory_report(family: &'a FamilyId, report: &'a FactoryReport) -> (), LedgerError = Call::does("set a report");
     add_joined(family: &'a FamilyId, person: &'a PersonId) -> (), LedgerError = Call::does("add who joined");
     save_update(update: &'a UpdateRecord) -> (), LedgerError = Call::does("save an update");
+    replace_update(was: Option<&'a UpdateRecord>, now: &'a UpdateRecord) -> (), LedgerError = Call::does("save an update");
     update(id: &'a UpdateId) -> Option<UpdateRecord>, LedgerError = Call::asks("read an update");
     updates() -> Vec<UpdateRecord>, LedgerError = Call::asks("read all updates");
 }

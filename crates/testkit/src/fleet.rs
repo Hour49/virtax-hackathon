@@ -30,7 +30,7 @@ use yours_core::ports::fleet::{
     Fleet, FleetError, FreeRoom, MadeFor, NewBuild, Retire, SecondMachine, TestWorld, WorldCopy,
 };
 use yours_core::ports::guest::{Dialer, Limits, Method, PageRequest, Workspace};
-use yours_core::ports::ledger::Ledger;
+use yours_core::ports::ledger::{Ledger, change_version};
 use yours_core::ports::live::{ReleaseState, StoreError};
 use yours_core::ports::platform::{
     Capacity, Machines, Networks, Phase, PlatformError, Points, Size, Tag,
@@ -724,8 +724,14 @@ impl FakeFleet {
             }
         }
         if let Some(row) = self.ledger.version(version).await? {
-            let row = VersionRecord { build: None, ..row };
-            self.ledger.save_version(&row).await?;
+            let gone = |row: &VersionRecord| {
+                let build = None;
+                row.build.is_some().then(|| VersionRecord {
+                    build,
+                    ..row.clone()
+                })
+            };
+            let _ = change_version(&*self.ledger, row, gone).await?;
         }
         let mut state = lock(&self.state);
         state.versions.remove(version);

@@ -1,13 +1,16 @@
 //! What is cleared up after a switch, and what has to stay.
 
 use crate::stage::{BROKEN, GOOD, LOSES, NEW, Now, Program, Stage, Wish, a_wish};
+use yours_core::ids::VersionId;
 use yours_core::ports::fleet::Fleet;
+use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::AccessChange;
 use yours_core::serves::World;
 use yours_core::version::OldVersionSafety::{Safe, Unsafe};
-use yours_core::version::{Sharing, UpdateState, WishState};
+use yours_core::version::{Sharing, UpdateState, VersionRecord, WishState};
 use yours_testkit::build::{main_app, person, release, school_time, version};
 use yours_testkit::fleet::{FleetCall, FleetFault};
+use yours_testkit::places::Places;
 use yours_testkit::run;
 
 fn has_a_build(stage: &Stage, id: &str) -> bool {
@@ -223,4 +226,74 @@ fn clearing_up_goes_on_after_a_failure() {
     }
     assert_eq!(program.goes_on(), Now::NoUpdate);
     assert!(stage.check(&program));
+}
+
+/// The clearing up has read the rows, and before it writes one of them, somebody else changes that row, each
+/// time in another way.
+fn meanwhile(stage: &Stage, id: VersionId, changes: Vec<fn(&mut VersionRecord)>) -> Program {
+    let ledger = stage.ledger.clone();
+    let times = changes.len();
+    let mut changes = changes.into_iter();
+    let program = stage.start(Places::meanwhile("replace_version", times, move || {
+        let mut row = run(ledger.version(&id)).unwrap().unwrap();
+        changes.next().unwrap()(&mut row);
+        run(ledger.save_version(&row)).unwrap();
+    }));
+    assert_eq!(run(program.updates.recover()), Ok(()));
+    assert_eq!(program.goes_on(), Now::NoUpdate);
+    program
+}
+
+/// Its author uses a wish that is built on it, so they have said yes to it. The ledger hears of that only
+/// now, right after another change.
+#[test]
+fn a_yes_that_is_written_down_during_the_clearing_up_stays() {
+    let child = Wish {
+        parent: "unsafe",
+        ..a_wish("child", &["pupil-1"], &[GOOD], Some(Unsafe))
+    };
+    let stage = Stage::new(&[a_wish("unsafe", &[], &[BROKEN; 3], Some(Unsafe)), child]);
+    stage.change_version("unsafe", |row| {
+        row.state = WishState::Trying;
+        row.sharing = Sharing::WaitingForOwner;
+    });
+    drop(done_but_not_cleared(&stage));
+    assert_eq!(stage.version("unsafe").state, WishState::Trying);
+    let changes: Vec<fn(&mut VersionRecord)> =
+        vec![|row| row.sharing = Sharing::OwnerRefused, |row| {
+            row.state = WishState::Accepted
+        }];
+    let program = meanwhile(&stage, version("unsafe"), changes);
+    assert!(stage.check(&program));
+    let row = stage.version("unsafe");
+    assert_eq!(
+        (row.state, row.sharing, row.cannot_start),
+        (WishState::Accepted, Sharing::OwnerRefused, true)
+    );
+}
+
+/// The new build of a shared version is offered to the factory again. Somebody has said something about it
+/// already, and that counts more. The first change is about something else, so the offer is still open then.
+#[test]
+fn an_answer_about_sharing_during_the_clearing_up_stays() {
+    let shared = || {
+        let stage = Stage::new(&[a_wish("steps", &["pupil-1"], &[GOOD], None)]);
+        stage.change_version("steps", |row| row.sharing = Sharing::Shared);
+        drop(done_but_not_cleared(&stage));
+        let new = stage.candidate("steps").unwrap().version;
+        assert_eq!(stage.version(new.as_str()).sharing, Sharing::Private);
+        (stage, new)
+    };
+    let another: fn(&mut VersionRecord) = |row| row.state = WishState::Live;
+    let refused: fn(&mut VersionRecord) = |row| row.sharing = Sharing::OwnerRefused;
+    for (changes, sharing) in [
+        (vec![another], Sharing::Candidate),
+        (vec![another, refused], Sharing::OwnerRefused),
+    ] {
+        let (stage, new) = shared();
+        let program = meanwhile(&stage, new.clone(), changes);
+        assert!(stage.check(&program));
+        let row = stage.version(new.as_str());
+        assert_eq!((row.state, row.sharing), (WishState::Live, sharing));
+    }
 }

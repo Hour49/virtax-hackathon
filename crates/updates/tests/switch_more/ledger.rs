@@ -39,6 +39,7 @@ impl Ledger for SlowLedger {
         bases() -> Vec<Base>;
         remove_base(release: &'a ReleaseId) -> ();
         save_version(version: &'a VersionRecord) -> ();
+        replace_version(was: Option<&'a VersionRecord>, now: &'a VersionRecord) -> ();
         version(id: &'a VersionId) -> Option<VersionRecord>;
         versions() -> Vec<VersionRecord>;
         approve(approval: &'a Approval) -> ();
@@ -51,6 +52,7 @@ impl Ledger for SlowLedger {
         set_factory_report(family: &'a FamilyId, report: &'a FactoryReport) -> ();
         add_joined(family: &'a FamilyId, person: &'a PersonId) -> ();
         save_update(update: &'a UpdateRecord) -> ();
+        replace_update(was: Option<&'a UpdateRecord>, now: &'a UpdateRecord) -> ();
         update(id: &'a UpdateId) -> Option<UpdateRecord>;
         updates() -> Vec<UpdateRecord>;
     }

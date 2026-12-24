@@ -204,6 +204,22 @@ impl Ledger for FakeLedger {
         })
     }
 
+    fn replace_version<'a>(
+        &'a self,
+        was: Option<&'a VersionRecord>,
+        now: &'a VersionRecord,
+    ) -> Answer<'a, (), LedgerError> {
+        Box::pin(async move {
+            self.call(LedgerCall::Save, |rows| {
+                let id = now.id.as_str();
+                if rows.versions.get::<VersionRecord>(id)?.as_ref() != was {
+                    return Err(LedgerError::Changed);
+                }
+                rows.versions.put(id, now)
+            })
+        })
+    }
+
     fn version<'a>(&'a self, id: &'a VersionId) -> Answer<'a, Option<VersionRecord>, LedgerError> {
         Box::pin(async move { self.call(LedgerCall::Read, |rows| rows.versions.get(id.as_str())) })
     }
@@ -311,6 +327,22 @@ impl Ledger for FakeLedger {
         Box::pin(async move {
             self.call(LedgerCall::Save, |rows| {
                 rows.updates.put(update.id.as_str(), update)
+            })
+        })
+    }
+
+    fn replace_update<'a>(
+        &'a self,
+        was: Option<&'a UpdateRecord>,
+        now: &'a UpdateRecord,
+    ) -> Answer<'a, (), LedgerError> {
+        Box::pin(async move {
+            self.call(LedgerCall::Save, |rows| {
+                let id = now.id.as_str();
+                if rows.updates.get::<UpdateRecord>(id)?.as_ref() != was {
+                    return Err(LedgerError::Changed);
+                }
+                rows.updates.put(id, now)
             })
         })
     }

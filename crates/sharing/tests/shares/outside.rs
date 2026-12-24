@@ -150,6 +150,7 @@ through!(Ledger for FakeLedger, ledger {
     bases() -> Vec<Base>, LedgerError;
     remove_base(release: &'a ReleaseId) -> (), LedgerError;
     save_version(version: &'a VersionRecord) -> (), LedgerError;
+    replace_version(was: Option<&'a VersionRecord>, now: &'a VersionRecord) -> (), LedgerError;
     version(id: &'a VersionId) -> Option<VersionRecord>, LedgerError;
     versions() -> Vec<VersionRecord>, LedgerError;
     approve(approval: &'a Approval) -> (), LedgerError;
@@ -162,6 +163,7 @@ through!(Ledger for FakeLedger, ledger {
     set_factory_report(family: &'a FamilyId, report: &'a FactoryReport) -> (), LedgerError;
     add_joined(family: &'a FamilyId, person: &'a PersonId) -> (), LedgerError;
     save_update(update: &'a UpdateRecord) -> (), LedgerError;
+    replace_update(was: Option<&'a UpdateRecord>, now: &'a UpdateRecord) -> (), LedgerError;
     update(id: &'a UpdateId) -> Option<UpdateRecord>, LedgerError;
     updates() -> Vec<UpdateRecord>, LedgerError;
 });

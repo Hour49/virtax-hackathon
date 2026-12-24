@@ -36,8 +36,16 @@ pub trait Ledger: OperationLog {
     /// Done when there is no row. Repeating it does no harm.
     fn remove_base<'a>(&'a self, release: &'a ReleaseId) -> Answer<'a, (), LedgerError>;
 
-    /// Adds the version or replaces its row.
+    /// ONLY FOR TESTS that set up a row: it replaces whatever is there. The program says with
+    /// `replace_version` which row it has read. A test in crates/layers looks for calls.
     fn save_version<'a>(&'a self, version: &'a VersionRecord) -> Answer<'a, (), LedgerError>;
+    /// Replaces the row that the caller has read, or adds the version if there was none. `Changed`: the row
+    /// is another one by now, and nothing was stored.
+    fn replace_version<'a>(
+        &'a self,
+        was: Option<&'a VersionRecord>,
+        now: &'a VersionRecord,
+    ) -> Answer<'a, (), LedgerError>;
     fn version<'a>(&'a self, id: &'a VersionId) -> Answer<'a, Option<VersionRecord>, LedgerError>;
     /// All versions, oldest first. A row that is replaced keeps its place.
     fn versions(&self) -> Answer<'_, Vec<VersionRecord>, LedgerError>;
@@ -51,7 +59,7 @@ pub trait Ledger: OperationLog {
     /// Changes only this field of the version, and only if it is `from` now. Done when it is `to`, also if it
     /// was before. Anything else is `Changed`, and nothing happens.
     ///
-    /// `save_version` replaces the whole row. So one of two changes at the same moment would be lost.
+    /// Whoever replaces the whole row at the same moment gets `Changed` from `replace_version`, and this stays.
     fn set_sharing<'a>(
         &'a self,
         version: &'a VersionId,
@@ -81,11 +89,53 @@ pub trait Ledger: OperationLog {
         person: &'a PersonId,
     ) -> Answer<'a, (), LedgerError>;
 
-    /// Adds the update or replaces its row.
+    /// ONLY FOR TESTS that set up a row: it replaces whatever is there. The program says with
+    /// `replace_update` which row it has read. A test in crates/layers looks for calls.
     fn save_update<'a>(&'a self, update: &'a UpdateRecord) -> Answer<'a, (), LedgerError>;
+    /// Like `replace_version`.
+    fn replace_update<'a>(
+        &'a self,
+        was: Option<&'a UpdateRecord>,
+        now: &'a UpdateRecord,
+    ) -> Answer<'a, (), LedgerError>;
     fn update<'a>(&'a self, id: &'a UpdateId) -> Answer<'a, Option<UpdateRecord>, LedgerError>;
     /// All updates, oldest first. A row that is replaced keeps its place.
     fn updates(&self) -> Answer<'_, Vec<UpdateRecord>, LedgerError>;
+}
+
+/// How often `change_version` tries. Somebody else has to change the same row in between each time.
+pub const TRIES: usize = 5;
+
+/// Changes the row of a version that the caller has read. If somebody else has changed it since, it is read
+/// again, and `decide` decides again from what is there now. `decide` says `None` when nothing has to change
+/// any more. After `TRIES` tries the answer is `Changed`, and nothing of this change is stored.
+pub async fn change_version(
+    ledger: &dyn Ledger,
+    mut was: VersionRecord,
+    decide: impl Fn(&VersionRecord) -> Option<VersionRecord> + Send + Sync,
+) -> Result<Change, LedgerError> {
+    for _ in 0..TRIES {
+        let Some(now) = decide(&was) else {
+            return Ok(Change::NotNeeded(Box::new(was)));
+        };
+        match ledger.replace_version(Some(&was), &now).await {
+            Ok(()) => return Ok(Change::Stored),
+            Err(LedgerError::Changed) => {
+                let there = ledger.version(&was.id).await?;
+                was = there.ok_or(LedgerError::Missing)?;
+            }
+            Err(error) => return Err(error),
+        }
+    }
+    Err(LedgerError::Changed)
+}
+
+#[derive(Debug, Clone, PartialEq)]
+#[must_use = "the row can say something else than the caller wanted to write"]
+pub enum Change {
+    Stored,
+    /// The row that decided it.
+    NotNeeded(Box<VersionRecord>),
 }
 
 /// The part of the ledger that the operation runner needs.

@@ -7,13 +7,21 @@ use std::collections::BTreeSet;
 use yours_core::access::{PersonAccess, Trial};
 use yours_core::choice::{NoReturn, may_return, works_with};
 use yours_core::ids::{Epoch, FamilyId, PersonId};
-use yours_core::ports::ledger::LedgerError;
+use yours_core::ports::ledger::{Change, LedgerError, change_version};
 use yours_core::serves::{AppVersion, World};
 use yours_core::version::{VersionRecord, WishState};
 
 /// Its author said yes to it.
 pub(super) fn is_accepted(record: &VersionRecord) -> bool {
     matches!(record.state, WishState::Accepted | WishState::Live)
+}
+
+/// `None`: it is not being tried any more, so there is nothing to write down.
+fn with_yes(record: &VersionRecord) -> Option<VersionRecord> {
+    (record.state == WishState::Trying).then(|| VersionRecord {
+        state: WishState::Accepted,
+        ..record.clone()
+    })
 }
 
 /// The trial with this epoch, also when its time is up.
@@ -41,14 +49,22 @@ impl Ports {
         if record.state == WishState::Trying {
             match stands {
                 Stands::Trying(_) => {}
-                Stands::Accepted => {
-                    let state = WishState::Accepted;
-                    self.save(&VersionRecord { state, ..record }).await?;
-                }
+                Stands::Accepted => self.accept(record).await?,
                 Stands::Ended => self.remove(asked, WishState::Refused).await?,
             }
         }
         Ok(stands)
+    }
+
+    /// Somebody else can have written down the same yes.
+    async fn accept(&self, record: VersionRecord) -> Result<(), Problem> {
+        let changed = change_version(&*self.ledger, record, with_yes).await;
+        match changed.map_err(later)? {
+            Change::NotNeeded(now) if !is_accepted(&now) => {
+                Err(later(format!("the wish is {:?} by now", now.state)))
+            }
+            Change::Stored | Change::NotNeeded(_) => Ok(()),
+        }
     }
 
     /// The answer of `settle`, read in the same order, but nothing changes and nobody waits for the row. So
@@ -105,10 +121,8 @@ impl Ports {
             if record.author != *person {
                 self.write_down_joined(person, &record.family).await?;
             }
-            if seen.len() == 1 && record.state == WishState::Trying {
-                let state = WishState::Accepted;
-                let record = VersionRecord { state, ..record };
-                self.ledger.save_version(&record).await?;
+            if seen.len() == 1 {
+                let _ = change_version(&*self.ledger, record, with_yes).await?;
             }
         }
         Ok(())
