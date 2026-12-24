@@ -182,7 +182,7 @@ Plain pages built on the server. The map refreshes itself (see "The live map").
 | Why it waits, and in how many seconds it tries again | After "not now" |
 | Which wishes wait for an answer, each with a link to its two pages, and "Go on without an answer" | It waits for the owner |
 | "Stop" | An update is going on and its switch has not begun |
-| How the last update ended, and why it stopped | Until the next one begins, or the program starts again |
+| How the last update ended, and why it stopped | Until the next one begins. It comes from the ledger, so it is there after a restart too |
 
 - **A button never does more than its page said.** "Begin" belongs to the number of updates there were, and the other two to the one update that was shown. If something else has happened meanwhile, nothing changes, and the page says so.
 - **After a button comes the page again** (303), so a reload sends nothing twice.

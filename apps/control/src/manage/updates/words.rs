@@ -12,7 +12,7 @@ use yours_core::ports::versions::LastFailure;
 use yours_core::time::Time;
 use yours_core::version::{NotSeen, UpdateRecord, UpdateState, VersionRecord, VersionResult};
 use yours_updates::plan::{MOST_TRIES, Refused};
-use yours_updates::run::{How, NotBegun, NotDone, Question, Stands};
+use yours_updates::run::{NotBegun, NotDone, Question, Stands};
 
 pub(super) const PROGRAM_ENDS: &str = "Our program is ending or starting again. We don't know whether the \
      update was stopped, so please look again in a moment.";
@@ -168,26 +168,8 @@ pub(super) fn again() -> String {
 }
 
 /// No update is going on: how the last one ended, and the form for the next one.
-pub(super) fn nothing_open(all: &[UpdateRecord], standing: &Standing, begin: &Button) -> String {
-    let last = match standing {
-        Standing::Over { update, how } => {
-            let row = all.iter().find(|one| one.id == *update);
-            let which = row.map_or("The last update".to_owned(), |row| {
-                format!("The update from {} to {}", row.from, row.to)
-            });
-            let text = match how {
-                How::Switched => format!("{which} is over. The new release is live."),
-                How::Stopped { why } => {
-                    format!("{which} was stopped, and nobody was moved. The reason: {why}")
-                }
-            };
-            format!("<p>{}</p>", escape(&text))
-        }
-        Standing::Nothing
-        | Standing::Works
-        | Standing::WaitsForOwner { .. }
-        | Standing::TriesAgain { .. } => String::new(),
-    };
+pub(super) fn nothing_open(all: &[UpdateRecord], begin: &Button) -> String {
+    let last = all.last().map(how_it_ended).unwrap_or_default();
     let release = format!(
         "<p><label for=\"release\">The ID of the new release</label><br>\
          <input id=\"release\" name=\"{RELEASE}\" autocomplete=\"off\" autocapitalize=\"none\" \
@@ -198,6 +180,28 @@ pub(super) fn nothing_open(all: &[UpdateRecord], standing: &Standing, begin: &Bu
          nothing until everything is ready.</p>{}",
         begin.form(&release)
     )
+}
+
+/// From the ledger, so it is there after a restart too.
+fn how_it_ended(update: &UpdateRecord) -> String {
+    let which = format!("The update from {} to {}", update.from, update.to);
+    let text = match (update.state, &update.why_stopped) {
+        (UpdateState::Done, _) => format!("{which} is over. The new release is live."),
+        (UpdateState::Stopped, Some(why)) => {
+            format!("{which} was stopped, and nobody was moved. The reason: {why}")
+        }
+        (UpdateState::Stopped, None) => format!("{which} was stopped, and nobody was moved."),
+        (
+            UpdateState::Planned
+            | UpdateState::Copied
+            | UpdateState::Migrated
+            | UpdateState::VersionsTested
+            | UpdateState::Ready
+            | UpdateState::Switching,
+            _,
+        ) => return String::new(),
+    };
+    format!("<p>{}</p>", escape(&text))
 }
 
 /// An update is going on. The buttons come after it, and then `list`. `versions` is `None` if we can't read
