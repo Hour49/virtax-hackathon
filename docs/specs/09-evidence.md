@@ -114,7 +114,7 @@ The start opens Dorian's page and has it ask three things. All three have to loo
 ### What it prints
 
 ```text
-Apps that become yours: demo without virtax
+Wishtree: demo without virtax
 Containers stand in for virtax's machines, so this shows the product and not the isolation.
 
   ok  Docker 29.10.2 answers, 11 GB of memory are free, port 8080 is free

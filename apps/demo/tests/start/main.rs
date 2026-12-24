@@ -64,6 +64,10 @@ async fn it_says_what_to_open_after_every_check() {
     let mut demo = begin(StandIn::default(), settings(alive()));
     let public = demo.is_ready().await;
     let said = demo.says();
+    assert!(
+        said.starts_with("Wishtree: demo without virtax\n"),
+        "{said}"
+    );
     let lines = [
         "Containers stand in for virtax's machines".to_owned(),
         format!(" port {} is free", public.port()),

@@ -146,7 +146,7 @@ On every page of the demo without virtax, our bar says **"Demo without virtax: c
 ### What it prints
 
 ```text
-Apps that become yours: demo without virtax
+Wishtree: demo without virtax
 Containers stand in for virtax's machines, so this shows the product and not the isolation.
 
   ok  Docker answers, 16 GB free, ports 8080 and 8081 are free
@@ -217,7 +217,7 @@ Sizes as in [WORK_PACKAGES.md](WORK_PACKAGES.md): S is a quarter of a day, M hal
 | # | What a viewer notices | Where | Size | Who |
 |---|---|---|---|---|
 | 1 | **The repository opens on a page without README or code** | `main` | XS, but it is a merge | The owner decides, the integrator does it |
-| 2 | **The project has no name.** "Apps that become yours" is a working title. The sign-in page is called "Sign in", the tab "Your app" | README, `apps/control/src/frame/` | XS | The owner chooses, then anybody |
+| 2 | **The name is not on the screens yet.** The app is called **Wishtree** (the owner, 24 December). The sign-in page is called "Sign in", the tab "Your app" | README, `apps/control/src/frame/` | XS | Decided. On its way (vx-join) |
 | 3 | **Nothing on the screen says "this is your version".** The bar needs the words of the wish: "Your version: *Show me who has missed two deadlines in a row*" | `apps/control/src/frame/around.rs` | S | The owner of the frame. The trial bar already has the words |
 | 4 | **"The offline app"** is what five minutes of building lead to | Step 1 of the command, `apps/demo` | M | Whoever takes this plan |
 | 5 | **"My wishes" is a dead end,** in both profiles | `apps/control/src/wiring.rs`, `manage/wishes/` | On its way (#39) | Tudor's agents |
@@ -270,7 +270,7 @@ This table belongs near the top of the README, under the picture. Today a judge 
 
 ## Decisions for the owner
 
-1. **The name,** and when `main` gets the code.
+1. **When `main` gets the code.** The name is decided: Wishtree.
 2. **Which class of claim the video makes** if golden path 2 doesn't run on virtax by the freeze: recorded without virtax and marked (proposed),
    or left out.
 3. **GitHub's CI:** pay, or move the jobs, before the repo is public.
