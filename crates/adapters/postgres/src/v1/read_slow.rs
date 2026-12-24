@@ -1,5 +1,4 @@
 //! A second reader's tests of #234: what happens to the connection of a read that is dropped while it waits.
-//! Written by reading: not compiled and not run yet on 24 December 2026, 17:15.
 //! Between the pool and the real server stands a valve that can keep the server's answers back.
 //!
 //! `VX_PG_PORT=<port> cargo test -p yours-adapter-postgres --lib read_slow -- --ignored`
