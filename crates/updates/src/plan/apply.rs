@@ -171,7 +171,7 @@ impl Change<'_> {
             }
             VersionEvent::TryFails { number, why } => {
                 self.current(*number)?;
-                row.last_failure = Some(why.clone());
+                fails(row, *number, why);
             }
             VersionEvent::TryBegins { parent, number } => {
                 begins(row, self.begin(parent, *number)?);
@@ -199,8 +199,9 @@ impl Change<'_> {
                 part,
                 verdict,
             } => row.tries = Some(self.found(build, part, *verdict)?),
-            // Not built yet.
-            VersionEvent::NotSeen { .. } => {}
+            VersionEvent::NotSeen { build, not_seen } => {
+                row.tries = Some(self.not_seen(build, not_seen)?);
+            }
             VersionEvent::Silent { build, part, why } => {
                 row.tries = Some(self.silent(build, *part, why, row)?);
             }
@@ -210,11 +211,7 @@ impl Change<'_> {
                 verdict,
             } => row.tries = Some(self.records_of(build, person, *verdict)?),
             VersionEvent::OwnerSays { build, by, is_fine } => {
-                let answer = OwnerAnswer {
-                    by: by.clone(),
-                    is_fine: *is_fine,
-                };
-                row.tries = Some(self.owner_says(build, answer)?);
+                row.tries = Some(self.owner_says(build, by, *is_fine)?);
             }
         }
         Ok(())
@@ -242,8 +239,9 @@ impl Change<'_> {
         let before = row.silent.get(&part).filter(|one| one.build == *build);
         let is_again = before.is_some_and(|one| one.round < round && is_there_too(one, why));
         if is_again {
-            row.last_failure = Some(why.clone());
-            return self.found(build, &part, Verdict::Failed);
+            let failed = self.found(build, &part, Verdict::Failed)?;
+            fails(row, failed.number, why);
+            return Ok(failed);
         }
         let silence = Silence {
             build: build.clone(),
@@ -269,12 +267,27 @@ impl Change<'_> {
         })
     }
 
-    fn owner_says(&self, build: &BuildHash, answer: OwnerAnswer) -> Result<Tries, Refused> {
+    fn not_seen(&self, build: &BuildHash, not_seen: &NotSeen) -> Result<Tries, Refused> {
+        self.on_candidate(build, |new| {
+            new.not_seen = not_seen.clone();
+            Ok(())
+        })
+    }
+
+    fn owner_says(
+        &self,
+        build: &BuildHash,
+        by: &PersonId,
+        is_fine: bool,
+    ) -> Result<Tries, Refused> {
         self.on_candidate(build, |new| {
             if tested(new, self.info) != Some(Verdict::LooksDifferent) {
                 return Err(Refused::NotAsked);
             }
-            new.owner = Some(answer);
+            new.owner = Some(OwnerAnswer {
+                by: by.clone(),
+                is_fine,
+            });
             Ok(())
         })
     }
@@ -435,13 +448,20 @@ impl Change<'_> {
     }
 }
 
+/// The last reason is for the next try, and all of them are for the owner.
+fn fails(row: &mut TestedVersion, number: u8, why: &LastFailure) {
+    row.last_failure = Some(why.clone());
+    row.failures.insert(number, why.clone());
+}
+
 fn begins(row: &mut TestedVersion, begun: Tries) {
     if row.tries.as_ref() == Some(&begun) {
         return;
     }
     if begun.number == 1 {
-        // It was about tries on another parent.
+        // They were about tries on another parent.
         row.last_failure = None;
+        row.failures.clear();
     }
     row.goes = 0;
     row.tries = Some(begun);

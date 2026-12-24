@@ -133,7 +133,7 @@ pub async fn mount_with(
             app: frame.clone(),
             trial: frame.clone(),
             manage: Arc::new(NoPagesYet(frame)),
-            views: router.clone(),
+            views: shown.clone(),
         },
         gate: router,
         work: vec![Arc::new(jobs)],

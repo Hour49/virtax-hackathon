@@ -49,12 +49,16 @@ impl Updates {
         let stands = |id: &VersionId| {
             let row = update.versions.get(id);
             let tries = row.and_then(|row| row.tries.as_ref());
+            let not_seen = match tries.map(|tries| &tries.last) {
+                Some(Try::Built(new)) => new.not_seen.clone(),
+                Some(Try::Running | Try::NotUsable) | None => NotSeen::default(),
+            };
             Stands {
                 version: id.clone(),
                 result: result(update, &versions, id),
                 tries: tries.map_or(0, |tries| tries.number),
                 failures: row.map(|row| row.failures.clone()).unwrap_or_default(),
-                not_seen: NotSeen::default(),
+                not_seen,
             }
         };
         let all = versions.parents_first().into_iter();
