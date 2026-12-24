@@ -17,7 +17,7 @@
 "evidence/site/test_pictures.py" = { tests = 2, why = "they need a Chromium without a window" }
 
 [may_call]
-"evidence/first-test-2/test_ask.py" = { claude = "its request goes to a closed port of this computer, so to no model" }
+"evidence/first-test-2/test_ask.py" = { claude = "its request goes to a port that the test itself listens on, so to no model" }
 
 [not_here]
 "apps/control/tests/control_waits.py" = "no test: golden-2-live.sh measures with it"
