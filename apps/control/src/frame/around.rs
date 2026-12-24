@@ -34,7 +34,13 @@ impl Frame {
             let says = escape(&news::sentence(notice));
             format!("<p class=\"notice\" role=\"status\">{says}</p>")
         });
-        let bar = self.bar(&session, access.as_ref(), show, &view) + &notice;
+        // The app comes also when nobody knows anything about their wishes.
+        let latest = self.latest_wish(person).await;
+        if let Err(error) = &latest {
+            tracing::warn!(%error, "our bar can't say anything about a wish");
+        }
+        let has_no_wish = matches!(latest, Ok(None));
+        let bar = self.bar(&session, access.as_ref(), show, &view, has_no_wish) + &notice;
         let title = match show {
             Show::NormalApp => "The normal app",
             Show::Current | Show::Trial => "Your app",

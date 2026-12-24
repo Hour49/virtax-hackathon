@@ -18,6 +18,7 @@ mod site;
 mod starting;
 mod who;
 mod whose;
+mod wish_news;
 
 use crate::router::{Router, Show, address};
 use codes::{Codes, To};

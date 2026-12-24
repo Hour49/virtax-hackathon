@@ -128,6 +128,7 @@ pub async fn mount_with(
     let access = access(&ports, pass_key);
     let mut pages = frame::Settings::new(&router.scheme, &router.host, invented_people());
     pages.sentence = sentence;
+    pages.has_ai = ports.ai.is_some();
     let observations = visits_to_test_worlds(&ports, access.clone());
     let jobs = Jobs::new(ports.live.clone(), ports.release.clone(), vec![]);
     let made = Made::new(&ports, observations.clone())?;
