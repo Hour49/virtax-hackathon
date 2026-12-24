@@ -22,7 +22,7 @@ How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The
 - **control** is one process with strict modules inside. It serves pages, runs the wish builder and the update tester, manages machines, and decides who may read what.
 - **doorman** is a very small program that runs as a virtax host service. Its only job is to say which VM is calling.
 - **Each version of the app** runs in its own VM. It has no route to the database, to the internet or to other VMs.
-- **The addresses:** `app`, `try` and `manage` show our own pages. `<random>` is the closed frame inside `app` and `try`, with a version in it ([03](specs/03-router.md)).
+- **The addresses:** `app`, `try` and `manage` show our own pages. `<random>` is a closed frame with something in it that a version may have written: the app itself inside `app` and `try`, and two kept pages side by side for the owner inside `manage` ([03](specs/03-router.md)).
 - **`sharing` and `[VM: shared]` are not open yet.** The rules are written, and nobody can share a version so far ([KNOWN.md](KNOWN.md)).
 
 ## Decisions
@@ -37,7 +37,7 @@ How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The
 | D6 | AI-written checks are data, not programs | A check runs outside the VM. If it were code, hostile code would run on our server | Checks can only use the steps we support |
 | D7 | The data service offers typed operations, never SQL | Rules live in one place, and old versions obey new rules | We write the operations for each app |
 | D8 | virtax runs inside a nested VM on development machines | [There is no uninstall command](https://docs.virtax.dev/setup/install/one-server): starting over means reinstalling the system. virtax allows servers with nested virtualization | Slower. Published timings must say so. Tried on 24 December 2026 with virtax 0.1.19: forks, sleep, wake and host services work there |
-| D9 | The class app is written in PHP on `php:8.5-apache`, without a build step | A changed file works without restarting the server, which should keep more memory shared. Pixelfed is PHP too | Tried on virtax with a stand-in app: a changed file was served on the first request, 10 of 10, and that added about 2 MiB ([spikes/live](../spikes/live/README.md)) |
+| D9 | The class app is written in PHP on `php:8.5-apache`, without a build step | A changed file works without restarting the server, which should keep more memory shared. Pixelfed is PHP too | Tried on virtax 0.1.19 in a nested VM on a desktop, with a stand-in app: in ten runs a changed file was served on the first request each time, and that added about 2 MiB to the fork ([spikes/live](../spikes/live/README.md)) |
 | D10 | The overcommit ratio is chosen when virtax is installed. We choose the size of each machine, and a fork has the size of its point | virtax starts a machine only if its declared size fits beside the memory in use, and if all declared sizes together stay under the server's memory times the ratio ([01](specs/01-fleet.md), "Room") | Changing the ratio means stopping every machine |
 
 ## Layers
