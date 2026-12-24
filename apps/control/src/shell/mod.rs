@@ -4,6 +4,7 @@
 //! `tests/shell` exercises the parts through these boundaries.
 
 pub mod data;
+pub mod log;
 pub mod serve;
 pub mod settings;
 pub mod site;

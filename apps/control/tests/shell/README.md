@@ -51,6 +51,7 @@ Levels: **rule** calls one part directly, **shell** runs both listeners in memor
 | One bad connection or request harms no other | `serve::a_failed_accept_does_not_close_the_door`, `a_request_that_panics_harms_no_other`, `a_visitor_who_leaves_ends_the_request` | shell |
 | **Logs:** why work failed, and once that it was given up | `work_that_is_given_up_is_named_once_with_its_reason` in `work_log.rs`, a process of its own | rule |
 | **Logs:** the reason and the machine once the key was right, but no key, pass, content or claimed machine | `the_log_names_the_reason_and_holds_no_key_pass_or_content` in `log.rs`, a process of its own | rule |
+| **Logs:** nothing from `html5ever` and its helpers, which write down the words of a page | `the_words_of_a_page_never_reach_the_log` in `quiet_log.rs`, a process of its own | rule |
 
 ## Not proved here
 

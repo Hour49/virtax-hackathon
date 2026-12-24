@@ -52,7 +52,7 @@ fn the_offline_profile_needs_no_keys_and_asks_for_none() {
     .unwrap();
     assert!(matches!(settings.outside, Outside::Fakes));
     assert_eq!(asked.get(), 0);
-    assert_eq!(settings.host, "v.localhost");
+    assert_eq!(settings.host, "localhost");
     assert_eq!(settings.public_address, "127.0.0.1:8080".parse().unwrap());
     assert_eq!(settings.data_address, "127.0.0.1:8081".parse().unwrap());
     assert_eq!(settings.limits.request_time, Duration::from_secs(10));

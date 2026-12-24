@@ -29,7 +29,7 @@ use yours_testkit::platform::FakePlatform;
 use yours_testkit::school::School;
 use yours_testkit::system::{FakeClock, FakeIds};
 
-const HOST: &str = "v.localhost:8080";
+const HOST: &str = "localhost:8080";
 const ANA: &str = "pupil-1";
 const BEN: &str = "pupil-2";
 
@@ -150,7 +150,7 @@ async fn together() -> Together {
     let shell = Shell::start(
         Entrance {
             door: public_door,
-            site: Arc::new(Public::new("v.localhost", sites)),
+            site: Arc::new(Public::new("localhost", sites)),
         },
         Entrance {
             door: data_door,
@@ -403,10 +403,10 @@ fn visitors_are_told_the_port_that_we_really_have() {
         let router = visitors(settings, port);
         format!("{}://{}", router.scheme, router.host)
     };
-    assert_eq!(seen(&settings, 40123), "http://v.localhost:40123");
-    assert_eq!(seen(&settings, 80), "http://v.localhost");
+    assert_eq!(seen(&settings, 40123), "http://localhost:40123");
+    assert_eq!(seen(&settings, 80), "http://localhost");
     // Then something else has the certificate and the port.
     let behind = offline.replace("\"http\"", "\"https\"");
     let settings = Settings::read(&behind, &|_| None).unwrap();
-    assert_eq!(seen(&settings, 8080), "https://v.localhost");
+    assert_eq!(seen(&settings, 8080), "https://localhost");
 }

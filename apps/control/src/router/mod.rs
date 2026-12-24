@@ -197,7 +197,7 @@ pub enum ViewError {
 /// The starting values are from spec 03. Those marked with (guess) are ours.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settings {
-    /// `https`. Without a certificate, on `*.v.localhost`, `http`.
+    /// `https`. Without a certificate, on `*.localhost`, `http`.
     pub scheme: String,
     /// What comes after the label, with the port if it is not the usual one.
     pub host: String,
