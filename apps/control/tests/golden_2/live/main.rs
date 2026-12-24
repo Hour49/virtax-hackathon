@@ -1,0 +1,81 @@
+//! Golden path 2 on real virtax. `golden-2-live.sh` starts it with the profile and the secrets of a
+//! `control`, and takes the place of that `control` with it:
+//!
+//! - `saves ADDRESS FILE PAUSE FROM TO AT_ONCE PERSON...`: these people save through the router, until the
+//!   file `FILE.stop` is there. Each save is a line in FILE.
+//! - `limits`: how many messages one person may send in a day, and how much text.
+//! - `watches ADDRESS FILE`: the four people of this run open their app, one after the other, again and
+//!   again. What each of them saw is a line in FILE.
+//! - `puts-away ADDRESS TEXT`: the parent with the wish about messages puts the one with this text away.
+//! - `still-away ADDRESS TEXT`: whether that message is still away for them, and others are not.
+//! - `serves WISHES RELEASES WORK`: people can use the app, and each line on the input is one thing to do
+//!   (see `desk.rs`).
+//!
+//! `control` can't do an update yet, because three of its sides are not connected. So its real parts are
+//! put together here, and what stands in for those three is in `stand_ins.rs` and nowhere else.
+#![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
+
+mod desk;
+#[allow(dead_code)]
+#[path = "../../copy_switch/live/savers.rs"]
+mod savers;
+mod seen;
+#[allow(dead_code)]
+#[path = "../../copy_switch/live/stage.rs"]
+mod stage;
+mod stand_ins;
+mod wishes;
+
+use control::shell::settings::{Outside, Settings};
+use std::path::Path;
+use std::time::Duration;
+use yours_core::formats::class_app_v1::{MOST_SENT, MOST_SENT_TEXT};
+
+#[tokio::main]
+async fn main() {
+    let arguments: Vec<_> = std::env::args().skip(1).collect();
+    let arguments: Vec<_> = arguments.iter().map(String::as_str).collect();
+    match arguments[..] {
+        [
+            "saves",
+            address,
+            file,
+            pause,
+            from,
+            to,
+            at_once,
+            ref people @ ..,
+        ] => {
+            let group = savers::Group {
+                people: people.iter().map(|&name| name.to_owned()).collect(),
+                at_once: at_once.parse().unwrap(),
+                from: from.parse().unwrap(),
+                to: to.parse().unwrap(),
+                pause: Duration::from_millis(pause.parse().unwrap()),
+            };
+            savers::save(address.parse().unwrap(), file, group).await;
+        }
+        ["limits"] => println!("{MOST_SENT} {MOST_SENT_TEXT}"),
+        ["watches", address, file] => seen::watch(address.parse().unwrap(), file).await,
+        ["puts-away", address, text] => {
+            println!("{}", seen::put_away(address.parse().unwrap(), text).await);
+        }
+        ["still-away", address, text] => {
+            println!("{}", seen::is_away(address.parse().unwrap(), text).await);
+        }
+        [profile, "serves", wishes, releases, work] => {
+            let text = std::fs::read_to_string(profile).unwrap();
+            let settings = Settings::read(&text, &|name| std::env::var_os(name)).unwrap();
+            let Outside::Real(real) = &settings.outside else {
+                panic!("only the live profile")
+            };
+            let places = desk::Places {
+                wishes: Path::new(wishes),
+                releases: Path::new(releases),
+                work: Path::new(work),
+            };
+            desk::serve(&settings, real, &places).await;
+        }
+        _ => panic!("start this with golden-2-live.sh"),
+    }
+}

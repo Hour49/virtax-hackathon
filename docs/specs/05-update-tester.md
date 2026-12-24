@@ -318,6 +318,50 @@ People who stay on their old version get a fresh fork of it.
 
 **After the switch we never return to that point.** From then on, problems are fixed forward. Database changes must not send emails or do anything else outside the database, because a point cannot undo that.
 
+## Golden path 2 on virtax
+
+`apps/control/tests/golden-2-live.sh` updates the class app from release 1 to release 2 on real virtax while people use it. It keeps everything it says in `evidence/golden-2/results`, also when it fails. This plan was written before the first run.
+
+**What is real:** virtax, both releases with their owner's checks, the databases and the change of release 2, the copy, the switch, the clearing up, the router, the doorman, the checks, the test of the old version, the look for small records, and the background work that goes on with an update. The code and the checks of the wishes are those that the AI wrote in first test 2.
+
+**What stands in for something,** because `control` does not have it yet (`apps/control/tests/golden_2/live/stand_ins.rs`):
+
+| Side | Here | So this run does not show |
+|---|---|---|
+| Building again (#41) | The answers of the AI from first test 2, in the same order | The merge, and a new question to the AI |
+| The comparison (#47) | Opens every page of the five worlds, and then gives a verdict that was fixed before | That a difference is found |
+| Open yeses (#147) | Says that there are none, which is true here | A yes in the last moment |
+
+When a real side is there, it takes the place of its stand-in, and the script stays the same.
+
+**Who is in it:**
+
+| Person | Version | What should happen |
+|---|---|---|
+| `teacher-1` | Two deadlines missed in a row (wish 1) | Comes along by itself |
+| `parent-1` | Put messages away (wish 9). One message is put away before the update | Comes along when the owner has said yes. The message is still away |
+| `parent-2` | One page for this week (wish 3) | Fails three times, because its check fills in the label "Deadline", and release 2 calls it "Due date and time". Nothing was broken for this run. The person keeps the old version if its test says "safe", and gets the main app and our text if not |
+| `teacher-2` | None | Gets the new main app |
+
+Three people save all the time during the copy and the switch, one of them through a version, and one while the versions are tested. Another program opens the app as the four people above, one after the other, from the beginning to the end.
+
+**What is checked, and what it would show:**
+
+| Check | How it is seen | If it were broken |
+|---|---|---|
+| Nobody sees a broken page | Every page through the router, from outside. Our own pages "is starting", "we are updating" and "is out of date" are counted apart | A 5xx, a page that ends early, or no answer in 45 seconds is a line "broken" |
+| Nobody is moved before the switch | The four people are looked at when the owner is asked | One of them has a page of release 2, or no wish |
+| Each person has one release, then the other | The order of all their pages | "old new old" |
+| No save is lost or done twice | Each save has a text of its own, and what the person heard is compared with the live database | A saved one is missing, one is there twice, or one that was given back is there |
+| Nobody who saves during the copy is refused | The answers | An answer other than "saved" |
+| One passes, one is asked about, one fails | The ledger's row of the update, with the number of tries | Another verdict or number, a second question, or a question about another version |
+| The parent's put-away message | The page of the new version, and the verdict about their records | The message is there again |
+| Whoever could not come along is safe | The live database says which version they use, and it has to be the one that follows from the test of the old version. Then their page is opened | The main app although the old version is safe, the old version although it is not, or no text that says why |
+| The change of the data was done once | The columns of the live database | The old column is still there |
+| Nothing is left | Machines, disks and networks, compared with before the update. There is one database | A test world is still there |
+
+**The memory** is written down at five moments, and once a second in between: what is declared, what is really in use, what the forks and points hold, and what virtax's storage program holds. The fullest moment is a comparison: five worlds beside the live system and three versions. By declared size that is 6 databases of 512 MiB and 9 apps of 256 MiB: 5,376 MiB of the server's 7,934. This is arithmetic. The run says whether virtax takes them.
+
 ## Done when
 
 - [ ] A patch that still fits is carried over without any AI call.

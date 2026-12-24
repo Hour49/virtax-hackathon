@@ -33,6 +33,30 @@ const MOST_SAVES: usize = MOST_SENT - 10;
 /// Between two saves of one person. The page shows at most 1,000 messages, and a run takes minutes.
 const PAUSE: Duration = Duration::from_millis(300);
 
+/// Who saves, and how fast.
+pub struct Group {
+    /// The first ones begin, and the others take over from them.
+    pub people: Vec<String>,
+    pub at_once: usize,
+    /// The number of the first save. Nobody uses a number twice, also not in two groups.
+    pub from: usize,
+    /// The number of the last one.
+    pub to: usize,
+    pub pause: Duration,
+}
+
+impl Group {
+    pub fn everybody() -> Self {
+        Self {
+            people: PEOPLE.map(str::to_owned).into(),
+            at_once: AT_ONCE,
+            from: 1,
+            to: MOST_SAVES,
+            pause: PAUSE,
+        }
+    }
+}
+
 /// What the person knows about a save.
 enum Heard {
     /// It is saved: the app sent them on to the next page.
@@ -45,10 +69,10 @@ enum Heard {
     Unknown,
 }
 
-struct Person {
-    name: &'static str,
-    server: SocketAddr,
-    session: Option<String>,
+pub struct Person {
+    pub name: String,
+    pub server: SocketAddr,
+    pub session: Option<String>,
 }
 
 /// An open page with a form, and the cookie of its address.
@@ -58,12 +82,12 @@ struct Open {
     page: String,
 }
 
-fn now() -> u128 {
+pub fn now() -> u128 {
     let since = SystemTime::now().duration_since(UNIX_EPOCH);
     since.unwrap().as_millis()
 }
 
-fn between<'a>(text: &'a str, before: &str, after: &str) -> Option<&'a str> {
+pub fn between<'a>(text: &'a str, before: &str, after: &str) -> Option<&'a str> {
     text.split_once(before)?
         .1
         .split_once(after)
@@ -79,7 +103,7 @@ fn first_choice<'a>(page: &'a str, name: &str) -> Option<&'a str> {
 }
 
 /// `None`: no answer, or not all of it.
-async fn ask(
+pub async fn ask(
     server: SocketAddr,
     line: &str,
     host: &str,
@@ -104,11 +128,11 @@ async fn ask(
 }
 
 impl Person {
-    fn app(&self) -> String {
+    pub fn app(&self) -> String {
         format!("app.localhost:{}", self.server.port())
     }
 
-    async fn sign_in(&self) -> Option<String> {
+    pub async fn sign_in(&self) -> Option<String> {
         let page = ask(self.server, "GET /", &self.app(), "", "").await?;
         let browser = between(&page, "set-cookie: ", ";")?;
         let form = between(&page, &format!("name=\"{FORM_ID}\" value=\""), "\"")?;
@@ -146,12 +170,15 @@ impl Open {
     }
 
     async fn saves(&self, server: SocketAddr, text: &str) -> Heard {
-        let field = |name: &str| between(&self.page, &format!("name=\"{name}\" value=\""), "\"");
+        // A wish can put forms of its own on this page, so this is about the one with a recipient.
+        let mut forms = self.page.split("<form").skip(1);
+        let form = forms.find(|form| form.contains("name=\"to\"")).unwrap();
+        let field = |name: &str| between(form, &format!("name=\"{name}\" value=\""), "\"");
         let form = format!(
             "{FORM_ID}={}&to={}&about_pupil={}&text={text}",
             field(FORM_ID).unwrap(),
-            first_choice(&self.page, "to").unwrap(),
-            first_choice(&self.page, "about_pupil").unwrap(),
+            first_choice(form, "to").unwrap(),
+            first_choice(form, "about_pupil").unwrap(),
         );
         let answer = ask(server, "POST /messages", &self.host, &self.cookie, &form).await;
         match answer {
@@ -166,7 +193,7 @@ impl Open {
 /// The page that one person has open now.
 pub async fn look(server: SocketAddr) -> String {
     let mut person = Person {
-        name: PEOPLE[0],
+        name: PEOPLE[0].to_owned(),
         server,
         session: None,
     };
@@ -178,11 +205,13 @@ pub async fn look(server: SocketAddr) -> String {
     }
 }
 
-pub async fn save(server: SocketAddr, file: &str) {
-    let people = Arc::new(Mutex::new(VecDeque::from(PEOPLE)));
+pub async fn save(server: SocketAddr, file: &str, group: Group) {
+    let people = Arc::new(Mutex::new(VecDeque::from(group.people.clone())));
+    let group = Arc::new(group);
     let mut all = tokio::task::JoinSet::new();
-    for _ in 0..AT_ONCE {
-        all.spawn(one_after_the_other(server, people.clone(), file.to_owned()));
+    for _ in 0..group.at_once {
+        let (people, group) = (people.clone(), group.clone());
+        all.spawn(one_after_the_other(server, people, file.to_owned(), group));
     }
     while let Some(ended) = all.join_next().await {
         ended.unwrap();
@@ -191,34 +220,35 @@ pub async fn save(server: SocketAddr, file: &str) {
 
 async fn one_after_the_other(
     server: SocketAddr,
-    people: Arc<Mutex<VecDeque<&'static str>>>,
+    people: Arc<Mutex<VecDeque<String>>>,
     file: String,
+    group: Arc<Group>,
 ) {
     while !is_over(&file) {
         let next = people.lock().unwrap().pop_front();
         let Some(name) = next else {
             panic!("the run took so long that nobody may send any more")
         };
-        one(server, name, &file).await;
+        one(server, name, &file, &group).await;
     }
 }
 
-fn is_over(file: &str) -> bool {
+pub fn is_over(file: &str) -> bool {
     Path::new(&format!("{file}.stop")).exists()
 }
 
 /// Lines: when it was sent, when the answer came, the text, and what the person heard.
-async fn one(server: SocketAddr, name: &'static str, file: &str) {
+async fn one(server: SocketAddr, name: String, file: &str, group: &Group) {
     let log = OpenOptions::new().create(true).append(true).open(file);
     let mut log = log.unwrap();
     let mut person = Person {
-        name,
+        name: name.clone(),
         server,
         session: None,
     };
     let mut open = None;
-    let mut number = 0;
-    while number < MOST_SAVES && !is_over(file) {
+    let mut number = group.from - 1;
+    while number < group.to && !is_over(file) {
         let Some(page) = &mut open else {
             open = person.opens().await;
             if open.is_none() {
@@ -243,6 +273,6 @@ async fn one(server: SocketAddr, name: &'static str, file: &str) {
         if !matches!(heard, Heard::Saved) || !page.loads(server).await {
             open = None;
         }
-        sleep(PAUSE).await;
+        sleep(group.pause).await;
     }
 }

@@ -12,13 +12,14 @@ in_vm() { "$INFRA/vm.sh" ssh "$@"; }
 store='' tunnel='' installs=''
 
 # keep_output NAME ARGUMENT...: starts the script once more with these arguments, and keeps everything it says
-# in a file of its own, also when it fails. In that second start it does nothing.
+# in a file of its own in RESULTS, also when it fails. In that second start it does nothing.
+RESULTS=${RESULTS:-evidence/golden-3/results}
 keep_output() {
     [ -z "${OUTPUT_IS_KEPT:-}" ] || return 0
     local file code=0 changed
-    changed=$(git -C "$ROOT" status --porcelain -- . ':!evidence/golden-3/results' | head -1)
-    mkdir -p "$ROOT/evidence/golden-3/results"
-    file=$ROOT/evidence/golden-3/results/$1-$(date -u +%F-%H%M%S).txt
+    changed=$(git -C "$ROOT" status --porcelain -- . ":!$RESULTS" | head -1)
+    mkdir -p "$ROOT/$RESULTS"
+    file=$ROOT/$RESULTS/$1-$(date -u +%F-%H%M%S).txt
     {
         echo "command:  ${0#"$ROOT"/} ${*:2}"
         echo "commit:   $(git -C "$ROOT" rev-parse HEAD)${changed:+ with changes that are not committed}"
@@ -63,9 +64,9 @@ push() {
     printf '%s/%s@%s' "$VIRTAX_REGISTRY" "${1%:*}" "$digest"
 }
 
-# class_app NAME:TAG: the class app that asks our doorman. Prints the same as `push`.
+# class_app NAME:TAG [FOLDER]: the class app that asks our doorman. Prints the same as `push`.
 class_app() {
-    docker build -q -t "$RUN-app" "$ROOT/guests/class-app" >/dev/null
+    docker build -q -t "$RUN-app" "$ROOT/guests/${2:-class-app}" >/dev/null
     printf 'FROM %s\nENV APP_DATA_URL=http://%s\n' "$RUN-app" "$AT" |
         docker build -q -t "$VIRTAX_REGISTRY_PUSH/$1" - >/dev/null
     docker image rm "$RUN-app" >/dev/null

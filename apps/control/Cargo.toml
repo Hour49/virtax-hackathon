@@ -79,3 +79,8 @@ path = "tests/recovery/live/main.rs"
 [[example]]
 name = "copy-switch-live"
 path = "tests/copy_switch/live/main.rs"
+
+# Golden path 2 on virtax. `tests/golden-2-live.sh` starts it.
+[[example]]
+name = "golden-2-live"
+path = "tests/golden_2/live/main.rs"
