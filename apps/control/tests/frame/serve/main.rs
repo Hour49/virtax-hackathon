@@ -22,7 +22,7 @@ mod headers {
     pub fn assert_protected(_: &http::Response<Vec<u8>>) {}
 }
 
-use control::frame::{self, Frame};
+use control::frame::{self, Frame, TestPerson};
 use control::manage::updates::shown::{self, ShownPages};
 use control::manage::updates::{self, UpdatePages};
 use control::router::{OurPage, OurPages, Outside, Router, Settings, Show};
@@ -40,6 +40,7 @@ use std::time::Duration;
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
 use yours_core::Answer;
+use yours_core::access::Role;
 use yours_core::ids::MachineId;
 use yours_core::ports::guest::{DialError, Dialer, Limits, Page, PageRequest};
 use yours_core::text::Text;
@@ -127,7 +128,21 @@ fn frame(stage: &Stage, router: Arc<Router>, host: &str) -> Frame {
         clock: stage.clock.clone(),
         ids: Arc::new(browser::Numbers::default()),
     };
-    let mut settings = frame::Settings::new("http", host, browser::people());
+    let mut people = browser::people();
+    // The others who come in `evidence/golden-1/people.js`.
+    for (id, role) in [
+        ("pupil-3", Role::Pupil),
+        ("parent-2", Role::Parent),
+        ("teacher-1", Role::Teacher),
+    ] {
+        people.push(TestPerson {
+            id: person(id),
+            name: id.to_owned(),
+            role,
+            about: None,
+        });
+    }
+    let mut settings = frame::Settings::new("http", host, people);
     settings.has_ai = true;
     Frame::new(outside, settings)
 }
