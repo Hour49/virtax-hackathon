@@ -15,6 +15,7 @@ use std::sync::{Arc, Mutex, mpsc};
 use std::task::{Context, Poll, Wake, Waker};
 use std::thread::{self, ThreadId};
 use tempfile::TempDir;
+use tokio::sync::OnceCell;
 use yours_adapter_sqlite::{SqliteLedger, WriteProbe};
 use yours_core::Answer;
 use yours_core::formats::release::{AppSource, AssetPath};
@@ -305,7 +306,20 @@ async fn all(reads: Vec<Answer<'_, String, LedgerError>>) -> Vec<String> {
     answers
 }
 
-async fn seed(ledger: &SqliteLedger) {
+/// The file of a ledger with two rows of each kind. It is filled once, and each stage gets copies: every write into
+/// a ledger waits for the disk several times.
+async fn filled() -> &'static [u8] {
+    static FILE: OnceCell<Vec<u8>> = OnceCell::const_new();
+    let fill = async || {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("ledger.sqlite");
+        fill(&SqliteLedger::open(&file).await.unwrap()).await;
+        std::fs::read(file).unwrap()
+    };
+    FILE.get_or_init(fill).await
+}
+
+async fn fill(ledger: &SqliteLedger) {
     for id in ["there", "neighbour"] {
         let row = a_machine(id, MachineState::Running);
         ledger.save_machine(&row).await.unwrap();
@@ -341,7 +355,7 @@ impl Stage {
         let file = folder.path().join("ledger.sqlite");
         let other = folder.path().join("other.sqlite");
         for file in [&file, &other] {
-            seed(&SqliteLedger::open(file).await.unwrap()).await;
+            std::fs::write(file, filled().await).unwrap();
         }
         let before = a_new_start_reads(&other, write).await;
         for write in earlier.iter().chain([&write]) {
