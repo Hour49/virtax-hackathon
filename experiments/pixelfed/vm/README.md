@@ -1,13 +1,49 @@
 # Pixelfed in one virtax machine
 
-The question for 27 December: can the whole of Pixelfed be forked and updated in one machine? **Yes.** One image holds
-v0.15.2 running, v0.16.0-beta1 beside it, and invented people with pictures. `start.sh` puts it into a machine, and
-`try.sh` forks that machine, runs the real update in the fork and checks both.
+Can the whole of Pixelfed be copied while people use it, updated in the copy, and keep a change that was made for one user?
+**Yes. It did on virtax on 24 December 2026, at the first try.** One image holds v0.15.2 running, v0.16.0-beta1 beside it, and
+invented people with pictures. `start.sh` puts it into a machine. `try.sh` forks that machine, runs the real update in the fork
+and checks both.
 
-- **It ran on virtax** on 24 December 2026 (virtax 0.1.19, commit `d65cfaa`), once with 2 GiB and once with 1 GiB. All 13 checks
-  passed at the first try, and nothing was changed in between. The raw output is in `results/` (`start-*.txt`, `try-*.txt`). The
-  computer was busy and each size ran only once, so we quote none of its times.
-- **With a user's wish in it** (below) it has only run in ordinary containers so far.
+## What ran on virtax
+
+One of the invented people is a baker. For them, pickup times had been added to their profile ([../wish](../wish/README.md)), and they saved
+two days on the old release. Then the running machine was forked, and the forks got Pixelfed's real update.
+
+| | Round 1 | Round 2 |
+|---|---|---|
+| Saved by the baker on v0.15.2 | Wednesday 06:30-16:30, Friday 08:00-16:30 | Monday 08:00-15:30, Sunday 09:30-14:30 |
+| Does a visitor see that after the update **without** the wish? | **No**, nothing | **No**, nothing |
+| Does a visitor see that after the update **with** the wish? | **Yes**, the same times | **Yes**, the same times |
+| What the locked check (below) says in a real browser | Not run | Without the wish **no**: "THE WISH IS MISSING". With it **yes** |
+| Did the original answer all the time? | **Yes**, 442 of 442 requests | **Yes**, 553 of 553 requests |
+| Checks passed | 28 of 28 | 30 of 30 |
+
+- virtax 0.1.19, commit `1f2a2cd`, 2 GiB for each machine. Nothing was repaired or changed in between.
+- **The plain update ran before that,** on the same day and without any wish: commit `d65cfaa`, once with 2 GiB and once with 1 GiB, 15 of 15
+  checks each.
+- **We quote no times,** because virtax ran in a VM on a busy computer, and each round ran only once.
+- The raw output of all four rounds is in `results/` (`start-*.txt`, `try-*.txt`).
+
+What this doesn't show:
+
+- **Nobody was switched.** Scripts did all of it, and not our product. The updated fork stood beside the original, with an address of its own.
+- **The wish was not built in the fork.** An AI had built it again for the new release before, and the finished files lie in the image.
+- It is one wish, one app and one update, with one run for each round.
+- virtax itself ran in a VM on a desktop computer. What the memory of a fork costs a server was not measured.
+
+**Two more things look different to a visitor after the update. Both come from Pixelfed itself, and happen without any wish too:** the
+new release shows the baker's text to people without a login, and it sorts the posts by number. The old one sorts them by time, to the
+second, so posts of the same second can come in any order, and our nine were saved within a second or two.
+
+Also in the raw output:
+
+- The machine starts with virtax's own kernel, and with the disk that virtax makes from the image.
+- A fork goes on with all five programs. MariaDB and Redis kept their process IDs and their running time, also in a fork of a fork, and
+  nothing had died.
+- 1 GiB is enough for these few people.
+- A new machine takes longer to its first page than a container. In the last run, every step of the start did: database, web
+  server and page.
 
 ## Run it on virtax
 
@@ -25,10 +61,9 @@ check in a real browser (below).
 |---|---|
 | Memory | 2 GiB for the machine and 2 GiB more for a fork while `try.sh` runs. `MEMORY=1G ./start.sh` halves both |
 | Processors | 2 for each |
-| Disk | The image is 0.73 GB in the registry and 2.4 GB unpacked. A fork shares it |
-| Time for the disk | **About 2.5 minutes** until virtax has made the disk from the image. It is needed once for each release, so make it before anybody waits for it |
+| Disk | The image is 0.73 GB in the registry and 2.4 GB unpacked. virtax makes a disk from it, and a fork shares that disk. **Making it takes minutes,** once for each release, so do it before anybody waits for it |
 | Downloads for the build | 1.1 GB from ghcr.io (Pixelfed's own images), 30 MB from Debian, a few MB from github.com |
-| The wish needs also | About 3 more minutes for the first build, with at most 2 GB of memory, and downloads from Docker Hub (Node), npm and github.com |
+| The wish needs also | A few more minutes for the first build, with at most 2 GB of memory, and downloads from Docker Hub (Node), npm and github.com |
 | Outgoing traffic of the machines | None, and it is blocked. Everything is in the image |
 
 - `start.sh` ends with the way to look at it in a browser. It removes its own earlier machine first.
@@ -64,7 +99,7 @@ never a "no". It can't see whether the browser draws the times. That is for the 
 
 ### The locked check
 
-It was written before anybody built the wish, and it uses a real browser: [../wish](../wish/README.md). With Node on the computer:
+It was written before anybody built the wish, and it uses a real browser: [../wish/CHECK.md](../wish/CHECK.md). With Node on the computer:
 
 ```bash
 (cd experiments/pixelfed/wish && npm ci && npx playwright install chromium)
@@ -78,7 +113,8 @@ original or in the fork for people.
 
 Here nobody is switched: both machines stay side by side, each with an address of its own. After a switch people come with the old
 address. For that, leave out the URL: `pixelfed update bakery` keeps the address of the original, and the fork answers under it as
-soon as the way there leads to the fork. What people save on the original after the point isn't in the fork.
+soon as the way there leads to the fork. That ran once, in a container: the times saved before were there after it, although Redis still had
+the account as the old release had put it there. What people save on the original after the point isn't in the fork.
 
 ### How it gets into the image
 
@@ -86,8 +122,6 @@ The patches change the source of each release, and the Dockerfile builds the bro
 files are laid over Pixelfed's official images, whose source files are those of the release, byte for byte. We compared the result
 with the images on which the wish was accepted: every file of Pixelfed is the same, except composer's list of classes, which
 also names the tests there.
-
-**The wish was built again before, not in the fork.** The image holds the finished files, and the fork only gets them.
 
 ## What is in the image
 
@@ -127,7 +161,8 @@ Build an image with Pixelfed's own Dockerfile, and name it: `docker build -f vm/
 ## In a container
 
 `./trial.sh 2g` tries the image without virtax, with 2 processors and no way to the internet. It needs what
-[../base](../base/README.md) needs for `pages.mjs`. Each part has a container of its own.
+[../base](../base/README.md) needs for `pages.mjs`, and for an image with a wish also `jq` and `npm ci` in [../wish](../wish/CHECK.md). Each part
+has a container of its own.
 
 Three runs each on 24 December 2026, on an AMD Ryzen 9 9900X with Docker 29.6.1 on WSL 2 (`results/container.txt`), with the image of commit
 `b392c09`. **The PC was busy with other work, up to 100 % CPU, so the times are rough.** The memory was the same in every run.
@@ -151,29 +186,18 @@ Every run also checked:
 - A killed worker comes back and is counted. Without its data, Redis can't come back, and the machine stops with code 1.
 - The machine can't reach the internet.
 
-**With the wish** (`IMAGE=pixelfed-vm:bakery ./trial.sh 1g`, one run, `results/container-bakery.txt`) all of this holds too. It used 395 MiB
-idle and 503 MiB after the update and 50 pages. The locked check ran there in a real browser:
+**With the wish** (`IMAGE=pixelfed-vm:bakery ./trial.sh 1g`, one run, `results/container-bakery.txt`) all of this holds too. It used 393 MiB
+idle and 491 MiB after the update and 50 pages. The locked check ran there in a real browser:
 
 | | The wish | Everything else as before |
 |---|---|---|
 | v0.15.2 with the wish | Passes | Passes |
 | the same after the update with the wish | Passes | Passes |
+| the same after an update that keeps the address, as a switch needs it | Passes | Passes |
 | the same after the update without it | **Fails: "THE WISH IS MISSING"** | Passes |
-
-## What virtax showed
-
-- The machine starts there, on virtax's own kernel and with the disk that virtax makes from the image.
-- A fork goes on with all five programs: MariaDB and Redis kept their process IDs and their running time, and nothing had died.
-- No page of the original failed while the point was taken and the fork was updated.
-- 1 GiB is enough for these few people.
-- **The first page of a new machine takes longer than in a container.** The raw output shows where the time goes: between the start of
-  the web server and its first page. It doesn't show why. Since then the machine's log names three moments of the start, for the next run.
-
-Not measured: what the memory of a fork costs the server.
 
 ## Known limits
 
-- One app, one update and one wish. Everything about the wish on virtax is still to be tried.
 - The address step looks through every text column of the database. That is quick with 4 people and not with a million posts.
 - The "power cut" is milder than a real one: all programs end at one instant, but everything they had written is there.
 - Two copies of one machine share the keys and passwords that were made in the build.

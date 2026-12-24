@@ -3,7 +3,7 @@
 # internet. See README.md, "In a container".
 #   ./trial.sh 2g              all parts, about a minute for each. Needs the image pixelfed-vm and what ../base needs for pages.mjs
 #   ./trial.sh 2g use update   only these
-# IMAGE=... takes another image. One with a user's wish also gets the locked check of ../wish, which needs "npm ci" there.
+# IMAGE=... takes another image. One with a user's wish also gets the locked check of ../wish, which needs "npm ci" there, and jq.
 # AT_ONCE=4 runs that many parts at the same time. Each has one machine.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -125,6 +125,27 @@ refused() {
   healthy refused 0.16.0-beta.1
 }
 
+# The update as a real switch needs it: the machine keeps its address, and what the old release has put into Redis for hours.
+in_place() {
+  local site=http://pixelfed.localhost:18081 password week got cached
+  machine place "$IMAGE"
+  door place 18081
+  first_page place 1
+  password=$(inside place login | awk 'NR == 1 {print $2}')
+  week=$(some_week)
+  save_week "$site" 18081 "$week"
+  shows "$site" 18081 "$week"
+  inside place facts >"$OUT/old"
+  inside place update "$WISH"
+  cached=$(inside place holds 's:6:"pickup"')
+  echo "the baker's account as the old release cached it is still in: $cached"
+  [[ $cached != 'redis 0 '* ]] || die "Redis is empty, so this part shows nothing"
+  shows "$site" 18081 "$week"
+  inside place facts | diff "$OUT/old" - || die "the update changed people, posts or pictures"
+  browser place locked original
+  healthy place 0.16.0-beta.1
+}
+
 # A copy of the files at one instant while people save, as a power cut would leave them. Then a start from that copy.
 power_cut() {
   local saved uring=(--security-opt seccomp=unconfined) # MariaDB then writes with io_uring, as it can on virtax
@@ -170,7 +191,7 @@ deaths() {
 
 main() {
   local parts=("$@") part job failed=
-  [ $# -gt 0 ] || parts=(use update power_cut deaths ${WISH:+refused})
+  [ $# -gt 0 ] || parts=(use update power_cut deaths ${WISH:+refused in_place})
   docker network create --internal --label "$LABEL" "$LABEL" >/dev/null
   echo "$(docker version -f 'Docker {{.Server.Version}}, kernel {{.Server.KernelVersion}}'), 2 processors, $MEMORY, image $(docker image inspect -f '{{.Id}}' "$IMAGE" | cut -c8-19)${WISH:+ with the wish $WISH}"
   for part in "${parts[@]}"; do
