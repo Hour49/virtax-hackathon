@@ -123,7 +123,7 @@ impl Town {
                 at_once: Ai::AT_ONCE,
             }),
         };
-        let mounted = mount(ports, router::Settings::new("http", host), [3; 32]).await;
+        let mounted = mount(ports, router::Settings::new("http", host), vec![], [3; 32]).await;
         let shell = starts(mounted.unwrap(), public_door, data_door);
         Self {
             author,
