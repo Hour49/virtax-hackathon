@@ -7,7 +7,6 @@
 #[path = "releases/stage.rs"]
 mod stage;
 
-use serde_json::json;
 use stage::{damaged, empty_folder, good, read};
 use std::fs::{self, Permissions};
 use std::os::unix::fs::{PermissionsExt, symlink};
@@ -19,10 +18,12 @@ use yours_core::ports::updates::ReleaseError;
 async fn while_a_folder_cannot_be_read_nothing_is_missing_or_damaged() {
     let releases = empty_folder();
     let its = good().put(&releases);
-    let mut other = good();
-    other.manifest["id"] = json!("release-3");
-    let broken = other.put(&releases);
-    fs::write(broken.join("release.json"), "no JSON").unwrap();
+    // Nobody knows in which order the folders come, so there are damaged ones before it and after it.
+    for number in 0..20 {
+        let broken = releases.join(format!("broken-{number}"));
+        fs::create_dir(&broken).unwrap();
+        fs::write(broken.join("release.json"), "no JSON").unwrap();
+    }
 
     fs::set_permissions(&its, Permissions::from_mode(0o000)).unwrap();
     let not_now = read(&releases, "release-2").await;
