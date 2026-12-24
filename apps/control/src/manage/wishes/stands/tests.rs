@@ -137,7 +137,9 @@ fn a_new_wish_is_not_hidden_by_a_trial_that_is_over() {
 fn a_new_wish_does_not_have_the_trial_of_an_older_one() {
     let (old, new) = (at("steps", WishState::Trying), asked("clock"));
     let mut facts = facts(AppVersion::Main, vec![old.clone(), new.clone()]);
-    let row = facts.access.start_trial(old.id.clone(), school_time());
+    let row = facts
+        .access
+        .start_trial(old.id.clone(), None, school_time(), school_time());
     facts.access = row.unwrap();
     assert!(facts.is_tried(&old) && !facts.is_tried(&new));
 }

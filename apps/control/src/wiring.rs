@@ -102,6 +102,16 @@ pub async fn mount(
     router: router::Settings,
     pass_key: [u8; 32],
 ) -> Result<Mounted, WiringError> {
+    mount_with(ports, router, pass_key, None).await
+}
+
+/// The same, and `sentence` stands on each page of ours, for example what stands in for virtax in a demo.
+pub async fn mount_with(
+    ports: Ports,
+    router: router::Settings,
+    pass_key: [u8; 32],
+    sentence: Option<String>,
+) -> Result<Mounted, WiringError> {
     let access = Arc::new(Access::new(
         Secret::new(pass_key),
         ports.clock.clone(),
@@ -109,7 +119,8 @@ pub async fn mount(
         ports.live.clone(),
         vec![],
     ));
-    let pages = frame::Settings::new(&router.scheme, &router.host, invented_people());
+    let mut pages = frame::Settings::new(&router.scheme, &router.host, invented_people());
+    pages.sentence = sentence;
     let observations = visits_to_test_worlds(&ports, access.clone());
     let jobs = Jobs::new(ports.live.clone(), ports.release.clone(), vec![]);
     let made = Made::new(&ports, observations.clone())?;

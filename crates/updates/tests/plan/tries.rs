@@ -5,7 +5,7 @@ use crate::stage::{
 };
 use yours_core::serves::AppVersion;
 use yours_core::version::OldVersionSafety::{Safe, Unsafe};
-use yours_core::version::{Part, Verdict, VersionResult};
+use yours_core::version::{How, Part, Verdict, VersionResult};
 use yours_testkit::build::{person, version, wish};
 use yours_updates::plan::{GoesTo, MOST_TRIES, Refused, Then};
 
@@ -275,6 +275,7 @@ fn a_test_of_an_old_build_does_not_count() {
         number: 2,
         version: next_id("steps", 2),
         build: first,
+        how: How::Rebuilt,
     };
     stage.refuses_of("steps", other, &Refused::OtherBuild);
     let steps = &stage.record.versions[&version("steps")];
