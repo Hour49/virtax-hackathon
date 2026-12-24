@@ -8,7 +8,7 @@ use yours_core::ids::{BuildHash, OperationId, PersonId, VersionId};
 use yours_core::ports::versions::LastFailure;
 use yours_core::serves::AppVersion;
 use yours_core::version::{
-    Candidate, NotSeen, OldVersionSafety, OldVersionTest, OwnerAnswer, Part, Silence,
+    Candidate, How, NotSeen, OldVersionSafety, OldVersionTest, OwnerAnswer, Part, Silence,
     TestedVersion, Tries, Try, UpdateRecord, UpdateState, Verdict, VersionResult,
 };
 
@@ -192,14 +192,14 @@ impl Change<'_> {
                 number,
                 version,
                 build,
-            } => row.tries = Some(self.built(*number, version, build)?),
+                how,
+            } => row.tries = Some(self.built(*number, version, build, *how)?),
             VersionEvent::Found {
                 build,
                 part,
                 verdict,
             } => row.tries = Some(self.found(build, part, *verdict)?),
-            // Not built yet.
-            VersionEvent::NotSeen { .. } => {}
+            VersionEvent::NotSeen { .. } => {} // Not built yet.
             VersionEvent::Silent { build, part, why } => {
                 row.tries = Some(self.silent(build, *part, why, row)?);
             }
@@ -209,11 +209,7 @@ impl Change<'_> {
                 verdict,
             } => row.tries = Some(self.records_of(build, person, *verdict)?),
             VersionEvent::OwnerSays { build, by, is_fine } => {
-                let answer = OwnerAnswer {
-                    by: by.clone(),
-                    is_fine: *is_fine,
-                };
-                row.tries = Some(self.owner_says(build, answer)?);
+                row.tries = Some(self.owner_says(build, by, *is_fine)?);
             }
         }
         Ok(())
@@ -268,12 +264,18 @@ impl Change<'_> {
         })
     }
 
-    fn owner_says(&self, build: &BuildHash, answer: OwnerAnswer) -> Result<Tries, Refused> {
+    fn owner_says(
+        &self,
+        build: &BuildHash,
+        by: &PersonId,
+        is_fine: bool,
+    ) -> Result<Tries, Refused> {
         self.on_candidate(build, |new| {
             if tested(new, self.info) != Some(Verdict::LooksDifferent) {
                 return Err(Refused::NotAsked);
             }
-            new.owner = Some(answer);
+            let by = by.clone();
+            new.owner = Some(OwnerAnswer { by, is_fine });
             Ok(())
         })
     }
@@ -384,7 +386,13 @@ impl Change<'_> {
         })
     }
 
-    fn built(&self, number: u8, version: &VersionId, build: &BuildHash) -> Result<Tries, Refused> {
+    fn built(
+        &self,
+        number: u8,
+        version: &VersionId,
+        build: &BuildHash,
+        how: How,
+    ) -> Result<Tries, Refused> {
         let tries = self.current(number)?;
         if let Some(new) = candidate(tries) {
             // Again the same: what was found out since then stays.
@@ -396,6 +404,7 @@ impl Change<'_> {
             Try::Built(Candidate {
                 version: version.clone(),
                 build: build.clone(),
+                how: Some(how),
                 found: BTreeMap::new(),
                 records_of: BTreeMap::new(),
                 owner: None,

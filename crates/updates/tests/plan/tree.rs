@@ -3,7 +3,7 @@
 use crate::stage::{Row, Stage, build_work, in_use, new, old_work, test_work};
 use std::collections::BTreeSet;
 use yours_core::version::OldVersionSafety::{Safe, Unsafe};
-use yours_core::version::{Part, UpdateState, Verdict, VersionResult};
+use yours_core::version::{How, Part, UpdateState, Verdict, VersionResult};
 use yours_testkit::build::version;
 use yours_updates::plan::{
     Decision, Event, GoesTo, Refused, Then, TreeError, VersionEvent, Versions,
@@ -211,6 +211,7 @@ fn a_child_is_built_again_when_its_parent_is() {
         number: 1,
         version: version("middle-4"),
         build: crate::stage::hash("middle, on the second top"),
+        how: How::Rebuilt,
     };
     stage.of("middle", built);
     stage.all_pass_but("middle", None);

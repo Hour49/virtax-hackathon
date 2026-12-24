@@ -11,14 +11,14 @@ pub mod releases;
 pub mod system;
 pub mod tidying;
 
-use crate::frame::{self, Frame, Pages, TestPerson};
+use crate::frame::{self, Frame, ManagePage, Pages, Says, TestPerson};
 use crate::manage::updates::shown::{self, ShownPages};
 use crate::router::{self, Router};
 use crate::shell::settings::{Outside, Scheme, Settings};
 use crate::shell::site::{Answered, Site, Sites};
 use crate::shell::work::{Jobs, Work};
 use crate::visits::{self, Visits};
-use http::{HeaderValue, Request, Response};
+use http::Request;
 use std::sync::Arc;
 use yours_access::Access;
 use yours_core::formats::change::FilePath;
@@ -73,6 +73,16 @@ pub struct Mounted {
 
 /// `pass_key` signs the passes. It is random and made at every start.
 pub async fn mount(ports: Ports, router: router::Settings, pass_key: [u8; 32]) -> Mounted {
+    mount_with(ports, router, pass_key, None).await
+}
+
+/// The same, and `sentence` stands on each page of ours, for example what stands in for virtax in a demo.
+pub async fn mount_with(
+    ports: Ports,
+    router: router::Settings,
+    pass_key: [u8; 32],
+    sentence: Option<String>,
+) -> Mounted {
     let access = Arc::new(Access::new(
         Secret::new(pass_key),
         ports.clock.clone(),
@@ -80,7 +90,8 @@ pub async fn mount(ports: Ports, router: router::Settings, pass_key: [u8; 32]) -
         ports.live.clone(),
         vec![],
     ));
-    let pages = frame::Settings::new(&router.scheme, &router.host, invented_people());
+    let mut pages = frame::Settings::new(&router.scheme, &router.host, invented_people());
+    pages.sentence = sentence;
     let visits = visits::Outside {
         live: ports.live.clone(),
         release: ports.release.clone(),
@@ -120,8 +131,8 @@ pub async fn mount(ports: Ports, router: router::Settings, pass_key: [u8; 32]) -
         access,
         sites: Sites {
             app: frame.clone(),
-            trial: frame,
-            manage: Arc::new(ManagePage),
+            trial: frame.clone(),
+            manage: Arc::new(NoPagesYet(frame)),
             // Not built yet: `shown` stands before the router.
             views: router.clone(),
         },
@@ -266,24 +277,18 @@ fn random() -> Result<[u8; 32], WiringError> {
 }
 
 /// Until the pages of `manage` are there.
-struct ManagePage;
+struct NoPagesYet(Arc<Frame>);
 
-impl Site for ManagePage {
+impl Site for NoPagesYet {
     fn answer<'a>(&'a self, _: Request<Vec<u8>>) -> Answered<'a> {
-        Box::pin(async {
-            let mut answer = Response::new(b"<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>Control offline</title><h1>Control is running offline</h1><p>The local services are ready.</p></html>".to_vec());
-            answer.headers_mut().insert(
-                "content-type",
-                HeaderValue::from_static("text/html; charset=utf-8"),
-            );
-            answer
-                .headers_mut()
-                .insert("cache-control", HeaderValue::from_static("no-store"));
-            answer.headers_mut().insert(
-                "content-security-policy",
-                HeaderValue::from_static("default-src 'none'; frame-ancestors 'none'"),
-            );
-            answer
-        })
+        let page = ManagePage {
+            says: Says::Fine,
+            title: "Control offline",
+            body: "<main><h1>Control is running offline</h1><p>The local services are ready.</p></main>"
+                .to_owned(),
+            again_after: None,
+        };
+        let answer = self.0.manage_page(&page);
+        Box::pin(async { answer })
     }
 }

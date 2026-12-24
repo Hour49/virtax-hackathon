@@ -4,7 +4,7 @@ use crate::stage::{Stage, V, new};
 use std::collections::BTreeMap;
 use yours_core::formats::journey::JourneyId;
 use yours_core::ports::versions::LastFailure;
-use yours_core::version::{NotSeen, Part, Try, Verdict};
+use yours_core::version::{How, NotSeen, Part, Try, Verdict};
 use yours_testkit::build::version;
 use yours_updates::plan::Refused;
 
@@ -104,6 +104,7 @@ fn they_begin_again_with_the_tries() {
         number: 1,
         version: version("extra-again-1"),
         build: build.clone(),
+        how: How::Rebuilt,
     };
     stage.of("extra", next);
     stage.finds("extra", Part::OwnCheck, Verdict::Failed);
