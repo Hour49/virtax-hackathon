@@ -1,9 +1,11 @@
-//! Fills an empty database with the tables of release 1 and the invented school of
-//! `contracts/seed.json`. The database of the next release needs its own tables (W2-8).
+//! Fills an empty database with the tables of a release and the invented school of `contracts/seed.json`.
+//! The school of release 2 is the one of release 1 with the change that an update makes, so that a wish is
+//! tested on the same data as people have after it.
 
-use super::migrate::SCHEMA;
+use super::migrate::{SCHEMA, change};
 use super::pool::{Pool, Tx, damaged, failed, get};
 use super::worlds::{Login, Tunnels};
+use crate::v2;
 use postgres_protocol::password::scram_sha_256;
 use serde_json::Value;
 use std::sync::Arc;
@@ -12,8 +14,10 @@ use yours_core::ids::{MachineId, ReleaseId};
 use yours_core::ports::live::StoreError;
 use yours_core::secret::Secret;
 
-/// The release whose tables these are. The schema writes the same name into its row.
+/// The first release. The schema writes the same name into its row.
 pub const RELEASE: &str = "release-1";
+const SECOND: &str = "release-2";
+const IS_SECOND: &str = "UPDATE release SET release = 'release-2'";
 const SEED: &str = include_str!("../../../../../contracts/seed.json");
 
 /// Any table, view, index or sequence, also of somebody else. A list of our own names would miss the
@@ -55,7 +59,7 @@ const SET_PASSWORD: &str = "DO $$ BEGIN
 /// The database at this address, whose password stays the same.
 pub async fn fill(url: &Secret<String>) -> Result<(), StoreError> {
     let pool = Arc::new(Pool::new(url)?);
-    let filled = fill_empty(&pool, None).await;
+    let filled = fill_empty(&pool, Tables::First, None).await;
     pool.close().await;
     filled
 }
@@ -70,10 +74,7 @@ pub async fn fill_machine(
     starting: &Secret<String>,
     limit: Duration,
 ) -> Result<(), StoreError> {
-    if release.as_str() != RELEASE {
-        let why = format!("we have the tables of {RELEASE} only, not of {release} (W2-8)");
-        return Err(failed("the school", &why));
-    }
+    let tables = Tables::of(release)?;
     let ours = tunnels.login(machine)?;
     let start = Login {
         password: starting.clone(),
@@ -82,18 +83,46 @@ pub async fn fill_machine(
     let pool = Arc::new(Pool::in_machine(tunnels, machine, &start));
     let filled = async {
         pool.answers(limit).await?;
-        fill_empty(&pool, Some(&ours.password)).await
+        fill_empty(&pool, tables, Some(&ours.password)).await
     };
     let filled = filled.await;
     pool.close().await;
     filled
 }
 
+/// The releases whose tables we have.
+#[derive(Clone, Copy)]
+enum Tables {
+    First,
+    Second,
+}
+
+impl Tables {
+    fn of(release: &ReleaseId) -> Result<Self, StoreError> {
+        match release.as_str() {
+            RELEASE => Ok(Self::First),
+            SECOND => Ok(Self::Second),
+            _ => {
+                let why = format!("we have no tables of {release}");
+                Err(failed("the school", &why))
+            }
+        }
+    }
+}
+
 /// One transaction.
-async fn fill_empty(pool: &Arc<Pool>, password: Option<&Secret<String>>) -> Result<(), StoreError> {
+async fn fill_empty(
+    pool: &Arc<Pool>,
+    tables: Tables,
+    password: Option<&Secret<String>>,
+) -> Result<(), StoreError> {
     let tx = pool.write().await?;
     let steps = async {
         school(&tx).await?;
+        if let Tables::Second = tables {
+            change(&tx, v2::CHANGE_ID, v2::CHANGE).await?;
+            tx.batch("the release", IS_SECOND).await?;
+        }
         match password {
             Some(password) => set_password(&tx, password).await,
             None => Ok(()),

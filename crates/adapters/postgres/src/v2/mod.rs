@@ -15,6 +15,8 @@ use yours_core::ports::live::{DataError, StoreError};
 
 /// `migrate` has to know it, as it knows the tables of release 1.
 pub const CHANGE: &str = include_str!("change.sql");
+/// How the release names it.
+pub const CHANGE_ID: &str = "class-app-v2";
 
 const RENAMES: &str = include_str!("renames.json");
 

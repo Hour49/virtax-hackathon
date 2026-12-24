@@ -58,3 +58,18 @@ fn the_new_names_lead_from_one_catalog_to_the_other() {
     }
     assert_eq!(old, new);
 }
+
+/// The school of release 2 writes down that its change was done, with the name that the release gives it. With
+/// another one, an update could do the same change to it twice.
+#[test]
+fn the_release_names_its_change_as_we_do() {
+    let release = include_str!("../../../../../releases/release-2/release.json");
+    let release: Value = serde_json::from_str(release).unwrap();
+    let changes = release["migrations"].as_array().unwrap();
+    let [change] = &changes[..] else {
+        panic!("release 2 has {} changes", changes.len())
+    };
+    assert_eq!(change["id"], super::CHANGE_ID);
+    let ours = yours_core::ids::Hash::of(super::CHANGE.as_bytes());
+    assert_eq!(change["sha256"], ours.as_str());
+}
