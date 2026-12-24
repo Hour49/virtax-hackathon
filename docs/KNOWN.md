@@ -56,6 +56,25 @@ State them plainly. The README and the video script are written from this file.
 - A trial of a wish lasts 7 days. Without a yes by then, the wish goes away with everything that was saved in it.
 - While the start of a trial waits, for example for room, its author can't try another wish, and can't say no to this one
   yet.
+- The pages for wishes have run only offline: on fakes, with recorded answers of an AI. The `live` profile has no AI
+  yet, so there they say that nobody can make a wish.
+- Whoever chooses the same invented person sees that person's wishes, with their words.
+- A wish can't be stopped while it is built, and its words can't be deleted. Whoever changes to another app ends their
+  open wish, but we still build it to its end, and its questions to the AI are paid.
+- Nothing limits how many wishes one person makes, one after the other. All wishes share one spend cap.
+- We work on two wishes at the same time, and the others wait in line. Two is a guess.
+- A wish that has to wait because of trouble on our side is tried again after 5 seconds, then after longer and longer
+  pauses of up to 5 minutes. So it can wait for 5 more minutes after the repair. A restart of `control` tries everything
+  at once.
+- After a crash in the middle of the start of a trial, the page can say "Your wish has to wait" for some seconds
+  although it goes on.
+- If the ledger can't say how somebody's wish ended, because its operation can't be read or was taken back by hand,
+  their first page says that it can't be shown, and they can't make another wish until it is repaired. Their app and the
+  way back still work.
+- If we can't read who is signed in, the page that says so doesn't load itself again. Whoever waits for a wish has to do
+  that.
+- Each view of the pages for wishes reads all versions in the ledger, every 10 seconds while somebody waits. The list
+  "Earlier wishes" has no limit.
 - If the database hangs just when somebody goes back to another version, and meanwhile they try a new wish in a second tab
   and say yes to it, that yes is lost: the wish is gone, and they are told that the trial is over.
 - If our program ends right after somebody went back to a version of theirs, or the database gives no answer to that, and an
@@ -82,10 +101,11 @@ State them plainly. The README and the video script are written from this file.
   Raw output: `evidence/golden-3/`.
 - What a person can do on virtax today: open the class app in a browser, choose an invented person, use its pages, save, and
   find it again after a restart of `control`. They can't make a wish, get a version of their own or see an update yet.
-- Not built yet: sharing a version, the pages for wishes and for the owner, the live map, the comparison of pages in an update,
+- Not built yet: sharing a version, the pages for the owner, the live map, the comparison of pages in an update,
   building a wish again after an update, and the tool for the final measurements.
-- Nobody has gone the whole way from a sentence to an accepted version yet, not even offline: that test isn't written. A whole
-  update has passed only on fakes.
+- The way from a sentence to an accepted version works only offline, in the tests of our pages
+  (`apps/control/tests/wishes`). Golden path 1 as a whole, with the router and with other people, has no test of its own
+  yet. A whole update has passed only on fakes.
 - An idle private fork goes to sleep after 10 minutes and is removed after 24 hours. Both are guesses. The rule that weighs
   memory against the time to wake a fork isn't built.
 - A list of messages or assignments shows only the newest items, at most 1,000 with 400 KiB of text, and the page doesn't
@@ -101,7 +121,8 @@ State them plainly. The README and the video script are written from this file.
   (two runs, busy desktop, not for publishing). We did not try more.
 - In a machine that several people share, a hostile page can keep what one person saw and show it to the next. That is why a
   version is shared only after a review. A review can miss code that hides well.
-- The attack on our own buttons was tried with "sign out" only. There is no "approve" button yet.
+- The attack on our own buttons was tried with "sign out" and with "The normal app" on the pages for wishes, both
+  offline. The other buttons there have the same two defences and a test each. There is no "approve" button yet.
 - One hostile version using all of the processor, or as much memory as it can get, never got through to another person in our
   runs on virtax. But we can't show reliably that the size of a fork is why. Without that defence the processor attack counted as
   working in three of six runs and the memory attack in three of five, and only one run of seven came out right in everything. We don't
