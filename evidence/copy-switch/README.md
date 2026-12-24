@@ -13,6 +13,24 @@ own in `results/`, also when it fails: command, commit, date, version, computer,
 A file of `switch` is what the page "Try to break it" shows about a dead controller
 ([09-evidence.md](../../docs/specs/09-evidence.md)). **The times in the files are not for publishing.**
 
+## 25 December 2026, 01:12, `switch` (`results/live-switch-2026-12-24-231213.txt`, commit 4100bce4): passed
+
+One run, 51 checks, 0 failed, 382 s. It is the first stored run of `switch` that passed.
+
+- **Conditions:** the load was 28 at the start, 19 to 42 during the run (16 processors, `-load.txt`), and this computer had 10,088 open connections at the start. No merge check ran beside it. Up to one build and
+  light jobs of ours were allowed, and other programs of this computer's owner ran.
+- **Each of 61 answered saves is in the database once,** at the end and at each of the five stops as far as they had come. In each stop, three people had sent a save while the switch kept everybody out.
+- **9 saves got no answer:** three at each of the three kills of the test program (`unknown` in `-saves.txt`). None of them is there twice.
+- **15 saves were not sent on.** Their senders were told that nothing was saved (`nothing`), and none of these is in the database. No save was refused.
+- **What was killed:** three times the test program made of `control`'s parts, and once the real `control`, while it was going back. The real `control` did each repair: it went back after a kill before the switch, also
+  at the second try, and forward after the kill right after the switch, in the same database machine.
+- **Nothing was left over at any of the five stops,** and nothing at the end. `control` also cleared up the two updates that had worked. The two stored runs before this one had not shown that.
+
+What this run does not show:
+
+- The unknown saves show that the gate held, not that an answered save survives a kill.
+- No answer of virtax got lost, so #364's repair is not proven.
+
 ## 24 December 2026, 22:33, `copy` (`results/live-copy-2026-12-24-203353.txt`, commit 28955c4): passed
 
 35 checks, 0 failed, 293 s. The first stored run of `copy`. The computer was very busy (a load of 50 to 114 on 16 processors, in `-load.txt`), and no merge check ran beside it.
@@ -38,7 +56,7 @@ A file of `switch` is what the page "Try to break it" shows about a dead control
 - **Why:** `control` clears up one update after each start and then waits. Our test program had left two of them, so the third had to wait for one more start. The ledger of the run shows it: the first
   `control` after a kill cleared up update 1, the next one update 2, and the last one update 3, with the app and the points of release 3. Updates 4 and 5 are not cleared up in it at the end. The product doesn't get there: it refuses to begin an update before the last one is cleared up, also after a restart
   (`no_update_begins_before_the_last_one_is_cleared_up`).
-- **Repaired in the script, not run on virtax since:** the real `control` clears up each update before the next one begins, and each update has a release of its own. An offline test runs the whole script on a
+- **Repaired in the script, and it passed on virtax on 25 December (above):** the real `control` clears up each update before the next one begins, and each update has a release of its own. An offline test runs the whole script on a
   small model of `control` (`apps/control/tests/test_switch_clears_up.py`). The script of this run fails in it with the same two wrong counts, and a third one at the end.
 
 Beside it, other jobs of ours ran, but no merge check. The times are not for publishing.
