@@ -160,7 +160,7 @@ impl Settings {
                 stop_time: seconds(&fields, "stop_seconds")?,
                 restarts: restarts(&fields)?,
             },
-            owners: vec![],
+            owners: owners(&fields)?,
             outside: if profile == "offline" {
                 Outside::Fakes
             } else {
@@ -213,6 +213,7 @@ fn known_fields(fields: &Map<String, Value>, profile: &str) -> Result<(), Settin
         "stop_seconds",
         "work_restarts",
         "work_restarts_within_seconds",
+        "owners",
     ];
     const LIVE: &[&str] = &[
         "ledger_file",
@@ -274,6 +275,20 @@ fn restarts(fields: &Map<String, Value>) -> Result<Restarts, SettingsError> {
         return Err(wrong("work_restarts_within_seconds"));
     }
     Ok(Restarts { most, within })
+}
+
+/// The only setting that may be missing: then nobody is the owner.
+fn owners(fields: &Map<String, Value>) -> Result<Vec<PersonId>, SettingsError> {
+    let Some(value) = fields.get("owners") else {
+        return Ok(vec![]);
+    };
+    let mut owners = Vec::new();
+    for id in value.as_array().ok_or_else(|| wrong("owners"))? {
+        let id = id.as_str().and_then(|id| PersonId::new(id).ok());
+        let id = id.filter(|id| !owners.contains(id));
+        owners.push(id.ok_or_else(|| wrong("owners"))?);
+    }
+    Ok(owners)
 }
 
 fn scheme(fields: &Map<String, Value>, host: &str) -> Result<Scheme, SettingsError> {

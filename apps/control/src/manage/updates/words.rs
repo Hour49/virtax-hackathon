@@ -1,0 +1,311 @@
+//! What the owner reads. Every text that is not ours goes through `escape`.
+
+use super::{RELEASE, UPDATES};
+use crate::frame::{Says, escape};
+use crate::updates::{NotStopped, Standing};
+use yours_core::ids::VersionId;
+use yours_core::ports::updates::ReleaseError;
+use yours_core::ports::versions::LastFailure;
+use yours_core::time::Time;
+use yours_core::version::{UpdateRecord, UpdateState, VersionRecord, VersionResult};
+use yours_updates::plan::{MOST_TRIES, Refused};
+use yours_updates::run::{How, NotBegun, NotDone, Question, Stands};
+
+pub(super) const PROGRAM_ENDS: &str = "Our program is ending or starting again. We don't know whether the \
+     update was stopped, so please look again in a moment.";
+
+/// A form with one button.
+pub(super) struct Button {
+    pub action: &'static str,
+    pub text: &'static str,
+    /// The hidden field of the deed, as markup.
+    pub field: String,
+}
+
+impl Button {
+    /// `more` is markup.
+    pub fn form(&self, more: &str) -> String {
+        let Self {
+            action,
+            text,
+            field,
+        } = self;
+        format!(
+            "<form method=\"post\" action=\"{action}\">{field}{more}<p><button>{text}</button></p></form>"
+        )
+    }
+}
+
+/// How the versions stand, and the rows that have their words.
+pub(super) struct Versions {
+    pub stands: Vec<Stands>,
+    pub rows: Vec<VersionRecord>,
+}
+
+pub(super) enum Refusal {
+    /// Nothing was changed.
+    Says(Says, String),
+    /// It can have been done. The reason is for the log.
+    Unknown(String),
+    /// The program ends while the owner waits for the answer.
+    MaybeDone,
+}
+
+fn not_possible(why: &str) -> Refusal {
+    Refusal::Says(Says::NotPossible, why.to_owned())
+}
+
+pub(super) fn no_release_id() -> Refusal {
+    let why = "Please type the ID of one release, such as release-2. It has only small letters, digits and hyphens.";
+    Refusal::Says(Says::NotUnderstood, why.to_owned())
+}
+
+const BUSY: &str =
+    "A piece of work is running, so nothing was changed. Please try again in a moment.";
+
+pub(super) fn not_begun(error: &NotBegun) -> Refusal {
+    match error {
+        NotBegun::Busy => not_possible(BUSY),
+        NotBegun::OtherUpdate(_) => {
+            not_possible("Another update is going on. The next one can begin when it is over.")
+        }
+        NotBegun::AlreadyLive => not_possible("This release is live already."),
+        NotBegun::Release(ReleaseError::Missing) => not_possible(
+            "There is no release with this ID on our server. Please check the ID and the folder.",
+        ),
+        // It is about the owner's own files.
+        NotBegun::Release(ReleaseError::Damaged { why }) => {
+            not_possible(&format!("This release can't be used: {why}"))
+        }
+        // It comes before anything is written.
+        NotBegun::Release(error @ ReleaseError::Failed { .. }) => {
+            tracing::error!(%error, "a release can't be read");
+            let why = "We can't read the release now, so no update has begun. Please try again in a moment.";
+            Refusal::Says(Says::Failed, why.to_owned())
+        }
+        NotBegun::Ledger(error) => Refusal::Unknown(error.to_string()),
+        NotBegun::Store(error) => Refusal::Unknown(error.to_string()),
+    }
+}
+
+pub(super) fn not_stopped(error: &NotStopped) -> Refusal {
+    match error {
+        NotStopped::ProgramEnds => Refusal::MaybeDone,
+        NotStopped::NotDone(NotDone::Refused(Refused::WrongState(UpdateState::Stopped))) => {
+            not_possible("The update was stopped already.")
+        }
+        NotStopped::NotDone(NotDone::Refused(_)) => {
+            not_possible("It is too late to stop: the switch to the new release has begun.")
+        }
+        NotStopped::NotDone(error) => not_done(error),
+    }
+}
+
+pub(super) fn not_gone_on(error: &NotDone) -> Refusal {
+    match error {
+        NotDone::Refused(Refused::StillTesting(_)) => {
+            not_possible("Some versions are still being tested. Please wait until that is over.")
+        }
+        NotDone::Refused(_) => not_possible("The update does not wait for an answer any more."),
+        error => not_done(error),
+    }
+}
+
+fn not_done(error: &NotDone) -> Refusal {
+    match error {
+        NotDone::Busy => not_possible(BUSY),
+        NotDone::NoUpdate => not_possible("No update is going on any more."),
+        NotDone::Refused(_) => not_possible("That is not possible as things are now."),
+        NotDone::Versions(error) => Refusal::Unknown(error.to_string()),
+        NotDone::Ledger(error) => Refusal::Unknown(error.to_string()),
+        NotDone::Store(error) => Refusal::Unknown(error.to_string()),
+    }
+}
+
+pub(super) fn again() -> String {
+    format!("<p><a href=\"{UPDATES}\">Look again</a></p>")
+}
+
+/// No update is going on: how the last one ended, and the form for the next one.
+pub(super) fn nothing_open(all: &[UpdateRecord], standing: &Standing, begin: &Button) -> String {
+    let last = match standing {
+        Standing::Over { update, how } => {
+            let row = all.iter().find(|one| one.id == *update);
+            let which = row.map_or("The last update".to_owned(), |row| {
+                format!("The update from {} to {}", row.from, row.to)
+            });
+            let text = match how {
+                How::Switched => format!("{which} is over. The new release is live."),
+                How::Stopped { why } => {
+                    format!("{which} was stopped, and nobody was moved. The reason: {why}")
+                }
+            };
+            format!("<p>{}</p>", escape(&text))
+        }
+        Standing::Nothing
+        | Standing::Works
+        | Standing::WaitsForOwner { .. }
+        | Standing::TriesAgain { .. } => String::new(),
+    };
+    let release = format!(
+        "<p><label for=\"release\">The ID of the new release</label><br>\
+         <input id=\"release\" name=\"{RELEASE}\" autocomplete=\"off\" autocapitalize=\"none\" \
+         spellcheck=\"false\" required></p>"
+    );
+    format!(
+        "{last}<p>No update is going on. A new release is tested on a copy of the data first. People notice \
+         nothing until everything is ready.</p>{}",
+        begin.form(&release)
+    )
+}
+
+/// An update is going on. The buttons come after it. `versions` is `None` if we can't read them now.
+pub(super) fn going_on(
+    update: &UpdateRecord,
+    standing: &Standing,
+    versions: Option<&Versions>,
+    now: Time,
+) -> String {
+    let (from, to) = (escape(update.from.as_str()), escape(update.to.as_str()));
+    let mut text = format!(
+        "<p>From <strong>{from}</strong> to <strong>{to}</strong></p><p>{}</p>",
+        how_far(update.state)
+    );
+    if let (UpdateState::Stopped, Some(why)) = (update.state, &update.why_stopped) {
+        text += &format!("<p>The reason: {}</p>", escape(why));
+    }
+    match standing {
+        Standing::TriesAgain { why, at } => {
+            text += &format!(
+                "<p>It has to wait: {}<br>It tries again {}.</p>",
+                escape(why),
+                in_seconds(at.since(now))
+            );
+        }
+        Standing::WaitsForOwner { questions } if update.state == UpdateState::Migrated => {
+            text += &waits(questions, versions);
+        }
+        Standing::WaitsForOwner { .. }
+        | Standing::Nothing
+        | Standing::Works
+        | Standing::Over { .. } => {}
+    }
+    text + &list(update.state, versions)
+}
+
+fn how_far(state: UpdateState) -> &'static str {
+    match state {
+        UpdateState::Planned => {
+            "Step 1 of 5: we copy the data. For a few seconds, whoever saves something waits."
+        }
+        UpdateState::Copied => "Step 2 of 5: we test the new app on the copy.",
+        UpdateState::Migrated => {
+            "Step 3 of 5: we build each version again for the new app and test it."
+        }
+        UpdateState::VersionsTested => {
+            "Step 4 of 5: the tests are over. We get the new machines ready."
+        }
+        UpdateState::Ready => "Step 5 of 5: everything is ready, and the switch comes next.",
+        UpdateState::Switching => {
+            "Step 5 of 5: everybody moves to the new release now. It can't be stopped any more."
+        }
+        UpdateState::Done => "The new release is live. We are clearing up after the tests.",
+        UpdateState::Stopped => {
+            "The update was stopped, and nobody was moved. We are clearing up after the tests."
+        }
+    }
+}
+
+fn in_seconds(seconds: u64) -> String {
+    match seconds {
+        0 => "now".to_owned(),
+        1 => "in 1 second".to_owned(),
+        seconds => format!("in {seconds} seconds"),
+    }
+}
+
+fn waits(questions: &[Question], versions: Option<&Versions>) -> String {
+    let wishes = questions
+        .iter()
+        .map(|one| format!("<li>{}</li>", wish(&one.version, versions)));
+    format!(
+        "<h2>It waits for you</h2><p>These wishes work with the new release, but one of their pages looks \
+         different:</p><ul>{}</ul><p>If you go on without an answer, their people keep the old version if it is \
+         safe with the new data. Otherwise they get the normal app.</p>",
+        wishes.collect::<String>()
+    )
+}
+
+/// In the wish's own words. Its ID if we can't find them.
+fn wish(id: &VersionId, versions: Option<&Versions>) -> String {
+    let mut rows = versions.into_iter().flat_map(|all| &all.rows);
+    let row = rows.find(|row| row.id == *id);
+    row.map_or_else(
+        || format!("The version {}", escape(id.as_str())),
+        |row| escape(row.words.as_str()),
+    )
+}
+
+fn list(state: UpdateState, versions: Option<&Versions>) -> String {
+    match state {
+        UpdateState::Planned | UpdateState::Copied | UpdateState::Stopped => return String::new(),
+        UpdateState::Migrated
+        | UpdateState::VersionsTested
+        | UpdateState::Ready
+        | UpdateState::Switching
+        | UpdateState::Done => {}
+    }
+    let title = "<h2>The versions</h2>";
+    let Some(all) = versions else {
+        return format!("{title}<p>We can't read right now how they stand.</p>");
+    };
+    if all.stands.is_empty() {
+        return format!("{title}<p>Nobody uses a version of their own.</p>");
+    }
+    let rows = all.stands.iter().map(|one| {
+        let failure = one.last_failure.as_ref().map(last_failure);
+        format!(
+            "<li><strong>{}</strong><br>{}{}</li>",
+            wish(&one.version, versions),
+            how_it_stands(one),
+            failure.unwrap_or_default()
+        )
+    });
+    format!("{title}<ul>{}</ul>", rows.collect::<String>())
+}
+
+fn how_it_stands(one: &Stands) -> String {
+    let result = match one.result {
+        None if one.tries == 0 => "Not tested yet.",
+        None => "It is being built and tested.",
+        Some(VersionResult::Passed) => "It works with the new release.",
+        Some(VersionResult::Failed) => "It does not work with the new release so far.",
+        Some(VersionResult::NeedsPerson) => {
+            "It works with the new release, but a page looks different."
+        }
+        Some(VersionResult::ParentFailed) => {
+            "The version that it is built on does not work with the new release."
+        }
+        Some(VersionResult::Unsure) => {
+            "The tests did not say whether it works, so it counts as not working."
+        }
+    };
+    match one.tries {
+        0 => result.to_owned(),
+        tries => format!("{result} Try {tries} of {MOST_TRIES}."),
+    }
+}
+
+/// Of a check only the place. What the page showed stays out: a hostile page could write something there
+/// that looks like ours, and it can be about a real person.
+fn last_failure(why: &LastFailure) -> String {
+    let why = match why {
+        LastFailure::CheckFailed(failure) => {
+            let (scene, step) = (u64::from(failure.scene), u64::from(failure.step));
+            format!("its check failed in scene {scene}, step {step}.")
+        }
+        LastFailure::NotUsable { why } => format!("the change could not be used: {why}"),
+        LastFailure::OtherTest { why } => why.clone(),
+    };
+    format!("<br>The last failure: {}", escape(&why))
+}

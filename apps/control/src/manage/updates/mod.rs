@@ -1,15 +1,21 @@
 //! The owner begins an update, sees how far it is, and stops it (spec 03, "The owner's page about updates").
 
-use crate::frame::Frame;
+mod words;
+
+use crate::frame::{Frame, ManagePage, Says, escape};
+use crate::router::field;
 use crate::shell::site::{Answered, Site};
-use crate::updates::OwnersUpdate;
-use http::{Request, Response, StatusCode};
+use crate::updates::{OwnersUpdate, Standing};
+use http::{Method, Request, Response};
+use std::num::NonZeroU8;
 use std::sync::Arc;
+use words::{Button, Refusal, Versions};
 use yours_core::Answer;
-use yours_core::ids::PersonId;
+use yours_core::ids::{PersonId, ReleaseId};
 use yours_core::ports::ledger::Ledger;
+use yours_core::ports::live::Session;
 use yours_core::ports::system::Clock;
-use yours_core::version::UpdateRecord;
+use yours_core::version::{UpdateRecord, UpdateState};
 use yours_updates::run::{NotDone, Stands, Updates};
 
 /// On `manage.<host>`: the page.
@@ -22,6 +28,8 @@ pub const STOP: &str = "/updates/stop";
 pub const GO_ON: &str = "/updates/go-on";
 /// The field with the ID of the release.
 pub const RELEASE: &str = "release";
+/// While an update is going on, the page loads itself again after so many seconds. (guess)
+const AGAIN_AFTER: Option<NonZeroU8> = NonZeroU8::new(5);
 
 /// How the versions of an update stand. `Updates` is the real one.
 pub trait Results: Send + Sync {
@@ -46,25 +54,178 @@ pub struct Outside {
 }
 
 pub struct UpdatePages {
-    #[expect(dead_code, reason = "the page is not built yet")]
     outside: Outside,
-    #[expect(dead_code, reason = "the page is not built yet")]
     owners: Vec<PersonId>,
+}
+
+/// The updates in the ledger, as one request found them.
+struct Rows {
+    all: Vec<UpdateRecord>,
+}
+
+impl Rows {
+    fn open(&self) -> Option<&UpdateRecord> {
+        self.all.iter().find(|one| !one.cleared_up)
+    }
+
+    /// What this button does, and what it is about. A page shows a button only when it can work, so
+    /// nobody has the field for "stop" without an update.
+    fn deed(&self, button: &str) -> String {
+        if button == BEGIN {
+            return format!("{button} {}", self.all.len());
+        }
+        let update = self.open().map_or("none", |one| one.id.as_str());
+        format!("{button} {update}")
+    }
 }
 
 impl UpdatePages {
     pub fn new(outside: Outside, owners: Vec<PersonId>) -> Self {
         Self { outside, owners }
     }
+
+    async fn page(&self, session: &Session, rows: &Rows) -> Response<Vec<u8>> {
+        let standing = self.outside.work.standing();
+        let button = |action, text| Button {
+            action,
+            text,
+            field: self.outside.frame.deed_field(session, &rows.deed(action)),
+        };
+        let Some(update) = rows.open() else {
+            let begin = button(BEGIN, "Begin");
+            let main = words::nothing_open(&rows.all, &standing, &begin);
+            return self.says(session, Says::Fine, "Updates", &main, None);
+        };
+        let versions = self.versions(update).await;
+        let now = self.outside.clock.now();
+        let mut main = words::going_on(update, &standing, versions.as_ref(), now);
+        if update.state == UpdateState::Migrated
+            && matches!(standing, Standing::WaitsForOwner { .. })
+        {
+            main += &button(GO_ON, "Go on without an answer").form("");
+        }
+        if can_stop(update.state) {
+            main += &button(STOP, "Stop the update").form("");
+        }
+        self.says(session, Says::Fine, "Updates", &main, AGAIN_AFTER)
+    }
+
+    /// `None`: we can't read them now. The rest of the page is there all the same.
+    async fn versions(&self, update: &UpdateRecord) -> Option<Versions> {
+        let failed = |error: &dyn std::fmt::Display| {
+            tracing::warn!(%error, "the results of an update can't be read");
+        };
+        let stands = self.outside.results.results(update).await;
+        let rows = self.outside.ledger.versions().await;
+        Some(Versions {
+            stands: stands.map_err(|error| failed(&error)).ok()?,
+            rows: rows.map_err(|error| failed(&error)).ok()?,
+        })
+    }
+
+    fn says(
+        &self,
+        session: &Session,
+        says: Says,
+        title: &str,
+        main: &str,
+        again_after: Option<NonZeroU8>,
+    ) -> Response<Vec<u8>> {
+        let bar = self.outside.frame.manage_bar(session, UPDATES);
+        self.outside.frame.manage_page(&ManagePage {
+            says,
+            title,
+            body: format!("{bar}<main><h1>{title}</h1>{main}{}</main>", words::again()),
+            again_after,
+        })
+    }
+
+    async fn press(
+        &self,
+        request: &Request<Vec<u8>>,
+        session: &Session,
+        rows: &Rows,
+        button: &str,
+    ) -> Response<Vec<u8>> {
+        let frame = &self.outside.frame;
+        if let Err(answer) = frame.is_deed(request, session, &rows.deed(button)) {
+            return *answer;
+        }
+        let refused = match button {
+            BEGIN => {
+                let typed = field(request.body(), RELEASE).unwrap_or_default();
+                match ReleaseId::new(typed.trim()) {
+                    Ok(release) => {
+                        let begun = self.outside.work.begin(&release).await;
+                        begun.err().map(|error| words::not_begun(&error))
+                    }
+                    Err(_) => Some(words::no_release_id()),
+                }
+            }
+            STOP => {
+                let why = format!("{} stopped it", session.person);
+                let stopped = self.outside.work.stop(&why).await;
+                stopped.err().map(|error| words::not_stopped(&error))
+            }
+            _ => {
+                let done = self.outside.work.go_without_the_owner().await;
+                done.err().map(|error| words::not_gone_on(&error))
+            }
+        };
+        match refused {
+            None => frame.manage_goes_to(UPDATES),
+            Some(Refusal::Unknown(error)) => frame.manage_failed(&error),
+            Some(Refusal::Says(says, why)) => {
+                let main = format!("<p>{}</p>", escape(&why));
+                self.says(session, says, "That was not done", &main, None)
+            }
+            Some(Refusal::MaybeDone) => {
+                let main = format!("<p>{}</p>", words::PROGRAM_ENDS);
+                self.says(session, Says::NotNow, "One moment", &main, None)
+            }
+        }
+    }
+}
+
+/// The run refuses it in the other states.
+fn can_stop(state: UpdateState) -> bool {
+    match state {
+        UpdateState::Planned
+        | UpdateState::Copied
+        | UpdateState::Migrated
+        | UpdateState::VersionsTested
+        | UpdateState::Ready => true,
+        UpdateState::Switching | UpdateState::Done | UpdateState::Stopped => false,
+    }
 }
 
 /// For every address on `manage` that begins with `UPDATES`.
 impl Site for UpdatePages {
-    fn answer<'a>(&'a self, _: Request<Vec<u8>>) -> Answered<'a> {
-        Box::pin(async {
-            let mut answer = Response::new(Vec::new());
-            *answer.status_mut() = StatusCode::NOT_IMPLEMENTED;
-            answer
+    fn answer<'a>(&'a self, request: Request<Vec<u8>>) -> Answered<'a> {
+        Box::pin(async move {
+            let frame = &self.outside.frame;
+            let session = match frame.session(&request).await {
+                Ok(session) => session,
+                Err(answer) => return *answer,
+            };
+            let path = request.uri().path();
+            let button = match (request.method(), path) {
+                (&Method::GET, UPDATES) => None,
+                (&Method::POST, BEGIN | STOP | GO_ON) => Some(path),
+                _ => return frame.manage_has_no_such_page(),
+            };
+            // Before anything is read, so nobody else can tell that there is such a page.
+            if !self.owners.contains(&session.person) {
+                return frame.manage_has_no_such_page();
+            }
+            let rows = match self.outside.ledger.updates().await {
+                Ok(all) => Rows { all },
+                Err(error) => return frame.manage_failed(&error),
+            };
+            match button {
+                None => self.page(&session, &rows).await,
+                Some(button) => self.press(&request, &session, &rows, button).await,
+            }
         })
     }
 }
