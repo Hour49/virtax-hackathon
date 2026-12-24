@@ -155,7 +155,7 @@ fn legend(tree: &Tree<'_>) -> String {
     }
     if tree.signs().any(|sign| sign.stopped > 0) {
         let sign = small(Way::Stands(Outcome::Failed));
-        all += &format!("<li data-key=\"stopped\">{sign}a try that our tests stopped</li>");
+        all += &format!("<li data-key=\"stopped\">{sign}a try that did not pass</li>");
     }
     all += &key(Way::Old(WhyNot::NotSure), "kept the old version");
     all += &key(Way::Main(WhyNot::NotSure), "got the normal app");
@@ -284,8 +284,8 @@ fn step(tree: &Tree<'_>, sign: &Sign) -> String {
         | Way::Stands(_) => {
             let stopped = match sign.stopped {
                 0 => String::new(),
-                1 => "1 try did not pass our tests. ".to_owned(),
-                many => format!("{many} tries did not pass our tests. "),
+                1 => "1 try did not pass. ".to_owned(),
+                many => format!("{many} tries did not pass. "),
             };
             format!("{level}: {}. {stopped}", sign.says(is_next))
         }

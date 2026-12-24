@@ -78,7 +78,7 @@ fn three_wishes_and_one_update() {
 
 /// Each try that did not pass is a dead twig, also if the wish came along later. Nothing is there without one.
 #[test]
-fn every_try_that_was_stopped_is_shown() {
+fn every_try_that_did_not_pass_is_shown() {
     play(async {
         let stopped = |came: Came, tries: u8| {
             let mut row = came.row("a", "a-2");
@@ -90,13 +90,9 @@ fn every_try_that_was_stopped_is_shown() {
         };
         for (came, tries, words) in [
             (by_itself(), 0, "came along by itself. 1"),
-            (by_the_ai(2), 1, "2nd try. 1 try did not pass our tests."),
-            (by_the_ai(3), 2, "3rd try. 2 tries did not pass our tests."),
-            (
-                failed(true),
-                3,
-                "in our tests. 3 tries did not pass our tests.",
-            ),
+            (by_the_ai(2), 1, "2nd try. 1 try did not pass."),
+            (by_the_ai(3), 2, "3rd try. 2 tries did not pass."),
+            (failed(true), 3, "in our tests. 3 tries did not pass."),
         ] {
             let room = MapRoom::new().await;
             room.adds(&built("a")).await;
@@ -106,11 +102,11 @@ fn every_try_that_was_stopped_is_shown() {
             // Each of the three drawings has them.
             let twigs = page.html.matches("data-stopped=").count();
             assert_eq!(twigs, usize::from(tries) * 3);
-            let has_key = page.html.contains("data-key=\"stopped\"");
+            let has_key = page.html.contains("a try that did not pass</li>");
             assert_eq!(has_key, tries > 0);
             let said = wish_says(&page, 1);
             assert!(tries == 0 || said.contains(words), "{said}");
-            assert_eq!(said.contains("did not pass our tests"), tries > 0);
+            assert_eq!(said.contains("did not pass."), tries > 0);
         }
     });
 }
