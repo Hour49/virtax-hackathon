@@ -2,7 +2,7 @@
 
 use crate::browser::{Browser, MANAGE, Ours, Shown, header, selector};
 use control::frame::TestPerson;
-use control::manage::map::{MAP, MapPages, Outside};
+use control::manage::map::{MAP, MapPages, Outside, People};
 use control::manage::updates::Results;
 use control::shell::site::Site;
 use scraper::ElementRef;
@@ -15,7 +15,7 @@ use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::live::{Gate, LiveRelease, ReleaseState, StoreError, Switch, SwitchError};
 use yours_core::ports::platform::{Capacity, PlatformError, Room as ServerRoom};
-use yours_core::serves::{Serves, World};
+use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::version::{UpdateRecord, UpdateState, VersionRecord, VersionResult};
 use yours_testkit::build::{
     built, epoch, family, machine, main_app, operation, person, release, school_time, update,
@@ -51,6 +51,7 @@ pub struct Script {
     pub room: Mutex<Says<ServerRoom>>,
     pub live: Mutex<Says<&'static str>>,
     pub results: Mutex<Says<Vec<Stands>>>,
+    pub people: Mutex<Says<Vec<(AppVersion, usize)>>>,
 }
 
 /// 3 of 8 GiB are in use.
@@ -70,6 +71,14 @@ impl Capacity for Script {
         let says = self.room.lock().unwrap().clone();
         let why = WHY.to_owned();
         Box::pin(async move { says.answer(PlatformError::Unknown { why }).await })
+    }
+}
+
+impl People for Script {
+    fn count(&self) -> Answer<'_, Vec<(AppVersion, usize)>, StoreError> {
+        let says = self.people.lock().unwrap().clone();
+        let why = WHY.to_owned();
+        Box::pin(async move { says.answer(StoreError::Failed { why }).await })
     }
 }
 
@@ -139,6 +148,7 @@ impl MapRoom {
             room: Mutex::new(Says::This(server())),
             live: Mutex::new(Says::This("release-1")),
             results: Mutex::new(Says::This(vec![])),
+            people: Mutex::new(Says::This(vec![])),
         });
         let ledger = Arc::new(FakeLedger::default());
         let mut pages = None;
@@ -157,6 +167,7 @@ impl MapRoom {
                     ledger: ledger.clone(),
                     release: script.clone(),
                     capacity: script.clone(),
+                    people: script.clone(),
                     results: Some(script.clone()),
                     clock: stage.clock.clone(),
                 };

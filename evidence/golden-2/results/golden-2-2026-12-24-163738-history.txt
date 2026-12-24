@@ -1,0 +1,8 @@
+parent-1: 115 looks, 15 of them of the new release
+pupil-1: 9 looks, 3 of them of the new release
+pupil-2: 9 looks, 3 of them of the new release
+pupil-4: 11 looks, 5 of them of the new release
+teacher-1: 8 looks, 2 of them of the new release
+teacher-2: 9 looks, 3 of them of the new release
+161 looks, 1616 times a finished save had to be there, 335 of them across the switch
+check.py exit 0
