@@ -125,7 +125,7 @@ impl Found {
         let text = text.map_err(|_| damaged(format!("{MANIFEST} is not UTF-8")))?;
         let release = Release::read(text, &catalogs()?).map_err(|error| match error {
             Refused::NotReadable(error) => not_the_format(MANIFEST, &error),
-            Refused::Rename { .. } => damaged(error.to_string()),
+            Refused::Rename { .. } | Refused::Label { .. } => damaged(error.to_string()),
         })?;
         fits_together(&release)?;
         self.has_our_contract(&release)?;

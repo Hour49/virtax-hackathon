@@ -171,7 +171,7 @@ fn field_value<'de, D: serde::Deserializer<'de>>(from: D) -> Result<String, D::E
 
 /// For a field that may be missing. `null` is not the same: a step that is meant for one row would
 /// silently count for the whole page.
-fn not_null<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
+pub(super) fn not_null<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
     from: D,
 ) -> Result<Option<T>, D::Error> {
     T::deserialize(from).map(Some)
