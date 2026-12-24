@@ -5,6 +5,7 @@ pub mod fleet;
 pub mod guest;
 pub mod ledger;
 pub mod live;
+pub mod live_database;
 pub mod model;
 pub mod platform;
 pub mod router;

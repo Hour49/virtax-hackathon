@@ -2,6 +2,7 @@
 
 mod passes;
 pub mod simple_pages;
+pub mod system;
 
 use crate::router::{self, Router, Show};
 use crate::shell::settings::{Outside, Scheme, Settings};
@@ -9,7 +10,6 @@ use crate::shell::site::{Answered, Site, Sites};
 use crate::shell::work::{Jobs, Work};
 use http::{HeaderValue, Request, Response};
 use simple_pages::{OuterPage, SimplePages};
-use std::io::Read;
 use std::sync::Arc;
 use yours_access::Access;
 use yours_core::formats::change::FilePath;
@@ -185,11 +185,7 @@ async fn main_app(fleet: &FakeFleet, release: &ReleaseId) -> Result<(), WiringEr
 }
 
 fn random() -> Result<[u8; 32], WiringError> {
-    let mut bytes = [0; 32];
-    std::fs::File::open("/dev/urandom")
-        .and_then(|mut source| source.read_exact(&mut bytes))
-        .map_err(|_| WiringError::Randomness)?;
-    Ok(bytes)
+    system::random().map_err(|_| WiringError::Randomness)
 }
 
 /// Until the pages of `manage` are there.
