@@ -38,3 +38,11 @@ The privacy explanation and passed-due-time notice now reflect these changes.
 These corrections do not rename existing controls or headings. The generic
 “Your child has not handed in this assignment yet” notice is replaced by each
 child's named section and existing “Not handed in” status.
+
+## Review corrections
+
+- A broken assignment, message or upcoming-work helper now makes only its
+  dependent page unavailable. Other pages stay usable and health reports failure.
+- The parent Home card says “Your child's shared messages”, matching its count.
+- HTML text now separates neighboring menu links with whitespace. Visible labels
+  and layout stay the same.

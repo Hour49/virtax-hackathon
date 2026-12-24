@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+$requireLibrary('upcoming');
 
 $handler = static function (DataApi $api, array $me): string
 {

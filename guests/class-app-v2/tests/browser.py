@@ -54,6 +54,16 @@ class BrowserTests(unittest.TestCase):
         return self.context.request.post(BASE + path, data=urlencode({'_form_id': form, **fields}),
             headers={'Origin': BASE, 'Content-Type': 'application/x-www-form-urlencoded'}, max_redirects=0)
 
+    def assert_literal(self, selector, text):
+        element = self.page.locator(selector)
+        self.assertEqual(element.text_content().strip(), text)
+        self.assertEqual(element.locator('em, img, script, [onerror]').count(), 0)
+
+    def school_time(self, now):
+        response = self.context.request.post(BASE + '/__test/fault', data={
+            'path': '/v2/me', 'mode': 'school-time', 'now': now})
+        self.assertEqual(response.status, 200)
+
     def test_health_without_identity(self):
         context = self.browser.new_context(java_script_enabled=False)
         result = context.request.get(BASE + '/health')
@@ -206,6 +216,78 @@ class BrowserTests(unittest.TestCase):
         self.assertEqual(self.page.get_by_label('Message', exact=True).input_value(), 'Please keep my private draft.')
         self.assertIn('could not confirm', self.page.inner_text('main'))
 
+    def test_pupil_invalid_privacy_value_never_saves_a_shared_message(self):
+        self.page.goto(BASE + '/messages')
+        before = self.state()
+        for value in ('0', 'yes'):
+            with self.subTest(value=value):
+                result = self.post_form('/messages', {'to': 'teacher-1', 'about_pupil': 'pupil-1',
+                    'text': 'This must never become shared.', 'teacher_only': value})
+                self.assertEqual(result.status, 422)
+                self.assertIn('id="teacher_only-error"', result.text())
+                self.assertNotIn('location', result.headers)
+                after = self.state()
+                self.assertEqual(after['seed']['messages'], before['seed']['messages'])
+                self.assertEqual([row for row in after['trace'] if row['method'] == 'POST'], [])
+
+    def test_teacher_cannot_post_any_privacy_field(self):
+        self.as_person('teacher-1')
+        self.page.goto(BASE + '/messages')
+        before = self.state()['seed']['messages']
+        # 0/yes would produce 422 without the teacher guard; 1 would reach this write fault.
+        self.fault('/v2/messages', 'write-failed')
+        for value in ('0', 'yes', '1'):
+            with self.subTest(value=value):
+                result = self.post_form('/messages', {'to': 'pupil-1', 'about_pupil': 'pupil-1',
+                    'text': 'A teacher cannot choose pupil privacy.', 'teacher_only': value})
+                self.assertEqual(result.status, 403)
+                self.assertNotIn('location', result.headers)
+                state = self.state()
+                self.assertEqual(state['seed']['messages'], before)
+                self.assertEqual([row for row in state['trace'] if row['method'] == 'POST'], [])
+
+    def test_exact_due_submission_has_the_whole_on_time_badge(self):
+        seed = self.state()['seed']
+        work = next(row for row in seed['submissions'] if row['id'] == 11)
+        assignment = next(row for row in seed['assignments'] if row['id'] == work['assignment'])
+        self.assertEqual(work['submitted_at'], assignment['due_at'])
+        self.as_person('pupil-4')
+        self.page.goto(BASE + '/assignment?id=4')
+        self.assert_literal('#submission-11 .badge', 'Handed in')
+        self.assert_literal('.due-panel .badge', 'Handed in')
+        self.page.goto(BASE + '/assignments')
+        self.assert_literal('#assignment-4 .badge', 'Handed in')
+        self.as_person('teacher-1')
+        self.page.goto(BASE + '/submissions?assignment=4')
+        self.assert_literal('#person-pupil-4 .badge', 'Handed in')
+
+    def test_due_equal_to_school_time_is_not_overdue(self):
+        self.school_time('2026-12-24T16:00:00Z')
+        self.page.goto(BASE + '/assignment?id=5')
+        self.assert_literal('.due-panel .badge', 'Not handed in')
+        self.assertEqual(self.page.locator('.hand-in-panel .notice').count(), 0)
+        self.assertEqual(self.page.get_by_role('button', name='Hand in', exact=True).count(), 1)
+        self.school_time('2026-12-24T16:00:01Z')
+        self.page.goto(BASE + '/assignment?id=5')
+        self.assert_literal('.due-panel .badge', 'Not handed in · overdue')
+        self.assert_literal('.hand-in-panel .notice', 'The due date and time has passed. You can still hand in your work.')
+
+    def test_new_assignment_due_equal_to_school_time_is_a_form_error(self):
+        self.as_person('teacher-1')
+        # The data clock remains earlier, so only the form's comparison can refuse this deadline.
+        self.school_time('2026-12-24T16:00:00Z')
+        self.page.goto(BASE + '/new-assignment')
+        before = self.state()['seed']['assignments']
+        result = self.post_form('/new-assignment', {'class': 'class-7a', 'title': 'Due right now',
+            'instructions': 'Do not save this assignment.', 'due_at': '2026-12-24T16:00'})
+        self.assertEqual(result.status, 422)
+        self.assertIn('id="due_at-error"', result.text())
+        self.assertIn('Enter a due date and time after 24 Dec 2026, 16:00 UTC.', result.text())
+        self.assertNotIn('location', result.headers)
+        state = self.state()
+        self.assertEqual(state['seed']['assignments'], before)
+        self.assertEqual([row for row in state['trace'] if row['method'] == 'POST'], [])
+
     def test_upcoming_scoped_work_and_boundary(self):
         for person, ids in [('pupil-1', ['assignment-5', 'assignment-6']),
                             ('pupil-5', ['assignment-8']),
@@ -259,6 +341,118 @@ class BrowserTests(unittest.TestCase):
         self.page.get_by_role('button', name='Send message', exact=True).click()
         self.assertEqual(self.page.locator('img, script, [onerror]').count(), 0)
         self.assertIn('<img src=x onerror=alert(1)> & "quote"', self.page.inner_text('main'))
+
+    def test_assignment_and_message_text_is_literal_for_every_role(self):
+        title = '<em>Field notes</em> </title><img src=x onerror=alert(1)> & "double" \'single\''
+        instructions = '<em>Look carefully</em> & "read"\nThen compare leaves.'
+        work = '<em>My answer</em> & "work"\n<img src=x onerror=alert(1)>'
+        message = '<em>My question</em> & "message"\n<img src=x onerror=alert(1)>'
+        self.as_person('teacher-1')
+        self.page.goto(BASE + '/new-assignment')
+        result = self.post_form('/new-assignment', {'class': 'class-7a', 'title': title,
+            'instructions': instructions, 'due_at': '2026-12-30T16:00'})
+        self.assertEqual(result.status, 303)
+        assignment = self.state()['seed']['assignments'][-1]['id']
+        self.as_person('pupil-1')
+        self.page.goto(BASE + f'/assignment?id={assignment}')
+        self.assertEqual(self.post_form(f'/assignment?id={assignment}', {'work': work}).status, 303)
+        submission = self.state()['seed']['submissions'][-1]['id']
+        self.page.goto(BASE + '/messages')
+        self.assertEqual(self.post_form('/messages', {'to': 'teacher-1', 'about_pupil': 'pupil-1',
+            'text': message}).status, 303)
+        message_id = self.state()['seed']['messages'][-1]['id']
+        for person in ('pupil-1', 'teacher-1', 'parent-1'):
+            with self.subTest(person=person):
+                self.as_person(person)
+                self.assertEqual(self.page.goto(BASE + f'/assignment?id={assignment}').status, 200)
+                self.assert_literal('h1', title)
+                self.assertEqual(self.page.title(), title + ' · Classroom')
+                self.assert_literal('.instructions-panel .prose', instructions)
+                self.assert_literal(f'#submission-{submission} .prose', work)
+                for route in ('/assignments', '/upcoming'):
+                    self.page.goto(BASE + route)
+                    self.assert_literal(f'#assignment-{assignment} h2 a', title)
+                self.page.goto(BASE + '/messages')
+                self.assert_literal(f'#message-{message_id} .prose', message)
+        self.as_person('teacher-1')
+        self.page.goto(BASE + f'/submissions?assignment={assignment}')
+        self.assert_literal(f'.assignment-picker a[href="/submissions?assignment={assignment}"]', 'Class 7a · ' + title)
+        self.assert_literal(f'#assignment-{assignment} h2', title)
+        self.assert_literal(f'#submission-{submission} .prose', work)
+
+    def test_person_and_class_names_are_literal_on_every_render_path(self):
+        seed = self.state()['seed']
+        names = {row['id']: '<em>' + row['name'] + '</em> & "quote"' for row in seed['people'] + seed['classes']}
+        for person in ('pupil-1', 'teacher-1', 'parent-1'):
+            with self.subTest(person=person):
+                self.as_person(person)
+                self.fault('/v2/me', 'me-names')
+                self.assertEqual(self.page.goto(BASE + '/').status, 200)
+                self.assert_literal('.identity strong', names[person])
+                self.assert_literal('h1', 'Hello, ' + names[person] + '.')
+                if person == 'parent-1':
+                    self.assert_literal('#person-pupil-1 h3', names['pupil-1'])
+                    self.assert_literal('#person-pupil-1 a', 'Work for ' + names['pupil-1'])
+                    self.assert_literal('#person-pupil-1 p', 'Class ' + names['class-7a'])
+                else:
+                    self.assert_literal('.class-list li:first-child a', 'Class ' + names['class-7a'])
+                    self.assert_literal('.class-list li:first-child span', names['teacher-1'])
+                self.page.goto(BASE + '/assignment?id=1')
+                self.assert_literal('.assignment-heading .eyebrow', 'CLASS ' + names['class-7a'])
+                prefix = '#person-pupil-1' if person == 'parent-1' else '#submission-1'
+                self.assert_literal(prefix + ' h2', 'Work from ' + names['pupil-1'])
+                self.page.goto(BASE + '/assignments')
+                self.assert_literal('#assignment-1 .record-meta span:first-child', 'Class ' + names['class-7a'])
+                if person != 'pupil-1':
+                    self.assert_literal('.filters a[href="/assignments?class=class-7a"]', 'Class ' + names['class-7a'])
+                self.page.goto(BASE + '/upcoming')
+                self.assert_literal('#assignment-5 .eyebrow', 'CLASS ' + names['class-7a'])
+                self.page.goto(BASE + '/messages')
+                sender_recipient = self.page.locator('#message-1 strong')
+                self.assertEqual(' '.join(sender_recipient.text_content().split()), names['teacher-1'] + ' → ' + names['pupil-1'])
+                self.assertEqual(sender_recipient.locator('em').count(), 0)
+                self.assert_literal('#message-1 .muted', 'About ' + names['pupil-1'])
+                if person != 'parent-1':
+                    recipient = 'teacher-1' if person == 'pupil-1' else 'pupil-1'
+                    self.assert_literal(f'#to option[value="{recipient}"]', names[recipient])
+                    self.assert_literal('#about_pupil option[value="pupil-1"]', names['pupil-1'])
+        self.as_person('teacher-1')
+        self.page.goto(BASE + '/submissions?assignment=1')
+        self.assert_literal('#person-pupil-1 th', names['pupil-1'])
+        self.assert_literal('caption', 'Hand-ins for class ' + names['class-7a'])
+        self.assert_literal('#assignment-1 > p', 'Class ' + names['class-7a'] + ' · Due date and time: 14 Dec 2026, 16:00 UTC')
+        self.assert_literal('.assignment-picker a[href="/submissions?assignment=1"]', 'Class ' + names['class-7a'] + ' · Observe the winter sky')
+        self.page.goto(BASE + '/new-assignment')
+        self.assert_literal('#class option[value="class-7a"]', names['class-7a'])
+
+    def test_invalid_form_redisplays_markup_as_literal_input(self):
+        self.as_person('teacher-1')
+        self.page.goto(BASE + '/new-assignment')
+        title = '<em>Title</em> & "quote" \'apostrophe\''
+        instructions = '</textarea><img src=x onerror=alert(1)> & "draft"'
+        result = self.post_form('/new-assignment', {'class': 'class-7a', 'title': title,
+            'instructions': instructions, 'due_at': '2026-12-01T10:00'})
+        self.assertEqual(result.status, 422)
+        self.page.set_content(result.text())
+        self.assertEqual(self.page.get_by_label('Title', exact=True).input_value(), title)
+        self.assertEqual(self.page.get_by_label('Instructions', exact=True).input_value(), instructions)
+        self.assertEqual(self.page.locator('img, em, script, [onerror]').count(), 0)
+
+    def test_parent_home_names_only_shared_messages(self):
+        self.as_person('parent-1')
+        card = self.page.locator('.summary-grid .panel').filter(has=self.page.get_by_role('heading', name='Messages to read'))
+        self.assertEqual(card.locator('p:last-child').text_content(), 'Your conversations and your child’s shared messages.')
+
+    def test_neighbouring_menu_and_assignment_text_has_whitespace(self):
+        for person in ('pupil-1', 'teacher-1', 'parent-1'):
+            self.as_person(person)
+            nav = self.page.locator('nav[aria-label="Main"]')
+            labels = nav.locator('a').all_text_contents()
+            text = nav.text_content()
+            for left, right in zip(labels, labels[1:]):
+                self.assertRegex(text, re.escape(left) + r'\s+' + re.escape(right))
+        self.page.goto(BASE + '/assignments')
+        self.assertRegex(self.page.locator('#assignment-8 .record-meta').text_content(), r'Class 7b\s+Due date and time:')
 
     def test_form_errors_preserve_values_and_link_fields(self):
         self.as_person('teacher-1')

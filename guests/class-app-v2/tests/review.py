@@ -145,6 +145,50 @@ echo '<pre id="result">' . h(json_encode($value)) . '</pre>';
                     subprocess.run(['docker', 'exec', APP_CONTAINER, 'php', '-r', 'unlink($argv[1]);', path], check=True)
 
 
+    def test_broken_libraries_only_disable_their_dependent_pages(self):
+        modules = [('assignment-detail', '/assignment?id=5', 'find_assignment'),
+                   ('message-view', '/messages', 'render_message'),
+                   ('upcoming', '/upcoming', 'upcoming_assignments')]
+        routes = ('/', '/assignments', '/assignment?id=5', '/messages', '/upcoming',
+                  '/new-assignment', '/submissions?assignment=1')
+        self.request('/__dev/as/teacher-1')
+        for module, dependent, function in modules:
+            for exception, source in [
+                ('ParseError', "<?php throw new RuntimeException('PRIVATE LIBRARY TEXT') syntax error;"),
+                ('RuntimeException', "<?php echo 'PRIVATE LIBRARY TEXT'; throw new RuntimeException('PRIVATE LIBRARY TEXT');"),
+            ]:
+                with self.subTest(module=module, exception=exception):
+                    path = '/var/www/html/lib/' + module + '.php'
+                    original = subprocess.check_output(['docker', 'exec', APP_CONTAINER, 'cat', path], text=True)
+                    try:
+                        self.write_library(path, source)
+                        for route in routes:
+                            status, body, _ = self.request(route)
+                            self.assertEqual(status, 502 if route == dependent else 200, (module, route, body))
+                            self.assertNotIn('PRIVATE LIBRARY TEXT', body)
+                        self.assertEqual(self.request('/health')[0], 503)
+                        # Even when a helper cannot load, an added page must not claim its names.
+                        self.install('aaa-library-shadow', '<?php function ' + function + '() {} '
+                                     + "return ['menu'=>'Shadow','roles'=>['teacher'],'order'=>50,"
+                                     + "'handler'=>static fn()=> 'Shadow'];")
+                        self.assertEqual(self.request('/aaa-library-shadow')[0], 502)
+                        self.assertEqual(self.request('/')[0], 200)
+                        logs = subprocess.check_output(['docker', 'logs', APP_CONTAINER], stderr=subprocess.STDOUT, text=True)
+                        self.assertRegex(logs, exception + r'[^\n]*' + re.escape(module) + r'\.php:\d+')
+                        self.assertNotIn('PRIVATE LIBRARY TEXT', logs)
+                    finally:
+                        self.write_library(path, original)
+                        if self.files and self.files[-1].endswith('/aaa-library-shadow.php'):
+                            temporary = self.files.pop()
+                            subprocess.run(['docker', 'exec', APP_CONTAINER, 'php', '-r', 'unlink($argv[1]);', temporary], check=True)
+                    self.assertEqual(self.request(dependent)[0], 200)
+                    self.assertEqual(self.request('/health')[0], 200)
+
+    def write_library(self, path, source):
+        subprocess.run(['docker', 'exec', '-i', APP_CONTAINER, 'php', '-r',
+                        '$p=$argv[1]; $mtime=filemtime($p); file_put_contents($p, stream_get_contents(STDIN)); touch($p,$mtime+2);',
+                        path], input=source, text=True, check=True)
+
     def test_unexpected_error_is_logged_without_its_message(self):
         self.page('review-log', "throw new RuntimeException('PRIVATE PUPIL TEXT FOR LOG TEST');")
         status, body, _ = self.request('/review-log')

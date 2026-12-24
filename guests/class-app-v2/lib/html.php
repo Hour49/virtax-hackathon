@@ -197,7 +197,8 @@ function layout(string $title, array $me, array $pages, string $current, string 
         . '<p class="nav-label">YOUR CLASSROOM</p>';
     foreach ($pages as $name => $page) {
         if ($page['menu'] !== null && (!$me || in_array($me['person']['role'], $page['roles'], true))) {
-            echo '<a href="/' . ($name === 'home' ? '' : h($name)) . '"' . ($name === $current ? ' aria-current="page"' : '') . '>' . h($page['menu']) . '</a>';
+            echo '<a href="/' . ($name === 'home' ? '' : h($name)) . '"'
+                . ($name === $current ? ' aria-current="page"' : '') . '>' . h($page['menu']) . '</a>' . "\n";
         }
     }
     echo '</nav>'

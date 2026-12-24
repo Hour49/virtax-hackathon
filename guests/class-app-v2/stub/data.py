@@ -141,8 +141,6 @@ class School:
                 previous, response = self.repeats[key]
                 if previous != fingerprint:
                     raise Refused()
-                if resource == 'messages' and not self.can_read_message(person, response[1]):
-                    raise Refused()
                 return response[0], self.project(version, resource, response[1])
             status, result = self.mutate(person, resource, method, parameters, body)
         elif op == 'me.get':

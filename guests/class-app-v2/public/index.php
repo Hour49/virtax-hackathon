@@ -4,11 +4,6 @@ require_once __DIR__ . '/../lib/api.php';
 require_once __DIR__ . '/../lib/html.php';
 require_once __DIR__ . '/../lib/pages.php';
 
-// Load shared declarations before checking added pages for conflicting names.
-require_once __DIR__ . '/../lib/assignment-detail.php';
-require_once __DIR__ . '/../lib/message-view.php';
-require_once __DIR__ . '/../lib/upcoming.php';
-
 // Turn warnings into catchable errors without letting PHP log their potentially private text.
 set_error_handler(static function (int $severity, string $message, string $file, int $line): bool {
     if (!(error_reporting() & $severity)) { return true; }
@@ -22,9 +17,10 @@ $name = $path === '/' ? 'home' : substr((string) $path, 1);
 $me = [];
 $level = ob_get_level();
 try {
-    [$pages, $failed] = load_pages();
+    [$libraries, $reserved] = load_libraries();
+    [$pages, $failed] = load_pages($libraries, $reserved);
     if ($health) {
-        if ($failed) { throw new PageError('A page could not be loaded.', 503); }
+        if ($failed || in_array(false, $libraries, true)) { throw new PageError('A page could not be loaded.', 503); }
         $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__), FilesystemIterator::SKIP_DOTS));
         $warmed = 0;
         foreach ($files as $file) {

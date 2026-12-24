@@ -153,6 +153,16 @@ class DataHandler(Handler):
                 result = STATE.school.me(person)
                 result['now'] = fault['now']
                 self.reply(200, result); return
+            if TESTING and mode == 'me-names' and split.path in ('/v1/me', '/v2/me'):
+                # Names are display data; keep IDs, relationships and saved records unchanged.
+                def mark_names(value):
+                    if isinstance(value, dict):
+                        return {key: '<em>' + item + '</em> & "quote"' if key == 'name'
+                                else mark_names(item) for key, item in value.items()}
+                    if isinstance(value, list):
+                        return [mark_names(item) for item in value]
+                    return value
+                self.reply(200, mark_names(STATE.school.me(person))); return
             if mode == 'examples':
                 operation, _ = STATE.school.operation(self.command, split.path)
                 fixture = json.loads((CONTRACTS / 'class-app-v1/examples' / ('valid-' + operation.replace('assignments.schedule', 'assignments.create').replace('.', '-') + '-response.json')).read_text())

@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+$requireLibrary('message-view');
 
 $handler = static function (DataApi $api, array $me): string
 {

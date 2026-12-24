@@ -40,7 +40,7 @@ $handler = static function (DataApi $api, array $me): string
         . '<p class="eyebrow">CONVERSATIONS</p>'
         . '<p class="number">' . count($messages) . '</p>'
         . '<h2>Messages to read</h2>'
-        . '<p>' . ($role === 'parent' ? 'Your conversations and your child’s messages.' : 'Keep questions and answers together.') . '</p>'
+        . '<p>' . ($role === 'parent' ? 'Your conversations and your child’s shared messages.' : 'Keep questions and answers together.') . '</p>'
         . '</section>'
         . '</div>';
     if ($role === 'parent') {

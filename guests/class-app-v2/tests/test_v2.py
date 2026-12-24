@@ -101,6 +101,16 @@ class ReleaseTwoTests(unittest.TestCase):
         with self.assertRaises(Refused):
             self.save(body)
 
+    def test_message_replay_is_bound_to_the_sender(self):
+        body = {'to': 'parent-1', 'about_pupil': 'pupil-5', 'text': 'A shared update', 'teacher_only': False}
+        first = self.save(body, person='teacher-1', action='same-form')[1]
+        second = self.save(body, person='teacher-2', action='same-form')[1]
+        self.assertNotEqual(first['id'], second['id'])
+        self.assertEqual((first['from'], second['from']), ('teacher-1', 'teacher-2'))
+        self.assertEqual(self.save(body, person='teacher-1', action='same-form')[1], first)
+        self.assertEqual(self.save(body, person='teacher-2', action='same-form')[1], second)
+        self.assertEqual(len(self.school.seed['messages']), 8)
+
     def test_privacy_switch_off_is_detected(self):
         _, row = self.private_message()
         self.assertNotIn(row['id'], [m['id'] for m in self.read('parent-1', 'messages', 1)['items']])

@@ -93,8 +93,12 @@ inside the handler. Use closures to avoid shared function names. A page with a
 syntax error, conflicting declaration, invalid metadata or load exception is
 omitted from the menu, shows an unavailable page at its route, and fails `/health`.
 Other pages remain available. `lib/pages.php` handles this loading boundary.
-The front controller loads shipped shared helpers before discovering pages, so
-added pages cannot claim their function names first.
+The front controller loads each shared helper module independently before page
+discovery. A failed module is logged without its error text, makes `/health` fail,
+and disables only pages declaring that dependency with `$requireLibrary('name')`.
+The loader reserves the modules' declared exports even when a file is damaged,
+so an added page cannot claim their function names first. When adding an export
+to these shared modules, keep its name in `load_libraries()` alongside its module.
 Unexpected errors are logged as class, file and line only, with no exception
 message or trace. Use `PageError($safeMessage, $status)` only for text intended for
 the person using the page; all other exceptions get the general error sentence.

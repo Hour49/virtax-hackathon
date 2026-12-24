@@ -1,13 +1,14 @@
 <?php
 declare(strict_types=1);
 
-function log_unexpected(Throwable $error): void
+function log_unexpected(Throwable $error, ?string $source = null): void
 {
     // Exception messages can contain submitted work. Do not log messages or traces.
-    error_log(get_class($error) . ' in ' . $error->getFile() . ':' . $error->getLine());
+    $file = $error->getFile() ?: ($source ?? __FILE__);
+    error_log(get_class($error) . ' in ' . $file . ':' . $error->getLine());
 }
 
-function check_page_source(string $file): void
+function check_page_source(string $file, array $reserved = []): void
 {
     $tokens = array_values(array_filter(PhpToken::tokenize(file_get_contents($file), TOKEN_PARSE),
         fn(PhpToken $token): bool => !$token->isIgnorable()));
@@ -42,7 +43,7 @@ function check_page_source(string $file): void
             $key = ($function ? 'function:' : 'class:') . strtolower($name);
             $exists = $function ? function_exists($name)
                 : class_exists($name, false) || interface_exists($name, false) || trait_exists($name, false);
-            if ($exists || isset($declared[$key])) {
+            if ($exists || isset($declared[$key]) || isset($reserved[$key])) {
                 // A redeclaration is a fatal error even inside try/catch: reject it before require.
                 throw new ErrorException('', 0, E_ERROR, $file, $token->line);
             }
@@ -51,8 +52,45 @@ function check_page_source(string $file): void
     }
 }
 
-function load_pages(): array
+function load_libraries(): array
 {
+    // Reserve exports even when a damaged module cannot declare them this request.
+    $modules = [
+        'assignment-detail' => ['find_assignment', 'render_assignment_heading', 'render_assignment_overview',
+            'render_submitted_work', 'render_children_work', 'render_hand_in'],
+        'message-view' => ['render_message', 'render_message_form'],
+        'upcoming' => ['upcoming_assignments'],
+    ];
+    $available = [];
+    $reserved = [];
+    foreach ($modules as $name => $exports) {
+        foreach ($exports as $export) { $reserved['function:' . $export] = true; }
+        $file = __DIR__ . '/' . $name . '.php';
+        $available[$name] = false;
+        $level = ob_get_level();
+        $status = http_response_code();
+        ob_start();
+        try {
+            check_page_source($file);
+            (static fn(string $path): mixed => require $path)($file);
+            $available[$name] = true;
+        } catch (Throwable $error) {
+            log_unexpected($error, $file);
+        } finally {
+            while (ob_get_level() > $level) { ob_end_clean(); }
+            http_response_code($status ?: 200);
+        }
+    }
+    return [$available, $reserved];
+}
+
+function load_pages(array $libraries, array $reserved): array
+{
+    $requireLibrary = static function (string $name) use ($libraries): void {
+        if (($libraries[$name] ?? false) !== true) {
+            throw new PageError('A required part of this page is unavailable.', 502);
+        }
+    };
     $pages = [];
     $failed = [];
     foreach (glob(__DIR__ . '/../pages/*.php') as $file) {
@@ -62,8 +100,8 @@ function load_pages(): array
         $status = http_response_code();
         ob_start();
         try {
-            check_page_source($file);
-            $page = (static fn(string $path): mixed => require $path)($file);
+            check_page_source($file, $reserved);
+            $page = (static fn(string $path, Closure $requireLibrary): mixed => require $path)($file, $requireLibrary);
             if (!is_array($page) || !array_key_exists('menu', $page)
                 || ($page['menu'] !== null && !is_string($page['menu']))
                 || !isset($page['roles'], $page['order'], $page['handler'])
@@ -74,7 +112,7 @@ function load_pages(): array
             }
             $pages[$name] = $page;
         } catch (Throwable $error) {
-            log_unexpected($error);
+            log_unexpected($error, $file);
             $failed[$name] = true;
         } finally {
             while (ob_get_level() > $level) { ob_end_clean(); }
