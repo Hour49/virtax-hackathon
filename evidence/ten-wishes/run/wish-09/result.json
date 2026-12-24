@@ -1,0 +1,46 @@
+{
+  "blocks": 4,
+  "end": "checked",
+  "not_looked_at": [],
+  "not_noticed": [
+    {
+      "block": 4,
+      "file": "public/app.css",
+      "with": []
+    }
+  ],
+  "questions": [
+    {
+      "got": "an answer",
+      "input_tokens": 28623,
+      "list_price_micro_dollars": 168472,
+      "output_tokens": 2699,
+      "prompt": "wish-check-2",
+      "seconds": 23,
+      "try": 1
+    },
+    {
+      "got": "an answer",
+      "input_tokens": 27798,
+      "list_price_micro_dollars": 157352,
+      "output_tokens": 2308,
+      "prompt": "wish-code-3",
+      "seconds": 19,
+      "try": 1
+    }
+  ],
+  "role": "parent",
+  "says": "The test puts away two messages one after the other, leaves the page and comes back. Only the messages you have not put away may still be in your list, and your child must still see all of theirs.",
+  "seconds": 44,
+  "steps": [
+    {
+      "step": "check-1",
+      "why_not_used": null
+    },
+    {
+      "step": "code-1",
+      "why_not_used": null
+    }
+  ],
+  "words": "Let me put away messages I've dealt with, so I only see the ones I still have to do something about."
+}

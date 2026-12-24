@@ -4,6 +4,7 @@
 pub mod connections;
 pub mod fleet;
 pub mod guest;
+pub mod kept_pages;
 pub mod ledger;
 pub mod live;
 pub mod live_database;

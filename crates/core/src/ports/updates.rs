@@ -5,10 +5,13 @@ use crate::formats::check::Check;
 use crate::formats::release::{AppSource, ContractVersion, Migration, Rename};
 use crate::ids::{FamilyId, PersonId, PointId, ReleaseId, UpdateId, VersionId};
 use crate::ports::fleet::TestWorld;
+use crate::ports::kept_pages::Differs;
 use crate::ports::versions::{CheckError, LastFailure};
 use crate::serves::AppVersion;
-use crate::version::{Build, BuiltOn, OldVersionSafety, Verdict, VersionRecord};
+use crate::version::{Build, BuiltOn, NotSeen, OldVersionSafety, Verdict, VersionRecord};
 use std::collections::BTreeSet;
+
+pub use crate::version::How;
 
 /// Releases that are ready to be read. The ledger has only their IDs, and after a restart the run needs
 /// the rest again.
@@ -122,13 +125,6 @@ pub struct BuiltAgain {
     pub how: How,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum How {
-    /// The change still fitted, and nobody asked the AI. The build keeps the old `made_by`.
-    CarriedOver,
-    Rebuilt,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum NoBuild {
     /// It costs a try, because the same one would end the same way or be paid again:
@@ -223,6 +219,10 @@ pub struct Compared {
     /// An answer that nobody would see (`VisitError::NotShown`) or that is too large is `Failed` at once,
     /// if only the tested version gives it.
     pub failure: Option<LastFailure>,
+    /// With `LooksDifferent`: the pages that the owner compares. Otherwise `None`.
+    pub differs: Option<Differs>,
+    /// With `Passed` and `LooksDifferent`: what the comparison says nothing about. Otherwise empty.
+    pub not_seen: NotSeen,
 }
 
 /// Opens a version as one of its real users, in a copy of the live database of their own (spec 05,

@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "names": {
+    "links": [],
+    "headings": [],
+    "labels": [],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "pupil-4",
+      "steps": [
+        {"open": "/"},
+        {"expect_text": {"target": {"page": true}, "contains": "4"}},
+        {"open": "/assignment?id=6"},
+        {"submit": {"form": {"label": "Hand in"}, "fields": [{"label": "Work", "value": "I learned that a shadow is shortest at noon. Why are winter shadows so long?"}]}},
+        {"open": "/"},
+        {"expect_text": {"target": {"page": true}, "contains": "5"}}
+      ]
+    },
+    {
+      "as": "pupil-3",
+      "steps": [
+        {"open": "/assignment?id=5"},
+        {"submit": {"form": {"label": "Hand in"}, "fields": [{"label": "Work", "value": "My plant has round leaves. Why do they turn to the window?"}]}},
+        {"open": "/"},
+        {"expect_text": {"target": {"page": true}, "contains": "4"}},
+        {"open": "/assignment?id=4"},
+        {"submit": {"form": {"label": "Hand in"}, "fields": [{"label": "Work", "value": "One leaf has a smooth edge and the other has teeth."}]}},
+        {"open": "/"},
+        {"expect_text": {"target": {"page": true}, "contains": "5"}}
+      ]
+    },
+    {
+      "as": "teacher-1",
+      "steps": [
+        {"open": "/"},
+        {"expect_status": 200}
+      ]
+    },
+    {
+      "as": "parent-1",
+      "steps": [
+        {"open": "/"},
+        {"expect_status": 200}
+      ]
+    }
+  ]
+}

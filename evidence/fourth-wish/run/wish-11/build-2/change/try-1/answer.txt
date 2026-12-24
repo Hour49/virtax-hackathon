@@ -1,0 +1,14 @@
+CHANGE 1
+FILE pages/home.php
+SEARCH
+        . '<h1>Hello, ' . h($me['person']['name']) . '.</h1>';
+REPLACE
+        . '<h1>Hello, ' . h($me['person']['name']) . '.</h1>';
+    if ($role === 'pupil') {
+        $handedIn = array_column($api->submissions(), 'assignment');
+        $done = count(array_filter($assignments, fn(array $a): bool => in_array($a['id'], $handedIn, true)));
+        $total = count($assignments);
+        echo '<p class="notice">You have handed in ' . $done . ' of your ' . $total . ($total === 1 ? ' task' : ' tasks') . '.</p>';
+    }
+END
+DONE

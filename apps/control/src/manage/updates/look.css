@@ -1,0 +1,9 @@
+main{max-width:120rem;width:100%;padding:1.5rem clamp(1rem,3vw,3rem) 3rem;box-shadow:none}
+body:has(>main){background:Canvas}
+body>.bar{padding-inline:clamp(1rem,3vw,3rem)}
+main>p,main>ul,.said{max-width:44rem}
+section{margin:0 0 2rem}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(22rem,100%),1fr));gap:1rem}
+figure{min-width:0;margin:0}
+figcaption{margin:0 0 .4rem}
+iframe{display:block;width:100%;height:clamp(22rem,70vh,52rem);border:1px solid var(--line);border-radius:.5rem}
