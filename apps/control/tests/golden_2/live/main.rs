@@ -2,13 +2,15 @@
 //! `control`, and takes the place of that `control` with it:
 //!
 //! - `saves ADDRESS FILE PAUSE FROM TO AT_ONCE PERSON...`: these people save through the router, until the
-//!   file `FILE.stop` is there. Each save is a line in FILE.
+//!   file `FILE.stop` is there. Each save is a line in FILE, and what they got instead of a page is one in `got`
+//!   beside it.
 //! - `limits`: how many messages one person may send in a day, and how much text.
 //! - `watches ADDRESS FILE`: the five people of this run open their app, one after the other, again and
 //!   again. What each of them saw is a line in FILE.
 //! - `puts-away ADDRESS FILE TEXT`: the parent with the wish about messages puts the one with this text away.
 //!   Beside FILE, `looks` has a line for this and for each page with messages that anybody here had.
 //! - `still-away ADDRESS TEXT`: whether that message is still away for them, and others are not.
+//! - `shows ADDRESS FOLDER WHEN`: keeps the page and the style sheet of each of the five in FOLDER.
 //! - `PROFILE wishes EVIDENCE`: before `control` starts, four people get a version with code and a check from
 //!   `evidence/`, and use it from then on.
 //! - `owner-begins ADDRESS PERSON RELEASE`, `owner-says-yes ADDRESS PERSON`: the owner at their real pages.
@@ -53,6 +55,7 @@ async fn main() {
                 from: from.parse().unwrap(),
                 to: to.parse().unwrap(),
                 pause: Duration::from_millis(pause.parse().unwrap()),
+                ..savers::Group::everybody()
             };
             savers::save(address.parse().unwrap(), file, group).await;
         }
@@ -71,6 +74,10 @@ async fn main() {
         }
         ["still-away", address, text] => {
             println!("{}", seen::is_away(address.parse().unwrap(), text).await);
+        }
+        ["shows", address, folder, when] => {
+            let kept = seen::shows(address.parse().unwrap(), Path::new(folder), when).await;
+            println!("{}", kept.join("\n"));
         }
         [profile, what @ ("wishes" | "serves"), file] => {
             let text = std::fs::read_to_string(profile).unwrap();

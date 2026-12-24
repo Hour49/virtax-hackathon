@@ -29,11 +29,11 @@ use yours_core::ports::live::{
     SwitchError,
 };
 use yours_core::ports::live_database::LiveDatabase;
-use yours_core::ports::updates::{BuildAgain, NewRelease};
+use yours_core::ports::updates::{BuildAgain, Compared, NewRelease};
 use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_core::text::Few;
-use yours_core::version::{OldVersionSafety, Verdict};
+use yours_core::version::{NotSeen, OldVersionSafety, Verdict};
 use yours_testkit::build::{built, extra, file, person, release, school_time, version, wish};
 use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::FakeFleet;
@@ -286,7 +286,13 @@ impl Outside {
         connections
     }
 
-    fn updates(&self, mounted: &Mounted, releases: FakeReleases, help: &Help) -> Updates {
+    fn updates(
+        &self,
+        mounted: &Mounted,
+        releases: FakeReleases,
+        help: &Help,
+        pages: FakeFourWay,
+    ) -> Updates {
         let log: Arc<dyn OperationLog> = self.ledger.clone();
         let runner = Arc::new(Runner::new(log, Arc::new(NoHook)));
         let slowly = Arc::new(Slowly(self.live.clone()));
@@ -329,7 +335,7 @@ impl Outside {
             releases: Arc::new(releases),
             build: self.builds_again(mounted, help),
             checks: Arc::new(checks),
-            four_way: Arc::new(FakeFourWay::all_same()),
+            four_way: Arc::new(pages),
             records: Arc::new(FakeRecords::new(|_| Ok(Verdict::Passed))),
             old_with_new: Arc::new(old_versions()),
             observations: mounted.observations.clone(),
@@ -360,6 +366,9 @@ impl Outside {
         let works = Makes::Rebuilt(wish_file("notes", "the wish notes works again"));
         builds.plan(&version("notes"), 1, fails("notes"));
         builds.plan(&version("notes"), 2, works);
+        // Only if the owner doesn't want the first one.
+        let other = Makes::Rebuilt(wish_file("steps", "the wish steps works, and looks better"));
+        builds.plan(&version("steps"), 2, other);
         for number in 1..=3 {
             builds.plan(&version("dark"), number, fails("dark"));
         }
@@ -404,7 +413,22 @@ impl Town {
         Self::with("new app", Help::Planned, Goes::ByItself).await
     }
 
+    /// The owner is asked about Ana's wish and about Ben's.
+    pub async fn where_new_pages_look_different() -> Self {
+        let pages = FakeFourWay::new(|_| Compared {
+            verdict: Verdict::LooksDifferent,
+            failure: None,
+            differs: None,
+            not_seen: NotSeen::default(),
+        });
+        Self::with_pages("new app", Help::Planned, Goes::ByItself, pages).await
+    }
+
     async fn with(says: &'static str, help: Help, goes: Goes) -> Self {
+        Self::with_pages(says, help, goes, FakeFourWay::all_same()).await
+    }
+
+    async fn with_pages(says: &'static str, help: Help, goes: Goes, pages: FakeFourWay) -> Self {
         let (public, public_door) = door();
         let (data, data_door) = door();
         let outside = Outside::new().await;
@@ -430,7 +454,7 @@ impl Town {
         let owners = vec![person(OWNER)];
         let mounted = mount(ports, settings, owners, [3; 32]).await;
         let mut mounted = mounted.unwrap();
-        let updates = Arc::new(outside.updates(&mounted, releases, &help));
+        let updates = Arc::new(outside.updates(&mounted, releases, &help, pages));
         updates.recover().await.unwrap();
         if goes == Goes::ByItself {
             mounted.connect_updates(updates.clone(), outside.platform.clone());

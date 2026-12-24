@@ -1,16 +1,17 @@
 //! What people see from outside, through the router, during an update.
 
-use crate::savers::{NEW, Person, append_look, ask, between, is_over, now, write_look};
+use crate::savers::{
+    App, NEW, Person, append, ask, between, is_over, is_whole, now, opens, status, write_look,
+};
 use crate::wishes::{HANDED_IN, MISSED, PUT_AWAY, WEEK};
-use control::frame::{FORM_ID, Pages};
-use control::router::{OurPage, OurPages};
+use control::frame::FORM_ID;
 use serde_json::json;
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::net::SocketAddr;
+use std::path::Path;
 use std::time::Duration;
 use tokio::time::sleep;
-use yours_core::choice::{Notice, WhyNot};
 
 /// Who, their page, and what only their wish puts there. The last one has no wish.
 const PEOPLE: [(&str, &str, &str); 5] = [
@@ -25,85 +26,8 @@ const LEFT_BEHIND: &str = "your version could not come along";
 /// Between two pages.
 const PAUSE: Duration = Duration::from_millis(500);
 
-fn status(page: &str) -> &str {
-    page.split(' ').nth(1).unwrap_or("none")
-}
-
-/// An open app: its address, its cookie, and whether our page around it says that the version is gone.
-struct App {
-    host: String,
-    cookie: String,
-    left_behind: bool,
-}
-
-/// `Err`: what came instead, in one word and its status.
-async fn opens(person: &mut Person) -> Result<App, String> {
-    if person.session.is_none() {
-        person.session = Some(person.sign_in().await.ok_or("no-sign-in none")?);
-    }
-    let session = person.session.as_deref().unwrap();
-    let frame = ask(person.server, "GET /", &person.app(), session, "").await;
-    let frame = frame.ok_or("broken no-answer")?;
-    let source = between(&frame, "src=\"http://", "\"");
-    let source = source.ok_or_else(|| format!("broken no-frame-{}", status(&frame)))?;
-    let (host, path) = source.split_once('/').unwrap();
-    let entered = ask(person.server, &format!("GET /{path}"), host, "", "").await;
-    let entered = entered.ok_or("broken no-answer")?;
-    let cookie = between(&entered, "set-cookie: ", ";").ok_or_else(|| instead(&entered))?;
-    Ok(App {
-        host: host.to_owned(),
-        cookie: cookie.to_owned(),
-        left_behind: frame.contains(LEFT_BEHIND),
-    })
-}
-
-/// The titles of our own pages that ask to try again, from `control` itself, and what they ask for.
-fn ours() -> Vec<(String, &'static str)> {
-    let typed = None;
-    // The reason is in the text and not in the title.
-    let why = WhyNot::NotSure;
-    let mut pages = vec![
-        (
-            OurPage::Starting {
-                typed: typed.clone(),
-            },
-            "asked-to-wait",
-        ),
-        (OurPage::Updating { typed }, "asked-to-wait"),
-        (OurPage::Moved, "asked-to-open-again"),
-    ];
-    for notice in [
-        Notice::AppUpdated,
-        Notice::VersionCameAlong,
-        Notice::OldVersionStays(why),
-        Notice::VersionLeftBehind(why),
-    ] {
-        // Not a good page, and not a broken one: whoever had the app open hears it once (spec 03).
-        pages.push((OurPage::AfterUpdate { notice }, "told-of-the-update"));
-    }
-    let title = |page: &OurPage| title(&String::from_utf8(Pages.html(page)).unwrap()).to_owned();
-    pages
-        .iter()
-        .map(|(page, word)| (title(page), *word))
-        .collect()
-}
-
-fn title(page: &str) -> &str {
-    between(page, "<title>", "</title>").unwrap_or("no title")
-}
-
-/// A page without the app in it. Some of ours ask to try again, and are no broken page. Of a broken one, its title is
-/// written down too.
-fn instead(page: &str) -> String {
-    let title = title(page);
-    match ours().iter().find(|(ours, _)| ours == title) {
-        Some((_, word)) => format!("{word} {}", status(page)),
-        None => format!("broken {} {title}", status(page)),
-    }
-}
-
 async fn sees(person: &mut Person, path: &str, mark: &str, file: &str) -> Result<String, String> {
-    let app = opens(person).await?;
+    let (app, around) = opens(person).await?;
     let line = format!("GET {path}");
     let asked = now();
     let page = ask(person.server, &line, &app.host, &app.cookie, "").await;
@@ -111,20 +35,14 @@ async fn sees(person: &mut Person, path: &str, mark: &str, file: &str) -> Result
     if path == "/messages" {
         write_look(file, asked, now(), &person.name, &page);
     }
-    if status(&page) != "200" {
-        return Err(instead(&page));
-    }
-    // The whole page: a PHP error in the middle ends it early.
-    if !page.contains("</html>") || !page.contains("<nav") {
-        return Err("broken cut-off".to_owned());
-    }
+    is_whole(&page)?;
     let release = if page.contains(NEW) { "new" } else { "old" };
     let wish = if page.contains(mark) {
         "with-wish"
     } else {
         "plain"
     };
-    let frame = if app.left_behind {
+    let frame = if around.contains(LEFT_BEHIND) {
         "says-why"
     } else {
         "says-nothing"
@@ -158,10 +76,64 @@ pub async fn watch(server: SocketAddr, file: &str) {
     }
 }
 
+/// Where the wish of these two is a page of its own: on their first page is only the link to it.
+const OWN_PAGE: [(&str, &str); 2] = [
+    (MISSED.author, "/missed-deadlines"),
+    (WEEK.author, "/this-week"),
+];
+
+/// Keeps the page of each of the five, and the style sheet that it asks for: PERSON-WHEN.html and .css. Gives a line
+/// for each: "kept" and which page it was, or what came instead of the page or its style sheet.
+pub async fn shows(server: SocketAddr, folder: &Path, when: &str) -> Vec<String> {
+    let mut lines = Vec::new();
+    for (name, path, _) in PEOPLE {
+        match page_and_style(server, name, path).await {
+            Ok((path, files)) => {
+                lines.push(format!("kept {name} {path}"));
+                for (end, text) in files {
+                    std::fs::write(folder.join(format!("{name}-{when}.{end}")), text).unwrap();
+                }
+            }
+            Err(why) => lines.push(format!("NOT kept {name}: {why}")),
+        }
+    }
+    lines
+}
+
+async fn page_and_style(
+    server: SocketAddr,
+    name: &str,
+    path: &str,
+) -> Result<(String, [(&'static str, String); 2]), String> {
+    let (app, _) = opens(&mut person(server, name)).await?;
+    let get = async |path: &str| {
+        let answer = ask(server, &format!("GET {path}"), &app.host, &app.cookie, "").await;
+        answer.ok_or("broken no-answer")
+    };
+    let body = |answer: &str| answer.split_once("\r\n\r\n").unwrap().1.to_owned();
+    let mut path = path;
+    let mut page = get(path).await?;
+    is_whole(&page)?;
+    // Whoever is back on the normal app has no such page and no link to it.
+    let own = OWN_PAGE.iter().find(|(person, _)| *person == name);
+    if let Some((_, own)) = own.filter(|(_, own)| page.contains(&format!("href=\"{own}\""))) {
+        path = own;
+        page = get(path).await?;
+        is_whole(&page).map_err(|word| format!("{path}: {word}"))?;
+    }
+    let link = between(&page, "<link rel=\"stylesheet\" href=\"", "\"").ok_or("no style sheet")?;
+    let style = get(link).await?;
+    if status(&style) != "200" || !style.to_lowercase().contains("content-type: text/css") {
+        return Err(format!("{link}: broken {}", status(&style)));
+    }
+    let files = [("html", body(&page)), ("css", body(&style))];
+    Ok((path.to_owned(), files))
+}
+
 /// The messages of the parent with the wish: the page, and where to send its forms.
 async fn messages(server: SocketAddr) -> (App, String) {
     let mut parent = person(server, PUT_AWAY.author);
-    let app = opens(&mut parent).await.unwrap();
+    let (app, _) = opens(&mut parent).await.unwrap();
     let page = ask(server, "GET /messages", &app.host, &app.cookie, "").await;
     let page = page.unwrap();
     assert_eq!(status(&page), "200", "the messages of {}", PUT_AWAY.author);
@@ -171,7 +143,7 @@ async fn messages(server: SocketAddr) -> (App, String) {
 /// This person puts the message with this text away. `asked` and `had` are about that request.
 fn write_away(file: &str, asked: u128, had: u128, who: &str, text: &str) {
     let away = json!({ "asked": asked, "had": had, "who": who, "away": text });
-    append_look(file, &away);
+    append(file, "looks", &away.to_string());
 }
 
 /// Presses "Put away" at the message with this text.
@@ -186,11 +158,10 @@ pub async fn put_away(server: SocketAddr, file: &str, text: &str) -> &'static st
     let form = format!("{FORM_ID}={}&message={}", field(FORM_ID), field("message"));
     let asked = now();
     let answer = ask(server, "POST /messages", &app.host, &app.cookie, &form).await;
+    // Whatever the answer is, and also if none came: the message can be away from now on.
+    write_away(file, asked, now(), PUT_AWAY.author, text);
     match answer {
-        Some(answer) if status(&answer) == "303" => {
-            write_away(file, asked, now(), PUT_AWAY.author, text);
-            "put away"
-        }
+        Some(answer) if status(&answer) == "303" => "put away",
         Some(_) | None => "not put away",
     }
 }

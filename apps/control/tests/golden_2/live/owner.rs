@@ -1,14 +1,19 @@
 //! The owner at their real pages: requests to them over HTTP, with cookies and forms, and not a owner. They sign in
 //! at the app, go over to `manage`, and press what is there. Nothing here calls a part of `control`.
 
-use crate::savers::{ask, between};
+use crate::savers::{NEW, ask, between, now};
 use control::frame::{FORM_ID, SIGN_IN};
 use control::manage::updates::{BEGIN, FINE, LOOK, NOT_SHOWN, RELEASE, UPDATES, VERSION};
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
+use std::time::Duration;
+use tokio::time::sleep;
 
 /// More than any of our pages needs.
 const MOST_HOPS: usize = 8;
+
+/// One a second.
+const MOST_PRESSES: usize = 60;
 
 /// The menu of the class app alone has more. A page that came empty has none.
 const FEWEST_WORDS: usize = 10;
@@ -94,6 +99,12 @@ impl Owner {
                 .map(|(name, value)| format!("{name}={value}"))
                 .collect();
             let answer = ask(self.server, &line, &host, &cookies.join("; "), &form).await;
+            // Every address and its answer, so that nobody has to guess it afterwards (run 9). A code works once.
+            let shown = line.split("code=").next().unwrap_or_default();
+            let said = answer
+                .as_deref()
+                .map_or("no answer", |one| one.lines().next().unwrap_or_default());
+            eprintln!("{} {host} {shown}: {said}", now());
             let answer = answer.ok_or_else(|| format!("no answer to {line} on {host}"))?;
             let (head, body) = answer.split_once("\r\n\r\n").unwrap_or((&answer, ""));
             for cookie in head
@@ -148,6 +159,19 @@ pub async fn begins(server: SocketAddr, name: &str, release: &str) -> Result<Str
     Ok(format!("begun: {}", page.says()))
 }
 
+/// The places that a yes counts for too, although the owner sees only their names.
+fn not_shown(look: &str) -> String {
+    let list = look.split_once("What else looks different</h2>");
+    let list = list.and_then(|(_, rest)| rest.split("</ul>").next());
+    let places = list.unwrap_or_default().split("<li>").skip(1);
+    let places: Vec<_> = places.filter_map(|one| one.split('<').next()).collect();
+    if places.is_empty() {
+        "nothing".to_owned()
+    } else {
+        places.join("; ")
+    }
+}
+
 /// Opens the two pages of each question, and says that they are fine. Gives a line for each.
 pub async fn says_yes(server: SocketAddr, name: &str) -> Result<Vec<String>, String> {
     let mut owner = Owner::signs_in(server, name).await?;
@@ -181,15 +205,29 @@ pub async fn says_yes(server: SocketAddr, name: &str) -> Result<Vec<String>, Str
             }
             shown.push(page.text);
         }
+        // The menu says which release a page is of. If the two were mixed up, the owner would say yes to the wrong one.
         let mut pairs = shown.chunks(2);
-        if shown.is_empty() || pairs.any(|pair| pair.len() != 2 || pair[0] == pair[1]) {
-            return Err(format!("{version}: not two different pages in each pair"));
+        let is_right =
+            |pair: &[String]| pair.len() == 2 && !pair[0].contains(NEW) && pair[1].contains(NEW);
+        if shown.is_empty() || !pairs.all(is_right) {
+            return Err(format!(
+                "{version}: not the page of now and then the new one in each pair"
+            ));
         }
+        let unseen = not_shown(&look.text);
         let form = format!("{}&{VERSION}={version}", look.field(FINE)?);
-        owner.sends(&manage, FINE, &form).await?.or_why()?;
+        // While a piece of work runs, our page asks them to try again in a moment.
+        let mut presses = 1;
+        let mut answer = owner.sends(&manage, FINE, &form).await?;
+        while answer.status == "409" && presses < MOST_PRESSES {
+            sleep(Duration::from_secs(1)).await;
+            presses += 1;
+            answer = owner.sends(&manage, FINE, &form).await?;
+        }
+        answer.or_why()?;
         let pairs = shown.len() / 2;
         lines.push(format!(
-            "{version}: {pairs} pairs of pages with content, said yes"
+            "{version}: {pairs} pairs of pages with content, said yes, pressed {presses} times, and it counts without being shown for {unseen}"
         ));
     }
     Ok(lines)
