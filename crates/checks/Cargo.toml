@@ -11,6 +11,11 @@ workspace = true
 
 [dependencies]
 yours-core.workspace = true
+# The parser inside scraper. Only through it can we stop a hostile page halfway.
+html5ever = "0.40"
+scraper = { version = "0.29", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
 yours-testkit.workspace = true
