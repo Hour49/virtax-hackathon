@@ -9,7 +9,7 @@ has_saved() { [ "$(saved)" -ge "$1" ]; }
 some_saves() { soon 120 has_saved $(($(saved) + $1)); } # that many more
 stop_savers() {
     touch "$work/saves.stop"
-    wait "$savers" || die "the people who save ended before anybody stopped them: $(tail -3 "$work/savers.said")"
+    wait "$savers" || die "the people who save ended too early, or got no whole page after their last save: $(tail -3 "$work/savers.said")"
     savers=''
 }
 # The longest time that one person waited for an answer to a save since then, and how it went.

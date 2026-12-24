@@ -71,4 +71,14 @@ stop_control() {
     took "$since" "control stopped"
     expect "control stopped cleanly" 0 "$code"
 }
+# After they were asked to end: waits, and then `kill -9`. Whoever ends `control` at once leaves its `claude -p` behind,
+# because that has a process group of its own and only `control` ends it.
+ends_by_itself() { # SECONDS PID...
+    local end=$(($(ms) + $1 * 1000)) pid
+    shift
+    for pid in "$@"; do
+        while kill -0 "$pid" 2>/dev/null && [ "$(ms)" -lt "$end" ]; do sleep 0.05; done
+        kill -9 "$pid" 2>/dev/null || true
+    done
+}
 is_open() { curl -s -o /dev/null "http://$PUBLIC/"; }
