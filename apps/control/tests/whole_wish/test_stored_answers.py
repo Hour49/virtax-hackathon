@@ -90,6 +90,7 @@ class StoredAnswers(unittest.TestCase):
         parts = {"THE APP: pages/home.php": "<?php", "THE WISH": SECOND, "AN EARLIER CHANGE": first, "WHAT HAPPENED": "its page was an error"}
         asked = "".join(f"=== 0123456789abcdef {name} ===\n{text}\n" for name, text in parts.items())
         again = json.loads(self.asks("wish-code-3.md", asked)[1])["result"]
+        self.assertNotRegex(again, "Deadline: |'deadline'")
         self.assertEqual(again.replace("['due_at']", "['deadline']").replace("Due date and time: ", "Deadline: "), first)
         # What a task has in each release. The first code reads a field that release 2 has no more.
         for app, code in (("class-app", first), ("class-app-v2", again)):
