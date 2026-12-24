@@ -7,5 +7,6 @@ pub mod ledger;
 pub mod live;
 pub mod model;
 pub mod platform;
+pub mod router;
 pub mod system;
 pub mod versions;
