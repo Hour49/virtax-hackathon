@@ -1,4 +1,4 @@
-main{max-width:none;width:100%;padding:1rem clamp(1rem,3vw,3rem) 3rem;box-shadow:none}
+main{max-width:none;width:100%;padding:1rem clamp(1rem,3vw,3rem) 3rem;box-shadow:none;overflow-x:clip}
 body:has(>main){background:Canvas}
 body>.bar{padding-inline:clamp(1rem,3vw,3rem)}
 :root{--good:light-dark(#1a7f4b,#5fd39a);--bad:light-dark(#b3261e,#ff9b91);--ask:light-dark(#8a5a00,#f0c14b)}
