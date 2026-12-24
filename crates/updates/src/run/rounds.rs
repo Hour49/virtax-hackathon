@@ -521,7 +521,8 @@ impl Updates {
                 Err(error) => (unsure_without(error).map(|found| (None, found)), Ok(())),
             };
             let (had, (verdict, why)) = found?;
-            if verdict == Verdict::Unsure {
+            // A failure too: a slow moment of ours can break the same page in both looks.
+            if verdict != Verdict::Passed {
                 self.server_is_quick(going).await?;
             }
             let had = had.map(|had| VersionEvent::HadInTheCopy {

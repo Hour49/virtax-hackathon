@@ -1,0 +1,101 @@
+command:  apps/control/tests/copy-switch-live.sh switch
+commit:   101a3e7255fe9cefd23060bbafbb9a199661292d
+date:     2026-12-24T19:04:46Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC
+          (AMD Ryzen 7 9800X3D 8-Core Processor, load 30.39 at the start). Times are not for publishing
+folder:   the run's own, with the ledger, was in /data/virtax/tmp (/dev/nvme1n1p1)
+beside:   jobs of ours for the ledger's repair and whatever else took the fourth build place, light jobs of ours, and other programs of this computer's owner. No merge check: this run held heavy-1 and three of the four build places
+
+== build, the images, the doorman, and the first start of control (after 1 s)
+virtax: vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+      3 ms  control stopped
+    ok  control stopped cleanly: wanted and got '0'
+== four later releases: the same app with another title, and one invented database change (after 96 s)
+    ok  people see the old app: wanted and got '0'
+== a database change that fails in the middle (after 158 s)
+    ok  the VM reaches the live database at its address: wanted and got 'reached'
+            switch: 2200 ms Ok(OldRelease { why: "the database refused the change: migration: SQLSTATE 42P07" })
+    ok  it stays the old release: wanted and got 'yes'
+    ok  it is another machine now: wanted and got 'yes'
+    ok  and the old one does not exist any more: wanted and got 'gone'
+            the old address was 10.64.0.2, the new one is 10.64.0.2
+            3 saves were under way when the switch began to change the database
+    ok  after the failure: somebody had sent a save while the switch kept everybody out: wanted and got 'yes'
+    ok  after the failure: the release, the gate, and the change of the database: wanted and got 'release-1 t 0'
+    ok  after the failure: every line of the people can be read: wanted and got '0'
+    ok  after the failure: each of 18 answered saves is there once: wanted and got '0'
+    ok  after the failure: none that was given back or refused is there, and none is there twice: wanted and got '0 0'
+    ok  after the failure: one database and 2 app(s), and nothing else is left: wanted and got '3 3 3 10'
+            a save meanwhile waited 1995 ms at most, saved 6, given back 0, refused 0, unknown 0
+== kill -9 before the switch, with the database changed already (after 167 s)
+    ok  the change is in the live database: wanted and got 'release-1 f 1'
+   1004 ms  the real control has gone back and is ready
+            3 saves were under way when the switch began to change the database
+    ok  after going back: somebody had sent a save while the switch kept everybody out: wanted and got 'yes'
+    ok  after going back: the release, the gate, and the change of the database: wanted and got 'release-1 t 0'
+    ok  after going back: every line of the people can be read: wanted and got '0'
+    ok  after going back: each of 24 answered saves is there once: wanted and got '0'
+    ok  after going back: none that was given back or refused is there, and none is there twice: wanted and got '0 0'
+    ok  after going back: one database and 1 app(s), and nothing else is left: wanted and got '2 2 2 8'
+            a save meanwhile waited 790 ms at most, saved 6, given back 0, refused 0, unknown 3
+      4 ms  control stopped
+    ok  control stopped cleanly: wanted and got '0'
+== the same, and kill -9 again in the middle of going back (after 175 s)
+            there is no live database now (machines, disks, networks, points: 3 4 4 9)
+    ok  control had not got ready: wanted and got '0'
+    789 ms  control has gone back at the second try
+            3 saves were under way when the switch began to change the database
+    ok  after two kills: somebody had sent a save while the switch kept everybody out: wanted and got 'yes'
+    ok  after two kills: the release, the gate, and the change of the database: wanted and got 'release-1 t 0'
+    ok  after two kills: every line of the people can be read: wanted and got '0'
+    ok  after two kills: each of 36 answered saves is there once: wanted and got '0'
+    ok  after two kills: none that was given back or refused is there, and none is there twice: wanted and got '0 0'
+FAILED  after two kills: one database and 1 app(s), and nothing else is left: wanted '2 2 2 6', got '3 3 3 8'
+      4 ms  control stopped
+    ok  control stopped cleanly: wanted and got '0'
+== an update that works, while people save (after 231 s)
+            switch: 2385 ms Ok(NewRelease)
+    ok  it is the new release: wanted and got 'yes'
+            3 saves were under way when the switch began to change the database
+    ok  after the switch: somebody had sent a save while the switch kept everybody out: wanted and got 'yes'
+    ok  after the switch: the release, the gate, and the change of the database: wanted and got 'release-4 t 1'
+    ok  after the switch: every line of the people can be read: wanted and got '0'
+    ok  after the switch: each of 66 answered saves is there once: wanted and got '0'
+    ok  after the switch: none that was given back or refused is there, and none is there twice: wanted and got '0 0'
+FAILED  after the switch: one database and 1 app(s), and nothing else is left: wanted '2 2 2 4', got '3 3 3 6'
+            a save meanwhile waited 1285 ms at most, saved 21, given back 3, refused 0, unknown 0
+    ok  people see the new app: wanted and got '1'
+== kill -9 right after the next switch, before anybody wrote it down (after 288 s)
+    ok  the live database has it, and its gate is closed: wanted and got 'release-5 f 1'
+   1059 ms  the real control has gone forward and is ready
+    ok  it is the same database machine: wanted and got 'mch_61e5c70e569e9b308382'
+            3 saves were under way when the switch began to change the database
+    ok  after going forward: somebody had sent a save while the switch kept everybody out: wanted and got 'yes'
+    ok  after going forward: the release, the gate, and the change of the database: wanted and got 'release-5 t 1'
+    ok  after going forward: every line of the people can be read: wanted and got '0'
+    ok  after going forward: each of 90 answered saves is there once: wanted and got '0'
+    ok  after going forward: none that was given back or refused is there, and none is there twice: wanted and got '0 0'
+    ok  after going forward: one database and 1 app(s), and nothing else is left: wanted and got '2 2 2 2'
+== at the end (after 299 s)
+    ok  at the end: every line of the people can be read: wanted and got '0'
+    ok  at the end: each of 90 answered saves is there once: wanted and got '0'
+    ok  at the end: none that was given back or refused is there, and none is there twice: wanted and got '0 0'
+            one person sent 31 messages at most (50 are allowed), and 475 bytes (73728)
+    ok  no save was refused because somebody had sent too much: wanted and got 'yes'
+      5 ms  control stopped
+    ok  control stopped cleanly: wanted and got '0'
+49 checks, 2 failed, 299 s
+==> /data/virtax/tmp/tmp.hn9C2aW5nc/control.said <==
+ INFO control::updates: the update is over update=update-3 switched=false
+
+==> /data/virtax/tmp/tmp.hn9C2aW5nc/desk.said <==
+
+==> /data/virtax/tmp/tmp.hn9C2aW5nc/first.said <==
+the live database is in the machine mch_c23f3fe4b36bc6b08947
+
+==> /data/virtax/tmp/tmp.hn9C2aW5nc/savers.said <==
+1798139124 INFO ready listen=10.64.255.201:80
+FAILED, see above
+
+ended with: 1

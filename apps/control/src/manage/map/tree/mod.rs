@@ -54,6 +54,8 @@ struct Sign {
     /// Its level, from 0.
     at: usize,
     way: Way,
+    /// How many tries of a done update did not pass.
+    stopped: usize,
     /// On the level that grows: what a person has to decide, or has decided.
     doubt: Option<Doubt>,
     /// It has just come in.
@@ -235,6 +237,7 @@ impl Rings<'_> {
         let sign = |at, way| Sign {
             at,
             way,
+            stopped: 0,
             doubt: None,
             is_new: false,
         };
@@ -255,7 +258,13 @@ impl Rings<'_> {
         let tested = past.ways.iter().position(Option::is_some);
         let made = builds.chain(tested).min().unwrap_or(live);
         let ways = (1..).zip(&past.ways).filter(|(at, _)| *at > made);
-        let ways = ways.map(|(at, way)| sign(at, way.unwrap_or(Way::Absent)));
+        let ways = ways.map(|(at, went)| {
+            let (way, stopped) = went.unwrap_or((Way::Absent, 0));
+            Sign {
+                stopped,
+                ..sign(at, way)
+            }
+        });
         let mut signs = vec![sign(made, Way::Made)];
         signs.extend(ways);
         let next = self.updates + 1;
@@ -263,6 +272,7 @@ impl Rings<'_> {
             signs.push(Sign {
                 at: next,
                 way,
+                stopped: 0,
                 doubt,
                 is_new: self.marks.has_result(wish.number),
             });

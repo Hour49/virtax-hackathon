@@ -249,7 +249,7 @@ fn a_frozen_check_stays_the_same() {
     ];
     let setup = Setup::new(app(), answers, judge);
     let end = setup.start();
-    let Ok(End::No(No::Owner { why })) = end else {
+    let Ok(End::No(No::Owner { why, .. })) = end else {
         panic!("{end:?}")
     };
     assert!(why.contains("One label is set twice."), "{why}");

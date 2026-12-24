@@ -263,6 +263,8 @@ fn ours() -> Vec<(String, &'static str)> {
         ),
         (OurPage::Updating { typed }, "asked-to-wait"),
         (OurPage::Moved, "asked-to-open-again"),
+        // Ours, but no good page: a run passes only without one.
+        (OurPage::SlowData { loads_again: true }, "told-it-is-slow"),
     ];
     for why in [GivenBack::AppUpdated, GivenBack::FormOver] {
         // Nothing was saved, they are told so, and their text is still there.
@@ -401,6 +403,15 @@ pub fn is_over(file: &str) -> bool {
     Path::new(&format!("{file}.stop")).exists()
 }
 
+/// Everybody saves quickly while the file `FILE.quick` is there, so that somebody saves in a short stop too.
+fn pause_now(file: &str, group: &Group) -> Duration {
+    if Path::new(&format!("{file}.quick")).exists() {
+        group.pause.min(PAUSE)
+    } else {
+        group.pause
+    }
+}
+
 /// Lines: when it was sent, when the answer came, the text, and what the person heard.
 async fn one(server: SocketAddr, name: String, file: &str, group: &Group) {
     let log = OpenOptions::new().create(true).append(true).open(file);
@@ -447,8 +458,8 @@ async fn one(server: SocketAddr, name: String, file: &str, group: &Group) {
             open = None;
         }
         // Whoever is told to stop does so at once, however long the pause is.
-        let pause = tokio::time::Instant::now() + group.pause;
-        while tokio::time::Instant::now() < pause && !is_over(file) {
+        let since = tokio::time::Instant::now();
+        while since.elapsed() < pause_now(file, group) && !is_over(file) {
             sleep(Duration::from_millis(100).min(group.pause)).await;
         }
     }

@@ -28,6 +28,16 @@ State them plainly. The README and the video script are written from this file.
   until they delete them. A real installation needs a domain on the Public Suffix List.
 - Our crash tests cover a crash of our controller, not a power cut. A test for power cuts of a machine ran on virtax
   once, on 24 December: 8 cuts, and no answered save was missing (`evidence/power-cuts/`). It doesn't cut the power of the server.
+- **If the whole server loses its power, answered saves can be lost.** On virtax, a flush inside a machine waits for no disk: its docs say that a
+  worker can lose what it hadn't pushed to its pool, at most 2 GiB of each disk ([storage](https://docs.virtax.dev/internals/storage)). Our ledger
+  is on another disk, which does wait. So after such a cut it can be ahead of the database, for example say that an update is done
+  while the database is back at the old release. We have neither measured how much is lost nor tried what `control` does then.
+- **No run on virtax with `kill -9` around the switch has passed yet.** Two are stored (24 December, `evidence/copy-switch/`), and both failed. The first one stopped early, by mistakes of our script.
+  The second one got to its end. Three times a test program made of `control`'s parts was killed around the switch, and the real `control` did the repair: it went back after a kill before the
+  switch, and forward after a kill right after it. The real `control` itself was killed only once, while it was going back. Each of 90 answered saves was there once. A save that was under way at a
+  kill ends as "unknown" for its sender: that shows that the gate held, and not that an answered save survived. For a while the app of an update that had gone back was left over, until the next
+  start of `control`. The run's ledger shows why: each start clears up one update, and our test program had left two. No test shows that yet. On fakes, tests end the program at each step of the
+  switch.
 - We build and test on one virtax server. It runs in a virtual machine on a desktop PC, so times measured there are
   not for publishing without saying so.
 - **Forks need more memory than containers.** In our first live test (virtax 0.1.19, nested VM, stand-in app), one more
@@ -44,10 +54,21 @@ State them plainly. The README and the video script are written from this file.
   person who was saving reads "Was it saved?", because the app can't tell this from a save without an answer.
 - Putting all machines to sleep before the server stops can't see a wake that is asked for at the very last moment.
 - Database changes have to finish within 10 seconds, or the update fails and nothing changes.
-- Old answers to repeated saves and expired sessions are not deleted yet.
+- A person can save 5,000 times in 24 hours through one version (a starting value). After that, saving is refused until
+  older saves are a day old, and the person sees our page. The count is in memory, so a restart of our server begins it again.
+- The answers to saves stay for a day. 5,000 of the largest ones that we tried take 29.5 MB. A person's next saves then
+  delete them, up to 20 each. Those of people who never save again stay.
 - Text with the character U+0000 can't be saved.
 - A save that takes longer than 10 seconds to arrive, or is larger than 1 MB or 1,000 fields, is not read. The page says
-  that nothing was saved. We don't have the text then, but going back in the browser usually brings it back.
+  that nothing was saved. We don't have the text then. In Chromium, going back in the browser brings it back. **In Firefox
+  it is gone:** all our pages forbid the browser to store them, and then Firefox forgets what was typed there, too (tried
+  on 24 December, Firefox 162). Our page says that only some browsers still have it, and to copy it before sending again.
+- **A wish or a save of over 1 MiB mostly ends in the browser's own error, "The connection was reset", and not on our
+  page.** That is about a million letters, or 175,000 like "ă". We refuse it by its size, read no more and close, and our
+  answer can get lost on the way. Nothing is saved then, and nobody works on such a wish. On 24 December, with browsers on
+  Windows and `control` on fakes in Docker Desktop, Chromium showed our page in 1 of 31 tries. Firefox did in 19 of 20 up
+  to 1.2 million letters, and in none of 19 from 1.5 million on. A program on the same Linux as `control` got the answer
+  each time (80 tries).
 - An update cuts off a save that is still running after 5 seconds. The person is told that we don't know whether it was
   saved.
 - **What people save in the last moment before a switch is in no test.** The new version of a wish is tested in a copy of the live data. Before the tests are over, the
@@ -132,11 +153,13 @@ State them plainly. The README and the video script are written from this file.
 - The comparison doesn't see spaces that only a style shows, such as line breaks in a message. Style files are compared line by
   line, so we see that a wish's lines are all there and not that they still do something. A new release can bring a stronger rule,
   or put a comment around their place. Then the wish has lost its look, and nobody is asked.
-- The test of an old version has its worlds side by side since 24 December, as many as there is room for. This ran on fakes only.
-  How much time it saves on virtax, where all worlds share the processors, is not measured.
+- The test of an old version has its worlds side by side since 24 December, as many as there is room for. On virtax it ran in
+  runs 8, 10, 11 and 12 (`evidence/golden-2/`). How many worlds were there at once, we have not looked up, and how much time it saves there, where all
+  worlds share the processors, is not measured.
 - The versions of one update are tested one after the other. Side by side would save minutes but cost memory, so it is not built. The text
   is in spec 05 ("What runs side by side"), and tests for it are on the branch `w2-15-versions-side-by-side`.
-- The owner is asked about a page before the old version is tested, and a yes ends that test. This ran on fakes only too. If the owner
+- The owner is asked about a page before the old version is tested, and a yes ends that test. On virtax the questions came first in runs
+  10, 11 and 12, but each time the yes came when the tests were over. So a yes that ends a test ran on fakes only. If the owner
   changes a no into a yes after the next try has begun, the yes comes too late: that build is removed already, and the page says so.
 - The test of an old version with the new data finds only what the owner's checks save. If they save nothing, no old version
   counts as safe. The same happens if the checks of the two releases get in each other's way, for example when both hand in
@@ -152,9 +175,15 @@ State them plainly. The README and the video script are written from this file.
   nothing, and a second round that ends at the same place counts against the version. If our doorman gives up twice in the same place, a good
   version loses a try. That includes a doorman that doesn't hear in time which machine is calling. If virtax's worker fails outright, the
   doorman says 403, and that still counts against the version the first time.
+- The test of people's saved records looks a second time at once after such a page, not in a second round. The two looks are only seconds
+  apart, so a longer slow spell of ours can hit the same page twice and cost a good version one try, if the server is quick again when we ask.
+  If a page of the old version is broken both times and not all of somebody's records were found, nobody knows what was behind it. If that
+  page is really broken, the version stays unsure, and nobody is moved to it.
+- One page of an old version that always says 502, 503 or 504 makes its test with the new data end without an answer, so it doesn't count
+  as safe, and its people get the normal app until they have a new version.
 - While an update switches, every page waits. If the way back takes over 8 seconds to make, the switch is put off and comes again later.
   Then people have waited for nothing, and it can happen more than once. After 10 seconds they see "one moment, we are updating". The new order (the
-  new app runs before anybody waits) has run on virtax twice, in runs 7 and 8 (`evidence/golden-2/`). The limit was not reached there, so it was tested on fakes only.
+  new app runs before anybody waits) has run on virtax five times, in runs 7, 8, 10, 11 and 12 (`evidence/golden-2/`). The limit was not reached there, so it was tested on fakes only.
 - If the live database can't be reached while an update switches, the switch goes back and comes again later, twice at most. Each time every
   page waits, and the old database may have to start again. The third time the update stops, although nothing is wrong with the release. This
   was tested on fakes only, not on virtax. If the pause or the database change gets no answer at all, so that nobody knows whether it
@@ -180,8 +209,9 @@ State them plainly. The README and the video script are written from this file.
 - A trial of a wish lasts 7 days. Without a yes by then, the wish goes away with everything that was saved in it.
 - While the start of a trial waits, for example for room, its author can't try another wish, and can't say no to this one
   yet.
-- The pages for wishes have run only offline: on fakes, with recorded answers of an AI. In our `live` profile the AI is
-  off, so there they say that nobody can make a wish. It can be turned on, and `control` has not built a new wish with a real AI yet
+- The pages for wishes have run on virtax three times, with a real AI and one sentence each, and a test program made the clicks (golden path 1, below).
+  Otherwise they have run only offline: on fakes, with recorded answers of an AI. In our `live` profile the AI is off unless somebody
+  turns it on, so there they say that nobody can make a wish
   (what a real AI has built: see "Which stored runs show a real AI" below).
 - Whoever chooses the same invented person sees that person's wishes, with their words.
 - A wish can't be stopped while it is built, and its words can't be deleted. Whoever changes to another app ends their
@@ -239,13 +269,14 @@ State them plainly. The README and the video script are written from this file.
   in, while `control` was stopped. One of the six attacks never works, also with every switch off, so we can't show what stops it.
   Raw output: `evidence/golden-3/`.
 - What a person can do on virtax today: open the class app in a browser, choose an invented person, use its pages, save, and
-  find it again after a restart of `control`. They can't make a wish, get a version of their own or see an update yet.
+  find it again after a restart of `control`. While the AI is off, as it is there by default, they can't make a wish or get a version of
+  their own. No real person has done that on virtax yet, and none has seen an update.
 - Not built yet: approving a shared version and joining it (only the decisions are there), and the tool for the final measurements. The owner's page
-  about an update has been used on virtax only by a test program that sends requests to it (runs 9 and 10), and never by a person in a browser.
-- The building again of wishes by the AI has run on virtax four times to the end (runs 5, 7, 8 and 10), with the same three wishes. Two came along each time, and the third
+  about an update has been used on virtax only by a test program that sends requests to it (runs 9 to 12), and never by a person in a browser.
+- The building again of wishes by the AI has run on virtax six times to the end (runs 5, 7, 8, 10, 11 and 12), with the same three wishes. Two came along each time, and the third
   failed its own check three times. So the comparison of pages judged only the first two. It said "looks different" each time, and the test program gave
-  the owner's yes. It passed a fourth wish by itself, in runs 8 and 10 too. In a run of its own it found two planted mistakes, but that run did not get to the switch.
-- An update takes minutes: 4.6 from "Begin" to the end in run 8 and 6.4 in run 10, with nothing else of ours on the computer, and 24 in run 7, with other builds beside it.
+  the owner's yes. It passed a fourth wish by itself, in runs 8, 10, 11 and 12 too. In run 11 it alone stopped two mistakes that we had planted, the AI built both again without them, and the run got to its end. Two mistakes are few.
+- An update takes minutes: 4.6 from "Begin" to the end in run 8, 6.4 in run 10 and 12.8 in run 11 (two more tries), with nothing else of ours on the computer, and 24 in run 7, with other builds beside it.
 - `apps/control/tests/whole-update.sh` runs a whole update without virtax, through the `live` wiring of `control` with real
   Postgres databases and the real class app in both releases (24 December, six runs with two wishes and one with three: each switched, output not stored; git
   carries a wish over, another one stays on its old version, and the third asks the owner because it brings a script). What is not real there:
@@ -253,21 +284,29 @@ State them plainly. The README and the video script are written from this file.
   how the wishes came to be (the test writes them, and no AI builds one again).
 - The faster tests of golden path 2 (`apps/control/tests/golden_2`) have more fakes: the databases, the releases, the comparison of pages, the
   search for people's records, the test of an old version, and in all but one of them the building again.
-- The way from a sentence to an accepted version works only offline, in the tests of our pages
-  (`apps/control/tests/wishes`). Golden path 1 as a whole, with the router and with other people, has no test of its own
-  yet. An update was started on virtax eleven times on 24 December. Runs 1 and 6 were stopped in the middle, runs 2 to 4 got to the end with fakes
+- Golden path 1, from a sentence to an app of one's own while others stay on the main app, works offline
+  (`apps/control/tests/golden_1`), also in Chromium and Firefox (`evidence/golden-1/rehearse.sh`). virtax, the databases and the
+  AI are fakes there.
+- **On virtax, golden path 1 has run three times, and it passed each time:** 24 December, with a real AI and two sentences, "Show me one page with
+  everything for this week." and "Show me one page with what my child still has to hand in." In each run two invented people made the wish, one
+  after the other. The AI wrote it each time and it passed its own test. One kept it and got their own version, the other said no and stayed on
+  the main app, and a third one had the main app all the time. In the second run, a new open task was on the page at each look, and the one just handed in
+  was not, and the wish's own test ran twice and passed. The task of the parent's other child wasn't seen on the live page. In the first run nobody checked such rows, and what the wish's own test said was not stored. The third run had the first sentence again: the new open task was on the page at each look, and so was the one just handed in, which "everything for this week" allows. The wish's own test ran twice and passed. Test programs in Chromium were in the place of
+  the people, on a busy desktop. So it says nothing about how often it works or about other wishes, and no real person has done it:
+  `evidence/golden-1/README.md`.
+- An update was started on virtax thirteen times on 24 December, two of them with planted mistakes. Runs 1 and 6 were stopped in the middle, runs 2 to 4 got to the end with fakes
   for some parts or without an AI, and run 5 was finished by hand. In run 7 the script got to its end by itself, two wishes were
   rebuilt by the AI and came along, and no save was lost. But one person got an error page (502), because a data request took over 2 seconds.
-  **Runs 8 and 10 passed,** with 42 and 46 checks. Run 9, between them, failed: after the owner's first yes, the page of the second question was
-  a 404, and that is repaired. Two runs are few, on a busy desktop but with no other build of ours beside them. In run 8 the test program called what the owner's
-  buttons call, and in run 10 it used the owner's pages. One of the four wishes stayed on its old version each time, as expected. We don't know what the 502 of run 7 waited for: `evidence/golden-2/README.md`.
+  **It passed twice (runs 8 and 10), with 42 and 46 checks; and once more with two mistakes that we planted (run 11, 51 checks),** both stopped before anybody had them. In run 11, 52 of 699 pages took over 2 seconds (4.3 at most), and we don't know why. Run 9 failed: after the owner's first yes, the page of the second question was
+  a 404, and that is repaired. **Run 12 failed too:** 1 of 685 pages was our own error page (503), because a data request waited 1.5 seconds for the ledger while the disk was busy. Since then a read of a machine or a version that nobody is writing no longer waits for the commits of others. That is tested without virtax only, and no run there has shown yet that it is enough. A page that wakes or starts a machine still waits for the disk. Two passes, and one with planted mistakes, are few, on a busy desktop but with no other build of ours beside them. In run 8 the test program called what the owner's
+  buttons call, and in runs 10 and 11 it used the owner's pages. One of the four wishes stayed on its old version each time, as expected. We don't know what the 502 of run 7 waited for: `evidence/golden-2/README.md`.
 - After an update, each browser remembers for itself what it has told a person. So on a second device, or after deleting the
   cookies, they hear once more that their version came along or stays. The reason is one of four short ones and doesn't say which
   test failed.
 - On a phone, a tap into the app doesn't close the menu "More" in our bar: that tap never reaches our page, and our pages have no
   script. "More" itself and Escape close it. The bar was measured in Chromium and Firefox, not in Safari or with a screen reader.
 - The live map, the tree with the past of all wishes (`/map/tree`) and the owner's page about updates are connected in both profiles, but
-  nobody has opened them on virtax yet. In the `offline` profile an update takes less than a second, so there they are seen only before and
+  no person has opened them on virtax yet. In the `offline` profile an update takes less than a second, so there they are seen only before and
   after it. Both were seen in Chromium and Firefox with invented wishes. The tree was also drawn from the stored ledgers of an update in
   containers and of run 8 on virtax. Neither was tried in Safari or with a screen reader.
 - If somebody begins to use a version in the moment before the switch, after the update has read who uses what, they stay on the old one and
@@ -282,6 +321,8 @@ State them plainly. The README and the video script are written from this file.
   what a fork costs, and they are only as good as its numbers. The size of a sleeping fork was never measured: we take 256 MiB, the
   most that it can be, and with 22 MiB it would be removed after 7 hours. That one waited second is worth 1 GiB of memory for a
   minute is our choice. For the 112 ms of a wake the output is not stored. The times are the same for every fork, because virtax doesn't say how much memory one machine uses.
+- After a yes, the fork of the trial stays until these times are over, beside the new fork of its person. Nobody can reach it any
+  more, and it needs its memory and its disk until then.
 - An open page or a text that somebody is writing doesn't keep a fork awake, because nobody can see an open tab. The text is in the
   browser, so nothing is lost, but the next click waits until the fork is awake again, or for a new one.
 - The rule was compared with fixed choices on invented clicks only, as a calculation. We have no recorded clicks. In one of the nine
@@ -309,6 +350,8 @@ State them plainly. The README and the video script are written from this file.
   each time. Before that, with a worse measure, only one run of seven had shown it. We changed the measure and wrote down its limits
   before those three runs (`evidence/attacks/README.md`). One of the old failures, too little memory taken in a used fork, isn't fully explained.
 - There are no passwords in the class app: every visitor can choose every invented person.
+- A person has at most 10,000 sessions (a starting value). So 10,000 sign-ins as one person sign out everybody else who is that
+  person. Sessions that have run out count too, and are deleted only when newer ones push them out.
 - A check can't say "this list doesn't offer Dorian": what a list offers counts as the value of a field, not as text of the
   page.
 - A wish counts as checked when its check passes twice. If the version gives no answer, the run is done again up to two times,
@@ -317,11 +360,13 @@ State them plainly. The README and the video script are written from this file.
   - *New wishes:* `evidence/ten-wishes/run/`, 24 December. Our builder asked 19 questions, and 9 of 10 wishes came out. A test program ran it, not `control`: the class
     app was in one container, and virtax, the database and the ledger were fakes. Coming out doesn't mean right: `evidence/ten-wishes/README.md`.
   - *Building again after an update, on virtax, in `control`'s own wiring:* `evidence/golden-2/results/golden-2-2026-12-24-115037*` (run 5), `-131008*` (run 7),
-    `-150835*` (run 8) and `-163738*` (run 10), 24 December, four questions each. Two of three rebuilt wishes came along each time. Only runs 8 and 10 count as passed.
+    `-150835*` (run 8), `-163738*` (run 10), `-173307*` (run 11, with two planted answers before the real ones) and `-181506*` (run 12), 24 December, four questions each. Two of three rebuilt wishes came along each time.
+    Only runs 8 and 10 count as passed, and run 11 apart from them, as the one with planted mistakes.
+    In `-135925*`, the first run with the same two planted answers, the real AI repaired both too, but that run did not get to the switch.
   - *By our scripts, and not by the product:* `evidence/first-test-2/`, `evidence/fourth-wish/`, and the recorded answers to wishes 1 to 3 in
     `crates/wishes/src/build/tests/recorded/`.
-  - **Not run yet:** `control` building a new wish from somebody's sentence with a real AI, on virtax or without it. All other tests of the builder use recorded or
-    made-up answers.
+  - *A new wish from somebody's sentence, on virtax, in `control`'s own wiring:* `evidence/golden-1/results/golden-1-2026-12-24-174950*`, `-183109*` and `-185024*`, 24 December,
+    three runs with one sentence and three questions each. All other tests of the builder use recorded or made-up answers.
 - The AI client that uses a key was tried against a small server of our own only, never against a real service or a real bill.
 - **The way to the AI through `claude -p` is for the owner's own wishes.** Anthropic doesn't permit sending the requests of other people
   through a personal plan ([its page](https://code.claude.com/docs/en/legal-and-compliance), read on 24 December). A public demo needs a key, or no AI.
