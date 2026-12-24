@@ -23,6 +23,8 @@ pub struct Look {
     pub pages: Vec<Seen>,
     /// `false`: a page gave no answer in time, or one that can be our own silence. Or a limit was reached.
     pub saw_all: bool,
+    /// The addresses with an error that can be our own silence.
+    pub errors: BTreeSet<Route>,
 }
 
 pub struct Seen {
@@ -53,18 +55,42 @@ pub async fn look_around(
     machine: &MachineId,
     person: &PersonId,
 ) -> Result<Look, VisitError> {
+    look(observations, clock, machine, person, &BTreeSet::new()).await
+}
+
+/// The same, and once more if an error there can be our own silence. An address that has one both times is broken
+/// in the app itself, so we have seen it. What the second look finds counts.
+pub async fn look_twice(
+    observations: &dyn Observations,
+    clock: &dyn Clock,
+    machine: &MachineId,
+    person: &PersonId,
+) -> Result<Look, VisitError> {
+    let first = look_around(observations, clock, machine, person).await?;
+    if first.errors.is_empty() {
+        return Ok(first);
+    }
+    look(observations, clock, machine, person, &first.errors).await
+}
+
+async fn look(
+    observations: &dyn Observations,
+    clock: &dyn Clock,
+    machine: &MachineId,
+    person: &PersonId,
+    of_the_app: &BTreeSet<Route>,
+) -> Result<Look, VisitError> {
     let begin = clock.now();
     let mut pages = Vec::new();
     let mut ahead = Ahead::default();
     ahead.add(Route::new("/").ok());
-    let mut saw_all = true;
+    let mut errors = BTreeSet::new();
+    let mut came_to_its_end = true;
     while let Some(address) = ahead.next.pop_front() {
         let is_over = clock.now().since(begin) > MOST_SECONDS;
         if is_over || pages.len() == MOST_ADDRESSES {
-            return Ok(Look {
-                pages,
-                saw_all: false,
-            });
+            came_to_its_end = false;
+            break;
         }
         let request = PageRequest {
             method: Method::Get,
@@ -74,7 +100,9 @@ pub async fn look_around(
         };
         let shows = match observations.visit(machine, person, &request).await {
             Ok(seen) => {
-                saw_all &= !can_be_our_silence(seen.page.status);
+                if can_be_our_silence(seen.page.status) {
+                    errors.insert(address.clone());
+                }
                 let read = yours_pages::read(&seen.page.body);
                 if let Some(to) = redirects_to(&seen.page) {
                     ahead.add(destination(&address, to));
@@ -94,10 +122,8 @@ pub async fn look_around(
                 Shows::NotShown
             }
             Err(VisitError::Dial(DialError::NoAnswer { .. })) => {
-                return Ok(Look {
-                    pages,
-                    saw_all: false,
-                });
+                came_to_its_end = false;
+                break;
             }
             Err(
                 error @ (VisitError::NotATest
@@ -107,7 +133,11 @@ pub async fn look_around(
         };
         pages.push(Seen { address, shows });
     }
-    Ok(Look { pages, saw_all })
+    Ok(Look {
+        pages,
+        saw_all: came_to_its_end && errors.is_subset(of_the_app),
+        errors,
+    })
 }
 
 /// The addresses that are still to be opened.

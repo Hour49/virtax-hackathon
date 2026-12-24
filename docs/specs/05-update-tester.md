@@ -60,7 +60,7 @@ Until `switching`, live users are not touched, apart from the short pause for th
 - **In a check:** a step that fails on such a page is a silent one, whatever the step looked for. The reason and the page stay as they are, so the next try still hears that the page was broken. If another step fails on any other page, the check has failed at once. A check that expects one of these statuses passes as before.
 - **In the check without the wish** (below): such a step is no answer, whatever failed after it. Otherwise our own silence would look like the proof that the check needs the wish.
 - **In the comparison:** a world that shows such a page is silent from this step of the journey on, if the status isn't as the five worlds should have it. If the old app has such an error there both times, only the version can be silent: a version that hides an error of the app has still failed at once.
-- **While somebody looks around:** we did not see all of this app. The other pages are still opened. In the plain new app it means that our server can't give a fair test now, so the round is given back.
+- **While somebody looks around:** we did not see all of this app. The other pages are still opened. In the plain new app it means that our server can't give a fair test now, so the round is given back. Only the test of people's saved records looks a second time at once ("Extras of real people").
 - **The price:** a version whose code breaks a page needs one more round in each try before it has failed. And if the plain new app always shows such an error on a page that it links to, the update says "not now" again and again, until the owner stops it. The owner reads that a page of the plain new app gave no answer. And a wish that repairs such a page of the app stays unsure, because its check without the wish ends on the error each time.
 - **Only pages of an app.** Our own pages never count here, also not "The app is starting" (503): a test visit goes to the machine and not through the router. A machine that does not run yet is not reached, which is the first row of the table.
 
@@ -116,7 +116,7 @@ The look decides nothing else. If the new app fails a check here, the update doe
 
 **So a failure of our own, also slowness, costs nobody their version, as long as it lasts until we look.** While it lasts, the update waits and answers "not now" each time. That has no limit, and the owner can stop the update. The price: if one version is hit three times by failures of ours that are over a moment later, it is left behind, although nothing may be wrong with it. Its people are safe, and the next update tries again.
 
-**Is our server quick enough?** Every limit in time is measured with our clock: 2 minutes to look around, 10 minutes for the comparison, the time for one page and for the start of a machine. A slow server reaches them too, and to us that looks like a slow version. But a version can be slow on purpose. So before the first "we don't know" of a round is written down, for a new version and for an old one, we ask the plain new app in the same way:
+**Is our server quick enough?** Every limit in time is measured with our clock: 2 minutes to look around, 10 minutes for the comparison, the time for one page and for the start of a machine. A slow server reaches them too, and to us that looks like a slow version. But a version can be slow on purpose. So before the first "we don't know" of a round is written down, for a new version and for an old one, and before somebody's saved records count as lost, we ask the plain new app in the same way:
 
 1. Everything of this version is gone first, because its machines could be what makes the server slow.
 2. A fresh test world with the new data starts, with the plain new app in it, and nothing else of the update runs.
@@ -337,7 +337,7 @@ Worlds: **A** (old), **A2** (old again), **A+** (old with the wish), **B** (new)
 **Extras of real people:** the check uses test users with new records. So we also open the version as each of its real users, in their own copy, and look whether their saved records are still found. Otherwise a rebuilt wish could lose ticks without failing a check. This is `RecordsOfPeople`, in `updates::records`:
 
 1. Ask the store of each world which small records of this wish family the person has (`LiveStore::records`, keys only). If there are none in the old world, the person has nothing to lose: passed, and nothing is opened.
-2. **Look around** (below) in both worlds as this person.
+2. **Look around** (below) in both worlds as this person. If a page there has an error that can be our own silence, look around in this world once more, and what the second look finds counts. An address that has such an error both times is broken in the app itself, so it has been seen. An address that has it only once decides nothing. **In the old version, a page that is broken both times hides records from us:** it counts as seen only if the old version finds all records of this person without it.
 3. A record is **found** if the store has it in this world, and the version asked for it (`extras.get`, with this family and this key, allowed) while it made a page with status 200. The list of operations comes from our data service, so a version can't claim it. What the page says does not count.
 4. Compare the two:
 
@@ -346,7 +346,7 @@ Worlds: **A** (old), **A2** (old again), **A+** (old with the wish), **B** (new)
 | The new version finds every record that the old one finds | Passed |
 | One is missing, and we saw all of the new version | Failed |
 | One is missing, and we did not see all of the new version | Unsure |
-| We did not see all of the old version | Unsure, unless one is missing for certain |
+| We did not see all of the old version, or a page of it is broken both times and not every record was found | Unsure, unless one is missing for certain |
 | The person has records, we saw all of the old version, and it finds none of them | Passed, and one line in the log. Old records, such as last week's ticks, are often shown nowhere any more, and nothing can be lost that nobody sees. A key that changed is caught by the wish's own check |
 
 The reason and the log name no person, no key and no text. The log line says how many records it was, so counting the lines says how many people it was. A key can say something about a person too.
@@ -588,6 +588,8 @@ People who stay on their old version get a fresh fork of it.
 | 8, 15:08 | None. The real AI | **Passed: 42 of 42 checks, and the script ended by itself.** Wishes 1 and 9 were rebuilt and came along, Elia's was moved by git alone, and wish 3 kept its safe old version. No broken page in 500, and all 33 answered saves are there once |
 | 9, 16:02 | None. The real AI, and the owner's part goes through the owner's real pages | **Failed.** It stopped after the first of two yeses: the page of the second question was a 404, because our page knew no question while the update worked for a moment (`evidence/golden-2/README.md`). Nothing was switched |
 | 10, 16:37 | None. The real AI, and the owner's real pages | **Passed: 46 of 46 checks, and the script ended by itself.** The wishes ended as in run 8. No broken page in 579, and all 36 answered saves are there once |
+| 11, with planted mistakes, 17:33 | None. The real AI, the owner's real pages, and two wrong answers put in before | **Passed: 51 of 51 checks, and the script ended by itself.** Only the comparison stopped the two mistakes, the owner was never asked about them, and the AI's next answers no longer have them. No broken page in 699, but 52 took over 2 s |
+| 12, 18:15 | None. The real AI, and the owner's real pages | **Failed: 1 of 47 checks, by one error page of ours in 685** ("This is taking longer than usual", 503): a data request waited 1.5 s for the ledger, whose disk was busy. The script ended by itself, the wishes ended as in run 8, and all 36 answered saves are there once |
 
 **Without an AI,** none of the three wishes can come along: first test 2 showed that git can't move wish 9, and that wishes 1 and 3 merge without a conflict but then a page is broken. So run 4 shows that the update goes to its end, that no save is lost, and that everybody who stays behind is somewhere safe. `COMES` names the wishes that have to come along when there is an AI.
 
