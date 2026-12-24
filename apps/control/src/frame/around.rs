@@ -1,16 +1,14 @@
 //! The pages with the app in them: one closed frame, and our bar above it.
 
-use super::answers::{Page, hidden};
+use super::answers::Page;
 use super::html::escape;
-use super::who::sign_out_form;
-use super::{
-    Answer, Frame, NORMAL_APP, Or, SANDBOX, SESSION_COOKIE, SIGN_OUT, TRIAL_NO, TRIAL_YES,
-};
+use super::news;
+use super::whose;
+use super::{Answer, Frame, Or, SANDBOX, SESSION_COOKIE, TRIAL_NO, TRIAL_YES};
 use crate::router::{Show, View, ViewError, cookie};
 use http::{Request, StatusCode};
-use yours_core::choice::Notice;
 use yours_core::ports::live::Session;
-use yours_core::serves::{AppVersion, World};
+use yours_core::serves::World;
 
 impl Frame {
     pub(super) async fn outer_page(&self, request: &Request<Vec<u8>>, show: Show) -> Or<Answer> {
@@ -27,50 +25,25 @@ impl Frame {
             Err(error) => return Err(self.failed(&error)),
         };
 
-        let link = |to: &str, text: &str| format!("<a href=\"{}\">{text}</a>", escape(to));
-        let mut links = Vec::new();
-        let has_version = access
-            .as_ref()
-            .is_some_and(|access| *access.version() != AppVersion::Main);
-        match show {
-            Show::NormalApp => links.push(link("/", "Back to my app")),
-            Show::Current | Show::Trial => {
-                links.push(link("/", "Open again"));
-                if has_version {
-                    links.push(link(NORMAL_APP, "Normal app"));
-                }
-            }
-        }
-        let now = self.outside.clock.now();
-        if access.is_some_and(|access| access.trial_at(now).is_some()) {
-            links.push(link(
-                &format!("{}/", self.origin("try")),
-                "Try your new version",
-            ));
-        }
-        links.push(link(&format!("{}/", self.origin("manage")), "My wishes"));
-        let notice = view.notice.map_or("", |notice| match notice {
-            Notice::VersionCannotStart => {
-                "<p class=\"notice\" role=\"status\">Your version could not start, so this is the normal app.</p>"
-            }
-            Notice::VersionLeftBehind(_) => {
-                "<p class=\"notice\" role=\"status\">The app was updated, and your version could not come along. This is the normal app. Your wish and everything you saved are kept.</p>"
-            }
-            // Not built yet.
-            Notice::VersionCameAlong | Notice::OldVersionStays(_) | Notice::AppUpdated => "",
+        // `/normal` was the person's own choice, so it has no news of their version.
+        let notice = match show {
+            Show::NormalApp => view.notice,
+            Show::Current | Show::Trial => news::to_say(request.headers(), person, &view),
+        };
+        let notice = notice.map_or_else(String::new, |notice| {
+            let says = escape(&news::sentence(notice));
+            format!("<p class=\"notice\" role=\"status\">{says}</p>")
         });
-        let bar = format!(
-            "<header class=\"bar\"><p>You are <strong>{}</strong></p><nav aria-label=\"Our links\">{}\
-             <form method=\"post\" action=\"{SIGN_OUT}\">{}<button>Sign out</button></form></nav></header>{notice}",
-            escape(self.name_of(person)),
-            links.concat(),
-            hidden(&sign_out_form(session.key.expose())),
-        );
+        let bar = self.bar(&session, access.as_ref(), show, &view) + &notice;
         let title = match show {
             Show::NormalApp => "The normal app",
             Show::Current | Show::Trial => "Your app",
         };
-        Ok(self.around(&view, title, &bar))
+        let mut answer = self.around(&view, title, &bar, whose::STYLE);
+        if show == Show::Current {
+            news::was_said(&mut answer, person, &view);
+        }
+        Ok(answer)
     }
 
     /// Yes and no are links: `manage` asks once more before it changes anything.
@@ -104,7 +77,7 @@ impl Frame {
             escape(&manage),
             escape(&app),
         );
-        Ok(self.around(&view, "Try your new version", &bar))
+        Ok(self.around(&view, "Try your new version", &bar, ""))
     }
 
     fn no_trial(&self) -> Box<Answer> {
@@ -123,7 +96,7 @@ impl Frame {
     }
 
     /// The closed frame with the app, below our bar. The policy names its address and no other.
-    fn around(&self, view: &View, title: &str, bar: &str) -> Answer {
+    fn around(&self, view: &View, title: &str, bar: &str, style: &'static str) -> Answer {
         let origin = format!("{}://{}", self.settings.scheme, view.address);
         let body = format!(
             "<div class=\"app\">{bar}<iframe title=\"The app\" sandbox=\"{}\" src=\"{}{}\"></iframe></div>",
@@ -131,11 +104,12 @@ impl Frame {
             escape(&origin),
             escape(view.enter.expose())
         );
-        self.page(&Page {
+        let page = Page {
             status: StatusCode::OK,
             title,
             body,
             frames: Some(&origin),
-        })
+        };
+        self.page_with(&page, style)
     }
 }

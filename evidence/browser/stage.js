@@ -6,7 +6,9 @@ import { once } from "node:events";
 import http from "node:http";
 import { createInterface } from "node:readline";
 
-const PROGRAM = new URL("../../target/debug/examples/frame-stage", import.meta.url).pathname;
+// The same folder as cargo's.
+const TARGET = process.env.CARGO_TARGET_DIR ?? new URL("../../target", import.meta.url).pathname;
+const PROGRAM = `${TARGET}/debug/examples/frame-stage`;
 // Node would refuse big cookies before the router sees them.
 const MOST_HEADER_BYTES = 4 << 20;
 const MOST_REQUESTS = 3_000;

@@ -14,8 +14,10 @@ use yours_core::secret::Secret;
 /// Scheme and host. Tests bring their own, so that nothing ever reaches the real service.
 pub(crate) const ADDRESS: &str = "https://api.anthropic.com";
 const VERSION: &str = "2026-10-21";
+/// The first word in the name of a kept answer.
+const WAY: &str = "anthropic 2026-10-21";
 /// The service has no time now. 529 is its own number for that.
-const BUSY: [u16; 3] = [429, 503, 529];
+pub(crate) const BUSY: [u16; 3] = [429, 503, 529];
 /// The code of a 429 that lasts until next month, so asking again is no use.
 const MONTH_IS_SPENT: &str = "enforced_spend_limit_reached";
 /// In bytes. A real reply is far smaller.
@@ -26,6 +28,11 @@ const MAX_WHY: usize = 200;
 /// The name under which the answer is kept, and the body that is sent. The whole body is in the name,
 /// so a setting that is added later can't be forgotten there.
 pub(crate) fn write(question: &Question) -> (Hash, String) {
+    write_for(WAY, question)
+}
+
+/// The same for another way to the AI.
+pub(crate) fn write_for(way: &str, question: &Question) -> (Hash, String) {
     // Written by hand, because the names of all kept answers depend on the order of the fields.
     let text = |text: &str| Value::from(text).to_string();
     let body = format!(
@@ -36,7 +43,7 @@ pub(crate) fn write(question: &Question) -> (Hash, String) {
         text(&question.input),
     );
     let name = format!(
-        r#"["anthropic {VERSION}",{},{},{},{body}]"#,
+        r#"["{way}",{},{},{},{body}]"#,
         text(&question.prompt),
         question.prompt_version,
         question.try_number,
@@ -58,6 +65,8 @@ pub(crate) enum Got {
     Reply(Usage, Result<String, ModelError>),
     /// It counts nothing. The service can say how many seconds to wait.
     Busy(Option<u64>),
+    /// It counts nothing, and any other question would get the same.
+    Unavailable(String),
     /// It counts nothing.
     Refused(String),
     /// Nobody knows if it was paid, so all that was reserved counts.
@@ -111,12 +120,7 @@ pub(crate) struct Service {
 
 impl Service {
     pub fn open(address: &str, key: Secret<String>) -> Result<Self, OpenError> {
-        // The service gets a key without the blanks around it. If it repeats that one in an error,
-        // `shown` would look for another text and not hide it.
-        let is_letter = |byte: u8| byte.is_ascii_graphic();
-        if key.expose().is_empty() || !key.expose().bytes().all(is_letter) {
-            return Err(OpenError::Key);
-        }
+        check_key(&key)?;
         let http = reqwest::Client::builder()
             // The key would travel along.
             .redirect(redirect::Policy::none())
@@ -187,6 +191,8 @@ impl Service {
         let why = why(&[word("/error/type"), code, word("/error/message")]);
         if BUSY.contains(&status) && code != MONTH_IS_SPENT {
             Got::Busy(seconds)
+        } else if status == 401 || code == MONTH_IS_SPENT {
+            Got::Unavailable(why)
         } else if (300..500).contains(&status) {
             Got::Refused(why)
         } else {
@@ -194,16 +200,34 @@ impl Service {
         }
     }
 
-    /// Words from outside, as an error, the log and the ledger may show them. The key goes first: a
-    /// cut could leave half of it.
     fn shown(&self, words: &str) -> String {
-        let words = words.replace(self.key.expose(), "[hidden]");
-        let escaped = words.chars().flat_map(|c| match c.is_control() {
-            true => c.escape_default().collect(),
-            false => vec![c],
-        });
-        escaped.take(MAX_WHY).collect()
+        shown(words, &self.key)
     }
+}
+
+/// The service gets a key without the blanks around it. If it repeats that one in an error, `shown` would
+/// look for another text and not hide it.
+fn check_key(key: &Secret<String>) -> Result<(), OpenError> {
+    let is_letter = |byte: u8| byte.is_ascii_graphic();
+    match !key.expose().is_empty() && key.expose().bytes().all(is_letter) {
+        true => Ok(()),
+        false => Err(OpenError::Key),
+    }
+}
+
+/// Words from outside, as an error, the log and the ledger may show them. The key goes first: a cut could
+/// leave half of it.
+fn shown(words: &str, key: &Secret<String>) -> String {
+    fit(&words.replace(key.expose(), "[hidden]"))
+}
+
+/// Short, and without control characters.
+pub(crate) fn fit(words: &str) -> String {
+    let escaped = words.chars().flat_map(|c| match c.is_control() {
+        true => c.escape_default().collect(),
+        false => vec![c],
+    });
+    escaped.take(MAX_WHY).collect()
 }
 
 /// The whole body of a reply.
