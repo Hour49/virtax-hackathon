@@ -1,6 +1,7 @@
 # Wishtree: apps that become yours
 
-Ask for a change in plain words, get your own version of the app, and keep it when the app is updated.
+Ask for a change in plain words and get your own version of the app. When the app is updated, your version is tested on a copy first, and nobody lands on
+one that failed. That every version comes along is our goal and not yet what we measured: [6 of 10 wishes](evidence/first-test-2/RESULT.md) survived an update.
 
 ![A tree: the app is the trunk, four wishes are its branches, and two half circles are release 1 and release 2](evidence/golden-2/tree/tree.svg)
 
@@ -8,9 +9,9 @@ Ask for a change in plain words, get your own version of the app, and keep it wh
 half circle is a release. Mira's wish (1) and Iona's (3) were written again by the AI, Élia's (4) came along by itself, and Cai (2) keeps the old version.
 Toma asked for nothing and has the normal app.*
 
-Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change and a check for what it understood, and Mira
-tries it in a virtual machine of her own before saying yes. That yes changes Mira's app only. When the app gets a
-new release, every version is built and tested again on a copy of the live system, and nobody is moved to a version that failed.
+Mira, a teacher, asks: "Show me who has missed two deadlines in a row." The plan: an AI writes the change and a check for what it
+understood, Mira tries it in a virtual machine of her own, and her yes changes her app only. **This part doesn't work in our server yet.** What has run is
+the update: when the app gets a new release, every version is built and tested again on a copy of the live system.
 
 <!-- MISSING: the video, at most 3 minutes. -->
 *Missing: the video.*
@@ -21,15 +22,16 @@ An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax
 
 | | Where it ran | Result |
 |---|---|---|
-| **An update from beginning to end,** with people saving, four wishes and a real AI | virtax | **Passed twice, last with [46 of 46 checks](evidence/golden-2/results/golden-2-2026-12-24-163738.txt).** 3 of 4 wishes came along, and each of 36 confirmed saves was there once. A test program sent the owner's clicks. The run in between [failed](evidence/golden-2/README.md) by a mistake of ours, now repaired |
+| **An update from beginning to end,** with test programs in the place of the people, four wishes and a real AI | virtax | **Passed twice, last with [46 of 46 checks](evidence/golden-2/results/golden-2-2026-12-24-163738.txt).** 3 of 4 wishes came along, and each of 36 confirmed saves was there once. A test program sent the owner's clicks. The run in between [failed](evidence/golden-2/README.md) by a mistake of ours, now repaired |
 | **A hostile version** asks for another person's data in six ways | virtax | **It gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of two runs.** One of the six never worked, not even without our defences, so we can't say what stops it |
 | **29 attack scenes,** each with its defence and, where possible, without it | virtax and this computer | **[25 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it).** 3 were stopped or not tried, and we can't show by what. [One still works](evidence/attacks/README.md): two hostile versions together can hold every database connection |
-| **Ten wishes** through our own builder | Containers | **9 of 10 came out, but only 2 or 3 of the ten wishes were right in every line.** Two judges, both AI agents, found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right |
+| **Ten wishes** through our own builder | Containers, with fakes for virtax and the database | **9 of 10 came out, but only 2 or 3 of the ten wishes were right in every line.** Two judges, both AI agents, found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right |
 | **The same ten sentences,** built by agents before our builder existed, then moved to a new release by scripts | Containers | **[6 of 10 survived](evidence/first-test-2/RESULT.md).** Our target was 9. What was right before was right after, but not all of it was right (19 of 27 lines). One renamed label stopped the other four |
 | **Faults that we planted,** beside changes that do no harm | Containers | **[17 of 20 faults noticed](evidence/faults/README.md), but 11 of 20 harmless changes were stopped by mistake.** 3 faults slipped through, among them other pupils' names on a page. These are 40 of 60 planned |
 | **A real app, Pixelfed:** one wish and one real update | A fork on virtax | **[The wish survived, twice](experiments/pixelfed/vm/README.md).** Scripts and coding agents did it, not our product |
 
-**Not on virtax yet:** the whole way from a sentence to an accepted wish.
+**Doesn't work yet:** the way from a sentence to an accepted wish in the real server. We found on 24 December that its builder can't reach the database of its
+test world. The ten wishes above were built by a test program with stand-ins, and the four wishes of the update were written before it.
 
 ## Check us in five minutes
 
@@ -37,8 +39,8 @@ You have no reason to believe a table that we wrote. So:
 
 1. **Recount it.** `evidence/check-readme` needs only Python and takes less than a second. It counts every number of the table above in the raw
    files. Change one number in the README and run it again: it names the file that says otherwise.
-2. **Plant a fault.** `evidence/faults/run.sh F01 H03` puts one fault and one harmless change in front of our tests (Docker, uv and jq; the first
-   build takes some minutes). [`lines.json`](evidence/faults/lines.json) has all forty, with the three faults that nobody notices.
+2. **Plant a fault.** `evidence/faults/run.sh F01 H03` puts one fault and one harmless change in front of our tests. It needs Docker, uv and jq.
+   [`lines.json`](evidence/faults/lines.json) has all forty, with the three faults that nobody notices.
 
 Neither needs virtax. What ran on virtax ran on our desktop, and there you have only the raw files.
 
@@ -52,7 +54,8 @@ release renames a label or adds a page: that alone caused five of the eleven mis
 
 **Everybody moves to the new release at one moment, or nobody does, even if our server dies in the middle.** Then its own notes prove nothing, so
 [only the live database says whether the switch happened](crates/updates/src/switch/mod.rs), under a lock. Before the switch
-everything can be taken back. After it nothing goes back, because people have saved since.
+everything can be taken back. After it nothing goes back, because people have saved since. Tests on fakes [end our program at every
+place](crates/updates/tests/run/crash.rs). On virtax we did it too, but kept no output, so we don't count it.
 
 **If a wish can't be built again, its person keeps the old version, but only if that is safe.** It may still work beside the new release, or it
 may damage the new data. On a copy, we [play the owner's checks and then look around as that person](crates/updates/src/old_version/mod.rs) before we decide. If
@@ -75,7 +78,7 @@ A *point* is a snapshot of a running machine, with its memory and disk. A *fork*
 | To know who is asking, whatever the caller claims | A host service that asks virtax `WhoIs` for the calling machine | [`doorman`](apps/doorman/src/whois.rs) |
 | A version that starts warm, one for each person | A fork from a point that has never served anybody | [`points.rs`](crates/adapters/virtax/src/points.rs), [`lifecycle.rs`](crates/fleet/src/machines/lifecycle.rs) |
 | Versions that can't reach each other or the internet | A network for each fork, and `Egress::Nothing` | [`machines.rs`](crates/adapters/virtax/src/machines.rs) |
-| Idle people who cost little | Hibernate and wake. An idle fork sleeps when its memory has cost as much as waking it, by [a calculation](evidence/smart-forks/README.md) | [`policy`](crates/fleet/src/policy/mod.rs) |
+| Idle people who cost little | Hibernate and wake. [A calculation](evidence/smart-forks/README.md) with invented clicks says when a fork sleeps. It doesn't count yet that each sleep takes more room on the disk | [`policy`](crates/fleet/src/policy/mod.rs) |
 
 **A container needs less memory than a fork:** one more person added [14 MiB against 22](spikes/live/README.md). That was a stand-in app and not the school
 app, with virtax in a VM on a desktop PC. We use forks because each one has a kernel and a network of its own, and because a running database can be
@@ -99,8 +102,8 @@ copied together with its memory.
 
 - Decisions are plain code without input or output. virtax, the database, the AI and the clock each sit behind a trait.
   [A test](crates/layers/src/lib.rs) fails if a crate depends on something that the [architecture](docs/ARCHITECTURE.md) doesn't allow.
-- The traits for virtax, the stores, the AI and the checks have a real side and a fake one, and [the same tests](crates/testkit/src/suite) run
-  against both. A fake can't prove that forks are kept apart, so the attacks from one fork on another run on virtax.
+- The traits for virtax, the stores, the AI and the checks have a real side and a fake one. For most of them [the same tests](crates/testkit/src/suite) run
+  against both, and for [eight](docs/ARCHITECTURE.md#ports) they don't yet. A fake that was kinder than the real thing hid the fault with the wishes from us. A fake can't prove that forks are kept apart, so the attacks from one fork on another run on virtax.
 - An attack has to work once its defence is switched off, or the test that stops it proves nothing. Only test programs have such switches.
 - The AI proposes and the code decides. The check for a wish is written before the change, and it is data and not a program ([D6](docs/ARCHITECTURE.md#decisions)).
 
@@ -140,10 +143,10 @@ computer with Tailscale that can stop name lookups for a moment.
 
 ## What doesn't work
 
-- The update has passed on virtax twice, and failed once in between. A test program sent the owner's clicks, and no person has done it. Nobody has made a wish there from the first sentence to the yes.
+- The update has passed on virtax twice, and failed once in between. A test program sent the owner's clicks, and no person has done it. Nobody has made a wish there from the first sentence to the yes: our server can't build one yet.
 - A passed check shows that the app does what the AI understood, and not what the person meant.
 - A wish that changes only the looks is refused, because no check could tell whether it works.
-- In a machine that several people share, a hostile version can show one person's page to the next. So a version may only be shared after a review.
+- Sharing a version is not open yet. It will need a review first, because in a shared machine a hostile version can show one person's page to the next.
 - virtax runs in a VM on a busy desktop PC, so we publish no speed.
 - The way to the AI through `claude -p` is for the owner's own wishes. A public demo needs a key.
 
