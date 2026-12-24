@@ -69,7 +69,7 @@ pub(super) fn damaged(why: impl Into<String>) -> ReleaseError {
     ReleaseError::Damaged { why: why.into() }
 }
 
-fn failed(what: &str, error: &dyn std::error::Error) -> ReleaseError {
+pub(super) fn failed(what: &str, error: &dyn std::error::Error) -> ReleaseError {
     let why = format!("{what}: {error}");
     ReleaseError::Failed { why }
 }

@@ -85,6 +85,8 @@ pub struct Real {
     /// The release that this image is. We can make its base. Those of later releases come from updates.
     pub release: ReleaseId,
     pub app_image: ImageRef,
+    /// The folder with the owner's releases (`releases/make --to` fills it).
+    pub releases: PathBuf,
 }
 
 #[derive(Debug, Clone)]
@@ -223,6 +225,7 @@ fn known_fields(fields: &Map<String, Value>, profile: &str) -> Result<(), Settin
         "release",
         "app_image",
         "database_image",
+        "releases",
     ];
     for field in fields.keys() {
         if !COMMON.contains(&field.as_str())
@@ -366,6 +369,7 @@ fn real(
         release: ReleaseId::new(word(fields, "release")?).map_err(|_| wrong("release"))?,
         app_image: image(fields, "app_image")?,
         database_image: image(fields, "database_image")?,
+        releases: word(fields, "releases")?.into(),
     })
 }
 

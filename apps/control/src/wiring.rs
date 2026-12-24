@@ -1,10 +1,9 @@
 //! Connects the features to the ports they use. Live never substitutes a fake.
 
 pub mod databases;
-mod facts;
+pub mod facts;
 mod installation;
 pub mod live;
-pub mod missing;
 mod passes;
 pub mod recovering;
 pub mod releases;
@@ -19,6 +18,7 @@ use crate::router::{self, Router};
 use crate::shell::settings::{Outside, Scheme, Settings};
 use crate::shell::site::{Answered, NoAnswer, Site, Sites};
 use crate::shell::work::{Jobs, Work};
+use crate::updates::OwnersUpdate;
 use crate::visits::{self, Visits};
 use http::request::Parts as Head;
 use http::{Request, Response};
@@ -38,7 +38,7 @@ use yours_core::ports::model::Model;
 use yours_core::ports::router::PageGate;
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::ports::updates::OpenYeses;
-use yours_core::ports::versions::Observations;
+use yours_core::ports::versions::{Observations, Rebuild};
 use yours_core::secret::Secret;
 use yours_core::time::Time;
 use yours_testkit::fleet::FakeFleet;
@@ -91,8 +91,10 @@ pub struct Mounted {
     pub work: Vec<Arc<dyn Work>>,
     /// Visits to test worlds, for checks and for the tests of an update.
     pub observations: Arc<dyn Observations>,
-    /// Makes wishes, and builds them again for an update.
+    /// Makes wishes.
     pub builder: Arc<Builder>,
+    /// Builds them again for an update. Without an AI it is one that builds nothing.
+    pub rebuild: Arc<dyn Rebuild>,
     /// It also writes down each open yes, which an update asks for (`OpenYeses`).
     pub trials: Arc<Trials>,
 }
@@ -154,6 +156,7 @@ pub async fn mount(
             Arc::new(Settling(made.trials.clone())),
         ],
         observations,
+        rebuild: made.rebuild,
         builder: made.builder,
         trials: made.trials,
     })
@@ -178,6 +181,7 @@ fn visits_to_test_worlds(ports: &Ports, access: Arc<Access>) -> Arc<Visits> {
 /// What makes a wish and lets people try it.
 struct Made {
     builder: Arc<Builder>,
+    rebuild: Arc<dyn Rebuild>,
     trials: Arc<Trials>,
     wishing: Arc<Wishing>,
     has_ai: bool,
@@ -228,8 +232,13 @@ impl Made {
             ledger: ports.ledger.clone(),
             at_once,
         });
+        let rebuild: Arc<dyn Rebuild> = match &ports.ai {
+            Some(_) => builder.clone(),
+            None => Arc::new(NoAi),
+        };
         Ok(Self {
             builder,
+            rebuild,
             trials,
             wishing: Arc::new(wishing),
             has_ai: ports.ai.is_some(),
@@ -292,6 +301,8 @@ pub struct Parts {
     pub work: Vec<Arc<dyn Work>>,
     /// `None`: this profile has no updates.
     pub updates: Option<Arc<Updates>>,
+    /// The same updates, for the owner: it is in `work` too, so whatever begins here goes on by itself.
+    pub owners_update: Option<Arc<OwnersUpdate>>,
     pub doorman_key: Secret<String>,
 }
 
@@ -361,6 +372,7 @@ async fn offline(router: router::Settings) -> Result<Parts, WiringError> {
         sites: mounted.sites,
         work: mounted.work,
         updates: None,
+        owners_update: None,
         doorman_key: Secret::new(random()?.iter().map(|byte| format!("{byte:02x}")).collect()),
     })
 }

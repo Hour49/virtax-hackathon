@@ -2,12 +2,14 @@
 //! tried on the real apps, in `releases/test`.
 
 use crate::tree::Tree;
+use control::wiring::facts::WithFacts;
 use control::wiring::releases::ReleaseFolder;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
 use yours_core::formats::check::Action;
-use yours_core::ports::updates::ReleaseError;
+use yours_core::ports::updates::{ReleaseError, Releases};
 use yours_testkit::build::{release, school_time};
 use yours_testkit::school::School;
 use yours_updates::record::AppFacts;
@@ -117,4 +119,48 @@ fn a_file_that_is_missing_or_wrong_is_never_an_empty_answer() {
     ));
     fs::remove_file(&file).unwrap();
     assert_eq!(facts(&releases, "release-1"), Err(ReleaseError::Missing));
+}
+
+/// Otherwise it would end at its first comparison, after minutes of work.
+#[tokio::test]
+async fn no_update_begins_to_a_release_that_the_owner_has_said_nothing_about() {
+    let tree = Tree::copy();
+    let releases = tree.fill(&[]);
+    let folder = Arc::new(ReleaseFolder::new(releases.clone()));
+    let id = release("release-2");
+    let read = folder.release(&id).await.unwrap();
+    assert_eq!(WithFacts(folder.clone()).release(&id).await, Ok(read));
+
+    let file = releases.join("release-2.facts.json");
+    for (change, wanted) in [(Some("{}"), "does not follow"), (None, "there is no")] {
+        match change {
+            Some(text) => fs::write(&file, text).unwrap(),
+            None => fs::remove_file(&file).unwrap(),
+        }
+        let refused = WithFacts(folder.clone()).release(&id).await;
+        let Err(ReleaseError::Damaged { why }) = refused else {
+            panic!("{refused:?}")
+        };
+        assert!(why.contains("release-2.facts.json"), "{why}");
+        assert!(why.contains(wanted), "{why}");
+    }
+}
+
+#[test]
+fn a_page_is_known_if_any_release_has_it() {
+    let tree = Tree::copy();
+    let releases = tree.fill(&[]);
+    let folder = ReleaseFolder::new(releases.clone());
+    let [first, second] = OURS.map(|id| facts(&releases, id).unwrap().known_pages);
+    assert_ne!(first, second);
+    assert_eq!(folder.known_pages().unwrap(), &first | &second);
+    // The update to this release is refused, and the others go on.
+    fs::write(releases.join("release-2.facts.json"), "{}").unwrap();
+    assert_eq!(folder.known_pages(), Ok(first));
+
+    let nowhere = ReleaseFolder::new(releases.join("nowhere")).known_pages();
+    assert!(
+        matches!(nowhere, Err(ReleaseError::Failed { .. })),
+        "{nowhere:?}"
+    );
 }
