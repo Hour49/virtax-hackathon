@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Takes a point of the machine that start.sh made, forks it, runs the real update in the fork, and checks both, while people
-# go on using the original. If the machine has a user's wish, a first fork is updated without it, and the check from outside
-# has to say no there. See README.md.
-#   ./try.sh             the fork and the point are removed at the end, the original stays
-#   KEEP=1 ./try.sh      they stay, to look at both. ./try.sh remove removes them later
+# go on using the original. If the machine has a user's wish, a fork without it comes first, where the check from outside has to
+# say no, and the check of the good fork runs in a copy that is thrown away. See README.md.
+#   ./try.sh             the forks and the points are removed at the end, the original stays
+#   KEEP=1 ./try.sh      the fork stays, to look at both. ./try.sh remove removes it later
+#   BROWSER=1 ./try.sh   with a wish: also its locked check, in a real browser
 set -euo pipefail
 . "$(dirname "$0")/shared.sh"
 LABEL=pixelfed=try
@@ -31,7 +32,7 @@ ask() { # FILE PORT ADDRESS...
     answer=none
     for address in "$@"; do if page "$address" "$port"; then answer=page; break; fi; done
     echo "$(now) $answer" >>"$file"
-    sleep 0.1
+    sleep "${EVERY:-0.1}"
   done
 }
 # "PAGES FAILURES LONGEST", the last one in ms from one page to the next.
@@ -52,36 +53,47 @@ blocked() { # MACHINE : the machine itself has to say so
   said=$(vx machine exec "$1" --no-terminal --timeout 20s -- sh -c 'curl -s -m 3 -o /dev/null http://1.1.1.1/ && echo reached || echo blocked') && echo "$said" && [ "$said" = blocked ]
 }
 
-capture() { # virtax can refuse one for a moment, and then it says so with code 4
+# virtax can refuse something for a moment: with code 4, or because a machine that was just removed still takes the room.
+patiently() { # COMMAND... : asks up to ten times
   local try code
-  for try in 1 2 3 4 5; do
+  for try in {1..10}; do
     code=0
-    vx machine capture "$original" --name "pixelfed-$RUN" --label "$LABEL" --json || code=$?
-    [ "$code" = 4 ] && [ "$try" -lt 5 ] || return "$code"
-    sleep 1
+    "$@" 2>"$T/refused" || code=$?
+    cat "$T/refused" >&2
+    [ "$code" != 0 ] && [ "$try" -lt 10 ] && { [ "$code" = 4 ] || grep -q 'no worker has room' "$T/refused"; } || return "$code"
+    sleep 2
   done
 }
 
-make_fork() { # NAME PORT : the machine $fork, from the point
+take_point() { # MACHINE NAME : $point, and $frozen, the disk in it
+  point=$(took "$2-taken" patiently vx machine capture "$1" --name "pixelfed-$2-$RUN" --label "$LABEL" --json | made)
+  took "$2-ready" vx point wait "$point" >/dev/null
+  frozen=$(vx point get "$point" --json | jq -er '.disks[] | select(.name == "boot") | .disk')
+}
+make_fork() { # NAME PORT ADDRESS : the machine $fork, from the point. It answers under the address that the point has
   local copy from
-  copy=$(vx disk copy "$frozen" --name "pixelfed-$1-$RUN" --label "$LABEL" --json | made)
+  copy=$(patiently vx disk copy "$frozen" --name "pixelfed-$1-$RUN" --label "$LABEL" --json | made)
   vx disk wait "$copy" >/dev/null
   from=$(now)
-  fork=$(took "$1-running" vx machine create "$copy" --point "$point" --name "pixelfed-$1" --label "$LABEL" \
+  fork=$(took "$1-running" patiently vx machine create "$copy" --point "$point" --name "pixelfed-$1" --label "$LABEL" \
     --net "eth0=$net" --egress eth0=none --wait --json | made)
   machines+=("$fork")
   tunnel "$fork" "$2"
-  first_page "$fork" "$ADDRESS" "$2" # until the update it only knows the address of the original
+  first_page "$fork" "$3" "$2"
   echo $(($(now) - from)) >"$T/$1-page"
+}
+drop() { # the machine $fork, before the next one starts
+  look_into "$fork"
+  machines=("$original")
+  remove_machine "$fork"
 }
 update_fork() { # NAME ADDRESS [WISH]
   LIMIT=900s inside "$fork" update "${@:2}" >"$T/$1-update" || { cat "$T/$1-update"; die "the update failed in the fork"; }
 }
 
-# The same update without the wish, in a fork that is gone before the next one starts. Nothing is lost there, but people don't
-# see their wish any more, and the check has to notice.
+# The same update without the wish. Nothing is lost there, but the user doesn't get the wish any more, and the check has to notice.
 try_without_wish() {
-  make_fork plain 18083
+  make_fork plain 18083 "$ADDRESS"
   check "without the wish: before the update, this fork shows the pickup times too" shows "$ADDRESS" 18083 "$week"
   update_fork plain "$PLAIN_ADDRESS"
   detail cat "$T/plain-update"
@@ -89,10 +101,23 @@ try_without_wish() {
   check "without the wish: it has the same people, posts and pictures" same_facts "$fork"
   check "without the wish: the check from outside says no" shows "$PLAIN_ADDRESS" 18083 nothing
   without=$got
+  [ -z "${BROWSER:-}" ] || { check "without the wish: the locked check in a browser says no" locked_says_no plain; detail cat "$T/said"; }
   check "without the wish: no way to the internet" blocked "$fork"
-  look_into "$fork"
-  machines=("$original")
-  remove_machine "$fork"
+  drop
+}
+
+# A check that saves something must not do so in the fork that people get. So the updated fork is frozen in a second point. One
+# fork of that is checked and thrown away, and people get another one.
+check_in_a_copy() {
+  take_point "$fork" updated
+  drop
+  make_fork copy 18085 "$FORK_ADDRESS"
+  check "the wish, in a copy: the baker saves other times: $other" save_week "$FORK_ADDRESS" 18085 "$other"
+  check "the wish, in a copy: a visitor without a login sees them" shows "$FORK_ADDRESS" 18085 "$other"
+  check "the wish, in a copy: a visitor saves a comment, and every picture loads" inside "$fork" visit "$RUN in the fork"
+  [ -z "${BROWSER:-}" ] || { check "the wish, in a copy: the locked check in a browser passes" locked fork 18085; detail cat "$T/said"; }
+  drop
+  make_fork people 18082 "$FORK_ADDRESS"
 }
 
 remove_labelled "$LABEL"
@@ -123,13 +148,13 @@ fi
 ask "$T/original-pages" 18081 "$ADDRESS" &
 
 # The point and the forks.
-point=$(took point-taken capture | made)
-took point-ready vx point wait "$point" >/dev/null
-frozen=$(vx point get "$point" --json | jq -er '.disks[] | select(.name == "boot") | .disk')
+take_point "$original" point
 [ -z "$wish" ] || try_without_wish
-make_fork fork 18082
+port=18082
+[ -z "$wish" ] || port=18084 # there it is only the fork that is updated
+make_fork fork "$port" "$ADDRESS"
 check "the fork starts as v0.15.2, with what the original had" same_facts "$fork"
-ask "$T/fork-pages" 18082 "$FORK_ADDRESS" "$ADDRESS" &
+ask "$T/fork-pages" "$port" "$FORK_ADDRESS" "$ADDRESS" &
 sleep 1
 
 # The update, only in the fork. Somebody saves on the original meanwhile.
@@ -141,9 +166,14 @@ cat "$T/fork-update"
 sleep 1
 
 echo
+[ -z "$wish" ] || check_in_a_copy
 check "the fork runs v0.16.0-beta.1 under its own address" state_is "$fork" 0.16.0-beta.1 "$FORK_ADDRESS"
 check "the fork has the same people, posts and pictures" same_facts "$fork"
-check "the fork saves, and every picture loads from its own address" inside "$fork" visit "$RUN in the fork"
+if [ -z "$wish" ]; then
+  check "the fork saves, and every picture loads from its own address" inside "$fork" visit "$RUN in the fork"
+else
+  check "every picture in the fork loads from its own address" inside "$fork" visit
+fi
 cp "$T/said" "$T/fork-visit"
 check "the original still runs v0.15.2" state_is "$original" 0.15.2 "$ADDRESS"
 check "the original has the same people, posts and pictures" same_facts "$original"
@@ -156,9 +186,8 @@ check "the original doesn't have the comment of the fork" has_not original-visit
 if [ -n "$wish" ]; then
   check "the wish: the fork shows the times that were saved before the update" shows "$FORK_ADDRESS" 18082 "$week"
   with=$got
-  check "the wish: the baker saves other times in the fork: $other" save_week "$FORK_ADDRESS" 18082 "$other"
-  check "the wish: the fork shows the other times" shows "$FORK_ADDRESS" 18082 "$other"
-  check "the wish: the original still shows its own" shows "$ADDRESS" 18081 "$week"
+  check "the wish: the check left no comment in the fork" has_not fork-visit "in the fork"
+  check "the wish: the original still shows its own times" shows "$ADDRESS" 18081 "$week"
 fi
 read -r pages failures longest < <(sum_up "$T/original-pages")
 check "the original answered every time" [ "$pages" -gt 0 -a "$failures" = 0 ]
@@ -177,6 +206,7 @@ row "original meanwhile" "$pages pages, $failures failures, at most $longest ms 
 row "fork without a page" "$gap ms, of which: $(sed -n '/no page/d; s/^update: \(.*[0-9] ms\)$/\1/p' "$T/fork-update" | tr -s ' ' | paste -sd ',' | sed 's/,/, /g')"
 row "in both, unchanged" "$(cut -f1 "$T/before" | cut -d' ' -f1 | sort | uniq -c | awk '{printf "%s%s %s", sep, $1, $2; sep = ", "}')"
 if [ -n "$wish" ]; then
+  row "copy for the check, for people" "first page after $(cat "$T/copy-page") ms, $(cat "$T/people-page") ms"
   row "pickup times saved before" "$week"
   row "seen after the update without it" "$(yes_or_no "$without")"
   row "seen after the update with it" "$(yes_or_no "$with")"
@@ -190,5 +220,5 @@ if [ -n "${KEEP:-}" ]; then
   echo "Both stay. To look at them, each in a terminal of its own:"
   echo "  vx machine tunnel $original 8080 --listen 18081    $ADDRESS"
   echo "  vx machine tunnel $fork 8080 --listen 18082    $FORK_ADDRESS"
-  [ -z "$wish" ] || echo "Then the locked check of the wish can run against both, in a browser: README.md, \"The locked check\""
+  echo "The login for both:  vx machine exec $original -- pixelfed login"
 fi

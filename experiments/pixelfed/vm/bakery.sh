@@ -1,6 +1,6 @@
 # shellcheck shell=bash disable=SC2154
 # The bakery wish of ../wish, tried from outside: curl does what the browser of the baker and of a visitor does. For try.sh.
-# It can't see whether a page is drawn. The locked check in ../wish does that, in a real browser.
+# It can't see whether a page is drawn. The locked check does that. try.sh sets $T, a folder, and $password.
 
 through() { curl -sSfL -m 30 --connect-to "::127.0.0.1:$1" "${@:2}"; } # PORT ARGUMENT...
 
@@ -44,4 +44,18 @@ shows() { # ADDRESS PORT TEXT : what it got stays in $got
   got=$(shown "$1" "$2") || got="no profile"
   echo "a visitor without a login gets: $got"
   [ "$got" = "$3" ]
+}
+
+# The locked check of ../wish, in a real browser. It needs Node, and "npm ci && npx playwright install chromium" in ../wish. It
+# saves pickup times itself, so it never runs in a machine that people use.
+locked() { # PROJECT [PORT] : see locked.config.mjs
+  echo "LAB_PASSWORD=$password" >"$T/secrets.env"
+  (cd ../wish && PIXELFED_LAB=$T COPY_PORT=${2:-} npx playwright test bakery untouched -c ../vm/locked.config.mjs \
+    --project "$1" --output "test-results/$1")
+}
+# Without the wish it has to say no, and only because of the wish.
+locked_says_no() { # PROJECT
+  if locked "$1" >"$T/no" 2>&1; then echo "it passed without the wish"; return 1; fi
+  cat "$T/no"
+  grep -q 'THE WISH IS MISSING' "$T/no" && grep -q '^ *1 passed' "$T/no"
 }

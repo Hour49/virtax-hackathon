@@ -24,6 +24,8 @@ trap 'remove; rm -r "$OUT"' EXIT
 remove
 
 WISH=$(docker run --rm --network none "$IMAGE" wish)
+. ./bakery.sh
+T=$(cygpath -m "$OUT" 2>/dev/null || echo "$OUT") # for Node on Windows
 
 machine() { # NAME IMAGE [FLAG...] : /run and /tmp are in memory, as in a virtax machine
   docker run -d --name "$LABEL-$1" --label "$LABEL=$part" --network "$LABEL" --cpus 2 --memory "$MEMORY" --memory-swap "$MEMORY" \
@@ -32,11 +34,11 @@ machine() { # NAME IMAGE [FLAG...] : /run and /tmp are in memory, as in a virtax
 inside() { local name=$1; shift; docker exec "$LABEL-$name" pixelfed "$@"; }
 first_page() { # NAME TIMES : waits for that many starts and prints the last one
   local lines
-  for _ in {1..600}; do
+  for _ in {1..40}; do
     lines=$(docker logs "$LABEL-$1" 2>&1 | grep 'first page after') || true
     [ "$(grep -c . <<<"$lines")" -lt "$2" ] || { sed -n '$s/pixelfed: //p' <<<"$lines"; return; }
     [ "$(docker inspect -f '{{.State.Running}}' "$LABEL-$1")" = true ] || break
-    sleep 0.2
+    sleep 5
   done
   docker logs --tail 60 "$LABEL-$1" >&2
   die "$1 gave no page"
@@ -54,23 +56,21 @@ healthy() { # NAME RELEASE
 }
 # A way in from this PC for the browser: a second container on both networks. The machine itself has no way out.
 door() { # NAME PORT
-  docker run -d --name "$LABEL-door-$1" --label "$LABEL=$part" -p "127.0.0.1:$2:8080" --entrypoint frankenphp "$IMAGE" \
+  docker run -d --name "$LABEL-door-$2" --label "$LABEL=$part" -p "127.0.0.1:$2:8080" --entrypoint frankenphp "$IMAGE" \
     reverse-proxy --from http://:8080 --to "$LABEL-$1:8080" >/dev/null
-  docker network connect "$LABEL" "$LABEL-door-$1"
+  docker network connect "$LABEL" "$LABEL-door-$2"
 }
 browse() { # NAME ADDRESS
   LAB_PASSWORD=$(docker exec "$LABEL-$1" sed -n 's/^LAB_PASSWORD=//p' /var/lib/pixelfed/settings.env) node ../base/pages.mjs "$2" 50
 }
 
-# The locked check of the wish, in a browser: does the wish work, and is everything else as before?
-locked() { # NAME PROJECT : original, fork or plain, as in locked.config.mjs
-  local dir=$OUT/$1 failed=0
-  mkdir -p "$dir"
-  docker exec "$LABEL-$1" sed -n '/^LAB_PASSWORD=/p' /var/lib/pixelfed/settings.env >"$dir/secrets.env"
-  (cd ../wish && PIXELFED_LAB=$(cygpath -m "$dir" 2>/dev/null || echo "$dir") npx playwright test bakery untouched \
-    -c ../vm/locked.config.mjs --project "$2" --output "test-results/$2") >"$dir/said" 2>&1 || failed=1
-  grep -oE '(✓|ok|✘|x) .*|^ +[0-9]+ (passed|failed).*' "$dir/said" | sed 's/^ */locked check: /'
-  return "$failed"
+# The locked check of the wish, with the functions that try.sh uses, and one line for each test.
+browser() { # NAME COMMAND...
+  local password failed=0
+  password=$(inside "$1" login | awk 'NR == 1 {print $2}')
+  "${@:2}" >"$OUT/$1-said" 2>&1 || failed=1
+  grep -oE '(✓|ok|✘|x) .*|^ +[0-9]+ (passed|failed).*' "$OUT/$1-said" | sed 's/^ */locked check: /'
+  [ "$failed" = 0 ] || die "$(cat "$OUT/$1-said")"
 }
 
 # The old release: idle, 50 pages in a browser, a stop and a second start.
@@ -82,7 +82,7 @@ use() {
   memory use idle
   browse use http://pixelfed.localhost:18081
   memory use 'after 50 pages'
-  [ -z "$WISH" ] || locked use original || die "$(cat "$OUT/use/said")"
+  [ -z "$WISH" ] || browser use locked original
   healthy use 0.15.2
   docker exec "$LABEL-use" curl -s -m 3 http://1.1.1.1/ >/dev/null && die "it reaches the internet"
   docker stop -t 60 "$LABEL-use" >/dev/null
@@ -110,18 +110,18 @@ update() {
   door update 18082
   browse update http://fork.localhost:18082
   memory update 'after the update and 50 pages'
-  [ -z "$WISH" ] || locked update fork || die "$(cat "$OUT/update/said")"
+  [ -z "$WISH" ] || { door update 18085; browser update locked fork 18085; } # behind another port, as the copy in try.sh
   healthy update 0.16.0-beta.1
 }
 
-# The same update without the wish: the locked check has to say no, and only because of the wish.
+# The same update without the wish: the locked check has to say no.
 refused() {
   machine refused "$IMAGE"
   first_page refused 1
   inside refused update http://plain.localhost:18083
   door refused 18083
-  if locked refused plain; then die "the locked check passed without the wish"; fi
-  grep -oE -m 1 'THE WISH IS MISSING.*' "$OUT/refused/said" && grep -q '^ *1 passed' "$OUT/refused/said" || die "it failed for another reason: $(cat "$OUT/refused/said")"
+  browser refused locked_says_no plain
+  grep -oE -m 1 'THE WISH IS MISSING.*' "$OUT/refused-said"
   healthy refused 0.16.0-beta.1
 }
 
@@ -134,7 +134,7 @@ power_cut() {
   : >"$OUT/saves"
   # shellcheck disable=SC2046 # one word for each comment
   inside cut visit $(seq -f 'save-%g' 900) >"$OUT/saves" 2>/dev/null &
-  for _ in {1..600}; do if [ "$(grep -c '^saved' "$OUT/saves")" -ge 100 ]; then break; fi; sleep 0.2; done
+  for _ in {1..40}; do if [ "$(grep -c '^saved' "$OUT/saves")" -ge 100 ]; then break; fi; sleep 5; done
   sed -n 's/^saved //p' "$OUT/saves" >"$OUT/confirmed"
   docker commit "$LABEL-cut" "$LABEL-copy" >/dev/null # it holds the whole container still while it copies
   docker rm -f "$LABEL-cut" >/dev/null
@@ -174,7 +174,7 @@ main() {
   docker network create --internal --label "$LABEL" "$LABEL" >/dev/null
   echo "$(docker version -f 'Docker {{.Server.Version}}, kernel {{.Server.KernelVersion}}'), 2 processors, $MEMORY, image $(docker image inspect -f '{{.Id}}' "$IMAGE" | cut -c8-19)${WISH:+ with the wish $WISH}"
   for part in "${parts[@]}"; do
-    while [ "$(jobs -rp | wc -l)" -ge "${AT_ONCE:-1}" ]; do sleep 0.5; done
+    [ "$(jobs -rp | wc -l)" -lt "${AT_ONCE:-1}" ] || wait -n || failed=yes
     (set -e; trap 'remove_part "$part"' EXIT; "$part") >"$OUT/$part.txt" 2>&1 &
   done
   for job in $(jobs -p); do wait "$job" || failed=yes; done

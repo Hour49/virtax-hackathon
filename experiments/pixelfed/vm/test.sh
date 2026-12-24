@@ -35,7 +35,7 @@ cd /repo/experiments/pixelfed && cp -r --parents base/pixelfed.env base/seed.php
 chmod -R 755 /work/experiments/pixelfed # as in a build on Windows, so that Docker knows these files already
 cd /work/experiments/pixelfed/vm && rm -rf results
 # Docker holds a machine still for seconds while it copies the files, so a page has to wait for that.
-export VIRTAX_VM_DIR=/vm FAKE=/vm MEMORY=1G PATIENCE=60
+export VIRTAX_VM_DIR=/vm FAKE=/vm MEMORY=1G PATIENCE=60 EVERY=1
 (eval "$START" ./start.sh); echo "start.sh ended with $?"
 if [ -n "$TRY" ]; then (eval "$TRY" ./try.sh); echo "try.sh ended with $?"; fi
 [ -z "${ALONE:-}" ] || tail -n +1 results/*
@@ -61,8 +61,8 @@ declare -A cases=(
   [lost-post]='FAILED  the fork has the same people, posts and pictures|try.sh ended with 1|'"$MACHINE"
   [standstill]='FAILED  the original answered every time|try.sh ended with 1|'"$MACHINE"
   [open]='FAILED  no way to the internet|try.sh ended with 1|'"$MACHINE"
-  [wish]='ok  without the wish: the check from outside says no|ok  the wish: the original still shows its own|seen after the update without it   NO, nothing|seen after the update with it      YES, |all checks passed|try.sh ended with 0|'"$MACHINE"'|removed, left: 0'
-  [bad-wish]='FAILED  without the wish: the check from outside says no|FAILED  the wish: the fork shows the times that were saved before the update|FAILED  the wish: the original still shows its own|seen after the update without it   YES, |seen after the update with it      NO, nothing|try.sh ended with 1|'"$MACHINE"
+  [wish]='another worker has not let the disk go yet|no worker has room for the machine|ok  without the wish: the check from outside says no|ok  the wish, in a copy: a visitor without a login sees them|ok  the wish: the fork shows the times that were saved before the update|ok  the wish: the original still shows its own times|seen after the update without it   NO, nothing|seen after the update with it      YES, |all checks passed|try.sh ended with 0|'"$MACHINE"'|removed, left: 0'
+  [bad-wish]='FAILED  without the wish: the check from outside says no|FAILED  the wish: the fork shows the times that were saved before the update|FAILED  the wish: the original still shows its own times|seen after the update without it   YES, |seen after the update with it      NO, nothing|try.sh ended with 1|'"$MACHINE"
 )
 # Faults for the wish: a wish that shows although nobody added it, times that the update loses, and times of the original that
 # change with the fork.
@@ -78,7 +78,7 @@ start() {
     lost-post) run lost-post env 'SPOIL="exec .* update=>mariadb pixelfed -e \"DELETE FROM statuses ORDER BY id LIMIT 1\""' ;;
     standstill) run standstill env 'PATIENCE=1' ;;
     open) run open 'OPEN=1' env ;;
-    wish) run wish 'WISH=bakery' env ;;
+    wish) run wish 'WISH=bakery' 'REFUSE="name pixelfed-(updated|copy)"' ;;
     bad-wish) run bad-wish 'WISH=bakery' "SPOIL=\"$BAD_WISH\"" ;;
   esac
 }

@@ -4,7 +4,7 @@ they use, as docs.virtax.dev/reference/vx has them. A machine is a container, an
 copy running programs, so a fork starts again here, and its times mean nothing.
 
     BREAK   calls that match this pattern fail
-    REFUSE  the first call that matches is refused for now, with code 4
+    REFUSE  of each command, the first call that matches is refused for now
     SPOIL   "PATTERN=>COMMAND" on each line: after a call that matches, the command runs in that machine
     OPEN    set: machines reach the internet
 
@@ -51,8 +51,10 @@ with open(f"{HERE}/calls", "a") as calls:
     calls.write(LINE.replace("\n", " ") + "\n")
 if os.environ.get("BREAK") and re.search(os.environ["BREAK"], LINE):
     stop("the fake is told to fail")
-if os.environ.get("REFUSE") and re.search(os.environ["REFUSE"], LINE) and not os.path.exists(f"{HERE}/refused"):
-    open(f"{HERE}/refused", "w").close()
+if os.environ.get("REFUSE") and re.search(os.environ["REFUSE"], LINE) and not os.path.exists(f"{HERE}/refused-{ARGS[1]}"):
+    open(f"{HERE}/refused-{ARGS[1]}", "w").close()
+    if ARGS[1] == "create":
+        stop("no worker has room for the machine")
     stop("another worker has not let the disk go yet", 4)
 
 command = ARGS[0] if ARGS[:1] == ["version"] else " ".join(ARGS[:2])

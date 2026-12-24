@@ -18,7 +18,8 @@ experiments/pixelfed/vm/start.sh     # builds the image, brings it to the regist
 experiments/pixelfed/vm/try.sh       # point, fork, update in the fork, checks, one table
 ```
 
-With the wish it is `WISH=bakery experiments/pixelfed/vm/start.sh`, and `try.sh` stays the same.
+With the wish it is `WISH=bakery experiments/pixelfed/vm/start.sh`, and `try.sh` stays the same. `BROWSER=1` in front of it adds the locked
+check in a real browser (below).
 
 | | |
 |---|---|
@@ -31,7 +32,8 @@ With the wish it is `WISH=bakery experiments/pixelfed/vm/start.sh`, and `try.sh`
 | Outgoing traffic of the machines | None, and it is blocked. Everything is in the image |
 
 - `start.sh` ends with the way to look at it in a browser. It removes its own earlier machine first.
-- `try.sh` removes the forks and the point at the end. With `KEEP=1` the last fork stays, and it says how to look at both.
+- `try.sh` removes the forks and the points at the end. With `KEEP=1` the last fork stays, and it says how to look at both.
+- The local ports 18081 and 18082 have to be free, and with the wish also 18083 to 18085.
 - `start.sh remove` and `try.sh remove` remove what each one made, by its label.
 - Each run writes everything to one file in `results/`, also when it fails. **That file is what we need back.**
 
@@ -47,12 +49,14 @@ for v0.15.2, and built again for v0.16.0-beta1. `WISH=bakery` puts both into the
 the new one it lies ready, and `pixelfed update URL bakery` adds it. Then `try.sh` also does this:
 
 1. The baker logs in and saves pickup times, for two random days. After that the point is taken.
-2. **A first fork is updated without the wish.** It loses nothing: people, posts and pictures are the same. But the pickup times
-   are gone from the profile, so the check from outside says **no**, and nobody would be sent there. This fork is removed before the
-   next one starts, so there are never more than two machines.
-3. **A second fork of the same point is updated with the wish,** and the check says **yes**: somebody without a login sees the times
-   that the baker had saved on the old release.
-4. The baker saves other times in the fork. The original runs all the time, and still shows its own.
+2. **A fork is updated without the wish.** It loses nothing: people, posts and pictures are the same. But the pickup times are gone from
+   the profile, so the check from outside says **no**, and nobody would be sent there.
+3. **Another fork of the same point is updated with the wish,** and frozen in a second point.
+4. **The check runs in a copy of that,** because it saves other pickup times and a comment. The copy is thrown away.
+5. **People get another copy, which nobody touched.** Without a login one sees the times that the baker had saved on the old release, and
+   the check says **yes**. The original has run all the time and still shows its own times.
+
+Each fork is removed before the next one starts, so there are never more than two machines.
 
 The check comes from outside, with curl through the tunnel, because what a machine says about itself is only a claim. It asks for
 what the profile page asks for, without a login, and compares the days and times. A profile that doesn't answer is a failure and
@@ -60,17 +64,21 @@ never a "no". It can't see whether the browser draws the times. That is for the 
 
 ### The locked check
 
-It was written before anybody built the wish, and it uses a real browser: [../wish](../wish/README.md). It changes the pickup times,
-so run it last. After `KEEP=1 ./try.sh`, with the two tunnels open that `try.sh` names at its end, and with Node:
+It was written before anybody built the wish, and it uses a real browser: [../wish](../wish/README.md). With Node on the computer:
 
 ```bash
-cd experiments/pixelfed/wish && npm ci && npx playwright install chromium
-mkdir -p ../base/data   # git ignores this folder
-vx machine exec ORIGINAL --no-terminal -- pixelfed login | sed -n '1s/.* /LAB_PASSWORD=/p' >../base/data/secrets.env
-npx playwright test bakery untouched -c ../vm/locked.config.mjs --project original --project fork
+(cd experiments/pixelfed/wish && npm ci && npx playwright install chromium)
+BROWSER=1 experiments/pixelfed/vm/try.sh
 ```
 
-Four tests have to pass. `ORIGINAL` is the machine that `start.sh` made. The fork has the same password.
+It has to say no in the fork without the wish, and to pass in the copy. It saves pickup times itself, so it never runs in the
+original or in the fork for people.
+
+### For a real switch
+
+Here nobody is switched: both machines stay side by side, each with an address of its own. After a switch people come with the old
+address. For that, leave out the URL: `pixelfed update bakery` keeps the address of the original, and the fork answers under it as
+soon as the way there leads to the fork. What people save on the original after the point isn't in the fork.
 
 ### How it gets into the image
 
@@ -97,7 +105,7 @@ Inside the machine, for `vx machine exec MACHINE -- ...`:
 
 | Command | What it does |
 |---|---|
-| `pixelfed update URL [WISH]` | The update. Jobs are finished, the wish is laid over the beta if one is named, the database is changed as a step of its own, and the beta starts, under the address of the fork |
+| `pixelfed update [URL] [WISH]` | The update. Jobs are finished, the wish is laid over the beta if one is named, the database is changed as a step of its own, and the beta starts, under the new address if there is one |
 | `pixelfed address URL` | Only a new address |
 | `pixelfed facts` | People, avatars, follows, posts and checksums of all pictures, to compare |
 | `pixelfed visit [TEXT...]` | Saves comments, then loads every picture as a visitor would |

@@ -4,7 +4,8 @@ cd "$(dirname "$0")" || exit
 . ../../../infra/lib.sh
 
 # The addresses only have a meaning on this computer: `vx machine tunnel` listens here and leads into the machine.
-# Two names and not two ports of one name, because a browser shares the login between those.
+# Two names and not two ports of one name, because a browser shares the login between those. The other forks that try.sh makes
+# for a user's wish are on the ports 18083 to 18085.
 ADDRESS=http://pixelfed.localhost:18081
 FORK_ADDRESS=http://fork.localhost:18082
 PLAIN_ADDRESS=http://plain.localhost:18083 # a fork that is updated without the user's wish
@@ -32,7 +33,7 @@ first_page() { # MACHINE ADDRESS PORT
   until PATIENCE=30 page "$2" "$3"; do # the first page of a cold machine is slow
     [ "$SECONDS" -lt "$until" ] || die "no page within 3 minutes"
     [ "$(vx machine get "$1" --json | jq -r .phase)" = running ] || die "the machine stopped: $(vx machine get "$1" | grep -iE 'phase|ended|called off')"
-    sleep 0.05
+    sleep "${EVERY:-0.05}"
   done
 }
 

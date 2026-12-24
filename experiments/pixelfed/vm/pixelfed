@@ -157,30 +157,32 @@ moved_from() { # URL : nothing may be left of the old address
 }
 
 # The update, in place: jobs are finished, the database is changed as a step of its own, and the new release starts. A fork
-# needs an address of its own. With a WISH the new release gets the user's change, built again for it. Without, it is plain.
-update() { # [URL [WISH]]
-  local from changes old=$APP_URL
+# next to the original needs an address of its own. One that takes its place keeps the address: no URL then. With a WISH the new
+# release gets the user's change, built again for it. Without, it is plain.
+update() { # [URL] [WISH]
+  local from changes old=$APP_URL url='' wish='' word
+  for word in "$@"; do if [[ $word == *://* ]]; then url=$word; else wish=$word; fi; done
   [ "$(readlink "$DATA/release")" = "$OLD" ] || die "the new release runs already"
-  [ $# -lt 2 ] || [ -d "$WISHES/$2" ] || die "no such wish: $2"
+  [ -z "$wish" ] || [ -d "$WISHES/$wish" ] || die "no such wish: $wish"
   started
   LAP=$(now) from=$LAP
   control stop web scheduler # from here on nobody can save
   soon 60 no_jobs
   control stop worker
   lap "old release finished its jobs and stopped"
-  if [ $# = 2 ]; then
-    cp -a "$WISHES/$2"/* "$NEW/"
+  if [ -n "$wish" ]; then
+    cp -a "$WISHES/$wish"/* "$NEW/"
     lap "the wish laid over the new release"
   fi
   ln -sfn "$NEW" "$DATA/release"
   artisan migrate --force >"$DATA/log/update.log" 2>&1 || { cat "$DATA/log/update.log" >&2; die "the database changes failed"; }
   changes=$(grep -c ' DONE$' "$DATA/log/update.log") || die "the update made no database changes"
   lap "$changes database changes"
-  [ $# = 0 ] || { move_to "$1"; lap "new address"; }
+  [ -z "$url" ] || { move_to "$url"; lap "new address"; }
   start_pixelfed
   lap "new release started" "$PAGE_AT"
   echo "update: no page for $((PAGE_AT - from)) ms"
-  [ $# = 0 ] || moved_from "$old"
+  [ -z "$url" ] || moved_from "$old"
 }
 
 # A new address without an update.
