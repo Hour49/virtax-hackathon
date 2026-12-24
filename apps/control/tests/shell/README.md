@@ -39,18 +39,26 @@ Levels: **rule** calls one part directly, **shell** runs both listeners in memor
 | **Limits:** silent, slow and endless heads | `limits::a_head_that_does_not_come_ends_the_connection`, `a_head_that_never_ends_is_cut` | shell |
 | So many connections, and the next one waits | `limits::silent_connections_do_not_close_the_door_for_long`, `only_so_many_requests_run_at_once` | shell |
 | An answer that nobody takes | `limits::an_answer_that_nobody_takes_is_given_up` | shell |
+| Nothing hides behind a chunked request | `serve::nothing_is_read_after_a_chunked_request`, `a_hidden_second_request_never_arrives` in `tests/router/bytes.rs` | shell |
+| An address that isn't ours costs nothing | `serve::an_unknown_host_is_answered_before_the_body` | shell |
+| **Together:** two people, two versions and a save, a trial on `try.` | `together::two_people_see_two_versions_and_a_save_arrives`, `a_trial_opens_on_its_own_address_only`, `without_a_session_there_is_no_frame` | shell |
+| The router hears from Access that a save is uncertain | `together::an_uncertain_save_shows_our_page_and_the_text` | shell |
+| Our page also where the router never got the request, or panicked | `together::a_save_that_is_too_large_gets_our_page`, `a_panic_gets_our_page_and_a_save_is_called_uncertain` | shell |
+| The scheme and port that visitors see | `together::visitors_are_told_the_port_that_we_really_have`, `settings::only_names_on_this_computer_do_without_a_certificate` | rule |
 | **Stop:** an answer is sent to its end or counted, half a request is not waited for | `limits::a_stop_waits_until_an_answer_is_sent`, `an_answer_that_a_stop_cuts_off_is_counted`, `a_stop_does_not_wait_for_half_a_request` | shell |
 | **Stop:** running requests end, with their data | `serve::a_stop_lets_running_pages_end_with_their_data` | shell |
 | No new requests, no waiting for idle connections, one limit | `serve::a_stop_takes_no_new_requests`, `a_stop_without_requests_is_done_at_once`, `a_stop_has_one_time_limit_for_everything` | shell |
 | One bad connection or request harms no other | `serve::a_failed_accept_does_not_close_the_door`, `a_request_that_panics_harms_no_other`, `a_visitor_who_leaves_ends_the_request` | shell |
 | **Logs:** why work failed, and once that it was given up | `work_that_is_given_up_is_named_once_with_its_reason` in `work_log.rs`, a process of its own | rule |
 | **Logs:** the reason and the machine once the key was right, but no key, pass, content or claimed machine | `the_log_names_the_reason_and_holds_no_key_pass_or_content` in `log.rs`, a process of its own | rule |
+| **Logs:** nothing from `html5ever` and its helpers, which write down the words of a page | `the_words_of_a_page_never_reach_the_log` in `quiet_log.rs`, a process of its own | rule |
 
 ## Not proved here
 
 - That the doorman reaches the server's local address on virtax, and its two `WhoIs` calls (W1-4, live).
+- A real browser: `together.rs` plays one with the headers and cookies that we know of (W1-16).
 - The comparison of the keys in constant time. Use a library's comparison and let a reviewer check it.
 - A real database: nothing here runs on Postgres or SQLite. When the adapters are wired in, `live` needs a live test.
-- Compare and repair at start (W2-10), and what the router does with a request (W1-7).
+- Compare and repair at start (W2-10). What the router does with a request is in `tests/router`.
 - Many connections from one visitor or one machine: the limit counts all of a listener together. The doorman has
   to hold back each machine.

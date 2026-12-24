@@ -50,6 +50,10 @@ pub struct Limits {
     pub bytes: usize,
 }
 
+/// The name that every app has for itself: a `Dialer` sends it as `host`, on the usual port of http. An
+/// app that builds whole addresses builds them with it.
+pub const APP_HOST: &str = "localhost";
+
 /// One HTTP request to the app in a machine. Every call opens a new connection and closes it,
 /// because the platform gives addresses out again.
 pub trait Dialer: Send + Sync {

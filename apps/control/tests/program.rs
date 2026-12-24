@@ -95,11 +95,11 @@ fn the_offline_profile_starts_answers_a_page_and_stops() {
     let public = public.strip_prefix("public=").unwrap();
     let data = data.strip_prefix("data=").unwrap();
 
-    let page = ask(public, "app.v.localhost");
+    let page = ask(public, "app.localhost");
     assert!(page.starts_with("HTTP/1.1 200 "), "{page}");
     assert!(page.to_lowercase().contains("content-type: text/html"));
     assert!(ask(public, "example.test").starts_with("HTTP/1.1 404 "));
-    assert!(ask(data, "app.v.localhost").starts_with("HTTP/1.1 403 "));
+    assert!(ask(data, "app.localhost").starts_with("HTTP/1.1 403 "));
 
     // It opened its two listeners and no connection of its own to anywhere.
     let ports: Vec<String> = [public, data]
