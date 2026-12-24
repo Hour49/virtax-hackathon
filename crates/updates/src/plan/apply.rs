@@ -1,7 +1,7 @@
 //! From one record to the next.
 
 use super::standing::{
-    Parent, candidate, has_another, last_try, parent, result, rounds, tested, tries,
+    Parent, candidate, has_a_no, has_another, last_try, parent, result, rounds, tested, tries,
 };
 use super::work::{is_open_for_versions, needs_old_version};
 use super::{
@@ -304,7 +304,8 @@ impl Change<'_> {
         is_fine: bool,
     ) -> Result<Tries, Refused> {
         self.on_candidate(build, |new| {
-            if tested(new, self.info) != Some(Verdict::LooksDifferent) {
+            let is_asked = tested(new, self.info) == Some(Verdict::LooksDifferent);
+            if !is_asked || !(is_fine || has_a_no(new)) {
                 return Err(Refused::NotAsked);
             }
             let by = by.clone();

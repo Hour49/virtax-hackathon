@@ -198,6 +198,9 @@ fn tested(result: Outcome, doubt: Option<Doubt>) -> &'static str {
             Some(Doubt::CheckAndPage) => {
                 "its check does not show whether it works, and a page looks different"
             }
+            Some(Doubt::NobodySaw) => {
+                "works in our tests, but nobody has seen all of it with live data"
+            }
             Some(Doubt::Page) | None => "works, but a page looks different",
         },
         Outcome::Failed => "does not work",
