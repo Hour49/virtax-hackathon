@@ -230,8 +230,9 @@ State them plainly. The README and the video script are written from this file.
   happened, the update still stops the first time.
 - **On virtax 0.1.19 a snapshot can have a disk that is older than its memory,** and nothing in it says so
   ([their issue #1987](https://github.com/boxd-sh/virtax/issues/1987), repaired in 0.1.20). When a switch goes back after the database was
-  changed, the live database goes on from such a snapshot. That shows only after a restart, when it has nothing but its disk. Saves are held
-  while the snapshot is taken, so we expect no lost save, but we have not tested it with a restart afterwards.
+  changed, the live database goes on from a snapshot, and that one could have the fault. It shows only after a restart, when the database has
+  nothing but its disk. New saves are held while the snapshot is taken, which makes a loss less likely. But Postgres still writes older saves to
+  their place then, so one of them could be missing after such a restart. We have not tested it.
 - A release whose database change is refused only at the very end, by a check that Postgres puts off until then (a deferred constraint),
   looks like a lost connection to us. The update then says "not now" again and again, until the owner stops it. Our own change has no such check.
 - One statement of a database change may run for 10 seconds. If one always takes longer, the update says "not now" and names the code 57014,
