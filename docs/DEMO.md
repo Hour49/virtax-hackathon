@@ -222,7 +222,7 @@ Sizes as in [WORK_PACKAGES.md](WORK_PACKAGES.md): S is a quarter of a day, M hal
 | 5 | **"My wishes" is a dead end,** in both profiles | `apps/control/src/wiring.rs`, `manage/wishes/` | On its way (#39) | Tudor's agents |
 | 6 | **The best moment looks like an error.** After the switch, a click says "This page is out of date". It should say "The app was updated, and your version came along" or "... and you keep your old version for now, because ...", with "Open again" as a real button in our bar. The same sentence belongs into the bar on the first visit | `frame/inside.rs`, `frame/around.rs`, `crates/core/src/choice.rs` (`Notice` has only two cases) | S | The owner of core and the frame |
 | 7 | **The start says nothing useful:** which address to open, which port is taken, what to do on `localhost:8080` | `apps/control/src/main.rs`, `shell/serve.rs`, `router/site.rs` | S | Anybody |
-| 8 | **GAP boxes** in the first half of the README. Until there are results: leave the headings out, and put one link to KNOWN.md there | `README.md` | XS | Whoever has the README |
+| 8 | **GAP boxes** in the README | Done on 24 December: a table of what works, with a file for each row, stands there instead | | |
 | 9 | **Test data in the picture:** the `<script>` message and the title of 40 words | A second school for the demo, in the same format as `contracts/seed.json`. The first one stays: tests need it | S | Whoever has the contracts |
 | 10 | **Ten equal buttons** at the sign-in. Three groups by role, and a word on what is special about a person | `apps/control/src/frame/who.rs` | S | The owner of the frame |
 | 11 | **Waiting for a wish takes minutes.** It needs a page that shows each step with its time, and says that one may close it | `manage/wishes/`, with the look of #145 | In #39, please check | Tudor's agents |
@@ -266,8 +266,6 @@ This table belongs near the top of the README, under the picture. Today a judge 
 | "The build is red" | GitHub starts no jobs, because of a payment | The owner settles it before the repo is public. A red mark on every commit costs more trust than anything else in this list |
 | "Is the attack real?" | Of six attacks in golden path 3, one never works, also without defences. One attack on the database works (X11c) | Both stand in the table. The video says "five of the six" and mentions X11c |
 | "May I use this?" | There is no licence yet | The owner and Tudor decide |
-
-**Missing in our own documents:** `docs/KNOWN.md` doesn't have the result of first test 2 yet (`next` at 4bff051).
 
 ## Decisions for the owner
 

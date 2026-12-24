@@ -5,6 +5,9 @@ State them plainly. The README and the video script are written from this file.
 - The numbers in SPEC.md are targets, not results.
 - A wish check can be satisfied by a page that simply prints the expected text. Reading the check and the four-way
   comparison lower this risk and do not remove it.
+- **First test 2: 6 of 10 wishes moved to the new release, and the target was 9.** The other four were stopped by their own checks, which still
+  looked for a label that the release had renamed. The product can't handle a renamed label yet (#144). "Moved" doesn't mean right: judges
+  found something wrong in 4 of the 5 moved wishes that have a check. Details: `evidence/first-test-2/RESULT.md`.
 - Checks see pages built on the server. Wishes that need scripts in the browser are not supported at first.
 - A check does not see styles. Text that only a style hides counts as visible.
   So a wish that changes only the looks is refused: no check could tell whether it works.
