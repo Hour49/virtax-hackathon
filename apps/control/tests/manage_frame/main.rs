@@ -8,6 +8,7 @@
     clippy::indexing_slicing
 )]
 
+mod bar;
 #[path = "../frame/browser.rs"]
 mod browser;
 mod deeds;

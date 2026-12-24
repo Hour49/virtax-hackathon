@@ -105,6 +105,10 @@ Plain pages built on the server. The map refreshes itself.
 - **A form works only from our own page, for one session and one deed.** Its hidden ID follows from the session key, the deed and what the deed is about, for example "yes" and the version. So nothing is stored, nobody else can know it, and a button on an old page can't act on something newer. The request has to come from `manage` itself, as a form. Otherwise nothing changes, and the page says so.
 - A page can load itself again after some seconds (the header `Refresh`). One with something to type or choose in never does, because that would be lost.
 - The status is one of a short list: 200, 400, 403, 404, 409, 502 and 503.
+- A bar says who somebody is and leads to "My wishes" (`/` on `manage`) and to their app, but not to the page that they are on.
+- If a form was refused, the page may show the typed text again only when the form came from `manage` itself. Otherwise another page could put words into ours.
+
+**The way there:** our page around the app has a link "My wishes" for everybody who is signed in, also around the normal app. It stands in our own bar and never in the closed frame.
 
 ### The owner's page about updates
 
