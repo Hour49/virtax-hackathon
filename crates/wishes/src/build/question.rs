@@ -25,8 +25,8 @@ const CHECK: Prompt = Prompt {
 
 const CODE: Prompt = Prompt {
     name: "wish-code",
-    version: 2,
-    text: include_str!("prompts/wish-code-2.md"),
+    version: 3,
+    text: include_str!("prompts/wish-code-3.md"),
 };
 
 /// The names that the app keeps in every release.
@@ -150,6 +150,7 @@ impl AboutCode<'_> {
 #[cfg(test)]
 mod tests {
     use super::{CHECK, CODE, Prompt};
+    use crate::build::answer::Known;
     use crate::change::parse;
 
     /// The sentences that the prompt doesn't have. Its lines may break anywhere.
@@ -187,6 +188,13 @@ mod tests {
         assert_eq!(missing(&CODE, &sentences), [""; 0]);
     }
 
+    /// The contract for failures has both causes. The AI repairs the wrong thing if it looks for one name twice.
+    #[test]
+    fn the_code_prompt_has_both_causes_of_an_ambiguous_target() {
+        let row = "| `ambiguous_target` | A declared name is there twice, or one control has two of the names |";
+        assert_eq!(missing(&CODE, &[row]), [""; 0]);
+    }
+
     /// 6 of 18 real checks opened something by the title that they had typed in, and were refused for it.
     #[test]
     fn the_check_prompt_allows_a_link_by_a_typed_text() {
@@ -195,5 +203,9 @@ mod tests {
             "Choose a title that the test school doesn't have, and leave it out of `names`.",
         ];
         assert_eq!(missing(&CHECK, &sentences), [""; 0]);
+        // An answer that does so can be used.
+        let check = include_str!("../../../../contracts/check/examples/valid-typed-title.json");
+        let answer = format!(r#"{{"says":"A pupil opens a new assignment.","check":{check}}}"#);
+        assert!(Known::read().unwrap().draft(&answer).is_ok());
     }
 }

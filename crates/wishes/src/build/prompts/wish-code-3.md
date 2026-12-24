@@ -131,7 +131,7 @@ WHAT HAPPENED is a sentence, or a document in JSON: which step of the test faile
 | `reason` | Usual cause |
 |---|---|
 | `not_found` | A declared name is not on the page in `observed.path`, or not as the rules in NAMES say. Or that page didn't load |
-| `ambiguous_target` | A declared name is there twice |
+| `ambiguous_target` | A declared name is there twice, or one control has two of the names |
 | `expectation_failed` | The place is there and shows the wrong thing. Read the wish again, then look at the calculation, the edges, and what is in the list too much or too little |
 | `record_not_found` | Nothing was saved, or under another key or family |
 | `invalid_field_value` | A field is of another kind than its name says, is disabled, or lacks an option |

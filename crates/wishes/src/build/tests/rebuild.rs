@@ -25,7 +25,7 @@ use yours_testkit::guest::PlainApp;
 use yours_testkit::model::Recording;
 use yours_testkit::{run, suite};
 
-const PROMPT: &str = include_str!("../prompts/wish-code-2.md");
+const PROMPT: &str = include_str!("../prompts/wish-code-3.md");
 
 /// It fits the files of `release-2`, and not those of `release-1`.
 const NEW_CHANGE: &str = "CHANGE 1\nFILE pages/tasks.php\nSEARCH\nthree\nREPLACE\nfour\nEND\nDONE";
@@ -100,7 +100,7 @@ fn the_port_suite_passes() {
 fn rebuild_asks_once() {
     let fakes = world(vec![says(1, NEW_CHANGE)]);
     let rebuilt = rebuild(&fakes, &order(1)).unwrap();
-    let prompt_version = "wish-code-2".to_owned();
+    let prompt_version = "wish-code-3".to_owned();
     let made_by = MadeBy {
         model: "a-model".to_owned(),
         prompt_version,
@@ -309,7 +309,7 @@ fn the_code_prompt_keeps_its_word() {
     let asked = fakes.model.asked().remove(0);
     assert_eq!(
         (asked.prompt.as_str(), asked.prompt_version),
-        ("wish-code", 2)
+        ("wish-code", 3)
     );
     assert_eq!(asked.instructions, PROMPT);
     assert_eq!(
@@ -317,7 +317,7 @@ fn the_code_prompt_keeps_its_word() {
         ("a-model".to_owned(), 16_000)
     );
     // A new text needs a new number, and starts with a case that failed.
-    let hash = "00740f930ce03ce5ca2e95625fe27afc66f99dad4fd7593823e97c3abc492031";
+    let hash = "ea1be80409acf9f98bcd441bb0b39dd3f3ad8d40be067b371cd96cdf52f0a7d5";
     assert_eq!(Hash::of(PROMPT.as_bytes()).as_str(), hash);
 
     // The rules that hold for every check, word for word and in the same order. Only their lines may break elsewhere.

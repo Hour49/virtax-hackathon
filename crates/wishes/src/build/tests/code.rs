@@ -161,7 +161,7 @@ fn demo_wishes_become_checked_versions() {
             (answer["says"].clone(), check_in(demo.check))
         );
         assert_eq!((made.change, made.files), (change, hashes));
-        let prompt_version = "wish-code-2".to_owned();
+        let prompt_version = "wish-code-3".to_owned();
         assert_eq!(
             made.made_by,
             MadeBy {
@@ -504,7 +504,7 @@ fn a_wish_cannot_approve_itself() {
         for question in setup.questions() {
             let rules = match question.prompt.as_str() {
                 "wish-check" => include_str!("../prompts/wish-check-2.md"),
-                _ => include_str!("../prompts/wish-code-2.md"),
+                _ => include_str!("../prompts/wish-code-3.md"),
             };
             assert_eq!(question.instructions, rules);
             assert_eq!(part(&question, "THE WISH"), as_part(APPROVE));
