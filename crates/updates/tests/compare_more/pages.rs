@@ -356,6 +356,7 @@ each task has an ID | <li id=a>Map</li>+<li id=b>Poem</li> | <p>Late</p> | <li i
 a word beside a task | <b>Map</b>+<b>Poem</b> | late | <b>Essay</b>
 a button | <li>Map</li>+<li>Poem</li> | <form method=post><button>Hide</button></form> | <li>Essay</li>
 the new task has such a line too | <li>Map</li>+<li>Poem</li> | <p>Late</p> | <li>Essay</li><p>Open</p>
+or it has one above it | <li>Map</li>+<li>Poem</li> | <p>Late</p> | <p>Open</p><li>Essay</li>
 each has a field with the same name | <li>Map</li>+<li>Poem</li> | <p>Late <input name=a></p> | <li>Essay <input name=a></li>
 a part like those that all pages share | <p>Map</p>+<p>Poem</p> | <nav>Late</nav> | <p>Essay</p>
 ";
