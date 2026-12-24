@@ -94,3 +94,6 @@ Stopped in the middle, about 8 minutes after "Begin", by a mistake of the script
 ## Runs 1 to 5
 
 They are in the table of the spec. Run 5 was helped by hand at its end (`-115037-by-hand.txt`), so it doesn't count.
+
+**One stored file was changed afterwards:** in four lines at the end of `golden-2-2026-12-24-103540.txt` (run 1), the folder of our checkout is shortened
+to `<checkout>`. It said only where the script lay on our computer. Nothing else in the file was touched.

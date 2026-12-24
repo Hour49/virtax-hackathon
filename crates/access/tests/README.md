@@ -122,5 +122,5 @@ The page, its pass, its form and its four places have the same rules for both co
 - End-to-end hostile guest, browser/network isolation, and defence switch-off
   runs: W2-1/W2-2. No live call, evidence-plan read or paid call was made.
 
-The report lists interface assumptions for the implementation agent and the
-orchestrator. Core, testkit, contracts and docs have not been edited.
+The report lists interface assumptions for whoever builds the
+crate. Core, testkit, contracts and docs have not been edited.

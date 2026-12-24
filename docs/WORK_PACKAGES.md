@@ -2,6 +2,9 @@
 
 How many agents, from several people, work at the same time without waiting for each other or breaking each other's work. [ROADMAP.md](ROADMAP.md) has the dates and gates. Every package is one GitHub issue.
 
+**This was our plan.** We keep it because the numbers of its packages (W0-1 to W3-10) also stand in our code and our tests. What works today is in the
+[README](../README.md), and what doesn't is in [KNOWN.md](KNOWN.md).
+
 ## Rules that make it work
 
 1. **One package, one agent, one branch, one worktree.** The agent changes only the paths its package owns.
@@ -9,7 +12,7 @@ How many agents, from several people, work at the same time without waiting for 
 3. **A package starts when everything under "Needs" is merged,** not when a whole wave is finished.
 4. **Contracts first.** W0-1 to W0-4 merge the crates, types, ports, formats and fakes. After that, most packages need only those.
 5. **A contract change is its own small PR,** made by the integrator and announced in the issues that use it.
-6. **Shared files belong to the integrator:** every `Cargo.toml` and `Cargo.lock`, every `lib.rs` and `mod.rs`, `crates/core`, `apps/control/src/wiring.rs`, CI, `docs/HANDOFF.md`. W0-1 creates all crates and modules as empty files, so that builders rarely need to touch these. Others write what they need in their PR.
+6. **Shared files belong to the integrator:** every `Cargo.toml` and `Cargo.lock`, every `lib.rs` and `mod.rs`, `crates/core`, `apps/control/src/wiring.rs`, CI. W0-1 creates all crates and modules as empty files, so that builders rarely need to touch these. Others write what they need in their PR.
 7. **Everything is built on fakes first.** Only packages marked **live** need virtax.
 
 ## Roles

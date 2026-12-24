@@ -13,7 +13,7 @@ the wishes were written before anybody saw the update.
 ## What was done
 
 1. **The words were frozen first.** [wish.md](wish.md) has the sentence and its "Done when" lines. Its sha256 and the time are in
-   [wish.md.sha256](wish.md.sha256), written before the first call. The AI saw release 1 only, and of this file only the role and the sentence.
+   [wish.md.sha256](wish.md.sha256), written before the first call. Only the folder in front of the file name was taken out of it later. The AI saw release 1 only, and of this file only the role and the sentence.
 2. **Built twice** with the scripts of first test 2 (`ft2.py build`, `claude -p`, Opus 5.6, highest effort). Both checks and both changes
    were usable at the first try. 4 calls, 14.1 minutes added up, $2.89 at list price. Everything asked and answered is in
    [run/wish-11](run/wish-11).

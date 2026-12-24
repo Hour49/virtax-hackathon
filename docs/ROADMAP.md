@@ -47,7 +47,7 @@ The sizes are guesses, so this shows where it is tight and not when we finish. *
 
 ## Who does what
 
-Up to 8 agents build at the same time, next to one **integrator**, who merges, and one **live operator**, who runs the virtax server. **Each person on the team takes some of the packages with their agents,** by claiming the issues. Names of the two roles go into [HANDOFF.md](HANDOFF.md).
+Up to 8 agents build at the same time, next to one **integrator**, who merges, and one **live operator**, who runs the virtax server. **Each person on the team takes some of the packages with their agents,** by claiming the issues. Each of the two roles has one holder at a time.
 
 **Work before the first tests:** `CLAUDE.md` says the first tests come before the rest of the build. Waves 0 and 1 start earlier only with parts we need whatever the tests say. If private forks turn out too expensive, the doorman, access, router, wish builder and update tester all stay. Only the limits and the mix of private and shared change.
 

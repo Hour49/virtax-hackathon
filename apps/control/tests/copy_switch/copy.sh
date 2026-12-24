@@ -1,6 +1,6 @@
 # shellcheck shell=bash
-# The copy of the live system. copy-switch-live.sh runs it. The numbers are those of the list in
-# .agents/reports/copy-tests-1.md.
+# The copy of the live system. copy-switch-live.sh runs it. The parts keep the numbers of the list
+# from which they were made, so they are not in order.
 inside() { local machine=$1; shift; vx machine exec "$machine" --no-terminal --timeout 12s -- "$@" 2>/dev/null; }
 # The machine itself has to say "reached" or "blocked". A question that never got there says neither.
 vm_port() { in_vm "if nc -z -w 3 $1 $2 2>/dev/null; then echo reached; else echo blocked; fi"; }            # ADDRESS PORT
