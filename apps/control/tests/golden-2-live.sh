@@ -16,15 +16,19 @@
 # COMES has the wishes that have to come along ("missed-deadlines put-away"). Without an AI none can: git alone
 # can't move any of these three.
 #
+# PLANTED has the wishes whose first answer of the AI is one that we made wrong on purpose (evidence/golden-2/planted,
+# with one mistake that only the comparison can see). It needs AI=claude: the AI gets the reason and one more try.
+#
 # FIRST_TEST_2 is the folder `run` of first test 2, for as long as evidence/first-test-2 is not in this branch.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
-COMES=${COMES:-} AI=${AI:-off}
+COMES=${COMES:-} AI=${AI:-off} PLANTED=${PLANTED:-}
 case $AI in off | claude) ;; *) echo "AI is off or claude" >&2; exit 2 ;; esac
 . "$ROOT/infra/lib.sh"
 [ $# = 0 ] || die "usage: $0"
+[ -z "$PLANTED" ] || [ "$AI" = claude ] || die "PLANTED needs AI=claude"
 wishes=${FIRST_TEST_2:-$ROOT/evidence/first-test-2/run}
 [ -d "$wishes/wish-01/build-1" ] || die "$wishes is not the folder 'run' of first test 2"
 RUN=golden2-$(random)
@@ -153,13 +157,16 @@ if [ "$AI" = claude ]; then
     export CONTROL_CLAUDE_ADDRESS
     mkdir -m 700 "$work/ai" "$work/ai/scratch"
     echo '{"spent_before_micro_dollars":0}' >"$work/ai/spent.jsonl"
+    mkdir "$work/ai/answers"
+    # Kept answers, as if the AI had been asked before. So nothing stands in for a part of `control`.
+    for wish in $PLANTED; do cp "$ROOT/evidence/golden-2/planted/$wish"/*.json "$work/ai/answers/"; done
     jq --arg ai "$work/ai" --arg program "$(command -v claude)" --arg config "$signed_in" '. + {ai: "claude",
         ai_model: "claude-opus-5-6", ai_max_answer_tokens: 32000, ai_at_once: 1, ai_input_price: 4000000,
         ai_output_price: 20000000, ai_cap: 3000000, ai_folder: $ai, claude_program: $program,
         claude_scratch: ($ai + "/scratch"), claude_config: $config}' "$work/live.json" >"$work/with-ai.json"
     mv "$work/with-ai.json" "$work/live.json"
 fi
-echo "            the AI: $AI, wishes that have to come along: ${COMES:-none}"
+echo "            the AI: $AI, wishes that have to come along: ${COMES:-none}, wishes with a planted mistake: ${PLANTED:-none}"
 "$bin/first-database" "$work/live.json" >"$work/first.said" 2>&1
 start_control
 ready
@@ -246,6 +253,15 @@ jq -c . "$work/found"
 echo "            each change of a version's row: when (ms since the program was ready), which one, and why the last try failed"
 jq -R -r 'capture("^(?<at>[0-9]+) (?<version>[^ ]+) (?<row>.*)$") | (.row | fromjson) as $row
     | "            \(.at) \(.version): try \($row.tries.number // 0), \($row.tries.last | if type == "object" then .built.found else . end | tojson), old one \($row.old_version.safety // "not tested"), last failure \($row.last_failure | tojson)"' "$work/steps"
+# Each row of a try that every other test let through, and that the comparison refused.
+only_the_comparison_saw() { # WISH
+    jq -R -r --arg wish "$1" 'capture("^[0-9]+ (?<version>[^ ]+) (?<row>.*)$") | select(.version == $wish) | .row | fromjson
+        | .tries.last | objects | .built.found | select(.own_check == "passed" and .owner_checks == "passed" and .comparison == "failed")
+        | "yes"' "$work/steps" | sort -u
+}
+for wish in $PLANTED; do
+    expect "$wish: the comparison found the planted mistake, and no other test did" yes "$(only_the_comparison_saw "$wish")"
+done
 database=$(live_database)
 version_of() { sql "$database" "SELECT version FROM access WHERE person = '$1'"; } # PERSON
 declare -A shows
