@@ -46,6 +46,9 @@ pub enum ModelError {
     CapReached,
     #[error("the answer was cut off")]
     CutOff,
+    /// The AI declined, or its answer has no text. That is paid, and the same question would be paid again.
+    #[error("the AI gave no text")]
+    NoText,
     #[error("the service is busy")]
     Busy,
     #[error("no answer in time")]

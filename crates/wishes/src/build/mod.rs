@@ -2,6 +2,8 @@
 
 mod answer;
 mod app;
+mod blocks;
+mod code;
 mod frozen;
 #[cfg(test)]
 mod more_tests;
@@ -76,7 +78,7 @@ pub struct NewWish {
     pub parent: AppVersion,
 }
 
-/// How a wish ended.
+/// How a wish ended. Don't log it: `Debug` shows what the AI wrote.
 #[derive(Debug, Clone, PartialEq)]
 pub enum End {
     Checked(Box<Checked>),
@@ -97,6 +99,7 @@ pub struct Checked {
     pub made_by: MadeBy,
     /// The clean point that the change was made for.
     pub parent: PointId,
+    /// The live one, and the one of the code below.
     pub release: ReleaseId,
     /// Blocks without which the check passes too.
     pub not_noticed: Vec<NotNoticed>,
@@ -105,7 +108,7 @@ pub struct Checked {
 }
 
 /// A block, counted from 1, and the later ones that do not fit without it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NotNoticed {
     pub block: u8,
     pub file: FilePath,
@@ -149,6 +152,11 @@ pub enum No {
     NoCode,
     #[error("The app was updated while we worked on your wish. Please ask again.")]
     Updated,
+    #[error(
+        "Your version still waits for the last update of the app. You can make a new wish when it is \
+         done."
+    )]
+    WaitsForUpdate,
     /// `why` is for the owner.
     #[error("We can't finish this wish. The owner of the app has to look at it.")]
     Owner { why: String },

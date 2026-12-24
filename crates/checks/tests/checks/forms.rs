@@ -490,6 +490,8 @@ fn what_a_step_chose_was_not_typed() {
         (vec![("Class", "7a")], "7a", false),
         (vec![("Size", "Small")], "Small", false),
         (vec![("Urgent", "on")], "on", false),
+        // The title of something new is no option, so nothing is sent.
+        (vec![("Class", "9z")], "9z", false),
         // The form is never sent, because a field is missing. The page still shows the list.
         (vec![("Class", "7a"), ("Missing", "")], "7a", false),
     ] {
@@ -514,7 +516,7 @@ fn what_a_step_chose_was_not_typed() {
         );
         match run {
             Ok(run) => assert!(typed && run.passed(&check), "{set:?}: {:?}", outcomes(&run)),
-            Err(CheckError::BadCheck { why }) => {
+            Err(CheckError::NotTyped { why }) => {
                 assert!(
                     !typed && why.starts_with("Scene 2, step 2:"),
                     "{set:?}: {why}"

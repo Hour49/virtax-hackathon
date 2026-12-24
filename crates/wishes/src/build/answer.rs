@@ -13,6 +13,8 @@ use yours_core::text::Text;
 
 const SHAPE: &str = r#"The answer needs "says" with 1 to 600 characters and "check", or "no" with one of the eight words."#;
 
+const LOOK_AT: &str = r#""look_at" has to be a text from KNOWN NAMES, letter for letter."#;
+
 /// What an answer is held against.
 pub(super) struct Known {
     /// The links, headings and labels that the app keeps in every release.
@@ -84,19 +86,18 @@ impl Known {
                 check: None,
                 no: Some(word),
                 look_at,
-            } => Err(self
-                .no(&word, look_at)
-                .map_or_else(|| shape().into(), Stop::No)),
+            } => Err(self.no(&word, look_at).map_or_else(Stop::from, Stop::No)),
             _ => Err(shape().into()),
         }
     }
 
     /// Only these eight words. The other ends of a wish are ours to say.
-    fn no(&self, word: &str, look_at: Option<Label>) -> Option<No> {
-        Some(match (word, look_at) {
+    fn no(&self, word: &str, look_at: Option<Label>) -> Result<No, NotUsable> {
+        Ok(match (word, look_at) {
             ("already", Some(look_at)) if self.app_names.contains(&look_at) => {
                 No::Already { look_at }
             }
+            ("already", Some(_)) => return Err(NotUsable(LOOK_AT.to_owned())),
             ("other_people", None) => No::OtherPeople,
             ("shared_data", None) => No::SharedData,
             ("at_a_time", None) => No::AtATime,
@@ -104,7 +105,7 @@ impl Known {
             ("outside", None) => No::Outside,
             ("only_looks", None) => No::OnlyLooks,
             ("no_change", None) => No::NoChange,
-            _ => return None,
+            _ => return Err(NotUsable(SHAPE.to_owned())),
         })
     }
 

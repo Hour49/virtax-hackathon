@@ -236,7 +236,10 @@ fn message(body: &[u8], price: Price, why: impl Fn(&[&str]) -> String) -> Got {
     }
     let result = match message.stop_reason.as_str() {
         "end_turn" if !text.is_empty() => Ok(text),
+        // It declines, or it has nothing to say. What it wrote before it declined is no answer.
+        "refusal" | "end_turn" => Err(ModelError::NoText),
         "max_tokens" | "model_context_window_exceeded" => Err(ModelError::CutOff),
+        // We ask for nothing that stops in another way.
         reason => {
             let words = format!("there is no answer, and it stopped with `{reason}`");
             Err(refused(why(&[&words])))
