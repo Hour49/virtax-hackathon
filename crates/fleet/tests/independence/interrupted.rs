@@ -453,20 +453,14 @@ fn refuse(stage: &Stage, call: PlatformCall) {
     }
 }
 
-async fn works_again(stage: &Stage, call: PlatformCall) {
+/// Asks for things that are not there until it no longer refuses.
+async fn works_again(stage: &Stage) {
     let platform = &*stage.platform;
+    let disk = DiskId::new("nothing").unwrap();
+    let network = NetworkId::new("nothing").unwrap();
     while platform.faults.left() > 0 {
-        let refused = match call {
-            PlatformCall::RemoveDisk => {
-                let nothing = DiskId::new("nothing").unwrap();
-                Disks::remove(platform, &nothing).await
-            }
-            _ => {
-                let nothing = NetworkId::new("nothing").unwrap();
-                Networks::remove(platform, &nothing).await
-            }
-        };
-        refused.unwrap_err();
+        drop(Disks::remove(platform, &disk).await);
+        drop(Networks::remove(platform, &network).await);
     }
 }
 
@@ -497,7 +491,7 @@ fn what_is_left_of_a_removed_machine_holds_up_nobody() {
                 // It stays open, and the regular work says so and tries again.
                 stage.fleet.tidy().await.unwrap_err();
                 assert_eq!(stage.ledger.open_operations().await.unwrap().len(), 1);
-                works_again(&stage, call).await;
+                works_again(&stage).await;
                 stage.fleet.tidy().await.unwrap();
                 assert_eq!(stage.ledger.open_operations().await.unwrap(), []);
                 let what = Retire::Machines(version("steps"));
@@ -516,15 +510,14 @@ fn a_retirement_says_when_a_disk_is_left_and_repeating_it_tries_again() {
         let stage = Stage::new().await;
         let before = stage.platform.everything();
         stage.visit(&fork_of("ana")).await.unwrap();
-        let call = PlatformCall::RemoveDisk;
-        refuse(&stage, call);
+        refuse(&stage, PlatformCall::RemoveDisk);
         let what = Retire::Machines(version("steps"));
         for _ in 0..2 {
             let left = stage.platform.faults.left();
             stage.fleet.retire(&what).await.unwrap_err();
             assert!(stage.platform.faults.left() < left);
         }
-        works_again(&stage, call).await;
+        works_again(&stage).await;
         stage.fleet.retire(&what).await.unwrap();
         assert_eq!(stage.platform.everything(), before);
         stage.assert_clean();
