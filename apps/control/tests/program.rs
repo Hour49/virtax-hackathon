@@ -1,0 +1,147 @@
+//! The real program with the `offline` profile. The only test that starts a process, uses sockets
+//! and waits in real time: it waits for an answer, never for a time.
+#![cfg(target_os = "linux")]
+#![allow(clippy::unwrap_used, clippy::panic)]
+
+use std::collections::HashSet;
+use std::ffi::OsStr;
+use std::fs;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpStream;
+use std::os::unix::ffi::OsStrExt;
+use std::path::PathBuf;
+use std::process::{Child, Command, Stdio};
+
+const OFFLINE: &str = include_str!("../profiles/offline.json");
+
+/// It does not outlive the test, also when that fails.
+struct Program(Child);
+
+impl Drop for Program {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
+fn profile(name: &str, text: &str) -> PathBuf {
+    let file = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
+    fs::write(&file, text).unwrap();
+    file
+}
+
+/// Without any variable of ours, so that a key on this computer changes nothing.
+fn control(profile: &PathBuf) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_control"));
+    command.arg(profile).env_clear();
+    command
+}
+
+fn ask(address: &str, host: &str) -> String {
+    let mut stream = TcpStream::connect(address).unwrap();
+    let request = format!("GET / HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n");
+    stream.write_all(request.as_bytes()).unwrap();
+    let mut answer = String::new();
+    stream.read_to_string(&mut answer).unwrap();
+    answer
+}
+
+/// The sockets that the process holds, as (local port, state). `0A` is a listener.
+fn sockets(process: u32) -> Vec<(String, String)> {
+    let links = fs::read_dir(format!("/proc/{process}/fd")).unwrap();
+    let held: HashSet<String> = links
+        .filter_map(|link| fs::read_link(link.ok()?.path()).ok())
+        .filter_map(|to| {
+            Some(
+                to.to_str()?
+                    .strip_prefix("socket:[")?
+                    .strip_suffix(']')?
+                    .into(),
+            )
+        })
+        .collect();
+    let mut found = Vec::new();
+    for table in ["tcp", "tcp6", "udp", "udp6"] {
+        let rows = fs::read_to_string(format!("/proc/{process}/net/{table}")).unwrap_or_default();
+        for row in rows.lines().skip(1) {
+            let fields: Vec<_> = row.split_whitespace().collect();
+            let [_, local, _, state, _, _, _, _, _, inode, ..] = fields[..] else {
+                panic!("/proc has another format: {row}")
+            };
+            if held.contains(inode) {
+                let port = local.rsplit(':').next().unwrap();
+                found.push((port.to_owned(), state.to_owned()));
+            }
+        }
+    }
+    found
+}
+
+#[test]
+fn the_offline_profile_starts_answers_a_page_and_stops() {
+    // Port 0: the system picks one that is free, so two runs don't disturb each other.
+    let text = OFFLINE
+        .replace("127.0.0.1:8080", "127.0.0.1:0")
+        .replace("127.0.0.1:8081", "127.0.0.1:0");
+    let mut command = control(&profile("offline-free-ports.json", &text));
+    let mut program = Program(command.stdout(Stdio::piped()).spawn().unwrap());
+    let mut ready = String::new();
+    let mut output = BufReader::new(program.0.stdout.take().unwrap());
+    output.read_line(&mut ready).unwrap();
+    let words: Vec<_> = ready.split_whitespace().collect();
+    let ["ready", public, data] = words[..] else {
+        panic!("it did not start: {ready:?}")
+    };
+    let public = public.strip_prefix("public=").unwrap();
+    let data = data.strip_prefix("data=").unwrap();
+
+    let page = ask(public, "app.v.localhost");
+    assert!(page.starts_with("HTTP/1.1 200 "), "{page}");
+    assert!(page.to_lowercase().contains("content-type: text/html"));
+    assert!(ask(public, "example.test").starts_with("HTTP/1.1 404 "));
+    assert!(ask(data, "app.v.localhost").starts_with("HTTP/1.1 403 "));
+
+    // It opened its two listeners and no connection of its own to anywhere.
+    let ports: Vec<String> = [public, data]
+        .iter()
+        .map(|address| address.rsplit(':').next().unwrap().parse().unwrap())
+        .map(|port: u16| format!("{port:04X}"))
+        .collect();
+    let sockets = sockets(program.0.id());
+    let listeners = sockets.iter().filter(|(_, state)| state == "0A").count();
+    assert_eq!(listeners, 2, "{sockets:?}");
+    assert!(
+        sockets.iter().all(|(port, _)| ports.contains(port)),
+        "{sockets:?}"
+    );
+
+    let id = program.0.id().to_string();
+    let told = Command::new("kill").args(["-TERM", &id]).status().unwrap();
+    assert!(told.success());
+    assert_eq!(program.0.wait().unwrap().code(), Some(0));
+}
+
+#[test]
+fn a_wrong_start_names_the_setting() {
+    let text = OFFLINE.replace("\"host\"", "\"hots\"");
+    let output = control(&profile("offline-wrong.json", &text)).output();
+    let output = output.unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let error = String::from_utf8(output.stderr).unwrap();
+    assert!(error.contains("host") || error.contains("hots"), "{error}");
+}
+
+/// "missing" would send the owner looking in the wrong place.
+#[test]
+fn a_secret_that_is_not_text_does_not_fit() {
+    let live = include_str!("../profiles/live.json");
+    let mut command = control(&profile("live-odd-secret.json", live));
+    command.env("CONTROL_DOORMAN_KEY", OsStr::from_bytes(&[0xff; 40]));
+    let output = command.output().unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let error = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        error.contains("setting CONTROL_DOORMAN_KEY: not a value that fits"),
+        "{error}"
+    );
+}
