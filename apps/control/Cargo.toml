@@ -47,6 +47,8 @@ tracing-subscriber = { version = "0.3", default-features = false, features = ["f
 base64 = "0.22.1"
 doorman = { path = "../doorman" }
 tokio = { workspace = true, features = ["io-std", "test-util"] }
+# A ledger of an earlier run, or of another branch, must not be there.
+tempfile = "3.27"
 
 # The attacks that need no virtax. `evidence/attacks/run.sh` starts them and writes the result file.
 [[test]]
