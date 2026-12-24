@@ -199,13 +199,7 @@ impl Switcher {
         );
         let outcome = self.parts.runner.start(new, &steps).await?;
         let ended = self.end(&order.operation, &steps, outcome).await?;
-        let ended = self.or_put_off(&order.operation, record, ended).await?;
-        if patience.is_over()
-            && let Ended::OldRelease { why } = ended
-        {
-            return Ok(Ended::PutOff { why });
-        }
-        Ok(ended)
+        self.or_put_off(&order.operation, record, ended).await
     }
 
     /// Ends a switch that was cut off. It is called at every start, while the router's gate is still
@@ -233,8 +227,8 @@ impl Switcher {
         Ok(Some(ended))
     }
 
-    /// If this program knows that the switch could not reach the live database, the update says whether it can
-    /// come again.
+    /// If this program knows that the switch could not reach the live database, or that its point took too long,
+    /// the update says whether it can come again.
     async fn or_put_off(
         &self,
         id: &OperationId,

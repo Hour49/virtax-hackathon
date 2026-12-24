@@ -1,10 +1,11 @@
 //! A fork without visitors sleeps, and goes away in the end.
 
-use crate::stage::{Stage, fork_of, play, settle};
+use crate::stage::{Stage, fork, fork_of, play, settle};
 use yours_core::machine::MachineState;
 use yours_core::ports::guest::Method;
 use yours_core::ports::platform::{Phase, PlatformError};
 use yours_fleet::machines::Settings;
+use yours_testkit::build::epoch;
 use yours_testkit::platform::{PlatformCall, PlatformFault};
 
 #[test]
@@ -37,6 +38,40 @@ fn an_idle_fork_sleeps_wakes_and_is_removed_in_the_end() {
         assert_ne!(new, machine);
         let page = stage.page(&new, Method::Get, "").await;
         assert_eq!(page, "the page of steps");
+        stage.assert_clean();
+    });
+}
+
+/// A yes gives its person a new epoch and so a new fork, and nobody ends the one of the trial. Nobody can reach that
+/// one any more, so it goes like any other idle fork, however often its person uses their version.
+#[test]
+fn the_fork_of_a_trial_goes_although_its_person_uses_their_version() {
+    play(async {
+        let stage = Stage::new().await;
+        let trial = stage.visit(&fork("ana", epoch(2))).await.unwrap();
+        let before = stage.platform.everything().len();
+        let theirs = stage.visit(&fork("ana", epoch(3))).await.unwrap();
+        let settings = Settings::default();
+        let (sleeps, goes) = (settings.sleep_after, settings.remove_after);
+        assert_eq!((sleeps.as_secs(), goes.as_secs()), (408, 2_184));
+
+        let mut now = 0;
+        for (then, phase) in [
+            (407, Ok(Phase::Running)),
+            (408, Ok(Phase::Asleep)),
+            (2_183, Ok(Phase::Asleep)),
+            (2_184, Err(PlatformError::Gone)),
+        ] {
+            stage.clock.pass(then - now);
+            now = then;
+            let used = stage.visit(&fork("ana", epoch(3))).await.unwrap();
+            stage.fleet.tidy().await.unwrap();
+            settle().await;
+            assert_eq!(stage.phase(&trial).await, phase, "after {then} s");
+            assert_eq!(stage.phase(&used).await, Ok(Phase::Running));
+            assert_eq!(used, theirs, "after {then} s");
+        }
+        assert_eq!(stage.platform.everything().len(), before);
         stage.assert_clean();
     });
 }

@@ -95,8 +95,13 @@ impl Job {
         // Each check once, and only if all of them pass, a second time.
         for (note, family, check) in checks.iter().chain(checks) {
             let run = self.run(app, &changed, family, check).await?;
-            if !run.passed(check) {
-                let is_last_try = question.try_number == LAST_TRY;
+            let passed = run.passed(check);
+            // Nothing else keeps that it ran, and what it said.
+            let (wish, own, steps) = (&self.asked.wish.version, note.is_empty(), run.steps.len());
+            let try_number = question.try_number;
+            tracing::info!(%wish, try_number, own, steps, passed, "a test ran with the change");
+            if !passed {
+                let is_last_try = try_number == LAST_TRY;
                 return Err(what_failed(&run, note, is_last_try));
             }
         }

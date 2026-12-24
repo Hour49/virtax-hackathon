@@ -28,13 +28,19 @@ remove_images() { # LABEL
 }
 export -f remove
 clean() {
-    local code=$?
+    local code=$? containers
     trap '' INT TERM HUP
     trap - EXIT
     set +e
     remove "$LABEL"
     remove_images "$LABEL"
-    [ -z "$(docker ps -aq --filter "label=$LABEL")" ] || { echo "STILL THERE: containers with the label $LABEL" >&2; code=1; }
+    if ! containers=$(docker ps -aq --filter "label=$LABEL"); then
+        echo "NOBODY KNOWS if there are still containers with the label $LABEL: docker gave no answer" >&2
+        code=1
+    elif [ -n "$containers" ]; then
+        echo "STILL THERE: containers with the label $LABEL" >&2
+        code=1
+    fi
     exit "$code"
 }
 trap clean EXIT
@@ -43,7 +49,7 @@ trap 'exit 143' TERM
 
 echo "== build. Raw output: $work"
 uv run -q "$HERE/versions.py" "$work" "$@"
-program=$(cargo test --locked -q -p control --test faults --no-run --message-format json |
+program=$(cargo test --locked -q -p control --test faults --no-run --message-format json-render-diagnostics |
     jq -r 'select(.reason == "compiler-artifact" and .target.name == "faults") | .executable // empty')
 [ -x "$program" ] || { echo "no test program" >&2; exit 1; }
 export program
