@@ -42,10 +42,13 @@ impl Passes for Guest {
         Ok(Secret::new("test-pass".to_owned()))
     }
 
-    fn close(&self, _: &RequestId) -> Saves {
+    fn close(&self, _: &RequestId) -> Ended {
         self.open.fetch_sub(1, Ordering::SeqCst);
         self.closed.fetch_add(1, Ordering::SeqCst);
-        Saves::Known
+        Ended {
+            saves: Saves::Known,
+            data_took_too_long: false,
+        }
     }
 }
 

@@ -168,6 +168,19 @@ pub(crate) fn no_is_final(tries: &Tries) -> bool {
     })
 }
 
+/// Has the last try failed itself? While it is built and tested, `result` is still that of the one before.
+pub(crate) fn last_has_failed(tries: &Tries) -> bool {
+    match &tries.last {
+        Try::Running => false,
+        Try::NotUsable => true,
+        Try::Built(new) => {
+            let mut verdicts = new.found.values().chain(new.records_of.values());
+            verdicts.any(|verdict| *verdict == Verdict::Failed)
+                || new.owner.as_ref().is_some_and(|answer| !answer.is_fine)
+        }
+    }
+}
+
 /// Can another try come after this one, if it has failed?
 pub(super) fn has_another(tries: &Tries) -> bool {
     tries.number < MOST_TRIES && !no_is_final(tries)
