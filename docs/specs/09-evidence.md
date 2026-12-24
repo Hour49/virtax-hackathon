@@ -101,6 +101,11 @@ Reported for each of: `git merge` plus the app's tests, the wish check alone, an
 
 This shows that a crash of `control` does no harm. It says nothing about a power cut.
 
+## Everybody goes home
+
+Four people's own machines go to sleep by our rule ([01](01-fleet.md), "Smart forks"), and wake one after the other by a visit of their person, who finds their wish and
+their last save. The memory is written down and never judged. What makes the run red, and what it can't show: [evidence/everybody-home](../../evidence/everybody-home/README.md).
+
 ## The page "Try to break it"
 
 **Job:** a stranger sees in ten seconds what was tried against Wishtree, what stopped it, and what nothing stops. One HTML file, made from

@@ -103,6 +103,11 @@ path = "tests/copy_switch/live/main.rs"
 name = "golden-2-live"
 path = "tests/golden_2/live/main.rs"
 
+# Everybody sleeps, and comes back one after the other. `evidence/everybody-home/live.sh` starts it.
+[[example]]
+name = "everybody-home-live"
+path = "tests/everybody_home/live.rs"
+
 # The live map with an invented update, for people and for the film.
 [[example]]
 name = "map-show"
