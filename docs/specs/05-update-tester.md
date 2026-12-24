@@ -99,12 +99,13 @@ With the old check in all five worlds, neither B nor B+ could send a form with s
 |---|---|
 | Finds nothing at each of them, or never comes that far | The try goes on |
 | Anything else at one of them: the label is there, or it is there twice | The old label is still there, so the list fits only half. The try is used up, and no AI is asked |
-| A step gave no answer, or an error page that can be our own silence | Nobody knows. If the plain new app ran there: "not now", and the go is given back. If a wish ran there, the try is used up |
+| No clear answer: a step got none, or an error page that can be our own silence, or the run was cut off, or the check can't be used there | Nobody knows. **If the plain new app ran there:** "not now", and we look at it ("Whose fault is it?"). If it has no trouble, the go counts, so after three goes the version stays "unsure". **If a wish ran there:** the try is used up, if our server is quick enough |
 | A failure of our own | The go is given back ("Whose fault is it?"). If a wish ran there, the plain new app is looked at first |
 
 - **A wish that brought the new text itself** can't get the label: its page would have the label twice, and nobody could say which one a step means. The try is used up. Nothing has to run for that.
 - **No build is ever tested with two lists.** A try reads the list from the release, and a release never changes: with another list it has another ID. A round of tests takes the check from the row of the new version, also after a crash. If a build comes back with another check than the one that was ordered, that is a failure of our own, and nothing of it is stored.
 - **The AI never hears of the list.** Its question has the names as they were frozen. If the last try was used up because of a label, the owner reads which one, and the next question names neither text.
+- **Why an unclear answer of the plain new app has a limit:** the steps come from the wish, and some end in the same way each time, such as a link that leads out of the app. Without a limit, one wish could hold up the update for everybody.
 - **What it costs:** one more world with two machines for each go at such a try.
 - **What it can't see:** a wrong pair, where the old text is really gone and the new one belongs to another field. Only the person who reads the entry can. And what stands behind the wish's own link, because the proof runs without the wish.
 
@@ -137,7 +138,7 @@ With the old check in all five worlds, neither B nor B+ could send a form with s
 | What failed | Whose it is |
 |---|---|
 | The ledger; reading the release; no room; removing something; the world of a main app; the database in a world before anybody opened a page there, so its changes, its switch and its gate; `NoBuild::Ours`: the AI is busy, the money for it is used up, or nobody can ask it now (`Unavailable`) | Ours, for certain. Given back at once |
-| Building the version (`NoBuild::NotNow`); starting its machine in a test world; the database during a visit; the test of the old version | The version can cause it. **We look at the plain new app** |
+| Building the version (`NoBuild::NotNow`); starting its machine in a test world; the database during a visit; the test of the old version; a check of a wish that gets no clear answer in the plain new app before a try ("The proof") | The version can cause it. **We look at the plain new app** |
 
 **The look at the plain new app** asks for the same without the version. If that works now, the failure counts against the version. If anything in it fails, it was ours:
 
@@ -151,7 +152,7 @@ The look decides nothing else. If the new app fails a check here, the update doe
 
 **So a failure of our own, also slowness, costs nobody their version, as long as it lasts until we look.** While it lasts, the update waits and answers "not now" each time. That has no limit, and the owner can stop the update. The price: if one version is hit three times by failures of ours that are over a moment later, it is left behind, although nothing may be wrong with it. Its people are safe, and the next update tries again.
 
-**Is our server quick enough?** Every limit in time is measured with our clock: 2 minutes to look around, 10 minutes for the comparison, the time for one page and for the start of a machine. A slow server reaches them too, and to us that looks like a slow version. But a version can be slow on purpose. So before the first "we don't know" of a round is written down, for a new version and for an old one, and before somebody's saved records count as lost, we ask the plain new app in the same way:
+**Is our server quick enough?** Every limit in time is measured with our clock: 2 minutes to look around, 10 minutes for the comparison, the time for one page and for the start of a machine. A slow server reaches them too, and to us that looks like a slow version. But a version can be slow on purpose. So before the first "we don't know" of a round is written down, for a new version and for an old one, before somebody's saved records count as lost, and before a try is used up because another wish gave the proof no clear answer, we ask the plain new app in the same way:
 
 1. Everything of this version is gone first, because its machines could be what makes the server slow.
 2. A fresh test world with the new data starts, with the plain new app in it, and nothing else of the update runs.
