@@ -96,6 +96,7 @@ pub const NOT_COMPARED: &str = "cannot be compared to the end";
 /// The others answer the same request.
 pub const SILENT: &str = "gives no answer in the comparison";
 pub const LOSES: &str = "loses the records of a person";
+pub const LOSES_ONE: &str = "loses the records of pupil-1 only";
 /// The answer of the AI does not fit.
 pub const NOT_USABLE: &str = "no version";
 /// It ends its own machine each time that it is built. To us that looks like trouble of the platform.
@@ -607,7 +608,12 @@ impl Eyes {
             return Ok(Verdict::Unsure);
         }
         self.note(format!("records of {} in {}", one.person, new.name()));
-        Ok(if new.text == LOSES {
+        let loses = match new.text.as_str() {
+            LOSES => true,
+            LOSES_ONE => *one.person == person("pupil-1"),
+            _ => false,
+        };
+        Ok(if loses {
             Verdict::Failed
         } else {
             Verdict::Passed

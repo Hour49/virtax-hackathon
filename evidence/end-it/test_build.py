@@ -148,7 +148,7 @@ class Built(unittest.TestCase):
         for tag, attributes in self.page.elements:
             for name in ("src", "href", "action", "data", "poster", "srcset"):
                 value = attributes.get(name)
-                if value is None or value.startswith("#") or (tag, value) == ("a", "/break-it"):
+                if value is None or value.startswith("#") or (tag, value) in (("a", "/break-it"), ("a", "/")):
                     continue
                 with self.subTest(tag=tag, value=value):
                     self.assertNotIn(":", value)
@@ -200,10 +200,14 @@ class Built(unittest.TestCase):
                     allowed = {"'none'", "'self'"} | ({"'wasm-unsafe-eval'"} if name == "script-src" else set())
                     self.assertLessEqual(set(values), allowed, name)
 
+    def test_its_name_at_the_top_leads_to_the_front_page(self):
+        self.assertIn({"href": "/"}, self.page.tags("a"))
+        self.assertEqual(self.page.text(tag="a").strip(), "Wishtree")
+
     # The run on virtax.
 
     def test_without_a_stored_run_it_says_so(self):
-        self.assertIn("No run with real kills on virtax is stored yet", self.page.text("data-virtax"))
+        self.assertIn("This page was made without a run with real kills on virtax", self.page.text("data-virtax"))
         self.assertNotIn({"href": "/break-it"}, self.page.tags("a"))
 
     def kills(self, text):
@@ -221,11 +225,11 @@ class Built(unittest.TestCase):
         self.assertEqual(made.returncode, 0, made.stderr[-500:])
         said = page.text("data-virtax")
         [counts] = re.findall(r"^\s*(\d+ checks, \d+ failed)", text, re.M)
-        for words in ("virtax", "2026-12-24", counts, "a fixture for test_page.py"):
+        for words in ("This part of our server", "virtax", "2026-12-24", counts, "a fixture for test_page.py"):
             with self.subTest(words=words):
                 self.assertIn(words, said)
         self.assertIn("/break-it", [link.get("href") for link in page.tags("a")])
-        self.assertNotIn("is stored yet", page.text())
+        self.assertNotIn("was made without a run", page.text())
 
     def test_a_stored_run_with_a_failed_check_is_shown_as_that(self):
         text = KILLS.read_text(encoding="utf-8")

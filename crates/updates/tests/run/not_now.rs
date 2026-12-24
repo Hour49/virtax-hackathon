@@ -12,8 +12,9 @@ use yours_core::formats::change::Change;
 use yours_core::ids::Hash;
 use yours_core::ports::fleet::FleetError;
 use yours_core::ports::ledger::{Ledger, LedgerError};
+use yours_core::ports::live::StoreError;
 use yours_core::ports::platform::{Points, Which};
-use yours_core::ports::versions::{RebuildError, Rebuilt};
+use yours_core::ports::versions::{CheckError, RebuildError, Rebuilt};
 use yours_core::version::OldVersionSafety::{Safe, Unsafe};
 use yours_core::version::{MadeBy, OldVersionSafety, UpdateState};
 use yours_testkit::answers::FakeRebuild;
@@ -386,6 +387,28 @@ fn trouble_that_only_the_version_has_uses_up_its_rounds() {
         assert_eq!(stage.uses("pupil-2"), "zoe, new", "{name}");
         assert_eq!(orders_of(&stage, "steps"), [1], "{name}: it costs no try");
     }
+}
+
+/// The names of the people are asked before anybody opens a page. The look at the new app doesn't ask for them, so it
+/// would find nothing, and every version would be left behind.
+#[test]
+fn a_school_that_cannot_be_read_uses_up_no_round() {
+    let good = a_wish("zoe", &["pupil-2"], &[GOOD], None);
+    let stage = Stage::new(&[steps(&[GOOD], Some(Safe)), good]);
+    let program = before_the_versions(&stage);
+    until_a_candidate(&stage, &program);
+    for _ in 0..=MOST_ROUNDS {
+        let why = "planned".to_owned();
+        let not_begun = CheckError::NotBegun(StoreError::Damaged { why });
+        stage.four_way.faults.next((), not_begun);
+        waits(&program, "nobody knows who is in the school");
+        assert_eq!(stage.rounds("steps"), 0);
+    }
+    assert_eq!(program.looks(), 0);
+    program.goes_on_after_each_pause();
+    assert!(stage.check(&program));
+    assert_eq!(stage.uses("pupil-1"), "steps, new");
+    assert_eq!(stage.uses("pupil-2"), "zoe, new");
 }
 
 /// The old version does the same in its own test. After the last round nobody may use it.

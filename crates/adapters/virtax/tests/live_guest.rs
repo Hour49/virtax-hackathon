@@ -100,6 +100,23 @@ async fn the_adapter_passes_the_guest_suite() {
     .await;
 }
 
+/// When an app doesn't start with a change, the AI hears what this command said. The app's settings send
+/// PHP's errors to a file that may not open in a command, and then only "Errors parsing" is left.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs virtax: use live.sh"]
+async fn a_syntax_error_says_where_it_is() {
+    let virtax = adapter().await;
+    let machine = fork(&virtax).await;
+    let page = [file("pages/broken.php", "<?php\n\nreturn [;\n")];
+    virtax.write(&machine, &page).await.unwrap();
+    let check = words(&["php", "-l", "pages/broken.php"]);
+    let checked = virtax.run(&machine, &check, LIMITS).await.unwrap();
+    let said = String::from_utf8_lossy(&checked.output);
+    eprintln!("exit code {}, output: {said:?}", checked.exit_code);
+    assert_ne!(checked.exit_code, 0);
+    assert!(said.contains("on line 3"), "{said}");
+}
+
 /// The whole of a form arrives, also in many pieces, and the whole page comes back.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs virtax: use live.sh"]

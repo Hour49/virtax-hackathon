@@ -13,6 +13,7 @@ use crate::secret::Secret;
 use crate::serves::{AppVersion, World};
 use crate::time::Time;
 use serde_json::Value;
+use std::collections::BTreeMap;
 
 /// It serves every contract that fits the data (spec 02, "An older contract on newer data"). `read` and
 /// `save` are contract 1, on the data of release 1 and of release 2. Which data it is, the store finds out
@@ -225,6 +226,14 @@ pub struct Job {
     pub id: JobId,
     pub kind: String,
     pub input: Value,
+}
+
+/// Who is in a school. Only the comparison of an update asks, so that it can see when a version names somebody whom
+/// nobody expects there (spec 05, "Names of people").
+pub trait Names: Send + Sync {
+    /// Everybody in the school of this world. These are names of real people: they go into no log and no error. A
+    /// school with nobody in it, or a person who can't be read, is an error and never a shorter list.
+    fn names<'a>(&'a self, world: &'a World) -> Answer<'a, BTreeMap<PersonId, String>, StoreError>;
 }
 
 /// Which release is live, and whether saving is open. The database decides both, so they survive a
