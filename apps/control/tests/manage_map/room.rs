@@ -255,6 +255,7 @@ pub fn stands(id: &str, result: Option<VersionResult>, tries: u8) -> Stands {
         tries,
         failures: Default::default(),
         not_seen: Default::default(),
+        asks: None,
     }
 }
 

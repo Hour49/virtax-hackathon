@@ -4,6 +4,7 @@
 //! and the same answers come after a restart. The tests of a version are fakes, but they look first
 //! whether the world that they get is right.
 
+use crate::held::{Held, Steps};
 use crate::outside::{FakeSchools, Limit, NoLimit, Pages, Seam, until_it_ends};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -28,10 +29,10 @@ use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::{Disks, Machines, Networks, Points, Tag, Which};
 use yours_core::ports::router::PageGate;
 use yours_core::ports::updates::{
-    BuildAgain, BuiltAgain, Compared, Itself, NewRelease, NoBuild, OnePerson, TryOrder, Twice,
-    Worlds,
+    BuildAgain, BuiltAgain, Compared, FourWay, Itself, NewRelease, NoBuild, OldWithNew, OnePerson,
+    RecordsOfPeople, TryOrder, Twice, Worlds,
 };
-use yours_core::ports::versions::{CheckError, CheckRun, LastFailure, StepRun, VisitError};
+use yours_core::ports::versions::{CheckError, CheckRun, Checks, LastFailure, StepRun, VisitError};
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::text::Few;
 use yours_core::version::{
@@ -151,6 +152,8 @@ pub struct Stage {
     /// What the plain new app does.
     pub new_app: Arc<Mutex<&'static str>>,
     pub trouble: Arc<Trouble>,
+    /// The test of an old version has a world while it waits (`held`).
+    pub old_tests_have_worlds: AtomicBool,
 }
 
 /// One run of the program.
@@ -567,6 +570,7 @@ impl Stage {
             asked: eyes.asked,
             joined_later: eyes.joined_later,
             trouble: eyes.trouble,
+            old_tests_have_worlds: AtomicBool::new(false),
             ids: Arc::default(),
             platform,
             ledger,
@@ -707,6 +711,11 @@ impl Stage {
 
     /// The program from its start. Nobody has called `recover` yet, so its gate for pages is closed.
     pub fn start(&self, places: Places) -> Program {
+        self.start_with(places, None)
+    }
+
+    /// The same, and each step of a version waits.
+    pub fn start_with(&self, places: Places, steps: Option<&Steps>) -> Program {
         let places = Arc::new(places);
         let gate = FakeGate::default();
         run(gate.close());
@@ -724,11 +733,21 @@ impl Stage {
             release: live,
             fleet: seam(&places, self.fleet.clone()),
             releases: self.releases.clone(),
-            build: seam(&places, self.written_first() as Arc<dyn BuildAgain>),
-            checks: seam(&places, self.checks.clone() as Arc<_>),
-            four_way: seam(&places, self.four_way.clone() as Arc<_>),
-            records: seam(&places, self.records.clone() as Arc<_>),
-            old_with_new: seam(&places, self.old_with_new.clone() as Arc<_>),
+            build: self.held::<dyn BuildAgain>(
+                seam(&places, self.written_first() as Arc<dyn BuildAgain>),
+                steps,
+            ),
+            checks: self
+                .held::<dyn Checks>(seam(&places, self.checks.clone() as Arc<dyn Checks>), steps),
+            four_way: self.held::<dyn FourWay>(
+                seam(&places, self.four_way.clone() as Arc<dyn FourWay>),
+                steps,
+            ),
+            records: self.held::<dyn RecordsOfPeople>(
+                seam(&places, self.records.clone() as Arc<dyn RecordsOfPeople>),
+                steps,
+            ),
+            old_with_new: self.old_with_new(&places, &pages, steps),
             kept: seam(&places, self.kept.clone()),
             copier: Arc::new(copier),
             switcher: Arc::new(switcher),
@@ -741,6 +760,32 @@ impl Stage {
             pages,
             places,
         }
+    }
+
+    fn held<T: ?Sized>(&self, inner: Arc<T>, steps: Option<&Steps>) -> Arc<Held<T>> {
+        Arc::new(Held {
+            inner,
+            ledger: self.ledger.clone(),
+            steps: steps.cloned(),
+            copier: None,
+        })
+    }
+
+    fn old_with_new(
+        &self,
+        places: &Arc<Places>,
+        pages: &Arc<Pages>,
+        steps: Option<&Steps>,
+    ) -> Arc<Held<dyn OldWithNew>> {
+        let has_worlds = self.old_tests_have_worlds.load(Ordering::SeqCst);
+        // Its calls are no places of the program.
+        let copier = has_worlds.then(|| self.copier_and_switcher(&Arc::default(), pages).0);
+        Arc::new(Held {
+            inner: seam(places, self.old_with_new.clone() as Arc<dyn OldWithNew>),
+            ledger: self.ledger.clone(),
+            steps: steps.cloned(),
+            copier: copier.map(Arc::new),
+        })
     }
 
     fn copier_and_switcher(&self, places: &Arc<Places>, pages: &Arc<Pages>) -> (Copier, Switcher) {

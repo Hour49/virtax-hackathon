@@ -1,6 +1,6 @@
 //! How each version stands, for the owner. It only reads.
 
-use super::{NotDone, Updates};
+use super::{NotDone, Question, Updates};
 use crate::plan::result;
 use std::collections::BTreeMap;
 use yours_core::ids::VersionId;
@@ -19,6 +19,26 @@ pub struct Stands {
     pub failures: BTreeMap<u8, LastFailure>,
     /// What the comparison of the new build says nothing about.
     pub not_seen: NotSeen,
+    /// Only if it waits for the owner's answer. It is there as soon as the comparison says so, also while
+    /// something runs.
+    pub asks: Option<Asks>,
+}
+
+/// What the owner has to know before the answer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Asks {
+    pub question: Question,
+    /// What becomes of its people without a yes, if no later try passes.
+    pub old_version: OldVersionCan,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OldVersionCan {
+    /// Its test is not over. Nobody may guess.
+    StillChecking,
+    Stay,
+    /// Also if every round of its test ended without an answer.
+    NotStay,
 }
 
 impl Updates {
@@ -59,6 +79,8 @@ impl Updates {
                 tries: tries.map_or(0, |tries| tries.number),
                 failures: row.map(|row| row.failures.clone()).unwrap_or_default(),
                 not_seen,
+                // Not built yet.
+                asks: None,
             }
         };
         let all = versions.parents_first().into_iter();

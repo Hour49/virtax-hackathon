@@ -180,7 +180,8 @@ Plain pages built on the server. The map refreshes itself (see "The live map").
 | From which release to which, and how far it is | An update is going on |
 | Each version in the wish's own words, with its result, how often it was tried, why each try failed, and which pages and journeys the comparison did not reach | While versions are tested, and afterwards until everything is cleared up |
 | Why it waits, and in how many seconds it tries again | After "not now" |
-| Which wishes wait for an answer, each with a link to its two pages, and "Go on without an answer" | It waits for the owner |
+| Which wishes wait for an answer, each with a link to its two pages, and what happens without one: "We are still checking whether the old version can stay.", or that its people keep the old version, or that they get the normal app | As soon as a page looks different, also while something else is tested ([05](05-update-tester.md), "The owner is asked first") |
+| "Go on without an answer" | Everything else is done, and it waits for the owner |
 | "Stop" | An update is going on and its switch has not begun |
 | How the last update ended, and why it stopped | Until the next one begins, or the program starts again |
 

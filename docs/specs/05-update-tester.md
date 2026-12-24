@@ -23,7 +23,7 @@ Until `switching`, live users are not touched, apart from the short pause for th
 
 ## The run
 
-`updates::run` ties the parts together. It is a function over the ports, and its only state is the update's row in the ledger. `Updates::go_on` does **one piece of work**, or several side by side for different versions, and says how it stands, so the owner can answer when nothing runs. The program calls it again until the update is over. Every call first ends what was cut off: `Copier::recover`, then `Switcher::recover`, then it removes the test worlds that a crash left behind.
+`updates::run` ties the parts together. It is a function over the ports, and its only state is the update's row in the ledger. `Updates::go_on` does **one piece of work**, or several side by side for different versions, and says how it stands, and the owner can answer an open question meanwhile ("The owner is asked first"). The program calls it again until the update is over. Every call first ends what was cut off: `Copier::recover`, then `Switcher::recover`, then it removes the test worlds that a crash left behind.
 
 | Piece | Written down before it acts | What a restart finds |
 |---|---|---|
@@ -32,7 +32,7 @@ Until `switching`, live users are not touched, apart from the short pause for th
 | New main app: base, database changes on a copy, the owner's checks, and a comparison with itself | nothing. All of it can be repeated | `copied`: the same base, and a fresh world |
 | One try of a version | `TryBegins` with its number, and `GoBegins`, because one try can begin up to three times. The build of the try before is removed first, because the row forgets it now | the same try again. The go that was cut off is used up. The new version's ID follows from the update, the old version, the parent's build and the number, so whatever the first one left is found and removed first |
 | One round of tests | `TestsBegin` with its number, and the two pages before "a person decides" | the answers so far. What is missing comes in the next round. The one that was cut off is used up |
-| The question to the owner | nothing | the same question. No answer never switches |
+| The question to the owner | nothing. It follows from the answer of the comparison | the same question. No answer never switches |
 | Go to the switch | who uses which version now | `ready` |
 | Switch | the switch's own operation | see "Switch". **Before it, the run asks the live database whether the old release is really live.** If not, the update stops, and nobody's pages are held. If the new main app can't be had, or the point takes too long, the answer is "not now", and the switch comes again after the usual pause. The owner sees why and can stop the update |
 | Clear up | nothing. All of it can be repeated | `done` or `stopped`, not cleared up: it does all of it again, and `cleared_up` comes last |
@@ -114,7 +114,7 @@ In the fifth live run (24 December 2026, nested VM, one run), an update with thr
 | The worlds of the test of one old version | A version and what it is built on: the child waits until its parent has a build that passed |
 | | The new main app, and the look at it when something is unclear ("Whose fault is it?"): nothing else runs then |
 
-**When something ends, the next work begins at once,** and does not wait for the slowest. A call of `go_on` ends when nothing runs any more. So with only one version, it still does one piece. If the work on one version has to wait, for example because the AI is busy, the others go on, and only then the answer is "not now". A question to the owner comes when everything else is done, as before.
+**When something ends, the next work begins at once,** and does not wait for the slowest. A call of `go_on` ends when nothing runs any more. So with only one version, it still does one piece. If the work on one version has to wait, for example because the AI is busy, the others go on, and only then the answer is "not now". `go_on` says "it waits for the owner" when everything else is done, as before. The question itself is open earlier ("The owner is asked first").
 
 **The answers of one old version count in the order of its worlds,** and not in the order in which they come. If the first world says "we don't know" and the third says "unsafe", the answer is "we don't know", because one after the other the third world would never have been made.
 
@@ -138,7 +138,22 @@ In the fifth live run (24 December 2026, nested VM, one run), an update with thr
 
 **What remains.** All worlds share the processors and the disk of one server. A hostile version can make everything beside it slower, as much as one machine of its size can. An app that then shows an error page of its own has failed its check, and we can't see that it was only slow. It costs a try, of three. The look at the plain new app does not run beside others, so it can't tell. How much faster an update gets is not measured yet: the processors are shared, so it will be less than the room allows.
 
-**Order of building:** first the worlds of one old version side by side, because that saves most and changes no row. Then the versions side by side, with the room and the rule about trouble. Then the records of several people, two worlds for each: they took 30 s in the live run, but a wish that thirty people use needs thirty times two worlds.
+**Order of building:** first the worlds of one old version side by side, because that saves most and changes no row. Then the owner is asked first (the next part). Then the versions side by side, with the room and the rule about trouble. Then the records of several people, two worlds for each: they took 30 s in the live run, but a wish that thirty people use needs thirty times two worlds.
+
+### The owner is asked first
+
+In the fifth live run, 335 and 479 s went into the tests of two old versions whose new builds only waited for the owner, who then said yes. After a yes, nobody needs the old version. So the owner is asked first, and the old version is tested meanwhile (owner's decision, 24 December 2026).
+
+- **The question is open as soon as the comparison says "a person decides"** and nothing else of this round failed. `Updates::results` has it (`Stands::asks`), also while something runs. The owner can answer at once, whatever runs then.
+- **The test of an old version that a yes would make needless comes last,** after all other work: that of the version itself, and that of each version built on it, because those wait for the same answer. So it takes no time from anybody, and often it is not needed at all.
+- **A yes ends this test at once.** Its worlds are removed before the call of `go_on` ends, and its round is given back, because we ended it and not the version. If the parent is built again later, the version may need a new test.
+- **A no waits for it.** The answer is stored at once. The test goes on where it is and does not begin again, and the next try begins after it, because the work on one version is one after the other.
+- **Until we know it, the owner reads that we are still checking whether the old version can stay,** and never a guess. That is so until the test gave an answer or its last round is over. Then the owner reads what happens without an answer: the people keep the old version, or they get the normal app.
+- **Nothing switches while an old version that somebody would stay on is not tested.** "Go on without an answer" is refused until then. A no, too, leads to the switch only after the test.
+
+**Both write into the same row.** So whatever is stored, by the run or by the owner, reads the row again just before and changes only what it is about. One store works at a time. After each one, the run looks whether the people of the old version that is being tested can go to a new one now, or whether a new one can be built for them. Then the test ends. `plan::work` can't say that: in the last round it names the test no more, although it is running. For the same reason, the run itself knows whether a round is going on, and the owner reads "still checking" in the last one too. The other calls stay as they were: while a piece is running, nobody can begin an update or go on without an answer.
+
+**After a crash** the answer is there or not, as it was stored. A yes that is stored keeps the test from beginning again, and the worlds are removed at the start, as always.
 
 ### Who calls the run
 
@@ -160,7 +175,7 @@ In the fifth live run (24 December 2026, nested VM, one run), an update with thr
 - **Once it was asked for, it is done,** also if the owner closes the page before the answer. Otherwise an update that somebody stopped could still switch everybody.
 - If the ledger fails and nobody waits for the answer any more, the stop is tried again after the same pauses, and no piece begins before it is done. An owner who is still there sees the failure and can press the button again.
 
-While a piece is running, the owner can't begin or answer anything: the run says "busy", and nothing has changed. It never has a question then.
+While a piece is running, the owner can't begin an update or go on without an answer: the run says "busy", and nothing has changed. An open question can be answered ("The owner is asked first").
 
 **If the answer to "begin" got lost,** the update may be in the ledger all the same. So the work looks there again after every failure of the ledger or the database, for "begin", an answer and "go on without an answer". Otherwise such an update would stand still until the next start.
 
@@ -407,7 +422,7 @@ A pure function, for each version:
 | Failed | no | yes | Main app, try again |
 | Failed | yes | no | Stay on the old one, tell the owner |
 | Failed | no | no | Main app, keep the wish, tell the owner and the user |
-| Needs a person | any | any | The owner decides before the switch. No answer: old version if safe, otherwise main app, until someone decides |
+| Needs a person | any | any | The owner decides before the switch, and is asked before the old version is tested. No answer: old version if safe, otherwise main app, until someone decides |
 | Unsure, for example a test was cut off | yes / no | any | Old version or main app, test again. Costs no try, and never counts as passed. The run limits how often, and then the version stays unsure |
 | Parent failed | yes / no | any | Old version or main app, wait for the parent |
 
