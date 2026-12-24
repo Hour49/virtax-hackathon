@@ -145,7 +145,8 @@ than 95 signs (a longer one can lose its beginning), draws a `%` as it is writte
 is full-range video, and the take is limited range. The line and where the take came from are written beside it.
 `python3 demo/record/test_label.py` tests it with a fake ffmpeg. Real takes were made on 24 December 2026 and looked at:
 from a film of the offline rehearsal, and from the film of the third run of golden path 1 on virtax (`docs/DEMO.md` says
-how that one was cut before it came here). The takes are not in the repository.
+how that one was cut before it came here). The second one is in the repository, with its film and the script that cut it
+(`evidence/golden-1/cut.sh`). The first is not.
 
 ## Rules for a take
 
