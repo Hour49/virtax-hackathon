@@ -17,6 +17,8 @@
 - Our page opens the frame with a one-time code. The router changes it into a cookie for that address only.
 - Every change on `manage` needs a one-time token, and must come from a page of `manage` itself.
 
+**Whoever mounts `control` may hand over one sentence** (`mount_with`), such as "Demo without virtax: containers stand in for its machines." It stands on top of every page of ours on `app`, `try` and `manage`, also before the sign-in and when something failed. It is text, so it is escaped. It never stands in the frame: neither in the app nor in what we say there in its place. Both our profiles hand over none, and then the pages are as before. "The app is starting" comes before `mount`, so it doesn't have the sentence.
+
 We need a wildcard name and certificate for this. On a development machine, `*.v.localhost` works.
 
 **The name without a label** (`localhost:8080` say) is what everybody types first. `GET /` there answers with a short page of ours and one link, to `app`. The link comes from the settings and never from the request. The page knows nobody, sets no cookie, has no form, and there is nothing else at this name: every other path and every form gets a 404. While the program starts, it says so like all our addresses. The shell hands this name to the site of `app`. Every other host, also `127.0.0.1`, still gets an empty 404.
@@ -215,7 +217,7 @@ Plain pages built on the server. The map refreshes itself (see "The live map").
 
 - **A button never does more than its page said.** "Begin" belongs to the number of updates there were, and the other two to the one update that was shown. If something else has happened meanwhile, nothing changes, and the page says so.
 - **After a button comes the page again** (303), so a reload sends nothing twice.
-- **A refusal says why** in our own words: the release does not exist, can't be used or is live already; a piece of work is running; the switch has begun. If we can't know whether it was done, we say that, and never "it did not work".
+- **A refusal says why** in our own words: the release does not exist, can't be used, is live already or follows another release than the live one; a piece of work is running; the switch has begun. If we can't know whether it was done, we say that, and never "it did not work".
 - **What a version's page showed is never on our page,** also not as text. A check that failed keeps it for the next try, so the owner only sees which step it was. Everything else that comes from outside is escaped.
 - While an update is going on, the page loads itself again every 5 seconds (starting value). Otherwise it does not, because somebody may be typing the ID of a release. It always has a link "Look again", and the bar that all pages on `manage` have.
 - The two pages of a question side by side, and the answer to it, come in a later step. Until then the owner can only go on without an answer, or stop.

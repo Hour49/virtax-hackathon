@@ -14,7 +14,7 @@ use yours_core::formats::check::Check;
 use yours_core::ids::{BuildHash, PersonId, ReleaseId, VersionId};
 use yours_core::ports::fleet::TestWorld;
 use yours_core::ports::updates::{NewRelease, OnePerson, Worlds};
-use yours_core::ports::versions::{CheckError, LastFailure};
+use yours_core::ports::versions::{CheckError, LastFailure, TEXT_FIELD};
 use yours_core::serves::{AppVersion, Serves};
 use yours_core::version::{Part, Try, Verdict, VersionRecord};
 
@@ -92,9 +92,19 @@ pub(super) fn unsure_without(error: NoWorld) -> Result<Found, Halt> {
     }
 }
 
+/// The words of the check runner are for the owner, in the log. The next try gets a sentence that is always
+/// the same.
+fn not_typed(why: &str) -> LastFailure {
+    tracing::info!(
+        why,
+        "a check had to type into something that is no text field"
+    );
+    other_test(TEXT_FIELD)
+}
+
 fn found_by(error: CheckError) -> Result<Found, Halt> {
     match blame(error) {
-        Blame::TheCode { why } => Ok((Verdict::Failed, Some(other_test(why)))),
+        Blame::TheCode { why } => Ok((Verdict::Failed, Some(not_typed(&why)))),
         Blame::Nobody { .. } => Ok((Verdict::Unsure, None)),
         Blame::Us { why } => Err(Halt::Unclear(why)),
     }
@@ -122,7 +132,7 @@ fn why_failed(part: Part, failed: Failed) -> LastFailure {
         Failed::AtStep(failure) if part == Part::OwnCheck => LastFailure::CheckFailed(failure),
         // What the page showed is only for the wish whose check it is.
         Failed::AtStep(failure) => other_test(format!("{what} failed: {:?}", failure.reason)),
-        Failed::NotTyped { why } => other_test(format!("{what} failed: {why}")),
+        Failed::NotTyped { why } => not_typed(&why),
     }
 }
 

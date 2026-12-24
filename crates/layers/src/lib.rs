@@ -108,7 +108,9 @@ fn rule(package: &str) -> Option<(Ours, Outside)> {
         "yours-checks" => (Ours::CoreAnd(&[PAGES, STEPS]), Outside::Only(&[])),
         "yours-updates" => (
             Ours::CoreAnd(&[PAGES, STEPS]),
-            Outside::Only(&["diffy", "scraper"]),
+            // `futures-util` joins futures, so that a few things can wait at the same time. It does no input or
+            // output.
+            Outside::Only(&["diffy", "futures-util", "scraper"]),
         ),
         STEPS => (Ours::CoreAnd(&[PAGES]), Outside::Only(&[])),
         PAGES => (Ours::Nothing, Outside::Only(&["scraper", "html5ever"])),
@@ -418,7 +420,11 @@ mod tests {
             graph(PAGES, &[(TESTKIT, Some("dev"), true)]),
             graph(
                 "yours-updates",
-                &[("scraper", None, false), ("diffy", None, false)],
+                &[
+                    ("scraper", None, false),
+                    ("diffy", None, false),
+                    ("futures-util", None, false),
+                ],
             ),
             graph(
                 "yours-adapter-llm",

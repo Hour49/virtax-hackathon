@@ -53,6 +53,9 @@ white-space:pre-wrap}\
 .trial nav{margin:0;gap:.25rem .75rem}\
 .notice{margin:0;padding:.5rem 1rem;background:var(--trial);border-bottom:1px solid var(--line)}\
 .people button{width:100%}\
+.sentence{margin:0;padding:.4rem 1rem;border-bottom:1px solid var(--line);background:var(--soft);font-size:.875rem}\
+body:has(>.sentence+.app){height:100vh;height:100dvh;display:flex;flex-direction:column}\
+.sentence+.app{flex:1;height:auto;min-height:0}\
 :root{--quiet:light-dark(#565e6b,#aab2be);--field:light-dark(#767e8b,#8b94a2)}\
 form>label{display:block;font-weight:600;margin:0 0 .25rem}\
 textarea{display:block;width:100%;margin:0 0 .75rem;padding:.6rem .75rem;font:inherit;\
@@ -106,6 +109,11 @@ const INSIDE: &str = "\
 body{max-width:36rem;margin:0 auto;padding:1rem;font:1rem/1.5 system-ui,sans-serif;overflow-wrap:anywhere}\
 a{display:inline-block;padding:.5rem 0}h1{font-size:1.4rem}h2{font-size:1.1rem}b{display:block}\
 textarea{box-sizing:border-box;width:100%;font:inherit}";
+
+/// The sentence of whoever runs this, above everything else on the page. `sentence` is text.
+pub(super) fn on_top(sentence: &str) -> String {
+    format!("<p class=\"sentence\">{}</p>", escape(sentence))
+}
 
 /// For text and for values in double quotes.
 pub fn escape(text: &str) -> String {

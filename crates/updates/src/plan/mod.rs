@@ -25,7 +25,9 @@ pub use work::work;
 use std::collections::{BTreeMap, BTreeSet};
 use yours_core::ids::{BuildHash, OperationId, PersonId, ReleaseId, UpdateId, VersionId};
 use yours_core::ports::versions::LastFailure;
-use yours_core::version::{OldVersionSafety, Part, Sharing, UpdateRecord, UpdateState, Verdict};
+use yours_core::version::{
+    How, OldVersionSafety, Part, Sharing, UpdateRecord, UpdateState, Verdict,
+};
 
 /// How often one version is built again on one build of its parent (starting value).
 pub const MOST_TRIES: u8 = 3;
@@ -78,6 +80,8 @@ pub enum Event {
     Switched(OperationId),
     /// The live database says that this switch did not happen and can't happen any more.
     SwitchNeverHappened(OperationId),
+    /// The same, and nothing is wrong with the update: it can be tried again, under a new operation.
+    SwitchPutOff(OperationId),
     /// The owner calls it off, or something failed before the switch.
     Stopped,
     /// It is over, and nothing of its tests is left.
@@ -118,6 +122,7 @@ pub enum VersionEvent {
         number: u8,
         version: VersionId,
         build: BuildHash,
+        how: How,
     },
     /// A test of this new build has ended. For the comparison, `verdict_of` makes the verdict.
     Found {

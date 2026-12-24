@@ -1,0 +1,40 @@
+{
+  "blocks": 1,
+  "end": "checked",
+  "not_looked_at": [],
+  "not_noticed": [],
+  "questions": [
+    {
+      "got": "an answer",
+      "input_tokens": 28641,
+      "list_price_micro_dollars": 154024,
+      "output_tokens": 1973,
+      "prompt": "wish-check-2",
+      "seconds": 16,
+      "try": 1
+    },
+    {
+      "got": "an answer",
+      "input_tokens": 27667,
+      "list_price_micro_dollars": 162488,
+      "output_tokens": 2591,
+      "prompt": "wish-code-3",
+      "seconds": 20,
+      "try": 1
+    }
+  ],
+  "role": "teacher",
+  "says": "The test opens the new list as two teachers. The first must see only the pupil who handed in nothing for two deadlines in a row, and not pupils who missed just one, missed two that were not in a row, or still have time. The second teacher must see nobody, because no pupil in their class has missed two.",
+  "seconds": 37,
+  "steps": [
+    {
+      "step": "check-1",
+      "why_not_used": null
+    },
+    {
+      "step": "code-1",
+      "why_not_used": null
+    }
+  ],
+  "words": "Show me who has missed two deadlines in a row."
+}

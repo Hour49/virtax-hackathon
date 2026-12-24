@@ -10,6 +10,8 @@ use crate::serves::AppVersion;
 use crate::version::{Build, BuiltOn, OldVersionSafety, Verdict, VersionRecord};
 use std::collections::BTreeSet;
 
+pub use crate::version::How;
+
 /// Releases that are ready to be read. The ledger has only their IDs, and after a restart the run needs
 /// the rest again.
 pub trait Releases: Send + Sync {
@@ -20,6 +22,9 @@ pub trait Releases: Send + Sync {
 #[derive(Debug, Clone, PartialEq)]
 pub struct NewRelease {
     pub id: ReleaseId,
+    /// The one that it was made to replace: its database changes lead from there. None if it is only for a
+    /// first installation.
+    pub previous: Option<ReleaseId>,
     pub app: AppSource,
     /// The database changes, in order.
     pub migrations: Vec<Migration>,
@@ -117,13 +122,6 @@ pub struct BuiltAgain {
     /// check. `clean_point` was published as `order.version`. No check ran on it yet.
     pub build: Build,
     pub how: How,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum How {
-    /// The change still fitted, and nobody asked the AI. The build keeps the old `made_by`.
-    CarriedOver,
-    Rebuilt,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
