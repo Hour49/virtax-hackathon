@@ -11,10 +11,10 @@ use yours_core::operation::{
     NoHook, Operation, OperationState, Outcome, Resume, Runner, StepState,
 };
 use yours_core::ports::ledger::{Ledger, OperationLog};
-use yours_core::ports::live::{AccessChange, LiveStore};
+use yours_core::ports::live::{AccessChange, LiveStore, ReleaseState};
 use yours_core::serves::World;
 use yours_core::version::{VersionRecord, WishState};
-use yours_testkit::build::{asked, operation, person, school_time, version, wish};
+use yours_testkit::build::{asked, epoch, operation, person, school_time, version, wish};
 use yours_testkit::fleet::{FleetCall, FleetFault};
 use yours_testkit::live::{LiveCall, LiveFault};
 use yours_testkit::platform::{PlatformCall, PlatformFault};
@@ -207,6 +207,47 @@ fn a_start_that_is_taken_back_by_hand_leaves_nothing() {
     let row = stage.row(&ana());
     assert_eq!(is_taken_back(&stage), Outcome::Undone { why: None });
     assert_eq!(stage.row(&ana()), row);
+}
+
+/// Its commit is still on its way when the program ends, so the row doesn't show it yet.
+#[test]
+fn a_trial_that_is_late_is_taken_back_too() {
+    let calls = calls_of_a_start();
+    let begins = calls.iter().position(|name| *name == "change_access");
+    let begins = begins.unwrap();
+    let stage = Stage::new();
+    stage.is_late_at(begins);
+    stage.outside.trouble(begins + 1, Trouble::CrashBefore);
+    assert_eq!(play(stage.program().start(&ana(), &steps())), None);
+    assert_eq!(stage.row(&ana()).stored_trial(), None);
+    assert_eq!(is_taken_back(&stage), Outcome::Undone { why: None });
+    // If it is still on its way, it lands now.
+    run(stage.live.live(&World::Live)).unwrap();
+    stage.is_ended(WishState::NotBuilt, "a late trial");
+}
+
+/// The trial begins, and its answer is lost. The same call goes out again, and that one is still on its way
+/// when its answer is lost too. So the row shows the first trial, and in a moment it has the second one.
+#[test]
+fn a_trial_that_begins_twice_is_the_last_one() {
+    let stage = Stage::new();
+    for fault in [LiveFault::LostButDone, LiveFault::Late] {
+        stage.live.faults.next(LiveCall::ChangeAccess, fault);
+    }
+    let trial = || stage.row(&ana()).stored_trial().unwrap().epoch;
+    let first = run(stage.program().start(&ana(), &steps()));
+    assert!(matches!(first, Err(Problem::Later { .. })), "{first:?}");
+    assert_eq!(trial(), epoch(2));
+
+    let trials = stage.program();
+    let told = match run(trials.start(&ana(), &steps())) {
+        Ok(Stands::Trying(told)) => *told,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(trial(), epoch(3));
+    // They can answer this one.
+    assert_eq!(run(trials.trying(&ana())), Ok(Some(told)));
+    stage.is_trying("after two lost answers");
 }
 
 /// Nobody can say yes before the start is done. If the row says so anyway, that counts.

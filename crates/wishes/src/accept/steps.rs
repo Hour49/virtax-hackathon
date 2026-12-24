@@ -358,7 +358,12 @@ impl Job {
     /// it, so that one stays.
     async fn begin(&self) -> Result<Epoch, Stop> {
         let Asked { person, wish, .. } = &self.asked;
-        let row = self.ports.row(person).await?;
+        let mut row = self.ports.row(person).await?;
+        let begun = row.stored_trial().filter(|trial| trial.version == *wish);
+        if begun.is_some() {
+            // An earlier run can have begun it twice, and the second trial can still be on its way.
+            row = self.ports.final_row(person).await?;
+        }
         if *row.version() == AppVersion::Wish(wish.clone()) {
             // They have said yes already. No trial can have the epoch of the version in use.
             return Ok(row.epoch());
@@ -384,8 +389,9 @@ impl Job {
         Ok(epoch)
     }
 
+    /// Also one that is still on its way. It would begin although nothing of its version is left.
     async fn end_own_trial(&self) -> Result<(), Problem> {
-        let row = self.ports.row(&self.asked.person).await?;
+        let row = self.ports.final_row(&self.asked.person).await?;
         match row.stored_trial() {
             Some(trial) if trial.version == self.asked.wish => {
                 self.ports.end_trial(&self.asked.person, trial.epoch).await
