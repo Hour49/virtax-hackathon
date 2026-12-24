@@ -25,7 +25,7 @@ pub(crate) use work::needs_old_version;
 pub use work::work;
 
 use std::collections::{BTreeMap, BTreeSet};
-use yours_core::ids::{BuildHash, OperationId, PersonId, ReleaseId, UpdateId, VersionId};
+use yours_core::ids::{BuildHash, Hash, OperationId, PersonId, ReleaseId, UpdateId, VersionId};
 use yours_core::ports::versions::LastFailure;
 use yours_core::version::{
     How, NotSeen, OldVersionSafety, Part, Sharing, UpdateRecord, UpdateState, Verdict,
@@ -46,6 +46,10 @@ pub const MOST_GOES: u8 = 3;
 /// holds everybody's pages, and can start the old database again.
 pub const MOST_LOST_SWITCHES: u8 = 3;
 
+/// How many copies of the live system one update takes, with the first one (starting value). Each one holds the
+/// saves for a moment. Without a limit, somebody who saves all the time could hold up the update for everybody.
+pub const MOST_COPIES: u8 = 3;
+
 pub fn new_update(id: UpdateId, from: ReleaseId, to: ReleaseId) -> UpdateRecord {
     UpdateRecord {
         id,
@@ -56,6 +60,8 @@ pub fn new_update(id: UpdateId, from: ReleaseId, to: ReleaseId) -> UpdateRecord 
         versions: BTreeMap::new(),
         used_before: BTreeMap::new(),
         lost_switches: 0,
+        later_copies: 0,
+        without_the_owner: false,
         why_stopped: None,
         cleared_up: false,
     }
@@ -72,6 +78,15 @@ pub enum Event {
     Migrated { new_app: Verdict },
     /// Something about one version. It also counts after the switch, because the tries go on.
     Version(VersionId, VersionEvent),
+    /// The owner does not want to answer now, and is not asked again in this update.
+    WithoutTheOwner,
+    /// These people have other small records now than in the copy that they were tested in. Their answers are taken
+    /// back, and they are tested in a new copy. Stored before it is taken.
+    SavedSince {
+        /// The number of the new copy, from 2 to `MOST_COPIES`.
+        copy: u8,
+        people: BTreeMap<VersionId, BTreeSet<PersonId>>,
+    },
     /// Every version has a result, and where its people can't go to a new one, the old one was
     /// tested too.
     Tested {
@@ -156,6 +171,12 @@ pub enum VersionEvent {
         person: PersonId,
         verdict: Verdict,
     },
+    /// What this person had in the copy, before anybody opened a page there. Stored together with the answer.
+    HadInTheCopy {
+        build: BuildHash,
+        person: PersonId,
+        records: Hash,
+    },
     /// The owner looked at this build, side by side with the old one. Who may answer is checked
     /// before.
     OwnerSays {
@@ -204,6 +225,8 @@ pub enum Refused {
     StillTesting(Vec<VersionId>),
     #[error("the owner has not answered about {0:?}")]
     OwnerIsAsked(Vec<VersionId>),
+    #[error("this is not the next copy, or {MOST_COPIES} were taken")]
+    NotTheNextCopy,
     #[error("another switch has begun")]
     OtherSwitch,
 }

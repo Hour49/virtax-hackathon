@@ -148,6 +148,7 @@ fn tested(id: &str, own_check: Verdict, old: Option<OldVersionSafety>) -> Tested
                 how: None,
                 found,
                 records_of: [(person(tester), Verdict::Passed)].into(),
+                had_in_the_copy: [].into(),
                 owner: None,
                 not_seen: Default::default(),
             }),

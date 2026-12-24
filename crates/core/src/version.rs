@@ -249,6 +249,10 @@ pub struct Candidate {
     pub found: BTreeMap<Part, Verdict>,
     /// Are the small records of each person who uses the version still found?
     pub records_of: BTreeMap<PersonId, Verdict>,
+    /// The SHA-256 of the small records that each of them had in the copy that they were tested in. Without any it
+    /// is left out, as `how` is.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub had_in_the_copy: BTreeMap<PersonId, Hash>,
     pub owner: Option<OwnerAnswer>,
     /// What the comparison says nothing about, for the owner.
     #[serde(default)]
@@ -334,6 +338,13 @@ pub struct UpdateRecord {
     /// is in `Candidate`.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub lost_switches: u8,
+    /// How many copies of the live system it takes after the first one, with the newest one. Stored before that one is
+    /// taken. Zero is left out.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub later_copies: u8,
+    /// The owner said "go on without an answer", and is not asked again in this update. `false` is left out.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub without_the_owner: bool,
     /// Why it stopped, for the owner.
     #[serde(default)]
     pub why_stopped: Option<String>,

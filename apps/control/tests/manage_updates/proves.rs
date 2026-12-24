@@ -43,6 +43,7 @@ async fn asks(own_check: Verdict, comparison: Verdict) -> Office {
         ]
         .into(),
         records_of: [].into(),
+        had_in_the_copy: [].into(),
         owner: None,
         not_seen: NotSeen::default(),
     };

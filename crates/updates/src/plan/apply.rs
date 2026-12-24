@@ -5,10 +5,11 @@ use super::standing::{
 };
 use super::work::{is_open_for_versions, needs_old_version};
 use super::{
-    Event, InUse, MOST_GOES, MOST_LOST_SWITCHES, MOST_ROUNDS, Refused, VersionEvent, Versions,
+    Event, InUse, MOST_COPIES, MOST_GOES, MOST_LOST_SWITCHES, MOST_ROUNDS, Refused, VersionEvent,
+    Versions,
 };
-use std::collections::BTreeMap;
-use yours_core::ids::{BuildHash, OperationId, PersonId, VersionId};
+use std::collections::{BTreeMap, BTreeSet};
+use yours_core::ids::{BuildHash, Hash, OperationId, PersonId, VersionId};
 use yours_core::ports::versions::LastFailure;
 use yours_core::serves::AppVersion;
 use yours_core::version::{
@@ -61,6 +62,12 @@ pub fn apply(
         if *event == Event::ClearedUp {
             next.cleared_up = true;
         }
+        if *event == Event::WithoutTheOwner {
+            next.without_the_owner = true;
+        }
+        if let Event::SavedSince { copy, people } = event {
+            saved_since(&mut next, *copy, people)?;
+        }
     }
     Ok(next)
 }
@@ -86,6 +93,7 @@ fn next_state(
             },
             Stopped,
         ) => Ok(Stopped),
+        (Event::WithoutTheOwner | Event::SavedSince { .. }, Migrated) => Ok(Migrated),
         (Event::Tested { without_the_owner }, Migrated) => {
             tests_are_over(record, versions, *without_the_owner)?;
             Ok(VersionsTested)
@@ -119,6 +127,8 @@ fn next_state(
             Event::Copied
             | Event::Migrated { .. }
             | Event::Version(..)
+            | Event::WithoutTheOwner
+            | Event::SavedSince { .. }
             | Event::Tested { .. }
             | Event::Prepared
             | Event::SwitchBegins(_)
@@ -143,6 +153,39 @@ fn same_switch(
     } else {
         Err(Refused::OtherSwitch)
     }
+}
+
+/// Everything else that was found out about these builds stays. The rounds begin again, because the builds had passed.
+fn saved_since(
+    next: &mut UpdateRecord,
+    copy: u8,
+    people: &BTreeMap<VersionId, BTreeSet<PersonId>>,
+) -> Result<(), Refused> {
+    let newest = next.later_copies + 1;
+    if copy == newest && newest > 1 {
+        // The same again.
+        return Ok(());
+    }
+    if copy != newest + 1 || copy > MOST_COPIES {
+        return Err(Refused::NotTheNextCopy);
+    }
+    next.later_copies += 1;
+    for (id, people) in people {
+        let row = next.versions.get_mut(id).ok_or(Refused::UnknownVersion)?;
+        let Some(Tries {
+            last: Try::Built(new),
+            ..
+        }) = &mut row.tries
+        else {
+            return Err(Refused::OtherBuild);
+        };
+        for person in people {
+            new.records_of.remove(person);
+            new.had_in_the_copy.remove(person);
+        }
+        row.rounds.remove(&new.build);
+    }
+    Ok(())
 }
 
 /// An unsure version does not hold up the update: its people don't go to the new one.
@@ -232,6 +275,11 @@ impl Change<'_> {
                 person,
                 verdict,
             } => row.tries = Some(self.records_of(build, person, *verdict)?),
+            VersionEvent::HadInTheCopy {
+                build,
+                person,
+                records,
+            } => row.tries = Some(self.had_in_the_copy(build, person, records)?),
             VersionEvent::OwnerSays { build, by, is_fine } => {
                 row.tries = Some(self.owner_says(build, by, *is_fine)?);
             }
@@ -286,6 +334,18 @@ impl Change<'_> {
                 return Err(Refused::WrongVerdict);
             }
             note(&mut new.records_of, person, verdict);
+            Ok(())
+        })
+    }
+
+    fn had_in_the_copy(
+        &self,
+        build: &BuildHash,
+        person: &PersonId,
+        records: &Hash,
+    ) -> Result<Tries, Refused> {
+        self.on_candidate(build, |new| {
+            new.had_in_the_copy.insert(person.clone(), records.clone());
             Ok(())
         })
     }
@@ -441,6 +501,7 @@ impl Change<'_> {
                 how: Some(how),
                 found: BTreeMap::new(),
                 records_of: BTreeMap::new(),
+                had_in_the_copy: BTreeMap::new(),
                 owner: None,
                 not_seen: NotSeen::default(),
             }),
