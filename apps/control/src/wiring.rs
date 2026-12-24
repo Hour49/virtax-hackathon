@@ -132,6 +132,7 @@ fn invented_people() -> Vec<TestPerson> {
         TestPerson {
             name: format!("{}, {role}", one.name),
             id: one.id,
+            role: one.role,
         }
     });
     people.collect()
