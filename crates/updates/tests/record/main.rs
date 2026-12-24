@@ -11,6 +11,7 @@ mod form_id;
 mod impossible;
 mod journeys;
 mod kept;
+mod labels;
 mod limits;
 mod names;
 mod outcomes;

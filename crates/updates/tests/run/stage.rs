@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use yours_core::Answer;
 use yours_core::formats::Route;
 use yours_core::formats::change::Block;
-use yours_core::formats::check::{Check, FailureReason};
+use yours_core::formats::check::{Check, FailureReason, SavedCheck};
 use yours_core::formats::journey::JourneyId;
 use yours_core::formats::release::{AppSource, ImageRef, Migration};
 use yours_core::ids::{
@@ -31,7 +31,7 @@ use yours_core::ports::platform::{Disks, Machines, Networks, Points, Tag, Which}
 use yours_core::ports::router::PageGate;
 use yours_core::ports::updates::{
     BuildAgain, BuiltAgain, Compared, FourWay, Itself, NewRelease, NoBuild, OldWithNew, OnePerson,
-    RecordsOfPeople, TryOrder, Twice, Worlds,
+    RecordsOfPeople, Releases, TryOrder, Twice, Worlds,
 };
 use yours_core::ports::versions::{
     CheckError, CheckRun, Checks, LastFailure, Observation, StepRun, VisitError,
@@ -43,7 +43,8 @@ use yours_core::version::{
 };
 use yours_testkit::answers::{Asked as Asking, FakeApp, FakeChecks, check_run, html};
 use yours_testkit::build::{
-    Visitor, built, extra, file, main_app, person, put, release, school_time, step, version, wish,
+    Visitor, built, extra, file, label_rename, main_app, person, put, release, school_time, step,
+    version, wish,
 };
 use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::{FakeFleet, private};
@@ -293,6 +294,8 @@ pub struct Trouble {
     pub removals_wait: AtomicBool,
     /// The ledger can't save the first thing after a build is removed. Only with `removals_wait`.
     pub after_a_removal: AtomicBool,
+    /// While this is `true`, each build comes back with the check of the old one, whatever was ordered.
+    pub another_check: AtomicBool,
 }
 
 type Meanwhile = Box<dyn FnOnce() + Send>;
@@ -328,6 +331,17 @@ impl Runs {
         let version = self.version.as_ref();
         version.map_or("main", |version| version.family.as_str())
     }
+}
+
+/// Invented labels. In the tests about them, a release calls the first one the second, or the third one the last.
+const LABELS: [&str; 4] = ["Colour", "Shade", "Size", "Width"];
+
+/// Which of them the steps of this check look for, such as " for Colour". Most checks here look for none.
+fn looked_for(check: &Check) -> String {
+    let steps = serde_json::to_string(&check.scenes).unwrap();
+    let is_there = |label: &&str| steps.contains(&format!("\"label\":\"{label}\""));
+    let found = LABELS.into_iter().filter(is_there);
+    found.map(|label| format!(" for {label}")).collect()
 }
 
 /// How many test worlds have a machine now.
@@ -428,7 +442,8 @@ impl Eyes {
         assert!(!is_compared, "the comparison has left something there");
         if let Some(wish) = wish.filter(|wish| !self.has(&runs, wish)) {
             assert_eq!(count_worlds(&self.ledger), 1, "others take up room");
-            self.note(format!("check of {wish} without it, in {own}"));
+            let label = looked_for(check);
+            self.note(format!("check of {wish}{label} without it, in {own}"));
             self.ran
                 .lock()
                 .unwrap()
@@ -446,7 +461,7 @@ impl Eyes {
             None => ("the owner's check".to_owned(), false),
             Some(wish) => (format!("check of {wish}"), wish.as_str() == own),
         };
-        self.note(format!("{what} on {own}"));
+        self.note(format!("{what}{} on {own}", looked_for(check)));
         let mut ran = self.ran.lock().unwrap();
         let before = ran.iter().filter(|(id, _)| *id == world.id);
         let mut others = before.map(|(_, of)| of.as_ref()).filter(|of| *of != wish);
@@ -503,8 +518,12 @@ impl Eyes {
         assert_eq!(old_wish.name(), new_wish.name());
         assert_eq!([old.name(), again.name()], [new.name(); 2]);
         assert_ne!(new.name(), new_wish.name());
+        let labels = match [worlds.old_check, worlds.new_check].map(looked_for) {
+            [old, new] if old.is_empty() && new.is_empty() => String::new(),
+            [old, new] => format!(": old{old}, new{new}"),
+        };
         self.note(format!(
-            "comparison of {} with {}",
+            "comparison of {} with {}{labels}",
             new_wish.name(),
             new.name()
         ));
@@ -777,6 +796,22 @@ impl Stage {
         let mut record = self.version(id);
         change(&mut record);
         run(self.ledger.save_version(&record)).unwrap();
+    }
+
+    pub fn has_check(&self, id: &str, check: SavedCheck) {
+        self.change_version(id, |record| record.build.as_mut().unwrap().check = check);
+    }
+
+    pub fn change_release(&self, change: impl FnOnce(&mut NewRelease)) {
+        let mut new = run(self.releases.release(&release(NEW))).unwrap();
+        change(&mut new);
+        self.releases.add(new);
+    }
+
+    /// The new release calls these labels something else.
+    pub fn renames(&self, entries: &[(&str, &str)]) {
+        let entries = entries.iter().map(|(from, to)| label_rename(from, to));
+        self.change_release(|new| new.label_renames = entries.collect());
     }
 
     /// The person chooses this version, and opens a page of it.
@@ -1225,7 +1260,13 @@ impl BuildAgain for WrittenFirst {
             let row = &going_on.unwrap().versions[&order.old.id];
             let tries = row.tries.as_ref().unwrap();
             assert_eq!((tries.number, &tries.last), (order.number, &Try::Running));
-            let built = self.builds.one_try(order).await;
+            assert_eq!(count_worlds(&self.ledger), 0, "others take up room");
+            let mut built = self.builds.one_try(order).await;
+            if let Ok(built) = &mut built
+                && self.trouble.another_check.load(Ordering::SeqCst)
+            {
+                built.build.check = order.old.build.as_ref().unwrap().check.clone();
+            }
             if self.trouble.after_a_build.swap(false, Ordering::SeqCst) {
                 let faults = &self.ledger.faults;
                 faults.next(LedgerCall::Save, LedgerFault::Fails);

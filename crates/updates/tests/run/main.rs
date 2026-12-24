@@ -13,6 +13,8 @@ mod end;
 mod gone;
 mod held;
 mod held_fleet;
+mod labels;
+mod labels_proof;
 mod later;
 mod not_now;
 mod order;
