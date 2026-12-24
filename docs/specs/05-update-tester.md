@@ -368,13 +368,14 @@ It reads the files again each time. A release is used only if everything fits:
 4. **Every text file in the source of the app has LF line ends only, and one at its end.** A change of a wish can only be put into such a file. With one CR in a new release, every wish that touches the file would fail. The error names the file. A file with a zero byte is no text. The source has to be a whole tar, or nobody has looked. For a release that names an image, we can't look inside here.
 5. The data contract is one that we have, with exactly our schema.
 6. Every owner's check can be read as a check.
-7. **Every rename was read by a person.** One without a name and a time is refused, and so is the list of proposals of the data service.
-8. **A rename names only what is there.** Both operations exist, with the same kind. An old field name is a field of the old request, a new one is a field of the new request, and a field that is called new is not in the old request.
+7. **Every rename was read by a person,** of an operation and of a label. One without a name and a time is refused, and so are the proposals of the data service and of the app.
+8. **A rename names only what is there.** Both operations exist, with the same kind. An old field name is a field of the old request, a new one is a field of the new request, and a field that is called new is not in the old request. The old text of a label is one of the app's labels (`contracts/check/app-names.json`), its new text is none of them, and no text is in the list twice.
+9. **A step of an owner's check looks for every new label.** These checks pass on the plain new app before any wish is tested, so a wrong word stops the update there. Otherwise it would show only in the wishes, and look like their fault. A text that a check only declares in `names` is no proof.
 
 | What it finds | Answer | Then the update |
 |---|---|---|
 | No folder with this ID | `Missing` | stops |
-| Anything above does not fit | `Damaged`, with the rule and the name of the file or field | stops |
+| Anything above does not fit | `Damaged`, with the rule and the name of the file or field, or both texts of the label | stops |
 | The folder can't be read now | `Failed` | waits |
 
 A broken folder of another release does not stop this one.
@@ -391,8 +392,8 @@ If no folder has the ID and there is one whose manifest we can't read at all, th
 1. **`releases/make`** writes the hash of every file into both `release.json`, and the renames. **`releases/make --check`** changes nothing. It fails and names each file that is not the one in the manifest any more. A test runs it, so CI fails too.
 2. **The app** is a tar with exactly the files that its image is built from: the `Dockerfile`, `.dockerignore`, `config`, `lib`, `pages` and `public`. The same files give the same bytes on every computer, whatever their dates and rights are.
 3. **`releases/make --to FOLDER`** puts both releases into the folder that `Releases` reads, each with every file that it names. `--image ID=REFERENCE` names an image in place of the tar, because `Fleet` makes a base only from an image today. If the folder has the same ID with other content, it fails and changes nothing. Doing it twice is fine.
-4. **The renames are the proposals of the data service,** without their reason. `make` never writes who has read one. A person adds `reviewed_by` and `reviewed_at` by hand, and `make` keeps them as long as the entry is the one that was read. If a proposal changes, somebody has to read it again.
-5. **Nobody has read them yet, so the second release is refused** ("Where a release comes from", rule 6), and no update can start.
+4. **The renames are proposals,** without their reason. The data service proposes those of operations (`crates/adapters/postgres/src/v2/renames.json`), and the app those of labels (`guests/class-app-v2/label-renames.json`). `make` never writes who has read one. A person adds `reviewed_by` and `reviewed_at` by hand, and `make` keeps them as long as the entry is the one that was read. If a proposal changes, somebody has to read it again. If the app proposes no label, the manifest does not mention labels at all, so its hash stays. A missing file is an error, and not an empty list.
+5. **The owner has read both renames of operations** on 24 December 2026 (#124), so the second release can be used. The app proposes no label yet (#144).
 6. **The owner's checks** of a release pass on its plain app. For a pupil, a teacher and a parent they notice when a page of the menu, or the page of one assignment, has nothing on it. They notice when an assignment, a hand-in or a message, from a pupil and from a teacher, is not saved, and when the promise about who may read a message is broken. Who somebody is comes from our router, so for the sign-in they look at the name on the first page.
 7. **They leave room for each other.** The checks of two releases run in one database, in both orders. So a pupil hands in work only for an assignment that the same check has set, and every title, instruction, answer and message that they write has 8 characters or more, is written only once, and is not in the test school.
 
@@ -453,7 +454,7 @@ People who stay on their old version get a fresh fork of it.
 - [ ] The class app's real second release changes the data format, and one old version is correctly found to be unsafe.
 - [ ] An old version that does work with the new data is found to be safe. Otherwise "unsafe" would prove nothing.
 - [ ] A rebuilt wish that no longer finds a real person's record fails, and neither the reason nor a log says whose record it was.
-- [ ] A release with a rename that nobody has read, or with a wrong field name, is refused before anything starts.
+- [ ] A release with a rename that nobody has read, or with a wrong field name or label, is refused before anything starts.
 - [ ] A hostile version that ends its own machine each time it is built again is left behind, and everybody else comes along.
 - [ ] While the platform or the database is away, no version loses anything, however long it takes.
 - [ ] Killing `control` after every step, and again during the repair, ends in exactly one of: old state, or new state. No save is lost or doubled.
