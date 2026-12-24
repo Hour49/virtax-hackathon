@@ -61,6 +61,39 @@ class TheDrawing(unittest.TestCase):
         self.assertFalse(self.calls.exists())
         self.assertFalse((self.tree / "out").exists())
 
+    def refused_before_the_browser(self, sentence):
+        done = self.draw(self.tree / "out")
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn(sentence, done.stderr)
+        self.assertFalse(self.calls.exists())
+        self.assertFalse((self.tree / "out").exists())
+
+    def test_a_counts_file_without_the_line_is_refused_with_a_sentence(self):
+        (self.tree / "evidence" / COUNTS).write_text("posts.create 1 1 1 1 1\n")
+        self.refused_before_the_browser("draw: the page counts '1 1 1 1 2' and run 11 stored ''")
+
+    def test_a_page_without_counts_is_refused_with_a_sentence(self):
+        page = self.film / "five-copies.html"
+        text = page.read_text()
+        self.assertEqual(text.count('class="count">'), 5)
+        page.write_text(text.replace('class="count">', 'class="number">'))
+        self.refused_before_the_browser("draw: the page counts '' and run 11 stored '1 1 1 1 2'")
+
+    def test_a_page_with_another_word_on_its_two_windows_is_refused_before_the_browser(self):
+        # Else `sed` finds nothing, and the pictures "change" come out with the page's own word.
+        page = self.film / "five-copies.html"
+        text = page.read_text()
+        self.assertEqual(text.count("+ WISH"), 2)
+        page.write_text(text.replace("+ WISH", "+ THING"))
+        self.refused_before_the_browser("draw: the page has not its two '+ WISH' and its one STATE")
+
+    def test_a_page_without_the_word_that_turns_it_red_is_refused_before_the_browser(self):
+        page = self.film / "five-copies.html"
+        text = page.read_text()
+        self.assertEqual(text.count('class="STATE"'), 1)
+        page.write_text(text.replace('class="STATE"', 'class=""'))
+        self.refused_before_the_browser("draw: the page has not its two '+ WISH' and its one STATE")
+
     def test_a_folder_that_is_there_is_refused_and_nothing_in_it_is_replaced(self):
         out = self.tree / "out"
         out.mkdir()

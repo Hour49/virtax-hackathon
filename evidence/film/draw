@@ -12,8 +12,9 @@ out=${1:?usage: evidence/film/draw OUT (a folder that is not there yet)}
 [ ! -e "$out" ] || { echo "draw: $out is there already: nothing is replaced" >&2; exit 2; }
 page=$here/five-copies.html
 counts=$here/../golden-2/results/golden-2-2026-12-24-173307-counts.txt
-of_run=$(grep -m1 -o 'messages.create [0-9 ]*' "$counts" | cut -d' ' -f2- | xargs)
-of_page=$(grep -o 'class="count">[0-9]*' "$page" | grep -o '[0-9]*$' | xargs)
+# "|| true": a file without the line is refused by the sentence below, and not by `set -e` without a word.
+of_run=$(grep -m1 -o 'messages.create [0-9 ]*' "$counts" | cut -d' ' -f2- | xargs || true)
+of_page=$(grep -o 'class="count">[0-9]*' "$page" | grep -o '[0-9]*$' | xargs || true)
 [ -n "$of_run" ] && [ "$of_run" = "$of_page" ] || { echo "draw: the page counts '$of_page' and run 11 stored '$of_run'" >&2; exit 1; }
 [ "$(grep -c '+ WISH' "$page")" = 2 ] && [ "$(grep -c 'class="STATE"' "$page")" = 1 ] || { echo "draw: the page has not its two '+ WISH' and its one STATE" >&2; exit 1; }
 chrome=${CHROME:-$(ls -d "$HOME"/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell 2>/dev/null | sort -V | tail -1 || true)}
