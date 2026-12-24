@@ -1,6 +1,6 @@
 //! All that depends on the provider: Anthropic's Messages API.
 
-use crate::{LogLine, OpenError, Price, refused};
+use crate::{LogLine, OpenError, Price};
 use reqwest::{Response, redirect, retry};
 use serde::Deserialize;
 use serde_json::Value;
@@ -239,10 +239,11 @@ fn message(body: &[u8], price: Price, why: impl Fn(&[&str]) -> String) -> Got {
         // It declines, or it has nothing to say. What it wrote before it declined is no answer.
         "refusal" | "end_turn" => Err(ModelError::NoText),
         "max_tokens" | "model_context_window_exceeded" => Err(ModelError::CutOff),
-        // We ask for nothing that stops in another way.
+        // We ask for nothing that stops in another way. It is paid, so it is not refused.
         reason => {
             let words = format!("there is no answer, and it stopped with `{reason}`");
-            Err(refused(why(&[&words])))
+            let why = why(&[&words]);
+            Err(ModelError::Lost { why })
         }
     };
     Got::Reply(price.usage(input, output), result)

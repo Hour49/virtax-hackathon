@@ -187,7 +187,7 @@ impl Client {
             Got::Reply(usage, result) => (usage, result),
             Got::Busy(_) => (price.usage(0, 0), Err(ModelError::Busy)),
             Got::Refused(why) => (price.usage(0, 0), Err(refused(why))),
-            Got::Lost(why) => return Err(refused(why)),
+            Got::Lost(why) => return Err(ModelError::Lost { why }),
         };
         let result = result.map(|text| Reply { text, usage });
         // The answer goes first: after a crash in between it is there, and too much is counted.
@@ -352,6 +352,7 @@ fn outcome(result: &Result<Reply, ModelError>) -> &'static str {
         Err(ModelError::NoText) => "no text",
         Err(ModelError::Busy) => "busy",
         Err(ModelError::TimedOut) => "timed out",
+        Err(ModelError::Lost { .. }) => "lost",
         Err(ModelError::Refused { .. }) => "refused",
     }
 }
