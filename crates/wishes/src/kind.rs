@@ -85,6 +85,7 @@ impl HasKind for StoreError {
             Self::Failed { .. } => "database: failed",
             Self::Unknown { .. } => "database: no answer",
             Self::Damaged { .. } => "database: a row can't be read",
+            Self::Refused { .. } => "database: refused a change of the release",
         }
     }
 }
@@ -152,10 +153,12 @@ impl HasKind for serde_json::Error {
     }
 }
 
-/// It has only a text.
 impl HasKind for YesNotWritten {
     fn kind(&self) -> Kind {
-        "an open yes can't be written down"
+        match self {
+            Self::NotRead(error) => error.kind(),
+            Self::NotStored { .. } => "an open yes can't be written down",
+        }
     }
 }
 

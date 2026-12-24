@@ -11,7 +11,7 @@ use crate::kind::{HasKind, Kind};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use yours_core::Answer;
-use yours_core::ids::OperationId;
+use yours_core::ids::{OperationId, PersonId};
 use yours_core::operation::{Found, Made, Outcome, RunError, SoFar, Step, StepError};
 use yours_core::ports::fleet::FleetError;
 use yours_core::ports::ledger::{Change, change_version};
@@ -462,7 +462,9 @@ impl Job {
         // A second run could not save it.
         draft.is_useful(&first)?;
         let second = self.run(app, &[], family, &draft.check).await?;
-        Ok(FrozenCheck::freeze(draft, &first, &second)?)
+        let role = Some(self.asked.wish.role);
+        let is_like_author = |person: &PersonId| self.tools.known.role(person) == role;
+        Ok(FrozenCheck::freeze(draft, is_like_author, &first, &second)?)
     }
 }
 
@@ -523,6 +525,7 @@ pub(super) fn ended<'a>(
         } => End::Checked(Box::new(Checked {
             check: check.check().clone(),
             says: check.says().to_owned(),
+            look_at: check.look_at().cloned(),
             change: built.change,
             files: built.files,
             made_by: built.made_by,

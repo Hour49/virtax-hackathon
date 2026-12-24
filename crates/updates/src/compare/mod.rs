@@ -5,6 +5,7 @@
 //! - `pages`, `styles` and `operations` turn what was recorded into lists that can be compared.
 //! - `lists` finds out if the version makes the same difference as before. A wrong "same" would begin there.
 //! - `became` says which of several changed items became which one, or that nobody knows.
+//! - `unrecorded` finds what a page runs, loads or opens by itself.
 
 mod became;
 mod lists;
@@ -13,6 +14,7 @@ mod pages;
 mod step;
 mod styles;
 mod types;
+mod unrecorded;
 
 pub use types::*;
 

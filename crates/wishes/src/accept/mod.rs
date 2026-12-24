@@ -397,14 +397,12 @@ impl OpenYeses for Trials {
     fn write_down(&self) -> Answer<'_, (), YesNotWritten> {
         Box::pin(async move {
             let everyone = self.ports.store.everyone(&World::Live).await;
-            let everyone = everyone.map_err(|error| YesNotWritten {
-                why: error.to_string(),
-            })?;
+            let everyone = everyone.map_err(YesNotWritten::NotRead)?;
             let mut first = Ok(());
             for (_, row) in &everyone {
                 first = first.and(self.ports.write_down_yes(row.version()).await);
             }
-            first.map_err(|error| YesNotWritten {
+            first.map_err(|error| YesNotWritten::NotStored {
                 why: error.to_string(),
             })
         })

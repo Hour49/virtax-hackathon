@@ -86,6 +86,7 @@ fn an_update(to: &str, state: UpdateState, cleared_up: bool) -> UpdateRecord {
         switch: None::<OperationId>,
         versions: [].into(),
         used_before: [].into(),
+        lost_switches: 0,
         why_stopped: None,
         cleared_up,
     }
