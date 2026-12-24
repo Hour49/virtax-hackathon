@@ -97,7 +97,7 @@ Also:
 | Updates | Owner | Each version's result, and what differs |
 | Map | Owner, demo | The live tree: versions, machines, who sleeps, memory |
 
-Plain pages built on the server. The map refreshes itself.
+Plain pages built on the server. The map refreshes itself (see "The live map").
 
 **What every page there shares** (`apps/control/src/frame/manage.rs`):
 
@@ -133,6 +133,69 @@ Plain pages built on the server. The map refreshes itself.
 - While an update is going on, the page loads itself again every 5 seconds (starting value). Otherwise it does not, because somebody may be typing the ID of a release. It always has a link "Look again", and the bar that all pages on `manage` have.
 - The two pages of a question side by side, and the answer to it, come in a later step. Until then the owner can only go on without an answer, or stop.
 
+### The live map
+
+`/map` on `manage` (`apps/control/src/manage/map/`), for the owners, with the same rule as the page about updates: for everybody else there is no such page, and nothing is read for them. It only reads, and has no form.
+
+**What it shows.** A picture, and under it the same facts in words. In the middle stands the main app with its release. Around it stand the wishes, each joined by a line to what it is built on, and beside each wish its machines. **While an update is going on, a second tree grows next to the first:** the new release, with every wish in the same place, first dotted, then marked with its result. When the switch has happened, the new tree moves into the place of the old one, and says that it is live now.
+
+A wish is marked as failed only when no try is left. Until then it is still being tested.
+
+| Fact | Where it comes from |
+|---|---|
+| The wishes and what they are built on, the machines and their state, the update | The ledger |
+| How a wish stands in the update | `Results`, as on the page about updates |
+| Which release is live | The live database. Nobody else knows it, so the map never concludes it from an update |
+| Memory in use on the server | virtax. We don't measure the memory of a single machine, so the map says nothing about it |
+
+**One wish is one place,** however often it was built again: its place is its family. Its number is the family's place among all families in the ledger, so it never changes. For the facts we take the build that people get:
+
+- Before the switch, the one that is not of the new release. The new one belongs to the second tree.
+- After the switch, until everything is cleared up: the new one if it passed, otherwise the old one.
+- Otherwise the last one that has a build. Without any, the last one.
+
+| The wish | On the map |
+|---|---|
+| Asked, sorted, building, checking, trying | In the making |
+| Accepted or live, with a build | Ready, or "can't start" if the update tester says so |
+| Refused, not built, or replaced | Only while a machine of it is left |
+
+If what a wish is built on is missing in the ledger, or wishes are built on each other in a circle, it stands at the main app, and the words say so. No wish is lost, and none is there twice.
+
+**Machines.** `gone` is not shown. The others count as awake (`running`), asleep (`sleeping`), on the way (`starting`, `waking`, `draining`, `retiring`) or without an answer (`unknown`). Each machine counts once, so the four numbers together are all machines, also databases and those that nobody can assign to a wish. "In tests" says how many of them are in a test world or build a change. When a machine was last used is only shown while it sleeps: for one that is awake, the ledger's time is old.
+
+**What we don't know is called unknown,** and never 0. If virtax or the live database gives no answer within 2 seconds (starting value), the rest of the page comes without it. If the ledger fails, there is no map, but a page that says so and looks again. The time on the page is the time when we looked.
+
+**It can hang on a wall.**
+
+- **It never shows who somebody is:** no name, no ID of a person and no page content. The bar names only the owner.
+- **The words of the wishes are hidden** until the owner asks for them with a link (`?words`), because a wish can name somebody and other people may see the screen. Then each has 80 characters at most.
+- It loads itself again every 3 seconds (starting value), also after a failure. The link "Hold still" (`?still`) ends that, for whoever reads with a keyboard or a screen reader: a reload loses their place.
+
+**No script.** We tried it in Chromium 156 on 24 December 2026 (headless, an invented page that loads every second, one run of 7 seconds with 200 and one with 502 in between). If a page loads the same address again with the header `Refresh`, none of the 18 pictures that we captured was blank, the scroll position stayed, and the history did not grow, also after a 502. Only the keyboard focus was lost, and "Hold still" is for that. A script could keep the focus and move each circle by itself. For that, `manage` would need `script-src` and `connect-src`, and we could not say any more that no page of ours has a script. That is not worth it.
+
+**Movement means that something is going on.** Whatever starts, falls asleep or is being tested moves. What stands still is still. Every movement that repeats fits a whole number of times into the 3 seconds, so a reload does not interrupt it. With `prefers-reduced-motion` nothing moves.
+
+**What has just changed is marked,** so that it can move once: a machine that woke up, a result, and the switch. The program remembers what the last map showed, in memory only. A mark lasts 3 seconds from when we first saw the change, so every viewer gets it about once. After a restart, or if nobody looked for 30 seconds, nothing is marked: we would not know when it happened.
+
+**Everything has a sign and words.** Each result has a shape of its own, the same at every size, so nobody needs the colours:
+
+| Result | Sign |
+|---|---|
+| Not tested yet | Dotted circle |
+| Being built and tested | Half-filled disc |
+| Works | Full disc |
+| Works, but a page looks different | Diamond |
+| Does not work | Cross |
+| What it is built on does not work | Bar |
+| The tests did not say | Triangle |
+
+A legend under the picture explains the signs of the machines (each with a shape of its own too) and of a shared wish, and those of the results as long as there is a second tree. Under each tree stands which release it is: "Live: release-1" and "Tested on a copy: release-2". After the switch, until everything is cleared up: "Live now: release-2. Before: release-1.", and the last step of the update says "release-2 is live". Only the live database can make the map say "live".
+
+**We film it,** so at 1920x1080 the whole picture, both lines under the trees and the legend are on the first screen, with 1, 12 and 200 wishes, before, during and after an update.
+
+**The picture** is SVG that the server draws. Wishes that nothing is built on stand on the outer ring, so 200 of them fit without touching. If the words are shown and there are 12 wishes or fewer, a wide screen has them in the picture too: next to the circles, or in a narrow list beside the two trees while an update is going on. Screen readers skip the picture. The policy forbids `style` attributes, so positions are SVG attributes, and the style of the map comes with the page, in our one `<style>`. At 360 px the second tree stands below the first.
+
 ## Done when
 
 - [ ] Two people open the same address and see two different versions.
@@ -142,3 +205,6 @@ Plain pages built on the server. The map refreshes itself.
 - [ ] With the gate closed, running pages finish, new ones wait, and nothing locks up.
 - [ ] A dead fork shows the notice and the normal app, not an error page.
 - [ ] A forged identity header from the browser changes nothing.
+- [ ] Every wish and every machine of the ledger is on the map exactly once, with 1, 12 and 200 wishes.
+- [ ] The map shows nobody's name or ID, and what it can't read is called unknown.
+- [ ] At 1920x1080 the picture, the lines under it and the legend need no scrolling, measured in a browser with 1, 12 and 200 wishes, before, during and after an update.
