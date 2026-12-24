@@ -80,6 +80,15 @@ Until `switching`, live users are not touched, apart from the short pause for th
 - **The price:** a version whose code breaks a page needs one more round in each try before it has failed. And if the plain new app always shows such an error on a page that it links to, the update says "not now" again and again, until the owner stops it. The owner reads that a page of the plain new app gave no answer. And a wish that repairs such a page of the app stays unsure, because its check without the wish ends on the error each time.
 - **Only pages of an app.** Our own pages never count here, also not "The app is starting" (503): a test visit goes to the machine and not through the router. A machine that does not run yet is not reached, which is the first row of the table.
 
+**A whole check has 120 seconds** (the number of the first build, [04](04-wish-builder.md)). A version can answer each page just before the limit for one page, and a check has up to 200 steps. That would be 97 minutes for one check, and everybody would wait for their version. So every check that an update runs ends after 120 seconds. The clock is asked whenever the check goes on, so it is at most one page late.
+
+| Where the time is over | Then |
+|---|---|
+| Its own check, one of its parents or the owner's, on the new version | As no answer in time: unsure the first time, if our server is quick enough. The second round fails this part, and the next try hears that the pages are too slow |
+| The check without the wish | Unsure |
+| On the old version | Nobody knows if it is safe |
+| The owner's checks on the plain new app | "Not now" |
+
 **Does the check still prove something?** The check of a wish was frozen because it failed on the app without the wish ([04](04-wish-builder.md)). A new release can change that: it does the thing by itself now, or it shows the words that the check looks for. Then the check passes on every rebuilt version, also on one that has lost the wish. So after its own check has passed, the run asks the same check once more **without the wish**: in a fresh world with the invented school and the app that the new version is built on, which is the plain new app or the new version of its parent. Only both answers together are "its own check has passed", and only then it is stored.
 
 | The check without the wish | Then |

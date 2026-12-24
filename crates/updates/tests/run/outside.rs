@@ -55,6 +55,7 @@ use yours_testkit::live::{DatabasePoint, FakeLive};
 use yours_testkit::live_database::FakeDatabase;
 use yours_testkit::places::Places;
 use yours_testkit::platform::FakePlatform;
+use yours_testkit::system::FakeClock;
 use yours_testkit::updates::FakeOpenYeses;
 use yours_updates::copy::{PauseLimit, SchoolMaker};
 
@@ -315,5 +316,49 @@ impl SchoolMaker for Seam<FakeSchools> {
             }
             Ok(())
         }))
+    }
+}
+
+/// Is this check slow in this world? The answer is how many pages it opens there, each in 29 seconds.
+type Slowness = Box<dyn Fn(Option<&FamilyId>, &TestWorld) -> Option<u64> + Send + Sync>;
+
+/// Each page is there just before the limit for one page, so nobody can call it silent. Then the check ends as always.
+pub struct SlowChecks {
+    pub inner: Arc<dyn Checks>,
+    pub clock: Arc<FakeClock>,
+    pub slowness: Slowness,
+    /// How many pages each slow run has opened.
+    pub opened: Arc<Mutex<Vec<u64>>>,
+}
+
+pub const SLOW_PAGE: u64 = 29;
+
+impl Checks for SlowChecks {
+    fn run<'a>(
+        &'a self,
+        check: &'a Check,
+        wish: Option<&'a FamilyId>,
+        world: &'a TestWorld,
+    ) -> Answer<'a, CheckRun, CheckError> {
+        Box::pin(async move {
+            let pages = (self.slowness)(wish, world).unwrap_or(0);
+            if pages > 0 {
+                self.opened.lock().unwrap().push(0);
+            }
+            for _ in 0..pages {
+                self.clock.pass(SLOW_PAGE);
+                *self.opened.lock().unwrap().last_mut().unwrap() += 1;
+                let mut has_waited = false;
+                poll_fn(|context| {
+                    if std::mem::replace(&mut has_waited, true) {
+                        return Poll::Ready(());
+                    }
+                    context.waker().wake_by_ref();
+                    Poll::Pending
+                })
+                .await;
+            }
+            self.inner.run(check, wish, world).await
+        })
     }
 }

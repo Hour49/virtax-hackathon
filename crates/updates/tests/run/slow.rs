@@ -1,7 +1,7 @@
 //! Our own slowness costs nobody their version, and a slow version can't hold up the update (spec 05, "Is our
 //! server quick enough?"). The clock moves only when a page is opened.
 
-use crate::outside::until_it_ends;
+use crate::outside::{SLOW_PAGE, until_it_ends};
 use crate::stage::{
     BROKEN, GOOD, HANGS_UP, How, LOSES, NEW, NOT_COMPARED, NOT_NOW, Now, Program, SILENT, Speed,
     Stage, TEACHER, Wish, a_wish, id, no_answer, our_failure,
@@ -10,10 +10,10 @@ use std::sync::atomic::Ordering;
 use yours_core::ports::guest::DialError;
 use yours_core::ports::live::StoreError;
 use yours_core::ports::updates::{NewRelease, Releases};
-use yours_core::ports::versions::VisitError;
+use yours_core::ports::versions::{LastFailure, VisitError};
 use yours_core::version::OldVersionSafety::{self, Safe};
 use yours_core::version::{UpdateState, Verdict};
-use yours_testkit::build::release;
+use yours_testkit::build::{family, release};
 use yours_testkit::fleet::{FleetCall, FleetFault};
 use yours_testkit::places::{Hangs, Places};
 use yours_testkit::run;
@@ -377,4 +377,57 @@ fn a_program_that_ends_during_the_look_leaves_nothing() {
     let program = stage.repair();
     assert!(stage.check(&program));
     assert_eq!(stage.uses("pupil-1"), "steps, new");
+}
+
+/// Of a whole check, as when a wish is built.
+const MOST_SECONDS: u64 = 120;
+
+/// It answers every page just in time, for up to 200 steps. That would be 97 minutes for each check, and everybody
+/// else would wait for their version. The owner's checks on it can be slow in the same way.
+#[test]
+fn a_check_on_a_slow_version_ends_after_two_minutes() {
+    for of in [Some(family("steps")), None] {
+        let good = a_wish("good", &["pupil-2"], &[GOOD], None);
+        let stage = Stage::new(&[steps(&[GOOD, GOOD, GOOD], Some(Safe)), good]);
+        *stage.slow.lock().unwrap() = Some((of.clone(), 200));
+        let program = stage.updates();
+        assert!(stage.check(&program));
+        assert_eq!(stage.uses("pupil-1"), "steps, old", "{of:?}");
+        assert_eq!(stage.uses("pupil-2"), "good, new", "{of:?}");
+        // The one that is open when the time is over may still come.
+        let most = MOST_SECONDS / SLOW_PAGE + 1;
+        let opened = stage.opened.lock().unwrap().clone();
+        assert!(!opened.is_empty(), "{of:?}");
+        assert!(opened.iter().all(|pages| *pages <= most), "{opened:?}");
+        assert_eq!(program.looks(), 0, "it is no trouble of ours");
+    }
+}
+
+/// Once can be a slow moment, so the same build is tested again. The second time counts, and the next try hears it.
+#[test]
+fn the_next_try_hears_that_the_pages_are_too_slow() {
+    let stage = Stage::new(&[steps(&[GOOD, GOOD], Some(Safe))]);
+    *stage.slow.lock().unwrap() = Some((Some(family("steps")), 200));
+    let program = stage.program();
+    stage.begins(&program);
+    while stage.builds.orders().len() < 2 {
+        assert_eq!(run(program.updates.go_on()), Now::GoOn);
+    }
+    assert_eq!(stage.opened.lock().unwrap().len(), 2, "two rounds");
+    let heard = stage.builds.orders()[1].last_failure.clone();
+    let Some(LastFailure::OtherTest { why }) = heard else {
+        panic!("{heard:?}");
+    };
+    assert!(why.contains("120 seconds"), "{why}");
+}
+
+#[test]
+fn a_check_that_ends_in_time_may_take_its_time() {
+    let stage = Stage::new(&[steps(&[GOOD], None)]);
+    let pages = MOST_SECONDS / SLOW_PAGE;
+    *stage.slow.lock().unwrap() = Some((Some(family("steps")), pages));
+    let program = stage.updates();
+    assert!(stage.check(&program));
+    assert_eq!(stage.uses("pupil-1"), "steps, new");
+    assert_eq!(*stage.opened.lock().unwrap(), [pages]);
 }

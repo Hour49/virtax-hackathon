@@ -6,7 +6,7 @@
 
 use crate::held::{Held, Step, Steps, What};
 use crate::held_fleet::{Call, HeldFleet};
-use crate::outside::{FakeSchools, Limit, NoLimit, Pages, Seam, until_it_ends};
+use crate::outside::{FakeSchools, Limit, NoLimit, Pages, Seam, SlowChecks, until_it_ends};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -193,6 +193,9 @@ pub struct Stage {
     pub asked_on: Arc<Mutex<Vec<(String, Data)>>>,
     /// The checks of these wishes count the tasks of the school, and were frozen on the invented one.
     pub counts: Arc<Mutex<BTreeSet<FamilyId>>>,
+    /// This check of the version `steps` opens so many pages, each of them slowly. `None`: the owner's.
+    pub slow: Arc<Mutex<Option<(Option<FamilyId>, u64)>>>,
+    pub opened: Arc<Mutex<Vec<u64>>>,
     /// Who began to use a version after the copy was taken, so their records are not in it.
     pub joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
     /// What the plain new app does.
@@ -757,6 +760,8 @@ impl Stage {
             asked: eyes.asked,
             asked_on: eyes.asked_on,
             counts: eyes.counts,
+            slow: Arc::default(),
+            opened: Arc::default(),
             joined_later: eyes.joined_later,
             trouble: eyes.trouble,
             without: eyes.without,
@@ -938,8 +943,7 @@ impl Stage {
                 seam(&places, self.written_first() as Arc<dyn BuildAgain>),
                 steps,
             ),
-            checks: self
-                .held::<dyn Checks>(seam(&places, self.checks.clone() as Arc<dyn Checks>), steps),
+            checks: self.held::<dyn Checks>(seam(&places, self.slow_checks()), steps),
             four_way: self.held::<dyn FourWay>(
                 seam(&places, self.four_way.clone() as Arc<dyn FourWay>),
                 steps,
@@ -1061,6 +1065,25 @@ impl Stage {
             one_pause,
         });
         (copier, switcher)
+    }
+
+    fn slow_checks(&self) -> Arc<dyn Checks> {
+        let (slow, ledger) = (self.slow.clone(), self.ledger.clone());
+        Arc::new(SlowChecks {
+            inner: self.checks.clone(),
+            clock: self.clock.clone(),
+            slowness: Box::new(move |wish, world| {
+                let (which, pages) = slow.lock().unwrap().clone()?;
+                let row = run(ledger.machine(&world.app)).unwrap().unwrap();
+                let Purpose::App(Serves::Shared { version }) = row.purpose else {
+                    return None;
+                };
+                let runs = run(ledger.version(&version)).unwrap().unwrap();
+                let is_slow = runs.family.as_str() == "steps" && which.as_ref() == wish;
+                is_slow.then_some(pages)
+            }),
+            opened: self.opened.clone(),
+        })
     }
 
     fn schools(&self) -> FakeSchools {

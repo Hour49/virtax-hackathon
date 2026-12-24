@@ -6,7 +6,7 @@
 //! world is right.
 
 use crate::held_fleet::{Call, HeldFleet};
-use crate::outside::{FakeSchools, NoLimit, Seam, until_it_ends};
+use crate::outside::{FakeSchools, NoLimit, Seam, SlowChecks, until_it_ends};
 use crate::turnstile::{Turnstile, with_help};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
@@ -128,6 +128,8 @@ pub struct Plan {
     pub page: Option<(usize, App, Result<Observation, VisitError>)>,
     /// What this person gets there instead, in every world.
     pub page_for: Vec<(App, &'static str, VisitError)>,
+    /// Its own check opens so many pages, each of them slowly.
+    pub slow_own_check: Option<u64>,
 }
 
 impl Default for Plan {
@@ -152,6 +154,7 @@ impl Default for Plan {
             hides_for_others: None,
             page: None,
             page_for: vec![],
+            slow_own_check: None,
         }
     }
 }
@@ -491,6 +494,7 @@ pub struct Stage {
     database: Arc<FakeDatabase>,
     pub releases: Arc<FakeReleases>,
     clock: Arc<FakeClock>,
+    pub opened: Arc<Mutex<Vec<u64>>>,
     ids: Arc<FakeIds>,
     eyes: Arc<Eyes>,
     new: NewRelease,
@@ -570,6 +574,7 @@ impl Stage {
             database,
             releases: Arc::new(releases),
             clock,
+            opened: Arc::default(),
             ids: Arc::default(),
             eyes: Arc::new(eyes),
             new,
@@ -738,6 +743,15 @@ impl Stage {
         let checks: Arc<dyn Checks> = Arc::new(FakeChecks::new(move |check, wish, world| {
             checks.check(check, wish, world)
         }));
+        let pages_of_it = self.eyes.plan.slow_own_check;
+        let checks: Arc<dyn Checks> = Arc::new(SlowChecks {
+            inner: checks,
+            clock: self.clock.clone(),
+            slowness: Box::new(move |wish, _| {
+                pages_of_it.filter(|_| wish == Some(&family("steps")))
+            }),
+            opened: self.opened.clone(),
+        });
         let pages = Arc::new(FakeApp::new(move |asked| pages.page(asked)));
         let turnstile = turnstile.cloned();
         let checks = Held {
