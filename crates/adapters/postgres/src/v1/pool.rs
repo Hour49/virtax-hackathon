@@ -229,15 +229,18 @@ impl Pool {
     }
 
     async fn begin(self: &Arc<Self>, begin: &'static str) -> Result<Tx, StoreError> {
-        let room = timeout(ANSWER_LIMIT, self.room.clone().acquire_owned()).await;
-        let Ok(Ok(room)) = room else {
-            return Err(failed("begin", "no connection is free"));
-        };
-        let tx = Tx {
-            client: self.client().await.map_err(|no| no.error)?,
-            pool: self.clone(),
-            _room: room,
-        };
+        let tx = waits_for("connection", async {
+            let room = timeout(ANSWER_LIMIT, self.room.clone().acquire_owned()).await;
+            let Ok(Ok(room)) = room else {
+                return Err(failed("begin", "no connection is free"));
+            };
+            Ok(Tx {
+                client: self.client().await.map_err(|no| no.error)?,
+                pool: self.clone(),
+                _room: room,
+            })
+        });
+        let tx = tx.await?;
         tx.batch("begin", begin).await?;
         Ok(tx)
     }
@@ -324,6 +327,23 @@ fn cut_off() -> StoreError {
     failed("database", "the world was moved away from it")
 }
 
+/// If the caller gives this call up, its span says what it waited for (spec 02, "A read has 1.5 seconds").
+/// Not before: a line in the log shows every value that a field has had.
+async fn waits_for<T>(what: &'static str, call: impl Future<Output = T>) -> T {
+    struct GivenUp(Option<&'static str>);
+    impl Drop for GivenUp {
+        fn drop(&mut self) {
+            if let Some(what) = self.0 {
+                tracing::Span::current().record("waits_for", what);
+            }
+        }
+    }
+    let mut given_up = GivenUp(Some(what));
+    let answer = call.await;
+    given_up.0 = None;
+    answer
+}
+
 /// For everything before a commit: without one, nothing changed.
 async fn answer<T>(
     what: &str,
@@ -344,7 +364,8 @@ impl Tx {
         sql: &'static str,
         params: &[Param<'_>],
     ) -> Result<Vec<Row>, StoreError> {
-        answer(what, self.client.query(sql, params)).await
+        let rows = answer(what, self.client.query(sql, params));
+        waits_for("statement", rows).await
     }
 
     pub async fn row(
@@ -363,12 +384,14 @@ impl Tx {
         sql: &'static str,
         params: &[Param<'_>],
     ) -> Result<u64, StoreError> {
-        answer(what, self.client.execute(sql, params)).await
+        let changed = answer(what, self.client.execute(sql, params));
+        waits_for("statement", changed).await
     }
 
     /// Several statements, without parameters.
     pub async fn batch(&self, what: &str, sql: &'static str) -> Result<(), StoreError> {
-        answer(what, self.client.batch_execute(sql)).await
+        let done = answer(what, self.client.batch_execute(sql));
+        waits_for("statement", done).await
     }
 
     /// Commits what went well, and undoes the rest.
@@ -429,6 +452,34 @@ impl Tx {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Read;
+    use std::pin::pin;
+    use std::task::{Context, Waker};
+
+    /// Otherwise somebody who looks for reads that waited for a connection finds every one.
+    #[test]
+    fn a_span_has_only_what_was_given_up_and_not_what_got_its_answer() {
+        let (mut log, writer) = std::io::pipe().unwrap();
+        let subscriber = tracing_subscriber::fmt().with_ansi(false);
+        let subscriber = subscriber.with_writer(Arc::new(writer)).finish();
+        tracing::subscriber::with_default(subscriber, || {
+            let span = tracing::info_span!("read", waits_for = tracing::field::Empty);
+            span.in_scope(|| {
+                let mut context = Context::from_waker(Waker::noop());
+                let answered = pin!(waits_for("connection", async {}));
+                assert!(answered.poll(&mut context).is_ready());
+                {
+                    let given_up = pin!(waits_for("statement", std::future::pending::<()>()));
+                    assert!(given_up.poll(&mut context).is_pending());
+                }
+                tracing::info!("given up");
+            });
+        });
+        let mut lines = String::new();
+        log.read_to_string(&mut lines).unwrap();
+        assert_eq!(lines.matches("waits_for").count(), 1, "{lines}");
+        assert!(lines.contains("waits_for=\"statement\""), "{lines}");
+    }
 
     /// A call can have its turn already when the world is moved.
     #[tokio::test]

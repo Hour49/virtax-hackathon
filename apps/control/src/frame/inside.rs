@@ -71,8 +71,14 @@ fn words(page: &OurPage) -> (&'static str, Cow<'static, str>) {
                 "Something went wrong. Please try again."
             },
         ),
-        // NOT BUILT YET (spec 03, "When the data takes too long").
-        OurPage::SlowData { .. } => ("", ""),
+        OurPage::SlowData { loads_again } => (
+            "This is taking longer than usual",
+            if *loads_again {
+                "Please wait a moment. This page loads again by itself."
+            } else {
+                "Please try again in a moment."
+            },
+        ),
         OurPage::SaveUnknown { .. } => (
             "Was it saved?",
             "We don't know whether this was saved. Please look before you send it again.",

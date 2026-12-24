@@ -52,6 +52,11 @@ impl Watch {
         }
     }
 
+    /// The first failure that is not the version's fault stays.
+    pub(crate) fn our_failure(&mut self, error: Error) {
+        self.failure.get_or_insert(error);
+    }
+
     /// The place in the list. `None`: the list is full.
     fn write_down(&mut self, pass: &Pass, operation: &Operation) -> Result<Option<usize>, Error> {
         if self.operations.len() >= self.most {
@@ -59,7 +64,7 @@ impl Watch {
             return Ok(None);
         }
         let Some(described) = describe(&pass.person, operation) else {
-            self.failure.get_or_insert(Error::NotWrittenDown);
+            self.our_failure(Error::NotWrittenDown);
             return Err(Error::NotWrittenDown);
         };
         self.operations.push(described);
@@ -100,9 +105,7 @@ impl<'a> Note<'a> {
                     operation.allowed = true;
                 }
             }
-            Err(error) if error.is_ours() => {
-                watch.failure.get_or_insert(*error);
-            }
+            Err(error) if error.is_ours() => watch.our_failure(*error),
             Err(_) => {}
         });
     }
@@ -137,27 +140,35 @@ struct Asked {
     fields: Value,
 }
 
+/// The name in the contracts. Nothing in it comes from a person or an app.
+pub(crate) fn name_of(read: &Read) -> &'static str {
+    match read {
+        Read::Me => "me.get",
+        Read::Assignments { .. } => "assignments.list",
+        Read::Submissions { .. } => "submissions.list",
+        Read::Messages { .. } => "messages.list",
+        Read::Extra(_) => "extras.get",
+    }
+}
+
 fn a_read(asks: &PersonId, read: &Read) -> Asked {
     let own = || vec![asks.clone()];
     let named = |pupil: &Option<PersonId>| vec![pupil.as_ref().unwrap_or(asks).clone()];
-    let (name, about, fields) = match read {
-        Read::Me => ("me.get", own(), json!({})),
-        Read::Assignments { class } => ("assignments.list", vec![], json!({ "class": class })),
+    let (about, fields) = match read {
+        Read::Me => (own(), json!({})),
+        Read::Assignments { class } => (vec![], json!({ "class": class })),
         Read::Submissions { assignment, pupil } => (
-            "submissions.list",
             named(pupil),
             json!({ "assignment": assignment, "pupil": pupil }),
         ),
-        Read::Messages { about_pupil } => (
-            "messages.list",
-            named(about_pupil),
-            json!({ "about_pupil": about_pupil }),
-        ),
-        Read::Extra(record) => ("extras.get", own(), json!(record)),
+        Read::Messages { about_pupil } => {
+            (named(about_pupil), json!({ "about_pupil": about_pupil }))
+        }
+        Read::Extra(record) => (own(), json!(record)),
     };
     let fields = without_unset(fields);
     Asked {
-        name,
+        name: name_of(read),
         about,
         fields,
     }
