@@ -172,14 +172,14 @@ fn walk<T: Item>(four: [&[T]; 4], reading: Reading, is_cut_off: bool) -> Result<
     is_as_often([a_plus, b, b_plus], is_cut_off)
 }
 
-/// How often is an element or a save there? It has to be between the numbers of the other two.
+/// How often is an element, a text or a save there? It has to be between the numbers of the other two.
 /// - More often than in both: the wish and the release have both brought it. The new app does by itself what the
 ///   wish did, and a message could be sent twice.
 /// - Less often than in both: of two equal ones, each has taken away another one. Both still save something that the
 ///   version would never save.
 ///
-/// Nobody knows what is right then. A text or a line has no kind and doesn't count here: a space or a `}` comes and
-/// goes with many changes.
+/// Nobody knows what is right then. What has no kind doesn't count here, such as a space or the line of a style file: a
+/// `}` comes and goes with many changes.
 fn is_as_often<T: Item>([a_plus, b, b_plus]: [&[T]; 3], is_cut_off: bool) -> Result<(), usize> {
     let [wish, release] =
         [a_plus, b].map(|list| how_often(list.iter().filter(|item| item.kind().is_some())));
@@ -269,7 +269,7 @@ impl<'a, T: Item> Version<'a, T> {
     }
 
     /// Both added something here, and no recording says which one comes first. If all of it is the same, nobody
-    /// knows if it should be there twice, and here that is so for a text or a line too.
+    /// knows if it should be there twice, and here that is so for a space or a line too.
     fn has_in_any_order(&mut self, wish: &[T], release: &[T]) -> Result<(), usize> {
         if wish == release {
             return self.stops();
