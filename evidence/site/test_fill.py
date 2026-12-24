@@ -25,6 +25,7 @@ import fill  # noqa: E402
 
 RUN_7 = (EVIDENCE / "golden-2/results/golden-2-2026-12-24-131008.txt").read_text(encoding="utf-8")
 RUN_8 = (EVIDENCE / "golden-2/results/golden-2-2026-12-24-150835.txt").read_text(encoding="utf-8")
+RUN_12 = (EVIDENCE / "golden-2/results/golden-2-2026-12-24-181506.txt").read_text(encoding="utf-8")
 TEMPLATE = (HERE / "index.template.html").read_text(encoding="utf-8")
 NAME_7, NAME_8, NAME_9 = "golden-2-2026-12-24-131008", "golden-2-2026-12-24-150835", "golden-2-2026-12-24-160230"
 EVERY = [f"{person}-{when}.html" for person in fill.PEOPLE for when in ("before", "after")]
@@ -248,8 +249,8 @@ class Writes(unittest.TestCase):
             self.assertIn(words, filled.page)
 
     def test_the_real_page_of_run_10_is_written_from_the_files_that_the_repository_has(self):
-        """From the stored runs up to run 11, the second one with planted mistakes: a run that is stored later does not change this test."""
-        stored, last = EVIDENCE / "golden-2/results", "golden-2-2026-12-24-173307"
+        """From the stored runs up to run 12, which did not pass: a run that is stored later does not change this test."""
+        stored, last = EVIDENCE / "golden-2/results", "golden-2-2026-12-24-181506"
         with tempfile.TemporaryDirectory(prefix="fill-") as name:
             folder = pathlib.Path(name)
             (folder / "runs").mkdir()
@@ -263,7 +264,7 @@ class Writes(unittest.TestCase):
                                    "--wish-run", EVIDENCE / f"golden-1/results/{NAME_WISH}.txt"], capture_output=True, text=True)
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
             page = html.unescape((folder / "index.html").read_text(encoding="utf-8"))
-        for words in ("<p>The whole update has passed twice, and failed once in between by a mistake of ours. 7 earlier runs did not pass. Not counted in these: 2 runs with mistakes that we planted. One of them got to its end with every check ok: both planted mistakes were stopped before anybody had them.</p>",
+        for words in ("<p>The whole update has passed twice, and failed once in between by a mistake of ours. 7 earlier runs did not pass. 1 later run did not pass: 1 of its 685 looks at a page showed an error page, and every answered save was there. Not counted in these: 2 runs with mistakes that we planted. One of them got to its end with every check ok: both planted mistakes were stopped before anybody had them.</p>",
                       "<p>Our server has taken a new wish from its sentence to the yes once on virtax, on 24 December 2026: “Show me one page with everything for this week.” An AI wrote the change. "
                       "Two people asked for it: one kept it, and one said no and stayed on the main app. A test program made their clicks. "
                       "That is one run with one sentence: it is not the run of this page, and it says little about other wishes.</p>",
@@ -301,6 +302,15 @@ class Writes(unittest.TestCase):
                 filled = Filled(RUN_8, "--draft", beside=beside)
                 self.assertEqual(filled.code, 0, filled.said)
                 self.assertIn(f"<p>{words}</p>", filled.page)
+        # Why a later run did not pass is said only if its one failed check is the one about broken pages.
+        other = changed(RUN_12, "    ok  it has begun", "FAILED  it has begun")
+        for said, words in ((RUN_12, "1 later run did not pass: 1 of its 685 looks at a page showed an error page, and every answered save was there."),
+                            (other, "1 later run did not pass.")):
+            filled = Filled(RUN_8, "--draft", beside={later: said})
+            self.assertEqual(filled.code, 0, filled.said)
+            self.assertIn(f"<p>The whole update has passed once. {words}</p>", filled.page)
+        filled = Filled(RUN_8, "--draft", beside={later: RUN_12, "golden-2-2026-12-25-093000": RUN_12})
+        self.assertIn("<p>The whole update has passed once. 2 later runs did not pass.</p>", filled.page)
         # The page says "the last run that passed", so a newer run that passed writes nothing, also as a draft.
         filled = Filled(RUN_8, "--draft", beside={later: RUN_7, "golden-2-2026-12-25-100000": RUN_8})
         self.assertEqual((filled.code, filled.page), (2, None), filled.said)

@@ -223,6 +223,22 @@ def stopped_in(name, text):
     return len(wishes)
 
 
+def why_not(text):
+    """Half a sentence about a run that got to its end and did not pass, from its own lines. Only if its one failed
+    check is the one about broken pages and every answered save was there: of any other run the page says no more
+    than that it did not pass."""
+    failed = re.findall(r"^FAILED  (\S.*)$", text, re.M)
+    if len(failed) != 1 or not failed[0].startswith("nobody saw a broken page"):
+        return ""
+    try:
+        run = read(text)
+    except Missing:
+        return ""
+    if not run["broken"] or not run["saves_there"]:
+        return ""
+    return f": {run['broken']} of its {thousands(run['looks'])} looks at a page showed an error page, and every answered save was there"
+
+
 def history(file):
     """The stored runs in the folder of this one. Up to it: how many passed, how many failed between the first and
     the last of those, how many came before the first, and whether this one passed. After it: how many did not pass.
@@ -237,9 +253,10 @@ def history(file):
     normal = [(name, passed(text)) for name, text in said if name not in dict(planted)]
     went = [run for run in normal if run[0] <= file.stem]
     later = [run for run in normal if run[0] > file.stem]
+    why = why_not(dict(said)[later[0][0]]) if len(later) == 1 else ""
     if any(ok for _, ok in later):
         raise Missing("a newer run of the update passed, and the page is made from the last one that passed: " + ", ".join(name for name, ok in later if ok))
-    apart = {"planted": len(planted), "stopped": [stopped_in(name, text) for name, text in planted if passed(text)], "later": len(later)}
+    apart = {"planted": len(planted), "stopped": [stopped_in(name, text) for name, text in planted if passed(text)], "later": len(later), "later_why": why}
     good = [at for at, (_, ok) in enumerate(went) if ok]
     if not good:
         return apart | {"passes": 0, "between": 0, "earlier": len(went), "this": False}
@@ -457,7 +474,7 @@ def marks(run, past, wish, draft_because):
             f"The whole update has passed {times(past['passes'])}"
             + (f", and failed {times(past['between'])} in between by a mistake of ours" if past["between"] else "") + "."
             + (f" {past['earlier']} earlier run{'' if past['earlier'] == 1 else 's'} did not pass." if past["earlier"] else "")
-            + (f" {past['later']} later run{'' if past['later'] == 1 else 's'} did not pass." if past["later"] else "")
+            + (f" {past['later']} later run{'' if past['later'] == 1 else 's'} did not pass{past['later_why']}." if past["later"] else "")
             + planted_words(past["planted"], past["stopped"])),
         "numbers_of": "the last run that passed" if past["this"] else "one run",
         "wish_words": wish,
