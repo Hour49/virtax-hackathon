@@ -2,6 +2,7 @@
 
 use super::Updates;
 use super::asking::{Blame, Failed, NoAnswer, Question, Says, blame};
+use super::look::Begun;
 use super::new_app::owner_checks;
 use super::record::{Going, Halt, not_now};
 use super::tries::{build_of, made_by};
@@ -12,10 +13,11 @@ use yours_core::formats::Route;
 use yours_core::formats::check::Check;
 use yours_core::ids::{BuildHash, PersonId, ReleaseId, VersionId};
 use yours_core::ports::fleet::TestWorld;
-use yours_core::ports::updates::{NewRelease, OnePerson, Worlds};
-use yours_core::ports::versions::{CheckError, LastFailure};
+use yours_core::ports::kept_pages::SideBySide;
+use yours_core::ports::updates::{Compared, NewRelease, OnePerson, Worlds};
+use yours_core::ports::versions::{CheckError, LastFailure, TEXT_FIELD};
 use yours_core::serves::{AppVersion, Serves};
-use yours_core::version::{Part, Try, Verdict, VersionRecord};
+use yours_core::version::{NotSeen, Part, Try, Verdict, VersionRecord};
 
 /// What `plan::work` asks for.
 pub(super) struct Round {
@@ -79,18 +81,33 @@ pub(super) fn unsure_without(error: NoWorld) -> Result<Found, Halt> {
         | NoWorld::NotReady {
             serves: Serves::Shared { .. } | Serves::Private { .. },
         } => Ok((Verdict::Unsure, None)),
+        NoWorld::NotStarted {
+            serves: Serves::Shared { .. } | Serves::Private { .. },
+            ..
+        } => Err(Halt::Unclear(error.to_string())),
         NoWorld::CannotStart { .. }
         | NoWorld::NotReady { .. }
+        | NoWorld::NotStarted { .. }
         | NoWorld::DatabaseChange { .. }
         | NoWorld::Ours { .. } => Err(not_now(error)),
     }
 }
 
+/// The words of the check runner are for the owner, in the log. The next try gets a sentence that is always
+/// the same.
+fn not_typed(why: &str) -> LastFailure {
+    tracing::info!(
+        why,
+        "a check had to type into something that is no text field"
+    );
+    other_test(TEXT_FIELD)
+}
+
 fn found_by(error: CheckError) -> Result<Found, Halt> {
     match blame(error) {
-        Blame::TheCode { why } => Ok((Verdict::Failed, Some(other_test(why)))),
+        Blame::TheCode { why } => Ok((Verdict::Failed, Some(not_typed(&why)))),
         Blame::Nobody { .. } => Ok((Verdict::Unsure, None)),
-        Blame::Us { why } => Err(Halt::NotNow(why)),
+        Blame::Us { why } => Err(Halt::Unclear(why)),
     }
 }
 
@@ -116,7 +133,7 @@ fn why_failed(part: Part, failed: Failed) -> LastFailure {
         Failed::AtStep(failure) if part == Part::OwnCheck => LastFailure::CheckFailed(failure),
         // What the page showed is only for the wish whose check it is.
         Failed::AtStep(failure) => other_test(format!("{what} failed: {:?}", failure.reason)),
-        Failed::NotTyped { why } => other_test(format!("{what} failed: {why}")),
+        Failed::NotTyped { why } => not_typed(&why),
     }
 }
 
@@ -141,30 +158,15 @@ impl Updates {
     pub(super) async fn round(&self, going: &mut Going, round: &Round) -> Result<(), Halt> {
         let number = rounds(&going.record, &round.version, &round.build) + 1;
         let ended = self.tests(going, round, number).await;
-        if ended.is_err() {
-            self.give_back(going, &round.version, &round.build, number)
-                .await;
-        }
-        ended
-    }
-
-    /// The round ended because of us, so it does not count.
-    pub(super) async fn give_back(
-        &self,
-        going: &mut Going,
-        version: &VersionId,
-        build: &BuildHash,
-        round: u8,
-    ) {
-        // The failure can have been a save that was done, and nobody said so.
-        if let Ok(Some(record)) = self.going_on().await {
-            going.record = record;
-        }
-        let build = build.clone();
-        let given_back = VersionEvent::RoundGivenBack { build, round };
-        let event = Event::Version(version.clone(), given_back);
-        // If this fails too, the round stays used, as after a crash.
-        let _ = self.tell(going, &[event]).await;
+        let begun = Begun {
+            version: &round.version,
+            made: None,
+            given_back: VersionEvent::RoundGivenBack {
+                build: round.build.clone(),
+                round: number,
+            },
+        };
+        self.settle(going, begun, ended).await
     }
 
     async fn tests(&self, going: &mut Going, round: &Round, number: u8) -> Result<(), Halt> {
@@ -212,11 +214,14 @@ impl Updates {
         &self,
         going: &mut Going,
         round: &Round,
-        event: VersionEvent,
+        events: impl IntoIterator<Item = VersionEvent>,
         why: Option<LastFailure>,
     ) -> Result<bool, Halt> {
         let id = &round.version;
-        let mut events = vec![Event::Version(id.clone(), event)];
+        let events = events.into_iter();
+        let mut events: Vec<_> = events
+            .map(|event| Event::Version(id.clone(), event))
+            .collect();
         let tries = going.record.versions.get(id);
         let number = tries.and_then(|row| Some(row.tries.as_ref()?.number));
         let fails = why.is_some();
@@ -240,7 +245,7 @@ impl Updates {
         if let (Verdict::Unsure, Some(why)) = (verdict, &why) {
             let why = why.clone();
             let silent = VersionEvent::Silent { build, part, why };
-            self.note(going, round, silent, None).await?;
+            self.note(going, round, [silent], None).await?;
             // The plan knows whether an earlier round ended in the same place.
             return Ok(found_in(going, &round.version, part) != Some(Verdict::Failed));
         }
@@ -249,7 +254,7 @@ impl Updates {
             part,
             verdict,
         };
-        self.note(going, round, event, why).await
+        self.note(going, round, [event], why).await
     }
 
     /// Its own check, then those of the versions that it is built on, then the owner's. Each answer is stored
@@ -314,7 +319,7 @@ impl Updates {
         };
         let says = self.ask(&world, first, questions).await;
         self.drop_worlds(&[world]).await.map_err(not_now)?;
-        says.map_err(Halt::NotNow)
+        says.map_err(Halt::Unclear)
     }
 
     /// The app that a version is built on, before and after the update.
@@ -371,11 +376,51 @@ impl Updates {
                 return self.found(going, round, Part::Comparison, unknown).await;
             }
         };
-        let found = self.compare(check, &sides.release, &worlds).await;
+        let compared = self.compare(check, &sides.release, &worlds).await;
         let dropped = self.drop_worlds(&worlds).await;
-        let goes_on = self.found(going, round, Part::Comparison, found?).await?;
+        let goes_on = self.judged(going, round, compared?).await?;
         dropped.map_err(not_now)?;
         Ok(goes_on)
+    }
+
+    /// The pages for the owner are stored before the verdict. In the other order, a crash between the two would
+    /// leave a question without them: a comparison that has an answer does not come again.
+    async fn judged(
+        &self,
+        going: &mut Going,
+        round: &Round,
+        compared: Compared,
+    ) -> Result<bool, Halt> {
+        let verdict = compared.verdict;
+        let differs = || other_test("the pages differ from those of the old release");
+        let why = match verdict {
+            Verdict::Failed => Some(compared.failure.unwrap_or_else(differs)),
+            Verdict::Unsure => compared.failure,
+            Verdict::Passed | Verdict::LooksDifferent => {
+                if let Some(differs) = compared.differs {
+                    let pages = SideBySide {
+                        update: going.record.id.clone(),
+                        version: round.version.clone(),
+                        build: round.build.clone(),
+                        differs,
+                    };
+                    self.parts.kept.keep(&pages).await.map_err(not_now)?;
+                }
+                let build = round.build.clone();
+                let not_seen = VersionEvent::NotSeen {
+                    build: build.clone(),
+                    not_seen: compared.not_seen,
+                };
+                let found = VersionEvent::Found {
+                    build,
+                    part: Part::Comparison,
+                    verdict,
+                };
+                return self.note(going, round, [not_seen, found], None).await;
+            }
+        };
+        self.found(going, round, Part::Comparison, (verdict, why))
+            .await
     }
 
     async fn compare(
@@ -383,7 +428,7 @@ impl Updates {
         check: &Check,
         release: &NewRelease,
         worlds: &[TestWorld],
-    ) -> Result<Found, Halt> {
+    ) -> Result<Compared, Halt> {
         let [old, old_again, old_with_wish, new, new_with_wish] = worlds else {
             return Err(Halt::NotNow("the comparison needs five worlds".to_owned()));
         };
@@ -397,16 +442,16 @@ impl Updates {
             new_with_wish,
         };
         match self.parts.four_way.compare(&worlds).await {
-            Ok(compared) => {
-                let differs = || other_test("the pages differ from those of the old release");
-                let why = match compared.verdict {
-                    Verdict::Failed => Some(compared.failure.unwrap_or_else(differs)),
-                    Verdict::Unsure => compared.failure,
-                    Verdict::Passed | Verdict::LooksDifferent => None,
-                };
-                Ok((compared.verdict, why))
+            Ok(compared) => Ok(compared),
+            Err(error) => {
+                let (verdict, failure) = found_by(error)?;
+                Ok(Compared {
+                    verdict,
+                    failure,
+                    differs: None,
+                    not_seen: NotSeen::default(),
+                })
             }
-            Err(error) => found_by(error),
         }
     }
 
@@ -435,7 +480,7 @@ impl Updates {
                 person: person.clone(),
                 verdict,
             };
-            let goes_on = self.note(going, round, event, why).await?;
+            let goes_on = self.note(going, round, [event], why).await?;
             dropped.map_err(not_now)?;
             if !goes_on {
                 return Ok(());

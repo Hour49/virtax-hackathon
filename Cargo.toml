@@ -42,6 +42,7 @@ yours-adapter-sqlite = { path = "crates/adapters/sqlite" }
 yours-adapter-llm = { path = "crates/adapters/llm" }
 
 # A crate takes one of these with `<name>.workspace = true`, and adds the features it needs.
+futures-util = { version = "0.3", default-features = false }
 http = "1"
 http-body-util = "0.1"
 hyper = "1"

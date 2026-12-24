@@ -205,6 +205,43 @@ fn a_full_server_puts_the_longest_idle_machine_to_sleep() {
     });
 }
 
+/// Three places: one is free, one is idle, and somebody uses the other one.
+#[test]
+fn what_is_idle_is_told_apart_from_what_is_free() {
+    run(async {
+        let fakes = fakes();
+        let Fakes { fleet, app, .. } = &fakes;
+        let base = build(fleet, "release-1", app).await.unwrap();
+        for id in ["a", "b"] {
+            let build = NewBuild {
+                version: version(id),
+                parent: base.clone(),
+                files: vec![],
+            };
+            fleet.publish(&build).await.unwrap();
+        }
+        fakes.platform.set_server(Server {
+            total_bytes: 3 * SIZE.memory_bytes,
+            system_bytes: 0,
+            ..Server::default()
+        });
+        let _used = fleet.lease(&World::Live, &shared("a")).await.unwrap();
+        let idle = fleet.lease(&World::Live, &shared("b")).await.unwrap();
+        let machine = idle.machine().clone();
+        drop(idle);
+        let free = async || {
+            let room = fleet.free_room().await.unwrap();
+            (
+                room.bytes / SIZE.memory_bytes,
+                room.idle_bytes / SIZE.memory_bytes,
+            )
+        };
+        assert_eq!(free().await, (1, 1));
+        fakes.platform.sleep(&machine).await.unwrap();
+        assert_eq!(free().await, (2, 0));
+    });
+}
+
 #[test]
 fn a_failed_start_leaves_nothing_behind() {
     run(async {

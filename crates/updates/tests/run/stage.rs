@@ -4,13 +4,15 @@
 //! and the same answers come after a restart. The tests of a version are fakes, but they look first
 //! whether the world that they get is right.
 
-use crate::outside::{FakeSchools, NoLimit, Pages, Seam, until_it_ends};
-use std::collections::BTreeSet;
+use crate::outside::{FakeSchools, Limit, NoLimit, Pages, Seam, until_it_ends};
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use yours_core::Answer;
+use yours_core::formats::Route;
 use yours_core::formats::change::Block;
 use yours_core::formats::check::{Check, FailureReason};
+use yours_core::formats::journey::JourneyId;
 use yours_core::formats::release::{AppSource, ImageRef, Migration};
 use yours_core::ids::{
     FamilyId, Hash, OperationId, PersonId, PointId, ReleaseId, TestWorldId, UpdateId, VersionId,
@@ -19,6 +21,7 @@ use yours_core::machine::{MachineState, Purpose};
 use yours_core::operation::{OperationState, Runner};
 use yours_core::ports::fleet::{Fleet, NewBuild, TestWorld};
 use yours_core::ports::guest::DialError;
+use yours_core::ports::kept_pages::{Differs, KeptPage, PagePair};
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::{AccessChange, Gate, LiveStore, ReleaseState};
 use yours_core::ports::live_database::LiveDatabase;
@@ -31,7 +34,9 @@ use yours_core::ports::updates::{
 use yours_core::ports::versions::{CheckError, CheckRun, LastFailure, StepRun, VisitError};
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::text::Few;
-use yours_core::version::{Candidate, OldVersionSafety, Try, UpdateRecord, Verdict, VersionRecord};
+use yours_core::version::{
+    Candidate, NotSeen, OldVersionSafety, Try, UpdateRecord, Verdict, VersionRecord,
+};
 use yours_testkit::answers::{FakeChecks, check_run};
 use yours_testkit::build::{
     Visitor, built, extra, file, main_app, person, put, release, school_time, step, version, wish,
@@ -40,6 +45,7 @@ use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::{FakeFleet, private};
 use yours_testkit::gate::FakeGate;
 use yours_testkit::guest::{Inside, PlainApp};
+use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::ledger::{FakeLedger, LedgerCall, LedgerFault};
 use yours_testkit::live::FakeLive;
 use yours_testkit::live_database::FakeDatabase;
@@ -80,12 +86,16 @@ pub const DISTURBED: &str = "is disturbed by the owner's check";
 pub const HANGS_UP: &str = "hangs up during a save";
 pub const DIFFERS: &str = "shows another page than before";
 pub const LOOKS_NEW: &str = "looks different";
+/// Another build: the same page twice would be the same build.
+pub const LOOKS_NEW_TOO: &str = "looks different in another way";
 pub const NOT_COMPARED: &str = "cannot be compared to the end";
 /// The others answer the same request.
 pub const SILENT: &str = "gives no answer in the comparison";
 pub const LOSES: &str = "loses the records of a person";
 /// The answer of the AI does not fit.
 pub const NOT_USABLE: &str = "no version";
+/// It ends its own machine each time that it is built. To us that looks like trouble of the platform.
+pub const NOT_NOW: &str = "cannot be built now";
 
 /// A wish that somebody has.
 #[derive(Clone, Copy)]
@@ -130,6 +140,7 @@ pub struct Stage {
     pub checks: Arc<FakeChecks>,
     pub four_way: Arc<FakeFourWay>,
     pub old_with_new: Arc<FakeOldWithNew>,
+    pub kept: Arc<FakeKeptPages>,
     pub yeses: Arc<FakeOpenYeses>,
     records: Arc<FakeRecords>,
     clock: Arc<FakeClock>,
@@ -174,6 +185,7 @@ fn releases(fleet: &FakeFleet) -> Arc<FakeReleases> {
             .unwrap();
         releases.add(NewRelease {
             id: release(id),
+            previous: (id == NEW).then(|| release(OLD)),
             app,
             migrations: migrations(),
             owner_checks: vec![check_of(TEACHER)],
@@ -226,6 +238,10 @@ pub struct Trouble {
     /// It fails during the next check, and the ledger can save nothing from then on. `ledger_is_back`
     /// ends that.
     pub ledger_goes_away: AtomicBool,
+    /// Our database is away for the plain new app too, until this is `false` again.
+    pub main_app: AtomicBool,
+    /// The ledger can't save what the next try has built.
+    pub after_a_build: AtomicBool,
 }
 
 /// Which checks ran in which world: `None` is an owner's.
@@ -323,6 +339,12 @@ impl Eyes {
             return Err(our_failure());
         }
         let own = runs.name();
+        if own == "main" {
+            assert_eq!(count_worlds(&self.ledger), 1, "others take up room");
+            if self.trouble.main_app.load(Ordering::SeqCst) {
+                return Err(our_failure());
+            }
+        }
         let (what, is_own) = match wish {
             None => ("the owner's check".to_owned(), false),
             Some(wish) => (format!("check of {wish}"), wish.as_str() == own),
@@ -380,7 +402,7 @@ impl Eyes {
         ));
         let verdict = match new_wish.text.as_str() {
             DIFFERS => Verdict::Failed,
-            LOOKS_NEW => Verdict::LooksDifferent,
+            LOOKS_NEW | LOOKS_NEW_TOO => Verdict::LooksDifferent,
             NOT_COMPARED | SILENT => Verdict::Unsure,
             _ => Verdict::Passed,
         };
@@ -389,7 +411,17 @@ impl Eyes {
             SILENT => Some(no_page()),
             _ => None,
         };
-        Compared { verdict, failure }
+        let is_known = matches!(verdict, Verdict::Passed | Verdict::LooksDifferent);
+        Compared {
+            differs: (verdict == Verdict::LooksDifferent).then(two_pages),
+            not_seen: if is_known {
+                not_seen()
+            } else {
+                Default::default()
+            },
+            verdict,
+            failure,
+        }
     }
 
     /// Both run the plain new app, and everybody who plays there uses it.
@@ -439,6 +471,30 @@ impl Eyes {
         } else {
             Verdict::Passed
         })
+    }
+}
+
+/// What the comparison keeps of a page that looks different.
+pub fn two_pages() -> Differs {
+    let page = |text: &str| KeptPage {
+        address: Route::new("/messages").unwrap(),
+        html: format!("<main>{text}</main>"),
+        styles: BTreeMap::new(),
+    };
+    Differs {
+        pairs: vec![PagePair {
+            place: "journey check, step 1, on /messages".to_owned(),
+            old: page("before"),
+            new: page("after"),
+        }],
+        left_out: vec!["journey check, step 2, on /".to_owned()],
+    }
+}
+
+pub fn not_seen() -> NotSeen {
+    NotSeen {
+        pages: ["/messages".to_owned()].into(),
+        journeys: [JourneyId::new("teacher").unwrap()].into(),
     }
 }
 
@@ -506,6 +562,7 @@ impl Stage {
             ),
             records: Arc::new(FakeRecords::new(move |one| records.records(one))),
             old_with_new: Arc::default(),
+            kept: Arc::default(),
             yeses: Arc::new(FakeOpenYeses::new(live.clone(), ledger.clone())),
             asked: eyes.asked,
             joined_later: eyes.joined_later,
@@ -531,6 +588,7 @@ impl Stage {
             let makes = match *makes {
                 GOOD if number == 1 => Makes::CarriedOver,
                 NOT_USABLE => Makes::NotUsable,
+                NOT_NOW => Makes::NotNow,
                 text => Makes::Rebuilt(text.to_owned()),
             };
             self.builds.plan(&id, number, makes);
@@ -671,6 +729,7 @@ impl Stage {
             four_way: seam(&places, self.four_way.clone() as Arc<_>),
             records: seam(&places, self.records.clone() as Arc<_>),
             old_with_new: seam(&places, self.old_with_new.clone() as Arc<_>),
+            kept: seam(&places, self.kept.clone()),
             copier: Arc::new(copier),
             switcher: Arc::new(switcher),
             clock: self.clock.clone(),
@@ -718,6 +777,7 @@ impl Stage {
             database,
             fleet,
             yeses: seam(places, self.yeses.clone()),
+            limit: Arc::new(Limit(places.clone())),
             one_pause,
         });
         (copier, switcher)
@@ -727,6 +787,7 @@ impl Stage {
         Arc::new(WrittenFirst {
             builds: self.builds.clone(),
             ledger: self.ledger.clone(),
+            trouble: self.trouble.clone(),
         })
     }
 
@@ -737,16 +798,22 @@ impl Stage {
         program
     }
 
-    /// Starts the program again until nothing is cut off any more, and goes on to the end.
-    pub fn repair(&self) -> Program {
+    /// Starts the program again until nothing is cut off any more.
+    pub fn program_after_a_crash(&self) -> Program {
         for _ in 0..4 {
             let program = self.start(Places::default());
             if run(program.updates.recover()).is_ok() {
-                program.goes_on();
                 return program;
             }
         }
         panic!("the repair does not end");
+    }
+
+    /// The same, and goes on to the end.
+    pub fn repair(&self) -> Program {
+        let program = self.program_after_a_crash();
+        program.goes_on();
+        program
     }
 
     pub fn begins(&self, program: &Program) -> UpdateId {
@@ -782,6 +849,12 @@ impl Stage {
         yours_updates::plan::rounds(&self.record(), &version(id), &build)
     }
 
+    /// How many goes at the last try of this wish count.
+    pub fn goes(&self, id: &str) -> u8 {
+        let record = self.record();
+        record.versions.get(&version(id)).map_or(0, |row| row.goes)
+    }
+
     pub fn ledger_is_back(&self) {
         let record = self.record();
         while run(self.ledger.save_update(&record)).is_err() {}
@@ -806,6 +879,7 @@ impl Stage {
         assert_eq!(run(self.live.gate(&World::Live)), Ok(Gate::Open));
         assert_eq!(run(self.ledger.open_operations()).unwrap(), vec![]);
         self.nothing_is_left();
+        assert_eq!(self.kept.all(), [], "pages of people are left");
         self.everybody_has_an_app();
         is_new
     }
@@ -816,6 +890,12 @@ impl Stage {
         let there: Vec<_> = rows.filter(|row| row.state != MachineState::Gone).collect();
         for row in &there {
             assert_eq!(row.world, World::Live, "a test world is left: {row:?}");
+        }
+        let live = self.live_release();
+        for row in &there {
+            if let Purpose::App(Serves::Everyone { release }) = &row.purpose {
+                assert_eq!(*release, live, "the main app of another release");
+            }
         }
         let mut machines: BTreeSet<_> = there.iter().map(|row| row.id.clone()).collect();
         machines.insert(run(self.database.machine()).unwrap());
@@ -895,6 +975,7 @@ fn uses(id: &str) -> AppVersion {
 struct WrittenFirst {
     builds: Arc<FakeBuildAgain>,
     ledger: Arc<FakeLedger>,
+    trouble: Arc<Trouble>,
 }
 
 impl BuildAgain for WrittenFirst {
@@ -905,7 +986,12 @@ impl BuildAgain for WrittenFirst {
             let row = &going_on.unwrap().versions[&order.old.id];
             let tries = row.tries.as_ref().unwrap();
             assert_eq!((tries.number, &tries.last), (order.number, &Try::Running));
-            self.builds.one_try(order).await
+            let built = self.builds.one_try(order).await;
+            if self.trouble.after_a_build.swap(false, Ordering::SeqCst) {
+                let faults = &self.ledger.faults;
+                faults.next(LedgerCall::Save, LedgerFault::Fails);
+            }
+            built
         })
     }
 }
@@ -956,6 +1042,27 @@ impl Program {
                 panic!("{other:?}")
             }
         }
+    }
+
+    /// Goes on until no update is left, as the background work does it: "not now" is only a pause. The
+    /// answer is how often it was "not now".
+    pub fn goes_on_after_each_pause(&self) -> usize {
+        let mut pauses = 0;
+        for _ in 0..200 {
+            match run(self.updates.go_on()) {
+                Now::GoOn | Now::Over { .. } => {}
+                Now::NotNow { .. } => pauses += 1,
+                Now::NoUpdate => return pauses,
+                other @ Now::WaitsForOwner(_) => panic!("{other:?}"),
+            }
+        }
+        panic!("it never comes to an end");
+    }
+
+    /// How often the plain new app was built to see whose fault something is.
+    pub fn looks(&self) -> usize {
+        let calls = self.places.calls().into_iter();
+        calls.filter(|call| call == "publish").count()
     }
 
     /// As far as the program comes before it ends.

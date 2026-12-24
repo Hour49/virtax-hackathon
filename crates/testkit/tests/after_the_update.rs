@@ -24,9 +24,11 @@ fn passed() -> Candidate {
     Candidate {
         version: version("steps-2"),
         build: built("steps-2").build.unwrap().hash,
+        how: None,
         found: ALL.map(|part| (part, Verdict::Passed)).into(),
         records_of: [(person("ana"), Verdict::Passed)].into(),
         owner: None,
+        not_seen: Default::default(),
     }
 }
 

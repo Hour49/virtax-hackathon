@@ -21,7 +21,9 @@ use yours_core::ports::updates::{
 use yours_core::ports::versions::{CheckError, VisitError};
 use yours_core::serves::{AppVersion, World};
 use yours_core::text::Few;
-use yours_core::version::{Build, MadeBy, OldVersionSafety, Verdict, VersionRecord, WishState};
+use yours_core::version::{
+    Build, MadeBy, NotSeen, OldVersionSafety, Verdict, VersionRecord, WishState,
+};
 
 #[derive(Default)]
 pub struct FakeReleases {
@@ -59,6 +61,7 @@ pub enum Makes {
     Rebuilt(String),
     NotUsable,
     NotNow,
+    Ours,
 }
 
 /// The fake of `BuildAgain`. It publishes for real, in the fleet of the test. Try 1 is carried over if
@@ -129,6 +132,10 @@ impl BuildAgain for FakeBuildAgain {
                     return Err(NoBuild::NotUsable { why });
                 }
                 Some(Makes::NotNow) => return Err(not_now("planned")),
+                Some(Makes::Ours) => {
+                    let why = "planned".to_owned();
+                    return Err(NoBuild::Ours { why });
+                }
             };
             let (files, change) = written(old, new_text.as_deref())?;
             let hashes: BTreeMap<_, _> = files
@@ -213,6 +220,8 @@ impl FakeFourWay {
         Self::new(|_| Compared {
             verdict: Verdict::Passed,
             failure: None,
+            differs: None,
+            not_seen: NotSeen::default(),
         })
     }
 }

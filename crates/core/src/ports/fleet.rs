@@ -3,11 +3,14 @@
 use crate::Answer;
 use crate::formats::change::SourceFile;
 use crate::formats::release::AppSource;
-use crate::ids::{MachineId, PointId, ReleaseId, TestWorldId, UpdateId, VersionId};
+use crate::ids::{
+    Epoch, MachineId, PersonId, PointId, ReleaseId, TestWorldId, UpdateId, VersionId,
+};
 use crate::lease::Lease;
 use crate::ports::platform::PlatformError;
 use crate::serves::{Serves, World};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 pub trait Fleet: Send + Sync {
     /// The clean point of a release's main app. The bases of two releases can exist side by side.
@@ -44,6 +47,10 @@ pub trait Fleet: Send + Sync {
     /// A new test world with a database of its own. All its machines are ready, or none is left.
     fn copy_world<'a>(&'a self, copy: &'a WorldCopy) -> Answer<'a, TestWorld, FleetError>;
 
+    /// What is free now, and what idle forks would add. It is only a look: it keeps nothing free and puts
+    /// nobody to sleep.
+    fn free_room(&self) -> Answer<'_, FreeRoom, FleetError>;
+
     /// Done when everything of it is gone. Repeating it does no harm.
     fn retire<'a>(&'a self, what: &'a Retire) -> Answer<'a, (), FleetError>;
 }
@@ -75,6 +82,31 @@ pub struct WorldCopy {
 pub struct SecondApp {
     pub app: PointId,
     pub serves: Serves,
+}
+
+/// All of it in declared sizes, because these decide what fits (spec 01, "Room").
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FreeRoom {
+    /// Free without putting anybody's app to sleep.
+    pub bytes: u64,
+    /// What the forks take that are awake and that nobody uses. `copy_world` and `lease` put them to sleep
+    /// when they need the room. It is not in `bytes`.
+    pub idle_bytes: u64,
+    /// The size of an app machine, and of the database of a test world.
+    pub app_bytes: u64,
+    pub database_bytes: u64,
+}
+
+impl FreeRoom {
+    /// How many test worlds with so many app machines each fit, if room for `kept` more app machines stays free
+    /// and nobody's app goes to sleep.
+    pub fn worlds(&self, apps: u64, kept: usize) -> usize {
+        let kept = self.app_bytes.saturating_mul(kept as u64);
+        let world = self.app_bytes.saturating_mul(apps);
+        let world = world.saturating_add(self.database_bytes);
+        let fit = self.bytes.saturating_sub(kept).checked_div(world);
+        fit.map_or(0, |fit| usize::try_from(fit).unwrap_or(usize::MAX))
+    }
 }
 
 /// What a test world is for.
@@ -115,6 +147,10 @@ pub enum Retire {
     Version(VersionId),
     /// Only the machines of a version, for example after an approval was taken back.
     Machines(VersionId),
+    /// The private machines of these people in the live system from before this epoch of theirs, of
+    /// whatever version. Nobody can use one any more. An epoch never goes down, so an answer about the
+    /// epochs that is a little old still names no machine that somebody can use.
+    OldForks(BTreeMap<PersonId, Epoch>),
     /// The machine of a release's main app, its base and its test school. Forks that were made from it stay.
     Release(ReleaseId),
 }
@@ -141,4 +177,31 @@ pub enum FleetError {
     Platform(#[from] PlatformError),
     #[error(transparent)]
     Ledger(#[from] crate::ports::ledger::LedgerError),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn worlds_fit_only_beside_the_room_that_is_kept() {
+        let room = |bytes| FreeRoom {
+            bytes,
+            idle_bytes: 1000,
+            app_bytes: 10,
+            database_bytes: 20,
+        };
+        for (bytes, apps, kept, worlds) in [
+            (39, 2, 0, 0),
+            (40, 2, 0, 1),
+            (119, 2, 0, 2),
+            (120, 2, 0, 3),
+            (120, 2, 1, 2),
+            (120, 1, 3, 3),
+            (5, 1, 1, 0),
+        ] {
+            let fit = room(bytes).worlds(apps, kept);
+            assert_eq!(fit, worlds, "{bytes} {apps} {kept}");
+        }
+    }
 }

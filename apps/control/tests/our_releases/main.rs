@@ -12,7 +12,7 @@ use std::path::Path;
 use std::process::Command;
 use tree::{MANIFESTS, Tree, read};
 use yours_core::formats::release::AppSource;
-use yours_core::ids::Hash;
+use yours_core::ids::{Hash, ReleaseId};
 use yours_core::ports::updates::{NewRelease, ReleaseError};
 
 const IMAGE: &str = "registry.example/class-app@sha256:\
@@ -178,6 +178,7 @@ async fn the_first_release_can_be_used() {
     assert_eq!(json!(first.contract), json!(1));
     assert!(first.migrations.is_empty() && first.keeps.is_empty() && first.renames.is_empty());
     assert!(!first.owner_checks.is_empty());
+    assert_eq!(first.previous, None);
 }
 
 /// The owner of this project has read both renames on 24 December 2026, so an update can start (#124).
@@ -185,6 +186,7 @@ async fn the_first_release_can_be_used() {
 async fn the_second_release_can_be_used_as_it_is_here() {
     let second = read(&Tree::copy().fill(&[]), "release-2").await.unwrap();
     assert_eq!(second.renames.len(), 2);
+    assert_eq!(second.previous, Some(ReleaseId::new("release-1").unwrap()));
 }
 
 /// Nobody has read the renames, and nothing else is missing.

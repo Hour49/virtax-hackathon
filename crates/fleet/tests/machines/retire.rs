@@ -2,14 +2,14 @@
 
 use crate::orders::actors::actor;
 use crate::orders::in_every_order;
-use crate::stage::{Stage, fork_of, play, settle, shared};
+use crate::stage::{Stage, fork, fork_of, play, settle, shared};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use yours_core::machine::MachineState;
 use yours_core::ports::fleet::{Fleet, FleetError, Retire};
 use yours_core::ports::platform::{Phase, PlatformError};
 use yours_fleet::machines::Settings;
-use yours_testkit::build::version;
+use yours_testkit::build::{epoch, person, version};
 
 fn machines_only() -> Retire {
     Retire::Machines(version("steps"))
@@ -70,6 +70,41 @@ fn a_lease_that_never_comes_back_does_not_stop_it_for_ever() {
         stage.clock.pass(Settings::default().remove_after.as_secs());
         stage.fleet.tidy().await.unwrap();
         assert_eq!(stage.phase(&new.machine).await, Ok(Phase::Running));
+        stage.assert_clean();
+    });
+}
+
+/// Two people are still waiting for a page of theirs from before a switch. The whole of it comes, and they
+/// don't wait for each other. The fork of now goes on answering.
+#[test]
+fn an_old_fork_goes_when_its_last_page_is_done() {
+    play(async {
+        let stage = Stage::new().await;
+        let (ana, ben) = (
+            stage.lease(&fork_of("ana")).await.unwrap(),
+            stage.lease(&fork_of("ben")).await.unwrap(),
+        );
+        let now = stage.visit(&fork("ana", epoch(3))).await.unwrap();
+        let old = [ana.machine.clone(), ben.machine.clone()];
+        let update = stage.clone();
+        let retires = tokio::spawn(async move {
+            let now = ["ana", "ben"].map(|name| (person(name), epoch(3)));
+            update.fleet.retire(&Retire::OldForks(now.into())).await
+        });
+        for held in [ben, ana] {
+            settle().await;
+            for machine in &old {
+                assert_eq!(stage.row(machine).await.state, MachineState::Running);
+            }
+            assert!(!retires.is_finished());
+            assert_eq!(stage.visit(&fork("ana", epoch(3))).await, Ok(now.clone()));
+            held.finish();
+        }
+        retires.await.unwrap().unwrap();
+        for machine in &old {
+            assert_eq!(stage.phase(machine).await, Err(PlatformError::Gone));
+        }
+        assert_eq!(stage.phase(&now).await, Ok(Phase::Running));
         stage.assert_clean();
     });
 }

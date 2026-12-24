@@ -17,6 +17,8 @@
 - Our page opens the frame with a one-time code. The router changes it into a cookie for that address only.
 - Every change on `manage` needs a one-time token, and must come from a page of `manage` itself.
 
+**Whoever mounts `control` may hand over one sentence** (`mount_with`), such as "Demo without virtax: containers stand in for its machines." It stands on top of every page of ours on `app`, `try` and `manage`, also before the sign-in and when something failed. It is text, so it is escaped. It never stands in the frame: neither in the app nor in what we say there in its place. Both our profiles hand over none, and then the pages are as before. "The app is starting" comes before `mount`, so it doesn't have the sentence.
+
 We need a wildcard name and certificate for this. On a development machine, `*.v.localhost` works.
 
 **The name without a label** (`localhost:8080` say) is what everybody types first. `GET /` there answers with a short page of ours and one link, to `app`. The link comes from the settings and never from the request. The page knows nobody, sets no cookie, has no form, and there is nothing else at this name: every other path and every form gets a 404. While the program starts, it says so like all our addresses. The shell hands this name to the site of `app`. Every other host, also `127.0.0.1`, still gets an empty 404.
@@ -176,18 +178,42 @@ Plain pages built on the server. The map refreshes itself (see "The live map").
 |---|---|
 | A field for the ID of a release, and "Begin" | No update is going on |
 | From which release to which, and how far it is | An update is going on |
-| Each version in the wish's own words, with its result, how often it was tried, and why the last try failed | While versions are tested, and afterwards until everything is cleared up |
+| Each version in the wish's own words, with its result, how often it was tried, why each try failed, and which pages and journeys the comparison did not reach | While versions are tested, and afterwards until everything is cleared up |
 | Why it waits, and in how many seconds it tries again | After "not now" |
-| Which wishes wait for an answer, and "Go on without an answer" | It waits for the owner |
+| Which wishes wait for an answer, each with a link to its two pages, and "Go on without an answer" | It waits for the owner |
 | "Stop" | An update is going on and its switch has not begun |
-| How the last update ended, and why it stopped | Until the next one begins, or the program starts again |
+| How the last update ended, and why it stopped | Until the next one begins. It comes from the ledger, so it is there after a restart too |
 
 - **A button never does more than its page said.** "Begin" belongs to the number of updates there were, and the other two to the one update that was shown. If something else has happened meanwhile, nothing changes, and the page says so.
 - **After a button comes the page again** (303), so a reload sends nothing twice.
-- **A refusal says why** in our own words: the release does not exist, can't be used or is live already; a piece of work is running; the switch has begun. If we can't know whether it was done, we say that, and never "it did not work".
+- **A refusal says why** in our own words: the release does not exist, can't be used, is live already or follows another release than the live one; a piece of work is running; the switch has begun. If we can't know whether it was done, we say that, and never "it did not work".
 - **What a version's page showed is never on our page,** also not as text. A check that failed keeps it for the next try, so the owner only sees which step it was. Everything else that comes from outside is escaped.
 - While an update is going on, the page loads itself again every 5 seconds (starting value). Otherwise it does not, because somebody may be typing the ID of a release. It always has a link "Look again", and the bar that all pages on `manage` have.
-- The two pages of a question side by side, and the answer to it, come in a later step. Until then the owner can only go on without an answer, or stop.
+
+### Two pages side by side
+
+`/updates/look?version=<ID>` on `manage`, for the owners, as long as the update waits for an answer about this version. Otherwise there is no such page. What is kept, and why, is in [05](05-update-tester.md), "Side by side".
+
+It shows the words of the wish, and for each pair its place, the page as people have it now, and the page with the new release. Next to each other if there is room, and otherwise the old one first. Under them are the two answers: "It is fine", and "Not like this", which builds the version again if a try is left.
+
+- **There is no answer without this page.** The list only leads here.
+- **An answer counts for the build that was shown.** The form ID follows from the update, the version and the build. After another try the old button does nothing (403).
+- **If the pages are too large, missing, damaged or can't be read, the page says so, and the owner can still answer.** What was left out is named. The update must not wait for something that nobody has any more.
+- It never loads itself again: that would throw away the place that somebody has scrolled to.
+
+**The pages are hostile,** because a version wrote them. So nothing of them is on `manage`:
+
+| | |
+|---|---|
+| Address | Each page has a random address of its own, new for each look. Only the two of a pair can be seen next to each other, and neither can read the other one or us |
+| Way in | A code that works once, for 60 seconds. It becomes a cookie for this address only, as for an app. The address is there for 10 minutes, and at most 64 are there at once (starting values) |
+| Frame | `sandbox="allow-same-origin"`: no scripts, no forms, no windows, and it can't move the tab. With this word the page keeps its own random address, which the cookie needs. `frame-src` names exactly these addresses |
+| Policy of the page | `default-src 'none'`, its own style files, pictures only if they are in the page itself, no form, no `base`, the same `sandbox`, and only `manage` may put it into a frame. Layer 3 too |
+| What it can reach | Itself and its recorded style files. A link of the app leads to a page of ours that says so. A link to another site opens nothing: Firefox stays on the page, and Chromium shows an error page of its own. No request ever goes to an app or the router |
+
+**The program does not hold the pages,** only which page an address is for. It reads the file for every request, so when an update is cleared up, an address that is still open shows nothing any more.
+
+**The owner does not see everything:** no pictures from the app, and nothing that a script would do. The page says that.
 
 ### The live map
 
@@ -263,6 +289,7 @@ A legend under the picture explains the signs of the machines (each with a shape
 - [ ] With the gate closed, running pages finish, new ones wait, and nothing locks up.
 - [ ] A dead fork shows the notice and the normal app, not an error page.
 - [ ] A forged identity header from the browser changes nothing.
+- [ ] A hostile page that the owner compares can run no script, send nothing and leave its frame in no way, and its style files work. Tried in Chromium and Firefox with `npm run shown` in `evidence/browser`.
 - [ ] Every wish and every machine of the ledger is on the map exactly once, with 1, 12 and 200 wishes.
 - [ ] The map shows nobody's name or ID, and what it can't read is called unknown.
 - [ ] At 1920x1080 the picture, the lines under it and the legend need no scrolling, measured in a browser with 1, 12 and 200 wishes, before, during and after an update.

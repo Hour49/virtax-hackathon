@@ -64,7 +64,9 @@ fn why(input: &CompareInput, comparison: &Comparison) -> String {
 fn what_each_verdict_means_for_the_version() {
     let input = stage_with_pages().records();
     let says = |comparison: &Comparison| {
-        let Compared { verdict, failure } = compared(&input, comparison).unwrap();
+        let Compared {
+            verdict, failure, ..
+        } = compared(&input, comparison).unwrap();
         (verdict, failure.is_some())
     };
     assert_eq!(says(&whole(Verdict::Same)), (Said::Passed, false));
@@ -243,12 +245,15 @@ fn the_comparison_judges_what_was_recorded() {
     let passed = Compared {
         verdict: Said::Passed,
         failure: None,
+        differs: None,
+        not_seen: Default::default(),
     };
     assert_eq!(stage.compares(), Ok(passed));
     stage.at(B_PLUS, "GET /kestrel", html("something else"));
     let Ok(Compared {
         verdict: Said::Failed,
         failure: Some(_),
+        ..
     }) = stage.compares()
     else {
         panic!("another page has to fail");
