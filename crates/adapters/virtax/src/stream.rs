@@ -73,9 +73,10 @@ impl Virtax {
 
 /// virtax's own sentence, without anything that the machine chose.
 fn broken(error: &Error) -> io::Error {
-    let kind = match error {
-        Error::Missing(Missing::NothingListens) => io::ErrorKind::ConnectionRefused,
-        _ => io::ErrorKind::ConnectionReset,
+    let kind = if matches!(error, Error::Missing(Missing::NothingListens)) {
+        io::ErrorKind::ConnectionRefused
+    } else {
+        io::ErrorKind::ConnectionReset
     };
     io::Error::new(kind, error.reason())
 }

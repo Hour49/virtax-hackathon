@@ -51,6 +51,30 @@ fn print(what: &str, from: Instant) {
     println!("{what} {:.3}", from.elapsed().as_secs_f64() * 1000.0);
 }
 
+async fn measure(virtax: &Virtax, machine: &MachineId, address: &str) {
+    let (stream, tcp) = (
+        by_stream(virtax, machine).await.unwrap(),
+        by_tcp(address).await,
+    );
+    // In turns, so that whatever else the computer does meets both of them.
+    for _ in 0..1000 {
+        let from = Instant::now();
+        ask(&stream).await;
+        print("query-stream", from);
+        let from = Instant::now();
+        ask(&tcp).await;
+        print("query-tcp", from);
+    }
+    for _ in 0..100 {
+        let from = Instant::now();
+        by_stream(virtax, machine).await.unwrap();
+        print("connect-stream", from);
+        let from = Instant::now();
+        by_tcp(address).await;
+        print("connect-tcp", from);
+    }
+}
+
 #[tokio::main]
 async fn main() {
     let settings = Settings {
@@ -96,27 +120,5 @@ async fn main() {
         Device::Net(net) => net.address,
         Device::Block(_) => None,
     });
-    let address = address.unwrap();
-
-    let (stream, tcp) = (
-        by_stream(&virtax, &machine).await.unwrap(),
-        by_tcp(&address).await,
-    );
-    // In turns, so that whatever else the computer does meets both of them.
-    for _ in 0..1000 {
-        let from = Instant::now();
-        ask(&stream).await;
-        print("query-stream", from);
-        let from = Instant::now();
-        ask(&tcp).await;
-        print("query-tcp", from);
-    }
-    for _ in 0..100 {
-        let from = Instant::now();
-        by_stream(&virtax, &machine).await.unwrap();
-        print("connect-stream", from);
-        let from = Instant::now();
-        by_tcp(&address).await;
-        print("connect-tcp", from);
-    }
+    measure(&virtax, &machine, &address.unwrap()).await;
 }
