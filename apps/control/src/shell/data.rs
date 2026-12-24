@@ -1,13 +1,12 @@
 //! The class-app-v1 endpoint, authenticated before decoding any operation.
 
-mod request;
-
+use super::data_request as request;
 use super::site::{Answered, Site};
 use hmac::{Hmac, KeyInit, Mac};
 use http::{HeaderMap, HeaderValue, Request, Response, StatusCode};
 use sha2::Sha256;
 use std::sync::Arc;
-use yours_access::{Access, Operation, Output};
+use yours_access::{Access, Output};
 use yours_core::ids::MachineId;
 use yours_core::ports::live::Saved;
 use yours_core::secret::Secret;
@@ -23,7 +22,7 @@ pub struct DataEndpoint {
 
 /// These reasons contain no request text, tokens, or store error messages.
 #[derive(Debug, thiserror::Error)]
-enum Error {
+pub(super) enum Error {
     #[error("doorman authentication failed")]
     Key,
     #[error("invalid machine header")]
@@ -96,7 +95,7 @@ impl Site for DataEndpoint {
     }
 }
 
-fn one<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+pub(super) fn one<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     let mut values = headers.get_all(name).iter();
     let value = values.next()?.to_str().ok()?;
     values.next().is_none().then_some(value)
