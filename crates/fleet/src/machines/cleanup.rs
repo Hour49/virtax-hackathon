@@ -179,6 +179,7 @@ impl Coordinator {
     /// we wait for the leases.
     pub async fn retire(&self, what: Retire) -> Result<(), FleetError> {
         let name = match &what {
+            Retire::OldForks(_) => return self.retire_old_forks(&what).await,
             Retire::World(id) => Name::World(id.clone()),
             Retire::Worlds(made_for) => made_for.into(),
             Retire::Version(version) | Retire::Machines(version) => Name::Version(version.clone()),
@@ -216,6 +217,29 @@ impl Coordinator {
             lock(&self.published).remove(version);
         }
         // Something of it is still being undone or removed, so not everything is gone.
+        late.or(left).map_or(Ok(()), Err)
+    }
+
+    /// In one operation, so that all the leases together have one time limit.
+    async fn retire_old_forks(&self, what: &Retire) -> Result<(), FleetError> {
+        let old = async || {
+            let mut rows = self.outside.ledger.machines().await?;
+            rows.retain(|row| row.state != MachineState::Gone && decisions::matches(row, what));
+            Ok::<_, FleetError>(rows)
+        };
+        let names = Names::of_all(&old().await?);
+        let (held, late) = self.enter_after_all(names).await?;
+        // The tidying can have removed one before its name was ours. One that came later has no name here.
+        let mut rows = old().await?;
+        rows.retain(|row| Names::of(row).is_in(held.names()));
+        let left = match rows.is_empty() {
+            true => None,
+            false => {
+                let machines = rows.into_iter().map(|row| row.id).collect();
+                self.delete(&held, machines, Build::default(), Retirement::Wait)
+                    .await?
+            }
+        };
         late.or(left).map_or(Ok(()), Err)
     }
 
@@ -283,7 +307,9 @@ impl Coordinator {
                     ..Build::default()
                 }
             }
-            Retire::World(_) | Retire::Worlds(_) | Retire::Machines(_) => Build::default(),
+            Retire::World(_) | Retire::Worlds(_) | Retire::Machines(_) | Retire::OldForks(_) => {
+                Build::default()
+            }
         })
     }
 }

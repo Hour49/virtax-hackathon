@@ -10,7 +10,7 @@ use yours_core::ports::ledger::LedgerError;
 use yours_core::ports::live::StoreError;
 use yours_core::ports::updates::ReleaseError;
 use yours_core::version::UpdateState;
-use yours_testkit::build::update;
+use yours_testkit::build::{release, update};
 use yours_updates::plan::Refused;
 use yours_updates::run::{NotBegun, NotDone};
 
@@ -46,6 +46,13 @@ fn an_update_that_has_not_begun_says_why() {
             NotBegun::Busy,
             NotBegun::OtherUpdate(update("other")),
             NotBegun::AlreadyLive,
+            NotBegun::Follows {
+                previous: release("release-1"),
+                live: release("release-7"),
+            },
+            NotBegun::FollowsNone {
+                live: release("release-7"),
+            },
             NotBegun::Release(ReleaseError::Missing),
             NotBegun::Release(ReleaseError::Damaged { why: why() }),
         ];
@@ -56,6 +63,11 @@ fn an_update_that_has_not_begun_says_why() {
             assert_eq!(page.status, 409, "{refusal:?}");
             // Only this one is about the owner's own files.
             assert_eq!(page.text().contains("the reason"), is_damaged);
+            // The owner has to know which release would fit.
+            let follows = matches!(refusal, NotBegun::Follows { .. });
+            let live = follows || matches!(refusal, NotBegun::FollowsNone { .. });
+            assert_eq!(page.text().contains("release-1"), follows, "{refusal:?}");
+            assert_eq!(page.text().contains("release-7"), live, "{refusal:?}");
             assert!(!page.all("a", "href").is_empty(), "no way back");
             assert!(texts.insert(page.text()), "{refusal:?}: {}", page.text());
         }
