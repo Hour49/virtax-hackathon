@@ -15,6 +15,7 @@
 //!   `evidence/`, and use it from then on.
 //! - `owner-begins ADDRESS PERSON RELEASE`, `owner-answers ADDRESS PERSON WISH...`: the owner at their real pages.
 //!   They say no to these wishes, and yes to all others.
+//! - `owner-looks ADDRESS PERSON`: the same as `owner-answers`, but it presses nothing.
 //! - `PROFILE serves STEPS`: `control`, and each line on the input is one question about the update (see
 //!   `desk.rs`). Every change of a version in the update is a line in the file STEPS.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
@@ -67,7 +68,13 @@ async fn main() {
             said(owner::begins(address.parse().unwrap(), name, release).await);
         }
         ["owner-answers", address, name, ref mistaken @ ..] => {
-            let lines = owner::answers(address.parse().unwrap(), name, mistaken).await;
+            let server = address.parse().unwrap();
+            let lines = owner::answers(server, name, mistaken, owner::Presses::Program).await;
+            said(lines.map(|lines| lines.join("\n")));
+        }
+        ["owner-looks", address, name] => {
+            let server = address.parse().unwrap();
+            let lines = owner::answers(server, name, &[], owner::Presses::Pointer).await;
             said(lines.map(|lines| lines.join("\n")));
         }
         ["puts-away", address, file, text] => {

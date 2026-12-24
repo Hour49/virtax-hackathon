@@ -18,6 +18,9 @@
 #
 # PLANTED has the wishes whose first answer of the AI is one that we made wrong on purpose (evidence/golden-2/planted,
 # with one mistake that only the comparison can see). It needs AI=claude: the AI gets the reason and one more try.
+#
+# TAKE_FACTS is an empty folder, for a run that is filmed: demo/record/update-take.sh, started beside this with the same
+# folder, presses "Begin" and "It is fine" with a pointer in a browser (take-hooks.sh).
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -32,6 +35,8 @@ RESULTS=evidence/golden-2/results
 . "$HERE/in-the-vm.sh"
 . "$HERE/live-helpers.sh"
 . "$HERE/saves-helpers.sh"
+. "$HERE/take-hooks.sh"
+take_folder_is_empty
 keep_output golden-2
 LONGEST=120 # minutes for the update. The longest so far took 35
 PUBLIC=127.0.0.1:18180
@@ -57,6 +62,7 @@ clean() {
     if [ -n "${KEEP:-}" ]; then cp "$work"/{*.said,saves,seen,memory,found,steps,machines,people,live.ledger,waits,reads,looks,got} "$KEEP"/ || true; fi
     if [ -n "${KEEP:-}" ] && [ -d "$work/ai/answers" ]; then cp -r "$work/ai/"{answers,spent.jsonl} "$KEEP"/ || true; fi
     rm -r "${work:?}"
+    take_hears over "$code" || true
     [ "$code" = 0 ] && say "all checks passed, everything removed" || say "FAILED, see above"
     exit "$code"
 }
@@ -198,6 +204,7 @@ watcher=$!
 for who in teacher-1 parent-1 parent-2 pupil-3; do soon 60 sees "$who" old-with-wish-says-nothing; done
 soon 60 sees teacher-2 old-plain-says-nothing
 echo "            each sees the old release, four with their wish and one without"
+take_gets_ready
 save_with 3000 1 25 4 teacher-1 pupil-1 pupil-2 teacher-2
 away=save-pupil-1-1
 is_saved() { grep -q " $away saved\$" "$work/saves" 2>/dev/null; }
@@ -216,8 +223,12 @@ python3 "$HERE/control_waits.py" "$desk" "$work/live.ledger" "$work/waits" \
 waits=$!
 load "when the update begins"
 begun=$(ms) stands='' copied='' asked='' switching='' switches='' quick='' slow_again='' mistaken='' refused=''
-begins=$("$program" owner-begins "$PUBLIC" "$OWNER" release-2 2>>"$work/owner.said") || die "the owner could not begin"
-expect "the owner presses \"Begin\" on their page" "begun: 200 Updates · Wishtree" "$begins"
+if is_filmed; then
+    pointer_begins
+else
+    begins=$("$program" owner-begins "$PUBLIC" "$OWNER" release-2 2>>"$work/owner.said") || die "the owner could not begin"
+    expect "the owner presses \"Begin\" on their page" "begun: 200 Updates · Wishtree" "$begins"
+fi
 end=$(($(ms) + LONGEST * 60 * 1000))
 while :; do
     [ "$(ms)" -lt "$end" ] || die "the update takes longer than $LONGEST minutes: $stands"
@@ -265,16 +276,21 @@ while :; do
         read -ra questions <<<"${asked##* asks-the-owner }"
         finds_mistaken "${questions[@]}"
         refused+=$mistaken
+        # A filmed run looks at everything in the same way, and leaves only the press to the pointer.
+        by_pointer='' does=owner-answers
+        if is_filmed && [ -z "$mistaken" ]; then by_pointer=yes does=owner-looks; fi
         # shellcheck disable=SC2086 # each wish is a word
-        "$program" owner-answers "$PUBLIC" "$OWNER" $mistaken >"$work/yes" 2>>"$work/owner.said" || die "the owner could not answer"
+        "$program" "$does" "$PUBLIC" "$OWNER" $mistaken >"$work/yes" 2>>"$work/owner.said" || die "the owner could not answer"
         sed 's/^/            /' "$work/yes"
         expect "the owner opens each question, with its pairs of pages if it has any, and answers there" \
             "$(tr ' ' '\n' <<<"${asked##* asks-the-owner }" | sort | paste -sd ' ')" "$(cut -d : -f 1 "$work/yes" | sort | paste -sd ' ')"
+        [ -z "$by_pointer" ] || pointer_says_yes "${questions[@]}"
         ;;
     *" over "*) break ;;
     esac
     sleep 0.3
 done
+take_hears switched "$stands"
 expect "it has switched, and everything is cleared up" "Done over Switched" "$stands"
 echo "            the owner was asked: ${asked:-never}"
 some_saves 3
@@ -391,6 +407,7 @@ expect "nobody was told of the update twice, or before the switch" 0 "$(awk -v s
     '$4 == "told-of-the-update" && ($2 < since || n[$3]++) { wrong++ } END { print wrong + 0 }' "$work/seen")"
 expect "after the switch, nobody was asked to wait or to open it again" 0 "$(others_since "$switched" page)"
 
+take_is_over
 part "the database, and what is left"
 expect "there is one database: no test world is left" 1 "$(wc -w <<<"$database")"
 expect "release 2 is live, its gate is open, and its change was done" "release-2 t 1 0" "$(row "$database")"

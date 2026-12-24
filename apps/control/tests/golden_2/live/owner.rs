@@ -58,6 +58,13 @@ impl Page {
     }
 }
 
+/// Who presses the owner's answer. The pointer is that of `demo/record/update-take.sh`.
+#[derive(Clone, Copy)]
+pub enum Presses {
+    Program,
+    Pointer,
+}
+
 pub struct Owner {
     server: SocketAddr,
     /// Of each address its own.
@@ -192,10 +199,13 @@ fn not_shown(look: &str) -> String {
 /// was asked: a yes to a check that proves nothing is not a yes to a page that somebody has seen.
 ///
 /// A version in `mistaken` gets a no: its build has a mistake that we planted, and no test has stopped it.
+///
+/// `Presses::Pointer`: it looks at the same things in the same way, and leaves each button to somebody at the page.
 pub async fn answers(
     server: SocketAddr,
     name: &str,
     mistaken: &[&str],
+    presses: Presses,
 ) -> Result<Vec<String>, String> {
     let mut owner = Owner::signs_in(server, name).await?;
     let manage = owner.at("manage");
@@ -248,10 +258,16 @@ pub async fn answers(
             (FINE, "yes")
         };
         let form = format!("{}&{VERSION}={version}", look.field(button)?);
-        let presses = owner.presses(button, &form).await?;
+        let done = match presses {
+            Presses::Program => {
+                let times = owner.presses(button, &form).await?;
+                format!("said {said}, pressed {times} times")
+            }
+            Presses::Pointer => "left the button to the pointer".to_owned(),
+        };
         let pairs = shown.len() / 2;
         lines.push(format!(
-            "{version}: asked \"{question}\", {pairs} pairs of pages with content, said {said}, pressed {presses} times, and it counts without being shown for {unseen}"
+            "{version}: asked \"{question}\", {pairs} pairs of pages with content, {done}, and it counts without being shown for {unseen}"
         ));
     }
     Ok(lines)
