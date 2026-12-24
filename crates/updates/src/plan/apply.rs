@@ -2,7 +2,10 @@
 
 use super::standing::{Parent, candidate, last_try, parent, result, rounds, tested, tries};
 use super::work::{is_open_for_versions, needs_old_version};
-use super::{Event, InUse, MOST_GOES, MOST_ROUNDS, MOST_TRIES, Refused, VersionEvent, Versions};
+use super::{
+    Event, InUse, MOST_GOES, MOST_LOST_SWITCHES, MOST_ROUNDS, MOST_TRIES, Refused, VersionEvent,
+    Versions,
+};
 use std::collections::BTreeMap;
 use yours_core::ids::{BuildHash, OperationId, PersonId, VersionId};
 use yours_core::ports::versions::LastFailure;
@@ -42,6 +45,17 @@ pub fn apply(
         }
         if let Event::SwitchPutOff(_) = event {
             next.switch = None;
+        }
+        if let (Event::SwitchLost { why, .. }, UpdateState::Switching) = (event, record.state) {
+            next.lost_switches += 1;
+            if next.state == UpdateState::Ready {
+                next.switch = None;
+            } else {
+                next.why_stopped = Some(format!(
+                    "during {MOST_LOST_SWITCHES} switches, the live database could not be reached or could not do \
+                     its part. It did not refuse the new release. The last reason: {why}"
+                ));
+            }
         }
         if *event == Event::ClearedUp {
             next.cleared_up = true;
@@ -84,11 +98,17 @@ fn next_state(
             same_switch(record, operation, Stopped)
         }
         (Event::SwitchPutOff(operation), Switching) => same_switch(record, operation, Ready),
+        (Event::SwitchLost { switch, .. }, Switching) => {
+            let is_last = record.lost_switches + 1 >= MOST_LOST_SWITCHES;
+            same_switch(record, switch, if is_last { Stopped } else { Ready })
+        }
         // The record has forgotten that switch.
-        (Event::SwitchPutOff(_), Ready) => Ok(Ready),
+        (Event::SwitchPutOff(_) | Event::SwitchLost { .. }, Ready) => Ok(Ready),
         // Only a switch that had begun can have ended like this.
-        (Event::SwitchNeverHappened(operation), Stopped) if record.switch.is_some() => {
-            same_switch(record, operation, Stopped)
+        (Event::SwitchNeverHappened(switch) | Event::SwitchLost { switch, .. }, Stopped)
+            if record.switch.is_some() =>
+        {
+            same_switch(record, switch, Stopped)
         }
         (Event::Stopped, Planned | Copied | Migrated | VersionsTested | Ready | Stopped) => {
             Ok(Stopped)
@@ -104,6 +124,7 @@ fn next_state(
             | Event::Switched(_)
             | Event::SwitchNeverHappened(_)
             | Event::SwitchPutOff(_)
+            | Event::SwitchLost { .. }
             | Event::Stopped
             | Event::ClearedUp,
             _,

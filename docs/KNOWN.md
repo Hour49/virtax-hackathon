@@ -128,6 +128,14 @@ State them plainly. The README and the video script are written from this file.
 - While an update switches, every page waits. If the way back takes over 8 seconds to make, the switch is put off and comes again later.
   Then people have waited for nothing, and it can happen more than once. After 10 seconds they see "one moment, we are updating". The new order (the
   new app runs before anybody waits) has run on virtax twice, in runs 7 and 8 (`evidence/golden-2/`). The limit was not reached there, so it was tested on fakes only.
+- If the live database can't be reached while an update switches, the switch goes back and comes again later, twice at most. Each time every
+  page waits, and the old database may have to start again. The third time the update stops, although nothing is wrong with the release. This
+  was tested on fakes only, not on virtax. If the pause or the database change gets no answer at all, so that nobody knows whether it
+  happened, the update still stops the first time.
+- A release whose database change is refused only at the very end, by a check that Postgres puts off until then (a deferred constraint),
+  looks like a lost connection to us. The update then says "not now" again and again, until the owner stops it. Our own change has no such check.
+- One statement of a database change may run for 10 seconds. If one always takes longer, the update says "not now" and names the code 57014,
+  again and again, until the owner stops it: we can't tell a slow change from a slow server.
 - An update begins only if the server has room for five copies of the system at once, 5 x 768 MiB beside the live one. That is asked once.
   If the room goes away later, the update says "not now" and why, again and again, until the owner stops it.
 - After a switch, nobody can go back to an older version of theirs until the update is cleared up.

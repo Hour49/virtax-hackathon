@@ -88,7 +88,9 @@ impl Error {
     pub(crate) fn from_save(error: DataError) -> Self {
         match error {
             DataError::Store(StoreError::Unknown { .. }) => Self::SaveUncertain,
-            DataError::Store(StoreError::Failed { .. } | StoreError::Damaged { .. })
+            DataError::Store(
+                StoreError::Failed { .. } | StoreError::Refused { .. } | StoreError::Damaged { .. },
+            )
             | DataError::Refused(_)
             | DataError::GateClosed
             | DataError::OtherContent => Self::from_read(error),
