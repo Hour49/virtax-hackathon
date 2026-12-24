@@ -175,7 +175,7 @@ fn the_same_silence_has_the_same_place_in_the_next_round() {
         );
         stage.records()
     };
-    let (first, second) = (round("/"), round("/other"));
+    let (first, second) = (round("/one"), round("/other"));
     assert_ne!(
         step(&first.b_plus, 2).address,
         step(&second.b_plus, 2).address

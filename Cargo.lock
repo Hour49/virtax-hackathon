@@ -3127,6 +3127,7 @@ dependencies = [
  "serde_json",
  "thiserror",
  "yours-core",
+ "yours-pages",
  "yours-testkit",
 ]
 

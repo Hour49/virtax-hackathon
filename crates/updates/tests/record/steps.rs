@@ -19,10 +19,10 @@ fn a_step_begins_when_all_worlds_are_done_with_the_one_before() {
     assert_eq!(seen.len(), 30);
     for (number, of_step) in (1..).zip(seen.chunks(10)) {
         let expected = [format!("GET /{number}"), format!("GET /{number}b")];
-        for world in 0..5 {
+        for (world, name) in NAMES.iter().enumerate() {
             let its = of_step.iter().filter(|seen| seen.world == world);
             let its: Vec<_> = its.map(|seen| seen.what.clone()).collect();
-            assert_eq!(its, expected, "{}", NAMES[world]);
+            assert_eq!(its, expected, "{name}");
         }
     }
     for run in five(&input) {
@@ -100,8 +100,8 @@ fn each_world_goes_by_its_own_page() {
         assert!(last.possible);
         assert_eq!(last.address, format!("/steps{world}?save={world}"));
         assert!(text(last).contains(&format!("saved in {world}")));
-        let seen = stage.seen().into_iter().filter(|seen| seen.world == world);
-        let sent = seen.last().unwrap();
+        let mut seen = stage.seen().into_iter();
+        let sent = seen.rfind(|seen| seen.world == world).unwrap();
         let body = format!("_form_id=form-{world}&note{world}=R%C3%A4ume");
         assert!(sent.body.starts_with(&body), "{}", sent.body);
         let encoding = (
