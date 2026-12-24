@@ -33,8 +33,7 @@ pub(super) fn judge(key: &StepKey, five: [&RecordedStep; 5], lists: &OwnLists) -
         }
     }
     if let [_, _, Ok(a_plus), Ok(b), Ok(b_plus)] = &trees {
-        let named = names::judge(key, lists.input, [a_plus.1, b.1, b_plus.1]);
-        findings.extend(named.map(|found| (found, None)));
+        findings.extend(names::judge(key, lists.input, [a_plus.1, b.1, b_plus.1]));
     }
     if let [Ok(a), Ok(a2), Ok(a_plus), Ok(b), Ok(b_plus)] = &trees {
         let pages = [a, a2, a_plus, b, b_plus];

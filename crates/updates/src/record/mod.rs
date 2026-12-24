@@ -3,7 +3,6 @@
 
 mod facts;
 mod kept;
-mod names;
 mod said;
 mod styles;
 mod world;
@@ -12,6 +11,7 @@ pub use facts::BadFacts;
 pub use said::{compared, itself};
 
 use crate::compare::{CompareInput, Comparison, LockedCheck, StepKey};
+use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::poll_fn;
 use std::sync::Arc;
@@ -187,9 +187,9 @@ impl Recorder {
         for step in &after {
             play(&mut five, step).await?;
         }
-        let by_the_check = names::typed(&steps).into_values().flatten().collect();
+        let by_the_check = typed(&steps).into_values().flatten().collect();
         steps.extend(after);
-        let mut typed = names::typed(&steps);
+        let mut typed = typed(&steps);
         typed.insert(id, by_the_check);
         let [a, a2, a_plus, b, b_plus] = five.map(|world| world.into_run(steps.len()));
         Ok(CompareInput {
@@ -204,7 +204,7 @@ impl Recorder {
             // It ran before, in a world of its own, and nobody moves to a version that did not pass it.
             locked_check: LockedCheck::Passed,
             known_pages: self.app.known_pages.clone(),
-            people: names::people()?,
+            people: people()?,
             typed,
         })
     }
@@ -328,6 +328,37 @@ fn share_a_machine(worlds: &[&TestWorld]) -> bool {
 struct Planned<'a> {
     key: StepKey,
     action: &'a Action,
+}
+
+#[derive(Deserialize)]
+struct School {
+    people: Vec<Person>,
+}
+
+#[derive(Deserialize)]
+struct Person {
+    id: PersonId,
+    name: String,
+}
+
+/// Everybody in the school that the test worlds are filled with.
+fn people() -> Result<BTreeMap<PersonId, String>, CheckError> {
+    let school = serde_json::from_str(include_str!("../../../../contracts/seed.json"));
+    let School { people } = school.map_err(|_| said::ours("the test school"))?;
+    Ok(people.into_iter().map(|one| (one.id, one.name)).collect())
+}
+
+/// What we planned, and never what a version saved: it could save all names and then show them.
+fn typed(steps: &[Planned]) -> BTreeMap<JourneyId, Vec<String>> {
+    let mut typed = BTreeMap::<_, Vec<_>>::new();
+    for Planned { key, action } in steps {
+        if let Action::Submit(submit) = action {
+            let words = typed.entry(key.journey.clone()).or_default();
+            let fields = submit.fields.as_slice().iter();
+            words.extend(fields.map(|field| field.value.clone()));
+        }
+    }
+    typed
 }
 
 fn bad(why: &str) -> CheckError {

@@ -2,42 +2,26 @@
 //! anyway a person would be asked, and nobody sees a name that is only in the source.
 
 use super::Found;
+use super::step::Finding;
 use super::types::{CompareInput, Fault, StepKey};
-use std::iter::once;
 
 /// The pages are those of A+, B and B+, as they were sent.
-pub(super) fn judge(key: &StepKey, input: &CompareInput, pages: [&[u8]; 3]) -> Option<Found> {
-    let [a_plus, b, b_plus] = pages.map(|page| letters(&String::from_utf8_lossy(page)));
-    let typed = input.typed.get(&key.journey).into_iter().flatten();
-    let expected: Vec<_> = typed.chain(once(&a_plus)).chain(once(&b)).collect();
-    let others = input.people.iter().filter(|(id, _)| **id != key.person);
-    let is_new = |name: &str| has(&b_plus, name) && !expected.iter().any(|text| has(text, name));
-    let mut names = others.map(|(_, name)| name);
-    names
-        .any(|name| is_new(name))
-        .then_some(Found::Fault(Fault::Names))
-}
-
-/// With each letter in place of its code, such as `&#039;`. A parser leaves the codes in a comment as they are.
-fn letters(page: &str) -> String {
-    let mut parts = page.split("&#");
-    let mut all = parts.next().unwrap_or_default().to_owned();
-    for part in parts {
-        let code = part.split_once(';');
-        let letter = code.and_then(|(code, _)| char::from_u32(code.parse().ok()?));
-        match (letter, code) {
-            (Some(letter), Some((_, rest))) => all.extend([&*letter.to_string(), rest]),
-            _ => all.extend(["&#", part]),
-        }
-    }
-    all
+pub(super) fn judge(key: &StepKey, input: &CompareInput, pages: [&[u8]; 3]) -> Option<Finding> {
+    // The app writes O'Vale like this. A parser leaves such a code in a comment as it is.
+    let text = |page| String::from_utf8_lossy(page).replace("&#039;", "'");
+    let [a_plus, b, b_plus] = pages.map(|page| text(page).replace("&#39;", "'"));
+    let mut expected = input.typed.get(&key.journey).cloned().unwrap_or_default();
+    expected.extend([a_plus, b]);
+    let is_new = |name| has(&b_plus, name) && !expected.iter().any(|text| has(text, name));
+    let mut people = input.people.iter();
+    let is_wrong = people.any(|(id, name)| *id != key.person && is_new(name));
+    is_wrong.then_some((Found::Fault(Fault::Names), None))
 }
 
 /// As a whole: a letter or a digit right beside it makes it a part of another word.
 fn has(text: &str, name: &str) -> bool {
-    text.match_indices(name).any(|(at, _)| {
-        let before = text[..at].chars().next_back();
-        let after = text[at + name.len()..].chars().next();
-        !before.into_iter().chain(after).any(char::is_alphanumeric)
-    })
+    let is_part = char::is_alphanumeric;
+    let (before, after) = (text.split(name), text.split(name).skip(1));
+    let mut places = before.zip(after);
+    places.any(|(before, after)| !before.ends_with(is_part) && !after.starts_with(is_part))
 }
