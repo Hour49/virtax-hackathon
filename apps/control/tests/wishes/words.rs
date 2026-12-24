@@ -1,0 +1,1112 @@
+//! Everything that these pages say, once. `reader.rs` says how links, buttons and fields are written.
+//!
+//! **No other test repeats a sentence of ours.** One that has to know a page asks `known_by`, with the
+//! name that the page has here.
+
+use crate::reader::{names, read};
+use control::frame::{ManagePage, Says};
+use control::manage::wishes::places::Unsure;
+use control::manage::wishes::stands::{App, At, Became, Choice, Earlier, Now, Page};
+use control::manage::wishes::words::{self, Around, NotSent, Shows};
+use std::collections::BTreeSet;
+use std::num::NonZeroU8;
+use yours_core::access::Role;
+use yours_core::formats::Label;
+use yours_core::serves::AppVersion;
+use yours_core::text::Text;
+use yours_core::time::Time;
+use yours_core::version::WishWords;
+use yours_testkit::build::{school_time, version, wish};
+use yours_wishes::accept::{Problem, Trying};
+use yours_wishes::build::No;
+
+/// These stand on several pages.
+const PARTS: [(&str, &str); 6] = [
+    (
+        "{send}",
+        "Your words go to an AI service on the internet, exactly as you type them. So no names, and nothing private.
+<*Send my wish*>(/wish; wish 0123; number=0123)",
+    ),
+    (
+        "{no AI}",
+        "## You can't make a wish right now
+Wishes need an AI, and none is set up here. Everything else works.",
+    ),
+    (
+        "{another}",
+        "## Make another wish
+It is added to the app that you use now.
+What should your app do for you?
+[]
+{send}",
+    ),
+    ("{close}", "You can close this page. We go on without it."),
+    (
+        "{looks}",
+        "This page looks again every 10 seconds. [Stop that](/?still)",
+    ),
+    (
+        "{tried}",
+        "## What the test tried
+The AI that wrote the test says:
+> It ticks two steps.",
+    ),
+];
+
+/// The name of a page, how it is answered, and all that a person reads on it. The wish in it is always
+/// `Tick off steps.`, and the version made of it is `steps`.
+#[rustfmt::skip]
+const PAGES: [(&str, Says, &str); 61] = [
+    ("no wish, a pupil", Says::Fine, "
+# Make a wish
+What should your app do for you?
+For example: \"Split long tasks into short steps and let me tick them off.\"
+[]
+{send}
+Only your own app changes. You try it first, and you can always go back."),
+    ("no wish, a teacher", Says::Fine, "
+# Make a wish
+What should your app do for you?
+For example: \"Show me who has missed two deadlines in a row.\"
+[]
+{send}
+Only your own app changes. You try it first, and you can always go back."),
+    ("no wish, a parent", Says::Fine, "
+# Make a wish
+What should your app do for you?
+For example: \"Show me one page with everything for this week.\"
+[]
+{send}
+Only your own app changes. You try it first, and you can always go back."),
+    ("no wish, no AI", Says::Fine, "
+# You can't make a wish right now
+Wishes need an AI, and none is set up here. Everything else works.
+[*Open my app*](https://app.yours.test/)"),
+    ("an earlier wish again", Says::Fine, "
+# Make a wish
+What should your app do for you?
+[Tick off steps.]
+{send}
+Only your own app changes. You try it first, and you can always go back."),
+
+    ("in line, it is next", Says::Fine, "
+# Your wish is in line
+> Tick off steps.
+It is next.
+{close}
+{looks}"),
+    ("in line, one before it", Says::Fine, "
+# Your wish is in line
+> Tick off steps.
+1 wish of somebody else comes first.
+{close}
+{looks}"),
+    ("in line, more before it", Says::Fine, "
+# Your wish is in line
+> Tick off steps.
+3 wishes of other people come first.
+{close}
+{looks}"),
+    ("in line, still", Says::Fine, "
+# Your wish is in line
+> Tick off steps.
+It is next.
+{close}
+This page stays as it is. [Look again](/)"),
+
+    ("the test is written", Says::Fine, "
+# We are working on your wish
+> Tick off steps.
+- ● | We are writing a test for it
+- ○ | Then we build it
+- ○ | Then we test it in an invented school
+- ○ | Then you try it
+You sent it 4 minutes ago. It can take a while.
+{close}
+{looks}"),
+    ("the test is written again", Says::Fine, "
+# We are working on your wish
+> Tick off steps.
+- ● | We are writing the test again (try 2 of 3)
+- ○ | Then we build it
+- ○ | Then we test it in an invented school
+- ○ | Then you try it
+You sent it 4 minutes ago. It can take a while.
+{close}
+{looks}"),
+    ("it is built", Says::Fine, "
+# We are working on your wish
+> Tick off steps.
+- ✓ | The test is written
+- ● | We are building it
+- ○ | Then we test it in an invented school
+- ○ | Then you try it
+You sent it 4 minutes ago. It can take a while.
+{close}
+{looks}"),
+    ("it is built again", Says::Fine, "
+# We are working on your wish
+> Tick off steps.
+- ✓ | The test is written
+- ● | We are building it again (try 3 of 3)
+- ○ | Then we test it in an invented school
+- ○ | Then you try it
+You sent it 4 minutes ago. It can take a while.
+{close}
+{looks}"),
+    ("it is tested", Says::Fine, "
+# We are working on your wish
+> Tick off steps.
+- ✓ | The test is written
+- ✓ | It is built
+- ● | We are testing it in an invented school
+- ○ | Then you try it
+You sent it 4 minutes ago. It can take a while.
+{close}
+{looks}"),
+    ("it gets ready", Says::Fine, "
+# We are working on your wish
+> Tick off steps.
+- ✓ | The test is written
+- ✓ | It is built
+- ✓ | It passed the test
+- ● | We are getting it ready for you
+It can take a while.
+{close}
+{looks}"),
+    ("it waits", Says::Fine, "
+# Your wish has to wait
+> Tick off steps.
+We can't go on with your wish right now. It is kept. We try again by ourselves.
+{close}
+{looks}"),
+
+    ("ready", Says::Fine, "
+# Your wish is ready to try
+> Tick off steps.
+[*Try it*](https://try.yours.test/)
+It is your own app with the change. Only the new part can save something.
+You can try it for 7 more days. Until you say yes, your app stays as it is.
+## Look at this yourself
+The test can't tell if this is right:
+- the new page
+- how it looks: colours, sizes and spaces
++ How we know that
+  We take out one part of the change at a time and run the test again. It still passed without part 2. It still passed without part 4.
+{tried}
+## Did you try it?
+[Keep it](/trial/yes) [Remove it](/trial/no)"),
+    ("ready, all noticed", Says::Fine, "
+# Your wish is ready to try
+> Tick off steps.
+[*Try it*](https://try.yours.test/)
+It is your own app with the change. Only the new part can save something.
+You can try it for 7 more days. Until you say yes, your app stays as it is.
+## Look around yourself
+A test can't see everything.
+{tried}
+## Did you try it?
+[Keep it](/trial/yes) [Remove it](/trial/no)"),
+    ("yes?", Says::Fine, "
+# Keep this version?
+> Tick off steps.
+## Look at this yourself
+The test can't tell if this is right:
+- the new page
+- how it looks: colours, sizes and spaces
++ How we know that
+  We take out one part of the change at a time and run the test again. It still passed without part 2. It still passed without part 4.
+{tried}
+It becomes your app. You can go back at any time.
+<*Keep it*>(/trial/yes; yes steps; version=steps) [Try some more](https://try.yours.test/)"),
+    ("yes, all noticed?", Says::Fine, "
+# Keep this version?
+> Tick off steps.
+## Look around yourself
+A test can't see everything.
+{tried}
+It becomes your app. You can go back at any time.
+<*Keep it*>(/trial/yes; yes steps; version=steps) [Try some more](https://try.yours.test/)"),
+    ("yes, but too many records", Says::NotPossible, "
+# Keep this version?
+! You saved too much with this wish. Delete something, then say yes again.
+> Tick off steps.
+[*Open the trial*](https://try.yours.test/)
+## Look around yourself
+A test can't see everything.
+{tried}
+It becomes your app. You can go back at any time.
+<Keep it>(/trial/yes; yes steps; version=steps)"),
+    ("yes, but an update", Says::NotNow, "
+# Keep this version?
+! One moment, we are updating. Please try again.
+> Tick off steps.
+## Look around yourself
+A test can't see everything.
+{tried}
+It becomes your app. You can go back at any time.
+<*Keep it*>(/trial/yes; yes steps; version=steps) [Try some more](https://try.yours.test/)"),
+    ("yes, but trouble", Says::Failed, "
+# Keep this version?
+! We can't do this right now. Please try again in a minute.
+> Tick off steps.
+## Look around yourself
+A test can't see everything.
+{tried}
+It becomes your app. You can go back at any time.
+<*Keep it*>(/trial/yes; yes steps; version=steps) [Try some more](https://try.yours.test/)"),
+    ("no?", Says::Fine, "
+# Remove this version?
+> Tick off steps.
+What you saved while you tried it goes away too. Your own app stays as it is.
+<Remove it>(/trial/no; no steps; version=steps) [Try some more](https://try.yours.test/)"),
+    ("no, but an update", Says::NotNow, "
+# Remove this version?
+! One moment, we are updating. Please try again.
+> Tick off steps.
+What you saved while you tried it goes away too. Your own app stays as it is.
+<Remove it>(/trial/no; no steps; version=steps) [Try some more](https://try.yours.test/)"),
+    ("no, but trouble", Says::Failed, "
+# Remove this version?
+! We can't do this right now. Please try again in a minute.
+> Tick off steps.
+What you saved while you tried it goes away too. Your own app stays as it is.
+<Remove it>(/trial/no; no steps; version=steps) [Try some more](https://try.yours.test/)"),
+
+    ("their own app", Says::Fine, "
+# This is your app now
+> Tick off steps.
+You can go back at any time.
+[*Open my app*](https://app.yours.test/)
+## Which app do you use?
+- The normal app | <Use this>(/use; use main; version=main)
+- \"Tick off steps.\" | You use this
+{another}"),
+    ("their own app, trouble with a wish", Says::Fine, "
+# This is your app now
+> Tick off steps.
+You can go back at any time.
+[*Open my app*](https://app.yours.test/)
+## Which app do you use?
+- The normal app | <Use this>(/use; use main; version=main)
+- \"Tick off steps.\" | You use this
+We can't say right now how your latest wish stands. [Look again](/)"),
+    ("the normal app, trouble with a wish", Says::Fine, "
+# You use the normal app
+## Which app do you use?
+- The normal app | You use this
+- \"Tick off steps.\" | It doesn't work with the last update of the app.
+We can't say right now how your latest wish stands. [Look again](/)
++ Earlier wishes
+  - \"Tick off steps.\" | Not kept"),
+    ("the app of somebody else", Says::Fine, "
+# This is your app now
+You can go back at any time.
+[*Open my app*](https://app.yours.test/)
+## Which app do you use?
+- The normal app | <Use this>(/use; use main; version=main)
+{another}"),
+    ("their own app, no AI", Says::Fine, "
+# This is your app now
+> Tick off steps.
+You can go back at any time.
+[*Open my app*](https://app.yours.test/)
+{no AI}"),
+    ("the normal app", Says::Fine, "
+# You use the normal app
+Your own app is kept.
+## Which app do you use?
+- The normal app | You use this
+- \"Tick off steps.\" | <Use this>(/use; use steps; version=steps)
+{another}"),
+    ("the normal app, theirs is left behind", Says::Fine, "
+# You use the normal app
+## Which app do you use?
+- The normal app | You use this
+- \"Tick off steps.\" | It doesn't work with the last update of the app. | [Ask again](/?again=steps)
+{another}"),
+    ("the normal app, one of theirs is left behind", Says::Fine, "
+# You use the normal app
+## Which app do you use?
+- The normal app | You use this
+- \"Tick off steps.\" | <Use this>(/use; use steps; version=steps)
+- \"Show a clock.\" | It doesn't work with the last update of the app. | [Ask again](/?again=clock)
+{another}"),
+    ("the normal app, during an update", Says::Fine, "
+# You use the normal app
+## Which app do you use?
+- The normal app | You use this
+- \"Tick off steps.\" | One moment, we are updating.
+{another}"),
+    ("another app, but an update", Says::NotNow, "
+# You use the normal app
+! One moment, we are updating. Please try again.
+Your own app is kept.
+## Which app do you use?
+- The normal app | You use this
+- \"Tick off steps.\" | <Use this>(/use; use steps; version=steps)
+{another}"),
+    ("another app, but trouble", Says::Failed, "
+# You use the normal app
+! We can't do this right now. Please try again in a minute.
+Your own app is kept.
+## Which app do you use?
+- The normal app | You use this
+- \"Tick off steps.\" | <Use this>(/use; use steps; version=steps)
+{another}"),
+
+    ("the trial is over", Says::Fine, "
+# This trial is over
+The trial changed nothing in your own app.
+Say it another way
+[Tick off steps.]
+{send}"),
+    ("the trial is over, no AI", Says::Fine, "
+# This trial is over
+> Tick off steps.
+The trial changed nothing in your own app.
+{no AI}"),
+    ("not built", Says::Fine, "
+# We didn't build this wish
+A wish can only use what you may see in the app.
+Say it another way
+[Tick off steps.]
+{send}"),
+    ("not built, no AI", Says::Fine, "
+# We didn't build this wish
+> Tick off steps.
+A wish can only use what you may see in the app.
+{no AI}"),
+    ("the app does it already", Says::Fine, "
+# You don't need a wish for this
+The app can do this now. Look at \"Messages\".
+[*Open my app*](https://app.yours.test/)
+Did you mean something else?
+[Tick off steps.]
+{send}"),
+    ("the app does it already, no AI", Says::Fine, "
+# You don't need a wish for this
+> Tick off steps.
+The app can do this now. Look at \"Messages\".
+[*Open my app*](https://app.yours.test/)
+{no AI}"),
+    ("out of date", Says::Fine, "
+# This wish is out of date
+Your app has changed since you made this wish. Please ask again.
+Your wish
+[Tick off steps.]
+{send}"),
+    ("out of date, with an app and earlier wishes", Says::Fine, "
+# This wish is out of date
+Your app has changed since you made this wish. Please ask again.
+Your wish
+[Tick off steps.]
+{send}
+## Which app do you use?
+- The normal app | You use this
+- \"Tick off steps.\" | <Use this>(/use; use steps; version=steps)
++ Earlier wishes
+  - \"Tick off steps.\" | Not kept | [Ask again](/?again=one)
+  - \"Tick off steps.\" | Not built | [Ask again](/?again=two)
+  - \"Tick off steps.\" | Out of date | [Ask again](/?again=three)"),
+    ("out of date, with all of that and no AI", Says::Fine, "
+# This wish is out of date
+> Tick off steps.
+Your app has changed since you made this wish. Please ask again.
+{no AI}
+## Which app do you use?
+- The normal app | You use this
+- \"Tick off steps.\" | It doesn't work with the last update of the app.
++ Earlier wishes
+  - \"Tick off steps.\" | Not kept"),
+    ("it waits, with an app", Says::Fine, "
+# Your wish has to wait
+> Tick off steps.
+We can't go on with your wish right now. It is kept. We try again by ourselves.
+{close}
+{looks}
+## Which app do you use?
+- The normal app | You use this
+- \"Tick off steps.\" | <Use this>(/use; use steps; version=steps)"),
+
+    ("one at a time", Says::NotPossible, "
+# One wish at a time
+Your first wish is not done yet, so this one was not sent. You can copy it from here:
+[to copy: And a clock.]
+[*See my first wish*](/)"),
+    ("nothing typed", Says::NotUnderstood, "
+# Make a wish
+! Write your wish first.
+What should your app do for you?
+[]
+{send}"),
+    ("too long", Says::NotUnderstood, "
+# Make a wish
+! That is too long. Use at most 4,096 characters.
+What should your app do for you?
+[And a clock.]
+{send}"),
+    ("a form from another session", Says::NotPossible, "
+# Make a wish
+! This page was too old, so your wish was not sent. Send it again.
+What should your app do for you?
+[And a clock.]
+{send}"),
+    ("did it arrive?", Says::Failed, "
+# Did your wish arrive?
+! Something went wrong on our side, and we don't know if your wish arrived. Send it again: it counts only once.
+What should your app do for you?
+[And a clock.]
+{send}"),
+    ("signed out", Says::NotPossible, "
+# You are not signed in any more
+Your wish was not sent. You can copy it from here:
+[to copy: And a clock.]
+[*Sign in*](https://app.yours.test/)"),
+    ("no answer about the session", Says::Failed, "
+# Your wish was not sent
+Something went wrong on our side. You can copy it from here:
+[to copy: And a clock.]
+[*Open this page again*](/)"),
+    ("sent without an AI", Says::NotPossible, "
+# You can't make a wish right now
+Wishes need an AI, and none is set up here. Everything else works.
+Your wish was not sent. You can copy it from here:
+[to copy: And a clock.]
+[*Open my app*](https://app.yours.test/)"),
+    ("another app ends the wish", Says::NotPossible, "
+# This ends your wish
+> Tick off steps.
+It is made for the app that you use now. If you change to the normal app, this wish ends.
+<Change my app>(/use; use main and end steps; version=main) [Leave it as it is](/)"),
+    ("another app of theirs ends the wish", Says::NotPossible, "
+# This ends your wish
+> Tick off steps.
+It is made for the app that you use now. If you change to your other app, this wish ends.
+<Change my app>(/use; use colours and end steps; version=colours) [Leave it as it is](/)"),
+    ("another app ends what they try", Says::NotPossible, "
+# This ends your wish
+> Tick off steps.
+It is made for the app that you use now. If you change to your other app, this wish ends. What you saved while you tried it goes away too.
+<Change my app>(/use; use colours and end the trial of steps; version=colours) [Leave it as it is](/)"),
+    ("no answer from the stores", Says::Failed, "
+# We can't show this page right now
+Something went wrong on our side. We try again by ourselves."),
+    ("ready, one more day", Says::Fine, "
+# Your wish is ready to try
+> Tick off steps.
+[*Try it*](https://try.yours.test/)
+It is your own app with the change. Only the new part can save something.
+You can try it for 1 more day. Until you say yes, your app stays as it is.
+## Look around yourself
+A test can't see everything.
+{tried}
+## Did you try it?
+[Keep it](/trial/yes) [Remove it](/trial/no)"),
+    ("ready, less than an hour", Says::Fine, "
+# Your wish is ready to try
+> Tick off steps.
+[*Try it*](https://try.yours.test/)
+It is your own app with the change. Only the new part can save something.
+You can try it for less than an hour. Until you say yes, your app stays as it is.
+## Look around yourself
+A test can't see everything.
+{tried}
+## Did you try it?
+[Keep it](/trial/yes) [Remove it](/trial/no)"),
+];
+
+/// The sentence of each end of a wish, below "We didn't build this wish".
+fn sentences() -> Vec<(No, &'static str)> {
+    let why = "secret: the wish of ana".to_owned();
+    vec![
+        (
+            No::OtherPeople,
+            "A wish can only use what you may see in the app.",
+        ),
+        (
+            No::SharedData,
+            "A wish can keep notes and ticks that only you see. It can't change what others see, or what is already saved.",
+        ),
+        (
+            No::AtATime,
+            "A wish can't do something by itself while the app is closed. It can show it when you open a page.",
+        ),
+        (
+            No::Scripts,
+            "A wish can't make something move or change by itself. Pages change only after a click.",
+        ),
+        (
+            No::Outside,
+            "A wish can't reach anything outside the app, such as payments, e-mail or other websites.",
+        ),
+        (
+            No::OnlyLooks,
+            "We only build what we can test, and we can't test how something looks yet.",
+        ),
+        (
+            No::NoChange,
+            "We found no change in your words. Write what you want to see or do.",
+        ),
+        (
+            No::NoCheck,
+            "We found no way to test this wish, so we didn't build it. Write what you want to see, and on which page.",
+        ),
+        (
+            No::NoAnswer,
+            "We asked the AI three times and got no answer that we could use. Please ask again.",
+        ),
+        (No::NoCode, "We tried three times and it didn't work."),
+        (
+            No::Updated,
+            "The app was updated while we worked on your wish. Please ask again.",
+        ),
+        (
+            No::WaitsForUpdate,
+            "Your version still waits for the last update of the app. You can make a new wish when it is done.",
+        ),
+        (
+            No::Owner { why },
+            "We can't finish this wish. The owner of the app has to look at it.",
+        ),
+    ]
+}
+
+pub fn text(words: &str) -> WishWords {
+    Text::new(words).unwrap()
+}
+
+fn steps() -> WishWords {
+    text("Tick off steps.")
+}
+
+fn trying(days: u64) -> Trying {
+    left(days * 86_400)
+}
+
+fn left(seconds: u64) -> Trying {
+    Trying {
+        wish: version("steps"),
+        until: school_time().plus(seconds),
+        says: "It ticks two steps.".to_owned(),
+        not_noticed: vec![],
+        not_looked_at: vec![],
+    }
+}
+
+fn some_parts() -> Unsure {
+    let places = ["the new page", "how it looks: colours, sizes and spaces"];
+    let parts = [
+        "It still passed without part 2.",
+        "It still passed without part 4.",
+    ];
+    Unsure {
+        places: places.map(str::to_owned).into(),
+        parts: parts.map(str::to_owned).into(),
+    }
+}
+
+/// What the frame would give, with the deed in clear.
+fn with(shows: &Shows<'_>, role: Role, has_ai: bool) -> ManagePage<'static> {
+    let field = |deed: &str| {
+        let name = control::frame::FORM_ID;
+        format!("<input type=\"hidden\" name=\"{name}\" value=\"{deed}\">")
+    };
+    let around = Around {
+        bar: "<header><p>You are <strong>Ana</strong></p></header>",
+        app: "https://app.yours.test/",
+        trial: "https://try.yours.test/",
+        role: Some(role),
+        now: school_time(),
+        has_ai,
+        number: "0123",
+        field: &field,
+    };
+    words::page(shows, &around)
+}
+
+pub fn made(shows: &Shows<'_>) -> ManagePage<'static> {
+    with(shows, Role::Pupil, true)
+}
+
+pub fn made_without_ai(shows: &Shows<'_>) -> ManagePage<'static> {
+    with(shows, Role::Pupil, false)
+}
+
+pub fn alone(now: Now) -> Page {
+    Page {
+        now,
+        apps: vec![],
+        earlier: vec![],
+    }
+}
+
+pub fn first(page: &Page) -> Shows<'_> {
+    Shows::First {
+        page,
+        still: false,
+        problem: None,
+    }
+}
+
+/// The normal app and the one of the wish.
+fn apps(main: Choice, own: Choice) -> Vec<App> {
+    let normal = App {
+        version: AppVersion::Main,
+        words: None,
+        is: main,
+    };
+    let own = App {
+        version: wish("steps"),
+        words: Some(steps()),
+        is: own,
+    };
+    vec![normal, own]
+}
+
+fn earlier(all: &[(&str, Became)]) -> Vec<Earlier> {
+    let all = all.iter().map(|(id, became)| Earlier {
+        wish: version(id),
+        words: steps(),
+        became: *became,
+    });
+    all.collect()
+}
+
+fn working(at: At, try_number: u8) -> Now {
+    // Nobody says any more when it was sent, once it has passed.
+    let since = Time::from_seconds(school_time().seconds() - 299).ok();
+    let since = since.filter(|_| at != At::GetsReady);
+    Now::Working {
+        words: steps(),
+        since,
+        at,
+        try_number,
+    }
+}
+
+fn ready(trying: Trying, unsure: Unsure) -> Now {
+    Now::Ready {
+        words: steps(),
+        trying,
+        unsure,
+    }
+}
+
+/// The page with this name. All that has a page `/` for a pupil, with an AI, is in `states`.
+pub fn shown(name: &str) -> ManagePage<'static> {
+    use Choice::{InUse, LeftBehind};
+    let no_ai = |page: &Page| made_without_ai(&first(page));
+    let page = |now, apps, earlier| Page { now, apps, earlier };
+    let own = Now::Own {
+        words: Some(steps()),
+    };
+    match name {
+        "no wish, a teacher" => with(&first(&alone(Now::NoWish)), Role::Teacher, true),
+        "no wish, a parent" => with(&first(&alone(Now::NoWish)), Role::Parent, true),
+        "no wish, no AI" => no_ai(&alone(Now::NoWish)),
+        "their own app, no AI" => no_ai(&alone(own)),
+        "out of date, with all of that and no AI" => no_ai(&page(
+            Now::OutOfDate { words: steps() },
+            apps(InUse, LeftBehind),
+            earlier(&[("one", Became::NotKept)]),
+        )),
+        "in line, still" => made(&Shows::First {
+            page: &alone(Now::InLine {
+                words: steps(),
+                before: 0,
+            }),
+            still: true,
+            problem: None,
+        }),
+        name => match (state(name), name.strip_suffix(", no AI").and_then(state)) {
+            (Some(now), _) => made(&first(&alone(now))),
+            (None, Some(now)) => no_ai(&alone(now)),
+            (None, None) => with_apps(name),
+        },
+    }
+}
+
+/// A page `/` with more than one app below it.
+fn with_apps(name: &str) -> ManagePage<'static> {
+    use Choice::{InUse, LeftBehind, Possible, Updating};
+    let page = |now, apps, earlier| Page { now, apps, earlier };
+    let own = Now::Own {
+        words: Some(steps()),
+    };
+    match name {
+        "their own app" => made(&first(&page(own, apps(Possible, InUse), vec![]))),
+        "their own app, trouble with a wish" => made(&Shows::OnlyTheApp {
+            page: &page(own, apps(Possible, InUse), vec![]),
+        }),
+        "the normal app, trouble with a wish" => made(&Shows::OnlyTheApp {
+            page: &page(
+                Now::Normal,
+                apps(InUse, LeftBehind),
+                earlier(&[("one", Became::NotKept)]),
+            ),
+        }),
+        "the app of somebody else" => {
+            let normal = apps(Possible, InUse).remove(0);
+            made(&first(&page(
+                Now::Own { words: None },
+                vec![normal],
+                vec![],
+            )))
+        }
+        "the normal app" => made(&first(&page(Now::Normal, apps(InUse, Possible), vec![]))),
+        "the normal app, theirs is left behind" => {
+            made(&first(&page(Now::Normal, apps(InUse, LeftBehind), vec![])))
+        }
+        "the normal app, one of theirs is left behind" => {
+            let clock = App {
+                version: wish("clock"),
+                words: Some(text("Show a clock.")),
+                is: LeftBehind,
+            };
+            let apps = [apps(InUse, Possible), vec![clock]].concat();
+            made(&first(&page(Now::Normal, apps, vec![])))
+        }
+        "the normal app, during an update" => {
+            made(&first(&page(Now::Normal, apps(InUse, Updating), vec![])))
+        }
+        "it waits, with an app" => {
+            let waits = Now::Waits { words: steps() };
+            made(&first(&page(waits, apps(InUse, Possible), vec![])))
+        }
+        "out of date, with an app and earlier wishes" => made(&first(&page(
+            Now::OutOfDate { words: steps() },
+            apps(InUse, Possible),
+            earlier(&[
+                ("one", Became::NotKept),
+                ("two", Became::NotBuilt),
+                ("three", Became::OutOfDate),
+            ]),
+        ))),
+        name => answer(name),
+    }
+}
+
+/// A page `/` with nothing below it.
+fn state(name: &str) -> Option<Now> {
+    let words = steps();
+    let in_line = |before| Now::InLine {
+        words: steps(),
+        before,
+    };
+    let look_at = Label::new("Messages").unwrap();
+    Some(match name {
+        "no wish, a pupil" => Now::NoWish,
+        "an earlier wish again" => Now::Again { words },
+        "in line, it is next" => in_line(0),
+        "in line, one before it" => in_line(1),
+        "in line, more before it" => in_line(3),
+        "the test is written" => working(At::WritesTest, 1),
+        "the test is written again" => working(At::WritesTest, 2),
+        "it is built" => working(At::WritesCode, 1),
+        "it is built again" => working(At::WritesCode, 3),
+        "it is tested" => working(At::RunsTest, 2),
+        "it gets ready" => working(At::GetsReady, 1),
+        "it waits" => Now::Waits { words },
+        "ready" => ready(trying(7), some_parts()),
+        "ready, all noticed" => ready(trying(7), Unsure::default()),
+        "ready, one more day" => ready(left(86_400 + 3_599), Unsure::default()),
+        "ready, less than an hour" => ready(left(3_599), Unsure::default()),
+        "the trial is over" => Now::Over { words },
+        "not built" => Now::NotBuilt {
+            words,
+            no: No::OtherPeople,
+        },
+        "the app does it already" => Now::NotBuilt {
+            words,
+            no: No::Already { look_at },
+        },
+        "out of date" => Now::OutOfDate { words },
+        _ => return None,
+    })
+}
+
+fn later() -> Problem {
+    Problem::Later {
+        why: "secret: the wish of ana".to_owned(),
+    }
+}
+
+/// What a form that did not work gets, and the question before a wish ends.
+fn answer(name: &str) -> ManagePage<'static> {
+    let (words, typed, id) = (&steps(), "And a clock.", &version("steps"));
+    let not_sent = |typed, why| made(&Shows::NotSent { typed, why });
+    let ends = |to, is_tried| {
+        made(&Shows::EndsTheWish {
+            wish: id,
+            is_tried,
+            words,
+            to,
+        })
+    };
+    let normal = Page {
+        now: Now::Normal,
+        apps: apps(Choice::InUse, Choice::Possible),
+        earlier: vec![],
+    };
+    let not_there = |problem| {
+        made(&Shows::First {
+            page: &normal,
+            still: false,
+            problem: Some(problem),
+        })
+    };
+    match name {
+        "another app, but an update" => not_there(&Problem::Updating),
+        "another app, but trouble" => not_there(&later()),
+        "one at a time" => made(&Shows::OneAtATime { typed }),
+        "nothing typed" => not_sent("", NotSent::Empty),
+        "too long" => not_sent(typed, NotSent::TooLong),
+        "a form from another session" => not_sent(typed, NotSent::TooOld),
+        "did it arrive?" => not_sent(typed, NotSent::NoAnswer),
+        "signed out" => made(&Shows::SignedOut { typed }),
+        "no answer about the session" => made(&Shows::NoAnswer { typed }),
+        "sent without an AI" => made(&Shows::NoAi { typed }),
+        "another app ends the wish" => ends(&AppVersion::Main, false),
+        "another app of theirs ends the wish" => ends(&wish("colours"), false),
+        "another app ends what they try" => ends(&wish("colours"), true),
+        "no answer from the stores" => made(&Shows::CantShow),
+        name => question(name),
+    }
+}
+
+/// "Keep this version?" and "Remove this version?"
+fn question(name: &str) -> ManagePage<'static> {
+    let (words, wish, trying) = (&steps(), &version("steps"), &trying(7));
+    let (unsure, parts) = (&Unsure::default(), &some_parts());
+    let yes = |unsure, problem| {
+        made(&Shows::Yes {
+            words,
+            trying,
+            unsure,
+            problem,
+        })
+    };
+    let no = |problem| {
+        made(&Shows::No {
+            wish,
+            words,
+            problem,
+        })
+    };
+    match name {
+        "yes?" => yes(parts, None),
+        "yes, all noticed?" => yes(unsure, None),
+        "yes, but too many records" => yes(unsure, Some(&Problem::TooManyRecords)),
+        "yes, but an update" => yes(unsure, Some(&Problem::Updating)),
+        "yes, but trouble" => yes(unsure, Some(&later())),
+        "no?" => no(None),
+        "no, but an update" => no(Some(&Problem::Updating)),
+        "no, but trouble" => no(Some(&later())),
+        _ => panic!("no page has the name {name:?}"),
+    }
+}
+
+/// Some parts have others in them.
+fn full(text: &str) -> String {
+    let fill = |text: String, (name, part): &(&str, &str)| text.replace(name, part);
+    let once = PARTS.iter().fold(text.trim().to_owned(), fill);
+    PARTS.iter().fold(once, fill)
+}
+
+/// By this the other tests know a page.
+#[derive(Debug, PartialEq)]
+pub struct Known {
+    status: u16,
+    heading: String,
+    /// What went wrong, above the rest.
+    problem: Option<String>,
+    /// How far a wish has come. The heading is the same at each step.
+    steps: Vec<String>,
+}
+
+impl Known {
+    /// `text` is a page as `reader.rs` gives it.
+    pub fn read(status: u16, text: &str) -> Self {
+        let line = |mark: &str| text.lines().find_map(|line| line.strip_prefix(mark));
+        let marks = ["- ✓ ", "- ● ", "- ○ "];
+        let is_step = |line: &&str| marks.iter().any(|mark| line.starts_with(mark));
+        Self {
+            status,
+            heading: line("# ").unwrap_or_default().to_owned(),
+            problem: line("! ").map(str::to_owned),
+            steps: text.lines().filter(is_step).map(str::to_owned).collect(),
+        }
+    }
+}
+
+fn page(name: &str) -> (Says, &'static str) {
+    let found = PAGES.iter().find(|(known, _, _)| *known == name);
+    let (_, says, text) = found.unwrap_or_else(|| panic!("no page has the name {name:?}"));
+    (*says, text)
+}
+
+/// All that this page says, as `reader.rs` gives it.
+pub fn whole(name: &str) -> String {
+    full(page(name).1)
+}
+
+pub fn known_by(name: &str) -> Known {
+    let (says, text) = page(name);
+    let status = match says {
+        Says::Fine => 200,
+        Says::NotUnderstood => 400,
+        Says::NotThere => 404,
+        Says::NotPossible => 409,
+        Says::Failed => 502,
+        Says::NotNow => 503,
+    };
+    Known::read(status, text)
+}
+
+#[test]
+fn every_state_says_what_it_is() {
+    let mut wrong = Vec::new();
+    for (name, says, text) in PAGES {
+        let page = shown(name);
+        let (reads, expected) = (read(&page.body), full(text));
+        if reads != expected {
+            wrong.push(format!(
+                "--- {name}: expected\n{expected}\n--- but it says\n{reads}\n"
+            ));
+        }
+        if page.says != says {
+            wrong.push(format!(
+                "--- {name}: {says:?} expected, but it is {:?}\n",
+                page.says
+            ));
+        }
+        // Whoever has many tabs open sees only the title, and a screen reader says it first.
+        let heading = expected.lines().next().unwrap().trim_start_matches("# ");
+        if page.title != heading {
+            wrong.push(format!("--- {name}: the title is {:?}\n", page.title));
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+#[test]
+fn every_no_has_its_sentence() {
+    let send = full("{send}");
+    for (no, sentence) in sentences() {
+        let page = shown_no(no.clone());
+        let expected = format!(
+            "# We didn't build this wish\n{sentence}\nSay it another way\n[Tick off steps.]\n{send}"
+        );
+        assert_eq!(read(&page.body), expected, "{no:?}");
+    }
+}
+
+fn shown_no(no: No) -> ManagePage<'static> {
+    let page = alone(Now::NotBuilt { words: steps(), no });
+    made(&first(&page))
+}
+
+/// Rounded down, so that no page promises more time than there is.
+#[test]
+fn times_are_told_in_whole_numbers() {
+    let line = |now, starts: &str| {
+        let text = read(&made(&first(&alone(now))).body);
+        let line = text.lines().find(|line| line.starts_with(starts));
+        line.unwrap_or_else(|| panic!("{text}")).to_owned()
+    };
+    for (seconds, says) in [
+        (0, "just now"),
+        (59, "just now"),
+        (60, "1 minute ago"),
+        (119, "1 minute ago"),
+        (120, "2 minutes ago"),
+        (3_599, "59 minutes ago"),
+        (3_600, "1 hour ago"),
+        (7_200, "2 hours ago"),
+        (86_399, "23 hours ago"),
+        (86_400, "1 day ago"),
+        (172_800, "2 days ago"),
+    ] {
+        let since = Time::from_seconds(school_time().seconds() - seconds).ok();
+        let now = Now::Working {
+            words: steps(),
+            since,
+            at: At::WritesCode,
+            try_number: 1,
+        };
+        let expected = format!("You sent it {says}. It can take a while.");
+        assert_eq!(line(now, "You sent it"), expected, "{seconds} s");
+    }
+    for (seconds, says) in [
+        (604_800, "7 more days"),
+        (604_799, "6 more days and 23 hours"),
+        (176_399, "2 more days"),
+        (172_800, "2 more days"),
+        (172_799, "1 more day and 23 hours"),
+        (93_600, "1 more day and 2 hours"),
+        (90_000, "1 more day and 1 hour"),
+        (89_999, "1 more day"),
+        (86_400, "1 more day"),
+        (86_399, "23 more hours"),
+        (18_000, "5 more hours"),
+        (7_199, "1 more hour"),
+        (3_600, "1 more hour"),
+        (3_599, "less than an hour"),
+        (0, "less than an hour"),
+    ] {
+        let now = ready(left(seconds), Unsure::default());
+        let expected =
+            format!("You can try it for {says}. Until you say yes, your app stays as it is.");
+        assert_eq!(line(now, "You can try it for"), expected, "{seconds} s");
+    }
+}
+
+/// Whoever follows a wish sees what happens without a click. Whoever types loses nothing.
+#[test]
+fn only_a_page_that_changes_by_itself_loads_again() {
+    let every_ten_seconds = NonZeroU8::new(10);
+    for (name, _, text) in PAGES {
+        let page = shown(name);
+        let changes = text.contains("{looks}") || name == "no answer from the stores";
+        let again = every_ten_seconds.filter(|_| changes);
+        assert_eq!(page.again_after, again, "{name}");
+        // The frame looks for exactly these letters, and otherwise the page would stay as it is.
+        for (at, _) in page.body.match_indices("<input").filter(|_| changes) {
+            let input = &page.body[at..];
+            assert!(
+                input.starts_with("<input type=\"hidden\" "),
+                "{name}: {input}"
+            );
+        }
+    }
+}
+
+/// Whoever can't see the page hears a list of buttons, links and fields. "Use this" twice helps nobody.
+#[test]
+fn every_button_and_every_field_has_a_name_of_its_own() {
+    for (name, _, _) in PAGES {
+        let names = names(&shown(name).body);
+        assert!(names.iter().all(|one| !one.is_empty()), "{name}: {names:?}");
+    }
+    let ideas = [("steps", "Tick off steps."), ("clock", "Show a clock.")];
+    let apps = ideas.map(|(id, words)| App {
+        version: wish(id),
+        words: Some(text(words)),
+        is: Choice::Possible,
+    });
+    let earlier = ideas.map(|(id, words)| Earlier {
+        wish: version(id),
+        words: text(words),
+        became: Became::NotKept,
+    });
+    let page = Page {
+        now: Now::Normal,
+        apps: apps.into(),
+        earlier: earlier.into(),
+    };
+    let names = names(&made(&first(&page)).body);
+    let different: BTreeSet<_> = names.iter().collect();
+    // Two buttons, two links, the field for a wish and its button.
+    assert_eq!((names.len(), different.len()), (6, 6), "{names:?}");
+}

@@ -516,7 +516,6 @@ async fn no_update_begins_while_a_side_of_it_is_not_built() {
         "BuildAgain",
         "FourWay",
         "OldWithNew",
-        "OpenYeses",
         "RecordsOfPeople",
         "Releases",
     ] {
