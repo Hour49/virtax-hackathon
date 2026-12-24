@@ -26,6 +26,7 @@ use yours_core::ports::versions::VisitError;
 use yours_core::secret::Secret;
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_testkit::build::{built, person, school_time, version};
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::system::{FakeClock, FakeIds};
 
@@ -224,6 +225,10 @@ fn the_wiring_gives_the_visits_the_same_passes_as_the_data_endpoint() {
             release: stage.live.clone(),
             ledger: stage.ledger.clone(),
             fleet: Arc::new(fleet) as Arc<dyn Fleet>,
+            connections: Arc::new(FakeConnections::new(
+                stage.platform.clone(),
+                stage.live.clone(),
+            )),
             workspace: stage.platform.clone(),
             dialer: dialer.clone(),
             kept: Arc::new(yours_testkit::kept_pages::FakeKeptPages::default()),

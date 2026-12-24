@@ -25,6 +25,7 @@ use yours_core::ports::router::PageGate;
 use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_testkit::build::{built, file, person, release, school_time, version, wish};
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::{GuestApp, Inside, PlainApp, Visit};
 use yours_testkit::kept_pages::FakeKeptPages;
@@ -193,6 +194,7 @@ fn ports(
     clock: Arc<FakeClock>,
 ) -> Ports {
     Ports {
+        connections: Arc::new(FakeConnections::new(platform.clone(), live.clone())),
         live: live.clone(),
         release: live.clone(),
         runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),

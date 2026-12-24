@@ -24,6 +24,7 @@ use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_core::version::{Approval, Sharing};
 use yours_testkit::build::{built, file, person, release, school_time, version, wish};
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::{GuestApp, Inside, PlainApp, Visit};
 use yours_testkit::ledger::FakeLedger;
@@ -200,6 +201,7 @@ impl Town {
             runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
             ledger,
             fleet: Arc::new(fleet),
+            connections: Arc::new(FakeConnections::new(platform.clone(), live.clone())),
             workspace: platform.clone(),
             dialer: platform,
             kept: Arc::new(yours_testkit::kept_pages::FakeKeptPages::default()),

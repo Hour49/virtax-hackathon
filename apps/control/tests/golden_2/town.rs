@@ -491,6 +491,7 @@ impl Town {
             release: outside.live.clone(),
             ledger: outside.ledger.clone(),
             fleet: outside.fleet.clone(),
+            connections: Arc::new(outside.connections()),
             workspace: outside.platform.clone(),
             dialer: outside.platform.clone(),
             kept: Arc::new(FakeKeptPages::default()),
