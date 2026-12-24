@@ -3,6 +3,7 @@
 
 mod facts;
 mod kept;
+mod names;
 mod said;
 mod styles;
 mod world;
@@ -186,7 +187,10 @@ impl Recorder {
         for step in &after {
             play(&mut five, step).await?;
         }
+        let by_the_check = names::typed(&steps).into_values().flatten().collect();
         steps.extend(after);
+        let mut typed = names::typed(&steps);
+        typed.insert(id, by_the_check);
         let [a, a2, a_plus, b, b_plus] = five.map(|world| world.into_run(steps.len()));
         Ok(CompareInput {
             a,
@@ -200,8 +204,8 @@ impl Recorder {
             // It ran before, in a world of its own, and nobody moves to a version that did not pass it.
             locked_check: LockedCheck::Passed,
             known_pages: self.app.known_pages.clone(),
-            people: BTreeMap::new(),
-            typed: BTreeMap::new(),
+            people: names::people()?,
+            typed,
         })
     }
 
