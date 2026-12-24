@@ -20,7 +20,7 @@ An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax
 
 | | Where it ran | Result |
 |---|---|---|
-| **An update from beginning to end,** with people saving, four wishes and a real AI | virtax | **Passed once: [42 of 42 checks](evidence/golden-2/results/golden-2-2026-12-24-150835.txt).** 3 of 4 wishes came along: 1 by git alone, and 2 built again by the AI. The person with the other wish kept the old version. Each of 33 confirmed saves was there once, 0 of 500 pages were errors, and 1 person was told that the app is newer now. **What it doesn't show:** a test program called "Begin" and the owner's yes to 2 wishes, and the versions of release 1 were put in beforehand. The complete run before it [did not pass](evidence/golden-2/README.md) |
+| **An update from beginning to end,** with people saving, four wishes and a real AI | virtax | **Passed once: [42 of 42 checks](evidence/golden-2/results/golden-2-2026-12-24-150835.txt).** 3 of 4 wishes came along: 1 by git alone, and 2 built again by the AI. The person with the other wish kept the old version. Each of 33 confirmed saves was there once, 0 of 500 pages were errors, and 1 person was told that the app is newer now. **What it doesn't show:** a test program called "Begin" and the owner's yes to 2 wishes, and the versions of release 1 were put in beforehand. The complete run before it [did not pass](evidence/golden-2/README.md). The run after it, the first through the owner's own pages, stopped at the owner's yes: the first yes worked, and then the page of the second question was missing, by a mistake of ours |
 | **A hostile version** asks for another person's data in six ways | virtax | Gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of two runs. One of the six never worked, not even without our defences, so we can't say what stops it |
 | **29 attack scenes,** each with its defence and, where possible, without it | virtax and this computer | [25 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it). 3 were stopped or not tried, and we can't show by what. **[One still works](evidence/attacks/README.md):** two hostile versions together can hold every database connection |
 | **Ten wishes** through our own builder | Containers | 9 of 10 came out. Two judges, both AI agents, found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right, and only 2 or 3 of the ten wishes right in every line |
@@ -94,6 +94,15 @@ and a network of its own, and because a running database can be copied together 
 
 There is [one text for each part](docs/specs), and [the plan as we wrote it](SPEC.md).
 
+There are about 172,000 lines of Rust, and about 113,000 of them are tests and fakes (`git ls-files -z '*.rs' | xargs -0 cat | wc -l`, and
+for the tests the same with `'*/tests/*.rs' '*/tests.rs' 'crates/testkit/*.rs'`). **If you have ten minutes, read these five files:**
+
+- [`crates/adapters/virtax/src/machines.rs`](crates/adapters/virtax/src/machines.rs): machines and forks, because it shows what we do when virtax gives no clear answer
+- [`apps/doorman/src/whois.rs`](apps/doorman/src/whois.rs): which machine is asking, because every data request rests on that answer
+- [`crates/updates/src/copy/mod.rs`](crates/updates/src/copy/mod.rs): the copy of the live database, because it wakes up with the open connections and locks of the people who use it
+- [`crates/updates/src/switch/mod.rs`](crates/updates/src/switch/mod.rs): everybody moves at one moment, because our server can die at any point of it
+- [`crates/updates/src/compare/step.rs`](crates/updates/src/compare/step.rs): whose fault a changed page is, because this is the part that is still wrong sometimes
+
 ## Try it
 
 On Linux. We have not tried it on a fresh computer yet.
@@ -122,7 +131,7 @@ apps/control/tests/golden-2-live.sh      # the whole update. AI=claude lets the 
 
 ## What doesn't work
 
-- The update has passed on virtax only once, and a test program said yes for the owner. Nobody has made a wish there from the first sentence to the yes.
+- The update has passed on virtax only once, and a test program said yes for the owner. Through the owner's own pages it has not passed. Nobody has made a wish there from the first sentence to the yes.
 - A passed check shows that the app does what the AI understood, and not what the person meant.
 - A wish that changes only the looks is refused, because no check could tell whether it works.
 - In a machine that several people share, a hostile version can show one person's page to the next. So a version may only be shared after a review.
