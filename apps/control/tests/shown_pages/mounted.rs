@@ -8,6 +8,7 @@ use control::shell::site::{Public, Site};
 use control::wiring::{Mounted, Ports, mount};
 use http::{Request, Response};
 use std::sync::Arc;
+use yours_core::operation::{NoHook, Runner};
 use yours_core::ports::kept_pages::KeptPages;
 use yours_testkit::build::{release, school_time};
 use yours_testkit::fleet::FakeFleet;
@@ -31,14 +32,19 @@ async fn program() -> Mounted {
     let ports = Ports {
         live: live.clone(),
         release: live,
+        runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
         ledger,
         fleet: Arc::new(fleet),
+        workspace: platform.clone(),
         dialer: platform,
         kept: pages,
         clock,
         ids: Arc::new(FakeIds::default()),
+        ai: None,
     };
-    mount(ports, router::Settings::new("http", HOST), [3; 32]).await
+    mount(ports, router::Settings::new("http", HOST), [3; 32])
+        .await
+        .unwrap()
 }
 
 /// As the listener asks: an early answer ends the request.
