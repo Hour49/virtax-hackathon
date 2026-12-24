@@ -278,6 +278,31 @@ mod tests {
         assert!(!names.contains(&TESTKIT), "control has the test kit in it");
     }
 
+    /// A plain `cargo build` builds all crates together, and a feature that one of them turns on in `control` is on in
+    /// the program too.
+    #[test]
+    fn no_other_crate_turns_the_fakes_of_control_on() {
+        let output = Command::new(env!("CARGO"))
+            .args(["tree", "--locked", "--workspace", "--format", "{p}|{f}"])
+            .args(["--edges", "normal,build", "--prefix", "none"])
+            .current_dir(env!("CARGO_MANIFEST_DIR"))
+            .output()
+            .unwrap();
+        let errors = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{errors}");
+        let tree = String::from_utf8(output.stdout).unwrap();
+        let of_control: Vec<_> = tree
+            .lines()
+            .filter(|line| line.starts_with("control v"))
+            .collect();
+        assert!(!of_control.is_empty(), "cargo shows no control");
+        for line in of_control {
+            // The folder is in the line too, and it can have any name.
+            let (_, features) = line.rsplit_once('|').unwrap();
+            assert!(!features.contains("offline"), "{line}");
+        }
+    }
+
     /// Expects exactly one complaint about each (package, dependency, kind).
     fn assert_forbidden(own: bool, cases: &[(&str, &str, Option<&str>)]) {
         for (package, dependency, kind) in cases {

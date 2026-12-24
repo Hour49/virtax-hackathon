@@ -142,6 +142,9 @@ cargo test
 evidence/attacks/run.sh
 ```
 
+`cargo test` leaves a `target/debug/control` with the fakes in it, because the tests need them. Build it again with `cargo build -p control` before
+you look at the program.
+
 **On real virtax.** [infra](infra/README.md) puts virtax into a VM on a Linux computer with KVM and about 11 GiB of free memory. With that VM
 running:
 
