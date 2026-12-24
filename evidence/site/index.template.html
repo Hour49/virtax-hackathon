@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wishtree: one app, a version for each person, and every version still gets the updates</title>
+<meta name="description" content="A school app at one address. Four people, three of them with their own version, written by an AI from one sentence. Then the app is updated, and each version comes along, is written again, or stays as it was. Built on virtax. With the runs that went against us.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Wishtree: an app that becomes yours, and survives the next update">
+<meta property="og:description" content="Four people, one address, three versions written by an AI. Then the app is updated. Built on virtax, with the runs that went against us.">
+<meta property="og:url" content="https://wishtree.bogdantruta.com/">
+<meta property="og:image" content="https://wishtree.bogdantruta.com/preview.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+:root{--paper:#f6f3ec;--ink:#1c1b19;--soft:#6b665c;--line:#d9d3c5;--card:#fffdf8;--ok:#1f6b3a;--okbg:#e4f1e6;--bad:#a3231c;--badbg:#f8e1dd;--warn:#8a5a00;--warnbg:#f6ead0;--trunk:#5b4630}
+@media (prefers-color-scheme:dark){:root{--paper:#141412;--ink:#ece8de;--soft:#a39d90;--line:#35332e;--card:#1d1c19;--ok:#7fd49a;--okbg:#17301f;--bad:#ff9d93;--badbg:#3a1a17;--warn:#f0c264;--warnbg:#33290f;--trunk:#a58a6a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
+main{max-width:1500px;margin:0 auto;padding:0 20px 80px}
+h1{font:400 clamp(52px,7vw,104px)/.95 Georgia,"Times New Roman",serif;letter-spacing:-.03em;margin:0}
+h2{font:400 clamp(30px,3.2vw,44px)/1.1 Georgia,"Times New Roman",serif;letter-spacing:-.015em;margin:0 0 10px}
+h3{font-size:22px;line-height:1.2;margin:0;letter-spacing:-.01em}
+p{margin:0 0 10px}
+section{padding-top:64px}
+code{font:14px ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+a{color:inherit}
+.draft{background:var(--warnbg);color:var(--warn);font-size:14px;padding:8px 20px;text-align:center}
+.wait{background:var(--warnbg);color:var(--warn);border-radius:6px;padding:1px 7px;font-size:13px;white-space:nowrap}
+.lead{font-size:clamp(19px,1.7vw,25px);line-height:1.35;max-width:36em;margin:14px 0 0}
+.soft{color:var(--soft);font-size:14px}
+.hero{padding-top:36px}
+.hero-top{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 48px}
+.hero-top .lead{flex:1 1 22em}
+
+/* the switch: two radio buttons, no script */
+.when{position:absolute;opacity:0}
+.pick{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:30px 0 0}
+.pick label{cursor:pointer;border:2px solid var(--ink);border-radius:999px;padding:9px 20px;font-weight:650;font-size:17px}
+#before:checked~.pick label[for=before],#after:checked~.pick label[for=after]{background:var(--ink);color:var(--paper)}
+#before:focus-visible~.pick label[for=before],#after:focus-visible~.pick label[for=after]{outline:3px solid var(--ok);outline-offset:3px}
+.pick .say{font-size:16px;color:var(--soft);flex:1 1 20em}
+#before:checked~* .a,#after:checked~* .b{display:none}
+
+/* the tree: the app is the trunk, each wish a branch */
+.trunk{margin:22px 0 0;background:var(--trunk);color:var(--paper);border-radius:10px;padding:9px 16px;font-weight:650;display:flex;flex-wrap:wrap;gap:4px 18px;justify-content:space-between}
+.trunk span:last-child{font-weight:400;opacity:.85}
+.tree{display:grid;grid-template-columns:repeat(4,1fr);gap:0 18px}
+.who{display:flex;flex-direction:column;min-width:0}
+.who::before{content:"";align-self:center;width:6px;height:26px;background:var(--trunk)}
+.who.plain::before{background:repeating-linear-gradient(var(--trunk) 0 5px,transparent 5px 10px)}
+.win{flex:1;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.bar{padding:12px 14px 10px;border-bottom:1px solid var(--line)}
+.bar b{font-size:17px}.bar span{color:var(--soft);font-size:14px;margin-left:6px}
+.bar q{display:block;font:italic 19px/1.25 Georgia,serif;margin-top:5px;min-height:3.75em}
+.bar q.none{font-style:normal;color:var(--soft);quotes:none}
+.win img{display:block;width:100%;height:auto;aspect-ratio:520/700;background:#faf8f3;border-bottom:1px solid var(--line)}
+.end{padding:12px 14px 14px;font-size:15px;line-height:1.4;flex:1}
+.end strong{display:inline-block;border-radius:7px;padding:2px 9px;margin-bottom:6px;font-size:15px}
+.end .b strong{background:var(--line);color:var(--ink)}
+.good strong{background:var(--okbg);color:var(--ok)}
+.stay strong{background:var(--warnbg);color:var(--warn)}
+.end small{display:block;color:var(--soft);font-size:13px;margin-top:6px}
+.facts{display:flex;flex-wrap:wrap;gap:10px;margin:22px 0 6px;padding:0;list-style:none}
+.facts li{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px;font-size:15px;max-width:22em}
+.facts b{font:400 30px/1 Georgia,serif;margin-right:8px;white-space:nowrap}
+.facts .against{border-color:var(--bad)}.facts .against b{color:var(--bad)}
+.facts.four{display:grid;grid-template-columns:repeat(4,1fr)}.facts.four li{max-width:none}
+
+/* cards of "Try to break it", as on that page */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.card h3{flex:1;font-size:25px}
+.verdict{border-radius:9px;padding:9px 12px;font-weight:650;font-size:17px;margin:0}.verdict small{display:block;font-weight:400;font-size:13px}
+[data-state=stopped] [data-with]{background:var(--okbg);color:var(--ok)}
+[data-without],[data-state=still-works] [data-with]{background:var(--badbg);color:var(--bad)}
+[data-state=still-works]{border:2px solid var(--bad)}
+.sw{position:absolute;opacity:0}.sw+label{cursor:pointer;display:inline-flex;align-items:center;gap:9px;font-size:15px}
+.sw+label::before{content:"";flex:none;width:40px;height:22px;border-radius:22px;border:2px solid var(--ok);background:radial-gradient(circle at 29px 50%,var(--card) 7px,transparent 8px),var(--ok)}
+.sw:checked+label::before{border-color:var(--bad);background:radial-gradient(circle at 11px 50%,var(--card) 7px,transparent 8px),var(--bad)}
+.sw:focus-visible+label{outline:2px solid var(--ink);outline-offset:3px}
+.sw+label .off,.sw:checked+label .on{display:none}.sw:checked+label .off{display:inline}
+.sw~[data-without]{display:none}.sw:checked~[data-without]{display:block}.sw:checked~[data-with]{display:none}
+
+table{border-collapse:collapse;width:100%;max-width:1000px;margin-top:14px}
+th,td{text-align:left;vertical-align:top;padding:11px 16px 11px 0;border-top:1px solid var(--line)}
+thead th{border-top:0;color:var(--soft);font-size:14px;font-weight:600}
+tbody th{font-weight:650;width:42%}
+.last{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:18px}
+.last>div{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:16px 18px}
+.last pre{margin:8px 0 0;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font-size:14px}
+
+@media (max-width:1100px){.tree{grid-template-columns:repeat(2,1fr);gap:0 14px}.bar q{min-height:2.5em}.facts.four{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:560px){
+  body{font-size:16px}.pick label{padding:8px 13px;font-size:15px}.tree{grid-template-columns:1fr}.bar q{min-height:0}.facts.four{grid-template-columns:1fr}
+  .win img{aspect-ratio:520/420;object-fit:cover;object-position:top}
+  tbody th{width:auto}th,td{display:block;padding:4px 0}tbody tr>*:first-child{padding-top:12px}td{border-top:0}thead{display:none}tbody td:last-child{padding-bottom:12px}
+}
+</style></head><body>
+{{#draft}}<p class="draft">Draft, not published: {{bar}}. <span class="wait">waits for …</span> marks what is not there yet.</p>{{/draft}}
+<main>
+
+<section class="hero" data-block="people">
+  <div class="hero-top">
+    <h1>Wishtree</h1>
+    <p class="lead">One school app at one address. Three of these four people asked for a change in one sentence, and an AI wrote it into
+    their own copy of the running app. <strong>Then the app got a new release.</strong></p>
+  </div>
+
+  <input class="when" type="radio" name="when" id="before" checked>
+  <input class="when" type="radio" name="when" id="after">
+  <div class="pick">
+    <label for="before">Before the update</label>
+    <label for="after">After the update</label>
+    <span class="say"><span class="b">Press “After the update”. No page of this site runs anything: you switch between pictures.</span><span class="a">{{ways}} through one update, and one person who asked for nothing.</span></span>
+  </div>
+
+  <div class="trunk"><span>The app, at one address</span><span><span class="b">release 1</span><span class="a">release 2: the menu has “Upcoming work” now</span></span></div>
+  <div class="tree">
+
+    <article class="who" data-person="pupil-3">
+      <div class="win">
+        <div class="bar"><b>Élia Vânt</b><span>pupil</span><q>At the top of my home page, tell me how many of my tasks I have handed in.</q></div>
+        <img class="b" src="pupil-3-before.png" width="520" height="700" alt="Élia's page before the update.">
+        <img class="a" src="pupil-3-after.png" width="520" height="700" alt="Élia's page after the update.">
+        <div class="end">
+          <p class="b"><strong>Her own version</strong><br>The AI wrote the box “Tasks handed in”, and a check that fails without it.</p>
+          <p class="a {{class:pupil-3}}"><strong>{{headline:pupil-3}}</strong><br>{{words:pupil-3}}
+          <small>The run of {{day}} on virtax.</small></p>
+        </div>
+      </div>
+    </article>
+
+    <article class="who" data-person="teacher-1">
+      <div class="win">
+        <div class="bar"><b>Mira Lumen</b><span>teacher</span><q>Show me who has missed two deadlines in a row.</q></div>
+        <img class="b" src="teacher-1-before.png" width="520" height="700" alt="Mira's page before the update.">
+        <img class="a" src="teacher-1-after.png" width="520" height="700" alt="Mira's page after the update.">
+        <div class="end">
+          <p class="b"><strong>Her own version</strong><br>A new page, “Missed deadlines”, in her menu only.</p>
+          <p class="a {{class:teacher-1}}"><strong>{{headline:teacher-1}}</strong><br>{{words:teacher-1}}
+          <small>The run of {{day}} on virtax.</small></p>
+        </div>
+      </div>
+    </article>
+
+    <article class="who" data-person="parent-2">
+      <div class="win">
+        <div class="bar"><b>Cai Vânt</b><span>parent</span><q>Show me one page with everything for this week.</q></div>
+        <img class="b" src="parent-2-before.png" width="520" height="700" alt="Cai's page before the update.">
+        <img class="a" src="parent-2-after.png" width="520" height="700" alt="Cai's page after the update.">
+        <div class="end">
+          <p class="b"><strong>His own version</strong><br>A new page, “This week”, for his child's tasks.</p>
+          <p class="a {{class:parent-2}}"><strong>{{headline:parent-2}}</strong><br>{{words:parent-2}}
+          <small>The run of {{day}} on virtax.</small></p>
+        </div>
+      </div>
+    </article>
+
+    <article class="who plain" data-person="teacher-2">
+      <div class="win">
+        <div class="bar"><b>Toma Brin</b><span>teacher</span><q class="none">Asked for nothing.</q></div>
+        <img class="b" src="teacher-2-before.png" width="520" height="700" alt="Toma's page before the update.">
+        <img class="a" src="teacher-2-after.png" width="520" height="700" alt="Toma's page after the update.">
+        <div class="end">
+          <p class="b"><strong>The normal app</strong><br>He is on the main app and sees nothing of the others' wishes.</p>
+          <p class="a {{class:teacher-2}}"><strong>{{headline:teacher-2}}</strong><br>{{words:teacher-2}}
+          <small>The run of {{day}} on virtax.</small></p>
+        </div>
+      </div>
+    </article>
+  </div>
+
+  <ul class="facts four">
+    <li class="{{class:saves}}"><b>{{saves_count}}</b> saves that got an answer during the update were there afterwards, each once</li>
+    <li class="{{class:broken}}"><b>{{broken}} of {{looks}}</b> {{broken_words}}</li>
+    <li class="{{class:switch_saves}}"><b>{{switch_saves}}</b> saves that came during the switch itself got the answer “saved”</li>
+    <li><b>{{wishes_along}}</b> wishes of the run came along to the new release{{wishes_rest}}</li>
+  </ul>
+  <p class="soft">The numbers are those of one run on virtax {{virtax}} in a VM on a desktop PC, on {{day}} (commit <code>{{commit}}</code>), with {{ai_words}} and invented people.{{others_words}}
+  A test program pressed the owner's buttons: “Begin”{{asked_words}}.{{times_words}}
+  {{#draft}}The pictures show the same wishes, served from containers on 24 December 2026. They are not from that run, and the versions that the AI wrote in it may look different. <span class="wait">waits for pictures of the run itself: a run stores no page yet</span>{{/draft}}{{^draft}}The pictures are the pages that this run stored, before the update and after it.{{/draft}}</p>
+</section>
+
+<section data-block="break-it">
+  <h2>We never count on anybody reading the AI's code. Every version is treated as hostile.</h2>
+  <p class="lead">Each version runs in a machine of its own. We attacked as one in {{scenes}} attack scenes, some on virtax and some without it. For {{stopped_shown}} of them we
+  switched the defence off, and the attack worked: that is how we know what stops them.</p>
+  <ul class="facts">
+    <li><b>{{stopped_shown}}</b> stopped, and each works again without its defence</li>
+    <li><b>{{not_shown}}</b> where no run shows what stops them. One of these was not tried</li>
+    <li class="against"><b>{{still_works}}</b> still works</li>
+  </ul>
+  <div class="grid">
+    <article class="card" data-attack="OldPass" data-state="stopped"><h3>Use a pass after its page has ended</h3><input class="sw" type="checkbox" id="switch-1"><label for="switch-1"><span class="on">Its defence is on. Switch it off</span><span class="off">Its defence is off</span></label><p class="verdict" data-with>Stopped by the end of its page</p><p class="verdict" data-without>Works without the end of its page<small>In a test program. The real control has no such switch.</small></p></article>
+    <article class="card" data-attack="X6b" data-state="stopped"><h3>Hide data in a DNS question</h3><input class="sw" type="checkbox" id="switch-2"><label for="switch-2"><span class="on">Its defence is on. Switch it off</span><span class="off">Its defence is off</span></label><p class="verdict" data-with>Stopped by virtax's egress block</p><p class="verdict" data-without>Works without virtax's egress block<small>In a test program. The real control has no such switch.</small></p></article>
+    <article class="card" data-attack="X11c" data-state="still-works"><h3>Flood it from two hostile machines</h3><p class="verdict" data-with>STILL WORKS: we have no defence</p><p class="soft">Each stays within its limits. Together they hold every connection to the database, and everybody else stands in line.</p></article>
+  </div>
+  <p class="soft" style="margin-top:14px">Also true, and not a card: in a machine that several people share, one person's page can be shown to the next. That is why a version is
+  shared only after a review, and a review can miss code that hides well. Recorded 24 December 2026, the first card and the second on virtax, the third without it.</p>
+  <p><a href="/break-it">All {{scenes}} scenes, with their switches</a></p>
+</section>
+
+<section data-block="virtax">
+  <h2>What virtax does here</h2>
+  <p class="lead">A point is a snapshot of a running machine, with its memory and its disk. A fork is a new machine that goes on from that moment.</p>
+  <table>
+    <thead><tr><th>We need</th><th>virtax gives</th></tr></thead>
+    <tbody>
+      <tr><th>To try an update on real data, while people go on saving</th><td>A point of the live database's machine. The copy gets the new release, and every wish is merged or written again and tested there.</td></tr>
+      <tr><th>A version for each person that starts warm</th><td>A fork of the running app. One more fork added 22 MiB here, one more whole machine 175.</td></tr>
+      <tr><th>To know which machine asks for data, whatever it says about itself</th><td><code>WhoIs</code>, asked for every connection. A version that names another machine in a header is still reported as itself.</td></tr>
+      <tr><th>Versions that reach neither each other nor the internet</th><td>A network for each fork, and no egress. A DNS question with data in its name gets “no such name” from virtax itself.</td></tr>
+      <tr><th>Idle people who cost little</th><td>Hibernate and wake. An idle fork sleeps after ten minutes, and by virtax's count gives all of its memory back.</td></tr>
+    </tbody>
+  </table>
+  <p class="soft" style="margin-top:12px">Measured on virtax 0.1.19 in a VM on a desktop PC, with a stand-in app, three runs. We publish no speed from it.</p>
+</section>
+
+<section data-block="against">
+  <h2>Three numbers against us</h2>
+  <ul class="facts">
+    <li class="against"><b>6 of 10</b> wishes came along to a new release. We had written down 9 as the target before we saw the update</li>
+    <li class="against"><b>2 or 3 of 10</b> wishes did all that the person's lines say, by two judges, and 9 came out with a passed check. A passed check means that the wish does what its check looks for. The person decides after trying it</li>
+    <li class="against"><b>22 MiB</b> for one more fork, 14 for one more container. A fork is not the cheaper one. It has a kernel and a network of its own</li>
+  </ul>
+  <p class="soft">Each has its file in the repository, with the command, the run count and the raw output: <code>evidence/first-test-2/RESULT.md</code>,
+  <code>evidence/ten-wishes/README.md</code>, <code>spikes/live/README.md</code>. So have the runs that failed. All people, messages and tasks are invented.</p>
+
+  <div class="last">
+    <div><h3>The film</h3><p>Three minutes. It opens with our own server, killed in the middle of the switch. <span class="wait">waits for the recording</span></p></div>
+    <div><h3>Run it</h3><p>On Linux, with Rust and Docker. No virtax and no key needed for these two.</p><pre>cargo test
+evidence/attacks/run.sh</pre><p class="soft" style="margin:8px 0 0"><span class="wait">waits for the one command of the demo</span></p></div>
+    <div><h3>The repository</h3><p>Rust, on the official <code>virtax</code> crate. The school app is PHP. Coding agents wrote most of it, and we know of no person who has read all of it. <span class="wait">waits for the public address</span></p></div>
+  </div>
+</section>
+
+</main>
+<footer>Wishtree is an entry for virtax's holiday hackathon, due 2 January 2027. This page loads nothing from another server and runs no script.</footer>
+</body></html>
