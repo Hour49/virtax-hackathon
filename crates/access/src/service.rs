@@ -115,6 +115,9 @@ impl Access {
     /// Like `execute`, but a read is given up when `time_is_up` ends. A save never is: cut off, nobody would
     /// know whether it was done.
     ///
+    /// `time_is_up` is asked only when the read has to wait. So the time has to begin with its first look, not
+    /// before: many callers answer at once, and have no runtime that could wait.
+    ///
     /// NOT BUILT YET (spec 02, "A read has 1.5 seconds"): the time is ignored.
     pub fn execute_within<'a>(
         &'a self,
