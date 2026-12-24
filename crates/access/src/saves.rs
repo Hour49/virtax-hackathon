@@ -86,7 +86,8 @@ impl Saves {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use yours_testkit::build::person;
+    use yours_core::ids::TestWorldId;
+    use yours_testkit::build::{Visitor, person, step};
 
     fn who(number: usize) -> Who {
         let person = person(&format!("pupil-{number}"));
@@ -115,5 +116,22 @@ mod tests {
         assert_eq!(saves.count(new(), 1, 124), Err(Error::TooManySaves));
         assert_eq!(saves.count(new(), 1, 125), Ok(()));
         assert_eq!(saves.table.lock().unwrap().counts.len(), 1);
+    }
+
+    /// They come by the thousand, and each is gone after some minutes, with its database.
+    #[test]
+    fn test_worlds_take_no_place_of_somebody_in_the_live_app() {
+        let saves = Saves::default();
+        let one_more = |world: &World, name: &str| {
+            let pass = Visitor::new(name).pass();
+            saves.one_more(world, &pass, step(1), pass.until)
+        };
+        for number in 0..MOST_COUNTS {
+            let world = TestWorldId::new(format!("copy-{number}")).unwrap();
+            assert_eq!(one_more(&World::Test(world), "pupil-1"), Ok(()));
+        }
+        assert_eq!(one_more(&World::Live, "pupil-2"), Ok(()));
+        let next = TestWorldId::new("copy-next").unwrap();
+        assert_eq!(one_more(&World::Test(next), "pupil-1"), Ok(()));
     }
 }
