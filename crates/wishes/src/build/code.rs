@@ -13,18 +13,13 @@ use yours_core::formats::change::{Change, FilePath};
 use yours_core::formats::check::{Check, FailureReason};
 use yours_core::ids::{FamilyId, Hash};
 use yours_core::ports::model::Question;
-use yours_core::ports::versions::{CheckRun, StepRun};
+use yours_core::ports::versions::{CheckRun, StepRun, TEXT_FIELD};
 use yours_core::serves::AppVersion;
 use yours_core::version::{MadeBy, VersionRecord, WishState};
 
 /// The AI reads this before a failure that is not about its own wish.
 const EARLIER: &str =
     "This part of the test belongs to an earlier wish. It worked before your change.\n";
-
-/// The AI reads this if the check had to type into a field that takes no text. What the runner says would
-/// tell what the check does.
-const TEXT_FIELD: &str = "A field in which people type has to be a text field, and not a list, a box or a group of \
-                          radio buttons.";
 
 /// A change that passed every check, twice.
 #[derive(Serialize, Deserialize)]

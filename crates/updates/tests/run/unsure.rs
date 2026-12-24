@@ -7,7 +7,7 @@ use crate::stage::{
 };
 use std::sync::atomic::Ordering;
 use yours_core::formats::check::FailureReason;
-use yours_core::ports::versions::{LastFailure, VisitError};
+use yours_core::ports::versions::{LastFailure, TEXT_FIELD, VisitError};
 use yours_core::version::OldVersionSafety::{Safe, Unsafe};
 use yours_testkit::fleet::{FleetCall, FleetFault};
 use yours_testkit::ledger::{LedgerCall, LedgerFault};
@@ -282,7 +282,8 @@ fn what_a_version_can_cause_uses_up_the_round() {
 }
 
 /// The AI made the field a list, and the check has to type into it. That is the fault of the code, and not
-/// of the check, so the next try gets the reason.
+/// of the check, so the next try hears what a field has to be. It gets nothing that the check runner says:
+/// that tells what the check does.
 #[test]
 fn a_field_that_cannot_be_typed_into_costs_a_try() {
     let ways: [(&str, Fails); 2] = [
@@ -302,10 +303,9 @@ fn a_field_that_cannot_be_typed_into_costs_a_try() {
         assert_eq!(stage.uses("pupil-1"), "steps, new", "{name}");
         let orders = stage.builds.orders();
         assert_eq!(orders.len(), 2, "{name}");
-        let Some(LastFailure::OtherTest { why }) = &orders[1].last_failure else {
-            panic!("{name}: {:?}", orders[1].last_failure);
-        };
-        assert!(why.contains("the field is a list"), "{name}: {why}");
+        let why = TEXT_FIELD.to_owned();
+        let expected = Some(LastFailure::OtherTest { why });
+        assert_eq!(orders[1].last_failure, expected, "{name}");
     }
 }
 

@@ -431,6 +431,7 @@ fn app_of(letter: &str) -> AppSource {
 fn release_of(id: &str, letter: &str, contract: u64, check: Check) -> NewRelease {
     NewRelease {
         id: release(id),
+        previous: (id == NEW).then(|| release(OLD)),
         app: app_of(letter),
         migrations: migrations(),
         owner_checks: vec![check],
