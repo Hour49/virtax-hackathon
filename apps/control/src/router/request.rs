@@ -7,6 +7,7 @@ use super::routing::Route;
 use super::views::{Authenticated, COOKIE, Grant};
 use super::{GivenBack, OpenPage, OurPage, Passes, Router, Saves, Show, Typed, ViewError};
 use http::{HeaderValue, Request, Response};
+use yours_core::choice::Notice;
 use yours_core::formats::pass::{Pass, PassFor};
 use yours_core::ids::{FormId, RequestId};
 use yours_core::lease::Lease;
@@ -78,6 +79,21 @@ impl Visit {
     fn moved(&self) -> OurPage {
         self.give_back(GivenBack::AppUpdated)
             .unwrap_or(OurPage::Moved)
+    }
+
+    /// The view and what is true now don't fit together any more. No text is lost: a save gets it back.
+    async fn over(&self, router: &Router, route: &Route) -> OurPage {
+        let binding = &self.grant.binding;
+        let is_updated = route.binding.release != binding.release;
+        if !is_updated || self.form.is_some() || self.grant.show == Show::Trial {
+            return self.moved();
+        }
+        // The release is another one, that is certain. What it means for this person may not be known.
+        let notice = match router.notice(route, self.grant.show).await {
+            Ok(Some(notice)) if notice != Notice::VersionCannotStart => notice,
+            Ok(_) | Err(_) => Notice::AppUpdated,
+        };
+        OurPage::AfterUpdate { notice }
     }
 
     fn unknown(&self) -> OurPage {
@@ -253,7 +269,7 @@ impl Router {
             return Err(OurPage::Refused);
         }
         if self.view_is_over(&visit.grant) || route.binding != visit.grant.binding {
-            return Err(visit.moved());
+            return Err(visit.over(self, &route).await);
         }
         let form = self.request_form(visit)?;
         // Validate outgoing headers before asking for a scarce machine.
@@ -292,7 +308,7 @@ impl Router {
                 return self.our_page(OurPage::Refused);
             }
             Ok(route) if route.binding != visit.grant.binding => {
-                return self.our_page(visit.moved());
+                return self.our_page(visit.over(self, &route).await);
             }
             Ok(_) => {}
             Err(error) => return self.our_page(visit.route_error(error)),

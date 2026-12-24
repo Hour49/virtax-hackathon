@@ -130,6 +130,11 @@ State them plainly. The README and the video script are written from this file.
   building a wish again after an update, and the tool for the final measurements.
 - Nobody has gone the whole way from a sentence to an accepted version yet, not even offline: that test isn't written. A whole
   update has passed only on fakes.
+- After an update, each browser remembers for itself what it has told a person. So on a second device, or after deleting the
+  cookies, they hear once more that their version came along or stays. The reason is one of four short ones and doesn't say which
+  test failed.
+- On a phone, a tap into the app doesn't close the menu "More" in our bar: that tap never reaches our page, and our pages have no
+  script. "More" itself and Escape close it. The bar was measured in Chromium and Firefox, not in Safari or with a screen reader.
 - The live map is built, but nothing leads to it yet: `control` has to connect it to the real ledger, virtax and the live database.
   It was seen with invented wishes only, in Chromium, not in Firefox, Safari or with a screen reader.
 - The map reads all rows of machines every 3 seconds, also those that are gone, and these only grow. With 10,000 rows that took 84 ms in
@@ -162,6 +167,19 @@ State them plainly. The README and the video script are written from this file.
   because that can be our own trouble. So a version that is silent now and then can still pass.
 - The wish builder has never asked a real AI by itself. Its tests use recorded answers.
 - The AI client was tried against a small server of our own only, never against a real service or a real bill.
+- **The way to the AI through `claude -p` is for the owner's own wishes.** Anthropic doesn't permit sending the requests of other people
+  through a personal plan ([its page](https://code.claude.com/docs/en/legal-and-compliance), read on 24 December). A public demo needs a key, or no AI.
+- That way has answered two tiny questions of a test (24 December, one run, Claude Code 2.1.358). It has not built a wish yet.
+- **On that way, Claude Code tells the AI the e-mail address of the account in each question.** Asked for it, the AI said it. We look for it in each answer and hold back one
+  that has it, also in the usual encodings. An answer that hides it in another way, such as code that joins two halves, gets past. If the address
+  in our settings is not the one of the account, nothing is found.
+- It uses the normal sign-in of the computer, so our questions use up the same plan as the owner's own work. If we end Claude Code in the moment
+  when it renews the sign-in, the owner may have to sign in again. This has not happened, and we have not tried to provoke it.
+- On a subscription, the costs in the ledger are list prices that Claude Code computes. Nobody paid them, and they can differ from a bill.
+- Claude Code tells the AI the path of the empty folder that it runs in, the kind of system and the date. It updates itself, and a new version
+  can add more. One test shows what it sends, and somebody has to start that test by hand.
+- If an answer is longer than allowed, Claude Code asks a second time by itself before we can stop it. So such a failure costs up to twice as much.
+- If our own program is killed while it asks through `claude -p`, that one process goes on until its answer is there. The answer is lost and counts in full.
 
 ## Declare in the submission
 

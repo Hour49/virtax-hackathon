@@ -2,7 +2,7 @@
 //! clearing up. It holds up nobody else.
 
 use crate::stage::{GOOD, Now, Stage, Wish, a_wish, id};
-use yours_core::choice::{Notice, after_the_update};
+use yours_core::choice::{Notice, WhyNot, after_the_update};
 use yours_core::ports::fleet::{Fleet, Retire};
 use yours_core::ports::live::LiveStore;
 use yours_core::serves::World;
@@ -41,8 +41,11 @@ fn a_person_on_it_gets_the_main_app_and_is_told() {
         let access = run(stage.live.access(&World::Live, &who)).unwrap().unwrap();
         after_the_update(&who, &access, &stage.live_release(), &[stage.record()])
     };
-    assert_eq!(told("pupil-1"), Some(Notice::VersionLeftBehind));
-    assert_eq!(told("pupil-2"), None);
+    assert_eq!(
+        told("pupil-1"),
+        Some(Notice::VersionLeftBehind(WhyNot::NotSure))
+    );
+    assert_eq!(told("pupil-2"), Some(Notice::VersionCameAlong));
 }
 
 /// Until the switch nobody is moved, and the owner sees how the other versions stand.

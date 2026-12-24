@@ -135,6 +135,10 @@ impl Public {
         if !dns_name(&hostname) {
             return None;
         }
+        // Without a label, as somebody types it who doesn't know better. `app` shows the way.
+        if hostname == self.host {
+            return Some("app".to_owned());
+        }
         let (label, suffix) = hostname.split_once('.')?;
         (suffix == self.host).then(|| label.to_owned())
     }

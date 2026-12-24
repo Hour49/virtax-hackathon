@@ -9,6 +9,7 @@ use scraper::{Html, Selector};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use yours_core::access::Role;
 use yours_core::ports::live::{LiveStore, Session};
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::secret::Secret;
@@ -38,15 +39,25 @@ impl Ids for Numbers {
 
 pub fn people() -> Vec<TestPerson> {
     [
-        ("pupil-1", "Ana Mără"),
-        ("pupil-2", "Dorian O'Vale"),
-        ("parent-1", NASTY),
+        ("pupil-1", "Ana Mără", Role::Pupil),
+        ("pupil-2", "Dorian O'Vale", Role::Pupil),
+        ("parent-1", NASTY, Role::Parent),
     ]
-    .map(|(id, name)| TestPerson {
+    .map(|(id, name, role)| TestPerson {
         id: person(id),
         name: name.to_owned(),
+        role,
     })
     .into()
+}
+
+/// One more pupil who can sign in.
+pub fn pupil(id: &str, name: &str) -> TestPerson {
+    TestPerson {
+        id: person(id),
+        name: name.to_owned(),
+        role: Role::Pupil,
+    }
 }
 
 pub struct Ours {

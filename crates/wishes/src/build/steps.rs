@@ -368,7 +368,10 @@ impl Job {
                 "There was no answer.".to_owned()
             }
             Err(
-                error @ (ModelError::CapReached | ModelError::Busy | ModelError::Refused { .. }),
+                error @ (ModelError::CapReached
+                | ModelError::Busy
+                | ModelError::Unavailable { .. }
+                | ModelError::Refused { .. }),
             ) => return Err(later(error)),
         };
         Ok(Err(Done::Unusable(Unusable { answer: None, why })))
