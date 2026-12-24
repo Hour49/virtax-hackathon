@@ -665,14 +665,27 @@ fn step_failed(reason: &str) -> yours_core::ports::versions::StepRun {
 
 #[test]
 fn a_check_run_passes_only_if_every_step_does() {
+    use yours_core::formats::check::Check;
     use yours_core::ports::versions::{CheckRun, StepRun};
-    let passed = |steps| CheckRun { steps }.passed();
-    assert!(passed(vec![StepRun::Passed, StepRun::Passed]));
+    let scene = serde_json::json!({ "as": "pupil-1", "steps": [{ "open": "/" }] });
+    let check: Check = serde_json::from_value(serde_json::json!({
+        "version": 1,
+        "names": { "links": [], "headings": [], "labels": [], "records": [] },
+        "scenes": [scene, scene],
+    }))
+    .unwrap();
+    let passed = |steps| CheckRun { steps }.passed(&check);
+    assert!(passed(vec![StepRun::Passed; 2]));
     assert!(!passed(vec![]), "no steps prove nothing");
+    assert!(!passed(vec![StepRun::Passed]), "it was cut off");
+    assert!(!passed(vec![StepRun::Passed; 3]), "of another check");
     assert!(!passed(vec![StepRun::Passed, StepRun::NotReached]));
     assert!(!passed(vec![StepRun::Passed, step_failed("not_found")]));
     // With the wish, two things that fit are a failure like any other.
-    assert!(!passed(vec![step_failed("ambiguous_target")]));
+    assert!(!passed(vec![
+        StepRun::Passed,
+        step_failed("ambiguous_target")
+    ]));
 }
 
 #[test]

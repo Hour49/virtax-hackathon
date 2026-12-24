@@ -30,6 +30,7 @@ A pure function decides from the person's current version:
 | Uses a personal version, or a version not approved for sharing | Their private fork |
 | Is trying a new version | A trial fork, on `try.<host>`, until they answer yes or no |
 | Has a version that cannot start | Main app, with a small notice from us |
+| Was brought to the main app by the update that made this release live, and has chosen nothing since | Main app, with a notice that says why (`choice::after_the_update`; the updates are in the ledger) |
 
 ## A request
 

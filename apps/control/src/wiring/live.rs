@@ -2,10 +2,11 @@
 //! ends the start with its name.
 
 use super::databases::{self, Databases, Streams};
+use super::missing::NotBuilt;
 use super::recovering::Recovering;
 use super::system::{SystemClock, SystemIds};
 use super::tidying::Tidying;
-use super::{Parts, Ports, WiringError, installation, mount, random};
+use super::{Mounted, Parts, Ports, WiringError, installation, mount, random};
 use crate::router;
 use crate::shell::settings::{self, Real};
 use std::fmt::Display;
@@ -17,6 +18,7 @@ use tokio::time::sleep;
 use yours_adapter_postgres::v1::Postgres;
 use yours_adapter_sqlite::SqliteLedger;
 use yours_adapter_virtax::{App, Virtax};
+use yours_checks::run::Runner as CheckRunner;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::{MachineId, OperationId};
 use yours_core::operation::{NoHook, Runner};
@@ -27,13 +29,13 @@ use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::ReleaseState;
 use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::{Capacity, Disks, Machines, Networks, Points};
-use yours_core::ports::router::PageGate;
 use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_fleet::machines::{self, MachineFleet};
 use yours_fleet::recover::Recovery;
 use yours_updates::copy::{self, Copier, FirstParts, LiveMachine, MachineParts, PauseLimit};
 use yours_updates::pause::OnePause;
+use yours_updates::run::{self, Updates};
 use yours_updates::switch::{self, Switcher};
 
 /// For a call that virtax answers at once.
@@ -86,44 +88,43 @@ pub async fn start<P: Platform>(
     let store = Arc::new(Postgres::on_machines(Arc::new(databases.clone())));
     let settings = machines::Settings::default();
     let live = Live::new(store, &real.ledger_file, platform.clone(), settings).await?;
-    let updates = Updates::new(real, &live, &platform, &databases);
+    let parts = UpdateParts::new(real, &live, &platform, &databases);
 
     // To end what was cut off, the live database is needed, except in the middle of a way back: then
     // there is no live one, and the way back connects the new one itself.
-    let connected = connect_live(&updates.database, &live.store).await;
+    let connected = connect_live(&parts.database, &live.store).await;
     let mut mounted = mount(live.ports(), router, random()?).await;
-    let recovering = Recovering {
-        copier: updates.copier.clone(),
-        switcher: updates.switcher(&live, platform, mounted.gate.clone()),
-    };
+    let updates = parts.connect(&live, platform, &mounted)?;
+    let recovering = Recovering(updates.clone());
     let is_over = recovering.pass().await;
     if connected.is_err() {
-        connect_live(&updates.database, &live.store).await?;
+        connect_live(&parts.database, &live.store).await?;
     }
     let (ledger, store) = (live.ledger.as_ref(), live.store.as_ref());
-    complete(real, ledger, store, &updates.copier, live.fleet.as_ref()).await?;
+    complete(real, ledger, store, &parts.copier, live.fleet.as_ref()).await?;
     if !is_over {
         mounted.work.push(Arc::new(recovering));
     }
-    let recovery = Recovery::new((*live.fleet).clone(), updates.database);
+    let recovery = Recovery::new((*live.fleet).clone(), parts.database);
     mounted.work.push(Arc::new(Tidying(recovery)));
     Ok(Parts {
         access: mounted.access,
         sites: mounted.sites,
         work: mounted.work,
+        updates: Some(updates),
         doorman_key: real.doorman_key.clone(),
     })
 }
 
 /// The parts of an update that share something: one runner, and one pause at a time.
-struct Updates {
+struct UpdateParts {
     runner: Arc<Runner>,
     one_pause: OnePause,
     database: Arc<LiveMachine>,
     copier: Arc<Copier>,
 }
 
-impl Updates {
+impl UpdateParts {
     fn new<P: Platform>(
         real: &Real,
         live: &Live,
@@ -162,23 +163,44 @@ impl Updates {
         }
     }
 
-    fn switcher(
+    /// The whole update. No update can begin while one of its sides is missing.
+    fn connect(
         &self,
         live: &Live,
         points: Arc<dyn Points>,
-        pages: Arc<dyn PageGate>,
-    ) -> Arc<Switcher> {
-        Arc::new(Switcher::new(switch::Parts {
+        mounted: &Mounted,
+    ) -> Result<Arc<Updates>, WiringError> {
+        let switcher = Switcher::new(switch::Parts {
             runner: self.runner.clone(),
             ledger: live.ledger.clone(),
             live: live.store.clone(),
             release: live.store.clone(),
-            pages,
+            pages: mounted.gate.clone(),
             points,
             database: self.database.clone(),
             fleet: live.fleet.clone(),
+            yeses: Arc::new(NotBuilt),
             one_pause: self.one_pause.clone(),
-        }))
+        });
+        let checks = CheckRunner::new(mounted.observations.clone());
+        let checks = checks.map_err(|error| not_connected("the check runner")(&error))?;
+        let missing = Arc::new(NotBuilt);
+        Ok(Arc::new(Updates::new(run::Parts {
+            ledger: live.ledger.clone(),
+            live: live.store.clone(),
+            release: live.store.clone(),
+            fleet: live.fleet.clone(),
+            releases: missing.clone(),
+            build: missing.clone(),
+            checks: Arc::new(checks),
+            four_way: missing.clone(),
+            records: missing.clone(),
+            old_with_new: missing,
+            copier: self.copier.clone(),
+            switcher: Arc::new(switcher),
+            clock: Arc::new(SystemClock),
+            ids: Arc::new(SystemIds),
+        })))
     }
 }
 

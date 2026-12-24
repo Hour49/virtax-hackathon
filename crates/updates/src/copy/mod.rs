@@ -394,6 +394,19 @@ impl Copier {
         Ok(())
     }
 
+    /// The test school of a release that never got a base is gone. With a base, `Retire::Release` removes
+    /// it, and this does nothing. For the end of an update that was called off. Call `recover` first.
+    /// Repeating it does no harm.
+    pub async fn drop_school(&self, release: &ReleaseId) -> Result<(), WorldFailed> {
+        if self.parts.ledger.base(release).await?.is_some() {
+            return Ok(());
+        }
+        for (point, _) in self.points_for(SCHOOL, release.as_str()).await? {
+            self.parts.points.remove(&point).await?;
+        }
+        Ok(())
+    }
+
     /// The clean point of this release's test school, for `Fleet::build_base`. It is made once: if
     /// the release has a base, it is the one in there, and otherwise the one that was made before.
     pub async fn school(
