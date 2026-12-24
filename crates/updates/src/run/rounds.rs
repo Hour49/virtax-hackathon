@@ -41,9 +41,9 @@ fn other_test(why: impl Into<String>) -> LastFailure {
     LastFailure::OtherTest { why }
 }
 
-/// "We don't know", if the check can't be used, or if what runs there is a wish: it can keep its own machine
-/// from starting. The main app does not do that, and neither is it the fault of a version when a database change fails here that
-/// has worked for the plain new app.
+/// "We don't know", if the check can't be used, or if what runs there is a wish: it can keep its own
+/// machine from starting. The main app does not do that. A database change that fails here has worked for
+/// the plain new app, so it is not the fault of a version either.
 pub(super) fn unsure_without(error: NoWorld) -> Result<Found, Halt> {
     match error {
         NoWorld::NobodyThere
@@ -360,11 +360,11 @@ impl Updates {
             let (found, dropped) = match self.worlds(&going.record, &all).await {
                 Ok(worlds) => {
                     let found = self.look_for(person, sides, &worlds).await;
-                    (found?, self.drop_worlds(&worlds).await)
+                    (found, self.drop_worlds(&worlds).await)
                 }
-                Err(error) => (unsure_without(error)?, Ok(())),
+                Err(error) => (unsure_without(error), Ok(())),
             };
-            let (verdict, why) = found;
+            let (verdict, why) = found?;
             let event = VersionEvent::RecordsOf {
                 build: round.build.clone(),
                 person: person.clone(),
