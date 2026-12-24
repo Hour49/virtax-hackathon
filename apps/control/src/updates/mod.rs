@@ -7,6 +7,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use tokio::sync::{Notify, oneshot};
 use tokio::time::sleep;
+use tracing::field::{debug, display};
+use tracing::info;
 use yours_core::Answer;
 use yours_core::ids::{ReleaseId, UpdateId};
 use yours_core::ports::ledger::{Ledger, LedgerError};
@@ -24,8 +26,8 @@ pub const LOOK: Duration = Duration::from_secs(1);
 
 /// The run of an update, as this work sees it. `Connected` is the real one.
 pub trait Run: Send + Sync {
-    /// The state of the update that is not cleared up yet. `None`: there is none.
-    fn state(&self) -> Answer<'_, Option<UpdateState>, LedgerError>;
+    /// The update that is not cleared up yet. `None`: there is none.
+    fn going(&self) -> Answer<'_, Option<(UpdateId, UpdateState)>, LedgerError>;
     fn begin<'a>(&'a self, to: &'a ReleaseId) -> Answer<'a, UpdateId, NotBegun>;
     fn go_on(&self) -> Pin<Box<dyn Future<Output = Now> + Send + '_>>;
     fn owner_says<'a>(&'a self, answer: &'a OwnerSays) -> Answer<'a, (), NotDone>;
@@ -39,11 +41,11 @@ pub struct Connected {
 }
 
 impl Run for Connected {
-    fn state(&self) -> Answer<'_, Option<UpdateState>, LedgerError> {
+    fn going(&self) -> Answer<'_, Option<(UpdateId, UpdateState)>, LedgerError> {
         Box::pin(async {
             let all = self.ledger.updates().await?;
             let open = all.into_iter().find(|one| !one.cleared_up);
-            Ok(open.map(|one| one.state))
+            Ok(open.map(|one| (one.id, one.state)))
         })
     }
 
@@ -137,7 +139,11 @@ impl OwnersUpdate {
 
     /// Whoever calls this or one of the others makes sure before that it is the owner who asks.
     pub async fn begin(&self, to: &ReleaseId) -> Result<UpdateId, NotBegun> {
-        self.calls(self.run.begin(to)).await
+        let begun = self.calls(self.run.begin(to)).await;
+        if let Ok(update) = &begun {
+            info!(%update, release = %to, "an update begins");
+        }
+        begun
     }
 
     pub async fn owner_says(&self, answer: &OwnerSays) -> Result<(), NotDone> {
@@ -190,13 +196,13 @@ impl OwnersUpdate {
             () = self.stop_is_asked() => {}
         }
         // The piece goes on meanwhile: it may hold what the ledger needs for the answer.
-        let state = tokio::select! {
+        let going = tokio::select! {
             biased;
             now = &mut piece => return Some(now),
-            state = contain(self.run.state()) => state,
+            going = contain(self.run.going()) => going,
         };
-        match state {
-            Ok(Ok(Some(UpdateState::Copied | UpdateState::Migrated))) => None,
+        match going {
+            Ok(Ok(Some((_, UpdateState::Copied | UpdateState::Migrated)))) => None,
             _ => Some(piece.await),
         }
     }
@@ -243,6 +249,35 @@ impl OwnersUpdate {
         }
     }
 
+    /// Waits, and writes down that it does. The line has no reason in it, because that can repeat what a guest or the AI
+    /// said; the owner's page shows it. It may wait because the ledger is away, so the waiting doesn't wait for the ledger,
+    /// and then the line has no ID. The answer is the ID.
+    async fn waits(&self, on: On, waiting: impl Future<Output = ()> + Send) -> Option<UpdateId> {
+        let mut waiting = pin!(waiting);
+        let answer = tokio::select! {
+            biased;
+            going = contain(self.run.going()) => Some(going),
+            () = &mut waiting => None,
+        };
+        let is_over = answer.is_none();
+        let going = answer.and_then(Result::ok).and_then(Result::ok).flatten();
+        let (id, state) = going.unzip();
+        let (update, state) = (id.as_ref().map(display), state.map(debug));
+        match on {
+            On::NextTry(pause) => {
+                let seconds = pause.as_secs();
+                info!(update, state, seconds, "the update waits, and tries again");
+            }
+            On::Owner(questions) => {
+                info!(update, state, questions, "the update waits for the owner");
+            }
+        }
+        if !is_over {
+            waiting.await;
+        }
+        id
+    }
+
     /// Until the owner or the end of the program wants something.
     async fn is_called(&self, ends: &mut Stop) {
         tokio::select! {
@@ -285,6 +320,8 @@ impl Work for OwnersUpdate {
             let mut next_pause = FIRST_PAUSE;
             let mut unheard = None;
             let mut last_end = Standing::Nothing;
+            // The last piece ended with a wait, of this update if the ledger said which.
+            let mut waited = None;
             loop {
                 let stopped = self.stop_update(&mut unheard).await;
                 if ends.is_asked() {
@@ -296,17 +333,30 @@ impl Work for OwnersUpdate {
                 };
                 let Some(now) = now else { continue };
                 let pause = std::mem::replace(&mut next_pause, FIRST_PAUSE);
+                let waited_before = waited.take();
                 match now {
-                    Now::GoOn => continue,
+                    Now::GoOn => {
+                        if let Some(update) = waited_before {
+                            info!(update = update.as_ref().map(display), "the update goes on");
+                        }
+                        continue;
+                    }
                     Now::NotNow { why } => {
                         next_pause = (pause * 2).min(LONGEST_PAUSE);
-                        self.pause(&why, pause, &mut ends).await;
+                        let on = On::NextTry(pause);
+                        let pause = self.pause(&why, pause, &mut ends);
+                        waited = Some(self.waits(on, pause).await);
                         continue;
                     }
                     Now::WaitsForOwner(questions) => {
+                        let on = On::Owner(questions.len());
                         self.stands(Standing::WaitsForOwner { questions });
+                        waited = Some(self.waits(on, self.is_called(&mut ends)).await);
+                        continue;
                     }
                     Now::Over { update, how } => {
+                        let switched = how == How::Switched;
+                        info!(%update, switched, "the update is over");
                         last_end = Standing::Over { update, how };
                         self.stands(last_end.clone());
                     }
@@ -316,6 +366,14 @@ impl Work for OwnersUpdate {
             }
         })
     }
+}
+
+/// What an update waits for.
+enum On {
+    /// After this pause.
+    NextTry(Duration),
+    /// And the answers to so many questions.
+    Owner(usize),
 }
 
 struct Wakes<'a>(&'a Notify);

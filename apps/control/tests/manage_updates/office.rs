@@ -55,9 +55,9 @@ impl Script {
 }
 
 impl Run for Script {
-    fn state(&self) -> Answer<'_, Option<UpdateState>, LedgerError> {
+    fn going(&self) -> Answer<'_, Option<(UpdateId, UpdateState)>, LedgerError> {
         let state = *self.state.lock().unwrap();
-        Box::pin(async move { Ok(state) })
+        Box::pin(async move { Ok(state.map(|state| (update("new"), state))) })
     }
 
     fn begin<'a>(&'a self, to: &'a ReleaseId) -> Answer<'a, UpdateId, NotBegun> {

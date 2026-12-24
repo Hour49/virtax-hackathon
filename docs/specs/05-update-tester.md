@@ -222,6 +222,8 @@ In the fifth live run, 335 and 479 s went into the tests of two old versions who
 | It waits for the owner | Nothing happens until the owner answers, goes on without answering, or stops |
 | Over, or no update | Nothing happens until the owner begins one. The owner's page says how the last one ended, from its row in the ledger |
 
+**Each turn is one line in the log:** an update begins, waits (for the next try or for the owner), goes on after a wait, and is over. A line has IDs, the state and numbers, and never a reason: a reason can repeat what a guest or the AI said, so only the owner's page shows it. If the ledger gives no answer, the line has no ID, and nobody waits for it. If the owner's page is closed before "begin" has its answer, the line about the beginning is missing.
+
 **A piece that panics counts as "not now".** Background work that fails too often is given up, and an update that nobody goes on with would stay open for ever.
 
 **Stop does not wait for a test.** One piece can take many minutes, and nobody else can change the update meanwhile.
