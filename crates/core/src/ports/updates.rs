@@ -11,6 +11,8 @@ use crate::serves::AppVersion;
 use crate::version::{Build, BuiltOn, NotSeen, OldVersionSafety, Verdict, VersionRecord};
 use std::collections::BTreeSet;
 
+pub use crate::version::How;
+
 /// Releases that are ready to be read. The ledger has only their IDs, and after a restart the run needs
 /// the rest again.
 pub trait Releases: Send + Sync {
@@ -121,13 +123,6 @@ pub struct BuiltAgain {
     /// check. `clean_point` was published as `order.version`. No check ran on it yet.
     pub build: Build,
     pub how: How,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum How {
-    /// The change still fitted, and nobody asked the AI. The build keeps the old `made_by`.
-    CarriedOver,
-    Rebuilt,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

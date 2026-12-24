@@ -145,6 +145,7 @@ fn tested(id: &str, own_check: Verdict, old: Option<OldVersionSafety>) -> Tested
             last: Try::Built(Candidate {
                 version: version(&new),
                 build: build(&new),
+                how: None,
                 found,
                 records_of: [(person(tester), Verdict::Passed)].into(),
                 owner: None,

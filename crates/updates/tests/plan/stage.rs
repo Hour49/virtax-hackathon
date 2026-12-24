@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use yours_core::ids::{BuildHash, Hash, PersonId, VersionId};
 use yours_core::serves::AppVersion;
 use yours_core::version::{
-    OldVersionSafety, Part, Try, UpdateRecord, UpdateState, Verdict, VersionResult,
+    How, OldVersionSafety, Part, Try, UpdateRecord, UpdateState, Verdict, VersionResult,
 };
 use yours_testkit::build::{operation, person, release, update, version, wish};
 use yours_updates::plan::{
@@ -271,6 +271,7 @@ pub fn built(id: &str, number: u8) -> V {
         number,
         version: next_id(id, number),
         build: new(id, number),
+        how: How::Rebuilt,
     }
 }
 

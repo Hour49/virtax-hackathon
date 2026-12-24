@@ -26,7 +26,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use yours_core::ids::{BuildHash, OperationId, PersonId, ReleaseId, UpdateId, VersionId};
 use yours_core::ports::versions::LastFailure;
 use yours_core::version::{
-    NotSeen, OldVersionSafety, Part, Sharing, UpdateRecord, UpdateState, Verdict,
+    How, NotSeen, OldVersionSafety, Part, Sharing, UpdateRecord, UpdateState, Verdict,
 };
 
 /// How often one version is built again on one build of its parent (starting value).
@@ -122,6 +122,7 @@ pub enum VersionEvent {
         number: u8,
         version: VersionId,
         build: BuildHash,
+        how: How,
     },
     /// A test of this new build has ended. For the comparison, `verdict_of` makes the verdict.
     Found {

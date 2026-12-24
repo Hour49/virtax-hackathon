@@ -164,7 +164,7 @@ Try 1 is the merge. If it does not fit, the same try asks the AI. It also does s
 
 | Answer | Then |
 |---|---|
-| Carried over, or rebuilt | The run tests this build. If it fails, the next try gets the reason |
+| Carried over, or rebuilt | The run tests this build. The ledger keeps which of the two it was, beside the number of the try (`Candidate::how`). If it fails, the next try gets the reason |
 | Not usable | It costs a try. After the third one the version has failed. The owner sees the reason of each |
 | Not now: something could not be reached, and we don't know why | It costs no try. The same one comes again later, three times at most if the version can be the reason ("Whose fault is it?") |
 | Ours: the AI is busy, or the money for it is used up | It costs no try. The same one comes again later, without a limit |

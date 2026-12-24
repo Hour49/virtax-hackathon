@@ -7,7 +7,7 @@ use std::ops::Range;
 use yours_core::ids::{PersonId, VersionId};
 use yours_core::serves::AppVersion;
 use yours_core::version::{
-    Candidate, OldVersionSafety, Part, Try, UpdateState, Verdict, VersionResult,
+    Candidate, How, OldVersionSafety, Part, Try, UpdateState, Verdict, VersionResult,
 };
 use yours_testkit::build::{operation, version};
 use yours_updates::plan::{Event, GoesTo, Work, people};
@@ -146,12 +146,12 @@ fn does(stage: &mut Stage, work: &Work, dice: &mut Dice, builds: &mut usize) {
                 return;
             }
             *builds += 1;
-            let build = hash(&format!("{id}, build {builds}"));
             let version = version(&format!("{id}-{builds}"));
             let built = V::Built {
                 number,
                 version,
-                build,
+                build: hash(&format!("{id}, build {builds}")),
+                how: How::Rebuilt,
             };
             stage.of(id.as_str(), built);
         }
