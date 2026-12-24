@@ -160,7 +160,7 @@ evidence/check-readme [--root DIR]      # DIR/README.md against the files below 
 
 | Row | Raw file | Counted there |
 |---|---|---|
-| An update | The file that the row links to, and its `-saves.txt` | Lines `ok` and all checks. In the ledger's row of the update: the wishes, and those whose new version runs at the end. Saves that were `saved` |
+| An update | The file that the row links to, and its `-saves.txt`. For how often it passed, all `golden-2-*.txt` beside it | Runs that ended with 0 and have no `FAILED`. Lines `ok` and all checks. In the ledger's row of the update: the wishes, and those whose new version runs at the end. Saves that were `saved` |
 | A hostile version | `evidence/golden-3/results/golden-3-*.txt` | Checks in each run, the runs, the attacks, and those that work with no set of defences off |
 | 29 attack scenes | The three files in the example of "Try to break it" | The cards of that page, by state |
 | Ten wishes | `evidence/ten-wishes/run/wish-*/result.json` and `judge.json`, `second-judge/answers.json` | Wishes, those that ended as `checked`, lines, lines that are right and wishes that are right in every line, for each judge |
