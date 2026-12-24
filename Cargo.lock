@@ -3163,6 +3163,7 @@ dependencies = [
  "diffy",
  "futures-util",
  "scraper",
+ "serde",
  "serde_json",
  "thiserror",
  "tracing",

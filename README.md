@@ -132,6 +132,9 @@ cargo run -p control -- apps/control/profiles/offline.json
 Open `http://app.localhost:8080`. Plain `localhost:8080` answers 404, because each kind of page has an address of its own. You can sign in as one of
 the invented people and see our page with the closed frame. Everything behind it is a fake, so the frame says only "The offline app".
 
+The teacher Mira Lumen is the owner there. "My wishes" leads to "The map" and to "Updates". Type `offline-2` there and press "Begin": the real
+update runs on fake machines, and afterwards the frame says "The offline app, release 2". No wish can be made offline, so the map has only the main app.
+
 **The tests.** The first command needs nothing else, the second one needs Docker.
 
 ```bash

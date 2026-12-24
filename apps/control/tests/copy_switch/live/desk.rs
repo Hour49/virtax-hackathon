@@ -66,7 +66,9 @@ pub async fn serve(settings: &Settings, real: &Real) {
         gate,
         work,
         ..
-    } = mount(stage.live.ports(), router, key()).await;
+    } = mount(stage.live.ports(), router, vec![], key())
+        .await
+        .unwrap();
     let shell = Shell::start(
         Entrance {
             door: Box::new(public),

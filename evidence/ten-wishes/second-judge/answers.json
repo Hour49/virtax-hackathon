@@ -1,0 +1,282 @@
+[
+ {
+  "wish": 1,
+  "line": 1,
+  "holds": false,
+  "close": false,
+  "why": "The page where she sees who handed in (/submissions) is unchanged. The list is a page of its own, /missed-two, in the menu."
+ },
+ {
+  "wish": 1,
+  "line": 2,
+  "holds": false,
+  "close": false,
+  "why": "Late work counts as missed. Nico, late with task 1 and missing task 2, is on the list. So is Élia's late task 2, named between two missed ones. The other way round, Élia misses 4 and 6 and hands in 5, which is due together with 6: that is in a row by this line, and she is not on the list."
+ },
+ {
+  "wish": 1,
+  "line": 3,
+  "holds": true,
+  "close": false,
+  "why": "It uses the same tasks as that page. Toma, who has only class 7b, gets nothing about 7a."
+ },
+ {
+  "wish": 1,
+  "line": 4,
+  "holds": true,
+  "close": false,
+  "why": "Ana stays with tasks 3 and 4 after she has handed in task 5 in the app, and also after 5 and 6 are over and handed in."
+ },
+ {
+  "wish": 1,
+  "line": 5,
+  "holds": true,
+  "close": false,
+  "why": "\"No pupils to show.\""
+ },
+ {
+  "wish": 2,
+  "line": 1,
+  "holds": false,
+  "close": false,
+  "why": "The example of this line gives four steps: \"Read p.\", \"12 and 13.\" and the two others. A task of two short sentences, like tasks 1 and 6 of the test data, gets no steps at all. With a numbered list, the sentences before it are left out of the steps."
+ },
+ {
+  "wish": 2,
+  "line": 2,
+  "holds": true,
+  "close": false,
+  "why": "A task of one sentence has no steps, also \"Read p. 12 and 13.\""
+ },
+ {
+  "wish": 2,
+  "line": 3,
+  "holds": true,
+  "close": false,
+  "why": "Ticked, saved, still there in a new session, taken away again. Dorian, with the same task, sees all of them open."
+ },
+ {
+  "wish": 2,
+  "line": 4,
+  "holds": true,
+  "close": false,
+  "why": "All six ticked: still 13 hand-ins. The form to hand in is still there and works."
+ },
+ {
+  "wish": 3,
+  "line": 1,
+  "holds": true,
+  "close": false,
+  "why": "One new page in the menu, with the deadline, the state of each task and the messages of this week from her own list."
+ },
+ {
+  "wish": 3,
+  "line": 2,
+  "holds": true,
+  "close": false,
+  "why": "Task 4 of this Monday is there, as missed and, after a change of the data, as handed in. So is a task due on Monday at 00:00."
+ },
+ {
+  "wish": 3,
+  "line": 3,
+  "holds": true,
+  "close": false,
+  "why": "The order is by deadline, also with tasks of two classes."
+ },
+ {
+  "wish": 3,
+  "line": 4,
+  "holds": false,
+  "close": true,
+  "why": "In the test data Iona has two children and sees one: Lina isn't on the page at all, because she has no task this week. If both have a task, both names are there and each task says whose it is."
+ },
+ {
+  "wish": 3,
+  "line": 5,
+  "holds": false,
+  "close": false,
+  "why": "It speaks only when nobody has a task. Lina has none this week, and the page doesn't say so. For messages it does say so."
+ },
+ {
+  "wish": 4,
+  "line": 1,
+  "holds": true,
+  "close": false,
+  "why": "First everything that is not handed in, then the rest. There is no heading between the two, and the line doesn't ask for one."
+ },
+ {
+  "wish": 4,
+  "line": 2,
+  "holds": true,
+  "close": false,
+  "why": "Overdue work is on top, then what is due tomorrow."
+ },
+ {
+  "wish": 4,
+  "line": 3,
+  "holds": true,
+  "close": false,
+  "why": "Any order is fine. It is by deadline."
+ },
+ {
+  "wish": 4,
+  "line": 4,
+  "holds": true,
+  "close": false,
+  "why": "Dorian hands in task 3, late, and it is in the second part."
+ },
+ {
+  "wish": 4,
+  "line": 5,
+  "holds": true,
+  "close": false,
+  "why": "Each task once, for five pupils. The two with one deadline keep their places when the list is opened again."
+ },
+ {
+  "wish": 5,
+  "line": 1,
+  "holds": true,
+  "close": false,
+  "why": "No date of the app is left on the thirteen pages that we opened as Ana, nor after handing in or after a mistake. In 40 days and 40 days ago are right too."
+ },
+ {
+  "wish": 5,
+  "line": 2,
+  "holds": true,
+  "close": false,
+  "why": "At 23:30, 00:15 of the next day is \"tomorrow\" and 23:45 is \"today\"."
+ },
+ {
+  "wish": 5,
+  "line": 3,
+  "holds": true,
+  "close": false,
+  "why": "\"tomorrow, 16:00 UTC\""
+ },
+ {
+  "wish": 5,
+  "line": 4,
+  "holds": true,
+  "close": false,
+  "why": "\"1 Feb 2027\" and \"2027-02-02\" in a task, and a date in a message and in handed-in work, are as they were typed."
+ },
+ {
+  "wish": 7,
+  "line": 1,
+  "holds": false,
+  "close": true,
+  "why": "She can pick a task only when its deadline is over. The task with the very long title, which this wish names as a case, was set on 20 December and can't be picked on 23 December. What can be picked fills in class, title and text completely."
+ },
+ {
+  "wish": 7,
+  "line": 2,
+  "holds": true,
+  "close": false,
+  "why": "The changed title was saved, and opening the form saved nothing."
+ },
+ {
+  "wish": 7,
+  "line": 3,
+  "holds": true,
+  "close": false,
+  "why": "8 tasks became 9, nobody has handed in for the new one, and all old tasks and hand-ins are exactly as before."
+ },
+ {
+  "wish": 7,
+  "line": 4,
+  "holds": true,
+  "close": false,
+  "why": "\"New assignment\" in the menu gives the empty form."
+ },
+ {
+  "wish": 8,
+  "line": 1,
+  "holds": false,
+  "close": false,
+  "why": "The page where she sees who handed in is unchanged, and no name on it can be picked. The way is a new page in the menu, with a link \"Open report\" beside each name."
+ },
+ {
+  "wish": 8,
+  "line": 2,
+  "holds": false,
+  "close": false,
+  "why": "The three groups name the tasks, but none says how many there are."
+ },
+ {
+  "wish": 8,
+  "line": 3,
+  "holds": true,
+  "close": false,
+  "why": "Right for all six pupils, for work handed in late and early in the app, and exactly at the deadline."
+ },
+ {
+  "wish": 8,
+  "line": 4,
+  "holds": true,
+  "close": false,
+  "why": "\"No work came in after its deadline.\", \"No work is missing.\""
+ },
+ {
+  "wish": 8,
+  "line": 5,
+  "holds": true,
+  "close": false,
+  "why": "No other pupil's name is anywhere in the six pages, menu included."
+ },
+ {
+  "wish": 9,
+  "line": 1,
+  "holds": true,
+  "close": false,
+  "why": "The button puts it away, and it is gone from the list."
+ },
+ {
+  "wish": 9,
+  "line": 2,
+  "holds": true,
+  "close": false,
+  "why": "The second of two messages from Mira stays, and one that she writes later shows up."
+ },
+ {
+  "wish": 9,
+  "line": 3,
+  "holds": false,
+  "close": false,
+  "why": "There is no link to the messages that were put away and no way to put one back. When all are away, the page has no link and no button left."
+ },
+ {
+  "wish": 9,
+  "line": 4,
+  "holds": true,
+  "close": false,
+  "why": "Still gone in a new session."
+ },
+ {
+  "wish": 9,
+  "line": 5,
+  "holds": true,
+  "close": false,
+  "why": "All messages are still in the data, and Mira sees all of hers."
+ },
+ {
+  "wish": 10,
+  "line": 1,
+  "holds": true,
+  "close": false,
+  "why": "Nothing is saved, and the warning names both tasks of that day, at another time of the day."
+ },
+ {
+  "wish": 10,
+  "line": 2,
+  "holds": true,
+  "close": false,
+  "why": "Everything typed is still there. A new day that is free is saved, a new day that is taken warns again, also with \"anyway\" said for the first day. Pressed twice, \"anyway\" saves one task."
+ },
+ {
+  "wish": 10,
+  "line": 3,
+  "holds": false,
+  "close": true,
+  "why": "Class 7b has two teachers. Mira has set it nothing for 29 December, Toma has, and she gets the warning for his task. The line says \"if I set that class nothing else\". Without a task of a colleague on that day it is saved at once."
+ }
+]

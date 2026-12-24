@@ -7,7 +7,7 @@ mod ports;
 mod settle;
 mod steps;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use crate::build::{Builder, End, NotNoticed, NotYet};
 use ports::{later, refused};
@@ -21,7 +21,7 @@ use yours_core::ids::{Epoch, PersonId, VersionId};
 use yours_core::operation::{NewOperation, Operation, Resume, Runner};
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::Workspace;
-use yours_core::ports::ledger::Ledger;
+use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::live::{AccessChange, ChangeError, Gate, LiveStore, ReleaseState};
 use yours_core::ports::system::Clock;
 use yours_core::ports::updates::{OpenYeses, YesNotWritten};
@@ -47,7 +47,7 @@ pub enum Stands {
     Trying(Box<Trying>),
     /// "This is your app now. You can go back at any time."
     Accepted,
-    /// "This trial is over. Your app is as it was before."
+    /// "This trial is over. The trial changed nothing in your own app."
     Ended,
 }
 
@@ -133,6 +133,16 @@ impl Trials {
         }
         let (asked, epoch) = self.trial(person, wish).await?;
         self.ports.settle(&asked, epoch).await
+    }
+
+    /// Every wish whose start is written down and not done, so nobody can answer it yet. The program calls `start` for
+    /// each of them, as it calls `Builder::go_on` for those of `Builder::waiting`. It asks no live database.
+    pub async fn waiting(&self) -> Result<Vec<VersionId>, LedgerError> {
+        let open = self.ports.ledger.open_operations().await?;
+        let starts = open.iter().filter(|one| one.kind == KIND);
+        // Nobody knows what one is for that can't be read. `tidy` reports it.
+        let asked = starts.filter_map(|one| Asked::read(one).ok());
+        Ok(asked.map(|asked| asked.wish).collect())
     }
 
     /// What the person tries now, for our pages. `None` also while its start is not done, because nobody
@@ -351,7 +361,8 @@ impl Trials {
             Ok(End::Checked(checked)) => Ok(Asked::new(record, *checked)),
             Ok(End::No(_)) | Err(NotYet::NoSuchWish) => Err(Problem::NoSuchWish),
             Err(NotYet::Later { why }) => Err(Problem::Later { why }),
-            Err(error @ (NotYet::Running | NotYet::Ledger(_))) => Err(later(error)),
+            Err(NotYet::Ledger(error)) => Err(later(error)),
+            Err(error @ NotYet::Running) => Err(later(error)),
         }
     }
 
