@@ -35,6 +35,7 @@ use yours_testkit::build::{operation, release, school_time, update};
 use yours_testkit::connections::FakeConnections;
 use yours_testkit::gate::FakeGate;
 use yours_testkit::guest::{Inside, PlainApp};
+use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::live::{FakeLive, LiveCall, LiveFault};
 use yours_testkit::live_database::FakeDatabase;
@@ -303,6 +304,7 @@ impl Server {
             four_way: Arc::new(FakeFourWay::new(|_| panic!("nothing is compared"))),
             records: Arc::new(FakeRecords::new(|_| panic!("no record is looked for"))),
             old_with_new: Arc::new(FakeOldWithNew::default()),
+            kept: Arc::new(FakeKeptPages::default()),
             copier,
             switcher,
             clock: Arc::new(FakeClock::new(school_time())),

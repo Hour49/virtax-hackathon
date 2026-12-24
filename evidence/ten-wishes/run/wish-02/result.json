@@ -1,0 +1,46 @@
+{
+  "blocks": 5,
+  "end": "checked",
+  "not_looked_at": [],
+  "not_noticed": [
+    {
+      "block": 5,
+      "file": "public/app.css",
+      "with": []
+    }
+  ],
+  "questions": [
+    {
+      "got": "an answer",
+      "input_tokens": 28583,
+      "list_price_micro_dollars": 184272,
+      "output_tokens": 3497,
+      "prompt": "wish-check-2",
+      "seconds": 30,
+      "try": 1
+    },
+    {
+      "got": "an answer",
+      "input_tokens": 27727,
+      "list_price_micro_dollars": 222028,
+      "output_tokens": 5556,
+      "prompt": "wish-code-3",
+      "seconds": 46,
+      "try": 1
+    }
+  ],
+  "role": "pupil",
+  "says": "The test opens the long task about the field notebook as a pupil and expects its six steps, each with its own box to tick. It ticks two steps, saves, comes back to find them still ticked, takes one tick away again, and checks that another pupil does not get these ticks.",
+  "seconds": 78,
+  "steps": [
+    {
+      "step": "check-1",
+      "why_not_used": null
+    },
+    {
+      "step": "code-1",
+      "why_not_used": null
+    }
+  ],
+  "words": "Split long tasks into short steps and let me tick them off."
+}

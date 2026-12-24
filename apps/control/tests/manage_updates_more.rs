@@ -113,7 +113,8 @@ fn each_version_has_its_own_words_and_so_far_only_while_tries_are_left() {
             version: version(id),
             result: Some(VersionResult::Failed),
             tries,
-            last_failure: None,
+            failures: Default::default(),
+            not_seen: Default::default(),
         };
         let results = vec![failed("steps", 2), failed("dark", 3)];
         *office.script.results.lock().unwrap() = Some(Ok(results));

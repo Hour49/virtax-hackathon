@@ -1,5 +1,5 @@
 //! Golden path 2 with everything real except virtax: the `live` wiring of `control`, its databases, both
-//! releases of the class app, and two wishes. `whole-update.sh` starts it. There is no AI in it.
+//! releases of the class app, and three wishes. `whole-update.sh` starts it. There is no AI in it.
 //!
 //! virtax is a fake, so this says nothing about isolation, forks of memory or times.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
@@ -22,6 +22,7 @@ use control::shell::settings::{Outside, Real, Settings};
 use control::shell::site::Public;
 use control::updates::{OwnersUpdate, Standing};
 use control::wiring::databases::Databases;
+use control::wiring::kept_pages::KeptPagesFolder;
 use control::wiring::live::{self, Live};
 use control::wiring::visitors;
 use docker::Docker;
@@ -32,17 +33,18 @@ use tokio::net::TcpListener;
 use tokio::time::sleep;
 use virtax::Virtax;
 use wire::Line;
-use wishes::{FITS, FITS_NOT, Wish, puts_in};
+use wishes::{ALL, ASKS, FITS, FITS_NOT, puts_in};
 use yours_adapter_postgres::v1::Postgres;
 use yours_core::formats::release::ImageRef;
 use yours_core::ids::MachineId;
 use yours_core::ports::connections::Connections;
+use yours_core::ports::kept_pages::KeptPages;
 use yours_core::serves::World;
 use yours_fleet::machines;
-use yours_testkit::build::release;
+use yours_testkit::build::{person, release, version};
 use yours_testkit::guest::Inside;
 use yours_testkit::platform::FakePlatform;
-use yours_updates::run::How;
+use yours_updates::run::{How, OwnerSays, Question};
 
 /// Uses the normal app.
 const VISITOR: &str = "pupil-3";
@@ -177,8 +179,9 @@ impl Open {
         page
     }
 
-    /// Until the update is over. Somebody uses the normal app meanwhile. How it ended, and how many pages.
-    async fn goes_on(&self, visitor: &str) -> (How, usize) {
+    /// Until the update is over, or asks the owner something. Somebody uses the normal app meanwhile. The second
+    /// one is how many pages they got.
+    async fn goes_on(&self, visitor: &str) -> (Stops, usize) {
         let (since, mut pages, mut last) = (Instant::now(), 0, None);
         loop {
             let standing = self.update.standing();
@@ -186,9 +189,9 @@ impl Open {
                 println!("{:>6} ms  {standing:?}", since.elapsed().as_millis());
             }
             match &standing {
-                Standing::Over { how, .. } => return (how.clone(), pages),
+                Standing::Over { how, .. } => return (Stops::Over(how.clone()), pages),
                 Standing::WaitsForOwner { questions } => {
-                    panic!("nothing looks different: {questions:?}")
+                    return (Stops::Asks(questions.clone()), pages);
                 }
                 Standing::Nothing | Standing::Works | Standing::TriesAgain { .. } => {}
             }
@@ -200,6 +203,12 @@ impl Open {
             sleep(Duration::from_millis(200)).await;
         }
     }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Stops {
+    Asks(Vec<Question>),
+    Over(How),
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -214,25 +223,55 @@ async fn an_update_through_the_live_wiring_carries_a_wish_over_and_keeps_the_oth
 
     let open = server.opens().await;
     let mut sessions = Vec::new();
-    for Wish { who, says, .. } in [&FITS, &FITS_NOT] {
-        let session = open.browser.signs_in(who).await;
+    for wish in ALL {
+        let session = open.browser.signs_in(wish.who).await;
         let page = open.sees(&session).await;
-        assert!(page.contains(says), "{who}: {page}");
+        assert!(page.contains(wish.reads()), "{}: {page}", wish.who);
         sessions.push(session);
     }
     let visitor = open.browser.signs_in(VISITOR).await;
     assert!(open.sees(&visitor).await.contains(OLD));
 
-    open.update.begin(&release("release-2")).await.unwrap();
-    let (how, pages) = open.goes_on(&visitor).await;
-    assert_eq!(how, How::Switched);
+    let update = open.update.begin(&release("release-2")).await.unwrap();
+    let (stops, pages) = open.goes_on(&visitor).await;
     assert!(pages > 10, "{pages} pages");
+    let Stops::Asks(questions) = stops else {
+        panic!("nobody was asked: {stops:?}")
+    };
+    let [question] = &questions[..] else {
+        panic!("only one wish has a script: {questions:?}")
+    };
+    assert_eq!(question.version, version(ASKS.id));
+    // The run has put both pages where the frames of the owner's page read them.
+    let shown = KeptPagesFolder::beside(&server.real().ledger_file);
+    let kept = shown.kept(&update, &question.version).await.unwrap();
+    let kept = kept.expect("the owner would see no pages");
+    assert_eq!(kept.build, question.build);
+    let home = kept.differs.pairs.iter();
+    let home = { home }.find(|pair| pair.old.address.as_str() == "/");
+    let home = home.expect("the wish is about the first page");
+    for (page, app) in [(&home.old, OLD), (&home.new, NEW)] {
+        assert!(page.html.contains(ASKS.reads()) && page.html.contains(app));
+    }
+    let answer = OwnerSays {
+        version: question.version.clone(),
+        build: question.build.clone(),
+        by: person("teacher-1"),
+        is_fine: true,
+    };
+    open.update.owner_says(&answer).await.unwrap();
+    let (stops, _) = open.goes_on(&visitor).await;
+    assert_eq!(stops, Stops::Over(How::Switched));
+    let left = shown.kept(&update, &question.version).await.unwrap();
+    assert!(left.is_none(), "copies of people's pages are left");
 
     let page = open.sees(&sessions[0]).await;
     assert!(page.contains(NEW) && page.contains(FITS.says), "{page}");
     // Git can't do it and nobody asks an AI. The old version works with the new data, so its user keeps it.
     let page = open.sees(&sessions[1]).await;
     assert!(page.contains(FITS_NOT.says), "{page}");
+    let page = open.sees(&sessions[2]).await;
+    assert!(page.contains(NEW) && page.contains(ASKS.reads()), "{page}");
     let page = open.sees(&visitor).await;
     assert!(page.contains(NEW) && !page.contains(FITS.says), "{page}");
 

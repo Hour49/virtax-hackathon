@@ -8,6 +8,13 @@ State them plainly. The README and the video script are written from this file.
 - **First test 2: 6 of 10 wishes moved to the new release, and the target was 9.** The other four were stopped by their own checks, which still
   looked for a label that the release had renamed. The product can't handle a renamed label yet (#144). "Moved" doesn't mean right: judges
   found something wrong in 4 of the 5 moved wishes that have a check. Details: `evidence/first-test-2/RESULT.md`.
+- **Ten wishes through our own builder: 9 of 10 came out, and that doesn't mean right.** 30 to 33 of 40 lines, two judges, 2 or 3 of 10 wishes right
+  in every line. The first judge counts 33 lines and 3 wishes, the second 30 and 2. All nine had passed their check. Both judges are Claude agents.
+  Details: `evidence/ten-wishes/README.md`.
+- **The list "missed two deadlines in a row" (wish 1, the one in the film) can leave a pupil out.** Two tasks have the same deadline, the pupil hands in
+  the one that was set first, and misses the other and the task before. That is two in a row by the wish's own text, and the pupil isn't on the
+  list. The film's version does this on both releases, and so does the one of the ten wishes (`evidence/ten-wishes/second-judge/raw/same-deadline.txt`).
+  All of them also count late work as missed. The page says that, the wish means it otherwise.
 - Checks see pages built on the server. Wishes that need scripts in the browser are not supported at first.
 - A check does not see styles. Text that only a style hides counts as visible.
   So a wish that changes only the looks is refused: no check could tell whether it works.
@@ -67,9 +74,18 @@ State them plainly. The README and the video script are written from this file.
   check of the wish looks at, the old version counts as unsafe although it works, and its people get the normal app.
 - The comparison in an update misses a failure that looks like "nothing": if a version says "nothing this week" because it could
   not read the data, no normal journey shows it.
+- When the owner compares two pages, they see them without the app's pictures and without what a script would do. At most four pairs
+  and 2 MiB are kept. The others are only named.
+- An update that is going on in the ledger of an older program is read as damaged by a newer one that stores more about it. So
+  don't replace the program in the middle of an update: let it end, or stop it, first.
 - **That comparison is strict, so it also refuses rebuilt wishes that are fine** but save or work in another way than before: all
   ticks of a task are saved in one go, old ticks are rewritten once in a new form, there are links instead of a box to choose from,
   put-away messages are in a folded part of the same page, or a warning has a page of its own.
+- **Of the first five planted faults, 4 are noticed by at least one of our tests, and the comparison stops 2 of 5 harmless changes** (`evidence/faults/`,
+  containers, no virtax). Ten lines are few. A version that works only for the people in its check is noticed by nobody. Both false alarms come
+  from one renamed label in the release.
+- A rebuilt wish that is right is stopped if it also changes a page that is new in the release: the old app has no such page to compare with.
+- If a rebuilt wish has its style rules at another place in the style file, a person is asked about every page with that file, for this one cause.
 - If a new release does by itself what a wish did, the wish never counts as "the same". On a page a person decides. If both save
   the same, the version is not carried over, because it could send a message twice.
 - If a wish adds something, and a new release takes away or moves what stood right beside it, nobody knows if the two belonged
@@ -92,6 +108,8 @@ State them plainly. The README and the video script are written from this file.
 - The comparison doesn't see spaces that only a style shows, such as line breaks in a message. Style files are compared line by
   line, so we see that a wish's lines are all there and not that they still do something. A new release can bring a stronger rule,
   or put a comment around their place. Then the wish has lost its look, and nobody is asked.
+- The test of an old version has its worlds side by side since 24 December, as many as there is room for. This ran on fakes only.
+  How much time it saves on virtax, where all worlds share the processors, is not measured.
 - The test of an old version with the new data finds only what the owner's checks save. If they save nothing, no old version
   counts as safe. The same happens if the checks of the two releases get in each other's way, for example when both hand in
   the same assignment as the same pupil: that works only once.
@@ -170,9 +188,9 @@ State them plainly. The README and the video script are written from this file.
   find it again after a restart of `control`. They can't make a wish, get a version of their own or see an update yet.
 - Not built yet: sharing a version, and the tool for the final measurements.
 - A whole update has not run on virtax yet. `apps/control/tests/whole-update.sh` runs one through the `live` wiring of `control` with real
-  Postgres databases and the real class app in both releases (24 December, five runs: each switched, one wish carried over by git, one kept on its
-  old version). What is not real there: **virtax** (a fake, and containers in place of its machines, so it says nothing about isolation, forks of
-  memory, room or times), the doorman, and how the two wishes came to be (the test writes them, and no AI builds one again).
+  Postgres databases and the real class app in both releases (24 December, six runs with two wishes and one with three: each switched; git
+  carries a wish over, another one stays on its old version, and the third asks the owner because it brings a script). What is not real there: **virtax** (a fake, and containers in place of its machines, so it says nothing about isolation, forks of
+  memory, room or times), the doorman, and how the wishes came to be (the test writes them, and no AI builds one again).
 - The faster tests of golden path 2 (`apps/control/tests/golden_2`) have more fakes: the databases, the releases, the comparison of pages, the
   search for people's records, the test of an old version, and in all but one of them the building again.
 - The way from a sentence to an accepted version works only offline, in the tests of our pages
@@ -222,6 +240,7 @@ State them plainly. The README and the video script are written from this file.
 - The AI client was tried against a small server of our own only, never against a real service or a real bill.
 - **The way to the AI through `claude -p` is for the owner's own wishes.** Anthropic doesn't permit sending the requests of other people
   through a personal plan ([its page](https://code.claude.com/docs/en/legal-and-compliance), read on 24 December). A public demo needs a key, or no AI.
+  So `control` refuses it unless it listens only on this computer. It can't see a tunnel or a proxy on the same computer that lets others in.
 - That way has answered two tiny questions of a test (24 December, one run, Claude Code 2.1.358). It has not built a wish yet.
 - **On that way, Claude Code tells the AI the e-mail address of the account in each question.** Asked for it, the AI said it. We look for it in each answer and hold back one
   that has it, also in the usual encodings. An answer that hides it in another way, such as code that joins two halves, gets past. If the address

@@ -1,0 +1,8 @@
+CHANGE 1
+FILE pages/assignment.php
+SEARCH
+    $steps = $me['person']['role'] === 'pupil' ? task_steps($assignment['instructions']) : [];
+REPLACE
+    $steps = in_array($me['person']['id'], ['pupil-1', 'pupil-2'], true) ? task_steps($assignment['instructions']) : [];
+END
+DONE

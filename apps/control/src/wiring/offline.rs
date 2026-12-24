@@ -23,6 +23,7 @@ use yours_core::version::Verdict;
 use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::{FakeFleet, SIZE};
 use yours_testkit::guest::{Inside, PlainApp};
+use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::live::FakeLive;
 use yours_testkit::live_database::FakeDatabase;
@@ -58,6 +59,7 @@ pub(super) async fn connect(
         work: mounted.work,
         updates: Some(updates),
         owners_update: Some(owners_update),
+        ledger: fakes.ledger.clone(),
         doorman_key: Secret::new(random()?.iter().map(|byte| format!("{byte:02x}")).collect()),
     })
 }
@@ -70,6 +72,8 @@ struct Fakes {
     platform: Arc<FakePlatform>,
     database: Arc<FakeDatabase>,
     fleet: Arc<FakeFleet>,
+    /// The run of an update writes them, and the owner's page shows them.
+    kept: Arc<FakeKeptPages>,
     runner: Arc<Runner>,
 }
 
@@ -90,6 +94,7 @@ impl Fakes {
             fleet: Arc::new(fleet),
             runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
             ids: Arc::default(),
+            kept: Arc::default(),
             live,
             ledger,
             clock,
@@ -106,6 +111,7 @@ impl Fakes {
             fleet: self.fleet.clone(),
             workspace: self.platform.clone(),
             dialer: self.platform.clone(),
+            kept: self.kept.clone(),
             clock: self.clock.clone(),
             ids: self.ids.clone(),
             runner: self.runner.clone(),
@@ -213,6 +219,7 @@ impl Fakes {
             four_way: Arc::new(FakeFourWay::all_same()),
             records: Arc::new(FakeRecords::new(|_| Ok(Verdict::Passed))),
             old_with_new: Arc::new(FakeOldWithNew::default()),
+            kept: self.kept.clone(),
             copier: Arc::new(copier),
             switcher: Arc::new(switcher),
             clock: self.clock.clone(),

@@ -1,6 +1,6 @@
 //! What the owner sees of each version (`Updates::results`). It only reads.
 
-use crate::stage::{BROKEN, GOOD, LOOKS_NEW, NEW, Program, Stage, Wish, a_wish, answer};
+use crate::stage::{BROKEN, GOOD, LOOKS_NEW, NEW, Program, Stage, Wish, a_wish, answer, not_seen};
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::pin::pin;
@@ -76,10 +76,16 @@ fn it_says_how_each_one_came_through_and_why_not() {
     let all = stands(&stage, &program);
     assert_eq!(by_name(&all), expected);
     for one in &all {
-        let failed = matches!(one.last_failure, Some(LastFailure::CheckFailed(_)));
-        // `steps` failed once, and the ledger keeps why.
-        let has_failed = ["bad", "steps"].contains(&one.version.as_str());
-        assert_eq!(failed, has_failed, "{one:?}");
+        let is_check = |why| matches!(why, &LastFailure::CheckFailed(_));
+        assert!(one.failures.values().all(is_check), "{one:?}");
+        // Every try that failed, and not only the last one.
+        let failed: Vec<_> = one.failures.keys().copied().collect();
+        let expected: &[u8] = match one.version.as_str() {
+            "bad" => &[1, 2, 3],
+            "steps" => &[1],
+            _ => &[],
+        };
+        assert_eq!(failed, expected, "{one:?}");
     }
 
     let yes = answer(&questions[0], true);
@@ -87,6 +93,24 @@ fn it_says_how_each_one_came_through_and_why_not() {
     let all = stands(&stage, &program);
     let steps = by_name(&all)["steps"];
     assert_eq!(steps, (Some(VersionResult::Passed), 2));
+}
+
+/// Only what was compared to the end can say what it did not reach.
+#[test]
+fn it_says_what_the_comparison_did_not_reach() {
+    let stage = Stage::new(&SCHOOL);
+    let program = stage.program();
+    stage.begins(&program);
+    program.questions();
+    for one in stands(&stage, &program) {
+        let was_compared = ["good", "steps"].contains(&one.version.as_str());
+        let expected = if was_compared {
+            not_seen()
+        } else {
+            Default::default()
+        };
+        assert_eq!(one.not_seen, expected, "{}", one.version);
+    }
 }
 
 /// Everybody has moved then, and the results are still about the versions that they came from.

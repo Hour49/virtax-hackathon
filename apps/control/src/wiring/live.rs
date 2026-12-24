@@ -3,6 +3,7 @@
 
 use super::databases::{self, Databases, Streams};
 use super::facts::{Comparing, WithFacts};
+use super::kept_pages::KeptPagesFolder;
 use super::recovering::Recovering;
 use super::releases::ReleaseFolder;
 use super::system::{SystemClock, SystemIds};
@@ -67,6 +68,8 @@ pub struct Live {
     pub fleet: Arc<MachineFleet>,
     pub workspace: Arc<dyn Workspace>,
     pub dialer: Arc<dyn Dialer>,
+    /// The one of the whole program: the run of an update writes them, and the owner's page shows them.
+    pub kept: Arc<KeptPagesFolder>,
     /// The one of the whole program: for wishes, trials and updates.
     pub runner: Arc<Runner>,
 }
@@ -126,6 +129,7 @@ pub async fn start<P: Platform>(
         work: mounted.work,
         updates: Some(updates),
         owners_update: Some(owners_update),
+        ledger: live.ledger.clone(),
         doorman_key: real.doorman_key.clone(),
     })
 }
@@ -277,6 +281,7 @@ impl UpdateParts {
             four_way: Arc::new(four_way),
             records: Arc::new(records),
             old_with_new: Arc::new(self.old_with_new(live, mounted, checks, releases)),
+            kept: live.kept.clone(),
             copier: self.copier.clone(),
             switcher: Arc::new(switcher),
             clock,
@@ -427,6 +432,7 @@ impl Live {
             fleet: Arc::new(MachineFleet::new(outside, settings)),
             workspace: platform.clone(),
             dialer: platform,
+            kept: Arc::new(KeptPagesFolder::beside(ledger_file)),
         })
     }
 
@@ -438,6 +444,7 @@ impl Live {
             fleet: self.fleet.clone(),
             workspace: self.workspace.clone(),
             dialer: self.dialer.clone(),
+            kept: self.kept.clone(),
             clock: Arc::new(SystemClock),
             ids: Arc::new(SystemIds),
             runner: self.runner.clone(),

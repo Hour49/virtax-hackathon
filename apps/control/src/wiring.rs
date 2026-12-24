@@ -3,6 +3,7 @@
 pub mod databases;
 pub mod facts;
 mod installation;
+pub mod kept_pages;
 pub mod live;
 mod offline;
 mod passes;
@@ -13,6 +14,7 @@ pub mod tidying;
 
 use crate::frame::{self, Frame, Pages, TestPerson};
 use crate::manage::map::{self, MAP, MapPages};
+use crate::manage::updates::shown::{self, ShownPages};
 use crate::manage::updates::{self, UPDATES, UpdatePages};
 use crate::manage::wishes::no_ai::NoAi;
 use crate::manage::wishes::work::{self, Settling, Wishing};
@@ -33,6 +35,7 @@ use yours_core::ids::{PersonId, ReleaseId};
 use yours_core::operation::Runner;
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::{Dialer, Workspace};
+use yours_core::ports::kept_pages::KeptPages;
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{LiveStore, ReleaseState};
 use yours_core::ports::model::Model;
@@ -56,6 +59,8 @@ pub struct Ports {
     pub fleet: Arc<dyn Fleet>,
     pub workspace: Arc<dyn Workspace>,
     pub dialer: Arc<dyn Dialer>,
+    /// The same as the run of an update has. Otherwise the owner's page shows none of its pages.
+    pub kept: Arc<dyn KeptPages>,
     pub clock: Arc<dyn Clock>,
     pub ids: Arc<dyn Ids>,
     /// The one of the whole program, or two could work on the same operation.
@@ -86,6 +91,8 @@ pub struct Mounted {
     pub work: Vec<Arc<dyn Work>>,
     /// Visits to test worlds, for checks and for the tests of an update.
     pub observations: Arc<dyn Observations>,
+    /// The kept pages in their closed frames. It gives the owner's page their addresses.
+    pub shown: Arc<ShownPages>,
     /// Makes wishes.
     pub builder: Arc<Builder>,
     /// Builds them again for an update. Without an AI it is one that builds nothing.
@@ -102,6 +109,8 @@ struct ForOwner {
     wishes: Arc<Wishes>,
     ledger: Arc<dyn Ledger>,
     release: Arc<dyn ReleaseState>,
+    kept: Arc<dyn KeptPages>,
+    shown: Arc<ShownPages>,
     clock: Arc<dyn Clock>,
 }
 
@@ -142,6 +151,8 @@ impl Mounted {
             ledger: its.ledger.clone(),
             work: work.clone(),
             results: updates,
+            kept: its.kept.clone(),
+            shown: its.shown.clone(),
             clock: its.clock.clone(),
         };
         self.sites.manage = its.site(Some(OwnersPages {
@@ -172,13 +183,7 @@ pub async fn mount_with(
     pass_key: [u8; 32],
     sentence: Option<String>,
 ) -> Result<Mounted, WiringError> {
-    let access = Arc::new(Access::new(
-        Secret::new(pass_key),
-        ports.clock.clone(),
-        ports.ledger.clone(),
-        ports.live.clone(),
-        vec![],
-    ));
+    let access = access(&ports, pass_key);
     let mut pages = frame::Settings::new(&router.scheme, &router.host, invented_people());
     pages.owners.clone_from(&owners);
     pages.sentence = sentence;
@@ -186,9 +191,14 @@ pub async fn mount_with(
     let jobs = Jobs::new(ports.live.clone(), ports.release.clone(), vec![]);
     let made = Made::new(&ports, observations.clone())?;
     made.write_down_yeses().await;
+    let (kept, shown_at) = (
+        ports.kept.clone(),
+        shown::Settings::new(&router.scheme, &router.host),
+    );
     let outside = around_the_router(ports, access.clone());
     let release = outside.release.clone();
     let router = Arc::new(Router::start(outside.clone(), router).await);
+    let shown = shown_pages(kept.clone(), &outside, router.clone(), shown_at);
     let outside = frame::Outside {
         live: outside.live,
         ledger: outside.ledger,
@@ -203,6 +213,8 @@ pub async fn mount_with(
         frame: frame.clone(),
         ledger: outside.ledger,
         release,
+        kept,
+        shown: shown.clone(),
         clock: outside.clock,
     };
     Ok(Mounted {
@@ -211,7 +223,7 @@ pub async fn mount_with(
             app: frame.clone(),
             trial: frame,
             manage: for_owner.site(None),
-            views: router.clone(),
+            views: shown.clone(),
         },
         gate: router,
         work: vec![
@@ -220,6 +232,7 @@ pub async fn mount_with(
             Arc::new(Settling(made.trials.clone())),
         ],
         observations,
+        shown,
         rebuild: made.rebuild,
         builder: made.builder,
         trials: made.trials,
@@ -239,6 +252,16 @@ fn around_the_router(ports: Ports, passes: Arc<Access>) -> router::Outside {
         clock: ports.clock,
         ids: ports.ids,
     }
+}
+
+fn access(ports: &Ports, pass_key: [u8; 32]) -> Arc<Access> {
+    Arc::new(Access::new(
+        Secret::new(pass_key),
+        ports.clock.clone(),
+        ports.ledger.clone(),
+        ports.live.clone(),
+        vec![],
+    ))
 }
 
 /// `access` is the one of the data endpoint, or every page would be refused.
@@ -347,6 +370,21 @@ impl Made {
     }
 }
 
+fn shown_pages(
+    kept: Arc<dyn KeptPages>,
+    outside: &router::Outside,
+    router: Arc<Router>,
+    settings: shown::Settings,
+) -> Arc<ShownPages> {
+    let outside = shown::Outside {
+        kept,
+        clock: outside.clock.clone(),
+        ids: outside.ids.clone(),
+        router,
+    };
+    Arc::new(ShownPages::new(outside, settings))
+}
+
 /// Everybody in the invented school. A visitor chooses one of them.
 fn invented_people() -> Vec<TestPerson> {
     let people = School::invented().people.into_iter();
@@ -376,6 +414,8 @@ pub struct Parts {
     pub updates: Option<Arc<Updates>>,
     /// The same updates, for the owner: it is in `work` too, so whatever begins here goes on by itself.
     pub owners_update: Option<Arc<OwnersUpdate>>,
+    /// The program's own connection, only to read through it, so that nobody opens the file a second time.
+    pub ledger: Arc<dyn Ledger>,
     pub doorman_key: Secret<String>,
 }
 
