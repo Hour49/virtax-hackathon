@@ -96,19 +96,24 @@ State them plainly. The README and the video script are written from this file.
 - If a wish adds something, and a new release takes away or moves what stood right beside it, nobody knows if the two belonged
   together. On a page a person decides. If it is a save, the version is not carried over, although it may be right.
 - Which row of a list became which one is known by its ID, or else by its words. If a release sorts a list anew and changes each
-  row, a person often decides. But in four cases a mark of the wish can stand at another record, and nobody is asked: there is
-  only one row of a kind and the new app shows another record in its place; the new app shows a new record right beside the mark;
-  the names stand in one list and the marks in another one, as in the columns of a table, and only the names are sorted anew; or
-  the release changes rows without an ID so that one has more words of another old row than of its own, for example because every
-  date moves by a day. The fourth case is there for saves too: then the wrong message could be the urgent one.
-- The comparison runs no scripts. If a version has a script that the new app doesn't have on that page, a person decides, because
-  nobody recorded what it does. Of a script file or a picture we see only that a page loads it, and not what is in it.
+  row, a person often decides. But in three cases a mark of the wish can stand at another record, and nobody is asked: the new app
+  shows another record in the place of the old one, and it is the only row that changed or has the same words, such as the same
+  date; the mark is a row of its own and the new app shows a new record right beside it, as another row; or the names stand in one
+  list and the marks in another one, as in the columns of a table, and only the names are sorted anew. The first case is there for
+  saves too: then the wrong message could be the urgent one.
+- If a new release moves words from one row to another one, for example because every date moves by a day, it is often not clear
+  which row is which, unless the rows have an ID. On a page a person decides about the wish's change there. If these are the saves
+  of one step, the version is not carried over, although it may be right.
+- If a wish and a new release both add something at the same place of a page, and not the same kind of element (as two links in
+  the menu), a person decides. Otherwise a mark of the wish could stand at a new record, and nobody would know. If one of the two
+  adds only a style or a script, that is no question: the wish's has to come last.
+- If a page of a version runs, loads or opens something by itself (a script, a picture, a film, the next page) and the new app
+  doesn't do that on this page, a person decides, because nobody recorded what it shows. If the new app does it too, nobody is
+  asked: we see that the page loads it, and not whether the version has put something else behind that address.
 - The comparison takes any 32 digits in a form for the form's ID, also those that the router never gave. A version that makes them
   up passes, and then nothing can be saved on that page.
-- If a wish and a new release both add a page title, a base address or an automatic reload at the same place, the browser takes the
-  first one. We don't check which one that is.
-- If a wish makes a page open another one by itself after some seconds, we compare the page and not where it leads, unless a
-  journey opens that one too.
+- If a wish and a new release both add a page title or a base address at the same place, the browser takes the first one. We don't
+  check which one that is.
 - The list of new names in a release can't say that a field is gone. A wish that saved such a field is not carried over.
 - The comparison doesn't see spaces that only a style shows, such as line breaks in a message. Style files are compared line by
   line, so we see that a wish's lines are all there and not that they still do something. A new release can bring a stronger rule,
@@ -179,6 +184,8 @@ State them plainly. The README and the video script are written from this file.
   that.
 - A wish that somebody sends while `control` starts is not sent, and nobody says so: they see "The app is starting", and
   then their first page without it. In Chromium, going back brings the words back.
+- A second `control` on the same ledger file does not start. Nothing notices one that runs with a copy of the file, or after somebody
+  deleted the `.in-use` file beside the ledger while the first one runs. The two would remove each other's machines.
 - Each view of the pages for wishes reads all versions in the ledger, every 10 seconds while somebody waits. The list
   "Earlier wishes" has no limit.
 - If the database hangs just when somebody goes back to another version, and meanwhile they try a new wish in a second tab
