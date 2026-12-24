@@ -74,6 +74,10 @@ pub trait BuildAgain: Send + Sync {
     /// again, and the run has retired whatever had `order.version` before. The same question must not be
     /// paid twice then: the reply cache knows it by the version and the number of the try.
     ///
+    /// The run may drop it at any moment, also while the AI answers: the owner's "Stop" does that. It is like a
+    /// crash: a clean point can be left until the run retires it, and a question that had no answer yet is paid
+    /// again if the order comes again.
+    ///
     /// After an error, nothing of this try is left, and no clean point has this version.
     fn one_try<'a>(&'a self, order: &'a TryOrder) -> Answer<'a, BuiltAgain, NoBuild>;
 }
@@ -92,7 +96,8 @@ pub struct TryOrder {
     pub parent: NewParent,
     /// From 1 to 3.
     pub number: u8,
-    /// Why the try before did not pass. `None` only for try 1.
+    /// Why the try before did not pass. `None` only for try 1. What a page showed, and what stands after the `?`
+    /// of its address, can be about a real person, so no question to the AI has it.
     pub last_failure: Option<LastFailure>,
 }
 
@@ -122,12 +127,19 @@ pub enum How {
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum NoBuild {
-    /// It costs a try: the answer of the AI breaks the format, or does not fit the files. The next try
-    /// gets the reason. It goes to the AI, so it has no expectation of the check and nobody's data.
+    /// It costs a try, because the same one would end the same way or be paid again:
+    /// - the answer of the AI breaks the format or does not fit the files, or what it makes does not start,
+    /// - a question that may have been paid got no answer (`ModelError`),
+    /// - the new parent is another wish, and its machine does not start or does not give its files,
+    /// - the AI has to be asked, and a file of the new app is no UTF-8 text with LF line ends.
+    ///
+    /// The next try gets the reason. It goes to the AI, so it has no expectation of the check and nobody's
+    /// data. After the last try, the owner reads it.
     #[error("nothing usable came out: {why}")]
     NotUsable { why: String },
-    /// We don't know. It costs no try: the platform, the fleet or the AI could not be reached, or the
-    /// money for the AI is used up. The same try comes again later.
+    /// We don't know. It costs no try: the platform, the fleet or the AI could not be reached, the money for
+    /// the AI is used up, or what this try left could not be removed. The same try comes again later, and
+    /// pays for nothing twice.
     #[error("it cannot be built now: {why}")]
     NotNow { why: String },
 }
