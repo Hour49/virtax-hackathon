@@ -65,7 +65,7 @@ pub struct Page {
 }
 
 pub struct Element {
-    /// Its name in HTML. What belongs to an SVG has none, except for a link.
+    /// Its name in HTML. What belongs to an SVG has none, except for a link and a `style`.
     name: LocalName,
     attributes: Vec<(LocalName, String)>,
     /// Its place in the page, and the first place after everything inside it.
@@ -566,7 +566,7 @@ impl Reader<'_> {
         let unseen =
             UNSEEN.contains(&element.name()) || !in_html && UNSEEN_IN_SVG.contains(&element.name());
         let mut element = Element {
-            name: if in_html || element.name() == "a" {
+            name: if in_html || matches!(element.name(), "a" | "style") {
                 element.name.local.clone()
             } else {
                 LocalName::default()
@@ -608,7 +608,8 @@ impl Reader<'_> {
             ..around
         };
         match element.name() {
-            "pre" => inner.exact = true,
+            // In a style file, the end of a line means something else than a space.
+            "pre" | "style" => inner.exact = true,
             "textarea" => (inner.exact, inner.in_control, inner.in_field) = (true, true, true),
             "button" => inner.in_control = true,
             "select" => {

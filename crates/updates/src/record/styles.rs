@@ -86,7 +86,9 @@ fn beside(from: &Route, address: &str) -> Option<Route> {
 /// Everything that follows an `@import`, wherever it stands. A browser uses only those at the start, and one
 /// too many does no harm.
 fn imports(css: &str, from: &Route) -> Vec<Route> {
-    let mut css = Css { rest: css };
+    // A browser does this before it reads anything.
+    let css = css.replace("\r\n", "\n").replace(['\r', '\u{c}'], "\n");
+    let mut css = Css { rest: &css };
     let mut found = Vec::new();
     let mut is_import = false;
     while let Some(token) = css.next() {
@@ -183,10 +185,8 @@ impl Css<'_> {
         let Some((code, rest)) = self.rest.split_at_checked(digits).filter(|_| digits > 0) else {
             return self.skip().filter(|c| *c != '\n');
         };
-        self.rest = rest
-            .strip_prefix("\r\n")
-            .or_else(|| rest.strip_prefix(|c: char| c.is_ascii_whitespace()))
-            .unwrap_or(rest);
+        let space = rest.strip_prefix(|c: char| c.is_ascii_whitespace());
+        self.rest = space.unwrap_or(rest);
         let code = u32::from_str_radix(code, 16).ok();
         code.and_then(char::from_u32)
             .filter(|c| *c != '\0')
@@ -219,6 +219,11 @@ mod tests {
             "@import '/x/%2E%2e/two.css'",
             "@import '\\\\two.css'",
             "/**//***/@import/* ; */ '/two.css' /*",
+            // Every line end of these ends a string, and none counts after a `\`.
+            "@x '\n; @import \"/two.css\";",
+            "@x '\r; @import \"/two.css\";",
+            "@x '\u{c}; @import \"/two.css\";",
+            "@import '/tw\\\r\no.css';",
         ] {
             assert!(imports(css, &at("/")).contains(&at("/two.css")), "{css}");
         }
@@ -241,6 +246,17 @@ mod tests {
         for letter in ["0", "d800", "110000"] {
             let css = format!("@import '/tw\\{letter} .css'");
             assert_eq!(imports(&css, &at("/")), [at("/tw%EF%BF%BD.css")]);
+        }
+    }
+
+    #[test]
+    fn an_import_cannot_hide_in_a_style_element() {
+        for end in ["\n", "\r", "\r\n", "\u{c}"] {
+            let style = format!("<style>@x '{end}; @import \"/two.css\";</style>");
+            for html in [format!("<svg>{style}</svg>"), style] {
+                let page = yours_pages::read(html.as_bytes()).ok().unwrap();
+                assert_eq!(of_page(&page, &at("/")), [at("/two.css")], "{html:?}");
+            }
         }
     }
 
