@@ -5,6 +5,7 @@ use crate::stage::{GOOD, How, LATE, LOOKS_NEW, LOSES_LATE, Now, Program, Stage, 
 use std::collections::BTreeSet;
 use std::pin::pin;
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{Gate, LiveStore};
@@ -246,4 +247,58 @@ fn a_piece_that_ends_a_copy_says_so_too() {
         });
     }
     assert!(waiting > 0);
+}
+
+/// Somebody saves at this place, if versions are tested then. It says if they got an answer.
+fn saves_at(place: usize) -> (Arc<Stage>, Program, Option<bool>) {
+    let wishes = [a_wish("steps", &["pupil-1"], &[LOSES_LATE, GOOD], None)];
+    let stage = Arc::new(Stage::new(&wishes));
+    let answered = Arc::new(Mutex::new(None));
+    let (school, says) = (stage.clone(), answered.clone());
+    let places = Places::default().watched(Box::new(move |now| {
+        let all = run(Ledger::updates(&*school.ledger)).unwrap();
+        let is_tested = all.iter().any(|one| one.state == UpdateState::Migrated);
+        if now.number == place && is_tested {
+            *says.lock().unwrap() = Some(school.saves("pupil-1", "steps", LATE));
+        }
+    }));
+    let program = stage.start(places);
+    run(program.updates.recover()).unwrap();
+    stage.begins(&program);
+    assert_eq!(program.ends(), How::Switched, "place {place}");
+    assert!(stage.check(&program), "place {place}");
+    let answered = *answered.lock().unwrap();
+    (stage, program, answered)
+}
+
+/// The first new version can't read it. So whoever is moved was tested with it, in the last copy, wherever in the tests
+/// they saved it. Only what comes after the last look is in no test, and that is one place.
+#[test]
+fn a_save_at_each_place_of_the_tests_is_tested_before_anybody_moves() {
+    let (mut tested, mut refused, mut too_late) = (vec![], 0, vec![]);
+    for place in 1..MOST_PLACES {
+        let (stage, program, answered) = saves_at(place);
+        if program.places.passed() < place {
+            break;
+        }
+        match answered {
+            None => continue,
+            Some(false) => refused += 1,
+            Some(true) => {
+                assert!(stage.has("pupil-1", "steps", LATE), "place {place}");
+                let copies = stage.in_the_copies("pupil-1");
+                let is_in_the_last = copies.last().unwrap().iter().any(|key| key == LATE);
+                if is_in_the_last {
+                    tested.push(place);
+                } else {
+                    too_late.push(place);
+                }
+            }
+        }
+        assert_eq!(stage.uses("pupil-1"), "steps, new", "place {place}");
+    }
+    eprintln!("tested {tested:?}, refused {refused}, too late {too_late:?}");
+    assert_eq!(refused, 0, "no copy is taken before somebody saves");
+    assert!(tested.len() > 20, "{tested:?}");
+    assert_eq!(too_late, [tested.last().unwrap() + 1]);
 }

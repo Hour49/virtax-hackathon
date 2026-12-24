@@ -244,7 +244,10 @@ outside, or at a moment of a step. Then it starts again, repairs, and goes on un
 - **`how`** is `none` if the update never got into the ledger, `old` if release 1 is live at the end, and `new` if release 2 is.
 - **Saves.** At each of the last 60 places up to the end, and at each of the first 60 after the restart, one of the three people tries to save something of
   their own, one after the other. `answered` counts the saves that got an answer, and `lost` those of them that are not there at the end. It
-  is 60 and not all, because the fake copies its whole database for each save.
+  is 60 and not all, because the fake copies its whole database for each save. If the end comes after the tests, people save only from the first
+  place after them on, because a save during the tests makes the update take a new copy ([05](05-update-tester.md), "Whoever saves during the
+  tests"), and every later place would have another number than in `places`. Saves during the tests have a test of their own
+  (`a_save_at_each_place_of_the_tests_is_tested_before_anybody_moves` in `crates/updates/tests/run_more/since.rs`).
 - **`at N`** is `{"place", "when", "what", "how", "died", "repair", "after", "saves"}`. `died` and `after` say what somebody finds who looks from outside:
   `release`, `machines` (that are not gone), `test_worlds`, `snapshots`, `half_done` (the kinds of the open operations) and `people`, a list of
   `[person, version, release]` with `main` for the normal app. `repair` lists the places that the program passed after its restart, as `[when, what]`.

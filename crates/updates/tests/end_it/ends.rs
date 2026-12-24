@@ -6,7 +6,7 @@ use crate::stage::{BROKEN, GOOD, NEW, Program, Stage, Wish, a_wish};
 use serde_json::{Value, json};
 use std::num::NonZeroUsize;
 use std::ops::RangeInclusive;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use yours_core::machine::MachineState;
 use yours_core::operation::When;
 use yours_core::ports::ledger::{Ledger, OperationLog};
@@ -14,6 +14,7 @@ use yours_core::ports::live::LiveStore;
 use yours_core::ports::platform::{Points, Which};
 use yours_core::serves::{AppVersion, World};
 use yours_core::version::OldVersionSafety::Safe;
+use yours_core::version::UpdateState;
 use yours_testkit::build::{person, release};
 use yours_testkit::live::{LiveCall, LiveFault};
 use yours_testkit::places::{At, Place, Places};
@@ -117,6 +118,35 @@ fn all_places() -> Vec<Named> {
     }));
     begins(&Stage::new(&SCHOOL), places);
     std::mem::take(&mut *heard.lock().unwrap())
+}
+
+/// The last place where versions are tested. A save before it makes the run take a new copy (spec 05, "Whoever saves
+/// during the tests"), so everything after it would come later than in `places`.
+static LAST_OF_THE_TESTS: LazyLock<usize> = LazyLock::new(|| {
+    let stage = Arc::new(Stage::new(&SCHOOL));
+    let last = Arc::new(Mutex::new(0));
+    let (looks_at, hears) = (stage.clone(), last.clone());
+    let places = Places::default().watched(Box::new(move |place| {
+        let all = run(Ledger::updates(&*looks_at.ledger)).unwrap();
+        if all.iter().any(|one| one.state == UpdateState::Migrated) {
+            *hears.lock().unwrap() = place.number;
+        }
+    }));
+    begins(&stage, places);
+    let last = *last.lock().unwrap();
+    last
+});
+
+/// Where somebody saves before an end at this place.
+fn near(place: usize) -> RangeInclusive<usize> {
+    let first = place.saturating_sub(NEAR - 1);
+    let tests = *LAST_OF_THE_TESTS;
+    let first = if place > tests {
+        first.max(tests + 1)
+    } else {
+        first
+    };
+    first..=place
 }
 
 /// A program that begins the update and comes as far as it can.
@@ -232,8 +262,7 @@ fn end_at(place: usize, pause: Pause, look: Look<'_>) -> Option<End> {
         pause,
         saves: Mutex::default(),
     });
-    let near = place.saturating_sub(NEAR - 1)..=place;
-    let (places, passed) = watcher.watches(Places::ending_at(place), near, 0);
+    let (places, passed) = watcher.watches(Places::ending_at(place), near(place), 0);
     drop(begins(&stage, places));
     let at = passed.lock().unwrap().get(place - 1).cloned()?;
     let died = found(&stage);
