@@ -15,5 +15,6 @@ fn hostile_pages_end() {
     }
     for (name, html) in hostile_pages::too_much() {
         assert!(yours_pages::read(&html).is_err(), "{name}");
+        assert!(yours_pages::tree(&html).is_err(), "{name}");
     }
 }

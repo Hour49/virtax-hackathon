@@ -1,8 +1,12 @@
 # yours-pages
 
-Reads a page that nobody trusts. `read` gives its elements in the order of the page, and the text that a person sees. It
-stops as soon as a page costs too much. It knows nothing about checks or updates and uses none of our crates, so that both
-can use it.
+Reads a page that nobody trusts, and stops as soon as a page costs too much. It knows nothing about checks or updates and
+uses none of our crates, so that both can use it.
+
+- `read` is for whoever looks for something on a page: its elements in the order of the page, and the text that a person
+  sees.
+- `tree` is for whoever compares two pages: all that the parser made of it, also comments, the doctype and what stands in
+  templates.
 
 ## What whoever uses it has to know
 
@@ -11,6 +15,11 @@ can use it.
 - Reading is plain computing and blocks its thread. On a hostile page that can take about 0.25 s, which is an estimate from
   the slowest pages that we tried.
 - It knows no styles and no scripts. A page can hide a text with a style, and we still see it.
+
+- `tree` gives out types of `scraper`. Take the same version of it, without its default features.
+- The parser leaves out what has no place, such as the second attribute of one name or a cell without a table. In a tree that
+  shows only in `errors`, which says how often and not what. It leaves out text in two places, in a `frameset` and behind a
+  `<col>` in a `template`, and that isn't in the number.
 
 ## What counts as visible
 
