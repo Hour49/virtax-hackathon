@@ -7,6 +7,12 @@
 //! 3. `Copier::clear` removes all of it.
 //! 4. `Copier::school` makes the point with the invented school that every release needs.
 //!
+//! **Why saves pause, although a point is consistent without it.** In our test on virtax, no copy had half a save
+//! (`spikes/live/README.md`, "Postgres"). But the call that takes a point returns before the memory is taken: saves
+//! that were sent up to 127 ms later were in the copies. So only a closed gate tells which saves are in the point.
+//! It also keeps copies of one point the same: a save of one statement that was on its way was finished by each
+//! copy on its own, with another time. And a copy begins with its gate closed, so nobody saves in it too early.
+//!
 //! `LiveMachine` is the real `LiveDatabase`: the way back of a switch. `first_database` makes the
 //! machine that everything begins with.
 //!

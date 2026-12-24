@@ -14,6 +14,7 @@ use yours_core::ports::live::{LiveStore, Session};
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::secret::Secret;
 use yours_testkit::build::person;
+use yours_testkit::ledger::FakeLedger;
 
 pub const APP: &str = "app.yours.test";
 pub const TRY: &str = "try.yours.test";
@@ -65,6 +66,8 @@ pub fn pupil(id: &str, name: &str) -> TestPerson {
 pub struct Ours {
     pub stage: Stage,
     pub frame: Arc<Frame>,
+    /// The rows of the stage, but the failures planned here hit only our page, and not the router.
+    pub ledger: Arc<FakeLedger>,
     /// `None`: a stand-in that only says who asks.
     manage: Option<Arc<dyn Site>>,
 }
@@ -84,9 +87,10 @@ impl Ours {
         manage: impl FnOnce(&Stage, &Arc<Frame>) -> Option<Arc<dyn Site>>,
     ) -> Arc<Self> {
         let stage = Stage::new().await;
+        let ledger = Arc::new(stage.ledger.open_again());
         let outside = Outside {
             live: stage.watch.clone(),
-            ledger: stage.ledger.clone(),
+            ledger: ledger.clone(),
             router: stage.router.clone(),
             clock: stage.clock.clone(),
             ids: Arc::new(Numbers::default()),
@@ -98,6 +102,7 @@ impl Ours {
         Arc::new(Self {
             stage,
             frame,
+            ledger,
             manage,
         })
     }

@@ -3,6 +3,7 @@
 use super::settle::is_accepted;
 use super::steps::Asked;
 use super::{Ports, Problem};
+use crate::kind::HasKind;
 use yours_core::access::{AccessError, PersonAccess};
 use yours_core::ids::{Epoch, PersonId, VersionId};
 use yours_core::ports::fleet::Retire;
@@ -11,9 +12,17 @@ use yours_core::ports::live::{AccessChange, ChangeError, StoreError};
 use yours_core::serves::{AppVersion, World};
 use yours_core::version::{VersionRecord, WishState};
 
-pub(super) fn later(why: impl ToString) -> Problem {
-    let why = why.to_string();
-    Problem::Later { why }
+pub(super) fn later(error: impl HasKind + ToString) -> Problem {
+    let (kind, why) = (error.kind(), error.to_string());
+    Problem::Later { kind, why }
+}
+
+/// The record of a wish says something else than what has to be written now.
+pub(super) fn moved_on(now: &VersionRecord) -> Problem {
+    Problem::Later {
+        kind: "the wish has another state by now",
+        why: format!("the wish is {:?} by now", now.state),
+    }
 }
 
 /// Why the row did not change.
@@ -51,7 +60,7 @@ impl Ports {
         let saved = change_version(&*self.ledger, record, decide).await;
         match saved.map_err(later)? {
             Change::Stored => Ok(()),
-            Change::NotNeeded(now) => Err(later(format!("the wish is {:?} by now", now.state))),
+            Change::NotNeeded(now) => Err(moved_on(&now)),
         }
     }
 

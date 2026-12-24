@@ -47,7 +47,7 @@ impl Outcome {
             Self::Tested | Self::TestedAgain => "tested",
             Self::Passed => "passed",
             Self::Differs => "differs",
-            Self::Failed => "failed",
+            Self::Failed | Self::LeftBehind => "failed",
             Self::ParentFailed => "parent-failed",
             Self::Unsure => "unsure",
         }
@@ -56,10 +56,13 @@ impl Outcome {
     pub const ALL: [(Self, &'static str); 7] = [
         (Self::Waits, "not tested yet"),
         (Self::Tested, "being built and tested"),
-        (Self::Passed, "works"),
-        (Self::Differs, "works, but looks different"),
-        (Self::Failed, "does not work"),
-        (Self::ParentFailed, "what it is built on does not work"),
+        (Self::Passed, "works, or the owner said yes"),
+        (Self::Differs, "a person decides"),
+        (Self::Failed, "does not work, or the owner said no"),
+        (
+            Self::ParentFailed,
+            "what it is built on does not come along",
+        ),
         (Self::Unsure, "the tests did not say"),
     ];
 
@@ -70,7 +73,7 @@ impl Outcome {
             Self::Tested | Self::TestedAgain => "M0 -1A1 1 0 0 1 0 1Z",
             Self::Passed => "M-1 0A1 1 0 1 1 1 0A1 1 0 1 1 -1 0Z",
             Self::Differs => "M0 -1.2L1.2 0L0 1.2L-1.2 0Z",
-            Self::Failed => "M-.8 -.8L.8 .8M.8 -.8L-.8 .8",
+            Self::Failed | Self::LeftBehind => "M-.8 -.8L.8 .8M.8 -.8L-.8 .8",
             Self::ParentFailed => "M-1 0H1",
             Self::Unsure => "M0 -1.15L1.15 .85H-1.15Z",
         }

@@ -37,12 +37,47 @@ over at the first try, and Ana's (2) failed all three. The reason was a renamed 
 - Mira's list is on a page of its own, not on "Submissions", and work that came late counts as missed. The page says so itself.
 - Ana's steps stand below the same text, so a split task is there twice. Tasks of two sentences are not split.
 
+### Four people on one screen: what has to be really recorded
+
+The owner chose this scene, and the name Wishtree, on 24 December 2026. The scene can take the place of the three windows in "The scene" above. Nothing in it is drawn: the four windows
+are four browsers, the strip above them is the owner's page [the tree](specs/03-router.md#the-tree) with its three wishes, and the only thing
+that we add is subtitles. The drawing in `.agents/reports/look-1/` is a sketch of the frame, and no picture of it goes into the film.
+
+**One run of `control` on virtax, with one update, gives all of it.** What is recorded in several runs is not one scene, and then we say so.
+
+| Window | Before the update, recorded | After it, recorded | The run has to have | If it comes out otherwise |
+|---|---|---|---|---|
+| **Toma,** no wish | Signs in, opens Home. The menu has no "Upcoming work". The bar says "The normal app" | Presses "Open again". The menu has "Upcoming work", and our page says "The app was updated." | He opened the app in this browser before the switch, or that sentence isn't said | |
+| **The wish that comes along by itself** (vx-story looks for it) | Its person uses it, and one sees what it does | "Open again", "... your version came along", the wish still works, "Upcoming work" is there | `how` is `carried_over` and every part passed. It needs a check, so not wish 6 | There is no such wish: three windows, and no green branch |
+| **Mira,** "Show me who has missed two deadlines in a row" | "Missed deadlines" names Ana with two tasks | "Open again", "... your version came along", the list names Ana again, "Upcoming work" is there | `how` is `rebuilt`, with the number of the try. The AI worked in this run or its stored answer was used, and then the screen says "recorded" | It stays behind: then Mira is the one who keeps the old version, and we say why |
+| **Ana,** "Split long tasks into short steps and let me tick them off" | Opens the task, ticks two steps, presses "Save steps" | "Open again", "You keep your old version for now, because ...", then **loads the page anew**: both ticks are there, and no "Upcoming work" | No try passed, `old_version` is `safe`, and both ticks are rows in `extras` of the live database after the switch | Not safe: Ana gets the normal app, and the sentence is "the wish and the ticks are kept". Passed: Ana moves too, and nobody stays behind |
+| **The strip,** `/map/tree?words` | One level, three branches | During the update the dotted level with each result, and after the switch the new level | It is the page of the same `control`, and not `map-show` | |
+
+**How it is recorded**
+
+- **At one moment, uncut:** from "Begin" the picture may be cut, with a clock on the screen. From the closing of the gate until the fourth "Open again" it may not.
+- **The windows:** four browser profiles, 440 px wide each, the strip above them, at 1920x1080. A script places the windows and presses the buttons, and nothing else. It stands
+  in the repository.
+- **Ana's page is scrolled to "Steps",** so the name in the app's header is not in the picture. The subtitle says whose window it is.
+- **Our own marks,** such as a ring around "Upcoming work", are subtitles too: they lie over the film, and not in a page.
+- **To keep, in `evidence/`:** the film without cuts, the ledger's row of the update, the rows of `access` and `extras` of the four people before and after (they
+  are invented), the four pages as HTML before and after, the commit, and the version of virtax.
+- **Look before it is used:** does each sentence in our bar fit what the row of the update says? Two people check it with the files, and not with the film.
+
+**Shown on virtax so far,** in run 8 of 24 December 2026 (`evidence/golden-2/results/golden-2-2026-12-24-150835.txt`): one wish came along by itself, two were
+rebuilt by the AI and came along after the yes, and one stayed on its old version, which was found safe with the new data. The tree is connected in `control`, and the map has a link to it.
+
+**Not shown yet, so the scene waits for it:** Ana's wish and her ticks were in no run on virtax, a test program called what "Begin" and "Yes" call, and nobody has
+opened the tree during a run. The tree of run 8 was drawn afterwards from its stored ledger.
+
 ### Shots, 180 seconds
 
 A plan. No second of it is recorded. Written on 24 December 2026 after runs 5, 7 and 8 of golden path 2 on virtax (#162) and the fourth wish
-(`evidence/fourth-wish`). **Run 8 is the source: the one run that passed,** 42 of 42 checks, with all four people of the film in it
-(`evidence/golden-2/results/golden-2-2026-12-24-150835.txt`). It is one run. A test program called "Begin" and the
-owner's yes in it, and its times are of a busy computer and not for publishing. A take says on the screen what stood in for the owner.
+(`evidence/fourth-wish`). **Run 8 is the source:** it passed, 42 of 42 checks, with all four people of the film in it
+(`evidence/golden-2/results/golden-2-2026-12-24-150835.txt`). A test program called "Begin" and the owner's yes in it.
+**Run 10 passed too,** 46 of 46, with the same end for each wish (`-163738.txt`). There "Begin" and both yeses went through the owner's
+real pages, as requests of a test program and not by a person in a browser. Run 9, between them, failed. The times of all runs are of
+a busy computer and not for publishing. A take says on the screen what stood in for the owner.
 The shot at 1:43 alone comes from another run of that day: the one with a mistake that we planted
 (`evidence/golden-2/results/golden-2-2026-12-24-135925.txt`), which ended before the switch.
 
