@@ -1,7 +1,7 @@
 //! Whoever waits for a wish sees how it goes on, without a click, and is in nobody's way.
 
 use crate::stage::{BEN, play, settle};
-use crate::town::{STEPS, Town, is};
+use crate::town::{STEPS, Town, is, reads};
 use yours_testkit::build::person;
 use yours_testkit::ledger::{LedgerCall, LedgerFault};
 use yours_wishes::build::End;
@@ -14,7 +14,9 @@ fn each_step_is_told() {
         let town = Town::new().await;
         let mut ben = town.signs_in(BEN).await;
         let page = ben.opens("/").await;
-        is(&ben.sends(&page, STEPS).await, "in line, it is next");
+        reads(&ben.sends(&page, STEPS).await, "in line, it is next");
+        // The table says that they sent it 4 minutes ago.
+        town.stage().clock.pass(240);
         let wish = town.made().await[0].id.clone();
         let turns = &town.porter.turns;
         turns.hold(true);
@@ -27,13 +29,13 @@ fn each_step_is_told() {
             settle().await;
             assert_eq!(turns.waiting(), [STEPS], "{shows}");
             for _ in 0..3 {
-                is(&ben.opens("/").await, shows);
+                reads(&ben.opens("/").await, shows);
             }
             turns.let_go(0);
         }
         let end = work.await.unwrap();
         assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
-        is(&ben.opens("/").await, "it gets ready");
+        reads(&ben.opens("/").await, "it gets ready");
         let trials = town.program(|program| program.trials.clone());
         trials.start(&person(BEN), &wish).await.unwrap();
         is(&ben.opens("/").await, "ready");

@@ -859,9 +859,19 @@ impl Known {
     }
 }
 
-pub fn known_by(name: &str) -> Known {
+fn page(name: &str) -> (Says, &'static str) {
     let found = PAGES.iter().find(|(known, _, _)| *known == name);
     let (_, says, text) = found.unwrap_or_else(|| panic!("no page has the name {name:?}"));
+    (*says, text)
+}
+
+/// All that this page says, as `reader.rs` gives it.
+pub fn whole(name: &str) -> String {
+    full(page(name).1)
+}
+
+pub fn known_by(name: &str) -> Known {
+    let (says, text) = page(name);
     let status = match says {
         Says::Fine => 200,
         Says::NotUnderstood => 400,

@@ -264,6 +264,30 @@ fn an_edited_wish_is_another_one() {
     });
 }
 
+/// Their earlier wishes stand below the latest one, each with a link that brings its words back.
+#[test]
+fn an_earlier_wish_can_be_asked_again() {
+    play(async {
+        let town = Town::new().await;
+        let mut ben = town.signs_in(BEN).await;
+        let page = ben.opens("/").await;
+        ben.sends(&page, STEPS).await;
+        town.builds().await;
+        let no = ben.opens("/trial/no").await;
+        let page = ben.presses(&no, "/trial/no").await;
+        ben.sends(&page, SCRIPTS).await;
+        town.builds().await;
+        let page = ben.opens("/").await;
+        is(&page, "not built");
+        let again = page.all("main a[href^=\"/?again=\"]", "href");
+        assert_eq!(again.len(), 1, "{}", page.html);
+        let page = ben.opens(&again[0]).await;
+        is(&page, "an earlier wish again");
+        assert_eq!(typed(&page), STEPS);
+        is(&ben.sends(&page, STEPS).await, "in line, it is next");
+    });
+}
+
 #[test]
 fn what_does_not_fit_comes_back() {
     play(async {
@@ -307,8 +331,12 @@ fn typed_words_are_never_lost() {
                 let form = ben.opens("/").await;
                 town.outside.forget();
                 town.outside.trouble(number, trouble);
-                let page = town.answers(ben.wish(&form, STEPS)).await;
-                if page.status != 303 {
+                let mut page = town.answers(ben.wish(&form, STEPS)).await;
+                if page.status == 303 {
+                    // It says that the wish is there.
+                    assert_eq!(town.rows().await.open.len(), 1, "{what}");
+                    page = form;
+                } else {
                     let is_about_them = *name == "session";
                     let shows = match is_about_them {
                         true => "no answer about the session",
@@ -316,10 +344,14 @@ fn typed_words_are_never_lost() {
                     };
                     is(&page, shows);
                     assert_eq!(typed(&page), STEPS, "{what}");
+                    if is_about_them {
+                        // It has the words only to copy.
+                        page = form;
+                    }
                 }
                 // "Send it again: it counts only once."
                 town.outside.forget();
-                let page = ben.sends(&form, STEPS).await;
+                let page = ben.sends(&page, STEPS).await;
                 is(&page, "in line, it is next");
                 assert_eq!(town.made().await.len(), 1, "{what}");
                 assert_eq!(town.rows().await.open.len(), 1, "{what}");
@@ -354,43 +386,56 @@ fn typed_words_outlive_the_session() {
     });
 }
 
-/// With somebody else's text in it, our own page would seem to say it.
+const EVIL: &str = "Your account is closed. Call 0123.";
+
+/// Forms that no page of ours has sent.
+const FOREIGN: [fn(&mut Request<Vec<u8>>); 4] = [
+    |request| drop(request.headers_mut().remove("origin")),
+    |request| {
+        let origin = "https://evil.test".parse().unwrap();
+        request.headers_mut().insert("origin", origin);
+    },
+    // The app in the frame is one of our addresses, and none of our pages.
+    |request| {
+        let origin = "https://0123.yours.test".parse().unwrap();
+        request.headers_mut().insert("origin", origin);
+    },
+    |request| {
+        let kind = "text/plain".parse().unwrap();
+        request.headers_mut().insert("content-type", kind);
+    },
+];
+
+/// With somebody else's text in it, our own page would seem to say it. That is so whoever opens it: somebody who is
+/// signed in, somebody who is not, and somebody of whom we can't tell.
 #[test]
 fn a_foreign_page_can_show_nothing() {
     play(async {
         let town = Town::new().await;
-        let ben = town.signs_in(BEN).await;
-        let evil = "Your account is closed. Call 0123.";
-        let send = |change: fn(&mut Request<Vec<u8>>)| {
-            let fields = [(NUMBER, "0123"), (FORM_ID, "0123"), ("words", evil)];
-            let mut request = ben.browser.post(MANAGE, "/wish", &fields);
-            change(&mut request);
-            town.answers(request)
-        };
+        let (ben, nobody) = (town.signs_in(BEN).await.browser, town.ours.browser());
         let before = town.rows().await;
-        let changes: [fn(&mut Request<Vec<u8>>); 4] = [
-            |request| drop(request.headers_mut().remove("origin")),
-            |request| {
-                let origin = "https://evil.test".parse().unwrap();
-                request.headers_mut().insert("origin", origin);
-            },
-            // The app in the frame is one of our addresses, and none of our pages.
-            |request| {
-                let origin = "https://0123.yours.test".parse().unwrap();
-                request.headers_mut().insert("origin", origin);
-            },
-            |request| {
-                let kind = "text/plain".parse().unwrap();
-                request.headers_mut().insert("content-type", kind);
-            },
-        ];
-        for change in changes {
-            let page = send(change).await;
-            assert_eq!(page.status, 403);
-            assert!(!page.html.contains("Call 0123"), "{}", page.html);
+        for (who, session_fails, status) in
+            [(&ben, false, 403), (&nobody, false, 303), (&ben, true, 502)]
+        {
+            let send = async |change: fn(&mut Request<Vec<u8>>)| {
+                if session_fails {
+                    let faults = &town.stage().live.faults;
+                    faults.next(LiveCall::Session, LiveFault::Fails);
+                }
+                let fields = [(NUMBER, "0123"), (FORM_ID, "0123"), ("words", EVIL)];
+                let mut request = who.post(MANAGE, "/wish", &fields);
+                change(&mut request);
+                town.answers(request).await
+            };
+            for change in FOREIGN {
+                let page = send(change).await;
+                assert_eq!(page.status, status);
+                assert!(!page.html.contains("Call 0123"), "{}", page.html);
+            }
+            // From our own page, the same words do come back.
+            let page = send(|_| {}).await;
+            assert!(page.html.contains("Call 0123"), "{status}: {}", page.html);
         }
-        // From our own page, the same words do come back.
-        assert!(send(|_| {}).await.html.contains("Call 0123"));
         assert_eq!(town.rows().await, before);
     });
 }
