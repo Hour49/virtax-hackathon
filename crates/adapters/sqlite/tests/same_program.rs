@@ -58,23 +58,20 @@ impl Stop {
     }
 }
 
-/// One entry for each time that the thread comes by.
+/// The next stops, one for each time that the thread comes by.
 #[derive(Default)]
-struct Gate(Mutex<VecDeque<Option<Stop>>>);
+struct Gate(Mutex<VecDeque<Stop>>);
 
 impl Gate {
-    /// The thread passes so many times, and stands still the next time.
-    fn stops_after(&self, passes: usize) -> Standing {
+    fn stops(&self) -> Standing {
         let (stop, standing) = a_stop();
-        let mut plan = self.0.lock().unwrap();
-        plan.extend((0..passes).map(|_| None));
-        plan.push_back(Some(stop));
+        self.0.lock().unwrap().push_back(stop);
         standing
     }
 
     fn pass(&self) {
         let next = self.0.lock().unwrap().pop_front();
-        if let Some(Some(stop)) = next {
+        if let Some(stop) = next {
             stop.here();
         }
     }
@@ -378,6 +375,15 @@ impl Stage {
         all(self.write.reads(&self.ledger)).await
     }
 
+    /// The thread stands still in the commit until the look is over. Otherwise the answer could be there already,
+    /// and the thread would wake nobody.
+    fn first_look(&self, writing: &mut Answer<'_, (), LedgerError>, waker: &Waker) {
+        let standing = self.disk.in_the_commit.stops();
+        let first = writing.as_mut().poll(&mut Context::from_waker(waker));
+        assert!(first.is_pending());
+        drop(standing);
+    }
+
     /// Makes every read while the thread stands still in the commit, and lets it go. An answer before that would
     /// be an old row, or a new one that a crash could still take back.
     async fn reads_in_the_commit(&self, standing: Standing) -> Vec<String> {
@@ -441,7 +447,7 @@ async fn a_read_sees_what_was_stored_before_it() {
 async fn a_read_of_a_row_that_is_being_written_waits_and_sees_the_new_one() {
     for write in ALL {
         let stage = Stage::warm(&[], write).await;
-        let standing = stage.disk.in_the_commit.stops_after(0);
+        let standing = stage.disk.in_the_commit.stops();
         let mut writing = write.act(&stage.ledger);
         assert!(poll_once(&mut writing).is_pending());
         let during = stage.reads_in_the_commit(standing).await;
@@ -456,7 +462,7 @@ async fn a_read_of_a_row_that_is_being_written_waits_and_sees_the_new_one() {
 async fn a_read_after_a_cancelled_write_waits_and_sees_the_new_row() {
     for write in ALL {
         let stage = Stage::warm(&[], write).await;
-        let standing = stage.disk.in_the_commit.stops_after(0);
+        let standing = stage.disk.in_the_commit.stops();
         let mut cancelled = write.act(&stage.ledger);
         assert!(poll_once(&mut cancelled).is_pending());
         drop(cancelled);
@@ -466,21 +472,34 @@ async fn a_read_after_a_cancelled_write_waits_and_sees_the_new_row() {
     }
 }
 
-/// The end of the first one does not free the row.
+/// The end of the first one does not free the row, also when a read stands between them and has the row of the
+/// first one.
 #[tokio::test]
 async fn a_read_waits_for_both_of_two_writes_of_one_row() {
     for (first, second) in PAIRS {
-        let stage = Stage::warm(&[first], second).await;
-        let standing = stage.disk.in_the_commit.stops_after(1);
-        let mut one = first.act(&stage.ledger);
-        let mut two = second.act(&stage.ledger);
-        assert!(poll_once(&mut one).is_pending());
-        assert!(poll_once(&mut two).is_pending());
-        one.await.unwrap();
-        let during = stage.reads_in_the_commit(standing).await;
-        assert_eq!(during, stage.after, "{first:?}, {second:?}");
-        two.await.unwrap();
-        assert_eq!(stage.reads().await, stage.after, "{second:?}, later");
+        for has_a_read_between in [false, true] {
+            let stage = Stage::warm(&[first], second).await;
+            let in_the_first = stage.disk.in_the_commit.stops();
+            let in_the_second = stage.disk.in_the_commit.stops();
+            let mut one = first.act(&stage.ledger);
+            assert!(poll_once(&mut one).is_pending());
+            let mut between = match has_a_read_between {
+                true => second.reads(&stage.ledger),
+                false => Vec::new(),
+            };
+            for read in &mut between {
+                assert!(poll_once(read).is_pending(), "{second:?}: too early");
+            }
+            let mut two = second.act(&stage.ledger);
+            assert!(poll_once(&mut two).is_pending());
+            drop(in_the_first);
+            one.await.unwrap();
+            all(between).await;
+            let during = stage.reads_in_the_commit(in_the_second).await;
+            assert_eq!(during, stage.after, "{first:?}, {second:?}");
+            two.await.unwrap();
+            assert_eq!(stage.reads().await, stage.after, "{second:?}, later");
+        }
     }
 }
 
@@ -492,7 +511,7 @@ async fn nobody_reads_an_old_row_once_the_new_one_is_stored() {
         for loses in [false, true] {
             let stage = Stage::warm(&[], write).await;
             stage.disk.loses_the_answer.store(loses, Ordering::SeqCst);
-            let standing = stage.disk.after_the_commit.stops_after(0);
+            let standing = stage.disk.after_the_commit.stops();
             let mut writing = write.act(&stage.ledger);
             assert!(poll_once(&mut writing).is_pending());
             standing.stands.recv().unwrap();
@@ -505,8 +524,7 @@ async fn nobody_reads_an_old_row_once_the_new_one_is_stored() {
             stage.disk.loses_the_answer.store(loses, Ordering::SeqCst);
             let (waker, standing) = StopsAtTheAnswer::waker();
             let mut writing = write.act(&stage.ledger);
-            let first = writing.as_mut().poll(&mut Context::from_waker(&waker));
-            assert!(first.is_pending());
+            stage.first_look(&mut writing, &waker);
             standing.stands.recv().unwrap();
             assert_eq!(has_failed(&writing.await), loses, "{write:?}");
             let when = "at the answer";
@@ -626,8 +644,7 @@ async fn when_the_thread_is_gone_every_read_is_an_error() {
         // It stands still in the middle of its end, when the caller hears of it.
         let (waker, standing) = StopsAtTheAnswer::waker();
         let mut writing = write.act(&stage.ledger);
-        let first = writing.as_mut().poll(&mut Context::from_waker(&waker));
-        assert!(first.is_pending());
+        stage.first_look(&mut writing, &waker);
         standing.stands.recv().unwrap();
         assert!(has_failed(&writing.await), "{write:?}");
         for read in &mut write.reads(&stage.ledger) {
