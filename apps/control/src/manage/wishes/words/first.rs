@@ -105,9 +105,13 @@ fn about(page: &Page, around: &Around<'_>) -> String {
             unsure,
         } => ready(words, trying, unsure, around),
         Now::Own { words } => {
-            let words = words.as_ref().map(quote).unwrap_or_default();
+            // It is somebody else's app if there are no words. Then they have said no yes.
+            let theirs = words
+                .as_ref()
+                .map(|words| (quote(words), "Nobody else's app has changed. "));
+            let (words, nobody) = theirs.unwrap_or_default();
             let open = act(&[open_my_app(around)]);
-            format!("{words}<p>You can go back at any time.</p>{open}")
+            format!("{words}<p>{nobody}You can go back at any time.</p>{open}")
         }
         Now::Normal => kept(&page.apps).to_owned(),
         Now::Over { words } => say_again(NOT_CHANGED, "Say it another way", words, around),
@@ -245,11 +249,13 @@ fn one_more_try(at: At, try_number: u8) -> Option<String> {
 /// The seconds are those of `super::SECONDS`.
 fn waiting(changes: bool) -> String {
     let looks = if changes {
-        "This page looks again every 10 seconds. <a class=\"inline\" href=\"/?still\">Stop that</a>"
+        "This page reloads every 10 seconds. <a class=\"inline\" href=\"/?still\">Stop reloading</a>"
     } else {
         "This page stays as it is. <a class=\"inline\" href=\"/\">Look again</a>"
     };
-    format!("<p>You can close this page. We go on without it.</p><p class=\"quiet\">{looks}</p>")
+    format!(
+        "<p>You can close this page. You find your wish under \"My wishes\".</p><p class=\"quiet\">{looks}</p>"
+    )
 }
 
 fn ready(words: &WishWords, trying: &Trying, unsure: &Unsure, around: &Around<'_>) -> String {
