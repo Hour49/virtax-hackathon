@@ -1,15 +1,18 @@
 //! What the owner reads. Every text that is not ours goes through `escape`.
 
+use super::look::link;
 use super::{RELEASE, UPDATES};
 use crate::frame::{Says, escape};
 use crate::updates::{NotStopped, Standing};
+use std::collections::BTreeMap;
+use yours_core::formats::journey::JourneyId;
 use yours_core::ids::VersionId;
 use yours_core::ports::updates::ReleaseError;
 use yours_core::ports::versions::LastFailure;
 use yours_core::time::Time;
-use yours_core::version::{UpdateRecord, UpdateState, VersionRecord, VersionResult};
+use yours_core::version::{NotSeen, UpdateRecord, UpdateState, VersionRecord, VersionResult};
 use yours_updates::plan::{MOST_TRIES, Refused};
-use yours_updates::run::{How, NotBegun, NotDone, Question, Stands};
+use yours_updates::run::{NotBegun, NotDone, Question, Stands};
 
 pub(super) const PROGRAM_ENDS: &str = "Our program is ending or starting again. We don't know whether the \
      update was stopped, so please look again in a moment.";
@@ -122,6 +125,19 @@ pub(super) fn not_gone_on(error: &NotDone) -> Refusal {
     }
 }
 
+pub(super) fn not_answered(error: &NotDone) -> Refusal {
+    match error {
+        NotDone::Refused(_) => not_possible(
+            "The update does not wait for this answer any more, so nothing was changed.",
+        ),
+        NotDone::Busy
+        | NotDone::NoUpdate
+        | NotDone::Versions(_)
+        | NotDone::Ledger(_)
+        | NotDone::Store(_) => not_done(error),
+    }
+}
+
 fn not_done(error: &NotDone) -> Refusal {
     match error {
         NotDone::Busy => not_possible(BUSY),
@@ -138,26 +154,8 @@ pub(super) fn again() -> String {
 }
 
 /// No update is going on: how the last one ended, and the form for the next one.
-pub(super) fn nothing_open(all: &[UpdateRecord], standing: &Standing, begin: &Button) -> String {
-    let last = match standing {
-        Standing::Over { update, how } => {
-            let row = all.iter().find(|one| one.id == *update);
-            let which = row.map_or("The last update".to_owned(), |row| {
-                format!("The update from {} to {}", row.from, row.to)
-            });
-            let text = match how {
-                How::Switched => format!("{which} is over. The new release is live."),
-                How::Stopped { why } => {
-                    format!("{which} was stopped, and nobody was moved. The reason: {why}")
-                }
-            };
-            format!("<p>{}</p>", escape(&text))
-        }
-        Standing::Nothing
-        | Standing::Works
-        | Standing::WaitsForOwner { .. }
-        | Standing::TriesAgain { .. } => String::new(),
-    };
+pub(super) fn nothing_open(all: &[UpdateRecord], begin: &Button) -> String {
+    let last = all.last().map(how_it_ended).unwrap_or_default();
     let release = format!(
         "<p><label for=\"release\">The ID of the new release</label><br>\
          <input id=\"release\" name=\"{RELEASE}\" autocomplete=\"off\" autocapitalize=\"none\" \
@@ -168,6 +166,28 @@ pub(super) fn nothing_open(all: &[UpdateRecord], standing: &Standing, begin: &Bu
          nothing until everything is ready.</p>{}",
         begin.form(&release)
     )
+}
+
+/// From the ledger, so it is there after a restart too.
+fn how_it_ended(update: &UpdateRecord) -> String {
+    let which = format!("The update from {} to {}", update.from, update.to);
+    let text = match (update.state, &update.why_stopped) {
+        (UpdateState::Done, _) => format!("{which} is over. The new release is live."),
+        (UpdateState::Stopped, Some(why)) => {
+            format!("{which} was stopped, and nobody was moved. The reason: {why}")
+        }
+        (UpdateState::Stopped, None) => format!("{which} was stopped, and nobody was moved."),
+        (
+            UpdateState::Planned
+            | UpdateState::Copied
+            | UpdateState::Migrated
+            | UpdateState::VersionsTested
+            | UpdateState::Ready
+            | UpdateState::Switching,
+            _,
+        ) => return String::new(),
+    };
+    format!("<p>{}</p>", escape(&text))
 }
 
 /// An update is going on. The buttons come after it, and then `list`. `versions` is `None` if we can't read
@@ -237,9 +257,10 @@ fn in_seconds(seconds: u64) -> String {
 }
 
 fn waits(questions: &[Question], versions: Option<&Versions>) -> String {
-    let wishes = questions
-        .iter()
-        .map(|one| format!("<li>{}</li>", wish(&one.version, versions)));
+    let wishes = questions.iter().map(|one| {
+        let (wish, link) = (wish(&one.version, versions), link(&one.version));
+        format!("<li>{wish}<br><a href=\"{link}\">Compare the two pages and answer</a></li>")
+    });
     format!(
         "<h2>It waits for you</h2><p>These wishes work with the new release, but one of their pages looks \
          different:</p><ul>{}</ul><p>If you go on without an answer, their people keep the old version if it is \
@@ -249,7 +270,7 @@ fn waits(questions: &[Question], versions: Option<&Versions>) -> String {
 }
 
 /// In the wish's own words. Its ID if we can't find them.
-fn wish(id: &VersionId, versions: Option<&Versions>) -> String {
+pub(super) fn wish(id: &VersionId, versions: Option<&Versions>) -> String {
     let mut rows = versions.into_iter().flat_map(|all| &all.rows);
     let row = rows.find(|row| row.id == *id);
     row.map_or_else(
@@ -276,12 +297,12 @@ pub(super) fn list(state: UpdateState, versions: Option<&Versions>) -> String {
         return format!("{title}<p>Nobody uses a version of their own.</p>");
     }
     let rows = all.stands.iter().map(|one| {
-        let failure = one.last_failure.as_ref().map(last_failure);
         format!(
-            "<li><strong>{}</strong><br>{}{}</li>",
+            "<li><strong>{}</strong><br>{}{}{}</li>",
             wish(&one.version, versions),
             how_it_stands(one),
-            failure.unwrap_or_default()
+            failures(&one.failures),
+            not_seen(&one.not_seen)
         )
     });
     format!("{title}<ul>{}</ul>", rows.collect::<String>())
@@ -312,16 +333,43 @@ fn how_it_stands(one: &Stands) -> String {
     }
 }
 
+/// After three tries, the first reason can be the one that helps.
+fn failures(all: &BTreeMap<u8, LastFailure>) -> String {
+    let all = all.iter().map(|(number, why)| {
+        let why = escape(&failure(why));
+        format!("<br>Try {number} did not pass: {why}")
+    });
+    all.collect()
+}
+
+/// "It works" says nothing about these.
+fn not_seen(what: &NotSeen) -> String {
+    let mut text = String::new();
+    if !what.pages.is_empty() {
+        let pages: Vec<_> = what.pages.iter().map(String::as_str).collect();
+        let pages = escape(&pages.join(", "));
+        text += &format!("<br>No journey of the comparison opened these pages: {pages}");
+    }
+    if !what.journeys.is_empty() {
+        let journeys: Vec<_> = what.journeys.iter().map(JourneyId::as_str).collect();
+        let journeys = escape(&journeys.join(", "));
+        text += &format!(
+            "<br>These journeys were not played, because somebody in them neither made the wish nor is in its check: \
+             {journeys}"
+        );
+    }
+    text
+}
+
 /// Of a check only the place. What the page showed stays out: a hostile page could write something there
 /// that looks like ours, and it can be about a real person.
-fn last_failure(why: &LastFailure) -> String {
-    let why = match why {
+fn failure(why: &LastFailure) -> String {
+    match why {
         LastFailure::CheckFailed(failure) => {
             let (scene, step) = (u64::from(failure.scene), u64::from(failure.step));
             format!("its check failed in scene {scene}, step {step}.")
         }
         LastFailure::NotUsable { why } => format!("the change could not be used: {why}"),
         LastFailure::OtherTest { why } => why.clone(),
-    };
-    format!("<br>The last failure: {}", escape(&why))
+    }
 }

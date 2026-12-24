@@ -18,7 +18,10 @@ use yours_core::lease::Lease;
 use yours_core::machine::MachineRecord;
 use yours_core::operation::{Operation, OperationState, StepError, StepState};
 use yours_core::ports::connections::Connections;
-use yours_core::ports::fleet::{Fleet, FleetError, NewBuild, Retire, TestWorld, WorldCopy};
+use yours_core::ports::fleet::{
+    Fleet, FleetError, FreeRoom, NewBuild, Retire, TestWorld, WorldCopy,
+};
+use yours_core::ports::kept_pages::{KeptPages, KeptPagesError, SideBySide};
 use yours_core::ports::ledger::{Ledger, LedgerError, OperationLog};
 use yours_core::ports::live::{
     AccessChange, ChangeError, DataError, Gate, Job, LiveRelease, LiveStore, ReleaseState, Saved,
@@ -42,6 +45,7 @@ use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::{FakeFleet, SIZE};
 use yours_testkit::gate::FakeGate;
 use yours_testkit::guest::{Inside, PlainApp};
+use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::live::FakeLive;
 use yours_testkit::live_database::FakeDatabase;
@@ -51,11 +55,11 @@ use yours_testkit::updates::FakeOpenYeses;
 use yours_updates::copy::{PauseLimit, SchoolMaker};
 
 /// Runs a call until it is done, or until the program has ended in it. The fakes never wait by
-/// themselves.
+/// themselves, but what runs side by side can want to be polled again.
 pub fn until_it_ends<T>(call: impl Future<Output = T>) -> Option<T> {
     let mut call = pin!(call);
     let mut context = Context::from_waker(Waker::noop());
-    (0..5).find_map(|_| match call.as_mut().poll(&mut context) {
+    (0..50).find_map(|_| match call.as_mut().poll(&mut context) {
         Poll::Ready(answer) => Some(answer),
         Poll::Pending => None,
     })
@@ -128,6 +132,7 @@ through!(Fleet for FakeFleet {
     publish(build: &'a NewBuild) -> PointId, FleetError;
     lease(world: &'a World, serves: &'a Serves) -> Lease, FleetError;
     copy_world(copy: &'a WorldCopy) -> TestWorld, FleetError;
+    #[plain] free_room() -> FreeRoom, FleetError;
     retire(what: &'a Retire) -> (), FleetError;
 });
 
@@ -190,6 +195,12 @@ through!(RecordsOfPeople for dyn RecordsOfPeople {
 
 through!(OldWithNew for dyn OldWithNew {
     test(update: &'a UpdateId, old: &'a VersionRecord, release: &'a NewRelease) -> Option<OldVersionSafety>, CheckError;
+});
+
+through!(KeptPages for FakeKeptPages {
+    keep(pages: &'a SideBySide) -> (), KeptPagesError;
+    #[plain] kept(update: &'a UpdateId, version: &'a VersionId) -> Option<SideBySide>, KeptPagesError;
+    remove(update: &'a UpdateId) -> (), KeptPagesError;
 });
 
 through!(OpenYeses for FakeOpenYeses {

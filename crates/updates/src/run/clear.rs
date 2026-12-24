@@ -124,6 +124,8 @@ impl Updates {
         self.offer_to_share(&found.rows, &successors).await?;
         let cleared = self.parts.copier.clear(&going.record.id).await;
         cleared.map_err(not_now)?;
+        let removed = self.parts.kept.remove(&going.record.id).await;
+        removed.map_err(not_now)?;
 
         for (old, new) in &made {
             if !successors.contains_key(old) {

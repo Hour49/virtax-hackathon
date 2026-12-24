@@ -22,6 +22,7 @@ mod whose;
 use crate::router::{Router, Show, address};
 use codes::{Codes, To};
 pub use html::escape;
+pub(crate) use html::inside;
 use http::{Method, Request, Response, StatusCode};
 pub use inside::Pages;
 pub use manage::{ManagePage, Says};
