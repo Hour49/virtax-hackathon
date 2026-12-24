@@ -5,6 +5,7 @@
   "scripts": {
     "test": "node run.js",
     "ours": "node ours.js",
+    "shown": "node shown.js",
     "bar": "node bar.js"
   },
   "dependencies": {

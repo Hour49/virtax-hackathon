@@ -1,7 +1,10 @@
 # Ten wishes through the product's own builder
 
-**24 December 2026. 9 of 10 wishes came out, each at the first try. 3 of the 10 do all that their "Done when" lines say.** Wish 6 was refused,
-as the product does for now with wishes about the look alone.
+**24 December 2026. 9 of 10 wishes came out, each at the first try. Two judges: 30 to 33 of 40 lines are right, and 2 or 3 of 10 wishes in
+every line.** Wish 6 was refused, as the product does for now with wishes about the look alone.
+
+The first judge counts 33 lines and 3 wishes (4, 5 and 7), the second 30 and 2 (4 and 5). They give the same answer for 37 lines.
+[Where the two differ](second-judge/README.md). **The table and the numbers below are the first judge's.**
 
 These are the ten frozen [wishes](../plans/wishes.md) of [first test 2](../first-test-2/RESULT.md), built on release 1 by the wish builder of
 the product (`crates/wishes`) through `claude -p`. Each ran once. None was repeated.
@@ -18,6 +21,9 @@ the product (`crates/wishes`) through `claude -p`. Each ran once. None was repea
 | 8 | One page for each pupil | yes | 1 / 1 | 54 | $0.36 | passes, needs 2 of 2 blocks | 3 of 5 |
 | 9 | Put messages away | yes | 1 / 1 | 44 | $0.33 | passes, needs 3 of 4 blocks | 4 of 5 |
 | 10 | Warn of two deadlines on a day | yes | 1 / 1 | 52 | $0.35 | passes, needs 3 of 3 blocks | 2 of 3 |
+
+**Wishes 4 to 10 are the fairer part.** Wishes 1 to 3 were asked [while the prompts were written](../../crates/wishes/src/build/tests/recorded/README.md), and four of the nine rules in the code prompt came after
+that. In 4 to 10, 6 of 7 came out, with 22 of 26 lines right. All three wishes that are right in every line are among them.
 
 Together: 19 questions, 437 seconds one after the other, $3.18 at list price. The nine that came out have 40 lines, and 33 are right.
 
@@ -50,6 +56,9 @@ a version that forgot them would have passed.
 
 **A Claude agent, and not a fresh one.** It is the one that started the run, and it had read the summary of the first judge of first test 2 before.
 So it knew where to look, and could be too strict or too kind in the same places. No person judged.
+
+**The second judge was fresh:** a Claude agent too, that had not built or judged these versions and wrote down its 40 answers before it opened these.
+In wishes 4 to 10 it counts 21 of 26 lines. What follows is about the first judge.
 
 It went through the "Done when" lines and the wrong-answer cases in a browser without scripts, on the app with its development stand-in, and looked at
 pictures. [judge/look.py](judge/look.py) is what it did, `judge/look-NN.txt` what the pages said, and `run/wish-NN/judge.json` its answers, in the order of

@@ -36,9 +36,11 @@ soon() {
     shift
     until "$@"; do [ "$(ms)" -lt "$end" ] || die "not in time: $*"; sleep 0.05; done
 }
-profile() { # NAME MARK: a profile of its own, with a ledger of its own
+profile() { # NAME MARK: a profile of its own, with a ledger of its own. With `next_image`, release 2 is there too
+    mkdir -p "$work/releases"
+    "$ROOT/releases/make" --to "$work/releases" --image "release-1=$app_image" ${next_image:+--image "release-2=$next_image"}
     jq --arg ledger "$work/$1.ledger" --arg mark "$2" --arg app "$app_image" --arg database "$database_image" \
-        --arg public "$PUBLIC" --arg data "$DATA" '.ledger_file = $ledger | .virtax_mark = $mark
+        --arg public "$PUBLIC" --arg data "$DATA" --arg releases "$work/releases" '.releases = $releases | .ledger_file = $ledger | .virtax_mark = $mark
         | .app_image = $app | .database_image = $database | .public_address = $public | .data_address = $data' \
         "$ROOT/apps/control/profiles/live.json" >"$work/$1.json"
 }
