@@ -32,7 +32,9 @@ State them plainly. The README and the video script are written from this file.
   that nothing was saved. We don't have the text then, but going back in the browser usually brings it back.
 - An update cuts off a save that is still running after 5 seconds. The person is told that we don't know whether it was
   saved.
-- While the live system is copied for an update, saves are refused for a moment (at most 5 seconds). Nothing of them is stored.
+- While the live system is copied for an update, new saves wait (planned: at most 5 seconds) and then go on, each one once. After
+  10 seconds, or when 200 requests wait already, the person gets their text back instead. A save that was already running and is
+  slower than 1 second is refused; nothing of it is stored, and it can be sent again.
   Making them wait instead is being built (#40).
 - After a switch, nobody can go back to an older version of theirs until the update is cleared up.
 - The connection to the database is not encrypted. It stays on one server.
