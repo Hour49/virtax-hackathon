@@ -127,7 +127,7 @@ Parents first. For each version:
 |---|---|---|
 | Counting to three | no | yes, written down before the try begins. A try can still fail long after it was built, for example in the comparison |
 | Checks | no | yes. They need a world with the new data, and the comparison uses the same one |
-| The reason for the next try | gets it | keeps it in the ledger, so that it is there after a restart |
+| The reason for the next try | gets it | keeps it in the ledger, so that it is there after a restart. **Without the text of a page and without what stands after the `?` of its address,** because the tests run in a copy of the live data |
 | After a crash | gets the same order again, and does not pay twice for the same question | retires what the first one left, then asks again |
 
 Try 1 is the merge. If it does not fit, the same try asks the AI. It also does so when the old parent's clean point is gone, because an earlier update left this version on its old release. Tries 2 and 3 always ask the AI. The answer is one of these:
