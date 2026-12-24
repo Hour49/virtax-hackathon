@@ -2,6 +2,7 @@
 
 use crate::stage::{ANA, BEN, Call, FAMILY, Stage, get, play, post, settle};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use tokio::sync::Notify;
@@ -19,25 +20,37 @@ fn short(operations: &[DataOperation]) -> Vec<(&str, bool)> {
         .collect()
 }
 
-fn expected(
-    name: &str,
-    kind: OperationKind,
-    about: &[&str],
-    fields: Value,
-) -> (String, OperationKind, Vec<String>, Hash) {
+/// Name, kind, whose, which classes, and a hash for each field.
+type Whole = (
+    String,
+    OperationKind,
+    Vec<String>,
+    Vec<String>,
+    BTreeMap<String, Hash>,
+);
+
+fn expected(name: &str, kind: OperationKind, about: &[&str], fields: Value) -> Whole {
     let about = about.iter().map(ToString::to_string).collect();
-    // `serde_json` sorts the names.
-    let content = Hash::of(fields.to_string().as_bytes());
-    (name.to_owned(), kind, about, content)
+    let hash = |value: &Value| Hash::of(value.to_string().as_bytes());
+    let content = fields.as_object().unwrap().iter();
+    let content = content.map(|(name, value)| (name.clone(), hash(value)));
+    // Only what the request itself says.
+    let class = fields.get("class").and_then(Value::as_str);
+    let classes = class.map(str::to_owned).into_iter().collect();
+    (name.to_owned(), kind, about, classes, content.collect())
 }
 
-fn whole(one: &DataOperation) -> (String, OperationKind, Vec<String>, Hash) {
+fn whole(one: &DataOperation) -> Whole {
     assert_eq!(one.contract.as_str(), "class-app-v1");
     (
         one.operation.to_string(),
         one.kind,
         one.about.iter().map(ToString::to_string).collect(),
-        one.content.clone(),
+        one.classes.iter().map(ToString::to_string).collect(),
+        one.content
+            .iter()
+            .map(|(name, hash)| (name.to_string(), hash.clone()))
+            .collect(),
     )
 }
 
