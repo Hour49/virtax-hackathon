@@ -10,7 +10,10 @@ use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{AccessChange, LiveStore, ReleaseState};
 use yours_core::ports::updates::OpenYeses;
 use yours_core::serves::{AppVersion, World};
-use yours_core::version::{UpdateRecord, UpdateState, VersionRecord, WishState};
+use yours_core::version::{
+    OldVersionSafety, OldVersionTest, TestedVersion, UpdateRecord, UpdateState, VersionRecord,
+    WishState,
+};
 use yours_testkit::build::{epoch, person, release, school_time, update, version, wish};
 use yours_testkit::fleet::{FleetCall, FleetFault};
 use yours_testkit::live::{LiveCall, LiveFault};
@@ -46,9 +49,9 @@ fn wishes_of_two_people() -> (Stage, PersonId) {
     (stage, person("pupil-2"))
 }
 
-/// The update to `release-2` is this far.
-fn is_updating(stage: &Stage, state: UpdateState, cleared_up: bool) {
-    let update = UpdateRecord {
+/// The update to `release-2`, when it is this far.
+fn the_update(state: UpdateState, cleared_up: bool) -> UpdateRecord {
+    UpdateRecord {
         id: update("to-2"),
         from: release("release-1"),
         to: release("release-2"),
@@ -58,8 +61,11 @@ fn is_updating(stage: &Stage, state: UpdateState, cleared_up: bool) {
         used_before: BTreeMap::new(),
         why_stopped: None,
         cleared_up,
-    };
-    run(stage.ledger.save_update(&update)).unwrap();
+    }
+}
+
+fn is_updating(stage: &Stage, state: UpdateState, cleared_up: bool) {
+    run(stage.ledger.save_update(&the_update(state, cleared_up))).unwrap();
 }
 
 /// The update has built `steps` again for its release, as `steps-2`. Nobody has said yet if it passed.
@@ -163,6 +169,45 @@ fn a_version_that_an_update_left_behind_has_changed() {
     let answer = run(stage.program().go_to(&ana(), &wish("steps")));
     assert_eq!(answer, Err(Problem::Changed));
     assert_eq!(*stage.row(&ana()).version(), AppVersion::Main);
+}
+
+/// The update could not build `steps` again, or it could. Then the old one is still there because another
+/// version is built on it, and nobody has tested it with the new data.
+#[test]
+fn an_old_version_is_opened_only_if_the_update_found_it_safe() {
+    for safety in [
+        Some(OldVersionSafety::Safe),
+        Some(OldVersionSafety::Unsafe),
+        None,
+    ] {
+        let stage = back_on_the_main_app();
+        stage.update();
+        let build = stage.record("steps").build.unwrap().hash;
+        let tested = TestedVersion {
+            old_version: safety.map(|safety| OldVersionTest { build, safety }),
+            ..TestedVersion::default()
+        };
+        let update = UpdateRecord {
+            versions: [(steps(), tested)].into(),
+            ..the_update(UpdateState::Done, true)
+        };
+        run(stage.ledger.save_update(&update)).unwrap();
+
+        let trials = stage.program();
+        let row = stage.row(&ana());
+        let went = run(trials.go_to(&ana(), &wish("steps")));
+        if safety != Some(OldVersionSafety::Safe) {
+            assert_eq!(went, Err(Problem::Changed), "{safety:?}");
+            assert_eq!(stage.row(&ana()), row, "{safety:?}");
+            continue;
+        }
+        assert_eq!(went, Ok(()));
+        assert_eq!(stage.opens(&stage.their_fork(), "/"), "my home\n");
+        // Whoever leaves it can come back.
+        assert_eq!(run(trials.go_to(&ana(), &AppVersion::Main)), Ok(()));
+        assert_eq!(run(trials.go_to(&ana(), &wish("steps"))), Ok(()));
+        assert_eq!(*stage.row(&ana()).version(), wish("steps"));
+    }
 }
 
 /// An update copies the state of the old version, and the ledger does not know of the yes yet. So the new
