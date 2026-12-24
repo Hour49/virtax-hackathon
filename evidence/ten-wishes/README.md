@@ -19,6 +19,9 @@ the product (`crates/wishes`) through `claude -p`. Each ran once. None was repea
 | 9 | Put messages away | yes | 1 / 1 | 44 | $0.33 | passes, needs 3 of 4 blocks | 4 of 5 |
 | 10 | Warn of two deadlines on a day | yes | 1 / 1 | 52 | $0.35 | passes, needs 3 of 3 blocks | 2 of 3 |
 
+**Wishes 4 to 10 are the fairer part.** Wishes 1 to 3 were asked [while the prompts were written](../../crates/wishes/src/build/tests/recorded/README.md), and four of the nine rules in the code prompt came after
+that. In 4 to 10, 6 of 7 came out, with 22 of 26 lines right. All three wishes that are right in every line are among them.
+
 Together: 19 questions, 437 seconds one after the other, $3.18 at list price. The nine that came out have 40 lines, and 33 are right.
 
 - **"Its check"**: an AI wrote it from the words, before the code. It failed on the app without the wish and passed twice with it. "Needs 4 of 5

@@ -6,6 +6,8 @@ The app's page comes from the **real router** (`apps/control/tests/frame/serve`)
 
 `npm run ours` puts the **real outer page** of `apps/control/src/frame` in its place: sign-in, frame, a save, the trial and sign-out.
 
+`npm run shown` opens the **pages that the owner compares** in an update (spec 03, "Two pages side by side") on their real addresses (`apps/control/src/manage/updates/shown.rs`). They are hostile: 12 ways out while they load, and 6 with a click. The page around them is a stand-in.
+
 `npm run bar` looks at our bar on a phone and on a wide screen: its height, what can be seen, and what the button "More" shows. Its pictures go into `scratch/`.
 
 - **`ways.js`, `pages/hostile.html`:** 25 ways out, each inside a real click. Each runs without protection first, then with every layer but one, then with all of them. A way that doesn't get out without protection "says nothing" and never counts as stopped.

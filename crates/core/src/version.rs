@@ -2,6 +2,7 @@
 
 use crate::formats::change::{Change, FilePath};
 use crate::formats::check::Check;
+use crate::formats::journey::JourneyId;
 use crate::formats::release::AppSource;
 use crate::ids::{
     BuildHash, Epoch, FamilyId, Hash, OperationId, PersonId, PointId, ReleaseId, UpdateId,
@@ -12,7 +13,7 @@ use crate::serves::AppVersion;
 use crate::text::Text;
 use crate::time::Time;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// A wish in the user's own words.
 pub type WishWords = Text<4096>;
@@ -197,9 +198,13 @@ pub struct TestedVersion {
     /// Where a new build gave no answer. If another round ends in the same place, it has failed.
     #[serde(default)]
     pub silent: BTreeMap<Part, Silence>,
-    /// Why the last try did not pass, for the next one and for the owner.
+    /// Why the last try did not pass, for the next one.
     #[serde(default)]
     pub last_failure: Option<LastFailure>,
+    /// Why each try did not pass, by its number, for the owner. Like the tries, it begins again when the
+    /// parent is built again.
+    #[serde(default)]
+    pub failures: BTreeMap<u8, LastFailure>,
 }
 
 /// In one round of tests, only the tested version gave no answer.
@@ -245,6 +250,19 @@ pub struct Candidate {
     /// Are the small records of each person who uses the version still found?
     pub records_of: BTreeMap<PersonId, Verdict>,
     pub owner: Option<OwnerAnswer>,
+    /// What the comparison says nothing about, for the owner.
+    #[serde(default)]
+    pub not_seen: NotSeen,
+}
+
+/// What the journeys of a comparison did not reach. All of it is from the owner's own lists.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NotSeen {
+    /// The addresses of the pages that no journey opened in the tested version.
+    pub pages: BTreeSet<String>,
+    /// The journeys that were not played, because somebody in them is not in the check of the wish and so
+    /// does not use the version.
+    pub journeys: BTreeSet<JourneyId>,
 }
 
 /// How a version was built again for a new release.
