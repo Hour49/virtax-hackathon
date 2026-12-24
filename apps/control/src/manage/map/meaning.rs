@@ -390,7 +390,7 @@ fn grow(
     });
 }
 
-fn how(one: &Stands, update: &UpdateRecord) -> Outcome {
+pub(super) fn how(one: &Stands, update: &UpdateRecord) -> Outcome {
     match one.result {
         None if one.tries == 0 => Outcome::Waits,
         None => Outcome::Tested,
