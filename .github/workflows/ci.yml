@@ -163,6 +163,31 @@ jobs:
           grep -E '^PASS: .* [1-9][0-9]* tests;' "$RUNNER_TEMP/suite.log"
           if grep -E 'skipped=' "$RUNNER_TEMP/suite.log"; then exit 1; fi
 
+  # Every test that is not Rust and needs no Docker. A new one that nobody runs is an error here, if it is found:
+  # by its file name, or by a script `test` in a package.json.
+  scripts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      UV_VERSION: 0.12.6
+      UV_SHA256: 8681d8921e7d520fb368991dcf5f9c1905b80f5bf2a265a0ed085c8d8e342477
+      UV_PYTHON_DOWNLOADS: never # use the Python of the image
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # check-readme compares the README with the whole history
+      - name: Install uv
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL --retry 3 -o uv.tar.gz "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${UV_SHA256}  uv.tar.gz" | sha256sum --check
+          mkdir uv
+          tar -xzf uv.tar.gz -C uv --strip-components=1
+          echo "$RUNNER_TEMP/uv" >> "$GITHUB_PATH"
+      - name: All script tests, side by side
+        run: scripts-test/run
+
   infra:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -219,7 +244,9 @@ jobs:
       - name: The owner's checks of both releases, on the real app in containers
         run: releases/test 2>&1 | tee "$RUNNER_TEMP/suite.log"
       - name: Tests ran and none was skipped
-        run: grep -E '^test result: ok\. [1-9][0-9]* passed; 0 failed; 0 ignored' "$RUNNER_TEMP/suite.log"
+        # A block, because YAML reads ": " in a plain line as a key.
+        run: |
+          grep -E '^test result: ok\. [1-9][0-9]* passed; 0 failed; 0 ignored' "$RUNNER_TEMP/suite.log"
 
   hostile-guest:
     runs-on: ubuntu-24.04

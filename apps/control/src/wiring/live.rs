@@ -9,8 +9,9 @@ use super::releases::ReleaseFolder;
 use super::system::{SystemClock, SystemIds};
 use super::tidying::Tidying;
 use super::{Ai, Mounted, Parts, Ports, WiringError, installation, mount, not_connected, random};
+use crate::frame::{StartStep, StartSteps};
 use crate::router;
-use crate::shell::settings::{self, AiSettings, Real};
+use crate::shell::settings::{self, AiSettings, LiveSchool, Real};
 use std::fmt::Display;
 use std::path::Path;
 use std::pin::Pin;
@@ -78,9 +79,11 @@ pub(super) async fn connect(
     real: &Real,
     router: router::Settings,
     owners: Vec<PersonId>,
+    steps: &StartSteps,
 ) -> Result<Parts, WiringError> {
+    steps.begins(StartStep::Virtax);
     let virtax = Arc::new(virtax(&marked(real).await?).await?);
-    start(real, virtax.clone(), virtax, router, owners).await
+    start(real, virtax.clone(), virtax, router, owners, steps).await
 }
 
 /// Everything after virtax itself. A test brings its own platform.
@@ -90,6 +93,7 @@ pub async fn start<P: Platform>(
     streams: Arc<dyn Streams>,
     router: router::Settings,
     owners: Vec<PersonId>,
+    steps: &StartSteps,
 ) -> Result<Parts, WiringError> {
     // First, because it is quick and a person may have to do something for it.
     let ai = real.ai.as_ref().map(ai).transpose()?;
@@ -104,6 +108,7 @@ pub async fn start<P: Platform>(
 
     // To end what was cut off, the live database is needed, except in the middle of a way back: then
     // there is no live one, and the way back connects the new one itself.
+    steps.begins(StartStep::Database);
     let connected = connect_live(&database, &live.store).await;
     let ports = Ports { ai, ..live.ports() };
     let mut mounted = mount(ports, router, owners, random()?).await?;
@@ -111,12 +116,14 @@ pub async fn start<P: Platform>(
     let releases = Arc::new(ReleaseFolder::new(real.releases.clone()));
     let updates = parts.connect(&live, platform.clone(), &mounted, releases)?;
     let recovering = Recovering(updates.clone());
+    steps.begins(StartStep::Unfinished);
     let is_over = recovering.pass().await;
     if connected.is_err() {
         connect_live(&parts.database, &live.store).await?;
     }
     let (ledger, store) = (live.ledger.as_ref(), live.store.as_ref());
-    complete(real, ledger, store, &parts.copier, live.fleet.as_ref()).await?;
+    let fleet = live.fleet.as_ref();
+    complete(real, ledger, store, &parts.copier, fleet, steps).await?;
     if !is_over {
         mounted.work.push(Arc::new(recovering));
     }
@@ -282,6 +289,7 @@ impl UpdateParts {
             four_way: Arc::new(four_way),
             records: Arc::new(records),
             old_with_new: Arc::new(self.old_with_new(live, mounted, checks, releases)),
+            observations: mounted.observations.clone(),
             kept: live.kept.clone(),
             copier: self.copier.clone(),
             switcher: Arc::new(switcher),
@@ -334,9 +342,10 @@ impl PauseLimit for Limit {
     }
 }
 
-/// Makes the live database, once, for the command `first-database`.
+/// Makes the live database, once, for the command `first-database`. It begins with `school`.
 pub async fn first_database<P: Platform>(
     real: &Real,
+    school: LiveSchool,
     platform: Arc<P>,
     streams: Arc<dyn Streams>,
 ) -> Result<MachineId, WiringError> {
@@ -349,7 +358,7 @@ pub async fn first_database<P: Platform>(
     let parts = FirstParts {
         runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
         ledger,
-        schools: databases::schools(&platform, &databases, &real.database_image, size),
+        schools: databases::live_school(school, &platform, &databases, &real.database_image, size),
         disks: platform.clone(),
         networks: platform,
         clock: Arc::new(SystemClock),
@@ -443,6 +452,7 @@ impl Live {
             release: self.store.clone(),
             ledger: self.ledger.clone(),
             fleet: self.fleet.clone(),
+            connections: self.store.clone(),
             workspace: self.workspace.clone(),
             dialer: self.dialer.clone(),
             kept: self.kept.clone(),
@@ -470,6 +480,7 @@ pub async fn complete(
     release: &dyn ReleaseState,
     copier: &Copier,
     fleet: &dyn Fleet,
+    steps: &StartSteps,
 ) -> Result<(), WiringError> {
     let failed = not_connected("the live database");
     let live = release.live(&World::Live).await;
@@ -490,8 +501,10 @@ pub async fn complete(
                 release: live.clone(),
                 why: why.to_string(),
             };
+            steps.begins(StartStep::School);
             let school = copier.school(&live, &id).await;
             let school = school.map_err(|error| not_made(&error))?;
+            steps.begins(StartStep::App);
             let base = fleet.build_base(&live, &ours, &school).await;
             base.map(|_| ()).map_err(|error| not_made(&error))
         }

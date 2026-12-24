@@ -1,6 +1,7 @@
 //! The steps of the switch. The ledger has their names, so a changed list can't end a switch that
 //! an older program began.
 
+use super::lost::Lost;
 use super::patience::Patience;
 use super::{Order, Parts};
 use crate::plan::{Event, Versions, apply, people};
@@ -14,8 +15,9 @@ use yours_core::machine::{MachineState, Purpose};
 use yours_core::operation::{Found, Made, SoFar, Step, StepError};
 use yours_core::ports::fleet::{FleetError, Retire};
 use yours_core::ports::ledger::LedgerError;
-use yours_core::ports::live::{StoreError, Switch};
+use yours_core::ports::live::{StoreError, Switch, SwitchError};
 use yours_core::ports::platform::Which;
+use yours_core::ports::updates::YesNotWritten;
 use yours_core::serves::{AppVersion, World};
 use yours_core::version::{UpdateRecord, UpdateState};
 
@@ -63,6 +65,7 @@ struct Work {
     update: UpdateRecord,
     order: Option<Arc<Order>>,
     patience: Arc<Patience>,
+    lost: Arc<Lost>,
 }
 
 /// `order` is only there while the switch runs for the first time. After a crash nobody needs it: a
@@ -72,6 +75,7 @@ pub(super) fn steps(
     update: &UpdateRecord,
     order: Option<Order>,
     patience: &Arc<Patience>,
+    lost: &Arc<Lost>,
 ) -> Vec<Box<dyn Step>> {
     let order = order.map(Arc::new);
     let steps = ALL.into_iter().map(|(does, name)| {
@@ -82,6 +86,7 @@ pub(super) fn steps(
             update: update.clone(),
             order: order.clone(),
             patience: patience.clone(),
+            lost: lost.clone(),
         }) as Box<dyn Step>
     });
     steps.collect()
@@ -162,9 +167,17 @@ impl Work {
             Does::HoldPages => parts.pages.close().await,
             Does::PauseSaves => {
                 let paused = parts.release.close_gate(&World::Live).await;
-                paused.map_err(store)?;
+                paused.map_err(|error| self.not_changed(operation, error))?;
             }
-            Does::WriteDownYeses => parts.yeses.write_down().await.map_err(failed)?,
+            Does::WriteDownYeses => {
+                let written = parts.yeses.write_down().await;
+                written.map_err(|error| {
+                    if let YesNotWritten::NotRead(error) = &error {
+                        self.not_read(operation, error);
+                    }
+                    failed(error)
+                })?;
+            }
             Does::TakeThePoint => {
                 let machine = parts.database.machine().await?;
                 self.patience.begin().await;
@@ -179,7 +192,7 @@ impl Work {
             Does::Migrate => {
                 let migrations = &self.order()?.migrations;
                 let migrated = parts.release.migrate(&World::Live, migrations).await;
-                migrated.map_err(store)?;
+                migrated.map_err(|error| self.not_changed(operation, error))?;
             }
             Does::Switch => self.switch(operation).await?,
             Does::LetSavesIn => {
@@ -195,6 +208,22 @@ impl Work {
             }
         }
         Ok(Value::Null)
+    }
+
+    /// `Failed` says nothing about the update, so the switch can come again. After `Unknown` the switch ends as
+    /// after a crash.
+    fn not_changed(&self, operation: &OperationId, error: StoreError) -> StepError {
+        if matches!(error, StoreError::Failed { .. }) {
+            self.lost.note(operation, &error);
+        }
+        store(error)
+    }
+
+    /// The same for reading who uses what. Without an answer, it stops the update as before.
+    fn not_read(&self, operation: &OperationId, error: &StoreError) {
+        if matches!(error, StoreError::Failed { .. }) {
+            self.lost.note(operation, error);
+        }
     }
 
     fn order(&self) -> Result<&Order, StepError> {
@@ -213,8 +242,9 @@ impl Work {
     async fn tell_the_update(&self, event: &Event) -> Result<(), StepError> {
         // The versions count only for other events.
         let versions = Versions::new(BTreeMap::new()).map_err(failed)?;
-        let next = apply(&self.record().await?, &versions, event).map_err(failed)?;
-        let saved = self.parts.ledger.save_update(&next).await;
+        let was = self.record().await?;
+        let next = apply(&was, &versions, event).map_err(failed)?;
+        let saved = self.parts.ledger.replace_update(Some(&was), &next).await;
         saved.map_err(ledger)
     }
 
@@ -224,11 +254,13 @@ impl Work {
             // The program ended before the update knew of it, or it knows already that this was put off.
             return Ok(());
         }
-        let operation = operation.clone();
+        let switch = operation.clone();
         let event = if self.patience.is_over() {
-            Event::SwitchPutOff(operation)
+            Event::SwitchPutOff(switch)
+        } else if let Some(why) = self.lost.why(operation) {
+            Event::SwitchLost { switch, why }
         } else {
-            Event::SwitchNeverHappened(operation)
+            Event::SwitchNeverHappened(switch)
         };
         self.tell_the_update(&event).await
     }
@@ -237,7 +269,10 @@ impl Work {
     async fn switch(&self, operation: &OperationId) -> Result<(), StepError> {
         let rows = self.parts.live.everyone(&World::Live).await;
         // Nothing was sent yet, so it can't have happened.
-        let rows = rows.map_err(failed)?;
+        let rows = rows.map_err(|error| {
+            self.not_read(operation, &error);
+            failed(error)
+        })?;
         let rows: Vec<_> = rows
             .into_iter()
             .map(|(person, access)| (person, access.version().clone()))
@@ -253,6 +288,11 @@ impl Work {
         let Err(error) = answer else {
             return Ok(());
         };
+        // The look can fail as well, and a later one decides. The note counts only on the way back, and that
+        // begins only when the database has said that the switch never happened.
+        if let SwitchError::Store(StoreError::Failed { .. } | StoreError::Unknown { .. }) = &error {
+            self.lost.note(operation, &error);
+        }
         // Whatever the error says, only this look decides.
         let why = error.to_string();
         match self.ask_the_database(operation).await {
@@ -343,7 +383,9 @@ pub(super) fn failed(why: impl ToString) -> StepError {
 fn store(error: StoreError) -> StepError {
     match error {
         StoreError::Unknown { why } => StepError::Unknown { why },
-        StoreError::Failed { .. } | StoreError::Damaged { .. } => failed(error),
+        StoreError::Failed { .. } | StoreError::Refused { .. } | StoreError::Damaged { .. } => {
+            failed(error)
+        }
     }
 }
 

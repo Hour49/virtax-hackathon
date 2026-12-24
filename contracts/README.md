@@ -50,6 +50,7 @@ core tests read the same list through `Route::new` and both document types.
 | Journey | [journey](journey/README.md) | Update tester and sharing factory |
 | Release | [release](release/README.md) | Owner, update tester and database adapter |
 | School | [seed.json](seed.json), [seed rules](seed/README.md) | Fake server, database loader, checks |
+| School of the demo | [demo-school.json](demo-school.json), [what differs](seed/README.md#the-school-of-the-demo) | Only the live database of a demo |
 
 [Decisions](DECISIONS.md) lists the gaps and conflicts settled here.
 

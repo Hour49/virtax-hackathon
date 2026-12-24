@@ -7,8 +7,8 @@ use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::ports::platform::Room;
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::version::{UpdateRecord, UpdateState, VersionRecord, VersionResult, WishState};
-use yours_updates::plan::MOST_TRIES;
-use yours_updates::run::Stands;
+use yours_updates::plan::{Doubt, doubt};
+use yours_updates::run::{AfterFailure, Stands};
 
 /// How a machine is, as the map shows it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -52,8 +52,11 @@ pub(super) enum Outcome {
     /// The last try failed, and another one comes.
     TestedAgain,
     Passed,
+    /// A person decides.
     Differs,
     Failed,
+    /// The owner said no, and its check proves nothing.
+    LeftBehind,
     ParentFailed,
     Unsure,
 }
@@ -80,6 +83,8 @@ pub(super) struct Wish<'a> {
 
 pub(super) struct Next<'a> {
     pub result: Outcome,
+    /// What a person has to decide, or has decided.
+    pub doubt: Option<Doubt>,
     pub machines: Vec<&'a MachineRecord>,
 }
 
@@ -255,9 +260,13 @@ fn the_one_people_get<'a>(
         let rows = family.rows.iter().filter(fits).copied();
         rows.collect::<Vec<_>>()
     };
+    let last = |rows: &[&'a VersionRecord]| {
+        let built = rows.iter().rfind(|row| row.build.is_some());
+        built.or(rows.last()).copied()
+    };
     let has_passed = || {
-        let mut results = results?.iter();
-        let stands = results.find(|one| family.rows.iter().any(|row| row.id == one.version))?;
+        let used = last(&rows(false))?;
+        let stands = results?.iter().find(|one| one.version == used.id)?;
         Some(stands.result == Some(VersionResult::Passed))
     };
     let wanted = match update.map(|update| update.state) {
@@ -267,10 +276,6 @@ fn the_one_people_get<'a>(
             None => vec![],
         },
         _ => rows(false),
-    };
-    let last = |rows: &[&'a VersionRecord]| {
-        let built = rows.iter().rfind(|row| row.build.is_some());
-        built.or(rows.last()).copied()
     };
     last(&wanted).or_else(|| last(&family.rows))
 }
@@ -332,6 +337,9 @@ fn join(wishes: &mut [Wish<'_>], families: &[Family<'_>]) {
 }
 
 /// The place of the wish in the new tree, if it has one, with the machines that test it.
+///
+/// The wish can have two builds in one update: if a twig stays behind, the old one is kept for it. Only the result of
+/// the build that people get speaks for the wish.
 fn grow(
     wish: &mut Wish<'_>,
     families: &[Family<'_>],
@@ -342,11 +350,10 @@ fn grow(
     let rows = family
         .map(|family| family.rows.as_slice())
         .unwrap_or_default();
-    let is_ours = |id: &VersionId| rows.iter().any(|row| row.id == *id);
     let result = match update.state {
         // Nobody knows yet which ones come along, so every wish that people can use waits.
         UpdateState::Planned | UpdateState::Copied => {
-            (wish.stage == Stage::Ready).then_some(Outcome::Waits)
+            (wish.stage == Stage::Ready).then_some((Outcome::Waits, None))
         }
         UpdateState::Migrated
         | UpdateState::VersionsTested
@@ -355,10 +362,16 @@ fn grow(
         | UpdateState::Done
         | UpdateState::Stopped => {
             let mut results = results.into_iter().flatten();
-            results.find(|one| is_ours(&one.version)).map(how)
+            let one = results.find(|one| one.version == wish.row.id);
+            one.map(|one| {
+                let row = update.versions.get(&one.version);
+                (how(one, update), row.and_then(doubt))
+            })
         }
     };
-    let Some(result) = result else { return };
+    let Some((result, doubt)) = result else {
+        return;
+    };
     let new = rows.iter().filter(|row| is_of(row, &update.to));
     let new: BTreeSet<_> = new.map(|row| &row.id).collect();
     let tests = |machine: &&MachineRecord| {
@@ -370,16 +383,23 @@ fn grow(
         .into_iter()
         .partition(tests);
     wish.machines = own;
-    wish.next = Some(Next { result, machines });
+    wish.next = Some(Next {
+        result,
+        doubt,
+        machines,
+    });
 }
 
-fn how(one: &Stands) -> Outcome {
+pub(super) fn how(one: &Stands, update: &UpdateRecord) -> Outcome {
     match one.result {
         None if one.tries == 0 => Outcome::Waits,
         None => Outcome::Tested,
         Some(VersionResult::Passed) => Outcome::Passed,
-        Some(VersionResult::Failed) if one.tries < MOST_TRIES => Outcome::TestedAgain,
-        Some(VersionResult::Failed) => Outcome::Failed,
+        Some(VersionResult::Failed) => match one.after_failure(update) {
+            AfterFailure::AnotherTry => Outcome::TestedAgain,
+            AfterFailure::NoTryLeft => Outcome::Failed,
+            AfterFailure::OwnerSaidNo => Outcome::LeftBehind,
+        },
         Some(VersionResult::NeedsPerson) => Outcome::Differs,
         Some(VersionResult::ParentFailed) => Outcome::ParentFailed,
         Some(VersionResult::Unsure) => Outcome::Unsure,

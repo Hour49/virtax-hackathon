@@ -17,11 +17,11 @@ use yours_core::ports::kept_pages::{
 };
 use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::text::Text;
-use yours_core::version::{UpdateState, VersionRecord};
+use yours_core::version::{UpdateState, VersionRecord, VersionResult};
 use yours_testkit::build::{built, update, version};
 use yours_testkit::kept_pages::KeptCall;
-use yours_updates::plan::Refused;
-use yours_updates::run::{NotDone, Now, Question};
+use yours_updates::plan::{Refused, TreeError};
+use yours_updates::run::{Asks, NotDone, Now, OldVersionCan, Question, Stands};
 
 /// The new build of a wish, in one of its tries.
 fn build(id: &str, number: u8) -> BuildHash {
@@ -446,6 +446,134 @@ fn without_a_question_there_is_no_such_page() {
         let stopped = Office::during(UpdateState::Stopped, Some(waits)).await;
         let mut owner = stopped.person(OWNER).await;
         assert_eq!(owner.open(MANAGE, &path("steps")).await.status, 404);
+    });
+}
+
+/// The results know the question. The run doesn't have to wait for it yet.
+fn its_page_differs(id: &str) -> Stands {
+    Stands {
+        version: version(id),
+        result: Some(VersionResult::NeedsPerson),
+        tries: 1,
+        failures: Default::default(),
+        not_seen: Default::default(),
+        asks: Some(Asks {
+            question: question(id, 1),
+            old_version: OldVersionCan::StillChecking,
+        }),
+    }
+}
+
+fn results(office: &Office, results: Result<Vec<Stands>, NotDone>) {
+    *office.script.results.lock().unwrap() = Some(results);
+}
+
+/// It is for the log, and never on a page.
+const REASON: &str = "the-reason";
+
+fn cannot_be_read() -> [NotDone; 2] {
+    let why = REASON.to_owned();
+    [
+        NotDone::Ledger(LedgerError::Failed { why }),
+        NotDone::Versions(TreeError::ParentMissing(version(REASON))),
+    ]
+}
+
+/// The question is open before the old version is tested. So the owner can look and answer while that runs.
+#[test]
+fn the_owner_can_answer_while_something_else_runs() {
+    play(async {
+        for now in [
+            None,
+            Some(Now::NotNow {
+                why: "no room".to_owned(),
+            }),
+        ] {
+            let office = Office::during(UpdateState::Migrated, now).await;
+            keeps(&office, &kept("steps", 1, pages(&["home"]))).await;
+            let mut owner = office.person(OWNER).await;
+            let nothing = owner.open(MANAGE, &path("steps")).await;
+            assert_eq!(nothing.status, 404);
+            results(&office, Ok(vec![its_page_differs("steps")]));
+            let page = owner.open(MANAGE, &path("steps")).await;
+            assert!(can_answer(&page), "{}", page.text());
+            let form = page.form_id(FINE);
+            let page = presses(&mut owner, FINE, &form, &[(VERSION, "steps")]).await;
+            assert_eq!((page.status, page.path.as_str()), (200, UPDATES));
+            let heard = format!("{OWNER} says true to steps, {:?}", build("steps", 1));
+            assert_eq!(office.said(), [heard]);
+        }
+    });
+}
+
+/// "There is no such page" would say that nobody is asked, and we don't know that.
+#[test]
+fn a_question_that_cannot_be_read_now_is_not_a_missing_page() {
+    play(async {
+        let office = Office::during(UpdateState::Migrated, None).await;
+        let mut owner = office.person(OWNER).await;
+        for error in cannot_be_read() {
+            results(&office, Err(error.clone()));
+            let page = owner.open(MANAGE, &path("steps")).await;
+            assert_eq!(page.status, 502, "{error:?}");
+            assert!(page.text().contains("can't read"), "{}", page.text());
+            assert!(!page.html.contains(REASON), "{}", page.html);
+            assert!(buttons(&page).is_empty(), "nobody answers unseen");
+            assert!(page.all("a", "href").contains(&path("steps")), "again");
+
+            results(&office, Ok(vec![its_page_differs("steps")]));
+            assert!(can_answer(&owner.open(MANAGE, &path("steps")).await));
+        }
+        // No wish can have such an ID, so there is no link to it.
+        results(&office, Err(NotDone::Busy));
+        let page = owner.open(MANAGE, &path("..%2Fsteps")).await;
+        assert_eq!(page.status, 502);
+        let mut links = page.all("a", "href").into_iter();
+        assert!(links.all(|link| !link.starts_with(LOOK)), "{}", page.html);
+    });
+}
+
+#[test]
+fn an_answer_whose_question_cannot_be_read_changes_nothing_and_can_come_again() {
+    play(async {
+        for button in [FINE, NOT_FINE] {
+            for error in cannot_be_read() {
+                let office = Office::during(UpdateState::Migrated, None).await;
+                results(&office, Ok(vec![its_page_differs("steps")]));
+                let mut owner = office.person(OWNER).await;
+                let form = owner.open(MANAGE, &path("steps")).await.form_id(button);
+
+                results(&office, Err(error.clone()));
+                let page = presses(&mut owner, button, &form, &[(VERSION, "steps")]).await;
+                assert_eq!(page.status, 502, "{button}: {error:?}");
+                assert!(page.text().contains("can't read"), "{}", page.text());
+                assert!(page.text().contains("nothing was changed"));
+                assert!(!page.html.contains(REASON), "{}", page.html);
+                assert!(page.all("a", "href").contains(&path("steps")), "again");
+                assert!(office.said().is_empty(), "{button}");
+
+                results(&office, Ok(vec![its_page_differs("steps")]));
+                presses(&mut owner, button, &form, &[(VERSION, "steps")]).await;
+                assert_eq!(office.said().len(), 1, "{button}: the same form works");
+            }
+        }
+    });
+}
+
+/// The run waits for it, so it is known without the results.
+#[test]
+fn a_question_of_the_run_is_there_also_when_the_results_cannot_be_read() {
+    play(async {
+        for error in cannot_be_read() {
+            let office = asks(&["steps"]).await;
+            results(&office, Err(error));
+            let mut owner = office.person(OWNER).await;
+            let page = owner.open(MANAGE, &path("steps")).await;
+            assert!(can_answer(&page), "{}", page.text());
+            let form = page.form_id(FINE);
+            presses(&mut owner, FINE, &form, &[(VERSION, "steps")]).await;
+            assert_eq!(office.said().len(), 1);
+        }
     });
 }
 

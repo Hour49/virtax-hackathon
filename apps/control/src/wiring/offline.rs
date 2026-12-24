@@ -3,6 +3,7 @@
 use super::live::{FOR_A_COPY, FOR_A_SWITCH, Limit};
 use super::{Mounted, Parts, Ports, WiringError, mount, not_connected, random};
 use crate::router;
+use crate::shell::settings::LiveSchool;
 use serde_json::json;
 use std::collections::BTreeSet;
 use std::fmt::Display;
@@ -47,8 +48,9 @@ fn wrong(_: impl Display) -> WiringError {
 pub(super) async fn connect(
     router: router::Settings,
     owners: Vec<PersonId>,
+    school: LiveSchool,
 ) -> Result<Parts, WiringError> {
-    let fakes = Fakes::new().await?;
+    let fakes = Fakes::new(school).await?;
     let releases = fakes.releases().await?;
     let mut mounted = mount(fakes.ports(), router, owners, random()?).await?;
     let updates = Arc::new(fakes.updates(&mounted, releases).await?);
@@ -72,26 +74,35 @@ struct Fakes {
     platform: Arc<FakePlatform>,
     database: Arc<FakeDatabase>,
     fleet: Arc<FakeFleet>,
+    /// The one of the whole program, for wishes and for updates.
+    connections: Arc<FakeConnections>,
     /// The run of an update writes them, and the owner's page shows them.
     kept: Arc<FakeKeptPages>,
     runner: Arc<Runner>,
 }
 
 impl Fakes {
-    async fn new() -> Result<Self, WiringError> {
+    async fn new(school: LiveSchool) -> Result<Self, WiringError> {
         let release = ReleaseId::new(FIRST).map_err(wrong)?;
         let time = Time::from_seconds(1_798_027_200).map_err(wrong)?;
-        let live = Arc::new(FakeLive::new(School::invented(), release));
+        let school = match school {
+            LiveSchool::Test => School::invented(),
+            LiveSchool::Demo => School::for_the_demo(),
+        };
+        let live = Arc::new(FakeLive::new(school, release));
         let ledger = Arc::new(FakeLedger::default());
         let clock = Arc::new(FakeClock::new(time));
         let platform = Arc::new(FakePlatform::default());
         let database = FakeDatabase::start(platform.clone(), live.clone()).await;
         let database = Arc::new(database.map_err(wrong)?);
+        let connections = FakeConnections::new(platform.clone(), live.clone());
+        connections.starts_with(World::Live, database.machine().await.map_err(wrong)?);
         let fleet = FakeFleet::new(platform.clone(), ledger.clone(), clock.clone())
             .with_live(live.clone())
             .with_database(database.clone());
         Ok(Self {
             fleet: Arc::new(fleet),
+            connections: Arc::new(connections),
             runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
             ids: Arc::default(),
             kept: Arc::default(),
@@ -109,6 +120,7 @@ impl Fakes {
             release: self.live.clone(),
             ledger: self.ledger.clone(),
             fleet: self.fleet.clone(),
+            connections: self.connections.clone(),
             workspace: self.platform.clone(),
             dialer: self.platform.clone(),
             kept: self.kept.clone(),
@@ -171,9 +183,6 @@ impl Fakes {
         mounted: &Mounted,
         releases: FakeReleases,
     ) -> Result<Updates, WiringError> {
-        let connections = FakeConnections::new(self.platform.clone(), self.live.clone());
-        let machine = self.database.machine().await.map_err(wrong)?;
-        connections.starts_with(World::Live, machine);
         let one_pause = OnePause::default();
         let copier = Copier::new(copy::Parts {
             runner: self.runner.clone(),
@@ -183,7 +192,7 @@ impl Fakes {
             points: self.database.clone(),
             database: self.database.clone(),
             fleet: self.fleet.clone(),
-            connections: Arc::new(connections),
+            connections: self.connections.clone(),
             schools: Arc::new(self.schools()?),
             limit: Arc::new(Limit(FOR_A_COPY)),
             one_pause: one_pause.clone(),
@@ -219,6 +228,7 @@ impl Fakes {
             four_way: Arc::new(FakeFourWay::all_same()),
             records: Arc::new(FakeRecords::new(|_| Ok(Verdict::Passed))),
             old_with_new: Arc::new(FakeOldWithNew::default()),
+            observations: mounted.observations.clone(),
             kept: self.kept.clone(),
             copier: Arc::new(copier),
             switcher: Arc::new(switcher),

@@ -16,13 +16,12 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = pathlib.Path(__file__).resolve().parent
+# A script calls these two hundreds of times, so they don't start a Python each time.
+QUICK = {"curl": "#!/bin/sh\nprintf 200\n", "sleep": f"#!/bin/sh\nexec {shutil.which('sleep')} 0.01\n"}
 FAKE = r'''#!/usr/bin/env python3
 import fcntl, json, os, pathlib, re, signal, sys, time
 
 home, name, args = pathlib.Path(os.environ["FAKE"]), pathlib.Path(sys.argv[0]).name, sys.argv[1:]
-if name == "sleep":
-    time.sleep(0.01)
-    sys.exit()
 flag = lambda key: args[args.index(key) + 1] if key in args else None
 lock = open(home / "lock", "w")
 
@@ -74,9 +73,6 @@ def make(kind, **more):
 
 
 see = lambda: change(lambda state: json.loads(json.dumps(state)))
-if name == "curl":
-    print("200", end="")
-    sys.exit()
 if name == "docker":
     if args[0] == "run":
         def begin(state):
@@ -118,6 +114,8 @@ if verb == "copy":
 if change(cut_off):
     interrupt()
 if verb == "list":
+    if os.environ.get("FAULT") == "no first list" and see()["calls"] == 1:
+        sys.exit("no connection")
     def look(state):
         found = [t for t in state["things"].values() if t["kind"] == kind and flag("--label") in (None, t["label"])]
         state["things"].update(state["later"])
@@ -167,13 +165,14 @@ class Run:
         root, fake, programs = self.folder / "repo", self.folder / "fake", self.folder / "bin"
         for folder in (root / "infra", fake, programs, self.folder / "tmp"):
             folder.mkdir(parents=True)
+        # Without the stored results: what lies there afterwards is from this run.
         shutil.copytree(HERE, root / "evidence", ignore=lambda folder, names: [
-            n for n in names if folder == str(HERE) and n not in ("live-run.sh", "power-cuts", "what-is-left")])
+            n for n in names if n == "results" or folder == str(HERE) and n not in ("live-run.sh", "power-cuts", "what-is-left")])
         shutil.copy(HERE.parent / "infra/lib.sh", root / "infra")
         (root / "infra/vm.sh").write_text("#!/bin/sh\n[ \"$1\" != env ] || echo VIRTAX_REGISTRY=r VIRTAX_REGISTRY_PUSH=p\n")
         (root / "infra/vm.sh").chmod(0o755)
-        for name in ("vx", "docker", "curl", "sleep"):
-            (programs / name).write_text(FAKE)
+        for name, text in ({"vx": FAKE, "docker": FAKE} | QUICK).items():
+            (programs / name).write_text(text)
             (programs / name).chmod(0o755)
         self.state = fake / "state"
         self.state.write_text(json.dumps({"things": {}, "later": {}, "containers": {}, "saved": {}, "count": 0, "calls": 0, "cut": 0, "looks": 0}))
@@ -190,39 +189,51 @@ class Run:
         (file,) = (root / "evidence" / script / "results").iterdir()
         self.said, self.state = file.read_text(), json.loads(self.state.read_text())
         self.left = [*self.state["things"], *self.state["later"], *self.state["containers"]]
+        shutil.rmtree(self.folder, ignore_errors=True)  # a fake that was cut off can still be ending
+
+
+def side_by_side(runs):
+    """Each run has its own folder and state, and waits more than it works."""
+    with ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as pool:
+        return list(pool.map(lambda run: Run(run[0], **run[1]), runs))
 
 
 class Scripts(unittest.TestCase):
     def test_each_comes_to_its_end(self):
-        for script, last in (("power-cuts", "8 cuts, 0 failed"), ("what-is-left", "3 looks, 0 not as expected")):
+        ends = (("power-cuts", "8 cuts, 0 failed"), ("what-is-left", "3 looks, 0 not as expected"))
+        for (script, last), run in zip(ends, side_by_side([(script, {}) for script, _ in ends]), strict=True):
             with self.subTest(script):
-                run = Run(script)
                 self.assertEqual(run.code, 0, run.said)
                 self.assertIn(last, run.said)
                 self.assertTrue(run.said.endswith("as expected, everything removed\n\nended with: 0\n"), run.said)
                 self.assertEqual(run.left, [])
 
     def test_each_notices_its_faults(self):
-        for script, fault, word in (("power-cuts", "a lost save", "A-SAVE-IS-MISSING"), ("power-cuts", "old memory", "IT-HAS-THE-OLD-MEMORY"),
-                                    ("power-cuts", "clean", "NO-RECOVERY-IN-ITS-LOG"),
-                                    ("what-is-left", "blind", "got blind"), ("what-is-left", "somebody else", "wanted none, got some")):
+        faults = (("power-cuts", "a lost save", "A-SAVE-IS-MISSING"), ("power-cuts", "old memory", "IT-HAS-THE-OLD-MEMORY"),
+                  ("power-cuts", "clean", "NO-RECOVERY-IN-ITS-LOG"),
+                  ("what-is-left", "blind", "got blind"), ("what-is-left", "somebody else", "wanted none, got some"))
+        runs = side_by_side([(script, {"FAULT": fault}) for script, fault, _ in faults])
+        for (_, fault, word), run in zip(faults, runs, strict=True):
             with self.subTest(fault):
-                run = Run(script, FAULT=fault)
                 self.assertEqual(run.code, 1, run.said)
                 self.assertIn(word, run.said)
                 self.assertEqual(run.left, [])
 
+    def test_a_vx_that_gives_no_list_does_not_say_that_nobody_uses_the_vm(self):
+        run = Run("what-is-left", FAULT="no first list")
+        self.assertEqual((run.code, run.state["count"], run.left), (1, 0, []), run.said)
+
     def test_nothing_is_left_wherever_it_is_cut_off(self):
         cuts = []
-        for script in ("power-cuts", "what-is-left"):
-            calls = Run(script).state["calls"]
+        scripts = ("power-cuts", "what-is-left")
+        for script, whole in zip(scripts, side_by_side([(script, {}) for script in scripts]), strict=True):
+            calls = whole.state["calls"]
             step = max(1, calls // 24)
             for number, at in enumerate(range(2, calls, step)):
                 how = ("ctrl+c", "kill", "twice")[number % 3]
                 more = {"SECOND": 1} if how == "twice" else {}
                 cuts.append((script, at, how, {"HOW": "kill" if how == "kill" else "ctrl+c", "CUT": at} | more))
-        with ThreadPoolExecutor(4) as pool:
-            runs = list(pool.map(lambda cut: Run(cut[0], **cut[3]), cuts))
+        runs = side_by_side([(script, settings) for script, _, _, settings in cuts])
         for (script, at, how, _), run in zip(cuts, runs, strict=True):
             with self.subTest(script=script, at=at, how=how):
                 self.assertGreater(run.state["cut"], 0)

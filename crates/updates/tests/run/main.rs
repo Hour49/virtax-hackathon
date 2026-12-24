@@ -6,19 +6,30 @@
     clippy::indexing_slicing
 )]
 
+#[path = "../../../core/tests/files/calls.rs"]
+mod calls;
 mod crash;
 mod end;
 mod gone;
+mod held;
+mod held_fleet;
 mod later;
 mod not_now;
 mod order;
 mod outside;
 mod owner;
+mod owner_first;
+mod owner_meanwhile;
+mod proves;
 mod results;
+mod room;
 mod side_by_side;
+mod slow;
+mod speed;
 mod stage;
 mod stops;
 mod told;
+mod turnstile;
 mod twice;
 mod two;
 mod unsure;

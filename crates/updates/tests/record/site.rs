@@ -100,9 +100,12 @@ pub fn fails(error: impl Into<VisitError>) -> Reply {
 
 impl Reply {
     /// The data operations of this one request, such as `messages.list`.
-    pub fn with(mut self, operations: &[&str]) -> Self {
-        let all = operations.iter().map(|name| operation(name));
-        self.result.as_mut().unwrap().operations = all.collect();
+    pub fn with(self, operations: &[&str]) -> Self {
+        self.with_operations(operations.iter().map(|name| operation(name)).collect())
+    }
+
+    pub fn with_operations(mut self, operations: Vec<DataOperation>) -> Self {
+        self.result.as_mut().unwrap().operations = operations;
         self
     }
 
@@ -239,6 +242,8 @@ pub fn all_same(input: &CompareInput) -> Comparison {
 pub struct Stage {
     site: Arc<Site>,
     pub check: Check,
+    /// Whoever made the wish. `None`: somebody in the check.
+    pub author: Option<PersonId>,
     /// Of the new release.
     pub owner_checks: Vec<Check>,
     pub app: AppFacts,
@@ -282,6 +287,7 @@ pub fn stage(steps: Value) -> Stage {
     Stage {
         site: Arc::new(Site::new()),
         check: check(&[("pupil-1", steps)]),
+        author: None,
         owner_checks: vec![],
         app: AppFacts::default(),
         limits: Limits::default(),
@@ -338,8 +344,12 @@ impl Stage {
             beside: None,
         });
         let [old, old_again, old_with_wish, new, new_with_wish] = &worlds;
+        let scenes = self.check.scenes.as_slice().iter();
+        let mut people: Vec<_> = scenes.map(|scene| scene.person.clone()).collect();
+        people.extend(self.author.clone());
         act(&Worlds {
             check: &self.check,
+            people: &people,
             release: &new_release(),
             old,
             old_again,

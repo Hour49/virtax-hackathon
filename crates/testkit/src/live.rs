@@ -13,7 +13,8 @@ use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::class_app_v2;
 use yours_core::formats::release::{Migration, MigrationId};
 use yours_core::ids::{
-    ActionId, ExtraKey, FamilyId, JobId, OperationId, PersonId, ReleaseId, RowId, SaveStep,
+    ActionId, ExtraKey, FamilyId, JobId, MachineId, OperationId, PersonId, ReleaseId, RowId,
+    SaveStep,
 };
 use yours_core::ports::live::{
     AccessChange, ChangeError, CopyRecords, DataError, Gate, Job, LiveRelease, LiveStore,
@@ -49,6 +50,8 @@ pub enum LiveCall {
 pub enum LiveFault {
     /// It fails and says so. Nothing changed, but a failed `migrate` leaves its first change.
     Fails,
+    /// Only for `migrate`: the same, and the database refused the change itself.
+    Refuses,
     /// No answer, and nothing changed.
     Lost,
     /// No answer, and it happened.
@@ -94,6 +97,11 @@ struct Database {
 pub struct DatabasePoint(Database);
 
 impl DatabasePoint {
+    pub fn with_gate(mut self, gate: Gate) -> Self {
+        self.0.gate = gate;
+        self
+    }
+
     pub fn gate(&self) -> Gate {
         self.0.gate
     }
@@ -110,6 +118,8 @@ impl DatabasePoint {
 #[derive(Default)]
 struct State {
     worlds: BTreeMap<World, Database>,
+    /// The databases in machines that no world has now.
+    machines: BTreeMap<MachineId, Database>,
     /// A transaction that was saved, but whose answer and effect are still to come.
     late: Option<(World, Database)>,
     sessions: Vec<Session>,
@@ -140,6 +150,12 @@ pub struct FakeLive {
 fn failed() -> StoreError {
     StoreError::Failed {
         why: "a planned failure".to_owned(),
+    }
+}
+
+fn refused() -> StoreError {
+    StoreError::Refused {
+        why: "a planned refusal".to_owned(),
     }
 }
 
@@ -208,6 +224,19 @@ impl FakeLive {
         state.worlds.remove(world).map(DatabasePoint)
     }
 
+    /// This machine holds a database, and no world has it before `Connections::connect`.
+    pub fn leave_in(&self, machine: MachineId, rows: DatabasePoint) {
+        lock(&self.state).machines.insert(machine, rows.0);
+    }
+
+    /// What `leave_in` left there.
+    pub fn take_from(&self, machine: &MachineId) -> Option<DatabasePoint> {
+        lock(&self.state)
+            .machines
+            .remove(machine)
+            .map(DatabasePoint)
+    }
+
     /// The database changes that are in place.
     pub fn migrations(&self, world: &World) -> Result<Vec<MigrationId>, StoreError> {
         Ok(lock(&self.state).database(world)?.migrations.clone())
@@ -234,7 +263,7 @@ impl FakeLive {
     ) -> Result<T, E> {
         let fault = call.and_then(|call| self.faults.take(&call));
         match fault {
-            Some(LiveFault::Fails) => return Err(failed().into()),
+            Some(LiveFault::Fails | LiveFault::Refuses) => return Err(failed().into()),
             Some(LiveFault::Lost) => return Err(no_answer().into()),
             None | Some(LiveFault::LostButDone | LiveFault::Late) => {}
         }
@@ -267,7 +296,7 @@ impl FakeLive {
     fn check_read(&self, call: LiveCall) -> Result<(), StoreError> {
         match self.faults.take(&call) {
             None => Ok(()),
-            Some(LiveFault::Fails) => Err(failed()),
+            Some(LiveFault::Fails | LiveFault::Refuses) => Err(failed()),
             Some(LiveFault::Lost | LiveFault::LostButDone | LiveFault::Late) => Err(no_answer()),
         }
     }
@@ -280,7 +309,7 @@ impl FakeLive {
     ) -> Result<T, StoreError> {
         let fault = self.faults.take(&call);
         match fault {
-            Some(LiveFault::Fails) => return Err(failed()),
+            Some(LiveFault::Fails | LiveFault::Refuses) => return Err(failed()),
             Some(LiveFault::Lost) => return Err(no_answer()),
             None | Some(LiveFault::LostButDone | LiveFault::Late) => {}
         }
@@ -765,7 +794,9 @@ impl ReleaseState for FakeLive {
             let fault = self.faults.take(&LiveCall::Migrate);
             let done = match fault {
                 Some(LiveFault::Lost) => return Err(no_answer()),
-                Some(LiveFault::Fails) => migrations.get(..1).unwrap_or_default(),
+                Some(LiveFault::Fails | LiveFault::Refuses) => {
+                    migrations.get(..1).unwrap_or_default()
+                }
                 None | Some(LiveFault::LostButDone | LiveFault::Late) => migrations,
             };
             self.transaction(None, world, |database| {
@@ -778,6 +809,7 @@ impl ReleaseState for FakeLive {
             match fault {
                 None => Ok(()),
                 Some(LiveFault::Fails) => Err(failed()),
+                Some(LiveFault::Refuses) => Err(refused()),
                 Some(_) => Err(no_answer()),
             }
         })

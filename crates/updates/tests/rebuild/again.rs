@@ -53,8 +53,8 @@ fn it_can_be_cut_off_anywhere() {
         }
         panic!("the try has no end");
     };
-    // At least: the new parent, the two old apps or the question, and the clean point.
-    assert!(ends(&Story::fits(), 1) >= 14);
-    assert!(ends(&Story::does_not_fit(), 1) >= 16);
+    // At least: the new main app, the old one or the question, and the clean point.
+    assert!(ends(&Story::fits(), 1) >= 10);
+    assert!(ends(&Story::does_not_fit(), 1) >= 12);
     assert!(ends(&Story::fits().on_a_wish(), 2) >= 8);
 }

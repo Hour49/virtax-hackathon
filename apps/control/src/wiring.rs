@@ -1,5 +1,6 @@
 //! Connects the features to the ports they use. Live never substitutes a fake.
 
+pub mod alone;
 pub mod databases;
 pub mod facts;
 mod installation;
@@ -7,12 +8,13 @@ pub mod kept_pages;
 pub mod live;
 mod offline;
 mod passes;
+mod people;
 pub mod recovering;
 pub mod releases;
 pub mod system;
 pub mod tidying;
 
-use crate::frame::{self, Frame, Pages, TestPerson};
+use crate::frame::{self, Frame, Pages, StartSteps};
 use crate::manage::map::{self, MAP, MapPages};
 use crate::manage::updates::shown::{self, ShownPages};
 use crate::manage::updates::{self, UPDATES, UpdatePages};
@@ -26,13 +28,16 @@ use crate::shell::work::{Jobs, Work};
 use crate::updates::{Connected, OwnersUpdate};
 use crate::visits::{self, Visits};
 use http::request::Parts as Head;
-use http::{Request, Response};
+use http::{Method, Request, Response};
+use people::invented_people;
 use std::fmt::Display;
+use std::path::PathBuf;
 use std::sync::Arc;
 use yours_access::Access;
 use yours_checks::run::Runner as CheckRunner;
 use yours_core::ids::{PersonId, ReleaseId};
 use yours_core::operation::Runner;
+use yours_core::ports::connections::Connections;
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::{Dialer, Workspace};
 use yours_core::ports::kept_pages::KeptPages;
@@ -57,6 +62,8 @@ pub struct Ports {
     pub release: Arc<dyn ReleaseState>,
     pub ledger: Arc<dyn Ledger>,
     pub fleet: Arc<dyn Fleet>,
+    /// Which machine's database `live` and `release` use for each world.
+    pub connections: Arc<dyn Connections>,
     pub workspace: Arc<dyn Workspace>,
     pub dialer: Arc<dyn Dialer>,
     /// The same as the run of an update has. Otherwise the owner's page shows none of its pages.
@@ -112,6 +119,7 @@ struct ForOwner {
     owners: Vec<PersonId>,
     frame: Arc<Frame>,
     wishes: Arc<Wishes>,
+    live: Arc<dyn LiveStore>,
     ledger: Arc<dyn Ledger>,
     release: Arc<dyn ReleaseState>,
     kept: Arc<dyn KeptPages>,
@@ -148,6 +156,7 @@ impl Mounted {
             ledger: its.ledger.clone(),
             release: its.release.clone(),
             capacity,
+            people: Arc::new(map::InUse(its.live.clone())),
             results: Some(updates.clone()),
             clock: its.clock.clone(),
         };
@@ -192,6 +201,7 @@ pub async fn mount_with(
     let mut pages = frame::Settings::new(&router.scheme, &router.host, invented_people());
     pages.owners.clone_from(&owners);
     pages.sentence = sentence;
+    pages.has_ai = ports.ai.is_some();
     let observations = visits_to_test_worlds(&ports, access.clone());
     let jobs = Jobs::new(ports.live.clone(), ports.release.clone(), vec![]);
     let made = Made::new(&ports, observations.clone())?;
@@ -216,6 +226,7 @@ pub async fn mount_with(
         owners,
         wishes: Arc::new(made.pages(frame.clone(), &outside)),
         frame: frame.clone(),
+        live: outside.live,
         ledger: outside.ledger,
         release,
         kept,
@@ -313,6 +324,7 @@ impl Made {
             model,
             checks: Arc::new(checks),
             fleet: ports.fleet.clone(),
+            connections: ports.connections.clone(),
             workspace: ports.workspace.clone(),
             dialer: ports.dialer.clone(),
             store: ports.live.clone(),
@@ -393,17 +405,6 @@ fn shown_pages(
     Arc::new(ShownPages::new(outside, settings))
 }
 
-/// Everybody in the invented school. A visitor chooses one of them.
-fn invented_people() -> Vec<TestPerson> {
-    let people = School::invented().people.into_iter();
-    let people = people.map(|one| TestPerson {
-        id: one.id,
-        name: one.name,
-        role: one.role,
-    });
-    people.collect()
-}
-
 /// The addresses that a browser sees.
 pub fn visitors(settings: &Settings, port: u16) -> router::Settings {
     match settings.scheme {
@@ -438,6 +439,14 @@ fn not_connected(part: &'static str) -> impl Fn(&dyn Display) -> WiringError {
 pub enum WiringError {
     #[error("no connection to {part}: {why}")]
     NotConnected { part: &'static str, why: String },
+    #[error(
+        "the ledger {} is in use: another control or first-database runs with it. Stop that one first: \
+         `fuser {}` says which one it is. Deleting that file does not help.",
+        file.display(), lock.display()
+    )]
+    LedgerInUse { file: PathBuf, lock: PathBuf },
+    #[error("cannot lock the ledger {}: {why}", file.display())]
+    LedgerNotLocked { file: PathBuf, why: String },
     /// Only the image of the first release is in the settings.
     #[error("{release} is live and has no base, and app_image is of another release")]
     NoBase { release: ReleaseId },
@@ -454,11 +463,20 @@ pub enum WiringError {
 }
 
 /// `port` is where the public listener really is: the settings may leave the choice to the system.
-pub async fn connect(settings: &Settings, port: u16) -> Result<Parts, WiringError> {
+/// `steps` hears where the start is.
+pub async fn connect(
+    settings: &Settings,
+    port: u16,
+    steps: &StartSteps,
+) -> Result<Parts, WiringError> {
     match &settings.outside {
-        Outside::Fakes => offline::connect(visitors(settings, port), settings.owners.clone()).await,
+        Outside::Fakes => {
+            let owners = settings.owners.clone();
+            offline::connect(visitors(settings, port), owners, settings.school).await
+        }
         Outside::Real(real) => {
-            live::connect(real, visitors(settings, port), settings.owners.clone()).await
+            let owners = settings.owners.clone();
+            live::connect(real, visitors(settings, port), owners, steps).await
         }
     }
 }
@@ -493,6 +511,14 @@ impl Site for ManagePages {
         }
         Box::pin(async move {
             let session = self.frame.session(&request).await;
+            // It is on every page of `manage`, so no group of pages has it alone.
+            if (request.method(), request.uri().path()) == (&Method::POST, frame::SIGN_OUT) {
+                let signed_out = match session {
+                    Ok(session) => self.frame.manage_signs_out(&request, &session).await,
+                    Err(answer) => Err(answer),
+                };
+                return signed_out.unwrap_or_else(|answer| *answer);
+            }
             self.wishes.answer(&request, session).await
         })
     }

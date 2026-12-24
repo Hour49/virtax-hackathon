@@ -34,10 +34,13 @@ pub const GO_ON: &str = "/updates/go-on";
 pub const LOOK: &str = "/updates/look";
 /// `POST` with the field `VERSION`: the new page is fine.
 pub const FINE: &str = "/updates/fine";
-/// `POST` with the field `VERSION`: it is not, so the version is built again if a try is left.
+/// `POST` with the field `VERSION`: it is not, so the version is built again if a try is left. Not if its check
+/// proves nothing: another build has the same one.
 pub const NOT_FINE: &str = "/updates/not-fine";
 /// What the owner reads in place of the two pages, if they are too large, missing or can't be read.
 pub const NOT_SHOWN: &str = "We can't show you the two pages.";
+/// What they read there if the question is only about the check of the wish.
+pub const NO_PAGE: &str = "The comparison found no page that looks different.";
 /// The field with the ID of the version that people use now.
 pub const VERSION: &str = "version";
 /// The field with the ID of the release.
@@ -123,7 +126,7 @@ impl UpdatePages {
         if can_stop(update.state) {
             main += &button(STOP, "Stop the update").form("");
         }
-        main += &words::list(update.state, versions.as_ref());
+        main += &words::list(update, versions.as_ref());
         self.says(session, Says::Fine, "Updates", &main, AGAIN_AFTER)
     }
 

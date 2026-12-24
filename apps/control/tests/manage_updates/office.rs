@@ -55,9 +55,9 @@ impl Script {
 }
 
 impl Run for Script {
-    fn state(&self) -> Answer<'_, Option<UpdateState>, LedgerError> {
+    fn going(&self) -> Answer<'_, Option<(UpdateId, UpdateState)>, LedgerError> {
         let state = *self.state.lock().unwrap();
-        Box::pin(async move { Ok(state) })
+        Box::pin(async move { Ok(state.map(|state| (update("new"), state))) })
     }
 
     fn begin<'a>(&'a self, to: &'a ReleaseId) -> Answer<'a, UpdateId, NotBegun> {
@@ -121,6 +121,15 @@ pub struct Office {
     pub background: Option<Background>,
 }
 
+fn the_owner() -> TestPerson {
+    TestPerson {
+        id: person(OWNER),
+        name: "Ms Ionescu".to_owned(),
+        role: yours_core::access::Role::Teacher,
+        about: None,
+    }
+}
+
 impl Office {
     /// No update is going on.
     pub async fn new() -> Self {
@@ -141,11 +150,7 @@ impl Office {
         let kept = Arc::new(FakeKeptPages::default());
         let ours = Ours::with_pages(
             |settings| {
-                settings.people.push(TestPerson {
-                    id: person(OWNER),
-                    name: "Ms Ionescu".to_owned(),
-                    role: yours_core::access::Role::Teacher,
-                });
+                settings.people.push(the_owner());
             },
             |stage, frame| {
                 let work = Arc::new(OwnersUpdate::new(script.clone(), stage.clock.clone()));
@@ -216,9 +221,12 @@ impl Office {
     }
 }
 
-/// Which of our three buttons are on the page.
+/// Which of our three buttons are on the page. "Sign out" is on every page and none of them.
 pub fn buttons(page: &Shown) -> Vec<String> {
-    page.all("form[method=\"post\"]", "action")
+    page.all(
+        "form[method=\"post\"]:not([action=\"/sign-out\"])",
+        "action",
+    )
 }
 
 /// Sends the form with this ID from a page on `manage`.

@@ -5,7 +5,7 @@ use crate::browser::{
 };
 use crate::deeds::FROM_ELSEWHERE;
 use crate::stage::{ANA, play};
-use control::frame::{FORM_ID, ManagePage, NORMAL_APP, Says};
+use control::frame::{FORM_ID, ManagePage, NORMAL_APP, SIGN_OUT, Says};
 use scraper::Html;
 use std::num::NonZeroU8;
 use std::sync::Arc;
@@ -106,9 +106,14 @@ fn a_page_with_the_bar_can_still_load_itself_again() {
         };
         let answer = ours.frame.manage_page(&page);
         assert_eq!(header(&answer, "refresh"), "5");
-        for what in ["form", "button", "input"] {
-            assert!(all(&bar, what, "name").is_empty(), "<{what}> in {bar}");
+        // Its only form is the way out. The frame looks for exactly these letters, and otherwise a page with it
+        // would never load itself again.
+        assert_eq!(all(&bar, "form", "action"), [SIGN_OUT]);
+        assert_eq!(all(&bar, "form", "method"), ["post"]);
+        for (at, _) in bar.match_indices("<input") {
+            assert!(bar[at..].starts_with("<input type=\"hidden\" "), "{bar}");
         }
+        assert!(text(&bar).ends_with("Sign out"), "{bar}");
     });
 }
 

@@ -30,8 +30,8 @@ use yours_core::ports::fleet::{
     Fleet, FleetError, FreeRoom, MadeFor, NewBuild, Retire, SecondMachine, TestWorld, WorldCopy,
 };
 use yours_core::ports::guest::{Dialer, Limits, Method, PageRequest, Workspace};
-use yours_core::ports::ledger::Ledger;
-use yours_core::ports::live::{ReleaseState, StoreError};
+use yours_core::ports::ledger::{Ledger, change_version};
+use yours_core::ports::live::{Gate, StoreError};
 use yours_core::ports::platform::{
     Capacity, Machines, Networks, Phase, PlatformError, Points, Size, Tag,
 };
@@ -53,6 +53,7 @@ pub enum FleetCall {
     Publish,
     Lease,
     CopyWorld,
+    FreeRoom,
     Retire,
 }
 
@@ -171,7 +172,8 @@ impl FakeFleet {
         }
     }
 
-    /// Test worlds then have rows too: `copy_world` makes a world of the same name in this database.
+    /// Test worlds then have rows too: `copy_world` leaves them in the machine of the database, and the
+    /// world gets them with `Connections::connect`.
     pub fn with_live(mut self, live: Arc<FakeLive>) -> Self {
         self.live = Some(live);
         self
@@ -643,12 +645,13 @@ impl FakeFleet {
         let database = self.fork(&copy.database, Purpose::Database, &place).await?;
         if let Some(live) = &self.live {
             let kept = lock(&self.state).rows.get(&copy.database).cloned();
-            let database = self.database.as_ref();
-            let kept = kept.or_else(|| database?.rows(&copy.database));
+            let points = self.database.as_ref();
+            let kept = kept.or_else(|| points?.rows(&copy.database));
             // A point that was taken with `Points::capture` has the rows of now.
             let rows = kept.map_or_else(|| live.point(&World::Live), Ok);
-            live.start_from(&rows.map_err(store)?, world.clone());
-            live.close_gate(&world).await.map_err(store)?;
+            // As in the product: no world has them until somebody connects it to this machine.
+            let rows = rows.map_err(store)?.with_gate(Gate::Closed);
+            live.leave_in(database.clone(), rows);
         }
         let app = Purpose::App(copy.serves.clone());
         let app = self.fork(&copy.app, app, &place).await?;
@@ -724,8 +727,14 @@ impl FakeFleet {
             }
         }
         if let Some(row) = self.ledger.version(version).await? {
-            let row = VersionRecord { build: None, ..row };
-            self.ledger.save_version(&row).await?;
+            let gone = |row: &VersionRecord| {
+                let build = None;
+                row.build.is_some().then(|| VersionRecord {
+                    build,
+                    ..row.clone()
+                })
+            };
+            let _ = change_version(&*self.ledger, row, gone).await?;
         }
         let mut state = lock(&self.state);
         state.versions.remove(version);
@@ -886,16 +895,15 @@ impl Fleet for FakeFleet {
     }
 
     fn free_room(&self) -> Answer<'_, FreeRoom, FleetError> {
-        Box::pin(async move {
-            // Not beside a call that makes machines: half of a world would count.
-            let _turn = self.turn().await;
+        // Not beside a call that makes machines: half of a world would count.
+        Box::pin(self.planned(FleetCall::FreeRoom, async move {
             Ok(FreeRoom {
                 bytes: self.platform.room().await?.left_bytes(),
                 idle_bytes: SIZE.memory_bytes * self.awake_and_idle().await?.len() as u64,
                 app_bytes: SIZE.memory_bytes,
                 database_bytes: SIZE.memory_bytes,
             })
-        })
+        }))
     }
 
     fn retire<'a>(&'a self, what: &'a Retire) -> Answer<'a, (), FleetError> {

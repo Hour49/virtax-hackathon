@@ -70,6 +70,9 @@ fn without_text() -> Vec<(OurPage, &'static str)> {
     all.push((OurPage::TooSlow, "too long to arrive"));
     all.push((OurPage::Moved, "Open again"));
     let notice = Notice::AppUpdated;
+    let slow = |loads_again| OurPage::SlowData { loads_again };
+    all.push((slow(true), "loads again by itself"));
+    all.push((slow(false), "Please try again"));
     all.push((OurPage::AfterUpdate { notice }, "The app was updated."));
     all
 }
@@ -98,6 +101,28 @@ fn every_page_says_what_happened() {
     assert!(!text(&html(&without)).contains("normal app"));
 }
 
+/// A live run counts this page by its title, so nobody else may have the same one.
+#[test]
+fn the_page_about_slow_data_has_one_title_of_its_own() {
+    let title = |page: &OurPage| {
+        let html = html(page);
+        let from = html.find("<h1>").unwrap() + 4;
+        html[from..html.find("</h1>").unwrap()].to_owned()
+    };
+    let slow = |loads_again| OurPage::SlowData { loads_again };
+    for page in [slow(true), slow(false)] {
+        assert_eq!(title(&page), "This is taking longer than usual");
+        // Nobody has saved anything, and nobody asked.
+        assert!(!text(&html(&page)).contains("saved"));
+    }
+    assert!(!text(&html(&slow(false))).contains("by itself"));
+    let others = without_text().into_iter();
+    let others = others.filter(|(page, _)| !matches!(page, OurPage::SlowData { .. }));
+    for (page, _) in others {
+        assert_ne!(title(&page), title(&slow(true)), "{page:?}");
+    }
+}
+
 /// Nothing was sent, or we know that we don't know. A page must not say more.
 #[test]
 fn only_the_pages_that_know_say_that_nothing_was_saved() {
@@ -105,6 +130,21 @@ fn only_the_pages_that_know_say_that_nothing_was_saved() {
         let says = text(&html(&page)).contains("Nothing was saved");
         let knows = !matches!(page, OurPage::SaveUnknown { .. });
         assert_eq!(says, knows, "{page:?}");
+    }
+}
+
+/// The router makes a page view that waits for its machine load itself again, and nothing else (`router/requests.rs`).
+#[test]
+fn only_the_page_that_loads_itself_again_says_so() {
+    let says = |page: &OurPage| text(&html(page)).contains("looks again by itself");
+    for (page, _) in without_text() {
+        let loads_again = matches!(page, OurPage::Starting { typed: None });
+        assert_eq!(says(&page), loads_again, "{page:?}");
+    }
+    for typed in [typed(), Typed(vec![])] {
+        for (page, _) in pages(Some(typed)) {
+            assert!(!says(&page), "{page:?}");
+        }
     }
 }
 
@@ -175,4 +215,19 @@ fn our_pages_in_the_frame_send_nothing_and_lead_nowhere_else() {
             "{html}"
         );
     }
+}
+
+/// The links are in our bar, and on a phone nobody sees them there at first.
+#[test]
+fn a_page_that_names_a_link_above_says_where_a_phone_has_it() {
+    let mut named = 0;
+    for (page, _) in pages(Some(typed())).into_iter().chain(without_text()) {
+        let says = text(&html(&page));
+        let names = ["\"Open again\"", "\"Normal app\""];
+        let is_named = names.iter().any(|name| says.contains(name));
+        let hint = says.contains("On a phone it is behind \"More\".");
+        assert_eq!(hint, is_named, "{page:?}: {says}");
+        named += usize::from(is_named);
+    }
+    assert!(named > 0);
 }

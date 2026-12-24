@@ -23,16 +23,16 @@ Until `switching`, live users are not touched, apart from the short pause for th
 
 ## The run
 
-`updates::run` ties the parts together. It is a function over the ports, and its only state is the update's row in the ledger. `Updates::go_on` does **one piece of work**, or several side by side for different versions, and says how it stands, so the owner can answer when nothing runs. The program calls it again until the update is over. Every call first ends what was cut off: `Copier::recover`, then `Switcher::recover`, then it removes the test worlds that a crash left behind.
+`updates::run` ties the parts together. It is a function over the ports, and its only state is the update's row in the ledger. `Updates::go_on` does **one piece of work** and says how it stands, and the owner can answer an open question meanwhile ("The owner is asked first"). Work on different versions side by side is planned and not built ("What runs side by side"). The program calls it again until the update is over. Every call first ends what was cut off: `Copier::recover`, then `Switcher::recover`, then it removes the test worlds that a crash left behind.
 
 | Piece | Written down before it acts | What a restart finds |
 |---|---|---|
-| Begin | nothing. It is refused while another update is not cleared up | the row, `planned`, or none |
+| Begin | nothing. It is refused while another update is not cleared up, and if there is no room for it ("Is there room for it?") | the row, `planned`, or none |
 | Copy | the copier's own operation | the point, or nothing. It takes another one then |
 | New main app: base, database changes on a copy, the owner's checks, and a comparison with itself | nothing. All of it can be repeated | `copied`: the same base, and a fresh world |
 | One try of a version | `TryBegins` with its number, and `GoBegins`, because one try can begin up to three times. The build of the try before is removed first, because the row forgets it now | the same try again. The go that was cut off is used up. The new version's ID follows from the update, the old version, the parent's build and the number, so whatever the first one left is found and removed first |
 | One round of tests | `TestsBegin` with its number, and the two pages before "a person decides" | the answers so far. What is missing comes in the next round. The one that was cut off is used up |
-| The question to the owner | nothing | the same question. No answer never switches |
+| The question to the owner | nothing. It follows from the answer of the comparison | the same question. No answer never switches |
 | Go to the switch | who uses which version now | `ready` |
 | Switch | the switch's own operation | see "Switch". **Before it, the run asks the live database whether the old release is really live.** If not, the update stops, and nobody's pages are held. If the new main app can't be had, or the point takes too long, the answer is "not now", and the switch comes again after the usual pause. The owner sees why and can stop the update |
 | Clear up | nothing. All of it can be repeated | `done` or `stopped`, not cleared up: it does all of it again, and `cleared_up` comes last |
@@ -55,18 +55,45 @@ Until `switching`, live users are not touched, apart from the short pause for th
 
 **A check leaves nothing behind for the next one.** Each check of a wish, its own and those of its parents, has a fresh world to itself, one after the other. A wish that puts a message away passes its own check by doing that, and an owner's check that looks for this message afterwards would fail, although the wish works (found on virtax, 24 December 2026). Another order would only turn it round. The owner's checks share one world: they are written to leave room for each other, and the plain new app has passed them like that. This costs time and no more memory, because one round never has two of these worlds at once. Other versions can have theirs meanwhile ("What runs side by side").
 
+**An error page can be our own silence.** The class app says 502 when it gets no answer from our data service, and also when the code of a wish breaks. If our doorman gave up before `control` had the request, `control` knows nothing about it, so nobody can tell the two apart (found on 24 December 2026). So a page with one of these three statuses counts like no answer: the first one proves nothing, and a second round that ends at the same place counts.
+
+- **In a check:** a step that fails on such a page is a silent one, whatever the step looked for. The reason and the page stay as they are, so the next try still hears that the page was broken. If another step fails on any other page, the check has failed at once. A check that expects one of these statuses passes as before.
+- **In the check without the wish** (below): such a step is no answer, whatever failed after it. Otherwise our own silence would look like the proof that the check needs the wish.
+- **In the comparison:** a world that shows such a page is silent from this step of the journey on, if the status isn't as the five worlds should have it. If the old app has such an error there both times, only the version can be silent: a version that hides an error of the app has still failed at once.
+- **While somebody looks around:** we did not see all of this app. The other pages are still opened. In the plain new app it means that our server can't give a fair test now, so the round is given back.
+- **The price:** a version whose code breaks a page needs one more round in each try before it has failed. And if the plain new app always shows such an error on a page that it links to, the update says "not now" again and again, until the owner stops it. The owner reads that a page of the plain new app gave no answer. And a wish that repairs such a page of the app stays unsure, because its check without the wish ends on the error each time.
+- **Only pages of an app.** Our own pages never count here, also not "The app is starting" (503): a test visit goes to the machine and not through the router. A machine that does not run yet is not reached, which is the first row of the table.
+
+**Does the check still prove something?** The check of a wish was frozen because it failed on the app without the wish ([04](04-wish-builder.md)). A new release can change that: it does the thing by itself now, or it shows the words that the check looks for. Then the check passes on every rebuilt version, also on one that has lost the wish. So after its own check has passed, the run asks the same check once more **without the wish**: in a fresh world with the new data and the app that the new version is built on, which is the plain new app or the new version of its parent. Only both answers together are "its own check has passed", and only then it is stored.
+
+| The check without the wish | Then |
+|---|---|
+| Fails, by the rule of the first build (`CheckRun::without_the_wish`) | Its own check has passed |
+| Passes, or fails only where that rule says that it proves nothing | **A person decides.** The other tests go on, so the owner is asked once, about everything. Nobody is switched before a yes. After a no there is no other try, because each one has the same check. Without a yes, its people keep the old version if it is safe, otherwise they get the main app. The wish is kept |
+| No clear answer: a step without an answer, whatever failed after it, a run that was cut off, a check that can't be used | Unsure. It uses up the round and costs no try, also if the same step is silent twice: it was not the version that said nothing. After the third round the version stays unsure |
+| A failure of our own | The round is given back ("Whose fault is it?"). If the wish is built on another one, that one ran there too, so the plain new app is looked at first |
+
+- **Stored as** `OwnCheck: LooksDifferent`. The owner reads why ([03](03-router.md), "Two pages side by side"). The person hears that we could not test the new version completely (`NotSure`), or that it came along.
+- **Not in the comparison's world of the new app.** The comparison plays the steps of this check there, but looks at no expectation. A check leaves something behind, so if it ran there before, the comparison would find a difference that is none, and after it, the check would find what the journeys saved.
+- **What it costs:** one more world with two machines, and one run of the check, for each build that has passed its own check. On virtax, a check that passed took 3.0 to 17.3 s with its world (six in three live runs of 24 December 2026, nested VM on a busy desktop, not for publishing). It comes between two other worlds of the same version, so it needs no more memory.
+- **How often it will ask:** none of the checks of first test 2 passes on the plain release 2 (`evidence/first-test-2/RESULT.md`). So there the owner hears nothing new.
+- **Limits.** It is asked after the build. If the release does the thing by itself, the change often fits nowhere, and the AI has had its three tries before anybody could ask. And a check with several expectations counts as useful when one of them fails, as at the first build.
+
 **"We don't know" has a limit.** It costs no try, so a hostile version could keep an update busy for ever: it switches its machine off in another place each time. So each build gets three rounds (starting value). After that it stays "unsure": its people go to the old version if that is safe, otherwise to the main app. An old version that is still unknown after three rounds counts as unsafe.
 
 **"Not now" has a limit too, for each version.** A version can end its own machine while it is built again, or keep our database busy during a visit. To us that looks like a failure of the platform. If it cost nothing, one hostile version could hold up the update for everybody, for ever. So each try begins three times at most (starting value, `MOST_GOES`). Each go is stored before it begins, like a round. When the third one comes to no end either, the version stays "unsure", and the update goes on without it. This costs no try, and no later try begins.
 
 | What went wrong | It counts as |
 |---|---|
-| Nobody knows which app gave no answer or too large a page; a machine could not start, was not ready in time or was gone during a visit; the check can't be used | Unsure. The round goes on with the next part, and it is used up |
+| Nobody knows which app gave no answer or too large a page; a machine could not start, was not ready in time or was gone during a visit; the check can't be used | Unsure, **if our server was quick enough** (below). The round goes on with the next part, and it is used up |
 | **Only the tested version gave no answer in time**, in a check or in the comparison | Unsure the first time. If a second round, in new worlds, ends in the same place, this part has failed, and the next try hears where (`VersionEvent::Silent`). The place is stored, so it counts after a restart too |
+| **Only the tested version showed a page with the status 502, 503 or 504**, and the check did not ask for that status | The same as no answer in time (below) |
 | Only the tested version gave an answer that the router would show to nobody (`NotShown`), or too large a page | It is the version's fault. In the comparison this try has failed at once. A check says only `request_failed`, as for no answer, so there it takes the second round |
 | The plain new app gave no answer, also when it is compared with itself | "Not now", as often as it happens. The owner can stop the update |
 | The plain new app differs from itself | The update stops, and the owner hears where |
 | The check has to type into a field, and in this app it is a list or a box (`CheckError::NotTyped`) | The code is at fault. This try has failed, and the next one hears that such a field has to be a text field, in the words that the first build has for it (`TEXT_FIELD`). What the check runner says tells what the check does, so it goes only into the log. In the plain new app it stops the update, and the owner reads it |
+| Postgres refuses a database change of the release (`StoreError::Refused`: severity ERROR, and a code that is about the change), or the release names a change that this program does not have | For the plain new app the update stops, and the owner reads the code. In a later world it is "not now", because it has worked before |
+| The database could not be reached during a change, or said nothing about the change: a lost connection, a time limit, no room, a lock that somebody else holds (classes 08, 40, 53, 57, 58, F0 and XX, and 55006 and 55P03) | "Not now". The world is thrown away, and the same comes again in a new one. A moment without a connection says nothing about the release |
 | Anything else: the database, the ledger, the fleet, the platform, no room | The call ends with "not now". Whether the round or the go counts is decided below |
 | The program ended | The round or the go is used up, because the version could be what ended it |
 
@@ -83,12 +110,49 @@ Until `switching`, live users are not touched, apart from the short pause for th
 2. The fleet makes a clean point from the new main app, without any change (`Fleet::publish`). It is what `one_try` does last, and what a hostile version can disturb.
 3. A test world with the new data starts, with the plain new app in it.
 4. The owner's checks pass in it.
+5. Everybody of these checks looks around in it, and that is quick enough ("Is our server quick enough?").
 
 The look decides nothing else. If the new app fails a check here, the update does not stop: it passed the same checks before any version was built, so we don't know. Its clean point has an ID of its own that follows from the update, so the next look and the clearing up find what a crash left.
 
-**So a failure of our own costs nobody their version, as long as it lasts until we look.** While it lasts, the update waits and answers "not now" each time. That has no limit, and the owner can stop the update. The price: if one version is hit three times by failures of ours that are over a moment later, it is left behind, although nothing may be wrong with it. Its people are safe, and the next update tries again.
+**So a failure of our own, also slowness, costs nobody their version, as long as it lasts until we look.** While it lasts, the update waits and answers "not now" each time. That has no limit, and the owner can stop the update. The price: if one version is hit three times by failures of ours that are over a moment later, it is left behind, although nothing may be wrong with it. Its people are safe, and the next update tries again.
+
+**Is our server quick enough?** Every limit in time is measured with our clock: 2 minutes to look around, 10 minutes for the comparison, the time for one page and for the start of a machine. A slow server reaches them too, and to us that looks like a slow version. But a version can be slow on purpose. So before the first "we don't know" of a round is written down, for a new version and for an old one, we ask the plain new app in the same way:
+
+1. Everything of this version is gone first, because its machines could be what makes the server slow.
+2. A fresh test world with the new data starts, with the plain new app in it, and nothing else of the update runs.
+3. Each person of the owner's checks looks around in it, one after the other.
+
+| What we see | Then |
+|---|---|
+| Each of them was done in a quarter of the time that a version has: 30 seconds (starting value) | The server is quick enough, so it was the version. The round counts, as before |
+| Somebody took longer, or a page gave no answer | The server is too slow. The round is given back, and nothing about this part is stored: a silence here is neither the first nor the second one |
+| The world did not start, or anything else in the look failed | The same, because nobody knows how quick the server is |
+| More addresses than we open, in good time | Quick enough. Many pages are no slowness |
+
+A quarter, because a wish adds pages, and two people look at the same machine at once in the test of an old version. On virtax in a nested VM, one app took everybody of the checks together about 25 seconds at most (24 December 2026, an upper limit worked out from the time of a whole test, not for publishing).
+
+One look is enough for a round. After it, the other parts that say nothing count without another one. If every answer is clear, nobody looks. So a hostile version costs us one more world for each of its rounds, and its rounds have their limit as before.
+
+The owner reads: "Our server is too slow for a fair test now: the plain new app took 41 seconds for one person, and 30 is the most." No person and no page is named.
+
+**What we can't tell apart:**
+
+- **The server was slow, and is quick again when we look.** This counts against the version, like every short failure of ours. One such round is no harm, three are.
+- **The new app beside the old version was slow at the same moment.** That proves nothing, because both use one database, and the old version can keep it busy. If we believed it, a hostile version could hold up the update for ever.
+- **Something outside of the update makes the server slow,** also a private machine that somebody uses just now. While that lasts, the update waits. We chose this, because a limit here would cost everybody their version at once, and a waiting update harms nobody. The owner sees why it waits, and can stop it.
 
 To give something back, the run reads the row again, because the failure may have been a save whose answer got lost. If that fails too, the round or the go stays used, like after a crash.
+
+**Is there room for it?** The comparison has five test worlds at the same time, and no piece of an update needs more. If they don't fit, the answer would be "no room" each time, for ever. So `Updates::begin` asks the fleet first (`Fleet::free_room`), and refuses. Nothing is written down then, and nobody's saves are held.
+
+- **What it needs** comes from the sizes in the settings of the fleet: five times an app machine and a database machine. With the starting values that is 5 x (256 + 512) = 3,840 MiB. How many worlds there are stands beside the comparison, in one place.
+- **What is there** follows both rules of [01](01-fleet.md), "Room". Forks that are idle count as room, because the fleet puts them to sleep when it makes a world. Asking puts nobody to sleep and keeps nothing free.
+- It is always five, also when nobody has a version yet: somebody can say yes to a wish a moment later.
+- If the platform can't say how much room there is, no update begins.
+
+The owner reads: "An update needs 3840 MiB of memory at the same time, and the server has 2304 MiB. So no update has begun."
+
+The room can still go away later, when many people come. Then the update waits as before, and the owner can stop it.
 
 **When it is over**, also when it was stopped:
 
@@ -104,6 +168,8 @@ The tries end with the update. The wish itself is always kept.
 
 ### What runs side by side
 
+**Built today:** the worlds of the test of one old version run side by side, and the owner is asked first. **Not built:** work on different versions side by side, and the records of several people side by side. What this part says about them is the plan.
+
 In the fifth live run (24 December 2026, nested VM, one run), an update with three wishes took about 30 minutes, and at most 5,376 of the 7,934 MiB of the server were declared (counted from the sizes). The three wishes took 1,748 s one after the other, 1,412 s of that for the tests of their old versions. Most of this doesn't need each other.
 
 **The rule:** what doesn't need each other runs side by side, as far as there is room. Everybody gets the same result as one after the other, with the same reason, whatever is finished first.
@@ -114,7 +180,7 @@ In the fifth live run (24 December 2026, nested VM, one run), an update with thr
 | The worlds of the test of one old version | A version and what it is built on: the child waits until its parent has a build that passed |
 | | The new main app, and the look at it when something is unclear ("Whose fault is it?"): nothing else runs then |
 
-**When something ends, the next work begins at once,** and does not wait for the slowest. A call of `go_on` ends when nothing runs any more. So with only one version, it still does one piece. If the work on one version has to wait, for example because the AI is busy, the others go on, and only then the answer is "not now". A question to the owner comes when everything else is done, as before.
+**When something ends, the next work begins at once,** and does not wait for the slowest. A call of `go_on` ends when nothing runs any more. So with only one version, it still does one piece. If the work on one version has to wait, for example because the AI is busy, the others go on, and only then the answer is "not now". `go_on` says "it waits for the owner" when everything else is done, as before. The question itself is open earlier ("The owner is asked first").
 
 **The answers of one old version count in the order of its worlds,** and not in the order in which they come. If the first world says "we don't know" and the third says "unsafe", the answer is "we don't know", because one after the other the third world would never have been made.
 
@@ -138,7 +204,22 @@ In the fifth live run (24 December 2026, nested VM, one run), an update with thr
 
 **What remains.** All worlds share the processors and the disk of one server. A hostile version can make everything beside it slower, as much as one machine of its size can. An app that then shows an error page of its own has failed its check, and we can't see that it was only slow. It costs a try, of three. The look at the plain new app does not run beside others, so it can't tell. How much faster an update gets is not measured yet: the processors are shared, so it will be less than the room allows.
 
-**Order of building:** first the worlds of one old version side by side, because that saves most and changes no row. Then the versions side by side, with the room and the rule about trouble. Then the records of several people, two worlds for each: they took 30 s in the live run, but a wish that thirty people use needs thirty times two worlds.
+**Order of building:** first the worlds of one old version side by side, because that saves most and changes no row. Then the owner is asked first (the next part). Then the versions side by side, with the room and the rule about trouble. Then the records of several people, two worlds for each: they took 30 s in the live run, but a wish that thirty people use needs thirty times two worlds.
+
+### The owner is asked first
+
+In the fifth live run, 335 and 479 s went into the tests of two old versions whose new builds only waited for the owner, who then said yes. After a yes, nobody needs the old version. So the owner is asked first, and the old version is tested meanwhile (owner's decision, 24 December 2026).
+
+- **The question is open as soon as the comparison says "a person decides"** and nothing else of this round failed. `Updates::results` has it (`Stands::asks`), also while something runs. The owner can answer at once, whatever runs then.
+- **The test of an old version that a yes would make needless comes last,** after all other work: that of the version itself, and that of each version built on it, because those wait for the same answer. So it takes no time from anybody, and often it is not needed at all.
+- **A yes ends this test at once.** It also ends the look at our server's speed that belongs to it. Its worlds are removed before the call of `go_on` ends, and its round is given back, because we ended it and not the version. If the parent is built again later, the version may need a new test.
+- **A no waits for it.** The answer is stored at once. The test goes on where it is and does not begin again, and the next try begins after it, because the work on one version is one after the other.
+- **Until we know it, the owner reads that we are still checking whether the old version can stay,** and never a guess. That is so until the test gave an answer or its last round is over. Then the owner reads what happens without an answer: the people keep the old version, or they get the normal app.
+- **Nothing switches while an old version that somebody would stay on is not tested.** "Go on without an answer" is refused until then. A no, too, leads to the switch only after the test.
+
+**Both write into the same row.** So whatever is stored, by the run or by the owner, reads the row again just before and changes only what it is about. One store works at a time. After each one, the run looks whether the people of the old version that is being tested can go to a new one now, or whether a new one can be built for them. Then the test ends. `plan::work` can't say that: in the last round it names the test no more, although it is running. For the same reason, the run itself knows whether a round is going on, and the owner reads "still checking" in the last one too. The other calls stay as they were: while a piece is running, nobody can begin an update or go on without an answer.
+
+**After a crash** the answer is there or not, as it was stored. A yes that is stored keeps the test from beginning again, and the worlds are removed at the start, as always.
 
 ### Who calls the run
 
@@ -151,6 +232,8 @@ In the fifth live run (24 December 2026, nested VM, one run), an update with thr
 | It waits for the owner | Nothing happens until the owner answers, goes on without answering, or stops |
 | Over, or no update | Nothing happens until the owner begins one. The owner's page says how the last one ended, from its row in the ledger |
 
+**Each turn is one line in the log:** an update begins, waits (for the next try or for the owner), goes on after a wait, and is over. A line has IDs, the state and numbers, and never a reason: a reason can repeat what a guest or the AI said, so only the owner's page shows it. If the ledger gives no answer, the line has no ID, and nobody waits for it. If the owner's page is closed before "begin" has its answer, the line about the beginning is missing.
+
 **A piece that panics counts as "not now".** Background work that fails too often is given up, and an update that nobody goes on with would stay open for ever.
 
 **Stop does not wait for a test.** One piece can take many minutes, and nobody else can change the update meanwhile.
@@ -160,7 +243,7 @@ In the fifth live run (24 December 2026, nested VM, one run), an update with thr
 - **Once it was asked for, it is done,** also if the owner closes the page before the answer. Otherwise an update that somebody stopped could still switch everybody.
 - If the ledger fails and nobody waits for the answer any more, the stop is tried again after the same pauses, and no piece begins before it is done. An owner who is still there sees the failure and can press the button again.
 
-While a piece is running, the owner can't begin or answer anything: the run says "busy", and nothing has changed. It never has a question then.
+While a piece is running, the owner can't begin an update or go on without an answer: the run says "busy", and nothing has changed. An open question can be answered ("The owner is asked first").
 
 **If the answer to "begin" got lost,** the update may be in the ledger all the same. So the work looks there again after every failure of the ledger or the database, for "begin", an answer and "go on without an answer". Otherwise such an update would stand still until the next start.
 
@@ -183,10 +266,10 @@ A copy starts with the memory of the live database, including its open connectio
 Parents first. For each version:
 
 1. Start from the new parent's clean point.
-2. Carry the saved change over with a normal three-way merge: old app, changed app, new app.
+2. Carry the saved change over with a normal three-way merge: old app, changed app, new app. The files of all three come from the main apps and the ledger, and never from the machine of a wish (below).
 3. If that fails, or the check fails, ask the AI to build the wish again. It gets the user's words, the old patch, the check's names, which step failed and what the page showed. It never gets the expectations.
 4. At most three tries, each from a new fork.
-5. A merge without conflicts is not enough. The version must still pass its check, the checks of its parent, and the owner's checks for the new release.
+5. A merge without conflicts is not enough. The version must still pass its check, which has to fail without the wish, the checks of its parent, and the owner's checks for the new release.
 
 **Who does what.** The run of the update asks for **one try at a time** (`BuildAgain::one_try` in `crates/core/src/ports/updates.rs`). `updates::rebuild` does this one try: the merge, or else the question to the AI, and the clean point. The run does the rest:
 
@@ -198,7 +281,16 @@ Parents first. For each version:
 | The reason for the next try | gets it | keeps it in the ledger, so that it is there after a restart. **Without the text of a page and without what stands after the `?` of its address,** because the tests run in a copy of the live data. The address itself stays only if it is on the owner's list of pages. For every other one it says `/a-page-that-is-not-in-the-owners-list`, because a version chooses its own addresses and could write a word of a page there |
 | After a crash | gets the same order again, and does not pay twice for the same question | retires what the first one left, then asks again |
 
-Try 1 is the merge. If it does not fit, the same try asks the AI. It also does so when the old parent's clean point is gone, because an earlier update left this version on its old release. Tries 2 and 3 always ask the AI. The answer is one of these:
+**Where the files come from** (`crates/core/src/files.rs`). Whoever made a wish decides what its machine says about its files. So only a fresh machine from the clean point of a release's main app is asked for them: that of the new release in every try, and that of the old one in try 1. No person has ever used such a machine, and only the owner's code ran in it. The files of a wish are **made**: those of the main app, then the change of each build on the way up to it, from the ledger. Each build has to give exactly the files that it names, with the same hashes. The run looks up the way (`made_of`), and the try makes the files (`files_of`). What it publishes is made from the new change alone, so the next update can make it again.
+
+| | Something of it is gone | The files are not as they were built | The main app gives no files |
+|---|---|---|---|
+| The old side, for the merge | The same try asks the AI | The same try asks the AI | Not now |
+| The new side, to build on | The update waits | Not usable, in each try, and no question is paid | Not now |
+
+"Not as built" never means "later", because the ledger says the same tomorrow. The log names the version, the build and the file, and no line of anybody's code.
+
+Try 1 is the merge. If it does not fit, the same try asks the AI. It also does so when the old side can't be made any more. The last step of a switch removes the clean point of the release before, so **that is so for every version that an update has left behind,** also for one on another wish: the next update can only ask the AI. Tries 2 and 3 always ask the AI. The answer is one of these:
 
 | Answer | Then |
 |---|---|
@@ -219,7 +311,7 @@ Worlds: **A** (old), **A2** (old again), **A+** (old with the wish), **B** (new)
 2. **Find the noise.** What differs between A and A2 is a *candidate* for noise, on that page and in that place only. The kinds of noise we ignore, such as times and random IDs, are a short list that a person has read. **Never ignored:** rights, names, numbers that mean something, and how many saves were made. Noise that is not on the list makes the result "a person decides". **If the old app differs from itself where nobody can see it** (saves, reads, status, headers, whether a step is possible), the result is "unsure", because the owner can't judge that on a page. **A page that only the tested version makes too large or unreadable is "failed",** because testing again would end the same way. If it can't be read in another world either, it is "unsure".
 3. **Sort the pages.** If A and A+ are the same on a page, the wish did not touch it.
 4. **Untouched pages:** B+ must equal B, in content and in data operations. **The menu and the other parts that every page shares are compared on their own.** Otherwise a wish that adds a page would "touch" every page through the menu, and this strict rule would never apply. **Style files are compared too,** because a wish may change nothing else.
-5. **Touched pages:** the locked check must pass on B+, and the wish must make the same difference: B to B+ like A to A+. If B+ has a script that B doesn't have on that page, a person decides, because nobody recorded what it does.
+5. **Touched pages:** the locked check must pass on B+, and the wish must make the same difference: B to B+ like A to A+. If B+ runs, loads or opens something by itself that B doesn't have on that page, such as a script, a picture or a refresh, a person decides, because nobody recorded what it shows.
 
 **Operations are compared as differences too.** A wish that saves its own records makes extra operations in both rows, and that is right. **Saves** must be the same exactly: what, for whom, how often, in which order. For **reads** we compare only what kind of data and whose, because a rebuilt wish is new code and may read in another order, or once more. Release 2 may rename an operation or a field, so each release brings a short, reviewed list of old and new names. That is why the recording has one hash for each field and not one for all.
 
@@ -249,13 +341,17 @@ The reason and the log name no person, no key and no text. The log line says how
 
 **To look around** (`updates::crawl`) is to open `/` and then every visible link of the app, nearest first, each address once. It sends no form, so it can save nothing. A redirect counts as a link. Links that lead out of the app are left alone, and so are all links of a page with a `base`.
 
-- **We did not see all of it** when a page gave no answer in time, or a limit was reached: 200 addresses or 2 minutes for one person in one world (starting values). After the first page without an answer it stops, so a slow version can't use up the time of each page.
+- **We did not see all of it** when a page gave no answer in time, or a limit was reached: 200 addresses or 2 minutes for one person in one world (starting values). The run then asks whether our server was quick enough ("Whose fault is it?"). After the first page without an answer it stops, so a slow version can't use up the time of each page.
 - A page that the router would show to nobody (`NotShown`, `TooLarge`), or that is too much to read, has been seen. The person would see nothing there either.
 - A failure of our own ends it with an error, never with an answer.
 
 **Who makes the recordings.** The real side of the port `FourWay` does, and ticket #47 builds it, because it is the first to need it. It plays the journeys through `Observations`, one step at a time in all five worlds, and gives the recordings to `updates::compare`, which has no I/O. The run records nothing: it makes the five worlds with the right data and people, throws them away afterwards, and gets one verdict and the reason for the next try.
 
-**Which journeys.** First the one from the check of the wish: its steps that open, follow or submit something, in their order, without its expectations. Its ID is `check`. Then the journeys that the owner wrote for the app, on the pages as the check left them. Only the test people of the check use the version in the worlds with the wish, so a journey with anybody else in it is not played, and its pages can show up as not opened. Journeys of real people are not played here at all.
+**Which journeys.** First the one from the check of the wish: its steps that open, follow or submit something, in their order, without its expectations. Its ID is `check`. Then the pages of the check, for whoever plays without being in it (below). Then the journeys that the owner wrote for the app, on the pages as all this left them. A journey with somebody in it who doesn't use the version is not played, and its pages can show up as not opened. Journeys of real people are not played here at all.
+
+**Who uses the version** in the worlds with the wish: the test people of the check, **and whoever made the wish**. The check can be about other people, and a rebuilt version can work for them only. Then its check passes, and the person who asked for it has lost it. The run says who it is (`Worlds::people`), and the recorder goes by that. Somebody who has left the school is left out, because no version needs its author.
+
+**The pages of the check** (`check-pages`): the author opens each page where a step of the check ended, once, in the order in which they came. The owner's journeys know nothing of the wish, so they may open none of the pages where it shows. It only opens, so it saves nothing. If somebody may not see such a page, all five worlds say so, and that is no difference. Each step of the check counts once more for the limit below, because nobody knows before how many pages it will be. Where a place is named, it says "page 2 of the check as the wish's author sees it", because nobody wrote a journey with our name for it.
 
 **One step at a time.** A step begins when all worlds are done with the one before. Within a step the worlds may be asked side by side, but each machine gets one request at a time. Each world finds the link or the form on **its own** page, with the form ID of that page. What a step means on a page, what a form sends and which redirects are followed is as in the check runner: at most five, always with a GET, and none that wants the form again.
 
@@ -293,7 +389,7 @@ Every world has the same fixed time. `Observations` takes care of that.
 | No answer in time, or a run was cut off | "Not now" |
 | Our own list of shared parts is wrong | Our failure: an error, so "not now" |
 
-**Limits:** we only find what the journeys reach. The journeys come from test users and from the checks. For each version that passed or that a person decides about, the owner sees **which pages no journey opened, and which of their journeys were not played** because somebody in them is not in the check. Both are names from the owner's own lists. They are in the update's row, with the build that they are about, so the next try has its own. For a comparison that failed or did not end there are none. The new app next to itself sees only what the owner's checks and journeys reach. If something random is on a page that only the check of a wish opens, that wish fails, and the reason blames its code.
+**Limits:** we only find what the journeys reach. The journeys come from test users and from the checks. For each version that passed or that a person decides about, the owner sees **which pages no journey opened, and which of their journeys were not played** because somebody in them neither made the wish nor is in its check. Both are names from the owner's own lists. They are in the update's row, with the build that they are about, so the next try has its own. For a comparison that failed or did not end there are none. The new app next to itself sees only what the owner's checks and journeys reach. If something random is on a page that only the check of a wish opens, that wish fails, and the reason blames its code.
 
 ### Side by side
 
@@ -368,13 +464,14 @@ It reads the files again each time. A release is used only if everything fits:
 4. **Every text file in the source of the app has LF line ends only, and one at its end.** A change of a wish can only be put into such a file. With one CR in a new release, every wish that touches the file would fail. The error names the file. A file with a zero byte is no text. The source has to be a whole tar, or nobody has looked. For a release that names an image, we can't look inside here.
 5. The data contract is one that we have, with exactly our schema.
 6. Every owner's check can be read as a check.
-7. **Every rename was read by a person.** One without a name and a time is refused, and so is the list of proposals of the data service.
-8. **A rename names only what is there.** Both operations exist, with the same kind. An old field name is a field of the old request, a new one is a field of the new request, and a field that is called new is not in the old request.
+7. **Every rename was read by a person,** of an operation and of a label. One without a name and a time is refused, and so are the proposals of the data service and of the app.
+8. **A rename names only what is there.** Both operations exist, with the same kind. An old field name is a field of the old request, a new one is a field of the new request, and a field that is called new is not in the old request. The old text of a label is one of the app's labels (`contracts/check/app-names.json`), its new text is none of them, and no text is in the list twice.
+9. **A step of an owner's check looks for every new label, and none looks for an old one.** These checks pass on the plain new app before any wish is tested, so a wrong word stops the update there. Otherwise it would show only in the wishes, and look like their fault. An old label that a check still finds is still there, so it was not renamed. A text that a check only declares in `names` is no proof for either.
 
 | What it finds | Answer | Then the update |
 |---|---|---|
 | No folder with this ID | `Missing` | stops |
-| Anything above does not fit | `Damaged`, with the rule and the name of the file or field | stops |
+| Anything above does not fit | `Damaged`, with the rule and the name of the file or field, or both texts of the label | stops |
 | The folder can't be read now | `Failed` | waits |
 
 A broken folder of another release does not stop this one.
@@ -404,8 +501,8 @@ Three things about an app nobody can work out from a version, because a version 
 1. **`releases/make`** writes the hash of every file into both `release.json`, and the renames. **`releases/make --check`** changes nothing. It fails and names each file that is not the one in the manifest any more. A test runs it, so CI fails too.
 2. **The app** is a tar with exactly the files that its image is built from: the `Dockerfile`, `.dockerignore`, `config`, `lib`, `pages` and `public`. The same files give the same bytes on every computer, whatever their dates and rights are.
 3. **`releases/make --to FOLDER`** puts both releases into the folder that `Releases` reads, each with every file that it names. `--image ID=REFERENCE` names an image in place of the tar, because `Fleet` makes a base only from an image today. If the folder has the same ID with other content, it fails and changes nothing. Doing it twice is fine.
-4. **The renames are the proposals of the data service,** without their reason. `make` never writes who has read one. A person adds `reviewed_by` and `reviewed_at` by hand, and `make` keeps them as long as the entry is the one that was read. If a proposal changes, somebody has to read it again.
-5. **Nobody has read them yet, so the second release is refused** ("Where a release comes from", rule 6), and no update can start.
+4. **The renames are proposals,** without their reason. The data service proposes those of operations (`crates/adapters/postgres/src/v2/renames.json`), and the app those of labels (`guests/class-app-v2/label-renames.json`). `make` never writes who has read one, and a proposal that says it itself is an error. A person adds `reviewed_by` and `reviewed_at` by hand, and `make` keeps them as long as the entry is the one that was read. If a proposal changes, somebody has to read it again. If the app proposes no label, the manifest does not mention labels at all, so its hash stays. A missing file is an error, and not an empty list.
+5. **The owner has read both renames of operations** on 24 December 2026 (#124), so the second release can be used. The app proposes no label yet (#144).
 6. **The owner's checks** of a release pass on its plain app. For a pupil, a teacher and a parent they notice when a page of the menu, or the page of one assignment, has nothing on it. They notice when an assignment, a hand-in or a message, from a pupil and from a teacher, is not saved, and when the promise about who may read a message is broken. Who somebody is comes from our router, so for the sign-in they look at the name on the first page.
 7. **They leave room for each other.** The checks of two releases run in one database, in both orders. So a pupil hands in work only for an assignment that the same check has set, and every title, instruction, answer and message that they write has 8 characters or more, is written only once, and is not in the test school.
 
@@ -420,7 +517,7 @@ A pure function, for each version:
 | Failed | no | yes | Main app, try again |
 | Failed | yes | no | Stay on the old one, tell the owner |
 | Failed | no | no | Main app, keep the wish, tell the owner and the user |
-| Needs a person | any | any | The owner decides before the switch. No answer: old version if safe, otherwise main app, until someone decides |
+| Needs a person: a page looks different, or its check proves nothing | any | any | The owner decides before the switch, and is asked before the old version is tested. No answer: old version if safe, otherwise main app, until someone decides |
 | Unsure, for example a test was cut off | yes / no | any | Old version or main app, test again. Costs no try, and never counts as passed. The run limits how often, and then the version stays unsure |
 | Parent failed | yes / no | any | Old version or main app, wait for the parent |
 
@@ -433,12 +530,12 @@ A pure function, for each version:
 1. Write the plan into the ledger: from which release, to which release.
 2. Close the gate in the **router**: it holds new requests, reads too, because the data format is about to change. Running page views end and wait too. Running saves get 5 seconds.
 3. Close the gate in the database and stop background jobs.
-4. **Write down open yeses** (`OpenYeses`; the wish builder does it). A yes is given in the live database first, and somebody may have said it a moment ago. Now nobody can say yes any more. If this fails, there is no switch: otherwise a wish could end as refused although the person said yes. Such a version was in no test, so the person gets the main app, and the wish is kept for the next update.
+4. **Write down open yeses** (`OpenYeses`; the wish builder does it). A yes is given in the live database first, and somebody may have said it a moment ago. Now nobody can say yes any more. If this fails, there is no switch: otherwise a wish could end as refused although the person said yes. Such a version was in no test, so the person gets the main app, and the wish is kept for the next update. The step reads who uses what before it writes anything, and each yes is one row, so nothing is half written. What is written stays also when the switch goes back, because it is true. If the live database can't be reached for the reading, that is a lost switch, as in step 6.
 5. Take a point of the live database, the way back, and wait until it is **ready**. Otherwise the changes of step 6 could end up in it. **This may take 8 seconds** (starting value). After that the switch is taken back, the pages go on in the old release, and the update is `ready` again: nothing is wrong with it, so nothing that was tested is lost. Why 8: the router holds a page for 10 seconds, and on virtax a point took 1.2 to 3.7 seconds, and once more than 5. The time begins when the running saves are over, because a version whose saves hang could use it up otherwise. Database changes are not cut off: half of them could be done.
-6. Run the database changes.
-7. **The switch:** in one transaction, set the new release, and for every person their version and the next epoch. It only works if the old release is still the one in the plan.
+6. Run the database changes. **If the live database can't be reached here or in step 3 or 4,** or doesn't answer in time (`StoreError::Failed`), nothing is wrong with the update: the switch is taken back as always, the update is `ready` again with everything that was tested, and the switch comes again after the usual pause. Unlike a slow point this holds everybody's pages each time, and after step 6 the old database starts again from the point. So the third such switch of an update ends it (starting value, `MOST_LOST_SWITCHES`), and the owner reads why, with the reason of the last one: `Failed` can also be a full disk, a lock that somebody else holds, or a save that is still running. The count is in the update's row (`lost_switches`). If Postgres refuses a change (`Refused`), the update stops at once.
+7. **The switch:** in one transaction, set the new release, and for every person their version and the next epoch. It only works if the old release is still the one in the plan. **If the database can't be reached here,** the switch counts as lost, as in step 6, in two cases: the people could not be read, so nothing was sent; or the transaction gave no success, and the look under its lock says that it never happened. As long as that look gets no answer, nothing is counted and nothing goes back. If it says that the switch did happen, we go forward. If the database answers that the plan is wrong, the update stops at once.
 8. Open the gate, and let the held requests go. Pages come from the **new** version, with new passes. A held save is not sent to new code: the person gets their text back and is asked to check it and send it again ([03](03-router.md), "The gate").
-9. Retire the old forks, and the old release's main app. **An old fork is every private machine from before the switch,** also of a person who stays on their old version: the switch gave everybody a new epoch, so nobody can use it any more, and it would take up room until it was idle for ten minutes, just when room is short (seen on virtax, 24 December 2026). A page that is still on its way gets its whole answer first, for 30 seconds at most. A machine of somebody's epoch of now is never touched. A pass of the old release is refused, also from the main app and from shared VMs.
+9. Retire the old forks, and the old release's main app. **An old fork is every private machine from before the switch,** also of a person who stays on their old version: the switch gave everybody a new epoch, so nobody can use it any more, and it would take up room until it was idle long enough to sleep, just when room is short (seen on virtax, 24 December 2026). A page that is still on its way gets its whole answer first, for 30 seconds at most. A machine of somebody's epoch of now is never touched. A pass of the old release is refused, also from the main app and from shared VMs.
 
 **After a crash:** the router starts closed. Then we look at the live database:
 
@@ -450,7 +547,7 @@ A pure function, for each version:
 
 On the way back, the pages are let in as soon as the old release takes saves again. The point goes after that, because a platform that is slow to make one can be slow to remove it too. After the switch nobody waits for a machine either: if the new main app is gone by then, the router starts one for the first page, as always.
 
-A crash before the switch stops the update, also while it waits for the point: we don't know what ended the program, and it could do so each time.
+A crash before the switch stops the update, also while it waits for the point: we don't know what ended the program, and it could do so each time. The same holds after a commit of step 3 or 6 without an answer (`Unknown`). If the program goes on, it remembers that it had lost the database, also when the way back has to wait for it (`switch/lost.rs`).
 
 **"Still the old release" must be final.** The switch may still be running in the database when we look, and finish a moment later. So the question first takes the same lock as the switch and waits for it. Only when the switch did not happen **and can't happen any more** may we go back. If the new release is live through our own switch, that is a success, also when we never got the answer.
 
@@ -458,20 +555,94 @@ People who stay on their old version get a fresh fork of it.
 
 **After the switch we never return to that point.** From then on, problems are fixed forward. Database changes must not send emails or do anything else outside the database, because a point cannot undo that.
 
+## Golden path 2 on virtax
+
+`apps/control/tests/golden-2-live.sh` updates the class app from release 1 to release 2 on real virtax while people use it. It keeps everything it says in `evidence/golden-2/results`, also when it fails. This plan was written before the first run.
+
+**What is real:** everything. `control` starts with its own wiring, and nothing stands in for a part of it. The code and the checks of the wishes are those that the AI wrote in first test 2; they are put into the ledger before `control` starts, because this run is about the update and not about making a wish. Until run 8 the script called what the owner's buttons call. Since then the owner's part goes over HTTP to their real pages (`golden_2/live/owner.rs`; requests, and not a browser): they sign in, press "Begin", open the two pages of each question, and press "It is fine". Before that button, each pair has to be two different pages with text in them, or the run ends.
+
+**The runs so far** (24 December 2026). The first three had stand-ins for sides that did not exist yet.
+
+| Run | Stand-ins | What came out |
+|---|---|---|
+| 1, 10:35 UTC | Rebuild, comparison, open yeses | Stopped by hand: nobody could make the test school of release 2 |
+| 2, 10:44 | The same, and that school | From "begin" to the end. Wish 9 failed, and the ledger had lost the reason |
+| 3, 11:20 | Rebuild, comparison, open yeses | From "begin" to the end. The reason for wish 9: the owner's check ran in the same world after the wish's own check, which had put away the message that the owner's check looks for. The test of the old version had the same mistake |
+| 4, 11:35 | None, and no AI | From "begin" to the end through `control` itself. All three wishes stayed behind, two on their safe old version. One check failed: whoever stays on an old version gets a new machine at the switch, and the one from before the switch goes on for 10 idle minutes, although nobody can use it any more |
+| 5, 11:50 | None. The AI is the real one, `claude -p` | Wishes 1 and 9 came along, both rebuilt by the AI (one question each), compared by the real comparison ("looks different"), and accepted by the owner. The message was still away. Wish 3 failed three times and kept its safe old version. All 195 answered saves are there once, and no page was broken. Only the check of run 4 failed again. **The script did not get to the end by itself:** its people had used up their messages, so its last part was run by hand (`-by-hand.txt`) |
+| 6, 12:43 | None. The real AI | Stopped in the middle by a mistake of the script, which had the ledger file open a second time |
+| 7, 13:10 | None. The real AI | The script ended by itself: 34 of 35 checks. Wishes 1 and 9 came along, wish 3 kept its safe old version, and all 114 answered saves are there once. One person got a 502: `evidence/golden-2/README.md` |
+| With planted mistakes, 13:59 | None. The real AI, and two wrong answers put in before | The comparison found both mistakes, and the AI repaired both. The script stopped at the owner's question, because its people had used up their messages. So it did not get to the switch |
+| 8, 15:08 | None. The real AI | **Passed: 42 of 42 checks, and the script ended by itself.** Wishes 1 and 9 were rebuilt and came along, Elia's was moved by git alone, and wish 3 kept its safe old version. No broken page in 500, and all 33 answered saves are there once |
+| 9, 16:02 | None. The real AI, and the owner's part goes through the owner's real pages | **Failed.** It stopped after the first of two yeses: the page of the second question was a 404, because our page knew no question while the update worked for a moment (`evidence/golden-2/README.md`). Nothing was switched |
+| 10, 16:37 | None. The real AI, and the owner's real pages | **Passed: 46 of 46 checks, and the script ended by itself.** The wishes ended as in run 8. No broken page in 579, and all 36 answered saves are there once |
+
+**Without an AI,** none of the three wishes can come along: first test 2 showed that git can't move wish 9, and that wishes 1 and 3 merge without a conflict but then a page is broken. So run 4 shows that the update goes to its end, that no save is lost, and that everybody who stays behind is somewhere safe. `COMES` names the wishes that have to come along when there is an AI.
+
+**Who is in it:**
+
+| Person | Version | What should happen |
+|---|---|---|
+| `teacher-1` | Two deadlines missed in a row (wish 1) | With an AI it comes along. Without one it stays behind |
+| `parent-1` | Put messages away (wish 9). One message is put away before the update | With an AI it comes along, and the message is still away. Without one it stays behind |
+| `parent-2` | One page for this week (wish 3) | Fails three times, because its check fills in the label "Deadline", and release 2 calls it "Due date and time". Nothing was broken for this run. The person keeps the old version if its test says "safe", and gets the main app and our text if not |
+| `pupil-3` (from the run after run 7 on) | Whether a task is handed in (`evidence/fourth-wish`) | Git alone moves it, at the first try and without a question to the AI. The comparison may say "passed" or "looks different" |
+| `teacher-2` | None | Gets the new main app |
+
+Three people save all the time during the copy and the switch, one of them through a version, and one while the versions are tested. Another program opens the app as the five people above, one after the other, from the beginning to the end.
+
+The ledger keeps only the last failure of a version. So the program reads the row of the update five times a second, through `control`'s own connection, and the script asks for it about three times a second more. It never does two reads at once, and it writes down how long each one took. It also writes down each change of a version's row with its time. This came after the second run, which had lost the reason of a failure. Until run 7 it opened the ledger file a second time, and that can hold up `control`'s commits.
+
+**What is checked, and what it would show:**
+
+| Check | How it is seen | If it were broken |
+|---|---|---|
+| Nobody sees a broken page | Every page through the router, from outside, of the five who look and of those who save. Our own pages "is starting", "we are updating" and "is out of date" are counted apart | A 5xx, a page that ends early, or no answer in 45 seconds is a line "broken" |
+| Every page with messages is written down | The file `looks`, for [09-evidence.md](09-evidence.md): as many of the parent's pages as were counted. Whoever saved something looks at the page after it, also when they are told to stop | A page is missing there, or somebody got no whole page for a minute after the stop |
+| The page and the style sheet of each person are kept, before and after | Files beside the result, in a folder ending in `-shown` | One could not be fetched |
+| Nobody is moved before the switch | The four people are looked at when the owner is asked | One of them has a page of release 2, or no wish |
+| Each person has one release, then the other | The order of all their pages | "old new old" |
+| No save is lost or done twice | Each save has a text of its own, and what the person heard is compared with the live database | A saved one is missing, one is there twice, or one that was given back is there |
+| Nobody who saves during the copy is refused | The answers | An answer other than "saved" |
+| Whoever comes along has passed every test, or the owner said yes | The ledger's row of the update, and the live database says who uses what | A version with a failed or missing answer is in use, or one that had to come along is not |
+| The parent's put-away message | The page of the new version, and the verdict about their records | The message is there again |
+| Whoever could not come along is safe | The live database says which version they use, and it has to be the one that follows from the test of the old version. Then their page is opened | The main app although the old version is safe, the old version although it is not, or no text that says why |
+| The change of the data was done once | The columns of the live database | The old column is still there |
+| Nothing is left | Machines, disks and networks, compared with before the update. There is one database | A test world is still there |
+
+**The run with planted mistakes** (written before it, 24 December 2026). `PLANTED="missed-deadlines put-away"` puts two answers of the AI, each with one mistake that we made on purpose, where `control` keeps the answers it already has. No part of `control` is replaced.
+
+| Wish | The mistake | What should happen |
+|---|---|---|
+| 1, at try 2 | A teacher's message is sent twice | Its own check and the owner's checks pass. The comparison fails, and its reason names `/messages` |
+| 9, at try 1 | "Upcoming work" is in the wrong order | The same, and the reason names `/upcoming` |
+
+**The script never says yes to a planted mistake, as we planted it, word for word.** If the owner is asked about a build that still has that text, it says no, the result names the wish, and that check fails: a test has to catch the mistake, and not the owner. After the no, the version is built again if a try is left, and the owner can be asked about the next build. A build without that text gets its yes, also if the AI has kept the mistake and written it in another way: nothing here notices that.
+
+A version that stops for another reason doesn't count as caught. Then the real AI gets the reason and one more question. Nobody knows whether it repairs the mistake, so these two wishes may stay behind, and then the check "did it come along" fails. If a prompt has changed since run 7, the planted answers are never used, and the check says "never".
+
+**What `control` waits for** is measured from outside (`apps/control/tests/control_waits.py`), because nobody knows yet what the 502 of run 7 waited for: each commit into the ledger, each look of ours into it (they wait in the same queue as the data requests), the ledger's thread on the disk, threads without a processor, and once a second a `SELECT 1` in the database's machine. For each page that took over 2 s, the script prints what of this happened meanwhile. `control` and its ledger run on the computer itself, and only the machines are in the VM.
+
+**The memory** is written down before, at the start and at the end, and once a second in between: what is declared, what is really in use, what the forks and points hold, and what virtax's storage program holds. The fullest moment is a comparison: five worlds beside the live system and three versions. By declared size that is 6 databases of 512 MiB and 9 apps of 256 MiB: 5,376 MiB of the server's 7,934. This is arithmetic. Run 2 had all of it at once, and virtax took it. Without an AI no comparison may be needed, and then a run has fewer worlds.
+
 ## Done when
 
 - [ ] A patch that still fits is carried over without any AI call.
 - [ ] A patch that breaks is rebuilt, and passes the same locked check.
+- [ ] If the new release passes the check of a wish without the wish, nobody is moved to the rebuilt version before the owner says yes.
 - [ ] Each planted fault in [09-evidence.md](09-evidence.md) is caught, or published as missed.
 - [ ] The class app's real second release changes the data format, and one old version is correctly found to be unsafe.
 - [ ] An old version that does work with the new data is found to be safe. Otherwise "unsafe" would prove nothing.
 - [ ] A rebuilt wish that no longer finds a real person's record fails, and neither the reason nor a log says whose record it was.
-- [ ] A release with a rename that nobody has read, or with a wrong field name, is refused before anything starts.
+- [ ] A release with a rename that nobody has read, or with a wrong field name or label, is refused before anything starts.
 - [ ] A hostile version that ends its own machine each time it is built again is left behind, and everybody else comes along.
 - [ ] While the platform or the database is away, no version loses anything, however long it takes.
+- [ ] While our server is too slow, no version loses anything, however long it takes. A version that is slow on a quick server is left behind after its rounds.
+- [ ] An update that the server has no room for does not begin, and the owner reads how much is there and how much it needs.
 - [ ] Killing `control` after every step, and again during the repair, ends in exactly one of: old state, or new state. No save is lost or doubled.
 - [ ] The connection breaks while the switch is being saved, we look too early, and then it is saved after all: we go forward and lose nothing.
 - [ ] A page that waits during the switch is answered by the new version. A save that waits is either applied once, or given back to the person with a clear message. Never neither, never both.
 - [ ] A page opened while a copy is taken is answered at once. A save sent then waits and is applied once, or is given back to the person with a clear message.
 - [ ] A failing database change leaves the live app as it was.
-- [ ] Wherever the program ends, no question to the owner is without its two pages, and none of them is left after the update.
+- [ ] The live database is away during the switch and comes back: the same update switches a little later, nothing is tested again, and every save from before, between and after is there once.
+- [ ] Wherever the program ends, no question to the owner about a page is without its two pages, and none of them is left after the update.

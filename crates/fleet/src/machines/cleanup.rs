@@ -12,9 +12,10 @@ use yours_core::ids::{MachineId, OperationId, PointId, ReleaseId, VersionId};
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::operation::{Outcome, StepError};
 use yours_core::ports::fleet::{FleetError, Retire};
-use yours_core::ports::ledger::LedgerError;
+use yours_core::ports::ledger::{LedgerError, change_version};
 use yours_core::ports::platform::Which;
 use yours_core::serves::World;
+use yours_core::version::VersionRecord;
 
 impl Work {
     pub async fn clean(&self, operation: &OperationId) -> Result<(), StepError> {
@@ -116,10 +117,18 @@ impl Work {
             store.remove_base(release).await.map_err(ledger)?;
         }
         if let Some(version) = version
-            && let Some(mut row) = store.version(version).await.map_err(ledger)?
+            && let Some(row) = store.version(version).await.map_err(ledger)?
         {
-            row.build = None;
-            store.save_version(&row).await.map_err(ledger)?;
+            // A build with another point is not the one that has gone.
+            let gone = |row: &VersionRecord| {
+                let build = row.build.as_ref()?;
+                points.contains(&build.clean_point).then(|| VersionRecord {
+                    build: None,
+                    ..row.clone()
+                })
+            };
+            let changed = change_version(&**store, row, gone).await;
+            let _ = changed.map_err(ledger)?;
         }
         Ok(())
     }

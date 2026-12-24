@@ -3,14 +3,14 @@
 
 use super::Updates;
 use super::asking::{Failed, Question, Says};
+use super::look::plain_new_app;
 use super::record::{Going, Halt, not_now};
-use super::worlds::{App, NoWorld, Wanted, people_of};
+use super::worlds::NoWorld;
 use crate::copy::Taken;
 use crate::plan::Event;
 use yours_core::ids::{OperationId, PointId, ReleaseId};
 use yours_core::ports::fleet::FleetError;
 use yours_core::ports::updates::{NewRelease, ReleaseError};
-use yours_core::serves::Serves;
 use yours_core::version::Verdict;
 
 pub(crate) fn owner_checks(release: &NewRelease) -> Vec<Question> {
@@ -41,16 +41,7 @@ impl Updates {
         let release = self.release(&going.record.to).await?;
         let point = self.make_base(&release).await?;
         let questions = owner_checks(&release);
-        let wanted = Wanted {
-            app: App {
-                point,
-                serves: Serves::Everyone {
-                    release: release.id.clone(),
-                },
-            },
-            people: people_of(questions.iter().map(|one| &one.check)),
-            new: Some(&release),
-        };
+        let wanted = plain_new_app(&release, point, &questions);
         let world = self.world(&going.record, &wanted).await;
         let world = world.map_err(|error| match error {
             NoWorld::CannotStart { .. } | NoWorld::DatabaseChange { .. } => {

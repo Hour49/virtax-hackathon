@@ -1,10 +1,10 @@
 //! What can be done next.
 
 use super::standing::{
-    Parent, candidate, is_out_of_goes, last_try, old_version, open, parent, result, rounds,
-    tries_on,
+    Parent, candidate, has_another, is_out_of_goes, last_try, old_version, open, parent, result,
+    rounds, tries_on,
 };
-use super::{InUse, MOST_ROUNDS, MOST_TRIES, Versions, Work};
+use super::{InUse, MOST_ROUNDS, Versions, Work};
 use yours_core::ids::{BuildHash, VersionId};
 use yours_core::version::{Tries, Try, UpdateRecord, UpdateState, VersionResult};
 
@@ -50,7 +50,7 @@ pub fn work(record: &UpdateRecord, versions: &Versions) -> Vec<Work> {
 
 /// We know that its people can't go to a new version now, and not if they can stay. After the last round
 /// it stays unknown, and counts as unsafe.
-pub(super) fn needs_old_version(
+pub(crate) fn needs_old_version(
     record: &UpdateRecord,
     versions: &Versions,
     id: &VersionId,
@@ -83,7 +83,7 @@ fn on_new_version(
     }
     let result = last_try(tries, info);
     if result == Some(VersionResult::Failed) {
-        return (tries.number < MOST_TRIES).then(|| build(tries.number + 1));
+        return has_another(tries).then(|| build(tries.number + 1));
     }
     let new = candidate(tries)?;
     let open = open(new, info);

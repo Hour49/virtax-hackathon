@@ -3,9 +3,12 @@
 use super::forms::{self, Form};
 use super::gate::{Kind, Running};
 use super::headers;
+use super::no_machine::Why;
 use super::routing::Route;
 use super::views::{Authenticated, COOKIE, Grant};
-use super::{GivenBack, OpenPage, OurPage, Passes, Router, Saves, Show, Typed, ViewError};
+use super::{
+    AGAIN, Ended, GivenBack, OpenPage, OurPage, Passes, Router, Saves, Show, Typed, ViewError,
+};
 use http::{HeaderValue, Request, Response};
 use yours_core::choice::Notice;
 use yours_core::formats::pass::{Pass, PassFor};
@@ -39,10 +42,15 @@ struct OpenPass<'a> {
 }
 
 impl OpenPass<'_> {
-    fn close(&mut self) -> Saves {
+    /// `None`: it is closed already.
+    fn end(&mut self) -> Option<Ended> {
         self.request
             .take()
-            .map_or(Saves::Known, |request| self.passes.close(&request))
+            .map(|request| self.passes.close(&request))
+    }
+
+    fn close(&mut self) -> Saves {
+        self.end().map_or(Saves::Known, |ended| ended.saves)
     }
 }
 
@@ -256,7 +264,17 @@ impl Router {
         };
         match ready {
             Ok(ready) => self.in_machine(visit, ready, running).await,
-            Err(page) => self.our_page(page),
+            Err(page) => {
+                // The answer to a form stays: it has what they typed, and would send it again.
+                let again = matches!(page, OurPage::Starting { typed: None })
+                    && headers::is_the_page(visit.request.headers());
+                let mut answer = self.our_page(page);
+                if again {
+                    let seconds = HeaderValue::from_static(AGAIN);
+                    answer.headers_mut().insert("refresh", seconds);
+                }
+                answer
+            }
         }
     }
 
@@ -356,21 +374,23 @@ impl Router {
             .outside
             .fleet
             .lease(&World::Live, &route.destination.serves);
-        match tokio::time::timeout(self.settings.machine_time, lease).await {
-            Ok(Ok(lease)) => Ok(lease),
-            Err(_) | Ok(Err(FleetError::Full | FleetError::StillStarting)) => {
-                Err(OurPage::Starting {
-                    typed: visit.typed(),
-                })
-            }
+        let why = match tokio::time::timeout(self.settings.machine_time, lease).await {
+            Ok(Ok(lease)) => return Ok(lease),
+            Err(_) => Why::NoAnswerInTime,
+            Ok(Err(FleetError::StillStarting)) => Why::StillStarting,
+            Ok(Err(FleetError::Full)) => Why::Full,
             Ok(Err(
                 FleetError::CannotStart { .. }
                 | FleetError::NotBuilt
                 | FleetError::OtherBase
                 | FleetError::Platform(_)
                 | FleetError::Ledger(_),
-            )) => Err(visit.failed()),
-        }
+            )) => return Err(visit.failed()),
+        };
+        self.no_machine.say(why, self.outside.clock.now());
+        Err(OurPage::Starting {
+            typed: visit.typed(),
+        })
     }
 
     fn guest_request(&self, visit: &Visit, form: &FormId) -> Result<PageRequest, headers::Invalid> {
@@ -466,31 +486,59 @@ impl Router {
             () = running.save_is_over() => None,
         };
         // The request may still run in the machine. From here on it can save nothing.
-        let saves = opened.close();
+        let ended = opened.end();
         if answer.as_ref().is_some_and(Result::is_ok) {
             lease.finish();
         }
-        if saves == Saves::Uncertain {
+        if ended.is_some_and(|ended| ended.saves == Saves::Uncertain) {
             return self.our_page(visit.unknown());
         }
-        self.answered(visit, answer)
+        // A save has its own pages, and is never sent again.
+        let is_slow = visit.form.is_none() && ended.is_some_and(|ended| ended.data_took_too_long);
+        self.shown(visit, self.answered(visit, answer), is_slow)
     }
 
-    /// `None`: the app took too long.
+    /// `is_slow`: we gave up a read of this page view. The app heard only "refused", so an error page of
+    /// its own would say something wrong.
+    fn shown(
+        &self,
+        visit: &Visit,
+        answer: Result<Response<Vec<u8>>, OurPage>,
+        is_slow: bool,
+    ) -> Response<Vec<u8>> {
+        let is_the_page = headers::is_the_page(visit.request.headers());
+        let is_usable = matches!(&answer, Ok(answer) if answer.status().as_u16() < 400);
+        if is_slow && !is_usable {
+            let loads_again = is_the_page && self.may_load_again(&visit.grant);
+            return self.our_page(OurPage::SlowData { loads_again });
+        }
+        match answer {
+            Ok(answer) => {
+                // A version could redirect from address to address, so a redirect is no page.
+                if is_the_page && !answer.status().is_redirection() {
+                    self.shows_the_app(&visit.grant);
+                }
+                answer
+            }
+            Err(page) => self.our_page(page),
+        }
+    }
+
+    /// `None`: the app took too long. An error is our page in place of its answer.
     fn answered(
         &self,
         visit: &Visit,
         answer: Option<Result<Page, DialError>>,
-    ) -> Response<Vec<u8>> {
+    ) -> Result<Response<Vec<u8>>, OurPage> {
         match answer {
             Some(Ok(page)) => {
                 let (origin, limit) = (visit.origin(self), self.settings.answer_bytes);
                 headers::from_app(page, &origin, visit.request.uri(), limit)
-                    .unwrap_or_else(|_| self.our_page(visit.unknown()))
+                    .map_err(|_| visit.unknown())
             }
-            Some(Err(DialError::NotReached { .. })) => self.our_page(visit.failed()),
+            Some(Err(DialError::NotReached { .. })) => Err(visit.failed()),
             None | Some(Err(DialError::NoAnswer { .. } | DialError::TooLarge)) => {
-                self.our_page(visit.unknown())
+                Err(visit.unknown())
             }
         }
     }

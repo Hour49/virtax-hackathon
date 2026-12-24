@@ -14,12 +14,14 @@ use yours_steps::address::destination;
 pub const MOST_ADDRESSES: usize = 200;
 /// No visit begins later than this after the first one. A starting value.
 pub const MOST_SECONDS: u64 = 120;
+/// If the plain new app takes longer for one person, our server is too slow for a fair test. A starting value.
+pub const FAIR_SECONDS: u64 = MOST_SECONDS / 4;
 
 /// It has people's words, so it is never printed.
 pub struct Look {
     /// In the order of the visits.
     pub pages: Vec<Seen>,
-    /// `false`: a page gave no answer in time, or a limit was reached.
+    /// `false`: a page gave no answer in time, or one that can be our own silence. Or a limit was reached.
     pub saw_all: bool,
 }
 
@@ -55,6 +57,7 @@ pub async fn look_around(
     let mut pages = Vec::new();
     let mut ahead = Ahead::default();
     ahead.add(Route::new("/").ok());
+    let mut saw_all = true;
     while let Some(address) = ahead.next.pop_front() {
         let is_over = clock.now().since(begin) > MOST_SECONDS;
         if is_over || pages.len() == MOST_ADDRESSES {
@@ -71,6 +74,7 @@ pub async fn look_around(
         };
         let shows = match observations.visit(machine, person, &request).await {
             Ok(seen) => {
+                saw_all &= !can_be_our_silence(seen.page.status);
                 let read = yours_pages::read(&seen.page.body);
                 if let Some(to) = redirects_to(&seen.page) {
                     ahead.add(destination(&address, to));
@@ -103,10 +107,7 @@ pub async fn look_around(
         };
         pages.push(Seen { address, shows });
     }
-    Ok(Look {
-        pages,
-        saw_all: true,
-    })
+    Ok(Look { pages, saw_all })
 }
 
 /// The addresses that are still to be opened.
@@ -126,6 +127,12 @@ impl Ahead {
             self.next.push_back(address);
         }
     }
+}
+
+/// The app says these when our doorman gave up, and `control` knows nothing of that. It says them for broken code
+/// too, so once proves nothing (spec 05, "An error page can be our own silence").
+pub(crate) fn can_be_our_silence(status: impl Into<u64>) -> bool {
+    matches!(status.into(), 502..=504)
 }
 
 /// The same answers as in a check (`contracts/check`).

@@ -29,6 +29,48 @@ Every result file holds: the command, the hardware, whether virtax ran in a nest
 
 **Two days are enough only if everything is ready:** day one for E1 to E3, day two for crashes, attacks, faults and E4. E5 is dropped first.
 
+### E5: the smart fork rule on the same clicks
+
+A program without a clock and without virtax plays a file of clicks once with each choice. Code: `apps/bench/src/policy/`, and the program is `e5`. It asks the same functions as the product (`yours_fleet::policy`), so it can't flatter a copy of them.
+
+| Choice | An idle fork |
+|---|---|
+| Always keep | stays awake, unless its place is needed |
+| Always delete | goes at once |
+| The guesses from before | sleeps after 10 minutes and goes after 24 hours, looked at once a minute |
+| The rule | [01](01-fleet.md), "Smart forks", looked at once a minute |
+| Best possible | whatever is cheapest for each pause alone, by somebody who knows when it ends |
+
+**The clicks.** One JSON object on each line. The first one says what the file is, and the others who opened a page when, in seconds from the beginning and in this order:
+
+```text
+{"format": 1, "origin": "invented", "about": "...", "ends": 86400}
+{"at": 28200, "who": "p01"}
+{"at": 70765, "who": "p01", "until": 71365}
+```
+
+`until`: so long something keeps the fork awake (a lease). `origin` is `invented` or `recorded`, there is no other and no default, and every output repeats it. A wrong line refuses the whole file. No names of real people: `p01`.
+
+**We have no recorded clicks.** So there are three invented files, made by `clicks/make.py` before the rule was built. They are not changed to make the rule look better:
+
+| File | What |
+|---|---|
+| `lonely-user` | One person, three visits in a day |
+| `school-day` | 24 pupils, each in three of four lessons, and homework in the evening |
+| `rush` | 40 people in three minutes, with room for 25, and then nobody |
+
+**How it is counted.**
+
+- A click takes no time. At the same second, clicks come before the regular work.
+- The first visit of each person needs a new fork with every choice, and it is counted.
+- If all places are taken, the fork that was idle longest sleeps. If all are held by leases, the visitor is turned away and counted.
+- **Best possible has room for everybody,** and pays nothing after somebody's last click. So it is a line that nothing can go under. If room was short, not even the best choice could reach it, and the output says "out of reach".
+- The memory that all forks share is the same for every choice and is not counted.
+
+**What is published,** for each file by itself and never as a sum, so that a good file can't hide a bad one: the seconds awake and asleep, how many visits waited for a wake, for a new fork or were turned away, the time that all people waited together, the cost, and one sentence: "The rule beats both fixed choices", or "The rule does not beat: ..." with their names. A draw is no win. The same with a waited second at a quarter and at four times its price, because that price is our choice.
+
+**It can go against us, and it does somewhere.** Somebody who comes back every 8 minutes is served better by always keeping, and somebody who never comes back by always deleting. In the rush with the high price, even the guesses from before cost less than the rule (4,549 against 4,974 GiB x seconds). That is a calculation with invented clicks, not a measurement.
+
 ## Attacks
 
 A hostile version of the class app tries each of these. **For each one, a second run turns the matching defence off, and then the attack must work.**
@@ -69,7 +111,7 @@ server of ours. **Code:** `evidence/break-it/page`. **Tests:** `python3 evidence
 evidence/break-it/page --out break-it.html \
     --golden  evidence/golden-3/results/golden-3-2026-12-24-054254.txt \
     --attacks evidence/attacks/results/live-2026-12-24-0625.json \
-    --attacks evidence/attacks/results/offline-2026-12-24-0539.json \
+    --attacks evidence/attacks/results/offline-2026-12-24-1507.json \
     [--kills FILE]... \
     [--faults evidence/faults/results/2026-12-24-125242.json]
 ```
@@ -167,9 +209,54 @@ as "4 of 5" and only with a `--faults` file; the sentence about X10 is `data-not
 **To look at before it is merged,** because no test sees it: the page in Chromium and Firefox at 1920, 1280 and 390 px, light and dark, with
 a switch pressed by hand and with the keyboard. At 1920x1080 the first screen shows the heading, the counts and the first row of cards.
 
+## The numbers in the README
+
+**Job:** a number in the table "What ran, and what didn't pass" of [README.md](../../README.md) can't be other than what the stored run says. An
+agent once compared them by hand and found four mistakes that nobody had seen. **Code:** `evidence/check-readme`, Python without packages.
+**Tests:** `evidence/test_check_readme.py`, which also checks the README itself, so `scripts-test/run` turns red with it.
+
+```bash
+evidence/check-readme [--root DIR]      # DIR/README.md against the files below DIR. Without it: this repository
+```
+
+- **A number** is written in digits, or is one of the words one to ten, sixty and twice, in a cell of that table. Not the ones in the address of a link, and not
+  the name of a release ("release 1"). Only this table and one sentence are read.
+- **It is counted in the raw file,** never read from a text about it: no README.md, no RESULT.md, no printed or stored summary. If a raw file has a
+  sum of its own ("35 checks, 1 failed") that doesn't fit its lines, that is an error too.
+- **One line for each number,** in the order of the table, below `== ` and the first cell of its row as plain text: `    ok` or `FAILED`, the number as the README has it, what was counted, what that is,
+  and the raw file from the root. The last line is `N numbers, M failed`.
+- **Exit code 0** if every number is the counted one, otherwise 1. Also 1, with a line `FAILED` that says why, and never a Python error: a row that has no raw file here, a number
+  that nobody counts, words around a number that the command no longer finds, a raw file that is missing or can't be read, no such table.
+
+| Row | Raw file | Counted there |
+|---|---|---|
+| An update | The file that the row links to, and its `-saves.txt`. For how often it passed, all `golden-2-*.txt` beside it | Runs that ended with 0 and have no `FAILED`. Lines `ok` and all checks. In the ledger's row of the update: the wishes, and those whose new version runs at the end. Saves that were `saved` |
+| A hostile version | `evidence/golden-3/results/golden-3-*.txt` | Checks in each run, the runs, the attacks, and those that work with no set of defences off |
+| 29 attack scenes | The three files in the example of "Try to break it" | The cards of that page, by state |
+| Ten wishes | `evidence/ten-wishes/run/wish-*/result.json` and `judge.json`, `second-judge/answers.json` | Wishes, those that ended as `checked`, lines, lines that are right and wishes that are right in every line, for each judge |
+| The same ten sentences | `evidence/first-test-2/run/wish-*/`: `move/result.json`, `move/try-*/result.json`, `judge.json`, and `build-1/check.json` | Wishes, those that were moved without losing a right line, the right lines of these and all of them. Wishes that weren't moved because a step with the old label failed |
+| Faults that we planted | The one file in `evidence/faults/results/` that the command names, and `evidence/plans/faults.md` | Faults, those that some test notices, harmless changes, those that the comparison stops. Planned lines |
+| A real app, Pixelfed | `experiments/pixelfed/vm/results/try-*.txt` | Runs without a `FAILED` in which the updated fork shows what was saved with the wish |
+
+**Three numbers are set and not counted:** our target of 9 (`evidence/first-test-2/PLAN.md`), the two hostile versions of X11c (the name of that attack in
+its file), and the one wish and one update for Pixelfed (the releases named in its files). They are compared with where they were set.
+
+When a row gets a new run, its raw file changes here, in the command and in the README together.
+
+**The sentence about how fast the code came:** "The first commit is from 23 December 2026, and on the evening of 24 December there were about 185,000 lines of Rust, about 121,000 of them tests
+and fakes". The two days and the two numbers may be others, the words not. It is read as plain text, and a line break is a space. Its three lines come after the table, below `== Written by AI agents`, and
+count in the last line. They are checked without the table too, and the table without them.
+
+- **The first day** is the author date of the first commit, the day as it is written there. In the output both are written as 2026-12-23.
+- **The two numbers** are counted with git, at the last commit of the day that the sentence names: along the first parents of `HEAD`, the newest one whose committer date, as it is written there, is not after that
+  day. A sentence that was true on a day stays true, so it doesn't turn red because the code grows. The year is the one in which that day first comes, counted from the day of the first commit on.
+- **What is counted:** the lines of all `*.rs` files in that commit, and of those in `*/tests/*.rs`, `*/tests.rs` and `crates/testkit/*.rs`. A number is right if it is at most 5 % away from the counted one.
+- **Red, with the reason:** the sentence is missing or there twice. All three lines are red if DIR is not the top folder of a git repository, or if its history is cut off (a shallow clone).
+
 ## Done when
 
 - [ ] One command repeats each experiment, and the README lists them.
 - [ ] Every number in the README and the video points to a file in `evidence/`.
+- [ ] `evidence/check-readme` finds every number of the README's table "What ran" in the raw files, and the sentence about the first commit and the lines of Rust in the history.
 - [ ] Every attack has both runs: defence on, defence off.
 - [ ] The page "Try to break it" is made from the stored results, and `evidence/break-it/test_page.py` passes.

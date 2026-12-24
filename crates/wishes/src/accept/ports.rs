@@ -1,17 +1,28 @@
 //! What the trials ask of the outside, in our own words for what can go wrong.
 
+use super::settle::is_accepted;
 use super::steps::Asked;
 use super::{Ports, Problem};
+use crate::kind::HasKind;
 use yours_core::access::{AccessError, PersonAccess};
 use yours_core::ids::{Epoch, PersonId, VersionId};
 use yours_core::ports::fleet::Retire;
+use yours_core::ports::ledger::{Change, change_version};
 use yours_core::ports::live::{AccessChange, ChangeError, StoreError};
 use yours_core::serves::{AppVersion, World};
 use yours_core::version::{VersionRecord, WishState};
 
-pub(super) fn later(why: impl ToString) -> Problem {
-    let why = why.to_string();
-    Problem::Later { why }
+pub(super) fn later(error: impl HasKind + ToString) -> Problem {
+    let (kind, why) = (error.kind(), error.to_string());
+    Problem::Later { kind, why }
+}
+
+/// The record of a wish says something else than what has to be written now.
+pub(super) fn moved_on(now: &VersionRecord) -> Problem {
+    Problem::Later {
+        kind: "the wish has another state by now",
+        why: format!("the wish is {:?} by now", now.state),
+    }
 }
 
 /// Why the row did not change.
@@ -39,8 +50,18 @@ impl Ports {
         record.ok_or(Problem::NoSuchWish)
     }
 
-    pub(super) async fn save(&self, record: &VersionRecord) -> Result<(), Problem> {
-        self.ledger.save_version(record).await.map_err(later)
+    /// Changes this record. If others have changed it since it was read, `decide` decides again. `None`
+    /// from it means that the record says something else by now, and that is an error here.
+    pub(super) async fn save(
+        &self,
+        record: VersionRecord,
+        decide: impl Fn(&VersionRecord) -> Option<VersionRecord> + Send + Sync,
+    ) -> Result<(), Problem> {
+        let saved = change_version(&*self.ledger, record, decide).await;
+        match saved.map_err(later)? {
+            Change::Stored => Ok(()),
+            Change::NotNeeded(now) => Err(moved_on(&now)),
+        }
     }
 
     /// One transaction on the person's row. If it gives no answer, nobody knows whether it counted or is
@@ -104,6 +125,13 @@ impl Ports {
         self.retire(asked).await?;
         // Read only now: the fleet takes the build out of it.
         let record = self.record(&asked.wish).await?;
-        self.save(&VersionRecord { state, ..record }).await
+        // A yes is never replaced by an end.
+        let ended = |now: &VersionRecord| {
+            (!is_accepted(now)).then(|| VersionRecord {
+                state,
+                ..now.clone()
+            })
+        };
+        self.save(record, ended).await
     }
 }
