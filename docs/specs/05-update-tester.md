@@ -323,6 +323,8 @@ It reads the files again each time. A release is used only if everything fits:
 A broken folder of another release does not stop this one.
 If no folder has the ID and there is one whose manifest we can't read at all, the answer is `Damaged` and not `Missing`: it may be the one. `Missing` would cost people their old version.
 
+**A release replaces only the one that it follows.** Its database changes lead from `previous` to it, so on any other release they would run on data that they were not written for. `Updates::begin` compares `previous` with the live release and refuses, before the update is written down. The owner reads which release it follows and which one is live. `previous: null` means a first installation, so such a release never replaces a live one.
+
 **Nothing of it is connected before the last side of an update is there.** `Updates::begin` reads the release first, so a missing `Releases` is what refuses every update until then. The setting comes with it.
 
 ### The releases of the class app
