@@ -38,6 +38,7 @@ use yours_testkit::build::{built, extra, file, person, release, school_time, ver
 use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::Inside;
+use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::live::FakeLive;
 use yours_testkit::live_database::FakeDatabase;
@@ -190,6 +191,7 @@ impl Outside {
                 .unwrap();
             releases.add(NewRelease {
                 id: release(id),
+                previous: (id == "release-2").then(|| release("release-1")),
                 app: image(letter),
                 migrations: migrations(),
                 owner_checks: vec![check_for("new app")],
@@ -277,6 +279,7 @@ impl Outside {
             database: self.database.clone(),
             fleet: self.fleet.clone(),
             yeses: Arc::new(FakeOpenYeses::new(self.live.clone(), self.ledger.clone())),
+            limit: Arc::new(NoLimit),
             one_pause,
         });
         let checks = CheckRunner::new(mounted.observations.clone()).unwrap();
@@ -291,6 +294,7 @@ impl Outside {
             four_way: Arc::new(FakeFourWay::all_same()),
             records: Arc::new(FakeRecords::new(|_| Ok(Verdict::Passed))),
             old_with_new: Arc::new(old_versions()),
+            kept: Arc::new(FakeKeptPages::default()),
             copier: Arc::new(copier),
             switcher: Arc::new(switcher),
             clock: self.clock.clone(),
@@ -328,7 +332,7 @@ fn between<'a>(text: &'a str, before: &str, after: &str) -> &'a str {
 }
 
 /// A frame that is open in a browser.
-struct Frame {
+pub struct Frame {
     address: String,
     cookie: String,
 }
@@ -353,6 +357,7 @@ impl Town {
             ledger: outside.ledger.clone(),
             fleet: outside.fleet.clone(),
             dialer: outside.platform.clone(),
+            kept: Arc::new(FakeKeptPages::default()),
             clock: outside.clock.clone(),
             ids: outside.ids.clone(),
         };
@@ -405,7 +410,7 @@ impl Town {
     }
 
     /// `Err`: the page that came instead of a view.
-    async fn opens(&self, name: &str) -> Result<Frame, String> {
+    pub async fn opens(&self, name: &str) -> Result<Frame, String> {
         let page = self.frame_of(name).await;
         let source = between(&page, "src=\"http://", "\"");
         let (address, path) = source.split_once('/').unwrap();
@@ -425,6 +430,11 @@ impl Town {
             Ok(frame) => self.get(&frame.address, "/", &frame.cookie).await,
             Err(page) => page,
         }
+    }
+
+    /// A click in a page that is open since then.
+    pub async fn clicks_in(&self, frame: &Frame) -> String {
+        self.get(&frame.address, "/", &frame.cookie).await
     }
 
     /// The page of the app, when nothing goes on.

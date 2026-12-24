@@ -25,7 +25,10 @@ border:1px solid var(--line);border-radius:.5rem;background:var(--soft);color:in
 text-align:left;cursor:pointer}\
 button:hover,.button:hover{border-color:var(--strong)}\
 .main{background:var(--strong);color:var(--on-strong);border-color:var(--strong)}\
-.people{display:grid;gap:.5rem}\
+.people{display:grid;gap:1.25rem}\
+.people fieldset{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(14rem,100%),1fr));gap:.5rem;\
+min-width:0;margin:0;padding:0;border:0}\
+.people legend{padding:0;margin:0 0 .5rem;font-weight:600}\
 .app{height:100vh;height:100dvh;display:flex;flex-direction:column}\
 .app iframe{flex:1;width:100%;min-height:0;border:0}\
 .bar{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem 1rem;padding:.25rem 1rem;\
@@ -40,6 +43,9 @@ white-space:pre-wrap}\
 .trial nav{margin:0;gap:.25rem .75rem}\
 .notice{margin:0;padding:.5rem 1rem;background:var(--trial);border-bottom:1px solid var(--line)}\
 .people button{width:100%}\
+.sentence{margin:0;padding:.4rem 1rem;border-bottom:1px solid var(--line);background:var(--soft);font-size:.875rem}\
+body:has(>.sentence+.app){height:100vh;height:100dvh;display:flex;flex-direction:column}\
+.sentence+.app{flex:1;height:auto;min-height:0}\
 :root{--quiet:light-dark(#565e6b,#aab2be);--field:light-dark(#767e8b,#8b94a2)}\
 form>label{display:block;font-weight:600;margin:0 0 .25rem}\
 textarea{display:block;width:100%;margin:0 0 .75rem;padding:.6rem .75rem;font:inherit;\
@@ -94,6 +100,11 @@ body{max-width:36rem;margin:0 auto;padding:1rem;font:1rem/1.5 system-ui,sans-ser
 a{display:inline-block;padding:.5rem 0}h1{font-size:1.4rem}h2{font-size:1.1rem}b{display:block}\
 textarea{box-sizing:border-box;width:100%;font:inherit}";
 
+/// The sentence of whoever runs this, above everything else on the page. `sentence` is text.
+pub(super) fn on_top(sentence: &str) -> String {
+    format!("<p class=\"sentence\">{}</p>", escape(sentence))
+}
+
 /// For text and for values in double quotes.
 pub fn escape(text: &str) -> String {
     let mut safe = String::with_capacity(text.len());
@@ -112,14 +123,14 @@ pub fn escape(text: &str) -> String {
     safe
 }
 
-/// For a page of our own address. `nonce` lets the style in.
-pub(super) fn outside(title: &str, nonce: &str, body: &str) -> String {
-    let style = format!("<style nonce=\"{}\">{OUTSIDE}</style>", escape(nonce));
+/// For a page of our own address. `nonce` lets the style in, and `more` is what this page adds to it.
+pub(super) fn outside(title: &str, nonce: &str, more: &'static str, body: &str) -> String {
+    let style = format!("<style nonce=\"{}\">{OUTSIDE}{more}</style>", escape(nonce));
     document(title, &style, body)
 }
 
-/// For a page in the frame, in place of the app.
-pub(super) fn inside(title: &str, body: &str) -> String {
+/// For a page in a frame, in place of the app or of a kept page of one.
+pub(crate) fn inside(title: &str, body: &str) -> String {
     document(title, &format!("<style>{INSIDE}</style>"), body)
 }
 

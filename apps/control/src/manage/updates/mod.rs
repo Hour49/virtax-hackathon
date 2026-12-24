@@ -1,17 +1,21 @@
 //! The owner begins an update, sees how far it is, and stops it (spec 03, "The owner's page about updates").
 
+mod look;
+pub mod shown;
 mod words;
 
-use crate::frame::{Frame, ManagePage, Says, escape};
+use crate::frame::{Frame, ManagePage, Says};
 use crate::router::field;
 use crate::shell::site::{Answered, Site};
 use crate::updates::{OwnersUpdate, Standing};
 use http::{Method, Request, Response};
+use shown::ShownPages;
 use std::num::NonZeroU8;
 use std::sync::Arc;
-use words::{Button, Refusal, Versions};
+use words::{Button, Versions};
 use yours_core::Answer;
 use yours_core::ids::{PersonId, ReleaseId};
+use yours_core::ports::kept_pages::KeptPages;
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::Session;
 use yours_core::ports::system::Clock;
@@ -26,6 +30,16 @@ pub const BEGIN: &str = "/updates/begin";
 pub const STOP: &str = "/updates/stop";
 /// `POST`: go on without an answer.
 pub const GO_ON: &str = "/updates/go-on";
+/// The two pages of a question side by side, with the field `VERSION` in the query.
+pub const LOOK: &str = "/updates/look";
+/// `POST` with the field `VERSION`: the new page is fine.
+pub const FINE: &str = "/updates/fine";
+/// `POST` with the field `VERSION`: it is not, so the version is built again if a try is left.
+pub const NOT_FINE: &str = "/updates/not-fine";
+/// What the owner reads in place of the two pages, if they are too large, missing or can't be read.
+pub const NOT_SHOWN: &str = "We can't show you the two pages.";
+/// The field with the ID of the version that people use now.
+pub const VERSION: &str = "version";
 /// The field with the ID of the release.
 pub const RELEASE: &str = "release";
 /// While an update is going on, the page loads itself again after so many seconds. (guess)
@@ -49,6 +63,8 @@ pub struct Outside {
     pub ledger: Arc<dyn Ledger>,
     pub work: Arc<OwnersUpdate>,
     pub results: Arc<dyn Results>,
+    pub kept: Arc<dyn KeptPages>,
+    pub shown: Arc<ShownPages>,
     /// The same as the work has.
     pub clock: Arc<dyn Clock>,
 }
@@ -93,7 +109,7 @@ impl UpdatePages {
         };
         let Some(update) = rows.open() else {
             let begin = button(BEGIN, "Begin");
-            let main = words::nothing_open(&rows.all, &standing, &begin);
+            let main = words::nothing_open(&rows.all, &begin);
             return self.says(session, Says::Fine, "Updates", &main, None);
         };
         let versions = self.versions(update).await;
@@ -173,18 +189,7 @@ impl UpdatePages {
                 done.err().map(|error| words::not_gone_on(&error))
             }
         };
-        match refused {
-            None => frame.manage_goes_to(UPDATES),
-            Some(Refusal::Unknown(error)) => frame.manage_failed(&error),
-            Some(Refusal::Says(says, why)) => {
-                let main = format!("<p>{}</p>", escape(&why));
-                self.says(session, says, "That was not done", &main, None)
-            }
-            Some(Refusal::MaybeDone) => {
-                let main = format!("<p>{}</p>", words::PROGRAM_ENDS);
-                self.says(session, Says::NotNow, "One moment", &main, None)
-            }
-        }
+        self.done(session, refused)
     }
 }
 
@@ -211,8 +216,8 @@ impl Site for UpdatePages {
             };
             let path = request.uri().path();
             let button = match (request.method(), path) {
-                (&Method::GET, UPDATES) => None,
-                (&Method::POST, BEGIN | STOP | GO_ON) => Some(path),
+                (&Method::GET, UPDATES | LOOK) => None,
+                (&Method::POST, BEGIN | STOP | GO_ON | FINE | NOT_FINE) => Some(path),
                 _ => return frame.manage_has_no_such_page(),
             };
             // Before anything is read, so nobody else can tell that there is such a page.
@@ -224,7 +229,11 @@ impl Site for UpdatePages {
                 Err(error) => return frame.manage_failed(&error),
             };
             match button {
+                None if path == LOOK => self.look(&request, &session, &rows).await,
                 None => self.page(&session, &rows).await,
+                Some(button @ (FINE | NOT_FINE)) => {
+                    self.answers(&request, &session, &rows, button).await
+                }
                 Some(button) => self.press(&request, &session, &rows, button).await,
             }
         })

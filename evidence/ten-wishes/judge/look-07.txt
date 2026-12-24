@@ -1,0 +1,130 @@
+--- the old tasks of teacher-1, untouched data
+FOR YOUR CLASS
+Start from an old task
+Choose a task whose deadline has passed. Its text is filled in for you, and you only enter a new deadline.
+Class 7a
+Deadline: 14 Dec 2026, 16:00 UTC
+Observe the winter sky
+Use this task
+Class 7a
+Deadline: 16 Dec 2026, 16:00 UTC
+Measure a shadow
+Use this task
+Class 7a
+Deadline: 18 Dec 2026, 16:00 UTC
+Read a weather chart
+Use this task
+Class 7b
+Deadline: 18 Dec 2026, 16:00 UTC
+Count the garden birds
+Use this task
+Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+Compare two leaves
+Use this task
+
+--- the form of teacher-1
+FOR YOUR CLASS
+New assignment
+Give your pupils a clear place to start.
+Class
+Choose class
+7a
+7b
+Title
+Instructions
+Deadline
+Use UTC. School time: 23 Dec 2026, 12:00 UTC.
+Set assignment
+
+--- the old tasks of teacher-1, with the very long title among them
+FOR YOUR CLASS
+Start from an old task
+Choose a task whose deadline has passed. Its text is filled in for you, and you only enter a new deadline.
+Class 7a
+Deadline: 14 Dec 2026, 16:00 UTC
+Observe the winter sky
+Use this task
+Class 7a
+Deadline: 16 Dec 2026, 16:00 UTC
+Measure a shadow
+Use this task
+Class 7a
+Deadline: 18 Dec 2026, 16:00 UTC
+Read a weather chart
+Use this task
+Class 7b
+Deadline: 18 Dec 2026, 16:00 UTC
+Count the garden birds
+Use this task
+Class 7a
+Deadline: 20 Dec 2026, 16:00 UTC
+Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+Use this task
+Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+Compare two leaves
+Use this task
+
+--- the old tasks of teacher-2
+FOR YOUR CLASS
+Start from an old task
+Choose a task whose deadline has passed. Its text is filled in for you, and you only enter a new deadline.
+Class 7b
+Deadline: 18 Dec 2026, 16:00 UTC
+Count the garden birds
+Use this task
+
+the very long title /new-assignment?from=5 {'Class': '7a', 'Title': 'Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together', 'Instructions': '1. Choose a plant near your window.\n2. Draw its leaves and label the shapes.\n3. Measure one leaf with a ruler.\n4. Describe the colour in two sentences.\n5. Compare it with your first drawing.\n6. Write a question to discuss in class.', 'Deadline': ''} whole title: True
+the task with late work /new-assignment?from=1 {'Class': '7a', 'Title': 'Observe the winter sky', 'Instructions': 'Name three things you can see. Describe their shapes.', 'Deadline': ''} whole title: True
+tasks before and after: 8 9 with this title: 2
+--- the list
+in
+Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+Compare two leaves
+2 handed in
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+A short reflection
+0 handed in
+Class 7b
+Deadline: 29 Dec 2026, 16:00 UTC
+Plan next week's walk
+0 handed in
+Class 7a
+Deadline: 8 Jan 2027, 16:00 UTC
+Observe the winter sky
+0 handed in
+
+--- the old task
+← Back to assignments
+CLASS 7a
+Observe the winter sky
+Deadline: 14 Dec 2026, 16:00 UTC
+Instructions
+Name three things you can see. Describe their shapes.
+View hand-ins
+Work from Ana Mără
+Handed in
+14 Dec 2026, 15:00 UTC
+Three stars and a cloud.
+Work from Élia Vânt
+Handed in
+14 Dec 2026, 15:00 UTC
+I saw the moon.
+Work from Nico Fenn
+Handed in late
+14 Dec 2026, 17:00 UTC
+This work arrived one hour late.
+
+--- the new task
+← Back to assignments
+CLASS 7a
+Observe the winter sky
+Deadline: 8 Jan 2027, 16:00 UTC
+Instructions
+Changed text.
+View hand-ins
+
+the empty form: {'Class': 'Choose class', 'Title': '', 'Instructions': '', 'Deadline': ''}

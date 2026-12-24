@@ -2,6 +2,7 @@
 
 pub mod databases;
 mod installation;
+pub mod kept_pages;
 pub mod live;
 pub mod missing;
 mod passes;
@@ -10,13 +11,14 @@ pub mod releases;
 pub mod system;
 pub mod tidying;
 
-use crate::frame::{self, Frame, Pages, TestPerson};
+use crate::frame::{self, Frame, ManagePage, Pages, Says, TestPerson};
+use crate::manage::updates::shown::{self, ShownPages};
 use crate::router::{self, Router};
 use crate::shell::settings::{Outside, Scheme, Settings};
 use crate::shell::site::{Answered, Site, Sites};
 use crate::shell::work::{Jobs, Work};
 use crate::visits::{self, Visits};
-use http::{HeaderValue, Request, Response};
+use http::Request;
 use std::sync::Arc;
 use yours_access::Access;
 use yours_core::formats::change::FilePath;
@@ -24,6 +26,7 @@ use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::ReleaseId;
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::Dialer;
+use yours_core::ports::kept_pages::KeptPages;
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{LiveStore, ReleaseState};
 use yours_core::ports::router::PageGate;
@@ -33,10 +36,11 @@ use yours_core::secret::Secret;
 use yours_core::time::Time;
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::{Inside, PlainApp};
+use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::live::FakeLive;
 use yours_testkit::platform::FakePlatform;
-use yours_testkit::school::{Role, School};
+use yours_testkit::school::School;
 use yours_testkit::system::{FakeClock, FakeIds};
 use yours_updates::copy::FirstFailed;
 use yours_updates::run::Updates;
@@ -48,6 +52,8 @@ pub struct Ports {
     pub ledger: Arc<dyn Ledger>,
     pub fleet: Arc<dyn Fleet>,
     pub dialer: Arc<dyn Dialer>,
+    /// The same as the run of an update has.
+    pub kept: Arc<dyn KeptPages>,
     pub clock: Arc<dyn Clock>,
     pub ids: Arc<dyn Ids>,
 }
@@ -61,10 +67,22 @@ pub struct Mounted {
     pub work: Vec<Arc<dyn Work>>,
     /// Visits to test worlds, for checks and for the tests of an update.
     pub observations: Arc<dyn Observations>,
+    /// The kept pages in their closed frames. It gives the owner's page their addresses.
+    pub shown: Arc<ShownPages>,
 }
 
 /// `pass_key` signs the passes. It is random and made at every start.
 pub async fn mount(ports: Ports, router: router::Settings, pass_key: [u8; 32]) -> Mounted {
+    mount_with(ports, router, pass_key, None).await
+}
+
+/// The same, and `sentence` stands on each page of ours, for example what stands in for virtax in a demo.
+pub async fn mount_with(
+    ports: Ports,
+    router: router::Settings,
+    pass_key: [u8; 32],
+    sentence: Option<String>,
+) -> Mounted {
     let access = Arc::new(Access::new(
         Secret::new(pass_key),
         ports.clock.clone(),
@@ -72,7 +90,8 @@ pub async fn mount(ports: Ports, router: router::Settings, pass_key: [u8; 32]) -
         ports.live.clone(),
         vec![],
     ));
-    let pages = frame::Settings::new(&router.scheme, &router.host, invented_people());
+    let mut pages = frame::Settings::new(&router.scheme, &router.host, invented_people());
+    pages.sentence = sentence;
     let visits = visits::Outside {
         live: ports.live.clone(),
         release: ports.release.clone(),
@@ -97,7 +116,9 @@ pub async fn mount(ports: Ports, router: router::Settings, pass_key: [u8; 32]) -
         clock: ports.clock,
         ids: ports.ids,
     };
+    let shown_at = shown::Settings::new(&router.scheme, &router.host);
     let router = Arc::new(Router::start(outside.clone(), router).await);
+    let shown = shown_pages(ports.kept, &outside, router.clone(), shown_at);
     let outside = frame::Outside {
         live: outside.live,
         ledger: outside.ledger,
@@ -110,29 +131,39 @@ pub async fn mount(ports: Ports, router: router::Settings, pass_key: [u8; 32]) -
         access,
         sites: Sites {
             app: frame.clone(),
-            trial: frame,
-            manage: Arc::new(ManagePage),
-            views: router.clone(),
+            trial: frame.clone(),
+            manage: Arc::new(NoPagesYet(frame)),
+            views: shown.clone(),
         },
         gate: router,
         work: vec![Arc::new(jobs)],
         observations,
+        shown,
     }
+}
+
+fn shown_pages(
+    kept: Arc<dyn KeptPages>,
+    outside: &router::Outside,
+    router: Arc<Router>,
+    settings: shown::Settings,
+) -> Arc<ShownPages> {
+    let outside = shown::Outside {
+        kept,
+        clock: outside.clock.clone(),
+        ids: outside.ids.clone(),
+        router,
+    };
+    Arc::new(ShownPages::new(outside, settings))
 }
 
 /// Everybody in the invented school. A visitor chooses one of them.
 fn invented_people() -> Vec<TestPerson> {
     let people = School::invented().people.into_iter();
-    let people = people.map(|one| {
-        let role = match one.role {
-            Role::Pupil => "pupil",
-            Role::Teacher => "teacher",
-            Role::Parent => "parent",
-        };
-        TestPerson {
-            name: format!("{}, {role}", one.name),
-            id: one.id,
-        }
+    let people = people.map(|one| TestPerson {
+        id: one.id,
+        name: one.name,
+        role: one.role,
     });
     people.collect()
 }
@@ -203,6 +234,7 @@ async fn offline(router: router::Settings) -> Result<Parts, WiringError> {
         ledger,
         fleet,
         dialer: platform,
+        kept: Arc::new(FakeKeptPages::default()),
         clock,
         ids: Arc::new(FakeIds::default()),
     };
@@ -244,24 +276,18 @@ fn random() -> Result<[u8; 32], WiringError> {
 }
 
 /// Until the pages of `manage` are there.
-struct ManagePage;
+struct NoPagesYet(Arc<Frame>);
 
-impl Site for ManagePage {
+impl Site for NoPagesYet {
     fn answer<'a>(&'a self, _: Request<Vec<u8>>) -> Answered<'a> {
-        Box::pin(async {
-            let mut answer = Response::new(b"<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>Control offline</title><h1>Control is running offline</h1><p>The local services are ready.</p></html>".to_vec());
-            answer.headers_mut().insert(
-                "content-type",
-                HeaderValue::from_static("text/html; charset=utf-8"),
-            );
-            answer
-                .headers_mut()
-                .insert("cache-control", HeaderValue::from_static("no-store"));
-            answer.headers_mut().insert(
-                "content-security-policy",
-                HeaderValue::from_static("default-src 'none'; frame-ancestors 'none'"),
-            );
-            answer
-        })
+        let page = ManagePage {
+            says: Says::Fine,
+            title: "Control offline",
+            body: "<main><h1>Control is running offline</h1><p>The local services are ready.</p></main>"
+                .to_owned(),
+            again_after: None,
+        };
+        let answer = self.0.manage_page(&page);
+        Box::pin(async { answer })
     }
 }

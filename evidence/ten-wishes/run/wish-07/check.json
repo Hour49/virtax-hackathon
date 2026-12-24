@@ -1,0 +1,206 @@
+{
+  "names": {
+    "headings": [
+      "Start from an old task"
+    ],
+    "labels": [],
+    "links": [
+      "Start from an old task",
+      "Use this task"
+    ],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "teacher-1",
+      "steps": [
+        {
+          "open": "/"
+        },
+        {
+          "follow": {
+            "link": "Start from an old task"
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Observe the winter sky",
+            "target": {
+              "heading": "Start from an old task"
+            }
+          }
+        },
+        {
+          "follow": {
+            "link": "Use this task",
+            "within": {
+              "item": "Measure a shadow"
+            }
+          }
+        },
+        {
+          "expect_field": {
+            "label": "Title",
+            "value": "Measure a shadow"
+          }
+        },
+        {
+          "expect_field": {
+            "label": "Instructions",
+            "value": "Measure a shadow at noon. Write down its length."
+          }
+        },
+        {
+          "submit": {
+            "fields": [
+              {
+                "label": "Class",
+                "value": "7b"
+              },
+              {
+                "label": "Deadline",
+                "value": "2027-01-15T16:00"
+              }
+            ],
+            "form": {
+              "label": "Set assignment"
+            }
+          }
+        },
+        {
+          "open": "/assignments?class=class-7b"
+        },
+        {
+          "expect_count": {
+            "exactly": 3,
+            "in": {
+              "heading": "Assignments"
+            }
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Measure a shadow",
+            "target": {
+              "heading": "Assignments"
+            }
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "15 Jan 2027, 16:00 UTC",
+            "target": {
+              "heading": "Assignments"
+            }
+          }
+        },
+        {
+          "open": "/assignments"
+        },
+        {
+          "expect_count": {
+            "exactly": 9,
+            "in": {
+              "heading": "Assignments"
+            }
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "16 Dec 2026, 16:00 UTC",
+            "target": {
+              "data_id": "assignment-2"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "as": "teacher-2",
+      "steps": [
+        {
+          "open": "/"
+        },
+        {
+          "follow": {
+            "link": "Start from an old task"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "Start from an old task"
+            },
+            "text": "Observe the winter sky"
+          }
+        },
+        {
+          "follow": {
+            "link": "Use this task",
+            "within": {
+              "item": "Count the garden birds"
+            }
+          }
+        },
+        {
+          "expect_field": {
+            "label": "Title",
+            "value": "Count the garden birds"
+          }
+        },
+        {
+          "expect_field": {
+            "label": "Instructions",
+            "value": "Count the birds for ten minutes. Record the total."
+          }
+        },
+        {
+          "submit": {
+            "fields": [
+              {
+                "label": "Class",
+                "value": "7b"
+              },
+              {
+                "label": "Title",
+                "value": "Count the garden birds again"
+              },
+              {
+                "label": "Deadline",
+                "value": "2027-01-20T16:00"
+              }
+            ],
+            "form": {
+              "label": "Set assignment"
+            }
+          }
+        },
+        {
+          "open": "/assignments"
+        },
+        {
+          "follow": {
+            "link": "Count the garden birds again"
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Count the birds for ten minutes. Record the total.",
+            "target": {
+              "page": true
+            }
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "20 Jan 2027, 16:00 UTC",
+            "target": {
+              "page": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "version": 1
+}

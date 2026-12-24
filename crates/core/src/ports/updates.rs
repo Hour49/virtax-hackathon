@@ -5,9 +5,13 @@ use crate::formats::check::Check;
 use crate::formats::release::{AppSource, ContractVersion, Migration, Rename};
 use crate::ids::{FamilyId, PersonId, PointId, ReleaseId, UpdateId, VersionId};
 use crate::ports::fleet::TestWorld;
+use crate::ports::kept_pages::Differs;
 use crate::ports::versions::{CheckError, LastFailure};
 use crate::serves::AppVersion;
-use crate::version::{Build, BuiltOn, OldVersionSafety, Verdict, VersionRecord};
+use crate::version::{Build, BuiltOn, NotSeen, OldVersionSafety, Verdict, VersionRecord};
+use std::collections::BTreeSet;
+
+pub use crate::version::How;
 
 /// Releases that are ready to be read. The ledger has only their IDs, and after a restart the run needs
 /// the rest again.
@@ -19,6 +23,9 @@ pub trait Releases: Send + Sync {
 #[derive(Debug, Clone, PartialEq)]
 pub struct NewRelease {
     pub id: ReleaseId,
+    /// The one that it was made to replace: its database changes lead from there. None if it is only for a
+    /// first installation.
+    pub previous: Option<ReleaseId>,
     pub app: AppSource,
     /// The database changes, in order.
     pub migrations: Vec<Migration>,
@@ -118,13 +125,6 @@ pub struct BuiltAgain {
     pub how: How,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum How {
-    /// The change still fitted, and nobody asked the AI. The build keeps the old `made_by`.
-    CarriedOver,
-    Rebuilt,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum NoBuild {
     /// It costs a try, because the same one would end the same way or be paid again:
@@ -140,8 +140,16 @@ pub enum NoBuild {
     /// We don't know. It costs no try: the platform, the fleet or the AI could not be reached, the money for
     /// the AI is used up, or what this try left could not be removed. The same try comes again later, and
     /// pays for nothing twice.
+    ///
+    /// Something hostile in a version can cause this too, and nobody here can tell. So the run looks whether
+    /// the plain new app can be built and tested now. If it can, this counts against the version.
     #[error("it cannot be built now: {why}")]
     NotNow { why: String },
+    /// As `NotNow`, and certainly not because of this version: the AI is busy, or the money for it is used up.
+    /// It never counts against the version, so it has no limit. A question that the AI refuses is `NotNow`,
+    /// because what is in the version can be why.
+    #[error("it cannot be built now, and that is not because of the version: {why}")]
+    Ours { why: String },
 }
 
 /// The comparison of the four worlds (spec 05, "Four-way check").
@@ -149,6 +157,41 @@ pub trait FourWay: Send + Sync {
     /// Sends all of them the same journeys. An `Ok` with `Unsure` says that they could not be compared
     /// to the end.
     fn compare<'a>(&'a self, worlds: &'a Worlds<'a>) -> Answer<'a, Compared, CheckError>;
+
+    /// Everybody in the journeys that the owner wrote down. In the worlds of `with_itself` they use the main
+    /// app, and so do the people of the owner's checks.
+    fn people(&self) -> BTreeSet<PersonId>;
+
+    /// Sends the plain new app the same journeys in two worlds: the owner's checks of the release, and then
+    /// the owner's journeys. What differs there would differ for every version, so none of them gets the
+    /// blame for it.
+    fn with_itself<'a>(&'a self, twice: &'a Twice<'a>) -> Answer<'a, Itself, CheckError>;
+}
+
+/// Two fresh worlds with the plain new app. The gate of each is open.
+#[derive(Debug, Clone)]
+pub struct Twice<'a> {
+    pub release: &'a NewRelease,
+    pub one: &'a TestWorld,
+    pub other: &'a TestWorld,
+}
+
+/// What the plain new app looks like next to itself.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Itself {
+    Same,
+    /// It shows, saves or reads something else the second time, or nobody can compare it, because one of its
+    /// pages is too large, say. Doing it again would end in the same way.
+    ///
+    /// `why` is for the owner and the ledger: the journey, the step, and the page if it is on the owner's list.
+    /// Nothing in it comes from a page.
+    Differs {
+        why: String,
+    },
+    /// Something was cut off or gave no answer in time. Doing it again can help.
+    Unknown {
+        why: String,
+    },
 }
 
 /// The gate of each is open, and the test people of the check use the version in `with_wish` ones.
@@ -176,6 +219,10 @@ pub struct Compared {
     /// An answer that nobody would see (`VisitError::NotShown`) or that is too large is `Failed` at once,
     /// if only the tested version gives it.
     pub failure: Option<LastFailure>,
+    /// With `LooksDifferent`: the pages that the owner compares. Otherwise `None`.
+    pub differs: Option<Differs>,
+    /// With `Passed` and `LooksDifferent`: what the comparison says nothing about. Otherwise empty.
+    pub not_seen: NotSeen,
 }
 
 /// Opens a version as one of its real users, in a copy of the live database of their own (spec 05,

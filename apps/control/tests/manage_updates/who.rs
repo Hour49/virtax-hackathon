@@ -3,7 +3,9 @@
 use crate::browser::{APP, MANAGE};
 use crate::office::{OWNER, Office, presses};
 use crate::stage::{ANA, play};
-use control::manage::updates::{BEGIN, GO_ON, RELEASE, STOP, UPDATES};
+use control::manage::updates::{
+    BEGIN, FINE, GO_ON, LOOK, NOT_FINE, RELEASE, STOP, UPDATES, VERSION,
+};
 use yours_core::version::UpdateState;
 use yours_testkit::ledger::{LedgerCall, LedgerFault};
 use yours_updates::run::Now;
@@ -23,8 +25,10 @@ fn for_everybody_else_there_is_no_such_page() {
         faults.next(LedgerCall::Read, LedgerFault::Fails);
         let page = ana.open(MANAGE, UPDATES).await;
         assert_eq!((page.status, page.text()), (404, unknown.text()));
-        for button in [BEGIN, STOP, GO_ON] {
-            let fields = [(RELEASE, "release-2")];
+        let look = ana.open(MANAGE, &format!("{LOOK}?{VERSION}=steps")).await;
+        assert_eq!((look.status, look.text()), (404, unknown.text()));
+        for button in [BEGIN, STOP, GO_ON, FINE, NOT_FINE] {
+            let fields = [(RELEASE, "release-2"), (VERSION, "steps")];
             let page = presses(&mut ana, button, &form, &fields).await;
             assert_eq!(
                 (page.status, page.text()),
@@ -63,14 +67,15 @@ fn whoever_is_not_signed_in_signs_in_first_and_changes_nothing() {
         let mut stranger = office.ours.browser();
         let page = stranger.open(MANAGE, UPDATES).await;
         assert_eq!(page.host, APP);
-        for button in [BEGIN, STOP, GO_ON] {
-            presses(&mut stranger, button, "", &[(RELEASE, "release-2")]).await;
+        for button in [BEGIN, STOP, GO_ON, FINE, NOT_FINE] {
+            let page = presses(&mut stranger, button, "", &[(RELEASE, "release-2")]).await;
+            assert_eq!((page.status, page.host.as_str()), (403, MANAGE), "{button}");
         }
         assert!(office.said().is_empty());
     });
 }
 
-/// The session ends everywhere, so the page that is still open can do nothing more.
+/// The session ends everywhere, so the page that is still open can do nothing more, and each button says it.
 #[test]
 fn an_owner_who_has_signed_out_is_nobody() {
     play(async {
@@ -78,7 +83,12 @@ fn an_owner_who_has_signed_out_is_nobody() {
         let mut owner = office.person(OWNER).await;
         let form = owner.open(MANAGE, UPDATES).await.form_id(STOP);
         owner.submits("/", control::frame::SIGN_OUT, &[]).await;
-        presses(&mut owner, STOP, &form, &[]).await;
+        for button in [BEGIN, STOP, GO_ON] {
+            let page = presses(&mut owner, button, &form, &[(RELEASE, "release-2")]).await;
+            assert_eq!((page.status, page.host.as_str()), (403, MANAGE), "{button}");
+            assert!(page.text().contains("not signed in"), "{}", page.text());
+            assert_eq!(page.all("a", "href"), ["/"]);
+        }
         assert!(office.said().is_empty());
     });
 }

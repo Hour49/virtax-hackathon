@@ -5,22 +5,25 @@ use crate::fault::Faults;
 use crate::ledger::FakeLedger;
 use crate::live::FakeLive;
 use crate::lock;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 use yours_core::Answer;
 use yours_core::formats::change::{Block, Change, SourceFile};
-use yours_core::ids::{BuildHash, Hash, ReleaseId, UpdateId, VersionId};
+use yours_core::ids::{BuildHash, Hash, PersonId, ReleaseId, UpdateId, VersionId};
 use yours_core::ports::fleet::{Fleet, NewBuild};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{LiveStore, StoreError};
 use yours_core::ports::updates::{
-    BuildAgain, BuiltAgain, Compared, FourWay, How, NewRelease, NoBuild, OldWithNew, OnePerson,
-    OpenYeses, RecordsOfPeople, ReleaseError, Releases, TryOrder, Worlds, YesNotWritten,
+    BuildAgain, BuiltAgain, Compared, FourWay, How, Itself, NewRelease, NoBuild, OldWithNew,
+    OnePerson, OpenYeses, RecordsOfPeople, ReleaseError, Releases, TryOrder, Twice, Worlds,
+    YesNotWritten,
 };
 use yours_core::ports::versions::{CheckError, VisitError};
 use yours_core::serves::{AppVersion, World};
 use yours_core::text::Few;
-use yours_core::version::{Build, MadeBy, OldVersionSafety, Verdict, VersionRecord, WishState};
+use yours_core::version::{
+    Build, MadeBy, NotSeen, OldVersionSafety, Verdict, VersionRecord, WishState,
+};
 
 #[derive(Default)]
 pub struct FakeReleases {
@@ -58,6 +61,7 @@ pub enum Makes {
     Rebuilt(String),
     NotUsable,
     NotNow,
+    Ours,
 }
 
 /// The fake of `BuildAgain`. It publishes for real, in the fleet of the test. Try 1 is carried over if
@@ -128,6 +132,10 @@ impl BuildAgain for FakeBuildAgain {
                     return Err(NoBuild::NotUsable { why });
                 }
                 Some(Makes::NotNow) => return Err(not_now("planned")),
+                Some(Makes::Ours) => {
+                    let why = "planned".to_owned();
+                    return Err(NoBuild::Ours { why });
+                }
             };
             let (files, change) = written(old, new_text.as_deref())?;
             let hashes: BTreeMap<_, _> = files
@@ -168,24 +176,39 @@ fn unknown(why: &str) -> CheckError {
 }
 
 type Judge = Box<dyn Fn(&Worlds<'_>) -> Compared + Send + Sync>;
+type JudgeOfTwo = Box<dyn Fn(&Twice<'_>) -> Itself + Send + Sync>;
 
 /// The test decides about each comparison.
 pub struct FakeFourWay {
     judge: Judge,
+    twice: JudgeOfTwo,
     releases: Mutex<Vec<NewRelease>>,
     pub faults: Faults<(), CheckError>,
     /// The next comparison says this.
     pub says: Faults<(), Compared>,
+    /// Whoever is in a journey of the owner.
+    pub people: Mutex<BTreeSet<PersonId>>,
+    /// The next look at the new app next to itself says this.
+    pub itself: Faults<(), Result<Itself, CheckError>>,
 }
 
 impl FakeFourWay {
     pub fn new(judge: impl Fn(&Worlds<'_>) -> Compared + Send + Sync + 'static) -> Self {
         Self {
             judge: Box::new(judge),
+            twice: Box::new(|_| Itself::Same),
             releases: Mutex::default(),
             faults: Faults::default(),
             says: Faults::default(),
+            people: Mutex::default(),
+            itself: Faults::default(),
         }
+    }
+
+    /// Without this, the new app is always the same as itself.
+    pub fn with_twice(self, twice: impl Fn(&Twice<'_>) -> Itself + Send + Sync + 'static) -> Self {
+        let twice = Box::new(twice);
+        Self { twice, ..self }
     }
 
     /// The release that each comparison was given, in order.
@@ -197,6 +220,8 @@ impl FakeFourWay {
         Self::new(|_| Compared {
             verdict: Verdict::Passed,
             failure: None,
+            differs: None,
+            not_seen: NotSeen::default(),
         })
     }
 }
@@ -212,6 +237,18 @@ impl FourWay for FakeFourWay {
                     None => (self.judge)(worlds),
                 }),
             }
+        })
+    }
+
+    fn people(&self) -> BTreeSet<PersonId> {
+        lock(&self.people).clone()
+    }
+
+    fn with_itself<'a>(&'a self, twice: &'a Twice<'a>) -> Answer<'a, Itself, CheckError> {
+        Box::pin(async move {
+            // The test looks at the two worlds, whatever it says about them.
+            let says = (self.twice)(twice);
+            self.itself.take(&()).unwrap_or(Ok(says))
         })
     }
 }

@@ -1,0 +1,40 @@
+{
+  "blocks": 1,
+  "end": "checked",
+  "not_looked_at": [],
+  "not_noticed": [],
+  "questions": [
+    {
+      "got": "an answer",
+      "input_tokens": 28636,
+      "list_price_micro_dollars": 156424,
+      "output_tokens": 2094,
+      "prompt": "wish-check-2",
+      "seconds": 17,
+      "try": 1
+    },
+    {
+      "got": "an answer",
+      "input_tokens": 27640,
+      "list_price_micro_dollars": 161700,
+      "output_tokens": 2557,
+      "prompt": "wish-code-3",
+      "seconds": 19,
+      "try": 1
+    }
+  ],
+  "role": "parent",
+  "says": "The test opens a new page called \"This week\" as two parents. Each must see the tasks due from Monday to Sunday of this week and the messages sent this week for their own children, and nothing from last week, next week or another family.",
+  "seconds": 37,
+  "steps": [
+    {
+      "step": "check-1",
+      "why_not_used": null
+    },
+    {
+      "step": "code-1",
+      "why_not_used": null
+    }
+  ],
+  "words": "Show me one page with everything for this week."
+}

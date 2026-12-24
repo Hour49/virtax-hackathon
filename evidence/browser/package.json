@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "test": "node run.js",
-    "ours": "node ours.js"
+    "ours": "node ours.js",
+    "shown": "node shown.js",
+    "bar": "node bar.js"
   },
   "dependencies": {
     "playwright-core": "1.65.2"

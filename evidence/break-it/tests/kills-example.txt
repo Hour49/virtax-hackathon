@@ -1,0 +1,80 @@
+command:  apps/control/tests/copy-switch-live.sh switch
+commit:   1272815
+date:     2026-12-24
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM on a busy desktop PC. Times are not for publishing
+note:     a fixture for test_page.py. Nobody's run wrote this file: the head and the last line were added by hand
+          around the output of run 5 of that day, which the script only printed
+
+== build, the images, the doorman, and the first start of control (after 0 s)
+virtax: vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+      3 ms  control stopped
+    ok  control stopped cleanly
+== two later releases: the same app with another title, and one invented database change (after 68 s)
+    ok  people see the old app
+== a database change that fails in the middle (after 130 s)
+    ok  the VM reaches the live database at its address
+            switch: 6368 ms Ok(OldRelease { why: "the database failed: migration: SQLSTATE 42P07" })
+    ok  it stays the old release
+    ok  it is another machine now
+    ok  and the old one does not exist any more
+            the old address was 10.64.0.2, the new one is 10.64.0.2
+    ok  after the failure: the release, the gate, and the change of the database
+    ok  after the failure: every line of the people can be read
+    ok  after the failure: each of 30 answered saves is there once
+    ok  after the failure: none that was given back or refused is there, and none is there twice
+    ok  after the failure: one database and one app, and nothing else is left
+            a save meanwhile waited 6306 ms at most, saved 6, given back 0, refused 0, unknown 0
+== kill -9 before the switch, with the database changed already (after 140 s)
+    ok  the change is in the live database
+   2063 ms  the real control has gone back and is ready
+    ok  after going back: the release, the gate, and the change of the database
+    ok  after going back: every line of the people can be read
+    ok  after going back: each of 39 answered saves is there once
+    ok  after going back: none that was given back or refused is there, and none is there twice
+    ok  after going back: one database and one app, and nothing else is left
+            a save meanwhile waited 752 ms at most, saved 9, given back 0, refused 0, unknown 0
+   1289 ms  control stopped
+    ok  control stopped cleanly
+== the same, and kill -9 again in the middle of going back (after 146 s)
+            there is no live database now (machines, disks, networks, points: 1 2 2 7)
+    ok  control had not got ready
+   1721 ms  control has gone back at the second try
+    ok  after two kills: the release, the gate, and the change of the database
+    ok  after two kills: every line of the people can be read
+    ok  after two kills: each of 53 answered saves is there once
+    ok  after two kills: none that was given back or refused is there, and none is there twice
+    ok  after two kills: one database and one app, and nothing else is left
+      2 ms  control stopped
+    ok  control stopped cleanly
+== an update that works, while people save (after 152 s)
+            switch: 3188 ms Ok(NewRelease)
+    ok  it is the new release
+    ok  after the switch: the release, the gate, and the change of the database
+    ok  after the switch: every line of the people can be read
+    ok  after the switch: each of 68 answered saves is there once
+    ok  after the switch: none that was given back or refused is there, and none is there twice
+    ok  after the switch: one database and one app, and nothing else is left
+            a save meanwhile waited 2095 ms at most, saved 9, given back 3, refused 0, unknown 0
+    ok  people see the new app
+== kill -9 right after the next switch, before anybody wrote it down (after 158 s)
+    ok  the live database has it, and its gate is closed
+   2293 ms  the real control has gone forward and is ready
+    ok  it is the same database machine
+    ok  after going forward: the release, the gate, and the change of the database
+    ok  after going forward: every line of the people can be read
+    ok  after going forward: each of 77 answered saves is there once
+    ok  after going forward: none that was given back or refused is there, and none is there twice
+    ok  after going forward: one database and one app, and nothing else is left
+== at the end (after 163 s)
+    ok  at the end: every line of the people can be read
+    ok  at the end: each of 77 answered saves is there once
+    ok  at the end: none that was given back or refused is there, and none is there twice
+            one person sent 26 messages at most (50 are allowed), and 399 bytes (73728)
+    ok  no save was refused because somebody had sent too much
+      3 ms  control stopped
+    ok  control stopped cleanly
+44 checks, 0 failed, 163 s
+all checks passed, everything removed
+
+ended with: 0

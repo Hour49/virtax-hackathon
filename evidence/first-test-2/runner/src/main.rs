@@ -138,7 +138,7 @@ impl Observations for Router {
             let page = self.send(person, request)?;
             // Nobody asks for them in a check.
             let operations = vec![];
-            Ok(Observation { page, operations })
+            Ok(Observation { page, operations, form_id: None })
         })
     }
 

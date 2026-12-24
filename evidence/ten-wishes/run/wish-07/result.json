@@ -1,0 +1,53 @@
+{
+  "blocks": 9,
+  "end": "checked",
+  "not_looked_at": [
+    9
+  ],
+  "not_noticed": [
+    {
+      "block": 5,
+      "file": "lib/html.php",
+      "with": []
+    },
+    {
+      "block": 7,
+      "file": "pages/new-assignment.php",
+      "with": []
+    }
+  ],
+  "questions": [
+    {
+      "got": "an answer",
+      "input_tokens": 28594,
+      "list_price_micro_dollars": 185136,
+      "output_tokens": 3538,
+      "prompt": "wish-check-2",
+      "seconds": 30,
+      "try": 1
+    },
+    {
+      "got": "an answer",
+      "input_tokens": 27695,
+      "list_price_micro_dollars": 193560,
+      "output_tokens": 4139,
+      "prompt": "wish-code-3",
+      "seconds": 33,
+      "try": 1
+    }
+  ],
+  "role": "teacher",
+  "says": "The test picks an old task and checks that its title and instructions are already filled in, so that you only choose a class and a new deadline. The old task must stay as it was, you can change the text before you set it, and another teacher sees only tasks from their own classes.",
+  "seconds": 66,
+  "steps": [
+    {
+      "step": "check-1",
+      "why_not_used": null
+    },
+    {
+      "step": "code-1",
+      "why_not_used": null
+    }
+  ],
+  "words": "I give the same homework every year. Let me start from an old task, so I don't have to type it all again."
+}

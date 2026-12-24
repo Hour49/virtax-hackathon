@@ -531,7 +531,10 @@ fn damaged(operation: &OperationId, why: impl std::fmt::Display) -> LedgerError 
 }
 
 /// `None`: the limit was over first, and the work was dropped where it was.
-async fn before<T>(limit: impl Future<Output = ()>, work: impl Future<Output = T>) -> Option<T> {
+pub(super) async fn before<T>(
+    limit: impl Future<Output = ()>,
+    work: impl Future<Output = T>,
+) -> Option<T> {
     let (mut limit, mut work) = (pin!(limit), pin!(work));
     poll_fn(|context| {
         if let Poll::Ready(done) = work.as_mut().poll(context) {

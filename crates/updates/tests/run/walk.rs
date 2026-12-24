@@ -1,9 +1,9 @@
 //! One update from start to end, without trouble.
 
-use crate::stage::{BROKEN, GOOD, How, Stage, Wish, a_wish, id};
+use crate::stage::{BROKEN, GOOD, How, NOT_USABLE, Stage, Wish, a_wish, id};
 use yours_core::ports::live::Gate;
 use yours_core::version::OldVersionSafety::{Safe, Unsafe};
-use yours_core::version::{Sharing, UpdateState};
+use yours_core::version::{How as Came, Sharing, UpdateState};
 use yours_testkit::build::{release, wish};
 use yours_testkit::run;
 
@@ -34,6 +34,36 @@ fn everybody_goes_where_the_tests_say_and_nothing_is_lost() {
     }
     for (who, wish) in [("pupil-1", "carried"), ("pupil-2", "rebuilt")] {
         assert!(stage.saves(who, wish, "after"), "{who} cannot save");
+    }
+}
+
+/// The owner's page tells it, also long after the update. The change of the third one does not fit any more, so
+/// already its first try asks the AI.
+#[test]
+fn the_ledger_keeps_how_each_version_came_along() {
+    let stage = Stage::new(&[
+        SCHOOL[0],
+        SCHOOL[1],
+        a_wish("asked", &["pupil-3"], &["written again"], None),
+        a_wish(
+            "late",
+            &["pupil-4"],
+            &[NOT_USABLE, BROKEN, "written again"],
+            None,
+        ),
+    ]);
+    assert!(stage.check(&stage.updates()));
+    let update = stage.record();
+    assert!(update.cleared_up);
+    for (wish, how, number) in [
+        ("carried", Came::CarriedOver, 1),
+        ("rebuilt", Came::Rebuilt, 2),
+        ("asked", Came::Rebuilt, 1),
+        ("late", Came::Rebuilt, 3),
+    ] {
+        assert_eq!(stage.candidate(wish).unwrap().how, Some(how), "{wish}");
+        let tries = update.versions[&id(wish)].tries.as_ref().unwrap();
+        assert_eq!(tries.number, number, "{wish}");
     }
 }
 
@@ -134,31 +164,12 @@ fn a_shared_version_has_to_be_approved_again() {
     assert!(stage.check(&program));
 }
 
-/// The router reads it to tell them why they are on the main app.
+/// The router reads it to tell them what happened. What it makes of it is in `told.rs`.
 #[test]
-fn the_ledger_knows_who_was_left_behind() {
-    use yours_core::choice::{Notice, after_the_update};
-    use yours_core::ports::live::LiveStore;
-    use yours_core::serves::World;
+fn the_ledger_knows_who_used_what_before_the_switch() {
     let stage = Stage::new(&SCHOOL);
     stage.updates();
-    let updates = [stage.record()];
-    for (name, told) in [
-        ("pupil-1", None),
-        ("pupil-3", Some(Notice::VersionLeftBehind)),
-        ("pupil-4", None),
-        ("pupil-5", None),
-    ] {
-        let who = yours_testkit::build::person(name);
-        let access = run(stage.live.access(&World::Live, &who)).unwrap().unwrap();
-        let live = stage.live_release();
-        assert_eq!(
-            after_the_update(&who, &access, &live, &updates),
-            told,
-            "{name}"
-        );
-    }
-    let used = &updates[0].used_before;
+    let used = stage.record().used_before;
     let who = yours_testkit::build::person("pupil-3");
     assert_eq!(used[&who].version, id("lost"));
     assert_eq!(used.len(), 4);

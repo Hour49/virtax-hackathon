@@ -13,7 +13,9 @@
 | `lease(version, person)` | For the main app: `lease(release)`. A machine that is ready to answer, and a **lease** on it. The machine cannot be put to sleep or removed until the lease is given back |
 | `trial(version, person)` | The same, for a version the person is only trying |
 | `copy_world(update, version)` | Machines for one test world |
+| `free_room()` | How much is free now, in declared sizes, and how large an app machine and a database are. An idle fork that is awake is not free. What such forks take is a second number beside it: whoever may put them to sleep adds it. It is only a look, reserves nothing and puts nobody to sleep |
 | `retire(world, version or release)` | Everything of it is gone |
+| `retire(old forks)` | The private machines of these people from before their epoch of now. Called after a switch |
 | `retire(all worlds of a wish or an update)` | Also a half-made one that nobody could name after a crash. Every wish check and every update test begins with it |
 
 **The fleet never decides which release is live.** Only the live database knows that ([05](05-update-tester.md), "One moment decides"). Whoever asks for a machine of the main app names the release. Otherwise two places would hold the same fact, and a crash between them would make them disagree.

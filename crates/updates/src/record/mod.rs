@@ -1,11 +1,12 @@
 //! The recorder: plays the same journeys in five worlds, and gives what it saw to the comparison (spec 05,
 //! "Who makes the recordings"). It decides nothing about a page itself.
 
+mod kept;
 mod said;
 mod styles;
 mod world;
 
-pub use said::compared;
+pub use said::{compared, itself};
 
 use crate::compare::{CompareInput, Comparison, LockedCheck, StepKey};
 use std::collections::{BTreeMap, BTreeSet};
@@ -22,15 +23,29 @@ use yours_core::ids::PersonId;
 use yours_core::ports::fleet::TestWorld;
 use yours_core::ports::live::StoreError;
 use yours_core::ports::system::Clock;
-use yours_core::ports::updates::{Compared, FourWay, Worlds};
+use yours_core::ports::updates::{Compared, FourWay, Itself, Twice, Worlds};
 use yours_core::ports::versions::{CheckError, Observations, VisitError};
+use yours_core::version::Verdict as Said;
 
 /// The places in the list of worlds whose address, or page, counts first: A+, A, A2, B, B+. What the tested
-/// version says comes last.
+/// version says comes last. Of two worlds, the first one counts first.
 const FIRST: [usize; 5] = [2, 0, 1, 3, 4];
+
+/// The owner looks at no more pairs of pages than this for one version. (guess)
+pub const MOST_KEPT_PAIRS: usize = 4;
+/// Nor at more bytes, all pairs of a version together, old and new, with their style files. (guess)
+pub const MOST_KEPT_BYTES: usize = 2 * 1024 * 1024;
 
 /// The journey that is made from the check of the wish. No other one may have this ID.
 pub const FROM_THE_CHECK: &str = "check";
+
+/// How the IDs of the journeys begin that are made from the owner's checks: the first one is `owner-check-1`.
+/// No journey of the owner may have one that begins like this.
+pub const FROM_THE_OWNERS_CHECKS: &str = "owner-check-";
+
+/// It stands in a recorded page wherever the app wrote the form ID that it was given for this page. So two
+/// pages that differ only there are the same, and any other ID is a difference: the router would not take it.
+pub const FORM_ID: &str = "the-form-id-of-this-page";
 
 pub struct Outside {
     pub observations: Arc<dyn Observations>,
@@ -78,7 +93,7 @@ impl Default for Limits {
 /// A journey of the owner can't be used.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum BadJourney {
-    /// Otherwise one step would hide another.
+    /// Otherwise one step would hide another. Also an ID that we give to a check.
     #[error("two journeys have the ID {0}")]
     IdTwice(JourneyId),
     #[error("a scene of the journey {0} does not start with `open`")]
@@ -99,7 +114,7 @@ impl Recorder {
         let mut ids = BTreeSet::from([FROM_THE_CHECK]);
         for journey in &app.journeys {
             let id = &journey.id;
-            if !ids.insert(id.as_str()) {
+            if id.as_str().starts_with(FROM_THE_OWNERS_CHECKS) || !ids.insert(id.as_str()) {
                 return Err(BadJourney::IdTwice(id.clone()));
             }
             if matches!(journey.source, Source::Person { .. }) {
@@ -154,41 +169,68 @@ impl Recorder {
         })
     }
 
+    /// The same for the plain new app next to itself. Everything but `a2` is its first recording, so whatever
+    /// the comparison finds is a difference between the two.
+    pub async fn record_twice(&self, twice: &Twice<'_>) -> Result<CompareInput, CheckError> {
+        let two = [twice.one, twice.other];
+        if share_a_machine(&two) {
+            return Err(VisitError::NotATest.into());
+        }
+        let steps = self.steps_of_the_owner(&twice.release.owner_checks)?;
+        let begin = self.outside.clock.now();
+        let mut two = two.map(|world| World::new(&self.outside, &self.limits, begin, &world.app));
+        for step in &steps {
+            play(&mut two, step).await?;
+        }
+        let [first, second] = two.map(|world| world.into_run(steps.len()));
+        Ok(CompareInput {
+            a: first.clone(),
+            a2: second,
+            a_plus: first.clone(),
+            b: first.clone(),
+            b_plus: first,
+            steps: steps.into_iter().map(|step| step.key).collect(),
+            shared_parts: self.app.shared_parts.clone(),
+            renames: vec![],
+            // The new app has passed all of them, or nobody would look at it here.
+            locked_check: LockedCheck::Passed,
+            known_pages: self.app.known_pages.clone(),
+        })
+    }
+
     /// Every step of every journey that is played, in order. Each scene begins with `open`, so nobody goes on
     /// from a page of the scene before.
     fn steps<'a>(&'a self, check: &'a Check) -> Result<Vec<Planned<'a>>, CheckError> {
-        let bad = |why: &str| CheckError::BadCheck {
-            why: why.to_owned(),
-        };
-        let id = JourneyId::new(FROM_THE_CHECK).map_err(|error| bad(&error.to_string()))?;
         let mut steps = Vec::new();
-        let scenes = check.scenes.as_slice();
-        let of_check = scenes.iter().map(|scene| {
-            let actions = scene.steps.as_slice().iter().filter_map(|step| match step {
-                Step::Do(action) => Some(action),
-                Step::Expect(_) => None,
-            });
-            (&scene.person, actions.collect())
-        });
-        plan(&id, of_check, &mut steps);
-        let is_opened = |scene: &Scene<Step>| {
-            let first = scene.steps.as_slice().first();
-            matches!(first, Some(Step::Do(Action::Open(_))))
-        };
-        if !scenes.iter().all(is_opened) {
-            return Err(bad("a scene does not start with `open`"));
-        }
-        // Only they use the version in its worlds.
-        let people: BTreeSet<_> = scenes.iter().map(|scene| &scene.person).collect();
+        plan_check(FROM_THE_CHECK, check, &mut steps)?;
         for journey in &self.app.journeys {
-            let scenes = journey.scenes.as_slice();
-            if scenes.iter().all(|scene| people.contains(&scene.person)) {
-                let scenes = scenes
-                    .iter()
-                    .map(|scene| (&scene.person, scene.steps.as_slice().iter().collect()));
-                plan(&journey.id, scenes, &mut steps);
+            if is_played(journey, check) {
+                plan_journey(journey, &mut steps);
             }
         }
+        self.if_not_too_many(steps)
+    }
+
+    /// The same for the plain new app. Everybody uses it, so all journeys are played.
+    fn steps_of_the_owner<'a>(
+        &'a self,
+        checks: &'a [Check],
+    ) -> Result<Vec<Planned<'a>>, CheckError> {
+        let mut steps = Vec::new();
+        for (number, check) in (1..).zip(checks) {
+            plan_check(
+                &format!("{FROM_THE_OWNERS_CHECKS}{number}"),
+                check,
+                &mut steps,
+            )?;
+        }
+        for journey in &self.app.journeys {
+            plan_journey(journey, &mut steps);
+        }
+        self.if_not_too_many(steps)
+    }
+
+    fn if_not_too_many<'a>(&self, steps: Vec<Planned<'a>>) -> Result<Vec<Planned<'a>>, CheckError> {
         if steps.len() > self.limits.steps {
             return Err(bad("the journeys have too many steps"));
         }
@@ -200,9 +242,36 @@ impl FourWay for Recorder {
     fn compare<'a>(&'a self, worlds: &'a Worlds<'a>) -> Answer<'a, Compared, CheckError> {
         Box::pin(async move {
             let input = self.record(worlds).await?;
-            compared(&input, &(self.outside.compare)(&input))
+            let mut compared = compared(&input, &(self.outside.compare)(&input))?;
+            if matches!(compared.verdict, Said::Passed | Said::LooksDifferent) {
+                let journeys = self.app.journeys.iter();
+                let left = journeys.filter(|journey| !is_played(journey, worlds.check));
+                compared.not_seen.journeys = left.map(|journey| journey.id.clone()).collect();
+            }
+            Ok(compared)
         })
     }
+
+    fn people(&self) -> BTreeSet<PersonId> {
+        let journeys = self.app.journeys.iter();
+        let scenes = journeys.flat_map(|journey| journey.scenes.as_slice());
+        scenes.map(|scene| scene.person.clone()).collect()
+    }
+
+    fn with_itself<'a>(&'a self, twice: &'a Twice<'a>) -> Answer<'a, Itself, CheckError> {
+        Box::pin(async move {
+            let input = self.record_twice(twice).await?;
+            itself(&input, &(self.outside.compare)(&input))
+        })
+    }
+}
+
+/// Only the people of the check use the version in its worlds, so nobody else can play there.
+fn is_played(journey: &Journey, check: &Check) -> bool {
+    let people = check.scenes.as_slice().iter().map(|scene| &scene.person);
+    let people: BTreeSet<_> = people.collect();
+    let mut scenes = journey.scenes.as_slice().iter();
+    scenes.all(|scene| people.contains(&scene.person))
 }
 
 /// The saves of one would show in the other.
@@ -217,6 +286,43 @@ fn share_a_machine(worlds: &[&TestWorld]) -> bool {
 struct Planned<'a> {
     key: StepKey,
     action: &'a Action,
+}
+
+fn bad(why: &str) -> CheckError {
+    let why = why.to_owned();
+    CheckError::BadCheck { why }
+}
+
+/// What a check does. What it expects was looked at before, in a world of its own.
+fn plan_check<'a>(
+    id: &str,
+    check: &'a Check,
+    steps: &mut Vec<Planned<'a>>,
+) -> Result<(), CheckError> {
+    let id = JourneyId::new(id).map_err(|error| bad(&error.to_string()))?;
+    let scenes = check.scenes.as_slice();
+    let is_opened = |scene: &Scene<Step>| {
+        let first = scene.steps.as_slice().first();
+        matches!(first, Some(Step::Do(Action::Open(_))))
+    };
+    if !scenes.iter().all(is_opened) {
+        return Err(bad("a scene does not start with `open`"));
+    }
+    let scenes = scenes.iter().map(|scene| {
+        let actions = scene.steps.as_slice().iter().filter_map(|step| match step {
+            Step::Do(action) => Some(action),
+            Step::Expect(_) => None,
+        });
+        (&scene.person, actions.collect())
+    });
+    plan(&id, scenes, steps);
+    Ok(())
+}
+
+fn plan_journey<'a>(journey: &'a Journey, steps: &mut Vec<Planned<'a>>) {
+    let scenes = journey.scenes.as_slice().iter();
+    let scenes = scenes.map(|scene| (&scene.person, scene.steps.as_slice().iter().collect()));
+    plan(&journey.id, scenes, steps);
 }
 
 /// Steps are counted through all scenes of a journey.
@@ -240,7 +346,7 @@ fn plan<'a>(
 
 /// One step in all worlds: first in those that can do it, and then the others open the address where it
 /// ended.
-async fn play(worlds: &mut [World<'_>; 5], step: &Planned<'_>) -> Result<(), CheckError> {
+async fn play(worlds: &mut [World<'_>], step: &Planned<'_>) -> Result<(), CheckError> {
     let (mut can, mut cannot) = (Vec::new(), Vec::new());
     for (number, world) in worlds.iter_mut().enumerate() {
         if world.is_over() {

@@ -6,6 +6,7 @@
 //! world is right.
 
 use crate::outside::{FakeSchools, NoLimit, Seam, until_it_ends};
+use crate::turnstile::{Turnstile, with_help};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 use yours_core::Answer;
@@ -15,30 +16,30 @@ use yours_core::formats::release::{AppSource, ImageRef, Migration};
 use yours_core::ids::{FamilyId, Hash, MachineId, PersonId, PointId, TestWorldId, UpdateId};
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::operation::Runner;
-use yours_core::ports::fleet::{Fleet, MadeFor, NewBuild, Retire, TestWorld};
+use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, NewBuild, Retire, TestWorld};
 use yours_core::ports::guest::PageRequest;
 use yours_core::ports::ledger::{Ledger, OperationLog};
-use yours_core::ports::live::{Gate, LiveStore, StoreError};
+use yours_core::ports::live::{AccessChange, Gate, LiveStore, StoreError};
 use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::updates::{NewRelease, OldWithNew};
 use yours_core::ports::versions::{
     CheckError, CheckRun, Checks, Observation, Observations, VisitError,
 };
 use yours_core::serves::{AppVersion, Serves, World};
-use yours_core::version::OldVersionSafety;
+use yours_core::version::{OldVersionSafety, VersionRecord};
 use yours_testkit::answers::{Asked, FakeApp, FakeChecks, check_run, html};
 use yours_testkit::build::{
-    built, family, file, operation, release, school_time, update, version, wish,
+    built, family, file, main_app, operation, person, release, school_time, update, version, wish,
 };
 use yours_testkit::connections::FakeConnections;
-use yours_testkit::fleet::FakeFleet;
+use yours_testkit::fleet::{FakeFleet, SIZE, private};
 use yours_testkit::gate::FakeGate;
 use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::live::FakeLive;
 use yours_testkit::live_database::FakeDatabase;
 use yours_testkit::places::Places;
-use yours_testkit::platform::FakePlatform;
+use yours_testkit::platform::{FakePlatform, Server};
 use yours_testkit::run;
 use yours_testkit::school::School;
 use yours_testkit::system::{FakeClock, FakeIds};
@@ -97,8 +98,17 @@ pub struct OwnerCheck {
     pub also_types: &'static str,
 }
 
+/// The machines of one world: the database and both apps.
+pub const OF_A_WORLD: u64 = 3;
+/// Both halves of the test of `steps`.
+pub const ALL_WORLDS: usize = 2 * OLD_CHECKS.len();
+
 /// What happens in one test. The halves count from 0.
 pub struct Plan {
+    /// So many machines have room beside the live database. All worlds of a test, if nobody says otherwise.
+    pub room: u64,
+    /// What `ends` and `page` say happens only while another world is there.
+    pub only_beside_others: bool,
     pub owner_old: OwnerCheck,
     pub owner_new: OwnerCheck,
     pub keeps: Vec<u64>,
@@ -110,8 +120,13 @@ pub struct Plan {
     pub sees_only_its_own: Option<App>,
     /// What an app shows to everybody, also before anything was saved.
     pub always: Vec<(App, &'static str)>,
+    /// After this check of the old version, its other checks fail in the same world: it has put away the
+    /// message that they look for.
+    pub hides_for_others: Option<&'static str>,
     /// One more page of an app in one half.
     pub page: Option<(usize, App, Result<Observation, VisitError>)>,
+    /// What this person gets there instead, in every world.
+    pub page_for: Vec<(App, &'static str, VisitError)>,
 }
 
 impl Default for Plan {
@@ -122,6 +137,8 @@ impl Default for Plan {
             also_types: "",
         };
         Self {
+            room: 100,
+            only_beside_others: false,
             owner_old: check(TEACHER, OLD_TEXT),
             owner_new: check("teacher-2", NEW_TEXT),
             keeps: vec![1],
@@ -131,7 +148,9 @@ impl Default for Plan {
             hides: vec![],
             sees_only_its_own: None,
             always: vec![],
+            hides_for_others: None,
             page: None,
+            page_for: vec![],
         }
     }
 }
@@ -139,9 +158,11 @@ impl Default for Plan {
 /// One thing that the test of the old version did.
 #[derive(Debug, Clone)]
 pub struct Did {
-    pub half: usize,
+    pub world: TestWorldId,
     pub app: App,
     pub what: What,
+    /// How many worlds were there at this moment.
+    pub worlds: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -165,11 +186,18 @@ struct Saved {
 /// All that happened in the test worlds.
 #[derive(Default)]
 struct Happened {
-    /// In the order of the halves.
-    worlds: Vec<TestWorldId>,
-    /// By half.
-    saved: BTreeMap<usize, Vec<Saved>>,
+    saved: BTreeMap<TestWorldId, Vec<Saved>>,
     did: Vec<Did>,
+}
+
+impl Happened {
+    /// The app whose check comes first says which half it is. Before any check, it is the first one: there,
+    /// somebody looks at what both apps show before anything is typed.
+    fn half_of(&self, world: &TestWorldId) -> usize {
+        let mut its = self.did.iter().filter(|did| did.world == *world);
+        let first = its.find(|did| matches!(did.what, What::Check { .. }));
+        usize::from(first.is_some_and(|did| did.app == App::New))
+    }
 }
 
 /// Looks into a world the way the checks and the pages see it.
@@ -224,9 +252,9 @@ fn migrations() -> Vec<Migration> {
 }
 
 impl Eyes {
-    /// The world is as it has to be, and nobody else takes up room. Which half it is, and which app this
-    /// machine runs.
-    fn look(&self, machine: &MachineId, who: &PersonId) -> (usize, App) {
+    /// The world is as it has to be. Which one it is, which app this machine runs, and how many worlds are
+    /// there.
+    fn look(&self, machine: &MachineId, who: &PersonId) -> (TestWorldId, App, usize) {
         // Not through the port: a failure that is planned for the test itself is not ours.
         let rows = run(self.ledger.open_again().machines()).unwrap();
         let its = rows.iter().find(|row| row.id == *machine).unwrap();
@@ -234,8 +262,13 @@ impl Eyes {
             .iter()
             .filter(|row| row.state != MachineState::Gone && row.world != World::Live);
         let there: Vec<_> = there.collect();
-        assert_eq!(there.len(), 3, "two apps and a database, and nothing else");
-        assert!(there.iter().all(|row| row.world == its.world));
+        let machines = there.iter().filter(|row| row.world == its.world);
+        assert_eq!(
+            machines.count() as u64,
+            OF_A_WORLD,
+            "two apps and a database"
+        );
+        let worlds: BTreeSet<_> = there.iter().map(|row| &row.world).collect();
         let World::Test(id) = &its.world else {
             panic!("it is of the live system")
         };
@@ -253,15 +286,7 @@ impl Eyes {
         let access = run(self.live.access(&its.world, who)).unwrap().unwrap();
         assert_eq!(*access.version(), wish("steps"), "{who} uses it");
 
-        let worlds = &mut self.happened.lock().unwrap().worlds;
-        let half = worlds.iter().position(|world| world == id);
-        let half = half.unwrap_or_else(|| {
-            worlds.push(id.clone());
-            worlds.len() - 1
-        });
-        assert!(half < 2, "a third world");
-        assert_eq!(half, worlds.len() - 1, "an older world again");
-        (half, app)
+        (id.clone(), app, worlds.len())
     }
 
     fn check(
@@ -272,7 +297,8 @@ impl Eyes {
     ) -> Result<CheckRun, CheckError> {
         let value = serde_json::to_value(check).unwrap();
         let scene = &value["scenes"][0];
-        let (half, app) = self.look(&world.app, &check.scenes.as_slice()[0].person);
+        let who = &check.scenes.as_slice()[0].person;
+        let (world, app, worlds) = self.look(&world.app, who);
         let opens = scene["steps"][0]["open"].as_str().unwrap();
         let all = OLD_CHECKS.into_iter().chain(["/owner-new"]);
         let name = all.into_iter().find(|name| *name == opens).unwrap();
@@ -285,9 +311,24 @@ impl Eyes {
         assert_eq!((app, wish), (on, of.as_ref()), "{name}");
 
         let mut happened = self.happened.lock().unwrap();
-        let what = What::Check { name };
-        happened.did.push(Did { half, app, what });
-        let mut planned = self.plan.ends.iter();
+        let hides = self.plan.hides_for_others.filter(|hides| *hides != name);
+        let is_hidden = happened.did.iter().any(|did| {
+            let after = |hides| did.what == What::Check { name: hides };
+            app == App::Old && did.world == world && hides.is_some_and(after)
+        });
+        happened.did.push(Did {
+            world: world.clone(),
+            app,
+            what: What::Check { name },
+            worlds,
+        });
+        if is_hidden {
+            let failed = [(1, 1, FailureReason::ExpectationFailed)];
+            return Ok(check_run(check, &failed).unwrap());
+        }
+        let half = happened.half_of(&world);
+        let happens = worlds > 1 || !self.plan.only_beside_others;
+        let mut planned = self.plan.ends.iter().filter(|_| happens);
         match planned.find(|(h, n, _)| (*h, *n) == (half, name)) {
             Some((_, _, Ends::Error(error))) => return Err(error.clone()),
             Some((_, _, Ends::Fails(reason))) => {
@@ -309,21 +350,37 @@ impl Eyes {
                 by: app,
                 of_a_wish: wish.is_some(),
             };
-            happened.saved.entry(half).or_default().push(saved);
+            happened.saved.entry(world.clone()).or_default().push(saved);
         }
         Ok(check_run(check, &[]).unwrap())
     }
 
     fn page(&self, asked: &Asked) -> Result<Observation, VisitError> {
-        let (half, app) = self.look(&asked.machine, &asked.person);
+        let (world, app, worlds) = self.look(&asked.machine, &asked.person);
+        let half = self.happened.lock().unwrap().half_of(&world);
+        let happens = worlds > 1 || !self.plan.only_beside_others;
+        let its = (app, asked.person.as_str());
+        let mut for_one = self.plan.page_for.iter();
+        let for_one = for_one.find(|(app, who, _)| (*app, *who) == its);
         match asked.request.path.as_str() {
             "/" => {
                 let links = "<a href=\"/saved\">All</a> <a href=\"/more\">More</a>";
                 Ok(html(200, links))
             }
-            "/saved" => Ok(html(200, &self.saved(half, app, &asked.person))),
+            "/saved" => {
+                let who = ALL_PEOPLE.into_iter().find(|who| *who == its.1).unwrap();
+                let what = What::Look { who };
+                let did = Did {
+                    world,
+                    app,
+                    what,
+                    worlds,
+                };
+                Ok(html(200, &self.saved(did, who)))
+            }
+            "/more" if for_one.is_some() => Err(for_one.unwrap().2.clone()),
             "/more" => match &self.plan.page {
-                Some((h, a, page)) if (*h, *a) == (half, app) => page.clone(),
+                Some((h, a, page)) if happens && (*h, *a) == (half, app) => page.clone(),
                 Some(_) | None => Ok(html(200, "Nothing more")),
             },
             other => panic!("nobody links to {other}"),
@@ -331,23 +388,22 @@ impl Eyes {
     }
 
     /// Everything that this person sees in this app.
-    fn saved(&self, half: usize, app: App, person: &PersonId) -> String {
-        let who = ALL_PEOPLE.into_iter().find(|who| *who == person.as_str());
-        let what = What::Look { who: who.unwrap() };
+    fn saved(&self, did: Did, person: &str) -> String {
+        let (world, app) = (did.world.clone(), did.app);
         let mut happened = self.happened.lock().unwrap();
-        happened.did.push(Did { half, app, what });
+        happened.did.push(did);
         let hidden = |text: &str| {
             self.plan.hides.iter().any(|hides| {
                 hides.viewer == app
                     && as_shown(hides.text) == text
-                    && hides.from.is_none_or(|from| from == person.as_str())
+                    && hides.from.is_none_or(|from| from == person)
             })
         };
         let is_seen = |one: &&Saved| {
             let its_own = app == one.by || self.plan.sees_only_its_own != Some(app);
             its_own && !hidden(&one.text) && (app == App::Old || !one.of_a_wish)
         };
-        let saved = happened.saved.get(&half).map_or(&[][..], Vec::as_slice);
+        let saved = happened.saved.get(&world).map_or(&[][..], Vec::as_slice);
         let saved = saved.iter().filter(is_seen).map(|one| one.text.as_str());
         let always = self.plan.always.iter().filter(|(shows, _)| *shows == app);
         let texts = saved.chain(always.map(|(_, text)| *text));
@@ -363,6 +419,72 @@ through!(Observations for FakeApp {
 fn seam<T: ?Sized>(places: &Arc<Places>, inner: Arc<T>) -> Arc<Seam<T>> {
     let places = places.clone();
     Arc::new(Seam { inner, places })
+}
+
+/// Before every check and every visit.
+struct Held<T: ?Sized> {
+    inner: Arc<T>,
+    turnstile: Option<Arc<Turnstile<Waits>>>,
+}
+
+/// Who waits, and at which machine.
+#[derive(Debug, Clone)]
+pub struct Waits {
+    pub machine: MachineId,
+    pub person: PersonId,
+    pub is_check: bool,
+}
+
+impl<T: ?Sized> Held<T> {
+    async fn pass(&self, machine: &MachineId, person: &PersonId, is_check: bool) {
+        if let Some(turnstile) = &self.turnstile {
+            let (machine, person) = (machine.clone(), person.clone());
+            let what = Waits {
+                machine,
+                person,
+                is_check,
+            };
+            turnstile.pass(what).await;
+        }
+    }
+}
+
+impl Checks for Held<dyn Checks> {
+    fn run<'a>(
+        &'a self,
+        check: &'a Check,
+        wish: Option<&'a FamilyId>,
+        world: &'a TestWorld,
+    ) -> Answer<'a, CheckRun, CheckError> {
+        Box::pin(async move {
+            let who = &check.scenes.as_slice()[0].person;
+            self.pass(&world.app, who, true).await;
+            self.inner.run(check, wish, world).await
+        })
+    }
+}
+
+impl Observations for Held<dyn Observations> {
+    fn visit<'a>(
+        &'a self,
+        machine: &'a MachineId,
+        person: &'a PersonId,
+        request: &'a PageRequest,
+    ) -> Answer<'a, Observation, VisitError> {
+        Box::pin(async move {
+            self.pass(machine, person, false).await;
+            self.inner.visit(machine, person, request).await
+        })
+    }
+
+    fn record<'a>(
+        &'a self,
+        world: &'a TestWorldId,
+        person: &'a PersonId,
+        record: &'a ExtraRef,
+    ) -> Answer<'a, Option<serde_json::Value>, StoreError> {
+        self.inner.record(world, person, record)
+    }
 }
 
 pub struct Stage {
@@ -392,6 +514,7 @@ fn app_of(letter: &str) -> AppSource {
 fn release_of(id: &str, letter: &str, contract: u64, check: Check) -> NewRelease {
     NewRelease {
         id: release(id),
+        previous: (id == NEW).then(|| release(OLD)),
         app: app_of(letter),
         migrations: migrations(),
         owner_checks: vec![check],
@@ -459,6 +582,13 @@ impl Stage {
         let copier = stage.copier(&Arc::default());
         let taken = copier.take(&the_update(), &operation("copy-1")).await;
         assert!(matches!(taken, Ok(Taken::Point(_))), "{taken:?}");
+        let machines = stage.eyes.plan.room + 1;
+        let system_bytes = 512 << 20;
+        stage.platform.set_server(Server {
+            total_bytes: system_bytes + machines * SIZE.memory_bytes,
+            system_bytes,
+            ..Server::default()
+        });
         stage
     }
 
@@ -507,29 +637,108 @@ impl Stage {
     /// One test of the old version. `None`: the program ended in it.
     pub fn test(&self, places: Places) -> Option<Result<Option<OldVersionSafety>, CheckError>> {
         let places = Arc::new(places);
-        let live = seam(&places, self.live.clone());
+        let mixed = self.mixed(&places, None);
+        let old = self.old();
+        let ended = until_it_ends(mixed.test(&the_update(), &old, &self.new));
+        *self.calls.lock().unwrap() = places.calls();
+        ended
+    }
+
+    /// The same, and every check and every visit waits at a turnstile. `next` is asked each time that nothing
+    /// goes on without it: which of these goes on?
+    pub fn test_held(
+        &self,
+        places: Places,
+        mut next: impl FnMut(&[Waits]) -> usize,
+    ) -> Option<Result<Option<OldVersionSafety>, CheckError>> {
+        let places = Arc::new(places);
+        let turnstile = Arc::new(Turnstile::default());
+        let mixed = self.mixed(&places, Some(&turnstile));
+        let old = self.old();
+        let ended = with_help(mixed.test(&the_update(), &old, &self.new), || {
+            let waiting = turnstile.waiting();
+            if !waiting.is_empty() {
+                turnstile.call(next(&waiting));
+            }
+            !waiting.is_empty()
+        });
+        *self.calls.lock().unwrap() = places.calls();
+        ended
+    }
+
+    /// The test world of this machine.
+    pub fn world_of(&self, machine: &MachineId) -> TestWorldId {
+        let row = run(self.ledger.open_again().machine(machine));
+        match row.unwrap().unwrap().world {
+            World::Test(id) => id,
+            World::Live => panic!("it is of the live system"),
+        }
+    }
+
+    /// This person uses the old version, and has just opened it.
+    pub fn moves(&self, name: &str) {
+        let (id, to) = (person(name), wish("steps"));
+        let change = AccessChange::MoveTo(to);
+        let live = &self.live;
+        run(live.change_access(&World::Live, &id, &change, school_time())).unwrap();
+        self.opens(name).unwrap();
+    }
+
+    /// Nobody has opened a page for a while.
+    pub fn everybody_sleeps(&self) {
+        run(self.fleet.put_idle_to_sleep()).unwrap();
+    }
+
+    /// The machine that answers this person.
+    pub fn opens(&self, name: &str) -> Result<MachineId, FleetError> {
+        let id = person(name);
+        let access = run(self.live.access(&World::Live, &id)).unwrap().unwrap();
+        let serves = match access.version() {
+            AppVersion::Main => main_app(OLD),
+            AppVersion::Wish(version) => private(version, &id, access.epoch()),
+        };
+        let lease = run(self.fleet.lease(&World::Live, &serves))?;
+        Ok(lease.machine().clone())
+    }
+
+    pub fn is_awake(&self, machine: &MachineId) -> bool {
+        let row = run(self.ledger.open_again().machine(machine));
+        row.unwrap().unwrap().state == MachineState::Running
+    }
+
+    fn old(&self) -> VersionRecord {
+        let rows = self.ledger.open_again();
+        run(rows.version(&version("steps"))).unwrap().unwrap()
+    }
+
+    fn mixed(&self, places: &Arc<Places>, turnstile: Option<&Arc<Turnstile<Waits>>>) -> Mixed {
+        let live = seam(places, self.live.clone());
         let (checks, pages) = (self.eyes.clone(), self.eyes.clone());
         let checks: Arc<dyn Checks> = Arc::new(FakeChecks::new(move |check, wish, world| {
             checks.check(check, wish, world)
         }));
         let pages = Arc::new(FakeApp::new(move |asked| pages.page(asked)));
-        let mixed = Mixed::new(Parts {
-            ledger: seam(&places, self.ledger.clone()),
+        let turnstile = turnstile.cloned();
+        let checks = Held {
+            inner: seam(places, checks) as Arc<dyn Checks>,
+            turnstile: turnstile.clone(),
+        };
+        let observations = Held {
+            inner: seam(places, pages) as Arc<dyn Observations>,
+            turnstile,
+        };
+        Mixed::new(Parts {
+            ledger: seam(places, self.ledger.clone()),
             live: live.clone(),
             release: live,
-            fleet: seam(&places, self.fleet.clone()),
+            fleet: seam(places, self.fleet.clone()),
             releases: self.releases.clone(),
-            checks: seam(&places, checks),
-            observations: seam(&places, pages),
-            copier: Arc::new(self.copier(&places)),
+            checks: Arc::new(checks),
+            observations: Arc::new(observations),
+            copier: Arc::new(self.copier(places)),
             clock: self.clock.clone(),
             ids: self.ids.clone(),
-        });
-        let rows = self.ledger.open_again();
-        let old = run(rows.version(&version("steps"))).unwrap().unwrap();
-        let ended = until_it_ends(mixed.test(&the_update(), &old, &self.new));
-        *self.calls.lock().unwrap() = places.calls();
-        ended
+        })
     }
 
     /// How the test ends. Nothing of it is left then, and the live system did not notice it.

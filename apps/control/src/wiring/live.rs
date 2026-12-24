@@ -2,6 +2,7 @@
 //! ends the start with its name.
 
 use super::databases::{self, Databases, Streams};
+use super::kept_pages::KeptPagesFolder;
 use super::missing::NotBuilt;
 use super::recovering::Recovering;
 use super::system::{SystemClock, SystemIds};
@@ -61,6 +62,7 @@ pub struct Live {
     pub ledger: Arc<SqliteLedger>,
     pub fleet: Arc<MachineFleet>,
     pub dialer: Arc<dyn Dialer>,
+    pub kept: Arc<KeptPagesFolder>,
 }
 
 fn not_connected(part: &'static str) -> impl Fn(&dyn Display) -> WiringError {
@@ -136,6 +138,7 @@ struct UpdateParts {
     one_pause: OnePause,
     database: Arc<LiveMachine>,
     copier: Arc<Copier>,
+    kept: Arc<KeptPagesFolder>,
 }
 
 impl UpdateParts {
@@ -160,7 +163,7 @@ impl UpdateParts {
             fleet: live.fleet.clone(),
             connections: live.store.clone(),
             schools: databases::schools(platform, databases, &real.database_image, size),
-            limit: Arc::new(FiveSeconds),
+            limit: Arc::new(Limit(FOR_A_COPY)),
             one_pause: one_pause.clone(),
         }));
         Self {
@@ -168,6 +171,7 @@ impl UpdateParts {
             one_pause,
             database,
             copier,
+            kept: live.kept.clone(),
         }
     }
 
@@ -188,6 +192,7 @@ impl UpdateParts {
             database: self.database.clone(),
             fleet: live.fleet.clone(),
             yeses: Arc::new(NotBuilt),
+            limit: Arc::new(Limit(FOR_A_SWITCH)),
             one_pause: self.one_pause.clone(),
         });
         let checks = CheckRunner::new(mounted.observations.clone());
@@ -204,6 +209,7 @@ impl UpdateParts {
             four_way: missing.clone(),
             records: missing.clone(),
             old_with_new: missing,
+            kept: self.kept.clone(),
             copier: self.copier.clone(),
             switcher: Arc::new(switcher),
             clock: Arc::new(SystemClock),
@@ -221,12 +227,15 @@ async fn connect_live(database: &LiveMachine, connections: &Postgres) -> Result<
     connected.map_err(|error| failed(&error))
 }
 
-/// How long people wait for a copy at most (spec 05).
-struct FiveSeconds;
+/// How long people wait at most, for a copy and for the point of a switch (spec 05).
+struct Limit(Duration);
 
-impl PauseLimit for FiveSeconds {
+const FOR_A_COPY: Duration = Duration::from_secs(5);
+const FOR_A_SWITCH: Duration = Duration::from_secs(8);
+
+impl PauseLimit for Limit {
     fn over(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
-        Box::pin(sleep(Duration::from_secs(5)))
+        Box::pin(sleep(self.0))
     }
 }
 
@@ -327,6 +336,7 @@ impl Live {
             ledger,
             fleet: Arc::new(MachineFleet::new(outside, settings)),
             dialer: platform,
+            kept: Arc::new(KeptPagesFolder::beside(ledger_file)),
         })
     }
 
@@ -337,6 +347,7 @@ impl Live {
             ledger: self.ledger.clone(),
             fleet: self.fleet.clone(),
             dialer: self.dialer.clone(),
+            kept: self.kept.clone(),
             clock: Arc::new(SystemClock),
             ids: Arc::new(SystemIds),
         }

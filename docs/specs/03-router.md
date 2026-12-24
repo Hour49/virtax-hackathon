@@ -17,7 +17,15 @@
 - Our page opens the frame with a one-time code. The router changes it into a cookie for that address only.
 - Every change on `manage` needs a one-time token, and must come from a page of `manage` itself.
 
+**Whoever mounts `control` may hand over one sentence** (`mount_with`), such as "Demo without virtax: containers stand in for its machines." It stands on top of every page of ours on `app`, `try` and `manage`, also before the sign-in and when something failed. It is text, so it is escaped. It never stands in the frame: neither in the app nor in what we say there in its place. Both our profiles hand over none, and then the pages are as before. "The app is starting" comes before `mount`, so it doesn't have the sentence.
+
 We need a wildcard name and certificate for this. On a development machine, `*.v.localhost` works.
+
+**The name without a label** (`localhost:8080` say) is what everybody types first. `GET /` there answers with a short page of ours and one link, to `app`. The link comes from the settings and never from the request. The page knows nobody, sets no cookie, has no form, and there is nothing else at this name: every other path and every form gets a 404. While the program starts, it says so like all our addresses. The shell hands this name to the site of `app`. Every other host, also `127.0.0.1`, still gets an empty 404.
+
+**The start says what to open.** `control` prints `ready public=... data=...` for scripts, and then a line for people: `Open http://app.localhost:8080/ in a browser.` If one of its two addresses can't be used, it ends with code 1 before anything is made. It names the address and the setting, and for a port that is taken it says what to do: "127.0.0.1:8080 is taken. Stop the program that uses it, or change public_address in <the profile>."
+
+**The sign-in page** has the people in groups: "Pupils", "Teachers" and "Parents", each a `fieldset` with its people in the order of the settings. A group without people is left out. The role stands in the heading and no longer behind each name.
 
 ## Which machine answers?
 
@@ -30,7 +38,56 @@ A pure function decides from the person's current version:
 | Uses a personal version, or a version not approved for sharing | Their private fork |
 | Is trying a new version | A trial fork, on `try.<host>`, until they answer yes or no |
 | Has a version that cannot start | Main app, with a small notice from us |
-| Was brought to the main app by the update that made this release live, and has chosen nothing since | Main app, with a notice that says why (`choice::after_the_update`; the updates are in the ledger) |
+| Was brought to the main app by the update that made this release live, and has chosen nothing since | Main app, with a notice that says why, see below |
+
+### Our bar
+
+Our page around the app has one bar. It says whose version stands below it, and it is the only place where that can be believed.
+
+- **First comes the label:** "Your version: " and the words of the wish, or "The normal app". What it says belongs to what the frame shows, so `/normal`, and the main app in place of a version that cannot start, are "The normal app".
+- **The words are the wish of the ledger** (`View::words`, from the same look that chooses the machine). An app can write anything into its own page and nothing into our bar.
+- **They are one short line:** every line end, tab and control character becomes a space, several spaces become one, and the marks that turn the direction of a text are left out. Over 60 characters (starting value), the first 60 stay, with "…" after them. Then they are escaped, and stand in a `<bdi>`. If nothing is left, the label is "Your version".
+- Then come "Open again" as a button, and the links "Normal app", "Try your new version" and "My wishes", the name of the person, and "Sign out".
+- **On a phone, the bar is one line too** (at most 56 px at 390 and at 360 px of width). The label gives way with "…", "Open again" stays, and everything else is behind one button, "More". It works with the keyboard, Escape closes it, and nothing in it needs a script (the attribute `popover` does that). In a browser that doesn't know `popover`, everything is shown, and the bar may be higher.
+
+`npm run bar` in `evidence/browser` measures it in Chromium and Firefox.
+
+### What a person hears after an update
+
+An update changes the app of everybody at one moment. Each person hears in one plain sentence what it did with **their** app.
+
+| What happened | The sentence | Known from |
+|---|---|---|
+| `VersionCameAlong` | "The app was updated, and your version came along." | Their row has the new build that this update made of their version |
+| `OldVersionStays(why)` | "The app was updated. You keep your old version for now, because ..." | Their row still has the version from before |
+| `VersionLeftBehind(why)` | "The app was updated, and your version could not come along, because ... This is the normal app. Your wish and everything you saved are kept." | They used a version, and their row says main app |
+| `AppUpdated` | "The app was updated." | They used no version, or we know no more than that |
+
+| Why | They keep the old one, because | It could not come along, because | In the ledger |
+|---|---|---|---|
+| `DidNotWork` | the new one did not work in our tests. | it did not work in our tests. | The last try made nothing usable, or one of its tests failed, also if it was about somebody else's records |
+| `LooksDifferent` | a page of the new one looks different. | a page of it looks different now. | No test failed, the comparison says "looks different", and the owner has not said yes |
+| `BuiltOnAnother` | it is built on another version that could not come along. | the same | No try has begun |
+| `NotSure` | we could not test the new one completely. | we could not test it completely. | Everything else, also a version that was in no test |
+
+- **Where the facts come from.** `choice::after_the_update` gets the person's row in the live database, the live release, and the updates of the ledger, and nothing else. An app can't make us say any of these sentences: we never read its pages for them.
+- **It has to be the work of the switch.** The update is `done`, its release is live, and the person's epoch is the one right after `used_before.last_epoch`. As soon as they choose something themselves, that is over. If their row has a version that is neither the old one nor its new build, we say nothing about it.
+- **The reason only explains.** Where the person is now says the live database.
+- **If nobody can know more, we say less.** The release changed, and the ledger can't be read: the open page says only "The app was updated."
+
+**In the page that is still open.** The next click in it can't be answered any more: its address belongs to the old release. If the live release is another one than that of the view, the answer is `OurPage::AfterUpdate` with the sentence (status 409). Its heading says the same in short: "Your version came along", "You keep your old version for now", "Your version could not come along", "The app is newer now". Next to the version, the normal app of somebody (`/normal`) says only "The app was updated." In all other cases it stays `OurPage::Moved`, "This page is out of date": they moved by themselves, opened too many pages, or tried a version and the trial is over.
+
+**In our bar.** The next time our page is opened, the sentence stands under the bar, as a `role="status"`.
+
+- **What is good, or changes nothing for the person, is said once** (`VersionCameAlong`, `OldVersionStays`, `AppUpdated`). It counts as said when our page came with it and with the app. An error page, `/normal` and `try` don't count.
+- **`VersionLeftBehind` stays until the person chooses a version,** so that nobody has to wonder where theirs is.
+- **What was said is remembered in the browser,** in a cookie of ours on `app` (`__Host-told`) that lasts for a year. It says which person saw which release here last, as two hashes. So it needs no table, and after another person signs in at the same computer, they hear their own news. Whoever deletes it hears the sentence about their version once more.
+- **"The app was updated." is said only in a browser in which this person has seen another release.** Somebody new has nothing to compare it with.
+- There is no button to close it. It would have to load the page again, and what somebody has typed in the app would be gone.
+
+**"Open again" is a button in our bar.** Nothing moves by itself, because somebody may be typing. Pages in the frame can't move the tab, so each of them names the button.
+
+**Typed text.** A save that comes after the switch gets the text back, as in "The gate". "Open again" opens a new page and takes that text away, so the page says first: "Copy it before you press "Open again"." What somebody is still typing stays in their page until they send it.
 
 ## A request
 
@@ -97,18 +154,19 @@ Also:
 | Updates | Owner | Each version's result, and what differs |
 | Map | Owner, demo | The live tree: versions, machines, who sleeps, memory |
 
-Plain pages built on the server. The map refreshes itself.
+Plain pages built on the server. The map refreshes itself (see "The live map").
 
 **What every page there shares** (`apps/control/src/frame/manage.rs`):
 
 - Our look and our policy, and no script.
 - **A form works only from our own page, for one session and one deed.** Its hidden ID follows from the session key, the deed and what the deed is about, for example "yes" and the version. So nothing is stored, nobody else can know it, and a button on an old page can't act on something newer. The request has to come from `manage` itself, as a form. Otherwise nothing changes, and the page says so.
+- **A button whose session has ended says so** (403), with a link to the first page: somebody has signed out in another tab, or chosen another person. `Frame::session` answers that itself, for every form from `manage`. It can't send the browser to `app` as it does for a page, because our own `form-action 'self'` stops a form there, and the browser says nothing about it.
 - A page can load itself again after some seconds (the header `Refresh`). One with something to type or choose in never does, because that would be lost.
 - The status is one of a short list: 200, 400, 403, 404, 409, 502 and 503.
 - A bar says who somebody is and leads to "My wishes" (`/` on `manage`) and to their app, but not to the page that they are on.
 - If a form was refused, the page may show the typed text again only when the form came from `manage` itself. Otherwise another page could put words into ours.
 
-**The way there:** our page around the app has a link "My wishes" for everybody who is signed in, also around the normal app. It stands in our own bar and never in the closed frame.
+**The way there:** our bar has a link "My wishes" for everybody who is signed in, also around the normal app ("Our bar" above). It never stands in the closed frame.
 
 ### The owner's page about updates
 
@@ -120,18 +178,107 @@ Plain pages built on the server. The map refreshes itself.
 |---|---|
 | A field for the ID of a release, and "Begin" | No update is going on |
 | From which release to which, and how far it is | An update is going on |
-| Each version in the wish's own words, with its result, how often it was tried, and why the last try failed | While versions are tested, and afterwards until everything is cleared up |
+| Each version in the wish's own words, with its result, how often it was tried, why each try failed, and which pages and journeys the comparison did not reach | While versions are tested, and afterwards until everything is cleared up |
 | Why it waits, and in how many seconds it tries again | After "not now" |
-| Which wishes wait for an answer, and "Go on without an answer" | It waits for the owner |
+| Which wishes wait for an answer, each with a link to its two pages, and "Go on without an answer" | It waits for the owner |
 | "Stop" | An update is going on and its switch has not begun |
-| How the last update ended, and why it stopped | Until the next one begins, or the program starts again |
+| How the last update ended, and why it stopped | Until the next one begins. It comes from the ledger, so it is there after a restart too |
 
 - **A button never does more than its page said.** "Begin" belongs to the number of updates there were, and the other two to the one update that was shown. If something else has happened meanwhile, nothing changes, and the page says so.
 - **After a button comes the page again** (303), so a reload sends nothing twice.
-- **A refusal says why** in our own words: the release does not exist, can't be used or is live already; a piece of work is running; the switch has begun. If we can't know whether it was done, we say that, and never "it did not work".
+- **A refusal says why** in our own words: the release does not exist, can't be used, is live already or follows another release than the live one; a piece of work is running; the switch has begun. If we can't know whether it was done, we say that, and never "it did not work".
 - **What a version's page showed is never on our page,** also not as text. A check that failed keeps it for the next try, so the owner only sees which step it was. Everything else that comes from outside is escaped.
 - While an update is going on, the page loads itself again every 5 seconds (starting value). Otherwise it does not, because somebody may be typing the ID of a release. It always has a link "Look again", and the bar that all pages on `manage` have.
-- The two pages of a question side by side, and the answer to it, come in a later step. Until then the owner can only go on without an answer, or stop.
+
+### Two pages side by side
+
+`/updates/look?version=<ID>` on `manage`, for the owners, as long as the update waits for an answer about this version. Otherwise there is no such page. What is kept, and why, is in [05](05-update-tester.md), "Side by side".
+
+It shows the words of the wish, and for each pair its place, the page as people have it now, and the page with the new release. Next to each other if there is room, and otherwise the old one first. Under them are the two answers: "It is fine", and "Not like this", which builds the version again if a try is left.
+
+- **There is no answer without this page.** The list only leads here.
+- **An answer counts for the build that was shown.** The form ID follows from the update, the version and the build. After another try the old button does nothing (403).
+- **If the pages are too large, missing, damaged or can't be read, the page says so, and the owner can still answer.** What was left out is named. The update must not wait for something that nobody has any more.
+- It never loads itself again: that would throw away the place that somebody has scrolled to.
+
+**The pages are hostile,** because a version wrote them. So nothing of them is on `manage`:
+
+| | |
+|---|---|
+| Address | Each page has a random address of its own, new for each look. Only the two of a pair can be seen next to each other, and neither can read the other one or us |
+| Way in | A code that works once, for 60 seconds. It becomes a cookie for this address only, as for an app. The address is there for 10 minutes, and at most 64 are there at once (starting values) |
+| Frame | `sandbox="allow-same-origin"`: no scripts, no forms, no windows, and it can't move the tab. With this word the page keeps its own random address, which the cookie needs. `frame-src` names exactly these addresses |
+| Policy of the page | `default-src 'none'`, its own style files, pictures only if they are in the page itself, no form, no `base`, the same `sandbox`, and only `manage` may put it into a frame. Layer 3 too |
+| What it can reach | Itself and its recorded style files. A link of the app leads to a page of ours that says so. A link to another site opens nothing: Firefox stays on the page, and Chromium shows an error page of its own. No request ever goes to an app or the router |
+
+**The program does not hold the pages,** only which page an address is for. It reads the file for every request, so when an update is cleared up, an address that is still open shows nothing any more.
+
+**The owner does not see everything:** no pictures from the app, and nothing that a script would do. The page says that.
+
+### The live map
+
+`/map` on `manage` (`apps/control/src/manage/map/`), for the owners, with the same rule as the page about updates: for everybody else there is no such page, and nothing is read for them. It only reads, and has no form.
+
+**What it shows.** A picture, and under it the same facts in words. In the middle stands the main app with its release. Around it stand the wishes, each joined by a line to what it is built on, and beside each wish its machines. **While an update is going on, a second tree grows next to the first:** the new release, with every wish in the same place, first dotted, then marked with its result. When the switch has happened, the new tree moves into the place of the old one, and says that it is live now.
+
+A wish is marked as failed only when no try is left. Until then it is still being tested.
+
+| Fact | Where it comes from |
+|---|---|
+| The wishes and what they are built on, the machines and their state, the update | The ledger |
+| How a wish stands in the update | `Results`, as on the page about updates |
+| Which release is live | The live database. Nobody else knows it, so the map never concludes it from an update |
+| Memory in use on the server | virtax. We don't measure the memory of a single machine, so the map says nothing about it |
+
+**One wish is one place,** however often it was built again: its place is its family. Its number is the family's place among all families in the ledger, so it never changes. For the facts we take the build that people get:
+
+- Before the switch, the one that is not of the new release. The new one belongs to the second tree.
+- After the switch, until everything is cleared up: the new one if it passed, otherwise the old one.
+- Otherwise the last one that has a build. Without any, the last one.
+
+| The wish | On the map |
+|---|---|
+| Asked, sorted, building, checking, trying | In the making |
+| Accepted or live, with a build | Ready, or "can't start" if the update tester says so |
+| Refused, not built, or replaced | Only while a machine of it is left |
+
+If what a wish is built on is missing in the ledger, or wishes are built on each other in a circle, it stands at the main app, and the words say so. No wish is lost, and none is there twice.
+
+**Machines.** `gone` is not shown. The others count as awake (`running`), asleep (`sleeping`), on the way (`starting`, `waking`, `draining`, `retiring`) or without an answer (`unknown`). Each machine counts once, so the four numbers together are all machines, also databases and those that nobody can assign to a wish. "In tests" says how many of them are in a test world or build a change. When a machine was last used is only shown while it sleeps: for one that is awake, the ledger's time is old.
+
+**What we don't know is called unknown,** and never 0. If virtax or the live database gives no answer within 2 seconds (starting value), the rest of the page comes without it. If the ledger fails, there is no map, but a page that says so and looks again. The time on the page is the time when we looked.
+
+**It can hang on a wall.**
+
+- **It never shows who somebody is:** no name, no ID of a person and no page content. The bar names only the owner.
+- **The words of the wishes are hidden** until the owner asks for them with a link (`?words`), because a wish can name somebody and other people may see the screen. Then each has 80 characters at most.
+- It loads itself again every 3 seconds (starting value), also after a failure. The link "Hold still" (`?still`) ends that, for whoever reads with a keyboard or a screen reader: a reload loses their place.
+
+**No script.** We tried it in Chromium 156 on 24 December 2026 (headless, an invented page that loads every second, one run of 7 seconds with 200 and one with 502 in between). If a page loads the same address again with the header `Refresh`, none of the 18 pictures that we captured was blank, the scroll position stayed, and the history did not grow, also after a 502. Only the keyboard focus was lost, and "Hold still" is for that. A script could keep the focus and move each circle by itself. For that, `manage` would need `script-src` and `connect-src`, and we could not say any more that no page of ours has a script. That is not worth it.
+
+**Movement means that something is going on.** Whatever starts, falls asleep or is being tested moves. What stands still is still. Every movement that repeats fits a whole number of times into the 3 seconds, so a reload does not interrupt it. With `prefers-reduced-motion` nothing moves.
+
+**Before the new app is tested, nobody knows which wishes come along.** Until then, every wish that people can use stands dotted in the second tree. After that, those that the update carries over.
+
+**What has just changed is marked,** so that it can move once: a machine that woke up, a result, and the switch. The program remembers what the last map showed, in memory only. A mark lasts 3 seconds from when we first saw the change, so every viewer gets it about once. After a restart, or if nobody looked for 30 seconds, nothing is marked: we would not know when it happened.
+
+**Everything has a sign and words.** Each result has a shape of its own, the same at every size, so nobody needs the colours:
+
+| Result | Sign |
+|---|---|
+| Not tested yet | Dotted circle |
+| Being built and tested | Half-filled disc |
+| Works | Full disc |
+| Works, but a page looks different | Diamond |
+| Does not work | Cross |
+| What it is built on does not work | Bar |
+| The tests did not say | Triangle |
+
+A legend under the picture explains the signs of the machines (each with a shape of its own too) and of a shared wish, and those of the results as long as there is a second tree. Under each tree stands which release it is: "Live: release-1" and "Tested on a copy: release-2". After the switch, until everything is cleared up: "Live now: release-2. Before: release-1.", and the last step of the update says "release-2 is live". Only the live database can make the map say "live".
+
+**We film it,** so at 1920x1080 the whole picture, both lines under the trees and the legend are on the first screen, with 1, 12 and 200 wishes, before, during and after an update.
+
+**The picture** is SVG that the server draws. Wishes that nothing is built on stand on the outer ring, so 200 of them fit without touching. If the words are shown and there are 12 wishes or fewer, a wide screen has them in the picture too: next to the circles, or in a narrow list beside the two trees while an update is going on. Screen readers skip the picture. The policy forbids `style` attributes, so positions are SVG attributes, and the style of the map comes with the page, in our one `<style>`. At 360 px the second tree stands below the first.
 
 ## Done when
 
@@ -142,3 +289,7 @@ Plain pages built on the server. The map refreshes itself.
 - [ ] With the gate closed, running pages finish, new ones wait, and nothing locks up.
 - [ ] A dead fork shows the notice and the normal app, not an error page.
 - [ ] A forged identity header from the browser changes nothing.
+- [ ] A hostile page that the owner compares can run no script, send nothing and leave its frame in no way, and its style files work. Tried in Chromium and Firefox with `npm run shown` in `evidence/browser`.
+- [ ] Every wish and every machine of the ledger is on the map exactly once, with 1, 12 and 200 wishes.
+- [ ] The map shows nobody's name or ID, and what it can't read is called unknown.
+- [ ] At 1920x1080 the picture, the lines under it and the legend need no scrolling, measured in a browser with 1, 12 and 200 wishes, before, during and after an update.

@@ -1,6 +1,7 @@
 //! One try to build a version again on the new release.
 
 use super::Updates;
+use super::look::Begun;
 use super::record::{Going, Halt, not_now};
 use crate::plan::{Event, VersionEvent};
 use yours_core::ids::{BuildHash, Hash, PointId, ReleaseId, UpdateId, VersionId};
@@ -27,7 +28,11 @@ pub(super) fn id_of(
 ) -> Result<VersionId, Invalid> {
     let parent = parent.map_or("main", |build| build.0.as_str());
     // No ID has a slash in it.
-    let hash = Hash::of(format!("{update}/{old}/{parent}/{number}").as_bytes());
+    id_from(&format!("{update}/{old}/{parent}/{number}"))
+}
+
+pub(super) fn id_from(name: &str) -> Result<VersionId, Invalid> {
+    let hash = Hash::of(name.as_bytes());
     let id: String = hash.as_str().chars().take(ID_LENGTH).collect();
     VersionId::new(id)
 }
@@ -48,6 +53,14 @@ pub(super) fn build_of(row: &VersionRecord) -> Result<&Build, Halt> {
 
 fn the_tries<'a>(record: &'a UpdateRecord, id: &VersionId) -> Option<&'a Tries> {
     record.versions.get(id)?.tries.as_ref()
+}
+
+/// How often this try has begun.
+fn goes(record: &UpdateRecord, id: &VersionId, (parent, number): (Option<&BuildHash>, u8)) -> u8 {
+    let is_it = |tries: &Tries| tries.number == number && tries.parent.as_ref() == parent;
+    let row = record.versions.get(id);
+    let row = row.filter(|row| row.tries.as_ref().is_some_and(is_it));
+    row.map_or(0, |row| row.goes)
 }
 
 impl Updates {
@@ -84,22 +97,40 @@ impl Updates {
                 self.retire_version(&made).await?;
             }
         }
+        let go = goes(&going.record, id, (parent, number)) + 1;
+        let ended = self.one_go(going, id, &version, (parent, number), go).await;
+        let begun = Begun {
+            version: id,
+            made: Some(&version),
+            given_back: VersionEvent::GoGivenBack { number, go },
+        };
+        self.settle(going, begun, ended).await
+    }
+
+    async fn one_go(
+        &self,
+        going: &mut Going,
+        id: &VersionId,
+        version: &VersionId,
+        (parent, number): (Option<&BuildHash>, u8),
+        go: u8,
+    ) -> Result<(), Halt> {
         let about = |event| Event::Version(id.clone(), event);
         let begins = VersionEvent::TryBegins {
             parent: parent.cloned(),
             number,
         };
-        let told = self.tell(going, &[about(begins)]).await;
-        told.map_err(not_now)?;
-        // What a try that was cut off has left.
-        self.retire_version(&version).await?;
+        let begins = [about(begins), about(VersionEvent::GoBegins { number, go })];
+        self.tell(going, &begins).await.map_err(not_now)?;
+        // What a go that was cut off has left.
+        self.retire_version(version).await?;
 
         let order = self
-            .order(&going.record, id, version, (parent, number))
+            .order(&going.record, id, version.clone(), (parent, number))
             .await?;
         let events = match self.parts.build.one_try(&order).await {
             Ok(built) => {
-                let build = built.build.hash.clone();
+                let (build, how) = (built.build.hash.clone(), built.how);
                 let row = new_row(&order, built);
                 let saved = self.parts.ledger.save_version(&row).await;
                 saved.map_err(not_now)?;
@@ -108,6 +139,7 @@ impl Updates {
                     number,
                     version,
                     build,
+                    how,
                 })]
             }
             Err(NoBuild::NotUsable { why }) => {
@@ -115,7 +147,8 @@ impl Updates {
                 let ends = about(VersionEvent::NotUsable { number });
                 vec![ends, about(VersionEvent::TryFails { number, why })]
             }
-            Err(NoBuild::NotNow { why }) => return Err(Halt::NotNow(why)),
+            Err(NoBuild::NotNow { why }) => return Err(Halt::Unclear(why)),
+            Err(NoBuild::Ours { why }) => return Err(Halt::NotNow(why)),
         };
         self.tell(going, &events).await.map_err(not_now)
     }

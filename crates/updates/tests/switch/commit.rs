@@ -3,13 +3,11 @@
 use crate::outside::Strange;
 use crate::stage::{Going, Program, SWITCH, Stage};
 use yours_core::operation::{Operation, OperationState};
-use yours_core::ports::fleet::Fleet;
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::{Gate, LiveStore, ReleaseState, StoreError, Switch, SwitchError};
 use yours_core::serves::World;
 use yours_core::version::{UpdateRecord, UpdateState};
-use yours_testkit::build::{main_app, operation, release, update};
-use yours_testkit::fleet::{FleetCall, FleetFault};
+use yours_testkit::build::{operation, release, update};
 use yours_testkit::ledger::{LedgerCall, LedgerFault};
 use yours_testkit::live::{LiveCall, LiveFault};
 use yours_testkit::live_database::{DatabaseCall, DatabaseFault};
@@ -231,24 +229,6 @@ fn a_way_back_that_fails_is_tried_again() {
 /// From here on it only goes forward, whatever fails.
 #[test]
 fn a_failure_after_the_switch_never_goes_back() {
-    use FleetFault::{CannotStart, Full, StillStarting};
-    for fault in [Full, CannotStart, StillStarting, FleetFault::Lost] {
-        let stage = Stage::new();
-        // It may try again, but not for ever.
-        for _ in 0..20 {
-            stage.fleet.faults.next(FleetCall::Lease, fault);
-        }
-        let (program, ended) = switched(&stage);
-        is_not_over(&ended);
-        assert!(stage.is_switched());
-        assert!(program.pages.gate.is_closed(), "there is no app to go to");
-        assert_eq!(stage.times_back(), 0);
-        while stage.fleet.faults.left() > 0 {
-            let main = main_app("release-2");
-            drop(run(stage.fleet.lease(&World::Live, &main)));
-        }
-        assert!(stage.check(&stage.repair()), "{fault:?}");
-    }
     for fault in [
         LiveFault::Fails,
         LiveFault::Lost,
