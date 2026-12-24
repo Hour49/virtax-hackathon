@@ -357,4 +357,4 @@ The customer is a software company that already maintains custom changes for its
 | May low-risk changes, such as layout only, be shared without the owner's click? | No | Owner |
 | How does a person use two shared versions at once? | Not supported at first | Owner |
 
-Pixelfed changes are published under its AGPL licence. We say "Instagram-style" and never use the real logos.
+Our changes to Pixelfed are published under its licence, AGPL-3.0-only. We say "Instagram-style" and never use a logo of Instagram or Pixelfed as ours. Pixelfed's own logo is in our screenshots of it.

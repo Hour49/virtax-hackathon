@@ -26,9 +26,19 @@ remove_ours() { # MARK
     for label in $(awk 'NF { print $NF }' <<<"$all" | sort -u); do remove_labelled "yours=$label" || failed=1; done
     return "$failed"
 }
-our_ids() { ours "$1" "$2" | cut -d ' ' -f 1 | sort; } # KIND MARK
-count() { ours "$1" "$2" | grep -c . || true; }        # KIND MARK
-things() { echo "$(count machine "$1") $(count disk "$1") $(count network "$1") $(count point "$1")"; } # MARK
+# A list that virtax did not give is not an empty one. Then these three say "no-answer" where the ids or the number
+# would be, and fail: a check that reads them is red and shows where, and `before=$(things ...)` ends the script.
+our_ids() { local lines; lines=$(ours "$1" "$2") || { echo no-answer; return 1; }; cut -d ' ' -f 1 <<<"$lines" | sort; } # KIND MARK
+count() { local lines; lines=$(ours "$1" "$2") || { echo no-answer; return 1; }; grep -c . <<<"$lines" || true; }        # KIND MARK
+things() { # MARK: how many machines, disks, networks and points
+    local kind all='' bad=0
+    for kind in machine disk network point; do all+="$(count "$kind" "$1") " || bad=1; done
+    echo "${all% }"
+    return "$bad"
+}
+# listed NUMBER IDS: yes, if these are so many ids and virtax gave every list. To ask before two lists are compared:
+# two that virtax did not give are equal, and so are two empty ones.
+listed() { if [ "$(wc -w <<<"$2")" = "$1" ] && [[ $2 != *no-answer* ]]; then echo yes; else echo no; fi; }
 sql() { vx machine exec "$1" --no-terminal --timeout 10s -- su postgres -c "psql -qAtc \"$2\"" 2>/dev/null; } # MACHINE SQL
 # soon SECONDS COMMAND...: until it says yes.
 soon() {
