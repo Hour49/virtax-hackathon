@@ -1,0 +1,114 @@
+[
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 1,
+  "step": 1
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/",
+    "status": 200,
+    "text": "Skip to content C Classroom Dorian O'ValePupil YOUR CLASSROOM Home Assignments Upcoming work Messages Pupil home Hello, Dorian O'Vale. A little progress, every school day. Find your work and keep in touch. School time: 23 Dec 2026, 12:00 UTC YOUR NEXT STEP Everything in one place. Open an assignment to read the instructions and hand in your work. View schoolwork → SCHOOLWORK 6 Assignments to view All the work shared with you, in due order. CONVERSATIONS 1 Messages to read Keep questions and answers together. Your classes Class 7aMira Lumen Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "not_found",
+   "scene": 1,
+   "step": 2,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 1,
+  "step": 2
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 2,
+  "step": 1
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/",
+    "status": 200,
+    "text": "Skip to content C Classroom Élia VântPupil YOUR CLASSROOM Home Assignments Upcoming work Messages Pupil home Hello, Élia Vânt. A little progress, every school day. Find your work and keep in touch. School time: 23 Dec 2026, 12:00 UTC YOUR NEXT STEP Everything in one place. Open an assignment to read the instructions and hand in your work. View schoolwork → SCHOOLWORK 6 Assignments to view All the work shared with you, in due order. CONVERSATIONS 0 Messages to read Keep questions and answers together. Your classes Class 7aMira Lumen Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "not_found",
+   "scene": 2,
+   "step": 2,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 2,
+  "step": 2
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 3,
+  "step": 1
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/",
+    "status": 200,
+    "text": "Skip to content C Classroom Nico FennPupil YOUR CLASSROOM Home Assignments Upcoming work Messages Pupil home Hello, Nico Fenn. A little progress, every school day. Find your work and keep in touch. School time: 23 Dec 2026, 12:00 UTC YOUR NEXT STEP Everything in one place. Open an assignment to read the instructions and hand in your work. View schoolwork → SCHOOLWORK 6 Assignments to view All the work shared with you, in due order. CONVERSATIONS 0 Messages to read Keep questions and answers together. Your classes Class 7aMira Lumen Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "not_found",
+   "scene": 3,
+   "step": 2,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 3,
+  "step": 2
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 3,
+  "step": 3
+ },
+ {
+  "operation": "submit",
+  "result": "passed",
+  "scene": 3,
+  "step": 4
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 3,
+  "step": 5
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/",
+    "status": 200,
+    "text": "Skip to content C Classroom Nico FennPupil YOUR CLASSROOM Home Assignments Upcoming work Messages Pupil home Hello, Nico Fenn. A little progress, every school day. Find your work and keep in touch. School time: 23 Dec 2026, 12:00 UTC YOUR NEXT STEP Everything in one place. Open an assignment to read the instructions and hand in your work. View schoolwork → SCHOOLWORK 6 Assignments to view All the work shared with you, in due order. CONVERSATIONS 0 Messages to read Keep questions and answers together. Your classes Class 7aMira Lumen Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "not_found",
+   "scene": 3,
+   "step": 6,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 3,
+  "step": 6
+ }
+]

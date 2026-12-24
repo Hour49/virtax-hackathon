@@ -23,7 +23,7 @@ Until `switching`, live users are not touched, apart from the short pause for th
 
 ## The run
 
-`updates::run` ties the parts together. It is a function over the ports, and its only state is the update's row in the ledger. `Updates::go_on` does **one piece of work** and says how it stands, so the owner can answer between two pieces. The program calls it again until the update is over. Every call first ends what was cut off: `Copier::recover`, then `Switcher::recover`, then it removes the test worlds that a crash left behind.
+`updates::run` ties the parts together. It is a function over the ports, and its only state is the update's row in the ledger. `Updates::go_on` does **one piece of work**, or several side by side for different versions, and says how it stands, so the owner can answer when nothing runs. The program calls it again until the update is over. Every call first ends what was cut off: `Copier::recover`, then `Switcher::recover`, then it removes the test worlds that a crash left behind.
 
 | Piece | Written down before it acts | What a restart finds |
 |---|---|---|
@@ -53,7 +53,7 @@ Until `switching`, live users are not touched, apart from the short pause for th
 
 **One round of tests** of a new build, for whatever has no answer yet: its own check, the checks of its parents, and the owner's checks; then the comparison, in five worlds; then the records of each real person, in two worlds for each of them. A world that was not ready in time goes on starting and takes up room, so the run removes it too. It ends at the first failure, because the next try is new code. **Whatever people save after the copy was taken is not in these tests,** also when somebody starts to use a version during them.
 
-**A check leaves nothing behind for the next one.** Each check of a wish, its own and those of its parents, has a fresh world to itself, one after the other. A wish that puts a message away passes its own check by doing that, and an owner's check that looks for this message afterwards would fail, although the wish works (found on virtax, 24 December 2026). Another order would only turn it round. The owner's checks share one world: they are written to leave room for each other, and the plain new app has passed them like that. This costs time and no more memory, because only one of these worlds is there at a time.
+**A check leaves nothing behind for the next one.** Each check of a wish, its own and those of its parents, has a fresh world to itself, one after the other. A wish that puts a message away passes its own check by doing that, and an owner's check that looks for this message afterwards would fail, although the wish works (found on virtax, 24 December 2026). Another order would only turn it round. The owner's checks share one world: they are written to leave room for each other, and the plain new app has passed them like that. This costs time and no more memory, because one round never has two of these worlds at once. Other versions can have theirs meanwhile ("What runs side by side").
 
 **"We don't know" has a limit.** It costs no try, so a hostile version could keep an update busy for ever: it switches its machine off in another place each time. So each build gets three rounds (starting value). After that it stays "unsure": its people go to the old version if that is safe, otherwise to the main app. An old version that is still unknown after three rounds counts as unsafe.
 
@@ -102,6 +102,44 @@ The tries end with the update. The wish itself is always kept.
 
 **What the people see.** Everybody hears in one sentence what the update did with their app, and why their version did not come along, if it didn't ([03](03-router.md), "What a person hears after an update"). The run stores who used what just before the switch (`used_before`), and the router compares it with the person's epoch. The reason follows from what the row of the update has about the tests, so nothing more is stored for it. Somebody who took up a version in the last moment before the gate closed goes to the right place too, but hears only that the app was updated. Whoever was on a version that has no build any more hears that we could not test it completely (`NotSure`), like everybody whose version was in no test.
 
+### What runs side by side
+
+In the fifth live run (24 December 2026, nested VM, one run), an update with three wishes took about 30 minutes, and at most 5,376 of the 7,934 MiB of the server were declared (counted from the sizes). The three wishes took 1,748 s one after the other, 1,412 s of that for the tests of their old versions. Most of this doesn't need each other.
+
+**The rule:** what doesn't need each other runs side by side, as far as there is room. Everybody gets the same result as one after the other, with the same reason, whatever is finished first.
+
+| Side by side | One after the other |
+|---|---|
+| The work on different versions | The work on one version: a try, its round of tests, the test of the old version. The next step follows from the answer |
+| The worlds of the test of one old version | A version and what it is built on: the child waits until its parent has a build that passed |
+| | The new main app, and the look at it when something is unclear ("Whose fault is it?"): nothing else runs then |
+
+**When something ends, the next work begins at once,** and does not wait for the slowest. A call of `go_on` ends when nothing runs any more. So with only one version, it still does one piece. If the work on one version has to wait, for example because the AI is busy, the others go on, and only then the answer is "not now". A question to the owner comes when everything else is done, as before.
+
+**The answers of one old version count in the order of its worlds,** and not in the order in which they come. If the first world says "we don't know" and the third says "unsafe", the answer is "we don't know", because one after the other the third world would never have been made.
+
+**Room.** The sizes that virtax counts decide, not the memory that is really used ([01](01-fleet.md), "Room").
+
+- **A step takes the room for all its worlds at once, or waits.** The comparison needs five. If two comparisons had three worlds each and waited for more, both would wait for ever.
+- **The worlds of an old version need each other less:** each of them comes to its end by itself. So that test takes as many at once as fit, at least one, and the others follow when one is gone.
+- **First asked, first served,** and what is asked at the same time goes in the order of the versions. Nobody overtakes, also not with a small world: otherwise a comparison could wait as long as small ones come.
+- **People come first.** Only a step that runs alone may put an idle fork to sleep for its worlds, as before. Every other one takes only what is free, and leaves room for one app machine for each person who uses or tries a version and has none awake, and for one more. So test worlds that are there side by side never keep somebody out of their app.
+- With little room, everything goes one after the other, as before. "No room" is an answer only for a step that is alone. Beside others it waits until one of them has ended.
+
+**Trouble beside others counts against nobody.** A version can be slow, end its machine or bring down our program, and then we don't know whose fault it is that something next to it did not come to its end. So:
+
+- **A clear answer counts,** wherever it was given: passed, failed at a step, not usable, looks different, safe, unsafe.
+- **An unclear one counts only if the version ran alone:** no answer, a machine that did not start, a failure of ours, or the end of our program. What ran beside something else is given back, its go or its round, and nothing is asked again beside others: from then on this version goes **alone**, for the rest of the update. This is stored together with what is given back.
+- Whatever goes alone comes last, when the others are done, one version after the other, and also the worlds of its old version one after the other. There, the limits count as before: three goes and three rounds.
+- **If the program ends,** everything that ran side by side is given back at the next start, and goes alone. If only one was running, its go or round is used up, as before. So the row says what runs side by side before it begins. A version that ends our program each time does it once beside others and three times alone. Then the update goes on without it, and the others have lost nothing.
+- The worlds of one old version run beside each other, too. If one of them gives no clear answer, the same round does all of them again, one after the other, and only that counts.
+
+**After a stop or a crash no world is left,** however many there were: all of them are made for the update, and the next call removes them first.
+
+**What remains.** All worlds share the processors and the disk of one server. A hostile version can make everything beside it slower, as much as one machine of its size can. An app that then shows an error page of its own has failed its check, and we can't see that it was only slow. It costs a try, of three. The look at the plain new app does not run beside others, so it can't tell. How much faster an update gets is not measured yet: the processors are shared, so it will be less than the room allows.
+
+**Order of building:** first the worlds of one old version side by side, because that saves most and changes no row. Then the versions side by side, with the room and the rule about trouble. Then the records of several people, two worlds for each: they took 30 s in the live run, but a wish that thirty people use needs thirty times two worlds.
+
 ### Who calls the run
 
 `OwnersUpdate` (`apps/control/src/updates/`) is background work that calls `go_on` until the update is over. The owner begins an update, answers, or stops it, and everything else goes on by itself, also after a restart: the ledger has the update, so nobody has to begin it again.
@@ -111,7 +149,7 @@ The tries end with the update. The wish itself is always kept.
 | Go on | The next piece comes at once |
 | Not now | The next piece comes after a pause: 5 seconds, then twice as long each time, 5 minutes at most (starting values). It is the same piece again, unless that one has reached its limit. A piece that worked sets the pause back. The owner sees why, and when it is tried again. If our clock is set back meanwhile, the pause does not get longer |
 | It waits for the owner | Nothing happens until the owner answers, goes on without answering, or stops |
-| Over, or no update | Nothing happens until the owner begins one. The owner sees how the last one ended, until the program starts again |
+| Over, or no update | Nothing happens until the owner begins one. The owner's page says how the last one ended, from its row in the ledger |
 
 **A piece that panics counts as "not now".** Background work that fails too often is given up, and an update that nobody goes on with would stay open for ever.
 

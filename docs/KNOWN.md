@@ -8,6 +8,13 @@ State them plainly. The README and the video script are written from this file.
 - **First test 2: 6 of 10 wishes moved to the new release, and the target was 9.** The other four were stopped by their own checks, which still
   looked for a label that the release had renamed. The product can't handle a renamed label yet (#144). "Moved" doesn't mean right: judges
   found something wrong in 4 of the 5 moved wishes that have a check. Details: `evidence/first-test-2/RESULT.md`.
+- **Ten wishes through our own builder: 9 of 10 came out, and that doesn't mean right.** 30 to 33 of 40 lines, two judges, 2 or 3 of 10 wishes right
+  in every line. The first judge counts 33 lines and 3 wishes, the second 30 and 2. All nine had passed their check. Both judges are Claude agents.
+  Details: `evidence/ten-wishes/README.md`.
+- **The list "missed two deadlines in a row" (wish 1, the one in the film) can leave a pupil out.** Two tasks have the same deadline, the pupil hands in
+  the one that was set first, and misses the other and the task before. That is two in a row by the wish's own text, and the pupil isn't on the
+  list. The film's version does this on both releases, and so does the one of the ten wishes (`evidence/ten-wishes/second-judge/raw/same-deadline.txt`).
+  All of them also count late work as missed. The page says that, the wish means it otherwise.
 - Checks see pages built on the server. Wishes that need scripts in the browser are not supported at first.
 - A check does not see styles. Text that only a style hides counts as visible.
   So a wish that changes only the looks is refused: no check could tell whether it works.
@@ -101,6 +108,8 @@ State them plainly. The README and the video script are written from this file.
 - The comparison doesn't see spaces that only a style shows, such as line breaks in a message. Style files are compared line by
   line, so we see that a wish's lines are all there and not that they still do something. A new release can bring a stronger rule,
   or put a comment around their place. Then the wish has lost its look, and nobody is asked.
+- The test of an old version has its worlds side by side since 24 December, as many as there is room for. This ran on fakes only.
+  How much time it saves on virtax, where all worlds share the processors, is not measured.
 - The test of an old version with the new data finds only what the owner's checks save. If they save nothing, no old version
   counts as safe. The same happens if the checks of the two releases get in each other's way, for example when both hand in
   the same assignment as the same pupil: that works only once.

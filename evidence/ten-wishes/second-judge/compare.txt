@@ -1,0 +1,6 @@
+40 lines, the same answer in 37
+first: 33 right; every line right in wishes [4, 5, 7]
+second: 30 right; every line right in wishes [4, 5]
+wish 1 line 2: first True | second False | Late work counts as missed. Nico, late with task 1 and missing task 2, is on the list. So is Élia's late task 2, named between two missed ones. The other way round, Élia misses 4 and 6 and hands in 5, which is due together with 6: that is in a row by this line, and she is not on the list.
+wish 3 line 4: first True | second False | In the test data Iona has two children and sees one: Lina isn't on the page at all, because she has no task this week. If both have a task, both names are there and each task says whose it is.
+wish 7 line 1: first True | second False | She can pick a task only when its deadline is over. The task with the very long title, which this wish names as a case, was set on 20 December and can't be picked on 23 December. What can be picked fills in class, title and text completely.

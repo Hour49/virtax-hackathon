@@ -16,6 +16,7 @@ OFFLINE = ATTACKS / "results/offline-2026-12-24-0539.json"
 ON_VIRTAX = ATTACKS / "results/live-2026-12-24-0625.json"
 GOLDEN = HERE.parent / "golden-3/results/golden-3-2026-12-24-054254.txt"
 KILLS = HERE / "tests/kills-example.txt"
+FAULTS = HERE.parent / "faults/results/2026-12-24-125242.json"
 PLAIN = {key: value for key, value in os.environ.items() if key != "NO_COLOR"} | {"TERM": "dumb"}
 EMPTY = ("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr")
 
@@ -108,7 +109,7 @@ class Made:
 
 
 def everything():
-    return Made("--golden", GOLDEN, "--attacks", ON_VIRTAX, "--attacks", OFFLINE, "--kills", KILLS)
+    return Made("--golden", GOLDEN, "--attacks", ON_VIRTAX, "--attacks", OFFLINE, "--kills", KILLS, "--faults", FAULTS)
 
 
 def changed(path, change):
@@ -442,11 +443,157 @@ class Kills(unittest.TestCase):
         self.assertEqual(made.count("kills"), 0)
 
 
+class OnNoCard(unittest.TestCase):
+    """What a file says and no card can show is said by its group."""
+
+    def group(self, path, *arguments):
+        """The exit code, the text of the group of this file, and the states of its cards. Removes the file."""
+        try:
+            made = Made("--attacks", OFFLINE, *arguments, path)
+        finally:
+            path.unlink()
+        group = made.page.one("data-source", path.name)
+        cards = group.marked("data-attack") + group.marked("data-kill")
+        return made.code, group.text, {card.attributes["data-state"] for card in cards}
+
+    def test_a_failure_that_is_on_no_card_is_said_by_its_group(self):
+        path = rewritten(GOLDEN, ("    ok  Ana gets their own work", "FAILED  Ana gets their own work"), *ONE_FAILED)
+        code, text, states = self.group(path, "--golden")
+        self.assertEqual((code, states), (1, {"stopped", "not-shown"}))
+        self.assertIn("NOT AS EXPECTED. FAILED: Ana gets their own work and nobody else's", text)
+
+        path = rewritten(KILLS, ("    ok  people see the new app\n", "FAILED  people see the new app: wanted '1', got '0'\n"),
+                         ("44 checks, 0 failed, 163 s\n", "44 checks, 1 failed, 163 s\n"), ("\nended with: 0\n", "\nended with: 1\n"))
+        code, text, states = self.group(path, "--kills")
+        self.assertEqual((code, states), (1, {"held"}))
+        self.assertIn("NOT AS EXPECTED. FAILED: people see the new app", text)
+
+    def test_a_run_that_ended_badly_after_good_checks_is_not_shown_as_a_good_one(self):
+        for file, argument in ((GOLDEN, "--golden"), (KILLS, "--kills")):
+            with self.subTest(argument):
+                code, text, _ = self.group(rewritten(file, ("\nended with: 0\n", "\nended with: 1\n")), argument)
+                self.assertEqual(code, 1)
+                self.assertIn("NOT AS EXPECTED. Every check is as expected, but the run ended with 1.", text)
+
+    def test_a_file_that_was_made_by_hand_says_so_on_the_page(self):
+        note = "The file says about itself: a fixture for test_page.py. Nobody's run wrote this file"
+        self.assertIn(note, everything().page.one("data-source", KILLS.name).text)
+        code, text, _ = self.group(rewritten(GOLDEN, ("\nvirtax: ", "\nnote:     put together by hand\nvirtax: ")), "--golden")
+        self.assertEqual(code, 0)
+        self.assertIn("The file says about itself: put together by hand", text)
+
+
 class Faults(unittest.TestCase):
-    def test_it_says_that_no_planted_fault_was_measured(self):
-        part = everything().page.one("data-part", "faults")
-        self.assertIn("not measured yet", part.text)
-        self.assertEqual(part.marked("data-attack"), [])
+    """The stored result 2026-12-24-125242.json never changes, so what it says can stand here."""
+
+    def made(self, change=None):
+        """The page with this result, after `change` did something to a copy of it."""
+        if change is None:
+            return Made("--attacks", OFFLINE, "--faults", FAULTS)
+        path = changed(FAULTS, change)
+        try:
+            return Made("--attacks", OFFLINE, "--faults", path)
+        finally:
+            path.unlink()
+
+    def line(self, made, name):
+        found = made.page.one("data-line", name)
+        return found.attributes["data-state"], found.one("data-with").text
+
+    def test_both_halves_are_there_with_every_line_and_its_state(self):
+        made = self.made()
+        self.assertEqual((made.code, made.said), (0, ""))
+        states = {half: {line.attributes["data-line"]: line.attributes["data-state"] for line in made.page.one("data-half", half).marked("data-line")}
+                  for half in ("faults", "harmless")}
+        self.assertEqual(states["faults"], {"F01": "noticed", "F02": "noticed", "F03": "noticed", "F04": "missed", "F05": "noticed"})
+        self.assertEqual(states["harmless"], {"H01": "passed", "H02": "asked", "H03": "stopped", "H04": "asked", "H05": "stopped"})
+
+    def test_the_two_counts_are_those_of_the_lines_and_stand_together(self):
+        page = self.made().page
+        self.assertTrue(page.one("data-count", "noticed").text.startswith("4 of 5 "))
+        self.assertTrue(page.one("data-count", "false-alarms").text.startswith("2 of 5 "))
+        self.assertIn("4 of 5 noticed by at least one test", page.one("data-half", "faults").text)
+        self.assertIn("2 of 5 stopped by mistake. A person is asked about 2 more", page.one("data-half", "harmless").text)
+
+        def two_less(result):
+            result["lines"] = [line for line in result["lines"] if line["id"] not in ("F04", "H05")]
+        page = self.made(two_less).page
+        self.assertTrue(page.one("data-count", "noticed").text.startswith("4 of 4 "))
+        self.assertTrue(page.one("data-count", "false-alarms").text.startswith("1 of 4 "))
+        self.assertIn("1 of 4 stopped by mistake. A person is asked about 2 more", page.one("data-half", "harmless").text)
+
+    def test_a_line_says_who_noticed_it_and_what_they_do(self):
+        made = self.made()
+        for name, verdict in {
+            "F01": "Noticed by the check of the wish (stops it) and the comparison (asks a person)",
+            "F02": "Noticed by the comparison with the owner's journeys (stops it)",
+            "F03": "Noticed by the comparison (asks a person)",
+            "F04": "NOBODY NOTICED IT. It is stopped, but so is the right version without the fault",
+            "H01": "Let through",
+            "H02": "A person is asked, also without this change",
+            "H03": "STOPPED, a false alarm, by the comparison, also without this change",
+        }.items():
+            with self.subTest(name):
+                self.assertEqual(self.line(made, name)[1], verdict)
+
+    def test_a_check_that_stops_a_harmless_change_is_a_false_alarm_only_if_it_lets_the_right_version_through(self):
+        def stop(*names):
+            def change(result):
+                for line in result["lines"]:
+                    if line["id"] in names:
+                        line["checks_of_the_app"][0] = {"passes": False, "failed": {"reason": "not_found", "scene": 1, "step": 1}}
+            return change
+        made = self.made(stop("H01"))
+        self.assertEqual(self.line(made, "H01"), ("stopped", "STOPPED, a false alarm, by the app's own checks"))
+        self.assertTrue(made.page.one("data-count", "false-alarms").text.startswith("3 of 5 "))
+        # H01 is a change to the version of wish 6, and W06 is that version without it.
+        made = self.made(stop("H01", "W06"))
+        self.assertEqual(self.line(made, "H01"), ("passed", "Let through. The app's own checks stop the right version without this change, too"))
+        self.assertTrue(made.page.one("data-count", "false-alarms").text.startswith("2 of 5 "))
+
+    def test_each_line_has_the_sentence_of_the_list_and_every_line_of_the_list_has_one(self):
+        words = json.loads((HERE.parent / "faults/words.json").read_text(encoding="utf-8"))
+        lines = json.loads((HERE.parent / "faults/lines.json").read_text(encoding="utf-8"))
+        self.assertLessEqual({line["id"] for line in lines}, set(words))
+        for line in self.made().page.marked("data-line"):
+            self.assertIn(words[line.attributes["data-line"]], line.text)
+
+    def test_a_result_without_one_half_or_with_a_line_that_nobody_can_read_makes_no_page(self):
+        def without(*names):
+            return lambda result: result.update(lines=[line for line in result["lines"] if not line["id"].startswith(names)])
+        for name, change, reason in (
+            ("no harmless change", without("H"), "harmless"),
+            ("no fault", without("F"), "fault"),
+            ("without what it is compared with", without("W01"), "W01"),
+            ("a line twice", lambda result: result["lines"].append(result["lines"][0]), "F01"),
+            ("no sentence", lambda result: result["lines"][0].update(id="F99"), "F99"),
+            ("no lines", lambda result: result.pop("lines"), "lines"),
+        ):
+            with self.subTest(name):
+                made = self.made(change)
+                self.assertEqual((made.code, made.html), (2, None))
+                self.assertIn(reason, made.said)
+
+    def test_it_says_when_where_and_whether_the_run_was_the_usual_one(self):
+        usual = self.made().page.one("data-source", FAULTS.name)
+        recorded = usual.one("data-recorded").text
+        for text in ("Recorded without virtax", "2026-12-24", "a fake", "commit 3c0d3e18978b,", FAULTS.name):
+            self.assertIn(text, recorded)
+        self.assertNotIn("run.sh", usual.text)
+        for name, text in (("2026-12-24-125739.json", "OLD_LABEL=1 evidence/faults/run.sh"),
+                           ("2026-12-24-124114.json", "commit 40d9c25c3ee7 with changes that are not committed,")):
+            made = Made("--attacks", OFFLINE, "--faults", FAULTS.parent / name)
+            self.assertIn(text, made.page.one("data-source", name).text)
+
+    def test_without_a_file_the_part_says_so_and_nothing_is_counted(self):
+        made = Made("--attacks", OFFLINE)
+        self.assertEqual(made.code, 0)
+        self.assertIn("made without a result", made.page.one("data-part", "faults").text)
+        self.assertEqual([made.page.marked("data-count", name) for name in ("noticed", "false-alarms")], [[], []])
+
+    def test_a_page_takes_one_result_only(self):
+        made = Made("--attacks", OFFLINE, "--faults", FAULTS, "--faults", FAULTS)
+        self.assertEqual((made.code, made.html), (2, None))
 
 
 if __name__ == "__main__":

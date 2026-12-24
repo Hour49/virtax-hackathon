@@ -65,7 +65,7 @@ pub struct Ports {
     pub fleet: Arc<dyn Fleet>,
     pub workspace: Arc<dyn Workspace>,
     pub dialer: Arc<dyn Dialer>,
-    /// `Mounted` hands it on to the run of an update, so there is only one.
+    /// The same as the run of an update has. Otherwise the owner's page shows none of its pages.
     pub kept: Arc<dyn KeptPages>,
     pub clock: Arc<dyn Clock>,
     pub ids: Arc<dyn Ids>,
@@ -97,16 +97,14 @@ pub struct Mounted {
     pub work: Vec<Arc<dyn Work>>,
     /// Visits to test worlds, for checks and for the tests of an update.
     pub observations: Arc<dyn Observations>,
+    /// The kept pages in their closed frames. It gives the owner's page their addresses.
+    pub shown: Arc<ShownPages>,
     /// Makes wishes.
     pub builder: Arc<Builder>,
     /// Builds them again for an update. Without an AI it is one that builds nothing.
     pub rebuild: Arc<dyn Rebuild>,
     /// It also writes down each open yes, which an update asks for (`OpenYeses`).
     pub trials: Arc<Trials>,
-    /// Where the run of an update keeps the pages for the owner. `shown` reads the same ones.
-    pub kept: Arc<dyn KeptPages>,
-    /// The kept pages in their closed frames. It gives the owner's page their addresses.
-    pub shown: Arc<ShownPages>,
 }
 
 /// `pass_key` signs the passes. It is random and made at every start.
@@ -173,11 +171,10 @@ pub async fn mount_with(
             Arc::new(Settling(made.trials.clone())),
         ],
         observations,
+        shown,
         rebuild: made.rebuild,
         builder: made.builder,
         trials: made.trials,
-        kept: ports.kept,
-        shown,
     })
 }
 
@@ -341,6 +338,8 @@ pub struct Parts {
     pub updates: Option<Arc<Updates>>,
     /// The same updates, for the owner: it is in `work` too, so whatever begins here goes on by itself.
     pub owners_update: Option<Arc<OwnersUpdate>>,
+    /// The program's own connection, only to read through it, so that nobody opens the file a second time.
+    pub ledger: Arc<dyn Ledger>,
     pub doorman_key: Secret<String>,
 }
 
@@ -396,7 +395,7 @@ async fn offline(router: router::Settings) -> Result<Parts, WiringError> {
         live: live.clone(),
         release: live,
         runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
-        ledger,
+        ledger: ledger.clone(),
         fleet,
         workspace: platform.clone(),
         dialer: platform,
@@ -412,6 +411,7 @@ async fn offline(router: router::Settings) -> Result<Parts, WiringError> {
         work: mounted.work,
         updates: None,
         owners_update: None,
+        ledger,
         doorman_key: Secret::new(random()?.iter().map(|byte| format!("{byte:02x}")).collect()),
     })
 }

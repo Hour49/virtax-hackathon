@@ -9,6 +9,7 @@ use control::wiring::{Mounted, Ports, mount};
 use http::{Request, Response};
 use std::sync::Arc;
 use yours_core::operation::{NoHook, Runner};
+use yours_core::ports::kept_pages::KeptPages;
 use yours_testkit::build::{release, school_time};
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::kept_pages::FakeKeptPages;
@@ -26,6 +27,8 @@ async fn program() -> Mounted {
     let clock = Arc::new(FakeClock::new(school_time()));
     let platform = Arc::new(FakePlatform::default());
     let fleet = FakeFleet::new(platform.clone(), ledger.clone(), clock.clone());
+    let pages = Arc::new(FakeKeptPages::default());
+    pages.keep(&kept(1)).await.unwrap();
     let ports = Ports {
         live: live.clone(),
         release: live,
@@ -34,16 +37,14 @@ async fn program() -> Mounted {
         fleet: Arc::new(fleet),
         workspace: platform.clone(),
         dialer: platform,
-        kept: Arc::new(FakeKeptPages::default()),
+        kept: pages,
         clock,
         ids: Arc::new(FakeIds::default()),
         ai: None,
     };
-    let settings = router::Settings::new("http", HOST);
-    let mounted = mount(ports, settings, [3; 32]).await.unwrap();
-    // As the run of an update does it. If the frames had others, they would show nothing.
-    mounted.kept.keep(&kept(1)).await.unwrap();
-    mounted
+    mount(ports, router::Settings::new("http", HOST), [3; 32])
+        .await
+        .unwrap()
 }
 
 /// As the listener asks: an early answer ends the request.

@@ -69,9 +69,10 @@ pub struct Live {
     pub fleet: Arc<MachineFleet>,
     pub workspace: Arc<dyn Workspace>,
     pub dialer: Arc<dyn Dialer>,
+    /// The one of the whole program: the run of an update writes them, and the owner's page shows them.
+    pub kept: Arc<KeptPagesFolder>,
     /// The one of the whole program: for wishes, trials and updates.
     pub runner: Arc<Runner>,
-    pub kept: Arc<KeptPagesFolder>,
 }
 
 pub(super) async fn connect(real: &Real, router: router::Settings) -> Result<Parts, WiringError> {
@@ -129,6 +130,7 @@ pub async fn start<P: Platform>(
         work: mounted.work,
         updates: Some(updates),
         owners_update: Some(owners_update),
+        ledger: live.ledger.clone(),
         doorman_key: real.doorman_key.clone(),
     })
 }
@@ -280,7 +282,7 @@ impl UpdateParts {
             four_way: Arc::new(four_way),
             records: Arc::new(records),
             old_with_new: Arc::new(self.old_with_new(live, mounted, checks, releases)),
-            kept: mounted.kept.clone(),
+            kept: live.kept.clone(),
             copier: self.copier.clone(),
             switcher: Arc::new(switcher),
             clock,
