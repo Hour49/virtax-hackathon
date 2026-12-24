@@ -99,6 +99,13 @@ Also:
 
 Plain pages built on the server. The map refreshes itself.
 
+**What every page there shares** (`apps/control/src/frame/manage.rs`):
+
+- Our look and our policy, and no script.
+- **A form works only from our own page, for one session and one deed.** Its hidden ID follows from the session key, the deed and what the deed is about, for example "yes" and the version. So nothing is stored, nobody else can know it, and a button on an old page can't act on something newer. The request has to come from `manage` itself, as a form. Otherwise nothing changes, and the page says so.
+- A page can load itself again after some seconds (the header `Refresh`). One with something to type or choose in never does, because that would be lost.
+- The status is one of a short list: 200, 400, 403, 404, 409, 502 and 503.
+
 ## Done when
 
 - [ ] Two people open the same address and see two different versions.
