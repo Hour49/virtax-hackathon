@@ -1,0 +1,96 @@
+# Golden path 2 on virtax: the live runs
+
+One command, in the VM of [infra](../../infra/README.md), and nobody else may be using it:
+
+```bash
+AI=claude COMES="missed-deadlines put-away handed-in" apps/control/tests/golden-2-live.sh
+```
+
+The class app is updated from release 1 to release 2 while people use it. The plan, and what each check would show if something were broken, is in
+[docs/specs/05-update-tester.md](../../docs/specs/05-update-tester.md), "Golden path 2 on virtax". Every run keeps what it said in `results/`, also when it fails.
+The times are of a nested VM on a busy desktop and not for publishing.
+
+**Golden path 2 passed on virtax once: run 8.** It passes when one run gets to its end by itself and every check is ok.
+
+## Run 8, 24 December 2026, 17:08 (`results/golden-2-2026-12-24-150835*`, commit 4970c17)
+
+**42 checks, 0 failed.** The script ended by itself after 438 s; the update took 275 s of that, from "Begin" to the end. Nothing stood in for a part of `control`,
+and nobody helped by hand.
+
+| Wish | What became of it |
+|---|---|
+| 1, two deadlines missed | The merge broke a page, and its own check saw that. The AI built it again with one question. The comparison said "looks different", the owner said yes, and it came along |
+| 9, messages put away | The merge did not fit. The AI built it again with one question, then the same. The message that was put away is still away |
+| 11, tasks handed in | Git alone moved it, and all three tests passed. Nobody was asked |
+| 3, this week | Failed its own check three times, as expected (its check looks for a label that release 2 has renamed). Its person stays on the old version, which was tested as safe |
+
+- **Pages:** 500 looks by five people, and none was broken. The slowest took 1.6 s. One person was told once that the app is newer now, 0.7 s after the switch.
+- **Saves:** 33 were answered with "saved", and each is in the database once. The longest wait during the switch was 0.3 s. None had to be given back in this run.
+- **Two first tries failed with a 502** (wishes 1 and 3). That was the merged code of the wishes: release 2 calls the field `deadline` now `due_at`, and their pages still ask for
+  `deadline`. The same step fails in the same way without virtax (`evidence/first-test-2/run/wish-01/move/result.json` and `wish-03`), and in each live run. The text of the page is empty
+  in our log because we don't keep it (`crates/updates/src/run/rounds.rs`, `without_page_text`).
+- **The AI:** four questions, 0.72 dollars at list prices.
+- **Commits into the ledger:** 2,570, middle 9 ms, 99% under 30 ms, longest 553 ms. Our looks in the same queue: middle 0.4 ms, longest 619 ms.
+
+**What it doesn't show:**
+- It is one run, on a busy desktop. No other build or test of ours ran beside it (load 12 to 17), and in run 7 and the planted run they did. So it says nothing about why run 7 had a 502, or whether that can
+  come again on a busy computer, and its times can't be compared with theirs.
+- One of the four wishes did not come along. That is what should happen with it, but nobody has seen all four come along.
+- "Begin" and the owner's yes were called by the test program and not through the owner's pages.
+- The wishes were written before (first test 2 and `evidence/fourth-wish`), and not made in this run.
+- The comparison said "looks different" for both wishes that the AI had built again, so a person had to decide.
+
+## The run with planted mistakes, 24 December 2026, 15:59 (`results/golden-2-2026-12-24-135925*`, commit a688ab9)
+
+**It found both mistakes, both were repaired, and it did not get to the switch.** `planted/` has two answers of the AI, each with one mistake that we put in with
+`plant.py`. `PLANTED="missed-deadlines put-away"` puts them where `control` keeps the answers it already has, so no part of `control` is replaced.
+
+| Wish | The mistake | What the comparison said | Then |
+|---|---|---|---|
+| 1 | A teacher's message is sent twice | "journey day-of-teacher-2, step 12, on /messages: it saves something else (save 2)" | The real AI got this reason, and its next answer passed |
+| 9 | "Upcoming work" is in the wrong order | "journey day-of-pupil-3, step 9, on /upcoming: other content (node 23)" | The same |
+
+- In both cases the wish's own check and the owner's checks had passed. Only the comparison saw the mistake. "Passed" for the next answer means: both checks passed, and the
+  comparison said "looks different", so a person has to decide.
+- Elia's wish (`handed-in`) was moved by git alone at the first try, and the comparison passed it. That is the first wish on virtax that needs no yes from the owner.
+- The third wish failed its own check three times, as in the runs before.
+- **Why it stopped:** a mistake of our script. The people who save while the versions are tested had 40 messages each, enough for 31 minutes, and the owner was asked after
+  34 minutes. So nobody said yes, nothing was switched, and the last checks did not run. Until then 8 checks were ok and none failed, and no page of 1,210 was broken.
+  They last for two hours now (`apps/control/tests/test_savers_last.py`).
+
+**What it says about the 502 of run 7:** it doesn't explain it. Nothing here took 2 s, which is when the doorman gives up. But it shows where waiting comes from.
+`control` and its ledger are on the computer itself, the machines are in the VM. Load 29 to 46, 16 processors.
+
+| | While a version is built (its worlds and its point), 179 s | The rest, 1,914 s |
+|---|---|---|
+| Commits into the ledger | 4.0 a second | 1.3 a second |
+| One commit: middle, 99% under, longest | 25, 149, 702 ms | 24, 84, 623 ms |
+| Our look into the ledger, in the same queue as the data requests | 0.5, 91, 861 ms | 0.5, 33, 628 ms |
+| `SELECT 1` in the live database, through virtax | 52, 254, 389 ms | 59, 248, 1,273 ms |
+
+- The longest looks came right with the longest commits: 861 ms with 702, 628 with 623. So whoever asks the ledger does wait behind its commits.
+- The database did not get slower while versions were built.
+- Run 7's 502 came while a version was built, too. There our script also read the ledger file from outside, about 13 times a second, and now it doesn't. That fits the ledger as
+  the cause, and it is no proof: this run had no 502 to look at. When exactly virtax made a point is not written down, only when a version was built.
+
+## Run 7, 24 December 2026, 15:10 (`results/golden-2-2026-12-24-131008*`, commit 6e3604e)
+
+The script ended by itself after 1,572 s. **34 of 35 checks were ok, and one failed: two of 1,028 pages were not the app.** Two wishes were rebuilt by
+the real AI (four questions, 0.73 dollars at list prices, with the two for the third wish), compared, accepted by the owner, and came along. The third wish
+stayed on its old version, which was tested as safe. All 114 answered saves are there once.
+
+- **One 502,** for `parent-2` at 15:25:46: a data request took `control` longer than the 2 s that the doorman waits. **We don't know what it waited for.** virtax
+  was making the point of a new version then, by the times in `-steps`.
+- **Our own script may have a part in it.** It had the ledger file of the running `control` open a second time and read it about 13 times a second. With this kind of file a
+  reader and a commit stand in each other's way, and every data request waits behind the commits. Its own looks waited over a second 23 times, up to 4.4 s
+  (`-ledger-waits`). A full test run of ours was also going on, on the same computer.
+- **One 409,** for `teacher-2` during the switch. By its status and the code it was our page "The app is newer now", which spec 03 asks for. The script did not
+  know it yet, and did not write its title down. It counts this page on its own now.
+
+## Run 6, 14:43 (`-124332*`)
+
+Stopped in the middle, about 8 minutes after "Begin", by a mistake of the script: its second look into the ledger file found it locked, and the script gave up.
+
+## Runs 1 to 5
+
+They are in the table of the spec. Run 5 was helped by hand at its end (`-115037-by-hand.txt`), so it doesn't count.

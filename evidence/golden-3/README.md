@@ -20,6 +20,8 @@ fails: command, commit, date, version, computer, every check, and how it ended.
 | [`golden_3/live.sh`](results/golden-3-2026-12-24-054058.txt) | 51 of 51 |
 | [`golden_3/live.sh`](results/golden-3-2026-12-24-054254.txt) | 51 of 51 |
 | [`live-start.sh control`](results/start-control-2026-12-24-054357.txt) | 16 of 16. In it: 9 of 9 at `control` itself, and 51 of 51 with the defences switched off |
+| [`live-start.sh cuts`](results/start-cuts-2026-12-24-100139.txt), after a merge had changed the script | 9 of 9 |
+| [`live-start.sh control`](results/start-control-2026-12-24-100906.txt), the same | 16 of 16, with the same 9 of 9 and 51 of 51 in it |
 
 Earlier runs of that day kept no files.
 
