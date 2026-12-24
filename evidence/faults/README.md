@@ -16,7 +16,8 @@ comparison, and the checks and journeys of the owner. Fakes: virtax and the data
 
 ## Forty of sixty, 24 December 2026
 
-**17 of 20 faults are noticed by at least one test. The comparison stops 11 of 20 harmless changes by mistake.** One run of all forty lines
+**17 of 20 faults are noticed by at least one test. The comparison stops 11 of 20 harmless changes by mistake, and asks a person about 8 more.** Only H01 goes through
+without a person. "Noticed" means that a test says something else than about the same wish without the fault. That can also be a question to a person: no test stops F03. One run of all forty lines
 ([result](results/2026-12-24-162200.json), commit 24201b4), after the two repairs of the comparison (#214, #230). A second run after merging `next` gave the same answer in every line
 ([again](results/2026-12-24-163244.json); only this text and KNOWN.md were not committed then). `python3 evidence/faults/show.py FILE` prints every line of it.
 
@@ -38,9 +39,18 @@ happen. Our guesses for the thirty new ones ([EXPECTED-3.md](EXPECTED-3.md)) wer
 
 **Where the eleven false alarms come from**
 
-- **Nine of them are stopped without the harmless change, too** (H03, H05, H07, H12, H16, H17, H18, H20, H21). The right versions of wishes 2, 4, 5, 7 and 10 are stopped as soon as
-  release 2 comes. For 2 and 4 that is only the renamed label (point 1 under "Why"). For 5, 7 and 10 it is also the page "Upcoming work", which is new in the release (point 3 for wish 5).
-- **Two have a cause of their own: H10 and H11.** The version reads the same data in smaller pieces, pupil by pupil or class by class. The comparison takes that for other data.
+| Cause | Lines | Where it shows |
+|---|---|---|
+| Only the renamed label (point 1 under "Why") | H03, H05, H16 | With the old label kept, nothing stops them |
+| Only the page "Upcoming work", which is new in the release (point 3 under "Why") | H07, H18 | The same six steps as without the change, all on that page, with both labels |
+| The change itself: the same data, read in smaller pieces, pupil by pupil or class by class | H10, H11 | The reads of 2 and of 3 steps. The comparison takes them for other data |
+| The change itself: ticks are saved one by one and not in one go | H12 | The saves of 5 steps. The check of the wish fails too, because it looks for the old form |
+| The change itself: another order of the work that is handed in | H17 | One step, `check 11`, which is the same without the change |
+| The change itself: a button with another text, a menu in place of links | H20, H21 | The check of the wish doesn't find its button or its link any more, and fails too |
+
+**So six of the eleven would stay if the label and the new page were both repaired.** For four of these six (H12, H17, H20, H21) the right version is stopped today as well, for the label or the page.
+
+The right versions of five wishes are stopped as soon as release 2 comes, without any change of ours: 2 and 4 only by the label, 5 only by the new page, 7 and 10 by both.
 
 **With the old label kept** ([result](results/2026-12-24-162410.json)) the comparison stops 8 and asks about 9, and at least one test notices 19 of 20 faults, all but F17. So this one label hides F13 and F14 from
 us and makes three of the false alarms. This run explains the first one and doesn't replace it. The product can't change a label in a check yet (#144).
@@ -49,8 +59,17 @@ us and makes three of the false alarms. This run explains the first one and does
 
 - **Faults:** we expected 19 of 20 to be noticed, all but F17. F13 and F14 are missed as well.
 - **The comparison was to see F06 and F16.** It says the same as without them. The app's checks see F06, and the check of the wish sees F16.
-- **False alarms:** we expected 14. H06, H08, H09 and H19 are only asked about, and H10 is stopped, which we did not expect.
+- **F18 and F19:** we expected a question about F18, and it is stopped. The check of the wish was to let F19 through, and it stops it.
+- **False alarms:** we expected 14. H06, H08, H09 and H19 are only asked about, and H10 is stopped, which we did not expect. We thought that the label stops the right version of
+  wish 3, and it doesn't: that is why H06, H09 and H19 are only asked about, and H11 is stopped for its reads and not for the label.
+- **The check of the wish stops H12,** which we did not expect.
 - **With the old label** we expected H10 and H11 to change nothing and H17 to be asked about, and all three are stopped. We expected H08 to be stopped, and a person is asked.
+  H06 was to be as without the change, and a person is asked at two steps more.
+
+H12, H14 and H21 are built the other way round from the list, because the stored versions already have what the list changes to (see EXPECTED-3.md).
+
+Before the forty, the first ten ran twice more, without #230 ([result](results/2026-12-24-152137.json)) and with it ([result](results/2026-12-24-152335.json)). Our guesses for these two are in
+[EXPECTED-4.md](EXPECTED-4.md).
 
 The versions are those that the AI built, and twenty of each kind are still few. The list says which kinds of fault are caught, and not how often they happen.
 
