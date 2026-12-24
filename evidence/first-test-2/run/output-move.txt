@@ -1,0 +1,21 @@
+04:48:20 start: move run --calls 30 --jobs 2, commit 46fac8b, release 2 is guests/class-app-v2 of commit 3895c0e
+04:49:50 run/wish-01/move/try-1: usable after 68 s
+04:51:32 run/wish-03/move/try-1: check_failed after 89 s
+04:52:02 run/wish-02/move/try-1: check_failed after 205 s
+04:54:35 run/wish-03/move/try-2: check_failed after 183 s
+04:55:25 run/wish-02/move/try-2: check_failed after 202 s
+04:57:03 run/wish-03/move/try-3: check_failed after 147 s
+04:57:54 run/wish-04/move/try-1: check_failed after 44 s
+04:58:38 run/wish-02/move/try-3: check_failed after 193 s
+05:00:01 run/wish-05/move/try-1: check_failed after 78 s
+05:00:06 run/wish-04/move/try-2: check_failed after 132 s
+05:01:57 run/wish-04/move/try-3: check_failed after 111 s
+05:03:39 run/wish-05/move/try-2: check_failed after 218 s
+05:04:02 run/wish-07/move/try-1: check_failed after 112 s
+05:06:37 run/wish-05/move/try-3: check_failed after 178 s
+05:07:52 run/wish-08/move/try-1: usable after 64 s
+05:09:37 run/wish-09/move/try-1: usable after 99 s
+05:11:59 run/wish-10/move/try-1: check_failed after 136 s
+05:12:04 run/wish-07/move/try-2: usable after 483 s
+05:19:50 run/wish-10/move/try-2: usable after 471 s
+

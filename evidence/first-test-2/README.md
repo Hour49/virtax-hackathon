@@ -10,6 +10,7 @@
 | `world.py` | A fresh app with its development stand-in, in containers without a way out |
 | `stand_in.py` | Runs the checks of the counted result. The variable `CHECK_RUNNER` names another program, such as the product's own runner, to repeat them |
 | `personal.py` | Looks for personal data in everything we publish |
+| `repeat.py` | Runs everything on release 1 again, without a model call, and compares each step with what is stored |
 | `prompts/` | Every text that the AI gets, and `judge.md` for the judge |
 | `test_ft2.py`, `test_ask.py` | Self-checks, without a model call: `uv run test_ft2.py`, `python -m unittest test_ask` |
 | `trial/` | A try of the scripts with one made-up wish. Nothing in it counts for the result |
@@ -25,6 +26,9 @@ uv run ft2.py serve run --only 3 --on 1                             # for the ju
 uv run ft2.py clean
 uv run ft2.py summary run
 ```
+
+The scripts changed once after the build and before the move, in commit 46fac8b: they could not start release 2. All runs on release 1 were
+repeated with the new ones, and every step was the same (`run/output-repeat.txt`).
 
 A run that stopped, for example at a usage limit, goes on when the same command is given again. The judge's answers go into
 `run/wish-03/judge.json`, one value for each "Done when" line, and `null` for "gone":
