@@ -335,6 +335,7 @@ def release_rules(value):
         if rename["from_contract"] == "class-app-v1":
             require(rename["from"] in catalog, "release.rename_unknown", rename["from"])
             require(rename["kind"] == catalog[rename["from"]]["kind"], "release.rename_kind", rename["from"])
+        unique([*rename.get("renamed_fields", {}).values(), *rename.get("new_fields", {})], "release.rename_field")
     paths = [value["data_contract"]["schema"]["path"]] + [m["path"] for m in value["migrations"]] + [c["path"] for c in value["owner_checks"]]
     if value["app"]["kind"] == "source":
         paths.append(value["app"]["path"])

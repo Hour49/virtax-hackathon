@@ -4,7 +4,7 @@
 use serde_json::json;
 use std::sync::Arc;
 use yours_core::formats::check::{Check, FailureReason};
-use yours_core::formats::release::{ContractName, OperationKind, OperationName};
+use yours_core::formats::release::{ContractName, FieldName, OperationKind, OperationName};
 use yours_core::ids::{Hash, TestWorldId};
 use yours_core::ports::fleet::TestWorld;
 use yours_core::ports::guest::{Method, Page, PageRequest};
@@ -166,7 +166,8 @@ fn observations() -> FakeObservations {
         operation: OperationName::new(name).unwrap(),
         kind: OperationKind::Read,
         about: vec![person("pupil-1")],
-        content: Hash::of(name.as_bytes()),
+        classes: vec![],
+        content: [(FieldName::new("family").unwrap(), Hash::of(name.as_bytes()))].into(),
         allowed: true,
     };
     let shown = Observation {
