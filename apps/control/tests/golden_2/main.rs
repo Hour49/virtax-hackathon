@@ -35,6 +35,37 @@ use yours_updates::run::{How, Now};
 /// What our page says around the normal app.
 const LEFT_BEHIND: &str = "your version could not come along";
 
+/// The whole update, until it has switched. The answer is how often somebody opened the app meanwhile.
+async fn goes_on_while_people_use_the_app(town: &Town) -> usize {
+    let is_over = Cell::new(false);
+    let update = async {
+        let mut now = Now::GoOn;
+        while now == Now::GoOn {
+            now = town.updates.go_on().await;
+        }
+        is_over.set(true);
+        now
+    };
+    let people = async {
+        let mut pages = 0;
+        while !is_over.get() {
+            for name in [ANA, BEN, ZOE, VISITOR] {
+                town.uses_the_app(name).await;
+                pages += 1;
+                sleep(Duration::from_millis(1)).await;
+            }
+        }
+        pages
+    };
+    let (now, pages) = tokio::join!(update, people);
+    let how = How::Switched;
+    assert!(
+        matches!(&now, Now::Over { how: found, .. } if *found == how),
+        "{now:?}"
+    );
+    pages
+}
+
 #[tokio::test(start_paused = true)]
 async fn the_update_moves_whom_it_can_and_keeps_the_others_safe() {
     let town = Town::new().await;
@@ -49,34 +80,8 @@ async fn the_update_moves_whom_it_can_and_keeps_the_others_safe() {
     assert!(town.sees(VISITOR).await.contains("old app"));
 
     town.updates.begin(&release("release-2")).await.unwrap();
-    let is_over = Cell::new(false);
-    let pages = Cell::new(0);
-    let update = async {
-        for _ in 0..200 {
-            match town.updates.go_on().await {
-                Now::GoOn => {}
-                Now::Over { how, .. } => {
-                    is_over.set(true);
-                    return how;
-                }
-                other => panic!("{other:?}"),
-            }
-        }
-        panic!("it never comes to an end")
-    };
-    // Everybody uses the app all the time.
-    let people = async {
-        while !is_over.get() {
-            for name in [ANA, BEN, ZOE, VISITOR] {
-                town.uses_the_app(name).await;
-                pages.set(pages.get() + 1);
-                sleep(Duration::from_millis(1)).await;
-            }
-        }
-    };
-    let (how, ()) = tokio::join!(update, people);
-    assert_eq!(how, How::Switched);
-    assert!(pages.get() > 50, "{} pages", pages.get());
+    let pages = goes_on_while_people_use_the_app(&town).await;
+    assert!(pages > 50, "{pages} pages");
     // The people went on while each version was tested, and some waited at the gate.
     let seen = town.seen.lock().unwrap().clone();
     assert!(

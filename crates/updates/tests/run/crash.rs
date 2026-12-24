@@ -89,6 +89,7 @@ fn an_end_at_any_place_leaves_the_old_state_or_the_new_one() {
 /// The first end is at every seventh place, and the second one at a few places of the repair after it.
 #[test]
 fn a_second_end_during_the_repair_changes_nothing_about_that() {
+    let ends = std::sync::atomic::AtomicUsize::new(0);
     at_every_place(|number| {
         let place = number * 7;
         for second in [1, 2, 3, 5, 8, 13, 40] {
@@ -101,9 +102,11 @@ fn a_second_end_during_the_repair_changes_nothing_about_that() {
             program.goes_as_far_as_it_can();
             let program = stage.repair();
             is_as_it_should_be(&stage, &program);
+            ends.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
         true
     });
+    assert!(ends.into_inner() > 100, "the update ended too early");
 }
 
 /// The machines of half a test world are there, and nobody could write their names down.

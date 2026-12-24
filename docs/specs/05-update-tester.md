@@ -106,12 +106,12 @@ Worlds: **A** (old), **A2** (old again), **A+** (old with the wish), **B** (new)
 **Compare in this order:**
 
 1. **Clean the pages.** Parse the HTML into a tree and ignore attribute order and meaningless spaces.
-2. **Find the noise.** What differs between A and A2 is a *candidate* for noise, on that page and in that place only. The kinds of noise we ignore, such as times and random IDs, are a short list that a person has read. **Never ignored:** rights, names, numbers that mean something, and how many saves were made. Noise that is not on the list makes the result "a person decides".
+2. **Find the noise.** What differs between A and A2 is a *candidate* for noise, on that page and in that place only. The kinds of noise we ignore, such as times and random IDs, are a short list that a person has read. **Never ignored:** rights, names, numbers that mean something, and how many saves were made. Noise that is not on the list makes the result "a person decides". **If the old app differs from itself where nobody can see it** (saves, reads, status, headers, whether a step is possible), the result is "unsure", because the owner can't judge that on a page. **A page that only the tested version makes too large or unreadable is "failed",** because testing again would end the same way. If it can't be read in another world either, it is "unsure".
 3. **Sort the pages.** If A and A+ are the same on a page, the wish did not touch it.
 4. **Untouched pages:** B+ must equal B, in content and in data operations. **The menu and the other parts that every page shares are compared on their own.** Otherwise a wish that adds a page would "touch" every page through the menu, and this strict rule would never apply. **Style files are compared too,** because a wish may change nothing else.
 5. **Touched pages:** the locked check must pass on B+, and the wish must make the same difference: B to B+ like A to A+.
 
-**Operations are compared as differences too.** A wish that saves its own records makes extra operations in both rows, and that is right. **Saves** must be the same exactly: what, for whom, how often, in which order. For **reads** we compare only what kind of data and whose, because a rebuilt wish is new code and may read in another order, or once more. Release 2 may rename an operation, so each release brings a short, reviewed list of old and new names.
+**Operations are compared as differences too.** A wish that saves its own records makes extra operations in both rows, and that is right. **Saves** must be the same exactly: what, for whom, how often, in which order. For **reads** we compare only what kind of data and whose, because a rebuilt wish is new code and may read in another order, or once more. Release 2 may rename an operation or a field, so each release brings a short, reviewed list of old and new names. That is why the recording has one hash for each field and not one for all.
 
 | Result | Meaning |
 |---|---|
@@ -129,14 +129,6 @@ For the recordings:
 - If a step can't be done in a world, the journey opens the address where that step ended with the wish, says "not possible", and goes on.
 - Style files are recorded whole, also imported ones.
 - Every world has the same fixed time. `Observations` takes care of that.
-
-Three cases that the table above leaves open:
-
-| Case | Result |
-|---|---|
-| The old app differs from itself where nobody can see it on a page: saves, reads, status, headers, whether a step is possible | Unsure |
-| A page is too large or can't be read, and only with the new version | Failed. Testing again would end the same way, and the AI could never repair it |
-| It can't be read in another world either | Unsure |
 
 **Limits:** we only find what the journeys reach. The journeys come from test users and from the checks. We report which pages no journey opened.
 

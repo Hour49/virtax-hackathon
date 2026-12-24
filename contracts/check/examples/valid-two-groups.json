@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "names": {
+    "links": [],
+    "headings": [
+      "How it went"
+    ],
+    "labels": [
+      "How hard was it?",
+      "Time spent",
+      "Save answer"
+    ],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "pupil-1",
+      "steps": [
+        {
+          "open": "/assignments?id=4"
+        },
+        {
+          "submit": {
+            "form": {
+              "heading": "How it went"
+            },
+            "fields": [
+              {
+                "label": "How hard was it?",
+                "value": "Just right"
+              },
+              {
+                "label": "Time spent",
+                "value": "Under an hour"
+              }
+            ],
+            "button": "Save answer"
+          }
+        },
+        {
+          "expect_field": {
+            "label": "How hard was it?",
+            "value": "Just right"
+          }
+        },
+        {
+          "expect_field": {
+            "label": "Time spent",
+            "value": "Under an hour"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -172,7 +172,7 @@ fn text_of(record: &VersionRecord) -> String {
     let change = &record.build.as_ref().unwrap().change;
     match &change.as_slice()[0] {
         Block::New { content, .. } => content.clone(),
-        other => panic!("{other:?}"),
+        other @ Block::Edit { .. } => panic!("{other:?}"),
     }
 }
 
@@ -337,6 +337,11 @@ impl Eyes {
 pub fn another_page() -> LastFailure {
     let why = "/steps shows something else".to_owned();
     LastFailure::OtherTest { why }
+}
+
+fn seam<T: ?Sized>(places: &Arc<Places>, inner: Arc<T>) -> Arc<Seam<T>> {
+    let places = places.clone();
+    Arc::new(Seam { inner, places })
 }
 
 impl Stage {
@@ -533,10 +538,6 @@ impl Stage {
     /// The program from its start. Nobody has called `recover` yet, so its gate for pages is closed.
     pub fn start(&self, places: Places) -> Program {
         let places = Arc::new(places);
-        fn seam<T: ?Sized>(places: &Arc<Places>, inner: Arc<T>) -> Arc<Seam<T>> {
-            let places = places.clone();
-            Arc::new(Seam { inner, places })
-        }
         let gate = FakeGate::default();
         run(gate.close());
         let pages = Arc::new(Pages {
@@ -544,44 +545,13 @@ impl Stage {
             live: self.live.clone(),
             let_in: Mutex::default(),
         });
-        let connections = FakeConnections::new(self.platform.clone(), self.live.clone());
-        let machine = run(self.database.machine()).unwrap();
-        connections.starts_with(World::Live, machine);
-        let ledger = seam(&places, self.ledger.clone());
-        let log: Arc<dyn OperationLog> = ledger.clone();
-        let runner = Arc::new(Runner::new(log, places.clone()));
+        let (copier, switcher) = self.copier_and_switcher(&places, &pages);
         let live = seam(&places, self.live.clone());
-        let database = seam(&places, self.database.clone());
-        let fleet = seam(&places, self.fleet.clone());
-        let one_pause = OnePause::default();
-        let copier = Copier::new(copy::Parts {
-            runner: runner.clone(),
-            ledger: ledger.clone(),
-            release: live.clone(),
-            points: database.clone(),
-            database: database.clone(),
-            fleet: fleet.clone(),
-            connections: seam(&places, Arc::new(connections)),
-            schools: seam(&places, Arc::new(FakeSchools(self.platform.clone()))),
-            limit: Arc::new(NoLimit),
-            one_pause: one_pause.clone(),
-        });
-        let switcher = Switcher::new(switch::Parts {
-            runner,
-            ledger: ledger.clone(),
-            live: live.clone(),
-            release: live.clone(),
-            pages: seam(&places, pages.clone()),
-            points: database.clone(),
-            database,
-            fleet: fleet.clone(),
-            one_pause,
-        });
         let updates = Updates::new(Parts {
-            ledger,
+            ledger: seam(&places, self.ledger.clone()),
             live: live.clone(),
             release: live,
-            fleet,
+            fleet: seam(&places, self.fleet.clone()),
             releases: self.releases.clone(),
             build: seam(&places, self.written_first() as Arc<dyn BuildAgain>),
             checks: seam(&places, self.checks.clone() as Arc<_>),
@@ -598,6 +568,43 @@ impl Stage {
             pages,
             places,
         }
+    }
+
+    fn copier_and_switcher(&self, places: &Arc<Places>, pages: &Arc<Pages>) -> (Copier, Switcher) {
+        let connections = FakeConnections::new(self.platform.clone(), self.live.clone());
+        let machine = run(self.database.machine()).unwrap();
+        connections.starts_with(World::Live, machine);
+        let ledger = seam(places, self.ledger.clone());
+        let log: Arc<dyn OperationLog> = ledger.clone();
+        let runner = Arc::new(Runner::new(log, places.clone()));
+        let live = seam(places, self.live.clone());
+        let database = seam(places, self.database.clone());
+        let fleet = seam(places, self.fleet.clone());
+        let one_pause = OnePause::default();
+        let copier = Copier::new(copy::Parts {
+            runner: runner.clone(),
+            ledger: ledger.clone(),
+            release: live.clone(),
+            points: database.clone(),
+            database: database.clone(),
+            fleet: fleet.clone(),
+            connections: seam(places, Arc::new(connections)),
+            schools: seam(places, Arc::new(FakeSchools(self.platform.clone()))),
+            limit: Arc::new(NoLimit),
+            one_pause: one_pause.clone(),
+        });
+        let switcher = Switcher::new(switch::Parts {
+            runner,
+            ledger,
+            live: live.clone(),
+            release: live,
+            pages: seam(places, pages.clone()),
+            points: database.clone(),
+            database,
+            fleet,
+            one_pause,
+        });
+        (copier, switcher)
     }
 
     fn written_first(&self) -> Arc<WrittenFirst> {
@@ -783,7 +790,9 @@ impl Program {
         for _ in 0..200 {
             match run(self.updates.go_on()) {
                 Now::GoOn | Now::Over { .. } => {}
-                other => return other,
+                other @ (Now::NoUpdate | Now::WaitsForOwner(_) | Now::NotNow { .. }) => {
+                    return other;
+                }
             }
         }
         panic!("it never comes to an end");
@@ -795,7 +804,9 @@ impl Program {
             match run(self.updates.go_on()) {
                 Now::GoOn => {}
                 Now::Over { how, .. } => return how,
-                other => panic!("{other:?}"),
+                other @ (Now::NoUpdate | Now::WaitsForOwner(_) | Now::NotNow { .. }) => {
+                    panic!("{other:?}")
+                }
             }
         }
         panic!("it never comes to an end");
@@ -805,14 +816,18 @@ impl Program {
     pub fn questions(&self) -> Vec<Question> {
         match self.goes_on() {
             Now::WaitsForOwner(questions) => questions,
-            other => panic!("{other:?}"),
+            other @ (Now::NoUpdate | Now::GoOn | Now::NotNow { .. } | Now::Over { .. }) => {
+                panic!("{other:?}")
+            }
         }
     }
 
     pub fn why_not_now(&self) -> String {
         match self.goes_on() {
             Now::NotNow { why } => why,
-            other => panic!("{other:?}"),
+            other @ (Now::NoUpdate | Now::GoOn | Now::WaitsForOwner(_) | Now::Over { .. }) => {
+                panic!("{other:?}")
+            }
         }
     }
 

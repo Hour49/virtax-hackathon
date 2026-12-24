@@ -543,6 +543,42 @@ fn hostile_pages_end() {
     }
 }
 
+/// The code writer is told so: the text is the name, and nothing else.
+#[test]
+fn a_name_with_something_added_is_another_name() {
+    let plan =
+        "<section><h2>Plan</h2><form method=\"post\"><button>Save+</button></form></section>";
+    let save = |form: Value| json!({"submit": {"form": form, "fields": []}});
+    let mut by_button = save(json!({"heading": "Plan"}));
+    by_button["submit"]["button"] = json!("Save");
+    for (looks, main) in [
+        (
+            shows(json!({"link": "Falling behind"}), "Falling"),
+            "<a href=\"/a\">Falling behind+</a>",
+        ),
+        (
+            shows(json!({"heading": "At risk"}), "At"),
+            "<section><h2>At risk+</h2></section>",
+        ),
+        (
+            holds("Title", ""),
+            "<label for=\"t\">Title+</label> <input id=\"t\">",
+        ),
+        (
+            holds("Colour", ""),
+            "<fieldset><legend>Colour+</legend> <label><input type=\"radio\"> Red</label></fieldset>",
+        ),
+        (by_button, plan),
+        (save(json!({"label": "Save"})), plan),
+    ] {
+        let arrow = " <span aria-hidden=\"true\">→</span>";
+        for (added, outcome) in [("", "ok"), (arrow, "not_found"), (" (3)", "not_found")] {
+            let main = main.replace('+', added);
+            assert_eq!(step(&main, looks.clone()).0, outcome, "{looks} in {main}");
+        }
+    }
+}
+
 /// The contract's list of elements inside a line of text. All others separate words.
 const IN_A_LINE: [&str; 25] = [
     "a", "abbr", "b", "bdi", "bdo", "cite", "code", "data", "dfn", "em", "i", "kbd", "mark", "q",

@@ -6,15 +6,18 @@
 //! 3. `Copier::clear` removes all of it.
 //! 4. `Copier::school` makes the point with the invented school that every release needs.
 //!
-//! `LiveMachine` is the real `LiveDatabase`: the way back of a switch.
+//! `LiveMachine` is the real `LiveDatabase`: the way back of a switch. `first_database` makes the
+//! machine that everything begins with.
 //!
 //! **A copy begins with the memory of the live database,** also with the connections that were open
 //! in it. They hold their locks, and nobody may use them. `Connections` ends them first.
 
+mod first_database;
 mod live_machine;
 mod school_machine;
 mod steps;
 
+pub use first_database::{FirstFailed, FirstParts, KIND as FIRST, first_database};
 pub use live_machine::LiveMachine;
 pub use school_machine::{SchoolFiller, SchoolMachine, SchoolParts};
 
@@ -487,7 +490,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The release that the plan of a school is about.
+/// The release that the plan of a school or of the first database is about.
 fn named(operation: &Operation) -> Result<ReleaseId, LedgerError> {
     let name = operation.input.as_str().unwrap_or_default();
     ReleaseId::new(name).map_err(|error| damaged(&operation.id, error))

@@ -4,7 +4,7 @@ use crate::address::destination;
 use crate::document::{self, Known, Problem, Stop};
 use crate::find::{self, Found};
 use crate::form;
-use crate::page::{self, Page, TooMuch};
+use std::collections::BTreeSet;
 use std::sync::Arc;
 use yours_core::Answer;
 use yours_core::formats::check::{
@@ -18,6 +18,7 @@ use yours_core::ports::guest::{self, DialError, Method, PageRequest};
 use yours_core::ports::versions::{
     CheckError, CheckRun, Checks, Observations, StepRun, VisitError,
 };
+use yours_pages::{Page, TooMuch};
 
 const MAX_REDIRECTS: usize = 5;
 /// The most characters of a page that a failure shows.
@@ -51,15 +52,17 @@ impl Checks for Runner {
         Box::pin(async move {
             self.known.accept(check, wish)?;
             let mut steps = Vec::new();
+            let mut typed = BTreeSet::new();
             for (number, scene) in (1..).zip(check.scenes.as_slice()) {
                 let play = Play {
+                    known: &self.known,
                     observations: &*self.observations,
                     check,
                     wish,
                     world,
                     scene,
                 };
-                steps.extend(play.run(number).await?);
+                steps.extend(play.run(number, &mut typed).await?);
             }
             Ok(CheckRun { steps })
         })
@@ -98,6 +101,7 @@ enum Request {
 
 /// One scene of a check.
 struct Play<'a> {
+    known: &'a Known,
     observations: &'a dyn Observations,
     check: &'a Check,
     wish: Option<&'a FamilyId>,
@@ -106,7 +110,12 @@ struct Play<'a> {
 }
 
 impl<'a> Play<'a> {
-    async fn run(&self, number: u64) -> Result<Vec<StepRun>, CheckError> {
+    /// `typed` has the texts that the steps before typed, or that they may have typed.
+    async fn run(
+        &self,
+        number: u64,
+        typed: &mut BTreeSet<&'a str>,
+    ) -> Result<Vec<StepRun>, CheckError> {
         let start = document::start(self.scene).map_err(|problem| problem.at(number, 1))?;
         // A new person sees nothing yet, and never the page of the scene before.
         let mut screen = Screen {
@@ -118,13 +127,11 @@ impl<'a> Play<'a> {
         let mut ended = false;
         for (step_number, step) in (1..).zip(self.scene.steps.as_slice()) {
             if ended {
+                typed.extend(document::texts(step));
                 runs.push(StepRun::NotReached);
                 continue;
             }
-            let result = match step {
-                Step::Do(action) => self.act(&screen, action).await.map(|next| screen = next),
-                Step::Expect(expectation) => self.expect(&screen, expectation).await,
-            };
+            let result = self.step(&mut screen, step, typed).await;
             let bad = |problem: Problem<'_>| problem.at(number, step_number);
             runs.push(match result {
                 Ok(()) => StepRun::Passed,
@@ -140,8 +147,28 @@ impl<'a> Play<'a> {
         Ok(runs)
     }
 
+    async fn step(
+        &self,
+        screen: &mut Screen,
+        step: &'a Step,
+        typed: &mut BTreeSet<&'a str>,
+    ) -> Result<(), Stop<'a>> {
+        // Checked before the run, too. By now the pages have shown what was only chosen from a list.
+        self.known.names(self.check, step, typed)?;
+        match step {
+            Step::Do(action) => *screen = self.act(screen, action, typed).await?,
+            Step::Expect(expectation) => self.expect(screen, expectation).await?,
+        }
+        Ok(())
+    }
+
     /// The page after it.
-    async fn act(&self, screen: &Screen, action: &'a Action) -> Result<Screen, Stop<'a>> {
+    async fn act(
+        &self,
+        screen: &Screen,
+        action: &'a Action,
+        typed: &mut BTreeSet<&'a str>,
+    ) -> Result<Screen, Stop<'a>> {
         let request = match action {
             Action::Open(path) => Request::Get(path.clone()),
             Action::Follow(link) => {
@@ -149,7 +176,12 @@ impl<'a> Play<'a> {
                 Request::Get(screen.destination(address)?)
             }
             Action::Submit(submit) => {
-                let form = form::fill(&screen.page, submit)?;
+                let mut chosen = Vec::new();
+                let form = form::fill(&screen.page, submit, &mut chosen);
+                let fields = submit.fields.as_slice().iter();
+                let fields = fields.filter(|field| !chosen.contains(field));
+                typed.extend(fields.map(|field| &*field.value));
+                let form = form?;
                 Request::Post(screen.destination(form.address)?, form.body)
             }
         };
@@ -166,7 +198,7 @@ impl<'a> Play<'a> {
             let mut headers = answer.headers.iter();
             let to = headers.find(|(name, _)| name.eq_ignore_ascii_case("location"));
             let (Some((_, to)), 301 | 302 | 303 | 307 | 308) = (to, answer.status) else {
-                let page = page::read(&answer.body);
+                let page = yours_pages::read(&answer.body);
                 return Ok(Screen {
                     path,
                     status: Some(status),

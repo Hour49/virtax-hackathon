@@ -210,6 +210,7 @@ def check_rules(value, journey=False):
     total = sum(len(s["steps"]) for s in value["scenes"])
     require(total <= 200, "check.steps_limit", "more than 200 steps")
     expectations = 0
+    typed = set()
     for scene in value["scenes"]:
         if not journey or value["source"]["kind"] == "seed":
             require(scene["as"] in people, "check.person_unknown", f"unknown person {scene['as']}")
@@ -226,8 +227,14 @@ def check_rules(value, journey=False):
             for target in selectors(step):
                 for key, name in target.items():
                     plural = {"link": "links", "heading": "headings", "label": "labels"}.get(key)
-                    if plural:
+                    if plural == "links":
+                        require(name in vocabulary[plural] or name in typed, "check.name_unknown",
+                                f"{name} is neither in names nor typed by an earlier step")
+                    elif plural:
                         require(name in vocabulary[plural], "check.name_unknown", name)
+            if op == "submit":
+                # Some of these are chosen from a list. Only the page shows which, so the runner refuses them.
+                typed.update(field["value"] for field in step[op]["fields"])
     if not journey:
         require(expectations > 0, "check.no_expectation", "check has no expectation")
     elif value["source"]["kind"] == "seed":

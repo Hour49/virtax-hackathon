@@ -1,31 +1,49 @@
 //! The `live` profile, as far as it goes without virtax and without a database: the fleet's regular
-//! work, and what stops the start. tests/load-school.sh has the part with a real Postgres.
-#![allow(clippy::unwrap_used, clippy::panic)]
+//! work, what an earlier run left in the middle, and what the first start makes. live_database.rs has
+//! the part with a real Postgres.
+#![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
 use control::shell::settings::{
-    DATABASE_URL, DOORMAN_KEY, Outside, Real, Restarts, Settings, VIRTAX_KEY,
+    DATABASE_PASSWORD, DOORMAN_KEY, Outside, Real, Restarts, Settings, VIRTAX_KEY,
 };
 use control::shell::work::{Background, WorkState};
+use control::wiring::recovering::Recovering;
 use control::wiring::tidying::Tidying;
 use control::wiring::{WiringError, live};
+use std::path::PathBuf;
+use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::time::sleep;
+use yours_core::Answer;
 use yours_core::formats::release::{AppSource, ImageRef};
-use yours_core::ids::PointId;
-use yours_core::operation::NoHook;
+use yours_core::ids::{MachineId, PointId, ReleaseId};
+use yours_core::operation::{
+    Go, Hook, Moment, NoHook, Operation, OperationState, Runner, StepError,
+};
 use yours_core::ports::fleet::Fleet;
-use yours_core::ports::ledger::Ledger;
+use yours_core::ports::ledger::{Ledger, OperationLog};
+use yours_core::ports::live::{Gate, ReleaseState};
 use yours_core::ports::platform::{Disks, Machines, Networks, Points, Tag, Which};
+use yours_core::serves::World;
 use yours_core::version::Base;
 use yours_fleet::machines::{self, MachineFleet};
-use yours_testkit::build::{operation, release, school_time};
+use yours_fleet::recover::Recovery;
+use yours_testkit::build::{operation, release, school_time, update};
+use yours_testkit::connections::FakeConnections;
+use yours_testkit::gate::FakeGate;
 use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::ledger::FakeLedger;
-use yours_testkit::live::FakeLive;
+use yours_testkit::live::{FakeLive, LiveCall, LiveFault};
+use yours_testkit::live_database::FakeDatabase;
 use yours_testkit::platform::{FakePlatform, PlatformCall, PlatformFault};
 use yours_testkit::school::School;
 use yours_testkit::system::{FakeClock, FakeIds};
+use yours_updates::copy::{
+    self, Copier, LiveMachine, MachineParts, PauseLimit, SchoolFiller, SchoolMachine, SchoolParts,
+};
+use yours_updates::pause::OnePause;
+use yours_updates::switch::{self, Switcher};
 
 const RESTARTS: Restarts = Restarts {
     most: 5,
@@ -71,6 +89,21 @@ impl Server {
         Arc::new(MachineFleet::new(outside, machines::Settings::default()))
     }
 
+    /// The ledger has no live database, as before the first one is made.
+    fn tidying(&self) -> Tidying {
+        let live = FakeLive::new(School::invented(), release("release-1"));
+        let live = LiveMachine::new(MachineParts {
+            ledger: self.ledger.clone(),
+            machines: self.platform.clone(),
+            points: self.platform.clone(),
+            networks: self.platform.clone(),
+            disks: self.platform.clone(),
+            connections: Arc::new(FakeConnections::new(self.platform.clone(), Arc::new(live))),
+            clock: Arc::new(FakeClock::new(school_time())),
+        });
+        Tidying(Recovery::new((*self.fleet()).clone(), Arc::new(live)))
+    }
+
     async fn school(&self) -> PointId {
         let platform = self.platform.as_ref();
         let tag = |step| Tag {
@@ -111,10 +144,50 @@ impl Server {
 async fn the_first_tidying_is_at_start_and_removes_what_an_earlier_run_left() {
     let server = Server::new();
     server.leaves_a_workspace().await;
-    let work = Background::start(vec![Arc::new(Tidying(server.fleet()))], RESTARTS);
+    let work = Background::start(vec![Arc::new(server.tidying())], RESTARTS);
     sleep(Tidying::EVERY / 2).await;
     assert_eq!(server.machines().await, 0);
     assert!(work.stop(Duration::from_secs(1)).await.is_empty());
+}
+
+/// A crash can lose the ledger's word for something, and then only the comparison finds it.
+#[tokio::test(start_paused = true)]
+async fn tidying_removes_what_the_ledger_does_not_explain() {
+    let server = Server::new();
+    let fork = Operation {
+        id: operation("undone"),
+        kind: "fleet/fork".to_owned(),
+        input: serde_json::Value::Null,
+        steps: vec![],
+        state: OperationState::Undone,
+    };
+    server.ledger.add_operation(&fork).await.unwrap();
+    let tag = Tag {
+        operation: fork.id,
+        step: 0,
+    };
+    let platform = server.platform.as_ref();
+    Networks::create(platform, &tag).await.unwrap();
+    let work = Background::start(vec![Arc::new(server.tidying())], RESTARTS);
+    sleep(Tidying::EVERY / 2).await;
+    let left = Networks::list(platform, &Which::AllOurs).await.unwrap();
+    assert_eq!(left, []);
+    assert!(work.stop(Duration::from_secs(1)).await.is_empty());
+}
+
+/// Otherwise they would remove each other's machines.
+#[tokio::test]
+async fn two_ledgers_never_share_a_mark() {
+    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR"));
+    let mut marks = Vec::new();
+    for file in ["mark-one.sqlite", "mark-other.sqlite", "mark-one.sqlite"] {
+        let mut real = real();
+        real.ledger_file = folder.join(file);
+        marks.push(live::marked(&real).await.unwrap().mark);
+    }
+    assert!(marks[0].starts_with(&real().virtax.mark));
+    assert_eq!(marks[0], marks[2]);
+    assert_ne!(marks[0], marks[1]);
 }
 
 /// virtax can be away for longer than the restarts of failed work last.
@@ -126,7 +199,7 @@ async fn tidying_goes_on_after_any_number_of_failures() {
         let faults = &server.platform.faults;
         faults.next(PlatformCall::RemoveMachine, PlatformFault::Refused);
     }
-    let work = Background::start(vec![Arc::new(Tidying(server.fleet()))], RESTARTS);
+    let work = Background::start(vec![Arc::new(server.tidying())], RESTARTS);
     sleep(Tidying::EVERY / 2).await;
     assert_eq!(server.machines().await, 1);
     sleep(Tidying::EVERY * 21).await;
@@ -140,7 +213,7 @@ fn real() -> Real {
     let secrets = |name: &str| {
         let value = match name {
             DOORMAN_KEY => "synthetic-doorman-key-for-tests-0001",
-            DATABASE_URL => "postgres://control:hunter2@127.0.0.1:1/live",
+            DATABASE_PASSWORD => "synthetic-database-password-hunter2-01",
             VIRTAX_KEY => "hunter2",
             _ => return None,
         };
@@ -179,29 +252,218 @@ fn base(app: &str) -> Base {
     }
 }
 
-async fn stops(ledger: &FakeLedger) -> WiringError {
-    let live = FakeLive::new(School::invented(), release("release-1"));
-    let complete = live::is_complete(&real(), ledger, &live).await;
-    complete.unwrap_err()
+/// Everything that `control` puts together at its start, on the fakes.
+struct Program {
+    live: Arc<FakeLive>,
+    copier: Arc<Copier>,
+    fleet: Arc<MachineFleet>,
+    recovering: Recovering,
 }
 
-/// Until they are there, each piece is named, and nothing stands in for it.
-#[tokio::test(start_paused = true)]
-async fn live_without_a_piece_does_not_start_and_names_all_that_are_missing() {
-    let ledger = FakeLedger::default();
-    let error = stops(&ledger).await.to_string();
-    for piece in ["the base of release-1", "SchoolMaker", "#35"] {
-        assert!(error.contains(piece), "{piece} is not in: {error}");
+/// The school is in every machine.
+struct Filled;
+
+impl SchoolFiller for Filled {
+    fn fill<'a>(&'a self, _: &'a MachineId, _: &'a ReleaseId) -> Answer<'a, (), StepError> {
+        Box::pin(async { Ok(()) })
     }
-    ledger.save_base(&base("a")).await.unwrap();
-    let error = stops(&ledger).await.to_string();
-    assert!(!error.contains("base") && error.contains("#35"), "{error}");
+}
+
+struct NoLimit;
+
+impl PauseLimit for NoLimit {
+    fn over(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(std::future::pending())
+    }
+}
+
+impl Server {
+    async fn program(&self, live: &Arc<FakeLive>, hook: Arc<dyn Hook>) -> Program {
+        let fleet = self.fleet();
+        let database = FakeDatabase::start(self.platform.clone(), live.clone()).await;
+        let database = Arc::new(database.unwrap());
+        let connections = FakeConnections::new(self.platform.clone(), live.clone());
+        let runner = Arc::new(Runner::new(self.ledger.clone(), hook));
+        let one_pause = OnePause::default();
+        let schools = SchoolMachine::new(SchoolParts {
+            machines: self.platform.clone(),
+            networks: self.platform.clone(),
+            disks: self.platform.clone(),
+            filler: Arc::new(Filled),
+            image: image("a"),
+            size: machines::Settings::default().database,
+        });
+        let copier = Arc::new(Copier::new(copy::Parts {
+            runner: runner.clone(),
+            ledger: self.ledger.clone(),
+            release: live.clone(),
+            points: self.platform.clone(),
+            database: database.clone(),
+            fleet: fleet.clone(),
+            connections: Arc::new(connections),
+            schools: Arc::new(schools),
+            limit: Arc::new(NoLimit),
+            one_pause: one_pause.clone(),
+        }));
+        let switcher = Arc::new(Switcher::new(switch::Parts {
+            runner,
+            ledger: self.ledger.clone(),
+            live: live.clone(),
+            release: live.clone(),
+            pages: Arc::new(FakeGate::default()),
+            points: self.platform.clone(),
+            database,
+            fleet: fleet.clone(),
+            one_pause,
+        }));
+        let recovering = Recovering {
+            copier: copier.clone(),
+            switcher,
+        };
+        let live = live.clone();
+        Program {
+            live,
+            copier,
+            fleet,
+            recovering,
+        }
+    }
+
+    async fn starts(&self, live: &Arc<FakeLive>) -> Result<(), WiringError> {
+        let program = self.program(live, Arc::new(NoHook)).await;
+        assert!(program.recovering.pass().await);
+        let (ledger, fleet) = (self.ledger.as_ref(), program.fleet.as_ref());
+        live::complete(
+            &real(),
+            ledger,
+            program.live.as_ref(),
+            &program.copier,
+            fleet,
+        )
+        .await
+    }
+
+    async fn points(&self) -> usize {
+        let all = Points::list(self.platform.as_ref(), &Which::AllOurs).await;
+        all.unwrap().len()
+    }
+}
+
+fn live_on(name: &str) -> Arc<FakeLive> {
+    Arc::new(FakeLive::new(School::invented(), release(name)))
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_first_start_makes_the_school_and_the_base_and_the_next_one_finds_them() {
+    let (server, live) = (Server::new(), live_on("release-1"));
+    server.starts(&live).await.unwrap();
+    let made = server.ledger.base(&release("release-1")).await.unwrap();
+    let made = made.unwrap();
+    assert_eq!(server.platform.ready(&made.school).await, Ok(()));
+    assert_eq!(server.points().await, 2, "a school and a base");
+    server.starts(&live).await.unwrap();
+    let now = server.ledger.base(&release("release-1")).await.unwrap();
+    assert_eq!(now, Some(made));
+    assert_eq!(server.points().await, 2);
+}
+
+/// Each piece that can't be made ends the start, and the next start tries again.
+#[tokio::test(start_paused = true)]
+async fn a_base_that_cannot_be_made_stops_the_start_and_the_next_one_makes_it() {
+    let (server, live) = (Server::new(), live_on("release-1"));
+    for _ in 0..2 {
+        let faults = &server.platform.faults;
+        faults.next(PlatformCall::Capture, PlatformFault::Refused);
+        let error = server.starts(&live).await.unwrap_err();
+        assert!(matches!(error, WiringError::NotMade { .. }), "{error:?}");
+        assert!(error.to_string().contains("release-1"), "{error}");
+        assert_eq!(server.platform.faults.left(), 0);
+    }
+    server.starts(&live).await.unwrap();
 }
 
 #[tokio::test(start_paused = true)]
 async fn a_base_from_another_image_than_the_one_in_the_settings_stops_the_start() {
-    let ledger = FakeLedger::default();
-    ledger.save_base(&base("b")).await.unwrap();
+    let (server, live) = (Server::new(), live_on("release-1"));
+    server.ledger.save_base(&base("b")).await.unwrap();
     let release = release("release-1");
-    assert_eq!(stops(&ledger).await, WiringError::OtherApp { release });
+    let error = server.starts(&live).await.unwrap_err();
+    assert_eq!(error, WiringError::OtherApp { release });
+}
+
+/// The image in the settings is of the first release. The live one came with an update.
+#[tokio::test(start_paused = true)]
+async fn a_later_release_brings_its_own_base_and_never_gets_ours() {
+    let (server, live) = (Server::new(), live_on("release-2"));
+    let error = server.starts(&live).await.unwrap_err();
+    let release = release("release-2");
+    assert_eq!(
+        error,
+        WiringError::NoBase {
+            release: release.clone()
+        }
+    );
+    assert_eq!(server.points().await, 0);
+    server
+        .ledger
+        .save_base(&Base {
+            release,
+            ..base("b")
+        })
+        .await
+        .unwrap();
+    server.starts(&live).await.unwrap();
+}
+
+/// The program ends as soon as saving is paused.
+struct EndsInThePause(Arc<FakeLive>);
+
+impl Hook for EndsInThePause {
+    fn at(&self, _: &Moment<'_>) -> Go {
+        let gate = yours_testkit::run(self.0.gate(&World::Live));
+        if gate == Ok(Gate::Closed) {
+            Go::Stop
+        } else {
+            Go::On
+        }
+    }
+}
+
+impl Server {
+    async fn leaves_a_copy(&self, live: &Arc<FakeLive>) {
+        let ends = Arc::new(EndsInThePause(live.clone()));
+        let program = self.program(live, ends).await;
+        let taken = program
+            .copier
+            .take(&update("update-1"), &operation("copy-1"))
+            .await;
+        assert!(taken.is_err(), "{taken:?}");
+        assert_eq!(live.gate(&World::Live).await, Ok(Gate::Closed));
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_start_ends_a_copy_that_was_cut_off_and_people_can_save() {
+    let (server, live) = (Server::new(), live_on("release-1"));
+    server.leaves_a_copy(&live).await;
+    server.starts(&live).await.unwrap();
+    assert_eq!(live.gate(&World::Live).await, Ok(Gate::Open));
+}
+
+/// The first pass is not enough. Nobody else would ask again.
+#[tokio::test(start_paused = true)]
+async fn what_is_not_over_is_tried_again_until_it_is() {
+    let (server, live) = (Server::new(), live_on("release-1"));
+    server.leaves_a_copy(&live).await;
+    let recovering = server.program(&live, Arc::new(NoHook)).await.recovering;
+    for _ in 0..6 {
+        live.faults.next(LiveCall::OpenGate, LiveFault::Fails);
+    }
+    assert!(!recovering.pass().await);
+    let work = Background::start(vec![Arc::new(recovering)], RESTARTS);
+    sleep(Recovering::EVERY / 2).await;
+    assert_eq!(live.gate(&World::Live).await, Ok(Gate::Closed));
+    sleep(Recovering::EVERY * 4).await;
+    assert_eq!(live.gate(&World::Live).await, Ok(Gate::Open));
+    assert_eq!(work.states(), [("recovering", WorkState::Done)]);
 }

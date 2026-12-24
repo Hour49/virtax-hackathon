@@ -57,6 +57,12 @@ impl Unfinished {
         all.any(|open| open.removes && !open.is_left && open.names.meet(names))
     }
 
+    /// Does one of them have to end before these names are free?
+    pub fn needs(&self, names: &Names) -> bool {
+        self.first(names, Whom::InTheWay, &BTreeSet::new())
+            .is_some()
+    }
+
     fn first(
         &self,
         names: &Names,

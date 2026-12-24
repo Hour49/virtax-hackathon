@@ -1,27 +1,40 @@
 //! The real side of every port. No fake gets in here: what cannot be connected or is not built yet
 //! ends the start with its name.
 
+use super::databases::{self, Databases, Streams};
+use super::recovering::Recovering;
 use super::system::{SystemClock, SystemIds};
 use super::tidying::Tidying;
-use super::{Parts, Ports, WiringError, mount, random};
+use super::{Parts, Ports, WiringError, installation, mount, random};
 use crate::router;
 use crate::shell::settings::{self, Real};
 use std::fmt::Display;
 use std::path::Path;
+use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
+use tokio::time::sleep;
 use yours_adapter_postgres::v1::Postgres;
 use yours_adapter_sqlite::SqliteLedger;
 use yours_adapter_virtax::{App, Virtax};
 use yours_core::formats::release::{AppSource, ImageRef};
-use yours_core::operation::NoHook;
+use yours_core::ids::{MachineId, OperationId};
+use yours_core::operation::{NoHook, Runner};
+use yours_core::ports::connections::Connections;
+use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::{Dialer, Workspace};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::ReleaseState;
+use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::{Capacity, Disks, Machines, Networks, Points};
+use yours_core::ports::router::PageGate;
 use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_fleet::machines::{self, MachineFleet};
+use yours_fleet::recover::Recovery;
+use yours_updates::copy::{self, Copier, FirstParts, LiveMachine, MachineParts, PauseLimit};
+use yours_updates::pause::OnePause;
+use yours_updates::switch::{self, Switcher};
 
 /// For a call that virtax answers at once.
 const SHORT: Duration = Duration::from_secs(10);
@@ -55,13 +68,45 @@ fn not_connected(part: &'static str) -> impl Fn(&dyn Display) -> WiringError {
 }
 
 pub(super) async fn connect(real: &Real, router: router::Settings) -> Result<Parts, WiringError> {
-    let store = database(&real.database_url).await?;
-    let virtax = Arc::new(virtax(&real.virtax).await?);
+    let virtax = Arc::new(virtax(&marked(real).await?).await?);
+    start(real, virtax.clone(), virtax, router).await
+}
+
+/// Everything after virtax itself. A test brings its own platform.
+pub async fn start<P: Platform>(
+    real: &Real,
+    platform: Arc<P>,
+    streams: Arc<dyn Streams>,
+    router: router::Settings,
+) -> Result<Parts, WiringError> {
+    let databases = Databases {
+        streams,
+        password: real.database_password.clone(),
+    };
+    let store = Arc::new(Postgres::on_machines(Arc::new(databases.clone())));
     let settings = machines::Settings::default();
-    let live = Live::new(store, &real.ledger_file, virtax, settings).await?;
-    is_complete(real, live.ledger.as_ref(), live.store.as_ref()).await?;
+    let live = Live::new(store, &real.ledger_file, platform.clone(), settings).await?;
+    let updates = Updates::new(real, &live, &platform, &databases);
+
+    // To end what was cut off, the live database is needed, except in the middle of a way back: then
+    // there is no live one, and the way back connects the new one itself.
+    let connected = connect_live(&updates.database, &live.store).await;
     let mut mounted = mount(live.ports(), router, random()?).await;
-    mounted.work.push(Arc::new(Tidying(live.fleet)));
+    let recovering = Recovering {
+        copier: updates.copier.clone(),
+        switcher: updates.switcher(&live, platform, mounted.gate.clone()),
+    };
+    let is_over = recovering.pass().await;
+    if connected.is_err() {
+        connect_live(&updates.database, &live.store).await?;
+    }
+    let (ledger, store) = (live.ledger.as_ref(), live.store.as_ref());
+    complete(real, ledger, store, &updates.copier, live.fleet.as_ref()).await?;
+    if !is_over {
+        mounted.work.push(Arc::new(recovering));
+    }
+    let recovery = Recovery::new((*live.fleet).clone(), updates.database);
+    mounted.work.push(Arc::new(Tidying(recovery)));
     Ok(Parts {
         access: mounted.access,
         sites: mounted.sites,
@@ -70,6 +115,115 @@ pub(super) async fn connect(real: &Real, router: router::Settings) -> Result<Par
     })
 }
 
+/// The parts of an update that share something: one runner, and one pause at a time.
+struct Updates {
+    runner: Arc<Runner>,
+    one_pause: OnePause,
+    database: Arc<LiveMachine>,
+    copier: Arc<Copier>,
+}
+
+impl Updates {
+    fn new<P: Platform>(
+        real: &Real,
+        live: &Live,
+        platform: &Arc<P>,
+        databases: &Databases,
+    ) -> Self {
+        let database = Arc::new(LiveMachine::new(MachineParts {
+            ledger: live.ledger.clone(),
+            machines: platform.clone(),
+            points: platform.clone(),
+            networks: platform.clone(),
+            disks: platform.clone(),
+            connections: live.store.clone(),
+            clock: Arc::new(SystemClock),
+        }));
+        let runner = Arc::new(Runner::new(live.ledger.clone(), Arc::new(NoHook)));
+        let one_pause = OnePause::default();
+        let size = live.fleet.settings().database;
+        let copier = Arc::new(Copier::new(copy::Parts {
+            runner: runner.clone(),
+            ledger: live.ledger.clone(),
+            release: live.store.clone(),
+            points: platform.clone(),
+            database: database.clone(),
+            fleet: live.fleet.clone(),
+            connections: live.store.clone(),
+            schools: databases::schools(platform, databases, &real.database_image, size),
+            limit: Arc::new(FiveSeconds),
+            one_pause: one_pause.clone(),
+        }));
+        Self {
+            runner,
+            one_pause,
+            database,
+            copier,
+        }
+    }
+
+    fn switcher(
+        &self,
+        live: &Live,
+        points: Arc<dyn Points>,
+        pages: Arc<dyn PageGate>,
+    ) -> Arc<Switcher> {
+        Arc::new(Switcher::new(switch::Parts {
+            runner: self.runner.clone(),
+            ledger: live.ledger.clone(),
+            live: live.store.clone(),
+            release: live.store.clone(),
+            pages,
+            points,
+            database: self.database.clone(),
+            fleet: live.fleet.clone(),
+            one_pause: self.one_pause.clone(),
+        }))
+    }
+}
+
+async fn connect_live(database: &LiveMachine, connections: &Postgres) -> Result<(), WiringError> {
+    let failed = not_connected("the live database (`first-database` makes it)");
+    let machine = database.machine().await.map_err(|error| failed(&error))?;
+    let connected = Connections::connect(connections, &World::Live, &machine).await;
+    connected.map_err(|error| failed(&error))
+}
+
+/// How long people wait for a copy at most (spec 05).
+struct FiveSeconds;
+
+impl PauseLimit for FiveSeconds {
+    fn over(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(sleep(Duration::from_secs(5)))
+    }
+}
+
+/// Makes the live database, once, for the command `first-database`.
+pub async fn first_database<P: Platform>(
+    real: &Real,
+    platform: Arc<P>,
+    streams: Arc<dyn Streams>,
+) -> Result<MachineId, WiringError> {
+    let ledger = open_ledger(&real.ledger_file).await?;
+    let databases = Databases {
+        streams,
+        password: real.database_password.clone(),
+    };
+    let size = machines::Settings::default().database;
+    let parts = FirstParts {
+        runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
+        ledger,
+        schools: databases::schools(&platform, &databases, &real.database_image, size),
+        disks: platform.clone(),
+        networks: platform,
+        clock: Arc::new(SystemClock),
+    };
+    let operation = OperationId::random(&SystemIds);
+    let made = copy::first_database(&parts, &real.release, &operation).await;
+    made.map_err(WiringError::FirstDatabase)
+}
+
+/// A database at an address, for a program that does not have its live database in a machine.
 pub async fn database(url: &Secret<String>) -> Result<Arc<Postgres>, WiringError> {
     let worlds = vec![(World::Live, url.clone())];
     let store = Postgres::connect(worlds).await;
@@ -98,6 +252,23 @@ pub async fn virtax(settings: &settings::Virtax) -> Result<Virtax, WiringError> 
     Ok(virtax)
 }
 
+/// The settings of virtax, with the mark of this ledger. Every program that makes something on virtax and
+/// writes it into this ledger has to begin with this.
+pub async fn marked(real: &Real) -> Result<settings::Virtax, WiringError> {
+    let ledger = open_ledger(&real.ledger_file).await?;
+    let mark = installation::mark(&real.virtax.mark, ledger.as_ref(), &SystemIds).await;
+    Ok(settings::Virtax {
+        mark: mark.map_err(|error| not_connected("the ledger")(&error))?,
+        ..real.virtax.clone()
+    })
+}
+
+async fn open_ledger(file: &Path) -> Result<Arc<SqliteLedger>, WiringError> {
+    let ledger = SqliteLedger::open(file).await;
+    let ledger = ledger.map_err(|error| not_connected("the ledger")(&error))?;
+    Ok(Arc::new(ledger))
+}
+
 impl Live {
     pub async fn new<P: Platform>(
         store: Arc<Postgres>,
@@ -105,8 +276,7 @@ impl Live {
         platform: Arc<P>,
         settings: machines::Settings,
     ) -> Result<Self, WiringError> {
-        let ledger = SqliteLedger::open(ledger_file).await;
-        let ledger = Arc::new(ledger.map_err(|error| not_connected("the ledger")(&error))?);
+        let ledger = open_ledger(ledger_file).await?;
         let outside = machines::Outside {
             machines: platform.clone(),
             points: platform.clone(),
@@ -147,28 +317,39 @@ fn app(image: &ImageRef) -> AppSource {
     }
 }
 
-/// The base of the live release has to be there before anybody comes: from a new image, its first
-/// disk takes minutes. Whoever builds one of the missing pieces connects it here.
-pub async fn is_complete(
+/// The base of the live release has to be there before anybody comes, so the first start makes it. It
+/// takes minutes: virtax writes the first disk from each new image. The bases of later releases come
+/// from updates.
+pub async fn complete(
     real: &Real,
     ledger: &dyn Ledger,
     release: &dyn ReleaseState,
+    copier: &Copier,
+    fleet: &dyn Fleet,
 ) -> Result<(), WiringError> {
-    let failed = not_connected("the live release (`load-school` fills an empty database)");
+    let failed = not_connected("the live database");
     let live = release.live(&World::Live).await;
     let live = live.map_err(|error| failed(&error))?.release;
     let base = ledger.base(&live).await;
     let base = base.map_err(|error| not_connected("the ledger")(&error))?;
-    let mut missing = Vec::new();
+    let ours = app(&real.app_image);
     match base {
-        Some(base) if live == real.release && base.app != app(&real.app_image) => {
-            return Err(WiringError::OtherApp { release: live });
+        Some(base) if live == real.release && base.app != ours => {
+            Err(WiringError::OtherApp { release: live })
         }
-        Some(_) => {}
-        None => missing.push(format!(
-            "the base of {live}, which needs the test school of a `SchoolMaker` (#40)"
-        )),
+        Some(_) => Ok(()),
+        None if live != real.release => Err(WiringError::NoBase { release: live }),
+        None => {
+            tracing::info!(release = %live, "making the first school and the base, which takes minutes");
+            let id = OperationId::random(&SystemIds);
+            let not_made = |why: &dyn Display| WiringError::NotMade {
+                release: live.clone(),
+                why: why.to_string(),
+            };
+            let school = copier.school(&live, &id).await;
+            let school = school.map_err(|error| not_made(&error))?;
+            let base = fleet.build_base(&live, &ours, &school).await;
+            base.map(|_| ()).map_err(|error| not_made(&error))
+        }
     }
-    missing.push("our pages: sign-in and the frame around the app (#35)".to_owned());
-    Err(WiringError::Missing { what: missing })
 }
