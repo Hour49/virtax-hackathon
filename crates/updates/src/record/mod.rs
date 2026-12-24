@@ -341,7 +341,8 @@ struct Person {
     name: String,
 }
 
-/// Everybody in the school that the test worlds are filled with.
+/// The people of the test school, and of the one of the demo. The worlds are copies of the live data, so with any
+/// other school the comparison knows nobody.
 fn people() -> Result<BTreeMap<PersonId, String>, CheckError> {
     let school = serde_json::from_str(include_str!("../../../../contracts/seed.json"));
     let School { people } = school.map_err(|_| said::ours("the test school"))?;
