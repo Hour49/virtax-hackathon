@@ -1,5 +1,6 @@
 //! `demo [--check] [--port <number>]`: the demo without virtax. `demo/start` starts it.
 
+use demo::MOST_NEW;
 use demo::docker::Cli;
 use demo::recorded::recorded;
 use demo::run::Run;
@@ -108,6 +109,7 @@ async fn start(words: Words) -> Result<(), Failed> {
             .ok()
             .and_then(|text| free_memory(&text)),
         recorded: recorded(),
+        most_new: MOST_NEW,
     };
     run(settings, Arc::new(Cli), &mut io::stdout(), stop).await
 }

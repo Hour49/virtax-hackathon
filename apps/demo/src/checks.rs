@@ -148,10 +148,12 @@ fn between<'a>(text: &'a str, before: &str, after: &str) -> Option<&'a str> {
     Some(rest.split_once(after)?.0)
 }
 
-/// Signs this person in, opens the app in its frame and goes to this page of it.
+/// Signs this person in, opens the app in its frame and goes to this page of it. All on one connection, as a browser does.
 async fn page_of(port: u16, person: &str, path: &str) -> Result<Page, String> {
     let app = format!("app.{}", host(port));
-    let sign_in = get(port, &app, "/", "").await?;
+    let connection = TcpStream::connect(Product::address(port)).await;
+    let server = &mut connection.map_err(|error| error.to_string())?;
+    let sign_in = get(server, &app, "/", "").await?;
     let form = form_id(&text(&sign_in)).ok_or("the sign-in page has no form")?;
     let browser = cookie(&sign_in, "").ok_or("the sign-in page has no cookie")?;
     let request = PageRequest {
@@ -164,16 +166,16 @@ async fn page_of(port: u16, person: &str, path: &str) -> Result<Page, String> {
         ]),
         body: format!("{FORM_ID}={form}&person={person}").into_bytes(),
     };
-    let signed_in = send(port, &app, &request).await?;
+    let signed_in = send(server, &app, &request).await?;
     let session = cookie(&signed_in, SESSION_COOKIE);
     let session = session.ok_or("nobody can sign in")?;
 
-    let around = text(&get(port, &app, "/", &session).await?);
+    let around = text(&get(server, &app, "/", &session).await?);
     let frame = between(&around, "src=\"http://", "\"").and_then(|frame| frame.split_once('/'));
     let (address, code) = frame.ok_or("there is no app in the frame")?;
-    let entered = get(port, address, &format!("/{code}"), "").await?;
+    let entered = get(server, address, &format!("/{code}"), "").await?;
     let view = cookie(&entered, "").ok_or("the frame does not open")?;
-    get(port, address, path, &view).await
+    get(server, address, path, &view).await
 }
 
 fn form_id(page: &str) -> Option<String> {
@@ -197,20 +199,18 @@ fn headers(all: &[(&str, &str)]) -> Vec<(String, String)> {
         .collect()
 }
 
-async fn get(port: u16, host: &str, path: &str, cookie: &str) -> Result<Page, String> {
+async fn get(server: &mut TcpStream, host: &str, path: &str, cookie: &str) -> Result<Page, String> {
     let request = PageRequest {
         method: Method::Get,
         path: path.to_owned(),
         headers: headers(&[("cookie", cookie)]),
         body: vec![],
     };
-    send(port, host, &request).await
+    send(server, host, &request).await
 }
 
-async fn send(port: u16, host: &str, request: &PageRequest) -> Result<Page, String> {
-    let connection = TcpStream::connect(Product::address(port)).await;
-    let connection = connection.map_err(|error| error.to_string())?;
-    let page = wire::send(connection, host, request, PATIENCE).await;
+async fn send(server: &mut TcpStream, host: &str, request: &PageRequest) -> Result<Page, String> {
+    let page = wire::send_on(server, host, request, PATIENCE).await;
     page.map_err(|error| error.to_string())
 }
 

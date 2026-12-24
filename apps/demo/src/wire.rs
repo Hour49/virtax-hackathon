@@ -1,5 +1,5 @@
-//! One request on a connection of its own, and the whole answer. To a container, and for the checks to our own
-//! server.
+//! One request and the whole answer: to a container on a connection of its own, and for the checks to our own server on
+//! one that stays open.
 
 use control::shell::serve::Connection;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -8,6 +8,10 @@ use yours_core::ports::guest::{DialError, Limits, Method, Page, PageRequest};
 
 /// Of the head of an answer. The limit of the caller is for the page alone.
 const HEAD: usize = 64 << 10;
+const LENGTH: &str = "content-length";
+
+const LATE: &str = "it takes too long";
+const CUT_OFF: &str = "it is not a whole page";
 
 /// `host` is the name that the browser would have typed.
 pub async fn send(
@@ -16,10 +20,42 @@ pub async fn send(
     request: &PageRequest,
     limits: Limits,
 ) -> Result<Page, DialError> {
-    let exchange = exchange(connection, written(host, request), limits.bytes + HEAD);
+    // The old version of HTTP, because its answers come in one piece and end with the connection.
+    let request = written("1.0", host, request);
+    let exchange = exchange(connection, request, limits.bytes + HEAD);
     let whole = timeout(limits.time, exchange).await;
-    let whole = whole.map_err(|_| no_answer("it takes too long"))??;
-    read(&whole).ok_or_else(|| no_answer("it is not a whole page"))
+    let whole = whole.map_err(|_| no_answer(LATE))??;
+    read(&whole).ok_or_else(|| no_answer(CUT_OFF))
+}
+
+/// The same, and then the connection is there for the next request. So the answer has to say how long it is.
+pub async fn send_on(
+    connection: &mut impl Connection,
+    host: &str,
+    request: &PageRequest,
+    limits: Limits,
+) -> Result<Page, DialError> {
+    let request = written("1.1", host, request);
+    let exchange = async {
+        connection.write_all(&request).await.map_err(no_answer)?;
+        let mut whole = Vec::new();
+        loop {
+            if let Some(page) = read(&whole)
+                && page.headers.iter().any(|(name, _)| name == LENGTH)
+            {
+                return Ok(page);
+            }
+            if whole.len() > limits.bytes + HEAD {
+                return Err(DialError::TooLarge);
+            }
+            let read = connection.read_buf(&mut whole).await;
+            if read.map_err(no_answer)? == 0 {
+                return Err(no_answer(CUT_OFF));
+            }
+        }
+    };
+    let page = timeout(limits.time, exchange).await;
+    page.map_err(|_| no_answer(LATE))?
 }
 
 fn no_answer(why: impl ToString) -> DialError {
@@ -27,13 +63,15 @@ fn no_answer(why: impl ToString) -> DialError {
     DialError::NoAnswer { why }
 }
 
-/// The old version of HTTP, because its answers come in one piece and end with the connection.
-fn written(host: &str, request: &PageRequest) -> Vec<u8> {
+fn written(version: &str, host: &str, request: &PageRequest) -> Vec<u8> {
     let method = match request.method {
         Method::Get => "GET",
         Method::Post => "POST",
     };
-    let mut head = format!("{method} {} HTTP/1.0\r\nHost: {host}\r\n", request.path);
+    let mut head = format!(
+        "{method} {} HTTP/{version}\r\nHost: {host}\r\n",
+        request.path
+    );
     for (name, value) in &request.headers {
         head += &format!("{name}: {value}\r\n");
     }
@@ -71,7 +109,7 @@ fn read(whole: &[u8]) -> Option<Page> {
         })
         .collect();
     let headers = headers?;
-    let length = headers.iter().find(|(name, _)| name == "content-length");
+    let length = headers.iter().find(|(name, _)| name == LENGTH);
     if length.is_some_and(|(_, length)| length.parse() != Ok(body.len())) {
         return None;
     }
@@ -98,5 +136,46 @@ mod tests {
         }
         assert!(read(b"HTTP/1.0 200 OK\r\n\r\nwithout a length").is_some());
         assert!(read(b"SSH-2.0-OpenSSH_9.2\r\n\r\n").is_none());
+    }
+
+    /// Two answers come on one connection, in pieces, and the third one is cut off.
+    #[tokio::test]
+    async fn on_a_connection_that_stays_open_each_answer_ends_with_its_length() {
+        let (mut ours, mut its) = tokio::io::duplex(1 << 10);
+        let request = PageRequest {
+            method: Method::Get,
+            path: "/".to_owned(),
+            headers: vec![],
+            body: vec![],
+        };
+        let limits = Limits {
+            time: std::time::Duration::from_secs(60),
+            bytes: 1 << 10,
+        };
+        let server = async {
+            let mut asked = vec![0; written("1.1", "app", &request).len()];
+            for piece in ["one", "two"] {
+                its.read_exact(&mut asked).await.unwrap();
+                its.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 3\r\n\r\n")
+                    .await
+                    .unwrap();
+                tokio::task::yield_now().await;
+                its.write_all(piece.as_bytes()).await.unwrap();
+            }
+            its.read_exact(&mut asked).await.unwrap();
+            its.write_all(b"HTTP/1.1 200 OK\r\n\r\nno length")
+                .await
+                .unwrap();
+            drop(its);
+        };
+        let visitor = async {
+            for piece in ["one", "two"] {
+                let page = send_on(&mut ours, "app", &request, limits).await.unwrap();
+                assert_eq!(page.body, piece.as_bytes());
+            }
+            let last = send_on(&mut ours, "app", &request, limits).await;
+            assert!(matches!(last, Err(DialError::NoAnswer { .. })), "{last:?}");
+        };
+        tokio::join!(server, visitor);
     }
 }

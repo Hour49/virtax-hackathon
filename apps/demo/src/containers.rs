@@ -27,6 +27,14 @@ const PAGE: PageLimits = PageLimits {
     bytes: 5 << 20,
 };
 
+/// So many containers are kept for new files, beside the first four. The rules are in the spec, "Containers for new
+/// versions". Not built yet. (guess)
+pub const MOST_NEW: usize = 8;
+
+/// So long somebody waits for a container, with its removal and its start. A page has less, so whoever is next has a
+/// place by then. (a starting value)
+pub const LONGEST_WAIT: Duration = Duration::from_secs(60);
+
 /// The machine whose page is open now, as the header has it.
 type Whose = Arc<Mutex<Option<HeaderValue>>>;
 
