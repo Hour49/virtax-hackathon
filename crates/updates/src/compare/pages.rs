@@ -210,13 +210,16 @@ impl<'a> Item for Node<'a> {
     }
 
     /// If one of the two is a mark and the other one a record, nobody knows: a line below the name of a task belongs to
-    /// that task. So both have to be of one kind, unless one side has added neither.
+    /// that task. So both have to be of one kind, unless one side has added neither. Two cells of a table never are: only its
+    /// place says to which column a cell belongs, also if it is empty.
     ///
     /// The last style wins, a script can change all that stands before it, and of two fields with one name PHP takes the
     /// last one.
     fn order(wish: &[Self], release: &[Self]) -> Order {
         let kinds = |new: &[Self]| {
-            let marks = new.iter().filter(|node| node.can_be_a_mark());
+            let marks = new
+                .iter()
+                .filter(|node| node.is_cell() || node.can_be_a_mark());
             let names = marks.map(|node| match node {
                 Self::Element(element) => Some(element.name),
                 Self::Shared(_) => None,
@@ -229,7 +232,9 @@ impl<'a> Item for Node<'a> {
         };
         let [of_wish, of_release] = [wish, release].map(kinds);
         let is_alone = of_wish.is_empty() || of_release.is_empty();
-        if !is_alone && of_wish.union(&of_release).count() > 1 {
+        let is_one_kind =
+            of_wish.union(&of_release).count() == 1 && !wish.iter().any(Self::is_cell);
+        if !is_alone && !is_one_kind {
             Order::Unknown
         } else if wish.iter().chain(release).any(Self::has_style)
             || !Self::fields(wish).is_disjoint(&Self::fields(release))
@@ -291,6 +296,10 @@ impl<'a> Node<'a> {
             Self::Shared(_) => true,
             Self::Comment(_) | Self::Doctype(_) | Self::Instruction(_) => false,
         }
+    }
+
+    fn is_cell(&self) -> bool {
+        matches!(self, Self::Element(element) if [[HTML, "td"], [HTML, "th"]].contains(&element.name))
     }
 
     /// A style or a script, or something with one inside.
