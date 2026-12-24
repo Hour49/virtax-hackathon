@@ -36,7 +36,7 @@ It ran right after the switch with its kills had passed at the same commit (`evi
 | 11, `handed-in` | `pupil-3` | Came along. Git alone moved it, and the comparison passed it | Nobody was asked |
 | 1, `missed-deadlines` | `teacher-1` | Came along at the second try. Git's version showed an error page (502) in the wish's own check, twice. The AI's one answer passed the check, and the comparison said "looks different" | `teacher-2`, the owner, after four pairs of pages |
 | 9, `put-away` | `parent-1` | Came along at the first try. Git could not move it. The AI's one answer passed the check, and the comparison said "looks different" | `teacher-2`, the owner, after four pairs of pages |
-| 3, `this-week` | `parent-2` | **Stayed on its old version,** which was tested with the new data as safe. Git's version and two answers of the AI failed the wish's own check at the same step: the check looks for a label that release 2 has renamed | Nobody was asked |
+| 3, `this-week` | `parent-2` | **Stayed on its old version,** which was tested with the new data as safe. Git's version and the AI's answer, which was the same text twice, failed the wish's own check at the same step, which looks for a label that release 2 has renamed. Git's version has a broken page too, as [first test 2](../first-test-2/run/wish-03/move/result.json) showed. The run names only one reason, because our code passes over a 502 when a later step really fails | Nobody was asked |
 
 - **The owner's two yeses** came from the test program, as in every run. It opens each pair of pages and looks that the first one is of now and the second one of the new release. It doesn't judge whether a page is good.
 - **The kept pages of the five people** (`-shown/`), read by hand as text, not in a browser: all ten are whole. `teacher-1`, `parent-1` and `pupil-3` have their wish before and after, with "Upcoming work" of release 2 in
@@ -48,7 +48,7 @@ It ran right after the switch with its kills had passed at the same commit (`evi
 - **The AI:** four questions, the same four as in run 13, 0.75 dollars at list prices. For wishes 3 and 9 the answers are word for word those of run 13. The one for
   wish 1 is another text.
 - **The computer:** the run began only when the load had been under 40 for two minutes. During it, it was 14 to 37 on 16 processors (`-load.txt`), of other programs. No build and no merge check of ours ran beside it. In its
-  first two minutes, before the update began, one small test job of ours did, and a few short commands (a count of the numbers in the README, and commits).
+  first two minutes, before the update began, one small job of ours did, a Python test of the README's numbers (34 s, no build and no Rust test), and a few short commands (the count of those numbers, and commits).
 - **New against run 13:** the commit. It has the changes of batches 14 and 15 in it. Three of them touch what this run does: files of a wish are no longer asked from another wish's machine (#290), a version keeps the check that fits its
   release (#345, which had nothing to rename here), and pages of the app can't run scripts (#378, which no browser tried here). The checks, the end of each wish and the number of questions are the same.
 - **What it does not show:** it is one run more, with the same four wishes, whose ends we knew before. It is the second normal run in a row that passed with the repair for the error page of run 12, both with the ledger on
