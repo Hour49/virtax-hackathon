@@ -106,6 +106,8 @@ impl Switcher {
     }
 
     /// Carries out the switch. The update has to be `Ready`, and is `Done` or `Stopped` afterwards.
+    /// Only if the program ends right at the beginning, it can still be `Ready`: then it can be tried
+    /// again, under a new operation.
     ///
     /// When a step fails, or gives no answer, it asks the live database itself and goes the right
     /// way: `NotOver` comes only if that gives no clear answer either, or if something fails on the

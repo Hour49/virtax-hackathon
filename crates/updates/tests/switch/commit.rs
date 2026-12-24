@@ -277,7 +277,7 @@ fn an_update_that_is_not_ready_is_not_touched() {
         };
         run(stage.ledger.save_update(&record)).unwrap();
         assert!(run(program.switcher.switch(&stage.order)).is_err());
-        assert_eq!(stage.update_state(), state);
+        assert_eq!(stage.record().state, state);
     }
     assert_eq!(*program.places.calls.lock().unwrap(), Vec::<String>::new());
     assert!(!program.pages.gate.is_closed());
@@ -293,7 +293,7 @@ fn a_ledger_that_fails_keeps_the_gates_as_after_a_crash() {
             let program = stage.program(Places::default());
             let _ = run(program.switcher.switch(&stage.order));
             let program = stage.repair();
-            if stage.update_state() == UpdateState::Ready {
+            if stage.record().state == UpdateState::Ready {
                 // It had not begun.
                 assert!(!program.pages.gate.is_closed());
                 assert_eq!(stage.access(), stage.before);

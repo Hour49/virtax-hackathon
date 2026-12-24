@@ -3,9 +3,11 @@
 use crate::outside::Places;
 use crate::stage::{Going, Stage};
 use yours_core::operation::RunError;
-use yours_core::ports::fleet::Fleet;
-use yours_core::serves::World;
-use yours_testkit::build::person;
+use yours_core::ports::fleet::{Fleet, Retire};
+use yours_core::ports::ledger::Ledger;
+use yours_core::ports::platform::Points;
+use yours_core::serves::{AppVersion, World};
+use yours_testkit::build::{person, point, version};
 use yours_testkit::fleet::{FleetCall, FleetFault, private};
 use yours_testkit::platform::{PlatformCall, PlatformFault};
 use yours_testkit::run;
@@ -46,34 +48,33 @@ fn every_step_has_its_place() {
 /// People wait at the gate. They don't have to wait for the clearing up too.
 #[test]
 fn clearing_up_that_fails_keeps_nobody_out() {
-    type Plan = fn(&Stage);
-    let plans: [Plan; 2] = [
-        |stage| stage.fleet.faults.next(FleetCall::Retire, FleetFault::Lost),
-        |stage| {
-            let lost = PlatformFault::NotNow;
-            stage.platform.faults.next(PlatformCall::RemovePoint, lost);
-        },
-    ];
-    for plan in plans {
+    for retires in [true, false] {
         let stage = Stage::new();
-        plan(&stage);
+        // It may try again, but not for ever.
+        for _ in 0..20 {
+            if retires {
+                stage.fleet.faults.next(FleetCall::Retire, FleetFault::Lost);
+            } else {
+                let fault = PlatformFault::NotNow;
+                stage.platform.faults.next(PlatformCall::RemovePoint, fault);
+            }
+        }
         let program = stage.program(Places::default());
         let ended = run(program.switcher.switch(&stage.order)).unwrap();
         assert!(matches!(ended, Ended::NotOver { .. }), "{ended:?}");
         assert!(stage.is_switched());
-        assert!(
-            !program.pages.gate.is_closed(),
-            "people wait for the clearing up"
-        );
-        // After a restart too, also if it fails again.
-        plan(&stage);
+        assert!(!program.pages.gate.is_closed(), "people wait");
+        // After a restart too, while it goes on failing.
         let program = stage.restart(Places::default());
         let ended = run(program.switcher.recover()).unwrap();
         assert!(matches!(ended, Some(Ended::NotOver { .. })), "{ended:?}");
-        assert!(
-            !program.pages.gate.is_closed(),
-            "people wait for the clearing up"
-        );
+        assert!(!program.pages.gate.is_closed(), "people wait");
+
+        while stage.fleet.faults.left() + stage.platform.faults.left() > 0 {
+            let nothing = Retire::Machines(version("nobodys"));
+            drop(run(stage.fleet.retire(&nothing)));
+            drop(run(Points::remove(&*stage.platform, &point("no-point"))));
+        }
         assert!(stage.check(&stage.repair()));
     }
 }
@@ -101,13 +102,13 @@ fn whoever_stays_on_an_old_version_gets_a_fresh_fork_of_it() {
     let stage = Stage::new();
     calls(&stage);
     let access = stage.access()[&person("pupil-3")].clone();
-    let yours_core::serves::AppVersion::Wish(version) = access.version() else {
+    let AppVersion::Wish(notes) = access.version() else {
         panic!("{access:?}");
     };
-    assert_eq!(version.as_str(), "notes");
-    let fork = private(version, &person("pupil-3"), access.epoch());
+    assert_eq!(notes.as_str(), "notes");
+    let fork = private(notes, &person("pupil-3"), access.epoch());
     assert!(!stage.machines().contains(&fork));
-    run(stage.fleet.lease(&World::Live, &fork)).unwrap();
+    drop(run(stage.fleet.lease(&World::Live, &fork)).unwrap());
 }
 
 /// The new main app was only made ready. Nobody uses it yet, so it may fall asleep.
@@ -115,18 +116,18 @@ fn whoever_stays_on_an_old_version_gets_a_fresh_fork_of_it() {
 fn no_machine_is_held_after_the_switch() {
     let stage = Stage::new();
     calls(&stage);
-    let rows = run(yours_core::ports::ledger::Ledger::machines(&*stage.ledger)).unwrap();
+    let rows = run(stage.ledger.machines()).unwrap();
     for row in rows {
         assert_eq!(stage.fleet.open_leases(&row.id), 0, "{row:?}");
     }
 }
 
-/// `recover` can come while the switch waits for the last pages. It must not open the gate.
+/// `recover` can come while the switch waits for the last saves. It must not open the gate.
 #[test]
 fn a_repair_leaves_a_running_switch_alone() {
     let stage = Stage::new();
     let program = stage.program(Places::default());
-    let page = run(program.pages.gate.page());
+    let running = run(program.pages.gate.save());
     let mut switch = Going::new(program.switcher.switch(&stage.order));
     assert!(switch.go_on().is_none());
     assert_eq!(
@@ -134,17 +135,17 @@ fn a_repair_leaves_a_running_switch_alone() {
         Err(RunError::AlreadyRunning)
     );
     assert!(program.pages.gate.is_closed());
-    drop(page);
+    drop(running);
     assert_eq!(switch.go_on(), Some(Ok(Ended::NewRelease)));
     assert!(stage.check(&program));
 }
 
-/// The same as a crash, but the program goes on and its gate stays as it was.
+/// The same as a crash, but the program goes on, and its gate stays closed until somebody opens it.
 #[test]
 fn a_switch_that_is_dropped_is_ended_later() {
     let stage = Stage::new();
     let program = stage.program(Places::default());
-    let page = run(program.pages.gate.page());
+    let running = run(program.pages.gate.save());
     let mut switch = Going::new(program.switcher.switch(&stage.order));
     assert!(switch.go_on().is_none());
     drop(switch);
@@ -154,6 +155,6 @@ fn a_switch_that_is_dropped_is_ended_later() {
         matches!(ended, Ok(Some(Ended::OldRelease { .. }))),
         "{ended:?}"
     );
-    drop(page);
+    drop(running);
     assert!(!stage.check(&program));
 }

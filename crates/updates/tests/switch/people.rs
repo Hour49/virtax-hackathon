@@ -1,7 +1,7 @@
 //! Where everybody goes. The main cases are in `stage::PEOPLE`; these are the ones that move while
 //! the switch is on its way.
 
-use crate::outside::Places;
+use crate::outside::{Places, Strange};
 use crate::stage::{Going, Stage};
 use yours_core::ports::live::{AccessChange, ChangeError};
 use yours_core::serves::AppVersion;
@@ -9,15 +9,15 @@ use yours_testkit::build::{person, wish};
 use yours_testkit::run;
 use yours_updates::switch::Ended;
 
-/// Plays a change while the last pages finish: the switch has begun, and the data still changes.
-fn while_pages_finish(change: impl FnOnce(&Stage)) -> Stage {
+/// Plays a change while the last saves finish: the switch has begun, and the data still changes.
+fn while_saves_finish(change: impl FnOnce(&Stage)) -> Stage {
     let stage = Stage::new();
     let program = stage.program(Places::default());
-    let page = run(program.pages.gate.page());
+    let running = run(program.pages.gate.save());
     let mut switch = Going::new(program.switcher.switch(&stage.order));
-    assert!(switch.go_on().is_none(), "it does not wait for the page");
+    assert!(switch.go_on().is_none(), "it does not wait for the save");
     change(&stage);
-    drop(page);
+    drop(running);
     assert_eq!(switch.go_on(), Some(Ok(Ended::NewRelease)));
     drop(switch);
     stage
@@ -25,7 +25,7 @@ fn while_pages_finish(change: impl FnOnce(&Stage)) -> Stage {
 
 #[test]
 fn whoever_left_for_the_main_app_meanwhile_stays_there() {
-    let stage = while_pages_finish(|stage| {
+    let stage = while_saves_finish(|stage| {
         let left = AccessChange::MoveTo(AppVersion::Main);
         stage.change("pupil-1", left).unwrap();
     });
@@ -35,7 +35,7 @@ fn whoever_left_for_the_main_app_meanwhile_stays_there() {
 
 #[test]
 fn whoever_came_back_to_a_tested_version_meanwhile_goes_to_the_new_one() {
-    let stage = while_pages_finish(|stage| {
+    let stage = while_saves_finish(|stage| {
         let main = AccessChange::MoveTo(AppVersion::Main);
         stage.change("pupil-1", main).unwrap();
         stage
@@ -48,7 +48,7 @@ fn whoever_came_back_to_a_tested_version_meanwhile_goes_to_the_new_one() {
 
 #[test]
 fn whoever_said_yes_to_an_untested_version_meanwhile_gets_the_main_app() {
-    let stage = while_pages_finish(|stage| {
+    let stage = while_saves_finish(|stage| {
         let trial = stage.access()[&person("pupil-5")]
             .stored_trial()
             .unwrap()
@@ -61,6 +61,17 @@ fn whoever_said_yes_to_an_untested_version_meanwhile_gets_the_main_app() {
         assert_eq!(*stage.access()[&person("pupil-5")].version(), wish("draft"));
     });
     let access = &stage.access()[&person("pupil-5")];
+    assert_eq!(*access.version(), AppVersion::Main);
+}
+
+#[test]
+fn whoever_left_just_before_the_pause_stays_there_too() {
+    let stage = Stage::new();
+    *stage.strange.lock().unwrap() = Some(Strange::SomebodyMoves);
+    let program = stage.program(Places::default());
+    let ended = run(program.switcher.switch(&stage.order));
+    assert_eq!(ended, Ok(Ended::NewRelease));
+    let access = &stage.access()[&person("pupil-1")];
     assert_eq!(*access.version(), AppVersion::Main);
 }
 

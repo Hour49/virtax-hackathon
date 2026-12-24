@@ -11,10 +11,13 @@ use yours_core::ids::{MachineId, OperationId, PointId, ReleaseId};
 use yours_core::lease::Lease;
 use yours_core::operation::{Go, Hook, Moment, StepError};
 use yours_core::ports::fleet::{Fleet, FleetError, NewBuild, Retire, TestWorld, WorldCopy};
-use yours_core::ports::live::{Gate, LiveRelease, ReleaseState, StoreError, Switch, SwitchError};
+use yours_core::ports::live::{
+    AccessChange, Gate, LiveRelease, LiveStore, ReleaseState, StoreError, Switch, SwitchError,
+};
 use yours_core::ports::platform::{PlatformError, Points, Seen, Tag, Which};
 use yours_core::ports::router::PageGate;
-use yours_core::serves::World;
+use yours_core::serves::{AppVersion, World};
+use yours_testkit::build::{person, school_time};
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::gate::FakeGate;
 use yours_testkit::live::{DatabasePoint, FakeLive};
@@ -76,6 +79,15 @@ pub struct Seam<T> {
     pub places: Arc<Places>,
 }
 
+/// Our own look. A failure that was planned for the program is not ours.
+fn look(live: &FakeLive) -> LiveRelease {
+    loop {
+        if let Ok(live) = run(live.live(&World::Live)) {
+            return live;
+        }
+    }
+}
+
 /// What a switch does besides working.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Strange {
@@ -84,6 +96,9 @@ pub enum Strange {
     SaysOtherRelease,
     /// Somebody else's switch to the same release came first, and ours gets no answer.
     SomebodyElses,
+    /// "pupil-1" goes back to the main app when the pages are held and saving is not paused yet.
+    /// Our own pages on `manage` don't wait at the router's gate.
+    SomebodyMoves,
 }
 
 pub struct State {
@@ -99,7 +114,16 @@ impl ReleaseState for Seam<State> {
         Box::pin(self.places.around("gate", self.inner.live.gate(world)))
     }
     fn close_gate<'a>(&'a self, world: &'a World) -> Answer<'a, (), StoreError> {
-        let call = self.inner.live.close_gate(world);
+        let call = async {
+            let strange = *self.inner.strange.lock().unwrap();
+            if strange == Some(Strange::SomebodyMoves) {
+                let (live, who) = (&self.inner.live, person("pupil-1"));
+                let main = AccessChange::MoveTo(AppVersion::Main);
+                let moved = live.change_access(world, &who, &main, school_time());
+                moved.await.unwrap();
+            }
+            self.inner.live.close_gate(world).await
+        };
         Box::pin(self.places.around("pause saves", call))
     }
     fn open_gate<'a>(&'a self, world: &'a World) -> Answer<'a, (), StoreError> {
@@ -127,7 +151,7 @@ impl ReleaseState for Seam<State> {
                 Some(Strange::SomebodyElses) => {
                     Err(StoreError::Unknown { why: "lost".into() }.into())
                 }
-                None => answer,
+                Some(Strange::SomebodyMoves) | None => answer,
             }
         };
         Box::pin(self.places.around("switch", call))
@@ -157,7 +181,7 @@ pub struct FakeDatabase {
 impl FakeDatabase {
     async fn replace(&self, point: &PointId) -> Result<(), StepError> {
         let world = World::Live;
-        let live = self.live.live(&world).await.unwrap();
+        let live = look(&self.live);
         assert_ne!(
             live.last_switch.as_ref(),
             Some(&self.switch),
@@ -282,7 +306,7 @@ impl PageGate for Seam<Pages> {
             .lock()
             .unwrap()
             .push("let pages in".into());
-        let live = run(self.inner.live.live(&World::Live)).unwrap();
+        let live = look(&self.inner.live);
         let saves = run(self.inner.live.gate(&World::Live)).unwrap();
         self.inner.let_in.lock().unwrap().push(LetIn {
             release: live.release,

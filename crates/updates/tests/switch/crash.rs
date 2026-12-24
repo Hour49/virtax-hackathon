@@ -2,8 +2,11 @@
 
 use crate::outside::Places;
 use crate::stage::{Going, Stage, outcome};
+use yours_core::operation::{Operation, OperationState};
+use yours_core::ports::ledger::OperationLog;
 use yours_core::ports::live::ReleaseState;
 use yours_core::serves::World;
+use yours_testkit::build::operation;
 use yours_testkit::live::{LiveCall, LiveFault};
 use yours_testkit::run;
 use yours_updates::switch::Ended;
@@ -62,31 +65,36 @@ fn an_end_at_any_place_leaves_the_old_state_or_the_new_one() {
 
 #[test]
 fn a_second_end_during_the_repair_changes_nothing_about_that() {
-    for trouble in &TROUBLE[..3] {
-        for place in 1.. {
-            let mut is_over = false;
-            for second in 1.. {
-                let stage = stage(trouble);
-                if !first(&stage, place) {
-                    is_over = true;
-                    break;
-                }
-                // Decided by the first program, or by the look of the second one.
-                let program = stage.restart(Places::ending_at(second));
-                let ended = Going::new(program.switcher.recover()).go_on();
-                let was_switched = stage.is_switched();
-                if program.places.passed() < second {
-                    assert!(matches!(ended, Some(Ok(_))), "{ended:?}");
-                    break;
-                }
-                let program = stage.repair();
-                assert_eq!(stage.check(&program), was_switched, "it turned round");
-            }
-            if is_over {
-                break;
+    std::thread::scope(|threads| {
+        for trouble in &TROUBLE[..3] {
+            for start in 1..=4 {
+                threads.spawn(move || {
+                    let all = (start..).step_by(4);
+                    for _ in all.take_while(|place| ends_twice(trouble, *place)) {}
+                });
             }
         }
+    });
+}
+
+/// The second end is at every place of the repair. `false`: there is no such first place.
+fn ends_twice(trouble: &[(LiveCall, LiveFault)], place: usize) -> bool {
+    for second in 1.. {
+        let stage = stage(trouble);
+        if !first(&stage, place) {
+            return false;
+        }
+        let program = stage.restart(Places::ending_at(second));
+        let ended = Going::new(program.switcher.recover()).go_on();
+        let was_switched = stage.is_switched();
+        if program.places.passed() < second {
+            assert!(matches!(ended, Some(Ok(_))), "{ended:?}");
+            break;
+        }
+        let program = stage.repair();
+        assert_eq!(stage.check(&program), was_switched, "it turned round");
     }
+    true
 }
 
 #[test]
@@ -135,6 +143,24 @@ fn a_start_without_a_switch_lets_pages_in() {
         calls.iter().all(|call| harmless.contains(&call.as_str())),
         "{calls:?}"
     );
+}
+
+/// The fleet and the wishes have operations too, and end them themselves.
+#[test]
+fn the_operations_of_others_are_left_alone() {
+    let stage = Stage::new();
+    let other = Operation {
+        id: operation("somebody-elses"),
+        kind: "fleet/make".to_owned(),
+        input: serde_json::json!({}),
+        steps: vec![],
+        state: OperationState::Open,
+    };
+    run(stage.ledger.add_operation(&other)).unwrap();
+    let program = stage.restart(Places::default());
+    assert_eq!(run(program.switcher.recover()), Ok(None));
+    assert!(!program.pages.gate.is_closed());
+    assert_eq!(run(stage.ledger.open_operations()), Ok(vec![other]));
 }
 
 #[test]

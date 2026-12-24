@@ -166,7 +166,7 @@ fn versions() -> Versions {
     Versions::new(all.into()).unwrap()
 }
 
-fn record() -> UpdateRecord {
+fn ready() -> UpdateRecord {
     let failed = |id, safety| (version(id), tested(id, Verdict::Failed, Some(safety)));
     UpdateRecord {
         state: UpdateState::Ready,
@@ -233,7 +233,7 @@ impl Stage {
             },
             before: Access::new(),
         };
-        stage.ledger.save_update(&record()).await.unwrap();
+        stage.ledger.save_update(&ready()).await.unwrap();
         stage.people_come().await;
         Self {
             before: stage.access(),
@@ -402,11 +402,10 @@ impl Stage {
         panic!("the repair does not end");
     }
 
-    pub fn update_state(&self) -> UpdateState {
+    pub fn record(&self) -> UpdateRecord {
         run(self.ledger.update(&update("update-1")))
             .unwrap()
             .unwrap()
-            .state
     }
 
     /// The new release, if the switch happened.
@@ -475,12 +474,17 @@ impl Stage {
         assert!(self.has("pupil-1", "kept"), "a save is lost");
         assert_eq!(self.saves("pupil-1", "after"), Ok(()));
 
-        let state = if switched {
-            UpdateState::Done
-        } else {
-            UpdateState::Stopped
-        };
-        assert_eq!(self.update_state(), state);
+        let record = self.record();
+        // The program ended before the update knew of the switch. It can be tried again.
+        if record.state != UpdateState::Ready || record.switch.is_some() || switched {
+            let state = if switched {
+                UpdateState::Done
+            } else {
+                UpdateState::Stopped
+            };
+            assert_eq!(record.state, state);
+            assert_eq!(record.switch, Some(operation(SWITCH)));
+        }
         assert_eq!(run(self.ledger.open_operations()).unwrap(), vec![]);
         assert_eq!(self.ways_back(), 0, "the point is still there");
         self.check_machines(switched);
