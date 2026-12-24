@@ -4,7 +4,6 @@
 use super::steps::{Asked, plan};
 use super::{Builder, End, NewWish, No, NotYet, Ports, Role, Settings};
 use serde_json::json;
-use std::ops::RangeInclusive;
 use std::pin::pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -32,7 +31,7 @@ use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::ledger::{FakeLedger, LedgerCall, LedgerFault};
 use yours_testkit::live::FakeLive;
 use yours_testkit::model::{FakeModel, Recording};
-use yours_testkit::platform::FakePlatform;
+use yours_testkit::platform::{FakePlatform, PlatformCall, PlatformFault};
 use yours_testkit::run;
 use yours_testkit::school::School;
 use yours_testkit::system::FakeClock;
@@ -351,21 +350,25 @@ fn a_block_that_the_check_cannot_run_without_was_looked_at() {
     assert_eq!((made.not_noticed, made.not_looked_at), (vec![], vec![]));
 }
 
-/// A version can hang up on purpose, again and again. As our own trouble, that would keep its wish waiting for
-/// ever.
+/// A version can hang up on purpose, or end its own web server, again and again. As our own trouble, that would keep
+/// its wish waiting for ever.
 #[test]
 fn a_change_that_gives_no_answer_uses_its_try() {
-    let broken = |runs: RangeInclusive<u8>, error: &VisitError| {
-        let answers = [
-            ("wish-check", 1, CHECK),
-            ("wish-code", 1, CHANGE),
-            ("wish-code", 2, CHANGE),
-        ];
-        let error = error.clone();
-        let setup = with_runs(&answers, move |number, check| match number {
-            number if runs.contains(&number) => Err(error.clone().into()),
-            1 | 2 => without_the_wish(check),
-            _ => passes(check),
+    let answers = [
+        ("wish-check", 1, CHECK),
+        ("wish-code", 1, CHANGE),
+        ("wish-code", 2, CHANGE),
+    ];
+    // The runs from this one on end with these errors. The change is in the app from run 3 on, and `/health` was fine.
+    let broken = |first: usize, errors: &[&VisitError]| {
+        let errors: Vec<_> = errors.iter().copied().cloned().collect();
+        let setup = with_runs(&answers, move |number, check| {
+            let at = usize::from(number).checked_sub(first);
+            match at.and_then(|at| errors.get(at)) {
+                Some(error) => Err(error.clone().into()),
+                None if number < 3 => without_the_wish(check),
+                None => passes(check),
+            }
         });
         let end = run(setup.builder.start(wish()));
         assert_eq!(setup.platform.everything(), setup.before);
@@ -374,33 +377,68 @@ fn a_change_that_gives_no_answer_uses_its_try() {
     let hung_up = DialError::NoAnswer {
         why: "it hung up at Dorian".to_owned(),
     };
-    for error in [hung_up, DialError::TooLarge].map(VisitError::from) {
-        // It can be our own trouble too, so the same run gets two more chances.
-        let (end, asked, _) = broken(3..=4, &error);
-        assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
-        assert_eq!(asked, 2);
-        let (end, asked, setup) = broken(3..=5, &error);
+    let gone = DialError::NotReached {
+        why: "nothing listens after Dorian".to_owned(),
+    };
+    let silent = [hung_up, gone, DialError::TooLarge].map(VisitError::from);
+    let store = VisitError::from(StoreError::Failed {
+        why: "the disk is full".to_owned(),
+    });
+
+    let [hung_up, gone, too_large] = &silent;
+    for errors in [
+        [hung_up; 3],
+        [gone; 3],
+        [too_large; 3],
+        [gone, hung_up, too_large],
+    ] {
+        let (end, asked, setup) = broken(3, &errors);
         assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
         assert_eq!(asked, 3);
         let what = "WHAT HAPPENED ===\nWith this change, a request of the test got no whole answer, or one that is \
                     too large. The test ran 3 times.\n";
         assert!(setup.last_input().ends_with(what), "{}", setup.last_input());
-        // Without the change, the app is one that people use.
-        let (end, asked, _) = broken(1..=3, &error);
-        assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
-        assert_eq!(asked, 1);
     }
 
-    // Nothing was sent, or our own store failed.
-    let not_reached = DialError::NotReached {
-        why: "no way there".to_owned(),
-    };
-    let store = StoreError::Failed {
-        why: "the disk is full".to_owned(),
-    };
-    for error in [not_reached.into(), store.into()] {
-        let (end, asked, _) = broken(3..=5, &error);
+    let waits = |first, errors: [&VisitError; 3], questions| {
+        let (end, asked, _) = broken(first, &errors);
         assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
+        assert_eq!(asked, questions);
+    };
+    for error in &silent {
+        // It can be our own trouble too, so the same run gets two more chances.
+        let (end, asked, _) = broken(3, &[error, error]);
+        assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
         assert_eq!(asked, 2);
+        // With our own trouble in between, it did not have all of them.
+        waits(3, [&store, error, error], 2);
+        waits(3, [error, &store, error], 2);
+        waits(3, [error, error, &store], 2);
+        // Without the change, the app is one that people use.
+        waits(1, [error; 3], 1);
     }
+    waits(3, [&store; 3], 2);
+}
+
+/// Nothing of the version has run before `/health`, so it is not at fault, however often that happens.
+#[test]
+fn a_change_whose_machine_was_never_there_waits() {
+    let answers = [("wish-check", 1, CHECK), ("wish-code", 1, CHANGE)];
+    let setup = with_runs(&answers, |number, check| match number {
+        1 | 2 => without_the_wish(check),
+        _ => passes(check),
+    });
+    for _ in 0..3 {
+        let faults = &setup.platform.faults;
+        faults.next(PlatformCall::Send, PlatformFault::NotNow);
+    }
+    let end = run(setup.builder.start(wish()));
+    assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
+    for _ in 1..3 {
+        let why = setup.go_on();
+        assert!(why.contains("could not be reached"), "{why}");
+        assert_eq!(setup.platform.everything(), setup.before);
+    }
+    let end = run(setup.builder.go_on(&wish().version));
+    assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
 }

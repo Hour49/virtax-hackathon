@@ -40,21 +40,24 @@ impl Job {
         check: &Check,
     ) -> Result<CheckRun, Stop> {
         let mut run = self.run_once(app, files, family, check).await;
+        let mut is_silent = matches!(run, Err(Stop::NoAnswer { .. }));
         for _ in 1..RUNS {
             if !matches!(run, Err(Stop::Visit { .. } | Stop::NoAnswer { .. })) {
                 break;
             }
             run = self.run_once(app, files, family, check).await;
+            is_silent &= matches!(run, Err(Stop::NoAnswer { .. }));
         }
-        match run {
-            // As our own trouble, a version that hangs up on purpose would keep its wish waiting for ever.
-            Err(Stop::NoAnswer { .. }) if !files.is_empty() => Err(NotUsable(format!(
+        // As our own trouble, a version that hangs up on purpose would keep its wish waiting for ever. One run
+        // or two can still be our own trouble.
+        if is_silent && !files.is_empty() {
+            let why = format!(
                 "With this change, a request of the test got no whole answer, or one that is too large. The \
                  test ran {RUNS} times."
-            ))
-            .into()),
-            run => run,
+            );
+            return Err(NotUsable(why).into());
         }
+        run
     }
 
     async fn run_once(
@@ -127,9 +130,9 @@ impl Job {
                 Err(Stop::No(No::Owner { why }))
             }
             Some(Err(CheckError::BadCheck { why })) => Err(NotUsable(why).into()),
-            Some(Err(CheckError::Visit(
-                error @ VisitError::Dial(DialError::NoAnswer { .. } | DialError::TooLarge),
-            ))) => Err(Stop::NoAnswer {
+            // With the change, `/health` was fine in this world. If the machine is gone now, that can be the
+            // version's doing, too.
+            Some(Err(CheckError::Visit(error @ VisitError::Dial(_)))) => Err(Stop::NoAnswer {
                 why: error.to_string(),
             }),
             Some(Err(CheckError::Visit(error))) => Err(Stop::Visit {
@@ -157,7 +160,8 @@ impl Job {
         };
         match ports.dialer.send(machine, &request, LIMITS).await {
             Ok(page) if page.status == 200 => return Ok(()),
-            // Only this one is our own trouble. A page file that never ends is no reason to wait.
+            // Only this one is our own trouble: nothing of the change has run yet. A page file that never ends
+            // is no reason to wait.
             Err(error @ DialError::NotReached { .. }) => return Err(later(error)),
             Ok(_) | Err(DialError::NoAnswer { .. } | DialError::TooLarge) => {}
         }
