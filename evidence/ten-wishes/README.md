@@ -41,6 +41,8 @@ Together: 19 questions, 437 seconds one after the other, $3.18 at list price. Th
 **No prompt and no code of ours made a try fail,** because no try failed. What the table shows is another weakness: a check only covers what its
 writer thought of. We changed no prompt in this round. The failing cases are above, for whoever does.
 
+[cards/RESULT.md](cards/RESULT.md) tries one more question to the AI: which decisions did the words leave open? It names four of the seven.
+
 In wish 5, the check still passes without the changes to messages, to the home page and to the page of one task. The code did all three right, but
 a version that forgot them would have passed.
 
