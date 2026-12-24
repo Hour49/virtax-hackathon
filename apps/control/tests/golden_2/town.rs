@@ -357,6 +357,7 @@ impl Town {
             ledger: outside.ledger.clone(),
             fleet: outside.fleet.clone(),
             dialer: outside.platform.clone(),
+            kept: Arc::new(FakeKeptPages::default()),
             clock: outside.clock.clone(),
             ids: outside.ids.clone(),
         };
