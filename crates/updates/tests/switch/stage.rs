@@ -23,11 +23,11 @@ use yours_core::ports::router::PageGate;
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::version::{
     Candidate, OldVersionSafety, OldVersionTest, Part, TestedVersion, Tries, Try, UpdateRecord,
-    UpdateState, Verdict,
+    UpdateState, Verdict, WishState,
 };
 use yours_testkit::build::{
-    Visitor, extra, file, main_app, operation, person, put, release, school_time, step, update,
-    version, wish,
+    Visitor, built, extra, file, main_app, operation, person, put, release, school_time, step,
+    update, version, wish,
 };
 use yours_testkit::fleet::{FakeFleet, private};
 use yours_testkit::gate::FakeGate;
@@ -40,6 +40,7 @@ use yours_testkit::platform::FakePlatform;
 use yours_testkit::run;
 use yours_testkit::school::School;
 use yours_testkit::system::FakeClock;
+use yours_testkit::updates::FakeOpenYeses;
 use yours_updates::pause::OnePause;
 use yours_updates::plan::{InUse, Versions, new_update};
 use yours_updates::switch::{Ended, Order, Parts, SwitchFailed, Switcher};
@@ -67,6 +68,7 @@ pub struct Stage {
     pub live: Arc<FakeLive>,
     pub fleet: Arc<FakeFleet>,
     pub database: Arc<FakeDatabase>,
+    pub yeses: Arc<FakeOpenYeses>,
     pub strange: Arc<Mutex<Option<Strange>>>,
     pub order: Order,
     pub before: Access,
@@ -223,7 +225,12 @@ impl Stage {
         }
         let database = FakeDatabase::start(platform.clone(), live.clone()).await;
         let database = database.unwrap();
+        let mut draft = built("draft");
+        draft.author = person("pupil-5");
+        draft.state = WishState::Trying;
+        ledger.save_version(&draft).await.unwrap();
         let stage = Self {
+            yeses: Arc::new(FakeOpenYeses::new(live.clone(), ledger.clone())),
             platform,
             ledger,
             live,
@@ -364,6 +371,10 @@ impl Stage {
             database,
             fleet: Arc::new(Seam {
                 inner: self.fleet.clone(),
+                places: places.clone(),
+            }),
+            yeses: Arc::new(Seam {
+                inner: self.yeses.clone(),
                 places: places.clone(),
             }),
             one_pause: one_pause.clone(),

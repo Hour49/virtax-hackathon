@@ -1,7 +1,9 @@
-//! Fakes of what the run of an update asks for: `Releases`, `BuildAgain`, `FourWay` and `OldWithNew`.
+//! Fakes of what an update asks for: `Releases`, `BuildAgain`, `FourWay`, `OldWithNew` and `OpenYeses`.
 //! The test says each answer. What they were not told, they refuse and say so.
 
 use crate::fault::Faults;
+use crate::ledger::FakeLedger;
+use crate::live::FakeLive;
 use crate::lock;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
@@ -9,14 +11,16 @@ use yours_core::Answer;
 use yours_core::formats::change::{Block, Change, SourceFile};
 use yours_core::ids::{BuildHash, Hash, ReleaseId, UpdateId, VersionId};
 use yours_core::ports::fleet::{Fleet, NewBuild};
-use yours_core::ports::live::StoreError;
+use yours_core::ports::ledger::Ledger;
+use yours_core::ports::live::{LiveStore, StoreError};
 use yours_core::ports::updates::{
     BuildAgain, BuiltAgain, Compared, FourWay, How, NewRelease, NoBuild, OldWithNew, OnePerson,
-    RecordsOfPeople, ReleaseError, Releases, TryOrder, Worlds,
+    OpenYeses, RecordsOfPeople, ReleaseError, Releases, TryOrder, Worlds, YesNotWritten,
 };
 use yours_core::ports::versions::{CheckError, VisitError};
+use yours_core::serves::{AppVersion, World};
 use yours_core::text::Few;
-use yours_core::version::{Build, MadeBy, OldVersionSafety, Verdict, VersionRecord};
+use yours_core::version::{Build, MadeBy, OldVersionSafety, Verdict, VersionRecord, WishState};
 
 #[derive(Default)]
 pub struct FakeReleases(Mutex<BTreeMap<ReleaseId, NewRelease>>);
@@ -231,6 +235,55 @@ impl OldWithNew for FakeOldWithNew {
         Box::pin(async move {
             let said = lock(&self.0).get(&old.id).cloned();
             said.unwrap_or_else(|| Err(unknown("nobody planned this test")))
+        })
+    }
+}
+
+/// Whoever uses a version that the ledger calls `Trying` has said yes to it.
+pub struct FakeOpenYeses {
+    live: Arc<FakeLive>,
+    ledger: Arc<FakeLedger>,
+    pub faults: Faults<(), YesNotWritten>,
+}
+
+impl FakeOpenYeses {
+    pub fn new(live: Arc<FakeLive>, ledger: Arc<FakeLedger>) -> Self {
+        Self {
+            live,
+            ledger,
+            faults: Faults::default(),
+        }
+    }
+
+    async fn write_all(&self) -> Result<(), YesNotWritten> {
+        let everyone = self.live.everyone(&World::Live).await;
+        for (_, access) in everyone.map_err(not_written)? {
+            let AppVersion::Wish(id) = access.version() else {
+                continue;
+            };
+            let row = self.ledger.version(id).await.map_err(not_written)?;
+            if let Some(mut row) = row.filter(|row| row.state == WishState::Trying) {
+                row.state = WishState::Accepted;
+                let saved = self.ledger.save_version(&row).await;
+                saved.map_err(not_written)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+fn not_written(why: impl ToString) -> YesNotWritten {
+    let why = why.to_string();
+    YesNotWritten { why }
+}
+
+impl OpenYeses for FakeOpenYeses {
+    fn write_down(&self) -> Answer<'_, (), YesNotWritten> {
+        Box::pin(async move {
+            match self.faults.take(&()) {
+                Some(error) => Err(error),
+                None => self.write_all().await,
+            }
         })
     }
 }

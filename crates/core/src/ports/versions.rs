@@ -100,6 +100,10 @@ pub enum CheckWorth {
 pub enum CheckError {
     #[error("the check cannot be used: {why}")]
     BadCheck { why: String },
+    /// A link has the text that an earlier step had to type, and on this page the field is a list or a
+    /// box, say.
+    #[error("the check cannot be used on this page: {why}")]
+    NotTyped { why: String },
     #[error(transparent)]
     Visit(#[from] VisitError),
 }

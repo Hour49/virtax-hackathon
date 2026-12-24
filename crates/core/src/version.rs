@@ -23,14 +23,15 @@ pub type WishWords = Text<4096>;
 pub enum WishState {
     Asked,
     Sorted,
-    /// A setting already does this, or we do not support it.
+    /// A setting already does this, or we do not support it, or the app changed before anybody tried it.
     NotBuilt,
     Building,
     Checking,
     Trying,
+    /// The user said yes. They may use another version now.
     Accepted,
     Live,
-    /// The user said no.
+    /// The user said no, the time was up, or an update ended the trial.
     Refused,
 }
 
@@ -178,7 +179,8 @@ pub struct TestedVersion {
     /// `None`: not tested, so it counts as unsafe.
     pub old_version: Option<OldVersionTest>,
     /// How many rounds of tests have begun, for each new build and for the old one. A round is stored
-    /// before it begins, so a restart gives none away.
+    /// before it begins, so a crash uses it up. One that ended because of our own failure is taken off
+    /// again.
     #[serde(default)]
     pub rounds: BTreeMap<BuildHash, u8>,
     /// Why the last try did not pass, for the next one and for the owner.

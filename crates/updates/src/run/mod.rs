@@ -9,6 +9,7 @@
 //! - `plan::work` says what comes next. The run never decides itself that something has passed.
 //! - A try and a round of tests are stored before they begin.
 //! - "We don't know" is never a pass, and never costs a try. The rounds have a limit.
+//! - A failure of our own costs nobody their version: its round is given back before `go_on` answers.
 //! - Only the live database says which release is live. The run asks it before every switch.
 
 use crate::copy::Copier;

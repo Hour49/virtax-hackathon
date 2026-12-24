@@ -30,6 +30,7 @@ use yours_core::ports::live::{LiveStore, ReleaseState};
 use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::Points;
 use yours_core::ports::router::PageGate;
+use yours_core::ports::updates::OpenYeses;
 use yours_core::version::{UpdateRecord, UpdateState};
 
 /// The kind of the operation in the ledger. `recover` looks for it, and leaves all others alone.
@@ -46,6 +47,7 @@ pub struct Parts {
     pub points: Arc<dyn Points>,
     pub database: Arc<dyn LiveDatabase>,
     pub fleet: Arc<dyn Fleet>,
+    pub yeses: Arc<dyn OpenYeses>,
     /// The same one as in the copy.
     pub one_pause: OnePause,
 }

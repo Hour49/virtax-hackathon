@@ -17,6 +17,7 @@ use tokio::time::sleep;
 use yours_adapter_postgres::v1::Postgres;
 use yours_adapter_sqlite::SqliteLedger;
 use yours_adapter_virtax::{App, Virtax};
+use yours_core::Answer;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::{MachineId, OperationId};
 use yours_core::operation::{NoHook, Runner};
@@ -28,6 +29,7 @@ use yours_core::ports::live::ReleaseState;
 use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::{Capacity, Disks, Machines, Networks, Points};
 use yours_core::ports::router::PageGate;
+use yours_core::ports::updates::{OpenYeses, YesNotWritten};
 use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_fleet::machines::{self, MachineFleet};
@@ -177,8 +179,20 @@ impl Updates {
             points,
             database: self.database.clone(),
             fleet: live.fleet.clone(),
+            yeses: Arc::new(NoWishBuilder),
             one_pause: self.one_pause.clone(),
         }))
+    }
+}
+
+/// The wish builder is not connected yet, and without it no switch may happen. Ending one that was cut
+/// off does not need it.
+struct NoWishBuilder;
+
+impl OpenYeses for NoWishBuilder {
+    fn write_down(&self) -> Answer<'_, (), YesNotWritten> {
+        let why = "the wish builder is not connected yet".to_owned();
+        Box::pin(async { Err(YesNotWritten { why }) })
     }
 }
 

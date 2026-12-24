@@ -30,7 +30,7 @@ use yours_core::ports::platform::{
 use yours_core::ports::router::PageGate;
 use yours_core::ports::updates::{
     BuildAgain, BuiltAgain, Compared, FourWay, NewRelease, NoBuild, OldWithNew, OnePerson,
-    RecordsOfPeople, TryOrder, Worlds,
+    OpenYeses, RecordsOfPeople, TryOrder, Worlds, YesNotWritten,
 };
 use yours_core::ports::versions::{CheckError, CheckRun, Checks};
 use yours_core::secret::Secret;
@@ -46,6 +46,7 @@ use yours_testkit::live::FakeLive;
 use yours_testkit::live_database::FakeDatabase;
 use yours_testkit::places::Places;
 use yours_testkit::platform::FakePlatform;
+use yours_testkit::updates::FakeOpenYeses;
 use yours_updates::copy::{PauseLimit, SchoolMaker};
 
 /// Runs a call until it is done, or until the program has ended in it. The fakes never wait by
@@ -177,16 +178,29 @@ through!(OldWithNew for dyn OldWithNew {
     test(update: &'a UpdateId, old: &'a VersionRecord, release: &'a NewRelease) -> Option<OldVersionSafety>, CheckError;
 });
 
+through!(OpenYeses for FakeOpenYeses {
+    write_down() -> (), YesNotWritten;
+});
+
+/// What somebody does in the last moment before the pages are held.
+type LastMoment = Box<dyn FnOnce(&FakeLive) + Send>;
+
 /// Whether pages were held, and what the first one found that was let in.
 pub struct Pages {
     pub gate: FakeGate,
     pub live: Arc<FakeLive>,
     pub let_in: Mutex<Vec<(ReleaseId, Gate)>>,
+    pub last_moment: Mutex<Option<LastMoment>>,
 }
 
 impl PageGate for Seam<Pages> {
     fn close(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
-        Box::pin(self.places.around("hold pages", self.inner.gate.close()))
+        Box::pin(self.places.around("hold pages", async {
+            if let Some(happens) = self.inner.last_moment.lock().unwrap().take() {
+                happens(&self.inner.live);
+            }
+            self.inner.gate.close().await;
+        }))
     }
     fn open(&self) {
         self.places.note("let pages in");

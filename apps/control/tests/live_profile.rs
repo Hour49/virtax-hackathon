@@ -39,6 +39,7 @@ use yours_testkit::live_database::FakeDatabase;
 use yours_testkit::platform::{FakePlatform, PlatformCall, PlatformFault};
 use yours_testkit::school::School;
 use yours_testkit::system::{FakeClock, FakeIds};
+use yours_testkit::updates::FakeOpenYeses;
 use yours_updates::copy::{
     self, Copier, LiveMachine, MachineParts, PauseLimit, SchoolFiller, SchoolMachine, SchoolParts,
 };
@@ -314,6 +315,7 @@ impl Server {
             points: self.platform.clone(),
             database,
             fleet: fleet.clone(),
+            yeses: Arc::new(FakeOpenYeses::new(live.clone(), self.ledger.clone())),
             one_pause,
         }));
         let recovering = Recovering {

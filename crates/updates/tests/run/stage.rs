@@ -6,6 +6,7 @@
 
 use crate::outside::{FakeSchools, NoLimit, Pages, Seam, until_it_ends};
 use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use yours_core::Answer;
 use yours_core::formats::change::Block;
@@ -36,7 +37,7 @@ use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::{FakeFleet, private};
 use yours_testkit::gate::FakeGate;
 use yours_testkit::guest::{Inside, PlainApp};
-use yours_testkit::ledger::FakeLedger;
+use yours_testkit::ledger::{FakeLedger, LedgerCall, LedgerFault};
 use yours_testkit::live::FakeLive;
 use yours_testkit::live_database::FakeDatabase;
 use yours_testkit::places::Places;
@@ -45,7 +46,7 @@ use yours_testkit::run;
 use yours_testkit::school::School;
 use yours_testkit::system::{FakeClock, FakeIds};
 use yours_testkit::updates::{
-    FakeBuildAgain, FakeFourWay, FakeOldWithNew, FakeRecords, FakeReleases, Makes,
+    FakeBuildAgain, FakeFourWay, FakeOldWithNew, FakeOpenYeses, FakeRecords, FakeReleases, Makes,
 };
 use yours_updates::copy::{self, Copier};
 use yours_updates::pause::OnePause;
@@ -117,6 +118,7 @@ pub struct Stage {
     pub checks: Arc<FakeChecks>,
     pub four_way: Arc<FakeFourWay>,
     pub old_with_new: Arc<FakeOldWithNew>,
+    pub yeses: Arc<FakeOpenYeses>,
     records: Arc<FakeRecords>,
     clock: Arc<FakeClock>,
     ids: Arc<FakeIds>,
@@ -125,6 +127,7 @@ pub struct Stage {
     pub joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
     /// What the plain new app does.
     pub new_app: Arc<Mutex<&'static str>>,
+    pub trouble: Arc<Trouble>,
 }
 
 /// One run of the program.
@@ -149,6 +152,24 @@ pub fn migrations() -> Vec<Migration> {
     all.into_iter().map(Result::unwrap).collect()
 }
 
+/// Both releases, and what runs in them.
+fn releases(fleet: &FakeFleet) -> Arc<FakeReleases> {
+    let releases = Arc::new(FakeReleases::default());
+    for (id, letter) in [(OLD, "a"), (NEW, "b")] {
+        let app = app(letter);
+        fleet
+            .add_app(&app, Arc::new(PlainApp), Inside::default())
+            .unwrap();
+        releases.add(NewRelease {
+            id: release(id),
+            app,
+            migrations: migrations(),
+            owner_checks: vec![check_of(TEACHER)],
+        });
+    }
+    releases
+}
+
 fn check_of(who: &str) -> Check {
     let check = serde_json::json!({
         "version": 1,
@@ -158,9 +179,15 @@ fn check_of(who: &str) -> Check {
     serde_json::from_value(check).unwrap()
 }
 
-fn no_answer() -> CheckError {
+pub fn no_answer() -> CheckError {
     let why = "the app hung up".to_owned();
     VisitError::Dial(DialError::NoAnswer { why }).into()
+}
+
+/// The field is a list or a box in this app, and the check has to type into it.
+pub fn not_typed() -> CheckError {
+    let why = "the field is a list".to_owned();
+    CheckError::NotTyped { why }
 }
 
 pub fn our_failure() -> CheckError {
@@ -176,6 +203,16 @@ fn text_of(record: &VersionRecord) -> String {
     }
 }
 
+/// Our own failures that no fake can plan.
+#[derive(Default)]
+pub struct Trouble {
+    /// How often our database fails while the records of a person are looked for.
+    pub records: AtomicUsize,
+    /// It fails during the next check, and the ledger can save nothing from then on. `ledger_is_back`
+    /// ends that.
+    pub ledger_goes_away: AtomicBool,
+}
+
 /// Looks into a world the way the tests of a version see it.
 #[derive(Clone)]
 struct Eyes {
@@ -184,6 +221,7 @@ struct Eyes {
     new_app: Arc<Mutex<&'static str>>,
     asked: Asked,
     joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
+    trouble: Arc<Trouble>,
 }
 
 /// What runs in a test world.
@@ -257,6 +295,14 @@ impl Eyes {
     ) -> Result<CheckRun, CheckError> {
         let runs = self.look(world, &check.scenes.as_slice()[0].person);
         assert!(runs.is_new, "the old app needs no check");
+        if self.trouble.ledger_goes_away.swap(false, Ordering::SeqCst) {
+            for _ in 0..50 {
+                self.ledger
+                    .faults
+                    .next(LedgerCall::Save, LedgerFault::Fails);
+            }
+            return Err(our_failure());
+        }
         let own = runs.name();
         let (what, is_own) = match wish {
             None => ("the owner's check".to_owned(), false),
@@ -325,6 +371,14 @@ impl Eyes {
                 "no copy of the live database"
             );
         }
+        let left = &self.trouble.records;
+        let one_less = |left: usize| left.checked_sub(1);
+        if left
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, one_less)
+            .is_ok()
+        {
+            return Err(our_failure());
+        }
         self.note(format!("records of {} in {}", one.person, new.name()));
         Ok(if new.text == LOSES {
             Verdict::Failed
@@ -364,19 +418,7 @@ impl Stage {
             .with_live(live.clone())
             .with_database(database.clone());
         let fleet = Arc::new(fleet);
-        let releases = Arc::new(FakeReleases::default());
-        for (id, letter) in [(OLD, "a"), (NEW, "b")] {
-            let app = app(letter);
-            fleet
-                .add_app(&app, Arc::new(PlainApp), Inside::default())
-                .unwrap();
-            releases.add(NewRelease {
-                id: release(id),
-                app,
-                migrations: migrations(),
-                owner_checks: vec![check_of(TEACHER)],
-            });
-        }
+        let releases = releases(&fleet);
         let first = release(OLD);
         let school = fleet.capture_school(&first).await.unwrap();
         fleet.build_base(&first, &app("a"), &school).await.unwrap();
@@ -389,6 +431,7 @@ impl Stage {
             new_app: new_app.clone(),
             asked: Asked::default(),
             joined_later: Arc::default(),
+            trouble: Arc::default(),
         };
         let (checks, compares, records) = (eyes.clone(), eyes.clone(), eyes.clone());
         Self {
@@ -399,8 +442,10 @@ impl Stage {
             four_way: Arc::new(FakeFourWay::new(move |worlds| compares.compare(worlds))),
             records: Arc::new(FakeRecords::new(move |one| records.records(one))),
             old_with_new: Arc::default(),
+            yeses: Arc::new(FakeOpenYeses::new(live.clone(), ledger.clone())),
             asked: eyes.asked,
             joined_later: eyes.joined_later,
+            trouble: eyes.trouble,
             ids: Arc::default(),
             platform,
             ledger,
@@ -544,6 +589,7 @@ impl Stage {
             gate,
             live: self.live.clone(),
             let_in: Mutex::default(),
+            last_moment: Mutex::default(),
         });
         let (copier, switcher) = self.copier_and_switcher(&places, &pages);
         let live = seam(&places, self.live.clone());
@@ -602,6 +648,7 @@ impl Stage {
             points: database.clone(),
             database,
             fleet,
+            yeses: seam(places, self.yeses.clone()),
             one_pause,
         });
         (copier, switcher)
@@ -658,6 +705,17 @@ impl Stage {
             Try::Built(candidate) => Some(candidate),
             Try::Running | Try::NotUsable => None,
         }
+    }
+
+    /// How many rounds of tests of the new build of this wish count.
+    pub fn rounds(&self, id: &str) -> u8 {
+        let build = self.candidate(id).unwrap().build;
+        yours_updates::plan::rounds(&self.record(), &version(id), &build)
+    }
+
+    pub fn ledger_is_back(&self) {
+        let record = self.record();
+        while run(self.ledger.save_update(&record)).is_err() {}
     }
 
     /// What has to hold when no update is going on, however it ended. The answer is `true` for the new

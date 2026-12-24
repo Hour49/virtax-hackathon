@@ -1,12 +1,12 @@
 //! What is cleared up after a switch, and what has to stay.
 
-use crate::stage::{BROKEN, GOOD, NEW, Now, Program, Stage, Wish, a_wish};
+use crate::stage::{BROKEN, GOOD, LOSES, NEW, Now, Program, Stage, Wish, a_wish};
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::live::AccessChange;
 use yours_core::serves::World;
 use yours_core::version::OldVersionSafety::{Safe, Unsafe};
 use yours_core::version::{Sharing, UpdateState, WishState};
-use yours_testkit::build::{main_app, person, school_time, version};
+use yours_testkit::build::{main_app, person, release, school_time, version};
 use yours_testkit::fleet::{FleetCall, FleetFault};
 use yours_testkit::run;
 
@@ -53,6 +53,9 @@ fn a_version_whose_author_may_return_counts_as_used() {
     let program = stage.updates();
     assert!(stage.check(&program));
     assert_eq!(stage.uses("pupil-1"), "main");
+    assert_eq!(stage.times_asked("records of pupil-1 in steps"), 1);
+    // They are there because they want to be, so our page has nothing to tell them.
+    assert_eq!(stage.record().used_before, [].into());
     let new = stage.candidate("steps").unwrap().version;
     assert!(has_a_build(&stage, new.as_str()));
     assert!(!has_a_build(&stage, "steps"));
@@ -61,9 +64,27 @@ fn a_version_whose_author_may_return_counts_as_used() {
     assert!(stage.has("pupil-1", "steps", "kept"));
 }
 
-/// The author has another version now, and nobody else uses this one.
+/// The same if the new version was found bad: only with a new one that passed may the old one go.
 #[test]
-fn a_version_that_nobody_can_come_back_to_goes() {
+fn a_version_that_nobody_uses_now_is_kept_like_any_other() {
+    for (old, cannot_start) in [(Safe, false), (Unsafe, true)] {
+        let stage = Stage::new(&[a_wish("steps", &["pupil-1"], &[LOSES; 3], Some(old))]);
+        stage.moves("pupil-1", "main");
+        let program = stage.updates();
+        assert!(stage.check(&program));
+        assert_eq!(stage.uses("pupil-1"), "main");
+        let row = stage.version("steps");
+        assert_eq!(
+            (row.build.is_some(), row.cannot_start),
+            (true, cannot_start)
+        );
+        assert_eq!(stage.times_asked("records of pupil-1 in steps"), 3);
+    }
+}
+
+/// The author said yes to both, and uses only one of them now. Both are theirs.
+#[test]
+fn a_person_can_return_to_each_of_their_wishes() {
     let stage = Stage::new(&[
         a_wish("first", &["pupil-1"], &[GOOD], None),
         a_wish("second", &["pupil-1"], &[GOOD], None),
@@ -71,9 +92,45 @@ fn a_version_that_nobody_can_come_back_to_goes() {
     let program = stage.updates();
     assert!(stage.check(&program));
     assert_eq!(stage.uses("pupil-1"), "second, new");
+    for id in ["first", "second"] {
+        assert!(!has_a_build(&stage, id));
+        let new = stage.candidate(id).unwrap().version;
+        assert!(has_a_build(&stage, new.as_str()));
+        stage.moves("pupil-1", new.as_str());
+        assert_eq!(stage.uses("pupil-1"), format!("{id}, new"));
+        assert!(stage.has("pupil-1", id, "kept"));
+    }
+}
+
+/// An earlier update has made the second one from the first, and could not clear up. Nobody goes back
+/// from a version to the one that it replaced.
+#[test]
+fn a_version_that_was_replaced_by_a_newer_one_goes() {
+    let stage = Stage::new(&[
+        a_wish("first", &["pupil-1"], &[GOOD], None),
+        a_wish("second", &["pupil-1"], &[GOOD], None),
+    ]);
+    stage.change_version("first", |record| {
+        record.build.as_mut().unwrap().release = release("release-0");
+    });
+    let family = stage.version("first").family;
+    stage.change_version("second", |record| record.family = family);
+    let program = stage.updates();
+    assert!(stage.check(&program));
     assert!(!has_a_build(&stage, "first"));
     let orders = stage.builds.orders();
-    assert_eq!(orders.len(), 1, "only the one that is used is carried over");
+    assert_eq!(orders.len(), 1, "only the newer one is carried over");
+    assert_eq!(orders[0].old.id, version("second"));
+}
+
+/// The author is not in the school any more, and somebody else uses the version.
+#[test]
+fn a_version_does_not_need_its_author() {
+    let stage = Stage::new(&[a_wish("steps", &["pupil-2"], &[GOOD], None)]);
+    stage.change_version("steps", |record| record.author = person("somebody-gone"));
+    let program = stage.updates();
+    assert!(stage.check(&program));
+    assert_eq!(stage.uses("pupil-2"), "steps, new");
 }
 
 /// A version that others may join is carried over, also when nobody uses it now. It is somebody else's

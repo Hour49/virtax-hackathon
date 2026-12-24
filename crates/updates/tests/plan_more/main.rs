@@ -140,6 +140,64 @@ fn rounds_are_counted_one_by_one_and_for_each_build() {
     stage.of("steps", begins(&second, 1));
 }
 
+fn given_back(build: &yours_core::ids::BuildHash, round: u8) -> V {
+    let build = build.clone();
+    V::RoundGivenBack { build, round }
+}
+
+/// Our own failure ended the round. It may happen as often as it likes, also in the last round, and for
+/// the old version as well.
+#[test]
+fn a_round_that_is_given_back_does_not_count() {
+    let mut stage = Stage::new(&ALONE);
+    stage.is_built("steps", 1);
+    let is_old = [false, true];
+    for (build, is_old) in [new("steps", 1), old("steps")].iter().zip(is_old) {
+        for round in 1..=MOST_ROUNDS {
+            for _ in 0..5 {
+                stage.of("steps", begins(build, round));
+                if !is_old && round == MOST_ROUNDS {
+                    // The answers of the round stay.
+                    stage.finds("steps", Part::OwnCheck, Verdict::Passed);
+                }
+                stage.of("steps", given_back(build, round));
+                // Nobody knows if the first one was stored.
+                stage.of("steps", given_back(build, round));
+                let left = &stage.record.versions[&version("steps")].rounds[build];
+                assert_eq!(*left, round - 1);
+                assert!(!stage.work().is_empty());
+            }
+            stage.of("steps", begins(build, round));
+        }
+        let its = stage.record.versions[&version("steps")].tries.clone();
+        let yours_core::version::Try::Built(new) = its.unwrap().last else {
+            panic!("it was built");
+        };
+        assert_eq!(new.found, [(Part::OwnCheck, Verdict::Passed)].into());
+    }
+    assert_eq!(stage.work(), []);
+}
+
+#[test]
+fn only_the_last_round_can_be_given_back() {
+    let mut stage = Stage::new(&ALONE);
+    stage.is_built("steps", 1);
+    let (first, second) = (new("steps", 1), new("steps", 2));
+    let refuses = |stage: &Stage, build, round, why| {
+        stage.refuses_of("steps", given_back(build, round), &why);
+    };
+    refuses(&stage, &first, 0, Refused::NotTheNextRound);
+    refuses(&stage, &first, 2, Refused::NotTheNextRound);
+    for round in 1..=MOST_ROUNDS {
+        stage.of("steps", begins(&first, round));
+    }
+    refuses(&stage, &first, 1, Refused::NotTheNextRound);
+    refuses(&stage, &second, 1, Refused::OtherBuild);
+    stage.finds("steps", Part::OwnCheck, Verdict::Failed);
+    stage.is_built("steps", 2);
+    refuses(&stage, &first, MOST_ROUNDS, Refused::OtherBuild);
+}
+
 /// The next try gets it. Tries on another build of the parent begin without one.
 #[test]
 fn the_last_failure_stays_until_the_tries_begin_again() {
