@@ -25,12 +25,14 @@ writes only with `--draft`, and the page then has a yellow bar that says why and
   our server, and a test program put them in (`apps/control/tests/golden-2-live.sh`). The page says so at its top.
 - **Whether our server can build a new wish:** without `--wish-run` the page says "Our server can't build a new wish
   yet: no run on virtax has gone from a sentence to the yes." With `--wish-run FILE`, the stored result of
-  `evidence/golden-1/live.sh` (`golden-1-DATE-TIME.txt`, with its `-wishes.json` beside it), it says what that one run
-  did: the day, the sentence, how many people asked for it, how many kept it and how many said no, that an AI wrote
+  `evidence/golden-1/live.sh` (`golden-1-DATE-TIME.txt`, with its `-wishes.json` beside it), it tells every stored run in the folder of FILE. For one that passed
+  it says what it did: the day, the sentence, how many people asked for it, how many kept it and how many said no, that an AI wrote
   the change and that a test program made the clicks. The sentence and the people come from the stored wishes, and
-  the run's own lines have to say the same of each person. Nothing is written if the run did not pass (it has a sum
-  for the people in the browser and one for the script), if its folder has a second stored run, or if the wishes have
-  a shape that the page has no words for. No time, no count of checks, and nothing of what the wish's own check said.
+  the run's own lines have to say the same of each person. A run passed if it ended with 0 and has no FAILED line and
+  no failed check in either of its two sums (the people in the browser, and the script). Runs that did not pass are
+  counted and named as such, and if none passed the page says that our server can't build a new wish yet. Several
+  runs that passed are told together, each sentence once. Nothing is written if a run that passed has no stored
+  wishes or wishes of a shape that the page has no words for. No time, no count of checks, and nothing of what the wish's own check said.
 - **How often the whole update passed:** counted from the stored runs that lie in the folder of the run's file and
   are not newer than it. A run passed if its file says "N checks, 0 failed" and "ended with: 0". The page names the
   runs that passed, those that failed between the first and the last of them, and those before the first. "By a

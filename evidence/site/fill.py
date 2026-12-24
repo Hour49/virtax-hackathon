@@ -15,8 +15,9 @@ and "ended with: 0". Newer runs that did not pass are named apart, and with a ne
 because the page is made from the last run that passed. Runs with planted mistakes are counted in the whole folder.
 
 The page also says whether our server can build a new wish. Without --wish-run it says that it can't yet. With
---wish-run FILE, the stored result of evidence/golden-1/live.sh (golden-1-DATE-TIME.txt, with its -wishes.json beside
-it), it says what that one run did: the sentence, who kept it and who said no. It has words for one stored run only.
+--wish-run FILE, a stored result of evidence/golden-1/live.sh (golden-1-DATE-TIME.txt, with its -wishes.json beside
+it), it tells all stored runs in the folder of FILE: what those that passed did (the sentence, who kept it and who
+said no), and how many did not pass.
 
 It ends with
     0  the page is written
@@ -263,26 +264,21 @@ def planted_words(runs, stopped):
     return f"{words} {'It' if runs == 1 else 'One of them'} got to its end with every check ok: {what}."
 
 
-def wish_words(file):
-    """What the page says about making a new wish. `file` is the stored result of a live run of golden path 1 (a wish
-    from its sentence to the yes, through our server on virtax), or `None` while there is none. Each word about the
-    run is read from it or from the wishes that it stored beside it."""
-    if file is None:
-        return "Our server can't build a new wish yet: no run on virtax has gone from a sentence to the yes."
-    text = file.read_text(encoding="utf-8")
+def wish_passed(text):
+    """Whether a stored run of golden path 1 got to its end with every check ok. The people in the browser and the script have a sum each."""
+    sums = re.findall(r"^\d+ checks(?: in \w+)?, (\d+) failed\b", text, re.M)
+    return bool(sums) and not any(int(failed) for failed in sums) and not re.search(r"^FAILED", text, re.M) and bool(re.search(r"^ended with: 0$", text, re.M))
+
+
+def wish_run(file, text):
+    """What one stored run of golden path 1 that passed did: its day, its sentence, how many people kept the wish and
+    how many said no. Each is read from the run or from the wishes that it stored beside it, and the two have to agree."""
     command = one(text, r"^command:\s+(\S.*)$", "the command of the wish's run")
     if not command.startswith("evidence/golden-1/live.sh"):
         raise Missing(f"the run of a wish has to be one of golden path 1, and this is: {command.strip()}")
     one(text, r"^virtax:\s+vx (\d+\.\d+\.\d+)\b", "the version of virtax in the wish's run")
-    # The people in the browser and the script have a sum each.
-    sums = re.findall(r"^\d+ checks(?: in \w+)?, (\d+) failed\b", text, re.M)
-    if not sums or any(int(failed) for failed in sums) or re.search(r"^FAILED", text, re.M) or not re.search(r"^ended with: 0$", text, re.M):
-        raise Missing("the run of a wish has not passed")
-    stored = sorted(other.name for other in file.parent.iterdir() if WISH_RUN.fullmatch(other.name))
-    if stored != [file.name]:
-        raise Missing(f"the page has words for one stored run of golden path 1, and its folder has: {', '.join(stored) or 'none with the name of a stored run'}")
     try:
-        day = datetime.datetime.strptime(one(text, r"^date:\s+(\S+)$", "the date of the wish's run"), "%Y-%m-%dT%H:%M:%SZ")
+        day = datetime.datetime.strptime(one(text, r"^date:\s+(\S+)$", "the date of the wish's run"), "%Y-%m-%dT%H:%M:%SZ").date()
     except ValueError as error:
         raise Missing(f"the date of the wish's run can't be read: {error}") from error
     try:
@@ -291,21 +287,56 @@ def wish_words(file):
         raise Missing(f"the wishes of the wish's run can't be read: {type(error).__name__}: {error}") from error
     sentences, people = {words for words, _, _ in wishes}, [author for _, author, _ in wishes]
     kept, refused = ([author for _, author, state in wishes if state == wanted] for wanted in ("accepted", "refused"))
-    if len(sentences) != 1 or not kept or len(kept) + len(refused) != len(people) or len(set(people)) != len(people) or len(people) >= len(COUNTS):
+    if len(sentences) != 1 or not kept or len(kept) + len(refused) != len(people) or len(set(people)) != len(people):
         raise Missing(f"the page has no words for these wishes: {len(sentences)} sentences, and their people and states are {sorted((author, state) for _, author, state in wishes)}")
     lines = [("the AI wrote it", "")] * len(people)
     lines += [(f"after the yes: {author} has their version", r"\b") for author in kept] + [(f"after the no: {author} has the normal app", r"\b") for author in refused]
     for line in sorted(set(lines)):
         if len(re.findall(rf"^    ok  {re.escape(line[0])}{line[1] or '$'}", text, re.M)) != lines.count(line):
             raise Missing(f'the wish\'s run does not say {lines.count(line)} times "ok  {line[0]}"')
-    asked = f"{COUNTS[len(people)].capitalize()} {'person' if len(people) == 1 else 'people'} asked for it"
-    if not refused:
-        asked += " and kept it."
-    else:
-        asked += f": {COUNTS[len(kept)]} kept it, and {COUNTS[len(refused)]} said no and stayed on the main app."
-    return (f"Our server has taken a new wish from its sentence to the yes once on virtax, on {day.day} {MONTHS[day.month - 1]} {day.year}: "
-            f"“{sentences.pop()}” An AI wrote the change. {asked} A test program made their clicks. "
-            "That is one run with one sentence: it is not the run of this page, and it says little about other wishes.")
+    return day, sentences.pop(), len(kept), len(refused)
+
+
+def count(number):
+    return COUNTS[number] if number < len(COUNTS) else str(number)
+
+
+def on(day):
+    return f"{day.day} {MONTHS[day.month - 1]} {day.year}"
+
+
+def wish_words(file):
+    """What the page says about making a new wish. `file` is a stored result of a live run of golden path 1 (a wish
+    from its sentence to the yes, through our server on virtax), or `None` while there is none. All stored runs in
+    its folder are told: those that passed with what they did, and the others as runs that did not pass."""
+    if file is None:
+        return "Our server can't build a new wish yet: no run on virtax has gone from a sentence to the yes."
+    if not WISH_RUN.fullmatch(file.name):
+        raise Missing(f"the run of a wish is not named like a stored run (golden-1-DATE-TIME.txt), so the runs beside it can't be counted: {file.name}")
+    stored = [(other, other.read_text(encoding="utf-8")) for other in sorted(file.parent.iterdir()) if WISH_RUN.fullmatch(other.name)]
+    runs = [wish_run(other, text) for other, text in stored if wish_passed(text)]
+    rest = len(stored) - len(runs)
+    if not runs:
+        return (f"Our server can't build a new wish yet: {count(rest)} run{'' if rest == 1 else 's'} on virtax tried to go from a sentence to the yes, "
+                f"and {'it did not pass' if rest == 1 else 'none of them passed'}.")
+    others = f" {count(rest).capitalize()} other run{'' if rest == 1 else 's'} did not pass." if rest else ""
+    if len(runs) == 1:
+        day, sentence, kept, refused = runs[0]
+        asked = f"{count(kept + refused).capitalize()} {'person' if kept + refused == 1 else 'people'} asked for it"
+        asked += " and kept it." if not refused else f": {count(kept)} kept it, and {count(refused)} said no and stayed on the main app."
+        return (f"Our server has taken a new wish from its sentence to the yes once on virtax, on {on(day)}: "
+                f"“{sentence}” An AI wrote the change. {asked} A test program made their clicks.{others} "
+                "That is one run with one sentence: it is not the run of this page, and it says little about other wishes.")
+    days = sorted({day for day, _, _, _ in runs})
+    when = f"all on {on(days[0])}" if len(days) == 1 else f"from {on(days[0])} to {on(days[-1])}"
+    sentences = [f"“{sentence}”" for sentence in dict.fromkeys(sentence for _, sentence, _, _ in runs)]
+    kept, refused = (sum(run[at] for run in runs) for at in (2, 3))
+    made = f"{count(kept + refused).capitalize()} wishes were made in them: {count(kept)} {'was' if kept == 1 else 'were'} kept"
+    made += "." if not refused else f", and {count(refused)} {'was' if refused == 1 else 'were'} refused by the person who had asked, who stayed on the main app."
+    told = f"Each run had the sentence {sentences[0]}" if len(sentences) == 1 else "Their sentences: " + ", ".join(sentences[:-1]) + f" and {sentences[-1]}"
+    return (f"Our server has taken a new wish from its sentence to the yes in {count(len(runs))} runs on virtax, {when}. An AI wrote each change. "
+            f"{made} A test program made the clicks. {told}{others} "
+            f"None of them is the run of this page, and {count(len(runs))} runs say little about other wishes.")
 
 
 def times(count):
