@@ -3,6 +3,7 @@
 
 pub mod cast;
 pub mod docker;
+mod files;
 pub mod run;
 pub mod school;
 pub mod start;
