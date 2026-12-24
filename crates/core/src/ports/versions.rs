@@ -2,7 +2,7 @@
 //! machine does. `apps/control` connects the two sides.
 
 use crate::Answer;
-use crate::formats::change::{Change, SourceFile};
+use crate::formats::change::Change;
 use crate::formats::check::{Check, Failure, FailureReason, Names, Step};
 use crate::formats::class_app_v1::ExtraRef;
 use crate::formats::release::{ContractName, FieldName, OperationKind, OperationName};
@@ -161,10 +161,9 @@ pub enum LastFailure {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rebuilt {
+    /// It fits the files of the new parent. Whoever asked makes the new files from it (`crate::files`), so nobody
+    /// can publish a file that the change does not make.
     pub change: Change,
-    /// Every file that the change makes or changes, whole, as it is afterwards on the new parent. One that ends
-    /// up as it was is not in here.
-    pub files: Vec<SourceFile>,
     pub made_by: MadeBy,
 }
 
