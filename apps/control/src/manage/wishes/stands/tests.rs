@@ -1,0 +1,158 @@
+//! What `tests/wishes/stands.rs` leaves open: answers that don't fit together, because one of the stores was
+//! read a moment earlier than the other.
+
+use super::{Answers, At, Became, Built, Choice, Facts, Now, Unclear};
+use yours_core::access::PersonAccess;
+use yours_core::serves::AppVersion;
+use yours_core::version::{VersionRecord, WishState};
+use yours_testkit::build::{asked, built, person, school_time, version, wish};
+use yours_wishes::accept::{Problem, Stands, Trying};
+use yours_wishes::build::Doing;
+
+fn at(id: &str, state: WishState) -> VersionRecord {
+    VersionRecord { state, ..built(id) }
+}
+
+fn facts(uses: AppVersion, versions: Vec<VersionRecord>) -> Facts {
+    Facts {
+        person: person("pupil-1"),
+        access: PersonAccess::new_person().move_to(uses).unwrap(),
+        versions,
+        updates: vec![],
+    }
+}
+
+fn answers(built: Built, tried: Result<Option<Stands>, Problem>) -> Answers {
+    Answers {
+        built,
+        tried,
+        waits: false,
+        before: 0,
+    }
+}
+
+fn trying(id: &str) -> Stands {
+    Stands::Trying(Box::new(Trying {
+        wish: version(id),
+        until: school_time().plus(60),
+        says: "It ticks two steps.".to_owned(),
+        not_noticed: vec![],
+        not_looked_at: vec![],
+    }))
+}
+
+/// The page about the only wish of somebody who uses the normal app.
+fn now(state: WishState, answers: &Answers) -> Result<Now, Unclear> {
+    let facts = facts(AppVersion::Main, vec![at("steps", state)]);
+    facts.page(Some(answers)).map(|page| page.now)
+}
+
+/// The words of one wish above the button for another one: that would be a yes that nobody meant.
+#[test]
+fn a_trial_of_another_wish_is_not_shown() {
+    let shows = |id| {
+        now(
+            WishState::Trying,
+            &answers(Built::Checked, Ok(Some(trying(id)))),
+        )
+    };
+    assert!(matches!(shows("steps"), Ok(Now::Ready { .. })));
+    assert!(shows("clock").is_err());
+}
+
+/// The ledger says `Trying` before the trial has begun, because the clean point comes first.
+#[test]
+fn a_trial_that_has_not_begun_is_not_ready() {
+    let shows = now(WishState::Trying, &answers(Built::Checked, Ok(None)));
+    let Ok(Now::Working { at, since, .. }) = shows else {
+        panic!("{shows:?}");
+    };
+    assert_eq!((at, since), (At::GetsReady, None));
+}
+
+/// Whoever waits hears that the trial has begun only at the next look. The person can already try it.
+#[test]
+fn a_trial_that_runs_does_not_wait() {
+    let waits = |tried| Answers {
+        waits: true,
+        ..answers(Built::Checked, tried)
+    };
+    let shows = now(WishState::Trying, &waits(Ok(Some(trying("steps")))));
+    assert!(matches!(shows, Ok(Now::Ready { .. })), "{shows:?}");
+    let ended = now(WishState::Checking, &waits(Err(Problem::Changed)));
+    assert!(matches!(ended, Ok(Now::OutOfDate { .. })), "{ended:?}");
+}
+
+/// It is in no store why, or what they use now: a sentence about it would be a guess.
+#[test]
+fn stores_that_contradict_each_other_are_no_answer() {
+    let still_at_it = Built::Working {
+        since: school_time(),
+        doing: Doing::RunsTest,
+        try_number: 1,
+    };
+    for (state, built, tried, who) in [
+        (WishState::NotBuilt, still_at_it, Ok(None), "the builder"),
+        (
+            WishState::NotBuilt,
+            Built::NotAWish,
+            Ok(None),
+            "the builder",
+        ),
+        (WishState::NotBuilt, Built::Checked, Ok(None), "the trials"),
+        (
+            WishState::Trying,
+            Built::Checked,
+            Ok(Some(Stands::Accepted)),
+            "the live database",
+        ),
+    ] {
+        let error = now(state, &answers(built, tried)).unwrap_err();
+        assert!(error.0.contains(who), "{error}");
+    }
+}
+
+/// A yes stands in the person's row first. Until the ledger follows, the page must not forget their app.
+#[test]
+fn an_app_in_use_is_theirs_before_the_ledger_knows() {
+    let facts = facts(wish("steps"), vec![at("steps", WishState::Trying)]);
+    let page = facts.page_of_the_app();
+    let lines: Vec<_> = page.apps.iter().map(|app| app.is).collect();
+    assert_eq!(lines, [Choice::Possible, Choice::InUse]);
+    assert_eq!(page.earlier, []);
+}
+
+/// For up to a minute, the ledger calls a trial open that is over. The new wish is the one to follow.
+#[test]
+fn a_new_wish_is_not_hidden_by_a_trial_that_is_over() {
+    let made = vec![at("steps", WishState::Trying), asked("clock")];
+    let facts = facts(AppVersion::Main, made);
+    let about = facts.wish().map(|wish| wish.id.clone());
+    assert_eq!(about, Some(version("clock")));
+}
+
+/// Somebody who never made a wish, and uses the app of somebody else (#50).
+#[test]
+fn without_a_wish_the_page_is_about_the_app() {
+    let bens = VersionRecord {
+        author: person("pupil-2"),
+        ..built("bens")
+    };
+    let page = |uses| facts(uses, vec![bens.clone()]).page(None).unwrap();
+    assert_eq!(page(wish("bens")).now, Now::Own { words: None });
+    let nobodys = page(AppVersion::Main);
+    assert_eq!((nobodys.now, nobodys.apps.len()), (Now::NoWish, 0));
+}
+
+/// "Ask again" would send a wish twice that is still at work.
+#[test]
+fn an_open_wish_is_not_among_the_earlier_ones() {
+    let made = vec![at("one", WishState::Refused), asked("two")];
+    let facts = facts(AppVersion::Main, made);
+    let earlier = facts.page_of_the_app().earlier;
+    let earlier: Vec<_> = earlier
+        .iter()
+        .map(|one| (one.wish.as_str(), one.became))
+        .collect();
+    assert_eq!(earlier, [("one", Became::NotKept)]);
+}
