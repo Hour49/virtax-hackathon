@@ -8,6 +8,7 @@ use crate::crawl::{Shows, look_around};
 use crate::run::asking::{Question, Says, says};
 use crate::run::new_app::owner_checks;
 use crate::run::worlds::people_of;
+use futures_util::{StreamExt, TryStreamExt, stream};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use texts::{Shown, typed};
@@ -28,6 +29,11 @@ use yours_core::version::{Build, OldVersionSafety, VersionRecord};
 
 /// Texts of the owner's checks that are shorter prove nothing: they could stand on a page by chance.
 pub const SHORTEST_TEXT: usize = 8;
+
+/// So many people look around in one app at the same time. It is one machine with 256 MiB, and PHP lets a page of
+/// the class app take 64 MiB. Two such pages leave half of the machine free. Four fill it, so a version whose
+/// pages take much could break only because of this test (spec 05).
+const AT_ONCE: usize = 2;
 
 pub struct Parts {
     pub ledger: Arc<dyn Ledger>,
@@ -343,8 +349,9 @@ impl Mixed {
 
         let mut texts = typed(of_first, &plan.of_wishes);
         texts.retain(|text| !before.contains(text));
-        let by_first = self.look(plan, world, first, &texts).await?;
-        let by_second = self.look(plan, world, second, &texts).await?;
+        let [by_first, by_second] = self
+            .look_in_both(plan, world, [first, second], &texts)
+            .await?;
         // The main app does not know what a wish saves, so the texts of a wish can't prove anything.
         let has_to_prove = of_first.iter().all(|one| one.wish.is_none());
         let proves_nothing = has_to_prove && by_first.to_anybody().next().is_none();
@@ -359,8 +366,8 @@ impl Mixed {
         let mut all = typed(&plan.of_old_owner, &plan.of_wishes);
         all.extend(typed(&plan.of_new, &plan.of_wishes));
         let mut before = BTreeSet::new();
-        for app in [App::Old, App::New] {
-            let shown = self.look(plan, world, app, &all).await?;
+        let both = [App::Old, App::New];
+        for shown in self.look_in_both(plan, world, both, &all).await? {
             before.extend(shown.to_anybody().cloned());
         }
         Ok(before)
@@ -394,7 +401,22 @@ impl Mixed {
         Ok(())
     }
 
-    /// What everybody of the checks sees in this app.
+    /// Both at the same time: each app has a machine of its own, and looking changes nothing. What goes wrong in
+    /// the first one counts, also if the second one was faster.
+    async fn look_in_both(
+        &self,
+        plan: &Plan<'_>,
+        world: &Both,
+        [first, second]: [App; 2],
+        texts: &BTreeSet<String>,
+    ) -> Result<[Shown; 2], Stop> {
+        let looks = [first, second].map(|app| self.look(plan, world, app, texts));
+        let looks: Vec<_> = stream::iter(looks).buffered(2).try_collect().await?;
+        looks.try_into().map_err(|_| ours("a look is missing"))
+    }
+
+    /// What everybody of the checks sees in this app. A few of them look at the same time, and what they saw is
+    /// read in the order of the people. So the answer is the one that they would give one after the other.
     async fn look(
         &self,
         plan: &Plan<'_>,
@@ -404,9 +426,15 @@ impl Mixed {
     ) -> Result<Shown, Stop> {
         let machine: &MachineId = &world.of(app).app;
         let (observations, clock) = (&*self.parts.observations, &*self.parts.clock);
-        let mut shown = Shown::default();
-        for person in &plan.people {
+        let looks = plan.people.iter().map(|person| async move {
             let look = look_around(observations, clock, machine, person).await;
+            (person, look)
+        });
+        // Nothing of it runs before it is its turn.
+        let looks: Vec<_> = looks.collect();
+        let mut looks = stream::iter(looks).buffered(AT_ONCE);
+        let mut shown = Shown::default();
+        while let Some((person, look)) = looks.next().await {
             let look = look.map_err(Stop::Failed)?;
             let mut pages = look.pages.iter();
             // Its people would open it, too. The new app has passed its own tests before.
