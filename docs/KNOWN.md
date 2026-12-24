@@ -250,14 +250,19 @@ State them plainly. The README and the video script are written from this file.
   everybody else who needs the ledger waits for that long.
 - Each page of a running fork costs three calls to virtax before the app gets it (is the machine running, twice, and the tunnel), and nobody has measured
   how much time that takes.
-- An idle private fork goes to sleep after 408 seconds and is removed after 2,184 (36 minutes). A rule works these times out from
-  what a fork costs, and they are only as good as its numbers. The size of a sleeping fork was never measured: we take 256 MiB, the
-  most that it can be, and with 22 MiB it would be removed after 7 hours. That one waited second is worth 1 GiB of memory for a
-  minute is our choice. For the 112 ms of a wake the output is not stored. The times are the same for every fork, because virtax doesn't say how much memory one machine uses.
+- Each time a fork sleeps, it takes more room on the disk (192 MiB in our one measurement), and only removing the fork gives it back.
+  We don't know if virtax clears it up by itself later. So we count the sleeps: a fork sleeps at most seven times, and then
+  it is removed. Its person waits a little longer for a new one. Nothing of theirs is in a fork.
+- An idle private fork goes to sleep after 379 seconds and is removed after 2,184 (36 minutes), or sooner if it has slept before. A rule
+  works these times out from what a fork costs, and they are only as good as its numbers. The room that a sleep takes was measured
+  once, on a busy computer, with three forks. That one waited second is worth 1 GiB of memory for a minute is our choice. For the
+  112 ms of a wake the output is not stored. Apart from the sleeps the times are the same for every fork, because virtax doesn't say
+  how much memory one machine uses.
 - An open page or a text that somebody is writing doesn't keep a fork awake, because nobody can see an open tab. The text is in the
   browser, so nothing is lost, but the next click waits until the fork is awake again, or for a new one.
 - The rule was compared with fixed choices on invented clicks only, as a calculation. We have no recorded clicks. In one of the nine
-  cases our old guesses (10 minutes, 24 hours) cost less than the rule (`evidence/smart-forks/README.md`).
+  cases our old guesses (10 minutes, 24 hours) cost less than the rule, and in another one always deleting did
+  (`evidence/smart-forks/README.md`).
 - A list of messages or assignments shows only the newest items, at most 1,000 with 400 KiB of text, and the page doesn't
   say so yet (#111). Nobody can delete a message, so older ones can still be pushed out of the list: with the
   longest messages one person needs six days (400 KiB, at 72 KiB in 24 hours), and six users of one shared hostile version need one.

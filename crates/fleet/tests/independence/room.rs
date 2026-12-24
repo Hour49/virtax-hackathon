@@ -8,6 +8,7 @@ use crate::watch::Loses;
 use std::sync::{Arc, Mutex};
 use tokio::time::Instant;
 use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, WorldCopy};
+use yours_core::ports::ledger::Ledger;
 use yours_core::ports::platform::{Capacity, Phase};
 use yours_testkit::build::{main_app, version};
 use yours_testkit::platform::{PlatformCall, PlatformFault};
@@ -90,6 +91,27 @@ fn a_place_that_was_made_counts_while_another_start_is_on_its_way() {
         let full = stage.lease(&fork_of("dora")).await.err();
         assert_eq!(full, Some(FleetError::Full));
         stage.assert_clean();
+    });
+}
+
+/// The same two forks, but they have slept so often that they go away instead. Their places count as well.
+#[test]
+fn two_starts_remove_two_forks_that_slept_often_in_every_order() {
+    in_every_order(async |order| {
+        let stage = Stage::with_room_for(2).await;
+        for name in ["ana", "dora"] {
+            let machine = stage.visit(&fork_of(name)).await.unwrap();
+            let mut row = stage.row(&machine).await;
+            row.sleeps = 100;
+            stage.ledger.save_machine(&row).await.unwrap();
+            stage.clock.pass(1);
+        }
+        let got = Arc::<Mutex<Got>>::default();
+        let actors = ["bea", "cleo"].map(|name| stays(name, &stage, &got));
+        order.play(&stage, actors.into()).await;
+        let got = got.lock().unwrap();
+        assert_eq!((got.held.len(), got.full), (2, 0));
+        assert_eq!(stage.watch.count("sleep"), 0);
     });
 }
 

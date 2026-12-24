@@ -99,6 +99,7 @@ impl LiveMachine {
             disk,
             network,
             last_used: parts.clock.now(),
+            sleeps: 0,
         };
         self.save(&mut row, MachineState::Running).await?;
         Ok(id)

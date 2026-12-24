@@ -68,6 +68,7 @@ impl Stage {
             disk: platform.disk(&old).unwrap(),
             network,
             last_used: school_time(),
+            sleeps: 0,
         };
         ledger.save_machine(&row).await.unwrap();
         let others = platform.everything().len() - 3;

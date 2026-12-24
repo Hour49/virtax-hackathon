@@ -158,6 +158,26 @@ async fn a_damaged_row_is_an_error_that_names_it_and_the_others_stay() {
     }
 }
 
+/// The field is newer than the format, so a ledger from before it has rows without it.
+#[tokio::test]
+async fn a_machine_from_before_sleeps_were_counted_has_none_and_a_count_is_kept() {
+    let (_folder, path) = place();
+    drop(seeded(&path).await);
+    let raw = Connection::open(&path).unwrap();
+    let old = "SELECT count(*) FROM machines WHERE json_type(rest, '$.sleeps') IS NULL";
+    let without: i64 = raw.query_row(old, [], |row| row.get(0)).unwrap();
+    assert_eq!(without, 2, "a row with no sleeps looks like an old one");
+
+    let ledger = SqliteLedger::open(&path).await.unwrap();
+    let mut slept = ledger.machine(&machine("good")).await.unwrap().unwrap();
+    assert_eq!(slept.sleeps, 0);
+    slept.sleeps = 7;
+    ledger.save_machine(&slept).await.unwrap();
+    drop(ledger);
+    let ledger = SqliteLedger::open(&path).await.unwrap();
+    assert_eq!(ledger.machine(&slept.id).await, Ok(Some(slept)));
+}
+
 #[tokio::test]
 async fn a_damaged_approval_is_not_a_yes() {
     let (_folder, path) = place();

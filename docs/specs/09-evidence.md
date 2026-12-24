@@ -39,7 +39,7 @@ A program without a clock and without virtax plays a file of clicks once with ea
 | Always delete | goes at once |
 | The guesses from before | sleeps after 10 minutes and goes after 24 hours, looked at once a minute |
 | The rule | [01](01-fleet.md), "Smart forks", looked at once a minute |
-| Best possible | whatever is cheapest for each pause alone, by somebody who knows when it ends |
+| Best possible | whatever is cheapest for the whole file, by somebody who knows when everybody comes back. Not for each pause alone, because each sleep makes later pauses dearer |
 
 **The clicks.** One JSON object on each line. The first one says what the file is, and the others who opened a page when, in seconds from the beginning and in this order:
 
@@ -63,13 +63,13 @@ A program without a clock and without virtax plays a file of clicks once with ea
 
 - A click takes no time. At the same second, clicks come before the regular work.
 - The first visit of each person needs a new fork with every choice, and it is counted.
-- If all places are taken, the fork that was idle longest sleeps. If all are held by leases, the visitor is turned away and counted.
+- If all places are taken, the fork that was idle longest sleeps. With the rule it is removed instead if it has slept too often. If all are held by leases, the visitor is turned away and counted.
 - **Best possible has room for everybody,** and pays nothing after somebody's last click. So it is a line that nothing can go under. If room was short, not even the best choice could reach it, and the output says "out of reach".
 - The memory that all forks share is the same for every choice and is not counted.
 
 **What is published,** for each file by itself and never as a sum, so that a good file can't hide a bad one: the seconds awake and asleep, how many visits waited for a wake, for a new fork or were turned away, the time that all people waited together, the cost, and one sentence: "The rule beats both fixed choices", or "The rule does not beat: ..." with their names. A draw is no win. The same with a waited second at a quarter and at four times its price, because that price is our choice.
 
-**It can go against us, and it does somewhere.** Somebody who comes back every 8 minutes is served better by always keeping, and somebody who never comes back by always deleting. In the rush with the high price, even the guesses from before cost less than the rule (4,549 against 4,974 GiB x seconds). That is a calculation with invented clicks, not a measurement.
+**It can go against us, and it does somewhere.** Somebody who comes back every 8 minutes is served better by always keeping, and somebody who never comes back by always deleting. In the rush with the high price, even the guesses from before cost less than the rule (4,572 against 4,977 GiB x seconds). And on the school day with the low price, always deleting costs less (6,597 against 8,191). That is a calculation with invented clicks, not a measurement.
 
 ## Attacks
 

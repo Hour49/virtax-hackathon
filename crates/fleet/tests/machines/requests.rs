@@ -43,7 +43,9 @@ fn a_request_and_going_to_sleep_in_every_order() {
     in_every_order(async |order| {
         let stage = Stage::new().await;
         let machine = stage.visit(&fork_of("ana")).await.unwrap();
-        stage.clock.pass(Settings::default().sleep_after.as_secs());
+        stage
+            .clock
+            .pass(Settings::default().costs.times(0).sleep_after.as_secs());
         let got = Got::default();
         let actors = vec![tidy(&stage), request("the request", &stage, &got)];
         order.play(&stage, actors).await;
@@ -63,7 +65,9 @@ fn the_last_of_two_leases_decides() {
     in_every_order(async |order| {
         let stage = Stage::new().await;
         let held = stage.lease(&fork_of("ana")).await.unwrap();
-        stage.clock.pass(Settings::default().remove_after.as_secs());
+        stage
+            .clock
+            .pass(Settings::default().costs.times(0).remove_after.as_secs());
         let got = Got::default();
         let first = actor("the end of the first", async move { held.finish() });
         let second = request("the second", &stage, &got);
@@ -81,7 +85,9 @@ fn a_request_and_the_removal_of_an_idle_fork_in_every_order() {
         let stage = Stage::new().await;
         stage.visit(&fork_of("ana")).await.unwrap();
         stage.put_idle_to_sleep().await;
-        stage.clock.pass(Settings::default().remove_after.as_secs());
+        stage
+            .clock
+            .pass(Settings::default().costs.times(0).remove_after.as_secs());
         let got = Got::default();
         let actors = vec![tidy(&stage), request("the request", &stage, &got)];
         order.play(&stage, actors).await;
