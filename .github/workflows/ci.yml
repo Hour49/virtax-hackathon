@@ -200,6 +200,24 @@ jobs:
           test "$(grep -cE '^Ran [1-9][0-9]* tests? in ' "$RUNNER_TEMP/suite.log")" = 3
           if grep -E 'skipped=' "$RUNNER_TEMP/suite.log"; then exit 1; fi
 
+  release-checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the Rust version from rust-toolchain.toml
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: The owner's checks of both releases, on the real app in containers
+        run: releases/test 2>&1 | tee "$RUNNER_TEMP/suite.log"
+      - name: Tests ran and none was skipped
+        run: grep -E '^test result: ok\. [1-9][0-9]* passed; 0 failed; 0 ignored' "$RUNNER_TEMP/suite.log"
+
   hostile-guest:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
