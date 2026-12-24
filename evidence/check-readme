@@ -1,5 +1,6 @@
 #!/usr/bin/env -S python3 -I
-"""Compares each number in the README's table "What ran, and what didn't pass" with the stored runs (docs/specs/09-evidence.md):
+"""Compares each number in the README's table "What ran, and what didn't pass" with the stored runs, and its sentence about
+the first commit and the lines of Rust with the history (docs/specs/09-evidence.md):
 
 evidence/check-readme [--root DIR]
 
@@ -10,8 +11,11 @@ import argparse
 import importlib.machinery
 import importlib.util
 import json
+import os
 import re
+import subprocess
 import sys
+from datetime import date, datetime
 from pathlib import Path
 from typing import NamedTuple
 
@@ -34,6 +38,13 @@ TARGET = "evidence/first-test-2/PLAN.md"
 FAULTS = "evidence/faults/results/2026-12-24-162200.json"
 PLANNED_FAULTS = "evidence/plans/faults.md"
 PIXELFED = "experiments/pixelfed/vm/results/try-*.txt"
+
+SENTENCE = re.compile(
+    r"The first commit is from (\d+ \w+ \d{4}), and on the evening of (\d+ \w+) "
+    r"there were about ([\d,]+) lines of Rust, about ([\d,]+) of them tests and fakes"
+)
+RUST = ("*.rs",)
+TESTS_AND_FAKES = ("*/tests/*.rs", "*/tests.rs", "crates/testkit/*.rs")
 
 
 class Wrong(Exception):
@@ -320,6 +331,77 @@ def check_row(root, markdown):
     return name, row.split("|")[0].strip(), lines
 
 
+# The sentence about how fast the code came
+
+
+def git(root, *words, nothing=False):
+    """What git prints. `nothing`: exit code 1 only says that nothing was found."""
+    # In a hook, GIT_DIR and its like name another repository.
+    others = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    done = subprocess.run(["git", "-C", root, *words], capture_output=True, text=True, env=others)
+    if done.returncode and not (nothing and done.returncode == 1 and not done.stderr):
+        raise Wrong(f"git {words[0]}: {done.stderr}")
+    return done.stdout
+
+
+def the_day(said, first):
+    """A day without its year: the first one that is not before the first commit."""
+    for year in range(first.year, first.year + 9):
+        try:
+            day = datetime.strptime(f"{said} {year}", "%d %B %Y").date()
+        except ValueError:
+            continue
+        if day >= first:
+            return day
+    raise Wrong(f"there is no day {said}")
+
+
+def count_lines(root, commit, paths):
+    return sum(map(int, git(root, "grep", "-h", "-c", "--no-color", "", commit, "--", *paths, nothing=True).split()))
+
+
+def first_day(root):
+    """The day of the first commit, if the whole history is here."""
+    if Path(git(root, "rev-parse", "--show-toplevel").removesuffix("\n")).resolve() != root.resolve():
+        raise Wrong("this folder is not the top folder of a git repository")
+    if git(root, "rev-parse", "--is-shallow-repository").strip() != "false":
+        raise Wrong("the history is cut off (a shallow clone)")
+    return date.fromisoformat(git(root, "log", "--reverse", "--format=%aI").split()[0][:10])
+
+
+def last_commit(root, day):
+    """The newest one of that day or before, along the first parents."""
+    for line in git(root, "log", "--first-parent", "--format=%H %cI").splitlines():
+        commit, written = line.split()
+        if date.fromisoformat(written[:10]) <= day:
+            return commit
+    raise Wrong(f"the history has no commit up to {day}")
+
+
+def check_sentence(root, readme):
+    found = SENTENCE.findall(" ".join(plain(readme).split()))
+    if len(found) != 1:
+        return [(False, "-", "-", f"the README has the sentence about the first commit and the lines of Rust {len(found)} times, and once was wanted")]
+    first_said, evening, *numbers = found[0]
+    whats = ("lines of Rust", "lines of Rust in tests and fakes")
+    lines = []
+    try:
+        first_said = str(datetime.strptime(first_said, "%d %B %Y").date())
+        first = first_day(root)
+        lines.append((first_said == str(first), first_said, first, "the author date of the first commit: git log"))
+        day = the_day(evening, first)
+        commit = last_commit(root, day)
+        counts = [count_lines(root, commit, paths) for paths in (RUST, TESTS_AND_FAKES)]
+    except (Wrong, OSError, ValueError) as error:
+        why = reason(error)
+        lines = lines or [(False, first_said, "-", f"the first commit: {why}")]
+        return lines + [(False, said, "-", f"{what}: {why}") for said, what in zip(numbers, whats, strict=True)]
+    for said, what, counted in zip(numbers, whats, counts, strict=True):
+        right = abs(value(said) - counted) * 20 <= counted
+        lines.append((right, said, counted, f"{what} at the end of {day}, at most 5 % away: git, commit {commit[:12]}"))
+    return lines
+
+
 def table(readme):
     """The rows of the table below the heading."""
     _, heading, below = readme.partition(f"{HEADING}\n")
@@ -334,24 +416,28 @@ def main(arguments):
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent, metavar="DIR")
     root = parser.parse_args(arguments).root
     try:
-        rows = table(text(root / "README.md"))
-    except (Wrong, OSError, ValueError) as error:
+        readme = text(root / "README.md")
+    except (OSError, ValueError) as error:
         print(f"FAILED  -  -  {reason(error)}")
         return 1
 
-    numbers, failed, seen = 0, 0, set()
-    for markdown in rows:
-        name, title, lines = check_row(root, markdown)
-        seen.add(name)
+    parts = []
+    try:
+        rows = [check_row(root, markdown) for markdown in table(readme)]
+        parts += [(title, lines) for _, title, lines in rows]
+        gone = [name for name in ROWS if name not in {name for name, _, _ in rows}]
+        parts += [(name, [(False, "-", "-", "the table has no such row any more")]) for name in gone]
+    except Wrong as error:
+        parts.append((HEADING.removeprefix("## "), [(False, "-", "-", reason(error))]))
+    parts.append(("Written by AI agents", check_sentence(root, readme)))
+
+    numbers, failed = 0, 0
+    for title, lines in parts:
         print(f"== {title}")
         for right, number, wanted, what in lines:
             print(f"{'    ok' if right else 'FAILED'}  {number}  {wanted}  {what}")
             numbers += number != "-"
             failed += not right
-    for name in ROWS:
-        if name not in seen:
-            print(f"== {name}\nFAILED  -  -  the table has no such row any more")
-            failed += 1
     print(f"{numbers} numbers, {failed} failed")
     return 1 if failed else 0
 
