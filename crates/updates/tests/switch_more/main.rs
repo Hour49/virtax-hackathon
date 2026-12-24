@@ -81,6 +81,7 @@ fn nothing_begins_while_a_repair_looks_for_work() {
         points: stage.database.clone(),
         database: stage.database.clone(),
         fleet: stage.fleet.clone(),
+        yeses: stage.yeses.clone(),
         one_pause: one_pause.clone(),
     });
     let mut repair = Going::new(switcher.recover());

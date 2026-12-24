@@ -51,8 +51,13 @@ impl Frame {
                 "Try your new version",
             ));
         }
-        let notice = view.notice.map_or("", |Notice::VersionCannotStart| {
-            "<p class=\"notice\" role=\"status\">Your version could not start, so this is the normal app.</p>"
+        let notice = view.notice.map_or("", |notice| match notice {
+            Notice::VersionCannotStart => {
+                "<p class=\"notice\" role=\"status\">Your version could not start, so this is the normal app.</p>"
+            }
+            Notice::VersionLeftBehind => {
+                "<p class=\"notice\" role=\"status\">The app was updated, and your version could not come along. This is the normal app. Your wish and everything you saved are kept.</p>"
+            }
         });
         let bar = format!(
             "<header class=\"bar\"><p>You are <strong>{}</strong></p><nav aria-label=\"Our links\">{}\

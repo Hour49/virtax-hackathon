@@ -1,1 +1,397 @@
-//! Running a whole update from start to end.
+//! The whole update, from the copy to the clearing up (spec 05, "The run").
+//!
+//! `Updates::go_on` does one piece of work and says how it stands. Its only state is the update's row in
+//! the ledger, so a restart goes on where the last program ended. What each piece writes down before it
+//! acts is in the spec.
+//!
+//! **Rules that hold in every piece:**
+//! - Before the switch, live people notice nothing but the short pause of the copy.
+//! - `plan::work` says what comes next. The run never decides itself that something has passed.
+//! - A try and a round of tests are stored before they begin.
+//! - "We don't know" is never a pass, and never costs a try. The rounds have a limit.
+//! - A failure of our own costs nobody their version: its round is given back before `go_on` answers.
+//! - Only the live database says which release is live. The run asks it before every switch.
+
+mod asking;
+mod clear;
+mod new_app;
+mod old_version;
+mod record;
+mod rounds;
+mod switching;
+mod tries;
+mod used;
+mod worlds;
+
+use crate::copy::{Copier, Recovered};
+use crate::pause::{OnePause, Pausing};
+use crate::plan::{Event, Refused, TreeError, VersionEvent, Versions, Work, new_update, work};
+use crate::switch::{Ended, Switcher};
+use record::{Going, Halt, not_now};
+use rounds::Round;
+use std::sync::Arc;
+use yours_core::ids::{BuildHash, PersonId, ReleaseId, UpdateId, VersionId};
+use yours_core::ports::fleet::Fleet;
+use yours_core::ports::ledger::{Ledger, LedgerError};
+use yours_core::ports::live::{LiveStore, ReleaseState, StoreError};
+use yours_core::ports::system::{Clock, Ids};
+use yours_core::ports::updates::{
+    BuildAgain, FourWay, OldWithNew, RecordsOfPeople, ReleaseError, Releases,
+};
+use yours_core::ports::versions::{Checks, LastFailure};
+use yours_core::serves::World;
+use yours_core::version::{Candidate, Try, UpdateRecord, UpdateState};
+
+/// What the run works with. The copier and the switcher share one `OnePause`.
+#[derive(Clone)]
+pub struct Parts {
+    pub ledger: Arc<dyn Ledger>,
+    pub live: Arc<dyn LiveStore>,
+    pub release: Arc<dyn ReleaseState>,
+    pub fleet: Arc<dyn Fleet>,
+    pub releases: Arc<dyn Releases>,
+    pub build: Arc<dyn BuildAgain>,
+    pub checks: Arc<dyn Checks>,
+    pub four_way: Arc<dyn FourWay>,
+    pub records: Arc<dyn RecordsOfPeople>,
+    pub old_with_new: Arc<dyn OldWithNew>,
+    pub copier: Arc<Copier>,
+    pub switcher: Arc<Switcher>,
+    pub clock: Arc<dyn Clock>,
+    pub ids: Arc<dyn Ids>,
+}
+
+/// How an update stands after one piece of work.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Now {
+    /// No update is going on.
+    NoUpdate,
+    /// Call `go_on` again.
+    GoOn,
+    /// Everything else is done. It goes on after `owner_says` for each of them, or after
+    /// `go_without_the_owner`.
+    WaitsForOwner(Vec<Question>),
+    /// Our own failure, or the platform's. Nothing was decided. Call `go_on` again later.
+    NotNow { why: String },
+    /// Nothing of its tests is left, and another update may begin.
+    Over { update: UpdateId, how: How },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum How {
+    /// The new release is live.
+    Switched,
+    /// Nobody was moved.
+    Stopped { why: String },
+}
+
+/// A page of the wish looks different, and all else fits. The owner sees both side by side.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Question {
+    /// The one that people use now.
+    pub version: VersionId,
+    pub new: VersionId,
+    pub build: BuildHash,
+}
+
+/// Whoever asks makes sure before that `by` is the owner.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OwnerSays {
+    /// As in the question.
+    pub version: VersionId,
+    pub build: BuildHash,
+    pub by: PersonId,
+    pub is_fine: bool,
+}
+
+/// No update has begun.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum NotBegun {
+    /// Another call is working. Try again.
+    #[error("another call is working on an update")]
+    Busy,
+    #[error("the update {0} is not cleared up yet")]
+    OtherUpdate(UpdateId),
+    #[error("this release is live already")]
+    AlreadyLive,
+    #[error(transparent)]
+    Release(#[from] ReleaseError),
+    #[error(transparent)]
+    Ledger(#[from] LedgerError),
+    #[error(transparent)]
+    Store(#[from] StoreError),
+}
+
+/// Nothing changed.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum NotDone {
+    /// A piece of work is running. Try again when it is over.
+    #[error("another call is working on the update")]
+    Busy,
+    #[error("no update is going on")]
+    NoUpdate,
+    #[error(transparent)]
+    Refused(#[from] Refused),
+    #[error(transparent)]
+    Versions(#[from] TreeError),
+    #[error(transparent)]
+    Ledger(#[from] LedgerError),
+    #[error(transparent)]
+    Store(#[from] StoreError),
+}
+
+/// Something that was cut off could not be ended. Call it again before anybody is let in.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("an update that was cut off is not ended yet: {why}")]
+pub struct NotRecovered {
+    pub why: String,
+}
+
+/// Use one for the whole program.
+pub struct Updates {
+    parts: Parts,
+    /// One call works at a time.
+    busy: OnePause,
+}
+
+impl Updates {
+    pub fn new(parts: Parts) -> Self {
+        Self {
+            parts,
+            busy: OnePause::default(),
+        }
+    }
+
+    /// Writes down that the live release is to be replaced by this one. Nothing else happens before
+    /// `go_on`. The release has to be readable, and no other update may be there that is not cleared up.
+    pub async fn begin(&self, to: &ReleaseId) -> Result<UpdateId, NotBegun> {
+        let _busy = self.busy.take().ok_or(NotBegun::Busy)?;
+        if let Some(other) = self.going_on().await? {
+            return Err(NotBegun::OtherUpdate(other.id));
+        }
+        let live = self.parts.release.live(&World::Live).await?.release;
+        if live == *to {
+            return Err(NotBegun::AlreadyLive);
+        }
+        let release = self.parts.releases.release(to).await?;
+        if release.owner_checks.is_empty() {
+            let why = "it has no owner's check".to_owned();
+            return Err(ReleaseError::Damaged { why }.into());
+        }
+        let update = new_update(UpdateId::random(&*self.parts.ids), live, to.clone());
+        self.parts.ledger.save_update(&update).await?;
+        Ok(update.id)
+    }
+
+    /// For every start of the program, before anybody is let in: the router's gate is closed then, and
+    /// opens here. It ends a copy and a switch that were cut off, in this order, and removes the test
+    /// worlds of the update that is going on. It goes on with nothing.
+    pub async fn recover(&self) -> Result<(), NotRecovered> {
+        let busy = self.busy.take();
+        let _busy = busy.ok_or_else(|| not_recovered("another call is working"))?;
+        self.end_what_was_cut_off().await.map(|_| ())
+    }
+
+    /// Does one piece of work, and first what `recover` does. Dropping the future is the same as a crash.
+    /// While another call is working, the answer is `NotNow`.
+    pub async fn go_on(&self) -> Now {
+        let Some(_busy) = self.busy.take() else {
+            let why = "another call is working on the update".to_owned();
+            return Now::NotNow { why };
+        };
+        match self.next_piece().await {
+            Ok(now) => now,
+            Err(Halt::NotNow(why) | Halt::Stop(why)) => Now::NotNow { why },
+        }
+    }
+
+    /// The owner's answer to a question. A "no" makes this try fail, and the next one gets the reason. It
+    /// may be changed until the tests are over.
+    pub async fn owner_says(&self, answer: &OwnerSays) -> Result<(), NotDone> {
+        let (_busy, mut going) = self.for_the_owner().await?;
+        let id = &answer.version;
+        let says = VersionEvent::OwnerSays {
+            build: answer.build.clone(),
+            by: answer.by.clone(),
+            is_fine: answer.is_fine,
+        };
+        let mut events = vec![Event::Version(id.clone(), says)];
+        let row = going.record.versions.get(id);
+        if let (false, Some(tries)) = (answer.is_fine, row.and_then(|row| row.tries.as_ref())) {
+            let why =
+                "a page looks different from before, and the owner did not want that".to_owned();
+            let why = LastFailure::OtherTest { why };
+            let number = tries.number;
+            events.push(Event::Version(
+                id.clone(),
+                VersionEvent::TryFails { number, why },
+            ));
+        }
+        self.tell(&mut going, &events).await
+    }
+
+    /// The owner does not want to answer now. The people of these versions stay on the old one if it is
+    /// safe, and otherwise get the main app. It is refused while tests are still going on.
+    pub async fn go_without_the_owner(&self) -> Result<(), NotDone> {
+        let (_busy, mut going) = self.for_the_owner().await?;
+        let is_open = |one: Work| match one {
+            Work::Build { version, .. }
+            | Work::Test { version, .. }
+            | Work::TestOldVersion { version, .. } => Some(version),
+            Work::AskOwner { .. } => None,
+        };
+        let all = work(&going.record, &going.versions).into_iter();
+        let open: Vec<_> = all.filter_map(is_open).collect();
+        if !open.is_empty() {
+            return Err(Refused::StillTesting(open).into());
+        }
+        let without_the_owner = true;
+        let event = Event::Tested { without_the_owner };
+        self.tell(&mut going, &[event]).await
+    }
+
+    /// The owner calls the update off, as long as the switch has not begun. `go_on` clears up after it.
+    pub async fn stop(&self, why: &str) -> Result<(), NotDone> {
+        let _busy = self.busy.take().ok_or(NotDone::Busy)?;
+        let record = self.going_on().await?.ok_or(NotDone::NoUpdate)?;
+        self.stops(&mut Going::without_versions(record)?, why).await
+    }
+
+    /// The owner answers only while versions are tested: after that, everybody's place is fixed.
+    async fn for_the_owner(&self) -> Result<(Pausing, Going), NotDone> {
+        let busy = self.busy.take().ok_or(NotDone::Busy)?;
+        let record = self.going_on().await?.ok_or(NotDone::NoUpdate)?;
+        if record.state != UpdateState::Migrated {
+            return Err(Refused::WrongState(record.state).into());
+        }
+        let versions = self.versions(&record).await?;
+        Ok((busy, Going { record, versions }))
+    }
+
+    /// Both are tried, whatever comes of the other one: the copy keeps people from saving, and the switch
+    /// from everything. The answer is the update that is going on.
+    async fn end_what_was_cut_off(&self) -> Result<Option<UpdateRecord>, NotRecovered> {
+        let copy = match self.parts.copier.recover().await {
+            Ok(Recovered::Nothing | Recovered::Ended) => Ok(()),
+            Ok(Recovered::NotOver { step, why }) => Err(format!("the copy, at {step:?}: {why}")),
+            Err(error) => Err(format!("the copy: {error}")),
+        };
+        let went_back = match self.parts.switcher.recover().await {
+            Ok(None | Some(Ended::NewRelease)) => Ok(None),
+            Ok(Some(Ended::OldRelease { why })) => Ok(Some(why)),
+            Ok(Some(Ended::NotOver { step, why })) => {
+                Err(format!("the switch, at {step:?}: {why}"))
+            }
+            Err(error) => Err(format!("the switch: {error}")),
+        };
+        copy.map_err(not_recovered)?;
+        let went_back = went_back.map_err(not_recovered)?;
+        let Some(record) = self.going_on().await.map_err(not_recovered)? else {
+            return Ok(None);
+        };
+        let retired = self.retire_worlds(&record.id).await;
+        retired.map_err(not_recovered)?;
+        let why = went_back.unwrap_or_else(|| "the switch did not happen".to_owned());
+        let record = self.says_why(record, &why).await;
+        record.map(Some).map_err(not_recovered)
+    }
+
+    async fn next_piece(&self) -> Result<Now, Halt> {
+        let Some(record) = self.end_what_was_cut_off().await.map_err(not_now)? else {
+            return Ok(Now::NoUpdate);
+        };
+        let versions = match record.state {
+            UpdateState::Migrated | UpdateState::VersionsTested | UpdateState::Ready => {
+                self.versions(&record).await.map_err(not_now)?
+            }
+            UpdateState::Planned
+            | UpdateState::Copied
+            | UpdateState::Switching
+            | UpdateState::Done
+            | UpdateState::Stopped => Versions::new([].into()).map_err(not_now)?,
+        };
+        let mut going = Going { record, versions };
+        let done = match going.record.state {
+            UpdateState::Planned => self.copy(&mut going).await,
+            UpdateState::Copied => self.test_new_app(&mut going).await,
+            UpdateState::Migrated => match self.next_version(&mut going).await {
+                Ok(now) => return Ok(now),
+                Err(halt) => Err(halt),
+            },
+            UpdateState::VersionsTested => self.prepare(&mut going).await,
+            UpdateState::Ready => self.switch(&mut going).await,
+            UpdateState::Switching => Err(not_now("the switch is not over")),
+            UpdateState::Done | UpdateState::Stopped => return self.clear_up(&mut going).await,
+        };
+        match done {
+            Ok(()) => {}
+            Err(Halt::Stop(why)) => self.stops(&mut going, &why).await.map_err(not_now)?,
+            Err(halt @ Halt::NotNow(_)) => return Err(halt),
+        }
+        Ok(Now::GoOn)
+    }
+
+    /// The first thing that `plan::work` names. The owner is asked when nothing else is left.
+    async fn next_version(&self, going: &mut Going) -> Result<Now, Halt> {
+        let mut questions = Vec::new();
+        for one in work(&going.record, &going.versions) {
+            let done = match one {
+                Work::Build {
+                    version,
+                    parent,
+                    number,
+                } => {
+                    let parent = parent.as_ref();
+                    self.one_try(going, &version, parent, number).await
+                }
+                Work::Test {
+                    version,
+                    build,
+                    parts,
+                    records_of,
+                } => {
+                    let round = Round {
+                        version,
+                        build,
+                        parts,
+                        records_of,
+                    };
+                    self.round(going, &round).await
+                }
+                Work::TestOldVersion { version, build } => {
+                    self.test_old_version(going, &version, &build).await
+                }
+                Work::AskOwner { version, build } => {
+                    questions.extend(question(&going.record, version, build));
+                    continue;
+                }
+            };
+            return done.map(|()| Now::GoOn);
+        }
+        if !questions.is_empty() {
+            return Ok(Now::WaitsForOwner(questions));
+        }
+        let without_the_owner = false;
+        let event = Event::Tested { without_the_owner };
+        let told = self.tell(going, &[event]).await;
+        told.map(|()| Now::GoOn).map_err(not_now)
+    }
+}
+
+fn question(record: &UpdateRecord, version: VersionId, build: BuildHash) -> Option<Question> {
+    let tries = record.versions.get(&version)?.tries.as_ref()?;
+    let new = match &tries.last {
+        Try::Built(Candidate { version, .. }) => version.clone(),
+        Try::Running | Try::NotUsable => return None,
+    };
+    Some(Question {
+        version,
+        new,
+        build,
+    })
+}
+
+fn not_recovered(why: impl ToString) -> NotRecovered {
+    let why = why.to_string();
+    NotRecovered { why }
+}

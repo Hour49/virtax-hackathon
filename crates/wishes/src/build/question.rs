@@ -125,6 +125,8 @@ pub(super) struct AboutCode<'a> {
     pub school: &'a str,
     pub names: &'a Names,
     pub family: &'a FamilyId,
+    /// `None` in a rebuild: there the old change shows it.
+    pub role: Option<Role>,
     pub words: &'a WishWords,
     /// A change that was made for this wish before.
     pub earlier: Option<String>,
@@ -136,11 +138,9 @@ impl AboutCode<'_> {
     pub(super) fn question(self, settings: &Settings, try_number: u8) -> Question {
         let names = json!({ "version": 1, "names": self.names });
         let mut parts = app_and_school(self.files, self.school);
-        parts.extend([
-            part("NAMES", names),
-            part("FAMILY ID", self.family),
-            part("THE WISH", self.words.as_str()),
-        ]);
+        parts.extend([part("NAMES", names), part("FAMILY ID", self.family)]);
+        parts.extend(self.role.map(who));
+        parts.push(part("THE WISH", self.words.as_str()));
         parts.extend(self.earlier.map(|text| part("AN EARLIER CHANGE", text)));
         parts.extend(self.happened.map(|text| part("WHAT HAPPENED", text)));
         CODE.question(settings, &parts, try_number)

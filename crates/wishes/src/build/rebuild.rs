@@ -25,6 +25,7 @@ impl Rebuild for Builder {
                 school: &self.tools.school,
                 names: &order.names,
                 family: &old.family,
+                role: None,
                 words: &order.words,
                 earlier: Some(as_reply(&order.old_change)),
                 happened: order.last_failure.as_ref().map(what_happened),
@@ -47,11 +48,11 @@ impl From<NotUsable> for RebuildError {
 fn what_happened(failure: &LastFailure) -> String {
     match failure {
         LastFailure::CheckFailed(failure) => json!(failure).to_string(),
-        LastFailure::NotUsable { why } => why.clone(),
+        LastFailure::NotUsable { why } | LastFailure::OtherTest { why } => why.clone(),
     }
 }
 
-fn made_by(question: &Question) -> MadeBy {
+pub(super) fn made_by(question: &Question) -> MadeBy {
     MadeBy {
         model: question.model.clone(),
         prompt_version: format!("{}-{}", question.prompt, question.prompt_version),
