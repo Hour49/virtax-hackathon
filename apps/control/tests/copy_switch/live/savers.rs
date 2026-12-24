@@ -2,6 +2,7 @@
 //! so that the database can be compared with it afterwards.
 
 use control::frame::{FORM_ID, SIGN_IN};
+use serde_json::json;
 use std::collections::VecDeque;
 use std::fs::OpenOptions;
 use std::io::Write;
@@ -57,6 +58,11 @@ impl Group {
     }
 }
 
+/// The heading that only the wish to put messages away has.
+const PUT_AWAY: &str = "Messages to deal with";
+/// A page that only release 2 has. It is in every menu.
+pub const NEW: &str = "Upcoming work";
+
 /// What the person knows about a save.
 enum Heard {
     /// It is saved: the app sent them on to the next page.
@@ -92,6 +98,33 @@ pub fn between<'a>(text: &'a str, before: &str, after: &str) -> Option<&'a str> 
         .1
         .split_once(after)
         .map(|(found, _)| found)
+}
+
+/// A page with messages that came whole is a line in the file `looks` beside this one, for `evidence/history/check.py`:
+/// when it was asked for and had, who had it, of which release it is, whether the wish to put messages away is on it,
+/// and each text of a save on it.
+pub fn write_look(file: &str, asked: u128, had: u128, who: &str, page: &str) {
+    if !page.starts_with("HTTP/1.1 200") || !page.contains("</html>") {
+        return;
+    }
+    // The whole text of a message, so that save-pupil-1-10 is not taken for save-pupil-1-1.
+    let texts = page.split(">save-").skip(1);
+    let texts = texts.filter_map(|one| one.split_once('<'));
+    let saves: Vec<_> = texts.map(|(text, _)| format!("save-{text}")).collect();
+    let release = if page.contains(NEW) { "new" } else { "old" };
+    let look = json!({ "asked": asked, "had": had, "who": who, "release": release,
+        "wish": page.contains(PUT_AWAY), "saves": saves });
+    append_look(file, &look);
+}
+
+/// One more line for `looks`.
+pub fn append_look(file: &str, line: &serde_json::Value) {
+    let file = Path::new(file).with_file_name("looks");
+    let log = OpenOptions::new().create(true).append(true).open(file);
+    // In one call, or the lines of two people get mixed.
+    log.unwrap()
+        .write_all(format!("{line}\n").as_bytes())
+        .unwrap();
 }
 
 /// The first choice of a list that is not "choose one".
@@ -143,7 +176,7 @@ impl Person {
     }
 
     /// Signs in once. The session is in the live database, so it lasts longer than `control`.
-    async fn opens(&mut self) -> Option<Open> {
+    async fn opens(&mut self, file: Option<&str>) -> Option<Open> {
         if self.session.is_none() {
             self.session = Some(self.sign_in().await?);
         }
@@ -158,14 +191,20 @@ impl Person {
             cookie,
             page: String::new(),
         };
-        open.loads(self.server).await.then_some(open)
+        open.loads(self.server, file, &self.name)
+            .await
+            .then_some(open)
     }
 }
 
 impl Open {
-    async fn loads(&mut self, server: SocketAddr) -> bool {
+    async fn loads(&mut self, server: SocketAddr, file: Option<&str>, who: &str) -> bool {
+        let asked = now();
         let page = ask(server, "GET /messages", &self.host, &self.cookie, "").await;
         self.page = page.unwrap_or_default();
+        if let Some(file) = file {
+            write_look(file, asked, now(), who, &self.page);
+        }
         self.page.starts_with("HTTP/1.1 200")
     }
 
@@ -198,7 +237,7 @@ pub async fn look(server: SocketAddr) -> String {
         session: None,
     };
     loop {
-        if let Some(open) = person.opens().await {
+        if let Some(open) = person.opens(None).await {
             return open.page;
         }
         sleep(Duration::from_millis(100)).await;
@@ -250,7 +289,7 @@ async fn one(server: SocketAddr, name: String, file: &str, group: &Group) {
     let mut number = group.from - 1;
     while number < group.to && !is_over(file) {
         let Some(page) = &mut open else {
-            open = person.opens().await;
+            open = person.opens(Some(file)).await;
             if open.is_none() {
                 sleep(Duration::from_millis(100)).await;
             }
@@ -270,7 +309,7 @@ async fn one(server: SocketAddr, name: String, file: &str, group: &Group) {
         // In one call, or the lines of two people get mixed.
         let line = format!("{sent} {} {text} {word}\n", now());
         log.write_all(line.as_bytes()).unwrap();
-        if !matches!(heard, Heard::Saved) || !page.loads(server).await {
+        if !matches!(heard, Heard::Saved) || !page.loads(server, Some(file), &name).await {
             open = None;
         }
         // Whoever is told to stop does so at once, however long the pause is.

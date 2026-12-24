@@ -1,9 +1,10 @@
 //! What people see from outside, through the router, during an update.
 
-use crate::savers::{Person, ask, between, is_over, now};
+use crate::savers::{NEW, Person, append_look, ask, between, is_over, now, write_look};
 use crate::wishes::{HANDED_IN, MISSED, PUT_AWAY, WEEK};
 use control::frame::{FORM_ID, Pages};
 use control::router::{OurPage, OurPages};
+use serde_json::json;
 use std::fs::OpenOptions;
 use std::io::Write;
 use std::net::SocketAddr;
@@ -19,8 +20,6 @@ const PEOPLE: [(&str, &str, &str); 5] = [
     (HANDED_IN.author, "/", "Tasks handed in"),
     ("teacher-2", "/", "Missed deadlines"),
 ];
-/// A page that only release 2 has. It is in every menu.
-const NEW: &str = "Upcoming work";
 /// What our page says around the normal app.
 const LEFT_BEHIND: &str = "your version could not come along";
 /// Between two pages.
@@ -103,11 +102,15 @@ fn instead(page: &str) -> String {
     }
 }
 
-async fn sees(person: &mut Person, path: &str, mark: &str) -> Result<String, String> {
+async fn sees(person: &mut Person, path: &str, mark: &str, file: &str) -> Result<String, String> {
     let app = opens(person).await?;
     let line = format!("GET {path}");
+    let asked = now();
     let page = ask(person.server, &line, &app.host, &app.cookie, "").await;
     let page = page.ok_or("broken no-answer")?;
+    if path == "/messages" {
+        write_look(file, asked, now(), &person.name, &page);
+    }
     if status(&page) != "200" {
         return Err(instead(&page));
     }
@@ -145,7 +148,9 @@ pub async fn watch(server: SocketAddr, file: &str) {
     while !is_over(file) {
         for (person, path, mark) in &mut people {
             let begun = now();
-            let seen = sees(person, path, mark).await.unwrap_or_else(|word| word);
+            let seen = sees(person, path, mark, file)
+                .await
+                .unwrap_or_else(|word| word);
             let line = format!("{begun} {} {} {seen}\n", now(), person.name);
             log.write_all(line.as_bytes()).unwrap();
             sleep(PAUSE).await;
@@ -163,8 +168,14 @@ async fn messages(server: SocketAddr) -> (App, String) {
     (app, page)
 }
 
+/// This person puts the message with this text away. `asked` and `had` are about that request.
+fn write_away(file: &str, asked: u128, had: u128, who: &str, text: &str) {
+    let away = json!({ "asked": asked, "had": had, "who": who, "away": text });
+    append_look(file, &away);
+}
+
 /// Presses "Put away" at the message with this text.
-pub async fn put_away(server: SocketAddr, text: &str) -> &'static str {
+pub async fn put_away(server: SocketAddr, file: &str, text: &str) -> &'static str {
     let (app, page) = messages(server).await;
     let wanted = format!("{text}<");
     let item = page.split("<li").find(|item| item.contains(&wanted));
@@ -173,9 +184,13 @@ pub async fn put_away(server: SocketAddr, text: &str) -> &'static str {
     };
     let field = |name: &str| between(item, &format!("name=\"{name}\" value=\""), "\"").unwrap();
     let form = format!("{FORM_ID}={}&message={}", field(FORM_ID), field("message"));
+    let asked = now();
     let answer = ask(server, "POST /messages", &app.host, &app.cookie, &form).await;
     match answer {
-        Some(answer) if status(&answer) == "303" => "put away",
+        Some(answer) if status(&answer) == "303" => {
+            write_away(file, asked, now(), PUT_AWAY.author, text);
+            "put away"
+        }
         Some(_) | None => "not put away",
     }
 }

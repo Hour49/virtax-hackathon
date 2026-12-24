@@ -6,7 +6,8 @@
 //! - `limits`: how many messages one person may send in a day, and how much text.
 //! - `watches ADDRESS FILE`: the five people of this run open their app, one after the other, again and
 //!   again. What each of them saw is a line in FILE.
-//! - `puts-away ADDRESS TEXT`: the parent with the wish about messages puts the one with this text away.
+//! - `puts-away ADDRESS FILE TEXT`: the parent with the wish about messages puts the one with this text away.
+//!   Beside FILE, `looks` has a line for this and for each page with messages that anybody here had.
 //! - `still-away ADDRESS TEXT`: whether that message is still away for them, and others are not.
 //! - `PROFILE wishes EVIDENCE`: before `control` starts, four people get a version with code and a check from
 //!   `evidence/`, and use it from then on.
@@ -64,8 +65,9 @@ async fn main() {
             let lines = owner::says_yes(address.parse().unwrap(), name).await;
             said(lines.map(|lines| lines.join("\n")));
         }
-        ["puts-away", address, text] => {
-            println!("{}", seen::put_away(address.parse().unwrap(), text).await);
+        ["puts-away", address, file, text] => {
+            let answer = seen::put_away(address.parse().unwrap(), file, text).await;
+            println!("{answer}");
         }
         ["still-away", address, text] => {
             println!("{}", seen::is_away(address.parse().unwrap(), text).await);

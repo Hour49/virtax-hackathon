@@ -50,7 +50,7 @@ clean() {
     # One that was just starting can be back for a moment after the stop, so there is a second try.
     remove_ours "$RUN" || remove_ours "$RUN" || code=1
     clean_vm || code=1
-    if [ -n "${KEEP:-}" ]; then cp "$work"/{*.said,saves,seen,memory,found,steps,machines,people,live.ledger,waits,reads} "$KEEP"/ || true; fi
+    if [ -n "${KEEP:-}" ]; then cp "$work"/{*.said,saves,seen,memory,found,steps,machines,people,live.ledger,waits,reads,looks} "$KEEP"/ || true; fi
     if [ -n "${KEEP:-}" ] && [ -d "$work/ai/answers" ]; then cp -r "$work/ai/"{answers,spent.jsonl} "$KEEP"/ || true; fi
     rm -r "${work:?}"
     [ "$code" = 0 ] && say "all checks passed, everything removed" || say "FAILED, see above"
@@ -187,7 +187,7 @@ save_with 3000 1 25 4 teacher-1 pupil-1 pupil-2 teacher-2
 away=save-pupil-1-1
 is_saved() { grep -q " $away saved\$" "$work/saves" 2>/dev/null; }
 soon 60 is_saved
-expect "the parent puts a message away with their version" "put away" "$("$program" puts-away "$PUBLIC" "$away")"
+expect "the parent puts a message away with their version" "put away" "$("$program" puts-away "$PUBLIC" "$work/saves" "$away")"
 some_saves 4
 before=$(things "$RUN")
 echo "            machines, disks, networks, points: $before"
