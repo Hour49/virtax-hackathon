@@ -68,6 +68,7 @@ mod tests {
     #![allow(clippy::unwrap_used)]
 
     use super::*;
+    use std::io::{Read, Write};
     use std::os::unix::fs::symlink;
     use std::process::{Command, Stdio};
 
@@ -133,7 +134,21 @@ mod tests {
         let ledger = folder.join("ledger.sqlite");
         let ours = Alone::with(&ledger).unwrap();
         // It ends when nobody writes to it any more.
-        let mut started = Command::new("cat").stdin(Stdio::piped()).spawn().unwrap();
+        let mut started = Command::new("cat")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        // `spawn` can come back before the system has closed our files in the new program (Linux 6.12 does). When
+        // it answers, that is over.
+        let mut answer = [0];
+        started.stdin.as_mut().unwrap().write_all(b"x").unwrap();
+        started
+            .stdout
+            .as_mut()
+            .unwrap()
+            .read_exact(&mut answer)
+            .unwrap();
         let has_it = |process: u32| {
             let open = fs::read_dir(format!("/proc/{process}/fd")).unwrap();
             let mut files = open.filter_map(|one| fs::read_link(one.ok()?.path()).ok());

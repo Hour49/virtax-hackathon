@@ -14,6 +14,7 @@
 
 [may_skip]
 "evidence/first-test-2/test_ask.py" = { tests = 1, why = "it needs the claude program" }
+"evidence/site/test_pictures.py" = { tests = 2, why = "they need a Chromium without a window" }
 
 [may_call]
 "evidence/first-test-2/test_ask.py" = { claude = "its request goes to a closed port of this computer, so to no model" }
@@ -34,6 +35,8 @@
 "apps/control/tests/recovery/live.sh" = "needs virtax: by hand"
 "apps/control/tests/saves-helpers.sh" = "functions for the scripts that need virtax; test_missing_answers.py runs those that a missing answer could fool, on a fake vx"
 "apps/control/tests/whole-update.sh" = "needs Docker: run by the CI job live-profile"
+"apps/control/tests/whole-wish.sh" = "needs Docker: run by the CI job live-profile"
+"apps/control/tests/whole_wish/stored_answers.py" = "no test: whole-wish.sh starts it in the place of claude"
 "apps/control/tests/without-the-fakes.sh" = "needs a build of its own, after `cargo test`: run by the CI job test"
 "crates/adapters/llm/src/tests/claude/fake.sh" = "no test: the Rust tests of this crate start it"
 "crates/adapters/llm/src/tests/claude/through.sh" = "no test: the Rust tests of this crate start it"

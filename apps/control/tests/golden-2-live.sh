@@ -360,9 +360,9 @@ touch "$work/seen.stop" "$work/waits.stop"
 wait "$watcher"
 wait "$waits"
 waits=''
-echo "            each page that took over 2 s or was broken, and what control waited for meanwhile (up to a second later):"
+echo "            each page that took over 2 s, was broken or said that it is slow, and what control waited for meanwhile (up to a second later):"
 awk 'NR == FNR { at[NR] = $1; what[NR] = $2; ms[NR] = $3; n = NR; next }
-    $2 - $1 > 2000 || $4 == "broken" { disk = cpu = late = asked = many = longest = reads = read = 0
+    $2 - $1 > 2000 || $4 == "broken" || $4 == "told-it-is-slow" { disk = cpu = late = asked = many = longest = reads = read = 0
         for (i = 1; i <= n; i++) if (at[i] >= $1 && at[i] <= $2 + 1000) {
             if (what[i] == "disk") disk += 100; else if (what[i] == "cpu") cpu += ms[i]
             else if (what[i] == "late") late += ms[i]; else if (what[i] == "commit") { many++; if (ms[i] > longest) longest = ms[i] }

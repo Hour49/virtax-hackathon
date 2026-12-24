@@ -123,6 +123,8 @@ def an_update(root, row):
     normal = [path for path in stored if path not in planted]
     passed = [path for path in normal if text(path).endswith("\nended with: 0\n") and page.log(path).failed == 0]
     earlier = [path for path in normal if not passed or path < min(passed)]
+    later = [path for path in normal if path not in passed and path not in earlier]
+    after = [path for path in later if path > max(passed)]
     return [
         Count("{} wishes and a real AI", [(len(versions), "wishes in the ledger's row of the update", run)]),
         Count("Passed {}", [(len(passed), "runs without a planted mistake that ended with 0 and have no FAILED", GOLDEN_2)]),
@@ -132,6 +134,8 @@ def an_update(root, row):
             (len(versions), "wishes in the ledger's row of the update", run),
         ]),
         Count("each of {} confirmed saves", [(len(saved), "saves that were saved", saves)]),
+        Count("{} run between them", [(len(later) - len(after), "stored runs without a planted mistake between the first and the last that passed, that did not pass", GOLDEN_2)]),
+        Count("{} run after them", [(len(after), "stored runs without a planted mistake after the last that passed", GOLDEN_2)]),
         Count("{} earlier runs did not pass", [(len(earlier), "stored runs without a planted mistake before the first that passed", GOLDEN_2)]),
         Count("{} runs with mistakes that we planted", [(len(planted), "stored runs that say that a wish had a planted mistake", GOLDEN_2)]),
     ]
@@ -171,18 +175,26 @@ def ok_and_all(path):
 
 def a_sentence(root, row):
     name = only(re.findall(r"\]\((evidence/golden-1/results/[^)]+)\.txt\)", row), "a link to a run in evidence/golden-1/results")
-    run, its_wishes = f"{name}.txt", f"{name}-wishes.json"
+    run, its_wishes = f"{name}.txt", "evidence/golden-1/results/golden-1-*-wishes.json"
     right, checks = ok_and_all(root / run)
-    wishes = data(root / its_wishes)
-    states = [wish["state"] for wish in wishes]
-    passed = [path for path in files(root, GOLDEN_1) if text(path).endswith("\nended with: 0\n") and len(set(ok_and_all(path))) == 1]
+    stored = files(root, GOLDEN_1)
+    passed = [path for path in stored if text(path).endswith("\nended with: 0\n") and len(set(ok_and_all(path))) == 1]
+    # What the row says of the people has to be so in each run that passed, and in the one that it links to.
+    wishes = [data(path.with_name(f"{path.stem}-wishes.json")) for path in sorted({*passed, root / run})]
+
+    def each(count):
+        return same(count(one) for one in wishes)
+
+    def in_state(state):
+        return each(lambda one: [wish["state"] for wish in one].count(state))
+
     return [
-        Count("Passed in {} run", [(len(passed), "runs that ended with 0 and have no FAILED", GOLDEN_1)]),
+        Count("Passed in {} of {} runs", [(len(passed), "runs that ended with 0 and have no FAILED", GOLDEN_1), (len(stored), "stored runs", GOLDEN_1)]),
         Count("{} of {} checks", [(right, "lines ok", run), (checks, "lines ok or FAILED", run)]),
-        Count("with {} sentence", [(len({wish["words"] for wish in wishes}), "different sentences", its_wishes)]),
-        Count("{} people asked for the same page", [(len({wish["author"] for wish in wishes}), "people who made a wish", its_wishes)]),
-        Count("{} kept it", [(states.count("accepted"), "wishes that are accepted", its_wishes)]),
-        Count("{} said no", [(states.count("refused"), "wishes that are refused", its_wishes)]),
+        Count("with {} sentences", [(len({wish["words"] for one in wishes for wish in one}), "different sentences in these runs", its_wishes)]),
+        Count("{} people asked for the same page", [(each(lambda one: len({wish["author"] for wish in one})), "people who made a wish, in each run", its_wishes)]),
+        Count("{} kept it", [(in_state("accepted"), "wishes that are accepted, in each run", its_wishes)]),
+        Count("{} said no", [(in_state("refused"), "wishes that are refused, in each run", its_wishes)]),
     ]
 
 

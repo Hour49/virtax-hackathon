@@ -22,6 +22,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 WORDS=${WORDS:-Show me one page with everything for this week.} # wish 3 of evidence/ten-wishes, which was built before
+FILM=${FILM:-} # "yes" films the tab in which the first wish is made. The pictures go to KEEP/shots/film
 HANDED_IN=${HANDED_IN:-either} # "never" if the wish says that work which is handed in may not be on its page
 CAP=5000000 # micro-dollars
 . "$ROOT/infra/lib.sh"
@@ -39,7 +40,9 @@ keep_output golden-1
 . "$HERE/behind.sh"
 PUBLIC=127.0.0.1:18180
 DATA=127.0.0.1:18110
-stamp=$(date -u +%F-%H%M%S)
+# The wishes get the name of the output, or nobody finds the two together.
+stamp=${KEPT_OUTPUT##*/golden-1-}
+stamp=${stamp%.txt}
 
 work=$(mktemp -d)
 account='' kept='' events='' is_up=''
@@ -138,7 +141,8 @@ database=$(live_database)
 
 part "three people, and the wish \"$WORDS\""
 echo "            a task that the child has handed in may be on its page: $HANDED_IN"
-TEACHER=teacher-1 HANDED_IN=$HANDED_IN start_people 4500 "http://app.localhost:${PUBLIC##*:}/" "$WORDS" "Hello, " "$work/shots"
+[ -z "$FILM" ] || echo "            the tab in which the first wish is made is filmed"
+TEACHER=teacher-1 HANDED_IN=$HANDED_IN FILM=${FILM:+$work/shots/film} start_people 4500 "http://app.localhost:${PUBLIC##*:}/" "$WORDS" "Hello, " "$work/shots"
 hear_the_people
 
 part "the AI, and what is kept"
