@@ -191,6 +191,7 @@ impl Outside {
                 app: image(letter),
                 migrations: migrations(),
                 owner_checks: vec![check_for("new app")],
+                renames: vec![],
             });
         }
         let first = release("release-1");

@@ -147,6 +147,10 @@ impl Job {
             Some(Err(CheckError::Visit(error @ VisitError::Dial(_)))) => Err(Stop::NoAnswer {
                 why: error.to_string(),
             }),
+            // The app answered, so another run would show the same.
+            Some(Err(CheckError::Visit(error @ VisitError::NotShown { .. }))) if is_with_it => {
+                Err(NotUsable(format!("With this change, {error}")).into())
+            }
             Some(Err(CheckError::Visit(error))) => Err(Stop::Visit {
                 why: error.to_string(),
             }),

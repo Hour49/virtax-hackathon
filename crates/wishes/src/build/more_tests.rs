@@ -517,6 +517,41 @@ fn a_change_that_gives_no_answer_uses_its_try() {
     waits(3, [&store; 3], 2);
 }
 
+/// The app answered, so this is no hiccup, and one run is enough. Without the change it says nothing about a
+/// change.
+#[test]
+fn a_change_whose_answer_nobody_would_see_uses_its_try() {
+    let answers = [
+        ("wish-check", 1, CHECK),
+        ("wish-code", 1, CHANGE),
+        ("wish-code", 2, CHANGE),
+    ];
+    let not_shown_in = |runs: std::ops::RangeInclusive<u8>| {
+        let setup = with_runs(&answers, move |number, check| {
+            if runs.contains(&number) {
+                let why = "a redirect leaves this view".to_owned();
+                return Err(VisitError::NotShown { why }.into());
+            }
+            if number < 3 {
+                without_the_wish(check)
+            } else {
+                passes(check)
+            }
+        });
+        (run(setup.builder.start(wish())), setup)
+    };
+    let (end, setup) = not_shown_in(3..=3);
+    assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
+    assert_eq!(setup.model.asked().len(), 3);
+    let input = setup.last_input();
+    let what = "WHAT HAPPENED ===\nWith this change, nobody would see this answer: a redirect leaves this view\n";
+    assert!(input.ends_with(what), "{input}");
+
+    let (end, setup) = not_shown_in(1..=3);
+    assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
+    assert_eq!(setup.model.asked().len(), 1);
+}
+
 /// Nothing of the version has run before `/health`, so it is not at fault, however often that happens.
 #[test]
 fn a_change_whose_machine_was_never_there_waits() {
@@ -690,4 +725,31 @@ fn a_wish_on_a_version_for_an_older_release_ends_before_the_first_question() {
     assert_eq!(setup.platform.everything(), before);
     // Nobody asked for a test world.
     assert_eq!(faults.left(), 1);
+}
+
+/// After a crash nobody else knows them, and only the builder removes their test worlds.
+#[test]
+fn the_wishes_that_wait_can_be_found() {
+    let setup = setup();
+    let waiting = || run(setup.builder.waiting());
+    assert_eq!(waiting(), Ok(vec![]));
+    setup.crash();
+    // Work of another kind is no wish.
+    let other = Operation {
+        id: operation("fleet-7"),
+        kind: "copy-world".to_owned(),
+        input: json!({}),
+        steps: vec![],
+        state: OperationState::Open,
+    };
+    run(setup.ledger.add_operation(&other)).unwrap();
+    assert_eq!(waiting(), Ok(vec![wish().version]));
+
+    // One that has ended waits no more. Its check was paid for before the crash, so the code is next.
+    for _ in 0..3 {
+        setup.model.faults.next((), ModelError::NoText);
+    }
+    let end = run(setup.builder.go_on(&wish().version));
+    assert_eq!(end, Ok(End::No(No::NoCode)));
+    assert_eq!(waiting(), Ok(vec![]));
 }

@@ -5,10 +5,11 @@ use super::work::{is_open_for_versions, needs_old_version};
 use super::{Event, InUse, MOST_ROUNDS, MOST_TRIES, Refused, VersionEvent, Versions};
 use std::collections::BTreeMap;
 use yours_core::ids::{BuildHash, OperationId, PersonId, VersionId};
+use yours_core::ports::versions::LastFailure;
 use yours_core::serves::AppVersion;
 use yours_core::version::{
-    Candidate, OldVersionSafety, OldVersionTest, OwnerAnswer, Part, Tries, Try, UpdateRecord,
-    UpdateState, Verdict, VersionResult,
+    Candidate, OldVersionSafety, OldVersionTest, OwnerAnswer, Part, Silence, TestedVersion, Tries,
+    Try, UpdateRecord, UpdateState, Verdict, VersionResult,
 };
 
 /// The next record. The caller stores it before it does anything else.
@@ -186,6 +187,9 @@ impl Change<'_> {
                 part,
                 verdict,
             } => row.tries = Some(self.found(build, part, *verdict)?),
+            VersionEvent::Silent { build, part, why } => {
+                row.tries = Some(self.silent(build, *part, why, row)?);
+            }
             VersionEvent::RecordsOf {
                 build,
                 person,
@@ -210,6 +214,30 @@ impl Change<'_> {
             note(&mut new.found, part, verdict);
             Ok(())
         })
+    }
+
+    /// The same place in a later round is a failure.
+    fn silent(
+        &self,
+        build: &BuildHash,
+        part: Part,
+        why: &LastFailure,
+        row: &mut TestedVersion,
+    ) -> Result<Tries, Refused> {
+        let round = rounds(self.record, self.id, build);
+        let before = row.silent.get(&part).filter(|one| one.build == *build);
+        let is_again = before.is_some_and(|one| one.round < round && is_there_too(one, why));
+        if is_again {
+            row.last_failure = Some(why.clone());
+            return self.found(build, &part, Verdict::Failed);
+        }
+        let silence = Silence {
+            build: build.clone(),
+            round,
+            why: why.clone(),
+        };
+        row.silent.insert(part, silence);
+        self.found(build, &part, Verdict::Unsure)
     }
 
     fn records_of(
@@ -387,6 +415,16 @@ impl Change<'_> {
             Try::Built(_) | Try::Running | Try::NotUsable => return Err(Refused::OtherBuild),
         }
         Ok(all)
+    }
+}
+
+/// The place counts. What the page before it showed can be another text each time.
+fn is_there_too(before: &Silence, why: &LastFailure) -> bool {
+    match (&before.why, why) {
+        (LastFailure::CheckFailed(one), LastFailure::CheckFailed(other)) => {
+            (one.scene, one.step) == (other.scene, other.step)
+        }
+        (one, other) => one == other,
     }
 }
 
