@@ -115,7 +115,7 @@ memory() { # NAME WHEN: five looks. It fails if a number is missing, and never t
         [[ $answer =~ ^([0-9]+)\ ([0-9]+)\ (\{.*\})$ ]] || return 1
         answer=$(((BASH_REMATCH[1] - BASH_REMATCH[2]) * 1024))
         held=$(jq -er '.in_memory | numbers' <<<"${BASH_REMATCH[3]}") || return 1
-        stored=$(vx cluster pool --json | jq -er '[.volumes[].used] | if length > 0 and all(type == "number") then add else error("no number") end') || return 1
+        stored=$(vx cluster pool --json | jq -er '[.volumes[].used] | if all(type == "number") then add else error("no number") end') || return 1
         echo "            memory, $2, look $look: held $held, used $answer, stored $stored bytes"
         echo "$held $answer $stored" >>"$work/memory.$1"
     done
@@ -181,11 +181,10 @@ comes() { # PERSON: what they find
     "$home" visits "$PUBLIC" "$1" ${last[$1]} 120 2>>"$work/visits.said" || echo "the test program failed"
 }
 for who in "${PEOPLE[@]}"; do expect "$who finds their wish and their save" "wish and save" "$(comes "$who")"; done
-[ "$failed" = 0 ] || die "it is wrong before anybody sleeps"
 
 machines=$(in_our_records id)
 expect "each of the four has one machine" "${PEOPLE[*]}" "$(tr ' ' '\n' <<<"$machines" | cut -d = -f 1 | paste -sd ' ')"
-[ "$failed" = 0 ] || die "nobody knows which machines have to sleep"
+[ "$failed" = 0 ] || die "it is wrong before anybody sleeps"
 for one in $machines; do id[${one%%=*}]=${one#*=}; done
 echo "            their machines: $machines"
 all_awake=$(stands_if_awake "${PEOPLE[@]}")

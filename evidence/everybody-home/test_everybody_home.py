@@ -24,8 +24,7 @@ ROOT = HERE.parents[1]
 SCRIPT = "evidence/everybody-home/live.sh"
 REAL = (SCRIPT, "infra/lib.sh", "apps/control/profiles/live.json",
         *(f"apps/control/tests/{one}.sh" for one in ("in-the-vm", "live-helpers", "saves-helpers")))
-PEOPLE = ("parent-1", "parent-2", "pupil-3", "teacher-1")
-
+MOST_SECONDS = 120  # only for one that hangs. A run takes some seconds
 FAKE = r'''
 import fcntl, json, os, pathlib, signal, sys, time
 
@@ -79,6 +78,8 @@ PEOPLE = ("parent-1", "parent-2", "pupil-3", "teacher-1")
 
 def time_goes_on(state):
     """What our rule and the faults do while nobody comes."""
+    if FAULT == "sleeps too early" and state["visits"] == 4 and not state["night"]:
+        forks(state)["pupil-3"].update(phase="hibernated")
     for person, one in forks(state).items():
         if one["phase"] != "running" or state["clock"] - one["used"] < SLEEPS or FAULT == "never sleeps" and person == "parent-2":
             continue
@@ -86,6 +87,10 @@ def time_goes_on(state):
         one["phase"] = "hibernated"
         if FAULT == "removed" and person == "pupil-3":
             del state["things"][one["id"]]
+
+
+def wanted(one):
+    return "running" if FAULT == "wakes in the night" and one.get("person") == "pupil-3" else one["phase"]
 
 
 def cut_off():
@@ -112,7 +117,7 @@ def vx(words):
             there = [one for one in state["things"].values() if one["kind"] == words[0]] if asked == label else []
             print(json.dumps({words[0] + "s": [
                 {"id": one["id"], "labels": {"yours": label.removeprefix("yours=")}}
-                | ({"phase": one["phase"], "wanted": one["phase"]} if words[0] == "machine" else {}) for one in there]}))
+                | ({"phase": one["phase"], "wanted": wanted(one)} if words[0] == "machine" else {}) for one in there]}))
         elif words[:2] == ["machine", "get"]:
             print(json.dumps({"id": words[2], "shape": {"memory": 512 * MIB if words[2] == "database" else 256 * MIB}}))
         elif words[:2] == ["machine", "exec"] and "FROM messages WHERE text LIKE" in words[-1]:
@@ -124,6 +129,7 @@ def vx(words):
                 state["cut"] = 2
                 cut_off()
         elif words[0] in KINDS and words[1] == "remove":
+            state["too_early"] |= state["desk"] == "runs"
             state["things"].pop(words[2], None)
         elif words[:3] == ["secret", "store", "create"]:
             sys.stdin.read()
@@ -162,6 +168,8 @@ def look(_):
         if asleep and FAULT == "nothing available":
             available = ""
         print(f"8000000 {available} {json.dumps(held)}")
+        if asleep and FAULT == "wakes by itself":
+            uses(state, "parent-1")
     return 0
 
 
@@ -188,6 +196,8 @@ def machines():
             asleep = one["phase"] == "hibernated" and FAULT != "virtax did it by itself"
             rows.append({"id": one["id"], "purpose": {"app": {"kind": "private", "person": person, "epoch": 1}},
                          "state": "sleeping" if asleep else "running"})
+            if FAULT == "two machines" and person == "parent-1":
+                rows.append(rows[-1] | {"id": "fork-9"})
         return json.dumps(rows)
 
 
@@ -195,6 +205,8 @@ def golden(words):
     if words[0] == "saves":
         _, _, file, _, first, last, _, *people = words
         number = int(first)
+        while FAULT == "nobody can save" and not os.path.exists(file + ".stop"):
+            time.sleep(0.01)
         while not os.path.exists(file + ".stop") and number <= int(last):
             for person in people:
                 with State() as state:
@@ -213,11 +225,17 @@ def golden(words):
     elif words[1] == "wishes":
         pass
     elif words[1] == "serves":
+        with State() as state:
+            state["desk"] = "runs"
         print("ready", flush=True)
         for line in sys.stdin:
             if line != "machines\n":
                 return 64
             print(machines(), flush=True)
+        # The real one lets the open pages end first.
+        time.sleep(1)
+        with State() as state:
+            state["desk"] = "ended by itself"
     else:
         return 64
     return 0
@@ -256,7 +274,8 @@ def clock(words):
 
 def sleep(words):
     with State() as state:
-        state["clock"] += float(words[0])
+        # With this fault the script waits for two minutes.
+        state["clock"] += float(words[0]) * (100 if FAULT == "nobody can save" and state["desk"] == "runs" else 1)
     time.sleep(0.002)
     return 0
 
@@ -287,7 +306,7 @@ env) echo "export VIRTAX_API_KEY=a-key VIRTAX_REGISTRY=r:1 VIRTAX_REGISTRY_PUSH=
 *"cat >/dev/null") cat >/dev/null ;;
 esac''',
 }
-START = {"clock": 1000.0, "things": {}, "forks": 0, "visits": 0, "night": False, "cut": 0, "mark": "nobody", "away": ""}
+START = {"clock": 1000.0, "things": {}, "forks": 0, "visits": 0, "night": False, "cut": 0, "mark": "nobody", "away": "", "desk": "", "too_early": False}
 
 
 def git(root, *command):
@@ -336,7 +355,7 @@ class Run:
                                    # Whoever starts the tests in the background makes them deaf to ctrl+c.
                                    preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
             try:
-                self.said = run.communicate(timeout=280)[0]
+                self.said = run.communicate(timeout=MOST_SECONDS)[0]
             finally:
                 try:
                     os.killpg(run.pid, signal.SIGKILL)
@@ -348,6 +367,7 @@ class Run:
                 lock.close()
             state = json.loads((folder / "state.json").read_text())
             self.things, self.night, self.visits = sorted(state["things"]), state["night"], state["visits"]
+            self.desk, self.too_early = state["desk"], state["too_early"]
             self.files = [str(one) for one in (folder / "tmp").iterdir()]
             self.stored = [one.read_text() for one in (root / "evidence/everybody-home").glob("results/*")]
 
@@ -357,9 +377,10 @@ GAP = ("apps/control/tests/in-the-vm.sh", "nothing_stops_the_cleanup() { trap",
 RUNS = {
     "good": {},
     **{fault: {"FAULT": fault} for fault in (
-        "it doesn't fall", "never sleeps", "removed", "another machine", "all wake", "virtax did it by itself", "no save before",
-        "no save after", "lost in the database", "no tool", "the tool fails", "no number", "a word for a number", "nothing available",
-        "no storage", "storage without a number", "no list", "an empty list")},
+        "it doesn't fall", "never sleeps", "wakes in the night", "sleeps too early", "wakes by itself", "two machines",
+        "removed", "another machine", "all wake", "virtax did it by itself", "nobody can save", "no save before",
+        "no save after", "lost in the database", "no tool", "the tool fails", "no number", "a word for a number",
+        "nothing available", "no storage", "storage without a number", "no list", "an empty list")},
     "with an AI": {"change": ("apps/control/profiles/live.json", '"ai": "off"', '"ai": "claude"')},
     "somebody has the computer": {"sign": ("a live run\nholder 12\n", True)},
     "another holder": {"sign": ("a live run\nholder 12\n", True), "LIVE_RUN_HOLDER": "1"},
@@ -414,14 +435,21 @@ class EverybodyHome(unittest.TestCase):
     def test_everybody_has_to_sleep_by_our_rule(self):
         run = self.red("never sleeps", "not everybody sleeps in time", "parent-2=running")
         self.assertEqual(run.visits, 4)
+        self.red("wakes in the night", "not everybody sleeps in time", "pupil-3=hibernated->running")
         self.red("removed", "a machine is gone", "pupil-3=gone")
         self.red("virtax did it by itself", "FAILED  our own records say so too")
+
+    def test_the_memory_belongs_to_four_who_are_awake_or_asleep(self):
+        self.red("sleeps too early", "FAILED  virtax's list, after that", "got 'parent-1=running parent-2=running pupil-3=hibernated")
+        self.red("wakes by itself", "FAILED  virtax's list, after that", "got 'parent-1=running parent-2=hibernated pupil-3=hibernated")
+        self.assertFalse(self.red("two machines", "FAILED  each of the four has one machine").night)
 
     def test_only_the_visitor_wakes_and_in_the_same_machine(self):
         self.red("another machine", "FAILED  after the visit of parent-1", "FAILED  everybody has the machine from before")
         self.red("all wake", "FAILED  after the visit of parent-1")
 
     def test_every_save_has_to_be_there(self):
+        self.red("nobody can save", "not in time: saved_twice")
         self.assertFalse(self.red("no save before", "FAILED  pupil-3 finds their wish and their save").night, "it waited for nothing")
         self.assertTrue(self.red("no save after", "FAILED  pupil-3 finds their wish and their save, back again").night)
         self.red("lost in the database", "FAILED  at the end: each of")
@@ -453,6 +481,11 @@ class EverybodyHome(unittest.TestCase):
             with self.subTest(name):
                 self.assertIn("ended with: 130", self.red(name, "FAILED, see above", code=130).stored[0])
         self.red("ctrl+c when the cleanup has begun", "a machine is gone", code=130)
+
+    def test_control_has_ended_before_its_machines_are_removed(self):
+        for name in ("good", "removed"):
+            with self.subTest(name):
+                self.assertEqual((self.runs[name].desk, self.runs[name].too_early), ("ended by itself", False))
 
     def test_nothing_is_ever_left(self):
         for name, run in self.runs.items():
