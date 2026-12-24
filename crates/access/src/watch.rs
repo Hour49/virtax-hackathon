@@ -18,6 +18,8 @@ pub(crate) struct Watch {
     most: usize,
     too_many: bool,
     failure: Option<Error>,
+    /// Saves whose time is over, and that have no answer yet.
+    late_saves: usize,
 }
 
 /// What `Access::end_watched` knows about the page that has just ended.
@@ -40,14 +42,16 @@ impl Watch {
             most,
             too_many: false,
             failure: None,
+            late_saves: 0,
         }
     }
 
     pub(crate) fn ended(self, save_uncertain: bool) -> Watched {
+        let too_late = (self.late_saves > 0).then_some(Error::TookTooLong);
         Watched {
             operations: self.operations,
             too_many: self.too_many,
-            failure: self.failure,
+            failure: self.failure.or(too_late),
             save_uncertain,
         }
     }
@@ -55,6 +59,14 @@ impl Watch {
     /// The first failure that is not the version's fault stays.
     pub(crate) fn our_failure(&mut self, error: Error) {
         self.failure.get_or_insert(error);
+    }
+
+    pub(crate) fn a_save_is_late(&mut self) {
+        self.late_saves += 1;
+    }
+
+    pub(crate) fn a_late_save_has_its_answer(&mut self) {
+        self.late_saves = self.late_saves.saturating_sub(1);
     }
 
     /// The place in the list. `None`: the list is full.

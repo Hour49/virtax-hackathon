@@ -1,6 +1,7 @@
 //! The whole program with a school that uses it, and the run of an update beside it.
 
 use crate::app::{App, BROKEN, wish_file};
+use crate::held::Held;
 use crate::outside::{FakeSchools, NoLimit, Seam};
 use crate::shell::{DOORMAN, Street, door, status};
 use control::frame::SESSION_COOKIE;
@@ -69,6 +70,8 @@ const TESTER: &str = "pupil-6";
 pub struct Town {
     pub updates: Arc<Updates>,
     pub live: Arc<FakeLive>,
+    /// The same school, as the apps ask for it.
+    pub data: Arc<Held<FakeLive>>,
     pub ledger: Arc<FakeLedger>,
     pub clock: Arc<FakeClock>,
     /// Which apps `uses_the_app` has met.
@@ -409,8 +412,9 @@ impl Town {
             outside.add_wish(id, who).await;
         }
         outside.sign_in().await;
+        let held = Held::new(&outside.live, false);
         let ports = Ports {
-            live: outside.live.clone(),
+            live: held.clone(),
             release: outside.live.clone(),
             ledger: outside.ledger.clone(),
             fleet: outside.fleet.clone(),
@@ -452,6 +456,7 @@ impl Town {
         Self {
             updates,
             live: outside.live,
+            data: held,
             ledger: outside.ledger,
             clock: outside.clock,
             seen: Mutex::default(),

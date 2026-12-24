@@ -128,7 +128,7 @@ impl Access {
         let name = match operation {
             Operation::Read(read) | Operation::ReadV2(read) => name_of(read),
             Operation::Save { .. } | Operation::SaveV2 { .. } => {
-                return self.execute(machine, pass, operation);
+                return Box::pin(self.save(machine, pass, operation, time_is_up));
             }
         };
         Box::pin(async move {
@@ -154,6 +154,36 @@ impl Access {
             };
             say_if_refused(machine, operation, result)
         })
+    }
+
+    /// It goes on when its time is over. But the doorman hangs up soon after that, and what the app shows then
+    /// is not the version's fault. So a watched page has a late save until its answer is there.
+    async fn save(
+        &self,
+        machine: &MachineId,
+        pass: Option<&Secret<String>>,
+        operation: &Operation,
+        mut time_is_up: Pin<Box<dyn Future<Output = ()> + Send + '_>>,
+    ) -> Result<Output, Error> {
+        let own = self.own_pass(machine, pass);
+        let own = own.as_ref();
+        let mut is_late = false;
+        let mut save = self.execute(machine, pass, operation);
+        let result = std::future::poll_fn(|context| {
+            let answer = save.as_mut().poll(context);
+            if answer.is_pending() && !is_late && time_is_up.as_mut().poll(context).is_ready() {
+                is_late = true;
+                if let Some(own) = own {
+                    self.pages.watching(own, Watch::a_save_is_late);
+                }
+            }
+            answer
+        });
+        let result = result.await;
+        if let Some(own) = own.filter(|_| is_late) {
+            self.pages.watching(own, Watch::a_late_save_has_its_answer);
+        }
+        result
     }
 
     /// The pass, if it is ours, unchanged, and for this machine.
