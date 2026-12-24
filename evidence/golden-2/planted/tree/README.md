@@ -8,7 +8,8 @@ notices (24 December 2026, 19:33, `../../results/golden-2-2026-12-24-173307*`, a
 | "Show me who has missed two deadlines in a row", second try | **Planted:** a message is sent twice |
 | "Let me put away messages", its only one | **Planted:** "Upcoming work" is in the wrong order |
 | "Show me who has missed two deadlines in a row", first try | Not planted: a page answered with 502 |
-| "Show me one page with everything for this week", all three | Not planted: the wish failed its own check each time |
+| "Show me one page with everything for this week", first try | Not planted: a page answered with 502 |
+| "Show me one page with everything for this week", second and third try | Not planted, and **not the fault of the wish:** its check is outdated. It types into the field "Deadline", and release 2 renamed that field |
 
 The picture doesn't say which cross is the first try and which the second. The reasons are in the ledger, in `updates`.
 
