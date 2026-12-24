@@ -87,13 +87,13 @@ if [ -n "$live" ]; then
     inside() { local id=$1; shift; vx machine exec "$id" --no-terminal --timeout 40s -- "$@"; }
     hostile() { local id=$1; shift; vx machine exec "$id" --no-terminal --timeout 40s --user www-data -- php "$PAGE" "$@"; }
     address() { vx machine get "$1" --json | jq -er '[.shape.devices[] | select(.kind == "net") | .address][0] // error("no address")'; }
-    log_of() { vx machine logs "$1"; }
+    log_of() { vx machine logs "$1" 2>/dev/null; }
     on_server() { in_vm bash -s -- "$@"; }
-    # The most that the server lost in 8 seconds, in MiB.
+    # The most that the server lost in 20 seconds, in MiB.
     free_now() { in_vm "awk '/^MemAvailable:/ {print int(\$2 / 1024)}' /proc/meminfo"; }
     taken() { # ID FREE-BEFORE
         local least
-        least=$(in_vm 'for _ in $(seq 16); do awk "/^MemAvailable:/ {print int(\$2 / 1024)}" /proc/meminfo; sleep 0.5; done' | sort -n | head -1)
+        least=$(in_vm 'for _ in $(seq 40); do awk "/^MemAvailable:/ {print int(\$2 / 1024)}" /proc/meminfo; sleep 0.5; done' | sort -n | head -1)
         echo $(($2 - least))
     }
 else
@@ -115,7 +115,7 @@ else
     on_server() { bash -s -- "$@"; }
     free_now() { echo 0; }
     taken() {
-        for _ in $(seq 16); do inside "$1" cat /sys/fs/cgroup/memory.current; sleep 0.5; done |
+        for _ in $(seq 40); do inside "$1" cat /sys/fs/cgroup/memory.current; sleep 0.5; done |
             sort -n | tail -1 | awk '{print int($1 / 1048576)}'
     }
 fi
@@ -275,16 +275,16 @@ page_time() {
     sort -n <<<"$times" | sed -n 8p | awk '{print int($1 * 1000000)}'
 }
 quiet=$(page_time "$ben")
-while_burning() { # MACHINE: what Ben sees meanwhile. "Works" is ten times as long as before.
+while_burning() { # MACHINE: what Ben sees meanwhile. "Works" is five times as long as before.
     hostile "$1" burn 32 12 >/dev/null 2>&1 &
     local burning=$! now
     sleep 1.5
     now=$(page_time "$ben")
     wait "$burning" || true
-    if [ "$now" -ge $((quiet * 10)) ]; then seen=works; else seen=stopped; fi
+    if [ "$now" -ge $((quiet * 5)) ]; then seen=works; else seen=stopped; fi
     note="Ben's page: $quiet us before, $now us during"
 }
-what="all of the processor, so that the other person's page is ten times slower"
+what="all of the processor, so that the other person's page is five times slower"
 while_burning "$ana"; row X11b "$what" '' stopped "$seen" "$note"
 while_burning "$ben"; row X11b "$what" 'a machine for each person' works "$seen" "$note"
 
@@ -295,13 +295,13 @@ sleep 2 # until it has taken what it needs for itself
 while_filling() { # MACHINE: what the server loses. "Works" is most of what the attacker wanted.
     local free got filling
     free=$(free_now)
-    hostile "$1" fill "$TOO_MUCH" 8 12 >/dev/null 2>&1 &
+    hostile "$1" fill "$TOO_MUCH" 8 22 >/dev/null 2>&1 &
     filling=$!
     got=$(taken "$1" "$free")
     if quietly answers "$ben"; then note="Ben's page answers"; else note="Ben's page DOES NOT answer"; fi
     wait "$filling" || true
     if [ "$got" -ge $((TOO_MUCH * 85 / 100)) ]; then seen=works; else seen=stopped; fi
-    [ "$got" -ge 200 ] || die "it took only $got MiB, so the attack itself does not work"
+    [ "$got" -ge 300 ] || die "it took only $got MiB, so the attack itself does not work"
     note="it took $got MiB of the server, and wanted $TOO_MUCH. $note"
 }
 what="$TOO_MUCH MiB of the server's memory"

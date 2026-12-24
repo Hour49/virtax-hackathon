@@ -41,5 +41,5 @@ Two defences are virtax's own and have no switch: the check of the sender's addr
 
 - Nothing goes to a computer that isn't ours. "The outside" is a listener on this computer.
 - X11 has a limit in the attack itself, next to the one that it tests.
-- The memory attack is judged by what the machine takes from the server. In one container, the kernel ended the program that filled the memory, and the web server went on.
+- The memory attack is judged by what the machine takes from the server. What happens inside the machine is chance: in one container the kernel ended only the program that filled the memory, in another one the web server too.
 - An attack that we can't stop is a result. It goes into this table and into [KNOWN.md](../../docs/KNOWN.md).

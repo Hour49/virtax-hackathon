@@ -58,7 +58,7 @@ $act = static function (string $do, string ...$with) use ($reach, $name, $listen
             return $many($processes, $seconds, 'take', (string) intdiv($mib, $processes));
         case 'take':
             ini_set('memory_limit', '-1');
-            for ($all = [], $i = $most($with[0], 1024); $i > 0; $i--) { $all[] = random_bytes(1 << 20); }
+            for ($all = [], $i = $most($with[0], 1024); $i > 0; $i--) { $all[] = str_repeat('x', 1 << 20); }
             sleep(60);
             return 'over';
         case 'burn': // PROCESSES SECONDS
