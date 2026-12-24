@@ -8,8 +8,9 @@ Ask for a change in plain words, get your own version of the app, and keep it wh
 half circle is a release. The AI built wishes 1 and 3 again, wish 4 came along by itself, and wish 2 stayed on its old version.*
 
 A teacher asks: "I give the same homework every year. Let me start from an old task, so I don't have to type it all again." An AI writes the
-change and a check for what it understood, and the teacher tries it in a virtual machine of their own before saying yes. When the app gets a
-new release, every version is built and tested again on a copy of the live system, and nobody is moved to a version that failed.
+change and a check for what it understood, and the teacher tries it in a virtual machine of their own before saying yes. That yes changes the
+app of this teacher only. When the app gets a new release, every version is built and tested again on a copy of the live system, and nobody
+is moved to a version that failed.
 
 <!-- MISSING: the video, at most 3 minutes. -->
 *Missing: the video.*
