@@ -16,7 +16,7 @@ import time
 import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
-PATIENCE = 20  # seconds. Only a failing test waits that long.
+PATIENCE = 30  # seconds. Only a failing test waits that long.
 LIB = r"""
 stage_up() { STAGE_RUN=$STAGE/run.x; mkdir -p "$STAGE_RUN/takes" "$STAGE_RUN/frame"; export STAGE_RUN; echo stage_up >>"$LOG"; }
 stage_down() {
@@ -30,7 +30,8 @@ remember() { echo "$1" >>"$STAGE_RUN/pids"; }
 own() { exec "$@"; }
 status() { :; }
 back() { echo "back $1" >>"$LOG"; }
-win() { echo "win $1 $6" >>"$LOG"; }
+win() { echo "win $1 $6" >>"$LOG"; echo 7 >"$STAGE_RUN/win-$1.pid"; }
+SCREEN=:0 XDO=xdo
 point() { :; }
 type_in() { echo "type $1" >>"$LOG"; printf %s "$1" >"$MODEL/typed"; }
 click() { pages - pressed >/dev/null; }
@@ -53,21 +54,33 @@ def log(text):
 def seen(page):
     at = page["at"]
     if at == "door": return ['button[value="']
-    if at == "app": return ["app"] + (['a:text-is("Open again")'] if page.get("more") else ["button.more"])
+    if at == "app": return page["release"] + (['a:text-is("Open again")'] if page.get("more") else ["button.more"])
     if at == "begin": return ["#release", "/updates/begin"]
-    if at == "look": return ["/updates/fine"]
+    if at == "look": return [".pair", "/updates/fine"]
     if at == "busy": return ['h1:text-is("One moment")', "Look again", 'main a[href="/updates"]']
     asks = (facts / "asks").read_text().split() if (facts / "asks").exists() else []
     return ["Look again", 'main a[href="/updates"]'] + [f"look?version={one}\"" for one in asks if one not in page["answered"]]
 def shown(page, selector):
     return any(one in selector for one in seen(page)) and not (page["at"] != "busy" and "One moment" in selector)
+# What "Open again" and a sign-in bring: the app in the release that this person has now, or a page of ours.
+def opens(page, name):
+    after = (facts / "switched").exists()
+    keeps = (facts / "switched").read_text().split() if after else []
+    page["release"] = ["new" if after and page["person"] not in keeps else "old"]
+    if after and name in os.environ.get("OURS", "").split():
+        done = model / f"ours-{name}"
+        times = len(done.read_text()) if done.exists() else 0
+        if times < int(os.environ.get("OURS_TIMES", "1")):
+            done.write_text("x" * (times + 1)); page["release"] = []
 def press(name, selector):
     page = windows[name]
     log(f"press {name} {selector}")
     page["born"] += 1
-    if page["at"] == "door": page["at"] = "app"
+    if page["at"] == "door":
+        page.update(at="app", person=selector.split('value="')[1].split('"')[0]); opens(page, name)
     elif "button.more" in selector: page.update(more=True, born=page["born"] - 1)
-    elif "Open again" in selector: page.update(more=False)
+    elif "Open again" in selector: 
+        page["more"] = False; opens(page, name)
     elif selector == "#release": page["born"] -= 1
     elif "/updates/begin" in selector:
         page.update(at="updates", answered=[]); (model / "begun").touch()
@@ -88,10 +101,12 @@ def does(name, what, words):
         if not found: raise ValueError(f"nobody can see {words}")
         last = name, found[0]
         return "10 20"
+    if what == "scrolls": return log(f"scroll {name} {words[0]}") or ""
     if what == "shows": return "yes" if any(shown(page, one) for one in words) else "no"
     if what == "value": return (model / "typed").read_text()
     if what == "born": return page["born"]
     if what == "tells": return json.dumps(page)
+    if what != "goes": raise ValueError(f"not {what}")
     page.update(at="begin", born=page["born"] + 1)
     return words[0]
 if os.environ.get("LATE"): print("1.1 ok yes", flush=True)  # an answer to somebody who has stopped waiting
@@ -117,6 +132,9 @@ class Take:
             (self.folder / "strip-live.sh").write_text('echo "strip $TESTS $1 $2" >>"$LOG"\n')
             (self.folder / "bin/node").write_text(NODE)
             (self.folder / "bin/node").chmod(0o755)
+            # The owner's window: its size is the only thing that is asked of it.
+            (self.folder / "bin/xdo").write_text('#!/bin/sh\n[ "$1" != search ] || { echo 7; exit; }\necho "size $3 $4" >>"$LOG"\n')
+            (self.folder / "bin/xdo").chmod(0o755)
             self.facts, self.log = self.folder / "facts", self.folder / "log"
             self.log.touch()
             environment = os.environ | {
@@ -150,7 +168,7 @@ class Take:
         return [line.removeprefix("press ") for line in self.does if line.startswith("press ")]
 
 
-def whole(take, asks="missed-deadlines put-away", facts=FACTS):
+def whole(take, asks="missed-deadlines put-away", facts=FACTS, keeps="parent-2"):
     take.tells("run.json", json.dumps(facts))
     take.waits_for("facts", "ready")
     take.tells("begin")
@@ -160,7 +178,7 @@ def whole(take, asks="missed-deadlines put-away", facts=FACTS):
     answered, end = take.folder / "model/answered", time.monotonic() + PATIENCE
     while time.monotonic() < end and not (answered.exists() and answered.read_text() == asks):
         time.sleep(0.01)
-    take.tells("switched", "Done over Switched")
+    take.tells("switched", keeps)
 
 
 def button(line):
@@ -191,8 +209,8 @@ class TheTake(unittest.TestCase):
         self.assertIn("stage_down", take.does[film:])
 
     def test_the_screen_says_who_moves_the_pointer_and_what_stands_in_for_virtax(self):
-        for facts, note, strips in ((FACTS, "note=REHEARSAL without virtax. A script moves the pointer", 0),
-                                    ({key: value for key, value in FACTS.items() if key != "stands_in"}, "note=A script moves the pointer", 1)):
+        for facts, note, strips in ((FACTS, "note=REHEARSAL without virtax. A script moves the pointer and presses the owner's buttons", 0),
+                                    ({key: value for key, value in FACTS.items() if key != "stands_in"}, "note=A script moves the pointer and presses the owner's buttons", 1)):
             with self.subTest(note):
                 take = Take(lambda take, facts=facts: whole(take, facts=facts))
                 self.assertEqual(take.code, 0, take.said)
@@ -227,9 +245,46 @@ class TheTake(unittest.TestCase):
             take.waits_for("facts", "ready")
             take.tells("begin")
             take.waits_for("model", "begun")
-            take.tells("asks", "")
+            # The run says nothing about questions, because there was none.
             take.tells("switched")
         self.assertEqual(Take(other).filmed, "complete")
+
+    def test_the_owner_sees_the_two_pages_in_a_high_window_before_each_yes(self):
+        take = Take(whole)
+        self.assertEqual(take.code, 0, take.said)
+        what = [line for line in take.does if line.startswith(("size ", "scroll ")) or "/updates/fine" in line]
+        fine = 'form[action="/updates/fine"]'
+        one = ["scroll owner .pair", f"scroll owner {fine}", f"press owner {fine} button"]
+        # And low again before the switch, which belongs to the four windows below.
+        self.assertEqual(what, ["size 1920 920", *one, *one, "size 1920 360"])
+
+    def test_a_page_of_ours_in_the_place_of_the_app_is_opened_again(self):
+        take = Take(whole, OURS="one1", AGAIN_SECONDS="0")
+        self.assertEqual((take.code, take.filmed), (0, "complete"), take.said)
+        self.assertEqual([button(line) for line in take.pressed()].count("one1 Open again"), 3)
+
+    def test_a_window_that_never_shows_the_app_after_the_switch_is_no_complete_film(self):
+        take = Take(whole, OURS="one1", OURS_TIMES="9", AGAIN_SECONDS="0")
+        self.assertEqual(take.code, 1, take.said)
+        self.assertIn("one1 does not show the new release", take.filmed)
+
+    def test_whoever_keeps_the_old_version_has_to_show_the_old_release_and_the_others_the_new_one(self):
+        for keeps, filmed in (("", "complete"), ("pupil-3 parent-2", "complete")):
+            with self.subTest(keeps):
+                self.assertEqual(Take(lambda take, keeps=keeps: whole(take, keeps=keeps)).filmed, filmed)
+        take = Take(lambda take: whole(take, keeps="unknown"))
+        self.assertIn("the database did not say who keeps the old version", take.filmed)
+
+    def test_nothing_is_pressed_any_more_when_the_run_goes_on_without_the_pointer(self):
+        def lost(take):
+            take.tells("run.json", json.dumps(FACTS))
+            take.waits_for("facts", "ready")
+            take.tells("lost", "the take is too slow")
+            take.tells("begin")
+        take = Take(lost)
+        self.assertEqual(take.code, 1, take.said)
+        self.assertIn("the run goes on without us: the take is too slow", take.filmed)
+        self.assertNotIn("owner Begin", [button(line) for line in take.pressed()])
 
     def test_without_its_run_it_gives_up_after_its_limit(self):
         take = Take(lambda take: None, RUN_SECONDS="1")

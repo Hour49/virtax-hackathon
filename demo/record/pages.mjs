@@ -10,7 +10,9 @@
 //
 //   where SELECTOR...      "X Y": the middle of the first of them that somebody can see, in pixels of the screen. The
 //                          page is scrolled there first
-//   shows app|SELECTOR...  "yes" when one of them can be seen. `app`: the app in our frame
+//   shows old|new|SELECTOR...  "yes" when one of them can be seen. `old` and `new`: a page of the app in our frame, of
+//                          this release. Our own pages in that frame ("One moment, we are updating") are neither
+//   scrolls SELECTOR       brings the first of them to the top of the window, as slowly as a person does
 //   value SELECTOR         what is typed there
 //   tells                  one line of JSON for the notes of the take
 //   born                   when this page began to load: another number is another page
@@ -40,13 +42,20 @@ async function first(page, selectors) {
   }
   return null;
 }
-// The page of the app: a frame that has loaded and has a heading.
-async function app(page) {
+// The page in our frame, whatever it is.
+async function inside(page) {
   for (const frame of page.frames().slice(1)) {
     const heading = frame.locator("h1").first();
     if (await heading.isVisible().catch(() => false)) return frame;
   }
   return null;
+}
+// Only the app has its menu. An error page of ours has a heading too. "Upcoming work" is in the menu since release 2.
+const MENU = 'nav[aria-label="Main"] a';
+async function release(page) {
+  const frame = await inside(page);
+  if (!frame || (await frame.locator(MENU).count()) === 0) return null;
+  return (await frame.locator(MENU, { hasText: "Upcoming work" }).count()) > 0 ? "new" : "old";
 }
 
 const does = {
@@ -63,16 +72,21 @@ const does = {
     return `${Math.round((window.x + x) * window.scale)} ${Math.round((window.y + y) * window.scale)}`;
   },
   async shows(page, words) {
-    const seen = words[0] === "app" ? await app(page) : await first(page, words);
+    const seen = ["old", "new"].includes(words[0]) ? (await release(page)) === words[0] : await first(page, words);
     return seen ? "yes" : "no";
+  },
+  async scrolls(page, words) {
+    const found = await first(page, words);
+    if (!found) throw new Error(`nobody can see ${words[0]}`);
+    await found.evaluate((one) => one.scrollIntoView({ behavior: "smooth", block: "start" }));
+    return "";
   },
   born: (page) => page.evaluate(() => performance.timeOrigin),
   value: (page, words) => page.locator(words[0]).inputValue(),
   async tells(page) {
-    const inside = await app(page);
+    const frame = await inside(page);
     const text = async (place, selector) => (await place.locator(selector).allInnerTexts()).join(" ").replace(/\s+/g, " ").trim();
-    return JSON.stringify({ bar: await text(page, "header"), page: inside ? await text(inside, "h1") : "no app",
-      upcoming_work: inside ? (await inside.getByRole("link", { name: "Upcoming work" }).count()) > 0 : null });
+    return JSON.stringify({ bar: await text(page, "header"), page: frame ? await text(frame, "h1") : "nothing", release: await release(page) });
   },
   async goes(page, words) {
     await page.goto(words[0]);
