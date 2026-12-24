@@ -619,6 +619,7 @@ fn with(shows: &Shows<'_>, role: Role, has_ai: bool) -> ManagePage<'static> {
         role: Some(role),
         now: school_time(),
         has_ai,
+        note: None,
         number: "0123",
         field: &field,
     };

@@ -80,6 +80,9 @@ pub struct Ai {
     pub settings: build::Settings,
     /// So many wishes are worked on at the same time. Each needs two machines while it is tested.
     pub at_once: usize,
+    /// What people read at the form for a wish, in place of our sentence that their words go to an AI service on the
+    /// internet. Text, and each line of it that is not empty is a paragraph. `None`: our sentence.
+    pub note: Option<String>,
 }
 
 impl Ai {
@@ -202,6 +205,7 @@ struct Made {
     trials: Arc<Trials>,
     wishing: Arc<Wishing>,
     has_ai: bool,
+    note: Option<String>,
 }
 
 impl Made {
@@ -254,6 +258,7 @@ impl Made {
             trials,
             wishing: Arc::new(wishing),
             has_ai: ports.ai.is_some(),
+            note: ports.ai.as_ref().and_then(|ai| ai.note.clone()),
         })
     }
 
@@ -276,6 +281,7 @@ impl Made {
             trials: self.trials.clone(),
             wishing: self.wishing.clone(),
             has_ai: self.has_ai,
+            note: self.note.clone(),
         })
     }
 }

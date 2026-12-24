@@ -170,6 +170,7 @@ impl Town {
                 model: self.porter.clone(),
                 settings,
                 at_once: Ai::AT_ONCE,
+                note: None,
             }),
         };
         change(&mut ports);

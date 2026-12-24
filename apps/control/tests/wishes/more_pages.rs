@@ -251,6 +251,7 @@ fn pages_alone(town: &Town) -> Wishes {
         trials,
         wishing: Arc::new(Wishing::new(wishing)),
         has_ai: true,
+        note: None,
     })
 }
 
@@ -464,5 +465,20 @@ fn a_foreign_page_holds_up_nobody() {
             assert_eq!(town.answers(request).await.status, 403, "{way}");
             assert_eq!(town.outside.calls(), ["session"], "{way}");
         }
+    });
+}
+
+/// The whole way, from whoever mounts the program to the form.
+#[test]
+fn the_note_of_whoever_runs_the_program_stands_at_the_form() {
+    play(async {
+        let note = "The answers were recorded.\nNothing leaves this computer.";
+        let town = Town::with(|ports| {
+            ports.ai.as_mut().unwrap().note = Some(note.to_owned());
+        })
+        .await;
+        let page = town.signs_in(BEN).await.opens("/").await;
+        let shown = "<div id=\"ai\"><p>The answers were recorded.</p><p>Nothing leaves this computer.</p></div>";
+        assert!(page.html.contains(shown), "{}", page.html);
     });
 }
