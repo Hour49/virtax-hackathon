@@ -36,6 +36,7 @@ fn check(link: &str) -> Check {
 
 fn world() -> TestWorld {
     TestWorld {
+        beside: None,
         id: TestWorldId::new("world-1").unwrap(),
         app: machine("machine-1"),
         database: machine("machine-2"),

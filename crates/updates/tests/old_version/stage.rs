@@ -1,0 +1,586 @@
+//! A school whose app gets a new release, and one old version of the app: `steps`, built on `words`.
+//!
+//! **What an app shows is a small model.** A check that passes saves the texts that it types. Both apps show
+//! every saved text to everybody, unless the test says otherwise. So the test of an old version has to find
+//! out what the plan of a test did. Each time that it looks into a world, the stage makes sure that the
+//! world is right.
+
+use crate::outside::{FakeSchools, NoLimit, Seam, until_it_ends};
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, Mutex};
+use yours_core::Answer;
+use yours_core::formats::check::{Check, FailureReason};
+use yours_core::formats::class_app_v1::ExtraRef;
+use yours_core::formats::release::{AppSource, ImageRef, Migration};
+use yours_core::ids::{FamilyId, Hash, MachineId, PersonId, PointId, TestWorldId, UpdateId};
+use yours_core::machine::{MachineRecord, MachineState, Purpose};
+use yours_core::operation::Runner;
+use yours_core::ports::fleet::{Fleet, MadeFor, NewBuild, Retire, TestWorld};
+use yours_core::ports::guest::PageRequest;
+use yours_core::ports::ledger::{Ledger, OperationLog};
+use yours_core::ports::live::{Gate, LiveStore, StoreError};
+use yours_core::ports::live_database::LiveDatabase;
+use yours_core::ports::updates::{NewRelease, OldWithNew};
+use yours_core::ports::versions::{
+    CheckError, CheckRun, Checks, Observation, Observations, VisitError,
+};
+use yours_core::serves::{AppVersion, Serves, World};
+use yours_core::version::OldVersionSafety;
+use yours_testkit::answers::{Asked, FakeApp, FakeChecks, check_run, html};
+use yours_testkit::build::{
+    built, family, file, operation, release, school_time, update, version, wish,
+};
+use yours_testkit::connections::FakeConnections;
+use yours_testkit::fleet::FakeFleet;
+use yours_testkit::gate::FakeGate;
+use yours_testkit::guest::{Inside, PlainApp};
+use yours_testkit::ledger::FakeLedger;
+use yours_testkit::live::FakeLive;
+use yours_testkit::live_database::FakeDatabase;
+use yours_testkit::places::Places;
+use yours_testkit::platform::FakePlatform;
+use yours_testkit::run;
+use yours_testkit::school::School;
+use yours_testkit::system::{FakeClock, FakeIds};
+use yours_testkit::updates::FakeReleases;
+use yours_updates::copy::{self, Copier, Taken};
+use yours_updates::old_version::{Mixed, Parts};
+use yours_updates::pause::OnePause;
+
+const OLD: &str = "release-1";
+const NEW: &str = "release-2";
+pub const TEACHER: &str = "teacher-1";
+pub const OLD_TEXT: &str = "The old app wrote this";
+pub const NEW_TEXT: &str = "The new app wrote this";
+/// Whoever does something in one of the checks.
+pub const ALL_PEOPLE: [&str; 4] = ["pupil-6", "pupil-5", TEACHER, "teacher-2"];
+/// The checks that belong to the old version. The name of a check is the page that it opens first.
+pub const OLD_CHECKS: [&str; 3] = ["/own", "/parent", "/owner-old"];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum App {
+    Old,
+    New,
+}
+
+impl App {
+    pub fn other(self) -> Self {
+        match self {
+            Self::Old => Self::New,
+            Self::New => Self::Old,
+        }
+    }
+}
+
+/// How a check ends that does not pass.
+#[derive(Debug, Clone)]
+pub enum Ends {
+    Fails(FailureReason),
+    /// It says nothing about its last step.
+    CutOff,
+    Error(CheckError),
+}
+
+/// This app does not show this saved text. `from`: to one person only.
+#[derive(Debug, Clone, Copy)]
+pub struct Hides {
+    pub viewer: App,
+    pub text: &'static str,
+    pub from: Option<&'static str>,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct OwnerCheck {
+    pub who: &'static str,
+    /// Empty: it only opens a page.
+    pub types: &'static str,
+    pub also_types: &'static str,
+}
+
+/// What happens in one test. The halves count from 0.
+pub struct Plan {
+    pub owner_old: OwnerCheck,
+    pub owner_new: OwnerCheck,
+    pub keeps: Vec<u64>,
+    pub new_contract: u64,
+    pub old_release_is_there: bool,
+    pub ends: Vec<(usize, &'static str, Ends)>,
+    pub hides: Vec<Hides>,
+    /// It shows only what was saved through itself.
+    pub sees_only_its_own: Option<App>,
+    /// What an app shows to everybody, also before anything was saved.
+    pub always: Vec<(App, &'static str)>,
+    /// One more page of an app in one half.
+    pub page: Option<(usize, App, Result<Observation, VisitError>)>,
+}
+
+impl Default for Plan {
+    fn default() -> Self {
+        let check = |who, types| OwnerCheck {
+            who,
+            types,
+            also_types: "",
+        };
+        Self {
+            owner_old: check(TEACHER, OLD_TEXT),
+            owner_new: check("teacher-2", NEW_TEXT),
+            keeps: vec![1],
+            new_contract: 2,
+            old_release_is_there: true,
+            ends: vec![],
+            hides: vec![],
+            sees_only_its_own: None,
+            always: vec![],
+            page: None,
+        }
+    }
+}
+
+/// One thing that the test of the old version did.
+#[derive(Debug, Clone)]
+pub struct Did {
+    pub half: usize,
+    pub app: App,
+    pub what: What,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum What {
+    Check {
+        name: &'static str,
+    },
+    /// Somebody saw the page with everything that was saved.
+    Look {
+        who: &'static str,
+    },
+}
+
+struct Saved {
+    text: String,
+    by: App,
+    /// Of a wish. The main app does not know it.
+    of_a_wish: bool,
+}
+
+/// All that happened in the test worlds.
+#[derive(Default)]
+struct Happened {
+    /// In the order of the halves.
+    worlds: Vec<TestWorldId>,
+    /// By half.
+    saved: BTreeMap<usize, Vec<Saved>>,
+    did: Vec<Did>,
+}
+
+/// Looks into a world the way the checks and the pages see it.
+struct Eyes {
+    ledger: Arc<FakeLedger>,
+    live: Arc<FakeLive>,
+    plan: Plan,
+    happened: Mutex<Happened>,
+}
+
+fn check_of(name: &str, who: &str, texts: &[&str]) -> Check {
+    let mut steps = vec![serde_json::json!({ "open": name })];
+    for text in texts.iter().filter(|text| !text.is_empty()) {
+        let field = serde_json::json!({ "label": "Message", "value": text });
+        let form = serde_json::json!({ "heading": "New message" });
+        steps.push(serde_json::json!({ "submit": { "form": form, "fields": [field] } }));
+    }
+    steps.push(serde_json::json!({ "expect_status": 200 }));
+    let check = serde_json::json!({
+        "version": 1,
+        "names": { "links": [], "headings": [], "labels": [], "records": [] },
+        "scenes": [{ "as": who, "steps": steps }],
+    });
+    serde_json::from_value(check).unwrap()
+}
+
+fn owners(name: &str, check: OwnerCheck) -> Check {
+    check_of(name, check.who, &[check.types, check.also_types])
+}
+
+fn as_shown(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The machines of test worlds that are there now.
+fn machines(ledger: &FakeLedger) -> Vec<MachineRecord> {
+    let mut rows = run(ledger.open_again().machines()).unwrap();
+    rows.retain(|row| row.state != MachineState::Gone && row.world != World::Live);
+    rows
+}
+
+fn count_worlds(ledger: &FakeLedger) -> usize {
+    let worlds = machines(ledger).into_iter().map(|row| row.world);
+    worlds.collect::<BTreeSet<_>>().len()
+}
+
+fn migrations() -> Vec<Migration> {
+    let id = "an-invented-change";
+    let sha256 = Hash::of(id.as_bytes());
+    let change = serde_json::json!({ "id": id, "path": "migrations/001.sql", "sha256": sha256 });
+    vec![serde_json::from_value(change).unwrap()]
+}
+
+impl Eyes {
+    /// The world is as it has to be, and nobody else takes up room. Which half it is, and which app this
+    /// machine runs.
+    fn look(&self, machine: &MachineId, who: &PersonId) -> (usize, App) {
+        // Not through the port: a failure that is planned for the test itself is not ours.
+        let rows = run(self.ledger.open_again().machines()).unwrap();
+        let its = rows.iter().find(|row| row.id == *machine).unwrap();
+        let there = rows
+            .iter()
+            .filter(|row| row.state != MachineState::Gone && row.world != World::Live);
+        let there: Vec<_> = there.collect();
+        assert_eq!(there.len(), 3, "two apps and a database, and nothing else");
+        assert!(there.iter().all(|row| row.world == its.world));
+        let World::Test(id) = &its.world else {
+            panic!("it is of the live system")
+        };
+        let app = match &its.purpose {
+            Purpose::App(Serves::Everyone { release: of }) if *of == release(NEW) => App::New,
+            Purpose::App(Serves::Shared { version: of }) if *of == version("steps") => App::Old,
+            other @ (Purpose::App(_) | Purpose::Database | Purpose::Workspace { .. }) => {
+                panic!("nobody tests {other:?}")
+            }
+        };
+        let point = self.live.point(&its.world).unwrap();
+        assert_eq!((point.release(), point.gate()), (&release(NEW), Gate::Open));
+        let changes: Vec<_> = migrations().into_iter().map(|one| one.id).collect();
+        assert_eq!(self.live.migrations(&its.world), Ok(changes));
+        let access = run(self.live.access(&its.world, who)).unwrap().unwrap();
+        assert_eq!(*access.version(), wish("steps"), "{who} uses it");
+
+        let worlds = &mut self.happened.lock().unwrap().worlds;
+        let half = worlds.iter().position(|world| world == id);
+        let half = half.unwrap_or_else(|| {
+            worlds.push(id.clone());
+            worlds.len() - 1
+        });
+        assert!(half < 2, "a third world");
+        assert_eq!(half, worlds.len() - 1, "an older world again");
+        (half, app)
+    }
+
+    fn check(
+        &self,
+        check: &Check,
+        wish: Option<&FamilyId>,
+        world: &TestWorld,
+    ) -> Result<CheckRun, CheckError> {
+        let value = serde_json::to_value(check).unwrap();
+        let scene = &value["scenes"][0];
+        let (half, app) = self.look(&world.app, &check.scenes.as_slice()[0].person);
+        let opens = scene["steps"][0]["open"].as_str().unwrap();
+        let all = OLD_CHECKS.into_iter().chain(["/owner-new"]);
+        let name = all.into_iter().find(|name| *name == opens).unwrap();
+        let (on, of) = match name {
+            "/own" => (App::Old, Some(family("steps"))),
+            "/parent" => (App::Old, Some(family("words"))),
+            "/owner-old" => (App::Old, None),
+            _ => (App::New, None),
+        };
+        assert_eq!((app, wish), (on, of.as_ref()), "{name}");
+
+        let mut happened = self.happened.lock().unwrap();
+        let what = What::Check { name };
+        happened.did.push(Did { half, app, what });
+        let mut planned = self.plan.ends.iter();
+        match planned.find(|(h, n, _)| (*h, *n) == (half, name)) {
+            Some((_, _, Ends::Error(error))) => return Err(error.clone()),
+            Some((_, _, Ends::Fails(reason))) => {
+                return Ok(check_run(check, &[(1, 1, *reason)]).unwrap());
+            }
+            Some((_, _, Ends::CutOff)) => {
+                let mut run = check_run(check, &[]).unwrap();
+                run.steps.pop();
+                return Ok(run);
+            }
+            None => {}
+        }
+        for step in scene["steps"].as_array().unwrap() {
+            let Some(text) = step["submit"]["fields"][0]["value"].as_str() else {
+                continue;
+            };
+            let saved = Saved {
+                text: as_shown(text),
+                by: app,
+                of_a_wish: wish.is_some(),
+            };
+            happened.saved.entry(half).or_default().push(saved);
+        }
+        Ok(check_run(check, &[]).unwrap())
+    }
+
+    fn page(&self, asked: &Asked) -> Result<Observation, VisitError> {
+        let (half, app) = self.look(&asked.machine, &asked.person);
+        match asked.request.path.as_str() {
+            "/" => {
+                let links = "<a href=\"/saved\">All</a> <a href=\"/more\">More</a>";
+                Ok(html(200, links))
+            }
+            "/saved" => Ok(html(200, &self.saved(half, app, &asked.person))),
+            "/more" => match &self.plan.page {
+                Some((h, a, page)) if (*h, *a) == (half, app) => page.clone(),
+                Some(_) | None => Ok(html(200, "Nothing more")),
+            },
+            other => panic!("nobody links to {other}"),
+        }
+    }
+
+    /// Everything that this person sees in this app.
+    fn saved(&self, half: usize, app: App, person: &PersonId) -> String {
+        let who = ALL_PEOPLE.into_iter().find(|who| *who == person.as_str());
+        let what = What::Look { who: who.unwrap() };
+        let mut happened = self.happened.lock().unwrap();
+        happened.did.push(Did { half, app, what });
+        let hidden = |text: &str| {
+            self.plan.hides.iter().any(|hides| {
+                hides.viewer == app
+                    && as_shown(hides.text) == text
+                    && hides.from.is_none_or(|from| from == person.as_str())
+            })
+        };
+        let is_seen = |one: &&Saved| {
+            let its_own = app == one.by || self.plan.sees_only_its_own != Some(app);
+            its_own && !hidden(&one.text) && (app == App::Old || !one.of_a_wish)
+        };
+        let saved = happened.saved.get(&half).map_or(&[][..], Vec::as_slice);
+        let saved = saved.iter().filter(is_seen).map(|one| one.text.as_str());
+        let always = self.plan.always.iter().filter(|(shows, _)| *shows == app);
+        let texts = saved.chain(always.map(|(_, text)| *text));
+        texts.map(|text| format!("<p>{text}</p>\n")).collect()
+    }
+}
+
+through!(Observations for FakeApp {
+    visit(machine: &'a MachineId, person: &'a PersonId, request: &'a PageRequest) -> Observation, VisitError;
+    #[plain] record(world: &'a TestWorldId, person: &'a PersonId, record: &'a ExtraRef) -> Option<serde_json::Value>, StoreError;
+});
+
+fn seam<T: ?Sized>(places: &Arc<Places>, inner: Arc<T>) -> Arc<Seam<T>> {
+    let places = places.clone();
+    Arc::new(Seam { inner, places })
+}
+
+pub struct Stage {
+    platform: Arc<FakePlatform>,
+    pub ledger: Arc<FakeLedger>,
+    pub live: Arc<FakeLive>,
+    pub fleet: Arc<FakeFleet>,
+    database: Arc<FakeDatabase>,
+    pub releases: Arc<FakeReleases>,
+    clock: Arc<FakeClock>,
+    ids: Arc<FakeIds>,
+    eyes: Arc<Eyes>,
+    new: NewRelease,
+    calls: Mutex<Vec<String>>,
+}
+
+fn the_update() -> UpdateId {
+    update("update-1")
+}
+
+fn app_of(letter: &str) -> AppSource {
+    let image = format!("class-app@sha256:{}", letter.repeat(64));
+    let reference = ImageRef::new(image).unwrap();
+    AppSource::Image { reference }
+}
+
+fn release_of(id: &str, letter: &str, contract: u64, check: Check) -> NewRelease {
+    NewRelease {
+        id: release(id),
+        app: app_of(letter),
+        migrations: migrations(),
+        owner_checks: vec![check],
+        contract: contract.try_into().unwrap(),
+        keeps: vec![],
+        renames: vec![],
+    }
+}
+
+impl Stage {
+    pub fn new(change: impl FnOnce(&mut Plan)) -> Self {
+        let mut plan = Plan::default();
+        change(&mut plan);
+        run(Self::build(plan))
+    }
+
+    async fn build(plan: Plan) -> Self {
+        let platform = Arc::new(FakePlatform::default());
+        let ledger = Arc::new(FakeLedger::default());
+        let live = Arc::new(FakeLive::new(School::invented(), release(OLD)));
+        let database = FakeDatabase::start(platform.clone(), live.clone()).await;
+        let database = Arc::new(database.unwrap());
+        let clock = Arc::new(FakeClock::new(school_time()));
+        let fleet = FakeFleet::new(platform.clone(), ledger.clone(), clock.clone())
+            .with_live(live.clone())
+            .with_database(database.clone());
+
+        let old = release_of(OLD, "a", 1, owners("/owner-old", plan.owner_old));
+        let check = owners("/owner-new", plan.owner_new);
+        let mut new = release_of(NEW, "b", plan.new_contract, check);
+        let keeps = plan.keeps.iter().map(|number| (*number).try_into());
+        new.keeps = keeps.map(Result::unwrap).collect();
+        let releases = FakeReleases::default();
+        for one in [&old, &new] {
+            let (app, inside) = (Arc::new(PlainApp), Inside::default());
+            fleet.add_app(&one.app, app, inside).unwrap();
+            let school = fleet.capture_school(&one.id).await.unwrap();
+            let base = fleet.build_base(&one.id, &one.app, &school).await;
+            base.unwrap();
+            if one.id != old.id || plan.old_release_is_there {
+                releases.add(one.clone());
+            }
+        }
+        let eyes = Eyes {
+            ledger: ledger.clone(),
+            live: live.clone(),
+            plan,
+            happened: Mutex::default(),
+        };
+        let stage = Self {
+            platform,
+            ledger,
+            live,
+            fleet: Arc::new(fleet),
+            database,
+            releases: Arc::new(releases),
+            clock,
+            ids: Arc::default(),
+            eyes: Arc::new(eyes),
+            new,
+            calls: Mutex::default(),
+        };
+        stage.add_versions().await;
+        // As the update does it before anything is tested.
+        let copier = stage.copier(&Arc::default());
+        let taken = copier.take(&the_update(), &operation("copy-1")).await;
+        assert!(matches!(taken, Ok(Taken::Point(_))), "{taken:?}");
+        stage
+    }
+
+    async fn add_versions(&self) {
+        let base = self.ledger.base(&release(OLD)).await.unwrap().unwrap();
+        let words = ("words", AppVersion::Main, "/parent", "pupil-5");
+        let steps = ("steps", wish("words"), "/own", "pupil-6");
+        let mut parent: PointId = base.point;
+        for (name, on, check, who) in [words, steps] {
+            let new = NewBuild {
+                version: version(name),
+                parent: parent.clone(),
+                files: vec![file(&format!("pages/{name}.php"), name)],
+            };
+            let mut record = built(name);
+            record.parent = on;
+            let build = record.build.as_mut().unwrap();
+            build.check = check_of(check, who, &["A text of a wish"]);
+            build.clean_point = self.fleet.publish(&new).await.unwrap();
+            parent = build.clean_point.clone();
+            self.ledger.save_version(&record).await.unwrap();
+        }
+    }
+
+    fn copier(&self, places: &Arc<Places>) -> Copier {
+        let connections = FakeConnections::new(self.platform.clone(), self.live.clone());
+        connections.starts_with(World::Live, run(self.database.machine()).unwrap());
+        let ledger = seam(places, self.ledger.clone());
+        let log: Arc<dyn OperationLog> = ledger.clone();
+        let database = seam(places, self.database.clone());
+        Copier::new(copy::Parts {
+            runner: Arc::new(Runner::new(log, places.clone())),
+            ledger,
+            release: seam(places, self.live.clone()),
+            pages: Arc::new(FakeGate::default()),
+            points: database.clone(),
+            database,
+            fleet: seam(places, self.fleet.clone()),
+            connections: seam(places, Arc::new(connections)),
+            schools: seam(places, Arc::new(FakeSchools(self.platform.clone()))),
+            limit: Arc::new(NoLimit),
+            one_pause: OnePause::default(),
+        })
+    }
+
+    /// One test of the old version. `None`: the program ended in it.
+    pub fn test(&self, places: Places) -> Option<Result<Option<OldVersionSafety>, CheckError>> {
+        let places = Arc::new(places);
+        let live = seam(&places, self.live.clone());
+        let (checks, pages) = (self.eyes.clone(), self.eyes.clone());
+        let checks: Arc<dyn Checks> = Arc::new(FakeChecks::new(move |check, wish, world| {
+            checks.check(check, wish, world)
+        }));
+        let pages = Arc::new(FakeApp::new(move |asked| pages.page(asked)));
+        let mixed = Mixed::new(Parts {
+            ledger: seam(&places, self.ledger.clone()),
+            live: live.clone(),
+            release: live,
+            fleet: seam(&places, self.fleet.clone()),
+            releases: self.releases.clone(),
+            checks: seam(&places, checks),
+            observations: seam(&places, pages),
+            copier: Arc::new(self.copier(&places)),
+            clock: self.clock.clone(),
+            ids: self.ids.clone(),
+        });
+        let rows = self.ledger.open_again();
+        let old = run(rows.version(&version("steps"))).unwrap().unwrap();
+        let ended = until_it_ends(mixed.test(&the_update(), &old, &self.new));
+        *self.calls.lock().unwrap() = places.calls();
+        ended
+    }
+
+    /// How the test ends. Nothing of it is left then, and the live system did not notice it.
+    pub fn answer(&self) -> Result<Option<OldVersionSafety>, CheckError> {
+        let ended = self.test(Places::default()).unwrap();
+        assert_eq!(self.worlds(), 0, "a world is left after {ended:?}");
+        self.assert_live_as_before();
+        ended
+    }
+
+    /// We don't know, although we tried.
+    #[track_caller]
+    pub fn assert_unknown(&self) {
+        assert_eq!(self.answer(), Ok(None));
+        assert!(self.calls().contains(&"copy_world".to_owned()));
+    }
+
+    /// It ends with a failure of our own, which costs nobody their version.
+    pub fn assert_ours(&self) {
+        let ended = self.answer();
+        assert!(
+            matches!(ended, Err(CheckError::Visit(VisitError::Store(_)))),
+            "{ended:?}"
+        );
+    }
+
+    pub fn did(&self) -> Vec<Did> {
+        self.eyes.happened.lock().unwrap().did.clone()
+    }
+
+    /// The names of the calls to the outside in the last test.
+    pub fn calls(&self) -> Vec<String> {
+        self.calls.lock().unwrap().clone()
+    }
+
+    pub fn worlds(&self) -> usize {
+        count_worlds(&self.ledger)
+    }
+
+    /// As the end of the update does it.
+    pub fn clear_up(&self) {
+        let its = Retire::Worlds(MadeFor::Update(the_update()));
+        run(self.fleet.retire(&its)).unwrap();
+    }
+
+    pub fn assert_live_as_before(&self) {
+        let point = self.live.point(&World::Live).unwrap();
+        assert_eq!((point.release(), point.gate()), (&release(OLD), Gate::Open));
+        assert_eq!(self.live.migrations(&World::Live), Ok(vec![]));
+        for (who, access) in run(self.live.everyone(&World::Live)).unwrap() {
+            assert_eq!(*access.version(), AppVersion::Main, "{who} was moved");
+        }
+    }
+}

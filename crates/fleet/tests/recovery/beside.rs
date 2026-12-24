@@ -83,6 +83,7 @@ async fn worked(work: Work, stage: &Stage) {
         | Work::Workspace
         | Work::BuildBase
         | Work::CopyWorld
+        | Work::CopyWorldForTwo
         | Work::RetireMachines
         | Work::RetireVersion
         | Work::RetireRelease

@@ -7,7 +7,9 @@ use super::{access, extras, rights};
 use crate::v2::{Asked, Contract, Data};
 use serde_json::{Value, json};
 use yours_core::access::{Arrived, Refusal};
-use yours_core::formats::class_app_v1::{NewAssignment, NewMessage, NewSubmission, Write};
+use yours_core::formats::class_app_v1::{
+    MOST_SENT, MOST_SENT_TEXT, NewAssignment, NewMessage, NewSubmission, SENDER_SECONDS, Write,
+};
 use yours_core::ids::{Epoch, PersonId, RowId, SaveStep};
 use yours_core::ports::live::{DataError, Gate, Saved, StoreError};
 use yours_core::time::{TextTime, Time};
@@ -120,6 +122,44 @@ pub fn row_id(row: &tokio_postgres::Row, column: &str) -> Result<RowId, StoreErr
         .ok_or_else(|| super::pool::damaged("a row number is out of range"))
 }
 
+/// What $1 has saved since $2: how many, and how much text.
+const ASSIGNMENTS_SENT: &str = r#"
+    SELECT count(*) AS count, coalesce(sum(octet_length(title) + octet_length(instructions)), 0) AS size
+    FROM assignments WHERE created_by = $1 AND created_at COLLATE "C" >= $2"#;
+const MESSAGES_SENT: &str = r#"
+    SELECT count(*) AS count, coalesce(sum(octet_length(text)), 0) AS size
+    FROM messages WHERE "from" = $1 AND sent_at COLLATE "C" >= $2"#;
+
+/// May this person save `size` bytes of text more? `sent` is one of the two questions above. Two saves of one
+/// sender come here one after the other: the second one waits, and then its question sees the first one's row.
+async fn check_sender(
+    tx: &Tx,
+    person: &PersonId,
+    sent: &'static str,
+    size: usize,
+    now: Time,
+) -> Result<(), DataError> {
+    tx.run(
+        "wait for the sender's other saves",
+        "SELECT pg_advisory_xact_lock(hashtext('sender'), hashtext($1))",
+        &[&person.as_str()],
+    )
+    .await?;
+    // Whole seconds, so the oldest that still counts is one second younger than the limit.
+    let since = now.seconds().saturating_sub(SENDER_SECONDS - 1);
+    let since = Time::from_seconds(since).map_err(super::pool::damaged)?;
+    let since = String::from(TextTime(since));
+    let params: [Param<'_>; 2] = [&person.as_str(), &since];
+    let row = tx.row("what was sent", sent, &params).await?;
+    let row = row.ok_or_else(|| super::pool::damaged("a count has no row"))?;
+    let (count, before): (i64, i64) = (get(&row, "count")?, get(&row, "size")?);
+    let is_full = count >= number(MOST_SENT as u64)?;
+    if is_full || before + number(size as u64)? > number(MOST_SENT_TEXT as u64)? {
+        return Err(AGAINST_THE_RULES);
+    }
+    Ok(())
+}
+
 /// `$due` is the column of the time by which it is due.
 macro_rules! insert_assignment {
     ($due:literal) => {
@@ -141,6 +181,8 @@ async fn create_assignment(
     if new.deadline.0 <= now {
         return Err(AGAINST_THE_RULES);
     }
+    let size = new.title.as_str().len() + new.instructions.as_str().len();
+    check_sender(tx, person, ASSIGNMENTS_SENT, size, now).await?;
     let sql = match data {
         Data::Release1 => insert_assignment!("deadline"),
         Data::Release2 => insert_assignment!("due_at"),
@@ -209,6 +251,7 @@ async fn create_message(
     (asked, data): (Asked<'_>, Data),
     now: Time,
 ) -> Result<Value, DataError> {
+    check_sender(tx, person, MESSAGES_SENT, new.text.as_str().len(), now).await?;
     let teacher_only = asked.is_teacher_only();
     let sent_at = String::from(TextTime(now));
     let (from, to, about) = (person.as_str(), new.to.as_str(), new.about_pupil.as_str());

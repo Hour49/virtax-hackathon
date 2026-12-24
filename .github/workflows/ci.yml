@@ -15,6 +15,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  CARGO_PROFILE_DEV_DEBUG: 0 # debug info filled the runner's disk. A failed test still names its line
   CARGO_DENY_VERSION: 0.22.3
   CARGO_DENY_SHA256: f035cdae94653ba549241b4ef9e442b35649e9f7f5c1ee462381571763a9ff8c
   GITLEAKS_VERSION: 8.30.1
@@ -59,6 +60,11 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Test
         run: cargo test --locked
+      - name: Room left on the disk
+        if: always()
+        run: |
+          df -h .
+          du -sh target
 
   secrets:
     runs-on: ubuntu-24.04
@@ -215,4 +221,4 @@ jobs:
           grep -E '^ +ok  ' "$RUNNER_TEMP/suite.log"
           grep -E '^row ' "$RUNNER_TEMP/attacks.log"
           test "$(grep -c '^{"attack":' "$RUNNER_TEMP/rehearsal.log")" = 14
-          test "$(grep -c '^ok      ' "$RUNNER_TEMP/rehearsal.log")" = 4
+          test "$(grep -c '^ok      ' "$RUNNER_TEMP/rehearsal.log")" = 7

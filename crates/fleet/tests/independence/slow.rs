@@ -51,6 +51,7 @@ fn other() -> Serves {
 
 async fn copy(stage: &Stage) -> WorldCopy {
     WorldCopy {
+        beside: None,
         made_for: MadeFor::Check(version("other")),
         app: stage.base().await,
         serves: main_app("release-1"),

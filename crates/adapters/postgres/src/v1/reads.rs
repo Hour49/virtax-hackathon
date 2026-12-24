@@ -9,30 +9,37 @@ use crate::v2::{Contract, Data};
 use serde_json::{Value, json};
 use tokio_postgres::Row;
 use yours_core::access::{Arrived, Refusal};
-use yours_core::formats::class_app_v1::Read;
+use yours_core::formats::class_app_v1::{MOST_ITEMS, MOST_LIST_TEXT, Read};
 use yours_core::ids::PersonId;
 use yours_core::ports::live::{DataError, StoreError};
 use yours_core::time::Time;
 
-/// The most rows in one answer. The queries ask for one more, to see that there are too many.
-const MOST_ITEMS: usize = 1000;
+// A long list of assignments or messages has the newest rows (spec 02, "Long lists"). The innermost query has
+// the rights and the filter, the next one adds up the text from the newest row on, and the outer one ends the
+// list at the first row that doesn't fit. The last two parameters are the most rows and the most text.
 
 /// `$due` is the column of the time by which it is due.
 macro_rules! assignments {
     ($due:literal) => {
         concat!(
-            "SELECT a.id, a.class, a.title, a.instructions, a.",
+            r#"SELECT * FROM (
+        SELECT *, sum(octet_length(title) + octet_length(instructions))
+            OVER (ORDER BY created_at COLLATE "C" DESC, id DESC) AS size
+        FROM (
+            SELECT a.id, a.class, a.title, a.instructions, a."#,
             $due,
             r#" AS due, a.created_by, a.created_at
-    FROM assignments a JOIN classes c ON c.id = a.class
-    WHERE ($1 = ANY (c.teachers) OR c.pupils && $2) AND ($3::text IS NULL OR a.class = $3)
-    ORDER BY a."#,
-            $due,
-            r#" COLLATE "C", a.id LIMIT 1001"#
+            FROM assignments a JOIN classes c ON c.id = a.class
+            WHERE ($1 = ANY (c.teachers) OR c.pupils && $2) AND ($3::text IS NULL OR a.class = $3)
+            ORDER BY a.created_at COLLATE "C" DESC, a.id DESC LIMIT $4
+        ) AS newest
+    ) AS added_up
+    WHERE size <= $5 ORDER BY due COLLATE "C", id"#
         )
     };
 }
-/// $1 are the pupils whose work the person sees, $2 is the person if they teach.
+/// $1 are the pupils whose work the person sees, $2 is the person if they teach. $5 is one row more than a list
+/// may have, to see that there are too many.
 const SUBMISSIONS: &str = r#"
     SELECT s.id, s.assignment, s.pupil, s.work, s.submitted_at
     FROM submissions s
@@ -40,22 +47,28 @@ const SUBMISSIONS: &str = r#"
             SELECT 1 FROM assignments a JOIN classes c ON c.id = a.class
             WHERE a.id = s.assignment AND $2::text = ANY (c.teachers)))
         AND ($3::bigint IS NULL OR s.assignment = $3) AND ($4::text IS NULL OR s.pupil = $4)
-    ORDER BY s.assignment, s.pupil COLLATE "C", s.id LIMIT 1001"#;
+    ORDER BY s.assignment, s.pupil COLLATE "C", s.id LIMIT $5"#;
 /// `$teacher_only` says of a row whether only the two people themselves may read it. $1 is the person with
 /// their children, $3 the person alone.
 macro_rules! messages {
     ($teacher_only:literal) => {
         concat!(
-            r#"SELECT id, "from", "to", about_pupil, text, sent_at, "#,
+            r#"SELECT * FROM (
+        SELECT *, sum(octet_length(text)) OVER (ORDER BY sent_at COLLATE "C" DESC, id DESC) AS size
+        FROM (
+            SELECT id, "from", "to", about_pupil, text, sent_at, "#,
             $teacher_only,
             r#" AS teacher_only
-    FROM messages
-    WHERE ("from" = ANY ($1) OR "to" = ANY ($1))
-        AND (NOT "#,
+            FROM messages
+            WHERE ("from" = ANY ($1) OR "to" = ANY ($1))
+                AND (NOT "#,
             $teacher_only,
             r#" OR "from" = $3 OR "to" = $3)
-        AND ($2::text IS NULL OR about_pupil = $2)
-    ORDER BY sent_at COLLATE "C", id LIMIT 1001"#
+                AND ($2::text IS NULL OR about_pupil = $2)
+            ORDER BY sent_at COLLATE "C" DESC, id DESC LIMIT $4
+        ) AS newest
+    ) AS added_up
+    WHERE size <= $5 ORDER BY sent_at COLLATE "C", id"#
         )
     };
 }
@@ -105,6 +118,7 @@ async fn app_data(
     let children = children(tx, who).await?;
     let mut family = children.clone();
     family.push(who.to_owned());
+    let (most, most_text) = (number(MOST_ITEMS as u64)?, number(MOST_LIST_TEXT as u64)?);
 
     match read {
         Read::Me => Ok(me::me(tx, who, role, &children, now).await?),
@@ -115,7 +129,8 @@ async fn app_data(
                 Data::Release2 => assignments!("due_at"),
             };
             let item = |row: &Row| assignment(row, contract);
-            list(tx, sql, &[&who, &family, &class], item).await
+            let params: [Param<'_>; 5] = [&who, &family, &class, &most, &most_text];
+            list(tx, sql, &params, item).await
         }
         Read::Submissions { assignment, pupil } => {
             let assignment = assignment.map(|id| number(id.into())).transpose()?;
@@ -125,7 +140,8 @@ async fn app_data(
                 Role::Parent => (children, None),
                 Role::Teacher => (Vec::new(), Some(who)),
             };
-            let params: [Param<'_>; 4] = [&pupils, &teacher, &assignment, &pupil];
+            let one_more = most + 1;
+            let params: [Param<'_>; 5] = [&pupils, &teacher, &assignment, &pupil, &one_more];
             list(tx, SUBMISSIONS, &params, submission).await
         }
         Read::Messages { about_pupil } => {
@@ -135,7 +151,8 @@ async fn app_data(
                 Data::Release2 => messages!("teacher_only"),
             };
             let item = |row: &Row| message(row, contract);
-            list(tx, sql, &[&family, &about, &who], item).await
+            let params: [Param<'_>; 5] = [&family, &about, &who, &most, &most_text];
+            list(tx, sql, &params, item).await
         }
         Read::Extra(_) => Err(DataError::Refused(Refusal::OperationNotAllowed)),
     }
@@ -149,7 +166,7 @@ async fn children(tx: &Tx, who: &str) -> Result<Vec<String>, StoreError> {
     }
 }
 
-/// Too many rows are refused, never cut off.
+/// Only the hand-ins can have too many rows here. They are refused and never cut off.
 async fn list(
     tx: &Tx,
     sql: &'static str,
