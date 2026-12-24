@@ -41,12 +41,13 @@ fn other_test(why: impl Into<String>) -> LastFailure {
     LastFailure::OtherTest { why }
 }
 
-/// "We don't know", if what runs there is a wish: it can keep its own machine from starting. The main
-/// app does not do that, and neither is it the fault of a version when a database change fails here that
+/// "We don't know", if the check can't be used, or if what runs there is a wish: it can keep its own machine
+/// from starting. The main app does not do that, and neither is it the fault of a version when a database change fails here that
 /// has worked for the plain new app.
 pub(super) fn unsure_without(error: NoWorld) -> Result<Found, Halt> {
     match error {
-        NoWorld::CannotStart {
+        NoWorld::NobodyThere
+        | NoWorld::CannotStart {
             serves: Serves::Shared { .. } | Serves::Private { .. },
             ..
         }

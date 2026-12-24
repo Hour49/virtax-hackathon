@@ -5,7 +5,7 @@ use crate::copy::WorldFailed;
 use yours_core::formats::check::Check;
 use yours_core::ids::{OperationId, PersonId, PointId, UpdateId};
 use yours_core::ports::fleet::{FleetError, MadeFor, Retire, TestWorld};
-use yours_core::ports::live::{AccessChange, StoreError, Switch};
+use yours_core::ports::live::{AccessChange, ChangeError, StoreError, Switch};
 use yours_core::ports::updates::NewRelease;
 use yours_core::serves::{Serves, World};
 use yours_core::version::UpdateRecord;
@@ -34,6 +34,8 @@ pub(super) enum NoWorld {
     NotReady { serves: Serves },
     #[error("a database change of the new release failed: {why}")]
     DatabaseChange { why: String },
+    #[error("a check is about somebody who is not in the copy")]
+    NobodyThere,
     #[error("there is no test world: {why}")]
     Ours { why: String },
 }
@@ -150,7 +152,13 @@ impl Updates {
         for person in &wanted.people {
             let now = self.parts.clock.now();
             let moved = self.parts.live.change_access(world, person, &to, now);
-            moved.await.map_err(ours)?;
+            moved.await.map_err(|error| match error {
+                ChangeError::NoSuchPerson => NoWorld::NobodyThere,
+                ChangeError::GateClosed
+                | ChangeError::NotAllowed(_)
+                | ChangeError::TooManyRecords
+                | ChangeError::Store(_) => ours(error),
+            })?;
         }
         Ok(())
     }
