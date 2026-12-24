@@ -38,9 +38,13 @@ struct Sides {
 /// this is where.
 type Found = (Verdict, Option<LastFailure>);
 
+/// It stands in the place of an address that the owner did not write down.
+const NOT_IN_THE_LIST: &str = "/a-page-that-is-not-in-the-owners-list";
+
 /// The tests run in a copy of the live data, so a page there is about real people: what it showed, and what
-/// its address asked for, is not stored and never gets to the AI. The step, the reason and the page stay.
-fn without_page_text(why: LastFailure) -> LastFailure {
+/// its address asked for, is not stored and never gets to the AI. The step and the reason stay, and the page
+/// if the owner wrote it down: a version chooses its own addresses, and could put a word of a page there.
+fn without_page_text(why: LastFailure, known_pages: &BTreeSet<String>) -> LastFailure {
     let LastFailure::CheckFailed(mut failure) = why else {
         return why;
     };
@@ -48,9 +52,10 @@ fn without_page_text(why: LastFailure) -> LastFailure {
     seen.text = String::new();
     seen.truncated = false;
     let path = seen.path.as_str().split('?').next().unwrap_or_default();
-    match Route::new(path) {
+    let is_known = known_pages.contains(path);
+    match Route::new(if is_known { path } else { NOT_IN_THE_LIST }) {
         Ok(path) => seen.path = path,
-        // It can't happen: a route without its query is one too. If it does, the address stays here.
+        // It can't happen: both are routes. If it does, the address stays here.
         Err(_) => return other_test(format!("its own check failed: {:?}", failure.reason)),
     }
     LastFailure::CheckFailed(failure)
@@ -230,7 +235,7 @@ impl Updates {
         part: Part,
         (verdict, why): Found,
     ) -> Result<bool, Halt> {
-        let why = why.map(without_page_text);
+        let why = why.map(|why| without_page_text(why, &self.parts.known_pages));
         let build = round.build.clone();
         if let (Verdict::Unsure, Some(why)) = (verdict, &why) {
             let why = why.clone();

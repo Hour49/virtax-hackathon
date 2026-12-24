@@ -1,6 +1,6 @@
 //! What can be wrong with a file that the manifest names.
 
-use crate::stage::{damaged, empty_folder, good, read, refused};
+use crate::stage::{app, damaged, empty_folder, good, read, refused};
 use control::wiring::releases::MOST_BYTES;
 use std::fs;
 use std::os::unix::fs::symlink;
@@ -69,14 +69,15 @@ async fn a_link_is_refused_wherever_it_leads() {
     damaged(&releases).await;
 }
 
-/// The app itself may be larger, because we only hash it.
+/// The app itself may be larger, because it is never in the memory as a whole.
 #[tokio::test]
 async fn a_file_that_we_would_have_to_read_whole_has_a_limit() {
     let most = usize::try_from(MOST_BYTES).unwrap();
     let releases = empty_folder();
     let mut draft = good();
     draft.replace("migrations/a-second.sql", vec![b' '; most]);
-    draft.replace("app/class-app-2.tar", vec![b' '; 3 * most]);
+    let large = vec![b'\n'; 3 * most];
+    draft.replace("app/class-app-2.tar", app(&[("pages/home.php", &large)]));
     draft.put(&releases);
     assert!(read(&releases, "release-2").await.is_ok(), "it just fits");
 
@@ -100,4 +101,93 @@ async fn a_file_that_we_would_have_to_read_whole_has_a_limit() {
     let name = yours_core::ids::Hash::of(&manifest).to_string();
     fs::rename(&folder, releases.join(name)).unwrap();
     damaged(&releases).await;
+}
+
+/// A change of a wish is text with LF, and it can only be put into a file that has the same line ends.
+#[tokio::test]
+async fn a_text_file_of_the_app_with_other_line_ends_is_named() {
+    let long = [vec![b'a'; 100_000], b"\r\n".to_vec()].concat();
+    for (content, what) in [
+        (&b"<?php\r\n// a-secret-word\r\n"[..], "CR"),
+        (b"\r", "CR"),
+        (b"one\ntwo\rthree\n", "CR"),
+        // Nobody can read this letter as UTF-8, but it is a text.
+        (b"Mar\xe3\r\n", "CR"),
+        (&long, "CR"),
+        (b"<?php\n// a-secret-word", "line end"),
+        (b"a", "line end"),
+    ] {
+        for place in ["pages/wrong.php", "public/deep/in/it/wrong.css", "Wrong"] {
+            let why = refused(|draft| {
+                let files = [
+                    ("lib/good.php", &b"<?php\n"[..]),
+                    (place, content),
+                    ("public/app.css", b"\n"),
+                ];
+                draft.replace("app/class-app-2.tar", app(&files));
+            })
+            .await;
+            assert!(why.contains("app/class-app-2.tar"), "{why}");
+            assert!(why.contains(place), "it does not name {place}: {why}");
+            assert!(why.contains(what), "{why}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn an_empty_file_and_one_that_is_no_text_have_no_line_ends() {
+    let releases = empty_folder();
+    let mut draft = good();
+    let mut picture = vec![b'\r'; 70_000];
+    picture.push(0);
+    let files = [
+        ("public/empty.css", &b""[..]),
+        ("public/picture.png", &picture),
+        ("public/app.css", b"\n"),
+    ];
+    draft.replace("app/class-app-2.tar", app(&files));
+    draft.put(&releases);
+    read(&releases, "release-2").await.unwrap();
+}
+
+/// Then nobody has looked at its files.
+#[tokio::test]
+async fn an_app_that_is_no_whole_tar_is_refused() {
+    let whole = app(&[("pages/home.php", &[b'\n'; 2000])]);
+    let gzip = [b"\x1f\x8b".to_vec(), vec![7; 2000]].concat();
+    for bytes in [
+        vec![7; 1024],
+        gzip,
+        whole[..1024].to_vec(),
+        Vec::new(),
+        vec![0; 1024],
+    ] {
+        let why = refused(|draft| draft.replace("app/class-app-2.tar", bytes)).await;
+        assert!(why.contains("app/class-app-2.tar"), "{why}");
+        assert!(why.contains("tar with"), "{why}");
+    }
+}
+
+/// The name comes from the file, so it can be anything.
+#[tokio::test]
+async fn a_name_in_the_app_is_shown_short_and_harmless() {
+    let name = format!("pages/\u{1b}[31m{}", "long".repeat(200));
+    let why = refused(|draft| {
+        let files = [(name.as_str(), &b"\r"[..])];
+        draft.replace("app/class-app-2.tar", app(&files));
+    })
+    .await;
+    assert!(why.contains("pages/"), "{why}");
+    assert!(!why.contains('\u{1b}'), "{why:?}");
+}
+
+/// The wrong file could be what somebody changed on the way, so the hash is what the reason is about.
+#[tokio::test]
+async fn the_hash_counts_before_the_line_ends() {
+    let releases = empty_folder();
+    let folder = good().put(&releases);
+    let other = app(&[("pages/home.php", b"\r\n")]);
+    fs::write(folder.join("app/class-app-2.tar"), other).unwrap();
+    let why = damaged(&releases).await;
+    assert!(why.contains("hash") && !why.contains("CR"), "{why}");
 }
