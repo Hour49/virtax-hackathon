@@ -1,0 +1,134 @@
+//! Runs checks in a test world.
+
+use super::Updates;
+use yours_core::formats::check::{Check, Failure, FailureReason};
+use yours_core::ids::FamilyId;
+use yours_core::ports::fleet::TestWorld;
+use yours_core::ports::versions::{CheckError, CheckRun, StepRun, VisitError};
+
+pub(super) struct Question {
+    pub check: Check,
+    /// Whose check it is. `None`: the owner's.
+    pub wish: Option<FamilyId>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Says {
+    Passed,
+    Failed(Failed),
+    /// Every step that failed had no answer. It can be the app, and once it proves nothing.
+    Silent(NoAnswer),
+    Unsure {
+        why: String,
+    },
+}
+
+/// The first step without an answer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct NoAnswer {
+    /// Of the check, if several are asked. The first is 1.
+    pub check: usize,
+    pub failure: Failure,
+}
+
+impl NoAnswer {
+    /// The same in two rounds if it is the same step.
+    pub fn place(&self) -> String {
+        let (scene, step) = (self.failure.scene, self.failure.step);
+        let (scene, step) = (u64::from(scene), u64::from(step));
+        format!("check {}, scene {scene}, step {step}", self.check)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) enum Failed {
+    AtStep(Failure),
+    /// The check has to type into a field that is something else in this app.
+    NotTyped {
+        why: String,
+    },
+}
+
+/// Who is to blame for a test that did not come to its end.
+pub(super) enum Blame {
+    /// Another try could do better.
+    TheCode {
+        why: String,
+    },
+    /// The app in the world can have caused it, so nobody knows how the test would have ended.
+    Nobody {
+        why: String,
+    },
+    Us {
+        why: String,
+    },
+}
+
+pub(super) fn blame(error: CheckError) -> Blame {
+    let why = error.to_string();
+    match error {
+        CheckError::NotTyped { .. } => Blame::TheCode { why },
+        // `NotATest`: the machine is gone, and it can switch itself off.
+        // The others: nobody says which of the apps it was.
+        CheckError::BadCheck { .. }
+        | CheckError::Visit(
+            VisitError::Dial(_) | VisitError::NotShown { .. } | VisitError::NotATest,
+        ) => Blame::Nobody { why },
+        CheckError::Visit(VisitError::Store(_)) => Blame::Us { why },
+    }
+}
+
+fn says(run: CheckRun, check: &Check, number: usize) -> Says {
+    if run.passed(check) {
+        return Says::Passed;
+    }
+    let mut silent = None;
+    for step in run.steps {
+        match step {
+            StepRun::Failed(failure) if failure.reason == FailureReason::RequestFailed => {
+                silent.get_or_insert(failure);
+            }
+            StepRun::Failed(failure) => return Says::Failed(Failed::AtStep(failure)),
+            StepRun::Passed | StepRun::NotReached => {}
+        }
+    }
+    match silent {
+        Some(failure) => Says::Silent(NoAnswer {
+            check: number,
+            failure,
+        }),
+        None => {
+            let why = "a check was cut off".to_owned();
+            Says::Unsure { why }
+        }
+    }
+}
+
+impl Updates {
+    /// All of them, one after the other, until one fails. `Err`: our own failure.
+    pub(super) async fn ask(
+        &self,
+        world: &TestWorld,
+        questions: &[Question],
+    ) -> Result<Says, String> {
+        let mut all = Says::Passed;
+        for (number, Question { check, wish }) in (1..).zip(questions) {
+            let one = match self.parts.checks.run(check, wish.as_ref(), world).await {
+                Ok(run) => says(run, check, number),
+                Err(error) => match blame(error) {
+                    Blame::TheCode { why } => Says::Failed(Failed::NotTyped { why }),
+                    Blame::Nobody { why } => Says::Unsure { why },
+                    Blame::Us { why } => return Err(why),
+                },
+            };
+            all = match (all, one) {
+                (_, failed @ Says::Failed(_)) => return Ok(failed),
+                // The first place counts, so that two rounds can end in the same one.
+                (silent @ Says::Silent(_), _) => silent,
+                (all, Says::Passed) => all,
+                (_, one) => one,
+            };
+        }
+        Ok(all)
+    }
+}

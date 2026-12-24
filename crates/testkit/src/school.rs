@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::collections::BTreeSet;
 use yours_core::access::Refusal;
 use yours_core::formats::class_app_v1::{
     ExtraValue, NewAssignment, NewMessage, NewSubmission, Read, Write,
@@ -27,6 +28,9 @@ pub struct School {
     pub submissions: Vec<Submission>,
     pub messages: Vec<Message>,
     pub extras: Vec<Extra>,
+    /// Since release 2: the messages that only the pupil and the teacher may read. The seed has none.
+    #[serde(skip)]
+    pub(crate) teacher_only: BTreeSet<RowId>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -199,6 +203,9 @@ impl School {
                 let sees = |id: &PersonId| id == who || children.contains(id);
                 let mut rows: Vec<_> = self.messages.iter().collect();
                 rows.retain(|row| sees(&row.from) || sees(&row.to));
+                rows.retain(|row| {
+                    !self.teacher_only.contains(&row.id) || row.from == *who || row.to == *who
+                });
                 rows.retain(|row| about_pupil.as_ref().is_none_or(|id| *id == row.about_pupil));
                 rows.sort_by_key(|row| (row.sent_at, row.id));
                 items(rows)
@@ -308,6 +315,14 @@ impl School {
             Ok(())
         } else {
             Err(Refusal::AppRule)
+        }
+    }
+
+    /// Beside `may_write`: may this person ask for it?
+    pub(crate) fn may_be_teacher_only(&self, who: &PersonId) -> Result<(), Refusal> {
+        match self.role(who) {
+            Some(Role::Pupil) => Ok(()),
+            _ => Err(Refusal::AppRule),
         }
     }
 

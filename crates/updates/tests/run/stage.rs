@@ -1,0 +1,928 @@
+//! A school whose app gets a new release, and the programs that carry the update out.
+//!
+//! **What a version does is written in its file.** So a rebuilt version behaves as its new text says,
+//! and the same answers come after a restart. The tests of a version are fakes, but they look first
+//! whether the world that they get is right.
+
+use crate::outside::{FakeSchools, NoLimit, Pages, Seam, until_it_ends};
+use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use yours_core::Answer;
+use yours_core::formats::change::Block;
+use yours_core::formats::check::{Check, FailureReason};
+use yours_core::formats::release::{AppSource, ImageRef, Migration};
+use yours_core::ids::{Hash, OperationId, PersonId, PointId, ReleaseId, UpdateId, VersionId};
+use yours_core::machine::{MachineState, Purpose};
+use yours_core::operation::{OperationState, Runner};
+use yours_core::ports::fleet::{Fleet, NewBuild, TestWorld};
+use yours_core::ports::guest::DialError;
+use yours_core::ports::ledger::{Ledger, OperationLog};
+use yours_core::ports::live::{AccessChange, Gate, LiveStore, ReleaseState};
+use yours_core::ports::live_database::LiveDatabase;
+use yours_core::ports::platform::{Disks, Machines, Networks, Points, Tag, Which};
+use yours_core::ports::router::PageGate;
+use yours_core::ports::updates::{
+    BuildAgain, BuiltAgain, Compared, NewRelease, NoBuild, OnePerson, TryOrder, Worlds,
+};
+use yours_core::ports::versions::{CheckError, CheckRun, LastFailure, StepRun, VisitError};
+use yours_core::serves::{AppVersion, Serves, World};
+use yours_core::text::Few;
+use yours_core::version::{Candidate, OldVersionSafety, Try, UpdateRecord, Verdict, VersionRecord};
+use yours_testkit::answers::{FakeChecks, check_run};
+use yours_testkit::build::{
+    Visitor, built, extra, file, main_app, person, put, release, school_time, step, version, wish,
+};
+use yours_testkit::connections::FakeConnections;
+use yours_testkit::fleet::{FakeFleet, private};
+use yours_testkit::gate::FakeGate;
+use yours_testkit::guest::{Inside, PlainApp};
+use yours_testkit::ledger::{FakeLedger, LedgerCall, LedgerFault};
+use yours_testkit::live::FakeLive;
+use yours_testkit::live_database::FakeDatabase;
+use yours_testkit::places::Places;
+use yours_testkit::platform::FakePlatform;
+use yours_testkit::run;
+use yours_testkit::school::School;
+use yours_testkit::system::{FakeClock, FakeIds};
+use yours_testkit::updates::{
+    FakeBuildAgain, FakeFourWay, FakeOldWithNew, FakeOpenYeses, FakeRecords, FakeReleases, Makes,
+};
+use yours_updates::copy::{self, Copier};
+use yours_updates::pause::OnePause;
+pub use yours_updates::run::{How, Now};
+use yours_updates::run::{OwnerSays, Parts, Question, Updates};
+use yours_updates::switch::{self, Switcher};
+
+pub const OLD: &str = "release-1";
+pub const NEW: &str = "release-2";
+/// The checks of the wishes are about this person, who uses none of them.
+const TESTER: &str = "pupil-6";
+/// The owner's check is about this one.
+const TEACHER: &str = "teacher-1";
+pub const OWNER: &str = "teacher-2";
+
+// What a version, or the plain new app, can do. Everything else passes its tests.
+pub const GOOD: &str = "is good";
+pub const BROKEN: &str = "fails its own check";
+pub const BREAKS_PARENT: &str = "fails the check of its parent";
+pub const BREAKS_APP: &str = "fails the owner's check";
+pub const HANGS_UP: &str = "hangs up during a save";
+pub const DIFFERS: &str = "shows another page than before";
+pub const LOOKS_NEW: &str = "looks different";
+pub const NOT_COMPARED: &str = "cannot be compared to the end";
+/// The others answer the same request.
+pub const SILENT: &str = "gives no answer in the comparison";
+pub const LOSES: &str = "loses the records of a person";
+/// The answer of the AI does not fit.
+pub const NOT_USABLE: &str = "no version";
+
+/// A wish that somebody has.
+#[derive(Clone, Copy)]
+pub struct Wish {
+    pub id: &'static str,
+    pub parent: &'static str,
+    /// The first one is the author.
+    pub people: &'static [&'static str],
+    /// What each try makes. `GOOD` in the first one is the old change, carried over.
+    pub tries: &'static [&'static str],
+    /// With the new data. `None`: we don't know, each time.
+    pub old: Option<OldVersionSafety>,
+}
+
+pub const fn a_wish(
+    id: &'static str,
+    people: &'static [&'static str],
+    tries: &'static [&'static str],
+    old: Option<OldVersionSafety>,
+) -> Wish {
+    Wish {
+        id,
+        parent: "main",
+        people,
+        tries,
+        old,
+    }
+}
+
+/// What the tests of versions were asked, such as `"check of steps on steps"`.
+type Asked = Arc<Mutex<Vec<String>>>;
+
+/// What stays when the program ends.
+pub struct Stage {
+    pub platform: Arc<FakePlatform>,
+    pub ledger: Arc<FakeLedger>,
+    pub live: Arc<FakeLive>,
+    pub fleet: Arc<FakeFleet>,
+    pub database: Arc<FakeDatabase>,
+    pub releases: Arc<FakeReleases>,
+    pub builds: Arc<FakeBuildAgain>,
+    pub checks: Arc<FakeChecks>,
+    pub four_way: Arc<FakeFourWay>,
+    pub old_with_new: Arc<FakeOldWithNew>,
+    pub yeses: Arc<FakeOpenYeses>,
+    records: Arc<FakeRecords>,
+    clock: Arc<FakeClock>,
+    ids: Arc<FakeIds>,
+    pub asked: Asked,
+    /// Who began to use a version after the copy was taken, so their records are not in it.
+    pub joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
+    /// What the plain new app does.
+    pub new_app: Arc<Mutex<&'static str>>,
+    pub trouble: Arc<Trouble>,
+}
+
+/// One run of the program.
+pub struct Program {
+    pub updates: Updates,
+    pub pages: Arc<Pages>,
+    pub places: Arc<Places>,
+}
+
+fn app(letter: &str) -> AppSource {
+    let image = format!("class-app@sha256:{}", letter.repeat(64));
+    let reference = ImageRef::new(image).unwrap();
+    AppSource::Image { reference }
+}
+
+pub fn migrations() -> Vec<Migration> {
+    let all = ["an-invented-change", "and-another-one"].map(|id| {
+        let sha256 = Hash::of(id.as_bytes());
+        let path = "migrations/001.sql";
+        serde_json::from_value(serde_json::json!({ "id": id, "path": path, "sha256": sha256 }))
+    });
+    all.into_iter().map(Result::unwrap).collect()
+}
+
+/// Both releases, and what runs in them.
+fn releases(fleet: &FakeFleet) -> Arc<FakeReleases> {
+    let releases = Arc::new(FakeReleases::default());
+    for (id, letter) in [(OLD, "a"), (NEW, "b")] {
+        let app = app(letter);
+        fleet
+            .add_app(&app, Arc::new(PlainApp), Inside::default())
+            .unwrap();
+        releases.add(NewRelease {
+            id: release(id),
+            app,
+            migrations: migrations(),
+            owner_checks: vec![check_of(TEACHER)],
+            renames: vec![],
+        });
+    }
+    releases
+}
+
+fn check_of(who: &str) -> Check {
+    let check = serde_json::json!({
+        "version": 1,
+        "names": { "links": [], "headings": [], "labels": [], "records": [] },
+        "scenes": [{ "as": who, "steps": [{ "open": "/" }, { "expect_status": 200 }] }],
+    });
+    serde_json::from_value(check).unwrap()
+}
+
+pub fn no_answer() -> CheckError {
+    let why = "the app hung up".to_owned();
+    VisitError::Dial(DialError::NoAnswer { why }).into()
+}
+
+/// The field is a list or a box in this app, and the check has to type into it.
+pub fn not_typed() -> CheckError {
+    let why = "the field is a list".to_owned();
+    CheckError::NotTyped { why }
+}
+
+pub fn our_failure() -> CheckError {
+    let why = "a planned failure of the database".to_owned();
+    VisitError::Store(yours_core::ports::live::StoreError::Failed { why }).into()
+}
+
+fn text_of(record: &VersionRecord) -> String {
+    let change = &record.build.as_ref().unwrap().change;
+    match &change.as_slice()[0] {
+        Block::New { content, .. } => content.clone(),
+        other @ Block::Edit { .. } => panic!("{other:?}"),
+    }
+}
+
+/// Our own failures that no fake can plan.
+#[derive(Default)]
+pub struct Trouble {
+    /// How often our database fails while the records of a person are looked for.
+    pub records: AtomicUsize,
+    /// It fails during the next check, and the ledger can save nothing from then on. `ledger_is_back`
+    /// ends that.
+    pub ledger_goes_away: AtomicBool,
+}
+
+/// Looks into a world the way the tests of a version see it.
+#[derive(Clone)]
+struct Eyes {
+    ledger: Arc<FakeLedger>,
+    live: Arc<FakeLive>,
+    new_app: Arc<Mutex<&'static str>>,
+    asked: Asked,
+    joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
+    trouble: Arc<Trouble>,
+}
+
+/// What runs in a test world.
+struct Runs {
+    /// `None`: the main app.
+    version: Option<VersionRecord>,
+    text: String,
+    is_new: bool,
+}
+
+impl Runs {
+    fn name(&self) -> &str {
+        let version = self.version.as_ref();
+        version.map_or("main", |version| version.family.as_str())
+    }
+}
+
+/// How many test worlds have a machine now.
+fn count_worlds(ledger: &FakeLedger) -> usize {
+    let rows = run(ledger.machines()).unwrap().into_iter();
+    let there = rows.filter(|row| row.state != MachineState::Gone && row.world != World::Live);
+    let worlds: BTreeSet<_> = there.map(|row| row.world).collect();
+    worlds.len()
+}
+
+impl Eyes {
+    /// The world is ready for a visit of this person.
+    fn look(&self, world: &TestWorld, who: &PersonId) -> Runs {
+        let row = run(self.ledger.machine(&world.app)).unwrap().unwrap();
+        let Purpose::App(serves) = row.purpose else {
+            panic!("it runs no app");
+        };
+        let runs = match &serves {
+            Serves::Everyone { release: of } => Runs {
+                version: None,
+                text: (*self.new_app.lock().unwrap()).to_owned(),
+                is_new: *of == release(NEW),
+            },
+            Serves::Shared { version } => {
+                let record = run(self.ledger.version(version)).unwrap().unwrap();
+                Runs {
+                    text: text_of(&record),
+                    is_new: record.build.as_ref().unwrap().release == release(NEW),
+                    version: Some(record),
+                }
+            }
+            Serves::Private { .. } => panic!("all test people use the same machine"),
+        };
+        let id = World::Test(world.id.clone());
+        let rows = self.live.point(&id).unwrap();
+        let expected = release(if runs.is_new { NEW } else { OLD });
+        assert_eq!(*rows.release(), expected, "another release is live in it");
+        assert_eq!(rows.gate(), Gate::Open);
+        let all: Vec<_> = migrations().into_iter().map(|one| one.id).collect();
+        let changes = self.live.migrations(&id).unwrap();
+        assert_eq!(changes, if runs.is_new { all } else { vec![] });
+        let access = run(self.live.access(&id, who)).unwrap().unwrap();
+        assert_eq!(*access.version(), serves.app_version(), "{who} uses it");
+        runs
+    }
+
+    fn note(&self, what: String) {
+        self.asked.lock().unwrap().push(what);
+    }
+
+    fn check(
+        &self,
+        check: &Check,
+        wish: Option<&yours_core::ids::FamilyId>,
+        world: &TestWorld,
+    ) -> Result<CheckRun, CheckError> {
+        let runs = self.look(world, &check.scenes.as_slice()[0].person);
+        assert!(runs.is_new, "the old app needs no check");
+        if self.trouble.ledger_goes_away.swap(false, Ordering::SeqCst) {
+            for _ in 0..50 {
+                self.ledger
+                    .faults
+                    .next(LedgerCall::Save, LedgerFault::Fails);
+            }
+            return Err(our_failure());
+        }
+        let own = runs.name();
+        let (what, is_own) = match wish {
+            None => ("the owner's check".to_owned(), false),
+            Some(wish) => (format!("check of {wish}"), wish.as_str() == own),
+        };
+        self.note(format!("{what} on {own}"));
+        let fails = match runs.text.as_str() {
+            // As the check runner says it.
+            HANGS_UP if is_own || own == "main" => {
+                let mut run = check_run(check, &[(1, 1, FailureReason::RequestFailed)]).unwrap();
+                if let StepRun::Failed(failure) = &mut run.steps[0] {
+                    failure.observed.status = None;
+                }
+                return Ok(run);
+            }
+            BROKEN => is_own,
+            BREAKS_PARENT => wish.is_some() && !is_own,
+            BREAKS_APP => wish.is_none(),
+            _ => false,
+        };
+        let planned: &[_] = &[(1, 2, FailureReason::ExpectationFailed)];
+        Ok(check_run(check, if fails { planned } else { &[] }).unwrap())
+    }
+
+    fn compare(&self, worlds: &Worlds<'_>) -> Compared {
+        let who = &worlds.check.scenes.as_slice()[0].person;
+        let all = [
+            worlds.old,
+            worlds.old_again,
+            worlds.old_with_wish,
+            worlds.new,
+            worlds.new_with_wish,
+        ];
+        let names: BTreeSet<_> = all.iter().map(|world| world.id.as_str()).collect();
+        assert_eq!(names.len(), 5, "each has its own copy");
+        assert_eq!(count_worlds(&self.ledger), 5, "others take up room");
+        let [old, again, old_wish, new, new_wish] = all.map(|world| self.look(world, who));
+        let is_new = [&old, &again, &old_wish, &new, &new_wish].map(|runs| runs.is_new);
+        assert_eq!(is_new, [false, false, false, true, true]);
+        assert_eq!(old_wish.name(), new_wish.name());
+        assert_eq!([old.name(), again.name()], [new.name(); 2]);
+        assert_ne!(new.name(), new_wish.name());
+        self.note(format!(
+            "comparison of {} with {}",
+            new_wish.name(),
+            new.name()
+        ));
+        let verdict = match new_wish.text.as_str() {
+            DIFFERS => Verdict::Failed,
+            LOOKS_NEW => Verdict::LooksDifferent,
+            NOT_COMPARED | SILENT => Verdict::Unsure,
+            _ => Verdict::Passed,
+        };
+        let failure = match new_wish.text.as_str() {
+            DIFFERS => Some(another_page()),
+            SILENT => Some(no_page()),
+            _ => None,
+        };
+        Compared { verdict, failure }
+    }
+
+    fn records(&self, one: &OnePerson<'_>) -> Result<Verdict, CheckError> {
+        assert_ne!(one.old_with_wish.id, one.new_with_wish.id);
+        assert_eq!(count_worlds(&self.ledger), 2, "others take up room");
+        let old = self.look(one.old_with_wish, one.person);
+        let new = self.look(one.new_with_wish, one.person);
+        assert_eq!((old.is_new, new.is_new), (false, true));
+        assert_eq!([old.name(), new.name()], [one.family.as_str(); 2]);
+        for world in [one.old_with_wish, one.new_with_wish] {
+            let world = World::Test(world.id.clone());
+            let kept = extra(one.family.as_str(), "kept");
+            let found = run(self.live.record(&world, one.person, &kept)).unwrap();
+            let joined_later = self.joined_later.lock().unwrap().contains(one.person);
+            assert_eq!(
+                found.is_none(),
+                joined_later,
+                "no copy of the live database"
+            );
+        }
+        let left = &self.trouble.records;
+        let one_less = |left: usize| left.checked_sub(1);
+        if left
+            .try_update(Ordering::SeqCst, Ordering::SeqCst, one_less)
+            .is_ok()
+        {
+            return Err(our_failure());
+        }
+        self.note(format!("records of {} in {}", one.person, new.name()));
+        Ok(if new.text == LOSES {
+            Verdict::Failed
+        } else {
+            Verdict::Passed
+        })
+    }
+}
+
+pub fn another_page() -> LastFailure {
+    let why = "/steps shows something else".to_owned();
+    LastFailure::OtherTest { why }
+}
+
+pub fn no_page() -> LastFailure {
+    let why = "no answer at /steps".to_owned();
+    LastFailure::OtherTest { why }
+}
+
+fn seam<T: ?Sized>(places: &Arc<Places>, inner: Arc<T>) -> Arc<Seam<T>> {
+    let places = places.clone();
+    Arc::new(Seam { inner, places })
+}
+
+impl Stage {
+    pub fn new(wishes: &[Wish]) -> Self {
+        let stage = run(Self::build());
+        for wish in wishes {
+            stage.add(wish);
+        }
+        stage
+    }
+
+    async fn build() -> Self {
+        let platform = Arc::new(FakePlatform::default());
+        let ledger = Arc::new(FakeLedger::default());
+        let live = Arc::new(FakeLive::new(School::invented(), release(OLD)));
+        let database = FakeDatabase::start(platform.clone(), live.clone()).await;
+        let database = Arc::new(database.unwrap());
+        let clock = Arc::new(FakeClock::new(school_time()));
+        let fleet = FakeFleet::new(platform.clone(), ledger.clone(), clock.clone())
+            .with_live(live.clone())
+            .with_database(database.clone());
+        let fleet = Arc::new(fleet);
+        let releases = releases(&fleet);
+        let first = release(OLD);
+        let school = fleet.capture_school(&first).await.unwrap();
+        fleet.build_base(&first, &app("a"), &school).await.unwrap();
+        let main = main_app(OLD);
+        drop(fleet.lease(&World::Live, &main).await.unwrap());
+        let new_app = Arc::new(Mutex::new(GOOD));
+        let eyes = Eyes {
+            ledger: ledger.clone(),
+            live: live.clone(),
+            new_app: new_app.clone(),
+            asked: Asked::default(),
+            joined_later: Arc::default(),
+            trouble: Arc::default(),
+        };
+        let (checks, compares, records) = (eyes.clone(), eyes.clone(), eyes.clone());
+        Self {
+            builds: Arc::new(FakeBuildAgain::new(fleet.clone())),
+            checks: Arc::new(FakeChecks::new(move |check, wish, world| {
+                checks.check(check, wish, world)
+            })),
+            four_way: Arc::new(FakeFourWay::new(move |worlds| compares.compare(worlds))),
+            records: Arc::new(FakeRecords::new(move |one| records.records(one))),
+            old_with_new: Arc::default(),
+            yeses: Arc::new(FakeOpenYeses::new(live.clone(), ledger.clone())),
+            asked: eyes.asked,
+            joined_later: eyes.joined_later,
+            trouble: eyes.trouble,
+            ids: Arc::default(),
+            platform,
+            ledger,
+            live,
+            fleet,
+            database,
+            releases,
+            clock,
+            new_app,
+        }
+    }
+
+    fn add(&self, wish: &Wish) {
+        let id = version(wish.id);
+        for (number, makes) in (1..).zip(wish.tries) {
+            let makes = match *makes {
+                GOOD if number == 1 => Makes::CarriedOver,
+                NOT_USABLE => Makes::NotUsable,
+                text => Makes::Rebuilt(text.to_owned()),
+            };
+            self.builds.plan(&id, number, makes);
+        }
+        self.old_with_new.says(&id, wish.old);
+        let parent = match wish.parent {
+            "main" => run(self.ledger.base(&release(OLD))).unwrap().unwrap().point,
+            parent => self.version(parent).build.unwrap().clean_point,
+        };
+        let page = file(&format!("pages/{}.php", wish.id), GOOD);
+        let new = NewBuild {
+            version: id.clone(),
+            parent,
+            files: vec![page.clone()],
+        };
+        let mut record = built(wish.id);
+        record.author = person(wish.people.first().unwrap_or(&"pupil-1"));
+        record.parent = uses(wish.parent);
+        let build = record.build.as_mut().unwrap();
+        build.check = check_of(TESTER);
+        build.clean_point = run(self.fleet.publish(&new)).unwrap();
+        build.files = [(page.path.clone(), Hash::of(&page.content))].into();
+        let block = Block::New {
+            file: page.path,
+            content: GOOD.to_owned(),
+        };
+        build.change = Few::new(vec![block]).unwrap();
+        run(self.ledger.save_version(&record)).unwrap();
+        for name in wish.people {
+            self.moves(name, wish.id);
+            assert!(self.saves(name, wish.id, "kept"));
+        }
+    }
+
+    pub fn version(&self, id: &str) -> VersionRecord {
+        run(self.ledger.version(&version(id))).unwrap().unwrap()
+    }
+
+    pub fn change_version(&self, id: &str, change: impl FnOnce(&mut VersionRecord)) {
+        let mut record = self.version(id);
+        change(&mut record);
+        run(self.ledger.save_version(&record)).unwrap();
+    }
+
+    /// The person chooses this version, and opens a page of it.
+    pub fn moves(&self, name: &str, id: &str) {
+        self.change(name, AccessChange::MoveTo(uses(id)));
+        let id = person(name);
+        let access = run(self.live.access(&World::Live, &id)).unwrap().unwrap();
+        if let AppVersion::Wish(version) = access.version() {
+            let serves = private(version, &id, access.epoch());
+            drop(run(self.fleet.lease(&World::Live, &serves)).unwrap());
+        }
+    }
+
+    pub fn change(&self, name: &str, change: AccessChange) {
+        let (world, id) = (World::Live, person(name));
+        let changed = self.live.change_access(&world, &id, &change, school_time());
+        run(changed).unwrap();
+    }
+
+    /// Saves a small record of this wish through the version that the person uses now.
+    pub fn saves(&self, name: &str, family: &str, key: &str) -> bool {
+        let id = person(name);
+        let access = run(self.live.access(&World::Live, &id)).unwrap().unwrap();
+        let AppVersion::Wish(version) = access.version() else {
+            return false;
+        };
+        let mut who = Visitor::new(name).sends(&format!("{family} {key}"));
+        who.release = self.live_release();
+        let who = who.on(version.as_str(), family, access.epoch());
+        let write = put(family, key, serde_json::json!(key));
+        run(self.live.save(&who.arrive(), step(1), &write, who.now)).is_ok()
+    }
+
+    pub fn has(&self, name: &str, family: &str, key: &str) -> bool {
+        let (world, id) = (World::Live, person(name));
+        let record = extra(family, key);
+        run(self.live.record(&world, &id, &record))
+            .unwrap()
+            .is_some()
+    }
+
+    pub fn worlds(&self) -> usize {
+        count_worlds(&self.ledger)
+    }
+
+    pub fn live_release(&self) -> ReleaseId {
+        self.live.point(&World::Live).unwrap().release().clone()
+    }
+
+    /// `"main"`, `"steps, old"` or `"steps, new"`.
+    pub fn uses(&self, name: &str) -> String {
+        let access = run(self.live.access(&World::Live, &person(name)));
+        match access.unwrap().unwrap().version() {
+            AppVersion::Main => "main".to_owned(),
+            AppVersion::Wish(id) => {
+                let record = self.version(id.as_str());
+                let age = if record.id.as_str() == record.family.as_str() {
+                    "old"
+                } else {
+                    "new"
+                };
+                format!("{}, {age}", record.family)
+            }
+        }
+    }
+
+    pub fn asked(&self) -> Vec<String> {
+        self.asked.lock().unwrap().clone()
+    }
+
+    pub fn times_asked(&self, what: &str) -> usize {
+        self.asked().iter().filter(|one| *one == what).count()
+    }
+
+    /// The program from its start. Nobody has called `recover` yet, so its gate for pages is closed.
+    pub fn start(&self, places: Places) -> Program {
+        let places = Arc::new(places);
+        let gate = FakeGate::default();
+        run(gate.close());
+        let pages = Arc::new(Pages {
+            gate,
+            live: self.live.clone(),
+            let_in: Mutex::default(),
+            last_moment: Mutex::default(),
+        });
+        let (copier, switcher) = self.copier_and_switcher(&places, &pages);
+        let live = seam(&places, self.live.clone());
+        let updates = Updates::new(Parts {
+            ledger: seam(&places, self.ledger.clone()),
+            live: live.clone(),
+            release: live,
+            fleet: seam(&places, self.fleet.clone()),
+            releases: self.releases.clone(),
+            build: seam(&places, self.written_first() as Arc<dyn BuildAgain>),
+            checks: seam(&places, self.checks.clone() as Arc<_>),
+            four_way: seam(&places, self.four_way.clone() as Arc<_>),
+            records: seam(&places, self.records.clone() as Arc<_>),
+            old_with_new: seam(&places, self.old_with_new.clone() as Arc<_>),
+            copier: Arc::new(copier),
+            switcher: Arc::new(switcher),
+            clock: self.clock.clone(),
+            ids: self.ids.clone(),
+        });
+        Program {
+            updates,
+            pages,
+            places,
+        }
+    }
+
+    fn copier_and_switcher(&self, places: &Arc<Places>, pages: &Arc<Pages>) -> (Copier, Switcher) {
+        let connections = FakeConnections::new(self.platform.clone(), self.live.clone());
+        let machine = run(self.database.machine()).unwrap();
+        connections.starts_with(World::Live, machine);
+        let ledger = seam(places, self.ledger.clone());
+        let log: Arc<dyn OperationLog> = ledger.clone();
+        let runner = Arc::new(Runner::new(log, places.clone()));
+        let live = seam(places, self.live.clone());
+        let database = seam(places, self.database.clone());
+        let fleet = seam(places, self.fleet.clone());
+        let one_pause = OnePause::default();
+        let copier = Copier::new(copy::Parts {
+            runner: runner.clone(),
+            ledger: ledger.clone(),
+            release: live.clone(),
+            points: database.clone(),
+            database: database.clone(),
+            fleet: fleet.clone(),
+            connections: seam(places, Arc::new(connections)),
+            schools: seam(places, Arc::new(FakeSchools(self.platform.clone()))),
+            limit: Arc::new(NoLimit),
+            one_pause: one_pause.clone(),
+        });
+        let switcher = Switcher::new(switch::Parts {
+            runner,
+            ledger,
+            live: live.clone(),
+            release: live,
+            pages: seam(places, pages.clone()),
+            points: database.clone(),
+            database,
+            fleet,
+            yeses: seam(places, self.yeses.clone()),
+            one_pause,
+        });
+        (copier, switcher)
+    }
+
+    fn written_first(&self) -> Arc<WrittenFirst> {
+        Arc::new(WrittenFirst {
+            builds: self.builds.clone(),
+            ledger: self.ledger.clone(),
+        })
+    }
+
+    /// A program that has started and recovered.
+    pub fn program(&self) -> Program {
+        let program = self.start(Places::default());
+        assert_eq!(run(program.updates.recover()), Ok(()));
+        program
+    }
+
+    /// Starts the program again until nothing is cut off any more, and goes on to the end.
+    pub fn repair(&self) -> Program {
+        for _ in 0..4 {
+            let program = self.start(Places::default());
+            if run(program.updates.recover()).is_ok() {
+                program.goes_on();
+                return program;
+            }
+        }
+        panic!("the repair does not end");
+    }
+
+    pub fn begins(&self, program: &Program) -> UpdateId {
+        run(program.updates.begin(&release(NEW))).unwrap()
+    }
+
+    /// The whole update, in one program. Nobody has to answer anything.
+    pub fn updates(&self) -> Program {
+        let program = self.program();
+        self.begins(&program);
+        assert_eq!(program.goes_on(), Now::NoUpdate);
+        program
+    }
+
+    pub fn record(&self) -> UpdateRecord {
+        let all = run(self.ledger.updates()).unwrap();
+        assert_eq!(all.len(), 1, "one update");
+        all.into_iter().next().unwrap()
+    }
+
+    /// The new build of this wish, as the update has it now.
+    pub fn candidate(&self, id: &str) -> Option<Candidate> {
+        let tries = self.record().versions.get(&version(id))?.tries.clone()?;
+        match tries.last {
+            Try::Built(candidate) => Some(candidate),
+            Try::Running | Try::NotUsable => None,
+        }
+    }
+
+    /// How many rounds of tests of the new build of this wish count.
+    pub fn rounds(&self, id: &str) -> u8 {
+        let build = self.candidate(id).unwrap().build;
+        yours_updates::plan::rounds(&self.record(), &version(id), &build)
+    }
+
+    pub fn ledger_is_back(&self) {
+        let record = self.record();
+        while run(self.ledger.save_update(&record)).is_err() {}
+    }
+
+    /// What has to hold when no update is going on, however it ended. The answer is `true` for the new
+    /// release.
+    pub fn check(&self, program: &Program) -> bool {
+        let live = run(self.live.live(&World::Live)).unwrap();
+        let is_new = live.release == release(NEW);
+        let record = self.record();
+        assert!(record.cleared_up);
+        assert_eq!(
+            record.state == yours_core::version::UpdateState::Done,
+            is_new
+        );
+        assert_eq!(is_new, live.last_switch.is_some());
+        let changes = self.live.migrations(&World::Live).unwrap().len();
+        assert_eq!(changes, if is_new { migrations().len() } else { 0 });
+
+        assert!(!program.pages.gate.is_closed(), "pages wait for ever");
+        assert_eq!(run(self.live.gate(&World::Live)), Ok(Gate::Open));
+        assert_eq!(run(self.ledger.open_operations()).unwrap(), vec![]);
+        self.nothing_is_left();
+        self.everybody_has_an_app();
+        is_new
+    }
+
+    /// Every machine and every point belongs to something that is used.
+    pub fn nothing_is_left(&self) {
+        let rows = run(self.ledger.machines()).unwrap().into_iter();
+        let there: Vec<_> = rows.filter(|row| row.state != MachineState::Gone).collect();
+        for row in &there {
+            assert_eq!(row.world, World::Live, "a test world is left: {row:?}");
+        }
+        let mut machines: BTreeSet<_> = there.iter().map(|row| row.id.clone()).collect();
+        machines.insert(run(self.database.machine()).unwrap());
+        let platform = &*self.platform;
+        let mut ours = run(Machines::list(platform, &Which::AllOurs)).unwrap();
+        let live = run(self.database.machine()).unwrap();
+        ours.retain(|one| one.id == live || !self.is_for_the_cleanup(one.tag.as_ref()));
+        let found: BTreeSet<_> = ours.iter().map(|one| one.id.clone()).collect();
+        assert_eq!(found, machines, "machines");
+        let made_by: BTreeSet<OperationId> = ours
+            .into_iter()
+            .filter_map(|one| Some(one.tag?.operation))
+            .collect();
+        let disks = run(Disks::list(platform, &Which::AllOurs)).unwrap();
+        let networks = run(Networks::list(platform, &Which::AllOurs)).unwrap();
+        let tags = disks.into_iter().map(|one| one.tag);
+        for tag in tags.chain(networks.into_iter().map(|one| one.tag)) {
+            if self.is_for_the_cleanup(tag.as_ref()) {
+                continue;
+            }
+            assert!(
+                made_by.contains(&tag.unwrap().operation),
+                "a disk or network"
+            );
+        }
+
+        let bases = run(self.ledger.bases()).unwrap();
+        let live = self.live_release();
+        assert_eq!(bases.len(), 1, "the live release has a base, and no other");
+        assert_eq!(bases[0].release, live);
+        let versions = run(self.ledger.versions()).unwrap().into_iter();
+        let points: BTreeSet<PointId> = versions
+            .filter_map(|version| Some(version.build?.clean_point))
+            .chain([bases[0].point.clone(), bases[0].school.clone()])
+            .collect();
+        let found = run(Points::list(platform, &Which::AllOurs)).unwrap();
+        let found: BTreeSet<_> = found.into_iter().map(|point| point.id).collect();
+        assert_eq!(found, points, "points");
+    }
+
+    /// A way back that was cut off can leave a second database machine. The regular cleanup of the fleet
+    /// removes what an undone operation made, except the machine that is live now.
+    fn is_for_the_cleanup(&self, tag: Option<&Tag>) -> bool {
+        let operation = tag.map(|tag| run(self.ledger.operation(&tag.operation)).unwrap());
+        let Some(Some(operation)) = operation else {
+            return false;
+        };
+        operation.state == OperationState::Undone && operation.kind == switch::KIND
+    }
+
+    /// The version of each person has a clean point, and can answer them.
+    fn everybody_has_an_app(&self) {
+        for (id, access) in run(self.live.everyone(&World::Live)).unwrap() {
+            let serves = match access.version() {
+                AppVersion::Main => main_app(self.live_release().as_str()),
+                AppVersion::Wish(version) => {
+                    let record = self.version(version.as_str());
+                    assert!(!record.cannot_start, "{id} is on {version}");
+                    private(version, &id, access.epoch())
+                }
+            };
+            let lease = run(self.fleet.lease(&World::Live, &serves));
+            assert!(lease.is_ok(), "{id} has no app: {lease:?}");
+        }
+    }
+}
+
+fn uses(id: &str) -> AppVersion {
+    if id == "main" {
+        AppVersion::Main
+    } else {
+        wish(id)
+    }
+}
+
+/// Looks into the ledger before each try: a try that nobody wrote down would be given away by a crash.
+struct WrittenFirst {
+    builds: Arc<FakeBuildAgain>,
+    ledger: Arc<FakeLedger>,
+}
+
+impl BuildAgain for WrittenFirst {
+    fn one_try<'a>(&'a self, order: &'a TryOrder) -> Answer<'a, BuiltAgain, NoBuild> {
+        Box::pin(async move {
+            let updates = self.ledger.updates().await.unwrap();
+            let going_on = updates.iter().find(|update| !update.cleared_up);
+            let row = &going_on.unwrap().versions[&order.old.id];
+            let tries = row.tries.as_ref().unwrap();
+            assert_eq!((tries.number, &tries.last), (order.number, &Try::Running));
+            self.builds.one_try(order).await
+        })
+    }
+}
+
+impl Program {
+    /// Calls `go_on` until it waits for something or until there is nothing to do. The last answer.
+    /// `Over` counts as a step, because the next call says that no update is going on.
+    pub fn goes_on(&self) -> Now {
+        for _ in 0..200 {
+            match run(self.updates.go_on()) {
+                Now::GoOn | Now::Over { .. } => {}
+                other @ (Now::NoUpdate | Now::WaitsForOwner(_) | Now::NotNow { .. }) => {
+                    return other;
+                }
+            }
+        }
+        panic!("it never comes to an end");
+    }
+
+    /// Goes on until the update is over, and says how.
+    pub fn ends(&self) -> How {
+        for _ in 0..200 {
+            match run(self.updates.go_on()) {
+                Now::GoOn => {}
+                Now::Over { how, .. } => return how,
+                other @ (Now::NoUpdate | Now::WaitsForOwner(_) | Now::NotNow { .. }) => {
+                    panic!("{other:?}")
+                }
+            }
+        }
+        panic!("it never comes to an end");
+    }
+
+    /// The questions to the owner, after everything else is done.
+    pub fn questions(&self) -> Vec<Question> {
+        match self.goes_on() {
+            Now::WaitsForOwner(questions) => questions,
+            other @ (Now::NoUpdate | Now::GoOn | Now::NotNow { .. } | Now::Over { .. }) => {
+                panic!("{other:?}")
+            }
+        }
+    }
+
+    pub fn why_not_now(&self) -> String {
+        match self.goes_on() {
+            Now::NotNow { why } => why,
+            other @ (Now::NoUpdate | Now::GoOn | Now::WaitsForOwner(_) | Now::Over { .. }) => {
+                panic!("{other:?}")
+            }
+        }
+    }
+
+    /// As far as the program comes before it ends.
+    pub fn goes_as_far_as_it_can(&self) {
+        while let Some(Now::GoOn) = until_it_ends(self.updates.go_on()) {}
+    }
+}
+
+pub fn answer(question: &Question, is_fine: bool) -> OwnerSays {
+    OwnerSays {
+        version: question.version.clone(),
+        build: question.build.clone(),
+        by: person(OWNER),
+        is_fine,
+    }
+}
+
+pub fn id(name: &str) -> VersionId {
+    version(name)
+}

@@ -59,6 +59,9 @@ pub fn rows() -> Rows {
             state: UpdateState::Planned,
             switch: Some(operation("switch")),
             versions: Default::default(),
+            used_before: Default::default(),
+            why_stopped: None,
+            cleared_up: false,
         },
         plan: plan("fork"),
     }

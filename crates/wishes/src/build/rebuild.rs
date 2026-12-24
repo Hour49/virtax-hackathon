@@ -14,22 +14,24 @@ use yours_core::version::MadeBy;
 impl Rebuild for Builder {
     fn rebuild<'a>(&'a self, order: &'a RebuildOrder) -> Answer<'a, Rebuilt, RebuildError> {
         Box::pin(async move {
-            let ledger = &*self.ports.ledger;
+            let ports = &self.tools.ports;
+            let ledger = &*ports.ledger;
             let old = ledger.version(&order.version).await;
             let old = old.map_err(FleetError::from)?.ok_or(FleetError::NotBuilt)?;
             let point = clean_point(ledger, &order.new_parent, &order.release).await?;
-            let files = as_text(read(&self.ports, &point).await?)?;
+            let files = as_text(read(ports, &point).await?)?;
             let about = AboutCode {
                 files: &files,
-                school: &self.school,
+                school: &self.tools.school,
                 names: &order.names,
                 family: &old.family,
+                role: None,
                 words: &order.words,
                 earlier: Some(as_reply(&order.old_change)),
                 happened: order.last_failure.as_ref().map(what_happened),
             };
             let question = about.question(&self.settings, order.try_number);
-            let reply = self.ports.model.ask(&question).await?;
+            let reply = ports.model.ask(&question).await?;
             let (change, _) = read_change(&reply.text, &files)?;
             let made_by = made_by(&question);
             Ok(Rebuilt { change, made_by })
@@ -46,11 +48,11 @@ impl From<NotUsable> for RebuildError {
 fn what_happened(failure: &LastFailure) -> String {
     match failure {
         LastFailure::CheckFailed(failure) => json!(failure).to_string(),
-        LastFailure::NotUsable { why } => why.clone(),
+        LastFailure::NotUsable { why } | LastFailure::OtherTest { why } => why.clone(),
     }
 }
 
-fn made_by(question: &Question) -> MadeBy {
+pub(super) fn made_by(question: &Question) -> MadeBy {
     MadeBy {
         model: question.model.clone(),
         prompt_version: format!("{}-{}", question.prompt, question.prompt_version),

@@ -1,8 +1,9 @@
 //! The questions to the AI. The one about the code has a place for the names of a check, and none for the
 //! check.
 
-use super::Settings;
 use super::app::Files;
+use super::steps::Unusable;
+use super::{Role, Settings};
 use serde_json::{Map, Value, json};
 use yours_core::formats::check::Names;
 use yours_core::ids::{FamilyId, Hash};
@@ -16,11 +17,20 @@ struct Prompt {
     text: &'static str,
 }
 
+const CHECK: Prompt = Prompt {
+    name: "wish-check",
+    version: 2,
+    text: include_str!("prompts/wish-check-2.md"),
+};
+
 const CODE: Prompt = Prompt {
     name: "wish-code",
-    version: 2,
-    text: include_str!("prompts/wish-code-2.md"),
+    version: 3,
+    text: include_str!("prompts/wish-code-3.md"),
 };
+
+/// The names that the app keeps in every release.
+pub(super) const KNOWN_NAMES: &str = include_str!("../../../../contracts/check/app-names.json");
 
 /// The name of a part and its text. Whatever is not ours goes into one, and never into the instructions.
 type Part = (String, String);
@@ -75,12 +85,48 @@ fn app_and_school(files: &Files, school: &str) -> Vec<Part> {
     files.chain([part("THE TEST SCHOOL", school)]).collect()
 }
 
+fn who(role: Role) -> Part {
+    let role = match role {
+        Role::Teacher => "teacher",
+        Role::Pupil => "pupil",
+        Role::Parent => "parent",
+    };
+    part("WHO ASKS", role)
+}
+
+/// All that the writer of the check learns.
+pub(super) struct AboutCheck<'a> {
+    pub files: &'a Files,
+    pub school: &'a str,
+    pub role: Role,
+    pub words: &'a WishWords,
+    pub last: Option<Unusable>,
+}
+
+impl AboutCheck<'_> {
+    pub(super) fn question(self, settings: &Settings, try_number: u8) -> Question {
+        let mut parts = app_and_school(self.files, self.school);
+        parts.extend([
+            part("KNOWN NAMES", KNOWN_NAMES),
+            who(self.role),
+            part("THE WISH", self.words.as_str()),
+        ]);
+        if let Some(Unusable { answer, why }) = self.last {
+            parts.extend(answer.map(|answer| part("YOUR LAST ANSWER", answer)));
+            parts.push(part("WHY IT CANNOT BE USED", why));
+        }
+        CHECK.question(settings, &parts, try_number)
+    }
+}
+
 /// All that the writer of the code learns.
 pub(super) struct AboutCode<'a> {
     pub files: &'a Files,
     pub school: &'a str,
     pub names: &'a Names,
     pub family: &'a FamilyId,
+    /// `None` in a rebuild: there the old change shows it.
+    pub role: Option<Role>,
     pub words: &'a WishWords,
     /// A change that was made for this wish before.
     pub earlier: Option<String>,
@@ -92,11 +138,9 @@ impl AboutCode<'_> {
     pub(super) fn question(self, settings: &Settings, try_number: u8) -> Question {
         let names = json!({ "version": 1, "names": self.names });
         let mut parts = app_and_school(self.files, self.school);
-        parts.extend([
-            part("NAMES", names),
-            part("FAMILY ID", self.family),
-            part("THE WISH", self.words.as_str()),
-        ]);
+        parts.extend([part("NAMES", names), part("FAMILY ID", self.family)]);
+        parts.extend(self.role.map(who));
+        parts.push(part("THE WISH", self.words.as_str()));
         parts.extend(self.earlier.map(|text| part("AN EARLIER CHANGE", text)));
         parts.extend(self.happened.map(|text| part("WHAT HAPPENED", text)));
         CODE.question(settings, &parts, try_number)
@@ -105,7 +149,8 @@ impl AboutCode<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{CODE, Prompt};
+    use super::{CHECK, CODE, Prompt};
+    use crate::build::answer::Known;
     use crate::change::parse;
 
     /// The sentences that the prompt doesn't have. Its lines may break anywhere.
@@ -141,5 +186,33 @@ mod tests {
             "When a page lists things that people make, the title of each is a link with exactly that title.",
         ];
         assert_eq!(missing(&CODE, &sentences), [""; 0]);
+    }
+
+    /// The contract for failures has both causes. The AI repairs the wrong thing if it looks for one name twice.
+    #[test]
+    fn the_code_prompt_has_both_causes_of_an_ambiguous_target() {
+        let row = "| `ambiguous_target` | A declared name is there twice, or one control has two of the names |";
+        assert_eq!(missing(&CODE, &[row]), [""; 0]);
+    }
+
+    /// A rebuild has no such part (`AboutCode::role`).
+    #[test]
+    fn the_code_prompt_says_that_who_asks_can_be_missing() {
+        let sentence = "WHO ASKS: a teacher, a pupil or a parent. The change is for this role. This part can be missing: then AN EARLIER CHANGE shows for whom it is.";
+        assert_eq!(missing(&CODE, &[sentence]), [""; 0]);
+    }
+
+    /// 6 of 18 real checks opened something by the title that they had typed in, and were refused for it.
+    #[test]
+    fn the_check_prompt_allows_a_link_by_a_typed_text() {
+        let sentences = [
+            "Your test can also follow a link by exactly what it typed into a text field before, in the same scene or an earlier one, such as the title of an assignment that it made.",
+            "Choose a title that the test school doesn't have, and leave it out of `names`.",
+        ];
+        assert_eq!(missing(&CHECK, &sentences), [""; 0]);
+        // An answer that does so can be used.
+        let check = include_str!("../../../../contracts/check/examples/valid-typed-title.json");
+        let answer = format!(r#"{{"says":"A pupil opens a new assignment.","check":{check}}}"#);
+        assert!(Known::read().unwrap().draft(&answer).is_ok());
     }
 }

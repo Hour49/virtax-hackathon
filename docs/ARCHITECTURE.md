@@ -58,9 +58,10 @@ How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The
 | `crates/fleet` | Machine lifecycle, smart forks, cleanup after a crash | `core`, tokio |
 | `crates/access` | Passes, permissions, data operations | `core`, `hmac`, `sha2`, `base64` |
 | `crates/wishes` | From a sentence to a tried and accepted version | `core`, `similar` |
-| `crates/checks` | Runs a check document against a version | `core`, `pages` |
-| `crates/updates` | Copy, rebuild, compare, switch | `core`, `pages`, `scraper`, `diffy` |
+| `crates/checks` | Runs a check document against a version | `core`, `pages`, `steps` |
+| `crates/updates` | Copy, rebuild, compare, switch | `core`, `pages`, `steps`, `scraper`, `diffy` |
 | `crates/pages` | Reads a page that nobody trusts, for `checks` and `updates` | `scraper`, `html5ever`, and none of our crates |
+| `crates/steps` | What a step of a check or a journey means on a page: links, fields, forms and addresses. For `checks` and `updates` | `core`, `pages` |
 | `crates/sharing` | Matching, factory, approval | `core` |
 | `crates/adapters/*` | The real side of each port | `core`, tokio, `tokio-stream`, `sha2`, `postgres-protocol`, and **one** library that talks to the outside |
 | `crates/testkit` | A fake for every port, builders for test data | `core` |
@@ -70,7 +71,7 @@ How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The
 
 **Every crate may also use** `serde`, `serde_json`, `thiserror` and `tracing`. They do no input or output of their own.
 
-**Features never import each other.** `updates` does not call `wishes`. Both use ports from `core`, and `apps/control` connects them. For example, `updates` asks for a machine through the `Fleet` port, which `crates/fleet` implements. `pages` is no feature: `checks` and `updates` need the same reader for hostile pages, so it has a crate of its own. A test reads `cargo metadata` and fails if a crate depends on something this table does not allow.
+**Features never import each other.** `updates` does not call `wishes`. Both use ports from `core`, and `apps/control` connects them. For example, `updates` asks for a machine through the `Fleet` port, which `crates/fleet` implements. `pages` is no feature: `checks` and `updates` need the same reader for hostile pages, so it has a crate of its own. `steps` is there for the same reason: both do the same steps on a page. A test reads `cargo metadata` and fails if a crate depends on something this table does not allow.
 
 ## Ports
 

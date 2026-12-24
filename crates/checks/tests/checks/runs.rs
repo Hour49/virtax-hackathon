@@ -389,7 +389,7 @@ fn the_base_and_the_wish_differ() {
         let check = check(steps);
         let first = run(&Arc::new(site()), &check).unwrap();
         assert_eq!(run(&Arc::new(site()), &check).unwrap(), first);
-        (first.without_the_wish(&check), first.passed())
+        (first.without_the_wish(&check), first.passed(&check))
     };
     let new_page = json!([
         {"open": "/"}, {"follow": {"link": "Falling behind"}},

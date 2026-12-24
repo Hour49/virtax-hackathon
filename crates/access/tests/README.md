@@ -101,6 +101,13 @@ Actual HTTP header serialization is owned by `apps/control`, outside this crate.
 These tests do not claim constant-time authorization, or prove that arbitrary
 future logging paths are harmless.
 
+## Contract 2
+
+The page, its pass, its form and its four places have the same rules for both contracts:
+`contract_2_reads_and_saves_as_the_store_says`, `a_page_has_the_same_rules_in_contract_2`,
+`a_save_in_contract_2_can_be_uncertain_and_a_read_never`, `both_contracts_share_the_four_places_of_a_page`,
+`the_log_holds_nothing_of_a_save_in_contract_2`.
+
 ## Out of this worker's scope
 
 - Twice `WhoIs`, connection address reuse and half-header replacement: W1-4

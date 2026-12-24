@@ -50,11 +50,11 @@ impl Setup {
 
 async fn a_run_has_one_result_for_each_step(setup: Setup) {
     let run = setup.run(&setup.passes).await;
-    assert!(run.passed());
+    assert!(run.passed(&setup.passes));
     assert_eq!(run.steps.len(), steps(&setup.passes).len());
     // The owner's checks belong to no wish.
     let run = setup.checks.run(&setup.passes, None, &setup.world).await;
-    assert!(run.unwrap().passed());
+    assert!(run.unwrap().passed(&setup.passes));
 }
 
 async fn a_failed_action_ends_its_scene_only(setup: Setup) {

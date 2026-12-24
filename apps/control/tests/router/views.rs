@@ -3,10 +3,14 @@
 use crate::stage::{ANA, BEN, HOST, Stage, all, enter, play, text};
 use control::router::{OurPage, Show, ViewError};
 use yours_core::choice::Notice;
+use yours_core::ids::UpdateId;
+use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{AccessChange, LiveStore};
 use yours_core::secret::Secret;
-use yours_testkit::build::{main_app, person, version};
+use yours_core::version::{UpdateState, UsedBefore};
+use yours_testkit::build::{main_app, person, release, version};
 use yours_testkit::fleet::private;
+use yours_updates::plan::new_update;
 
 const APP: &str = "the main app of release-1";
 
@@ -275,6 +279,31 @@ fn a_version_that_cannot_start_gives_way_to_the_main_app_with_a_notice() {
         assert_eq!(stage.ours(&before.get("/").await), OurPage::Moved);
         assert_eq!(stage.watch.leases(), [main_app("release-1")]);
         stage.watch.assert_clean();
+    });
+}
+
+/// The update moved her to the main app. A trial that she opens there says nothing about that.
+#[test]
+fn whoever_was_left_behind_is_told_on_the_main_app_and_not_in_a_trial() {
+    play(async {
+        let stage = Stage::new().await;
+        let last_epoch = stage.moves_to(ANA, "steps").await;
+        stage.back_to_main(ANA).await;
+        let id = UpdateId::new("last-update").unwrap();
+        let mut update = new_update(id, release("release-0"), release("release-1"));
+        update.state = UpdateState::Done;
+        let version = version("steps");
+        let before = UsedBefore {
+            version,
+            last_epoch,
+        };
+        update.used_before = [(person(ANA), before)].into();
+        stage.ledger.save_update(&update).await.unwrap();
+        let tab = stage.opens(ANA, Show::Current).await;
+        assert_eq!(tab.view.notice, Some(Notice::VersionLeftBehind));
+        stage.tries(ANA, "steps").await;
+        let tab = stage.opens(ANA, Show::Trial).await;
+        assert_eq!(tab.view.notice, None);
     });
 }
 

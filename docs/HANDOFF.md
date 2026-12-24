@@ -18,21 +18,27 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
   stream to a machine by its ID (#98), one hash for a build (#99), our Postgres image (#100), the real `Observations` (#101),
   the class app's stub with the product's rules (#102), the first machine of the live database (#103),
   recovery after a crash (#105), CI in three jobs (#104), one reader for hostile pages in `crates/pages` (#106), Pixelfed
-  with the wish on virtax (#107), one hash for each field of an operation (#109), and `control` started on virtax (#110).
+  with the wish on virtax (#107), one hash for each field of an operation (#109), `control` started on virtax (#110),
+  the wish builder in four parts (#112, #115, #119, #121), contract `v2` beside `v1` (#114), the whole update (#113), the attacks (#116), and a version that stays silent (#120).
+- **The wish builder is complete as code** (#38). It has only run on recorded answers of an AI. Its pages (#39) and the yes
+  of the person (#46) are missing, and after a crash nobody goes on with open wishes until #39 calls `Builder::waiting()`.
+- **Attacks (#37):** `evidence/attacks/README.md` has the table. Two still work, see KNOWN.md.
 - **M1 is reached:** golden path 3 passed on virtax on 24 December, 51 of 51 checks in each of two runs, the second with
   the real connections of `control` (limits in KNOWN.md).
 - First test 2: the ten wishes are built and frozen (`w0-11-first-test-2`). The move to release 2 is running (#19).
 - `control` itself runs on virtax (#110): `apps/control/tests/live-start.sh cuts|control`. A person in Chromium signs in,
   saves, and finds it again after a restart; golden path 3 holds there too.
-- Being built: the whole update, golden path 2 (#48, `w2-14-build`), database changes with contract `v2` (#43), and the
-  attacks (#37). Running on virtax: the copy and the switch (#40, #42). Parked: the measurement tool (#32, `w1-13-measure`).
-  With Tudor's agents: the wish builder (#38), trying and accepting a wish (#46),
-  the pages for wishes (#39), and one try to build a version again (#41; the port is on `w2-14-run`).
+- **Golden path 2 passes offline** (#113), with fakes for the six sides in `apps/control/src/wiring/missing.rs`. So the
+  `live` profile can't start an update yet. Those sides are #108, #47, #29 and #41; the owner's button is #117.
+- Being built: the limits for long lists (#111), the steps on a page as a crate of
+  their own (`steps-crate`, #118), and holding saves during a copy (#40, `w2-5-hold-saves`). Running on virtax: the copy and the switch (#40, #42). Parked: the measurement tool (#32, `w1-13-measure`).
+  With Tudor's agents: trying and accepting a wish (#46),
+  the pages for wishes (#39), and one try to build a version again (#41).
 - CI scans all branches for secrets. `.gitleaks.toml` allows two exact lines: the public fingerprints of the PHP image and an
   invented test key (#88).
 - **First test 3 is passed (gate G4):** the bakery wish survived the real Pixelfed update in a fork on virtax, twice, and the
   check refused the update without it. Raw files: branch `pixelfed-vm-results-2`, limits in KNOWN.md.
-- The page comparison (#29) is with Tudor's agents. The recorder for it (#47, `crates/updates/src/record/`) is ours, not begun.
+- The page comparison (#29) is with Tudor's agents. The recorder for it (#47, `crates/updates/src/record/`) is ours; its tests are being written.
 - Gates G1 and G2 are answered with yes. Next gate: G3 on 26 December, which needs both class app releases.
 - Next: the recorder (#47), the real sides for the tests of an update (#108), the measurements (#32) on a quiet computer.
 - Open for the owner: AI provider, model and spend limit. Until then, nothing calls a paid API.

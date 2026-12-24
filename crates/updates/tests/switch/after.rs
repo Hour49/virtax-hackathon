@@ -30,6 +30,7 @@ fn every_step_has_its_place() {
     let order = [
         "hold pages",
         "pause saves",
+        "write down yeses",
         "take a point",
         "point is ready",
         "migrate",

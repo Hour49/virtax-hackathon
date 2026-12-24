@@ -4,6 +4,7 @@
 use serde_json::Value;
 use std::fmt;
 use yours_core::formats::class_app_v1::{Read, Write};
+use yours_core::formats::class_app_v2;
 use yours_core::ids::{FormId, SaveStep};
 use yours_core::ports::live::Saved;
 
@@ -16,6 +17,13 @@ pub enum Operation {
         /// What the app says in `x-app-form-id`. It has to be the form of the page.
         form: FormId,
         write: Write,
+    },
+    /// The same two in contract 2. Every check is the same.
+    ReadV2(class_app_v2::Read),
+    SaveV2 {
+        step: SaveStep,
+        form: FormId,
+        write: class_app_v2::Write,
     },
 }
 
@@ -30,6 +38,8 @@ impl fmt::Debug for Operation {
         f.write_str(match self {
             Self::Read(_) => "Read([hidden])",
             Self::Save { .. } => "Save([hidden])",
+            Self::ReadV2(_) => "ReadV2([hidden])",
+            Self::SaveV2 { .. } => "SaveV2([hidden])",
         })
     }
 }
