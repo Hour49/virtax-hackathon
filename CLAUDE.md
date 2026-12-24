@@ -28,7 +28,7 @@ A feature that serves none of these needs the owner's OK.
 - Failures are typed results. Never return an empty list, 0 or `None` for one. No `unwrap` on input, network or
   guest data.
 - Every machine, point and disk we create has an owner and gets cleaned up, also after a crash or a cancel.
-- A new feature adds its own files. Shared files have one owner at a time, named in docs/HANDOFF.md.
+- A new feature adds its own files. Shared files have one owner at a time: the integrator (docs/WORK_PACKAGES.md).
 
 ## Trust
 - The guest is hostile: it runs AI-written code. What it reports is a claim, so checks run outside it.
@@ -75,5 +75,5 @@ A feature that serves none of these needs the owner's OK.
 ## Docs
 - docs/ROADMAP.md: dates and gates. docs/WORK_PACKAGES.md: who may change what. Read your package before you start.
 - docs/ARCHITECTURE.md, docs/ENGINEERING.md, docs/specs/: how it is built.
-- docs/HANDOFF.md: current state and owners. Replace it, don't append.
+- Current state and owners: kept outside the repo since it is public. Ask the integrator, and never commit them.
 - docs/KNOWN.md: known limits, stated plainly. The README and the video are written from it.
