@@ -160,7 +160,7 @@ pub enum PlatformError {
 
 ## Settings
 
-One typed settings struct, read once at start, with an error that names the wrong field. Two committed profiles: `offline` (all fakes, no keys) and `live`. Secrets come only from the environment.
+One typed settings struct, read once at start, with an error that names the wrong field. Two committed profiles: `offline` (all fakes, no keys) and `live`. Only `owners` may be missing, and then nobody is the owner ([03](specs/03-router.md), "The owner's page about updates"). Secrets come only from the environment.
 
 ## Watching it run
 

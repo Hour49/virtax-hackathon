@@ -2,6 +2,7 @@
 //! with the real run is in `golden_2`.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
 
+mod lost;
 mod pauses;
 mod stage;
 mod stops;
