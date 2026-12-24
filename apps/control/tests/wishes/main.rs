@@ -22,6 +22,7 @@ mod porter;
 mod town;
 
 // What goes on while nobody looks, and what a stop does to it.
+mod more_work;
 mod restart;
 mod work;
 
