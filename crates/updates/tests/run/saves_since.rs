@@ -206,7 +206,7 @@ fn what_is_saved_while_the_owner_thinks_is_looked_for_after_the_answer() {
     let copies_before = copies(&program);
     assert!(stage.saves("pupil-1", "steps", LATE));
     assert!(stage.saves("pupil-2", "other", LATE));
-    assert_eq!(program.questions(), [question.clone()]);
+    assert_eq!(program.questions(), std::slice::from_ref(&question));
     assert_eq!(copies(&program), copies_before, "not before the answer");
     let yes = answer(&question, true);
     assert_eq!(run(program.updates.owner_says(&yes)), Ok(()));
