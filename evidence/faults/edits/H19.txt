@@ -1,0 +1,14 @@
+CHANGE 1
+FILE pages/this-week.php
+SEARCH
+        echo '<p class="empty">No schoolwork this week.</p>';
+REPLACE
+        echo '<p class="empty">No homework this week.</p>';
+END
+FILE pages/this-week.php
+SEARCH
+            echo '<p class="empty">No schoolwork this week for ' . h(implode(' or ', $withoutWork)) . '.</p>';
+REPLACE
+            echo '<p class="empty">No homework this week for ' . h(implode(' or ', $withoutWork)) . '.</p>';
+END
+DONE

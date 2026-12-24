@@ -1,0 +1,14 @@
+CHANGE 1
+FILE pages/missed-deadlines.php
+SEARCH
+    foreach ($api->submissions() as $submission) {
+        $submissions[$submission['assignment']][$submission['pupil']] = $submission;
+    }
+REPLACE
+    foreach (array_unique(array_column(array_merge(...array_column($me['classes'], 'pupils')), 'id')) as $pupil) {
+        foreach ($api->submissions(['pupil' => $pupil]) as $submission) {
+            $submissions[$submission['assignment']][$pupil] = $submission;
+        }
+    }
+END
+DONE

@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use yours_access::Access;
 use yours_checks::run::Runner as CheckRunner;
 use yours_core::Answer;
-use yours_core::formats::check::Check;
+use yours_core::formats::check::{Check, Step};
 use yours_core::formats::journey::Journey;
 use yours_core::formats::release::{AppSource, ImageRef, Migration};
 use yours_core::ids::{FamilyId, MachineId, OperationId, PersonId, PointId, VersionId};
@@ -24,7 +24,7 @@ use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::{AccessChange, LiveStore, ReleaseState, Switch};
 use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::updates::{NewRelease, Worlds};
-use yours_core::ports::versions::{Checks, Observations};
+use yours_core::ports::versions::{Checks, Observations, StepRun};
 use yours_core::secret::Secret;
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_testkit::build::{built, family, file, operation, release, school_time, update, version};
@@ -220,7 +220,9 @@ impl Stage {
     pub async fn new(line: &Line) -> Self {
         let platform = Arc::new(FakePlatform::default());
         let ledger = Arc::new(FakeLedger::default());
-        let live = Arc::new(FakeLive::new(School::invented(), release(OLD)));
+        let mut school = School::invented();
+        school.extras.extend(line.saved_before.iter().cloned());
+        let live = Arc::new(FakeLive::new(school, release(OLD)));
         let database = FakeDatabase::start(platform.clone(), live.clone()).await;
         let database = Arc::new(database.unwrap());
         let clock = Arc::new(FakeClock::new(school_time()));
@@ -360,6 +362,7 @@ impl Stage {
 
     /// The difference of this line is on the page that it names, and not in the right version.
     pub async fn prove(&self, line: &Line) {
+        self.prove_by_a_check(line).await;
         let Some(proof) = &line.proof else { return };
         let version = version_on(&self.new);
         for (host, wanted) in [
@@ -386,6 +389,36 @@ impl Stage {
             let is_there = body.contains(&proof.text);
             assert_eq!(page.status, 200, "{}: {host}", line.id);
             assert_eq!(is_there, wanted, "{}: {host} is not as said", line.id);
+            self.copier.drop_world(&world.id).await.unwrap();
+        }
+    }
+
+    async fn prove_by_a_check(&self, line: &Line) {
+        let Some(check) = &line.only_the_right_one_passes else {
+            return;
+        };
+        let version = version_on(&self.new);
+        let runner = CheckRunner::new(self.visits.clone()).unwrap();
+        for (host, passes) in [(&line.right, true), (&line.new_with_wish, false)] {
+            let wanted = Wanted {
+                release: &self.new,
+                host,
+                version: Some(&version),
+                people: people_of([check]),
+            };
+            let world = self.world(&wanted).await;
+            let ran = runner.run(check, None, &world).await.unwrap();
+            assert_eq!(ran.passed(check), passes, "{}: {host}: {ran:?}", line.id);
+            for step in &ran.steps {
+                let StepRun::Failed(failure) = step else {
+                    continue;
+                };
+                let at = |number: u64| usize::try_from(number).unwrap() - 1;
+                let scene = &check.scenes.as_slice()[at(failure.scene.into())];
+                let step = &scene.steps.as_slice()[at(failure.step.into())];
+                let is_expected = matches!(step, Step::Expect(_));
+                assert!(is_expected, "{}: {host}: {failure:?}", line.id);
+            }
             self.copier.drop_world(&world.id).await.unwrap();
         }
     }

@@ -1,0 +1,15 @@
+CHANGE 1
+NEW pages/help.php
+CONTENT
+<?php
+declare(strict_types=1);
+
+$handler = static function (DataApi $api, array $me): string
+{
+    echo '<h1>Help</h1>'
+        . '<p class="lead">Ask your school if something here does not work for you.</p>';
+    return 'Help';
+};
+return ['menu' => 'Help', 'roles' => ['pupil', 'teacher', 'parent'], 'order' => 3, 'handler' => $handler];
+END
+DONE
