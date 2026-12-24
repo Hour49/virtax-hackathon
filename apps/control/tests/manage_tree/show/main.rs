@@ -1,7 +1,10 @@
-//! Writes the tree with invented wishes, as the browser gets it: for people, and for the measurement in
-//! `evidence/browser/tree.js`. The page is the real one. The ledger and the live database are fakes.
+//! Writes the tree as the browser gets it. The page is always the real one.
 //!
-//! `cargo run -p control --example tree-show -- FOLDER`
+//! `cargo run -p control --example tree-show -- FOLDER` takes invented wishes: for people, and for the
+//! measurement in `evidence/browser/tree.js`. The ledger and the live database are fakes.
+//!
+//! `cargo run -p control --example tree-show -- FOLDER LEDGER PEOPLE RELEASE` takes what a real run has kept
+//! (`stored.rs`), and writes `stored.html`, `stored-words.html` and `stored-grow.html`.
 #![allow(
     dead_code,
     unused_imports,
@@ -17,6 +20,7 @@ mod life;
 mod room;
 #[path = "../../router/stage.rs"]
 mod stage;
+mod stored;
 #[path = "../../router/watch.rs"]
 mod watch;
 #[path = "../wood.rs"]
@@ -28,7 +32,9 @@ mod headers {
 }
 
 use life::{Life, film, long_words, many, twelve};
-use std::path::PathBuf;
+use room::MapRoom;
+use std::path::Path;
+use std::process::ExitCode;
 
 /// The name of the file, the wishes, the release that is live, how each wish stands in the update that is going
 /// on, and how many use the normal app.
@@ -67,16 +73,40 @@ fn cases() -> Vec<Case> {
     ]
 }
 
-#[tokio::main(flavor = "current_thread")]
-async fn main() {
-    let folder = PathBuf::from(std::env::args().nth(1).unwrap());
-    for (name, wishes, live, next, people) in cases() {
-        let room = life::room(&wishes, live, next.as_deref(), people).await;
-        for (more, query) in [("", ""), ("-words", "?words"), ("-grow", "?grow&words")] {
-            let page = room.page_at(&format!("/map/tree{query}")).await;
-            let file = folder.join(format!("{name}{more}.html"));
-            std::fs::write(file, &page.html).unwrap();
-        }
-        println!("{name}");
+/// The page, the same with the words of the wishes, and how it grew.
+async fn write(room: &MapRoom, folder: &Path, name: &str) {
+    for (more, query) in [("", ""), ("-words", "?words"), ("-grow", "?grow&words")] {
+        let page = room.page_at(&format!("/map/tree{query}")).await;
+        let file = folder.join(format!("{name}{more}.html"));
+        std::fs::write(file, &page.html).unwrap();
     }
+    println!("{name}");
+}
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> ExitCode {
+    let given: Vec<_> = std::env::args().skip(1).collect();
+    let given: Vec<_> = given.iter().map(String::as_str).collect();
+    match given[..] {
+        [folder] => {
+            for (name, wishes, live, next, people) in cases() {
+                let room = life::room(&wishes, live, next.as_deref(), people).await;
+                write(&room, Path::new(folder), name).await;
+            }
+        }
+        [folder, ledger, people, live] => {
+            match stored::room(Path::new(ledger), Path::new(people), live).await {
+                Ok(room) => write(&room, Path::new(folder), "stored").await,
+                Err(why) => {
+                    eprintln!("{why}");
+                    return ExitCode::FAILURE;
+                }
+            }
+        }
+        _ => {
+            eprintln!("usage: tree-show FOLDER [LEDGER PEOPLE RELEASE]");
+            return ExitCode::from(2);
+        }
+    }
+    ExitCode::SUCCESS
 }

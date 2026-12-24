@@ -29,6 +29,9 @@
 #[path = "../frame/browser.rs"]
 mod browser;
 mod during;
+mod kept;
+#[path = "show/life.rs"]
+mod life;
 mod look;
 mod past;
 mod people;
@@ -36,6 +39,8 @@ mod people;
 mod room;
 #[path = "../router/stage.rs"]
 mod stage;
+#[path = "show/stored.rs"]
+mod stored;
 #[path = "../router/watch.rs"]
 mod watch;
 mod who;
