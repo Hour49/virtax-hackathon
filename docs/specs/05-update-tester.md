@@ -476,6 +476,7 @@ People who stay on their old version get a fresh fork of it.
 | 6, 12:43 | None. The real AI | Stopped in the middle by a mistake of the script, which had the ledger file open a second time |
 | 7, 13:10 | None. The real AI | The script ended by itself: 34 of 35 checks. Wishes 1 and 9 came along, wish 3 kept its safe old version, and all 114 answered saves are there once. One person got a 502: `evidence/golden-2/README.md` |
 | With planted mistakes, 13:59 | None. The real AI, and two wrong answers put in before | The comparison found both mistakes, and the AI repaired both. The script stopped at the owner's question, because its people had used up their messages. So it did not get to the switch |
+| 8, 15:08 | None. The real AI | **Passed: 42 of 42 checks, and the script ended by itself.** Wishes 1 and 9 were rebuilt and came along, Elia's was moved by git alone, and wish 3 kept its safe old version. No broken page in 500, and all 33 answered saves are there once |
 
 **Without an AI,** none of the three wishes can come along: first test 2 showed that git can't move wish 9, and that wishes 1 and 3 merge without a conflict but then a page is broken. So run 4 shows that the update goes to its end, that no save is lost, and that everybody who stays behind is somewhere safe. `COMES` names the wishes that have to come along when there is an AI.
 

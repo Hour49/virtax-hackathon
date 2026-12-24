@@ -10,7 +10,31 @@ The class app is updated from release 1 to release 2 while people use it. The pl
 [docs/specs/05-update-tester.md](../../docs/specs/05-update-tester.md), "Golden path 2 on virtax". Every run keeps what it said in `results/`, also when it fails.
 The times are of a nested VM on a busy desktop and not for publishing.
 
-**Golden path 2 has not passed yet.** It passes when one run gets to its end by itself and every check is ok.
+**Golden path 2 passed on virtax once: run 8.** It passes when one run gets to its end by itself and every check is ok.
+
+## Run 8, 24 December 2026, 17:08 (`results/golden-2-2026-12-24-150835*`, commit 4970c17)
+
+**42 checks, 0 failed.** The script ended by itself after 438 s; the update took 275 s of that, from "Begin" to the end. Nothing stood in for a part of `control`,
+and nobody helped by hand.
+
+| Wish | What became of it |
+|---|---|
+| 1, two deadlines missed | The merge broke a page, and its own check saw that. The AI built it again with one question. The comparison said "looks different", the owner said yes, and it came along |
+| 9, messages put away | The merge did not fit. The AI built it again with one question, then the same. The message that was put away is still away |
+| 11, tasks handed in | Git alone moved it, and all three tests passed. Nobody was asked |
+| 3, this week | Failed its own check three times, as expected (its check looks for a label that release 2 has renamed). Its person stays on the old version, which was tested as safe |
+
+- **Pages:** 500 looks by five people, and none was broken. The slowest took 1.6 s. One person was told once that the app is newer now, 0.7 s after the switch.
+- **Saves:** 33 were answered with "saved", and each is in the database once. The longest wait during the switch was 0.3 s. None had to be given back in this run.
+- **The AI:** four questions, 0.72 dollars at list prices.
+- **Commits into the ledger:** 2,570, middle 9 ms, 99% under 30 ms, longest 553 ms. Our looks in the same queue: middle 0.4 ms, longest 619 ms.
+
+**What it doesn't show:**
+- It is one run. No other build or test of ours ran beside it (load 12 to 17), and in run 7 and the planted run they did. So it says nothing about why run 7 had a 502, or whether that can
+  come again on a busy computer, and its times can't be compared with theirs.
+- "Begin" and the owner's yes were called by the test program and not through the owner's pages.
+- The wishes were written before (first test 2 and `evidence/fourth-wish`), and not made in this run.
+- The comparison said "looks different" for both wishes that the AI had built again, so a person had to decide.
 
 ## The run with planted mistakes, 24 December 2026, 15:59 (`results/golden-2-2026-12-24-135925*`, commit a688ab9)
 
