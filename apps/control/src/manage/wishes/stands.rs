@@ -209,9 +209,20 @@ impl Facts {
     ///
     /// An update that builds an old wish again makes no new wish of it.
     pub fn wish(&self) -> Option<&VersionRecord> {
+        let latest = || self.wishes().last().map(|wish| wish.now);
+        self.open().or_else(latest)
+    }
+
+    /// The open wish, as far as the rows say it. The trials and the builder can know already that it has ended.
+    pub fn open(&self) -> Option<&VersionRecord> {
         // The newest: for a moment, the ledger still calls a trial open that is over.
-        let open = self.mine().rev().find(|version| self.is_open(version));
-        open.or_else(|| self.wishes().last().map(|wish| wish.now))
+        self.mine().rev().find(|version| self.is_open(version))
+    }
+
+    /// They try this wish, so they can have saved something in it. Also when the time is up and nobody has tidied up.
+    pub fn is_tried(&self, wish: &VersionRecord) -> bool {
+        let trial = self.access.stored_trial();
+        trial.is_some_and(|trial| trial.version == wish.id)
     }
 
     /// `/`. `answers` are about `self.wish()`, and `None` if there is none.

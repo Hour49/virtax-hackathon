@@ -3,11 +3,15 @@
 
 use crate::buttons::kept;
 use crate::outside::Trouble;
-use crate::stage::{BEN, play};
-use crate::town::{CLOCK, STEPS, Town, is};
+use crate::stage::{ANA, BEN, play};
+use crate::town::{CLOCK, SCRIPTS, STEPS, Town, is, reads};
 use control::manage::wishes::words::VERSION;
+use yours_core::operation::OperationState;
+use yours_core::ports::ledger::OperationLog;
 use yours_core::ports::live::ReleaseState;
 use yours_core::serves::{AppVersion, World};
+use yours_core::version::WishState;
+use yours_testkit::build::operation;
 use yours_testkit::live::{LiveCall, LiveFault};
 
 /// The page about the app has a form for another wish, and nobody can send one now.
@@ -184,5 +188,44 @@ fn a_wish_that_is_there_counts_also_without_an_ai() {
             is(&ben.sends(&form, other).await, "sent without an AI");
         }
         assert_eq!(town.rows().await, before);
+    });
+}
+
+/// What they saved in the trial goes away with the wish, so the question says that. The one from before the trial
+/// didn't, and it is no yes to it.
+#[test]
+fn nobody_loses_a_trial_without_having_read_it() {
+    play(async {
+        let town = Town::new().await;
+        let mut ana = town.signs_in(ANA).await;
+        let page = ana.opens("/").await;
+        ana.sends(&page, STEPS).await;
+        let early = ana.chooses(&page, "colours").await;
+        reads(&early, "another app of theirs ends the wish");
+        town.builds().await;
+        let before = town.rows().await;
+        let question = ana.presses(&early, "/use").await;
+        reads(&question, "another app ends what they try");
+        assert_eq!(town.rows().await, before);
+        is(&ana.presses(&question, "/use").await, "their own app");
+        assert_eq!(town.row(ANA).await.stored_trial(), None);
+    });
+}
+
+/// Its row says that it was not built. Only why, nobody can say, because somebody took its operation back by hand.
+#[test]
+fn a_wish_that_has_ended_does_not_end_again() {
+    play(async {
+        let (town, mut ben) = kept().await;
+        let old = ben.opens("/").await;
+        ben.sends(&old, SCRIPTS).await;
+        town.builds().await;
+        let wish = town.made().await.pop().unwrap();
+        assert_eq!(wish.state, WishState::NotBuilt);
+        let (ledger, build) = (&town.stage().ledger, operation(wish.id.as_str()));
+        let taken_back = ledger.set_state(&build, OperationState::Undone).await;
+        taken_back.unwrap();
+        is(&ben.opens("/").await, "no answer from the stores");
+        is(&ben.chooses(&old, "main").await, "the normal app");
     });
 }

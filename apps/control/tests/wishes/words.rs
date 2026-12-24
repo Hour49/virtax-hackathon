@@ -56,7 +56,7 @@ The AI that wrote the test says:
 /// The name of a page, how it is answered, and all that a person reads on it. The wish in it is always
 /// `Tick off steps.`, and the version made of it is `steps`.
 #[rustfmt::skip]
-const PAGES: [(&str, Says, &str); 58] = [
+const PAGES: [(&str, Says, &str); 59] = [
     ("no wish, a pupil", Says::Fine, "
 # Make a wish
 What should your app do for you?
@@ -467,6 +467,11 @@ It is made for the app that you use now. If you change to the normal app, this w
 > Tick off steps.
 It is made for the app that you use now. If you change to your other app, this wish ends.
 <Change my app>(/use; use colours and end steps; version=colours) [Leave it as it is](/)"),
+    ("another app ends what they try", Says::NotPossible, "
+# This ends your wish
+> Tick off steps.
+It is made for the app that you use now. If you change to your other app, this wish ends. What you saved while you tried it goes away too.
+<Change my app>(/use; use colours and end the trial of steps; version=colours) [Leave it as it is](/)"),
     ("no answer from the stores", Says::Failed, "
 # We can't show this page right now
 Something went wrong on our side. We try again by ourselves."),
@@ -788,9 +793,10 @@ fn later() -> Problem {
 fn answer(name: &str) -> ManagePage<'static> {
     let (words, typed, id) = (&steps(), "And a clock.", &version("steps"));
     let not_sent = |typed, why| made(&Shows::NotSent { typed, why });
-    let ends = |to| {
+    let ends = |to, is_tried| {
         made(&Shows::EndsTheWish {
             wish: id,
+            is_tried,
             words,
             to,
         })
@@ -818,8 +824,9 @@ fn answer(name: &str) -> ManagePage<'static> {
         "signed out" => made(&Shows::SignedOut { typed }),
         "no answer about the session" => made(&Shows::NoAnswer { typed }),
         "sent without an AI" => made(&Shows::NoAi { typed }),
-        "another app ends the wish" => ends(&AppVersion::Main),
-        "another app of theirs ends the wish" => ends(&wish("colours")),
+        "another app ends the wish" => ends(&AppVersion::Main, false),
+        "another app of theirs ends the wish" => ends(&wish("colours"), false),
+        "another app ends what they try" => ends(&wish("colours"), true),
         "no answer from the stores" => made(&Shows::CantShow),
         name => question(name),
     }

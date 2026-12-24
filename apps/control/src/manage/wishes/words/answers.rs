@@ -1,7 +1,7 @@
 //! The questions before something changes, and what a form gets that did not work.
 
 use super::super::USE;
-use super::super::forms::{Decision, Deed};
+use super::super::forms::{Decision, Deed, Ends};
 use super::super::places::Unsure;
 use super::parts::{
     Form, act, bright, button, form, look_at, press, quote, to_copy, tried, went_wrong,
@@ -43,6 +43,9 @@ pub fn yes(
     Told::new(says(problem), "Keep this version?", below)
 }
 
+/// Every question that ends a trial says it.
+const GOES_AWAY: &str = "What you saved while you tried it goes away too.";
+
 /// "Remove this version?" It can't be undone, so its button is never the bright one.
 pub fn no(
     wish: &VersionId,
@@ -53,7 +56,7 @@ pub fn no(
     let deed = Deed::Decide(Decision::No, wish);
     let remove = press(TRIAL_NO, &deed, wish, "<button>Remove it</button>", around);
     let below = format!(
-        "{}{}<p>What you saved while you tried it goes away too. Your own app stays as it is.</p>{}",
+        "{}{}<p>{GOES_AWAY} Your own app stays as it is.</p>{}",
         went_wrong(problem),
         quote(words),
         act(&[remove, try_some_more(around)]),
@@ -66,16 +69,17 @@ fn try_some_more(around: &Around<'_>) -> String {
 }
 
 /// They want another app while a wish is open.
-pub fn ends(wish: &VersionId, words: &WishWords, to: &AppVersion, around: &Around<'_>) -> Told {
+pub fn ends(ends: Ends<'_>, words: &WishWords, to: &AppVersion, around: &Around<'_>) -> Told {
     let app = match to {
         AppVersion::Main => "the normal app",
         AppVersion::Wish(_) => "your other app",
     };
-    let ends = Some(wish);
+    let too = if ends.is_tried { GOES_AWAY } else { "" };
+    let ends = Some(ends);
     let deed = Deed::Use { to, ends };
     let change = press(USE, &deed, to, "<button>Change my app</button>", around);
     let below = format!(
-        "{}<p>It is made for the app that you use now. If you change to {app}, this wish ends.</p>{}",
+        "{}<p>It is made for the app that you use now. If you change to {app}, this wish ends. {too}</p>{}",
         quote(words),
         act(&[change, button("Leave it as it is", "/")]),
     );
