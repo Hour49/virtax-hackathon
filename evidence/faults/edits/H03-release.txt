@@ -1,0 +1,26 @@
+CHANGE 1
+FILE pages/assignments.php
+SEARCH
+    <ul class="cards assignment-list">
+REPLACE
+    <table class="assignment-list">
+END
+FILE pages/assignments.php
+SEARCH
+            <li class="panel" id="assignment-<?= h($assignment['id']) ?>">
+REPLACE
+            <tr id="assignment-<?= h($assignment['id']) ?>"><td>
+END
+FILE pages/assignments.php
+SEARCH
+            </li>
+REPLACE
+            </td></tr>
+END
+FILE pages/assignments.php
+SEARCH
+    </ul>
+REPLACE
+    </table>
+END
+DONE

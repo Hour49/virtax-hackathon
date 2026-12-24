@@ -14,6 +14,7 @@ mod browser;
 mod door;
 mod forms;
 mod hop;
+mod sentence;
 mod sign_in;
 #[path = "../router/stage.rs"]
 mod stage;

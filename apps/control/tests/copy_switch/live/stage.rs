@@ -96,7 +96,7 @@ impl Stage {
             fleet: self.live.fleet.clone(),
             connections: self.live.store.clone(),
             schools: databases::schools(&self.virtax, &self.databases, image, size),
-            limit: Arc::new(FiveSeconds),
+            limit: Arc::new(Limit(5)),
             one_pause: self.one_pause.clone(),
         })
     }
@@ -141,12 +141,12 @@ impl Stage {
     }
 }
 
-/// As in `control` (spec 05).
-struct FiveSeconds;
+/// So many seconds. As in `control` (spec 05): 5 for a copy, and 8 for the point of a switch.
+pub struct Limit(pub u64);
 
-impl PauseLimit for FiveSeconds {
+impl PauseLimit for Limit {
     fn over(&self) -> std::pin::Pin<Box<dyn Future<Output = ()> + Send + '_>> {
-        Box::pin(sleep(Duration::from_secs(5)))
+        Box::pin(sleep(Duration::from_secs(self.0)))
     }
 }
 
