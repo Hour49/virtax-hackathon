@@ -187,7 +187,7 @@ State them plainly. The README and the video script are written from this file.
 - A trial of a wish lasts 7 days. Without a yes by then, the wish goes away with everything that was saved in it.
 - While the start of a trial waits, for example for room, its author can't try another wish, and can't say no to this one
   yet.
-- The pages for wishes have run on virtax once, with a real AI and one sentence, and a test program made the clicks (golden path 1, below).
+- The pages for wishes have run on virtax twice, with a real AI and one sentence each, and a test program made the clicks (golden path 1, below).
   Otherwise they have run only offline: on fakes, with recorded answers of an AI. In our `live` profile the AI is off unless somebody
   turns it on, so there they say that nobody can make a wish
   (what a real AI has built: see "Which stored runs show a real AI" below).
@@ -265,12 +265,13 @@ State them plainly. The README and the video script are written from this file.
 - Golden path 1, from a sentence to an app of one's own while others stay on the main app, works offline
   (`apps/control/tests/golden_1`), also in Chromium and Firefox (`evidence/golden-1/rehearse.sh`). virtax, the databases and the
   AI are fakes there.
-- **On virtax, golden path 1 has run once, and it passed:** 24 December, with a real AI and one sentence, "Show me one page with everything
-  for this week." Two invented people made this wish, one after the other. Each time the AI wrote it and it passed its own test. One kept it and
-  got their own version, the other said no and stayed on the main app, and a third one had the main app all the time. Test programs in Chromium
-  were in the place of the people, on a busy desktop. So it says nothing about how often it works or about other wishes, and no real person
-  has done it. What the wish's own test said was not stored. The script checks two more things since then, that the test ran and that the
-  new page shows rows, and these two checks have not run on virtax yet: `evidence/golden-1/README.md`.
+- **On virtax, golden path 1 has run twice, and it passed both times:** 24 December, with a real AI and two sentences, "Show me one page with
+  everything for this week." and "Show me one page with what my child still has to hand in." In each run two invented people made the wish, one
+  after the other. The AI wrote it each time and it passed its own test. One kept it and got their own version, the other said no and stayed on
+  the main app, and a third one had the main app all the time. In the second run, a new open task was on the page at each look, and the one just handed in
+  was not. In the first run nobody checked such rows, and what the wish's own test said was not stored. Test programs in Chromium were in the place of
+  the people, on a busy desktop. So it says nothing about how often it works or about other wishes, and no real person has done it:
+  `evidence/golden-1/README.md`.
 - An update was started on virtax thirteen times on 24 December, two of them with planted mistakes. Runs 1 and 6 were stopped in the middle, runs 2 to 4 got to the end with fakes
   for some parts or without an AI, and run 5 was finished by hand. In run 7 the script got to its end by itself, two wishes were
   rebuilt by the AI and came along, and no save was lost. But one person got an error page (502), because a data request took over 2 seconds.
@@ -338,8 +339,8 @@ State them plainly. The README and the video script are written from this file.
     In `-135925*`, the first run with the same two planted answers, the real AI repaired both too, but that run did not get to the switch.
   - *By our scripts, and not by the product:* `evidence/first-test-2/`, `evidence/fourth-wish/`, and the recorded answers to wishes 1 to 3 in
     `crates/wishes/src/build/tests/recorded/`.
-  - *A new wish from somebody's sentence, on virtax, in `control`'s own wiring:* `evidence/golden-1/results/golden-1-2026-12-24-174950*`, 24 December, one run with one
-    sentence and three questions. All other tests of the builder use recorded or made-up answers.
+  - *A new wish from somebody's sentence, on virtax, in `control`'s own wiring:* `evidence/golden-1/results/golden-1-2026-12-24-174950*` and `-183109*`, 24 December,
+    two runs with one sentence and three questions each. All other tests of the builder use recorded or made-up answers.
 - The AI client that uses a key was tried against a small server of our own only, never against a real service or a real bill.
 - **The way to the AI through `claude -p` is for the owner's own wishes.** Anthropic doesn't permit sending the requests of other people
   through a personal plan ([its page](https://code.claude.com/docs/en/legal-and-compliance), read on 24 December). A public demo needs a key, or no AI.
