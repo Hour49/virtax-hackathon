@@ -36,9 +36,11 @@ It keeps everything it says in a file of its own in `results/`, also when it fai
 **The run is red if**
 
 - one of the four doesn't sleep in time. The limit comes from the times of our rule, and there is no number for it in the script
+- one of the four sleeps too early: before the time of our rule has passed since the beginning of that person's last visit. The script looks every five seconds
 - one of the four machines is removed, or somebody has another machine afterwards. Then it was not a sleep
 - our own records don't say that it sleeps. Then it was not our rule that did it
-- the visit of one person wakes the machine of another
+- the visit of one person wakes the machine of another, also if it wakes a moment later: before the next person comes, the list has to stay as it should be for ten more
+  looks, one second apart
 - somebody misses their wish or their save, before or after, or gets a broken page. Our page "Starting" is not broken: they load it again, as it asks them to
 - an answered save is not in the database exactly once
 - a number about the memory is missing, or virtax gives no list. A missing answer is never taken for 0 or for "nothing"
@@ -46,6 +48,10 @@ It keeps everything it says in a file of its own in `results/`, also when it fai
 **Memory is written down and never judged.** It is read five times each: while all four are awake, while all four sleep, and when all are back. Each time there are
 three numbers: what virtax holds in memory for machines and points (its own tool counts shared pages once), what the whole server uses, and what virtax's storage
 uses. The output has every value. **It is published as well if the memory doesn't fall.**
+
+"It fell" is said only if all five looks while they slept lie below all five from before, by at least what one fork takes: 8 MiB in virtax's own count and 22 on the whole
+server ([spec 01](../../docs/specs/01-fleet.md), "Memory of one more fork"), and 64 of storage (the try below). "It rose" is the same the other way round. Everything else is
+"No clear change".
 
 ## What it can't show
 

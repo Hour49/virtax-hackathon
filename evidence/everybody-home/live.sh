@@ -99,6 +99,16 @@ settles() { # WANTED COMMAND...: asks some more times, because a change takes a 
     done
     echo "$now"
 }
+stays() { # WANTED: `stand` gives this, and goes on giving it. A machine can wake a moment after somebody else's visit
+    local now
+    now=$(settles "$1" stand)
+    for _ in {1..10}; do
+        [ "$now" = "$1" ] || break
+        sleep 1
+        now=$(stand) || true
+    done
+    echo "$now"
+}
 
 # --- the memory: what virtax holds for machines and points, what the whole server uses, and what virtax's storage uses
 LOOK=$(cat <<'REMOTE'
@@ -125,12 +135,16 @@ expect_memory() { # NAME WHEN
     memory "$1" "$2" || read='no, a number is missing'
     expect "the memory was read five times, $2" yes "$read"
 }
-middle() { cut -d ' ' -f "$2" "$work/memory.$1" | sort -n | sed -n 3p; } # NAME COLUMN
-compare() { # COLUMN TEXT: the middle of the five looks each time
-    local awake asleep back fell="It fell"
-    awake=$(middle awake "$1") asleep=$(middle asleep "$1") back=$(middle back "$1")
-    [ "$asleep" -lt "$awake" ] || fell="It did not fall"
-    echo "            $2: $((awake >> 20)) MiB awake, $((asleep >> 20)) asleep, $((back >> 20)) back. $fell while they slept"
+of_five() { cut -d ' ' -f "$2" "$work/memory.$1" | sort -n | sed -n "$3p"; } # NAME COLUMN PLACE: 1 is the lowest look, 3 the middle
+# The looks of both times have to lie apart, by at least what one fork takes in this measure (README.md, fixed before the run).
+compare() { # COLUMN MARGIN_MIB TEXT
+    local when all='' said="No clear change"
+    for when in awake asleep back; do
+        all+="$(($(of_five $when "$1" 3) >> 20)) MiB $when ($(($(of_five $when "$1" 1) >> 20)) to $(($(of_five $when "$1" 5) >> 20))), "
+    done
+    if [ $(($(of_five awake "$1" 1) - $(of_five asleep "$1" 5))) -ge $(($2 << 20)) ]; then said="It fell"; fi
+    if [ $(($(of_five asleep "$1" 1) - $(of_five awake "$1" 5))) -ge $(($2 << 20)) ]; then said="It rose"; fi
+    echo "            $3: ${all%, }. $said while they slept"
 }
 
 use_our_vm
@@ -161,12 +175,13 @@ stop_control
 part "four people have a version, and people save"
 "$program" "$work/live.json" wishes "$ROOT/evidence" 2>"$work/wishes.said"
 start_desk
+touch "$work/saves"
 "$program" saves "$PUBLIC" "$work/saves" 3000 1 40 3 teacher-1 pupil-1 pupil-3 2>"$work/savers.said" &
 savers=$!
 saved_twice() {
     local who
     for who in teacher-1 pupil-1 pupil-3; do
-        [ "$(grep -c " save-$who-[0-9]* saved\$" "$work/saves" 2>/dev/null)" -ge 2 ] || return 1
+        [ "$(grep -c " save-$who-[0-9]* saved\$" "$work/saves")" -ge 2 ] || return 1
     done
 }
 soon 120 saved_twice
@@ -180,7 +195,11 @@ comes() { # PERSON: what they find
     # shellcheck disable=SC2086 # two words
     "$home" visits "$PUBLIC" "$1" ${last[$1]} 120 2>>"$work/visits.said" || echo "the test program failed"
 }
-for who in "${PEOPLE[@]}"; do expect "$who finds their wish and their save" "wish and save" "$(comes "$who")"; done
+declare -A came_at
+for who in "${PEOPLE[@]}"; do
+    came_at[$who]=$(ms)
+    expect "$who finds their wish and their save" "wish and save" "$(comes "$who")"
+done
 
 machines=$(in_our_records id)
 expect "each of the four has one machine" "${PEOPLE[*]}" "$(tr ' ' '\n' <<<"$machines" | cut -d = -f 1 | paste -sd ' ')"
@@ -197,8 +216,13 @@ limit=$((sleeps + 3 * every)) since=$(ms)
 all_asleep=$(stands_if_awake)
 while :; do
     now=$(stand) || die "virtax gave no list of its machines"
-    [ "$now" != "$all_asleep" ] || break
     [[ $now != *=gone* ]] || die "a machine is gone and does not sleep: $now"
+    for one in $now; do
+        # `control` counts in whole seconds, so it can be one second early.
+        [ "${one#*=}" = running ] || [ $(($(ms) - came_at[${one%%=*}])) -ge $(((sleeps - 1) * 1000)) ] ||
+            die "a machine sleeps before the time of our rule: $now"
+    done
+    [ "$now" != "$all_asleep" ] || break
     [ $(($(ms) - since)) -lt $((limit * 1000)) ] || die "not everybody sleeps in time: $now"
     sleep 5
 done
@@ -214,7 +238,7 @@ for who in "${PEOPLE[@]}"; do
     expect "$who finds their wish and their save, back again" "wish and save" "$(comes "$who")"
     came+=("$who")
     wanted=$(stands_if_awake "${came[@]}")
-    expect "after the visit of $who, virtax's list" "$wanted" "$(settles "$wanted" stand)"
+    expect "after the visit of $who, virtax's list" "$wanted" "$(stays "$wanted")"
 done
 expect_memory back "all four are back"
 
@@ -223,9 +247,9 @@ expect "everybody has the machine from before" "$machines" "$(in_our_records id)
 database=$(live_database)
 nothing_lost "$database" "at the end"
 if [ "$failed" = 0 ]; then
-    compare 1 "held by machines and points"
-    compare 2 "used on the whole server"
-    compare 3 "virtax's storage"
+    compare 1 8 "held by machines and points"
+    compare 2 22 "used on the whole server"
+    compare 3 64 "virtax's storage"
 fi
 exec {to_desk}>&-
 wait "$desk"

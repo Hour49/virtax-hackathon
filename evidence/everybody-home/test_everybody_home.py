@@ -1,8 +1,7 @@
 """Tests when "everybody goes home" is red, without a VM: `python3 evidence/everybody-home/test_everybody_home.py`.
 
 live.sh, the helpers that it uses and infra/lib.sh are the real ones. vx, the VM, docker, cargo and our programs are
-fakes that keep their state in a file. `date` and `sleep` are fakes too: only `sleep` moves the clock, so no limit here
-depends on how busy this computer is. A machine sleeps when nobody has used it for SLEEPS seconds of that clock.
+fakes. `date` and `sleep` are fakes too: only `sleep` moves the clock, so no limit here depends on how busy this computer is. A machine sleeps when nobody has used it for SLEEPS seconds of that clock.
 
 So this says nothing about virtax or about our rule: only that the script can't end green when somebody's machine did
 not sleep, was replaced or woke for another person, when a save or a number is missing, or when it was cut off.
@@ -14,299 +13,286 @@ import pathlib
 import re
 import shutil
 import signal
+import socketserver
 import subprocess
+import sys
 import tempfile
+import threading
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+sys.path.insert(0, str(HERE.parent))
+from test_live_run import ASK, Call  # noqa: E402
+
 SCRIPT = "evidence/everybody-home/live.sh"
 REAL = (SCRIPT, "infra/lib.sh", "apps/control/profiles/live.json",
         *(f"apps/control/tests/{one}.sh" for one in ("in-the-vm", "live-helpers", "saves-helpers")))
-MOST_SECONDS = 120  # only for one that hangs. A run takes some seconds
-FAKE = r'''
-import fcntl, json, os, pathlib, signal, sys, time
-
-FOLDER = pathlib.Path(os.environ["FOLDER"])
-FAULT = os.environ.get("FAULT", "")
-CUT = os.environ.get("CUT", "")
-SLEEPS, EVERY = 40, 10
-MIB = 1 << 20
-KINDS = ("machine", "point", "disk", "network")
-
-
-class State:
-    """The state of all fakes. Only one of them has it at a time."""
-
-    def __enter__(self):
-        self.file = open(FOLDER / "state.json", "r+")
-        fcntl.flock(self.file, fcntl.LOCK_EX)
-        self.all = json.load(self.file)
-        return self.all
-
-    def __exit__(self, *_):
-        self.file.seek(0)
-        self.file.truncate()
-        json.dump(self.all, self.file)
-        self.file.close()
-
-
-def forks(state):
-    return {one["person"]: one for one in state["things"].values() if one.get("person")}
-
-
-def add(state, name, kind, **more):
-    state["things"][name] = {"id": name, "kind": kind, **more}
-
-
-def uses(state, person):
-    """Somebody opens a page: their machine starts or wakes."""
-    if person not in PEOPLE:
-        return
-    one = forks(state).get(person)
-    if one is None:
-        state["forks"] += 1
-        name = f"fork-{state['forks']}"
-        add(state, name, "machine", person=person, phase="running", used=0)
-        one = state["things"][name]
-    one.update(phase="running", used=state["clock"])
-
-
 PEOPLE = ("parent-1", "parent-2", "pupil-3", "teacher-1")
-
-
-def time_goes_on(state):
-    """What our rule and the faults do while nobody comes."""
-    if FAULT == "sleeps too early" and state["visits"] == 4 and not state["night"]:
-        forks(state)["pupil-3"].update(phase="hibernated")
-    for person, one in forks(state).items():
-        if one["phase"] != "running" or state["clock"] - one["used"] < SLEEPS or FAULT == "never sleeps" and person == "parent-2":
-            continue
-        state["night"] = True
-        one["phase"] = "hibernated"
-        if FAULT == "removed" and person == "pupil-3":
-            del state["things"][one["id"]]
-
-
-def wanted(one):
-    return "running" if FAULT == "wakes in the night" and one.get("person") == "pupil-3" else one["phase"]
-
-
-def cut_off():
-    """As ctrl+c in a terminal: everybody in the group gets it."""
-    signal.signal(signal.SIGINT, signal.SIG_IGN)
-    os.killpg(os.getpgrp(), signal.SIGINT)
-
-
-def vx(words):
-    with State() as state:
-        if words == ["version"]:
-            print("vx 0.0.0, a fake")
-        elif words[0] in KINDS and words[1] == "list":
-            time_goes_on(state)
-            if CUT and state["visits"] >= 4 and not state["cut"]:
-                state["cut"] = 1
-                cut_off()
-            if state["night"] and FAULT == "no list":
-                return 1
-            if state["night"] and FAULT == "an empty list":
-                return 0
-            label = f"yours={state['mark']}.ledger"
-            asked = words[words.index("--label") + 1] if "--label" in words else label
-            there = [one for one in state["things"].values() if one["kind"] == words[0]] if asked == label else []
-            print(json.dumps({words[0] + "s": [
-                {"id": one["id"], "labels": {"yours": label.removeprefix("yours=")}}
-                | ({"phase": one["phase"], "wanted": wanted(one)} if words[0] == "machine" else {}) for one in there]}))
-        elif words[:2] == ["machine", "get"]:
-            print(json.dumps({"id": words[2], "shape": {"memory": 512 * MIB if words[2] == "database" else 256 * MIB}}))
-        elif words[:2] == ["machine", "exec"] and "FROM messages WHERE text LIKE" in words[-1]:
-            saved = [line.split()[2] for line in (FOLDER / "saves").read_text().splitlines()]
-            for text in saved[1:] if FAULT == "lost in the database" else saved:
-                print(f"{text}|1")
-        elif words[:2] == ["machine", "stop"]:
-            if CUT == "twice" and state["cut"] == 1:
-                state["cut"] = 2
-                cut_off()
-        elif words[0] in KINDS and words[1] == "remove":
-            state["too_early"] |= state["desk"] == "runs"
-            state["things"].pop(words[2], None)
-        elif words[:3] == ["secret", "store", "create"]:
-            sys.stdin.read()
-            add(state, "a-store", "store")
-            print('{"id": "a-store"}')
-        elif words[:3] == ["secret", "store", "remove"]:
-            del state["things"][words[3]]
-        elif words[:2] == ["secret", "remove"]:
-            pass
-        elif words == ["cluster", "pool", "--json"]:
-            volumes = [{"used": (3000 + 256 * state["night"]) * MIB}]
-            if state["night"] and FAULT == "no storage":
-                volumes = []
-            if state["night"] and FAULT == "storage without a number":
-                volumes.append({"used": None})
-            print(json.dumps({"volumes": volumes}))
-        else:
-            print(f"the fake vx does not know: {words}", file=sys.stderr)
-            return 64
-    return 0
-
-
-def look(_):
-    """The memory of the server, as the script asks for it over ssh."""
-    with State() as state:
-        awake = sum(one["phase"] == "running" for one in forks(state).values())
-        asleep = state["night"] and awake == 0
-        held = {"abi": 2, "in_memory": (500 + 64 * (4 if FAULT == "it doesn't fall" else awake)) * MIB}
-        available = str(5000000 - 65536 * awake)
-        if FAULT == "no tool" or asleep and FAULT == "the tool fails":
-            return 1
-        if asleep and FAULT == "no number":
-            del held["in_memory"]
-        if asleep and FAULT == "a word for a number":
-            held["in_memory"] = "much"
-        if asleep and FAULT == "nothing available":
-            available = ""
-        print(f"8000000 {available} {json.dumps(held)}")
-        if asleep and FAULT == "wakes by itself":
-            uses(state, "parent-1")
-    return 0
-
-
-def first_database(words):
-    with State() as state:
-        state["mark"] = json.loads(pathlib.Path(words[0]).read_text())["virtax_mark"]
-        for name, kind in (("app", "machine"), ("database", "machine"), ("a-disk", "disk"), ("a-network", "network"), ("a-point", "point")):
-            add(state, name, kind, **({"phase": "running"} if kind == "machine" else {}))
-    return 0
-
-
-def control(_):
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    print("ready", flush=True)
-    while True:
-        signal.pause()
-
-
-def machines():
-    with State() as state:
-        rows = [{"id": "app", "purpose": {"app": {"kind": "everyone"}}, "state": "running"},
-                {"id": "database", "purpose": "database", "state": "running"}]
-        for person, one in forks(state).items():
-            asleep = one["phase"] == "hibernated" and FAULT != "virtax did it by itself"
-            rows.append({"id": one["id"], "purpose": {"app": {"kind": "private", "person": person, "epoch": 1}},
-                         "state": "sleeping" if asleep else "running"})
-            if FAULT == "two machines" and person == "parent-1":
-                rows.append(rows[-1] | {"id": "fork-9"})
-        return json.dumps(rows)
-
-
-def golden(words):
-    if words[0] == "saves":
-        _, _, file, _, first, last, _, *people = words
-        number = int(first)
-        while FAULT == "nobody can save" and not os.path.exists(file + ".stop"):
-            time.sleep(0.01)
-        while not os.path.exists(file + ".stop") and number <= int(last):
-            for person in people:
-                with State() as state:
-                    uses(state, person)
-                line = f"1700000000000 1700000000001 save-{person}-{number} saved\n"
-                for each in (pathlib.Path(file), FOLDER / "saves"):
-                    with open(each, "a") as log:
-                        log.write(line)
-            number += 1
-            time.sleep(0.02)
-    elif words[0] == "puts-away":
-        with State() as state:
-            uses(state, "parent-1")
-            state["away"] = words[3]
-        print("put away")
-    elif words[1] == "wishes":
-        pass
-    elif words[1] == "serves":
-        with State() as state:
-            state["desk"] = "runs"
-        print("ready", flush=True)
-        for line in sys.stdin:
-            if line != "machines\n":
-                return 64
-            print(machines(), flush=True)
-        # The real one lets the open pages end first.
-        time.sleep(1)
-        with State() as state:
-            state["desk"] = "ended by itself"
-    else:
-        return 64
-    return 0
-
-
-def last_save(person):
-    return [text for line in (FOLDER / "saves").read_text().splitlines() if (text := line.split()[2]).startswith(f"save-{person}-")][-1]
-
-
-def home(words):
-    if words == ["times"]:
-        print(SLEEPS, EVERY)
-        return 0
-    _, _, person, how, text, _ = words
-    with State() as state:
-        state["visits"] += 1
-        back = state["night"]
-        if back and FAULT == "another machine" and person == "parent-1":
-            del state["things"][forks(state)[person]["id"]]
-        for one in PEOPLE if back and FAULT == "all wake" else (person,):
-            uses(state, one)
-        if person == "pupil-3" and FAULT == ("no save after" if back else "no save before"):
-            print("the save is not there")
-        elif how == "away":
-            print("wish and save" if text == state["away"] == last_save("pupil-1") else "the message is there again")
-        else:
-            print("wish and save" if text == last_save({"parent-2": "pupil-3"}.get(person, person)) else "the save is not there")
-    return 0
-
-
-def clock(words):
-    with State() as state:
-        print(int(state["clock"] * 1000))
-    return 0
-
-
-def sleep(words):
-    with State() as state:
-        # With this fault the script waits for two minutes.
-        state["clock"] += float(words[0]) * (100 if FAULT == "nobody can save" and state["desk"] == "runs" else 1)
-    time.sleep(0.002)
-    return 0
-
-
-sys.exit({"vx": vx, "look": look, "first-database": first_database, "control": control, "golden": golden, "home": home,
-          "clock": clock, "sleep": sleep}[sys.argv[1]](sys.argv[2:]))
-'''
-AS_FAKE = 'exec python3 -S "$FOLDER/fake.py" {} "$@"'
+MOST_SECONDS = 120  # only for one that hangs. A run takes some seconds
+KINDS = ("machine", "point", "disk", "network")
+MIB = 1 << 20
+SLEEPS, EVERY = 60, 10
+# Without a Python of their own: each only asks the fake in this process (`ASK` in ../test_live_run.py), by its own name.
 PROGRAMS = {
-    "bin/vx": AS_FAKE.format("vx"),
-    "bin/sleep": AS_FAKE.format("sleep"),
-    "bin/date": '[ "$*" = +%s%3N ] || exec /usr/bin/date "$@"\n' + AS_FAKE.format("clock"),
-    "bin/docker": "cat >/dev/null",
-    "bin/curl": 'echo "docker-content-digest: sha256:0000"',
-    "bin/cargo": '''[ "$1" != metadata ] || printf '{"target_directory": "%s"}' "$FOLDER/target"''',
-    "target/debug/first-database": AS_FAKE.format("first-database"),
-    "target/debug/control": AS_FAKE.format("control"),
-    "target/debug/examples/golden-2-live": AS_FAKE.format("golden"),
-    "target/debug/examples/everybody-home-live": AS_FAKE.format("home"),
-    "target/x86_64-unknown-linux-gnu/release/doorman": "",
-    "repo/releases/make": "",
-    "repo/infra/vm.sh": '''case "$*" in
+    **dict.fromkeys(("bin/vx", "bin/sleep", "bin/look", "bin/people", "target/debug/first-database", "target/debug/examples/everybody-home-live"), ASK),
+    # It is given a secret, and has to take it.
+    "bin/vx": """#!/usr/bin/env bash
+[ "$1 $2 $3" != "secret store create" ] || cat >/dev/null
+exec "${0%/*}/asks/vx" "$@"
+""",
+    "bin/asks/vx": ASK,
+    "bin/date": """#!/usr/bin/env bash
+[ "$*" = +%s%3N ] || exec /usr/bin/date "$@"
+exec "${0%/*}/asks/clock"
+""",
+    "bin/asks/clock": ASK,
+    "bin/docker": "#!/bin/sh\ncat >/dev/null\n",
+    "bin/curl": '#!/bin/sh\necho "docker-content-digest: sha256:0000"\n',
+    "bin/cargo": """#!/bin/sh
+[ "$1" != metadata ] || printf '{"target_directory": "%s"}' "$FOLDER/target"
+""",
+    "target/debug/control": """#!/usr/bin/env bash
+trap 'exit 0' TERM
+echo ready
+while :; do read -r -t 1 <> <(:) || true; done
+""",
+    "target/debug/examples/golden-2-live": """#!/usr/bin/env bash
+case "$1 $2" in
+"saves "*)
+    number=$5
+    until [ -e "$3.stop" ] || [ "$number" -gt "$6" ]; do
+        people saves "$number" "${@:8}" >>"$3"
+        number=$((number + 1))
+        /bin/sleep 0.02
+    done ;;
+"puts-away "*) people puts-away "$4" ;;
+*" wishes") ;;
+*" serves")
+    people serves
+    while read -r line; do people "$line"; done
+    # The real one lets the open pages end first.
+    /bin/sleep 1
+    people has-ended ;;
+*) exit 64 ;;
+esac
+""",
+    "target/x86_64-unknown-linux-gnu/release/doorman": "#!/bin/sh\n",
+    "repo/releases/make": "#!/bin/sh\n",
+    "repo/infra/vm.sh": """#!/usr/bin/env bash
+case "$*" in
 env) echo "export VIRTAX_API_KEY=a-key VIRTAX_REGISTRY=r:1 VIRTAX_REGISTRY_PUSH=p:1" ;;
 "ssh uname -r") echo a-fake-kernel ;;
-*virtax-module-look*) exec python3 -S "$FOLDER/fake.py" look ;;
+*virtax-module-look*) exec look ;;
 "ssh bash -s -- "*) cat >/dev/null; echo ready ;;
 "ssh bash -s") cat >/dev/null; echo removed ;;
 *"cat >/dev/null") cat >/dev/null ;;
-esac''',
+esac
+""",
 }
-START = {"clock": 1000.0, "things": {}, "forks": 0, "visits": 0, "night": False, "cut": 0, "mark": "nobody", "away": "", "desk": "", "too_early": False}
+
+
+class Fake(socketserver.ThreadingTCPServer):
+    """vx, the memory of the server, our programs and the clock, with the state that they share. One call at a time."""
+
+    daemon_threads = True
+    block_on_close = False
+    request_queue_size = 100
+
+    def __init__(self, fault, cut):
+        super().__init__(("127.0.0.1", 0), Asked)
+        self.fault, self.cut, self.lock, self.script = fault, cut, threading.Lock(), None
+        self.clock, self.things, self.saved, self.mark, self.away = 1000.0, {}, [], "nobody", ""
+        self.forks_made = self.visits = self.looks = self.cuts = 0
+        self.night, self.desk, self.too_early = False, "", False
+        threading.Thread(target=self.serve_forever, args=(0.01,), daemon=True).start()
+
+    def forks(self):
+        return {one["person"]: one for one in self.things.values() if one.get("person")}
+
+    def add(self, name, kind, **more):
+        self.things[name] = {"id": name, "kind": kind, **more}
+
+    def uses(self, person):
+        """Somebody opens a page: their machine starts or wakes."""
+        if person not in PEOPLE:
+            return
+        if person not in self.forks():
+            self.forks_made += 1
+            self.add(f"fork-{self.forks_made}", "machine", person=person)
+        self.forks()[person].update(phase="running", used=self.clock)
+
+    def time_goes_on(self):
+        """What our rule and the faults do while nobody comes."""
+        if self.fault == "sleeps too early" and self.visits == 4 and "pupil-3" in self.forks():
+            self.forks()["pupil-3"].update(phase="hibernated")
+        if self.fault == "wakes a moment later" and self.visits == 5 and self.clock - self.forks()["parent-1"]["used"] >= 3:
+            self.uses("parent-2")
+        after = SLEEPS - 15 if self.fault == "a shorter rule" else SLEEPS
+        for person, one in self.forks().items():
+            if one["phase"] != "running" or self.clock - one["used"] < after or self.fault == "never sleeps" and person == "parent-2":
+                continue
+            self.night = True
+            one["phase"] = "hibernated"
+            if self.fault == "removed" and person == "pupil-3":
+                del self.things[one["id"]]
+
+    def cut_off(self):
+        """As ctrl+c in a terminal: everybody in the group gets it."""
+        self.cuts += 1
+        os.killpg(self.script, signal.SIGINT)
+
+
+class Asked(Call):
+    """One call of a program. Each method below has the name of its program, and gives the exit code or None for 0."""
+
+    def handle(self):
+        try:
+            name = self.word().replace("-", "_")
+            words = [self.word() for _ in range(int(self.word()))]
+            with self.server.lock:
+                code = getattr(self, name)(self.server, words)
+            self.say(code or 0, "x")
+        except OSError:
+            pass  # whoever asked was ended
+
+    def vx(self, fake, words):
+        if words == ["version"]:
+            self.say("vx 0.0.0, a fake")
+        elif words[0] in KINDS and words[1] == "list":
+            fake.time_goes_on()
+            if fake.cut and fake.visits >= 4 and not fake.cuts:
+                fake.cut_off()
+            if fake.night and fake.fault in ("no list", "an empty list"):
+                return fake.fault == "no list"
+            yours = fake.mark + ".ledger"
+            asked = self.flag_of(words, "--label", f"yours={yours}")
+            there = [one for one in fake.things.values() if one["kind"] == words[0] and asked == f"yours={yours}"]
+            self.say(json.dumps({words[0] + "s": [{"id": one["id"], "labels": {"yours": yours}} | self.phase(fake, one) for one in there]}))
+        elif words[:2] == ["machine", "get"]:
+            self.say(json.dumps({"id": words[2], "shape": {"memory": (512 if words[2] == "database" else 256) * MIB}}))
+        elif words[:2] == ["machine", "exec"] and "FROM messages WHERE text LIKE" in words[-1]:
+            self.say("\n".join(f"{text}|1" for text in fake.saved[1 if fake.fault == "lost in the database" else 0:]))
+        elif words[:2] == ["machine", "stop"]:
+            if fake.cut == "twice" and fake.cuts == 1:
+                fake.cut_off()
+        elif words[0] in KINDS and words[1] == "remove":
+            fake.too_early |= fake.desk == "runs"
+            fake.things.pop(words[2], None)
+        elif words[:3] == ["secret", "store", "create"]:
+            fake.add("a-store", "store")
+            self.say('{"id": "a-store"}')
+        elif words[:3] == ["secret", "store", "remove"]:
+            del fake.things[words[3]]
+        elif words == ["cluster", "pool", "--json"]:
+            volumes = [{"used": (3000 + 256 * fake.night) * MIB}]
+            if fake.night and fake.fault == "no storage":
+                volumes = []
+            if fake.night and fake.fault == "storage without a number":
+                volumes.append({"used": None})
+            self.say(json.dumps({"volumes": volumes}))
+        elif words[:2] != ["secret", "remove"]:
+            self.say(f"the fake vx does not know: {words}", "e")
+            return 64
+        return 0
+
+    @staticmethod
+    def flag_of(words, flag, otherwise):
+        return words[words.index(flag) + 1] if flag in words else otherwise
+
+    @staticmethod
+    def phase(fake, one):
+        if one["kind"] != "machine":
+            return {}
+        woken = fake.fault == "wakes in the night" and one.get("person") == "pupil-3"
+        return {"phase": one["phase"], "wanted": "running" if woken else one["phase"]}
+
+    def look(self, fake, _):
+        """The memory of the server, as the script asks for it over ssh."""
+        awake = sum(one["phase"] == "running" for one in fake.forks().values())
+        asleep = fake.night and awake == 0
+        fake.looks += 1
+        held = {"abi": 2, "in_memory": (500 + 64 * (4 if fake.fault == "it doesn't fall" else awake)) * MIB}
+        if asleep and (fake.fault == "it falls by 7 MiB" or fake.fault == "one look is high" and fake.looks % 5 == 0):
+            held["in_memory"] = 749 * MIB
+        available = 5000000 - 65536 * awake
+        if fake.fault == "no tool" or asleep and fake.fault == "the tool fails":
+            return 1
+        if asleep and fake.fault == "no number":
+            del held["in_memory"]
+        if asleep and fake.fault == "a word for a number":
+            held["in_memory"] = "much"
+        if asleep and fake.fault == "nothing available":
+            available = ""
+        self.say(f"8000000 {available} {json.dumps(held)}")
+        if asleep and fake.fault == "wakes by itself":
+            fake.uses("parent-1")
+        return 0
+
+    def first_database(self, fake, words):
+        fake.mark = json.loads(pathlib.Path(words[0]).read_text())["virtax_mark"]
+        for name, kind in (("app", "machine"), ("database", "machine"), ("a-disk", "disk"), ("a-network", "network"), ("a-point", "point")):
+            fake.add(name, kind, **({"phase": "running"} if kind == "machine" else {}))
+
+    def people(self, fake, words):
+        """What golden-2-live asks and tells: what people do, and what our records say."""
+        match words:
+            case ["saves", number, *people] if fake.fault != "nobody can save":
+                for person in people:
+                    fake.uses(person)
+                    fake.saved.append(f"save-{person}-{number}")
+                    self.say(f"1700000000000 1700000000001 save-{person}-{number} saved")
+            case ["puts-away", text]:
+                fake.uses("parent-1")
+                fake.away = text
+                self.say("put away")
+            case ["serves"]:
+                fake.desk = "runs"
+                self.say("ready")
+            case ["has-ended"]:
+                fake.desk = "ended by itself"
+            case ["machines"]:
+                self.say(json.dumps(self.records(fake)))
+
+    @staticmethod
+    def records(fake):
+        rows = [{"id": "app", "purpose": {"app": {"kind": "everyone"}}, "state": "running"},
+                {"id": "database", "purpose": "database", "state": "running"}]
+        for person, one in fake.forks().items():
+            asleep = one["phase"] == "hibernated" and fake.fault != "virtax did it by itself"
+            rows.append({"id": one["id"], "purpose": {"app": {"kind": "private", "person": person, "epoch": 1}},
+                         "state": "sleeping" if asleep else "running"})
+            if fake.fault == "two machines" and person == "parent-1":
+                rows.append(rows[-1] | {"id": "fork-9"})
+        return rows
+
+    def everybody_home_live(self, fake, words):
+        if words == ["times"]:
+            self.say(f"{SLEEPS} {EVERY}")
+            return
+        _, _, person, how, text, _ = words
+        fake.visits += 1
+        back = fake.night
+        if back and fake.fault == "another machine" and person == "parent-1":
+            del fake.things[fake.forks()[person]["id"]]
+        for one in PEOPLE if back and fake.fault == "all wake" else (person,):
+            fake.uses(one)
+        whose = {"parent-1": "pupil-1", "parent-2": "pupil-3"}.get(person, person)
+        last = [save for save in fake.saved if save.startswith(f"save-{whose}-")][-1]
+        if person == "pupil-3" and fake.fault == ("no save after" if back else "no save before"):
+            self.say("the save is not there")
+        elif text != last or how != ("away" if text == fake.away else "there"):
+            self.say("the save is not there")
+        else:
+            self.say("wish and save")
+
+    def clock(self, fake, _):
+        self.say(int(fake.clock * 1000))
+
+    def sleep(self, fake, words):
+        # With this fault the script waits for two minutes.
+        fake.clock += float(words[0]) * (100 if fake.fault == "nobody can save" and fake.desk == "runs" else 1)
 
 
 def git(root, *command):
@@ -332,16 +318,15 @@ class Run:
                 (root / file).write_text(text.replace(before, after))
             for program, text in PROGRAMS.items():
                 (folder / program).parent.mkdir(parents=True, exist_ok=True)
-                (folder / program).write_text(f"#!/usr/bin/env bash\n{text}\n")
+                (folder / program).write_text(text)
                 (folder / program).chmod(0o755)
-            (folder / "fake.py").write_text(FAKE)
-            (folder / "state.json").write_text(json.dumps(START))
             (folder / "tmp").mkdir()
             for command in (("init", "-q"), ("add", "."), ("commit", "-qm", "all")):
                 git(root, *command)
             # With CI set, the script doesn't put its builds into a scope of systemd.
             env = {key: value for key, value in os.environ.items() if key not in ("RESULTS", "OUTPUT_IS_KEPT", "LIVE_RUN_HOLDER")}
-            env |= {"PATH": f"{folder / 'bin'}:{os.environ['PATH']}", "FOLDER": name, "TMPDIR": str(folder / "tmp"), "CI": "yes",
+            fake = Fake(settings.pop("FAULT", ""), settings.pop("CUT", ""))
+            env |= {"FAKE_PORT": str(fake.server_address[1]), "PATH": f"{folder / 'bin'}:{os.environ['PATH']}", "FOLDER": name, "TMPDIR": str(folder / "tmp"), "CI": "yes",
                     "LIVE_RUN_SIGN": str(folder / "sign"), **settings}
             lock = None
             if sign is not None:
@@ -354,6 +339,7 @@ class Run:
                                    text=True, env=env, start_new_session=True,
                                    # Whoever starts the tests in the background makes them deaf to ctrl+c.
                                    preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
+            fake.script = run.pid
             try:
                 self.said = run.communicate(timeout=MOST_SECONDS)[0]
             finally:
@@ -365,9 +351,10 @@ class Run:
             self.code = run.returncode
             if lock:
                 lock.close()
-            state = json.loads((folder / "state.json").read_text())
-            self.things, self.night, self.visits = sorted(state["things"]), state["night"], state["visits"]
-            self.desk, self.too_early = state["desk"], state["too_early"]
+            fake.shutdown()
+            fake.server_close()
+            self.things, self.night, self.visits = sorted(fake.things), fake.night, fake.visits
+            self.desk, self.too_early = fake.desk, fake.too_early
             self.files = [str(one) for one in (folder / "tmp").iterdir()]
             self.stored = [one.read_text() for one in (root / "evidence/everybody-home").glob("results/*")]
 
@@ -377,7 +364,7 @@ GAP = ("apps/control/tests/in-the-vm.sh", "nothing_stops_the_cleanup() { trap",
 RUNS = {
     "good": {},
     **{fault: {"FAULT": fault} for fault in (
-        "it doesn't fall", "never sleeps", "wakes in the night", "sleeps too early", "wakes by itself", "two machines",
+        "it doesn't fall", "it falls by 7 MiB", "one look is high", "a shorter rule", "wakes a moment later", "never sleeps", "wakes in the night", "sleeps too early", "wakes by itself", "two machines",
         "removed", "another machine", "all wake", "virtax did it by itself", "nobody can save", "no save before",
         "no save after", "lost in the database", "no tool", "the tool fails", "no number", "a word for a number",
         "nothing available", "no storage", "storage without a number", "no list", "an empty list")},
@@ -396,7 +383,7 @@ RUNS = {
 class EverybodyHome(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with ThreadPoolExecutor(4) as pool:
+        with ThreadPoolExecutor(min(8, os.cpu_count() or 1)) as pool:
             runs = {name: pool.submit(Run, **settings) for name, settings in RUNS.items()}
         cls.runs = {name: run.result() for name, run in runs.items()}
 
@@ -411,6 +398,7 @@ class EverybodyHome(unittest.TestCase):
         run = self.runs[name]
         self.assertEqual(run.code, 0, run.said)
         self.assertNotIn("FAILED", run.said)
+        self.assertNotIn("live.sh: line", run.said, "bash complains")
         self.assertIn("all checks passed, everything removed", run.said)
         return run
 
@@ -425,16 +413,20 @@ class EverybodyHome(unittest.TestCase):
             looks = re.findall(rf"^ +memory, {when}, look [1-5]: held (\d+), used (\d+), stored (\d+) bytes$", text, re.M)
             self.assertEqual(len(looks), 5, text)
             self.assertEqual({(int(one[0]) >> 20, int(one[2]) >> 20) for one in looks}, {(held, stored)})
-        self.assertRegex(text, r"held by machines and points: 756 MiB awake, 500 asleep, 756 back\. It fell\b")
-        self.assertIn("virtax's storage: 3000 MiB awake, 3256 asleep, 3256 back. It did not fall", text)
+        self.assertRegex(text, r"held by machines and points: 756 MiB awake \(756 to 756\), 500 MiB asleep \(500 to 500\), 756 MiB back \(756 to 756\)\. It fell\b")
+        self.assertRegex(text, r"used on the whole server: .*\. It fell while they slept\n")
+        self.assertRegex(text, r"virtax's storage: 3000 MiB awake .*, 3256 MiB asleep .*\. It rose while they slept\n")
 
     def test_memory_that_does_not_fall_is_written_down_and_not_judged(self):
-        run = self.green("it doesn't fall")
-        self.assertRegex(run.said, r"held by machines and points: 756 MiB awake, 756 asleep, 756 back\. It did not fall")
+        for name, asleep in (("it doesn't fall", r"756 MiB asleep \(756 to 756\)"), ("it falls by 7 MiB", r"749 MiB asleep \(749 to 749\)"),
+                             ("one look is high", r"500 MiB asleep \(500 to 749\)")):
+            with self.subTest(name):
+                self.assertRegex(self.green(name).said, rf"held by machines and points: 756 MiB awake .*, {asleep}, .*\. No clear change while")
 
     def test_everybody_has_to_sleep_by_our_rule(self):
         run = self.red("never sleeps", "not everybody sleeps in time", "parent-2=running")
         self.assertEqual(run.visits, 4)
+        self.red("a shorter rule", "a machine sleeps before the time of our rule", "=hibernated")
         self.red("wakes in the night", "not everybody sleeps in time", "pupil-3=hibernated->running")
         self.red("removed", "a machine is gone", "pupil-3=gone")
         self.red("virtax did it by itself", "FAILED  our own records say so too")
@@ -447,6 +439,7 @@ class EverybodyHome(unittest.TestCase):
     def test_only_the_visitor_wakes_and_in_the_same_machine(self):
         self.red("another machine", "FAILED  after the visit of parent-1", "FAILED  everybody has the machine from before")
         self.red("all wake", "FAILED  after the visit of parent-1")
+        self.red("wakes a moment later", "FAILED  after the visit of parent-1", "got 'parent-1=running parent-2=running pupil-3=hibernated")
 
     def test_every_save_has_to_be_there(self):
         self.red("nobody can save", "not in time: saved_twice")
