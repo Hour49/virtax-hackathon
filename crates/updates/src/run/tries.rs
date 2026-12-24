@@ -6,7 +6,7 @@ use super::record::{Going, Halt, after, not_now};
 use crate::plan::{Event, VersionEvent};
 use yours_core::ids::{BuildHash, Hash, PointId, ReleaseId, UpdateId, VersionId};
 use yours_core::ports::fleet::Retire;
-use yours_core::ports::ledger::LedgerError;
+use yours_core::ports::ledger::{LedgerError, change_version};
 use yours_core::ports::updates::{BuiltAgain, NewParent, NoBuild, TryOrder};
 use yours_core::ports::versions::LastFailure;
 use yours_core::serves::AppVersion;
@@ -173,17 +173,21 @@ impl Updates {
         self.store(&alone, going, next).await.map_err(not_now)
     }
 
-    /// The fleet does this last, after the points. It still finds them: each one names the version.
+    /// The fleet does this last, after the points. It still finds them: each one names the version. Whatever
+    /// somebody else changes in the row meanwhile stays, and the build goes all the same: all of it is removed next.
     async fn forget_build(&self, id: &VersionId) -> Result<(), Halt> {
-        let row = self.parts.ledger.version(id).await.map_err(not_now)?;
-        if let Some(row) = row.filter(|row| row.build.is_some()) {
-            let row = VersionRecord { build: None, ..row };
-            self.parts
-                .ledger
-                .save_version(&row)
-                .await
-                .map_err(not_now)?;
-        }
+        let ledger = &*self.parts.ledger;
+        let Some(row) = ledger.version(id).await.map_err(not_now)? else {
+            return Ok(());
+        };
+        let gone = |row: &VersionRecord| {
+            row.build.is_some().then(|| VersionRecord {
+                build: None,
+                ..row.clone()
+            })
+        };
+        let changed = change_version(ledger, row, gone).await;
+        let _ = changed.map_err(not_now)?;
         Ok(())
     }
 

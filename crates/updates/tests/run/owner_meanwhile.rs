@@ -6,7 +6,7 @@ use crate::stage::{BROKEN, GOOD, LOOKS_NEW, Now, Stage, a_wish, answer};
 use std::sync::atomic::Ordering;
 use yours_core::ports::ledger::Ledger;
 use yours_core::version::OldVersionSafety::Safe;
-use yours_core::version::UpdateRecord;
+use yours_core::version::{Sharing, UpdateRecord, VersionRecord};
 use yours_testkit::places::Places;
 use yours_testkit::run;
 use yours_updates::plan::{MOST_ROUNDS, Refused};
@@ -134,6 +134,40 @@ fn a_yes_after_an_end_is_never_about_a_build_that_is_gone() {
         assert_eq!(last.build == question.build, yes.is_ok(), "at {place}");
     }
     assert!(said.iter().all(|times| *times > 0), "{said:?}");
+}
+
+/// Somebody else changes the row of the version, twice, before it is written down that its build is gone. Both
+/// changes stay, and nobody says yes to the build.
+#[test]
+fn a_change_of_the_row_stays_when_its_build_goes() {
+    let (stage, held, question) = after_a_no(&[LOOKS_NEW, GOOD]);
+    drop(held);
+    stage.trouble.removals_wait.store(false, Ordering::SeqCst);
+    let (ledger, new) = (stage.ledger.clone(), question.new.clone());
+    let changes: [fn(&mut VersionRecord); 2] = [
+        |row| row.sharing = Sharing::OwnerRefused,
+        |row| row.cannot_start = true,
+    ];
+    let mut left = changes.into_iter();
+    let program = stage.start(Places::meanwhile(
+        "replace_version",
+        changes.len(),
+        move || {
+            let mut row = run(ledger.version(&new)).unwrap().unwrap();
+            left.next().unwrap()(&mut row);
+            run(ledger.save_version(&row)).unwrap();
+        },
+    ));
+    assert_eq!(run(program.updates.go_on()), Now::GoOn);
+    let row = run(stage.ledger.version(&question.new)).unwrap().unwrap();
+    assert_eq!(
+        (row.sharing, row.cannot_start, row.build),
+        (Sharing::OwnerRefused, true, None)
+    );
+    let said = run(program.updates.owner_says(&answer(&question, true)));
+    assert_eq!(said, Err(NotDone::Refused(Refused::OtherBuild)));
+    assert_eq!(program.goes_on(), Now::NoUpdate);
+    assert_eq!(stage.uses("pupil-1"), "asks, new");
 }
 
 /// The page has read the row in the middle of the last round, and asks for the results when it is over. It
