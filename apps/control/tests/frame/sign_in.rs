@@ -42,6 +42,7 @@ fn the_people_are_grouped_by_what_they_are_in_the_school() {
             id: person(id),
             name: format!("The name of {id}"),
             role,
+            about: None,
         };
         let mut all = vec![
             one("teacher-2", Role::Teacher),

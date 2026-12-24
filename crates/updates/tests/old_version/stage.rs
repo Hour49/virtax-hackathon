@@ -411,11 +411,6 @@ impl Eyes {
     }
 }
 
-through!(Observations for FakeApp {
-    visit(machine: &'a MachineId, person: &'a PersonId, request: &'a PageRequest) -> Observation, VisitError;
-    #[plain] record(world: &'a TestWorldId, person: &'a PersonId, record: &'a ExtraRef) -> Option<serde_json::Value>, StoreError;
-});
-
 fn seam<T: ?Sized>(places: &Arc<Places>, inner: Arc<T>) -> Arc<Seam<T>> {
     let places = places.clone();
     Arc::new(Seam { inner, places })

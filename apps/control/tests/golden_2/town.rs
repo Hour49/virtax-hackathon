@@ -332,6 +332,7 @@ impl Outside {
             four_way: Arc::new(FakeFourWay::all_same()),
             records: Arc::new(FakeRecords::new(|_| Ok(Verdict::Passed))),
             old_with_new: Arc::new(old_versions()),
+            observations: mounted.observations.clone(),
             kept: Arc::new(FakeKeptPages::default()),
             copier: Arc::new(copier),
             switcher: Arc::new(switcher),
