@@ -8,7 +8,7 @@
 | `ft2.py` | The test: build, cross, move, serve, summary. `uv run ft2.py --help` explains the commands |
 | `ask.py` | One clean call to the coding agent. `python ask.py` shows what is sent, without sending it. `proof/` has the answer of a real call that was asked what it got |
 | `world.py` | A fresh app with its development stand-in, in containers without a way out |
-| `stand_in.py` | Runs a check until the product's own runner can be called. The variable `CHECK_RUNNER` names the other program |
+| `stand_in.py` | Runs the checks of the counted result. The variable `CHECK_RUNNER` names another program, such as the product's own runner, to repeat them |
 | `personal.py` | Looks for personal data in everything we publish |
 | `prompts/` | Every text that the AI gets, and `judge.md` for the judge |
 | `test_ft2.py`, `test_ask.py` | Self-checks, without a model call: `uv run test_ft2.py`, `python -m unittest test_ask` |

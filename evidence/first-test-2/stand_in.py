@@ -1,8 +1,8 @@
-"""Stand-in for the check runner of crates/checks (#27), until that one can be called. Throwaway.
+"""Stand-in for the check runner of crates/checks (#27). It runs the checks of the counted result from start to end. Throwaway.
 
 It follows contracts/check/README.md. shortcut: no limits on page size and nesting, odd addresses are not refused, and line breaks inside
 `pre` and `textarea` count as spaces when they are part of a longer text.
-Use it only on pages from invented test data, and switch to the real runner as soon as it exists (see CHECK_RUNNER in ft2.py).
+Use it only on pages from invented test data. The real runner repeats the runs later (see CHECK_RUNNER in ft2.py).
 """
 import json
 import re
