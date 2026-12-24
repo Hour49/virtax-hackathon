@@ -14,3 +14,7 @@ yours-core.workspace = true
 
 [dev-dependencies]
 yours-testkit.workspace = true
+
+[[test]]
+name = "compare"
+path = "tests/compare/main.rs"
