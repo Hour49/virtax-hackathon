@@ -43,9 +43,9 @@ The wishes of the update were built before it, outside of our server, and the te
 
 Don't believe a table that we wrote:
 
-1. **Recount it.** `evidence/check-readme` needs only Python and git, and a clone with the whole history. It counts the results on this
-   page in the raw files, in less than a second: all in the table, and outside of it those in digits. Change one and run it again: it names the file that
-   says otherwise. It passes over some numbers in words outside of the table, most dates and what a computer needs, and the lines of Rust may be five percent off.
+1. **Recount it.** `evidence/check-readme` needs only Python and git, and a clone with the whole history. It counts each number of the table,
+   and each result in digits outside of it, in the raw files. Change one and run it again: it names the file that says otherwise.
+   Only the lines of Rust may be five percent off.
 2. **Plant a fault.** `evidence/faults/run.sh F01 H03` puts one fault and one harmless change in front of our tests. It needs Rust, Docker, uv and jq,
    and its last line names a file. `python3 evidence/faults/show.py` with that file shows which test noticed what. [`lines.json`](evidence/faults/lines.json) has all forty, with the fault that nobody notices.
 
