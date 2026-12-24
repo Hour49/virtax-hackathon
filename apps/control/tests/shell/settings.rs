@@ -1,5 +1,5 @@
 use control::shell::settings::{
-    DATABASE_URL, DOORMAN_KEY, Outside, Problem, Restarts, Settings, SettingsError,
+    DATABASE_URL, DOORMAN_KEY, Outside, Problem, Restarts, Settings, SettingsError, VIRTAX_KEY,
 };
 use control::wiring::{WiringError, connect};
 use serde_json::{Map, Value, json};
@@ -10,6 +10,7 @@ use std::time::Duration;
 const OFFLINE: &str = include_str!("../../profiles/offline.json");
 const LIVE: &str = include_str!("../../profiles/live.json");
 const KEY: &str = "synthetic-doorman-key-for-tests-0001";
+const VIRTAX: &str = "synthetic-virtax-key-hunter2";
 const DATABASE: &str = "postgres://control:hunter2-synthetic@127.0.0.1:1/live";
 
 fn no_environment(_: &str) -> Option<OsString> {
@@ -20,6 +21,7 @@ fn secrets(name: &str) -> Option<OsString> {
     match name {
         DOORMAN_KEY => Some(KEY.into()),
         DATABASE_URL => Some(DATABASE.into()),
+        VIRTAX_KEY => Some(VIRTAX.into()),
         _ => None,
     }
 }
@@ -74,7 +76,28 @@ fn the_live_profile_gets_its_secrets_from_the_environment() {
     assert_eq!(real.doorman_key.expose(), KEY);
     assert_eq!(real.database_url.expose(), DATABASE);
     assert_eq!(real.ledger_file, std::path::Path::new("ledger.sqlite"));
+    assert_eq!(real.virtax.key.expose(), VIRTAX);
     assert!(!shown.contains(KEY) && !shown.contains("hunter2"));
+}
+
+#[test]
+fn the_live_profile_says_where_virtax_is_and_which_app_is_ours() {
+    let image = format!("registry.example/class-app@sha256:{}", "5".repeat(64));
+    let mut changed = fields(LIVE);
+    changed.insert("virtax_api".into(), json!("https://virtax.example"));
+    changed.insert("virtax_mark".into(), json!("yours-demo"));
+    changed.insert("virtax_long_seconds".into(), json!(240));
+    changed.insert("release".into(), json!("release-7"));
+    changed.insert("app_image".into(), json!(image));
+    let read = Settings::read(&Value::Object(changed).to_string(), &secrets);
+    let Outside::Real(real) = read.unwrap().outside else {
+        panic!("live must never get the fakes")
+    };
+    assert_eq!(real.virtax.api, "https://virtax.example");
+    assert_eq!(real.virtax.mark, "yours-demo");
+    assert_eq!(real.virtax.long, Duration::from_secs(240));
+    assert_eq!(real.release.as_str(), "release-7");
+    assert_eq!(real.app_image.as_str(), image);
 }
 
 #[test]
@@ -134,10 +157,30 @@ fn every_wrong_value_is_named() {
             assert_field(read, field, Problem::Wrong);
         }
     }
-    let mut changed = fields(LIVE);
-    changed.insert("ledger_file".into(), json!(""));
-    let read = Settings::read(&Value::Object(changed).to_string(), &secrets);
-    assert_field(read, "ledger_file", Problem::Wrong);
+    let wrong_live = [
+        ("ledger_file", json!("")),
+        ("virtax_api", json!("")),
+        ("virtax_api", json!("two words")),
+        // A key does not belong into the file, also not in an address.
+        ("virtax_api", json!("https://user:key@virtax.example")),
+        ("virtax_mark", json!("")),
+        ("virtax_mark", json!("two words")),
+        ("virtax_mark", json!(1)),
+        // The adapter needs a minute at least.
+        ("virtax_long_seconds", json!(59)),
+        ("virtax_long_seconds", json!("300")),
+        ("release", json!("")),
+        ("release", json!("Release 1")),
+        // Without a digest, the same name can be another image tomorrow.
+        ("app_image", json!("class-app:latest")),
+        ("app_image", json!("class-app@sha256:abc")),
+    ];
+    for (field, value) in wrong_live {
+        let mut changed = fields(LIVE);
+        changed.insert(field.into(), value);
+        let read = Settings::read(&Value::Object(changed).to_string(), &secrets);
+        assert_field(read, field, Problem::Wrong);
+    }
 }
 
 #[test]
@@ -196,10 +239,13 @@ fn an_unknown_field_is_named() {
         (OFFLINE, "hots"),
         // Whoever gives `offline` something real to connect to has mixed up the profiles.
         (OFFLINE, "ledger_file"),
+        (OFFLINE, "virtax_api"),
+        (OFFLINE, "app_image"),
         (LIVE, "hots"),
         // A secret does not belong into a file that is committed.
         (LIVE, DOORMAN_KEY),
         (LIVE, "database_url"),
+        (LIVE, "virtax_key"),
     ];
     for (profile, field) in cases {
         let mut more = fields(profile);
@@ -238,6 +284,13 @@ fn a_missing_or_wrong_secret_is_named_and_never_shown() {
             Some("postgres://control:hunter2@[::1]:/live"),
             Problem::Wrong,
         ),
+        (VIRTAX_KEY, None, Problem::Missing),
+        (VIRTAX_KEY, Some(""), Problem::Wrong),
+        (
+            VIRTAX_KEY,
+            Some("hunter2 with a line end\n"),
+            Problem::Wrong,
+        ),
     ];
     for (name, value, problem) in cases {
         let environment = |asked: &str| {
@@ -267,10 +320,11 @@ fn a_file_that_is_no_object_is_an_error() {
 async fn live_without_its_database_does_not_start_with_fakes() {
     let settings = Settings::read(LIVE, &secrets).unwrap();
     let error = connect(&settings, 8080).await.err();
-    assert!(
-        matches!(error, Some(WiringError::NotConnected { .. })),
-        "{error:?}"
-    );
+    let Some(WiringError::NotConnected { part, why }) = error else {
+        panic!("{error:?}")
+    };
+    assert_eq!(part, "the database");
+    assert!(!why.contains("hunter2"), "{why}");
 }
 
 #[tokio::test]

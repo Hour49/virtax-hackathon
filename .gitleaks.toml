@@ -5,3 +5,8 @@ useDefault = true
 description = "The public fingerprints that the official PHP 8.5 image names in its environment. Only this whole line."
 regexTarget = "line"
 regexes = ['''^\s*GPG_KEYS=1198C0117593497A5EC5C199286AF1F9897469DC 49D9AF6BC72A80D6691719C8AA23F5BE9C7097D4 D95C03BC702BE9515344AE3374E44BC9067701A5\s*$''']
+
+[[allowlists]]
+description = "An invented key in a test of control (tests/live_profile.rs, commit 98179a9). The file has another one now. Only this whole line."
+regexTarget = "line"
+regexes = ['''^\s*VIRTAX_KEY => "synthetic-virtax-key-hunter2",\s*$''']

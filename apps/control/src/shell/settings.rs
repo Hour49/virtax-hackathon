@@ -9,12 +9,16 @@ use std::fmt;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::time::Duration;
+use yours_core::formats::release::ImageRef;
+use yours_core::ids::ReleaseId;
 use yours_core::secret::Secret;
 
-/// The two secrets of the `live` profile.
+/// The three secrets of the `live` profile.
 pub const DOORMAN_KEY: &str = "CONTROL_DOORMAN_KEY";
 /// With the password in it.
 pub const DATABASE_URL: &str = "CONTROL_DATABASE_URL";
+/// The key of virtax's API.
+pub const VIRTAX_KEY: &str = "CONTROL_VIRTAX_KEY";
 /// The shortest key that the doorman may have, in characters.
 pub const SHORTEST_KEY: usize = 32;
 
@@ -63,7 +67,7 @@ pub enum Outside {
     /// The `offline` profile. It names no address to connect to.
     Fakes,
     /// The `live` profile.
-    Real(Real),
+    Real(Box<Real>),
 }
 
 #[derive(Debug, Clone)]
@@ -71,6 +75,20 @@ pub struct Real {
     pub ledger_file: PathBuf,
     pub doorman_key: Secret<String>,
     pub database_url: Secret<String>,
+    pub virtax: Virtax,
+    /// The release that this image is. We can make its base. Those of later releases come from updates.
+    pub release: ReleaseId,
+    pub app_image: ImageRef,
+}
+
+#[derive(Debug, Clone)]
+pub struct Virtax {
+    pub api: String,
+    pub key: Secret<String>,
+    /// The label on everything we make there. Two systems on one server need two marks.
+    pub mark: String,
+    /// For calls that wait. The first disk from a new image took up to 146 s.
+    pub long: Duration,
 }
 
 /// It names the field and never shows its value.
@@ -96,7 +114,7 @@ pub enum Problem {
 }
 
 impl Settings {
-    /// `environment` is asked for the two names above, and only by the `live` profile.
+    /// `environment` is asked for the three names above, and only by the `live` profile.
     pub fn read(
         file: &str,
         environment: &dyn Fn(&str) -> Option<OsString>,
@@ -138,7 +156,7 @@ impl Settings {
             outside: if profile == "offline" {
                 Outside::Fakes
             } else {
-                Outside::Real(real(&fields, environment)?)
+                Outside::Real(Box::new(real(&fields, environment)?))
             },
         })
     }
@@ -188,8 +206,18 @@ fn known_fields(fields: &Map<String, Value>, profile: &str) -> Result<(), Settin
         "work_restarts",
         "work_restarts_within_seconds",
     ];
+    const LIVE: &[&str] = &[
+        "ledger_file",
+        "virtax_api",
+        "virtax_mark",
+        "virtax_long_seconds",
+        "release",
+        "app_image",
+    ];
     for field in fields.keys() {
-        if !COMMON.contains(&field.as_str()) && !(profile == "live" && field == "ledger_file") {
+        if !COMMON.contains(&field.as_str())
+            && !(profile == "live" && LIVE.contains(&field.as_str()))
+        {
             return Err(SettingsError::Field {
                 field: field.clone(),
                 problem: Problem::Unknown,
@@ -301,12 +329,38 @@ fn real(
     environment: &dyn Fn(&str) -> Option<OsString>,
 ) -> Result<Real, SettingsError> {
     let ledger_file = word(fields, "ledger_file")?;
-    let doorman_key = secret(environment, DOORMAN_KEY)?;
-    if !(SHORTEST_KEY..=4096).contains(&doorman_key.len())
-        || !doorman_key.bytes().all(|c| c.is_ascii_graphic())
-    {
-        return Err(wrong(DOORMAN_KEY));
+    Ok(Real {
+        ledger_file: ledger_file.into(),
+        doorman_key: key(environment, DOORMAN_KEY, SHORTEST_KEY)?,
+        database_url: database_url(environment)?,
+        virtax: Virtax {
+            api: virtax_api(fields)?,
+            mark: virtax_mark(fields)?,
+            long: virtax_long(fields)?,
+            key: key(environment, VIRTAX_KEY, 1)?,
+        },
+        release: ReleaseId::new(word(fields, "release")?).map_err(|_| wrong("release"))?,
+        app_image: ImageRef::new(word(fields, "app_image")?).map_err(|_| wrong("app_image"))?,
+    })
+}
+
+/// It goes into a header, so it has no spaces and no line ends.
+fn key(
+    environment: &dyn Fn(&str) -> Option<OsString>,
+    field: &str,
+    shortest: usize,
+) -> Result<Secret<String>, SettingsError> {
+    let key = secret(environment, field)?;
+    if !(shortest..=4096).contains(&key.len()) || !key.bytes().all(|c| c.is_ascii_graphic()) {
+        return Err(wrong(field));
     }
+    Ok(Secret::new(key))
+}
+
+/// Also for `load-school`, which reads nothing else.
+pub fn database_url(
+    environment: &dyn Fn(&str) -> Option<OsString>,
+) -> Result<Secret<String>, SettingsError> {
     let database_url = secret(environment, DATABASE_URL)?;
     let parsed = database_url
         .parse::<http::Uri>()
@@ -318,9 +372,33 @@ fn real(
     {
         return Err(wrong(DATABASE_URL));
     }
-    Ok(Real {
-        ledger_file: ledger_file.into(),
-        doorman_key: Secret::new(doorman_key),
-        database_url: Secret::new(database_url),
-    })
+    Ok(Secret::new(database_url))
+}
+
+/// A name or an address, with or without `https://`. The adapter has the last word.
+fn virtax_api(fields: &Map<String, Value>) -> Result<String, SettingsError> {
+    let api = word(fields, "virtax_api")?;
+    let parsed = api.parse::<http::Uri>().ok();
+    let authority = parsed.as_ref().and_then(http::Uri::authority);
+    if authority.is_none_or(|place| place.as_str().contains('@')) {
+        return Err(wrong("virtax_api"));
+    }
+    Ok(api.to_owned())
+}
+
+fn virtax_mark(fields: &Map<String, Value>) -> Result<String, SettingsError> {
+    let mark = word(fields, "virtax_mark")?;
+    if mark.contains('.') || !dns_name(mark) {
+        return Err(wrong("virtax_mark"));
+    }
+    Ok(mark.to_owned())
+}
+
+/// The adapter needs a minute at least.
+fn virtax_long(fields: &Map<String, Value>) -> Result<Duration, SettingsError> {
+    let long = seconds(fields, "virtax_long_seconds")?;
+    if long < Duration::from_secs(60) {
+        return Err(wrong("virtax_long_seconds"));
+    }
+    Ok(long)
 }
