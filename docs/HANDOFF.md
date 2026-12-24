@@ -24,8 +24,8 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
   (#46, Tudor's agents). `control` with the `live` profile should start once the live database is there.
 - CI scans all branches for secrets. `.gitleaks.toml` allows two exact lines: the public fingerprints of the PHP image and an
   invented test key (#88).
-- Pixelfed ran on virtax: a fork, the real update in it, 15 of 15 checks, twice (branches `pixelfed-vm` and
-  `pixelfed-vm-results`). Still without the wish; Tudor's agents add it, due by 27 December.
+- **First test 3 is passed (gate G4):** the bakery wish survived the real Pixelfed update in a fork on virtax, twice, and the
+  check refused the update without it. Raw files: branch `pixelfed-vm-results-2`, limits in KNOWN.md.
 - The page comparison (#29) is with Tudor's agents.
 - Gates G1 and G2 are answered with yes. Next gate: G3 on 26 December, which needs both class app releases.
 - Next: `control` itself on virtax with its `live` profile, then the measurement tool (#32).
