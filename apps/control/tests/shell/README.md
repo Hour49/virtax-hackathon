@@ -34,6 +34,7 @@ Levels: **rule** calls one part directly, **shell** runs both listeners in memor
 | Also for a body that is too large, broken or never whole, and for a panic | `refusals::a_body_that_does_not_come_whole_gets_the_same_refusal`, `a_data_request_that_panics_gets_the_same_refusal` | shell |
 | The key comes before the body | `refusals::without_the_key_the_body_is_not_read` | shell |
 | An uncertain save reaches the router, not the machine | `data::a_save_without_an_answer_is_told_to_the_router_and_not_to_the_machine` | rule |
+| It waits for no commit of somebody else in the ledger | `held_commit::a_data_request_is_answered_while_the_commit_of_somebody_else_stands_still`, `a_page_is_not_refused_its_data_because_an_update_writes`, on the real ledger | rule |
 | At most 1 MiB in and 5 MiB out | `serve::a_body_may_have_one_mebibyte_and_no_more`, `data::an_answer_over_five_mebibytes_is_refused_and_not_cut` | shell, rule |
 | A body that never ends, or comes too slowly, on the public side | `serve::a_body_that_never_ends_is_cut_at_the_limit`, `a_body_that_comes_too_slowly_is_given_up` | shell |
 | **Addresses:** each site only on its own | `hosts::each_address_reaches_its_own_site_and_no_other`, `serve::one_connection_can_carry_several_requests` | rule, shell |

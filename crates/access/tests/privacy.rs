@@ -61,6 +61,7 @@ fn infrastructure_errors_never_expose_internal_details_to_guest() {
         Error::GateClosed,
         Error::OtherContent,
         Error::TookTooLong,
+        Error::TooManySaves,
     ];
     let results: Vec<_> = errors.into_iter().map(|error| error.guest()).collect();
     assert_eq!(results, vec![public_refusal(); errors.len()]);

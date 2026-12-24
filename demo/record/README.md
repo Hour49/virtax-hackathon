@@ -6,10 +6,17 @@ Tools for recording the film of `docs/DEMO.md` ("Shots, 180 seconds"). Not part 
 Two readers then found twelve mistakes in these copies (#237), and they are repaired. A thirteenth showed in the
 first run of the tests: a program of the stage was started as the child of a shell, so the script held the wrong
 process number for its windows, for `shut` and for the end of the script. The three test files ran on stand-ins
-(9, 14 and 3 tests), and each of 22 repairs, taken out again, made a test red. **These copies have not run with
-real browsers yet:** the search for a browser's own window (`xdotool search --onlyvisible --pid`) is tried on a
-stand-in only.
-`strip-live.sh` has run on stand-ins only. Nothing here has run beside virtax, and no second of the film is recorded.
+(9, 14 and 3 tests), and each of 22 repairs, taken out again, made a test red. **These copies have run once with
+real browsers** (`rehearse.sh` at f40b9dac, 24 December 2026, with class apps in containers): it got to its end,
+wrote the takes of the four people and of the kill and a picture of each layout, and left no container behind. The
+search for a browser's own window (`xdotool search --onlyvisible --pid`) did not stop the script, and its output says
+"windows with a name: 15"; one picture was looked at (the update: the stage, four windows, the strip with its clock and
+the yellow note of a rehearsal). **Against it:** right after the script had ended with 0, the stage's screen `:97` was
+still there, and so were 10 of its programs. They were gone when somebody looked later. `stage_down` sends the signal
+and does not wait, nobody has measured how long they take, and `stage_up` refuses while the screen is there: a second
+take right after the first can be refused. Once is once: no second run says that it does so every time.
+`strip-live.sh` has run on stand-ins only. Nothing here has run beside virtax, and no second of the film is recorded
+on this stage.
 
 ## What it is
 
@@ -87,6 +94,25 @@ database and no test world: it keeps the live database by its id, and shows `?` 
 answer. **Not seen on virtax:** how long one round takes, and whether its one question a second gets in the way when
 `control` starts and ends the other sessions of the live database. That is why it has to be read once more, and
 tried alone on the VM, before it runs beside a run that counts.
+
+## A take from the film of one tab
+
+The scene from a sentence to a yes is not recorded on this stage. `evidence/golden-1/live.sh` films the one tab in which
+the test program makes the wish (1920x1200, only the page, at its real times), and `label.sh` makes a take of that file:
+
+```bash
+demo/record/label.sh FILM.mp4 TAKE.mp4 REST
+```
+
+The take is 1920x1080: the upper 1920x1020 of the film, cut and not scaled, and under it a black strip of 60 lines with
+one line of text: "A test program types and clicks." and then REST, which is the date of that run and which of the
+stored runs it is, as the stored files say on that day. The strip covers nothing of the page. The first half of the line
+is fixed in the script, so no take of such a run is made without it. It refuses a film of another size and a line of more
+than 95 signs (a longer one can lose its beginning), draws a `%` as it is written, and replaces nothing. The tab's film
+is full-range video, and the take is limited range. The line and where the take came from are written beside it.
+`python3 demo/record/test_label.py` tests it with a fake ffmpeg. Real takes were made on 24 December 2026 and looked at:
+from a film of the offline rehearsal, and from the film of the third run of golden path 1 on virtax (`docs/DEMO.md` says
+how that one was cut before it came here). The takes are not in the repository.
 
 ## Rules for a take
 

@@ -4,6 +4,7 @@ description = "Copy, rebuild, compare and switch"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [lints]
@@ -28,6 +29,16 @@ yours-steps.workspace = true
 yours-pages.workspace = true
 yours-testkit.workspace = true
 tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "registry"] }
+
+# An update that ends at any place, for the page "End our server" (evidence/end-it).
+[[example]]
+name = "end-it"
+path = "tests/end_it/show/main.rs"
+
+# The same with a check that fails, for the test of that page.
+[[example]]
+name = "end-it-failing"
+path = "tests/end_it/failing/main.rs"
 
 [[test]]
 name = "compare"

@@ -8,6 +8,7 @@ use super::frozen::{self, FrozenCheck};
 use super::question::AboutCheck;
 use super::{Checked, End, NewWish, No, NotUsable, NotYet, Settings, Tools};
 use crate::kind::{HasKind, Kind};
+use crate::owner::ForOwner;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use yours_core::Answer;
@@ -413,16 +414,17 @@ impl Job {
         // If one of them is gone, nobody pays for a question.
         self.earlier().await?;
         let made_of = self.made_of(&release).await?;
-        let owner = |why| Stop::No(No::Owner { why });
+        let owner = |reason, why| Stop::No(No::Owner { reason, why });
         // Nothing of any wish is in this machine. So if virtax refuses its start, that is about us, and the wish waits.
         let lease = ports.fleet.workspace(&made_of.main).await?;
         let main = match read(ports, lease).await {
             // It has a link in it, say, or a file of another kind.
-            Err(PlatformError::Refused { why }) => return Err(owner(why)),
+            Err(PlatformError::Refused { why }) => return Err(owner(ForOwner::AppNotRead, why)),
             main => main.map_err(later)?,
         };
-        let files = files_of(main, &made_of.builds).map_err(|error| owner(error.to_string()))?;
-        let files = as_text(files).map_err(|NotUsable(why)| owner(why))?;
+        let files = files_of(main, &made_of.builds)
+            .map_err(|error| owner(ForOwner::NotStored, error.to_string()))?;
+        let files = as_text(files).map_err(|NotUsable(why)| owner(ForOwner::AppFiles, why))?;
         Ok(App {
             release,
             parent: made_of.point().clone(),
@@ -442,8 +444,8 @@ impl Job {
             // An update has built the parent again. It never does that with one below it alone.
             NoWay::NotBuilt(id) if *parent == AppVersion::Wish(id.clone()) => Stop::No(No::Updated),
             error @ NoWay::NotBuilt(_) => {
-                let why = error.to_string();
-                Stop::No(No::Owner { why })
+                let (reason, why) = (ForOwner::NotStored, error.to_string());
+                Stop::No(No::Owner { reason, why })
             }
         })?;
         let below = made_of.builds.len();
@@ -451,7 +453,8 @@ impl Job {
             let why = format!(
                 "It would stand on {below} other wishes, and at most {MOST_ON_EACH_OTHER} can stand on each other."
             );
-            return Err(Stop::No(No::Owner { why }));
+            let reason = ForOwner::NotStored;
+            return Err(Stop::No(No::Owner { reason, why }));
         }
         Ok(made_of)
     }
