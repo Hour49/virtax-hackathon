@@ -86,3 +86,26 @@ fn a_bar_without_the_words_of_the_wish_is_an_error() {
         assert!(ana.open(TRY, "/").await.has_frame());
     });
 }
+
+/// While the trial was open they may have gone to another app, or said yes to this one. So the page can't
+/// promise that their own app is the one from before.
+#[test]
+fn after_a_trial_the_page_says_only_what_is_true() {
+    play(async {
+        let ours = Ours::new().await;
+        ours.stage.moves_to(ANA, "colours").await;
+        ours.stage.tries(ANA, "steps").await;
+        let mut ana = ours.browser();
+        ana.signs_in(ANA).await;
+        assert!(ana.open(TRY, "/").await.has_frame());
+        ours.stage.moves_to(ANA, "steps").await;
+        let page = ana.open(TRY, "/").await;
+        assert_eq!(page.status, 404);
+        assert_eq!(
+            page.text(),
+            "You are not trying a new version There is none, you have decided already, or the time to try \
+             it is over. Go to my app"
+        );
+        assert_eq!(inside(&ours, &ana.open(APP, "/").await).await, "steps");
+    });
+}

@@ -8,12 +8,14 @@ use yours_core::ports::ledger::LedgerError;
 use yours_core::ports::live::{Session, StoreError};
 use yours_core::secret::Secret;
 use yours_core::serves::{AppVersion, Serves, World};
-use yours_core::version::Sharing;
+use yours_core::version::{Sharing, WishWords};
 
 pub(super) struct Route {
     pub session: Session,
     pub access: PersonAccess,
     pub destination: Destination,
+    /// Of the wish whose version answers. `None`: the main app does.
+    pub words: Option<WishWords>,
     pub binding: Binding,
 }
 
@@ -70,7 +72,7 @@ impl Router {
             Show::Trial => choice::wanted(Address::Try, &access, self.outside.clock.now())
                 .map_err(|_| ViewError::NoTrial)?,
         };
-        let destination = self.destination(wanted, &session, &release).await?;
+        let (destination, words) = self.destination(wanted, &session, &release).await?;
         let (version, epoch) = right(&access, show, self.outside.clock.now())?;
         let binding = Binding {
             version,
@@ -83,18 +85,18 @@ impl Router {
             session,
             access,
             destination,
+            words,
             binding,
         })
     }
 
-    /// What our own page says around the app. No request to the app itself needs it.
+    /// What our own page says around the app. A request to the app needs it only when its view is over.
     pub(super) async fn notice(
         &self,
         route: &Route,
         show: Show,
     ) -> Result<Option<Notice>, ViewError> {
-        let is_on_main = *route.access.version() == AppVersion::Main;
-        if show != Show::Current || !is_on_main {
+        if show != Show::Current || route.destination.notice.is_some() {
             return Ok(route.destination.notice);
         }
         let updates = self.outside.ledger.updates();
@@ -112,15 +114,18 @@ impl Router {
         wanted: Wanted,
         session: &Session,
         release: &ReleaseId,
-    ) -> Result<Destination, ViewError> {
+    ) -> Result<(Destination, Option<WishWords>), ViewError> {
         match wanted {
-            Wanted::Main { epoch } => Ok(Destination {
-                serves: Serves::Everyone {
-                    release: release.clone(),
-                },
-                epoch,
-                notice: None,
-            }),
+            Wanted::Main { epoch } => {
+                let destination = Destination {
+                    serves: Serves::Everyone {
+                        release: release.clone(),
+                    },
+                    epoch,
+                    notice: None,
+                };
+                Ok((destination, None))
+            }
             Wanted::Version(wanted) => {
                 let record = self
                     .outside
@@ -145,7 +150,9 @@ impl Router {
                     is_shared,
                     cannot_start: record.cannot_start,
                 };
-                Ok(wanted.destination(&session.person, facts, release))
+                let destination = wanted.destination(&session.person, facts, release);
+                let is_main = destination.serves.app_version() == AppVersion::Main;
+                Ok((destination, (!is_main).then_some(record.words)))
             }
         }
     }

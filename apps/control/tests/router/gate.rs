@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::task::JoinHandle;
 use tokio::time::Instant;
+use yours_core::choice::Notice;
 use yours_core::formats::pass::MAX_LIFE;
 use yours_core::ports::live::{Gate, ReleaseState};
 use yours_core::ports::router::PageGate;
@@ -30,6 +31,12 @@ fn gets(tab: &Tab, path: &'static str) -> Asks {
 fn posts(tab: &Tab, form: &str) -> Asks {
     let (tab, body) = (tab.clone(), format!("_form_id={form}&text=hello"));
     tokio::spawn(async move { tab.post("/steps", &body).await })
+}
+
+/// A page view after `Stage::switch`. The ledger knows nothing of that one, so there is no more to say.
+fn after_update() -> OurPage {
+    let notice = Notice::AppUpdated;
+    OurPage::AfterUpdate { notice }
 }
 
 fn updated() -> OurPage {
@@ -308,7 +315,7 @@ fn after_a_switch_a_held_page_moves_and_a_held_save_is_given_back() {
         stage.switch().await;
         stage.router.open();
         for (page, save) in asks {
-            assert_eq!(stage.ours(&page.await.unwrap()), OurPage::Moved);
+            assert_eq!(stage.ours(&page.await.unwrap()), after_update());
             assert_eq!(stage.ours(&save.await.unwrap()), updated());
         }
         assert_eq!(stage.watch.sent().len(), 2);
@@ -659,7 +666,7 @@ fn a_page_a_save_and_a_switch_in_every_order() {
                 assert!(count(path) <= 1 + usize::from(is_view), "{who}");
                 assert!(count(path) > 0 || !is_shown, "{who}");
                 if !is_shown {
-                    let over = [OurPage::Moved, updated()];
+                    let over = [after_update(), updated()];
                     let over = &over[usize::from(*who == "save")];
                     assert_eq!(stage.ours(answer), *over);
                 }

@@ -9,6 +9,7 @@ use scraper::{Html, Selector};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use yours_core::access::Role;
 use yours_core::ports::live::{LiveStore, Session};
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::secret::Secret;
@@ -38,15 +39,25 @@ impl Ids for Numbers {
 
 pub fn people() -> Vec<TestPerson> {
     [
-        ("pupil-1", "Ana Mără"),
-        ("pupil-2", "Dorian O'Vale"),
-        ("parent-1", NASTY),
+        ("pupil-1", "Ana Mără", Role::Pupil),
+        ("pupil-2", "Dorian O'Vale", Role::Pupil),
+        ("parent-1", NASTY, Role::Parent),
     ]
-    .map(|(id, name)| TestPerson {
+    .map(|(id, name, role)| TestPerson {
         id: person(id),
         name: name.to_owned(),
+        role,
     })
     .into()
+}
+
+/// One more pupil who can sign in.
+pub fn pupil(id: &str, name: &str) -> TestPerson {
+    TestPerson {
+        id: person(id),
+        name: name.to_owned(),
+        role: Role::Pupil,
+    }
 }
 
 pub struct Ours {
@@ -167,8 +178,12 @@ impl Browser {
         self.send(self.get(host, path)).await
     }
 
-    /// Follows redirects, as a browser does.
+    /// Follows redirects, as a browser does. After a form of ours it follows none to another address: our own
+    /// `form-action 'self'` forbids that, also for a redirect. In Chromium the page then stays as it is, and
+    /// nobody is told why.
     pub async fn send(&mut self, mut request: Request<Vec<u8>>) -> Shown {
+        let is_form = request.method() == Method::POST;
+        let is_from = request.headers().get("origin").cloned();
         for _ in 0..8 {
             let host = request.headers()["host"].to_str().unwrap().to_owned();
             let path = request.uri().to_string();
@@ -197,6 +212,13 @@ impl Browser {
             };
             assert!([APP, TRY, MANAGE].contains(&to), "redirect to {location}");
             assert!(!path.starts_with(['/', '\\']), "redirect to {location}");
+            let is_ours = is_from
+                .as_ref()
+                .is_some_and(|from| *from == *format!("https://{host}"));
+            assert!(
+                !(is_form && is_ours && to != host),
+                "a browser stops here: the form may not go on to {location}"
+            );
             self.trail.push(format!("{to}/{path}"));
             request = self.get(to, &format!("/{path}"));
         }

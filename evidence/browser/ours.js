@@ -8,6 +8,39 @@ import { startStage } from "./stage.js";
 const FORM = `<!doctype html><title>app</title><p>app</p>
 <form method="post" action="/save"><input type="hidden" name="_form_id" value="FORM_ID"><input name="text" value="hello"><button>Save</button></form>`;
 
+// The owner's page is open, and in another tab somebody signs out or chooses another person. Our policy
+// stops a form on its way to `app`, so each button has to say it on a page of its own.
+async function ended(context, stage, chooses) {
+  const manage = `http://manage.${stage.host}`;
+  const [open, other] = [await context.newPage(), await context.newPage()];
+  for (const tab of [open, other]) tab.setDefaultTimeout(5_000);
+  const signIn = (person) => other.locator(`form[action="/sign-in"] [value="${person}"]`).click();
+  await other.goto(`http://app.${stage.host}/`);
+  await signIn("pupil-1");
+  await other.waitForSelector("iframe");
+  await open.goto(`${manage}/updates`);
+  await open.locator('input[name="release"]').fill("release-2");
+  await other.locator('form[action="/sign-out"] button').click();
+  await other.waitForSelector('form[action="/sign-in"]');
+  if (chooses) {
+    await signIn(chooses);
+    await other.waitForSelector("iframe");
+  }
+  await open.getByRole("button", { name: "Begin" }).click();
+  await open.getByRole("heading", { name: "not signed in here any more" }).waitFor();
+  assert.equal(open.url(), `${manage}/updates/begin`);
+  await open.screenshot({ path: new URL(`scratch/ended-${chooses ?? "nobody"}.png`, import.meta.url).pathname });
+  await open.getByRole("link").click();
+  if (chooses) await open.waitForURL(`${manage}/`);
+  else await open.waitForSelector('form[action="/sign-in"]');
+  await open.close();
+  if (chooses) {
+    await other.locator('form[action="/sign-out"] button').click();
+    await other.waitForSelector('form[action="/sign-in"]');
+  }
+  await other.close();
+}
+
 async function visit(name) {
   const browser = await BROWSERS[name]();
   const stage = await startStage({ name: "localhost" });
@@ -60,10 +93,11 @@ async function visit(name) {
   await tab.waitForSelector('form[action="/sign-in"]');
   await tab.goto(trial);
   assert.equal(tab.url(), app);
+  for (const chooses of [undefined, "pupil-2"]) await ended(context, stage, chooses);
   assert.deepEqual(wrong, []);
   await browser.close();
   stage.end();
-  console.log(`${name} ${browser.version()}: sign-in, frame, save, trial and sign-out work`);
+  console.log(`${name} ${browser.version()}: sign-in, frame, save, trial and sign-out work, and a button without a session says so`);
 }
 
 mkdirSync(new URL("scratch", import.meta.url), { recursive: true });
