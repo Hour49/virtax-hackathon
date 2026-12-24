@@ -289,6 +289,21 @@ def the_other_run_that_passed_did_not():
     return once(min(names), "\nended with: 0\n", "\nended with: 1\n")
 
 
+PLANTED, NOT_PLANTED = "wishes with a planted mistake: ", "wishes with a planted mistake: none"
+
+
+def the_planted_run_is_a_normal_one():
+    runs = [path for path in sorted((ROOT / "evidence/golden-2/results").glob("golden-2-*.txt"))
+            if PLANTED in (said := path.read_text(encoding="utf-8")) and NOT_PLANTED not in said]
+    line = re.search(rf"{PLANTED}.*", runs[0].read_text(encoding="utf-8"))[0]
+    return once(str(runs[0].relative_to(ROOT)), line, NOT_PLANTED)
+
+
+def a_planted_run_that_passed():
+    """One more stored run, after all others: what the update's run says, but with a planted mistake in one wish."""
+    return {"evidence/golden-2/results/golden-2-2099-01-01-000000.txt": once(f"{update()}.txt", NOT_PLANTED, f"{PLANTED}missed-deadlines")[f"{update()}.txt"]}
+
+
 # Words of the first cell of each row that turns red, one change in the raw files, and by how much the counts of some
 # numbers differ then, at least. Empty: the files don't fit together any more, so the row may have no counts.
 UPDATE, HOSTILE, SCENES = "An update", "A hostile version", "attack scenes"
@@ -297,6 +312,7 @@ CHANGES = {
     "a check less": ([UPDATE], one_check_less, [-1, -1]),
     "a wish less": ([UPDATE], one_wish_less, [-1, -1]),
     "the other run that passed didn't": ([UPDATE], the_other_run_that_passed_did_not, [-1]),
+    "the planted run is a normal one": ([UPDATE], the_planted_run_is_a_normal_one, [-1, 1]),
     "a new version doesn't run at the end": ([UPDATE], one_new_version_that_does_not_run, [-1]),
     "a save was given back": ([UPDATE], lambda: once(f"{update()}-saves.txt", " saved\n", " given-back\n"), [-1]),
     "a check less in one of the runs": ([HOSTILE], lambda: without_lines(GOLDEN_3, "each of them has a machine of their own"), []),
@@ -438,6 +454,15 @@ class CheckReadme(unittest.TestCase):
                 if wanted:
                     differ = Counter(now - then for then, now in zip(before, counts(said), strict=True) if None not in (then, now))
                     self.assertLessEqual(Counter(wanted), differ, said)
+
+    def test_a_planted_run_that_passes_leaves_how_often_the_update_passed_as_it_is(self):
+        before = counts(check()[1])
+        code, said = check(a_planted_run_that_passed())
+        differ = [now - then for then, now in zip(before, counts(said), strict=True) if None not in (then, now) and now != then]
+        # Only the count of planted runs moves: not "Passed twice", and not the runs that did not pass.
+        self.assertEqual((code, differ), (1, [1]), said)
+        self.assertEqual(len(failed(said)), 1, said)
+        self.assertIn("planted mistake", failed(said)[0][1])
 
     def test_each_number_follows_the_raw_files(self):
         """A number that is written into the command, or read from the README, stays the same whatever the files say."""
