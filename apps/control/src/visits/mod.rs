@@ -142,8 +142,8 @@ impl Visits {
             None if is_part_of_a_page => FormId::random(self.outside.ids.as_ref()),
             None => self.issue_form(machine, person)?,
         };
-        let form_id = ("x-app-form-id".to_owned(), form_id.to_string());
-        request.headers.push(form_id);
+        let header = ("x-app-form-id".to_owned(), form_id.to_string());
+        request.headers.push(header);
         if let Some(form) = &form {
             let action = rules::action(form, &request.path, &request.body);
             pass.action = action.map_err(|error| failed(&error))?;
@@ -184,8 +184,7 @@ impl Visits {
         Ok(Observation {
             page: as_page(page)?,
             operations,
-            // Not built yet.
-            form_id: None,
+            form_id: Some(form_id),
         })
     }
 

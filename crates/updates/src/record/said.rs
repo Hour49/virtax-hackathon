@@ -1,11 +1,14 @@
 //! What the run hears about a comparison. The place goes to the AI and into the log.
 
 use super::FIRST;
-use crate::compare::{CompareInput, Comparison, Fault, Gap, Reason, Verdict};
+use crate::compare::{CompareInput, Comparison, Fault, Gap, Look, Reason, Verdict};
 use yours_core::ports::live::StoreError;
 use yours_core::ports::updates::{Compared, Itself};
 use yours_core::ports::versions::{CheckError, LastFailure, VisitError};
 use yours_core::version::Verdict as Said;
+
+const VERSION: &str = "the whole version";
+const NEW_APP: &str = "the whole app";
 
 /// What the run hears. The place in `failure` goes to the AI and into the log.
 pub fn compared(input: &CompareInput, comparison: &Comparison) -> Result<Compared, CheckError> {
@@ -13,7 +16,7 @@ pub fn compared(input: &CompareInput, comparison: &Comparison) -> Result<Compare
         Verdict::Same => (Said::Passed, None),
         Verdict::NeedsPerson(_) => (Said::LooksDifferent, None),
         Verdict::Failed(reason) => {
-            let mut why = place(input, reason, words(reason.kind));
+            let mut why = place(input, reason, VERSION, words(reason.kind));
             if let Some(part) = &reason.place {
                 why += &format!(" ({part})");
             }
@@ -22,7 +25,7 @@ pub fn compared(input: &CompareInput, comparison: &Comparison) -> Result<Compare
         Verdict::Unsure(reason) => match reason.kind {
             // Two rounds have to end in the same words, so they come from us alone.
             Gap::SilentVersion => {
-                let why = place(input, reason, "no answer in time");
+                let why = place(input, reason, VERSION, "no answer in time");
                 (Said::Unsure, Some(why))
             }
             Gap::BadRenames => return Err(ours("the list of renames of the release")),
@@ -45,9 +48,42 @@ pub fn compared(input: &CompareInput, comparison: &Comparison) -> Result<Compare
 }
 
 /// What the run hears about the plain new app next to itself. Only what a second time can settle is unknown.
-pub fn itself(_: &CompareInput, _: &Comparison) -> Result<Itself, CheckError> {
-    let why = "not built yet".to_owned();
-    Ok(Itself::Unknown { why })
+pub fn itself(input: &CompareInput, comparison: &Comparison) -> Result<Itself, CheckError> {
+    let differs = |why| Ok(Itself::Differs { why });
+    match &comparison.overall {
+        Verdict::Same => Ok(Itself::Same),
+        Verdict::NeedsPerson(reason) => differs(place(input, reason, NEW_APP, look(reason.kind))),
+        Verdict::Failed(reason) => differs(place(input, reason, NEW_APP, words(reason.kind))),
+        Verdict::Unsure(reason) => {
+            let (is_lasting, what) = match reason.kind {
+                Gap::ControlsDiffer => (true, "it does something else the second time"),
+                Gap::TooMuch => (true, "the page is too large"),
+                Gap::Unreadable => (true, "the page is not UTF-8"),
+                Gap::NotShown => (true, "nobody would see this answer"),
+                Gap::NoAnswer | Gap::SilentVersion => (false, "no answer in time"),
+                Gap::MissingStep | Gap::CutOffRun | Gap::MissingRun => (false, "it was cut off"),
+                Gap::BadRenames => return Err(ours("the list of renames of the release")),
+                Gap::BadSelector => return Err(ours("the list of shared parts of the app")),
+                // Neither can be: a release has a check of the owner, and the new app has passed it.
+                Gap::CheckUnknown | Gap::NothingToCompare => {
+                    return Err(ours("the recording of the new app"));
+                }
+            };
+            let why = place(input, reason, NEW_APP, what);
+            if is_lasting {
+                differs(why)
+            } else {
+                Ok(Itself::Unknown { why })
+            }
+        }
+    }
+}
+
+fn look(kind: Look) -> &'static str {
+    match kind {
+        Look::Noise => "it shows something else the second time",
+        Look::LooksDifferent => "it looks different the second time",
+    }
 }
 
 /// Testing again would not help, and no version is at fault.
@@ -73,10 +109,10 @@ fn words(fault: Fault) -> &'static str {
 }
 
 /// Such as "journey check, step 2, on /messages: other content". It names a page only if it is on our own
-/// list, because every other address is a text of a version.
-fn place<Kind>(input: &CompareInput, reason: &Reason<Kind>, what: &str) -> String {
+/// list, because every other address is a text of a version. Without a step it is about the `whole`.
+fn place<Kind>(input: &CompareInput, reason: &Reason<Kind>, whole: &str, what: &str) -> String {
     let Some(key) = &reason.step else {
-        return format!("the whole version: {what}");
+        return format!("{whole}: {what}");
     };
     let runs = [&input.a, &input.a2, &input.a_plus, &input.b, &input.b_plus];
     let mut steps = FIRST

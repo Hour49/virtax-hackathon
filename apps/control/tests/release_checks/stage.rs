@@ -194,6 +194,7 @@ impl Observations for Meddler {
                     return Ok(Observation {
                         page: sent_to(request.path),
                         operations: vec![],
+                        form_id: None,
                     });
                 };
                 request.body = body;
