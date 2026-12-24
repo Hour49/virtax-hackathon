@@ -56,6 +56,21 @@ pub struct Shell {
     limits: Limits,
 }
 
+/// One entrance alone, while the program gets ready.
+pub struct Waiting(Listener);
+
+impl Waiting {
+    pub fn start(entrance: Entrance, limits: Limits) -> Self {
+        Self(Listener::start(entrance, limits.request_time))
+    }
+
+    /// Answers that have begun are sent, within a moment.
+    pub async fn stop(self) {
+        self.0.ask_stop(Instant::now() + Duration::from_secs(1));
+        self.0.finish().await;
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct CutOff {
     /// Also those whose answer was not sent completely.
