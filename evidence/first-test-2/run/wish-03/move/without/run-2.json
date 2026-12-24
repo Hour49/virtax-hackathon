@@ -1,0 +1,306 @@
+[
+ {
+  "scene": 1,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 2,
+  "operation": "follow",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 1,
+   "step": 2,
+   "operation": "follow",
+   "reason": "not_found",
+   "observed": {
+    "path": "/",
+    "status": 200,
+    "text": "Skip to content C Classroom Cai VântParent YOUR CLASSROOM Home Assignments Upcoming work Messages Parent home Hello, Cai Vânt. Stay close to your child’s school day. Find their work and conversations here. School time: 23 Dec 2026, 12:00 UTC YOUR NEXT STEP Everything in one place. Choose a child below, or open the assignments and messages in the menu. View schoolwork → SCHOOLWORK 6 Assignments to view All the work shared with you, in due order. CONVERSATIONS 1 Messages to read Your conversations and your child’s shared messages. Your children Élia Vânt Class 7a Work for Élia Vânt Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 1,
+  "step": 3,
+  "operation": "expect_status",
+  "result": "not_reached"
+ },
+ {
+  "scene": 1,
+  "step": 4,
+  "operation": "expect_text",
+  "result": "not_reached"
+ },
+ {
+  "scene": 1,
+  "step": 5,
+  "operation": "expect_text",
+  "result": "not_reached"
+ },
+ {
+  "scene": 1,
+  "step": 6,
+  "operation": "expect_text",
+  "result": "not_reached"
+ },
+ {
+  "scene": 1,
+  "step": 7,
+  "operation": "expect_text",
+  "result": "not_reached"
+ },
+ {
+  "scene": 1,
+  "step": 8,
+  "operation": "expect_absent",
+  "result": "not_reached"
+ },
+ {
+  "scene": 1,
+  "step": 9,
+  "operation": "expect_absent",
+  "result": "not_reached"
+ },
+ {
+  "scene": 1,
+  "step": 10,
+  "operation": "expect_absent",
+  "result": "not_reached"
+ },
+ {
+  "scene": 2,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 2,
+  "step": 2,
+  "operation": "follow",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 2,
+   "step": 2,
+   "operation": "follow",
+   "reason": "not_found",
+   "observed": {
+    "path": "/",
+    "status": 200,
+    "text": "Skip to content C Classroom Iona MărăParent YOUR CLASSROOM Home Assignments Upcoming work Messages Parent home Hello, Iona Mără. Stay close to your child’s school day. Find their work and conversations here. School time: 23 Dec 2026, 12:00 UTC YOUR NEXT STEP Everything in one place. Choose a child below, or open the assignments and messages in the menu. View schoolwork → SCHOOLWORK 8 Assignments to view All the work shared with you, in due order. CONVERSATIONS 4 Messages to read Your conversations and your child’s shared messages. Your children Ana Mără Class 7a Work for Ana Mără Lina Mără Class 7b Work for Lina Mără Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 2,
+  "step": 3,
+  "operation": "expect_status",
+  "result": "not_reached"
+ },
+ {
+  "scene": 2,
+  "step": 4,
+  "operation": "expect_text",
+  "result": "not_reached"
+ },
+ {
+  "scene": 2,
+  "step": 5,
+  "operation": "expect_text",
+  "result": "not_reached"
+ },
+ {
+  "scene": 2,
+  "step": 6,
+  "operation": "expect_text",
+  "result": "not_reached"
+ },
+ {
+  "scene": 2,
+  "step": 7,
+  "operation": "expect_absent",
+  "result": "not_reached"
+ },
+ {
+  "scene": 2,
+  "step": 8,
+  "operation": "expect_absent",
+  "result": "not_reached"
+ },
+ {
+  "scene": 2,
+  "step": 9,
+  "operation": "expect_absent",
+  "result": "not_reached"
+ },
+ {
+  "scene": 2,
+  "step": 10,
+  "operation": "expect_absent",
+  "result": "not_reached"
+ },
+ {
+  "scene": 2,
+  "step": 11,
+  "operation": "expect_absent",
+  "result": "not_reached"
+ },
+ {
+  "scene": 2,
+  "step": 12,
+  "operation": "expect_absent",
+  "result": "not_reached"
+ },
+ {
+  "scene": 3,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 2,
+  "operation": "submit",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 3,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 4,
+  "operation": "submit",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 5,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 6,
+  "operation": "submit",
+  "result": "passed"
+ },
+ {
+  "scene": 4,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 4,
+  "step": 2,
+  "operation": "submit",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 4,
+   "step": 2,
+   "operation": "submit",
+   "reason": "not_found",
+   "observed": {
+    "path": "/new-assignment",
+    "status": 200,
+    "text": "Skip to content C Classroom Toma BrinTeacher YOUR CLASSROOM Home Assignments Upcoming work Submissions New assignment Messages FOR YOUR CLASS New assignment Give your pupils a clear place to start. Class Choose class 7b Title Instructions Due date and time Use UTC. School time: 23 Dec 2026, 12:00 UTC. Set assignment Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 5,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 5,
+  "step": 2,
+  "operation": "submit",
+  "result": "passed"
+ },
+ {
+  "scene": 6,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 6,
+  "step": 2,
+  "operation": "follow",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 6,
+   "step": 2,
+   "operation": "follow",
+   "reason": "not_found",
+   "observed": {
+    "path": "/",
+    "status": 200,
+    "text": "Skip to content C Classroom Iona MărăParent YOUR CLASSROOM Home Assignments Upcoming work Messages Parent home Hello, Iona Mără. Stay close to your child’s school day. Find their work and conversations here. School time: 23 Dec 2026, 12:00 UTC YOUR NEXT STEP Everything in one place. Choose a child below, or open the assignments and messages in the menu. View schoolwork → SCHOOLWORK 8 Assignments to view All the work shared with you, in due order. CONVERSATIONS 5 Messages to read Your conversations and your child’s shared messages. Your children Ana Mără Class 7a Work for Ana Mără Lina Mără Class 7b Work for Lina Mără Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 6,
+  "step": 3,
+  "operation": "expect_status",
+  "result": "not_reached"
+ },
+ {
+  "scene": 6,
+  "step": 4,
+  "operation": "expect_text",
+  "result": "not_reached"
+ },
+ {
+  "scene": 6,
+  "step": 5,
+  "operation": "expect_text",
+  "result": "not_reached"
+ },
+ {
+  "scene": 6,
+  "step": 6,
+  "operation": "expect_text",
+  "result": "not_reached"
+ },
+ {
+  "scene": 6,
+  "step": 7,
+  "operation": "expect_text",
+  "result": "not_reached"
+ },
+ {
+  "scene": 6,
+  "step": 8,
+  "operation": "expect_text",
+  "result": "not_reached"
+ },
+ {
+  "scene": 6,
+  "step": 9,
+  "operation": "expect_absent",
+  "result": "not_reached"
+ },
+ {
+  "scene": 6,
+  "step": 10,
+  "operation": "expect_absent",
+  "result": "not_reached"
+ }
+]

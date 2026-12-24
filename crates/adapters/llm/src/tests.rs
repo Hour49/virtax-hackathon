@@ -71,6 +71,7 @@ fn kind(answer: &Result<Reply, ModelError>) -> &'static str {
         Err(ModelError::NoText) => "no text",
         Err(ModelError::Busy) => "busy",
         Err(ModelError::TimedOut) => "timed out",
+        Err(ModelError::Lost { .. }) => "lost",
         Err(ModelError::Refused { .. }) => "refused",
     }
 }
@@ -459,11 +460,12 @@ async fn only_busy_is_repeated() {
         (vec![later(429, 61)], "busy", vec![]),
         (vec![busy(503, ""), later(529, 3600)], "busy", vec![5]),
         (vec![redirect], "refused", vec![]),
-        (vec![Act::Send(vec![])], "refused", vec![]),
+        (vec![Act::Send(vec![])], "lost", vec![]),
     ];
     for status in [400, 401, 402, 403, 404, 413, 500, 502, 504] {
         let act = error(status, "some_error", "No.");
-        cases.push((vec![act], "refused", vec![]));
+        let result = if status < 500 { "refused" } else { "lost" };
+        cases.push((vec![act], result, vec![]));
     }
     for (number, (acts, result, pauses)) in cases.into_iter().enumerate() {
         let world = World::playing(acts).await;
@@ -531,27 +533,27 @@ fn replies() -> Vec<(&'static str, Vec<Act>, &'static str, u64)> {
         ("our limit of tokens", ends("max_tokens"), "cut off", COST),
         ("the model's limit", ends("model_context_window_exceeded"), "cut off", COST),
         ("a refusal", ends("refusal"), "no text", COST),
-        ("another reason to stop", ends("pause_turn"), "refused", COST),
+        ("another reason to stop", ends("pause_turn"), "lost", COST),
         ("no text", with(&format!(",{text}"), ""), "no text", COST),
         ("an empty text", with("the code", ""), "no text", COST),
-        ("broken JSON", vec![send(200, "", &WHOLE[..WHOLE.len() - 1])], "refused", full),
-        ("no usage", with("usage", "used"), "refused", full),
-        ("a text for 0 tokens of input", with(":412,", ":0,"), "refused", full),
-        ("a text of 0 tokens", with(":95,", ":0,"), "refused", full),
+        ("broken JSON", vec![send(200, "", &WHOLE[..WHOLE.len() - 1])], "lost", full),
+        ("no usage", with("usage", "used"), "lost", full),
+        ("a text for 0 tokens of input", with(":412,", ":0,"), "lost", full),
+        ("a text of 0 tokens", with(":95,", ":0,"), "lost", full),
         ("a refusal before any text", vec![send(200, "", &WHOLE.replace("end_turn", "refusal").replace(&format!(",{text}"), "").replace(":95,", ":0,"))], "no text", 412 * 4),
-        ("too much", vec![Act::Flood], "refused", full),
+        ("too much", vec![Act::Flood], "lost", full),
         ("busy at first", vec![busy(429, "")], "answer", COST),
-        ("lost after busy", vec![busy(429, ""), Act::Send(vec![])], "refused", full),
+        ("lost after busy", vec![busy(429, ""), Act::Send(vec![])], "lost", full),
         ("no money left at the service", vec![send(429, "", NO_MONEY_LEFT)], "refused", 0),
         ("a redirect", vec![send(307, "location: /v1/messages\r\n", "")], "refused", 0),
-        ("closed without an answer", vec![Act::Send(vec![])], "refused", full),
-        ("half a first line", vec![Act::Send(b"HTTP/1.1 2".to_vec())], "refused", full),
-        ("half an answer", vec![Act::Send(http(200, "", WHOLE)[..300].to_vec())], "refused", full),
+        ("closed without an answer", vec![Act::Send(vec![])], "lost", full),
+        ("half a first line", vec![Act::Send(b"HTTP/1.1 2".to_vec())], "lost", full),
+        ("half an answer", vec![Act::Send(http(200, "", WHOLE)[..300].to_vec())], "lost", full),
     ];
     let errors = |status, count| vec![error(status, "some_error", "No."); count];
     all.extend([429, 503, 529].map(|status| ("busy", errors(status, 3), "busy", 0)));
     all.extend([400, 401, 402, 403, 404, 413, 418].map(|status| ("our mistake", errors(status, 1), "refused", 0)));
-    all.extend([500, 502, 504, 599].map(|status| ("its mistake", errors(status, 1), "refused", full)));
+    all.extend([500, 502, 504, 599].map(|status| ("its mistake", errors(status, 1), "lost", full)));
     all
 }
 
@@ -562,6 +564,9 @@ async fn each_reply_has_its_result_and_its_cost() {
         let client = world.client();
         let answer = client.ask(&question("a")).await;
         assert_eq!(kind(&answer), result, "{name}: {answer:?}");
+        // After one of these two, the same question comes again later, and as often as it takes.
+        let waits = ["busy", "refused"].contains(&result);
+        assert_eq!(waits, counted == 0, "{name}: it would be paid each time");
         assert!(!world.server.is_drained(), "{name}: it reads for ever");
         // A failure isn't kept: the same question asks again and gets its answer.
         let again = client.ask(&question("a")).await.unwrap();
@@ -603,11 +608,15 @@ async fn a_reason_helps_and_stays_short() {
     #[rustfmt::skip]
     let cases = [
         (error(402, "billing_error", &too_low), ["402", "billing_error", "req_1", "balance is too low"]),
+        (error(500, "api_error", &too_low), ["500", "api_error", "req_1", "balance is too low"]),
         (send(429, "", NO_MONEY_LEFT), ["429", "rate_limit_error", "req_1", "enforced_spend_limit_reached"]),
     ];
     for (act, words) in cases {
         let world = World::playing(vec![act]).await;
-        let why = why(world.client().ask(&question("a")).await);
+        let answer = world.client().ask(&question("a")).await;
+        let Err(ModelError::Refused { why } | ModelError::Lost { why }) = answer else {
+            panic!("{answer:?}");
+        };
         for word in words {
             assert!(why.contains(word), "{word} is missing: {why}");
         }
@@ -630,9 +639,10 @@ async fn the_key_stays_hidden() {
     let client = world.client();
     let mut seen = format!("{:?}", world.settings(PLENTY));
     for number in 0..failures {
-        let why = why(client.ask(&question(&number.to_string())).await);
-        assert!(number != 1 || why.contains("[hidden]"), "{why}");
-        seen += &why;
+        let error = client.ask(&question(&number.to_string())).await;
+        let error = error.unwrap_err().to_string();
+        assert!(number != 1 || error.contains("[hidden]"), "{error}");
+        seen += &error;
     }
     client.ask(&question("a")).await.unwrap();
     drop(client);
@@ -648,7 +658,8 @@ async fn the_key_stays_hidden() {
 async fn the_log_has_the_call_but_not_its_words() {
     let (log, _guard) = Log::start();
     let failed = error(400, "invalid_request_error", "private message");
-    let world = World::playing(vec![busy(529, ""), whole(), failed]).await;
+    let lost = error(500, "api_error", "private too");
+    let world = World::playing(vec![busy(529, ""), whole(), failed, lost]).await;
     let client = world.client();
     let asked = Question {
         prompt_version: 37,
@@ -659,18 +670,22 @@ async fn the_log_has_the_call_but_not_its_words() {
     client.ask(&asked).await.unwrap();
     client.ask(&asked).await.unwrap();
     why(client.ask(&question("private too")).await);
+    let last = question("private again");
+    client.ask(&last).await.unwrap_err();
 
     // One line for each question at its end, and one for the repeat.
     let lines = log.lines(Level::INFO);
-    assert_eq!(lines.len(), 3, "{lines:?}");
+    assert_eq!(lines.len(), 4, "{lines:?}");
     assert_eq!(log.lines(Level::WARN).len(), 1);
     let name = &world.answers()[0][..12];
     let spent = (BEFORE + COST).to_string();
+    let full = reserved(&last).to_string();
     #[rustfmt::skip]
-    let expected: [(&str, &[&str]); 3] = [
-        (&lines[0], &[name, "wish-change", "37", "4", "a-model", "2", "200", "req_1", "412", "95", "3548", &spent]),
-        (&lines[1], &[name, "wish-change", "37", "4", "a-model", "0"]),
-        (&lines[2], &["wish-change", "3", "1", "a-model", "400", "req_1", "0", &spent]),
+    let expected: [(&str, &[&str]); 4] = [
+        (&lines[0], &[name, "wish-change", "37", "4", "a-model", "answer", "2", "200", "req_1", "412", "95", "3548", &spent]),
+        (&lines[1], &[name, "wish-change", "37", "4", "a-model", "answer", "0"]),
+        (&lines[2], &["wish-change", "3", "1", "a-model", "refused", "400", "req_1", "0", &spent]),
+        (&lines[3], &["wish-change", "3", "1", "a-model", "lost", "500", "req_1", &full]),
     ];
     for (line, words) in expected {
         let part_of_word = |c: char| c.is_alphanumeric() || c == '-' || c == '_';

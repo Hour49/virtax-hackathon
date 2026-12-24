@@ -1,0 +1,316 @@
+[
+ {
+  "scene": 1,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 2,
+  "operation": "expect_text",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 3,
+  "operation": "follow",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 4,
+  "operation": "expect_field",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 5,
+  "operation": "expect_field",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 6,
+  "operation": "submit",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 1,
+   "step": 6,
+   "operation": "submit",
+   "reason": "not_found",
+   "observed": {
+    "path": "/new-assignment?from=3",
+    "status": 200,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM Home Assignments Upcoming work Submissions New assignment Messages FOR YOUR CLASS New assignment Give your pupils a clear place to start. This form is filled in from an old task. Set a new due date and time, and change anything you like. The old task stays as it is. Class Choose class 7a 7b Title Instructions Read the chart. Explain the warmest day. Due date and time Use UTC. School time: 23 Dec 2026, 12:00 UTC. Set assignment Start from an old task Choose a task from your classes. Its class, title and instructions are filled in for you. You only set a new due date and time. Observe the winter sky Class 7a · Due date and time: 14 Dec 2026, 16:00 UTC Use this task Measure a shadow Class 7a · Due date and time: 16 Dec 2026, 16:00 UTC Use this task Read a weather chart Class 7a · Due date and time: 18 Dec 2026, 16:00 UTC Use this task Count the garden birds Class 7b · Due date and time: 18 Dec 2026, 16:00 UTC Use this task Compare two leaves Class 7a · Due date and time: 21 Dec 2026, 16:00 UTC Use this task Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Class 7a · Due date and time: 24 Dec 2026, 16:00 UTC Use this task A short reflection Class 7a · Due date and time: 24 Dec 2026, 16:00 UTC Use this task Plan next week's walk Class 7b · Due date and time: 29 Dec 2026, 16:00 UTC Use this task Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 2,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 2,
+  "step": 2,
+  "operation": "expect_field",
+  "result": "passed"
+ },
+ {
+  "scene": 2,
+  "step": 3,
+  "operation": "expect_field",
+  "result": "passed"
+ },
+ {
+  "scene": 2,
+  "step": 4,
+  "operation": "follow",
+  "result": "passed"
+ },
+ {
+  "scene": 2,
+  "step": 5,
+  "operation": "expect_field",
+  "result": "passed"
+ },
+ {
+  "scene": 2,
+  "step": 6,
+  "operation": "expect_field",
+  "result": "passed"
+ },
+ {
+  "scene": 2,
+  "step": 7,
+  "operation": "submit",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 2,
+   "step": 7,
+   "operation": "submit",
+   "reason": "not_found",
+   "observed": {
+    "path": "/new-assignment?from=1",
+    "status": 200,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM Home Assignments Upcoming work Submissions New assignment Messages FOR YOUR CLASS New assignment Give your pupils a clear place to start. This form is filled in from an old task. Set a new due date and time, and change anything you like. The old task stays as it is. Class Choose class 7a 7b Title Instructions Name three things you can see. Describe their shapes. Due date and time Use UTC. School time: 23 Dec 2026, 12:00 UTC. Set assignment Start from an old task Choose a task from your classes. Its class, title and instructions are filled in for you. You only set a new due date and time. Observe the winter sky Class 7a · Due date and time: 14 Dec 2026, 16:00 UTC Use this task Measure a shadow Class 7a · Due date and time: 16 Dec 2026, 16:00 UTC Use this task Read a weather chart Class 7a · Due date and time: 18 Dec 2026, 16:00 UTC Use this task Count the garden birds Class 7b · Due date and time: 18 Dec 2026, 16:00 UTC Use this task Compare two leaves Class 7a · Due date and time: 21 Dec 2026, 16:00 UTC Use this task Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Class 7a · Due date and time: 24 Dec 2026, 16:00 UTC Use this task A short reflection Class 7a · Due date and time: 24 Dec 2026, 16:00 UTC Use this task Plan next week's walk Class 7b · Due date and time: 29 Dec 2026, 16:00 UTC Use this task Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 3,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 2,
+  "operation": "follow",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 3,
+  "operation": "submit",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 3,
+   "step": 3,
+   "operation": "submit",
+   "reason": "not_found",
+   "observed": {
+    "path": "/new-assignment?from=2",
+    "status": 200,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM Home Assignments Upcoming work Submissions New assignment Messages FOR YOUR CLASS New assignment Give your pupils a clear place to start. This form is filled in from an old task. Set a new due date and time, and change anything you like. The old task stays as it is. Class Choose class 7a 7b Title Instructions Measure a shadow at noon. Write down its length. Due date and time Use UTC. School time: 23 Dec 2026, 12:00 UTC. Set assignment Start from an old task Choose a task from your classes. Its class, title and instructions are filled in for you. You only set a new due date and time. Observe the winter sky Class 7a · Due date and time: 14 Dec 2026, 16:00 UTC Use this task Measure a shadow Class 7a · Due date and time: 16 Dec 2026, 16:00 UTC Use this task Read a weather chart Class 7a · Due date and time: 18 Dec 2026, 16:00 UTC Use this task Count the garden birds Class 7b · Due date and time: 18 Dec 2026, 16:00 UTC Use this task Compare two leaves Class 7a · Due date and time: 21 Dec 2026, 16:00 UTC Use this task Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Class 7a · Due date and time: 24 Dec 2026, 16:00 UTC Use this task A short reflection Class 7a · Due date and time: 24 Dec 2026, 16:00 UTC Use this task Plan next week's walk Class 7b · Due date and time: 29 Dec 2026, 16:00 UTC Use this task Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 3,
+  "step": 4,
+  "operation": "expect_field",
+  "result": "not_reached"
+ },
+ {
+  "scene": 3,
+  "step": 5,
+  "operation": "expect_field",
+  "result": "not_reached"
+ },
+ {
+  "scene": 3,
+  "step": 6,
+  "operation": "expect_field",
+  "result": "not_reached"
+ },
+ {
+  "scene": 4,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 4,
+  "step": 2,
+  "operation": "follow",
+  "result": "passed"
+ },
+ {
+  "scene": 4,
+  "step": 3,
+  "operation": "expect_field",
+  "result": "passed"
+ },
+ {
+  "scene": 4,
+  "step": 4,
+  "operation": "expect_field",
+  "result": "passed"
+ },
+ {
+  "scene": 5,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 5,
+  "step": 2,
+  "operation": "expect_count",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 5,
+   "step": 2,
+   "operation": "expect_count",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Lina MărăPupil YOUR CLASSROOM Home Assignments Upcoming work Messages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. Class 7b Due date and time: 18 Dec 2026, 16:00 UTC Count the garden birds Handed in Class 7b Due date and time: 29 Dec 2026, 16:00 UTC Plan next week's walk Not handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 5,
+  "step": 3,
+  "operation": "expect_text",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 5,
+   "step": 3,
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Lina MărăPupil YOUR CLASSROOM Home Assignments Upcoming work Messages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. Class 7b Due date and time: 18 Dec 2026, 16:00 UTC Count the garden birds Handed in Class 7b Due date and time: 29 Dec 2026, 16:00 UTC Plan next week's walk Not handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 5,
+  "step": 4,
+  "operation": "expect_text",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 5,
+   "step": 4,
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Lina MărăPupil YOUR CLASSROOM Home Assignments Upcoming work Messages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. Class 7b Due date and time: 18 Dec 2026, 16:00 UTC Count the garden birds Handed in Class 7b Due date and time: 29 Dec 2026, 16:00 UTC Plan next week's walk Not handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 5,
+  "step": 5,
+  "operation": "expect_text",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 5,
+   "step": 5,
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Lina MărăPupil YOUR CLASSROOM Home Assignments Upcoming work Messages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. Class 7b Due date and time: 18 Dec 2026, 16:00 UTC Count the garden birds Handed in Class 7b Due date and time: 29 Dec 2026, 16:00 UTC Plan next week's walk Not handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 5,
+  "step": 6,
+  "operation": "expect_text",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 5,
+   "step": 6,
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Lina MărăPupil YOUR CLASSROOM Home Assignments Upcoming work Messages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. Class 7b Due date and time: 18 Dec 2026, 16:00 UTC Count the garden birds Handed in Class 7b Due date and time: 29 Dec 2026, 16:00 UTC Plan next week's walk Not handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 5,
+  "step": 7,
+  "operation": "expect_absent",
+  "result": "passed"
+ },
+ {
+  "scene": 6,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 6,
+  "step": 2,
+  "operation": "expect_text",
+  "result": "passed"
+ },
+ {
+  "scene": 6,
+  "step": 3,
+  "operation": "expect_absent",
+  "result": "passed"
+ },
+ {
+  "scene": 6,
+  "step": 4,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 6,
+  "step": 5,
+  "operation": "expect_absent",
+  "result": "passed"
+ }
+]

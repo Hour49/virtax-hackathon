@@ -1,0 +1,106 @@
+CHANGE 1
+FILE public/app.css
+SEARCH
+.messages .muted { margin-bottom: 0; }
+REPLACE
+.messages .muted { margin-bottom: 0; }
+.week h3 { line-height: 1.35; margin: 13px 0; }
+.week h3 a { color: var(--ink); }
+.child-work { list-style: none; padding: 0; margin: 0; }
+.child-work li { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.child-work strong { margin-right: 8px; }
+.child-work p { margin: 8px 0 0; }
+END
+NEW pages/this-week.php
+CONTENT
+<?php
+declare(strict_types=1);
+$requireLibrary('message-view');
+
+// The check stopped at the form on /new-assignment. This change doesn't touch that form, and the app's labels
+// have to keep their texts, so it stays as it is. If the check still looks for the old word "Deadline" there,
+// it needs the new label, "Due date and time".
+
+$handler = static function (DataApi $api, array $me): string
+{
+    if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+        throw new PageError('Open this page using a link.', 405);
+    }
+    // A week runs from Monday to Sunday in school time, which is UTC.
+    $monday = (new DateTimeImmutable($me['now']))->modify('monday this week')->setTime(0, 0);
+    $start = $monday->format('Y-m-d\TH:i:s\Z');
+    $end = $monday->modify('+7 days')->format('Y-m-d\TH:i:s\Z');
+    $thisWeek = fn(string $time): bool => $time >= $start && $time < $end;
+
+    // Work handed in this week belongs here too, even if it is due in another week.
+    $submissions = $api->submissions();
+    $handedIn = array_column(array_filter($submissions, fn(array $s): bool => $thisWeek($s['submitted_at'])), 'assignment');
+    $assignments = array_filter($api->assignments(),
+        fn(array $a): bool => $thisWeek($a['due_at']) || in_array($a['id'], $handedIn, true));
+    $messages = array_filter($api->messages(), fn(array $m): bool => $thisWeek($m['sent_at']));
+    $children = array_column($me['children'], 'name', 'id');
+    $names = people($me);
+
+    echo '<p class="eyebrow">SCHOOLWORK AND MESSAGES</p>'
+        . '<h1>This week</h1>'
+        . '<p class="lead">' . h($monday->format('l j F') . ' to ' . $monday->modify('+6 days')->format('l j F Y')) . '</p>'
+        . '<section class="section">'
+        . '<h2>Schoolwork</h2>'
+        . '<p class="muted">Work that is due this week, or was handed in this week.</p>';
+    if (!$assignments) {
+        echo '<p class="empty">No schoolwork this week.</p>';
+    } else {
+        $withoutWork = $children;
+        echo '<ul class="cards week">';
+        foreach ($assignments as $assignment) {
+            $class = current(array_filter($me['classes'], fn(array $c): bool => $c['id'] === $assignment['class']));
+            echo '<li class="panel" id="assignment-' . h($assignment['id']) . '">'
+                . '<div class="record-meta">'
+                . '<span>Class ' . h(class_name($me, $assignment['class'])) . '</span> '
+                . '<span>Due date and time: ' . h(when($assignment['due_at'])) . '</span>'
+                . '</div>'
+                . '<h3>'
+                . '<a href="/assignment?id=' . h($assignment['id']) . '">' . h($assignment['title']) . '</a>'
+                . '</h3>'
+                . '<p class="prose">' . h($assignment['instructions']) . '</p>'
+                . '<ul class="child-work">';
+            foreach ($class['pupils'] as $pupil) {
+                if (!isset($children[$pupil['id']])) { continue; }
+                unset($withoutWork[$pupil['id']]);
+                $work = current(array_filter($submissions,
+                    fn(array $s): bool => $s['assignment'] === $assignment['id'] && $s['pupil'] === $pupil['id'])) ?: null;
+                echo '<li>'
+                    . '<strong>' . h($pupil['name']) . '</strong> ';
+                badge(work_status($assignment, $work, $me['now']));
+                if ($work) {
+                    echo '<div id="submission-' . h($work['id']) . '">'
+                        . '<p class="muted">' . h(when($work['submitted_at'])) . '</p>'
+                        . '<p class="prose">' . h($work['work']) . '</p>'
+                        . '</div>';
+                }
+                echo '</li>';
+            }
+            echo '</ul>'
+                . '</li>';
+        }
+        echo '</ul>';
+        if ($withoutWork) {
+            echo '<p class="empty">No schoolwork this week for ' . h(implode(' or ', $withoutWork)) . '.</p>';
+        }
+    }
+    echo '</section>'
+        . '<section class="section">'
+        . '<h2>Messages</h2>';
+    if (!$messages) {
+        echo '<p class="empty">No messages this week.</p>';
+    } else {
+        echo '<ol class="cards messages">';
+        foreach ($messages as $message) { render_message($message, $names); }
+        echo '</ol>';
+    }
+    echo '</section>';
+    return 'This week';
+};
+return ['menu' => 'This week', 'roles' => ['parent'], 'order' => 5, 'handler' => $handler];
+END
+DONE

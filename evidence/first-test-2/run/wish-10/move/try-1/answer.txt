@@ -1,0 +1,80 @@
+CHANGE 1
+FILE pages/new-assignment.php
+SEARCH
+    $errors = [];
+REPLACE
+    $errors = [];
+    $sameDay = [];
+END
+FILE pages/new-assignment.php
+SEARCH
+        save_or_error(fn() => $api->setAssignment($body), '/assignments', $errors);
+REPLACE
+        $day = substr($dueAt, 0, 10);
+        $classDay = $body['class'] . ' ' . $day;
+        try {
+            // "Anyway" counts only for the class and the day that the warning was about.
+            if (!$errors && posted('anyway') !== $classDay) {
+                // A double click sends the form twice: do not warn about the assignment that it has just set.
+                $own = $body + ['created_by' => $me['person']['id']];
+                $sameDay = array_filter($api->assignments(['class' => $body['class']]), fn(array $a): bool =>
+                    str_starts_with($a['due_at'], $day)
+                    && ($a['id'] <= (int) posted('newest') || array_diff_assoc($own, $a)));
+            }
+            if ($sameDay) {
+                http_response_code(422);
+            } else {
+                save_or_error(fn() => $api->setAssignment($body), '/assignments', $errors);
+            }
+        } catch (DataFailure $error) {
+            http_response_code($error->status);
+            $errors['save'] = 'We could not check the other due dates of this class, so your assignment has not been set. Please try again.';
+        }
+END
+FILE pages/new-assignment.php
+SEARCH
+    errors($errors);
+REPLACE
+    // The newest assignment when the form was opened. Later ones can come from this form itself.
+    $newest = $_SERVER['REQUEST_METHOD'] === 'POST' ? posted('newest') : max([0, ...array_column($api->assignments(), 'id')]);
+    errors($errors);
+END
+FILE pages/new-assignment.php
+SEARCH
+        <?php form_start('/new-assignment'); ?>
+REPLACE
+        <?php form_start('/new-assignment'); ?>
+            <input type="hidden" name="newest" value="<?= h($newest) ?>">
+END
+FILE pages/new-assignment.php
+SEARCH
+            <button type="submit">Set assignment</button>
+REPLACE
+            <button type="submit">Set assignment</button>
+            <?php if ($sameDay): ?>
+                <?php // This comes after the first button, so that Enter in a field never means "anyway". ?>
+                <section class="same-day" tabindex="-1" autofocus aria-labelledby="same-day-title">
+                    <h2 id="same-day-title">Another deadline on the same day</h2>
+                    <p>Class <?= h(class_name($me, $body['class'])) ?> already has work due on the day you chose:</p>
+                    <ul>
+                        <?php foreach ($sameDay as $a): ?>
+                            <li id="assignment-<?= h($a['id']) ?>">
+                                <?= h($a['title']) ?> · Due date and time: <?= h(when($a['due_at'])) ?>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                    <p>Your new assignment has not been set yet. Choose another due date and time above, or keep this one.</p>
+                    <button type="submit" name="anyway" value="<?= h($classDay) ?>">Set assignment anyway</button>
+                </section>
+            <?php endif; ?>
+END
+FILE public/app.css
+SEARCH
+.error-summary ul { margin-bottom: 0; padding-left: 22px; }
+REPLACE
+.error-summary ul { margin-bottom: 0; padding-left: 22px; }
+.same-day { margin-top: 28px; border: 2px solid #986300; border-radius: 6px; background: #f9eddb; padding: 20px 24px; }
+.same-day ul { margin: 0 0 14px; padding-left: 22px; }
+.same-day li { margin-bottom: 8px; overflow-wrap: anywhere; }
+END
+DONE

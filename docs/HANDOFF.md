@@ -33,19 +33,31 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
   `live` profile can't start an update yet. Those sides are #108, #47, #29 and #41; the owner's button is #117.
 - **GitHub starts no CI job since 24 December, 07:28**, because of the billing of the organisation. Until the owner decides,
   only what had a green CI goes on `next`.
-- Being built: the limits for long lists (#111), the recorder (#47), the sides for the tests of an update (#108: #126, #127).
-  After that: the owner's checks for our two releases (#124) and the owner's button (#117). Parked: the measurement tool (#32, `w1-13-measure`).
-- The switch, the way back and kills with -9 ran on virtax: 43 of 43 checks in the last runs, no confirmed save lost or
-  doubled (#42). A copy of the live system: 32 of 32, no save refused (#40). The scripts are in #123, not on `next` yet.
+- **Collected on the integrator's local `next`, not on GitHub's:** the sides of #108 (#126, #127), a smaller and faster CI (#128, #132),
+  page times of the attacks (#129), long lists (#111: #130), docs and README draft (#133), release files (#124: #134), live tests of
+  copy and switch (#123), an update that goes on by itself (#117: #135). Each one was read by an agent who did not write it.
+- The owner has read both renamed operations of release 2 (24 December), so the release can be used. A changed rename needs a new reading.
+  An agent never does that.
+- **Also there:** the shared parts of all pages on `manage` (#136), the owner's page about
+  updates (#138), the role of a person and versions oldest first (#139), no page text in the reason for the next try
+  (#137), and the new measure of the attack on processor and memory (#140). Full check: 1,589 passed, 0 failed.
+- The owner's page is **not connected**: that comes after Tudor's agents have changed `mount` (#39). Not begun: the old and the new page
+  side by side; `ReleaseFolder` refuses line ends with CR (#41); in an update, a path is kept only if it is on the owner's list of
+  pages (#41, KNOWN.md), which has to be there before an AI is connected to updates. Parked: the measurement tool (#32, `w1-13-measure`).
+- The attack on processor and memory (X11b) came out right in three of three runs on virtax with the new measure. The numbers come
+  from a busy computer and are not for publishing.
+- The switch, the way back and kills with -9 ran on virtax: 44 of 44 checks in the last run, no confirmed save lost or
+  doubled (#42). A copy of the live system: 33 of 33, no save refused (#40). The scripts are in #123.
 - With Tudor's agents: trying and accepting a wish (#46),
   the pages for wishes (#39), and one try to build a version again (#41).
 - CI scans all branches for secrets. `.gitleaks.toml` allows two exact lines: the public fingerprints of the PHP image and an
   invented test key (#88).
 - **First test 3 is passed (gate G4):** the bakery wish survived the real Pixelfed update in a fork on virtax, twice, and the
   check refused the update without it. Raw files: branch `pixelfed-vm-results-2`, limits in KNOWN.md.
-- The page comparison (#29) is with Tudor's agents. The recorder for it (#47, `crates/updates/src/record/`) is ours; its tests are being written.
+- The page comparison (#29) is with Tudor's agents. The recorder for it (#47) is
+  built (#131) and goes on `next` together with the comparison, because its branch has 48 tests that wait for it.
 - Gates G1 and G2 are answered with yes. Next gate: G3 on 26 December, which needs both class app releases.
-- Next: the recorder (#47), the real sides for the tests of an update (#108), the measurements (#32) on a quiet computer.
+- Next: connect the last sides of an update in `live.rs` (`BuildAgain` #41, the comparison #29, open answers #46), then the measurements (#32) on a quiet computer.
 - Open for the owner: AI provider, model and spend limit. Until then, nothing calls a paid API.
 
 ## Owners

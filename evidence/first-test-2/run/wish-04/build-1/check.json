@@ -1,0 +1,297 @@
+{
+ "version": 1,
+ "names": {
+  "links": [],
+  "headings": [],
+  "labels": [],
+  "records": []
+ },
+ "scenes": [
+  {
+   "as": "pupil-5",
+   "steps": [
+    {
+     "open": "/assignments"
+    },
+    {
+     "expect_order": {
+      "in": {
+       "page": true
+      },
+      "texts": [
+       "Plan next week",
+       "Count the garden birds"
+      ]
+     }
+    },
+    {
+     "open": "/assignments?class=class-7b"
+    },
+    {
+     "expect_order": {
+      "in": {
+       "page": true
+      },
+      "texts": [
+       "Plan next week",
+       "Count the garden birds"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "as": "teacher-2",
+   "steps": [
+    {
+     "open": "/assignments"
+    },
+    {
+     "expect_order": {
+      "in": {
+       "page": true
+      },
+      "texts": [
+       "Count the garden birds",
+       "Plan next week"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "as": "pupil-2",
+   "steps": [
+    {
+     "open": "/assignments"
+    },
+    {
+     "expect_order": {
+      "in": {
+       "page": true
+      },
+      "texts": [
+       "Observe the winter sky",
+       "Read a weather chart",
+       "tion",
+       "tion",
+       "re",
+       "re"
+      ]
+     }
+    },
+    {
+     "open": "/assignment?id=5"
+    },
+    {
+     "submit": {
+      "form": {
+       "label": "Hand in"
+      },
+      "fields": [
+       {
+        "label": "Work",
+        "value": "I chose the ivy by the window. Its leaves have five points. Why does it stay green in winter?"
+       }
+      ]
+     }
+    },
+    {
+     "open": "/assignments"
+    },
+    {
+     "expect_order": {
+      "in": {
+       "page": true
+      },
+      "texts": [
+       "Observe the winter sky",
+       "Read a weather chart",
+       "A short reflection",
+       "re",
+       "re",
+       "re"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "as": "pupil-4",
+   "steps": [
+    {
+     "open": "/assignments"
+    },
+    {
+     "expect_order": {
+      "in": {
+       "page": true
+      },
+      "texts": [
+       "tion",
+       "tion",
+       "e",
+       "e",
+       "e",
+       "e"
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "as": "pupil-6",
+   "steps": [
+    {
+     "open": "/assignment?id=8"
+    },
+    {
+     "submit": {
+      "form": {
+       "label": "Hand in"
+      },
+      "fields": [
+       {
+        "label": "Work",
+        "value": "Along the river. I will look for frost and for feathers."
+       }
+      ]
+     }
+    },
+    {
+     "open": "/assignments"
+    },
+    {
+     "expect_text": {
+      "target": {
+       "data_id": "assignment-7"
+      },
+      "contains": "Count the garden birds"
+     }
+    },
+    {
+     "expect_text": {
+      "target": {
+       "data_id": "assignment-8"
+      },
+      "contains": "Plan next week"
+     }
+    }
+   ]
+  },
+  {
+   "as": "teacher-2",
+   "steps": [
+    {
+     "open": "/new-assignment"
+    },
+    {
+     "submit": {
+      "form": {
+       "label": "Set assignment"
+      },
+      "fields": [
+       {
+        "label": "Class",
+        "value": "7b"
+       },
+       {
+        "label": "Title",
+        "value": "Sketch a feather"
+       },
+       {
+        "label": "Instructions",
+        "value": "Find a feather outside. Draw it as large as your hand."
+       },
+       {
+        "label": "Deadline",
+        "value": "2026-12-27T16:00"
+       }
+      ]
+     }
+    },
+    {
+     "open": "/new-assignment"
+    },
+    {
+     "submit": {
+      "form": {
+       "label": "Set assignment"
+      },
+      "fields": [
+       {
+        "label": "Class",
+        "value": "7b"
+       },
+       {
+        "label": "Title",
+        "value": "Keep a cloud diary"
+       },
+       {
+        "label": "Instructions",
+        "value": "Look at the clouds each morning. Write one line about them."
+       },
+       {
+        "label": "Deadline",
+        "value": "2027-01-10T16:00"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "as": "pupil-5",
+   "steps": [
+    {
+     "open": "/assignments"
+    },
+    {
+     "expect_order": {
+      "in": {
+       "page": true
+      },
+      "texts": [
+       "Sketch a feather",
+       "Plan next week",
+       "Keep a cloud diary",
+       "Count the garden birds"
+      ]
+     }
+    },
+    {
+     "open": "/assignment?id=8"
+    },
+    {
+     "submit": {
+      "form": {
+       "label": "Hand in"
+      },
+      "fields": [
+       {
+        "label": "Work",
+        "value": "Through the park. I will look for squirrels and for ice."
+       }
+      ]
+     }
+    },
+    {
+     "open": "/assignments"
+    },
+    {
+     "expect_order": {
+      "in": {
+       "page": true
+      },
+      "texts": [
+       "Sketch a feather",
+       "Keep a cloud diary",
+       "e",
+       "e"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

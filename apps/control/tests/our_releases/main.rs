@@ -180,10 +180,18 @@ async fn the_first_release_can_be_used() {
     assert!(!first.owner_checks.is_empty());
 }
 
-/// Nobody has read the renames, and nothing else is missing. So no update can start (#124).
+/// The owner of this project has read both renames on 24 December 2026, so an update can start (#124).
+#[tokio::test]
+async fn the_second_release_can_be_used_as_it_is_here() {
+    let second = read(&Tree::copy().fill(&[]), "release-2").await.unwrap();
+    assert_eq!(second.renames.len(), 2);
+}
+
+/// Nobody has read the renames, and nothing else is missing.
 #[tokio::test]
 async fn the_second_release_is_refused_until_a_person_has_read_both_renames() {
     let tree = Tree::copy();
+    tree.nobody_has_read();
     let manifest =
         |tree: &Tree| -> Value { serde_json::from_slice(&tree.read(MANIFESTS[1])).unwrap() };
     assert_eq!(manifest(&tree)["operation_renames"], json!(proposed(&tree)));
@@ -208,6 +216,7 @@ async fn the_second_release_is_refused_until_a_person_has_read_both_renames() {
 #[test]
 fn a_review_counts_only_for_what_was_read() {
     let tree = Tree::copy();
+    tree.nobody_has_read();
     tree.reads_rename(0);
     tree.reads_rename(1);
     tree.make(&["--check"]).unwrap();

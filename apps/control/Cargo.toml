@@ -19,6 +19,8 @@ hyper-util = { workspace = true, features = ["tokio"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+# The source of an app is a tar. Without its default features, it only reads and writes.
+tar = { version = "0.4.47", default-features = false }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 tracing.workspace = true

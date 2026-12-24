@@ -368,6 +368,11 @@ impl Job {
             // They have said yes already. No trial can have the epoch of the version in use.
             return Ok(row.epoch());
         }
+        if self.ports.record(wish).await?.build.is_none() {
+            // An earlier run has ended the wish already, and was cut off while it removed it. The app can fit
+            // again by now, but nobody could open this version.
+            return Err(Stop::Ends(Reason::Changed));
+        }
         let row = match row.stored_trial() {
             Some(trial) if trial.version == *wish => row,
             Some(_) | None => {

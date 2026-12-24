@@ -174,6 +174,8 @@ pub struct FakeFourWay {
     judge: Judge,
     releases: Mutex<Vec<NewRelease>>,
     pub faults: Faults<(), CheckError>,
+    /// The next comparison says this.
+    pub says: Faults<(), Compared>,
 }
 
 impl FakeFourWay {
@@ -182,6 +184,7 @@ impl FakeFourWay {
             judge: Box::new(judge),
             releases: Mutex::default(),
             faults: Faults::default(),
+            says: Faults::default(),
         }
     }
 
@@ -204,7 +207,10 @@ impl FourWay for FakeFourWay {
             lock(&self.releases).push(worlds.release.clone());
             match self.faults.take(&()) {
                 Some(error) => Err(error),
-                None => Ok((self.judge)(worlds)),
+                None => Ok(match self.says.take(&()) {
+                    Some(compared) => compared,
+                    None => (self.judge)(worlds),
+                }),
             }
         })
     }

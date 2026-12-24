@@ -1,0 +1,293 @@
+[
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 1,
+  "step": 1
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/new-assignment",
+    "status": 200,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM HomeAssignmentsSubmissionsNew assignmentMessages FOR YOUR CLASS New assignment Give your pupils a clear place to start. Did you give this homework before? Choose an old task. Class Title Instructions Deadline Use UTC. School time: 23 Dec 2026, 12:00 UTC. Set assignment Start from an old task Choose a task from your classes. Its class, title and instructions are filled in for you. You only set a new deadline. Observe the winter sky Class 7a · Deadline: 14 Dec 2026, 16:00 UTC Use this task Measure a shadow Class 7a · Deadline: 16 Dec 2026, 16:00 UTC Use this task Read a weather chart Class 7a · Deadline: 18 Dec 2026, 16:00 UTC Use this task Count the garden birds Class 7b · Deadline: 18 Dec 2026, 16:00 UTC Use this task Compare two leaves Class 7a · Deadline: 21 Dec 2026, 16:00 UTC Use this task Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Class 7a · Deadline: 24 Dec 2026, 16:00 UTC Use this task A short reflection Class 7a · Deadline: 24 Dec 2026, 16:00 UTC Use this task Plan next week's walk Class 7b · Deadline: 29 Dec 2026, 16:00 UTC Use this task Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "not_found",
+   "scene": 1,
+   "step": 2,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 1,
+  "step": 2
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/new-assignment",
+    "status": 200,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM HomeAssignmentsSubmissionsNew assignmentMessages FOR YOUR CLASS New assignment Give your pupils a clear place to start. Did you give this homework before? Choose an old task. Class Title Instructions Deadline Use UTC. School time: 23 Dec 2026, 12:00 UTC. Set assignment Start from an old task Choose a task from your classes. Its class, title and instructions are filled in for you. You only set a new deadline. Observe the winter sky Class 7a · Deadline: 14 Dec 2026, 16:00 UTC Use this task Measure a shadow Class 7a · Deadline: 16 Dec 2026, 16:00 UTC Use this task Read a weather chart Class 7a · Deadline: 18 Dec 2026, 16:00 UTC Use this task Count the garden birds Class 7b · Deadline: 18 Dec 2026, 16:00 UTC Use this task Compare two leaves Class 7a · Deadline: 21 Dec 2026, 16:00 UTC Use this task Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Class 7a · Deadline: 24 Dec 2026, 16:00 UTC Use this task A short reflection Class 7a · Deadline: 24 Dec 2026, 16:00 UTC Use this task Plan next week's walk Class 7b · Deadline: 29 Dec 2026, 16:00 UTC Use this task Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "follow",
+   "reason": "not_found",
+   "scene": 1,
+   "step": 3,
+   "version": 1
+  },
+  "operation": "follow",
+  "result": "failed",
+  "scene": 1,
+  "step": 3
+ },
+ {
+  "operation": "expect_field",
+  "result": "not_reached",
+  "scene": 1,
+  "step": 4
+ },
+ {
+  "operation": "expect_field",
+  "result": "not_reached",
+  "scene": 1,
+  "step": 5
+ },
+ {
+  "operation": "submit",
+  "result": "not_reached",
+  "scene": 1,
+  "step": 6
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 2,
+  "step": 1
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Lina MărăPupil YOUR CLASSROOM HomeAssignmentsMessages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. Class 7bDeadline: 18 Dec 2026, 16:00 UTC Count the garden birds Handed in Class 7bDeadline: 29 Dec 2026, 16:00 UTC Plan next week's walk Not handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_count",
+   "reason": "expectation_failed",
+   "scene": 2,
+   "step": 2,
+   "version": 1
+  },
+  "operation": "expect_count",
+  "result": "failed",
+  "scene": 2,
+  "step": 2
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Lina MărăPupil YOUR CLASSROOM HomeAssignmentsMessages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. Class 7bDeadline: 18 Dec 2026, 16:00 UTC Count the garden birds Handed in Class 7bDeadline: 29 Dec 2026, 16:00 UTC Plan next week's walk Not handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "scene": 2,
+   "step": 3,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 2,
+  "step": 3
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Lina MărăPupil YOUR CLASSROOM HomeAssignmentsMessages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. Class 7bDeadline: 18 Dec 2026, 16:00 UTC Count the garden birds Handed in Class 7bDeadline: 29 Dec 2026, 16:00 UTC Plan next week's walk Not handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "scene": 2,
+   "step": 4,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 2,
+  "step": 4
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 3,
+  "step": 1
+ },
+ {
+  "operation": "expect_field",
+  "result": "passed",
+  "scene": 3,
+  "step": 2
+ },
+ {
+  "operation": "expect_field",
+  "result": "passed",
+  "scene": 3,
+  "step": 3
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/new-assignment",
+    "status": 200,
+    "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM HomeAssignmentsSubmissionsNew assignmentMessages FOR YOUR CLASS New assignment Give your pupils a clear place to start. Did you give this homework before? Choose an old task. Class Title Instructions Deadline Use UTC. School time: 23 Dec 2026, 12:00 UTC. Set assignment Start from an old task Choose a task from your classes. Its class, title and instructions are filled in for you. You only set a new deadline. Observe the winter sky Class 7a · Deadline: 14 Dec 2026, 16:00 UTC Use this task Measure a shadow Class 7a · Deadline: 16 Dec 2026, 16:00 UTC Use this task Read a weather chart Class 7a · Deadline: 18 Dec 2026, 16:00 UTC Use this task Count the garden birds Class 7b · Deadline: 18 Dec 2026, 16:00 UTC Use this task Compare two leaves Class 7a · Deadline: 21 Dec 2026, 16:00 UTC Use this task Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Class 7a · Deadline: 24 Dec 2026, 16:00 UTC Use this task A short reflection Class 7a · Deadline: 24 Dec 2026, 16:00 UTC Use this task Plan next week's walk Class 7b · Deadline: 29 Dec 2026, 16:00 UTC Use this task Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "follow",
+   "reason": "not_found",
+   "scene": 3,
+   "step": 4,
+   "version": 1
+  },
+  "operation": "follow",
+  "result": "failed",
+  "scene": 3,
+  "step": 4
+ },
+ {
+  "operation": "expect_field",
+  "result": "not_reached",
+  "scene": 3,
+  "step": 5
+ },
+ {
+  "operation": "expect_field",
+  "result": "not_reached",
+  "scene": 3,
+  "step": 6
+ },
+ {
+  "operation": "submit",
+  "result": "not_reached",
+  "scene": 3,
+  "step": 7
+ },
+ {
+  "operation": "expect_field",
+  "result": "not_reached",
+  "scene": 3,
+  "step": 8
+ },
+ {
+  "operation": "expect_field",
+  "result": "not_reached",
+  "scene": 3,
+  "step": 9
+ },
+ {
+  "operation": "expect_field",
+  "result": "not_reached",
+  "scene": 3,
+  "step": 10
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 4,
+  "step": 1
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/new-assignment",
+    "status": 200,
+    "text": "Skip to content C Classroom Toma BrinTeacher YOUR CLASSROOM HomeAssignmentsSubmissionsNew assignmentMessages FOR YOUR CLASS New assignment Give your pupils a clear place to start. Did you give this homework before? Choose an old task. Class Title Instructions Deadline Use UTC. School time: 23 Dec 2026, 12:00 UTC. Set assignment Start from an old task Choose a task from your classes. Its class, title and instructions are filled in for you. You only set a new deadline. Count the garden birds Class 7b · Deadline: 18 Dec 2026, 16:00 UTC Use this task Plan next week's walk Class 7b · Deadline: 29 Dec 2026, 16:00 UTC Use this task Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "follow",
+   "reason": "not_found",
+   "scene": 4,
+   "step": 2,
+   "version": 1
+  },
+  "operation": "follow",
+  "result": "failed",
+  "scene": 4,
+  "step": 2
+ },
+ {
+  "operation": "expect_field",
+  "result": "not_reached",
+  "scene": 4,
+  "step": 3
+ },
+ {
+  "operation": "expect_field",
+  "result": "not_reached",
+  "scene": 4,
+  "step": 4
+ },
+ {
+  "operation": "submit",
+  "result": "not_reached",
+  "scene": 4,
+  "step": 5
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 5,
+  "step": 1
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Sorin PellPupil YOUR CLASSROOM HomeAssignmentsMessages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. Class 7bDeadline: 18 Dec 2026, 16:00 UTC Count the garden birds Handed in Class 7bDeadline: 29 Dec 2026, 16:00 UTC Plan next week's walk Not handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_count",
+   "reason": "expectation_failed",
+   "scene": 5,
+   "step": 2,
+   "version": 1
+  },
+  "operation": "expect_count",
+  "result": "failed",
+  "scene": 5,
+  "step": 2
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 5,
+  "step": 3
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/assignments",
+    "status": 200,
+    "text": "Skip to content C Classroom Sorin PellPupil YOUR CLASSROOM HomeAssignmentsMessages SCHOOLWORK Assignments One task at a time. Open an assignment for the instructions and hand-ins. Class 7bDeadline: 18 Dec 2026, 16:00 UTC Count the garden birds Handed in Class 7bDeadline: 29 Dec 2026, 16:00 UTC Plan next week's walk Not handed in Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "scene": 5,
+   "step": 4,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 5,
+  "step": 4
+ }
+]

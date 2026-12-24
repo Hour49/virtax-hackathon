@@ -3,7 +3,7 @@
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::fs::{self, File};
-use std::io::{self, ErrorKind, Read};
+use std::io::{self, BufReader, ErrorKind, Read, Seek};
 use std::path::{Path, PathBuf};
 use yours_core::Answer;
 use yours_core::formats::check::Check;
@@ -13,8 +13,11 @@ use yours_core::formats::release::{
 use yours_core::ids::{Hash, ReleaseId};
 use yours_core::ports::updates::{NewRelease, ReleaseError, Releases};
 
-/// We read no more of a file than this. The source of an app is only hashed, whatever its size is.
+/// We read no more of a file than this. The source of an app is read piece by piece, whatever its size is.
 pub const MOST_BYTES: u64 = 1024 * 1024;
+
+/// The most letters of a name in the source that an error shows.
+const MOST_NAME: usize = 240;
 
 const MANIFEST: &str = "release.json";
 
@@ -176,7 +179,10 @@ impl Found {
         }
         let hash = hasher.finalize();
         let hash: Vec<_> = hash.iter().map(|byte| format!("{byte:02x}")).collect();
-        is_named(path, hash.concat() == sha256.as_str())
+        is_named(path, hash.concat() == sha256.as_str())?;
+        file.rewind()
+            .map_err(|error| failed(path.as_str(), &error))?;
+        has_our_line_ends(path, file)
     }
 
     /// The whole file, if it is the one that the manifest names.
@@ -189,6 +195,68 @@ impl Found {
     fn open(&self, path: &AssetPath) -> Result<File, ReleaseError> {
         let file = open(&self.folder, path.as_str())?;
         file.ok_or_else(|| damaged(format!("{path} is not there")))
+    }
+}
+
+/// A change of a wish is text with LF, so it fits only into files that are written like that. `app` is the tar
+/// with the source.
+fn has_our_line_ends(app: &AssetPath, file: File) -> Result<(), ReleaseError> {
+    let trouble = |error: io::Error| match error.raw_os_error() {
+        Some(_) => failed(app.as_str(), &error),
+        None => damaged(format!("{app} is not a whole tar with files in it")),
+    };
+    let mut archive = tar::Archive::new(BufReader::new(file));
+    let mut has_files = false;
+    for entry in archive.entries().map_err(trouble)? {
+        let mut entry = entry.map_err(trouble)?;
+        has_files |= entry.header().entry_type().is_file();
+        let ends = LineEnds::of(&mut entry).map_err(trouble)?;
+        if let Some(wrong) = ends.wrong() {
+            let name = String::from_utf8_lossy(&entry.path_bytes()).into_owned();
+            let name: String = name.escape_debug().take(MOST_NAME).collect();
+            return Err(damaged(format!("{app}: {name} {wrong}")));
+        }
+    }
+    if has_files {
+        Ok(())
+    } else {
+        Err(trouble(ErrorKind::InvalidData.into()))
+    }
+}
+
+/// What a file has. One with a zero byte is no text, as git sees it, whatever its letters are.
+#[derive(Default)]
+struct LineEnds {
+    has_zero: bool,
+    has_cr: bool,
+    last: Option<u8>,
+}
+
+impl LineEnds {
+    fn of(file: &mut impl Read) -> io::Result<Self> {
+        let (mut found, mut part) = (Self::default(), vec![0; 64 * 1024]);
+        loop {
+            let read = file.read(&mut part)?;
+            let bytes = part.get(..read).unwrap_or_default();
+            let Some(last) = bytes.last() else {
+                return Ok(found);
+            };
+            found.has_zero |= bytes.contains(&0);
+            found.has_cr |= bytes.contains(&b'\r');
+            found.last = Some(*last);
+        }
+    }
+
+    fn wrong(&self) -> Option<&'static str> {
+        if self.has_zero {
+            None
+        } else if self.has_cr {
+            Some("has a CR, and a text file of an app has LF only")
+        } else if self.last.is_some_and(|last| last != b'\n') {
+            Some("has no line end at its end")
+        } else {
+            None
+        }
     }
 }
 

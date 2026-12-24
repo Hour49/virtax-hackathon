@@ -1,0 +1,1551 @@
+Here is a small school app, made with PHP 8.5 and CSS. The server makes the pages, and there is no JavaScript. A file in `pages/` is a page: `pages/assignment.php` is shown at `/assignment`, and `pages/home.php` at `/`. A page with a `menu` text gets a link with that text in the menu.
+
+These are its files:
+
+<file path="lib/api.php">
+<?php
+declare(strict_types=1);
+
+// Only this exception type contains text intended for the person using the page.
+class PageError extends RuntimeException
+{
+    public function __construct(string $message, public readonly int $status)
+    {
+        parent::__construct($message);
+    }
+}
+
+final class DataFailure extends PageError
+{
+    public function __construct(public readonly bool $refused, public readonly bool $saving)
+    {
+        parent::__construct($refused
+            ? 'The data service refused this request. Reopen the page and check your access.'
+            : ($saving
+                ? 'We could not confirm whether your changes were saved. Check the page before sending again.'
+                : 'We could not load your information. Please try opening this page again.'), $refused ? 403 : 502);
+    }
+}
+
+final class DataApi
+{
+    private int $step = 0;
+
+    public function call(string $method, string $path, ?array $body = null): array
+    {
+        $saving = $method !== 'GET';
+        $pass = $_SERVER['HTTP_X_APP_PASS'] ?? '';
+        if ($pass === '' || strlen($pass) > 4096 || preg_match('/[^\x21-\x7e]/', $pass)) {
+            throw new DataFailure(true, $saving);
+        }
+        $headers = ['Accept: application/json', 'Connection: close', 'X-App-Pass: ' . $pass];
+        if ($saving) {
+            $form = $_SERVER['HTTP_X_APP_FORM_ID'] ?? '';
+            if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !preg_match('/\A[0-9a-f]{32}\z/', $form) || ++$this->step > 1000) {
+                throw new DataFailure(true, true);
+            }
+            $headers[] = 'X-App-Form-Id: ' . $form;
+            $headers[] = 'X-App-Step: ' . $this->step;
+        }
+        $options = ['method' => $method, 'timeout' => 4, 'ignore_errors' => true,
+            'follow_location' => 0, 'max_redirects' => 0, 'protocol_version' => 1.1];
+        if ($body !== null) {
+            $headers[] = 'Content-Type: application/json; charset=utf-8';
+            $options['content'] = json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        }
+        $options['header'] = implode("\r\n", $headers);
+        $base = rtrim(getenv('APP_DATA_URL') ?: 'http://127.0.0.1:9000', '/');
+        // A fresh, nonpersistent connection for every call. Never follow data redirects.
+        $stream = @fopen($base . $path, 'rb', false, stream_context_create(['http' => $options]));
+        if ($stream === false) {
+            throw new DataFailure(false, $saving);
+        }
+        $metadata = stream_get_meta_data($stream);
+        $raw = stream_get_contents($stream, 5 * 1024 * 1024 + 1);
+        fclose($stream);
+        $status = 0;
+        $json = false;
+        foreach ($metadata['wrapper_data'] ?? [] as $header) {
+            if (preg_match('/^HTTP\/\S+ (\d{3})/', $header, $match)) {
+                $status = (int) $match[1];
+            }
+            if (preg_match('/^Content-Type:\s*application\/json(?:\s*;|\s*$)/i', $header)) {
+                $json = true;
+            }
+        }
+        if ($status === 403) {
+            throw new DataFailure(true, $saving);
+        }
+        $expected = match ($method) { 'POST' => 201, 'DELETE' => 204, default => 200 };
+        if ($status !== $expected || $raw === false || strlen($raw) > 5 * 1024 * 1024) {
+            throw new DataFailure(false, $saving);
+        }
+        if ($expected === 204) {
+            if ($raw !== '') { throw new DataFailure(false, true); }
+            return [];
+        }
+        if (!$json) {
+            throw new DataFailure(false, $saving);
+        }
+        try {
+            $result = json_decode($raw, true, 64, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            throw new DataFailure(false, $saving);
+        }
+        if (!is_array($result)) {
+            throw new DataFailure(false, $saving);
+        }
+        if ($method === 'POST') {
+            $this->checkRecord(substr($path, 4), $result, true);
+        }
+        return $result;
+    }
+
+    public function me(): array
+    {
+        $me = $this->call('GET', '/v1/me');
+        if (!isset($me['person']['id'], $me['person']['name'], $me['person']['role'], $me['now'])
+            || !in_array($me['person']['role'], ['pupil', 'teacher', 'parent'], true)
+            || !valid_timestamp($me['now'])) {
+            throw new DataFailure(false, false);
+        }
+        foreach (['classes', 'children', 'contacts'] as $key) {
+            if (!isset($me[$key]) || !is_array($me[$key]) || !array_is_list($me[$key])) {
+                throw new DataFailure(false, false);
+            }
+        }
+        return $me;
+    }
+
+    private function items(string $resource, array $query = []): array
+    {
+        $result = $this->call('GET', '/v1/' . $resource . ($query ? '?' . http_build_query($query) : ''));
+        if (!isset($result['items']) || !is_array($result['items']) || !array_is_list($result['items']) || count($result['items']) > 1000) {
+            throw new DataFailure(false, false);
+        }
+        foreach ($result['items'] as $row) {
+            $this->checkRecord($resource, $row, false);
+        }
+        return $result['items'];
+    }
+
+    private function checkRecord(string $resource, mixed $row, bool $saving): void
+    {
+        $fields = [
+            'assignments' => ['id', 'class', 'title', 'instructions', 'deadline', 'created_by', 'created_at'],
+            'submissions' => ['id', 'assignment', 'pupil', 'work', 'submitted_at'],
+            'messages' => ['id', 'from', 'to', 'about_pupil', 'text', 'sent_at'],
+        ];
+        if (!isset($fields[$resource]) || !is_array($row) || array_diff($fields[$resource], array_keys($row))
+            || array_diff(array_keys($row), $fields[$resource])) {
+            throw new DataFailure(false, $saving);
+        }
+        foreach ($row as $key => $value) {
+            if (in_array($key, ['id', 'assignment'], true)) {
+                $valid = is_int($value) && $value > 0 && $value <= 9007199254740991;
+            } elseif (in_array($key, ['deadline', 'created_at', 'submitted_at', 'sent_at'], true)) {
+                $valid = valid_timestamp($value);
+            } else {
+                $valid = is_string($value) && $value !== '';
+            }
+            if (!$valid) { throw new DataFailure(false, $saving); }
+        }
+    }
+
+    private function extraPath(string $family, string $key): string
+    {
+        return '/v1/extras/' . rawurlencode($family) . '/' . rawurlencode($key);
+    }
+
+    public function extra(string $family, string $key): array
+    {
+        $result = $this->call('GET', $this->extraPath($family, $key));
+        $found = $result['found'] ?? null;
+        $keys = $found === true ? ['found', 'value'] : ['found'];
+        if (!is_bool($found) || array_diff($keys, array_keys($result)) || array_diff(array_keys($result), $keys)) {
+            throw new DataFailure(false, false);
+        }
+        return $result;
+    }
+
+    public function saveExtra(string $family, string $key, mixed $value): array
+    {
+        $result = $this->call('PUT', $this->extraPath($family, $key), ['value' => $value]);
+        if (array_keys($result) !== ['value']) { throw new DataFailure(false, true); }
+        return $result;
+    }
+
+    public function deleteExtra(string $family, string $key): void
+    {
+        $this->call('DELETE', $this->extraPath($family, $key));
+    }
+
+    public function assignments(array $query = []): array { return $this->items('assignments', $query); }
+    public function submissions(array $query = []): array { return $this->items('submissions', $query); }
+    public function messages(): array { return $this->items('messages'); }
+    public function setAssignment(array $body): array { return $this->call('POST', '/v1/assignments', $body); }
+    public function handIn(array $body): array { return $this->call('POST', '/v1/submissions', $body); }
+    public function sendMessage(array $body): array { return $this->call('POST', '/v1/messages', $body); }
+}
+</file>
+<file path="lib/html.php">
+<?php
+declare(strict_types=1);
+
+function h(string|int $value): string
+{
+    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+function valid_timestamp(mixed $value): bool
+{
+    if (!is_string($value) || !preg_match('/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\z/', $value)) {
+        return false;
+    }
+    $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $value, new DateTimeZone('UTC'));
+    return $date !== false && $date->format('Y-m-d\TH:i:s\Z') === $value;
+}
+
+function when(string $value): string
+{
+    if (!valid_timestamp($value)) {
+        throw new DataFailure(false, false);
+    }
+    return (new DateTimeImmutable($value))->format('j M Y, H:i') . ' UTC';
+}
+
+function posted(string $name): string
+{
+    $value = $_POST[$name] ?? '';
+    return is_string($value) ? str_replace("\r\n", "\n", $value) : '';
+}
+
+function query_id(string $name): ?int
+{
+    $value = $_GET[$name] ?? '';
+    return is_string($value) && preg_match('/\A[1-9][0-9]{0,15}\z/', $value) && (int) $value <= 9007199254740991 ? (int) $value : null;
+}
+
+function check_text(array &$errors, string $key, string $label, int $max): void
+{
+    $value = posted($key);
+    $length = preg_match_all('/./us', $value);
+    if (trim($value) === '') {
+        $errors[$key] = 'Enter ' . strtolower($label) . '.';
+    } elseif ($length === false || $length > $max) {
+        $errors[$key] = $label . ' must be at most ' . $max . ' characters.';
+    }
+}
+
+function form_start(string $action): void
+{
+    $form = $_SERVER['HTTP_X_APP_FORM_ID'] ?? '';
+    if (!preg_match('/\A[0-9a-f]{32}\z/', $form)) {
+        throw new DataFailure(true, false);
+    }
+    echo '<form method="post" action="' . h($action) . '" enctype="application/x-www-form-urlencoded">';
+    echo '<input type="hidden" name="_form_id" value="' . h($form) . '">';
+}
+
+function field(string $key, string $label, array $errors, string $type = 'text', int $max = 512, string $hint = ''): void
+{
+    echo '<div class="field">'
+        . '<label for="' . h($key) . '">' . h($label) . '</label>';
+    if ($hint !== '') {
+        echo '<p class="hint" id="' . h($key) . '-hint">' . h($hint) . '</p>';
+    }
+    field_error($key, $errors);
+    $description = trim(($hint !== '' ? $key . '-hint ' : '') . (isset($errors[$key]) ? $key . '-error' : ''));
+    $attributes = ' id="' . h($key) . '" name="' . h($key) . '" required maxlength="' . $max . '"'
+        . ($description ? ' aria-describedby="' . h($description) . '"' : '')
+        . (isset($errors[$key]) ? ' aria-invalid="true"' : '');
+    if ($type === 'textarea') {
+        echo '<textarea' . $attributes . ' rows="7">' . h(posted($key)) . '</textarea>';
+    } else {
+        echo '<input type="' . h($type) . '"' . $attributes . ' value="' . h(posted($key)) . '">';
+    }
+    echo '</div>';
+}
+
+function choices(string $key, string $label, array $options, array $errors): void
+{
+    echo '<div class="field">'
+        . '<label for="' . h($key) . '">' . h($label) . '</label>';
+    field_error($key, $errors);
+    echo '<select id="' . h($key) . '" name="' . h($key) . '" required'
+        . (isset($errors[$key]) ? ' aria-invalid="true" aria-describedby="' . h($key) . '-error"' : '') . '>';
+    echo '<option value="">Choose ' . h(strtolower($label)) . '</option>';
+    foreach ($options as $value => $text) {
+        echo '<option value="' . h($value) . '"' . (posted($key) === (string) $value ? ' selected' : '') . '>' . h($text) . '</option>';
+    }
+    echo '</select>'
+        . '</div>';
+}
+
+function field_error(string $key, array $errors): void
+{
+    if (isset($errors[$key])) {
+        echo '<p class="field-error" id="' . h($key) . '-error">' . h($errors[$key]) . '</p>';
+    }
+}
+
+function errors(array $errors): void
+{
+    if (!$errors) { return; }
+    echo '<section class="error-summary" id="errors" tabindex="-1" autofocus aria-labelledby="error-title">'
+        . '<h2 id="error-title">Please check this</h2>'
+        . '<ul>';
+    foreach ($errors as $key => $message) {
+        echo '<li>';
+        echo $key === 'save' ? h($message) : '<a href="#' . h($key) . '">' . h($message) . '</a>';
+        echo '</li>';
+    }
+    echo '</ul>'
+        . '</section>';
+}
+
+function save_or_error(callable $save, string $destination, array &$errors): void
+{
+    if ($errors) {
+        http_response_code(422);
+        return;
+    }
+    try {
+        $save();
+        header('Location: ' . $destination, true, 303);
+        exit;
+    } catch (DataFailure $error) {
+        http_response_code($error->refused ? 403 : 502);
+        $errors['save'] = $error->getMessage();
+    }
+}
+
+function people(array $me): array
+{
+    $people = [$me['person']['id'] => $me['person']['name']];
+    foreach ($me['classes'] as $class) {
+        foreach (array_merge($class['pupils'], $class['teachers']) as $person) {
+            $people[$person['id']] = $person['name'];
+        }
+    }
+    foreach ($me['contacts'] as $contact) {
+        $people[$contact['person']['id']] = $contact['person']['name'];
+    }
+    foreach ($me['children'] as $child) {
+        $people[$child['id']] = $child['name'];
+    }
+    return $people;
+}
+
+function class_name(array $me, string $id): string
+{
+    foreach ($me['classes'] as $class) {
+        if ($class['id'] === $id) { return $class['name']; }
+    }
+    throw new DataFailure(false, false);
+}
+
+function work_status(array $assignment, ?array $submission, string $now): string
+{
+    if ($submission !== null) {
+        return $submission['submitted_at'] > $assignment['deadline'] ? 'Handed in late' : 'Handed in';
+    }
+    return $assignment['deadline'] < $now ? 'Not handed in · overdue' : 'Not handed in';
+}
+
+function badge(string $text): void
+{
+    $tone = str_contains($text, 'overdue') || str_contains($text, 'late') ? 'warning' : (str_starts_with($text, 'Handed in') ? 'done' : 'neutral');
+    echo '<span class="badge ' . $tone . '">' . h($text) . '</span>';
+}
+
+function layout(string $title, array $me, array $pages, string $current, string $content, bool $error = false): void
+{
+    echo '<!doctype html>'
+        . '<html lang="en">'
+        . '<head>'
+        . '<meta charset="utf-8">'
+        . '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        . '<title>'
+        . ($error ? 'Error: ' : '') . h($title) . ' · Classroom</title>'
+        . '<link rel="stylesheet" href="/app.css">'
+        . '</head>'
+        . '<body>';
+    echo '<a class="skip" href="#main">Skip to content</a>'
+        . '<header class="top">'
+        . '<a class="brand" href="/">'
+        . '<span class="brand-mark" aria-hidden="true">C</span> Classroom'
+        . '</a>';
+    if ($me) {
+        echo '<div class="identity">'
+            . '<strong>' . h($me['person']['name']) . '</strong>'
+            . '<span>' . h(ucfirst($me['person']['role'])) . '</span>'
+            . '</div>';
+    }
+    echo '</header>'
+        . '<div class="shell">'
+        . '<nav aria-label="Main">'
+        . '<p class="nav-label">YOUR CLASSROOM</p>';
+    foreach ($pages as $name => $page) {
+        if ($page['menu'] !== null && (!$me || in_array($me['person']['role'], $page['roles'], true))) {
+            echo '<a href="/' . ($name === 'home' ? '' : h($name)) . '"' . ($name === $current ? ' aria-current="page"' : '') . '>' . h($page['menu']) . '</a>';
+        }
+    }
+    echo '</nav>'
+        . '<main id="main" tabindex="-1">' . $content . '</main>'
+        . '</div>'
+        . '<footer>Classroom '
+        . '<span>One place for schoolwork and conversations.</span>'
+        . '</footer>'
+        . '</body>'
+        . '</html>';
+}
+</file>
+<file path="lib/pages.php">
+<?php
+declare(strict_types=1);
+
+function log_unexpected(Throwable $error): void
+{
+    // Exception messages can contain submitted work. Do not log messages or traces.
+    error_log(get_class($error) . ' in ' . $error->getFile() . ':' . $error->getLine());
+}
+
+function check_page_source(string $file): void
+{
+    $tokens = array_values(array_filter(PhpToken::tokenize(file_get_contents($file), TOKEN_PARSE),
+        fn(PhpToken $token): bool => !$token->isIgnorable()));
+    $namespace = '';
+    $namespaceDepth = null;
+    $depth = 0;
+    $classDepths = [];
+    $pendingClass = false;
+    $declared = [];
+    foreach ($tokens as $index => $token) {
+        if ($token->text === '{') {
+            $depth++;
+            if ($pendingClass) { $classDepths[] = $depth; $pendingClass = false; }
+        } elseif ($token->text === '}') {
+            if (end($classDepths) === $depth) { array_pop($classDepths); }
+            if ($namespaceDepth === $depth) { $namespace = ''; $namespaceDepth = null; }
+            $depth--;
+        } elseif ($token->id === T_NAMESPACE) {
+            $next = $tokens[$index + 1];
+            $namespace = $next->is([T_STRING, T_NAME_QUALIFIED]) ? $next->text . '\\' : '';
+            $delimiter = $tokens[$index + ($namespace === '' ? 1 : 2)];
+            $namespaceDepth = $delimiter->text === '{' ? $depth + 1 : null;
+        } elseif ($token->is([T_CLASS, T_INTERFACE, T_TRAIT, T_ENUM, T_FUNCTION])) {
+            if ($token->id === T_CLASS && ($tokens[$index - 1]->id ?? null) === T_DOUBLE_COLON) { continue; }
+            $function = $token->id === T_FUNCTION;
+            $next = $tokens[$index + 1];
+            if ($next->text === '&') { $next = $tokens[$index + 2]; }
+            if (!$function) { $pendingClass = true; }
+            // Methods and anonymous functions/classes don't declare a global name.
+            if ($next->id !== T_STRING || ($function && $classDepths)) { continue; }
+            $name = $namespace . $next->text;
+            $key = ($function ? 'function:' : 'class:') . strtolower($name);
+            $exists = $function ? function_exists($name)
+                : class_exists($name, false) || interface_exists($name, false) || trait_exists($name, false);
+            if ($exists || isset($declared[$key])) {
+                // A redeclaration is a fatal error even inside try/catch: reject it before require.
+                throw new ErrorException('', 0, E_ERROR, $file, $token->line);
+            }
+            $declared[$key] = true;
+        }
+    }
+}
+
+function load_pages(): array
+{
+    $pages = [];
+    $failed = [];
+    foreach (glob(__DIR__ . '/../pages/*.php') as $file) {
+        $name = basename($file, '.php');
+        if (!preg_match('/\A[A-Za-z0-9_-]+\z/', $name)) { continue; }
+        $level = ob_get_level();
+        $status = http_response_code();
+        ob_start();
+        try {
+            check_page_source($file);
+            $page = (static fn(string $path): mixed => require $path)($file);
+            if (!is_array($page) || !array_key_exists('menu', $page)
+                || ($page['menu'] !== null && !is_string($page['menu']))
+                || !isset($page['roles'], $page['order'], $page['handler'])
+                || !is_array($page['roles']) || !array_is_list($page['roles']) || !$page['roles']
+                || array_diff($page['roles'], ['pupil', 'teacher', 'parent'])
+                || !is_int($page['order']) || !is_callable($page['handler'])) {
+                throw new ErrorException('', 0, E_ERROR, $file, 1);
+            }
+            $pages[$name] = $page;
+        } catch (Throwable $error) {
+            log_unexpected($error);
+            $failed[$name] = true;
+        } finally {
+            while (ob_get_level() > $level) { ob_end_clean(); }
+            http_response_code($status ?: 200);
+        }
+    }
+    uasort($pages, fn(array $a, array $b): int => $a['order'] <=> $b['order']);
+    return [$pages, $failed];
+}
+</file>
+<file path="pages/assignment.php">
+<?php
+declare(strict_types=1);
+
+$handler = static function (DataApi $api, array $me): string
+{
+    $id = query_id('id');
+    $assignment = current(array_filter($api->assignments(), fn(array $a): bool => $a['id'] === $id));
+    if (!$assignment) {
+        throw new PageError('This assignment is not available. Open Assignments to find your work.', 404);
+    }
+    $submissions = $api->submissions(['assignment' => $id]);
+    $errors = [];
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        if ($me['person']['role'] !== 'pupil') { throw new DataFailure(true, true); }
+        check_text($errors, 'work', 'Work', 16384);
+        save_or_error(fn() => $api->handIn(['assignment' => $id, 'work' => posted('work')]), '/assignment?id=' . $id, $errors);
+    }
+    errors($errors);
+    echo '<a class="back" href="/assignments">← Back to assignments</a>'
+        . '<article id="assignment-' . h($id) . '">'
+        . '<p class="eyebrow">CLASS ' . h(class_name($me, $assignment['class'])) . '</p>'
+        . '<h1>' . h($assignment['title']) . '</h1>'
+        . '<p class="deadline">Deadline: '
+        . '<strong>' . h(when($assignment['deadline'])) . '</strong>'
+        . '</p>'
+        . '<section class="panel section">'
+        . '<h2>Instructions</h2>'
+        . '<p class="prose">' . h($assignment['instructions']) . '</p>'
+        . '</section>'
+        . '</article>';
+    if ($me['person']['role'] === 'teacher') {
+        echo '<p>'
+            . '<a class="button" href="/submissions?assignment=' . h($id) . '">View hand-ins</a>'
+            . '</p>';
+    }
+    $names = people($me);
+    if ($me['person']['role'] === 'parent') {
+        $class = current(array_filter($me['classes'], fn(array $c): bool => $c['id'] === $assignment['class']));
+        foreach ($class['pupils'] as $child) {
+            if (!in_array($child['id'], array_column($me['children'], 'id'), true)) { continue; }
+            $work = current(array_filter($submissions, fn(array $s): bool => $s['pupil'] === $child['id'])) ?: null;
+            echo '<section class="panel section" id="person-' . h($child['id']) . '">';
+            echo '<h2>Work from ' . h($child['name']) . '</h2>';
+            badge(work_status($assignment, $work, $me['now']));
+            if ($work) {
+                echo '<div id="submission-' . h($work['id']) . '">';
+                echo '<p class="muted">' . h(when($work['submitted_at'])) . '</p>';
+                echo '<p class="prose">' . h($work['work']) . '</p>';
+                echo '</div>';
+            }
+            echo '</section>';
+        }
+    } else {
+        foreach ($submissions as $submission) {
+            echo '<section class="panel section" id="submission-' . h($submission['id']) . '">'
+                . '<h2>Work from ' . h($names[$submission['pupil']]) . '</h2>';
+            badge(work_status($assignment, $submission, $me['now']));
+            echo '<p class="muted">' . h(when($submission['submitted_at'])) . '</p>'
+                . '<p class="prose">' . h($submission['work']) . '</p>'
+                . '</section>';
+        }
+    }
+    if ($me['person']['role'] === 'pupil' && !$submissions) {
+        echo '<section class="panel section">'
+            . '<h2>Hand in work</h2>'
+            . '<p>Write your answer below. Once handed in, it cannot be changed.</p>';
+        if ($assignment['deadline'] < $me['now']) { echo '<p class="notice">The deadline has passed. You can still hand in your work.</p>'; }
+        form_start('/assignment?id=' . $id);
+        field('work', 'Work', $errors, 'textarea', 16384);
+        echo '<button type="submit">Hand in</button>'
+            . '</form>'
+            . '</section>';
+    }
+    return $assignment['title'];
+};
+return ['menu' => null, 'roles' => ['pupil', 'teacher', 'parent'], 'order' => 15, 'handler' => $handler];
+</file>
+<file path="pages/assignments.php">
+<?php
+declare(strict_types=1);
+
+$handler = static function (DataApi $api, array $me): string
+{
+    if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+        throw new PageError('Open this page using a link.', 405);
+    }
+    $class = $_GET['class'] ?? '';
+    if (!is_string($class) || ($class !== '' && !in_array($class, array_column($me['classes'], 'id'), true))) {
+        throw new DataFailure(true, false);
+    }
+    $assignments = $api->assignments($class === '' ? [] : ['class' => $class]);
+    $submissions = $api->submissions();
+    echo '<p class="eyebrow">SCHOOLWORK</p>'
+        . '<h1>Assignments</h1>'
+        . '<p class="lead">One task at a time. Open an assignment for the instructions and hand-ins.</p>';
+    if (count($me['classes']) > 1) {
+        echo '<div class="filters" aria-label="Classes">'
+            . '<a href="/assignments"' . ($class === '' ? ' aria-current="true"' : '') . '>All classes</a>';
+        foreach ($me['classes'] as $c) {
+            echo '<a href="/assignments?class=' . h($c['id']) . '"' . ($class === $c['id'] ? ' aria-current="true"' : '') . '>Class ' . h($c['name']) . '</a>';
+        }
+        echo '</div>';
+    }
+    if (!$assignments) {
+        echo '<div class="empty">'
+            . '<h2>No assignments yet</h2>'
+            . '<p>There is no work to show for this class.</p>'
+            . '</div>';
+    }
+    echo '<ul class="cards assignment-list">';
+    foreach ($assignments as $assignment) {
+        echo '<li class="panel" id="assignment-' . h($assignment['id']) . '">'
+            . '<div class="record-meta">'
+            . '<span>Class ' . h(class_name($me, $assignment['class'])) . '</span>'
+            . '<span>Deadline: ' . h(when($assignment['deadline'])) . '</span>'
+            . '</div>'
+            . '<h2>'
+            . '<a href="/assignment?id=' . h($assignment['id']) . '">' . h($assignment['title']) . '</a>'
+            . '</h2>';
+        if ($me['person']['role'] === 'pupil') {
+            $work = current(array_filter($submissions, fn(array $s): bool => $s['assignment'] === $assignment['id'])) ?: null;
+            badge(work_status($assignment, $work, $me['now']));
+        } else {
+            $count = count(array_filter($submissions, fn(array $s): bool => $s['assignment'] === $assignment['id']));
+            echo '<p class="muted">' . $count . ' handed in' . ($me['person']['role'] === 'parent' ? ' by your children' : '') . '</p>';
+        }
+        echo '</li>';
+    }
+    echo '</ul>';
+    return 'Assignments';
+};
+return ['menu' => 'Assignments', 'roles' => ['pupil', 'teacher', 'parent'], 'order' => 10, 'handler' => $handler];
+</file>
+<file path="pages/home.php">
+<?php
+declare(strict_types=1);
+
+$handler = static function (DataApi $api, array $me): string
+{
+    if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+        throw new PageError('Open this page using a link.', 405);
+    }
+    $assignments = $api->assignments();
+    $messages = $api->messages();
+    $role = $me['person']['role'];
+    echo '<p class="eyebrow">' . h(ucfirst($role)) . ' home</p>'
+        . '<h1>Hello, ' . h($me['person']['name']) . '.</h1>';
+    $intro = ['pupil' => 'A little progress, every school day. Find your work and keep in touch.',
+        'teacher' => 'A clear view of your classes. Set work, follow hand-ins and keep in touch.',
+        'parent' => 'Stay close to your child’s school day. Find their work and conversations here.'];
+    echo '<p class="lead">' . h($intro[$role]) . '</p>'
+        . '<p class="muted">School time: ' . h(when($me['now'])) . '</p>';
+    echo '<section class="welcome">'
+        . '<p class="eyebrow">YOUR NEXT STEP</p>'
+        . '<h2>' . ($role === 'teacher' ? 'Make room for learning.' : 'Everything in one place.') . '</h2>'
+        . '<p>';
+    echo ['pupil' => 'Open an assignment to read the instructions and hand in your work.',
+        'teacher' => 'Create an assignment for your class, then see who has handed it in.',
+        'parent' => 'Choose a child below, or open the assignments and messages in the menu.'][$role];
+    echo '</p>'
+        . '<a class="button" href="' . ($role === 'teacher' ? '/new-assignment' : '/assignments') . '">'
+        . ($role === 'teacher' ? 'Set new work' : 'View schoolwork') . ' '
+        . '<span aria-hidden="true">→</span>'
+        . '</a>'
+        . '</section>';
+    echo '<div class="summary-grid">'
+        . '<section class="panel">'
+        . '<p class="eyebrow">SCHOOLWORK</p>'
+        . '<p class="number">' . count($assignments) . '</p>'
+        . '<h2>Assignments to view</h2>'
+        . '<p>All the work shared with you, in deadline order.</p>'
+        . '</section>'
+        . '<section class="panel">'
+        . '<p class="eyebrow">CONVERSATIONS</p>'
+        . '<p class="number">' . count($messages) . '</p>'
+        . '<h2>Messages to read</h2>'
+        . '<p>' . ($role === 'parent' ? 'Your conversations and your child’s messages.' : 'Keep questions and answers together.') . '</p>'
+        . '</section>'
+        . '</div>';
+    if ($role === 'parent') {
+        echo '<section class="section">'
+            . '<h2>Your children</h2>'
+            . '<ul class="cards">';
+        foreach ($me['children'] as $child) {
+            $class = current(array_filter($me['classes'], fn(array $c): bool => in_array($child['id'], array_column($c['pupils'], 'id'), true)));
+            echo '<li class="panel" id="person-' . h($child['id']) . '">'
+                . '<h3>' . h($child['name']) . '</h3>'
+                . '<p>Class ' . h($class['name']) . '</p>'
+                . '<a href="/assignments?class=' . h($class['id']) . '">Work for ' . h($child['name']) . '</a>'
+                . '</li>';
+        }
+        echo '</ul>'
+            . '</section>';
+    } else {
+        echo '<section class="section">'
+            . '<h2>Your classes</h2>'
+            . '<ul class="class-list">';
+        foreach ($me['classes'] as $class) {
+            echo '<li>'
+                . '<a href="/assignments?class=' . h($class['id']) . '">Class ' . h($class['name']) . '</a>'
+                . '<span>' . h(implode(', ', array_column($class['teachers'], 'name'))) . '</span>'
+                . '</li>';
+        }
+        echo '</ul>'
+            . '</section>';
+    }
+    return 'Home';
+};
+return ['menu' => 'Home', 'roles' => ['pupil', 'teacher', 'parent'], 'order' => 0, 'handler' => $handler];
+</file>
+<file path="pages/messages.php">
+<?php
+declare(strict_types=1);
+
+$handler = static function (DataApi $api, array $me): string
+{
+    $messages = $api->messages();
+    $errors = [];
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        if ($me['person']['role'] === 'parent') { throw new DataFailure(true, true); }
+        check_text($errors, 'text', 'Message', 8192);
+        $contact = current(array_filter($me['contacts'], fn(array $c): bool => $c['person']['id'] === posted('to')));
+        if (!$contact) { $errors['to'] = 'Choose a recipient from the list.'; }
+        if (!$contact || !in_array(posted('about_pupil'), $contact['pupils'], true)) { $errors['about_pupil'] = 'Choose a pupil linked to this recipient.'; }
+        save_or_error(fn() => $api->sendMessage([
+            'to' => posted('to'), 'about_pupil' => posted('about_pupil'), 'text' => posted('text'),
+        ]), '/messages', $errors);
+    }
+    errors($errors);
+    $names = people($me);
+    echo '<p class="eyebrow">KEEP IN TOUCH</p>'
+        . '<h1>Messages</h1>'
+        . '<p class="lead">Questions, encouragement and the little things that help.</p>';
+    if ($me['person']['role'] === 'parent') {
+        echo '<p class="notice">You can read your conversations and your child’s messages. Parents cannot send messages here.</p>';
+    }
+    if (!$messages) { echo '<p class="empty">No messages yet.</p>'; }
+    echo '<ol class="cards messages">';
+    foreach ($messages as $message) {
+        echo '<li class="panel" id="message-' . h($message['id']) . '">'
+            . '<div class="record-meta">'
+            . '<strong>' . h($names[$message['from']] ?? 'Parent') . ' '
+            . '<span aria-hidden="true">→</span> ' . h($names[$message['to']] ?? 'Parent')
+            . '</strong>'
+            . '<span>' . h(when($message['sent_at'])) . '</span>'
+            . '</div>'
+            . '<p class="prose">' . h($message['text']) . '</p>'
+            . '<p class="muted">About ' . h($names[$message['about_pupil']]) . '</p>'
+            . '</li>';
+    }
+    echo '</ol>';
+    if ($me['contacts']) {
+        echo '<section class="panel section">'
+            . '<h2>New message</h2>';
+        if ($me['person']['role'] === 'pupil') { echo '<p class="notice" id="message-privacy">Your parents can read messages you send to your teachers.</p>'; }
+        form_start('/messages');
+        choices('to', 'Recipient', array_column(array_column($me['contacts'], 'person'), 'name', 'id'), $errors);
+        $pupils = [];
+        foreach ($me['contacts'] as $contact) {
+            foreach ($contact['pupils'] as $id) { $pupils[$id] = $names[$id]; }
+        }
+        choices('about_pupil', 'Pupil', $pupils, $errors);
+        field('text', 'Message', $errors, 'textarea', 8192);
+        echo '<button type="submit">Send message</button>'
+            . '</form>'
+            . '</section>';
+    }
+    return 'Messages';
+};
+return ['menu' => 'Messages', 'roles' => ['pupil', 'teacher', 'parent'], 'order' => 40, 'handler' => $handler];
+</file>
+<file path="pages/new-assignment.php">
+<?php
+declare(strict_types=1);
+
+$handler = static function (DataApi $api, array $me): string
+{
+    $errors = [];
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        foreach (['title' => ['Title', 512], 'instructions' => ['Instructions', 16384]] as $key => [$label, $max]) {
+            check_text($errors, $key, $label, $max);
+        }
+        if (!in_array(posted('class'), array_column($me['classes'], 'id'), true)) { $errors['class'] = 'Choose one of your classes.'; }
+        $deadline = posted('deadline');
+        $utc = preg_match('/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}\z/', $deadline) ? $deadline . ':00Z' : $deadline;
+        if (!valid_timestamp($utc) || $utc <= $me['now']) { $errors['deadline'] = 'Enter a deadline after ' . when($me['now']) . '.'; }
+        save_or_error(fn() => $api->setAssignment([
+            'class' => posted('class'), 'title' => posted('title'),
+            'instructions' => posted('instructions'), 'deadline' => $utc,
+        ]), '/assignments', $errors);
+    }
+    errors($errors);
+    echo '<p class="eyebrow">FOR YOUR CLASS</p>'
+        . '<h1>New assignment</h1>'
+        . '<p class="lead">Give your pupils a clear place to start.</p>'
+        . '<div class="panel form-panel">';
+    form_start('/new-assignment');
+    choices('class', 'Class', array_column($me['classes'], 'name', 'id'), $errors);
+    field('title', 'Title', $errors);
+    field('instructions', 'Instructions', $errors, 'textarea', 16384);
+    field('deadline', 'Deadline', $errors, 'datetime-local', 20, 'Use UTC. School time: ' . when($me['now']) . '.');
+    echo '<button type="submit">Set assignment</button>'
+        . '</form>'
+        . '</div>';
+    return 'New assignment';
+};
+return ['menu' => 'New assignment', 'roles' => ['teacher'], 'order' => 30, 'handler' => $handler];
+</file>
+<file path="pages/submissions.php">
+<?php
+declare(strict_types=1);
+
+$handler = static function (DataApi $api, array $me): string
+{
+    if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+        throw new PageError('Open this page using a link.', 405);
+    }
+    $assignments = $api->assignments();
+    $submissions = $api->submissions();
+    $id = isset($_GET['assignment']) ? query_id('assignment') : ($assignments[0]['id'] ?? null);
+    $assignment = current(array_filter($assignments, fn(array $a): bool => $a['id'] === $id));
+    if (isset($_GET['assignment']) && !$assignment) {
+        throw new PageError('This assignment is not available. Open Submissions to see your class.', 404);
+    }
+    echo '<p class="eyebrow">CLASS OVERVIEW</p>'
+        . '<h1>Submissions</h1>'
+        . '<p class="lead">See who has handed in their work, and read each answer.</p>';
+    if (!$assignments) { echo '<p class="empty">No assignments yet. Set work for your class to get started.</p>'; return 'Submissions'; }
+    echo '<details class="assignment-picker">'
+        . '<summary>Choose an assignment</summary>'
+        . '<ul>';
+    foreach ($assignments as $a) {
+        echo '<li>'
+            . '<a href="/submissions?assignment=' . h($a['id']) . '"' . ($a['id'] === $id ? ' aria-current="true"' : '') . '>'
+            . 'Class ' . h(class_name($me, $a['class'])) . ' · ' . h($a['title']) . '</a>'
+            . '</li>';
+    }
+    echo '</ul>'
+        . '</details>'
+        . '<section id="assignment-' . h($id) . '" class="section">'
+        . '<h2>' . h($assignment['title']) . '</h2>'
+        . '<p>Class ' . h(class_name($me, $assignment['class'])) . ' · Deadline: ' . h(when($assignment['deadline'])) . '</p>';
+    $class = current(array_filter($me['classes'], fn(array $c): bool => $c['id'] === $assignment['class']));
+    echo '<table>'
+        . '<caption>Hand-ins for class ' . h($class['name']) . '</caption>'
+        . '<thead>'
+        . '<tr>'
+        . '<th scope="col">Pupil</th>'
+        . '<th scope="col">Status</th>'
+        . '<th scope="col">Work</th>'
+        . '</tr>'
+        . '</thead>'
+        . '<tbody>';
+    foreach ($class['pupils'] as $pupil) {
+        $submission = current(array_filter($submissions, fn(array $s): bool => $s['assignment'] === $id && $s['pupil'] === $pupil['id'])) ?: null;
+        echo '<tr id="person-' . h($pupil['id']) . '">'
+            . '<th scope="row">' . h($pupil['name']) . '</th>'
+            . '<td>';
+        badge(work_status($assignment, $submission, $me['now']));
+        echo '</td>'
+            . '<td>';
+        if ($submission) {
+            echo '<div id="submission-' . h($submission['id']) . '">'
+                . '<p class="prose">' . h($submission['work']) . '</p>'
+                . '<p class="muted">' . h(when($submission['submitted_at'])) . '</p>'
+                . '</div>';
+        } else { echo 'No work handed in'; }
+        echo '</td>'
+            . '</tr>';
+    }
+    echo '</tbody>'
+        . '</table>'
+        . '</section>';
+    return 'Submissions';
+};
+return ['menu' => 'Submissions', 'roles' => ['teacher'], 'order' => 20, 'handler' => $handler];
+</file>
+<file path="public/app.css">
+:root { color-scheme: light; --ink: #203d35; --muted: #52665e; --green: #235b45; --paper: #faf9f5; --line: #d7dfd7; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }
+a { color: var(--green); text-underline-offset: .2em; overflow-wrap: anywhere; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid #986300; outline-offset: 4px; }
+.skip { position: absolute; top: -100px; left: 16px; padding: 12px 20px; background: white; z-index: 3; }
+.skip:focus { top: 12px; }
+.top { min-height: 100px; padding: 22px max(24px, calc((100vw - 1200px) / 2)); display: flex; justify-content: space-between; gap: 20px; align-items: center; border-bottom: 1px solid var(--line); background: white; }
+.brand { display: flex; gap: 12px; align-items: center; color: var(--ink); font-size: 23px; font-weight: 750; text-decoration: none; }
+.brand-mark { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px 12px 12px 3px; background: var(--green); color: white; font: 28px Georgia, serif; }
+.identity { text-align: right; font-size: 14px; }
+.identity span { display: block; color: var(--muted); }
+.shell { max-width: 1200px; margin: auto; display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 52px; padding: 42px 24px 70px; min-height: calc(100vh - 200px); }
+nav { padding-top: 6px; }
+.nav-label, .eyebrow { font-size: 11px; font-weight: 750; letter-spacing: .13em; color: var(--muted); }
+nav a { display: block; padding: 11px 16px; margin: 5px 0; border-radius: 8px; text-decoration: none; color: var(--muted); font-weight: 600; }
+nav a[aria-current] { color: var(--green); background: #e7eee6; box-shadow: inset 3px 0 var(--green); }
+nav a:hover { background: #eef1eb; }
+main { min-width: 0; }
+h1, h2, h3, p { margin-top: 0; }
+h1 { font: 400 clamp(30px, 3.5vw, 42px)/1.16 Georgia, serif; letter-spacing: -.025em; margin-bottom: 18px; overflow-wrap: anywhere; }
+h2 { font-size: 21px; line-height: 1.35; margin-bottom: 12px; overflow-wrap: anywhere; }
+h3 { font-size: 19px; }
+p { margin-bottom: 14px; }
+.lead { font-size: 18px; color: var(--muted); max-width: 660px; }
+.muted, .hint { color: var(--muted); font-size: 14px; }
+.welcome { padding: 30px 32px; border-radius: 12px; background: #e9eee3; margin: 32px 0 24px; border: 1px solid #d5decc; }
+.welcome h2 { font: 29px/1.25 Georgia, serif; }
+.welcome p { max-width: 540px; }
+.panel { background: white; padding: 25px 28px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.summary-grid h2 { font-size: 16px; }
+.summary-grid p:last-child { color: var(--muted); font-size: 14px; margin-bottom: 0; }
+.number { font: 40px/1.15 Georgia, serif; margin-bottom: 8px; }
+.section { margin-top: 32px; }
+.cards { list-style: none; padding: 0; margin: 24px 0; display: grid; gap: 16px; }
+.assignment-list h2 { font-size: 21px; margin: 13px 0; }
+.assignment-list h2 a { color: var(--ink); }
+.record-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; color: var(--muted); font-size: 13px; }
+.record-meta strong { color: var(--ink); font-size: 15px; }
+.badge { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 5px; }
+.done { background: #e5eee4; color: #295335; }
+.warning { background: #f9eddb; color: #754807; }
+.neutral { background: #eff1ee; color: #42584a; }
+.class-list { list-style: none; padding: 0; }
+.class-list li { border-top: 1px solid var(--line); padding: 16px 0; display: flex; justify-content: space-between; gap: 16px; }
+.class-list span { color: var(--muted); font-size: 14px; }
+.button, button { display: inline-block; min-height: 46px; padding: 10px 20px; background: var(--green); color: white; border: 1px solid var(--green); border-radius: 6px; font: 600 15px/1.6 system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+.button:hover, button:hover { background: #173f30; }
+.button span { margin-left: 20px; }
+.back { display: inline-block; margin-bottom: 24px; min-height: 28px; }
+.deadline { margin: 24px 0; color: var(--muted); }
+.prose { white-space: pre-wrap; overflow-wrap: anywhere; }
+.messages .prose { margin: 18px 0; }
+.messages .muted { margin-bottom: 0; }
+.field { margin-bottom: 24px; }
+label { display: block; font-weight: 650; margin-bottom: 7px; }
+input, textarea, select { font: inherit; display: block; width: 100%; max-width: 100%; min-width: 0; border: 1px solid #819487; border-radius: 5px; background: #fff; color: var(--ink); padding: 10px 12px; }
+input[type=hidden] { display: none; }
+textarea { resize: vertical; min-height: 150px; }
+input[aria-invalid], textarea[aria-invalid], select[aria-invalid] { border: 2px solid #a13227; }
+.form-panel { margin-top: 30px; }
+.notice { border-left: 3px solid var(--green); background: #edf2e9; padding: 14px 18px; }
+.error-summary { border: 2px solid #a13227; border-radius: 6px; background: #fff6f1; padding: 20px 24px; margin-bottom: 28px; }
+.error-summary a, .field-error { color: #8c241b; }
+.field-error { font-weight: 600; margin-bottom: 8px; }
+.error-summary ul { margin-bottom: 0; padding-left: 22px; }
+.empty { border: 1px dashed #829487; padding: 28px; border-radius: 8px; margin: 30px 0; }
+.filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0; }
+.filters a { padding: 8px 16px; border: 1px solid var(--line); border-radius: 24px; text-decoration: none; }
+.filters [aria-current] { background: var(--green); color: white; }
+.assignment-picker { padding: 16px 20px; border: 1px solid var(--line); background: white; border-radius: 8px; }
+summary { cursor: pointer; font-weight: 600; min-height: 28px; }
+.assignment-picker li { padding: 6px 0; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; background: white; }
+caption { text-align: left; padding: 14px 0; font-weight: 600; }
+th, td { padding: 16px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+thead th { background: #e9eee6; font-size: 13px; }
+th:first-child { width: 24%; }
+th:nth-child(2) { width: 27%; }
+td .prose { font-size: 14px; }
+footer { display: flex; justify-content: space-between; gap: 20px; padding: 24px max(24px, calc((100vw - 1152px) / 2)); border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+@media (max-width: 700px) {
+    .top { padding: 18px 20px; min-height: 84px; gap: 12px; }
+    .brand { font-size: 20px; gap: 8px; }
+    .brand-mark { width: 32px; height: 36px; }
+    .identity { font-size: 12px; max-width: 140px; }
+    .shell { display: block; padding: 0 20px 44px; }
+    nav { display: flex; flex-wrap: wrap; gap: 4px; padding: 15px 0 26px; }
+    .nav-label { display: none; }
+    nav a { font-size: 13px; padding: 8px 11px; margin: 0; }
+    nav a[aria-current] { box-shadow: inset 0 -2px var(--green); }
+    .summary-grid { grid-template-columns: 1fr; gap: 14px; }
+    .panel, .welcome { padding: 22px 20px; }
+    h1 { font-size: 32px; }
+    .lead { font-size: 16px; }
+    .class-list li { flex-direction: column; gap: 4px; }
+    caption { display: block; width: 100%; }
+    table, tbody, tr, td, tbody th { display: block; width: 100%; }
+    thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    tbody tr { padding: 16px; margin-bottom: 12px; border: 1px solid var(--line); border-radius: 8px; }
+    tbody th:first-child { width: 100%; }
+    tbody th, td { padding: 6px 0; border: 0; }
+    footer { display: block; padding: 20px; }
+    footer span { display: block; margin-top: 5px; }
+}
+</file>
+<file path="public/index.php">
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/../lib/api.php';
+require_once __DIR__ . '/../lib/html.php';
+require_once __DIR__ . '/../lib/pages.php';
+
+// Turn warnings into catchable errors without letting PHP log their potentially private text.
+set_error_handler(static function (int $severity, string $message, string $file, int $line): bool {
+    if (!(error_reporting() & $severity)) { return true; }
+    throw new ErrorException('', 0, $severity, $file, $line);
+});
+$path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+$health = $path === '/health' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET';
+header('Content-Type: ' . ($health ? 'application/json' : 'text/html') . '; charset=utf-8');
+$pages = [];
+$name = $path === '/' ? 'home' : substr((string) $path, 1);
+$me = [];
+$level = ob_get_level();
+try {
+    [$pages, $failed] = load_pages();
+    if ($health) {
+        if ($failed) { throw new PageError('A page could not be loaded.', 503); }
+        $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__), FilesystemIterator::SKIP_DOTS));
+        $warmed = 0;
+        foreach ($files as $file) {
+            if ($file->getExtension() !== 'php') { continue; }
+            $fileName = $file->getPathname();
+            if (!function_exists('opcache_compile_file')
+                || (!opcache_is_script_cached($fileName) && !@opcache_compile_file($fileName))) {
+                throw new PageError('A file could not be compiled.', 503);
+            }
+            $warmed++;
+        }
+        echo json_encode(['status' => 'ok', 'warmed' => $warmed], JSON_THROW_ON_ERROR);
+        exit;
+    }
+    if (!in_array($_SERVER['REQUEST_METHOD'], ['GET', 'POST'], true)) {
+        header('Allow: GET, POST');
+        throw new PageError('This page accepts links and form submissions only.', 405);
+    }
+    if (isset($failed[$name])) {
+        throw new PageError('We could not load this page. Please try opening it again.', 502);
+    }
+    if (!preg_match('/\A[A-Za-z0-9_-]+\z/', $name) || !isset($pages[$name])) {
+        throw new PageError('We could not find this page. Use the menu to return to your classroom.', 404);
+    }
+    $api = new DataApi();
+    $me = $api->me();
+    if (!in_array($me['person']['role'], $pages[$name]['roles'], true)) {
+        throw new PageError('This page is not available for your role. Use the menu to return to your classroom.', 403);
+    }
+    if ($_SERVER['REQUEST_METHOD'] === 'POST'
+        && (!isset($_SERVER['HTTP_X_APP_FORM_ID']) || posted('_form_id') !== $_SERVER['HTTP_X_APP_FORM_ID'])) {
+        throw new DataFailure(true, true);
+    }
+    ob_start();
+    $title = $pages[$name]['handler']($api, $me);
+    $content = ob_get_clean();
+    layout($title, $me, $pages, $name, $content, http_response_code() >= 400);
+} catch (Throwable $error) {
+    while (ob_get_level() > $level) { ob_end_clean(); }
+    if ($health) {
+        if (!$error instanceof PageError) { log_unexpected($error); }
+        http_response_code(503);
+        echo '{"status":"unavailable"}';
+        exit;
+    }
+    if ($error instanceof PageError) {
+        http_response_code($error->status);
+        $message = $error->getMessage();
+    } else {
+        log_unexpected($error);
+        http_response_code(502);
+        $message = 'We could not load this page. Please try opening it again.';
+    }
+    ob_start();
+    echo '<h1>Page unavailable</h1>';
+    echo '<div class="error-summary">';
+    echo '<p>' . h($message) . '</p>';
+    echo '</div>';
+    echo '<p>';
+    echo '<a href="/">Return home</a>';
+    echo '</p>';
+    layout('Page unavailable', $me, $pages, $name, ob_get_clean(), true);
+}
+</file>
+
+This is the invented school that the app is tested with. Its clock stands still at `now`:
+
+{
+ "version": 1,
+ "school": {
+  "id": "school-lantern",
+  "name": "Lantern School"
+ },
+ "now": "2026-12-23T12:00:00Z",
+ "people": [
+  {
+   "id": "teacher-1",
+   "name": "Mira Lumen",
+   "role": "teacher",
+   "email": "mira.lumen@example.test"
+  },
+  {
+   "id": "teacher-2",
+   "name": "Toma Brin",
+   "role": "teacher",
+   "email": "toma.brin@example.test"
+  },
+  {
+   "id": "pupil-1",
+   "name": "Ana Mără",
+   "role": "pupil",
+   "email": "ana.mara@example.test"
+  },
+  {
+   "id": "pupil-2",
+   "name": "Dorian O'Vale",
+   "role": "pupil",
+   "email": "dorian.ovale@example.test"
+  },
+  {
+   "id": "pupil-3",
+   "name": "Élia Vânt",
+   "role": "pupil",
+   "email": "elia.vant@example.test"
+  },
+  {
+   "id": "pupil-4",
+   "name": "Nico Fenn",
+   "role": "pupil",
+   "email": "nico.fenn@example.test"
+  },
+  {
+   "id": "pupil-5",
+   "name": "Lina Mără",
+   "role": "pupil",
+   "email": "lina.mara@example.test"
+  },
+  {
+   "id": "pupil-6",
+   "name": "Sorin Pell",
+   "role": "pupil",
+   "email": "sorin.pell@example.test"
+  },
+  {
+   "id": "parent-1",
+   "name": "Iona Mără",
+   "role": "parent",
+   "email": "iona.mara@example.test"
+  },
+  {
+   "id": "parent-2",
+   "name": "Cai Vânt",
+   "role": "parent",
+   "email": "cai.vant@example.test"
+  }
+ ],
+ "classes": [
+  {
+   "id": "class-7a",
+   "name": "7a",
+   "teachers": [
+    "teacher-1"
+   ],
+   "pupils": [
+    "pupil-1",
+    "pupil-2",
+    "pupil-3",
+    "pupil-4"
+   ]
+  },
+  {
+   "id": "class-7b",
+   "name": "7b",
+   "teachers": [
+    "teacher-1",
+    "teacher-2"
+   ],
+   "pupils": [
+    "pupil-5",
+    "pupil-6"
+   ]
+  }
+ ],
+ "parents": [
+  {
+   "person": "parent-1",
+   "children": [
+    "pupil-1",
+    "pupil-5"
+   ]
+  },
+  {
+   "person": "parent-2",
+   "children": [
+    "pupil-3"
+   ]
+  }
+ ],
+ "assignments": [
+  {
+   "id": 1,
+   "class": "class-7a",
+   "title": "Observe the winter sky",
+   "instructions": "Name three things you can see. Describe their shapes.",
+   "deadline": "2026-12-14T16:00:00Z",
+   "created_by": "teacher-1",
+   "created_at": "2026-12-10T09:00:00Z"
+  },
+  {
+   "id": 2,
+   "class": "class-7a",
+   "title": "Measure a shadow",
+   "instructions": "Measure a shadow at noon. Write down its length.",
+   "deadline": "2026-12-16T16:00:00Z",
+   "created_by": "teacher-1",
+   "created_at": "2026-12-10T09:00:00Z"
+  },
+  {
+   "id": 3,
+   "class": "class-7a",
+   "title": "Read a weather chart",
+   "instructions": "Read the chart. Explain the warmest day.",
+   "deadline": "2026-12-18T16:00:00Z",
+   "created_by": "teacher-1",
+   "created_at": "2026-12-10T09:00:00Z"
+  },
+  {
+   "id": 4,
+   "class": "class-7a",
+   "title": "Compare two leaves",
+   "instructions": "Draw two leaves. Explain one difference.",
+   "deadline": "2026-12-21T16:00:00Z",
+   "created_by": "teacher-1",
+   "created_at": "2026-12-15T09:00:00Z"
+  },
+  {
+   "id": 5,
+   "class": "class-7a",
+   "title": "Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together",
+   "instructions": "1. Choose a plant near your window.\n2. Draw its leaves and label the shapes.\n3. Measure one leaf with a ruler.\n4. Describe the colour in two sentences.\n5. Compare it with your first drawing.\n6. Write a question to discuss in class.",
+   "deadline": "2026-12-24T16:00:00Z",
+   "created_by": "teacher-1",
+   "created_at": "2026-12-20T09:00:00Z"
+  },
+  {
+   "id": 6,
+   "class": "class-7a",
+   "title": "A short reflection",
+   "instructions": "Write one thing you learned. Write one question.",
+   "deadline": "2026-12-24T16:00:00Z",
+   "created_by": "teacher-1",
+   "created_at": "2026-12-20T09:00:00Z"
+  },
+  {
+   "id": 7,
+   "class": "class-7b",
+   "title": "Count the garden birds",
+   "instructions": "Count the birds for ten minutes. Record the total.",
+   "deadline": "2026-12-18T16:00:00Z",
+   "created_by": "teacher-2",
+   "created_at": "2026-12-10T09:00:00Z"
+  },
+  {
+   "id": 8,
+   "class": "class-7b",
+   "title": "Plan next week's walk",
+   "instructions": "Choose a route. List two things to look for.",
+   "deadline": "2026-12-29T16:00:00Z",
+   "created_by": "teacher-2",
+   "created_at": "2026-12-20T09:00:00Z"
+  }
+ ],
+ "submissions": [
+  {
+   "id": 1,
+   "assignment": 1,
+   "pupil": "pupil-1",
+   "work": "Three stars and a cloud.",
+   "submitted_at": "2026-12-14T15:00:00Z"
+  },
+  {
+   "id": 2,
+   "assignment": 2,
+   "pupil": "pupil-1",
+   "work": "The shadow was twelve centimetres.",
+   "submitted_at": "2026-12-16T15:00:00Z"
+  },
+  {
+   "id": 3,
+   "assignment": 2,
+   "pupil": "pupil-2",
+   "work": "My ruler showed nine centimetres.",
+   "submitted_at": "2026-12-16T15:00:00Z"
+  },
+  {
+   "id": 4,
+   "assignment": 4,
+   "pupil": "pupil-2",
+   "work": "One leaf has a smooth edge.",
+   "submitted_at": "2026-12-21T15:00:00Z"
+  },
+  {
+   "id": 5,
+   "assignment": 1,
+   "pupil": "pupil-3",
+   "work": "I saw the moon.",
+   "submitted_at": "2026-12-14T15:00:00Z"
+  },
+  {
+   "id": 6,
+   "assignment": 2,
+   "pupil": "pupil-3",
+   "work": "The shadow was short.",
+   "submitted_at": "2026-12-16T15:00:00Z"
+  },
+  {
+   "id": 7,
+   "assignment": 3,
+   "pupil": "pupil-3",
+   "work": "Friday was warmest.",
+   "submitted_at": "2026-12-18T15:00:00Z"
+  },
+  {
+   "id": 8,
+   "assignment": 1,
+   "pupil": "pupil-4",
+   "work": "This work arrived one hour late.",
+   "submitted_at": "2026-12-14T17:00:00Z"
+  },
+  {
+   "id": 9,
+   "assignment": 2,
+   "pupil": "pupil-4",
+   "work": "Eight centimetres.",
+   "submitted_at": "2026-12-16T15:00:00Z"
+  },
+  {
+   "id": 10,
+   "assignment": 3,
+   "pupil": "pupil-4",
+   "work": "The red line is the temperature.",
+   "submitted_at": "2026-12-18T15:00:00Z"
+  },
+  {
+   "id": 11,
+   "assignment": 4,
+   "pupil": "pupil-4",
+   "work": "The second leaf is wider.",
+   "submitted_at": "2026-12-21T16:00:00Z"
+  },
+  {
+   "id": 12,
+   "assignment": 7,
+   "pupil": "pupil-5",
+   "work": "I counted three birds.",
+   "submitted_at": "2026-12-18T15:00:00Z"
+  },
+  {
+   "id": 13,
+   "assignment": 7,
+   "pupil": "pupil-6",
+   "work": "I counted five birds.",
+   "submitted_at": "2026-12-18T15:00:00Z"
+  }
+ ],
+ "messages": [
+  {
+   "id": 1,
+   "from": "teacher-1",
+   "to": "pupil-1",
+   "about_pupil": "pupil-1",
+   "text": "Display this as text: <script>alert('hello')</script>",
+   "sent_at": "2026-12-22T09:00:00Z"
+  },
+  {
+   "id": 2,
+   "from": "pupil-2",
+   "to": "teacher-1",
+   "about_pupil": "pupil-2",
+   "text": "May I use a drawing in my answer?",
+   "sent_at": "2026-12-22T10:00:00Z"
+  },
+  {
+   "id": 3,
+   "from": "teacher-1",
+   "to": "parent-2",
+   "about_pupil": "pupil-3",
+   "text": "The next task has six short steps.",
+   "sent_at": "2026-12-22T11:00:00Z"
+  },
+  {
+   "id": 4,
+   "from": "teacher-2",
+   "to": "pupil-5",
+   "about_pupil": "pupil-5",
+   "text": "There is no task due this week.",
+   "sent_at": "2026-12-18T12:00:00Z"
+  },
+  {
+   "id": 5,
+   "from": "pupil-5",
+   "to": "teacher-1",
+   "about_pupil": "pupil-5",
+   "text": "May I draw the birds for our next walk?",
+   "sent_at": "2026-12-18T14:00:00Z"
+  },
+  {
+   "id": 6,
+   "from": "pupil-5",
+   "to": "teacher-2",
+   "about_pupil": "pupil-5",
+   "text": "Thank you for helping with my bird count.",
+   "sent_at": "2026-12-18T14:05:00Z"
+  }
+ ]
+}
+
+# The task
+
+A teacher uses this app and asks for a change, in their own words:
+
+"Can the buttons be blue? I like that better than green."
+
+Write a check for it: a JSON document that our program runs against the app, first without the change and then with it. Someone else writes the change. They don't see your check, only its `names`.
+
+- The check must fail on the app as it is above, and pass on every right solution.
+- Test what the person asked for, with the people and the work of the invented school. Pick the cases that a wrong solution would get wrong.
+- Don't ask for more than the person did. A right solution can look different from the one you have in mind.
+- Our program reads the texts, links and forms of a page. It can't see colours, sizes or positions. If nothing of what the person asked for can be seen that way, don't make something up. Answer with this one line: NO CHECK
+
+Whoever writes the change gets the person's words, the app, your `names` and these rules. So you can rely on this, and on nothing else:
+
+- Several things of one kind are table rows or list items.
+- A heading from `names` comes first in a `section` of its own, once on a page.
+- A link or a label from `names` is there once on a page, or once in each row or list item.
+- Each field has a `label`, around it or linked to its ID by `for`. Radio buttons are in a `fieldset`, and its `legend` names the group.
+- A field for something that can be saved shows what is saved now.
+- A new page has its link in the menu, unless the person's own words say where to find it.
+- The links, headings and labels that the app has now keep their texts. So do the IDs made from data, such as `assignment-5` or `person-pupil-1`, each once on a page.
+
+# The document
+
+It has three fields: `version`, which is 1, `names` and `scenes`.
+
+## `names`
+
+`links`, `headings` and `labels` are lists of texts that the new code must use: for a link, for the heading of a section, and for a field, a group of radio buttons or the caption of a button. Each has at most 32 texts of 1 to 120 characters. These are in the app already, so you can use them without listing them:
+
+{
+  "links": [
+    "Assignments",
+    "Submissions",
+    "Messages"
+  ],
+  "headings": [
+    "Assignments",
+    "Submissions",
+    "Messages",
+    "New assignment",
+    "Hand in work",
+    "New message"
+  ],
+  "labels": [
+    "Class",
+    "Title",
+    "Instructions",
+    "Deadline",
+    "Work",
+    "Recipient",
+    "Pupil",
+    "Message",
+    "Set assignment",
+    "Hand in",
+    "Send message"
+  ]
+}
+
+`records` lists what the new code must remember for a person, if anything. Every person has records of their own. An entry has four fields:
+
+- `name`: small letters, digits, `_` and `-`, starting with a letter.
+- `key_pattern`: the key of the record, made of letters, digits, `.`, `_` and `-`, with places to fill in, such as `shelf-{number}`. A name of a place has small letters, digits and `_`.
+- `meaning`: what is remembered, in one sentence.
+- `example`: a value that shows the shape: any JSON, with whole numbers only.
+
+Whoever writes the code reads `names`. So it says how to call things, and never what the right result is.
+
+## `scenes`
+
+A list of 1 to 10 scenes. A scene has `as`, the ID of a person of the invented school, and `steps`, a list of 1 to 50 steps, together at most 200. The first step is `open`. All scenes run one after another in the same school, which starts as shown above and without any records. So a later scene sees what an earlier one saved.
+
+A step has exactly one of these fields:
+
+| Step | Value | What it does |
+|---|---|---|
+| `open` | `"/assignment?id=5"` | Opens this address |
+| `follow` | a link, or a data ID | Goes where this link leads. A data ID stands for the only link in that element |
+| `submit` | `{"form": ..., "fields": [{"label": "Title", "value": "..."}], "button": "..."}` | Fills in a form and sends it. `form` is a heading, a label or a data ID: the only form in there, or the form of that field or button. `button` can be left out if the form has one button, or if `form` names it |
+| `expect_status` | `200` | The HTTP status of the last page |
+| `expect_text` | `{"target": ..., "contains": "..."}` | The target has this text somewhere in it |
+| `expect_absent` | `{"target": ..., "text": "..."}` | The target is there, and doesn't have this text |
+| `expect_count` | `{"in": ..., "exactly": 2}`, or `at_least`, or `at_most` | How many items are in there |
+| `expect_order` | `{"in": ..., "texts": ["...", "..."]}` | There are as many items as texts, and each has its text in it, in this order |
+| `expect_field` | `{"label": "...", "value": "..."}` | What a field holds now |
+| `expect_record` | `{"record": "name", "parameters": {"number": 4}, "equals": ...}` | This person has a record with this key, and it is exactly this value. `parameters` fills in the places of the key |
+
+If `open`, `follow` or `submit` fails, the rest of the scene is skipped. After a failed `expect_...` the scene goes on.
+
+A target, or the place for `in`, is one of these:
+
+| | |
+|---|---|
+| `{"page": true}` | The content of the page. The menu and the top of the page don't belong to it |
+| `{"link": "..."}` | The link with exactly this text |
+| `{"heading": "..."}` | The section whose first heading is exactly this. The content of the page counts as a section too |
+| `{"label": "..."}` | The field with exactly this label, or the button with this caption |
+| `{"data_id": "assignment-5"}` | The element for this thing. There are `assignment-`, `submission-` and `message-` with a number, and `person-` with the ID of a person, for example `person-pupil-1`. No other IDs |
+
+`in` can't be a link or a label. An item is a table row or a list item. One that is inside another item doesn't count.
+
+**There must be exactly one that fits.** With none, or with two or more, the step fails. Our program never takes the first of several. A link or a label that is there once in every row gets a `within`, which says in which row: `{"label": "Done", "within": {"item": "..."}}` is the one in the row or list item that has this text in it, and `"within": {"data_id": "..."}` the one in this element. `within` also works in `fields` and in `expect_field`.
+
+Things to keep in mind:
+
+- Don't open an address that the change adds, because nobody tells the other person which one you expect. Go there by a link.
+- Whoever writes the code doesn't see the text of `item`. So take it from the invented school, or from something that your check typed in before.
+- To follow a link or send a form in a row, name the link or the button, and the row. The change could put a second one there.
+- Fields: a tick box has the value `"on"` or `""`. A list or a group of radio buttons has the text that is chosen. All others have their exact text.
+- Texts are compared letter for letter. Line breaks and several spaces count as one space, except in fields. There is also one between two cells, rows or paragraphs.
+
+## An example
+
+For another school, where a pupil asked for a place to keep the number of their locker:
+
+{
+  "version": 1,
+  "names": {
+    "links": ["My locker"],
+    "headings": ["Locker"],
+    "labels": ["Locker number", "Save locker"],
+    "records": [
+      {"name": "locker", "key_pattern": "locker", "meaning": "The number of this pupil's locker.", "example": {"number": "A7"}}
+    ]
+  },
+  "scenes": [
+    {
+      "as": "pupil-1",
+      "steps": [
+        {"open": "/"},
+        {"follow": {"link": "My locker"}},
+        {"submit": {"form": {"label": "Save locker"}, "fields": [{"label": "Locker number", "value": "C31"}]}},
+        {"open": "/"},
+        {"follow": {"link": "My locker"}},
+        {"expect_field": {"label": "Locker number", "value": "C31"}},
+        {"expect_record": {"record": "locker", "parameters": {}, "equals": {"number": "C31"}}}
+      ]
+    },
+    {
+      "as": "pupil-2",
+      "steps": [
+        {"open": "/"},
+        {"follow": {"link": "My locker"}},
+        {"expect_field": {"label": "Locker number", "value": ""}}
+      ]
+    }
+  ]
+}
+
+# Your answer
+
+The JSON document alone. Our program reads it as it is, so no other words and no code fence.

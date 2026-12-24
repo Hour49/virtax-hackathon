@@ -1,0 +1,150 @@
+CHANGE 1
+FILE public/app.css
+SEARCH
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 system-ui, sans-serif; }
+REPLACE
+body { margin: 0; background: var(--paper); color: var(--ink); font: 20px/2 system-ui, sans-serif; }
+END
+CHANGE 2
+FILE public/app.css
+SEARCH
+.top { min-height: 100px; padding: 22px max(24px, calc((100vw - 1200px) / 2)); display: flex; justify-content: space-between; gap: 20px; align-items: center; border-bottom: 1px solid var(--line); background: white; }
+.brand { display: flex; gap: 12px; align-items: center; color: var(--ink); font-size: 23px; font-weight: 750; text-decoration: none; }
+REPLACE
+.top { min-height: 100px; padding: 22px max(24px, calc((100vw - 860px) / 2)); display: flex; justify-content: space-between; gap: 20px; align-items: center; border-bottom: 1px solid var(--line); background: white; }
+.brand { display: flex; flex-shrink: 0; gap: 12px; align-items: center; color: var(--ink); font-size: 28px; font-weight: 750; text-decoration: none; }
+END
+CHANGE 3
+FILE public/app.css
+SEARCH
+.identity { text-align: right; font-size: 14px; }
+REPLACE
+.identity { text-align: right; font-size: 18px; }
+END
+CHANGE 4
+FILE public/app.css
+SEARCH
+.shell { max-width: 1200px; margin: auto; display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 52px; padding: 42px 24px 70px; min-height: calc(100vh - 200px); }
+REPLACE
+/* 860px keeps lines of text at about 55 characters. */
+.shell { max-width: 860px; margin: auto; display: grid; grid-template-columns: 196px minmax(0, 1fr); gap: 52px; padding: 42px 24px 70px; min-height: calc(100vh - 200px); }
+END
+CHANGE 5
+FILE public/app.css
+SEARCH
+.nav-label, .eyebrow { font-size: 11px; font-weight: 750; letter-spacing: .13em; color: var(--muted); }
+REPLACE
+.nav-label, .eyebrow { font-size: 16px; font-weight: 750; letter-spacing: .13em; color: var(--muted); }
+END
+CHANGE 6
+FILE public/app.css
+SEARCH
+h1 { font: 400 clamp(30px, 3.5vw, 42px)/1.16 Georgia, serif; letter-spacing: -.025em; margin-bottom: 18px; overflow-wrap: anywhere; }
+h2 { font-size: 21px; line-height: 1.35; margin-bottom: 12px; overflow-wrap: anywhere; }
+h3 { font-size: 19px; }
+REPLACE
+h1 { font: 400 clamp(36px, 4vw, 48px)/1.4 Georgia, serif; letter-spacing: -.025em; margin-bottom: 18px; overflow-wrap: anywhere; }
+h2 { font-size: 26px; line-height: 1.65; margin-bottom: 12px; overflow-wrap: anywhere; }
+h3 { font-size: 24px; }
+END
+CHANGE 7
+FILE public/app.css
+SEARCH
+.lead { font-size: 18px; color: var(--muted); max-width: 660px; }
+.muted, .hint { color: var(--muted); font-size: 14px; }
+REPLACE
+.lead { font-size: 22px; color: var(--muted); max-width: 560px; }
+.muted, .hint { color: var(--muted); font-size: 18px; }
+END
+CHANGE 8
+FILE public/app.css
+SEARCH
+.welcome h2 { font: 29px/1.25 Georgia, serif; }
+REPLACE
+.welcome h2 { font: 36px/1.5 Georgia, serif; }
+END
+CHANGE 9
+FILE public/app.css
+SEARCH
+.summary-grid h2 { font-size: 16px; }
+.summary-grid p:last-child { color: var(--muted); font-size: 14px; margin-bottom: 0; }
+.number { font: 40px/1.15 Georgia, serif; margin-bottom: 8px; }
+REPLACE
+.summary-grid h2 { font-size: 20px; }
+.summary-grid p:last-child { color: var(--muted); font-size: 18px; margin-bottom: 0; }
+.number { font: 48px/1.4 Georgia, serif; margin-bottom: 8px; }
+END
+CHANGE 10
+FILE public/app.css
+SEARCH
+.assignment-list h2 { font-size: 21px; margin: 13px 0; }
+REPLACE
+.assignment-list h2 { font-size: 26px; margin: 13px 0; }
+END
+CHANGE 11
+FILE public/app.css
+SEARCH
+.record-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; color: var(--muted); font-size: 13px; }
+.record-meta strong { color: var(--ink); font-size: 15px; }
+.badge { display: inline-block; font-size: 13px; padding: 4px 10px; border-radius: 5px; }
+REPLACE
+.record-meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; color: var(--muted); font-size: 17px; }
+.record-meta strong { color: var(--ink); font-size: 19px; }
+.badge { display: inline-block; font-size: 17px; padding: 1px 12px; border-radius: 5px; }
+END
+CHANGE 12
+FILE public/app.css
+SEARCH
+.class-list span { color: var(--muted); font-size: 14px; }
+.button, button { display: inline-block; min-height: 46px; padding: 10px 20px; background: var(--green); color: white; border: 1px solid var(--green); border-radius: 6px; font: 600 15px/1.6 system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+REPLACE
+.class-list span { color: var(--muted); font-size: 18px; }
+.button, button { display: inline-block; min-height: 46px; padding: 10px 20px; background: var(--green); color: white; border: 1px solid var(--green); border-radius: 6px; font: 600 19px/1.8 system-ui, sans-serif; text-decoration: none; cursor: pointer; }
+END
+CHANGE 13
+FILE public/app.css
+SEARCH
+thead th { background: #e9eee6; font-size: 13px; }
+REPLACE
+thead th { background: #e9eee6; font-size: 17px; }
+END
+CHANGE 14
+FILE public/app.css
+SEARCH
+td .prose { font-size: 14px; }
+footer { display: flex; justify-content: space-between; gap: 20px; padding: 24px max(24px, calc((100vw - 1152px) / 2)); border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+REPLACE
+td .prose { font-size: 18px; }
+footer { display: flex; justify-content: space-between; gap: 20px; padding: 24px max(24px, calc((100vw - 812px) / 2)); border-top: 1px solid var(--line); color: var(--muted); font-size: 16px; }
+END
+CHANGE 15
+FILE public/app.css
+SEARCH
+    .brand { font-size: 20px; gap: 8px; }
+REPLACE
+    .brand { font-size: 24px; gap: 8px; }
+END
+CHANGE 16
+FILE public/app.css
+SEARCH
+    .identity { font-size: 12px; max-width: 140px; }
+REPLACE
+    .identity { font-size: 16px; max-width: 140px; }
+END
+CHANGE 17
+FILE public/app.css
+SEARCH
+    nav a { font-size: 13px; padding: 8px 11px; margin: 0; }
+REPLACE
+    nav a { font-size: 18px; padding: 8px 11px; margin: 0; }
+END
+CHANGE 18
+FILE public/app.css
+SEARCH
+    h1 { font-size: 32px; }
+    .lead { font-size: 16px; }
+REPLACE
+    h1 { font-size: 36px; }
+    .lead { font-size: 20px; }
+END
+DONE

@@ -1,0 +1,122 @@
+CHANGE 1
+FILE public/app.css
+SEARCH
+.assignment-list h2 a { color: var(--ink); }
+REPLACE
+.assignment-list h2 a { color: var(--ink); }
+.week-list h3 { margin: 13px 0; }
+.week-list h3 a { color: var(--ink); }
+END
+NEW pages/this-week.php
+CONTENT
+<?php
+declare(strict_types=1);
+
+$handler = static function (DataApi $api, array $me): string
+{
+    if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
+        throw new PageError('Open this page using a link.', 405);
+    }
+    // The week runs from Monday 00:00 until the next Monday 00:00, in UTC like every time in the app.
+    $now = new DateTimeImmutable($me['now']);
+    $monday = $now->setISODate((int) $now->format('o'), (int) $now->format('W'))->setTime(0, 0);
+    $from = $monday->format('Y-m-d\TH:i:s\Z');
+    $until = $monday->modify('+7 days')->format('Y-m-d\TH:i:s\Z');
+    $thisWeek = fn(string $time): bool => $time >= $from && $time < $until;
+    $assignments = array_column($api->assignments(), null, 'id');
+    $submissions = $api->submissions();
+    $due = array_filter($assignments, fn(array $a): bool => $thisWeek($a['deadline']));
+    $handedIn = array_filter($submissions, fn(array $s): bool => $thisWeek($s['submitted_at']));
+    $messages = array_filter($api->messages(), fn(array $m): bool => $thisWeek($m['sent_at']));
+    $names = people($me);
+    $childIds = array_column($me['children'], 'id');
+    $childrenIn = [];
+    foreach ($me['classes'] as $class) {
+        $childrenIn[$class['id']] = array_filter($class['pupils'], fn(array $p): bool => in_array($p['id'], $childIds, true));
+    }
+    $work = [];
+    foreach ($submissions as $submission) {
+        $work[$submission['assignment']][$submission['pupil']] = $submission;
+    }
+    echo '<p class="eyebrow">WEEK OVERVIEW</p>'
+        . '<h1>This week</h1>'
+        . '<p class="lead">Schoolwork and messages from Monday ' . h($monday->format('j M Y'))
+        . ' to Sunday ' . h($monday->modify('+6 days')->format('j M Y')) . '.</p>';
+    echo '<section class="section">'
+        . '<h2>Due this week</h2>';
+    if (!$due) {
+        echo '<p class="empty">Nothing is due this week.</p>';
+    } else {
+        echo '<ul class="cards week-list">';
+        foreach ($due as $assignment) {
+            echo '<li class="panel" id="assignment-' . h($assignment['id']) . '">'
+                . '<div class="record-meta">'
+                . '<span>Class ' . h(class_name($me, $assignment['class'])) . '</span>'
+                . '<span>Deadline: ' . h(when($assignment['deadline'])) . '</span>'
+                . '</div>'
+                . '<h3>'
+                . '<a href="/assignment?id=' . h($assignment['id']) . '">' . h($assignment['title']) . '</a>'
+                . '</h3>';
+            foreach ($childrenIn[$assignment['class']] as $child) {
+                echo '<p>'
+                    . '<strong>' . h($child['name']) . '</strong> ';
+                badge(work_status($assignment, $work[$assignment['id']][$child['id']] ?? null, $me['now']));
+                echo '</p>';
+            }
+            echo '<p class="prose">' . h($assignment['instructions']) . '</p>'
+                . '</li>';
+        }
+        echo '</ul>';
+    }
+    echo '</section>';
+    echo '<section class="section">'
+        . '<h2>Handed in this week</h2>';
+    if (!$handedIn) {
+        echo '<p class="empty">Nothing has been handed in this week.</p>';
+    } else {
+        echo '<ul class="cards week-list">';
+        foreach ($handedIn as $submission) {
+            $assignment = $assignments[$submission['assignment']];
+            echo '<li class="panel" id="submission-' . h($submission['id']) . '">'
+                . '<div class="record-meta">'
+                . '<strong>' . h($names[$submission['pupil']]) . '</strong>'
+                . '<span>' . h(when($submission['submitted_at'])) . '</span>'
+                . '</div>'
+                . '<h3>'
+                . '<a href="/assignment?id=' . h($assignment['id']) . '">' . h($assignment['title']) . '</a>'
+                . '</h3>'
+                . '<p>';
+            badge(work_status($assignment, $submission, $me['now']));
+            echo '</p>'
+                . '<p class="prose">' . h($submission['work']) . '</p>'
+                . '</li>';
+        }
+        echo '</ul>';
+    }
+    echo '</section>';
+    echo '<section class="section">'
+        . '<h2>Messages this week</h2>';
+    if (!$messages) {
+        echo '<p class="empty">No messages this week.</p>';
+    } else {
+        echo '<ol class="cards messages">';
+        foreach ($messages as $message) {
+            echo '<li class="panel" id="message-' . h($message['id']) . '">'
+                . '<div class="record-meta">'
+                . '<strong>' . h($names[$message['from']] ?? 'Parent') . ' '
+                . '<span aria-hidden="true">→</span> ' . h($names[$message['to']] ?? 'Parent')
+                . '</strong>'
+                . '<span>' . h(when($message['sent_at'])) . '</span>'
+                . '</div>'
+                . '<p class="prose">' . h($message['text']) . '</p>'
+                . '<p class="muted">About ' . h($names[$message['about_pupil']]) . '</p>'
+                . '</li>';
+        }
+        echo '</ol>';
+    }
+    echo '</section>';
+    return 'This week';
+};
+return ['menu' => 'This week', 'roles' => ['parent'], 'order' => 5, 'handler' => $handler];
+END
+DONE

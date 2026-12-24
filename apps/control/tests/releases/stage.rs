@@ -68,6 +68,18 @@ pub fn reviewed() -> Vec<Value> {
     all
 }
 
+/// The source of an app, with these files in it.
+pub fn app(files: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut packed = tar::Builder::new(Vec::new());
+    for (name, content) in files {
+        let mut entry = tar::Header::new_ustar();
+        entry.set_size(content.len() as u64);
+        entry.set_mode(0o644);
+        packed.append_data(&mut entry, name, *content).unwrap();
+    }
+    packed.into_inner().unwrap()
+}
+
 /// A release that is not in a folder yet. A test changes one thing in it.
 pub struct Draft {
     pub manifest: Value,
@@ -78,7 +90,13 @@ pub struct Draft {
 pub fn good() -> Draft {
     let sql = |what: &str| format!("-- {SECRET}\nSELECT {what};\n").into_bytes();
     let files = BTreeMap::from([
-        ("app/class-app-2.tar", vec![7; 1024]),
+        (
+            "app/class-app-2.tar",
+            app(&[
+                ("pages/home.php", format!("<?php\n// {SECRET}\n").as_bytes()),
+                ("public/app.css", b"p { margin: 0 }\n"),
+            ]),
+        ),
         ("migrations/b-first.sql", sql("1")),
         ("migrations/a-second.sql", sql("2")),
         ("contract/schema.json", SCHEMA_2.into()),

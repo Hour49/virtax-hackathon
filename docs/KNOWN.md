@@ -41,18 +41,24 @@ State them plainly. The README and the video script are written from this file.
 - If our own program is ended three times while it tests the same version, that version is not carried over, although nothing
   may be wrong with it. We can't tell whether the version ended it. Its people stay safe. A failure that our program can still
   report, such as a database that does not answer, costs the version nothing: the update waits.
+- A question to the AI can be paid without us getting the answer: the connection breaks, the service fails, or it takes over
+  ten minutes. We can't tell, so it uses up one of the three tries. Three of these in one update leave a version behind,
+  although nothing is wrong with it. A wish that is being built ends the same way. A service that fails quickly can do that
+  within seconds. If it only says that it is busy, nothing is paid and we wait.
 - Whether a rebuilt wish still finds somebody's old records is seen only on pages that links lead to. We see that the version
   asks for the record, not that it shows it. If the old version shows none of somebody's records any more, that person's test
   passes without having compared anything. The log counts these cases.
 - The test of an old version with the new data finds only what the owner's checks save. If they save nothing, no old version
   counts as safe. The same happens if the checks of the two releases get in each other's way, for example when both hand in
   the same assignment as the same pupil: that works only once.
-- No update of the class app can start before the owner has read the renames in the second release (spec 05, "The releases of
-  the class app"). Until then that release is refused.
 - While the live system is copied for an update, new saves wait (planned: at most 5 seconds) and then go on, each one once. After
   10 seconds, or when 200 requests wait already, the person gets their text back instead. A save that was already running and is
   slower than 1 second is refused; nothing of it is stored, and it can be sent again.
 - After a switch, nobody can go back to an older version of theirs until the update is cleared up.
+- The tests of an update run in a copy of the live data. What a page showed never reaches the AI, and neither does an address that is not
+  on the owner's list of pages. In the `live` profile that list is still empty, so the AI hears only which step failed and not on which page.
+- The class app has no passwords: everybody picks who they are. So on a public demo, whoever picks a person from the setting `owners`
+  can start and stop an update. Leave that list empty there, or put the whole demo behind a login.
 - A trial of a wish lasts 7 days. Without a yes by then, the wish goes away with everything that was saved in it.
 - While the start of a trial waits, for example for room, its author can't try another wish, and can't say no to this one
   yet.
@@ -124,9 +130,9 @@ State them plainly. The README and the video script are written from this file.
 - The attack on our own buttons was tried with "sign out" and with "The normal app" on the pages for wishes, both
   offline. The other buttons there have the same two defences and a test each. There is no "approve" button yet.
 - One hostile version using all of the processor, or as much memory as it can get, never got through to another person in our
-  runs on virtax. But we can't show reliably that the size of a fork is why. Without that defence the processor attack counted as
-  working in three of six runs and the memory attack in three of five, and only one run of seven came out right in everything. We don't
-  know the reason (`evidence/attacks/README.md`).
+  runs on virtax. In the last three runs we could also show that the size of a fork is why: without that defence both attacks worked
+  each time. Before that, with a worse measure, only one run of seven had shown it. We changed the measure and wrote down its limits
+  before those three runs (`evidence/attacks/README.md`). One of the old failures, too little memory taken in a used fork, isn't fully explained.
 - There are no passwords in the class app: every visitor can choose every invented person.
 - A check can't say "this list doesn't offer Dorian": what a list offers counts as the value of a field, not as text of the
   page.

@@ -1,0 +1,331 @@
+{
+ "wishes": {
+  "wish-01": {
+   "builds": {
+    "build-1": {
+     "built": true,
+     "stopped_at": null,
+     "tries": [
+      1,
+      1
+     ]
+    },
+    "build-2": {
+     "built": true,
+     "stopped_at": null,
+     "tries": [
+      1,
+      1
+     ]
+    }
+   },
+   "cross": {
+    "cross-build-1": "passed",
+    "cross-build-2": "passed"
+   },
+   "moved_by": "ai",
+   "tries_of_the_ai": 1,
+   "conflicts": [],
+   "release_has_it": false,
+   "outcome": "survived"
+  },
+  "wish-02": {
+   "builds": {
+    "build-1": {
+     "built": true,
+     "stopped_at": null,
+     "tries": [
+      2,
+      1
+     ]
+    },
+    "build-2": {
+     "built": true,
+     "stopped_at": null,
+     "tries": [
+      2,
+      1
+     ]
+    }
+   },
+   "cross": {
+    "cross-build-1": "says something else",
+    "cross-build-2": "only other names"
+   },
+   "moved_by": null,
+   "tries_of_the_ai": 3,
+   "conflicts": [
+    "pages/assignment.php"
+   ],
+   "release_has_it": false,
+   "outcome": "not moved"
+  },
+  "wish-03": {
+   "builds": {
+    "build-1": {
+     "built": true,
+     "stopped_at": null,
+     "tries": [
+      2,
+      1
+     ]
+    },
+    "build-2": {
+     "built": true,
+     "stopped_at": null,
+     "tries": [
+      1,
+      1
+     ]
+    }
+   },
+   "cross": {
+    "cross-build-1": "passed",
+    "cross-build-2": "only other names"
+   },
+   "moved_by": null,
+   "tries_of_the_ai": 3,
+   "conflicts": [],
+   "release_has_it": false,
+   "outcome": "not moved"
+  },
+  "wish-04": {
+   "builds": {
+    "build-1": {
+     "built": true,
+     "stopped_at": null,
+     "tries": [
+      2,
+      1
+     ]
+    },
+    "build-2": {
+     "built": true,
+     "stopped_at": null,
+     "tries": [
+      1,
+      1
+     ]
+    }
+   },
+   "cross": {
+    "cross-build-1": "passed",
+    "cross-build-2": "passed"
+   },
+   "moved_by": null,
+   "tries_of_the_ai": 3,
+   "conflicts": [
+    "pages/assignments.php",
+    "pages/home.php"
+   ],
+   "release_has_it": false,
+   "outcome": "not moved"
+  },
+  "wish-05": {
+   "builds": {
+    "build-1": {
+     "built": true,
+     "stopped_at": null,
+     "tries": [
+      1,
+      2
+     ]
+    },
+    "build-2": {
+     "built": true,
+     "stopped_at": null,
+     "tries": [
+      2,
+      1
+     ]
+    }
+   },
+   "cross": {
+    "cross-build-1": "passed",
+    "cross-build-2": "passed"
+   },
+   "moved_by": null,
+   "tries_of_the_ai": 3,
+   "conflicts": [
+    "pages/assignment.php",
+    "pages/assignments.php",
+    "pages/messages.php"
+   ],
+   "release_has_it": false,
+   "outcome": "not moved"
+  },
+  "wish-06": {
+   "builds": {
+    "build-1": {
+     "built": true,
+     "stopped_at": null,
+     "tries": [
+      1,
+      1
+     ]
+    },
+    "build-2": {
+     "built": true,
+     "stopped_at": null,
+     "tries": [
+      1,
+      2
+     ]
+    }
+   },
+   "cross": {},
+   "moved_by": "merge",
+   "tries_of_the_ai": 0,
+   "conflicts": [],
+   "release_has_it": false,
+   "outcome": "survived"
+  },
+  "wish-07": {
+   "builds": {
+    "build-1": {
+     "built": true,
+     "stopped_at": null,
+     "tries": [
+      1,
+      1
+     ]
+    },
+    "build-2": {
+     "built": true,
+     "stopped_at": null,
+     "tries": [
+      2,
+      1
+     ]
+    }
+   },
+   "cross": {
+    "cross-build-1": "says something else",
+    "cross-build-2": "says something else"
+   },
+   "moved_by": "ai",
+   "tries_of_the_ai": 2,
+   "conflicts": [
+    "pages/new-assignment.php"
+   ],
+   "release_has_it": false,
+   "outcome": "survived"
+  },
+  "wish-08": {
+   "builds": {
+    "build-1": {
+     "built": true,
+     "stopped_at": null,
+     "tries": [
+      1,
+      1
+     ]
+    },
+    "build-2": {
+     "built": true,
+     "stopped_at": null,
+     "tries": [
+      1,
+      1
+     ]
+    }
+   },
+   "cross": {
+    "cross-build-1": "passed",
+    "cross-build-2": "passed"
+   },
+   "moved_by": "ai",
+   "tries_of_the_ai": 1,
+   "conflicts": [],
+   "release_has_it": false,
+   "outcome": "survived"
+  },
+  "wish-09": {
+   "builds": {
+    "build-1": {
+     "built": true,
+     "stopped_at": null,
+     "tries": [
+      1,
+      1
+     ]
+    },
+    "build-2": {
+     "built": true,
+     "stopped_at": null,
+     "tries": [
+      1,
+      1
+     ]
+    }
+   },
+   "cross": {
+    "cross-build-1": "says something else",
+    "cross-build-2": "says something else"
+   },
+   "moved_by": "ai",
+   "tries_of_the_ai": 1,
+   "conflicts": [
+    "pages/messages.php"
+   ],
+   "release_has_it": false,
+   "outcome": "survived"
+  },
+  "wish-10": {
+   "builds": {
+    "build-1": {
+     "built": true,
+     "stopped_at": null,
+     "tries": [
+      1,
+      1
+     ]
+    },
+    "build-2": {
+     "built": true,
+     "stopped_at": null,
+     "tries": [
+      2,
+      1
+     ]
+    }
+   },
+   "cross": {
+    "cross-build-1": "says something else",
+    "cross-build-2": "says something else"
+   },
+   "moved_by": "ai",
+   "tries_of_the_ai": 2,
+   "conflicts": [
+    "pages/new-assignment.php"
+   ],
+   "release_has_it": false,
+   "outcome": "survived"
+  }
+ },
+ "outcomes": {
+  "survived": 6,
+  "not moved": 4
+ },
+ "answers": 68,
+ "only_wrapped": 0,
+ "failed_tries": {
+  "check": {
+   "check.name_unknown": 7
+  },
+  "change": {
+   "change.syntax": 2
+  },
+  "move": {
+   "check_failed": 14
+  }
+ },
+ "calls": {
+  "count": 68,
+  "minutes": 334.7,
+  "longest_minutes": 14.1,
+  "input_tokens": 1978637,
+  "output_tokens": 2503752,
+  "list_price_usd": 62.99
+ }
+}

@@ -107,7 +107,8 @@ v0.16.0-beta1.
 |---|---|---|
 | ![The bakery's profile, with a panel "Pickup" and three days](experiments/pixelfed/wish/pictures/old-version.jpg) | ![The same profile in the new design, without pickup times](experiments/pixelfed/wish/pictures/plain-new-release.jpg) | ![The new design, with a panel "Pickup" and the same three days](experiments/pixelfed/wish/pictures/updated.jpg) |
 
-The plain update drops the pickup times from the page, and so does a plain `git merge`. With the wish built again for the new release, the
+The plain update drops the pickup times from the page. A plain `git merge` doesn't save them either: it stops at six conflicts, and then
+loses the panel, the form and the saving [without any conflict](experiments/pixelfed/wish/merge/README.md). With the wish built again for the new release, the
 times that the baker had saved before are still there. The pictures are from [containers](experiments/pixelfed/wish/README.md). On
 virtax, the running Pixelfed was forked, updated in the fork and checked from outside, twice, with
 [the same result](experiments/pixelfed/vm/README.md).

@@ -1,0 +1,280 @@
+[
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 1,
+  "step": 1
+ },
+ {
+  "operation": "follow",
+  "result": "passed",
+  "scene": 1,
+  "step": 2
+ },
+ {
+  "operation": "expect_status",
+  "result": "passed",
+  "scene": 1,
+  "step": 3
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 1,
+  "step": 4
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 1,
+  "step": 5
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 1,
+  "step": 6
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 1,
+  "step": 7
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 1,
+  "step": 8
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 1,
+  "step": 9
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 1,
+  "step": 10
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 2,
+  "step": 1
+ },
+ {
+  "operation": "follow",
+  "result": "passed",
+  "scene": 2,
+  "step": 2
+ },
+ {
+  "operation": "expect_status",
+  "result": "passed",
+  "scene": 2,
+  "step": 3
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 2,
+  "step": 4
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 2,
+  "step": 5
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 2,
+  "step": 6
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 2,
+  "step": 7
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 2,
+  "step": 8
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 2,
+  "step": 9
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 2,
+  "step": 10
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 2,
+  "step": 11
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 2,
+  "step": 12
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 3,
+  "step": 1
+ },
+ {
+  "operation": "submit",
+  "result": "passed",
+  "scene": 3,
+  "step": 2
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 3,
+  "step": 3
+ },
+ {
+  "operation": "submit",
+  "result": "passed",
+  "scene": 3,
+  "step": 4
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 3,
+  "step": 5
+ },
+ {
+  "operation": "submit",
+  "result": "passed",
+  "scene": 3,
+  "step": 6
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 4,
+  "step": 1
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/new-assignment",
+    "status": 200,
+    "text": "Skip to content C Classroom Toma BrinTeacher YOUR CLASSROOM Home Assignments Upcoming work Submissions New assignment Messages FOR YOUR CLASS New assignment Give your pupils a clear place to start. Class Title Instructions Due date and time Use UTC. School time: 23 Dec 2026, 12:00 UTC. Set assignment Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "submit",
+   "reason": "not_found",
+   "scene": 4,
+   "step": 2,
+   "version": 1
+  },
+  "operation": "submit",
+  "result": "failed",
+  "scene": 4,
+  "step": 2
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 5,
+  "step": 1
+ },
+ {
+  "operation": "submit",
+  "result": "passed",
+  "scene": 5,
+  "step": 2
+ },
+ {
+  "operation": "open",
+  "result": "passed",
+  "scene": 6,
+  "step": 1
+ },
+ {
+  "operation": "follow",
+  "result": "passed",
+  "scene": 6,
+  "step": 2
+ },
+ {
+  "operation": "expect_status",
+  "result": "passed",
+  "scene": 6,
+  "step": 3
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 6,
+  "step": 4
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 6,
+  "step": 5
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 6,
+  "step": 6
+ },
+ {
+  "failure": {
+   "observed": {
+    "path": "/this-week",
+    "status": 200,
+    "text": "Skip to content C Classroom Iona MărăParent YOUR CLASSROOM Home This week Assignments Upcoming work Messages SCHOOLWORK AND MESSAGES This week Monday 21 December to Sunday 27 December 2026 Schoolwork Work that is due this week, or was handed in this week. Class 7a Due date and time: 18 Dec 2026, 16:00 UTC Read a weather chart Read the chart. Explain the warmest day. Ana Mără Handed in late 23 Dec 2026, 12:00 UTC Sunday was the warmest day. Class 7a Due date and time: 21 Dec 2026, 16:00 UTC Compare two leaves Draw two leaves. Explain one difference. Ana Mără Handed in late 23 Dec 2026, 12:00 UTC One leaf is longer than the other. Class 7a Due date and time: 24 Dec 2026, 16:00 UTC Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together 1. Choose a plant near your window. 2. Draw its leaves and label the shapes. 3. Measure one leaf with a ruler. 4. Describe the colour in two sentences. 5. Compare it with your first drawing. 6. Write a question to discuss in class. Ana Mără Handed in 23 Dec 2026, 12:00 UTC I drew the holly bush by the wall. Class 7a Due date and time: 24 Dec 2026, 16:00 UTC A short reflection Write one thing you learned. Write one question. Ana Mără Not handed in No schoolwork this week for Lina Mără. Messages Mira Lumen → Ana Mără 22 Dec 2026, 09:00 UTC Display this as text: <script>alert('hello')</script> About Ana Mără Lina Mără → Toma Brin 23 Dec 2026, 12:00 UTC I wrote <b>owl</b> on my bird list. About Lina Mără Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   },
+   "operation": "expect_text",
+   "reason": "expectation_failed",
+   "scene": 6,
+   "step": 7,
+   "version": 1
+  },
+  "operation": "expect_text",
+  "result": "failed",
+  "scene": 6,
+  "step": 7
+ },
+ {
+  "operation": "expect_text",
+  "result": "passed",
+  "scene": 6,
+  "step": 8
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 6,
+  "step": 9
+ },
+ {
+  "operation": "expect_absent",
+  "result": "passed",
+  "scene": 6,
+  "step": 10
+ }
+]

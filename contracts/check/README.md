@@ -90,6 +90,10 @@ Those elements add no separator; their existing text whitespace still counts.
 `br` separates words too. Collapse the separators with HTML whitespace as above.
 Thus `<td>Ana</td><td>7b</td>` is "Ana 7b", while `An<b>a</b>` is "Ana".
 
+What stands in a text field or a choice list is that field's value, and not text of the page.
+Otherwise a page that refuses a form and shows again what was typed would look as if it
+had saved it. Read such a value with `expect_field`.
+
 | Selector | Meaning |
 |---|---|
 | `{"page":true}` | The page's single `main` element |
