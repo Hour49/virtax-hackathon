@@ -284,3 +284,77 @@ fn what_a_person_typed_is_never_printed() {
     let printed = format!("{typed:?} {pages:?}");
     assert!(!printed.contains("secret") && !printed.contains("diary"));
 }
+
+/// How a browser marks a request that a page of another site makes.
+fn from_elsewhere(mut request: Request<Vec<u8>>, part: &str) -> Request<Vec<u8>> {
+    let headers = request.headers_mut();
+    headers.insert("sec-fetch-site", HeaderValue::from_static("cross-site"));
+    headers.insert("sec-fetch-dest", part.parse().unwrap());
+    request
+}
+
+/// On `localhost`, our outer page is another site than the app in its frame, so the cookie cannot say
+/// `SameSite=Strict`. `Partitioned` keeps it to our outer page: what another site asks for comes without
+/// it. That must cost nothing, or anyone could use up the places and forms of a person.
+#[test]
+fn a_request_of_another_site_costs_nothing() {
+    play(async {
+        let stage = Stage::new().await;
+        let tab = stage.opens(ANA, Show::Current).await;
+        let form = tab.form().await;
+        let leases = stage.watch.leases().len();
+        // More than a view has forms and a session has places.
+        for number in 0..300 {
+            let part = ["iframe", "document", "image", "empty"][number % 4];
+            let mut request = from_elsewhere(tab.page("/"), part);
+            request.headers_mut().remove("cookie");
+            let answer = stage.ask(request).await;
+            assert_eq!(stage.ours(&answer), OurPage::Refused, "{part}");
+        }
+        assert_eq!(stage.watch.leases().len(), leases);
+        let answer = tab
+            .post("/steps", &format!("_form_id={form}&text=hello"))
+            .await;
+        assert_eq!(answer.status(), 200, "{}", text(&answer));
+        stage.watch.assert_clean();
+    });
+}
+
+/// A browser that does not know `Partitioned` sends the cookie along. Then a save still needs our
+/// origin, whatever else is right, and a page can be shown by nobody but us: `Stage::ask` looks at
+/// `frame-ancestors` and that no header opens the answer to other origins.
+#[test]
+fn a_request_of_another_site_changes_nothing_even_with_the_cookie() {
+    play(async {
+        let stage = Stage::new().await;
+        let tab = stage.opens(ANA, Show::Current).await;
+        let form = tab.form().await;
+        let body = format!("_form_id={form}&text=hello");
+        let before = stage.watch.sent().len();
+        for origin in [None, Some("null"), Some("https://evil.test")] {
+            for part in ["iframe", "document", "empty"] {
+                let mut save = from_elsewhere(tab.save("/steps", &body), part);
+                save.headers_mut().remove("origin");
+                if let Some(origin) = origin {
+                    let origin = HeaderValue::from_static(origin);
+                    save.headers_mut().insert("origin", origin);
+                }
+                let answer = stage.ask(save).await;
+                assert_eq!(stage.ours(&answer), OurPage::Refused, "{origin:?} {part}");
+            }
+        }
+        assert_eq!(stage.watch.sent().len(), before);
+        // A tab of its own is sent to our page, and no machine works for it.
+        let tab_of_its_own = stage.ask(from_elsewhere(tab.page("/"), "document")).await;
+        assert_eq!(
+            all(&tab_of_its_own, "location"),
+            ["https://app.yours.test/"]
+        );
+        assert_eq!(stage.watch.sent().len(), before);
+        let answer = stage.ask(from_elsewhere(tab.page("/"), "iframe")).await;
+        assert_eq!(ancestors(&answer), "https://app.yours.test");
+        // The person's own save is still good.
+        assert_eq!(tab.post("/steps", &body).await.status(), 200);
+        stage.watch.assert_clean();
+    });
+}

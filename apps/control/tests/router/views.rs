@@ -32,7 +32,16 @@ fn the_code_becomes_a_cookie_for_this_address_only() {
         let mut rest: Vec<String> = parts.map(str::to_lowercase).collect();
         rest.retain(|part| !part.starts_with("max-age=") && !part.starts_with("expires="));
         rest.sort();
-        assert_eq!(rest, ["httponly", "path=/", "samesite=strict", "secure"]);
+        assert_eq!(
+            rest,
+            [
+                "httponly",
+                "partitioned",
+                "path=/",
+                "samesite=none",
+                "secure"
+            ]
+        );
         assert!(stage.watch.leases().is_empty());
     });
 }
