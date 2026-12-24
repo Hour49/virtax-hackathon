@@ -6,11 +6,29 @@
 |---|---|---|
 | `apps/control/tests/golden_1` | All of `control`, through its front door. virtax, the databases, the clock and the AI are fakes | In every `cargo test` |
 | `evidence/golden-1/rehearse.sh` | The same, and Chromium and Firefox. The people are also stopped in the middle, and no browser may be left | By hand, one to two minutes |
-| `evidence/golden-1/live.sh` | Everything: `control`'s own wiring, virtax, Postgres, the class app, `claude -p` and Chromium | **Not yet** |
+| `evidence/golden-1/live.sh` | Everything: `control`'s own wiring, virtax, Postgres, the class app, `claude -p` and Chromium | By hand, about three minutes. **One run, on 24 December 2026, passed** |
 
-## The live run
+## The run of 24 December 2026
 
-This plan was written before the first run.
+One run at commit `c2b4b6ba`, from 17:49:50 UTC, 178 seconds: 24 checks of the script and 28 in Chromium, 0 failed
+([output](results/golden-1-2026-12-24-174950.txt), [the wishes with their tests and code](results/golden-1-2026-12-24-174950-wishes.json)).
+Both wishes were ready at the first try, after 50 and 30 seconds, on a busy desktop. The AI got 3 questions, 0.48 dollars at list prices. The check of
+the first wish was used for the second too, because the words are the same.
+
+What was kept of it is in [the folder of the run](results/golden-1-2026-12-24-174950): four pictures
+([the trial](results/golden-1-2026-12-24-174950/shots/02-parent-1-tries.png),
+[their own app](results/golden-1-2026-12-24-174950/shots/04-parent-1-own.png),
+[the second trial](results/golden-1-2026-12-24-174950/shots/06-parent-2-tries.png),
+[after the no](results/golden-1-2026-12-24-174950/shots/07-parent-2-decided.png)), what `control` and the doorman said, the events of the
+cluster, the last look into the ledger, and the answers of the AI with their costs.
+
+**Two checks came later.** That the page shows rows, and that the wish's own test ran and passed, was not in the script of this run. We looked by hand: the
+pictures show tasks of this week for the right child, and the ledger has four test worlds for each wish, two of them for the change. What
+the test said was not stored anywhere then. Both are checks of the script now, and have not run on virtax yet.
+
+**One run is one run.** It says nothing about how often it works, or about other words.
+
+## How it is run
 
 ```bash
 KEEP=<folder> BESIDE="<what else runs on this computer>" evidence/golden-1/live.sh
@@ -43,7 +61,7 @@ a new link there, because that is where the people look.
 
 | Check | How it is seen | If it were broken |
 |---|---|---|
-| Others stay on the main app | `pupil-3` opens it in a new tab and reloads the one that was always open: while the wish is built (the open one every few seconds, a new one at growing intervals, because the router keeps 32 views for each person), when it is ready, during the trial, after the yes and in the end. All other rows of the live database are compared | A word of the wish on their page, another label in our bar, a page of ours in place of the app, or a row that changed |
+| Others stay on the main app | `pupil-3` opens it in a new tab and reloads the one that was always open: while the wish is built (the open one every few seconds, a new one at growing intervals, because the router keeps 32 views for each person), when it is ready, during the trial, after the yes and in the end. In the live database, the others' rows about who uses which version are compared | A word of the wish on their page, another label in our bar, a page of ours in place of the app, or a row that changed |
 | Nothing goes live without a yes | During the trial, `parent-1` opens their own app too, and their row still says `main` | Their app has the wish already |
 | They try what passed the test | The hash of each changed file in the machine of the trial, against the ledger's hashes of the tested build | Another file |
 | They get exactly what they tried | The hashes of **all** files of the app in both machines, and the build and the clean point in the ledger | A file or a build that differs |
@@ -66,7 +84,7 @@ each answer are 2 to 12 questions. On a subscription nobody pays these dollars.
 
 **What is kept,** in `results/`: everything the script says, also when it fails, and the wishes from the ledger with their tests and their
 code. The people and the school are invented. `KEEP` gets the pictures, the logs (also the whole one of the doorman, and
-what happened in the cluster), the last look into the ledger with its open operations, the ledger itself (once `control` has ended), and the answers of the AI with their costs. If a wait runs out, there is also the address, the beginning of the text and a picture of each open tab. The folder stays out of the repo. A run that fails keeps them without `KEEP` too, in a new folder that it names. No file may have the name of the account that
+what happened in the cluster), the last look into the ledger with its open operations, the ledger itself (once `control` has ended), and the answers of the AI with their costs. If a wait runs out, there is also the address, the beginning of the text and a picture of each open tab. The folder stays out of the repo; of the run above, a part was looked through and copied by hand. A run that fails keeps them without `KEEP` too, in a new folder that it names. No file may have the name of the account that
 `claude` is signed in with, the part before the @, in it or in its own name (the path of the home folder doesn't count). The script looks for it at the end, and a search that fails counts
 as a failure.
 
