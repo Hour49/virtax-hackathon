@@ -57,6 +57,11 @@ Build the app alone with `docker build -t classapp2-local guests/class-app-v2`.
 The base is the official `php:8.5-apache` image pinned by digest in `Dockerfile`.
 Only `public`, `pages`, `lib` and the server settings enter that image.
 
+[label-renames.json](label-renames.json) proposes the labels that have another text
+than in release 1, each with `from`, `to` and `why`. `releases/make` puts them into the
+manifest of the release, where the owner reads each one. It is not in the image, and it
+has no entry yet (#144).
+
 Set `APP_DATA_URL` to the doorman's HTTP address (default
 `http://127.0.0.1:9000`). The router supplies `X-App-Pass` on each request and
 `X-App-Form-Id` for forms. The app forwards the pass unchanged. Reads omit save

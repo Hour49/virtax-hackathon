@@ -3,9 +3,12 @@
 use super::forms::{self, Form};
 use super::gate::{Kind, Running};
 use super::headers;
+use super::no_machine::Why;
 use super::routing::Route;
 use super::views::{Authenticated, COOKIE, Grant};
-use super::{Ended, GivenBack, OpenPage, OurPage, Passes, Router, Saves, Show, Typed, ViewError};
+use super::{
+    AGAIN, Ended, GivenBack, OpenPage, OurPage, Passes, Router, Saves, Show, Typed, ViewError,
+};
 use http::{HeaderValue, Request, Response};
 use yours_core::choice::Notice;
 use yours_core::formats::pass::{Pass, PassFor};
@@ -261,7 +264,17 @@ impl Router {
         };
         match ready {
             Ok(ready) => self.in_machine(visit, ready, running).await,
-            Err(page) => self.our_page(page),
+            Err(page) => {
+                // The answer to a form stays: it has what they typed, and would send it again.
+                let again = matches!(page, OurPage::Starting { typed: None })
+                    && headers::is_the_page(visit.request.headers());
+                let mut answer = self.our_page(page);
+                if again {
+                    let seconds = HeaderValue::from_static(AGAIN);
+                    answer.headers_mut().insert("refresh", seconds);
+                }
+                answer
+            }
         }
     }
 
@@ -361,21 +374,23 @@ impl Router {
             .outside
             .fleet
             .lease(&World::Live, &route.destination.serves);
-        match tokio::time::timeout(self.settings.machine_time, lease).await {
-            Ok(Ok(lease)) => Ok(lease),
-            Err(_) | Ok(Err(FleetError::Full | FleetError::StillStarting)) => {
-                Err(OurPage::Starting {
-                    typed: visit.typed(),
-                })
-            }
+        let why = match tokio::time::timeout(self.settings.machine_time, lease).await {
+            Ok(Ok(lease)) => return Ok(lease),
+            Err(_) => Why::NoAnswerInTime,
+            Ok(Err(FleetError::StillStarting)) => Why::StillStarting,
+            Ok(Err(FleetError::Full)) => Why::Full,
             Ok(Err(
                 FleetError::CannotStart { .. }
                 | FleetError::NotBuilt
                 | FleetError::OtherBase
                 | FleetError::Platform(_)
                 | FleetError::Ledger(_),
-            )) => Err(visit.failed()),
-        }
+            )) => return Err(visit.failed()),
+        };
+        self.no_machine.say(why, self.outside.clock.now());
+        Err(OurPage::Starting {
+            typed: visit.typed(),
+        })
     }
 
     fn guest_request(&self, visit: &Visit, form: &FormId) -> Result<PageRequest, headers::Invalid> {
