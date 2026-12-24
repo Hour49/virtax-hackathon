@@ -164,7 +164,8 @@ fn a_label_that_the_wish_brought_keeps_its_text() {
     let renames = list(&[("Colour", "Shade"), ("Size", "Length")]);
     for saved in [
         check(&["Colour"], &["Colour"]),
-        // It brought the new text, and no step needs the old one.
+        // It brought the new text too, or no step needs the old one.
+        check(&["Colour", "Shade"], &["Colour", "Shade"]),
         check(&["Shade"], &["Shade", "Weight"]),
         check(&[], &["Weight"]),
     ] {
