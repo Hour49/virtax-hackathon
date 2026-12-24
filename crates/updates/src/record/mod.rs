@@ -24,7 +24,7 @@ use yours_core::ids::PersonId;
 use yours_core::ports::fleet::TestWorld;
 use yours_core::ports::live::StoreError;
 use yours_core::ports::system::Clock;
-use yours_core::ports::updates::{Compared, FourWay, Itself, Twice, Worlds};
+use yours_core::ports::updates::{Compared, FourWay, Itself, NewRelease, Twice, Worlds};
 use yours_core::ports::versions::{CheckError, Observations, VisitError};
 
 /// The places in the list of worlds whose address, or page, counts first: A+, A, A2, B, B+. What the tested
@@ -249,10 +249,12 @@ impl FourWay for Recorder {
         })
     }
 
-    fn people(&self) -> BTreeSet<PersonId> {
+    /// The recorder has the facts of one release, and whoever made it chose them.
+    fn people<'a>(&'a self, _: &'a NewRelease) -> Answer<'a, BTreeSet<PersonId>, CheckError> {
         let journeys = self.app.journeys.iter();
         let scenes = journeys.flat_map(|journey| journey.scenes.as_slice());
-        scenes.map(|scene| scene.person.clone()).collect()
+        let people = scenes.map(|scene| scene.person.clone()).collect();
+        Box::pin(async move { Ok(people) })
     }
 
     fn with_itself<'a>(&'a self, twice: &'a Twice<'a>) -> Answer<'a, Itself, CheckError> {

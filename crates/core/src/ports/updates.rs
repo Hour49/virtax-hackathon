@@ -162,9 +162,9 @@ pub trait FourWay: Send + Sync {
     /// to the end.
     fn compare<'a>(&'a self, worlds: &'a Worlds<'a>) -> Answer<'a, Compared, CheckError>;
 
-    /// Everybody in the journeys that the owner wrote down. In the worlds of `with_itself` they use the main
-    /// app, and so do the people of the owner's checks.
-    fn people(&self) -> BTreeSet<PersonId>;
+    /// Everybody in the journeys that the owner wrote down for this release. In the worlds of `with_itself` they
+    /// use the main app, and so do the people of the owner's checks. An error is never the fault of a release.
+    fn people<'a>(&'a self, release: &'a NewRelease) -> Answer<'a, BTreeSet<PersonId>, CheckError>;
 
     /// Sends the plain new app the same journeys in two worlds: the owner's checks of the release, and then
     /// the owner's journeys. What differs there would differ for every version, so none of them gets the
