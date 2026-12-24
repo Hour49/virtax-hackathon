@@ -115,21 +115,6 @@ impl Idea {
         }
     }
 
-    /// The third wish of Ana, on top of `plans` and `steps`. The first one has changed the page of the main app, the
-    /// second one has made a page, and this one changes the line of the first.
-    pub fn marks() -> Self {
-        Self {
-            id: "marks",
-            family: "c09e",
-            parent: wish("plans"),
-            words: "I want to see my marks.",
-            page: "My marks",
-            change: "CHANGE 1\nFILE pages/home.php\nSEARCH\nmy home\nREPLACE\nmy home\nMy marks\nOne\nEND\nDONE\n"
-                .to_owned(),
-            ..Self::steps()
-        }
-    }
-
     fn answers(&self) -> [Recording; 2] {
         let Self { page, author, .. } = self;
         let check = json!({
@@ -559,27 +544,6 @@ pub fn tried() -> Stage {
     let stage = Stage::new();
     let stands = run(stage.program().start(&ana(), &steps()));
     assert!(matches!(stands, Ok(Stands::Trying(_))), "{stands:?}");
-    stage.outside.forget();
-    stage
-}
-
-/// Ana uses `plans`, which stands on `steps`. Nobody has asked for `marks` yet.
-pub fn on_two_wishes(they_lie: bool) -> Stage {
-    let plans = Idea {
-        parent: wish("steps"),
-        ..Idea::plans()
-    };
-    let below = [Idea::steps(), plans];
-    let ideas = [&below[..], &[Idea::marks()]].concat();
-    let stage = Stage::with(School::invented(), &ideas);
-    stage.machines.lie(they_lie);
-    let trials = stage.program();
-    for idea in &below {
-        stage.build(idea);
-        let id = version(idea.id);
-        run(trials.start(&ana(), &id)).unwrap();
-        run(trials.yes(&ana(), &id)).unwrap();
-    }
     stage.outside.forget();
     stage
 }

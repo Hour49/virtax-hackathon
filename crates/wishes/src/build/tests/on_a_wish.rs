@@ -97,7 +97,7 @@ fn a_first_build_whose_app_cannot_be_made_again_pays_for_nothing() {
         for id in ["first", "second"] {
             let build = on_two_wishes().record(&version(id)).build.unwrap();
             let no = ends(id, &|row| breaks(row.build.as_mut().unwrap()));
-            let No::Owner { why } = no else {
+            let No::Owner { why, .. } = no else {
                 panic!("{what}, {id}: {no:?}")
             };
             // Nothing else says which one it is.
