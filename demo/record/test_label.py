@@ -1,7 +1,8 @@
 """Tests demo/record/label.sh without ffmpeg: `python3 demo/record/test_label.py`.
 
 ffmpeg and ffprobe are fakes that write down how they were started, so this says nothing about a real picture: only
-what the script asks ffmpeg for (the upper 1920x1080, not scaled, the line in every picture), that the fixed half of the
+what the script asks ffmpeg for (the upper 1920x1020, not scaled, the line in a strip under it in every picture, limited
+range), that the fixed half of the
 line can't be left out, and that it refuses another size and replaces nothing.
 """
 import os
@@ -51,18 +52,24 @@ class Label(unittest.TestCase):
         self.assertIn(why, said)
         self.assertFalse((self.folder / "ffmpeg.said").exists(), "ffmpeg was started")
 
-    def test_the_take_is_the_upper_part_not_scaled_with_the_line_in_every_picture(self):
+    def test_the_take_is_the_upper_part_not_scaled_with_the_line_under_it_in_every_picture(self):
         code, said = self.label()
         self.assertEqual((code, said), (0, ""))
         self.assertEqual(self.out.read_text(), "whole\n")
         asked = self.asked()
         picture = asked[asked.index("-vf") + 1]
-        self.assertTrue(picture.startswith("crop=1920:1080:0:0,drawtext="), picture)
-        self.assertNotIn("scale", picture)
+        steps = picture.split(",")
+        # The only "scale" changes the range of brightness (the tab's film is full range) and no size.
+        self.assertEqual(steps[:2], ["scale=out_range=tv", "format=yuv420p"], picture)
+        self.assertEqual([asked[asked.index("-color_range") + 1], asked[asked.index("-pix_fmt") + 1]], ["tv", "yuv420p"])
+        # The page keeps its upper 1020 lines, and the line stands in 60 black lines of its own: it covers no word of the page.
+        self.assertEqual(steps[2:4], ["crop=1920:1020:0:0", "pad=1920:1080:0:0:black"], picture)
+        self.assertTrue(steps[4].startswith("drawtext="), picture)
+        self.assertEqual(len(steps), 5, picture)
+        self.assertIn(":y=1020+(60-text_h)/2", picture)
+        self.assertNotIn("box", picture)
         # The line is there from the first picture to the last: nothing switches it on or off.
         self.assertNotIn("enable", picture)
-        # Its box hides the page under it: through a box of 75 % the page's own letters stood between the line's.
-        self.assertIn(":boxcolor=black:", picture)
         # ffmpeg reads the text as a pattern unless it is told not to: with a % in it, no line at all was drawn.
         self.assertIn(":expansion=none:", picture)
         self.assertEqual((self.folder / "line.said").read_text(), f"{LINE} One run, 24 December 2026.")

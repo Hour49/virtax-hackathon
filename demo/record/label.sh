@@ -2,12 +2,13 @@
 # label.sh IN.mp4 OUT.mp4 REST: makes a take for the film out of the film of one tab of golden path 1
 # (evidence/golden-1/live.sh with FILM=yes: 1920x1200, only the page, at its real times).
 #
-# OUT is the upper 1920x1080 of IN, cut and not scaled (scaled down, the letters of the page get too small), with one
-# line in every picture: "A test program types and clicks." and then REST, which is the date of that run and which of
-# the stored runs it is, as the stored files say on that day. The first half is fixed here, so that no take of such a
-# run is made without it: nobody typed or clicked there. The line also goes into OUT's .txt, with where it came from.
-# The line is drawn as it is written (a % is a %), and at most 95 signs long: it is centred, and about 108 signs of
-# ordinary text fit into the picture, so a longer one would lose its beginning.
+# OUT is 1920x1080: the upper 1920x1020 of IN, cut and not scaled (scaled down, the letters of the page get too small),
+# and under it a black strip of 60 lines with one line of text: "A test program types and clicks." and then REST, which
+# is the date of that run and which of the stored runs it is, as the stored files say on that day. The strip is in every
+# picture and covers nothing of the page. The first half is fixed here, so that no take of such a run is made without
+# it: nobody typed or clicked there. The line also goes into OUT's .txt, with where it came from.
+# The line is drawn as it is written (a % is a %), and at most 95 signs long: it is centred, so a longer one could lose
+# its beginning. The film of a tab is full-range video; OUT is limited range, which every program shows the same way.
 #
 # Nothing is replaced. It needs ffmpeg with drawtext, ffprobe and a font (LABEL_FONT, else DejaVu Sans).
 set -euo pipefail
@@ -31,8 +32,8 @@ size=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -o
 [ "$size" = 1920,1200 ] || die "$in is $size, and the film of a tab is 1920,1200: nothing is scaled here"
 printf '%s' "$whole" >"$to.line"
 ffmpeg -hide_banner -loglevel error -xerror -y -i "$in" -an \
-    -vf "crop=1920:1080:0:0,drawtext=fontfile=$font:textfile=$to.line:expansion=none:fontsize=34:fontcolor=white:box=1:boxcolor=black:boxborderw=18:x=(w-text_w)/2:y=h-text_h-54" \
-    -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p "$to.part.mp4" || die "the take failed, and $to.part.mp4 is not a take"
+    -vf "scale=out_range=tv,format=yuv420p,crop=1920:1020:0:0,pad=1920:1080:0:0:black,drawtext=fontfile=$font:textfile=$to.line:expansion=none:fontsize=28:fontcolor=white:x=(w-text_w)/2:y=1020+(60-text_h)/2" \
+    -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -color_range tv "$to.part.mp4" || die "the take failed, and $to.part.mp4 is not a take"
 mv "$to.part.mp4" "$out"
 # What it can be made from again.
 here=$(cd "$(dirname "$0")" && pwd)

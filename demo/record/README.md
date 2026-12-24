@@ -97,12 +97,13 @@ the test program makes the wish (1920x1200, only the page, at its real times), a
 demo/record/label.sh FILM.mp4 TAKE.mp4 REST
 ```
 
-The take is the upper 1920x1080, cut and not scaled, with one line in every picture: "A test program types and clicks."
-and then REST, which is the date of that run and which of the stored runs it is, as the stored files say on that day.
-The first half is fixed in the script, so no take of such a run is made without it. It refuses a film of another size
-and a line of more than 95 signs (a longer one can lose its beginning), draws a `%` as it is written, and replaces
-nothing. The line
-and where the take came from are written beside it. `python3 demo/record/test_label.py` tests it with a fake ffmpeg. One
+The take is 1920x1080: the upper 1920x1020 of the film, cut and not scaled, and under it a black strip of 60 lines with
+one line of text: "A test program types and clicks." and then REST, which is the date of that run and which of the
+stored runs it is, as the stored files say on that day. The strip covers nothing of the page. The first half of the line
+is fixed in the script, so no take of such a run is made without it. It refuses a film of another size and a line of more
+than 95 signs (a longer one can lose its beginning), draws a `%` as it is written, and replaces nothing. The tab's film
+is full-range video, and the take is limited range. The line and where the take came from are written beside it.
+`python3 demo/record/test_label.py` tests it with a fake ffmpeg. One
 real take was made from a film of the offline rehearsal on 24 December 2026 and looked at; none from a run on virtax yet.
 
 ## Rules for a take
