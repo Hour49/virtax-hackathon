@@ -113,7 +113,9 @@ impl Updates {
                 let ends = about(VersionEvent::NotUsable { number });
                 vec![ends, about(VersionEvent::TryFails { number, why })]
             }
-            Err(NoBuild::NotNow { why }) => return Err(Halt::NotNow(why)),
+            Err(NoBuild::NotNow { why } | NoBuild::Ours { why }) => {
+                return Err(Halt::NotNow(why));
+            }
         };
         self.tell(going, &events).await.map_err(not_now)
     }

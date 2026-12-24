@@ -183,6 +183,10 @@ pub struct TestedVersion {
     /// again.
     #[serde(default)]
     pub rounds: BTreeMap<BuildHash, u8>,
+    /// How often the last try has begun. Each time is stored before it begins, so a crash uses it up. One
+    /// that ended because of our own failure is taken off again, and a new try begins at 0.
+    #[serde(default)]
+    pub goes: u8,
     /// Where a new build gave no answer. If another round ends in the same place, it has failed.
     #[serde(default)]
     pub silent: BTreeMap<Part, Silence>,

@@ -7,9 +7,10 @@
 //! **Rules that hold in every piece:**
 //! - Before the switch, live people notice nothing but the short pause of the copy.
 //! - `plan::work` says what comes next. The run never decides itself that something has passed.
-//! - A try and a round of tests are stored before they begin.
-//! - "We don't know" is never a pass, and never costs a try. The rounds have a limit.
-//! - A failure of our own costs nobody their version: its round is given back before `go_on` answers.
+//! - A try, each go at it and a round of tests are stored before they begin.
+//! - "We don't know" is never a pass, and never costs a try. The rounds and the goes have a limit.
+//! - A failure of our own costs nobody their version: its round or go is given back before `go_on` answers.
+//!   If the version can have caused it, a look at the plain new app says whose it was.
 //! - Only the live database says which release is live. The run asks it before every switch.
 
 pub(crate) mod asking;

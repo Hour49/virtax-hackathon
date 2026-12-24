@@ -174,6 +174,10 @@ impl Change<'_> {
                 }
                 row.tries = Some(begun);
             }
+            // Not built yet.
+            VersionEvent::GoBegins { .. } | VersionEvent::GoGivenBack { .. } => {
+                return Err(Refused::NotTheNextGo);
+            }
             VersionEvent::NotUsable { number } => {
                 row.tries = Some(self.end(*number, Try::NotUsable)?);
             }
