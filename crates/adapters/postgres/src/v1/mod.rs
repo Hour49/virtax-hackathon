@@ -44,8 +44,8 @@ use yours_core::formats::release::Migration;
 use yours_core::ids::{ExtraKey, FamilyId, JobId, MachineId, PersonId, SaveStep};
 use yours_core::ports::connections::Connections;
 use yours_core::ports::live::{
-    AccessChange, ChangeError, DataError, Gate, Job, LiveRelease, LiveStore, ReleaseState, Saved,
-    Session, StoreError, Switch, SwitchError,
+    AccessChange, ChangeError, DataError, Gate, Job, LiveRelease, LiveStore, Names, ReleaseState,
+    Saved, Session, StoreError, Switch, SwitchError,
 };
 use yours_core::secret::Secret;
 use yours_core::serves::World;
@@ -124,6 +124,13 @@ impl Postgres {
 
     fn pool(&self, world: &World) -> Result<Arc<Pool>, StoreError> {
         self.worlds.pool(world)
+    }
+}
+
+impl Names for Postgres {
+    fn names<'a>(&'a self, _: &'a World) -> Answer<'a, BTreeMap<PersonId, String>, StoreError> {
+        let why = "the names of people are not built yet".to_owned();
+        Box::pin(async move { Err(StoreError::Failed { why }) })
     }
 }
 

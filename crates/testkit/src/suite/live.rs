@@ -5,14 +5,16 @@ use crate::build::{
     Visitor, action, at, epoch, extra, family, operation, person, put, release, row, school_time,
     step, version, wish,
 };
+use crate::school::School;
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use yours_core::access::{AccessError, PersonAccess, Refusal, Role};
 use yours_core::formats::class_app_v1::{NewAssignment, NewMessage, NewSubmission, Read, Write};
-use yours_core::ids::{ClassId, JobId, PersonId};
+use yours_core::ids::{ClassId, JobId, PersonId, TestWorldId};
 use yours_core::ports::live::{
-    AccessChange, ChangeError, CopyRecords, DataError, Gate, Job, LiveStore, ReleaseState, Saved,
-    Session, Switch, SwitchError,
+    AccessChange, ChangeError, CopyRecords, DataError, Gate, Job, LiveStore, Names, ReleaseState,
+    Saved, Session, Switch, SwitchError,
 };
 use yours_core::secret::Secret;
 use yours_core::serves::{AppVersion, World};
@@ -29,11 +31,15 @@ pub const NOT_PROVEN: [&str; 6] = [
     "a closed gate and a saved answer survive a crash of the database",
 ];
 
-/// Two databases with the invented school: the live one and one of a test world. `release-1` is
-/// live, the gates are open, and everyone is on the main app with epoch 1.
+/// Somebody who is only in the school of the test world.
+pub const ONLY_IN_THE_TEST_WORLD: (&str, &str) = ("pupil-7", "Zoe Quill");
+
+/// Two databases with the invented school: the live one and one of a test world, which has one person more. `release-1`
+/// is live, the gates are open, and everyone is on the main app with epoch 1.
 pub struct Setup {
     pub store: Arc<dyn LiveStore>,
     pub state: Arc<dyn ReleaseState>,
+    pub names: Arc<dyn Names>,
     pub test_world: World,
 }
 
@@ -68,6 +74,7 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
         worlds_do_not_see_each_other
         sessions_end
         jobs_wait_until_they_are_finished
+        each_world_knows_its_own_people
     }
 }
 
@@ -1075,6 +1082,18 @@ async fn sessions_end(setup: Setup) {
     store.end_session(&key("one")).await.unwrap();
     assert_eq!(person_of("one", now).await, None);
     assert_eq!(person_of("two", now).await, Some(person("pupil-1")));
+}
+
+/// An error for a world that is not there, and never an empty list.
+async fn each_world_knows_its_own_people(setup: Setup) {
+    let people = School::invented().people.into_iter();
+    let mut people: BTreeMap<_, _> = people.map(|one| (one.id, one.name)).collect();
+    assert_eq!(setup.names.names(&World::Live).await, Ok(people.clone()));
+    let (id, name) = ONLY_IN_THE_TEST_WORLD;
+    people.insert(person(id), name.to_owned());
+    assert_eq!(setup.names.names(&setup.test_world).await, Ok(people));
+    let nowhere = World::Test(TestWorldId::new("nowhere").unwrap());
+    setup.names.names(&nowhere).await.unwrap_err();
 }
 
 async fn jobs_wait_until_they_are_finished(setup: Setup) {

@@ -114,6 +114,22 @@ fn whoever_looks_may_be_named() {
     assert_eq!(said(&journey_of("pupil-5", hello())), NAMES);
 }
 
+/// Two people in a real school can have the same name. A greeting is no fault, whichever of them looks. On a page
+/// that somebody else opens it still is one.
+#[test]
+fn whoever_looks_may_have_the_name_of_somebody_else() {
+    let twins = |who: &str| {
+        let mut input = about_nico("", "", "<p>Hello, Ana Mără</p>");
+        input = journey_of(who, input);
+        let other = PersonId::new("pupil-7").unwrap();
+        input.people.insert(other, "Ana Mără".to_owned());
+        said(&input)
+    };
+    assert_eq!(twins("pupil-1"), ASKED);
+    assert_eq!(twins("pupil-7"), ASKED);
+    assert_eq!(twins("pupil-5"), NAMES);
+}
+
 /// The same step, by this person.
 fn journey_of(person: &str, input: CompareInput) -> CompareInput {
     with_people(journey(vec![(person, input)]))

@@ -6,7 +6,7 @@ use yours_core::access::Refusal;
 use yours_core::formats::class_app_v1::{NewAssignment, NewMessage, NewSubmission, Read, Write};
 use yours_core::ids::{ClassId, TestWorldId};
 use yours_core::ports::live::{
-    AccessChange, DataError, Gate, LiveStore, ReleaseState, Saved, StoreError, SwitchError,
+    AccessChange, DataError, Gate, LiveStore, Names, ReleaseState, Saved, StoreError, SwitchError,
 };
 use yours_core::serves::World;
 use yours_core::text::Text;
@@ -642,4 +642,31 @@ async fn fingerprint_and_stored_answer_match_the_save_contract() {
     assert_eq!(saved.get::<_, i32>(1), 200);
     assert_eq!(saved.get::<_, Value>(2), json!({"value": value}));
     assert_eq!(saved.get::<_, i64>(3), 1_798_027_200);
+}
+
+/// They are names of real people, and an error goes into the log. A shorter list would hide somebody.
+#[tokio::test]
+async fn an_error_about_the_people_of_a_school_names_nobody() {
+    let case = Case::new().await;
+    let store = case.adapter("names").await;
+    assert_eq!(store.names(&case.world).await.unwrap().len(), 10);
+    let sql = case.test_raw("damage").await;
+    for (change, what) in [
+        (
+            "INSERT INTO people VALUES ('No ID!', 'Zoe Quill', 'pupil', 'zoe@example.test')",
+            "a person who can't be read",
+        ),
+        ("DELETE FROM people", "a school with nobody in it"),
+    ] {
+        sql.batch_execute(change).await.unwrap();
+        let ended = store.names(&case.world).await;
+        assert!(
+            matches!(ended, Err(StoreError::Damaged { .. })),
+            "{what} is damage"
+        );
+        let said = format!("{ended:?}");
+        for private in ["Zoe", "Quill", "No ID", "example.test"] {
+            assert!(!said.contains(private), "{what}: {said}");
+        }
+    }
 }

@@ -25,7 +25,7 @@ use yours_core::formats::check::{Action, Check, Scene, Step};
 use yours_core::formats::journey::{Journey, JourneyId, Source};
 use yours_core::ids::PersonId;
 use yours_core::ports::fleet::TestWorld;
-use yours_core::ports::live::StoreError;
+use yours_core::ports::live::{Names, StoreError};
 use yours_core::ports::system::Clock;
 use yours_core::ports::updates::{Compared, FourWay, Itself, NewRelease, Twice, Worlds};
 use yours_core::ports::versions::{CheckError, Observations, VisitError};
@@ -57,6 +57,8 @@ pub const FORM_ID: &str = "the-form-id-of-this-page";
 
 pub struct Outside {
     pub observations: Arc<dyn Observations>,
+    /// Whose name is whose in the school that the test worlds are copies of.
+    pub names: Arc<dyn Names>,
     pub clock: Arc<dyn Clock>,
     /// `compare::compare`. It has no input or output, so it is no port.
     pub compare: fn(&CompareInput) -> Comparison,
