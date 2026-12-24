@@ -33,11 +33,15 @@ State them plainly. The README and the video script are written from this file.
 - An update cuts off a save that is still running after 5 seconds. The person is told that we don't know whether it was
   saved.
 - The connection to the database is not encrypted. It stays on one server.
-- Pixelfed ran on virtax twice so far (24 December, plain update in a fork, one round with 2 GiB and one with 1 GiB, all
-  15 checks passed). Our bakery wish ran in containers only: one wish, one
-  update, built by coding agents and not by our product (`experiments/pixelfed/wish/README.md`). Times come from a busy desktop and are not for publishing.
-- During its update, a Pixelfed fork shows no page for about 20 seconds. The original keeps answering.
-- Making a disk from the Pixelfed image took 146 seconds. It has to be done once for each release, before anybody waits.
+- Pixelfed ran on virtax twice without a wish (24 December, plain update in a fork, one round with 2 GiB and one with 1 GiB, all
+  15 checks passed). It is one wish and one
+  update, built by coding agents and not by our product (`experiments/pixelfed/wish/README.md`). Times come from a busy desktop
+  and are not for publishing.
+- The bakery wish survived the real update in a fork on virtax, in two rounds on 24 December (28 and 30 checks, the second one
+  with a real browser). It doesn't show the whole product: scripts did it and not `control`, nobody was switched to the new
+  version, and the wish was built again for the new release before, so the fork only got the finished files.
+- During its update, a Pixelfed fork shows no page for 9 to 22 seconds. The original keeps answering.
+- Making a disk from the Pixelfed image took 58 to 146 seconds. It has to be done once for each release, before anybody waits.
 - A copy of a Pixelfed server can't simply get a new address: Pixelfed stores full picture addresses in Redis and in its
   database (`media.thumbnail_url`). Until both are changed, the copy shows the original's pictures.
 - Golden path 3 (a hostile version gets nobody else's data) ran on virtax twice, on 24 December: 51 of 51 checks each. The pages
