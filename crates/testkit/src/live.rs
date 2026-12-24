@@ -18,7 +18,7 @@ use yours_core::ids::{
 };
 use yours_core::ports::live::{
     AccessChange, ChangeError, CopyRecords, DataError, Gate, Job, LiveRelease, LiveStore,
-    ReleaseState, Saved, Session, StoreError, Switch, SwitchError,
+    MOST_SESSIONS, ReleaseState, Saved, Session, StoreError, Switch, SwitchError,
 };
 use yours_core::secret::Secret;
 use yours_core::serves::{AppVersion, World};
@@ -707,7 +707,13 @@ impl LiveStore for FakeLive {
     fn add_session<'a>(&'a self, session: &'a Session) -> Answer<'a, (), StoreError> {
         Box::pin(async move {
             self.global(LiveCall::Session, |state| {
-                state.sessions.push(session.clone())
+                state.sessions.push(session.clone());
+                let of_them = |(_, one): &(usize, &Session)| one.person == session.person;
+                let theirs = state.sessions.iter().enumerate().filter(of_them);
+                let oldest = theirs.clone().min_by_key(|(_, one)| one.until);
+                if let Some((oldest, _)) = oldest.filter(|_| theirs.count() > MOST_SESSIONS) {
+                    state.sessions.remove(oldest);
+                }
             })
         })
     }

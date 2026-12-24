@@ -345,6 +345,8 @@ State them plainly. The README and the video script are written from this file.
   each time. Before that, with a worse measure, only one run of seven had shown it. We changed the measure and wrote down its limits
   before those three runs (`evidence/attacks/README.md`). One of the old failures, too little memory taken in a used fork, isn't fully explained.
 - There are no passwords in the class app: every visitor can choose every invented person.
+- A person has at most 10,000 sessions (a starting value). So 10,000 sign-ins as one person sign out everybody else who is that
+  person. Sessions that have run out count too, and are deleted only when newer ones push them out.
 - A check can't say "this list doesn't offer Dorian": what a list offers counts as the value of a field, not as text of the
   page.
 - A wish counts as checked when its check passes twice. If the version gives no answer, the run is done again up to two times,
