@@ -1,5 +1,7 @@
 //! The client against a small server that plays the service: no key, no internet and no real time.
 
+#[cfg(target_os = "linux")]
+mod claude;
 mod log;
 mod server;
 mod world;
@@ -7,7 +9,7 @@ mod world;
 use self::log::Log;
 use self::server::{Act, Request, WHOLE, busy, error, http, send, whole};
 use self::world::{BEFORE, COST, KEY, PLENTY, World, question, reserved, soon};
-use crate::{Client, OpenError, Paid, Price, Settings};
+use crate::{Client, OpenError, Paid, Price, Settings, Way};
 use std::cell::RefCell;
 use std::fs;
 use std::future::pending;
@@ -747,7 +749,7 @@ async fn bad_settings_are_refused() {
         "the-key ",
         "the-key\t",
     ] {
-        let error = open(&|paid| paid.key = Secret::new(key.to_owned())).unwrap();
+        let error = open(&|paid| paid.way = Way::Key(Secret::new(key.to_owned()))).unwrap();
         assert_eq!(error, OpenError::Key);
         assert!(!format!("{error} {error:?}").contains("the-key"));
     }

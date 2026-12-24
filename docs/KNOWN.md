@@ -111,6 +111,14 @@ State them plainly. The README and the video script are written from this file.
   because that can be our own trouble. So a version that is silent now and then can still pass.
 - The wish builder has never asked a real AI by itself. Its tests use recorded answers.
 - The AI client was tried against a small server of our own only, never against a real service or a real bill.
+- **The way to the AI through `claude -p` is for the owner's own wishes.** Anthropic doesn't permit sending the requests of other people
+  through a personal plan ([its page](https://code.claude.com/docs/en/legal-and-compliance), read on 24 December). A public demo needs a key, or no AI.
+- That way is specified and has tests, but isn't built yet.
+- On a subscription, the costs in the ledger are list prices that Claude Code computes. Nobody paid them, and they can differ from a bill.
+- Claude Code tells the AI the path of the empty folder that it runs in, the kind of system and the date. It updates itself, and a new version
+  can add more. One test shows what it sends, and somebody has to start that test by hand.
+- If an answer is longer than allowed, Claude Code asks a second time by itself before we can stop it. So such a failure costs up to twice as much.
+- If our own program is killed while it asks through `claude -p`, that one process goes on until its answer is there. The answer is lost and counts in full.
 
 ## Declare in the submission
 

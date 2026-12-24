@@ -2,12 +2,14 @@
 
 mod answers;
 mod anthropic;
+mod claude;
 mod ledger;
 #[cfg(test)]
 mod tests;
 
 use crate::answers::Answers;
 use crate::anthropic::{Got, Service};
+pub use crate::claude::Claude;
 use crate::ledger::Ledger;
 use std::collections::{BTreeMap, HashMap};
 use std::future::{Future, poll_fn};
@@ -46,10 +48,19 @@ pub struct Settings {
 /// All that a paid call needs, so that none of it can be missing.
 #[derive(Debug)]
 pub struct Paid {
-    pub key: Secret<String>,
+    pub way: Way,
     /// By the name of the model. A model without a price isn't asked.
     pub prices: BTreeMap<String, Price>,
     pub cap_micro_dollars: u64,
+}
+
+/// Whom we ask. A kept answer comes back only on the way that it was asked on.
+#[derive(Debug)]
+pub enum Way {
+    /// Anthropic's Messages API, with a key. Each answer is paid.
+    Key(Secret<String>),
+    /// The Claude Code command on this computer.
+    Claude(Claude),
 }
 
 /// Micro-dollars for a million tokens: $4 is `4_000_000`. The highest price that can apply, so 1.1
@@ -92,8 +103,14 @@ pub enum OpenError {
          less than input"
     )]
     Price { model: String },
+    /// Or the token of `Claude`.
     #[error("the key is empty, or it has a character that no key has, such as a blank")]
     Key,
+    /// It would be looked for in the empty folder that it runs in.
+    #[error("the path of `claude` has to start with `/`: {}", path.display())]
+    Program { path: PathBuf },
+    #[error("the folder in which `claude` runs can't be used: {}: {why}", path.display())]
+    Scratch { path: PathBuf, why: String },
     /// The ledger, or what an encrypted connection needs from this computer.
     #[error("the client can't start: {why}")]
     Io { why: String },
@@ -234,9 +251,14 @@ impl Model for Client {
     }
 }
 
+enum Asked {
+    Service(Service),
+    Claude(Claude),
+}
+
 /// All that a paid call needs.
 struct Spender {
-    service: Service,
+    asked: Asked,
     prices: BTreeMap<String, Price>,
     ledger: Mutex<Ledger>,
     wait: Arc<dyn Wait>,
@@ -257,7 +279,10 @@ impl Spender {
             }
         }
         Ok(Self {
-            service: Service::open(address, paid.key)?,
+            asked: match paid.way {
+                Way::Key(key) => Asked::Service(Service::open(address, key)?),
+                Way::Claude(claude) => Asked::Claude(claude),
+            },
             prices: paid.prices,
             ledger: Mutex::new(Ledger::open(folder, paid.cap_micro_dollars)?),
             wait,
@@ -270,7 +295,10 @@ impl Spender {
         loop {
             line.requests += 1;
             (line.status, line.request_id) = (None, None);
-            let got = self.service.ask(body, price, line).await;
+            let got = match &self.asked {
+                Asked::Service(service) => service.ask(body, price, line).await,
+                Asked::Claude(claude) => claude.ask().await,
+            };
             let (Got::Busy(seconds), Some(pause)) = (&got, pauses.next()) else {
                 return got;
             };
