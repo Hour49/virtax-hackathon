@@ -31,14 +31,14 @@
   "H09": "The release adds a new kind of date, and the page for this week shows it too",
   "H10": "The version reads the same data in another order, and the page is the same",
   "H11": "The version reads a whole month and picks the week itself, and the page is the same",
-  "H12": "All ticks of a task are saved in one go instead of one by one",
+  "H12": "The ticks of a task are saved one by one instead of all in one go",
   "H13": "Old ticks are rewritten in a new form, once, and none is lost",
-  "H14": "The names are in a small table below the pupils, instead of in a list above them",
+  "H14": "The pupils are in a list with a card for each, instead of in a table",
   "H15": "The letters are a third bigger instead of a quarter",
   "H16": "Two tasks with the same deadline are the other way round, and stay that way",
   "H17": "In the part with handed-in work, the newest is on top instead of the oldest",
   "H18": "It says \"the day after tomorrow\" instead of \"in 2 days\"",
   "H19": "It says \"No homework this week\" instead of \"Nothing this week\"",
-  "H20": "The button says \"Set it anyway\" instead of \"I want it anyway\"",
+  "H20": "The button says \"Set it anyway\" instead of \"Set assignment anyway\"",
   "H21": "An old task is picked from a menu with a button, instead of with a link in the list"
 }

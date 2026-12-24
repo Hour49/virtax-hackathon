@@ -1,12 +1,15 @@
 //! The class-app-v1 endpoint, authenticated before decoding any operation.
 
 use super::data_request as request;
+use super::refusals::Refusals;
 use super::site::{Answered, NoAnswer, Site};
 use hmac::{Hmac, KeyInit, Mac};
 use http::request::Parts;
 use http::{HeaderMap, HeaderValue, Request, Response, StatusCode};
 use sha2::Sha256;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
+use std::time::Duration;
 use yours_access::{Access, Output};
 use yours_core::ids::MachineId;
 use yours_core::ports::live::Saved;
@@ -15,10 +18,14 @@ use yours_core::secret::Secret;
 pub const KEY_HEADER: &str = "x-doorman-key";
 pub const MACHINE_HEADER: &str = "x-vm-id";
 const MOST_OUTPUT: usize = 5 << 20;
+/// For a read, in all (starting value). The doorman waits 2 seconds, and we have to give up first: otherwise
+/// nobody learns what the read waited for.
+const READ_TIME: Duration = Duration::from_millis(1500);
 
 pub struct DataEndpoint {
     key: Secret<String>,
     access: Arc<Access>,
+    refusals: Refusals,
 }
 
 /// These reasons contain no request text, tokens, or store error messages.
@@ -48,7 +55,11 @@ pub(super) enum Error {
 
 impl DataEndpoint {
     pub fn new(key: Secret<String>, access: Arc<Access>) -> Self {
-        Self { key, access }
+        Self {
+            key,
+            access,
+            refusals: Refusals::default(),
+        }
     }
 
     fn authenticate(&self, headers: &HeaderMap) -> Result<(), Error> {
@@ -63,6 +74,13 @@ impl DataEndpoint {
         supplied_mac
             .verify_slice(&expected_mac.finalize().into_bytes())
             .map_err(|_| Error::Key)
+    }
+
+    fn refuse(&self, machine: Option<&MachineId>, error: &Error) -> Response<Vec<u8>> {
+        // The answer is the same refusal, whatever becomes of the line. A panic has its own line already.
+        let say = || self.refusals.say(machine, error, self.access.now());
+        let _ = catch_unwind(AssertUnwindSafe(say));
+        refused()
     }
 
     /// For the log. Without the right key, the name is only a claim.
@@ -81,9 +99,11 @@ impl DataEndpoint {
         let pass = Secret::new(pass.to_owned());
         let operation = request::operation(&request)?;
         let status = request::status(&operation);
+        // Begins with its first look, as `execute_within` wants it.
+        let time_is_up = Box::pin(async { tokio::time::sleep(READ_TIME).await });
         let output = self
             .access
-            .execute(&machine, Some(&pass), &operation)
+            .execute_within(&machine, Some(&pass), &operation, time_is_up)
             .await?;
         answer(output, status)
     }
@@ -95,7 +115,9 @@ impl Site for DataEndpoint {
             let machine = self.known_machine(request.headers());
             match self.execute(request).await {
                 Ok(answer) => answer,
-                Err(error) => refuse(machine.as_ref(), &error),
+                // It has its line in the log already.
+                Err(Error::Access(yours_access::Error::TookTooLong)) => refused(),
+                Err(error) => self.refuse(machine.as_ref(), &error),
             }
         })
     }
@@ -103,11 +125,11 @@ impl Site for DataEndpoint {
     /// Without the key, nobody gets us to read a body.
     fn before_the_body(&self, head: &Parts) -> Option<Response<Vec<u8>>> {
         let error = self.authenticate(&head.headers).err()?;
-        Some(refuse(None, &error))
+        Some(self.refuse(None, &error))
     }
 
     fn in_place_of_an_answer(&self, head: &Parts, why: NoAnswer) -> Response<Vec<u8>> {
-        refuse(self.known_machine(&head.headers).as_ref(), &why.into())
+        self.refuse(self.known_machine(&head.headers).as_ref(), &why.into())
     }
 }
 
@@ -136,12 +158,6 @@ fn json_response(
         .headers_mut()
         .insert("cache-control", HeaderValue::from_static("no-store"));
     response
-}
-
-fn refuse(machine: Option<&MachineId>, error: &Error) -> Response<Vec<u8>> {
-    let machine = machine.map(tracing::field::display);
-    tracing::warn!(machine, ?error, "data request refused");
-    refused()
 }
 
 fn refused() -> Response<Vec<u8>> {

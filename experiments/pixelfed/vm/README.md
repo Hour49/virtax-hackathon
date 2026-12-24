@@ -5,6 +5,8 @@ Can the whole of Pixelfed be copied while people use it, updated in the copy, an
 invented people with pictures. `start.sh` puts it into a machine. `try.sh` forks that machine, runs the real update in the fork
 and checks both.
 
+Everything in `experiments/pixelfed` is under Pixelfed's licence, AGPL-3.0-only ([full text](../LICENSE)).
+
 ## What ran on virtax
 
 One of the invented people is a baker. For them, pickup times had been added to their profile ([../wish](../wish/README.md)), and they saved

@@ -5,17 +5,20 @@
 checks=0 failed=0
 expect() { # TEXT WANTED GOT
     checks=$((checks + 1))
-    if [ "$2" = "$3" ]; then echo "    ok  $1"; else echo "FAILED  $1: wanted '$2', got '$3'"; failed=$((failed + 1)); fi
+    if [ "$2" = "$3" ]; then echo "    ok  $1: wanted and got '$3'"; else echo "FAILED  $1: wanted '$2', got '$3'"; failed=$((failed + 1)); fi
 }
 ms() { date +%s%3N; }
 took() { printf '%7d ms  %s\n' $(($(ms) - $1)) "$2"; } # SINCE TEXT
 part() { echo "== $1 (after $SECONDS s)"; }
 # A mark ends with the name of the ledger, which is random: yours=MARK.NAME
-ours() { # KIND MARK: like `list`, for every ledger with this mark
+ours() { # KIND MARK: like `list`, for every ledger with this mark. It fails as `list` does: if vx fails, or if
+    # its answer is not one complete list (nothing at all, or an error that ends with 0)
     local answer
     answer=$(vx "$1" list --json) || return 1
-    jq -r --arg mark "$2." '.[] | arrays | .[] | select((.labels.yours // "") | startswith($mark))
-        | [.id, .phase // empty, .wanted // empty, .labels.yours] | join(" ")' <<<"$answer"
+    jq -rs --arg mark "$2." 'if length == 1 and ([.[0][]? | arrays] | length) == 1
+        then .[0][] | arrays | .[] | select((.labels.yours // "") | startswith($mark))
+            | [.id, .phase // empty, .wanted // empty, .labels.yours] | join(" ")
+        else error("not a list") end' <<<"$answer"
 }
 remove_ours() { # MARK
     local kind lines all='' label failed=0
@@ -26,9 +29,19 @@ remove_ours() { # MARK
     for label in $(awk 'NF { print $NF }' <<<"$all" | sort -u); do remove_labelled "yours=$label" || failed=1; done
     return "$failed"
 }
-our_ids() { ours "$1" "$2" | cut -d ' ' -f 1 | sort; } # KIND MARK
-count() { ours "$1" "$2" | grep -c . || true; }        # KIND MARK
-things() { echo "$(count machine "$1") $(count disk "$1") $(count network "$1") $(count point "$1")"; } # MARK
+# A list that virtax did not give is not an empty one. Then these three say "no-answer" where the ids or the number
+# would be, and fail: a check that reads them is red and shows where, and `before=$(things ...)` ends the script.
+our_ids() { local lines; lines=$(ours "$1" "$2") || { echo no-answer; return 1; }; cut -d ' ' -f 1 <<<"$lines" | sort; } # KIND MARK
+count() { local lines; lines=$(ours "$1" "$2") || { echo no-answer; return 1; }; grep -c . <<<"$lines" || true; }        # KIND MARK
+things() { # MARK: how many machines, disks, networks and points
+    local kind all='' bad=0
+    for kind in machine disk network point; do all+="$(count "$kind" "$1") " || bad=1; done
+    echo "${all% }"
+    return "$bad"
+}
+# listed NUMBER IDS: yes, if these are so many ids and virtax gave every list. To ask before two lists are compared:
+# two that virtax did not give are equal, and so are two empty ones.
+listed() { if [ "$(wc -w <<<"$2")" = "$1" ] && [[ $2 != *no-answer* ]]; then echo yes; else echo no; fi; }
 sql() { vx machine exec "$1" --no-terminal --timeout 10s -- su postgres -c "psql -qAtc \"$2\"" 2>/dev/null; } # MACHINE SQL
 # soon SECONDS COMMAND...: until it says yes.
 soon() {
@@ -43,6 +56,23 @@ profile() { # NAME MARK: a profile of its own, with a ledger of its own. With `n
         --arg public "$PUBLIC" --arg data "$DATA" --arg releases "$work/releases" '.releases = $releases | .ledger_file = $ledger | .virtax_mark = $mark
         | .app_image = $app | .database_image = $database | .public_address = $public | .data_address = $data' \
         "$ROOT/apps/control/profiles/live.json" >"$work/$1.json"
+}
+# Which of these wishes does the owner have to refuse, because the build that they are asked about has the mistake that we
+# planted (PLANTED)? One that the AI has repaired since then has it no more. They are in `mistaken` then.
+finds_mistaken() { # WISH...
+    local wish file
+    mistaken=''
+    for wish in "$@"; do
+        [[ " $PLANTED " == *" $wish "* ]] || continue
+        for file in "$ROOT/evidence/golden-2/planted/$wish"/*.json; do
+            desk has-mistake "$wish" "$file"
+            case "$heard" in
+            yes) mistaken+="$wish " ;;
+            no) ;;
+            *) die "nobody knows if $wish has the planted mistake: $heard" ;;
+            esac
+        done
+    done
 }
 answers() { [ "$(sql "$1" 'SELECT 1')" = 1 ]; }             # MACHINE
 
@@ -70,5 +100,15 @@ stop_control() {
     control=''
     took "$since" "control stopped"
     expect "control stopped cleanly" 0 "$code"
+}
+# After they were asked to end: waits, and then `kill -9`. Whoever ends `control` at once leaves its `claude -p` behind,
+# because that has a process group of its own and only `control` ends it.
+ends_by_itself() { # SECONDS PID...
+    local end=$(($(ms) + $1 * 1000)) pid
+    shift
+    for pid in "$@"; do
+        while kill -0 "$pid" 2>/dev/null && [ "$(ms)" -lt "$end" ]; do sleep 0.05; done
+        kill -9 "$pid" 2>/dev/null || true
+    done
 }
 is_open() { curl -s -o /dev/null "http://$PUBLIC/"; }

@@ -10,7 +10,73 @@ The class app is updated from release 1 to release 2 while people use it. The pl
 [docs/specs/05-update-tester.md](../../docs/specs/05-update-tester.md), "Golden path 2 on virtax". Every run keeps what it said in `results/`, also when it fails.
 The times are of a nested VM on a busy desktop and not for publishing.
 
-**Golden path 2 passed on virtax once: run 8.** It passes when one run gets to its end by itself and every check is ok.
+**Golden path 2 passed on virtax twice (runs 8 and 10); and once more with two mistakes that we planted (run 11), both stopped before anybody had them.** A run passes when it gets
+to its end by itself and every check is ok. Runs with planted mistakes are counted apart, both this one and the one of 15:59, which didn't get to the switch.
+Run 9 failed.
+
+**Two checks of runs 8 and 10 say less than their names** (found by reading the script on 24 December, after both runs). Other lines of the same files carry both runs:
+
+- **"Each of the answered saves is there once"** would also have been ok if the database had answered with none of the saves: the script then compared the people's list with itself.
+  A database that gives no answer ends the script, so that was the only gap, and it was not hit. The same database said right after it that one person had sent
+  8 messages (run 8) and 9 (run 10), and that the most text of one person was 185 bytes. The invented school has at most 2 messages of anybody. Its teacher-1 has 87 bytes there, and
+  their six saves have 98. So the saves were in the list, and with a list that isn't empty the check counts each of the 33 and 36. In run 10 all 36 are also on pages of the
+  new release (`-looks.txt`). Run 8 has no such file.
+- **"There is one database: no test world is left"** left out a machine whose `vx machine get` failed, so it could have missed a test world. A later check asks in another way:
+  the ledger had six machines in both runs, all of them live and one of them a database, and virtax listed six machines, six disks and six networks. A test world would have been a seventh.
+
+## Run 11, with planted mistakes, 24 December 2026, 19:33 (`results/golden-2-2026-12-24-173307*`, commit 8a5e80c)
+
+**51 checks, 0 failed.** The script ended by itself after 964 s; the update took 768 s of that, from "Begin" to the end. Two answers of the AI had a mistake that we had put in
+(`planted/`, the same two as in the run of 15:59). **Only the comparison stopped them:** the wish's own check and the owner's checks passed both. The owner was never asked about a build with
+a planted mistake. In the run of 15:59 the same two were found too, but that run never got to the switch. This one did.
+
+| Wish | The mistake | What the comparison said | How often each world did it, in that step (`-counts.txt`) |
+|---|---|---|---|
+| 1 | A teacher's message is sent twice | "journey day-of-teacher-2, step 12, on /messages: it saves something else (save 2)" | `messages.create` 1 1 1 1 2: the last world is the new version, and it alone saves twice |
+| 9 | "Upcoming work" is in the wrong order | "journey day-of-pupil-3, step 9, on /upcoming: other content (node 23)" | The same number in both worlds with the new release. The page is new, so the old ones have 0. An order can't be seen in numbers |
+
+- **Then the real AI got the reason, and its next answer has the mistake no more.** The script looks only for our text, word for word, so we read both new answers (`-answers/cc34...`, `-answers/ebcf...`).
+  The one for wish 1 adds a page and some style, and no longer touches the form for messages. The one for wish 9 no longer touches `lib/upcoming.php`. Both came along after the owner's yes on
+  the real pages. The AI had got the reason from the comparison and wrote the whole change again.
+- **Wishes 11 and 3** ended as in runs 8 and 10: git alone moved wish 11, and wish 3 stayed on its old version, which was tested as safe.
+- **Saves:** 40 were answered with "saved", and each is in the database once. None was refused or given back. The longest wait was 0.6 s during the switch and 0.5 s during the copy.
+  `evidence/history/check.py`, by hand after the run: no rule broken in 190 pages with messages, 1,916 times a finished save had to be on one, 290 of them across the switch (`-history.txt`).
+- **Pages: none of 699 was broken, but 52 took over 2 s, and the slowest 4.3 s.** In run 10 it was 2 of 579. All 52 came in one stretch of six minutes, while versions were built and tested.
+  We don't know why. For most of them the ledger was quick (`-waits.txt`), so it wasn't what they waited for. The load of the computer was 22 to 46, of other programs, with 16 processors.
+- **The AI:** four questions, 0.76 dollars at list prices. The two planted answers cost nothing.
+- **New in the script:** each check says what it wanted and got, and it is red if virtax or the database gives no answer (the two checks below).
+
+## Run 10, 24 December 2026, 18:38 (`results/golden-2-2026-12-24-163738*`, commit 412e0ef)
+
+**46 checks, 0 failed.** The script ended by itself after 670 s; the update took 382 s of that, from "Begin" to the end. "Begin" and both yeses went through the owner's
+real pages, with requests to them and not with a browser. For each of the two questions four pairs of pages were opened, the page of now and then the new one, and each yes was
+taken at the first press. Every address that the owner asked, with its answer, is in `-owner.txt`.
+
+- **The wishes** ended as in run 8: 1, 9 and 11 came along, and wish 3 stayed on its old version, which was tested as safe.
+- **Pages:** 579 pages of the app for the five people who look, and none was broken. The slowest took 2.6 s. One of them and the four who save were each told once that the app is newer now.
+- **Saves:** 36 were answered with "saved", and each is in the database once. None was refused or given back. The longest wait was 0.3 s during the switch and 0.6 s during the copy.
+- **The history of saves and pages** breaks no rule (`-history.txt`): 161 pages with messages, and 1,616 times a finished save had to be on one, 335 of them across the switch. This was
+  checked by hand after the run, with `evidence/history/check.py` of commit 7d7a715. The script doesn't do it yet, so it is not one of the 46 checks.
+- **What people saw** is in `-shown/`: the page and the style sheet of each of the five, before and after.
+- **The AI:** four questions, 0.73 dollars at list prices.
+- **Commits into the ledger:** 2,586, middle 13 ms, 99% under 94 ms, longest 675 ms. No other build or test of ours ran beside it (load 20 to 35 of other programs, 16 processors).
+
+**What it doesn't show:** a yes also counts for pages that the owner sees only by name. The result file lists the names. The wishes
+were again written before, and wish 3 again did not come along.
+
+## Run 9, 24 December 2026, 18:02 (`results/golden-2-2026-12-24-160230*`, commit 716c71c4)
+
+**It failed. It stopped at the owner's yes, and nothing was switched.** This was the first run that went through the owner's real pages, with requests to them and not with a
+browser. "Begin" worked there, and so did the yes to the first of two questions: it is in the ledger. Then the page of the second question was answered with "404 There is no such page".
+
+- **The cause is a mistake of ours in `control`, and not of the script.** After an answer the update works for a moment before it asks again. Until then our page finds no
+  question at all (`asked` in `apps/control/src/manage/updates/look.rs`), also not the one that is still open. An owner in a browser can meet it too: with both questions
+  open in two tabs, or with the "back" button. How long that moment lasts was not measured. The page of the update shows no question then either, and loads itself again after 5 s.
+- The program's message doesn't say which address it had asked. That it was the second question follows from the ledger (one yes, by `teacher-2`) and from the code.
+- **7 checks were ok and one failed.** That one was a mistake of the script: it expected another title of the page after "Begin".
+- Until it stopped, 407 of 407 pages were good, the slowest took 0.9 s, and 19 of 19 saves were answered with "saved". The last part, which looks for every save in the
+  database, did not run.
+- `-looks.txt` is the first try of a new file and proves nothing.
 
 ## Run 8, 24 December 2026, 17:08 (`results/golden-2-2026-12-24-150835*`, commit 4970c17)
 

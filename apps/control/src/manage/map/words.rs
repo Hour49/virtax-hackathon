@@ -3,7 +3,7 @@
 
 use super::changed::Marks;
 use super::meaning::{Kind, Map, Outcome, Parent, Stage, Wish, is_test};
-use super::{Wanted, picture};
+use super::{MAP, TREE, Wanted, picture};
 use crate::frame::escape;
 use std::collections::BTreeMap;
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
@@ -35,8 +35,10 @@ pub(super) fn page(map: &Map<'_>, marks: &Marks, wanted: Wanted, now: Time) -> S
 fn top(wanted: Wanted, now: Time) -> String {
     let time = String::from(TextTime(now));
     let clock = time.get(11..19).unwrap_or_default();
-    let link =
-        |wanted: Wanted, text| format!("<a href=\"{}\">{text}</a>", escape(&wanted.address()));
+    let to = |path, wanted: Wanted, text| {
+        format!("<a href=\"{}\">{text}</a>", escape(&wanted.address(path)))
+    };
+    let link = |wanted, text| to(MAP, wanted, text);
     let still = Wanted {
         still: !wanted.still,
         ..wanted
@@ -53,9 +55,14 @@ fn top(wanted: Wanted, now: Time) -> String {
         true => link(words, "Hide the words of the wishes"),
         false => link(words, "Show the words of the wishes"),
     };
+    let moves = Wanted {
+        still: false,
+        ..wanted
+    };
+    let tree = to(TREE, moves, "The whole life of the app");
     format!(
         "<div class=\"top\"><h1>The map</h1><p class=\"quiet\">As of <time datetime=\"{time}\">{clock} UTC</time>. \
-         {says} {still} <span aria-hidden=\"true\">·</span> {words}</p></div>"
+         {says} {still} <span aria-hidden=\"true\">·</span> {words} <span aria-hidden=\"true\">·</span> {tree}</p></div>"
     )
 }
 
@@ -352,7 +359,7 @@ fn result(result: Outcome, doubt: Option<Doubt>) -> &'static str {
         },
         Outcome::Failed => "Update: it does not work with the new release.",
         Outcome::LeftBehind => "Update: it stays behind, because the owner said no.",
-        Outcome::ParentFailed => "Update: what it is built on does not work with the new release.",
+        Outcome::ParentFailed => "Update: what it is built on does not come along.",
         Outcome::Unsure => {
             "Update: the tests did not say whether it works, so it counts as not working."
         }

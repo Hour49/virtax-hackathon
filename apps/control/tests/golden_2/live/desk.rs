@@ -1,10 +1,12 @@
-//! `control` with its own wiring, and nothing in the place of any part of it. The script says what the owner
-//! does, one line at a time, and gets one line as the answer. It goes when `control` has the owner's page
-//! about updates: then the script presses the buttons there.
+//! `control` with its own wiring, and nothing in the place of any part of it. The script asks how the update
+//! stands, one line at a time, and gets one line as the answer. It only looks: the owner's buttons are pressed on
+//! their real pages (`owner.rs`).
 
+use crate::planted;
 use crate::savers::now;
 use control::frame::StartSteps;
 use control::shell::data::DataEndpoint;
+use control::shell::log::log;
 use control::shell::serve::{Entrance, Shell};
 use control::shell::settings::Settings;
 use control::shell::site::Public;
@@ -20,12 +22,12 @@ use tokio::io::{AsyncBufReadExt, BufReader, stdin};
 use tokio::net::TcpListener;
 use tokio::sync::Mutex;
 use tokio::time::sleep;
-use yours_core::ids::{ReleaseId, UpdateId};
+use tracing_subscriber::filter::LevelFilter;
+use tracing_subscriber::util::SubscriberInitExt;
+use yours_core::ids::UpdateId;
 use yours_core::machine::{MachineRecord, MachineState};
 use yours_core::ports::ledger::Ledger;
-use yours_core::version::UpdateRecord;
-use yours_testkit::build::person;
-use yours_updates::run::OwnerSays;
+use yours_core::version::{Try, UpdateRecord};
 
 struct Desk {
     update: Arc<OwnersUpdate>,
@@ -54,6 +56,21 @@ impl Reads {
         row
     }
 
+    /// Has the last build of this wish the mistake that is in this kept answer? `None`: there is no such build.
+    async fn has_mistake(&mut self, wish: &str, answer: &str) -> Option<bool> {
+        let update = self.update().await?;
+        let mut rows = update.versions.into_iter();
+        let (_, row) = rows.find(|(version, _)| version.as_str() == wish)?;
+        let Try::Built(new) = row.tries?.last else {
+            return None;
+        };
+        let since = Instant::now();
+        let version = self.ledger.version(&new.version).await.unwrap();
+        self.took(since);
+        let build = version?.build.filter(|build| build.hash == new.build)?;
+        Some(planted::has(&build.change, &planted::mistake_in(answer)))
+    }
+
     async fn machines(&mut self) -> Vec<MachineRecord> {
         let since = Instant::now();
         let machines = self.ledger.machines().await.unwrap();
@@ -73,6 +90,8 @@ fn appends(file: &Path) -> File {
 }
 
 pub async fn serve(settings: &Settings, steps: PathBuf) {
+    // As in the real program. The script keeps it as `desk.said`.
+    log(LevelFilter::INFO, std::io::stderr).try_init().unwrap();
     let public = TcpListener::bind(settings.public_address).await.unwrap();
     let data = TcpListener::bind(settings.data_address).await.unwrap();
     let port = settings.public_address.port();
@@ -141,33 +160,20 @@ async fn write_down(reads: Arc<Mutex<Reads>>, steps: PathBuf) {
 impl Desk {
     async fn does(&self, words: &[&str]) -> String {
         match *words {
-            ["begin", release] => {
-                let release = ReleaseId::new(release).unwrap();
-                format!("{:?}", self.update.begin(&release).await)
-            }
             ["stands"] => self.stands().await,
-            // The same answer to every question that is open.
-            ["says", answer] => {
-                let Standing::WaitsForOwner { questions } = self.update.standing() else {
-                    return "nobody asks".to_owned();
-                };
-                for question in questions {
-                    let says = OwnerSays {
-                        version: question.version,
-                        build: question.build,
-                        by: person("teacher-1"),
-                        is_fine: answer == "yes",
-                    };
-                    if let Err(error) = self.update.owner_says(&says).await {
-                        return format!("{error:?}");
-                    }
-                }
-                "said".to_owned()
-            }
             // Everything that the ledger knows about the last update, as JSON.
             ["found"] => {
                 let update = self.reads.lock().await.update().await;
                 serde_json::to_string(&update).unwrap()
+            }
+            // Whether the build of this wish that the owner is asked about has the mistake of this file.
+            ["has-mistake", wish, file] => {
+                let answer = std::fs::read_to_string(file).unwrap();
+                match self.reads.lock().await.has_mistake(wish, &answer).await {
+                    Some(true) => "yes".to_owned(),
+                    Some(false) => "no".to_owned(),
+                    None => "no build".to_owned(),
+                }
             }
             // Every machine that is not gone, as JSON.
             ["machines"] => {

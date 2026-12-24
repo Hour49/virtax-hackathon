@@ -188,7 +188,11 @@ fn what_is_for_the_owner_is_on_no_page() {
         no: No::Owner { why: why() },
     };
     let not_built = alone(not_built);
-    for problem in [Problem::Later { why: why() }, Problem::Owner { why: why() }] {
+    let kind = "virtax: no answer";
+    for problem in [
+        Problem::Later { kind, why: why() },
+        Problem::Owner { why: why() },
+    ] {
         let problem = Some(&problem);
         for page in [
             made(&Shows::Yes {

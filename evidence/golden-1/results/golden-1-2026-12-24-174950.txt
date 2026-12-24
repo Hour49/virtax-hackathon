@@ -1,0 +1,89 @@
+command:  evidence/golden-1/live.sh 
+commit:   c2b4b6babf51174b312a0e1b2a45e79396ddb8be
+date:     2026-12-24T17:49:50Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC
+          (AMD Ryzen 7 9800X3D 8-Core Processor, load 20.87 at the start). Times are not for publishing
+beside:   no build and no test of ours (this run held all five places of our queue)
+
+            load of this computer, at the start: 20.87 32.42 38.23 (1, 5 and 15 minutes), 16 processors
+== build, the images, the doorman, and the first start of control (after 0 s)
+  28953 ms  control is ready
+== three people, and the wish "Show me one page with everything for this week." (after 83 s)
+    ok  before: parent-1 has the normal app, in a new tab and in the one that is still open
+    ok  before: pupil-3 has the normal app, in a new tab and in the one that is still open
+    ok  before: parent-2 has the normal app, in a new tab and in the one that is still open
+    ok  everybody is on the main app, and nobody tries anything
+            machines, disks, networks, points: 2 2 2 2
+      3 ms  parent-1: We are working on your wish
+  50269 ms  parent-1: Your wish is ready to try
+    ok  parent-1: the wish is ready to try
+    ok  while it is built: pupil-3 has the normal app, 23 times in the tab that is still open, and in 5 new ones
+    ok  parent-1 still uses the main app, and tries exactly their wish
+    ok  nobody else's row has changed
+            only the wish has: ["Due this week","Messages this week","This week"]
+    ok  when it is ready: pupil-3 has the normal app, in a new tab and in the one that is still open
+    ok  when it is ready: parent-2 has the normal app, in a new tab and in the one that is still open
+    ok  parent-1: the trial shows Due this week, Messages this week, This week
+    ok  during the trial: parent-1 has the normal app, in a new tab and in the one that is still open
+    ok  during the trial: pupil-3 has the normal app, in a new tab and in the one that is still open
+    ok  during the trial: parent-2 has the normal app, in a new tab and in the one that is still open
+    ok  pupil-3 and somebody who is not signed in get nothing of parent-1's wish, also with its address
+    ok  parent-1 tries the files that passed the test (pages/this-week.php)
+    ok  the AI wrote it
+    ok  during the trial nobody uses another app than before
+    ok  parent-1 pressed "Keep it", and the page says "This is your app now"
+    ok  after the yes: parent-1 has their version, with all that was in the trial, and our bar says so
+    ok  after the yes: pupil-3 has the normal app, in a new tab and in the one that is still open
+    ok  after the yes: parent-2 has the normal app, in a new tab and in the one that is still open
+    ok  parent-1 uses the version that they tried, and tries nothing
+    ok  nothing was built again: the same build and the same clean point
+    ok  the ledger says accepted
+    ok  all 12 files in the machine of their app are those of the trial, to the byte
+    ok  nobody else's row has changed
+      4 ms  parent-2: We are working on your wish
+  30146 ms  parent-2: Your wish is ready to try
+    ok  parent-2: the wish is ready to try
+    ok  while it is built: pupil-3 has the normal app, 14 times in the tab that is still open, and in 4 new ones
+    ok  parent-2 still uses the main app, and tries exactly their wish
+    ok  nobody else's row has changed
+            only the wish has: ["Due this week","Messages this week","This week"]
+    ok  when it is ready: pupil-3 has the normal app, in a new tab and in the one that is still open
+    ok  parent-2: the trial shows Due this week, Messages this week, This week
+    ok  during the trial: parent-2 has the normal app, in a new tab and in the one that is still open
+    ok  during the trial: pupil-3 has the normal app, in a new tab and in the one that is still open
+    ok  pupil-3 and somebody who is not signed in get nothing of parent-2's wish, also with its address
+    ok  parent-2 tries the files that passed the test (pages/this-week.php)
+    ok  the AI wrote it
+    ok  during the trial nobody uses another app than before
+    ok  parent-2 pressed "Remove it", and the page says "This trial is over"
+    ok  after the no: parent-2 has the normal app, in a new tab and in the one that is still open
+    ok  parent-2: there is no trial any more
+    ok  after somebody else's no: parent-1 has their version, with all that was in the trial, and our bar says so
+    ok  in the end: pupil-3 has the normal app, in a new tab and in the one that is still open
+    ok  all rows are as before the wish
+    ok  the ledger says refused, and the wish has no build
+    ok  no machine of the wish is left
+            "The app is starting" was in a frame 0 times
+28 checks in chromium, 0 failed
+    ok  the people in Chromium saw what they had to
+== the AI, and what is kept (after 178 s)
+            the questions, in micro-dollars at list prices (nobody paid them):
+            {"spent_before_micro_dollars":0}
+            {"call":1,"reserved":1981968,"question":"daa34815303fa0d75f2b0388f20135525fdc13d2cfb824811ad269b5ae181cf8","prompt":"wish-check","prompt_version":2,"try_number":1,"model":"claude-opus-5-6"}
+            {"call":1,"cost":157032,"input_tokens":28633,"output_tokens":2125,"request_id":null}
+            {"call":2,"reserved":1959360,"question":"10dbc761037fc9c821b4162cbe061554c7785f25daf4ea91fbbdd03dca5e86a8","prompt":"wish-code","prompt_version":3,"try_number":1,"model":"claude-opus-5-6"}
+            {"call":2,"cost":158880,"input_tokens":27670,"output_tokens":2410,"request_id":null}
+            {"call":3,"reserved":1959360,"question":"7b262c1e02ba3a9dc608552e0d49c2703f898f090042fa1236f4210c688b3fdb","prompt":"wish-code","prompt_version":3,"try_number":1,"model":"claude-opus-5-6"}
+            {"call":3,"cost":159732,"input_tokens":27713,"output_tokens":2444,"request_id":null}
+    ok  the AI was asked for the check, and an answer has a cost
+    ok  the AI was asked for the code, and an answer has a cost
+     10 ms  control stopped
+    ok  control stopped cleanly
+    ok  the name of the account is in no answer of the AI, no picture's name, and nothing that control or the browser said
+24 checks, 0 failed, 178 s
+what everybody said and saw is in /data/virtax/scratch/vx-access/golden1.dPfA9q
+            load of this computer, in the end: 12.15 22.74 33.32 (1, 5 and 15 minutes), 16 processors
+all checks passed, everything removed
+
+ended with: 0

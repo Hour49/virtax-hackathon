@@ -2,6 +2,7 @@
 
 pub mod access;
 pub mod choice;
+pub mod files;
 pub mod formats;
 pub mod ids;
 pub mod lease;
