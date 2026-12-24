@@ -147,17 +147,22 @@ pub enum NoBuild {
     /// data. After the last try, the owner reads it.
     #[error("nothing usable came out: {why}")]
     NotUsable { why: String },
-    /// We don't know. It costs no try: the platform, the fleet or the AI could not be reached, the money for
-    /// the AI is used up, or what this try left could not be removed. The same try comes again later, and
-    /// pays for nothing twice.
+    /// We don't know. It costs no try: the new version could not be published, the AI refused the question, or
+    /// a main app can't be read for a reason that stays the same however often we ask. The same try comes again
+    /// later, and pays for nothing twice.
     ///
     /// Something hostile in a version can cause this too, and nobody here can tell. So the run looks whether
     /// the plain new app can be built and tested now. If it can, this counts against the version.
     #[error("it cannot be built now: {why}")]
     NotNow { why: String },
-    /// As `NotNow`, and certainly not because of this version: the AI is busy, the money for it is used up, or
-    /// nobody can ask it now (`Unavailable`). It never counts against the version, so it has no limit. A question
-    /// that the AI refuses is `NotNow`, because what is in the version can be why.
+    /// As `NotNow`, and certainly not because of this version. It never counts against the version, so it has no
+    /// limit (spec 05, "Whose fault is it?"):
+    /// - the AI is busy, the money for it is used up, or nobody can ask it now (`Unavailable`),
+    /// - a main app can't be read, and that can be over a moment later: no code of a wish runs in its machine,
+    /// - the ledger failed or the fleet had no room when the new version was published,
+    /// - what this try left could not be removed.
+    ///
+    /// A question that the AI refuses is `NotNow`, because what is in the version can be why.
     #[error("it cannot be built now, and that is not because of the version: {why}")]
     Ours { why: String },
 }
