@@ -7,7 +7,7 @@ one that failed. That every version comes along is our goal and not yet what we 
 
 *A real update, drawn by our own page from [what the server had stored](evidence/golden-2/tree/README.md). The app is the trunk, each wish is a branch, and each
 half circle is a release. Mira's wish (1) and Iona's (3) were written again by the AI, Élia's (4) came along by itself, and Cai (2) keeps the old version.
-Toma asked for nothing and has the normal app.*
+Toma asked for nothing and has the normal app. A red cross is a try that did not pass.*
 
 Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change and a check for what it understood,
 Mira tries it in a virtual machine of her own, and her yes changes her app only. When the app gets a new release, every version is built and tested
