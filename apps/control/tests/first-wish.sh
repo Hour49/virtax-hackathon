@@ -37,8 +37,8 @@ clean() {
 }
 trap clean EXIT
 
-program=${FIRST_WISH_PROGRAM:-}
-if [ -z "$program" ]; then
+program=${FIRST_WISH_PROGRAM-}
+if [ -z "${FIRST_WISH_PROGRAM+set}" ]; then
     program=$(cargo test --locked -p control --test first_wish --no-run --message-format json |
         jq -r 'select(.reason == "compiler-artifact" and .target.name == "first_wish") | .executable // empty')
 fi
