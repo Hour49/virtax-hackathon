@@ -308,12 +308,14 @@ fn while_a_try_runs_the_last_one_counts() {
     assert_eq!(stage.decision("steps").then, Then::TellOwnerAndUser);
 }
 
+/// "A person decides" comes from the comparison, and from its own check if that proves nothing
+/// (`tests/plan/proves.rs`).
 #[test]
-fn only_the_comparison_says_that_a_page_looks_different() {
+fn the_checks_of_others_and_the_records_ask_nobody() {
     let mut stage = Stage::new(&ONE);
     stage.is_built("steps", 1);
     let verdict = Verdict::LooksDifferent;
-    for part in [Part::OwnCheck, Part::ParentChecks, Part::OwnerChecks] {
+    for part in [Part::ParentChecks, Part::OwnerChecks] {
         let build = new("steps", 1);
         let found = V::Found {
             build,

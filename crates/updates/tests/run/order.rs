@@ -149,7 +149,8 @@ fn a_child_waits_when_its_parent_does_not_make_it() {
     assert_eq!(stage.uses("pupil-2"), "main");
 }
 
-/// Its own check, that of its parent and the owner's one. The parent has no such parent.
+/// Its own check, that of its parent and the owner's one. The parent has no such parent. And its own check once
+/// more, in the app that it is built on, where the wish is missing.
 #[test]
 fn a_new_version_has_to_pass_every_test() {
     let stage = Stage::new(&[top(&[GOOD]), child(&[GOOD])]);
@@ -160,11 +161,13 @@ fn a_new_version_has_to_pass_every_test() {
         "the new app with itself",
         "check of top on top",
         "the owner's check on top",
+        "check of top without it, in main",
         "comparison of top with main",
         "records of pupil-2 in top",
         "check of child on child",
         "check of top on child",
         "the owner's check on child",
+        "check of child without it, in top",
         "comparison of child with top",
         "records of pupil-1 in child",
     ];

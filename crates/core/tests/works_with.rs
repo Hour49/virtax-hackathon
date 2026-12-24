@@ -55,6 +55,7 @@ fn update() -> UpdateRecord {
         switch: None,
         versions: [(steps(), tested)].into(),
         used_before: BTreeMap::new(),
+        lost_switches: 0,
         why_stopped: None,
         cleared_up: true,
     }

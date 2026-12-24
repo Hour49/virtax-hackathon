@@ -25,6 +25,7 @@ mod trial;
 mod watch;
 mod who_is_who;
 mod whose;
+mod wish_news;
 mod words;
 
 /// The stage looks here in the router's own tests.

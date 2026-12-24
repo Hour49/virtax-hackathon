@@ -1,8 +1,9 @@
 //! The style files of a page, line by line.
 
 use super::Found;
-use super::lists::{Item, Reading, same_difference, value_fits};
+use super::lists::{Item, Order, Reading, same_difference, value_fits};
 use super::types::{Fault, Look};
+use super::unrecorded;
 use std::collections::{BTreeMap, BTreeSet};
 use std::iter::zip;
 
@@ -30,8 +31,8 @@ impl Item for Line<'_> {
         Err(0)
     }
 
-    fn last_wins(_: &[Self], _: &[Self]) -> bool {
-        true
+    fn order(_: &[Self], _: &[Self]) -> Order {
+        Order::WishLast
     }
 
     fn says_something(&self) -> bool {
@@ -48,7 +49,9 @@ pub(super) fn judge(five: [&BTreeMap<String, Vec<u8>>; 5]) -> Vec<(Found, String
         let number = before + 1;
         Some((found, format!("style file {number}, line {line}")))
     });
-    judged.flatten().collect()
+    let [.., in_app, in_version] = five;
+    let loads = unrecorded::judge_styles([in_app, in_version]);
+    judged.flatten().chain(loads).collect()
 }
 
 /// What is wrong with one file, and in which line of it. `None` among the five: the page has no such file.
