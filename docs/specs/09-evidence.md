@@ -114,35 +114,50 @@ It is only a reader of two files, so it costs a run nothing.
 - `looks`, one line of JSON for each page `/messages` that somebody opened and that came whole, with status 200:
   `{"asked": 1798120981942, "had": 1798120982869, "who": "pupil-1", "release": "old", "saves": ["save-pupil-1-1"]}`. `saves` has each text as often as the page has it. A text is a whole paragraph, so
   `save-pupil-1-10` is not taken for `save-pupil-1-1`. A page of ours that asks to wait is no look.
-- In the same file, when somebody puts a message away with their wish: `{"asked": ..., "had": ..., "who": "parent-1", "away": "save-pupil-1-1"}`.
+- In the same file, when somebody puts a message away with their wish: `{"asked": ..., "had": ..., "who": "parent-1", "away": "save-pupil-1-1"}`. This line is there whatever the answer was: if it got
+  lost, the message can be away all the same.
+- **After each save that heard `saved`, its sender opens the page again,** at least 1 ms after the answer, and again until a whole page comes. Also at the end of the run.
 - Other fields may be there. The checker leaves them alone.
 
 All times come from one computer. **What overlaps in time is never a mistake:** "before" means that the one was over, by at least 1 ms, when the other one began.
 
 | Rule | It is broken if |
 |---|---|
-| `missing` | Somebody opened the page, and a save that they may see is not on it, although it was answered with `saved` before, or was on a page of anybody before |
+| `missing` | Somebody opened the page, and a save that they have to see is not on it, although it was **finished** before: it was answered with `saved`, or it was on a page of anybody |
 | `refused` | A save that heard `nothing` or `refused` is on a page |
 | `twice` | One save is on a page more than once |
 | `back` | Somebody has a page of the old release after one of the new |
 | `nowhere` | A page has a save that nobody sent, or that was sent only after the page was there |
 
-- **Who may see a save:** whoever sent it, and everybody who has it on any page of the run. No right changes during an update, so whoever sees it once has to see it always. For anybody else the checker claims nothing.
-- **A save that heard `unknown`** may be there or not. As soon as it was on a page, it has to stay.
+- **Who has to see a save:** whoever sent it, and everybody who has **any save of the same sender** on any page of the run, earlier or later. So somebody who only reads, and whose version is left on an
+  old copy of the data after the switch, is found: the newer saves are missing. For anybody else the checker claims nothing.
+- **This is a condition for the run:** all saves of one sender go to the same person, about the same pupil, and none is "Only for the teacher". And no right changes during a run.
+- **A save that heard `unknown`** may be there or not. As soon as it was on a page, it is finished, from the end of that page on, for everybody who has to see saves of this sender.
+- **A save that breaks `refused` or `nowhere` says nothing else:** it never has to be there, and having it on a page doesn't mean that somebody has to see the others of its sender.
 - **Put away:** for this message and this person, `missing` holds only on pages that were over before they asked for it. On a later page it may be there or not: it is there again if their wish could not
   come along. All other rules stay, so it is still a mistake if a later page has it twice.
 - **One person can have two requests at once,** and two programs write into `looks`, so its lines are in no order. Some people stay on the old release for good. None of that is a mistake.
 
 **What it says.** One line for each broken rule: `WRONG RULE WHO TEXT`, then what shows it, with the times (for `back`, TEXT is `-`). At the end one line `N looks, M times a finished save had to be there, K of them across the switch`.
-"Across the switch" is a save that was finished before the first page of the new release, on a later page of the new release.
+"Across the switch" is a save that was finished before the first page of the new release, on a later page of the new release. Before it, one line for each person who has a look:
+`PERSON: N looks, K of them of the new release`. Of somebody who only reads, nothing else shows that their looks are not there.
 
 | It ends with | |
 |---|---|
-| 0 | No rule is broken, and M and K are both at least 1 |
-| 1 | A rule is broken |
-| 2 | **It proves nothing:** M or K is 0, or a line can't be read. It says which. A run without looks must never count as a good one |
+| 0 | No rule is broken, and none of the reasons for 2 holds |
+| 1 | A rule is broken, also if a reason for 2 holds. It says both |
+| 2 | **It proves nothing.** It says why, and names the save, the line or the file |
 
-**Limits.** It sees only what these people opened, so a mistake between two looks stays unseen. It knows messages by their text and nothing else of a page. It says nothing about the time a page took. A page shows only the newest
+**It proves nothing** in each of these cases, because a run whose looks are not there must never count as a good one:
+
+- M or K is 0.
+- **A save that heard `saved` has no later look by whoever sent it:** one that was asked for at least 1 ms after the answer. Then the looks end too early, or those of one person are lost.
+- A file is not there or a line can't be read. What the other lines show is still said, but only if the lost line can't be the reason for it: with one lost in `saves`, no text is "sent by nobody", and nothing
+  is said about a text that is there twice. With one lost in `looks`, nothing is `missing`, because somebody could have put it away.
+- The checker itself fails. Python would end with 1 then.
+
+**Limits.** It sees only what these people opened, so a mistake between two looks stays unseen. **It doesn't notice a message on the page of the wrong person:** whoever has it counts as somebody who
+has to see it. Golden path 3 is there for that. It knows messages by their text and nothing else of a page. It says nothing about the time a page took. A page shows only the newest
 1,000 messages (02, "Long lists"), so a run has to stay below that.
 
 ## The page "Try to break it"
