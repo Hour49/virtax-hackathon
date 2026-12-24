@@ -32,7 +32,7 @@ fn passed() -> Stage {
         let had = V::HadInTheCopy {
             build: build.clone(),
             person: person(name),
-            records: Hash::of(name.as_bytes()),
+            had: Hash::of(name.as_bytes()),
         };
         stage.of("steps", had);
     }

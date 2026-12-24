@@ -175,7 +175,8 @@ pub enum VersionEvent {
     HadInTheCopy {
         build: BuildHash,
         person: PersonId,
-        records: Hash,
+        /// One hash of all their small records.
+        had: Hash,
     },
     /// The owner looked at this build, side by side with the old one. Who may answer is checked
     /// before.

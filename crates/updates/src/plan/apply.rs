@@ -39,7 +39,7 @@ pub fn apply(
             id,
             info,
         }
-        .apply(event, &mut next)?;
+        .apply(event, next.versions.entry(id.clone()).or_default())?;
     } else {
         next.state = next_state(record, versions, event)?;
         if let Event::SwitchBegins(operation) = event {
@@ -108,8 +108,7 @@ fn next_state(
         }
         (Event::SwitchPutOff(operation), Switching) => same_switch(record, operation, Ready),
         (Event::SwitchLost { switch, .. }, Switching) => {
-            let is_last = record.lost_switches + 1 >= MOST_LOST_SWITCHES;
-            same_switch(record, switch, if is_last { Stopped } else { Ready })
+            same_switch(record, switch, after_a_lost_switch(record))
         }
         // The record has forgotten that switch.
         (Event::SwitchPutOff(_) | Event::SwitchLost { .. }, Ready) => Ok(Ready),
@@ -140,6 +139,14 @@ fn next_state(
             | Event::ClearedUp,
             _,
         ) => Err(Refused::WrongState(state)),
+    }
+}
+
+fn after_a_lost_switch(record: &UpdateRecord) -> UpdateState {
+    if record.lost_switches + 1 >= MOST_LOST_SWITCHES {
+        UpdateState::Stopped
+    } else {
+        UpdateState::Ready
     }
 }
 
@@ -220,8 +227,7 @@ struct Change<'a> {
 }
 
 impl Change<'_> {
-    fn apply(&self, event: &VersionEvent, next: &mut UpdateRecord) -> Result<(), Refused> {
-        let row = next.versions.entry(self.id.clone()).or_default();
+    fn apply(&self, event: &VersionEvent, row: &mut TestedVersion) -> Result<(), Refused> {
         match event {
             VersionEvent::OldVersion { build, safety } => {
                 row.old_version = Some(self.old_version(build, *safety)?);
@@ -235,8 +241,7 @@ impl Change<'_> {
                 row.rounds.insert(build.clone(), left);
             }
             VersionEvent::TryFails { number, why } => {
-                self.current(*number)?;
-                fails(row, *number, why);
+                fails(row, self.current(*number)?.number, why);
             }
             VersionEvent::TryBegins { parent, number } => {
                 begins(row, self.begin(parent, *number)?);
@@ -275,11 +280,9 @@ impl Change<'_> {
                 person,
                 verdict,
             } => row.tries = Some(self.records_of(build, person, *verdict)?),
-            VersionEvent::HadInTheCopy {
-                build,
-                person,
-                records,
-            } => row.tries = Some(self.had_in_the_copy(build, person, records)?),
+            VersionEvent::HadInTheCopy { build, person, had } => {
+                row.tries = Some(self.had_in_the_copy(build, person, had)?);
+            }
             VersionEvent::OwnerSays { build, by, is_fine } => {
                 row.tries = Some(self.owner_says(build, by, *is_fine)?);
             }
@@ -342,10 +345,10 @@ impl Change<'_> {
         &self,
         build: &BuildHash,
         person: &PersonId,
-        records: &Hash,
+        had: &Hash,
     ) -> Result<Tries, Refused> {
         self.on_candidate(build, |new| {
-            new.had_in_the_copy.insert(person.clone(), records.clone());
+            new.had_in_the_copy.insert(person.clone(), had.clone());
             Ok(())
         })
     }

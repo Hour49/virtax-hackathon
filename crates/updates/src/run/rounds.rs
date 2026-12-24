@@ -524,10 +524,10 @@ impl Updates {
             if verdict == Verdict::Unsure {
                 self.server_is_quick(going).await?;
             }
-            let had = had.map(|records| VersionEvent::HadInTheCopy {
+            let had = had.map(|had| VersionEvent::HadInTheCopy {
                 build: round.build.clone(),
                 person: person.clone(),
-                records,
+                had,
             });
             let answer = VersionEvent::RecordsOf {
                 build: round.build.clone(),
