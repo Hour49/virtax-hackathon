@@ -368,9 +368,6 @@ State them plainly. The README and the video script are written from this file.
   carries a wish over, another one stays on its old version, and the third asks the owner because it brings a script). What is not real there:
   **virtax** (a fake, and containers in place of its machines, so it says nothing about isolation, forks of memory, room or times), the doorman, and
   how the wishes came to be (the test writes them, and no AI builds one again).
-  A point of the live database holds its container still there, on a busy computer for more than 15 seconds. So one failed page of a visitor in a
-  run can be counted apart, only if the container stood still for 10 seconds or more of that request and until it failed. The output says then
-  "a page failed, not counted": look for it before you say that no visitor got an error.
 - The faster tests of golden path 2 (`apps/control/tests/golden_2`) have more fakes: the databases, the releases, the comparison of pages, the
   search for people's records, the test of an old version, and in all but one of them the building again.
 - Golden path 1, from a sentence to an app of one's own while others stay on the main app, works offline
@@ -439,6 +436,9 @@ State them plainly. The README and the video script are written from this file.
 - When the database stands still, saves wait too. A read that we give up after 1.5 seconds keeps its connection until the
   database has answered or ended it (after 10 seconds, or 15 if it says nothing at all). 16 such reads hold every connection, and a save waits behind them.
   The doorman ends it after 2 seconds, and the person reads "Was it saved?", also if nothing was saved. Saves have no connections of their own.
+- If the live database stands still for more than 5 seconds while a request is between two statements, Postgres ends that request's transaction as soon
+  as it goes on, and the person gets an error page (502). In a container it happened 3 times out of 3 with 7 seconds and never with 3
+  (`apps/control/tests/stands-still.sh`, 25 December). On virtax a client waited 0.18 seconds at most while a point was taken (13 points).
 - In a machine that several people share, a hostile page can keep what one person saw and show it to the next. That is why a
   version is shared only after a review. A review can miss code that hides well.
 - The attack on our own buttons was tried with "sign out" and with "The normal app" on the pages for wishes, both
