@@ -12,16 +12,16 @@
 //! - A failure of our own costs nobody their version: its round is given back before `go_on` answers.
 //! - Only the live database says which release is live. The run asks it before every switch.
 
-mod asking;
+pub(crate) mod asking;
 mod clear;
-mod new_app;
+pub(crate) mod new_app;
 mod old_version;
 mod record;
 mod rounds;
 mod switching;
 mod tries;
 mod used;
-mod worlds;
+pub(crate) mod worlds;
 
 use crate::copy::{Copier, Recovered};
 use crate::pause::{OnePause, Pausing};

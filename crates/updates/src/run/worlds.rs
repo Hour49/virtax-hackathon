@@ -68,7 +68,7 @@ fn not_made(error: WorldFailed, serves: &Serves) -> NoWorld {
 }
 
 /// Everybody who does something in these checks.
-pub(super) fn people_of<'a>(checks: impl IntoIterator<Item = &'a Check>) -> Vec<PersonId> {
+pub(crate) fn people_of<'a>(checks: impl IntoIterator<Item = &'a Check>) -> Vec<PersonId> {
     let scenes = checks.into_iter().flat_map(|check| check.scenes.as_slice());
     let mut people: Vec<_> = scenes.map(|scene| scene.person.clone()).collect();
     people.sort();
