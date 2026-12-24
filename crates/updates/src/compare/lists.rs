@@ -34,9 +34,8 @@ pub(super) trait Item: Eq + Hash {
     /// changes?
     fn has_both(four: [&Self; 4], reading: Reading) -> Result<(), usize>;
 
-    /// The wish and the release both added something at one place. Does the last one win there? Then the wish's has to
-    /// come after the release's.
-    fn last_wins(wish: &[Self], release: &[Self]) -> bool
+    /// The wish and the release both added something at one place, and no recording says which one comes first.
+    fn order(wish: &[Self], release: &[Self]) -> Order
     where
         Self: Sized;
 
@@ -53,6 +52,17 @@ pub(super) trait Item: Eq + Hash {
     fn same_until(&self, _: &Self) -> usize {
         0
     }
+}
+
+/// Which one may come first, if the wish and the release both added something at one place?
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Order {
+    /// Either of them, as with two links in a menu.
+    Any,
+    /// Only the release's, because the last one wins there.
+    WishLast,
+    /// Nobody knows. If the wish has put a mark there and the release a record, the mark could stand at that one now.
+    Unknown,
 }
 
 /// If one of two equal items is gone, nobody can say which one. So a list can often be read in several ways. The
@@ -161,7 +171,7 @@ fn walk<T: Item>(four: [&[T]; 4], reading: Reading, is_cut_off: bool) -> Result<
         match (w, r) {
             _ if !is_known => version.stops()?,
             (Some(w), Some(r)) if w.old.is_empty() && r.old.is_empty() && !is_sorted => {
-                version.has_in_any_order(part(a_plus, w.new.clone()), part(b, r.new.clone()))?;
+                version.has_new_of_both(part(a_plus, w.new.clone()), part(b, r.new.clone()))?;
             }
             (Some(w), Some(r)) => version.has_both([a, a_plus, b], [w, r], reading)?,
             (Some(w), None) => version.has(part(a_plus, w.new.clone()))?,
@@ -271,18 +281,16 @@ impl<'a, T: Item> Version<'a, T> {
         }
     }
 
-    /// Both added something here, and no recording says which one comes first. If all of it is the same, nobody
-    /// knows if it should be there twice, and here that is so for a space or a line too.
-    fn has_in_any_order(&mut self, wish: &[T], release: &[T]) -> Result<(), usize> {
-        if wish == release {
+    /// Both added something here. If all of it is the same, nobody knows if it should be there twice, and here that is
+    /// so for a space or a line too.
+    fn has_new_of_both(&mut self, wish: &[T], release: &[T]) -> Result<(), usize> {
+        let order = T::order(wish, release);
+        if wish == release || order == Order::Unknown {
             return self.stops();
         }
         let is_enough = self.is_cut_off || self.left.len() >= wish.len() + release.len();
         let mut wish_first = zip(self.left, wish.iter().chain(release));
-        if !T::last_wins(wish, release)
-            && is_enough
-            && wish_first.all(|(found, item)| found == item)
-        {
+        if order == Order::Any && is_enough && wish_first.all(|(found, item)| found == item) {
             self.has(wish)?;
             self.has(release)
         } else {
@@ -562,8 +570,8 @@ mod tests {
             Err(0)
         }
 
-        fn last_wins(_: &[Self], _: &[Self]) -> bool {
-            false
+        fn order(_: &[Self], _: &[Self]) -> Order {
+            Order::Any
         }
 
         fn says_something(&self) -> bool {

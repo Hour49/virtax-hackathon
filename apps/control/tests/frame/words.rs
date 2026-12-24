@@ -176,3 +176,18 @@ fn our_pages_in_the_frame_send_nothing_and_lead_nowhere_else() {
         );
     }
 }
+
+/// The links are in our bar, and on a phone nobody sees them there at first.
+#[test]
+fn a_page_that_names_a_link_above_says_where_a_phone_has_it() {
+    let mut named = 0;
+    for (page, _) in pages(Some(typed())).into_iter().chain(without_text()) {
+        let says = text(&html(&page));
+        let names = ["\"Open again\"", "\"Normal app\""];
+        let is_named = names.iter().any(|name| says.contains(name));
+        let hint = says.contains("On a phone it is behind \"More\".");
+        assert_eq!(hint, is_named, "{page:?}: {says}");
+        named += usize::from(is_named);
+    }
+    assert!(named > 0);
+}
