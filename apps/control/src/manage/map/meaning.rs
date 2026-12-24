@@ -373,7 +373,7 @@ fn grow(
     wish.next = Some(Next { result, machines });
 }
 
-fn how(one: &Stands) -> Outcome {
+pub(super) fn how(one: &Stands) -> Outcome {
     match one.result {
         None if one.tries == 0 => Outcome::Waits,
         None => Outcome::Tested,

@@ -5,7 +5,8 @@
   "scripts": {
     "test": "node run.js",
     "ours": "node ours.js",
-    "bar": "node bar.js"
+    "bar": "node bar.js",
+    "tree": "node tree.js"
   },
   "dependencies": {
     "playwright-core": "1.65.2"
