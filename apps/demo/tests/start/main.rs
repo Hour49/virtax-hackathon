@@ -48,11 +48,9 @@ async fn our_pages_say_that_containers_stand_in_and_the_app_does_not() {
         let page = browser.our_page(label).await;
         assert_eq!(page.matches(SAYS).count(), 1, "{label}: {page}");
     }
-    // `try` sends a stranger to `app`.
-    for label in ["app", "manage"] {
-        let page = get(public, &browser.host(label), "/", "").await;
-        assert_eq!(page.matches(SAYS).count(), 1, "{label}, a stranger: {page}");
-    }
+    // `try` and `manage` send a stranger to `app`.
+    let page = get(public, &browser.host("app"), "/", "").await;
+    assert_eq!(page.matches(SAYS).count(), 1, "a stranger: {page}");
     let page = browser.app_page("/").await;
     assert!(page.contains("Missed deadlines"), "{page}");
     assert!(!page.contains(SAYS), "{page}");
