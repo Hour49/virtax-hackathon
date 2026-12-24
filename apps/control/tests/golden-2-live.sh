@@ -47,7 +47,7 @@ clean() {
     # One that was just starting can be back for a moment after the stop, so there is a second try.
     remove_ours "$RUN" || remove_ours "$RUN" || code=1
     clean_vm || code=1
-    if [ -n "${KEEP:-}" ]; then cp "$work"/{*.said,saves,seen,memory,found,steps,machines,people,live.ledger,waits} "$KEEP"/ || true; fi
+    if [ -n "${KEEP:-}" ]; then cp "$work"/{*.said,saves,seen,memory,found,steps,machines,people,live.ledger,waits,reads} "$KEEP"/ || true; fi
     if [ -n "${KEEP:-}" ] && [ -d "$work/ai/answers" ]; then cp -r "$work/ai/answers" "$KEEP"/ || true; fi
     rm -r "${work:?}"
     [ "$code" = 0 ] && say "all checks passed, everything removed" || say "FAILED, see above"
@@ -324,13 +324,14 @@ wait "$waits"
 waits=''
 echo "            each page that took over 2 s or was broken, and what control waited for meanwhile (up to a second later):"
 awk 'NR == FNR { at[NR] = $1; what[NR] = $2; ms[NR] = $3; n = NR; next }
-    $2 - $1 > 2000 || $4 == "broken" { disk = cpu = late = asked = many = longest = 0
+    $2 - $1 > 2000 || $4 == "broken" { disk = cpu = late = asked = many = longest = reads = read = 0
         for (i = 1; i <= n; i++) if (at[i] >= $1 && at[i] <= $2 + 1000) {
             if (what[i] == "disk") disk += 100; else if (what[i] == "cpu") cpu += ms[i]
             else if (what[i] == "late") late += ms[i]; else if (what[i] == "commit") { many++; if (ms[i] > longest) longest = ms[i] }
+            else if (what[i] == "read") { reads++; if (ms[i] > read) read = ms[i] }
             else if (ms[i] > asked) asked = ms[i] }
-        printf "            %s %s %s, %d ms: %d commits into the ledger, the longest %d ms, its thread on the disk %d ms, no processor %d ms (all threads), this computer late %d ms, the database asked beside it %d ms\n",
-            $3, $4, $5, $2 - $1, many, longest, disk, cpu, late, asked }' "$work/waits" "$work/seen"
+        printf "            %s %s %s, %d ms: %d commits into the ledger, the longest %d ms, %d looks into the ledger, the longest %d ms, its thread on the disk %d ms, no processor %d ms (all threads), this computer late %d ms, the database asked beside it %d ms\n",
+            $3, $4, $5, $2 - $1, many, longest, reads, read, disk, cpu, late, asked }' <(cat "$work/waits" "$work/reads") "$work/seen"
 watcher=''
 echo "            in the whole run: $(seen_since 0 | kinds)"
 echo "            since the owner's yes: $(seen_since "$switching" | kinds)"
@@ -338,6 +339,8 @@ echo "            the longest wait for a page was $(awk '$2 - $1 > most { most =
 echo "            the commits into the ledger, by journal: $(awk '$2 == "commit" { print $3 }' "$work/waits" | sort -n |
     awk '{ ms[NR] = $1 } END { if (!NR) print "none seen"; else printf "%d, middle %d ms, 99%% under %d ms, longest %d ms", NR, ms[int((NR + 1) / 2)], ms[int(NR * 0.99 + 0.99)], ms[NR] }'), at most $(
     awk '$2 == "commit" { n[int($1 / 1000)]++ } END { for (s in n) if (n[s] > most) most = n[s]; print most + 0 }' "$work/waits") in one second"
+echo "            our looks into the ledger, in the same queue as the data requests: $(awk '$2 == "read" { print $3 }' "$work/reads" | sort -g |
+    awk '{ ms[NR] = $1 } END { if (!NR) print "none"; else printf "%d, middle %.2f ms, 99%% under %.2f ms, longest %.2f ms", NR, ms[int((NR + 1) / 2)], ms[int(NR * 0.99 + 0.99)], ms[NR] }')"
 expect "nobody saw a broken page" 0 "$(others_since 0 'page|asked-to-wait|asked-to-open-again|told-of-the-update')"
 # Whoever has the app open at the switch hears of it at the next click, once (spec 03, status 409).
 echo "            told of the update in the page that was open: $(awk '$4 == "told-of-the-update" { printf "%s after %d ms, ", $3, $2 - since }' since="$switches" "$work/seen")"

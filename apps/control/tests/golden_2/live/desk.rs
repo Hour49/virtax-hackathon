@@ -2,6 +2,7 @@
 //! does, one line at a time, and gets one line as the answer. It goes when `control` has the owner's page
 //! about updates: then the script presses the buttons there.
 
+use crate::savers::now;
 use control::shell::data::DataEndpoint;
 use control::shell::serve::{Entrance, Shell};
 use control::shell::settings::Settings;
@@ -9,24 +10,65 @@ use control::shell::site::Public;
 use control::updates::{OwnersUpdate, Standing};
 use control::wiring::{Parts, connect};
 use std::collections::BTreeMap;
-use std::fs::OpenOptions;
+use std::fs::{File, OpenOptions};
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncBufReadExt, BufReader, stdin};
 use tokio::net::TcpListener;
+use tokio::sync::Mutex;
 use tokio::time::sleep;
-use yours_core::ids::ReleaseId;
-use yours_core::machine::MachineState;
+use yours_core::ids::{ReleaseId, UpdateId};
+use yours_core::machine::{MachineRecord, MachineState};
 use yours_core::ports::ledger::Ledger;
+use yours_core::version::UpdateRecord;
 use yours_testkit::build::person;
 use yours_updates::run::OwnerSays;
 
 struct Desk {
     update: Arc<OwnersUpdate>,
-    /// The connection of `control` itself. Whoever opens the file a second time holds up its commits.
+    reads: Arc<Mutex<Reads>>,
+}
+
+/// Every look into the ledger, through the connection of `control` itself: whoever opens the file a second time holds
+/// up its commits. The looks wait in the same queue as the data requests. So there is only one at a time, and it writes
+/// down when it had its answer and after how many ms, in the words of `control_waits.py`.
+struct Reads {
     ledger: Arc<dyn Ledger>,
+    update: Option<UpdateId>,
+    log: File,
+}
+
+impl Reads {
+    /// The last update. As soon as it is known, only its row is read. A run has only one.
+    async fn update(&mut self) -> Option<UpdateRecord> {
+        let since = Instant::now();
+        let row = match &self.update {
+            Some(id) => self.ledger.update(id).await.unwrap(),
+            None => self.ledger.updates().await.unwrap().pop(),
+        };
+        self.took(since);
+        self.update = row.as_ref().map(|one| one.id.clone());
+        row
+    }
+
+    async fn machines(&mut self) -> Vec<MachineRecord> {
+        let since = Instant::now();
+        let machines = self.ledger.machines().await.unwrap();
+        self.took(since);
+        machines
+    }
+
+    fn took(&mut self, since: Instant) {
+        let ms = since.elapsed().as_secs_f64() * 1000.0;
+        writeln!(self.log, "{} read {ms:.2}", now()).unwrap();
+    }
+}
+
+fn appends(file: &Path) -> File {
+    let file = OpenOptions::new().create(true).append(true).open(file);
+    file.unwrap()
 }
 
 pub async fn serve(settings: &Settings, steps: PathBuf) {
@@ -54,11 +96,16 @@ pub async fn serve(settings: &Settings, steps: PathBuf) {
         work,
         settings.limits,
     );
+    let reads = Arc::new(Mutex::new(Reads {
+        ledger,
+        update: None,
+        log: appends(&steps.with_file_name("reads")),
+    }));
     let desk = Desk {
         update: owners_update.unwrap(),
-        ledger: ledger.clone(),
+        reads: reads.clone(),
     };
-    tokio::spawn(write_down(ledger, steps));
+    tokio::spawn(write_down(reads, steps));
     println!("ready");
     let mut lines = BufReader::new(stdin()).lines();
     while let Some(line) = lines.next_line().await.unwrap() {
@@ -70,13 +117,12 @@ pub async fn serve(settings: &Settings, steps: PathBuf) {
 
 /// The ledger keeps only the last failure of a version. So this reads it again and again, and writes down each
 /// change of a version's row: when, which one, and the row.
-async fn write_down(ledger: Arc<dyn Ledger>, steps: PathBuf) {
-    let file = OpenOptions::new().create(true).append(true).open(steps);
-    let (mut file, start) = (file.unwrap(), Instant::now());
+async fn write_down(reads: Arc<Mutex<Reads>>, steps: PathBuf) {
+    let (mut file, start) = (appends(&steps), Instant::now());
     let mut rows = BTreeMap::new();
     loop {
-        let updates = ledger.updates().await.unwrap();
-        for (version, row) in updates.iter().flat_map(|one| &one.versions) {
+        let update = reads.lock().await.update().await;
+        for (version, row) in update.iter().flat_map(|one| &one.versions) {
             let row = serde_json::to_string(row).unwrap();
             if rows.get(version) != Some(&row) {
                 let at = start.elapsed().as_millis();
@@ -117,12 +163,12 @@ impl Desk {
             }
             // Everything that the ledger knows about the last update, as JSON.
             ["found"] => {
-                let updates = self.ledger.updates().await.unwrap();
-                serde_json::to_string(&updates.last()).unwrap()
+                let update = self.reads.lock().await.update().await;
+                serde_json::to_string(&update).unwrap()
             }
             // Every machine that is not gone, as JSON.
             ["machines"] => {
-                let mut machines = self.ledger.machines().await.unwrap();
+                let mut machines = self.reads.lock().await.machines().await;
                 machines.retain(|one| one.state != MachineState::Gone);
                 serde_json::to_string(&machines).unwrap()
             }
@@ -141,8 +187,8 @@ impl Desk {
             Standing::TriesAgain { why, .. } => format!("tries-again {why}"),
             Standing::Over { how, .. } => format!("over {how:?}"),
         };
-        let updates = self.ledger.updates().await.unwrap();
-        let state = updates.last().map(|one| format!("{:?}", one.state));
+        let update = self.reads.lock().await.update().await;
+        let state = update.map(|one| format!("{:?}", one.state));
         let state = state.unwrap_or_default();
         // One line for the script.
         format!("{state} {standing}").replace('\n', " ")

@@ -437,7 +437,7 @@ People who stay on their old version get a fresh fork of it.
 
 Three people save all the time during the copy and the switch, one of them through a version, and one while the versions are tested. Another program opens the app as the five people above, one after the other, from the beginning to the end.
 
-The ledger keeps only the last failure of a version. So the program reads the ledger five times a second, through `control`'s own connection, and writes down each change of a version's row with its time. This came after the second run, which had lost the reason of a failure. Until run 7 it opened the ledger file a second time, and that can hold up `control`'s commits.
+The ledger keeps only the last failure of a version. So the program reads the row of the update five times a second, through `control`'s own connection, and the script asks for it about three times a second more. It never does two reads at once, and it writes down how long each one took. It also writes down each change of a version's row with its time. This came after the second run, which had lost the reason of a failure. Until run 7 it opened the ledger file a second time, and that can hold up `control`'s commits.
 
 **What is checked, and what it would show:**
 
@@ -463,7 +463,7 @@ The ledger keeps only the last failure of a version. So the program reads the le
 
 A version that stops for another reason doesn't count as caught. Then the real AI gets the reason and one more question. Nobody knows whether it repairs the mistake, so these two wishes may stay behind, and then the check "did it come along" fails. If a prompt has changed since run 7, the planted answers are never used, and the check says "never".
 
-**What `control` waits for** is measured from outside (`apps/control/tests/control_waits.py`), because nobody knows yet what the 502 of run 7 waited for: each commit into the ledger, the ledger's thread on the disk, threads without a processor, and once a second a `SELECT 1` in the database's machine. For each page that took over 2 s, the script prints what of this happened meanwhile. `control` and its ledger run on the computer itself, and only the machines are in the VM.
+**What `control` waits for** is measured from outside (`apps/control/tests/control_waits.py`), because nobody knows yet what the 502 of run 7 waited for: each commit into the ledger, each look of ours into it (they wait in the same queue as the data requests), the ledger's thread on the disk, threads without a processor, and once a second a `SELECT 1` in the database's machine. For each page that took over 2 s, the script prints what of this happened meanwhile. `control` and its ledger run on the computer itself, and only the machines are in the VM.
 
 **The memory** is written down before, at the start and at the end, and once a second in between: what is declared, what is really in use, what the forks and points hold, and what virtax's storage program holds. The fullest moment is a comparison: five worlds beside the live system and three versions. By declared size that is 6 databases of 512 MiB and 9 apps of 256 MiB: 5,376 MiB of the server's 7,934. This is arithmetic. Run 2 had all of it at once, and virtax took it. Without an AI no comparison may be needed, and then a run has fewer worlds.
 
