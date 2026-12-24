@@ -176,6 +176,8 @@ If what a wish is built on is missing in the ledger, or wishes are built on each
 
 **Movement means that something is going on.** Whatever starts, falls asleep or is being tested moves. What stands still is still. Every movement that repeats fits a whole number of times into the 3 seconds, so a reload does not interrupt it. With `prefers-reduced-motion` nothing moves.
 
+**Before the new app is tested, nobody knows which wishes come along.** Until then, every wish that people can use stands dotted in the second tree. After that, those that the update carries over.
+
 **What has just changed is marked,** so that it can move once: a machine that woke up, a result, and the switch. The program remembers what the last map showed, in memory only. A mark lasts 3 seconds from when we first saw the change, so every viewer gets it about once. After a restart, or if nobody looked for 30 seconds, nothing is marked: we would not know when it happened.
 
 **Everything has a sign and words.** Each result has a shape of its own, the same at every size, so nobody needs the colours:
