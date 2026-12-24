@@ -1,0 +1,86 @@
+tasks: 8
+--- 7a on 24 Dec, where two tasks are due
+Same-day deadline
+Your new assignment is not set yet. Class 7a already has a deadline on 24 Dec 2026:
+Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+Deadline: 24 Dec 2026, 16:00 UTC
+A short reflection
+Deadline: 24 Dec 2026, 16:00 UTC
+Choose another deadline below, or confirm at the end of the form that you want to keep this one.
+FOR YOUR CLASS
+New assignment
+Give your pupils a clear place to start.
+Class
+Choose class
+7a
+7b
+Title
+Instructions
+Deadline
+Use UTC. School time: 23 Dec 2026, 12:00 UTC.
+Set assignment Set assignment anyway
+
+typed: {'Class': '7a', 'Title': 'Third on that day', 'Instructions': 'Read p. 3.', 'Deadline': '2026-12-24T09:30'} tasks: 8
+another day without a task: /assignments tasks: 9
+--- the new day has a task, too
+Same-day deadline
+Your new assignment is not set yet. Class 7a already has a deadline on 29 Dec 2026:
+Third on that day
+Deadline: 29 Dec 2026, 09:00 UTC
+Choose another deadline below, or confirm at the end of the form that you want to keep this one.
+FOR YOUR CLASS
+New assignment
+Give your pupils a clear place to start.
+Class
+Choose class
+7a
+7b
+Title
+Instructions
+Deadline
+Use UTC. School time: 23 Dec 2026, 12:00 UTC.
+Set assignment Set assignment anyway
+
+anyway: /assignments tasks: 10 with this title: 1
+--- 'anyway' with another day that has tasks, too
+Same-day deadline
+Your new assignment is not set yet. Class 7a already has a deadline on 29 Dec 2026:
+Third on that day
+Deadline: 29 Dec 2026, 09:00 UTC
+Fourth
+Deadline: 29 Dec 2026, 23:00 UTC
+Choose another deadline below, or confirm at the end of the form that you want to keep this one.
+FOR YOUR CLASS
+New assignment
+Give your pupils a clear place to start.
+Class
+Choose class
+7a
+7b
+Title
+Instructions
+Deadline
+Use UTC. School time: 23 Dec 2026, 12:00 UTC.
+Set assignment Set assignment anyway
+
+tasks: 10
+7b on 24 Dec: /assignments tasks: 11
+--- 7b on 29 Dec, where only teacher-2 has set one
+Same-day deadline
+Your new assignment is not set yet. Class 7b already has a deadline on 29 Dec 2026:
+Plan next week's walk
+Deadline: 29 Dec 2026, 16:00 UTC
+Choose another deadline below, or confirm at the end of the form that you want to keep this one.
+FOR YOUR CLASS
+New assignment
+Give your pupils a clear place to start.
+Class
+Choose class
+7a
+7b
+Title
+Instructions
+Deadline
+Use UTC. School time: 23 Dec 2026, 12:00 UTC.
+Set assignment Set assignment anyway
+

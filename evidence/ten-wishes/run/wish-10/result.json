@@ -1,0 +1,40 @@
+{
+  "blocks": 3,
+  "end": "checked",
+  "not_looked_at": [],
+  "not_noticed": [],
+  "questions": [
+    {
+      "got": "an answer",
+      "input_tokens": 28599,
+      "list_price_micro_dollars": 178676,
+      "output_tokens": 3214,
+      "prompt": "wish-check-2",
+      "seconds": 27,
+      "try": 1
+    },
+    {
+      "got": "an answer",
+      "input_tokens": 27635,
+      "list_price_micro_dollars": 168160,
+      "output_tokens": 2881,
+      "prompt": "wish-code-3",
+      "seconds": 24,
+      "try": 1
+    }
+  ],
+  "role": "teacher",
+  "says": "The test sets work for a class on a day when it already has a deadline: you must get a warning, nothing may be saved yet, and you can then still set it anyway. For another class on that day, or the same class a day later, the work must be set right away without a warning.",
+  "seconds": 52,
+  "steps": [
+    {
+      "step": "check-1",
+      "why_not_used": null
+    },
+    {
+      "step": "code-1",
+      "why_not_used": null
+    }
+  ],
+  "words": "Warn me before I give a class two deadlines on the same day."
+}

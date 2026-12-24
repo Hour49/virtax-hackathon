@@ -1,0 +1,56 @@
+{
+  "blocks": 6,
+  "end": "checked",
+  "not_looked_at": [],
+  "not_noticed": [
+    {
+      "block": 4,
+      "file": "pages/assignment.php",
+      "with": []
+    },
+    {
+      "block": 5,
+      "file": "pages/messages.php",
+      "with": []
+    },
+    {
+      "block": 6,
+      "file": "pages/home.php",
+      "with": []
+    }
+  ],
+  "questions": [
+    {
+      "got": "an answer",
+      "input_tokens": 28626,
+      "list_price_micro_dollars": 171804,
+      "output_tokens": 2865,
+      "prompt": "wish-check-2",
+      "seconds": 24,
+      "try": 1
+    },
+    {
+      "got": "an answer",
+      "input_tokens": 27662,
+      "list_price_micro_dollars": 160148,
+      "output_tokens": 2475,
+      "prompt": "wish-code-3",
+      "seconds": 19,
+      "try": 1
+    }
+  ],
+  "role": "pupil",
+  "says": "A teacher sets a task that is due in three days, and the test then looks at the list of tasks and at single tasks as two pupils. Deadlines ahead must say \"tomorrow\", \"in 3 days\" or \"in 6 days\", and no deadline may show a date, not even one that has passed.",
+  "seconds": 46,
+  "steps": [
+    {
+      "step": "check-1",
+      "why_not_used": null
+    },
+    {
+      "step": "code-1",
+      "why_not_used": null
+    }
+  ],
+  "words": "Don't give me dates, I always count wrong. Just say tomorrow, or in 3 days."
+}
