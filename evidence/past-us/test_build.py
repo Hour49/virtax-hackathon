@@ -51,7 +51,7 @@ class Built(unittest.TestCase):
         word = second["html"]["new_with_wish"].replace("</main>", "<p>ăé\N{CHRISTMAS TREE}</p></main>")
         changes = [
             [], [{"step": 1, "operations": [*every, {"recorded": save}]}], [{"step": 1, "operations": other}], [{"step": 1, "operations": []}],
-            [{"step": 2, "html": word}], [{"step": 1, "html": "x" * 100_000}], [{"step": 1, "html": ""}, {"step": 2, "operations": []}],
+            [{"step": 2, "html": word}], [{"step": 1, "html": "x" * 119_000}], [{"step": 1, "html": ""}, {"step": 2, "operations": []}],
         ]
         return [["shown"], ["compare"], ["compare", "harmless"], *(["compare", json.dumps(one, ensure_ascii=False)] for one in changes)]
 
@@ -67,8 +67,9 @@ class Built(unittest.TestCase):
 
     def test_other_words_end_with_2_and_say_nothing(self):
         for command in ([NATIVE], ["node", RUNNER, self.wasm]):
-            for words in ([], ["compare", "nothing"], ["compare", '[{"step": 3, "html": ""}]']):
-                with self.subTest(command=str(command[0]), words=words):
+            too_long = json.dumps([{"step": 1, "html": "x" * 120_000}])
+            for words in ([], ["compare", "nothing"], ["compare", '[{"step": 3, "html": ""}]'], ["compare", too_long]):
+                with self.subTest(command=str(command[0]), words=str(words)[:60]):
                     said = run(*command, *words)
                     self.assertEqual((said.returncode, said.stdout), (2, ""))
                     self.assertIn("usage", said.stderr)

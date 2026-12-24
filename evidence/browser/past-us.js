@@ -15,6 +15,7 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
 const SIZES = [[1920, 1080], [1280, 800], [390, 844]];
 const SAYS = { same: "Same", asks: "A person decides", unsure: "Not finished", failed: "Stopped" };
 const NOTICED = "Our comparison noticed your change", PAST = "You got it past this comparison";
+const NOT_COMPARED = "We could not compare this";
 const ASKED_ANYWAY = "Our comparison did not notice your change. A person is asked here with and without it";
 /** A program that starts and fails: `_start` is one instruction, `unreachable`. */
 const FAILS = Buffer.from("0061736d01000000010401600000030201000503010001" + "071302066d656d6f72790200065f73746172740000" + "0a05010300000b", "hex");
@@ -93,8 +94,8 @@ async function open(browser, url, { size = [1280, 800], colorScheme = "light", b
     async read() {
       await answer.waitFor();
       const verdicts = await answer.locator("[data-verdict]").evaluateAll((all) => all.map(({ dataset, innerText }) => ({ ...dataset, text: innerText })));
-      const noticed = answer.locator("[data-noticed]");
-      return { overall: await answer.getAttribute("data-answer"), verdicts, noticed: await noticed.getAttribute("data-noticed"), sentence: await noticed.innerText(), text: await answer.innerText() };
+      const noticed = await answer.locator("[data-noticed]").evaluateAll((all) => all.map(({ dataset, innerText }) => ({ step: Number(dataset.about) || undefined, noticed: dataset.noticed, text: innerText })));
+      return { overall: await answer.getAttribute("data-answer"), verdicts, noticed, text: await answer.innerText() };
     },
     end: () => context.close(),
   };
@@ -111,15 +112,28 @@ function tellsTheTruth(shown, program, about) {
   }
 }
 
+/** `expected` has a word for each changed step: `{ 1: "yes", 2: "past" }`. Without one, nothing was changed. */
 function saysWhetherItNoticed(shown, expected, about) {
   const words = { yes: NOTICED, past: PAST, no: ASKED_ANYWAY };
-  assert.equal(shown.noticed, expected === "past" ? "no" : expected, about);
-  for (const [one, text] of Object.entries(words)) assert.equal(shown.sentence.includes(text), one === expected, `${about}: ${shown.sentence}`);
-  assert.doesNotMatch(shown.sentence, /\b(mistake|harmless|harm)\b/i, "only the visitor knows what their change is");
+  const steps = Object.entries(expected).map(([step, word]) => [Number(step), word === "past" ? "no" : word]);
+  assert.deepEqual(shown.noticed.map((one) => [one.step, one.noticed]), steps.length ? steps : [[undefined, "unchanged"]], about);
+  for (const { step, text } of shown.noticed) {
+    for (const [one, sentence] of Object.entries(words)) assert.equal(text.includes(sentence), one === expected[step], `${about}: ${text}`);
+    if (step) assert.match(text, new RegExp(`^Step ${step}\\b`), about);
+    assert.doesNotMatch(text, /\b(mistake|harmless|harm)\b/i, "only the visitor knows what their change is");
+  }
+}
+
+/** The program gave no answer, and the page has to say that and nothing else. */
+function saysThatItCouldNotCompare(shown, about) {
+  assert.equal(shown.overall, "none", about);
+  assert.deepEqual([shown.verdicts, shown.noticed], [[], []], about);
+  assert.ok(shown.text.includes(NOT_COMPARED), `${about}: ${shown.text}`);
+  for (const words of [...Object.values(SAYS), NOTICED, PAST, ASKED_ANYWAY]) assert.ok(!shown.text.includes(words), `${about}: ${words}`);
 }
 
 /** In the place of the worker, before the page is there. `compare` alone gets the first answer, and with changes the one in
- * `window.next`. While `window.held` is a list, answers wait in it. */
+ * `window.next`, or the end in `window.ends`, such as `{ code: 2, said: "why" }`. While `window.held` is a list, answers wait in it. */
 function standIn([shown, recorded]) {
   window.asked = [];
   window.Worker = class extends EventTarget {
@@ -131,7 +145,8 @@ function standIn([shown, recorded]) {
       if (!words) return;
       window.asked.push(words);
       const line = words[0] === "shown" ? shown : words.length === 1 ? recorded : window.next;
-      const say = () => [{ line: JSON.stringify(line) }, { code: 0, said: "" }].forEach((data) => this.dispatchEvent(new MessageEvent("message", { data })));
+      const ends = words.length > 1 && window.ends;
+      const say = () => (ends ? [ends] : [{ line: JSON.stringify(line) }, { code: 0, said: "" }]).forEach((data) => this.dispatchEvent(new MessageEvent("message", { data })));
       if (window.held) window.held.push(say);
       else setTimeout(say);
     }
@@ -167,7 +182,7 @@ const TESTS = {
     const save = shown.steps[0].operations.find((one) => one.kind === "write").number;
     const recorded = said("compare"), twice = saidOf({ step: 1, operations: [...all, { recorded: save }] }), harmless = said("compare", "harmless");
     // Each one takes away what the one before did.
-    for (const [name, program, noticed] of [["twice", twice, "yes"], ["harmless", harmless, "yes"], ["recorded", recorded, "unchanged"], ["harmless", harmless, "yes"], ["twice", twice, "yes"]]) {
+    for (const [name, program, noticed] of [["twice", twice, { 1: "yes" }], ["harmless", harmless, { 2: "yes" }], ["recorded", recorded, {}], ["harmless", harmless, { 2: "yes" }], ["twice", twice, { 1: "yes" }]]) {
       const answer = await page.press(`[data-try="${name}"]`);
       tellsTheTruth(answer, program, name);
       saysWhetherItNoticed(answer, noticed, name);
@@ -188,7 +203,7 @@ const TESTS = {
     };
     await page.step(1);
     await page.type("IGLOO1");
-    const [one, first] = await read(1, "yes");
+    const [one, first] = await read(1, { 1: "yes" });
     tellsTheTruth(one, saidOf({ step: 1, html: first }), "a word on step 1");
     assert.equal(one.verdicts[0].says, "failed");
 
@@ -196,7 +211,8 @@ const TESTS = {
     await page.step(2);
     assert.ok(!(await page.source.inputValue()).includes("IGLOO1"));
     await page.type("IGLOO2");
-    const [both, second] = await read(2, "yes");
+    // Only the first one is noticed, and the page says so of each.
+    const [both, second] = await read(2, { 1: "yes", 2: "no" });
     tellsTheTruth(both, saidOf({ step: 1, html: first }, { step: 2, html: second }), "a word on both steps");
     await page.step(1);
     await page.last.locator("h1", { hasText: "IGLOO1" }).waitFor();
@@ -206,7 +222,7 @@ const TESTS = {
     assert.ok(!(await page.source.inputValue()).includes("IGLOO1"), "the change is still there");
     await page.step(2);
     await page.type("IGLOO2");
-    const [alone, html] = await read(2, "no");
+    const [alone, html] = await read(2, { 2: "no" });
     tellsTheTruth(alone, saidOf({ step: 2, html }), "a word on step 2");
     assert.deepEqual(page.wrong, []);
     await page.end();
@@ -221,7 +237,7 @@ const TESTS = {
       for (let left = 3; left; left -= 1) await page.tab.keyboard.press("Backspace");
       const answer = await page.compare();
       tellsTheTruth(answer, recorded, `step ${number}`);
-      assert.notEqual(answer.noticed, "yes");
+      assert.ok(!answer.noticed.some((one) => one.noticed === "yes"));
       await page.end();
     }
   },
@@ -240,7 +256,7 @@ const TESTS = {
     const answer = await page.compare();
     tellsTheTruth(answer, saidOf({ step: 2, html: changed }), "a name in the source");
     assert.equal(answer.verdicts[1].why, "Names");
-    saysWhetherItNoticed(answer, "yes", "a name in the source");
+    saysWhetherItNoticed(answer, { 2: "yes" }, "a name in the source");
     // What stands in the source is shown too.
     await page.source.fill(html.new_with_wish.replace(/<h1>[^<]*/, "<h1>Another heading"));
     await page.last.locator("h1", { hasText: "Another heading" }).waitFor();
@@ -308,7 +324,7 @@ const TESTS = {
       await page.type("x");
       const answer = await page.compare();
       tellsTheTruth(answer, program, `${says} ${why}`);
-      saysWhetherItNoticed(answer, why ? "yes" : "past", `${says} ${why}`);
+      saysWhetherItNoticed(answer, { 1: why ? "yes" : "past" }, `${says} ${why}`);
       if (why) sentences.set(`${says} ${why}`, answer.verdicts[0].text);
     }
     // TooMuch, Unreadable and NotShown stand for the same thing in two of the lists.
@@ -320,7 +336,44 @@ const TESTS = {
     await page.press('[data-try="recorded"]');
     await page.step(2);
     await page.type("x");
-    saysWhetherItNoticed(await page.compare(), "no", "another place");
+    saysWhetherItNoticed(await page.compare(), { 2: "no" }, "another place");
+    assert.deepEqual(page.wrong, []);
+    await page.end();
+  },
+
+  async "a program that refuses or breaks gives no verdict, and the page says so"({ browser, url, shown }) {
+    const recorded = said("compare"), same = { overall: { says: "same", step: null }, steps: [{ says: "same" }, { says: "same" }] };
+    const page = await open(browser, url, { before: (tab) => tab.addInitScript(standIn, [shown, recorded]) });
+    await page.step(1);
+    const ends = { refused: { code: 2, said: "past-us: more than 100 operations\nusage: past-us shown | compare" }, broke: { code: 101, said: "thread 'main' panicked at src/lib.rs:1:1:\nplanted" }, lost: { code: -1, said: "Error: out of memory" } };
+    for (const [name, end] of Object.entries(ends)) {
+      // An answer was there before, and nothing of it may stay.
+      await page.tab.evaluate((next) => Object.assign(window, { next, ends: undefined }), same);
+      await page.type("x");
+      saysWhetherItNoticed(await page.compare(), { 1: "past" }, name);
+      await page.tab.evaluate((ends) => (window.ends = ends), end);
+      const answer = await page.compare();
+      saysThatItCouldNotCompare(answer, name);
+      assert.equal(answer.text.includes("more than 100 operations"), name === "refused", answer.text);
+      assert.equal(/fault of ours/i.test(answer.text), name !== "refused", answer.text);
+      assert.doesNotMatch(answer.text, /usage|panicked/, "nobody needs that");
+      assert.equal(await page.tab.locator("main").getAttribute("data-engine"), "ready");
+    }
+    // The change is still there, and the next press works.
+    assert.ok((await page.source.inputValue()).includes("xxx"));
+    await page.tab.evaluate(() => (window.ends = undefined));
+    tellsTheTruth(await page.compare(), same, "afterwards");
+    assert.deepEqual(page.wrong, []);
+    await page.end();
+  },
+
+  async "a page that is too long is refused by the real program"({ browser, url, shown }) {
+    const page = await open(browser, url);
+    await page.step(1);
+    await page.openSource();
+    await page.source.fill(shown.steps[0].html.new_with_wish.replace("</main>", `${"ice ".repeat(30_000)}</main>`));
+    saysThatItCouldNotCompare(await page.compare(), "120,000 bytes more");
+    tellsTheTruth(await page.press('[data-try="recorded"]'), said("compare"), "afterwards");
     assert.deepEqual(page.wrong, []);
     await page.end();
   },

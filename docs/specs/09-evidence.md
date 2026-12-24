@@ -456,8 +456,8 @@ It is Mira's wish, "Missed deadlines" (wish 1 of first test 2), in two of the th
   `operations` is the whole new list: a number twice is an operation done twice, and one that isn't there was not done. `set` gives a field of that operation another value, a text.
   The hash is made as our data service makes it, so the text that was really typed gives the recorded save again.
 - **The answer** is `{"overall": VERDICT, "steps": [VERDICT, VERDICT]}`. A verdict is `{"says", "why", "place"}` with `says` `same`, `asks`, `unsure` or `failed`, and `why` as in `evidence/faults/results`. `same` has only `says`. `overall` also has the `step` that it is about, 1 or 2, or `null`.
-- **Refused,** with code 2, a sentence on stderr and nothing on the standard output: another command, a step, a number or a field that isn't there, a step twice, a name that no change has, an entry without a change, more than 100 operations, and
-  `html` with more than 100,000 bytes. Linux takes no longer word in a command, and the same command has to run here and in the browser.
+- **Refused,** with code 2, a sentence on stderr and nothing on the standard output: another command, a step, a number or a field that isn't there, a step twice, a name that no change has, an entry without a change, more than 100 operations in a step, and
+  `CHANGES` with more than 120,000 bytes as a whole. Linux takes no word longer than 131,071 bytes in a command, and the same command has to run here and in the browser.
 
 ### Making the page
 
@@ -474,14 +474,18 @@ As in "End our server": `FOLDER` must be new or empty and gets `past-us/` and `_
 
 ### What the page says and does
 
-1. The name at the top leads to the front page. The title is "Try to get a mistake past us". The first sentence says that this is **the comparison that decides in an update**, and that it runs in the visitor's browser.
+1. The name at the top leads to the front page. The title is "Try to get a mistake past us". The first sentence says that this is **the comparison of an update**, and that it runs in the visitor's browser. Not that it decides alone: the checks and the owner do too.
 2. **Five pages** stand there: the old app, the old app again, the old app with the wish, the new app, the new app with the wish. Two buttons choose the step. Only the last page can be changed: the visitor types into it. Nothing in the pages can be followed or sent, and no
    script runs in them.
 3. **The last page as source** is one press away, for changes that nobody sees. It is what will be compared, byte for byte. As long as nothing was typed, it is the recorded page.
 4. **The saves and reads** of the last page stand under it, each with its name and buttons: once more, leave it out, and for a save another text in one of its fields.
+   Beside the reads stands: `Our comparison does not count how often something is read, or in which order`. So a read once more gets past it by a rule of ours, and that is no find.
 5. **"Compare"** gives the answer for both steps, and says of each: `Same`, `A person decides`, `Not finished` or `Stopped`, and why in a sentence of ours. There is a sentence for every reason that `compare` can give (`Look`, `Gap` and `Fault` in `compare/types.rs`), each as `Name: "sentence"` in `page.js`.
    **It says what the program says, and never nicer.** A new change takes the answer away.
+   **If the program refuses the change or breaks,** the page says `We could not compare this`, and why: the first line that the program wrote, or, if it broke (every code but 0 and 2), that the comparison itself broke and that this
+   is a fault of ours. Then it has no verdict and no word of 6 and of the four answers, and nothing of an older answer. The change stays, and the next press works again.
 6. **Whether it noticed,** by the rule of `evidence/faults/show.py`: at a changed step the verdict or its reason is another one than without the change. The place doesn't count.
+   **One sentence for each changed step,** which begins with `Step 1` or `Step 2`. So nobody reads that a change was noticed when only the other one was.
    - Noticed: `Our comparison noticed your change`.
    - Not noticed, and `Same`: `You got it past this comparison`.
    - Not noticed, and a person is asked anyway: `Our comparison did not notice your change. A person is asked here with and without it`.
@@ -494,7 +498,7 @@ As in "End our server": `FOLDER` must be new or empty and gets `past-us/` and `_
 | Send the message twice | The save of step 1 once more | Step 1 stopped, for its saves. This is the mistake that we planted in an update on virtax too |
 | Something harmless | H10 | Step 2 stopped, for its reads. The page says that **this is a false alarm of ours**, and what the version does |
 
-8. **Beside the answers, always to be seen without a press:** how many of the planted faults all our tests together noticed, how many of these only by a rule that we wrote afterwards, and how many before it; how many the comparison alone noticed; how many harmless changes it stopped by mistake;
+8. **Beside the answers, always to be seen without a press:** how many of the planted faults all our tests together noticed, how many of these only by a rule that we wrote afterwards, and how many before it; how many the comparison alone noticed; how many harmless changes it stopped by mistake, and about how many more it asks a person;
    and that this page has the comparison alone, on two steps, so it misses more than an update does. The numbers are counted from the two files.
 9. **"What is real here"** and what is not: the comparison is ours and unchanged, the pages were recorded from the class app in containers, the people are invented, and nothing on this page is virtax. Running the old app twice to know the noise is the idea of Twitter's Diffy (2015).
 10. Nothing is sent anywhere. Once it is open, the page needs no network. If the program can't start, the page says so and has no answer.
@@ -515,9 +519,10 @@ Everything can be done with the keyboard, and at 390 px without scrolling sidewa
 | `data-set` | its text fields | the name of the field |
 | `data-compare` | the button | nothing |
 | `data-try` | the three buttons | `recorded`, `twice` or `harmless` |
-| `data-answer` | the answer. Hidden if there is none | the word of `overall`: `same`, `asks`, `unsure` or `failed` |
+| `data-answer` | the answer. Hidden if there is none | the word of `overall`: `same`, `asks`, `unsure` or `failed`. `none` if the program refused or broke |
 | `data-verdict` | the line of a step in it | `1` or `2`, with `data-says` and `data-why` as in the program |
-| `data-noticed` | the sentence of 6 | `yes`, `no`, or `unchanged` if there is no change |
+| `data-noticed` | each sentence of 6 | `yes` or `no`, with the step in `data-about`. If there is no change, one sentence with `unchanged` and without `data-about` |
+| `data-rule` | the sentence beside the reads | `reads` |
 | `data-counts`, `data-real`, `data-commit`, `data-recorded` | the texts of 8, 9 and 11 | nothing |
 
 **To look at before it is merged:** Chromium and Firefox at 1920, 1280 and 390 px, light and dark: as opened, after each of the three buttons, and with a word typed. That `said` in the recording is what the stored result

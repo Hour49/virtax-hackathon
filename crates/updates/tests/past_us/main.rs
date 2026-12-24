@@ -124,6 +124,37 @@ fn what_is_shown_is_the_recording() {
     );
 }
 
+/// Under the name of each world stand its own page and its own saves, or the visitor would see the old app as the new one.
+#[test]
+fn each_shown_page_is_the_one_of_its_world() {
+    let input = kept::read(&RECORDED).unwrap();
+    let worlds = [
+        ("old", &input.a),
+        ("old_again", &input.a2),
+        ("old_with_wish", &input.a_plus),
+        ("new", &input.b),
+        ("new_with_wish", &input.b_plus),
+    ];
+    assert_eq!(input.steps.len(), 2);
+    for key in &input.steps {
+        let number = if key.step == 12 { 1 } else { 2 };
+        assert_eq!(step(number)["journey"], key.journey.to_string());
+        for (name, run) in &worlds {
+            let page = run.steps[key].page.as_ref().unwrap();
+            let body = std::str::from_utf8(&page.body).unwrap();
+            assert!(html(number, name) == body, "{name}, step {number}");
+        }
+        let shown = step(number)["operations"].as_array().unwrap();
+        let recorded = &input.b_plus.steps[key].operations;
+        assert_eq!(shown.len(), recorded.len());
+        for (shown, recorded) in shown.iter().zip(recorded) {
+            assert_eq!(shown["operation"], recorded.operation.to_string());
+            let fields: Vec<_> = recorded.content.keys().map(|name| json!(name)).collect();
+            assert_eq!(shown["fields"], json!(fields));
+        }
+    }
+}
+
 /// The three buttons of the page.
 #[test]
 fn the_three_known_answers() {
@@ -235,7 +266,7 @@ fn a_name_that_nobody_showed_before_is_stopped_even_in_the_source() {
 
 #[test]
 fn what_is_no_command_is_refused() {
-    let too_long = json!([{"step": 1, "html": "x".repeat(100_001)}]).to_string();
+    let too_long = changes_of(120_001);
     let too_many =
         json!([{"step": 1, "operations": vec![json!({"recorded": 1}); 101]}]).to_string();
     let last = step(1)["operations"].as_array().unwrap().len();
@@ -285,10 +316,18 @@ fn what_is_no_command_is_refused() {
     }
 }
 
-/// The longest page that is let through. It has an answer, whatever that is.
+/// A command of this many bytes, with one very long page.
+fn changes_of(bytes: usize) -> String {
+    let empty = json!([{"step": 1, "html": ""}]).to_string();
+    let changes = json!([{"step": 1, "html": "x".repeat(bytes - empty.len())}]).to_string();
+    assert_eq!(changes.len(), bytes);
+    changes
+}
+
+/// The longest command that is let through. It has an answer, whatever that is.
 #[test]
-fn a_page_of_a_hundred_thousand_bytes_is_no_error() {
-    let said = with_changes(&json!([{"step": 1, "html": "x".repeat(100_000)}]));
+fn a_command_of_120_000_bytes_is_no_error() {
+    let said = says(&["compare", &changes_of(120_000)]);
     assert!(verdict(&said, 1).starts_with("failed"), "{said}");
 }
 

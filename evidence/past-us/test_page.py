@@ -69,7 +69,7 @@ class ThePage(Test):
         title = "Try to get a mistake past us"
         self.assertEqual((page.text(tag="title").split(" · ")[0], page.text(tag="h1")), (title, title))
         text = page.text(tag="main")
-        words = "the comparison that decides in an update"
+        words = "the comparison of an update"
         self.assertEqual(text.count(words), 1)
         self.assertLess(text.index(words) - text.index(title), 200, "not in the first sentence")
         self.assertIn({"href": "/"}, page.tags("a"))
@@ -83,12 +83,13 @@ class ThePage(Test):
         }.items():
             with self.subTest(mark=name):
                 self.assertEqual([value for one, value in marks if one == name], values)
-        for name in ("data-compare", "data-source", "data-open-source", "data-answer", "data-counts", "data-real", "data-commit", "data-recorded"):
+        for name in ("data-compare", "data-source", "data-open-source", "data-answer", "data-counts", "data-real", "data-commit", "data-recorded", "data-rule"):
             with self.subTest(mark=name):
                 self.assertEqual([one for one, _ in marks].count(name), 1)
         [answer] = [attributes for _, attributes in page.elements if "data-answer" in attributes]
         self.assertIn("hidden", answer, "an answer before anybody asked")
         self.assertIn("script", page.text(tag="noscript"))
+        self.assertIn("does not count how often something is read, or in which order", page.text("data-rule"))
 
     def test_a_frame_runs_no_script_and_goes_nowhere(self):
         page, _ = self.page()
@@ -159,6 +160,7 @@ class TheNumbers(Test):
             with self.subTest(words=words):
                 self.assertIn(words, said)
         self.assertRegex(said, r"\b2 of (them|these)\b")
+        self.assertRegex(said, r"asks a person about 8 more\b")
         for words in ("by mistake", "comparison alone"):
             self.assertIn(words, said)
 
@@ -172,6 +174,7 @@ class TheNumbers(Test):
             with self.subTest(words=words):
                 self.assertIn(words, said)
         self.assertNotIn("19 of 20", said)
+        self.assertIn("asks a person about 9 more", said)
 
     def test_no_number_of_them_is_in_the_template(self):
         self.assertNotRegex((HERE / "index.html").read_text(encoding="utf-8"), r"\d+(\s|&nbsp;)+of(\s|&nbsp;)+\d+")
