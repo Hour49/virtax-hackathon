@@ -2,6 +2,7 @@
 //! same at every size, so nobody needs the colours.
 
 use super::super::meaning::Outcome;
+use super::super::words::NOBODY_SAW;
 use yours_core::choice::WhyNot;
 use yours_updates::plan::Doubt;
 
@@ -198,9 +199,7 @@ fn tested(result: Outcome, doubt: Option<Doubt>) -> &'static str {
             Some(Doubt::CheckAndPage) => {
                 "its check does not show whether it works, and a page looks different"
             }
-            Some(Doubt::NobodySaw) => {
-                "works in our tests, but nobody has seen all of it with live data"
-            }
+            Some(Doubt::NobodySaw) => NOBODY_SAW,
             Some(Doubt::Page) | None => "works, but a page looks different",
         },
         Outcome::Failed => "does not work",

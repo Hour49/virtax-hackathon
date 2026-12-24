@@ -92,15 +92,21 @@ fn a_check_that_others_can_disturb_is_only_for_the_school() {
 #[test]
 fn each_release_has_a_check_that_only_reads() {
     let releases = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../releases");
-    for release in ["release-1", "release-2"] {
-        let files = fs::read_dir(releases.join(release).join("checks")).unwrap();
+    let all = fs::read_dir(releases)
+        .unwrap()
+        .map(|one| one.unwrap().path());
+    let folders: Vec<_> = all.filter(|path| path.is_dir()).collect();
+    assert!(folders.len() >= 2, "{folders:?}");
+    for release in folders {
+        let files = fs::read_dir(release.join("checks")).unwrap();
         let mut checks = files.map(|file| {
             let text = fs::read_to_string(file.unwrap().path()).unwrap();
             serde_json::from_str::<Check>(&text).unwrap()
         });
         assert!(
             checks.any(|check| !check.is_only_for_the_school()),
-            "{release}"
+            "{}",
+            release.display()
         );
     }
 }
