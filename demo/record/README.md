@@ -3,8 +3,13 @@
 Tools for recording the film of `docs/DEMO.md` ("Shots, 180 seconds"). Not part of the product and not of the public page.
 
 **State, 24 December 2026:** rehearsed four times without virtax, from a scratch folder, before the files came here.
-The copies in this folder have other paths since then and **have not run yet** (`bash -n` only).
-`strip-live.sh` is a draft that never ran. Nothing here has run beside virtax, and no second of the film is recorded.
+Two readers then found twelve mistakes in these copies (#237), and they are repaired. A thirteenth showed in the
+first run of the tests: a program of the stage was started as the child of a shell, so the script held the wrong
+process number for its windows, for `shut` and for the end of the script. The three test files ran on stand-ins
+(9, 14 and 3 tests), and each of 22 repairs, taken out again, made a test red. **These copies have not run with
+real browsers yet:** the search for a browser's own window (`xdotool search --onlyvisible --pid`) is tried on a
+stand-in only.
+`strip-live.sh` has run on stand-ins only. Nothing here has run beside virtax, and no second of the film is recorded.
 
 ## What it is
 
@@ -14,16 +19,25 @@ one take, without a cut, and it can be made again from a commit.
 
 - Each person is a browser with a profile of its own, so four people at one address have four sets of cookies.
 - A page behind the windows (`frame/frame.html`) shows each person's sentence above the windows, and below them a
-  strip with a clock. It reads two small files twice a second. After two seconds without an answer the strip turns
-  red and says so.
-- The owner's own desktop is never touched. The stage ends only what it started, by the process numbers it wrote down.
+  strip with a clock. It reads two small files twice a second. The strip's line says when it was written, and a
+  line that is older than five seconds turns red and loses its numbers: a file that is still there says nothing
+  about whether anybody writes it.
+- The owner's own desktop is never touched: the screen is an Xvfb of our own, and nothing goes on before that server
+  itself has said that it is ready. The browsers and the terminal get neither the owner's Wayland and D-Bus
+  addresses nor their shell history.
+- The stage ends only what it started, by the process numbers it wrote down. Each of its programs also ends when the
+  script ends, however that happens (`setpriv --pdeathsig`).
+- Nothing is ever replaced. A take or a picture refuses a name that is there, has its name only when it is complete,
+  and ends the script when it fails. Each run has a folder of its own for its takes, and beside each take a small
+  file says the commit and the command.
 
 | File | What it does |
 |---|---|
-| `lib.sh` | Source it: `stage_up`, `win`, `term`, `back`, `status`, `take`, `still`, `click`, `point`, `type_in`, `key`, `to_term`, `shut`, `stage_down`. Its head says what each one takes |
+| `lib.sh` | Source it: `stage_up`, `win`, `term`, `back`, `status`, `take`, `still`, `click`, `point`, `type_in`, `key`, `to_term`, `shut`, `stage_down`. Its head says what each one takes. Never source it in a live script |
 | `frame/frame.html` | The page behind the windows |
 | `rehearse.sh` | The four layouts of the film (four people, the kill, the update, one page), a picture and a short take of each, with apps that already run |
-| `strip-live.sh` | The strip on virtax: the release and the gate by `psql` inside the database's machine, machines and points by `vx`, "answered N, found once N" from the file of the people who save and from the database. It never asks our own program. **Draft, never run** |
+| `strip-live.sh` | The strip on virtax: the release and the gate by `psql` inside the database's machine, machines and points by `vx`, "answered N, found once N" from the file of the people who save and from the database. It only reads, and never asks our own program. **Never run on virtax** |
+| `test_stage.py`, `test_rehearse.py`, `test_strip.py` | The three above on stand-ins: no screen, no browser, no virtax |
 
 ## What it needs
 
@@ -35,8 +49,11 @@ one take, without a cut, and it can be made again from a commit.
       for one in *.deb; do dpkg -x "$one" ../root; done
 
 - A Chromium with a window (`CHROME`; by default the one that Playwright keeps in `~/.cache/ms-playwright`), `xterm`,
-  `xwininfo`, `xdpyinfo` and `ffmpeg`.
-- Screen `:97` and port 18970 on 127.0.0.1 (`SCREEN`, `PORT`).
+  `xwininfo`, `ffmpeg`, `setpriv`, `curl` and `jq`.
+- Screen `:97` and port 18970 on 127.0.0.1 (`SCREEN`, which has to be a colon and a number, and `STAGE_PORT`).
+
+**What it leaves:** a folder `run.*` in `STAGE` for each start, with the takes of that run and one browser profile
+for each window. The profiles hold the cookies of the people who were signed in. Nothing removes these folders.
 
 ## A rehearsal without virtax
 
@@ -47,7 +64,9 @@ two pages:
 
 In the four rehearsals the apps were the test worlds of first test 2 (`evidence/first-test-2/ft2.py serve`, one for
 wish 1, one for wish 3, one for wish 11 of `evidence/fourth-wish`, one plain). They stand in for our router, so the
-strip's yellow note says "REHEARSAL without virtax" in every picture. The pictures and takes are in `$STAGE/takes`.
+strip's yellow note says "REHEARSAL without virtax" in every picture. The pictures and takes are in the folder
+`takes` of that run (`$STAGE/run.*/takes`), and the last line of the script names it. Before anything starts, each
+of the six addresses has to answer.
 
 What those rehearsals showed, and four mistakes that they found:
 
@@ -57,6 +76,18 @@ What those rehearsals showed, and four mistakes that they found:
 3. Windows lie in the order in which they appear. `win` waits for each one before the next starts.
 4. The keyboard goes to the browser that was opened or pressed last. `to_term` gives it to the terminal.
 
+## The strip beside a live run
+
+    TESTS=/the/commit/apps/control/tests demo/record/strip-live.sh WORK MARK FRAME
+
+`WORK` and `MARK` are `work` and `RUN` of the live script, `FRAME` is the folder `frame` in the run folder of the
+stage. It finds our VM by itself (`use_our_vm`). It ends when `WORK` or `FRAME` is gone, when `WORK/strip.stop` is
+there, or when the program that started it is gone, and it writes nothing into `WORK`. Start it while there is one
+database and no test world: it keeps the live database by its id, and shows `?` when it does not know or gets no
+answer. **Not seen on virtax:** how long one round takes, and whether its one question a second gets in the way when
+`control` starts and ends the other sessions of the live database. That is why it has to be read once more, and
+tried alone on the VM, before it runs beside a run that counts.
+
 ## Rules for a take
 
 They are in `docs/DEMO.md`, "Rules for the recording". For the stage they mean:
@@ -64,5 +95,7 @@ They are in `docs/DEMO.md`, "Rules for the recording". For the stage they mean:
 - A take is kept only with the result file of its run, under the same name. A take without its file is a rehearsal.
 - What stands in for virtax says so in the strip's yellow note for the whole take (`back "...&note=..."`).
 - The strip and the clock are on the screen from the first frame of a take to the last, and the strip's line ends with
-  the time at which it asked.
+  the time at which it asked. With the yellow note of a rehearsal beside it, the end of a long line is cut off.
+- No letter is under 24 px at 1080p: the texts of the page behind the windows, the terminal (18 points), and each
+  person's browser at 150 %.
 - No take is sped up. A cut is shown by the clock.

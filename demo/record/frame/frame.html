@@ -1,15 +1,15 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>stage</title><style>
-html,body{margin:0;height:100%;background:#141412;color:#ece8de;font:22px/1.2 system-ui,sans-serif;overflow:hidden}
+html,body{margin:0;height:100%;background:#141412;color:#ece8de;font:24px/1.2 system-ui,sans-serif;overflow:hidden}
 #top{position:absolute;left:0;top:0;width:1920px;height:96px;display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
-#top div{padding:10px 16px;border-right:2px solid #35332e;overflow:hidden}
-#top b{display:block;font-size:20px;color:#a39d90;font-weight:600}
+#top div{padding:6px 16px;border-right:2px solid #35332e;overflow:hidden}
+#top b{display:block;font-size:24px;color:#a39d90;font-weight:600}
 #top span{font:italic 24px/1.15 Georgia,serif}
 #top .one{font:400 34px/76px Georgia,serif}
 #strip{position:absolute;left:0;top:1016px;width:1920px;height:64px;display:flex;align-items:center;gap:28px;padding:0 20px;box-sizing:border-box;border-top:2px solid #35332e;font:24px/1 ui-monospace,"DejaVu Sans Mono",monospace;white-space:nowrap}
 #clock{font-weight:700;font-size:34px;min-width:5.2em}
 #words{overflow:hidden;text-overflow:ellipsis}
-#note{margin-left:auto;flex:none;background:#f0c264;color:#141412;font:700 22px/1 system-ui,sans-serif;padding:8px 12px;border-radius:6px}
+#note{margin-left:auto;flex:none;background:#f0c264;color:#141412;font:700 24px/1 system-ui,sans-serif;padding:8px 12px;border-radius:6px}
 #note:empty{display:none}
 .stale{color:#ff9d93}
 </style></head><body>
@@ -19,7 +19,6 @@ html,body{margin:0;height:100%;background:#141412;color:#ece8de;font:22px/1.2 sy
 // A tool for the recording, never part of the product or of the public page. It reads two small files from the
 // folder it is served from: layout.txt (what stands above the windows) and status.json (what the strip says).
 const two = n => String(n).padStart(2, "0");
-let last = 0;
 function clock() { const d = new Date(); document.getElementById("clock").textContent = two(d.getHours()) + ":" + two(d.getMinutes()) + ":" + two(d.getSeconds()); }
 async function layout() {
   try {
@@ -36,10 +35,15 @@ async function layout() {
     }
   } catch (e) { /* no layout yet */ }
 }
+// A line counts only while it is young: status.json says when it was written (at, in ms), and after 5 s the old
+// numbers go away. A file that is still there says nothing about whether anybody writes it.
 async function status() {
   const words = document.getElementById("words");
-  try { words.textContent = (await (await fetch("status.json", {cache: "no-store"})).json()).words; last = Date.now(); words.className = ""; }
-  catch (e) { if (Date.now() - last > 2000) { words.className = "stale"; words.textContent = "the strip has no answer"; } }
+  let got = null;
+  try { got = await (await fetch("status.json", {cache: "no-store"})).json(); } catch (e) { /* as if it had no time */ }
+  const age = got && typeof got.at === "number" ? Date.now() - got.at : Infinity;
+  if (age <= 5000) { words.className = ""; words.textContent = got.words; }
+  else { words.className = "stale"; words.textContent = isFinite(age) ? "the strip has no answer for " + Math.round(age / 1000) + " s" : "the strip has no answer"; }
 }
 clock(); layout(); status();
 setInterval(clock, 200); setInterval(layout, 500); setInterval(status, 500);
