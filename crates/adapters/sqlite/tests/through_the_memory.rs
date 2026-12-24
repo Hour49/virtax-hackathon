@@ -38,7 +38,7 @@ fn only_one_function_writes_on_the_thread() {
     assert_eq!(which(&all, &["self.0.call("]), ["known", "write"].into());
     assert_eq!(which(&all, &["store.write("]), ["write"].into());
     // A read gets the same connection, and nothing stops it from writing.
-    let writes = ["execute(", ".put(", ".insert(", "transaction("];
+    let writes = ["execute", ".put(", ".insert(", "transaction("];
     let past: Vec<_> = which(&all, &["self.0.read("])
         .intersection(&which(&all, &writes))
         .copied()
@@ -46,28 +46,36 @@ fn only_one_function_writes_on_the_thread() {
     assert_eq!(past, Vec::<&str>::new(), "a write that calls itself a read");
 }
 
+/// The reads of the port. Whatever is not named here is a write.
+const READS: [&str; 10] = [
+    "machine",
+    "machines",
+    "machines_there",
+    "base",
+    "bases",
+    "version",
+    "versions",
+    "approval",
+    "update",
+    "updates",
+];
+
 /// `write` forgets the row that it is told. Only the tests of `same_program.rs` see whether that is the right one, so
-/// each write of the port has to be in their list.
+/// each write of the port has to be in their list, whatever way it takes.
 #[test]
 fn every_write_of_the_port_is_in_the_tests_of_the_memory() {
     let (_, port) = LEDGER.split_once("impl Ledger for SqliteLedger {").unwrap();
     let (port, _) = port.split_once("\n}\n").unwrap();
-    // Whatever is not one of these reads is a write, also one with a helper of its own.
-    let reads = [
-        "self.find(",
-        "self.all(",
-        "self.0.read(",
-        "self.known_row(",
-        "self.known_list(",
-    ];
-    let port = functions(port);
-    let reads = which(&port, &reads);
-    let is_write = |name: &&str| !name.is_empty() && !reads.contains(name);
-    let writes: Vec<_> = port.keys().copied().filter(is_write).collect();
-    assert!(writes.len() >= 9, "{writes:?}");
+    let mut port = functions(port);
+    port.remove("");
+    for name in READS {
+        assert!(port.remove(name).is_some(), "{name} is no read of the port");
+    }
+    assert!(!port.is_empty());
     let list = functions(TESTS);
     let acts = &list["act"];
-    for name in writes {
-        assert!(acts.contains(&format!("ledger.{name}(")), "{name}");
+    for name in port.keys() {
+        let its = "a write goes into the list of same_program.rs, a read into READS";
+        assert!(acts.contains(&format!("ledger.{name}(")), "{name}: {its}");
     }
 }
