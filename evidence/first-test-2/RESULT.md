@@ -50,8 +50,8 @@ checks failed at a label, and nobody judged them there.
 - **Wish 6 got worse.** Before, the date on a task's page was a quarter bigger than in the normal app (20 pixels, not 16), as asked. The update has it
   in a new box at 19 pixels, with or without the wish. That line was wrong before for other reasons, so by our count it can't be lost.
 - **Wish 9 hid new messages after the update.** They had the numbers of messages that were put away before, because our test starts the updated app
-  with fresh data and keeps what the wish saved. After a new start of both they all showed up. Both judges put it down to the test. Whoever
-  counts it against the app gets 5 of 10, and one lost unnoticed.
+  with fresh data and keeps what the wish saved. With both fresh, they all showed up. Both judges blame the test. Whoever counts it against the
+  app gets 5 of 10, and one lost unnoticed.
 - **Wishes 5 and 6 change the app for other people too.** Our rules for all wishes forbid it, but no line covers it.
 - **The judges differ in one line,** before and after: in wish 10 the warning also comes if only another teacher set a task for that day. The
   first says yes and the second no, so it isn't right.
@@ -63,23 +63,27 @@ checks failed at a label, and nobody judged them there.
 - **Frozen first.** The app is commit d0cbf5b, the update 3895c0e, the frozen wishes and checks 164c264. Until then we, the agents who wrote the
   wishes, the prompts and this page, had seen nothing of the update. We only knew from spec 05 that it changes the data format and may rename a
   data operation. The agent that directs us had read the plan for it (spec 07) and an early comment that named one page, and told us nothing.
-- **Who made the update:** **[TO ADD by the lead: what its author says about `evidence/plans/`, comment 8014184297 on #19]** The agent that wrote the
-  author's tasks had not read the wishes, but our list of [planted faults](../plans/faults.md), which tells what each wish is about. We don't know if
-  it read it before it wrote the tasks. Another agent reviewed the update, and its findings went to the author.
+- **Who made the update:** one Codex agent. The agent that directs it and wrote its tasks checked its session logs, not only the tasks, just before
+  the last commit (comment 8014184297 on #19). Its worktree had no `evidence/` folder, no specs and no `contracts/check`, `failure`, `journey` or
+  `seed`. In all its sessions there, no command, output or message names `evidence/plans`, `faults.md` or `wishes.md`. **It was not locked out,
+  though:** the whole repo was elsewhere on the same disk. It just never opened it. The directing agent had read our list of
+  [planted faults](../plans/faults.md), which tells what each wish is about, but not the wishes. We don't know if that was before it wrote the
+  tasks, which name neither. A separate Claude agent reviewed the update, and its findings went to the author.
 - **No person judged.** Two fresh AI agents did, with a browser (`run/judges/`). They got the wish, its lines and what the words mean, but not the
-  code, our check or how hard we thought it was. The second judged the six wishes in which the first found something wrong, and of the rest 7 and 10, which have the
-  smallest sha256 of `164c264/wish-NN`. It saw the name of the folder with the first answers and opened nothing there. After wish 8 it went on in
-  a new session from its notes. The rule for two judges is from 08:32; the second one's first answers, on wish 1, are from 08:31.
-- **Our scripts had a mistake.** They could not start the updated app, and would have shown the AI its data in the old format. Now each app starts
-  with its test data in place, and the AI gets them as the app does (46fac8b). We found it before the first call of the move and before anybody saw
-  a wish on the updated app, and repeated all 56 runs from before: all 3,936 steps were the same (`run/output-repeat.txt`). A later fix of the
-  command that tidies up (718e070) touches no result.
+  code, our check or how hard we thought it was. When the first one's context was full, its session went on (08:21 to 08:24). It only checked that every
+  line has an answer and that nothing runs, and changed no file. The second judged the six wishes in which the first found something wrong, and of the
+  rest 7 and 10, which have the smallest sha256 of `164c264/wish-NN`. It saw the name of the folder with the first answers and opened nothing there.
+  After wish 8 it went on in a new session from its notes. The rule for two judges was written at 08:25, before the second judge began; our log first
+  gave it a later time by mistake.
+- **Our scripts had a mistake.** They couldn't start the updated app, and would have shown the AI the old data format. Now each app starts with its
+  test data in place, and the AI gets them like the app (46fac8b). We found it before the move's first call and before anybody saw a wish on the
+  updated app, and repeated all 56 earlier runs: 3,936 steps, all the same (`run/output-repeat.txt`). A later fix (718e070) only concerns tidying up.
 - **Trouble.** The build was interrupted twice, by low memory and a restart of Docker. The six lost calls are no tries.
 
 ## What this doesn't show
 
-- One app, one update, ten invented wishes, each moved once: we don't know how much a second run would differ. One model, Claude Opus 5.6, wrote
-  checks and code and also judged. It can misread a wish in the same way each time.
+- One app, one update, ten invented wishes, each moved once: we don't know how a second run would differ. One model, Claude Opus 5.6, wrote
+  checks and code and judged. It can misread a wish the same way each time.
 - Coding agents on a subscription did the work (`claude -p`), not the product's own client. The app got one HTML element per line before the test,
   which makes merging easier.
 - It ran in Docker with stand-ins, not on virtax. The app's stand-in is stricter than the product: it refuses a form that sends one name twice, and
