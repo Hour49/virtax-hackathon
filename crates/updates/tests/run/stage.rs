@@ -96,6 +96,7 @@ pub const NOT_COMPARED: &str = "cannot be compared to the end";
 /// The others answer the same request.
 pub const SILENT: &str = "gives no answer in the comparison";
 pub const LOSES: &str = "loses the records of a person";
+pub const LOSES_ONE: &str = "loses the records of pupil-1 only";
 /// The answer of the AI does not fit.
 pub const NOT_USABLE: &str = "no version";
 /// It ends its own machine each time that it is built. To us that looks like trouble of the platform.
@@ -170,6 +171,8 @@ pub struct Stage {
     pub database: Arc<FakeDatabase>,
     pub releases: Arc<FakeReleases>,
     pub builds: Arc<FakeBuildAgain>,
+    /// Builds versions again in place of `builds`.
+    pub real_builds: Mutex<Option<Arc<dyn BuildAgain>>>,
     pub checks: Arc<FakeChecks>,
     pub four_way: Arc<FakeFourWay>,
     pub old_with_new: Arc<FakeOldWithNew>,
@@ -598,7 +601,12 @@ impl Eyes {
             return Ok(Verdict::Unsure);
         }
         self.note(format!("records of {} in {}", one.person, new.name()));
-        Ok(if new.text == LOSES {
+        let loses = match new.text.as_str() {
+            LOSES => true,
+            LOSES_ONE => *one.person == person("pupil-1"),
+            _ => false,
+        };
+        Ok(if loses {
             Verdict::Failed
         } else {
             Verdict::Passed
@@ -691,6 +699,7 @@ impl Stage {
         let stage = Self {
             visits: visits(eyes.clone(), speed.clone(), clock.clone()),
             builds: Arc::new(FakeBuildAgain::new(fleet.clone())),
+            real_builds: Mutex::default(),
             checks: Arc::new(FakeChecks::new(move |check, wish, world| {
                 checks.check(check, wish, world)
             })),
@@ -1010,8 +1019,9 @@ impl Stage {
     }
 
     fn written_first(&self) -> Arc<WrittenFirst> {
+        let real = self.real_builds.lock().unwrap().clone();
         Arc::new(WrittenFirst {
-            builds: self.builds.clone(),
+            builds: real.unwrap_or_else(|| self.builds.clone()),
             ledger: self.ledger.clone(),
             trouble: self.trouble.clone(),
         })
@@ -1206,7 +1216,7 @@ fn uses(id: &str) -> AppVersion {
 
 /// Looks into the ledger before each try: a try that nobody wrote down would be given away by a crash.
 struct WrittenFirst {
-    builds: Arc<FakeBuildAgain>,
+    builds: Arc<dyn BuildAgain>,
     ledger: Arc<FakeLedger>,
     trouble: Arc<Trouble>,
 }

@@ -19,7 +19,9 @@ pub use apply::apply;
 pub use comparison::{PageFinding, verdict_of};
 pub use decide::{Decision, GoesTo, Then, decide};
 pub use standing::{Doubt, cannot_start, decision, doubt, left_behind, people, result, rounds};
-pub(crate) use standing::{last_has_failed, no_is_final, old_version, waits_for_the_owner};
+pub(crate) use standing::{
+    last_has_failed, last_try, no_is_final, old_version, waits_for_the_owner,
+};
 pub use versions::{InUse, TreeError, Versions};
 pub(crate) use work::needs_old_version;
 pub use work::work;

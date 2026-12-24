@@ -42,6 +42,10 @@ pub struct CompareInput {
     pub locked_check: LockedCheck,
     /// The addresses of all pages, without a query.
     pub known_pages: BTreeSet<String>,
+    /// Whose name is whose, from the data that the worlds are copies of, and never from a page.
+    pub people: BTreeMap<PersonId, String>,
+    /// What each journey types or chooses in a form. The pages of the check have what the check typed.
+    pub typed: BTreeMap<JourneyId, Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -171,6 +175,8 @@ pub enum Fault {
     Styles,
     /// The same for a part of the page.
     Content,
+    /// It names somebody whom neither the old version nor the new app names at this step (spec 05, "Names of people").
+    Names,
     Reads,
     Saves,
     Status,

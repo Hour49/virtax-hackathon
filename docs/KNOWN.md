@@ -11,18 +11,27 @@ State them plainly. The README and the video script are written from this file.
 - **Ten wishes through our own builder: 9 of 10 came out, and that doesn't mean right.** 30 to 33 of 40 lines, two judges, 2 or 3 of 10 wishes right
   in every line. The first judge counts 33 lines and 3 wishes, the second 30 and 2. All nine had passed their check. Both judges are Claude agents.
   Details: `evidence/ten-wishes/README.md`.
+- **Why 7 to 10 of these 40 lines are wrong** (read from the stored runs by the agent that works on the builder, not by a judge): three are our fault alone, because
+  our check never looked at a child without a task, and no rule of ours says that what one puts away must come back. Seven need something that the
+  sentence doesn't say, such as on which page, or if late work counts as missed. In two of the seven the code has a mistake of its own too. So better
+  prompts alone can't get all 40 right: the person has to look, and say it another way.
+- **We tried three more rules in the prompts, and they are not in the product.** Wishes 1, 3 and 9, one run each, 24 December: two of the three known faults were
+  gone, the one in wish 1 was not, and two things got worse: in wish 3 the tasks of two children were no longer in one
+  order by deadline, and in wish 1 only the latest two missed tasks stood beside a name, also if there were three. No judge has looked. Branch `w3-45-prompt-edges`.
 - **The list "missed two deadlines in a row" (wish 1, the one in the film) can leave a pupil out.** Two tasks have the same deadline, the pupil hands in
   the one that was set first, and misses the other and the task before. That is two in a row by the wish's own text, and the pupil isn't on the
   list. The film's version does this on both releases, and so does the one of the ten wishes (`evidence/ten-wishes/second-judge/raw/same-deadline.txt`).
-  All of them also count late work as missed. The page says that, the wish means it otherwise.
+  All of them also count late work as missed. The page says that; the lines that we wrote down for this wish mean it otherwise.
 - Checks see pages built on the server. Wishes that need scripts in the browser are not supported at first.
 - A check does not see styles. Text that only a style hides counts as visible.
   So a wish that changes only the looks is refused: no check could tell whether it works.
 - A check applies no rules that only a browser applies, such as `required` or a number field with letters in it.
 - A hostile page can misuse saves its user is allowed to make, and can show a fake login form inside its frame.
-- **The code of a wish also runs in the machine of each wish that is built on it,** and nobody can check what it does there. An update
-  believes nothing that such a machine says about its files: it makes them from the ledger. But the first build of a wish on another
-  one, "Try it", and the question to the AI in an update still ask the machine of the other wish for its files.
+- **The code of a wish also runs in the machine of each wish that is built on it,** and nobody can check what it does there. We
+  believe nothing that such a machine says about its files: a first build, "Try it" and an update make them from the ledger.
+- At most 32 wishes can stand on each other (a starting value). The next one ends before anybody pays for a question, and the owner
+  has to look at it. An update tests each version with the checks of all that it stands on, each in a world of its own, so 32 of
+  them need 528 worlds.
 - Without Chrome 152 or later, a link opened in a new tab can carry data out of a hostile page.
 - On a normal domain, a hostile version could fill the browser with cookies for all our addresses and lock its user out
   until they delete them. A real installation needs a domain on the Public Suffix List.
@@ -40,6 +49,10 @@ State them plainly. The README and the video script are written from this file.
   switch.
 - We build and test on one virtax server. It runs in a virtual machine on a desktop PC, so times measured there are
   not for publishing without saying so.
+- **We work around a mistake of virtax 0.1.19.** When two disks need the same new image at the same moment, it sometimes writes the
+  image's layer twice, and then no machine can read it. So we make one disk from an image at a time (the lock `image` in
+  `crates/adapters/virtax/src/lib.rs`). By its title and its code, a change in 0.1.20 (`193b39dd`) seems to repair this. We haven't
+  tried it, and we stay on 0.1.19 until the event is over, because all our runs were made with it.
 - **Forks need more memory than containers.** In our first live test (virtax 0.1.19, nested VM, stand-in app), one more
   person added 22 MiB as a fork, 14 as a container and 175 as a whole machine (middle of three runs). One more run,
   which also checked every page fully, gave 25.8 for a fork and 12.9 for a container. The first fork costs
@@ -104,16 +117,23 @@ State them plainly. The README and the video script are written from this file.
 - The comparison in an update misses a failure that looks like "nothing": if a version says "nothing this week" because it could
   not read the data, no normal journey shows it.
 - When the owner compares two pages, they see them without the app's pictures and without what a script would do. At most four pairs
-  and 2 MiB are kept. The others are only named.
+  and 2 MiB are kept. The others are only named. **The four are the first ones in order, not the most telling ones:** for Mira's wish, 28 steps
+  looked different. Her four pairs showed two pages, and six other pages that also differ were only named, in all three stored runs that list
+  this (`evidence/golden-2/`). A yes counts for those too.
 - An update that is going on in the ledger of an older program is read as damaged by a newer one that stores more about it. So
   don't replace the program in the middle of an update: let it end, or stop it, first.
 - **That comparison is strict, so it also refuses rebuilt wishes that are fine** but save or work in another way than before: all
   ticks of a task are saved in one go, old ticks are rewritten once in a new form, there are links instead of a box to choose from,
   a button has another text, a list has another order, put-away messages are in a folded part of the same page, or a warning has a page of its own.
-- **Of 20 planted faults, 17 are noticed by at least one of our tests, and the comparison stops 11 of 20 harmless changes by mistake** (`evidence/faults/`,
-  containers, no virtax). It asks a person about 8 more, so only one goes through by itself. Nobody notices the names of other pupils on a page that the wish changes anyway, the same names out of sight in its source, and a
-  wrong order that shows only next to a later deadline. Of the eleven false alarms, three come only from one renamed label, two only from a page that is
+- **Of 20 planted faults, 19 are noticed by at least one of our tests, and the comparison stops 11 of 20 harmless changes by mistake** (`evidence/faults/`,
+  containers, no virtax). It asks a person about 8 more, so only one goes through by itself. For two of the 19, names of other pupils on a page or
+  in its source, we made a rule after we had seen that nobody notices them (17 before). Nobody notices a wrong order that shows only next to a later deadline. Of the eleven false alarms, three come only from one renamed label, two only from a page that is
   new in the release, and six from the change itself: other reads (2), other saves, another order, another button, and a menu in place of links.
+- **A rebuilt wish is stopped if it names a person whom neither its old version nor the new app names at that place,** and that can be wrong:
+  if the old version wrote the same name in another way (only the first name, or a tag or `&nbsp;` in the middle), a right version is stopped, too.
+- **That rule takes the names from the copy of the live data that the test runs in,** so it knows whoever is in the school. If somebody
+  there has an ordinary word as a name, a version that writes this word is stopped although it is right. If the names can't be read, the
+  update says "not now". Nobody notices if a page names somebody whose name is a part of the reader's own (Maria Pop, if Ana Maria Pop reads). It looks for mistakes: whoever wants to hide a name can. This ran on fakes only: our own test school and the one of the demo have the same ten people.
 - **A rebuilt wish that reads the same data in smaller pieces is stopped by mistake,** for example pupil by pupil instead of a whole class.
 - In the comparison, whoever made a wish opens its pages, but saves nothing there. If a rebuilt version shows everything and saves wrongly for its
   author alone, we may not notice it. Other people who use a shared version, and are neither its author nor in its check, are not looked at in the comparison.
@@ -216,6 +236,17 @@ State them plainly. The README and the video script are written from this file.
   open wish, but we still build it to its end, and its questions to the AI are paid. If they go back to the app that it
   was made for before it is built, it goes on, although the page said that it ends.
 - Nothing limits how many wishes one person makes, one after the other. All wishes share one spend cap.
+- **A wish can wait without an end because of the spend cap.** Before each question to the AI, we set aside the most that
+  it can cost. Through `claude -p` that is almost 2 dollars, while the 19 questions of our run of ten wishes cost 0.11 to
+  0.22 each. If the answer gets lost, all of it stays counted, because we can't know what was paid. When the next question
+  doesn't fit under the cap any more, the wish waits and tries again, and that never ends by itself. The page says only
+  that the wish has to wait. Only a higher cap helps, and that is for the owner to decide.
+- **A version whose health page computes for more than about 5 seconds can pass its test and then not start for the
+  trial.** The test asks that page once and waits 10 seconds. A start asks twice with 0.3 seconds and then with 10 seconds
+  each, for 30 seconds in all, and the machine goes on with each question that we gave up. With the class app
+  in a container (1 processor, 256 MB, 24 December 2026), a page that computes for 3 seconds started after 9.1 to 9.4
+  seconds and one that computes for 5 seconds after 26.9 to 28.4, in four runs each. With 6 seconds it never started, in
+  three runs. The author then reads that the owner has to look at the wish.
 - We work on two wishes at the same time, and the others wait in line. Two is a guess. A wish that had trouble comes after
   all that had none, so it can wait for long while many new ones come.
 - A wish that has to wait because of trouble on our side is tried again after 5 seconds, then after longer and longer
@@ -296,7 +327,7 @@ State them plainly. The README and the video script are written from this file.
   for some parts or without an AI, and run 5 was finished by hand. In run 7 the script got to its end by itself, two wishes were
   rebuilt by the AI and came along, and no save was lost. But one person got an error page (502), because a data request took over 2 seconds.
   **It passed twice (runs 8 and 10), with 42 and 46 checks; and once more with two mistakes that we planted (run 11, 51 checks),** both stopped before anybody had them. In run 11, 52 of 699 pages took over 2 seconds (4.3 at most), and we don't know why. Run 9 failed: after the owner's first yes, the page of the second question was
-  a 404, and that is repaired. **Run 12 failed too:** 1 of 685 pages was our own error page (503), because a data request waited 1.5 seconds for the ledger while the disk was busy. Since then a read of a machine or a version that nobody is writing no longer waits for the commits of others. That is tested without virtax only, and no run there has shown yet that it is enough. A page that wakes or starts a machine still waits for the disk. Two passes, and one with planted mistakes, are few, on a busy desktop but with no other build of ours beside them. In run 8 the test program called what the owner's
+  a 404, and that is repaired. **Run 12 failed too:** 1 of 685 pages was our own error page (503), because a data request waited 1.5 seconds for the ledger while the disk was busy. Since then a read of a machine or a version no longer waits for the commits of others, if that row was read before and nobody has written it since. The first read after a start or after a write of the row still waits. That is tested without virtax only, and no run there has shown yet that it is enough. A page that wakes or starts a machine still waits for the disk. Two passes, and one with planted mistakes, are few, on a busy desktop but with no other build of ours beside them. In run 8 the test program called what the owner's
   buttons call, and in runs 10 and 11 it used the owner's pages. One of the four wishes stayed on its old version each time, as expected. We don't know what the 502 of run 7 waited for: `evidence/golden-2/README.md`.
 - After an update, each browser remembers for itself what it has told a person. So on a second device, or after deleting the
   cookies, they hear once more that their version came along or stays. The reason is one of four short ones and doesn't say which
