@@ -37,7 +37,7 @@ called() {
     echo "$*" >>"$folder/calls"
     [ -e "$folder/middle" ] || { touch "$folder/middle"; kill "-$signal" $$; }
 }
-for name in clean_vm docker look_at_server look_into remove remove_images remove_labelled say stage_down stop_both tells; do
+for name in clean_vm docker look_at_server look_into remove remove_images remove_labelled say stage_down stop_both take_hears tells; do
     eval "$name() { called $name \\"\\$@\\"; }"
 done
 """
