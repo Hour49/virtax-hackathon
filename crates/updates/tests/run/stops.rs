@@ -82,7 +82,27 @@ fn a_new_app_that_cannot_start_stops_the_update() {
 /// It leaves its first change in place, and only in a copy.
 #[test]
 fn a_database_change_that_fails_stops_the_update() {
-    stops_after(|stage| stage.live.faults.next(LiveCall::Migrate, LiveFault::Fails));
+    stops_after(|stage| {
+        stage
+            .live
+            .faults
+            .next(LiveCall::Migrate, LiveFault::Refuses)
+    });
+}
+
+/// The database of a world was away for a moment. That says nothing about the release, so the same comes
+/// again, in a new world.
+#[test]
+fn a_connection_that_is_lost_during_a_change_is_no_verdict() {
+    let stage = Stage::new(&SCHOOL[..1]);
+    let program = stage.program();
+    stage.begins(&program);
+    stage.live.faults.next(LiveCall::Migrate, LiveFault::Fails);
+    program.why_not_now();
+    assert_eq!(stage.live.faults.left(), 0);
+    assert_eq!(stage.worlds(), 0, "the half changed copy is gone");
+    assert_eq!(program.goes_on(), Now::NoUpdate);
+    assert!(stage.check(&program));
 }
 
 /// Nobody knows if it is the fault of the release, so the same comes again.

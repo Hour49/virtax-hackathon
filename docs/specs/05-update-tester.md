@@ -67,6 +67,8 @@ Until `switching`, live users are not touched, apart from the short pause for th
 | The plain new app gave no answer, also when it is compared with itself | "Not now", as often as it happens. The owner can stop the update |
 | The plain new app differs from itself | The update stops, and the owner hears where |
 | The check has to type into a field, and in this app it is a list or a box (`CheckError::NotTyped`) | The code is at fault. This try has failed, and the next one hears that such a field has to be a text field, in the words that the first build has for it (`TEXT_FIELD`). What the check runner says tells what the check does, so it goes only into the log. In the plain new app it stops the update, and the owner reads it |
+| Postgres refuses a database change of the release (`StoreError::Refused`: severity ERROR, and a code that is about the change), or the release names a change that this program does not have | For the plain new app the update stops, and the owner reads the code. In a later world it is "not now", because it has worked before |
+| The database could not be reached during a change, or said nothing about the change: a lost connection, a time limit, no room, a lock that somebody else holds (classes 08, 40, 53, 57, 58, F0 and XX, and 55006 and 55P03) | "Not now". The world is thrown away, and the same comes again in a new one. A moment without a connection says nothing about the release |
 | Anything else: the database, the ledger, the fleet, the platform, no room | The call ends with "not now". Whether the round or the go counts is decided below |
 | The program ended | The round or the go is used up, because the version could be what ended it |
 

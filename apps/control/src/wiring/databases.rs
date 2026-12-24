@@ -87,7 +87,9 @@ impl SchoolFiller for Databases {
             let filled = fill_machine(tunnels, machine, release, &starting, FIRST_ANSWER).await;
             filled.map_err(|error| match error {
                 StoreError::Unknown { why } => StepError::Unknown { why },
-                StoreError::Failed { .. } | StoreError::Damaged { .. } => StepError::Failed {
+                StoreError::Failed { .. }
+                | StoreError::Refused { .. }
+                | StoreError::Damaged { .. } => StepError::Failed {
                     why: error.to_string(),
                 },
             })

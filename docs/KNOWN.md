@@ -116,6 +116,8 @@ State them plainly. The README and the video script are written from this file.
   new app runs before anybody waits) were tested on fakes only, not on virtax yet.
 - An update doesn't say before it begins that the server is too small for it. The comparison of a wish needs five copies of the system
   at once, 5 x 768 MiB beside the live one. Without that room, the update says "not now" and why, again and again, until the owner stops it.
+- One statement of a database change may run for 10 seconds. If one always takes longer, the update says "not now" and names the code 57014,
+  again and again, until the owner stops it: we can't tell a slow change from a slow server.
 - After a switch, nobody can go back to an older version of theirs until the update is cleared up.
 - The tests of an update run in a copy of the live data. What a page showed never reaches the AI, and neither does an address that is not
   on the owner's list of pages. In the `live` profile that list is still empty, so the AI hears only which step failed and not on which page.
