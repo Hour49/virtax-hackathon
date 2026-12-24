@@ -13,7 +13,8 @@ use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::class_app_v2;
 use yours_core::formats::release::{Migration, MigrationId};
 use yours_core::ids::{
-    ActionId, ExtraKey, FamilyId, JobId, OperationId, PersonId, ReleaseId, RowId, SaveStep,
+    ActionId, ExtraKey, FamilyId, JobId, MachineId, OperationId, PersonId, ReleaseId, RowId,
+    SaveStep,
 };
 use yours_core::ports::live::{
     AccessChange, ChangeError, CopyRecords, DataError, Gate, Job, LiveRelease, LiveStore,
@@ -96,6 +97,11 @@ struct Database {
 pub struct DatabasePoint(Database);
 
 impl DatabasePoint {
+    pub fn with_gate(mut self, gate: Gate) -> Self {
+        self.0.gate = gate;
+        self
+    }
+
     pub fn gate(&self) -> Gate {
         self.0.gate
     }
@@ -112,6 +118,8 @@ impl DatabasePoint {
 #[derive(Default)]
 struct State {
     worlds: BTreeMap<World, Database>,
+    /// The databases in machines that no world has now.
+    machines: BTreeMap<MachineId, Database>,
     /// A transaction that was saved, but whose answer and effect are still to come.
     late: Option<(World, Database)>,
     sessions: Vec<Session>,
@@ -214,6 +222,19 @@ impl FakeLive {
         let mut state = lock(&self.state);
         state.land();
         state.worlds.remove(world).map(DatabasePoint)
+    }
+
+    /// This machine holds a database, and no world has it before `Connections::connect`.
+    pub fn leave_in(&self, machine: MachineId, rows: DatabasePoint) {
+        lock(&self.state).machines.insert(machine, rows.0);
+    }
+
+    /// What `leave_in` left there.
+    pub fn take_from(&self, machine: &MachineId) -> Option<DatabasePoint> {
+        lock(&self.state)
+            .machines
+            .remove(machine)
+            .map(DatabasePoint)
     }
 
     /// The database changes that are in place.
