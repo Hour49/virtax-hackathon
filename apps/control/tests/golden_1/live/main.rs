@@ -35,9 +35,9 @@ use serde_json::json;
 use std::fmt::Display;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::io::{AsyncBufReadExt, BufReader, stdin};
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
+use tokio::sync::mpsc;
 use town::Town;
 use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::util::SubscriberInitExt;
@@ -101,10 +101,18 @@ async fn serve(profile: &str) {
 /// One line after the other, so there is only one read at a time.
 async fn answers(ledger: &dyn Ledger) {
     let mut terminate = signal(SignalKind::terminate()).unwrap();
-    let mut lines = BufReader::new(stdin()).lines();
+    // In a thread of its own: with the input of tokio, the program would wait for one more line before it ends.
+    let (input, mut lines) = mpsc::unbounded_channel();
+    std::thread::spawn(move || {
+        for line in std::io::stdin().lines() {
+            if input.send(or_end(line)).is_err() {
+                return;
+            }
+        }
+    });
     loop {
         let line = tokio::select! {
-            line = lines.next_line() => or_end(line),
+            line = lines.recv() => line,
             _ = terminate.recv() => None,
         };
         match line.as_deref() {

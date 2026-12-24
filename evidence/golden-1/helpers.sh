@@ -30,10 +30,11 @@ marks_of() { # PERSON
         '. - $known[0].links - $known[0].headings | unique'
 }
 
-# They don't get our end of the program's input, or it would not end with this script.
+# They don't get our end of the program's input, or it would not end with this script. Their browser puts its folder into
+# ours, so it goes with it, and its command line shows whose it is.
 start_people() { # SECONDS ARGUMENT...: of people.js
     mkfifo "$work/to" "$work/from"
-    timeout -k 30 "$1" node "$HERE/people.js" "${@:2}" <"$work/to" >"$work/from" 2>"$work/people.said" {ask}>&- &
+    TMPDIR=$work timeout -k 30 "$1" node "$HERE/people.js" "${@:2}" <"$work/to" >"$work/from" 2>"$work/people.said" {ask}>&- &
     people=$!
     exec {to}>"$work/to" {from}<"$work/from"
 }

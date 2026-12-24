@@ -25,9 +25,9 @@ use yours_core::version::{BuiltOn, VersionRecord, WishState};
 use yours_testkit::build::{person, release};
 
 /// `pupil-2`, who makes the wish.
-const BEN: &str = "Dorian O'Vale";
+const BEN: &str = "Dorian O'Vale Class 7a";
 /// `pupil-3`, in the same class.
-const ZOE: &str = "Élia Vânt";
+const ZOE: &str = "Élia Vânt Class 7a";
 const NO_TRIAL: &str = "You are not trying a new version";
 
 /// Is this the normal app, as everybody has it?

@@ -20,8 +20,8 @@ starts() { # KIND: the program and its people, in a folder of their own
     trap ends EXIT
     start_program "$program" rehearse 127.0.0.1:0
     hears 60
-    # What they start has REHEARSAL in its environment, so it can be found. More LOOKS than the router keeps views.
-    LOOKS=40 REHEARSAL=$work start_people 170 "$heard" "Let me write down the next step that I want to do." Home "$shots" "$1"
+    # More looks than the router keeps views.
+    LOOKS=40 start_people 170 "$heard" "Let me write down the next step that I want to do." Home "$shots" "$1"
 }
 ends() {
     local code=$?
@@ -47,14 +47,14 @@ in_one_browser() ( # KIND
     wait "$control" || die "$1: the program did not stop cleanly"
     control=''
 )
-left() { grep -lsaF "REHEARSAL=$work" /proc/[0-9]*/environ | wc -l; }
+browsers() { pgrep -fc -- "$work" || true; } # the programs of our browser that run
 cut_off() (
     starts chromium
     IFS= read -r line <&"$from"
-    echo "cut off: at '$line' $(left) programs of the people are there"
-    [ "$(left)" -gt 2 ] || die "there is no browser to look for"
+    echo "cut off: at '$line', with $(browsers) programs of the browser"
+    [ "$(browsers)" -gt 0 ] || die "there is no browser to look for"
     stop_both
-    [ "$(left)" = 0 ] || die "$(left) of them are still there after the stop"
+    [ "$(browsers)" = 0 ] || die "$(browsers) of them are still there after the stop"
     echo "cut off: none is left"
 )
 in_one_browser chromium 2>&1 &
