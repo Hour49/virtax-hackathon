@@ -246,17 +246,18 @@ impl Open {
             }
             assert!(since.elapsed() < LONGEST, "not over in time: {standing:?}");
             last = Some(standing);
-            let began = Instant::now();
             match self.browser.tries(visitor, "/").await {
-                Ok(page) if !page.starts_with("HTTP/1.1 5") => pages += 1,
-                Ok(page) | Err(page) => {
-                    assert!(page.starts_with("HTTP/1.1 5"), "{page}");
+                Ok(page) => {
+                    assert!(!page.starts_with("HTTP/1.1 5"), "{page}");
+                    pages += 1;
+                }
+                Err((page, began)) => {
                     let still = &self.docker.still;
-                    let Some(longest) = still.spares(live, began, Instant::now()) else {
+                    let Some(held) = still.spares(live, &page, began, Instant::now()) else {
                         panic!("{page}")
                     };
                     println!(
-                        "a page failed, not counted: our stand-in held the live database for {longest:?} of it"
+                        "a page failed, not counted: our stand-in held the live database for {held:?} of it"
                     );
                 }
             }

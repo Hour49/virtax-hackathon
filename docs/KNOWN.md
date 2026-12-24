@@ -368,6 +368,9 @@ State them plainly. The README and the video script are written from this file.
   carries a wish over, another one stays on its old version, and the third asks the owner because it brings a script). What is not real there:
   **virtax** (a fake, and containers in place of its machines, so it says nothing about isolation, forks of memory, room or times), the doorman, and
   how the wishes came to be (the test writes them, and no AI builds one again).
+  A point of the live database holds its container still there, on a busy computer for more than 15 seconds. So one failed page of a visitor in a
+  run can be counted apart, only if the container stood still for 10 seconds or more of that request and until it failed. The output says then
+  "a page failed, not counted": look for it before you say that no visitor got an error.
 - The faster tests of golden path 2 (`apps/control/tests/golden_2`) have more fakes: the databases, the releases, the comparison of pages, the
   search for people's records, the test of an old version, and in all but one of them the building again.
 - Golden path 1, from a sentence to an app of one's own while others stay on the main app, works offline
