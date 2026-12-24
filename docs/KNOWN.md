@@ -53,9 +53,14 @@ State them plainly. The README and the video script are written from this file.
   in, while `control` was stopped.
 - What a person can do on virtax today: open the class app in a browser, choose an invented person, use its pages, save, and
   find it again after a restart of `control`. They can't make a wish, get a version of their own or see an update yet.
-- **Open hole (#111, 24 December):** a hostile version of one pupil can send so many messages that the teacher can't open
-  their message list any more, in the main app too: a list over 1,000 items is refused, and nobody can delete a message. No
-  data leaks. Shown in an offline test. The fix is planned.
+- A list of messages or assignments shows only the newest items, at most 1,000 with 400 KiB of text, and the page doesn't
+  say so yet (#111). Nobody can delete a message, so older ones can still be pushed out of the list: with the
+  longest messages one person needs six days, and six users of one shared hostile version need one.
+- A hostile version can use up the 50 messages (72 KiB) that its own user has for 24 hours. Then they can't write from the
+  main app either, and the page doesn't say why yet.
+- A teacher can't open the list of hand-ins any more when it has over 1,000 or is over 5 MiB. We don't shorten it, because a
+  missing hand-in would look like "not handed in". A pupil hands in once for each task, so with the worst text one pupil
+  needs more than 50 tasks for that, and several pupils together need fewer.
 - Two hostile versions together, each inside its limits, can hold all 16 connections to the database, so other people wait.
 - There are no passwords in the class app: every visitor can choose every invented person.
 - A check can't say "this list doesn't offer Dorian": what a list offers counts as the value of a field, not as text of the

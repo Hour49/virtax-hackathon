@@ -19,6 +19,7 @@ pub mod gate;
 pub mod guest;
 pub mod identity;
 pub mod ledger;
+pub mod lists;
 pub mod live;
 pub mod model;
 pub mod observations;
