@@ -5,11 +5,14 @@ A world is what the script finds after an update: the ledger, the live database,
 right one for each way in which the update can end, and no rule may be red there. In every other world here one thing is
 wrong, and exactly the rule that it breaks has to be red. The worlds are invented: this says nothing about virtax or `control`.
 """
+import copy
 import json
+import os
 import re
 import subprocess
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -152,26 +155,47 @@ RIGHT = {
 }
 
 
+ANY = object()  # whatever became of the wish
+
+
 class Rules(unittest.TestCase):
-    def only(self, rule, world):
-        case, red, said = world.says()
-        self.assertEqual(red, {rule}, said)
-        return case
+    """A test says what each of its worlds has to give, and the end of the test compares. So the worlds run side by side: one is
+    a row of about fifty short programs, and on a busy computer each of them waits for its turn."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.pool = ThreadPoolExecutor(min(8, os.cpu_count() or 1))
+        cls.addClassCleanup(cls.pool.shutdown)
+
+    def setUp(self):
+        self.asked = []
+
+    def gives(self, world, red, case=ANY, way="the_end", at_least=False, **name):
+        """These rules are red, and no other unless `at_least`. The test can change its world afterwards: this one is a copy."""
+        self.asked.append((self.pool.submit(copy.deepcopy(world).says, way), red, case, at_least, name))
+
+    def only(self, rule, world, case=ANY, **name):
+        self.gives(world, {rule}, case, **name)
+
+    def tearDown(self):
+        self.assertTrue(self.asked, "this test has asked nothing")
+        for number, (answer, red, case, at_least, name) in enumerate(self.asked, 1):
+            with self.subTest(world=number, **name):
+                got_case, got_red, said = answer.result()
+                self.assertEqual(got_red & red if at_least else got_red, red, said)
+                if case is not ANY:
+                    self.assertEqual(got_case, case, said)
 
     def test_each_way_to_end_is_named_and_breaks_no_rule(self):
         for wanted, world in RIGHT.items():
-            with self.subTest(wanted):
-                case, red, said = world().says()
-                self.assertEqual((case, red), (wanted, set()), said)
+            self.gives(world(), set(), wanted)
 
     def test_the_reason_in_our_bar_has_to_be_the_one_of_the_tests(self):
         for last, why in ((candidate(own="failed"), NOT_WORKING), ("not_usable", NOT_WORKING), ("running", NOT_SURE), (candidate("looks_different"), DIFFERENT),
                           (candidate("looks_different", owner={"by": "teacher-2", "is_fine": False}), DIFFERENT), (candidate("unsure"), NOT_SURE)):
             for said in (NOT_WORKING, DIFFERENT, NOT_SURE):
-                with self.subTest(last=last, said=said):
-                    world = World(now="main", old_build=True, last=last, bar=MAIN_WORDS.format(said))
-                    case, red, text = world.says()
-                    self.assertEqual((case, red), ("the main app", set() if said == why else {5}), text)
+                world = World(now="main", old_build=True, last=last, bar=MAIN_WORDS.format(said))
+                self.gives(world, set() if said == why else {5}, "the main app", last=last, said=said)
 
     def test_rule_1_somebody_else_is_on_another_version(self):
         for right in RIGHT.values():
@@ -209,25 +233,21 @@ class Rules(unittest.TestCase):
         for case, change in (("by itself", {"seen": []}), ("by itself", {"seen": [], "tried": []}), ("the old version is kept", {"open": False}),
                              ("rebuilt by the AI", {"handed_in": True}), ("the update stopped", {"label": "The normal app"}),
                              ("the main app", {"seen": MARKS}), ("by itself", {"upcoming": False}), ("the old version is kept", {"upcoming": True}), ("the main app", {"upcoming": False}), ("by itself", {"label": None, "error": "waits too long for the app"})):
-            with self.subTest(case, change=change):
-                world = RIGHT[case]()
-                world.saw["parent-1"].update(change)
-                self.assertEqual(self.only(3, world), case)
+            world = RIGHT[case]()
+            world.saw["parent-1"].update(change)
+            self.only(3, world, case, change=change)
 
     def test_rule_3_without_a_switch_they_are_on_the_version_from_before(self):
         for version in (NEW, "2" * 32):
-            with self.subTest(version):
-                world = RIGHT["the update stopped"]()
-                world.rows[0] = f"parent-1 {version} -"
-                world.machines[-1] = private("m-own", "parent-1", version, 3)
-                self.assertEqual(self.only(3, world), "the update stopped")
+            world = RIGHT["the update stopped"]()
+            world.rows[0] = f"parent-1 {version} -"
+            world.machines[-1] = private("m-own", "parent-1", version, 3)
+            self.only(3, world, "the update stopped", version=version)
 
     def test_rule_3_nobody_knows_the_version_that_they_have(self):
         world = World()
         world.rows[0] = f"parent-1 {'2' * 32} -"
-        case, red, said = world.says()
-        self.assertEqual(case, "nobody knows", said)
-        self.assertTrue({3, 5} <= red, said)
+        self.gives(world, {3, 5}, "nobody knows", at_least=True)
 
     def test_rule_4_something_is_left(self):
         for name, change in {
@@ -249,23 +269,20 @@ class Rules(unittest.TestCase):
             "no main app": lambda world: world.machines.pop(1),
             "another database on virtax": lambda world: setattr(world, "databases", "db-1\ndb-2"),
         }.items():
-            with self.subTest(name):
-                world = World()
-                change(world)
-                self.only(4, world)
+            world = World()
+            change(world)
+            self.only(4, world, name=name)
 
     def test_rule_4_what_an_update_leaves_that_gives_nobody_a_new_version(self):
         old_app = machine("m-old-app", {"app": {"kind": "everyone", "release": "release-1"}})
         new_app = machine("m-new-app", {"app": {"kind": "everyone", "release": "release-2"}})
         for case, app in (("the old version is kept", old_app), ("the main app", old_app), ("the update stopped", new_app)):
-            with self.subTest(case, left="a main app"):
-                world = RIGHT[case]()
-                world.machines.append(app)
-                self.assertEqual(self.only(4, world), case)
-            with self.subTest(case, left="the build of the new version"):
-                world = RIGHT[case]()
-                world.versions.append({"id": NEW, "build": {}})
-                self.assertEqual(self.only(4, world), case)
+            world = RIGHT[case]()
+            world.machines.append(app)
+            self.only(4, world, case, left="a main app")
+            world = RIGHT[case]()
+            world.versions.append({"id": NEW, "build": {}})
+            self.only(4, world, case, left="the build of the new version")
         world = RIGHT["the main app"]()
         world.machines.append(private("m-own", "parent-1", OLD, 2))
         self.only(4, world)
@@ -277,7 +294,7 @@ class Rules(unittest.TestCase):
     def test_rule_4_without_a_switch_the_machine_of_the_trial_may_still_be_there(self):
         world = RIGHT["the update stopped"]()
         world.machines.append(private("m-trial", "parent-1", OLD, 2))
-        self.assertEqual(world.says()[1], set())
+        self.gives(world, set())
         world.machines.append(private("m-of-the-update", "parent-1", OLD, 1))
         self.only(4, world)
 
@@ -285,25 +302,24 @@ class Rules(unittest.TestCase):
         said = [RIGHT[case]().saw["parent-1"]["bar"] for case in RIGHT if case != "rebuilt by the AI"]
         for case, right in RIGHT.items():
             for bar in {*said, "The app was updated."} - {right().saw["parent-1"]["bar"]}:
-                with self.subTest(case, bar=bar):
-                    world = right()
-                    world.saw["parent-1"]["bar"] = bar
-                    self.assertEqual(self.only(5, world), case)
+                world = right()
+                world.saw["parent-1"]["bar"] = bar
+                self.only(5, world, case, bar=bar)
 
     def test_rule_5_another_release_is_live(self):
         for case, release in (("by itself", "release-1"), ("the update stopped", "release-2")):
             world = RIGHT[case]()
             world.release = release
-            self.assertEqual(self.only(5, world), case)
+            self.only(5, world, case)
 
     def test_rule_5_our_bar_tells_somebody_else_of_a_version(self):
         for case, said in (("by itself", "The app was updated, and your version came along."), ("the update stopped", "The app was updated.")):
             world = RIGHT[case]()
             world.saw["parent-2"]["bar"] = said
-            self.assertEqual(self.only(5, world), case)
+            self.only(5, world, case)
         world = World()
         world.saw["teacher-1"]["bar"] = ""  # it says this once, and they opened the app before
-        self.assertEqual(world.says()[1], set())
+        self.gives(world, set())
 
     def test_rule_6_an_update_that_did_not_begin_or_did_not_end_is_no_result(self):
         never_ends = World("migrated", now=OLD, old_build=True, last="running", bar="", cleared_up=False)
@@ -312,29 +328,24 @@ class Rules(unittest.TestCase):
         never_begins.update, never_begins.standing = None, "Idle"
         for wanted, world in (("the update did not get to its end", never_ends), ("the update did not begin", never_begins)):
             for way in ("the_end", "whole_half"):
-                with self.subTest(wanted, way=way):
-                    case, red, said = world.says(way)
-                    self.assertEqual((case, red), (wanted, {6}), said)
+                self.gives(world, {6}, wanted, way)
 
     def test_rule_6_the_whole_second_half_is_green_when_the_update_ends(self):
         for wanted, world in RIGHT.items():
-            with self.subTest(wanted):
-                case, red, said = world().says("whole_half")
-                self.assertEqual((case, red), (wanted, set()), said)
+            self.gives(world(), set(), wanted, "whole_half")
 
     def test_rule_6_it_is_not_cleared_up_or_does_not_say_why_it_stopped(self):
         for case in RIGHT:
             world = RIGHT[case]()
             world.update["cleared_up"] = False
-            self.assertEqual(self.only(6, world), case)
+            self.only(6, world, case)
         for why in (None, ""):
             world = RIGHT["the update stopped"]()
             world.update["why_stopped"] = why
             self.only(6, world)
 
     def test_rule_6_the_people_are_gone_before_the_rules_were_checked(self):
-        case, red, said = World().says("gone_before")
-        self.assertEqual((case, red), (None, {6}), said)
+        self.gives(World(), {6}, None, "gone_before")
 
 
 class Kept(unittest.TestCase):
