@@ -3,6 +3,7 @@
 use super::answers::set_cookie;
 use super::html::escape;
 use super::news::{self, News, REMEMBERED};
+use super::whose::short;
 use super::{Answer, Frame, TOLD_WISH_COOKIE};
 use crate::router::cookie;
 use http::HeaderMap;
@@ -11,7 +12,7 @@ use yours_core::choice::Notice;
 use yours_core::ids::{Hash, PersonId, VersionId};
 use yours_core::ports::ledger::LedgerError;
 use yours_core::version::{VersionRecord, WishState};
-use yours_wishes::build::{self, End, Look, No};
+use yours_wishes::build::{self, End, Look, No, NotYet};
 
 /// The one line below our bar.
 #[derive(Debug, PartialEq, Eq)]
@@ -102,6 +103,24 @@ impl Frame {
                 tracing::warn!(%error, "our bar can't say why a wish was not built");
                 false
             }
+        }
+    }
+
+    /// For the bar of a trial, as markup. The name comes from the AI's check, so it is a text from outside.
+    pub(super) async fn where_to_look(&self, version: &VersionId) -> String {
+        let link = match build::look(&*self.outside.ledger, version).await {
+            Ok(Look::Ended(End::Checked(checked))) => checked.look_at,
+            // An update made this version, say.
+            Ok(_) | Err(NotYet::NoSuchWish) => None,
+            Err(error) => {
+                tracing::warn!(%error, "the bar of a trial can't say where the new thing is");
+                None
+            }
+        };
+        let link = link.map(|link| short(link.as_str()));
+        match link.filter(|link| !link.is_empty()) {
+            Some(link) => format!("New on the first page: \"<bdi>{}</bdi>\".", escape(&link)),
+            None => "Look around, then decide.".to_owned(),
         }
     }
 }

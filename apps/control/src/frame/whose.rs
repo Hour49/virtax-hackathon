@@ -86,7 +86,7 @@ fn label(words: Option<&WishWords>) -> String {
 }
 
 /// The words of a wish as one short line. It is cut before it is escaped, so no half of an `&amp;` is left.
-fn short(words: &str) -> String {
+pub(super) fn short(words: &str) -> String {
     let seen: String = words
         .chars()
         .filter(|c| !turns_the_text(*c))

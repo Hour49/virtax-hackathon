@@ -3,7 +3,9 @@
 use super::NotUsable;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::json;
-use yours_core::formats::check::{Check, Failure, FailureReason, Names};
+use yours_core::formats::Label;
+use yours_core::formats::check::{Action, Check, Failure, FailureReason, LinkTarget, Names, Step};
+use yours_core::ids::PersonId;
 use yours_core::ports::versions::{CheckRun, CheckWorth, StepRun};
 
 /// A check that the AI proposes. It counts only once it has failed without the wish.
@@ -99,13 +101,17 @@ fn word(name: impl Serialize) -> String {
 pub struct FrozenCheck {
     says: String,
     check: Check,
+    look_at: Option<Label>,
 }
 
 impl FrozenCheck {
     /// Takes the draft away. Both runs are without the wish and must agree: each step passed in both,
     /// failed for the same reason, or was not reached. So the second one is worth as much as the first.
+    ///
+    /// `is_like_author`: this test person has the role of whoever made the wish.
     pub(super) fn freeze(
         draft: Draft,
+        is_like_author: impl Fn(&PersonId) -> bool,
         first: &CheckRun,
         second: &CheckRun,
     ) -> Result<Self, NotUsable> {
@@ -130,7 +136,12 @@ impl FrozenCheck {
             return Err(NotUsable(why));
         }
         let Draft { says, check } = draft;
-        Ok(Self { says, check })
+        let look_at = new_on_the_first_page(&check, first, is_like_author);
+        Ok(Self {
+            says,
+            check,
+            look_at,
+        })
     }
 
     /// For the question about the code. It never gets the check.
@@ -146,6 +157,41 @@ impl FrozenCheck {
     pub fn says(&self) -> &str {
         &self.says
     }
+
+    /// `Checked::look_at`.
+    pub fn look_at(&self) -> Option<&Label> {
+        self.look_at.as_ref()
+    }
+}
+
+/// The link of the first scene that proves one (spec 04, "Where the new thing is"). `run` is without the wish.
+fn new_on_the_first_page(
+    check: &Check,
+    run: &CheckRun,
+    is_like_author: impl Fn(&PersonId) -> bool,
+) -> Option<Label> {
+    let mut steps = run.steps.iter();
+    check.scenes.as_slice().iter().find_map(|scene| {
+        // The run has the steps of all scenes in one row. Each scene takes its own, also if it proves nothing.
+        let one = scene.steps.as_slice();
+        let ran: Vec<&StepRun> = steps.by_ref().take(one.len()).collect();
+        let [
+            Step::Do(Action::Open(page)),
+            Step::Do(Action::Follow(LinkTarget::Link { link, within: None })),
+            ..,
+        ] = one
+        else {
+            return None;
+        };
+        let was_missing = matches!(
+            ran.get(1),
+            Some(StepRun::Failed(failure)) if failure.reason == FailureReason::NotFound
+        );
+        let is_named = check.names.links.as_slice().contains(link);
+        let is_proved =
+            page.as_str() == "/" && is_like_author(&scene.person) && is_named && was_missing;
+        is_proved.then(|| link.clone())
+    })
 }
 
 /// The only other way to one: from the done step that froze it. With `Deserialize`, any text could
@@ -155,7 +201,18 @@ pub(super) fn from_done_step<'de, D: Deserializer<'de>>(step: D) -> Result<Froze
     struct Stored {
         says: String,
         check: Check,
+        /// Wishes from before 24 December 2026 don't have it.
+        #[serde(default)]
+        look_at: Option<Label>,
     }
-    let Stored { says, check } = Stored::deserialize(step)?;
-    Ok(FrozenCheck { says, check })
+    let Stored {
+        says,
+        check,
+        look_at,
+    } = Stored::deserialize(step)?;
+    Ok(FrozenCheck {
+        says,
+        check,
+        look_at,
+    })
 }

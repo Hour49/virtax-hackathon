@@ -79,11 +79,12 @@ impl Frame {
             Err(ViewError::NoTrial) => return Err(self.no_trial()),
             Err(error) => return Err(self.failed(&error)),
         };
+        let look = self.where_to_look(&version.id).await;
         let (app, manage) = (self.origin("app"), self.origin("manage"));
         let bar = format!(
             "<header class=\"bar trial\"><h1>You are trying a new version</h1><p>Your wish was:</p>\
              <blockquote tabindex=\"0\" aria-label=\"Your wish\">{}</blockquote>\
-             <p>Look around, then decide. Until you say yes, your own app stays as it is.</p>\
+             <p>{look} Until you say yes, your own app stays as it is.</p>\
              <nav aria-label=\"Your decision\">\
              <a class=\"button main\" href=\"{}{TRIAL_YES}\">Yes, keep it</a>\
              <a class=\"button\" href=\"{}{TRIAL_NO}\">No, remove it</a>\
