@@ -26,7 +26,7 @@ pub(crate) use html::inside;
 use http::{Method, Request, Response, StatusCode};
 pub use inside::Pages;
 pub use manage::{ManagePage, Says};
-pub use starting::Starting;
+pub use starting::{StartStep, StartSteps, Starting};
 use std::sync::Arc;
 use std::time::Duration;
 use yours_core::access::Role;
@@ -72,6 +72,8 @@ pub struct TestPerson {
     pub name: String,
     /// The sign-in page has a group for each role.
     pub role: Role,
+    /// A few words from the school that say who this is, for example "Class 7a". `None`: there is nothing to say.
+    pub about: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -81,6 +83,8 @@ pub struct Settings {
     /// The same as in the router's settings: with the port if it is not the usual one.
     pub host: String,
     pub people: Vec<TestPerson>,
+    /// Who has the pages for the owner, so the bar on `manage` leads them there.
+    pub owners: Vec<PersonId>,
     /// Text that stands on top of each page of ours, for example what kind of demo this is. `None`: nothing does.
     /// The app in the frame never has it.
     pub sentence: Option<String>,
@@ -100,6 +104,7 @@ impl Settings {
             scheme: scheme.to_owned(),
             host: host.to_owned(),
             people,
+            owners: vec![],
             sentence: None,
             session_life: Duration::from_secs(7 * 24 * 60 * 60),
             code_life: Duration::from_secs(60),

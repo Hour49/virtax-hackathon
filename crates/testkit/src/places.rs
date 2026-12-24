@@ -38,11 +38,19 @@ pub struct Place<'a> {
 
 pub type Watch = Box<dyn Fn(&Place<'_>) + Send + Sync>;
 
+/// Somebody else does this before the next calls with this name.
+struct Meanwhile {
+    name: String,
+    times: usize,
+    happens: Box<dyn FnMut() + Send>,
+}
+
 #[derive(Default)]
 pub struct Places {
     /// It ends at this one. The first is 1.
     ends_at: Option<usize>,
     hangs: Option<(String, Hangs)>,
+    meanwhile: Mutex<Option<Meanwhile>>,
     is_hanging: AtomicBool,
     passed: AtomicUsize,
     calls: Mutex<Vec<String>>,
@@ -71,6 +79,31 @@ impl Places {
         Self {
             hangs: Some((name.to_owned(), when)),
             ..Self::default()
+        }
+    }
+
+    /// Somebody else does this right before each of the first calls with this name. The program does not
+    /// notice.
+    pub fn meanwhile(name: &str, times: usize, happens: impl FnMut() + Send + 'static) -> Self {
+        let meanwhile = Meanwhile {
+            name: name.to_owned(),
+            times,
+            happens: Box::new(happens),
+        };
+        Self {
+            meanwhile: Mutex::new(Some(meanwhile)),
+            ..Self::default()
+        }
+    }
+
+    fn let_it_happen(&self, name: &str) {
+        let mut meanwhile = lock(&self.meanwhile);
+        if let Some(one) = meanwhile.as_mut()
+            && one.name == name
+            && one.times > 0
+        {
+            one.times -= 1;
+            (one.happens)();
         }
     }
 
@@ -120,6 +153,7 @@ impl Places {
         }
         self.note(name);
         self.hang(name, Hangs::Before).await;
+        self.let_it_happen(name);
         let answer = call.await;
         self.hang(name, Hangs::After).await;
         if self.is_the_end(At::AfterCall, name) {

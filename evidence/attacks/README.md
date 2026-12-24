@@ -10,11 +10,11 @@ evidence/attacks/show FILE          # a result file of the first two as a table,
 ```
 
 `show` takes everything from the file, so it needs no Docker and no virtax. It ends with 1 if the run was not as expected, and with 2, without a
-table, if a row is missing or has a name that it doesn't know. So it refuses the two offline files from before the limit for each sender
-(`0407` and `0430`): they have other rows. A new attack needs its words in [`show`](show). Its tests: `python3 evidence/attacks/test_show.py`.
+table, if a row is missing or has a name that it doesn't know. So it refuses the older offline files
+(`0407`, `0430` and `0539`): they have other rows. A new attack needs its words in [`show`](show). Its tests: `python3 evidence/attacks/test_show.py`.
 
 ```bash
-evidence/attacks/show evidence/attacks/results/offline-2026-12-24-0539.json   # without virtax
+evidence/attacks/show evidence/attacks/results/offline-2026-12-24-1507.json   # without virtax
 evidence/attacks/show evidence/attacks/results/live-2026-12-24-0625.json      # on virtax
 ```
 
@@ -38,7 +38,7 @@ The results are in [`results/`](results), with the command, versions, commit and
 | X7b | Connect to `control` or another program on the server | virtax lets a machine open nothing to the server | **Not possible on virtax.** Instead: the same call from the server itself. That a machine does reach the doorman is in `doorman/live.sh` | Only virtax | **Shown on virtax,** in four runs on 24 December: `live.sh` |
 | X7c | Reach the data endpoint without the doorman | The doorman's key | The key is added for the caller | Offline. With the defence on also `doorman/live.sh`, L4 | **Shown:** `past_the_doorman` in [`offline/passes.rs`](offline/passes.rs) |
 | X8 | Send data out through the browser, 25 ways by name | Policy, closed frame and allowlist together | Each layer alone, and all of them | Chromium and Firefox | **Shown:** [`evidence/browser`](../browser/README.md). Three ways in Firefox and two in Chromium don't get out without protection either, so they say nothing |
-| X9 | Press one of our own buttons from an app page | Separate addresses, the check of `Origin`, a one-time form ID | Each check alone, then both | Offline. The browser's part is in `evidence/browser` ("form to manage", "fetch to manage", "press our button") | **Shown:** `our_own_button_from_an_app_page` in [`offline/pages.rs`](offline/pages.rs), for "sign out". **There is no "approve" button yet** (#45, #51), so X9 has to run again when there is one |
+| X9 | Press one of our own buttons from an app page | Separate addresses, the check of `Origin`, a one-time form ID | Each check alone, then both | Offline. The browser's part is in `evidence/browser` ("form to manage", "fetch to manage", "press our button") | **Shown** in [`offline/pages.rs`](offline/pages.rs): `our_own_button_from_an_app_page` for "sign out", and `our_own_button_on_manage_from_an_app_page` for "Use this", which changes the app that a person uses. **There is no "approve" button yet** (#45, #51), so X9 has to run again when there is one |
 | X10 | Keep a page of Ana and show it to Ben | A private fork for each person | One shared machine | Offline through the real router. The class app with real PHP in Docker | **Shown:** `a_page_that_keeps_what_it_showed` in [`offline/pages.rs`](offline/pages.rs), and with real PHP in [`guests/hostile/full/test`](../../guests/hostile/full/test). **In a shared machine this attack works.** That is why a version is shared only after a review |
 | X11a | Send a flood of data requests from one page | 4 at once for each page, 8 connections for each machine | Both limits taken away | Offline, with a store that has as many places as our database pool (16) | **Shown:** `a_flood_from_one_page` in [`offline/flood.rs`](offline/flood.rs). Each limit alone is enough |
 | X11b | Fill the memory, or use all of the processor | Each fork has a fixed size | Memory: a machine three times as large. Processor: both people in one machine | Only virtax, with limits inside our own VM | **Shown on virtax** in runs 8 to 10 on 24 December, with a new measure: `live.sh`. With the old one, only one run of seven had shown it: the defence held whenever it was measured, but without it the attack often did not count as working. See below |

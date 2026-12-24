@@ -62,7 +62,7 @@ const SHARED: [&str; 9] = [
     "operation",
     "publish",
     "retire",
-    "save_version",
+    "replace_version",
     "version",
     "versions",
 ];
@@ -242,19 +242,25 @@ impl<T: Ledger> Ledger for Through<T> {
         approve(approval: &'a Approval) -> (), LedgerError;
         take_back(build: &'a BuildHash, at: Time) -> (), LedgerError;
         approval(build: &'a BuildHash) -> Option<Approval>, LedgerError;
+        save_version(version: &'a VersionRecord) -> (), LedgerError;
         save_update(update: &'a UpdateRecord) -> (), LedgerError;
+        replace_update(was: Option<&'a UpdateRecord>, now: &'a UpdateRecord) -> (), LedgerError;
         update(id: &'a UpdateId) -> Option<UpdateRecord>, LedgerError;
         updates() -> Vec<UpdateRecord>, LedgerError;
     }
 
-    fn save_version<'a>(&'a self, version: &'a VersionRecord) -> Answer<'a, (), LedgerError> {
+    fn replace_version<'a>(
+        &'a self,
+        was: Option<&'a VersionRecord>,
+        now: &'a VersionRecord,
+    ) -> Answer<'a, (), LedgerError> {
         let work = Box::pin(async move {
-            self.0.save_version(version).await?;
-            let saved = (version.id.clone(), version.state);
+            self.0.replace_version(was, now).await?;
+            let saved = (now.id.clone(), now.state);
             self.1.state().saved.push(saved);
             Ok(())
         });
-        Box::pin(self.1.call("save_version", ledger(), work))
+        Box::pin(self.1.call("replace_version", ledger(), work))
     }
 }
 

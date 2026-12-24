@@ -127,11 +127,12 @@ Most people are idle most of the time. When a fork is idle, a rule decides what 
 
 | Situation | Action |
 |---|---|
-| Clicking often, or with an open connection or an unsaved draft | Keep it running |
+| Clicking often, or waiting for a page that is still being answered | Keep it running |
 | Quiet for a while | Put it to sleep (**hibernate**) and wake it on the next visit |
 | Gone for long | Delete it. The next visit starts a new fork from the clean point |
 
-- **The rule:** keep an idle fork until the memory it has used costs as much as bringing it back, then let it go. It needs no usage data to start with.
+- **The rule:** keep an idle fork until the memory it has used costs as much as bringing it back, then let it go. It needs no usage data to start with. What a second of waiting is worth is our choice: as much as 1 GiB of memory for one minute.
+- **An open page or an unsaved draft does not keep a fork awake.** Nobody can see an open tab. The draft is in the browser, so nothing is lost when the fork sleeps. The next click only waits a little longer.
 - **Later:** learn when each version is busy and have forks ready in time. We keep this only if it beats the simple rule on the same recorded clicks.
 - **The rule decides cost, never safety.** It cannot move anyone from a private fork to a shared VM.
 

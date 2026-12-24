@@ -6,6 +6,8 @@ use super::{
     room::Reservation,
     steps::health,
 };
+use crate::policy::{Fork, sleep_first};
+use std::collections::BTreeMap;
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::operation::StepError;
 use yours_core::ports::fleet::{FleetError, FreeRoom};
@@ -187,7 +189,7 @@ impl Coordinator {
             Ok(room) => return Ok(room),
             Err(no_room) => no_room,
         };
-        let mut idle = self.idle_forks().await?;
+        let idle = self.idle_forks().await?;
         let all = self
             .settings
             .app
@@ -196,7 +198,6 @@ impl Coordinator {
         if !no_room.is_enough_without(all, bytes) {
             return Err(FleetError::Full);
         }
-        idle.sort_by_key(|row| (row.last_used, row.id.clone()));
         let mut first = None;
         for row in idle {
             match self.put_aside(&row).await {
@@ -213,14 +214,26 @@ impl Coordinator {
         Err(first.unwrap_or(FleetError::Full))
     }
 
-    /// The forks that `make_room` may put to sleep, as far as their rows say it.
+    /// The forks that `make_room` may put to sleep, as far as their rows say it, in the order of the rule.
     async fn idle_forks(&self) -> Result<Vec<MachineRecord>, FleetError> {
-        let mut idle = self.outside.ledger.machines().await?;
-        for row in &mut idle {
-            self.last_used(row);
+        let mut rows = BTreeMap::new();
+        let mut forks = Vec::new();
+        for mut row in self.outside.ledger.machines().await? {
+            if !decisions::may_sleep(&row) {
+                continue;
+            }
+            self.last_used(&mut row);
+            let fork = Fork {
+                // Or about to be. Whoever calls this asks virtax.
+                is_awake: true,
+                open_leases: self.leases.open(&row.id),
+                last_used: row.last_used,
+            };
+            forks.push((row.id.clone(), fork));
+            rows.insert(row.id.clone(), row);
         }
-        idle.retain(|row| decisions::may_sleep(row) && self.leases.open(&row.id) == 0);
-        Ok(idle)
+        let order = sleep_first(forks);
+        Ok(order.iter().filter_map(|id| rows.remove(id)).collect())
     }
 
     pub async fn free_room(&self) -> Result<FreeRoom, FleetError> {
