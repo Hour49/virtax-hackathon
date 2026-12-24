@@ -5,6 +5,7 @@ use control::shell::site::Site;
 use control::wiring::{Mounted, Ports, mount, mount_with};
 use http::Request;
 use std::sync::Arc;
+use yours_core::operation::{NoHook, Runner};
 use yours_testkit::build::{release, school_time};
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::ledger::FakeLedger;
@@ -24,11 +25,14 @@ fn ports() -> Ports {
     Ports {
         live: live.clone(),
         release: live,
+        runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
         ledger,
         fleet: Arc::new(fleet),
+        workspace: platform.clone(),
         dialer: platform,
         clock,
         ids: Arc::new(FakeIds::default()),
+        ai: None,
     }
 }
 
@@ -51,11 +55,11 @@ async fn first_pages(mounted: &Mounted) -> [String; 2] {
 async fn whoever_mounts_it_may_hand_over_a_sentence() {
     let router = || router::Settings::new("http", "localhost:8080");
     let with = mount_with(ports(), router(), [3; 32], Some(SENTENCE.to_owned())).await;
-    for page in first_pages(&with).await {
+    for page in first_pages(&with.unwrap()).await {
         assert_eq!(page.matches(SENTENCE).count(), 1, "{page}");
     }
     let without = mount(ports(), router(), [3; 32]).await;
-    for page in first_pages(&without).await {
+    for page in first_pages(&without.unwrap()).await {
         assert!(!page.contains("class=\"sentence\""), "{page}");
     }
 }
