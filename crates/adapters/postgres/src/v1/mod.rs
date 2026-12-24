@@ -15,12 +15,16 @@ mod rights;
 mod saves;
 #[cfg(test)]
 mod tests;
+mod worlds;
+
+pub use worlds::{Login, Tunnel, Tunnels};
 
 use pool::Pool;
 use serde_json::Value;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Duration;
+use worlds::Worlds;
 use yours_core::Answer;
 use yours_core::access::{Arrived, PersonAccess};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
@@ -38,14 +42,11 @@ use yours_core::time::Time;
 /// How long closing the gate may take in all (spec 05, "Copy").
 const PAUSE_LIMIT: Duration = Duration::from_secs(5);
 
-/// Where the database in a machine is, and how to sign in there. The program knows it.
-pub trait Addresses: Send + Sync {
-    fn of<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, Secret<String>, StoreError>;
-}
-
 /// The live database and the copies of test worlds, each with its own connections.
 pub struct Postgres {
-    worlds: BTreeMap<World, Arc<Pool>>,
+    worlds: Worlds,
+    /// Without it, every world keeps the database that it had at the start.
+    tunnels: Option<Arc<dyn Tunnels>>,
     pause_limit: Duration,
 }
 
@@ -94,22 +95,23 @@ impl Postgres {
             pool.read().await?.undo().await;
         }
         Ok(Self {
-            worlds,
+            worlds: Worlds::fixed(worlds),
+            tunnels: None,
             pause_limit: PAUSE_LIMIT,
         })
     }
 
     /// No world has a database yet: `Connections` gives them theirs.
-    pub fn on_machines(addresses: Arc<dyn Addresses>) -> Self {
-        let _ = addresses;
-        not_built()
+    pub fn on_machines(tunnels: Arc<dyn Tunnels>) -> Self {
+        Self {
+            worlds: Worlds::default(),
+            tunnels: Some(tunnels),
+            pause_limit: PAUSE_LIMIT,
+        }
     }
 
-    /// A world we don't know is an error. It never gets the live database instead.
-    fn pool(&self, world: &World) -> Result<&Arc<Pool>, StoreError> {
-        self.worlds.get(world).ok_or_else(|| StoreError::Failed {
-            why: format!("there is no database for {world:?}"),
-        })
+    fn pool(&self, world: &World) -> Result<Arc<Pool>, StoreError> {
+        self.worlds.pool(world)
     }
 }
 
@@ -223,7 +225,7 @@ impl ReleaseState for Postgres {
     }
 
     fn close_gate<'a>(&'a self, world: &'a World) -> Answer<'a, (), StoreError> {
-        Box::pin(async move { release::close_gate(self.pool(world)?, self.pause_limit).await })
+        Box::pin(async move { release::close_gate(&self.pool(world)?, self.pause_limit).await })
     }
 
     fn open_gate<'a>(&'a self, world: &'a World) -> Answer<'a, (), StoreError> {
@@ -235,7 +237,7 @@ impl ReleaseState for Postgres {
         world: &'a World,
         migrations: &'a [Migration],
     ) -> Answer<'a, (), StoreError> {
-        Box::pin(async move { migrate::migrate(self.pool(world)?, migrations).await })
+        Box::pin(async move { migrate::migrate(&self.pool(world)?, migrations).await })
     }
 
     fn switch<'a>(&'a self, world: &'a World, switch: &'a Switch) -> Answer<'a, (), SwitchError> {
@@ -249,18 +251,18 @@ impl Connections for Postgres {
         world: &'a World,
         machine: &'a MachineId,
     ) -> Answer<'a, (), StoreError> {
-        let _ = (world, machine);
-        not_built()
+        Box::pin(async move {
+            let tunnels = self.tunnels.clone().ok_or_else(|| StoreError::Failed {
+                why: "the databases of this store are fixed".to_owned(),
+            })?;
+            self.worlds.connect(tunnels, world, machine).await
+        })
     }
 
     fn disconnect<'a>(&'a self, world: &'a World) -> Answer<'a, (), StoreError> {
-        let _ = world;
-        not_built()
+        Box::pin(async move {
+            self.worlds.disconnect(world).await;
+            Ok(())
+        })
     }
-}
-
-/// Goes away with the first real code.
-#[allow(clippy::panic)]
-fn not_built<T>() -> T {
-    panic!("the connections are not built yet")
 }

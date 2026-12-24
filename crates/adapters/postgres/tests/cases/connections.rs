@@ -9,12 +9,13 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
+use tokio::net::TcpStream;
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use tokio::time::timeout;
 use tokio_postgres::Client;
 use tokio_postgres::types::ToSql;
-use yours_adapter_postgres::v1::{Addresses, Postgres};
+use yours_adapter_postgres::v1::{Login, Postgres, Tunnel, Tunnels};
 use yours_core::Answer;
 use yours_core::access::Refusal;
 use yours_core::formats::class_app_v1::{NewMessage, Write};
@@ -115,13 +116,24 @@ impl Server {
     }
 }
 
-impl Addresses for Server {
-    fn of<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, Secret<String>, StoreError> {
+impl Tunnels for Server {
+    fn open<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, Box<dyn Tunnel>, StoreError> {
         Box::pin(async move {
+            // All of them are on the one server. The login says which database it is.
             if !self.databases.contains_key(machine) {
                 return Err(failed("no such machine"));
             }
-            Ok(Secret::new(self.settings(machine, OURS)))
+            let stream = TcpStream::connect(("127.0.0.1", self.case.port)).await;
+            Ok(Box::new(stream.map_err(failed)?) as Box<dyn Tunnel>)
+        })
+    }
+
+    fn login(&self, machine: &MachineId) -> Result<Login, StoreError> {
+        let database = self.databases.get(machine);
+        Ok(Login {
+            user: "vx_live".to_owned(),
+            password: Secret::new("not-asked-for".to_owned()),
+            database: database.ok_or_else(|| failed("no such machine"))?.clone(),
         })
     }
 }
