@@ -266,11 +266,13 @@ Plain pages built on the server. The map refreshes itself (see "The live map").
 | "Go on without an answer" | Everything else is done, and it waits for the owner |
 | "Stop" | An update is going on and its switch has not begun |
 | How the last update ended, and why it stopped | Until the next one begins. It comes from the ledger, so it is there after a restart too |
+| "Wishes that we couldn't finish": the newest 5 (starting value) that ended because the owner has to look at them, each with its ID and why it ended | No update is going on, and there is one |
 
 - **A button never does more than its page said.** "Begin" belongs to the number of updates there were, and the other two to the one update that was shown. If something else has happened meanwhile, nothing changes, and the page says so.
 - **After a button comes the page again** (303), so a reload sends nothing twice.
 - **A refusal says why** in our own words: the release does not exist, can't be used, is live already or follows another release than the live one; a piece of work is running; the switch has begun. If we can't know whether it was done, we say that, and never "it did not work".
 - **What a version's page showed is never on our page,** also not as text. A check that failed keeps it for the next try, so the owner only sees which step it was. Everything else that comes from outside is escaped.
+- **Why a wish ended is one of the sentences in `crates/wishes/src/owner.rs`,** stored with its end. The text of the error is not on the page and not in the log, because it can quote what the AI wrote. The page never shows the words of the wish or whose it is. The log has one line with the same ID and the same sentence. For an older wish without a stored reason both say so, and if we can't read one now, the page says that too.
 - While an update is going on, the page loads itself again every 5 seconds (starting value). Otherwise it does not, because somebody may be typing the ID of a release. It always has a link "Look again", and the bar that all pages on `manage` have.
 
 ### Two pages side by side
