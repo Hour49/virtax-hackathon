@@ -7,6 +7,7 @@ use yours_core::Answer;
 use yours_core::access::Arrived;
 use yours_core::access::PersonAccess;
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
+use yours_core::formats::class_app_v2;
 use yours_core::ids::{JobId, PersonId, SaveStep};
 use yours_core::ports::live::{
     AccessChange, ChangeError, DataError, Job, LiveStore, Saved, Session, StoreError,
@@ -128,6 +129,26 @@ impl LiveStore for Store {
             self.goes(from.person(), place);
             answer
         })
+    }
+
+    // No attack here speaks contract 2, so nothing is switched off for it.
+    fn read_v2<'a>(
+        &'a self,
+        from: &'a Arrived,
+        read: &'a class_app_v2::Read,
+        now: Time,
+    ) -> Answer<'a, serde_json::Value, DataError> {
+        self.inner.read_v2(from, read, now)
+    }
+
+    fn save_v2<'a>(
+        &'a self,
+        from: &'a Arrived,
+        step: SaveStep,
+        write: &'a class_app_v2::Write,
+        now: Time,
+    ) -> Answer<'a, Saved, DataError> {
+        self.inner.save_v2(from, step, write, now)
     }
 
     fn record<'a>(
