@@ -158,6 +158,7 @@ impl Found {
             contract: release.data_contract.version,
             keeps: release.data_contract.keeps.into(),
             renames: release.operation_renames.into(),
+            label_renames: Vec::new(),
         })
     }
 

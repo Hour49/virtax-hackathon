@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use yours_core::files::MadeOf;
 use yours_core::formats::change::{Block, Change, FilePath, SourceFile};
-use yours_core::formats::check::Check;
+use yours_core::formats::check::SavedCheck;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::{BuildHash, Hash, PointId, VersionId};
 use yours_core::lease::Lease;
@@ -144,7 +144,7 @@ fn change(before: &Files, made: &Files) -> Change {
     Few::new(blocks.collect()).unwrap()
 }
 
-fn check() -> Check {
+fn check() -> SavedCheck {
     let check = json!({
         "version": 1,
         "names": { "links": ["My notes"], "headings": ["Notes"], "labels": [], "records": [] },
@@ -354,6 +354,7 @@ impl Stage {
         let why = "a page that the wish does not touch looks different".to_owned();
         TryOrder {
             old: self.old.clone(),
+            check: self.old.build.as_ref().unwrap().check.clone(),
             old_parent: Some(self.old_parent.clone()),
             version: version(&format!("notes-try-{number}")),
             release: release("release-2"),

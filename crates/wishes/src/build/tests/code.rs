@@ -550,7 +550,7 @@ fn accepted(setup: &mut Setup, id: &str, parent: AppVersion) -> PointId {
     let build = row.build.as_mut().unwrap();
     build.clean_point = point.clone();
     let check = CHECK.replace("My notes", &format!("Page of {id}"));
-    build.check = check_in(&check.replace("Hello", id));
+    build.check = check_in(&check.replace("Hello", id)).into();
     run(ledger.save_version(&row)).unwrap();
     setup.fakes.nothing_is_ours();
     point
@@ -585,7 +585,8 @@ fn a_wish_on_a_wish_passes_both() {
         let own = if *id == wish().family {
             check_in(CHECK)
         } else {
-            setup.record(&version(id.as_str())).build.unwrap().check
+            let build = setup.record(&version(id.as_str())).build.unwrap();
+            build.check.to_run().clone()
         };
         assert_eq!(found.check, own);
     }

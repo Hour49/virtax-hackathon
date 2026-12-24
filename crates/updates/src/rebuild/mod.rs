@@ -235,7 +235,7 @@ impl Ports {
             release: order.release.clone(),
             words: order.old.words.clone(),
             old_change: old.change.clone(),
-            names: old.check.names.clone(),
+            names: old.check.names().clone(),
             try_number: order.number,
             last_failure: order.last_failure.as_ref().and_then(without_the_page),
         };

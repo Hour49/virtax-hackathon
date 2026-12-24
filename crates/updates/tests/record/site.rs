@@ -307,6 +307,7 @@ pub fn new_release() -> NewRelease {
         contract: example.data_contract.version,
         keeps: example.data_contract.keeps.as_slice().to_vec(),
         renames: example.operation_renames.as_slice().to_vec(),
+        label_renames: vec![],
     }
 }
 

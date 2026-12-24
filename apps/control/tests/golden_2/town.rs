@@ -280,6 +280,7 @@ impl Outside {
                 contract: 1.try_into().unwrap(),
                 keeps: vec![],
                 renames: vec![],
+                label_renames: vec![],
             });
         }
         let first = release("release-1");
@@ -302,7 +303,7 @@ impl Outside {
         record.author = person(who);
         let build = record.build.as_mut().unwrap();
         build.clean_point = self.fleet.publish(&new).await.unwrap();
-        build.check = check_for(&format!("the wish {id} works"));
+        build.check = check_for(&format!("the wish {id} works")).into();
         build.files = [(page.path.clone(), Hash::of(&page.content))].into();
         let block = Block::New {
             file: page.path,

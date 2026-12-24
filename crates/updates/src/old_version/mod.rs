@@ -421,7 +421,8 @@ fn build_of(row: &VersionRecord) -> Result<&Build, Stop> {
 
 fn question(row: &VersionRecord, build: &Build) -> Question {
     Question {
-        check: build.check.clone(),
+        // Its app is still the one of its own release.
+        check: build.check.to_run().clone(),
         wish: Some(row.family.clone()),
     }
 }

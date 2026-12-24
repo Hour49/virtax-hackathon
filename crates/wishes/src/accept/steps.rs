@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use yours_core::Answer;
 use yours_core::access::PersonAccess;
 use yours_core::formats::change::{Change, FilePath, SourceFile};
-use yours_core::formats::check::Check;
+use yours_core::formats::check::{Check, SavedCheck};
 use yours_core::ids::{
     BuildHash, Epoch, Hash, OperationId, PersonId, PointId, ReleaseId, VersionId,
 };
@@ -300,7 +300,8 @@ impl Job {
             return Err(Stop::Ends(Reason::Changed));
         }
         let on = self.built_on().await?;
-        let hash = BuildHash::of(&on, &asked.files, &asked.check).map_err(later)?;
+        let check = SavedCheck::from(asked.check.clone());
+        let hash = BuildHash::of(&on, &asked.files, &check).map_err(later)?;
         let files = self.files().await?;
         // An earlier run can have made a point that nobody knows.
         ports.retire(asked).await?;
@@ -318,7 +319,7 @@ impl Job {
             release: asked.release.clone(),
             change: asked.change.clone(),
             files: asked.files.clone(),
-            check: asked.check.clone(),
+            check,
             clean_point,
             made_by: asked.made_by.clone(),
         };

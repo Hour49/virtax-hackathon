@@ -156,6 +156,7 @@ impl Fakes {
             contract: 1.try_into().map_err(wrong)?,
             keeps: vec![],
             renames: vec![],
+            label_renames: vec![],
         });
         Ok(releases)
     }

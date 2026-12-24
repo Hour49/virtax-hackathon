@@ -7,6 +7,7 @@ use super::stage::{
 use crate::accept::{Problem, Stands, Trying};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use yours_core::formats::check::SavedCheck;
 use yours_core::ids::{BuildHash, Epoch, VersionId};
 use yours_core::ports::live::ReleaseState;
 use yours_core::ports::platform::Points;
@@ -60,10 +61,11 @@ fn a_checked_wish_can_be_tried() {
     assert_eq!(build.release, checked.release);
     assert_eq!(build.change, checked.change);
     assert_eq!(build.files, checked.files);
-    assert_eq!(build.check, checked.check);
+    let check = SavedCheck::from(checked.check);
+    assert_eq!(build.check, check);
     assert_eq!(build.made_by, checked.made_by);
     let on = BuiltOn::Release(checked.release);
-    let hash = BuildHash::of(&on, &checked.files, &checked.check);
+    let hash = BuildHash::of(&on, &checked.files, &check);
     assert_eq!(build.hash, hash.unwrap());
 
     // A second click changes nothing, and nobody pays for a question.

@@ -130,7 +130,7 @@ impl Job {
                     No::Owner { why }
                 }));
             };
-            checks.push((family, build.check));
+            checks.push((family, build.check.to_run().clone()));
             version = parent;
         }
         Ok(checks)

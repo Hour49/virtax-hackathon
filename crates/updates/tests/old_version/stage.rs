@@ -519,6 +519,7 @@ fn release_of(id: &str, letter: &str, contract: u64, check: Check) -> NewRelease
         contract: contract.try_into().unwrap(),
         keeps: vec![],
         renames: vec![],
+        label_renames: vec![],
     }
 }
 
@@ -605,7 +606,7 @@ impl Stage {
             let mut record = built(name);
             record.parent = on;
             let build = record.build.as_mut().unwrap();
-            build.check = check_of(check, who, &["A text of a wish"]);
+            build.check = check_of(check, who, &["A text of a wish"]).into();
             build.clean_point = self.fleet.publish(&new).await.unwrap();
             parent = build.clean_point.clone();
             self.ledger.save_version(&record).await.unwrap();

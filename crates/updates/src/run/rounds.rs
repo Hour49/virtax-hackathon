@@ -199,7 +199,7 @@ impl Updates {
         while let AppVersion::Wish(id) = above {
             let row = self.row(&id).await?;
             inherited.push(Question {
-                check: build_of(&row)?.check.clone(),
+                check: build_of(&row)?.check.to_run().clone(),
                 wish: Some(row.family),
             });
             above = row.parent;
@@ -267,7 +267,7 @@ impl Updates {
     /// answer is stored at once, so nothing is asked twice.
     async fn checks(&self, going: &mut Going, round: &Round, sides: &Sides) -> Result<bool, Halt> {
         let own = vec![Question {
-            check: build_of(&sides.old)?.check.clone(),
+            check: build_of(&sides.old)?.check.to_run().clone(),
             wish: Some(sides.old.family.clone()),
         }];
         let owners = owner_checks(&sides.release);
@@ -339,7 +339,7 @@ impl Updates {
         going: &Going,
         sides: &Sides,
     ) -> Result<Verdict, Halt> {
-        let check = &build_of(&sides.new)?.check;
+        let check = build_of(&sides.new)?.check.to_run();
         let wanted = Wanted {
             app: self.app_without(&sides.new, &going.record.to).await?,
             people: people_of([check]),
@@ -389,7 +389,7 @@ impl Updates {
         if !round.parts.contains(&Part::Comparison) {
             return Ok(true);
         }
-        let check = &build_of(&sides.old)?.check;
+        let check = build_of(&sides.old)?.check.to_run();
         let mut people = people_of([check]);
         let author = &sides.old.author;
         // Somebody who has left can't use it, and no version needs its author.
