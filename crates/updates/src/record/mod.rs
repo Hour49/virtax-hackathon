@@ -1,10 +1,12 @@
 //! The recorder: plays the same journeys in five worlds, and gives what it saw to the comparison (spec 05,
 //! "Who makes the recordings"). It decides nothing about a page itself.
 
+mod facts;
 mod said;
 mod styles;
 mod world;
 
+pub use facts::BadFacts;
 pub use said::compared;
 
 use crate::compare::{CompareInput, Comparison, LockedCheck, StepKey};
@@ -40,7 +42,7 @@ pub struct Outside {
 }
 
 /// What the owner wrote down about the app. None of it comes from a version.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct AppFacts {
     /// Played after the one from the check, in this order.
     pub journeys: Vec<Journey>,
@@ -94,24 +96,28 @@ pub struct Recorder {
     limits: Limits,
 }
 
+fn check_journeys(journeys: &[Journey]) -> Result<(), BadJourney> {
+    let mut ids = BTreeSet::from([FROM_THE_CHECK]);
+    for journey in journeys {
+        let id = &journey.id;
+        if !ids.insert(id.as_str()) {
+            return Err(BadJourney::IdTwice(id.clone()));
+        }
+        if matches!(journey.source, Source::Person { .. }) {
+            return Err(BadJourney::OfAPerson(id.clone()));
+        }
+        let is_opened =
+            |scene: &Scene<Action>| matches!(scene.steps.as_slice().first(), Some(Action::Open(_)));
+        if !journey.scenes.as_slice().iter().all(is_opened) {
+            return Err(BadJourney::NotOpened(id.clone()));
+        }
+    }
+    Ok(())
+}
+
 impl Recorder {
     pub fn new(outside: Outside, app: AppFacts, limits: Limits) -> Result<Self, BadJourney> {
-        let mut ids = BTreeSet::from([FROM_THE_CHECK]);
-        for journey in &app.journeys {
-            let id = &journey.id;
-            if !ids.insert(id.as_str()) {
-                return Err(BadJourney::IdTwice(id.clone()));
-            }
-            if matches!(journey.source, Source::Person { .. }) {
-                return Err(BadJourney::OfAPerson(id.clone()));
-            }
-            let is_opened = |scene: &Scene<Action>| {
-                matches!(scene.steps.as_slice().first(), Some(Action::Open(_)))
-            };
-            if !journey.scenes.as_slice().iter().all(is_opened) {
-                return Err(BadJourney::NotOpened(id.clone()));
-            }
-        }
+        check_journeys(&app.journeys)?;
         Ok(Self {
             outside,
             app,
