@@ -100,6 +100,7 @@ pub const LOSES: &str = "loses the records of a person";
 /// It finds every record but those with a key that begins with `LATE`.
 pub const LOSES_LATE: &str = "loses what is saved during its tests";
 pub const LATE: &str = "late";
+pub const LOSES_ONE: &str = "loses the records of pupil-1 only";
 /// The answer of the AI does not fit.
 pub const NOT_USABLE: &str = "no version";
 /// It ends its own machine each time that it is built. To us that looks like trouble of the platform.
@@ -632,6 +633,7 @@ impl Eyes {
         Ok(match new.text.as_str() {
             LOSES => Verdict::Failed,
             LOSES_LATE if has_late => Verdict::Failed,
+            LOSES_ONE if *one.person == person("pupil-1") => Verdict::Failed,
             _ => Verdict::Passed,
         })
     }

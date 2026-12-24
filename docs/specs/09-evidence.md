@@ -113,7 +113,7 @@ evidence/break-it/page --out break-it.html \
     --attacks evidence/attacks/results/live-2026-12-24-0625.json \
     --attacks evidence/attacks/results/offline-2026-12-24-1507.json \
     [--kills FILE]... \
-    [--faults evidence/faults/results/2026-12-24-125242.json]
+    [--faults evidence/faults/results/2026-12-24-125242.json [--before FILE]]
 ```
 
 | Exit code | Meaning |
@@ -125,7 +125,8 @@ evidence/break-it/page --out break-it.html \
 **Three parts, in this order.** The files of one part come in the order of the command.
 
 1. **A hostile version.** One group for each `--golden` and `--attacks` file, and in it one card for each attack.
-2. **A dead controller.** One card for each kill in each `--kills` file. Without a file, the part says "No run is stored in the repository yet."
+2. **A dead controller.** One card for each kill in each `--kills` file. The part says that a test program with the controller's code was killed, and
+   that the controller did the repair. Without a file, it says "This page was made without a run with kills."
 3. **A broken version.** The planted faults and the harmless changes of the `--faults` file, always both. Without a file, the part says that
    the page was made without one.
 
@@ -152,13 +153,20 @@ with its version or "without virtax" with what the file says about the fake, the
   lines `ok` and `FAILED`, a line `N checks, M failed`, and `ended with:`. Each part with `kill -9` in its title is a card: the title as its
   heading, its checks as a list, `held` or `failed` as its state. The group's line also has "N checks, M failed". **No time of a run is on the
   page:** they come from a VM on a busy desktop. `apps/control/tests/copy-switch-live.sh switch` stores such a file in
-  `evidence/copy-switch/results`. Until there is one, the page has no kill on it. The tests use a file put together by hand from the
+  `evidence/copy-switch/results`. The tests use a file put together by hand from the
   printed output of one run, and that file says so.
 - **A `--faults` file** is a result of `evidence/faults/run.sh`, and a page takes one of them. `evidence/faults/show.py` says what each
   test said and which fault it noticed, so no number is written into the page. Its two halves stand beside each other and look alike: **the faults** and **the harmless changes**,
   because a test that stops everything would notice every fault, too. Each half begins with its count, and the harmless one also says about
   how many more a person is asked. A file without one of the halves is refused, and so is one with a line
   twice, without the version that a line is compared with (its right version), or with a line that has no sentence in `evidence/faults/words.json`.
+- **A `--before` file** is a result of the same faults from before a rule that we wrote because of what slipped through. A number that such a rule made
+  better never stands alone: beside the count of the noticed faults, at the top and in its half, the page says "2 of them only by a rule that we wrote after we had
+  seen them slip through. Before it: 17 of 20". The half also names the older file. Both numbers are counted: the faults that some test notices
+  now and none did before, and the noticed ones of the older file. If a fault that was noticed then slips through now, the page says that beside them:
+  "Noticed then, and no longer: 1". The program can't know that there was such a rule, so whoever makes the page
+  has to give the file. It is refused without a `--faults` file, if its faults are not the same, if no fault is noticed only now, and if it was not
+  the usual run.
 - **If the run was not the usual one,** for example with `OLD_LABEL=1`, the group says its command. If a commit had "changes that are not
   committed", the line of its group says that too, for every kind of file.
 - **What went wrong and is on no card** is said by its group, above the cards, after "NOT AS EXPECTED.": each `FAILED` line of a `--golden`
@@ -167,9 +175,11 @@ with its version or "without virtax" with what the file says about the fake, the
 - **A `note:` in the head** of a `--golden` or `--kills` file is shown by its group, after "The file says about itself:". So a file that was
   put together by hand can't pass as a run.
 - **The counts at the top** are counted from the cards: attack scenes, stopped, still works, not shown by what, not as expected, kills.
-- **If a file has X10,** the page says in one sentence that X10 works in a machine that several people share, and that this is why a version
-  is shared only after a review.
-- **It says "This page runs nothing"** and that every card is a recording. Its title is "Try to break it · Wishtree".
+  "Not as expected" also counts each kill with a `FAILED` line, and what a group says after "NOT AS EXPECTED."
+- **If a file has X10,** the page says in one sentence that X10 works in a machine that several people share, that this is why sharing
+  will need a review first, and that sharing is not open yet.
+- **It says "This page runs nothing"**, that every card comes from a stored run, and how many attacks were not tried.
+  Its title is "Try to break it · Wishtree".
 
 | Line of a `--faults` file | `data-state` | What it says |
 |---|---|---|

@@ -2,13 +2,14 @@
 
 use super::{NotDone, Question, Updates, question};
 use crate::plan::{
-    MOST_TRIES, Versions, last_has_failed, needs_old_version, no_is_final, old_version, result,
+    InUse, MOST_TRIES, Versions, last_has_failed, last_try, needs_old_version, no_is_final,
+    old_version, result,
 };
 use std::collections::BTreeMap;
 use yours_core::ids::VersionId;
 use yours_core::ports::versions::LastFailure;
 use yours_core::version::{
-    NotSeen, OldVersionSafety, Try, UpdateRecord, UpdateState, VersionResult,
+    NotSeen, OldVersionSafety, TestedVersion, Try, UpdateRecord, UpdateState, VersionResult,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,7 +20,8 @@ pub struct Stands {
     pub result: Option<VersionResult>,
     /// The number of the last try. 0: none has begun.
     pub tries: u8,
-    /// Why each try did not pass, by its number. It can have text that a hostile page showed.
+    /// Why each try did not pass, by its number, without a try that passed in the end. It can have text that a hostile
+    /// page showed.
     pub failures: BTreeMap<u8, LastFailure>,
     /// What the comparison of the new build says nothing about.
     pub not_seen: NotSeen,
@@ -70,6 +72,18 @@ impl Stands {
             AfterFailure::NoTryLeft
         }
     }
+}
+
+/// The record keeps each reason, but the last try can still pass: the owner says yes after a no, or somebody whose
+/// records were lost goes to another version.
+fn failures(row: &TestedVersion, info: &InUse) -> BTreeMap<u8, LastFailure> {
+    let mut all = row.failures.clone();
+    if let Some(tries) = &row.tries
+        && last_try(tries, info) != Some(VersionResult::Failed)
+    {
+        all.remove(&tries.number);
+    }
+    all
 }
 
 impl Updates {
@@ -124,7 +138,10 @@ impl Updates {
                 version: id.clone(),
                 result,
                 tries: tries.map_or(0, |tries| tries.number),
-                failures: row.map(|row| row.failures.clone()).unwrap_or_default(),
+                failures: row
+                    .zip(versions.get(id))
+                    .map(|(row, info)| failures(row, info))
+                    .unwrap_or_default(),
                 not_seen,
                 asks,
             });

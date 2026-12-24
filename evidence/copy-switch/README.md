@@ -25,7 +25,10 @@ A file of `switch` is what the page "Try to break it" shows about a dead control
 - **Failed: after the two kills, and after the next switch, one app too many was there,** with the two points of its release (3 machines and 8 points in place of 2 and 6, then 3 and 6 in place of 2 and
   4). It was the app of release 3, whose update had gone back. The next start of `control` removed it.
 - **Why:** `control` clears up one update after each start and then waits. Our test program had left two of them, so the third had to wait for one more start. The ledger of the run shows it: the first
-  `control` after a kill cleared up update 1, the next one update 2, and the last one update 3, with the app and the points of release 3. Updates 4 and 5 are not cleared up in it at the end. The product doesn't get there by the owner's page: no update begins before the last one is cleared up. No test shows this yet.
+  `control` after a kill cleared up update 1, the next one update 2, and the last one update 3, with the app and the points of release 3. Updates 4 and 5 are not cleared up in it at the end. The product doesn't get there: it refuses to begin an update before the last one is cleared up, also after a restart
+  (`no_update_begins_before_the_last_one_is_cleared_up`).
+- **Repaired in the script, not run on virtax since:** the real `control` clears up each update before the next one begins, and each update has a release of its own. An offline test runs the whole script on a
+  small model of `control` (`apps/control/tests/test_switch_clears_up.py`). The script of this run fails in it with the same two wrong counts, and a third one at the end.
 
 Beside it, other jobs of ours ran, but no merge check. The times are not for publishing.
 

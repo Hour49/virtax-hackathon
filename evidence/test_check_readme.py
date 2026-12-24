@@ -124,17 +124,32 @@ def update():
 
 
 def faults():
-    """The one result file that the command uses."""
+    """The newer one of the two result files that the command uses: with the rule about names, and before it."""
     _, said = check()
     found = set(re.findall(r"evidence/faults/results/[\w.-]+\.json", said))
-    if len(found) != 1:
-        raise AssertionError(f"one result file of the faults was wanted: {sorted(found)}")
-    return found.pop()
+    if len(found) != 2:
+        raise AssertionError(f"two result files of the faults were wanted: {sorted(found)}")
+    return max(found)
+
+
+def faults_before():
+    _, said = check()
+    return min(re.findall(r"evidence/faults/results/[\w.-]+\.json", said))
+
+
+def forget(line):
+    """As if this line had said nothing else than its wish does without the fault."""
+    def change(result):
+        wishes = {one["wish"]: one for one in result["lines"] if one["id"].startswith("W")}
+        its = next(one for one in result["lines"] if one["id"] == line)
+        its.update({key: value for key, value in wishes[its["wish"]].items() if key != "id"})
+    return change
 
 
 GOLDEN_3 = "evidence/golden-3/results/golden-3-2026-12-24-054058.txt"
 GOLDEN_3_ON_THE_PAGE = "evidence/golden-3/results/golden-3-2026-12-24-054254.txt"
 OFFLINE = "evidence/attacks/results/offline-2026-12-24-1507.json"
+LIVE = "evidence/attacks/results/live-2026-12-24-0625.json"
 TEN_WISHES = "evidence/ten-wishes/run"
 SECOND_JUDGE = "evidence/ten-wishes/second-judge/answers.json"
 FIRST_TEST_2 = "evidence/first-test-2/run"
@@ -283,6 +298,12 @@ def one_new_version_that_does_not_run():
     return once(name, line[0], line[0].replace(line[1], "another"))
 
 
+def the_owner_said_no_to_one():
+    name = f"{update()}.txt"
+    line = next(line for line in read(name).splitlines() if line.startswith('{"id":'))
+    return once(name, line, line.replace('"is_fine":true', '"is_fine":false', 1))
+
+
 def the_other_run_that_passed_did_not():
     runs = [path for path in (ROOT / "evidence/golden-2/results").glob("golden-2-*.txt") if path.read_text(encoding="utf-8").endswith("\nended with: 0\n")]
     names = {str(path.relative_to(ROOT)) for path in runs} - {f"{update()}.txt"}
@@ -420,6 +441,7 @@ BUILDER, SENTENCES, FAULTS, PIXELFED_ROW = "our own builder", "sentences, built 
 CHANGES = {
     "a check less": ([UPDATE], one_check_less, [-1, -1]),
     "a wish less": ([UPDATE], one_wish_less, [-1, -1]),
+    "the owner said no to one": ([UPDATE], the_owner_said_no_to_one, [-1]),
     "the other run that passed didn't": ([UPDATE], the_other_run_that_passed_did_not, [-1]),
     "the first planted run is a normal one": ([UPDATE, PLANTED_ROW], the_planted_run_is_a_normal_one, [-1, 1, -1]),
     "the run between them passed": ([UPDATE], lambda: it_passed(did_not_pass(after=False)), [-1, 1]),
@@ -441,6 +463,7 @@ CHANGES = {
     "a check less in one of the runs": ([HOSTILE], lambda: without_lines(GOLDEN_3, "each of them has a machine of their own"), []),
     "a run less": ([HOSTILE], lambda: {GOLDEN_3: None}, [-1]),
     "an attack less": ([HOSTILE, SCENES], one_attack_less, [-1, -1, -1, -1, -1]),
+    "the live scenes ran without virtax too": ([SCENES], lambda: {LIVE: read(OFFLINE)}, [-9, 14]),
     "a defence that did not matter": ([SCENES], lambda: with_json(OFFLINE, defence_that_did_not_matter), [-1]),
     "the attack that works is stopped": ([SCENES], lambda: with_json(OFFLINE, the_open_attack_is_stopped), [-1]),
     "more hostile machines": ([SCENES], lambda: with_json(OFFLINE, three_hostile_machines), []),
@@ -458,6 +481,9 @@ CHANGES = {
     "a harmless change less": ([FAULTS], lambda: with_json(faults(), first("H")), [-1, -1]),
     "a fault less": ([FAULTS], lambda: with_json(faults(), first("F")), [-1, -1]),
     "no fault is noticed": ([FAULTS], lambda: with_json(faults(), no_fault_is_noticed), []),
+    "the rule about names finds one less": ([FAULTS], lambda: with_json(faults(), forget("F13")), [-1, -1, 1]),
+    "a fault less before the rule": ([FAULTS], lambda: with_json(faults_before(), first("F")), [-1, -1, 1]),
+    "a fault less was noticed before the rule": ([FAULTS], lambda: with_json(faults_before(), forget("F01")), [-1, 1]),
     "no harmless change is stopped": ([FAULTS], lambda: with_json(faults(), no_harmless_change_is_stopped), []),
     "a planned fault less": ([FAULTS], one_planned_fault_less, [-1]),
     "the wish is gone in one run": ([PIXELFED_ROW], lambda: once(PIXELFED, SURVIVED, SURVIVED.replace("ok  ", "FAILED  ")), [-1]),
