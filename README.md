@@ -21,7 +21,7 @@ An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax
 
 | | Where it ran | Result |
 |---|---|---|
-| **An update from beginning to end,** with people saving, four wishes and a real AI | virtax | **Passed once: [42 of 42 checks](evidence/golden-2/results/golden-2-2026-12-24-150835.txt).** 3 of 4 wishes came along, and each of 33 confirmed saves was there once. A test program said the owner's yes. The next run [failed](evidence/golden-2/README.md), by a mistake of ours |
+| **An update from beginning to end,** with people saving, four wishes and a real AI | virtax | **Passed twice, last with [46 of 46 checks](evidence/golden-2/results/golden-2-2026-12-24-163738.txt).** 3 of 4 wishes came along, and each of 36 confirmed saves was there once. A test program sent the owner's clicks. The run in between [failed](evidence/golden-2/README.md) by a mistake of ours, now repaired |
 | **A hostile version** asks for another person's data in six ways | virtax | **It gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of two runs.** One of the six never worked, not even without our defences, so we can't say what stops it |
 | **29 attack scenes,** each with its defence and, where possible, without it | virtax and this computer | **[25 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it).** 3 were stopped or not tried, and we can't show by what. [One still works](evidence/attacks/README.md): two hostile versions together can hold every database connection |
 | **Ten wishes** through our own builder | Containers | **9 of 10 came out, but only 2 or 3 of the ten wishes were right in every line.** Two judges, both AI agents, found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right |
@@ -133,7 +133,7 @@ apps/control/tests/golden-2-live.sh      # the whole update. AI=claude lets the 
 
 ## What doesn't work
 
-- The update has passed on virtax only once, and a test program said yes for the owner. Through the owner's own pages it has not passed. Nobody has made a wish there from the first sentence to the yes.
+- The update has passed on virtax twice, and failed once in between. A test program sent the owner's clicks, and no person has done it. Nobody has made a wish there from the first sentence to the yes.
 - A passed check shows that the app does what the AI understood, and not what the person meant.
 - A wish that changes only the looks is refused, because no check could tell whether it works.
 - In a machine that several people share, a hostile version can show one person's page to the next. So a version may only be shared after a review.

@@ -160,10 +160,17 @@ def one_new_version_that_does_not_run():
     return once(name, line[0], line[0].replace(line[1], "another"))
 
 
+def the_other_run_that_passed_did_not():
+    runs = [path for path in (ROOT / "evidence/golden-2/results").glob("golden-2-*.txt") if path.read_text(encoding="utf-8").endswith("\nended with: 0\n")]
+    names = {str(path.relative_to(ROOT)) for path in runs} - {f"{update()}.txt"}
+    return once(min(names), "\nended with: 0\n", "\nended with: 1\n")
+
+
 # The first words of a row, one change in one of its raw files, and by how much the counts of some of its numbers differ
 # then, at least. Empty: the files don't fit together any more, so the row may have no counts.
 CHANGES = {
     "a check less": ("An update", one_check_less, [-1, -1]),
+    "the other run that passed didn't": ("An update", the_other_run_that_passed_did_not, [-1]),
     "a new version doesn't run at the end": ("An update", one_new_version_that_does_not_run, [-1]),
     "a save was given back": ("An update", lambda: once(f"{update()}-saves.txt", " saved\n", " given-back\n"), [-1]),
     "a check less in one of the runs": ("A hostile version", lambda: {
