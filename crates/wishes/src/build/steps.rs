@@ -8,6 +8,7 @@ use super::frozen::{self, FrozenCheck};
 use super::question::AboutCheck;
 use super::{Checked, End, NewWish, No, NotUsable, NotYet, Settings, Tools};
 use crate::kind::{HasKind, Kind};
+use crate::owner::ForOwner;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use yours_core::Answer;
@@ -405,7 +406,8 @@ impl Job {
             Err(FleetError::Platform(PlatformError::Refused { why })) => Err(NotUsable(why)),
             files => as_text(files?),
         };
-        let files = files.map_err(|NotUsable(why)| Stop::No(No::Owner { why }))?;
+        let reason = ForOwner::AppFiles;
+        let files = files.map_err(|NotUsable(why)| Stop::No(No::Owner { reason, why }))?;
         Ok(App {
             release,
             parent,
