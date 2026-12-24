@@ -1,7 +1,6 @@
 //! All that depends on the provider: Anthropic's Messages API.
 
 use crate::{LogLine, OpenError, Price, refused};
-use reqwest::header::HeaderValue;
 use reqwest::{Response, redirect, retry};
 use serde::Deserialize;
 use serde_json::Value;
@@ -83,11 +82,25 @@ enum Block {
     Other,
 }
 
-/// We never ask for the prompt cache, so `input_tokens` is all of the input.
+/// All but the last one are input. We never ask for the prompt cache, so the two for it should be 0 or
+/// `null`. If they aren't, they count like other input, though writing to the cache costs more.
 #[derive(Deserialize)]
 struct Tokens {
     input_tokens: u64,
+    cache_creation_input_tokens: Option<u64>,
+    cache_read_input_tokens: Option<u64>,
     output_tokens: u64,
+}
+
+impl Tokens {
+    fn input(&self) -> u64 {
+        let cache = [
+            self.cache_creation_input_tokens,
+            self.cache_read_input_tokens,
+        ];
+        let cache = cache.into_iter().flatten();
+        cache.fold(self.input_tokens, u64::saturating_add)
+    }
 }
 
 pub(crate) struct Service {
@@ -98,7 +111,10 @@ pub(crate) struct Service {
 
 impl Service {
     pub fn open(address: &str, key: Secret<String>) -> Result<Self, OpenError> {
-        if key.expose().is_empty() || HeaderValue::from_str(key.expose()).is_err() {
+        // The service gets a key without the blanks around it. If it repeats that one in an error,
+        // `shown` would look for another text and not hide it.
+        let is_letter = |byte: u8| byte.is_ascii_graphic();
+        if key.expose().is_empty() || !key.expose().bytes().all(is_letter) {
             return Err(OpenError::Key);
         }
         let http = reqwest::Client::builder()
@@ -108,6 +124,9 @@ impl Service {
             .retry(retry::never())
             // A variable in the environment must not send the key and the questions somewhere else.
             .no_proxy()
+            // The service closes a connection that nobody uses. A question that is on its way there at
+            // that moment is lost and counts in full, so each request gets a new one.
+            .pool_max_idle_per_host(0)
             // An answer can take minutes, and some networks close a silent connection.
             .tcp_keepalive(Duration::from_secs(15))
             .build()
@@ -210,6 +229,11 @@ fn message(body: &[u8], price: Price, why: impl Fn(&[&str]) -> String) -> Got {
         Block::Other => None,
     });
     let text: String = texts.collect();
+    let (input, output) = (message.usage.input(), message.usage.output_tokens);
+    if !text.is_empty() && (input == 0 || output == 0) {
+        // No text is free, so nobody knows what this one costs.
+        return Got::Lost(why(&["there is a text, but it counts 0 tokens"]));
+    }
     let result = match message.stop_reason.as_str() {
         "end_turn" if !text.is_empty() => Ok(text),
         "max_tokens" | "model_context_window_exceeded" => Err(ModelError::CutOff),
@@ -218,11 +242,7 @@ fn message(body: &[u8], price: Price, why: impl Fn(&[&str]) -> String) -> Got {
             Err(refused(why(&[&words])))
         }
     };
-    let Tokens {
-        input_tokens,
-        output_tokens,
-    } = message.usage;
-    Got::Reply(price.usage(input_tokens, output_tokens), result)
+    Got::Reply(price.usage(input, output), result)
 }
 
 /// An HTTP error says little by itself. What happened is in the errors behind it.

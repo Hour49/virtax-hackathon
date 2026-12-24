@@ -273,22 +273,30 @@ async fn a_crash_during_a_call_counts_in_full() {
 #[tokio::test]
 async fn a_cut_last_line_is_removed() {
     let world = World::playing(vec![]).await;
-    // The lines before it, the line that is cut, and what is spent without that line.
+    // The lines before it, the line that is cut, and what is spent without that line and with it.
     let ledgers = [
-        (FIRST.to_owned(), CALL, BEFORE),
-        ([FIRST, CALL].concat(), PAID, BEFORE + 5_000),
+        (FIRST.to_owned(), CALL, BEFORE, BEFORE + 5_000),
+        ([FIRST, CALL].concat(), PAID, BEFORE + 5_000, BEFORE + 700),
     ];
-    for (lines, last, spent) in ledgers {
+    for (lines, last, without, with) in ledgers {
         for cut in 1..last.len() {
+            // Only the line break is missing, so the line stays.
+            let (spent, count) = match cut == last.len() - 1 {
+                true => (with, 3),
+                false => (without, 2),
+            };
             let left = [lines.as_bytes(), &last.as_bytes()[..cut]].concat();
             fs::write(world.ledger(), left).unwrap();
             why(world.ask_with_room_after(spent).await);
-            // It worked on: two new lines are there, and they don't hang on the half one.
+            // It worked on: two new lines are there, and they don't hang on the last one.
             let ledger = fs::read_to_string(world.ledger()).unwrap();
             let new = ledger.strip_prefix(&lines).expect(&ledger);
-            assert_eq!(json_lines(new).len(), 2, "{cut} bytes of {last}");
+            assert_eq!(json_lines(new).len(), count, "{cut} bytes of {last}");
+            // Half a line at its longest, and the whole one.
+            if cut >= last.len() - 2 {
+                world.assert_spent(spent, "after one more restart").await;
+            }
         }
-        world.assert_spent(spent, "after one more restart").await;
     }
 }
 
@@ -527,6 +535,9 @@ fn replies() -> Vec<(&'static str, Vec<Act>, &'static str, u64)> {
         ("an empty text", with("the code", ""), "refused", COST),
         ("broken JSON", vec![send(200, "", &WHOLE[..WHOLE.len() - 1])], "refused", full),
         ("no usage", with("usage", "used"), "refused", full),
+        ("a text for 0 tokens of input", with(":412,", ":0,"), "refused", full),
+        ("a text of 0 tokens", with(":95,", ":0,"), "refused", full),
+        ("a refusal before any text", vec![send(200, "", &WHOLE.replace("end_turn", "refusal").replace(&format!(",{text}"), "").replace(":95,", ":0,"))], "refused", 412 * 4),
         ("too much", vec![Act::Flood], "refused", full),
         ("busy at first", vec![busy(429, "")], "answer", COST),
         ("lost after busy", vec![busy(429, ""), Act::Send(vec![])], "refused", full),
@@ -705,9 +716,21 @@ async fn bad_settings_are_refused() {
     assert_eq!(with_price(0, 20_000_000), too_low);
     assert_eq!(with_price(4, 20), too_low);
     assert_eq!(with_price(4_000_000, 999), too_low);
-    assert_eq!(with_price(1_000, 1_000), None);
+    // $4 and $20 as thousandths of a dollar, or for a thousand tokens.
+    assert_eq!(with_price(4_000, 20_000), too_low);
+    assert_eq!(with_price(99_999, 100_000), too_low);
+    assert_eq!(with_price(100_000, 100_000), None);
+    // Input and output are swapped.
+    assert_eq!(with_price(20_000_000, 4_000_000), too_low);
 
-    for key in ["", "the-key\n", "the-key\r\nx-more: 1"] {
+    // The service gets the last two without the blank, and we would look for them with it.
+    for key in [
+        "",
+        "the-key\n",
+        "the-key\r\nx-more: 1",
+        "the-key ",
+        "the-key\t",
+    ] {
         let error = open(&|paid| paid.key = Secret::new(key.to_owned())).unwrap();
         assert_eq!(error, OpenError::Key);
         assert!(!format!("{error} {error:?}").contains("the-key"));

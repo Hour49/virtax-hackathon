@@ -17,7 +17,7 @@ use std::pin::{Pin, pin};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::task::Poll;
 use std::time::Duration;
-use tracing::{error, info, warn};
+use tracing::{info, warn};
 use yours_core::Answer;
 use yours_core::ids::Hash;
 use yours_core::ports::model::{Model, ModelError, Question, Reply, Usage};
@@ -29,12 +29,15 @@ const LIMIT: Duration = Duration::from_secs(600);
 const PAUSES: [u64; 2] = [5, 20];
 /// If the service asks for more, we give up.
 const LONGEST_PAUSE: u64 = 60;
-/// Under it a price is 0, or somebody wrote dollars. Every question would look free.
-const LOWEST_PRICE: u64 = 1_000;
+/// The lowest public price (Haiku 5.5, December 2026). Under it a price is 0, in dollars, or for a
+/// thousand tokens, and the cap would let far too much through.
+const LOWEST_PRICE: u64 = 100_000;
 
 #[derive(Debug)]
 pub struct Settings {
-    /// Holds the kept answers in `answers/`, and the ledger `spent.jsonl`.
+    /// Holds the kept answers in `answers/`, and the ledger `spent.jsonl`. Edit the ledger only while
+    /// no client runs. A client that finds another file there, or none, pays nothing until a restart.
+    /// It knows its file by the length: a new one of the same length is noticed one call later.
     pub folder: PathBuf,
     /// Without it only kept answers come back: no key, no ledger, no network.
     pub paid: Option<Paid>,
@@ -49,7 +52,8 @@ pub struct Paid {
     pub cap_micro_dollars: u64,
 }
 
-/// Micro-dollars for a million tokens: $4 is `4_000_000`. The highest price that can apply.
+/// Micro-dollars for a million tokens: $4 is `4_000_000`. The highest price that can apply, so 1.1
+/// times the public one if the workspace of the key is set to run in the US.
 #[derive(Debug, Clone, Copy)]
 pub struct Price {
     pub input: u64,
@@ -83,9 +87,12 @@ pub enum OpenError {
     Damaged { line: usize },
     #[error("another process spends from this ledger")]
     InUse,
-    #[error("the price of `{model}` is under 1,000 micro-dollars for a million tokens")]
+    #[error(
+        "the price of `{model}` is under 100,000 micro-dollars for a million tokens, or output costs \
+         less than input"
+    )]
     Price { model: String },
-    #[error("the key is empty, or it can't be sent in a header")]
+    #[error("the key is empty, or it has a character that no key has, such as a blank")]
     Key,
     /// The ledger, or what an encrypted connection needs from this computer.
     #[error("the client can't start: {why}")]
@@ -184,12 +191,16 @@ impl Client {
         };
         let result = result.map(|text| Reply { text, usage });
         // The answer goes first: after a crash in between it is there, and too much is counted.
-        if let Ok(reply) = &result
-            && let Err(error) = self.answers.keep(name, reply)
-        {
-            error!("a paid answer can't be kept, so the next one who asks pays again: {error}");
+        let kept = match &result {
+            Ok(reply) => self.answers.keep(name, reply),
+            Err(_) => Ok(()),
+        };
+        let mut ledger = lock(&spender.ledger);
+        ledger.settle(call, usage, line.request_id.clone());
+        if let Err(error) = kept {
+            // Whoever asks the same again would pay again.
+            ledger.stop(&format!("a paid answer can't be kept: {error}"));
         }
-        lock(&spender.ledger).settle(call, usage, line.request_id.clone());
         line.cost = usage.cost_micro_dollars;
         line.usage = Some(usage);
         result
@@ -239,7 +250,8 @@ impl Spender {
         wait: Arc<dyn Wait>,
     ) -> Result<Self, OpenError> {
         for (model, price) in &paid.prices {
-            if price.input < LOWEST_PRICE || price.output < LOWEST_PRICE {
+            // Output is never the cheaper one, so then the two are swapped.
+            if price.input < LOWEST_PRICE || price.output < price.input {
                 let model = model.clone();
                 return Err(OpenError::Price { model });
             }

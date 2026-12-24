@@ -1,5 +1,10 @@
 //! What is spent, in `spent.jsonl`. A question writes one line before it is asked, with the most it
 //! can cost, and one when its cost is known. A crash in between can only make the amount too high.
+//!
+//! Edit the file only while no client runs. The lock belongs to the open file and not to its name, so
+//! an editor or `mv` can put another one there. Before each line the client compares the length of the
+//! file with that name, and stops if it is another one. A new file of the same length is noticed one
+//! call later, and that call is missing in it.
 
 #[cfg(test)]
 mod tests;
@@ -7,9 +12,9 @@ mod tests;
 use crate::{OpenError, refused};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use std::fs::{File, OpenOptions, TryLockError};
+use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::{self, ErrorKind, Read, Seek, SeekFrom, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use tracing::error;
 use yours_core::ids::Hash;
 use yours_core::ports::model::{ModelError, Question, Usage};
@@ -43,9 +48,12 @@ enum Line {
 }
 
 pub(crate) struct Ledger {
-    /// It stays locked while it is open, so no other process spends from it. After a line that can't
-    /// be written this is the reason: nobody knows what is in the file then, so nothing is paid.
+    /// It stays locked while it is open, so no other process spends from it. After `stop` this is the
+    /// reason, and nothing is paid.
     file: Result<File, String>,
+    path: PathBuf,
+    /// Of the file, with all that we wrote.
+    length: u64,
     cap: u64,
     /// With the whole amount of every call that has no cost yet.
     spent: u64,
@@ -82,15 +90,29 @@ impl Ledger {
         file.try_lock().map_err(not_locked)?;
         let mut lines = Vec::new();
         file.read_to_end(&mut lines).map_err(unusable)?;
-        // A crash cut what comes after the last line break. The request of that line never went out,
-        // or its reservation stands.
+        // A crash can cut the last line. Half a line is removed: its request never went out, or its
+        // reservation stands. A whole one that only misses its line break stays, because an editor can
+        // have taken that. Too much may count, too little may not.
         let end = lines.iter().rposition(|byte| *byte == b'\n');
-        lines.truncate(end.map_or(0, |end| end + 1));
+        let end = end.map_or(0, |end| end + 1);
+        let last = lines.get(end..).unwrap_or_default();
+        let is_whole = serde_json::from_slice::<Line>(last).is_ok();
+        match is_whole {
+            true => lines.push(b'\n'),
+            false => lines.truncate(end),
+        }
         let (spent, calls) = add_up(&lines)?;
-        file.set_len(lines.len() as u64).map_err(unusable)?;
+        let length = lines.len() as u64;
+        let mended = match is_whole {
+            true => file.write_all(b"\n"),
+            false => file.set_len(length),
+        };
+        mended.map_err(unusable)?;
         file.seek(SeekFrom::End(0)).map_err(unusable)?;
         Ok(Self {
             file: Ok(file),
+            path,
+            length,
             cap,
             spent,
             calls,
@@ -145,21 +167,34 @@ impl Ledger {
     /// The line is on the disk when this returns.
     fn write(&mut self, line: &Line) -> Result<(), ModelError> {
         let file = self.file.as_mut().map_err(|why| refused(why.clone()))?;
-        append(file, line).map_err(|error| {
-            let why =
-                format!("the ledger can't be written, so nothing is paid until a restart: {error}");
-            self.file = Err(why.clone());
-            error!("{why}");
-            refused(why)
-        })
+        match append(file, &self.path, self.length, line) {
+            Ok(length) => {
+                self.length = length;
+                Ok(())
+            }
+            Err(error) => Err(self.stop(&format!("the ledger can't be written: {error}"))),
+        }
+    }
+
+    /// From now on nothing is paid. Returns what each later question gets.
+    pub fn stop(&mut self, why: &str) -> ModelError {
+        let why = format!("{why}. Nothing is paid until a restart");
+        error!("{why}");
+        self.file = Err(why.clone());
+        refused(why)
     }
 }
 
-fn append(file: &mut File, line: &Line) -> io::Result<()> {
+/// The new length of the file.
+fn append(file: &mut File, path: &Path, length: u64, line: &Line) -> io::Result<u64> {
+    if fs::metadata(path)?.len() != length {
+        return Err(io::Error::other("somebody else changed it"));
+    }
     let mut line = serde_json::to_vec(line)?;
     line.push(b'\n');
     file.write_all(&line)?;
-    file.sync_all()
+    file.sync_all()?;
+    Ok(length + line.len() as u64)
 }
 
 /// What is spent, and how many calls there are.

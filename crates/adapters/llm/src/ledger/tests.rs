@@ -1,5 +1,5 @@
 //! What `tests.rs` leaves open: a disk that fails, a file that somebody changed, an asker that gives
-//! up, and one that comes after a failure.
+//! up, one that comes after a failure, and what is around us: a proxy, and connections that close.
 
 // The helpers of `tests.rs`, which keeps them private. Only a part of them is needed here.
 #[allow(dead_code, clippy::duplicate_mod)]
@@ -10,7 +10,7 @@ mod log;
 mod server;
 
 use self::log::Log;
-use self::server::{Act, Request, Server, WHOLE, busy, send, whole};
+use self::server::{Act, Request, Server, WHOLE, busy, http, send, whole};
 use super::{Ledger, add_up, not_locked};
 use crate::{Client, OpenError, Paid, Price, Settings, Sleep, anthropic, lock, unless};
 use std::collections::BTreeMap;
@@ -18,8 +18,10 @@ use std::fs::{self, File, TryLockError};
 use std::future::ready;
 use std::io;
 use std::path::PathBuf;
+use std::process::Command;
 use std::sync::{Arc, MutexGuard, OnceLock};
 use tracing::Level;
+use tracing::subscriber::DefaultGuard;
 use yours_core::ports::model::{Model, ModelError, Question, Reply};
 use yours_core::secret::Secret;
 
@@ -47,10 +49,14 @@ fn most(question: &Question) -> u64 {
     anthropic::most(question, &anthropic::write(question).1, PRICE)
 }
 
-/// A folder with a ledger, and the service. The folder goes away with the test.
+/// A folder with a ledger, the service and the log. The folder goes away with the test.
 struct World {
     folder: PathBuf,
     server: Server,
+    /// Every test has one, also if it doesn't look at it. `tracing` asks only once if somebody listens
+    /// to a line. If a test without a log came to it first, the line could be missing in another test.
+    log: Log,
+    _guard: DefaultGuard,
 }
 
 impl Drop for World {
@@ -71,7 +77,13 @@ impl World {
         let first = "{\"spent_before_micro_dollars\":0}\n";
         fs::write(folder.join("spent.jsonl"), first).unwrap();
         let server = Server::start(Arc::new(script)).await;
-        Self { folder, server }
+        let (log, _guard) = Log::start();
+        Self {
+            folder,
+            server,
+            log,
+            _guard,
+        }
     }
 
     fn client(&self) -> Client {
@@ -118,13 +130,12 @@ async fn assert_nothing_is_paid(client: &Client, world: &World) {
 
 #[tokio::test]
 async fn without_a_reservation_on_the_disk_nothing_is_asked() {
-    let (log, _guard) = Log::start();
     let world = World::new("reservation", |_, _| whole()).await;
     let client = world.client();
     client.ask(&question("kept")).await.unwrap();
     break_it(&client);
     assert_nothing_is_paid(&client, &world).await;
-    assert_eq!(log.lines(Level::ERROR).len(), 1);
+    assert_eq!(world.log.lines(Level::ERROR).len(), 1);
     let kept = client.ask(&question("kept")).await.unwrap();
     assert_eq!(kept.text, "the code");
 
@@ -159,7 +170,6 @@ async fn a_cost_that_cant_be_written_counts_in_full() {
 
 #[tokio::test]
 async fn a_paid_answer_that_cant_be_kept_still_comes() {
-    let (log, _guard) = Log::start();
     // While the service answers, something else takes the name of the file.
     let (name, _) = anthropic::write(&question("a"));
     let folder = Arc::new(OnceLock::<PathBuf>::new());
@@ -175,7 +185,7 @@ async fn a_paid_answer_that_cant_be_kept_still_comes() {
     let answer = client.ask(&question("a")).await.unwrap();
     assert_eq!(answer.text, "the code");
     assert_eq!(ledger(&client).spent(), COST);
-    assert_eq!(log.lines(Level::ERROR).len(), 1);
+    assert_eq!(world.log.lines(Level::ERROR).len(), 1);
     // The file with the other name is gone.
     assert_eq!(fs::read_dir(folder).unwrap().count(), 1);
 
@@ -183,6 +193,72 @@ async fn a_paid_answer_that_cant_be_kept_still_comes() {
     let again = client.ask(&question("a")).await;
     assert!(matches!(again, Err(ModelError::Refused { .. })));
     assert_eq!(world.server.requests().len(), 1);
+}
+
+/// Or the same question would be paid again each time somebody asks it.
+#[tokio::test]
+async fn an_answer_that_cant_be_kept_is_the_last_one_that_is_paid() {
+    let world = World::new("not-kept", |_, _| whole()).await;
+    // An answer is written under another name first. A folder has taken that one.
+    let (name, _) = anthropic::write(&question("a"));
+    let (process, thread) = (std::process::id(), std::thread::current().id());
+    let part = format!("answers/{name}.{process}.{thread:?}");
+    fs::create_dir_all(world.folder.join(part)).unwrap();
+    let client = world.client();
+    client.ask(&question("a")).await.unwrap();
+    for _ in 0..2 {
+        let why = why(&client, "a").await;
+        assert!(why.contains("until a restart"), "{why}");
+    }
+    assert_eq!(world.server.requests().len(), 1);
+    assert_eq!(ledger(&client).spent(), COST);
+}
+
+/// An editor or `mv` puts another file there, and the lock stays with the old one. So another client
+/// could pay at the same time, and nobody would ever read what this one writes.
+#[tokio::test]
+async fn a_ledger_that_is_replaced_or_deleted_stops_the_client() {
+    let longer = "{\"spent_before_micro_dollars\":5000000}\n";
+    for new in [Some(longer), None] {
+        let world = World::new("another-file", |_, _| whole()).await;
+        let (file, other) = (world.folder.join("spent.jsonl"), world.folder.join("other"));
+        let client = world.client();
+        if let Some(text) = new {
+            fs::write(&other, text).unwrap();
+            fs::rename(other, &file).unwrap();
+        } else {
+            fs::remove_file(&file).unwrap();
+        }
+        assert_nothing_is_paid(&client, &world).await;
+        drop(client);
+        // The client wrote nothing there and made no new file.
+        assert_eq!(fs::read_to_string(file).ok().as_deref(), new);
+    }
+}
+
+/// A person took out the line after it, and its line break too. Without this line, $0.56 that may be
+/// paid would be forgotten.
+#[tokio::test]
+async fn a_whole_last_line_counts_without_its_line_break() {
+    let world = World::new("whole-line", |_, _| whole()).await;
+    let file = world.folder.join("spent.jsonl");
+    let call = |call: u64, reserved: u64| {
+        let hash = "0".repeat(64);
+        format!(
+            "{{\"call\":{call},\"reserved\":{reserved},\"question\":\"{hash}\",\"prompt\":\"p\",\
+             \"prompt_version\":1,\"try_number\":1,\"model\":\"m\"}}"
+        )
+    };
+    let first = "{\"spent_before_micro_dollars\":0}";
+    let lines = [first.to_owned(), call(1, 5_000), call(2, 560_000)].join("\n");
+    fs::write(&file, &lines).unwrap();
+    // The second time the line break is there.
+    for _ in 0..2 {
+        assert_eq!(ledger(&world.client()).spent(), 565_000);
+        assert_eq!(fs::read_to_string(&file).unwrap(), format!("{lines}\n"));
+    }
+    world.client().ask(&question("a")).await.unwrap();
+    assert_eq!(ledger(&world.client()).spent(), 565_000 + COST);
 }
 
 /// It is there, so the error must not tell a person to write a new one.
@@ -238,7 +314,6 @@ async fn keeping_an_answer_makes_no_ledger_folder() {
 
 #[tokio::test]
 async fn an_asker_that_gives_up_is_in_the_log() {
-    let (log, _guard) = Log::start();
     let world = World::new("given-up", |number, _| match number {
         1 => busy(529, "retry-after: 0\r\n"),
         2 => Act::Hold(vec![]),
@@ -252,9 +327,9 @@ async fn an_asker_that_gives_up_is_in_the_log() {
         answer = &mut ask => panic!("nobody answered: {answer:?}"),
         () = world.server.got(2) => {}
     }
-    assert!(log.lines(Level::INFO).is_empty());
+    assert!(world.log.lines(Level::INFO).is_empty());
     drop(ask);
-    let lines = log.lines(Level::INFO);
+    let lines = world.log.lines(Level::INFO);
     assert_eq!(lines.len(), 1);
     let cost = format!("cost_micro_dollars={} ", most(&asked));
     for words in ["given up", "requests=2 ", &cost] {
@@ -268,7 +343,7 @@ async fn an_asker_that_gives_up_is_in_the_log() {
     // Nothing is left behind for each of them.
     client.ask(&question("b")).await.unwrap();
     assert!(lock(&client.turns).is_empty());
-    assert!(!log.lines(Level::INFO)[1].contains("given up"));
+    assert!(!world.log.lines(Level::INFO)[1].contains("given up"));
 }
 
 /// It is paid, so it isn't thrown away.
@@ -329,6 +404,21 @@ async fn the_highest_numbers_stay_the_highest() {
     assert_eq!(after, Err(ModelError::CapReached));
 }
 
+/// We never ask for the prompt cache. If it is used anyway, that isn't free.
+#[tokio::test]
+async fn tokens_in_the_cache_count_as_input() {
+    let reply = WHOLE
+        .replace(
+            "cache_creation_input_tokens\":null",
+            "cache_creation_input_tokens\":50",
+        )
+        .replace("cache_read_input_tokens\":0", "cache_read_input_tokens\":7");
+    let world = World::new("cache", move |_, _| send(200, "", &reply)).await;
+    let answer = world.client().ask(&question("a")).await.unwrap();
+    assert_eq!(answer.usage.input_tokens, 412 + 50 + 7);
+    assert_eq!(answer.usage.cost_micro_dollars, COST + 57 * 4);
+}
+
 /// A line that is missing or there twice: with it, the amount would be another one.
 #[test]
 fn calls_count_without_a_gap() {
@@ -365,10 +455,34 @@ async fn the_reason_says_what_broke() {
     assert_eq!(long.chars().count(), 200);
 }
 
+/// The service closes a connection that nobody uses. A question that is on its way there at that
+/// moment would be lost, and count in full.
+#[tokio::test]
+async fn each_question_has_its_own_connection() {
+    let reply = String::from_utf8(http(200, "", WHOLE)).unwrap();
+    let reply = reply.replace("connection: close\r\n", "");
+    // The connection stays open, until something more arrives there.
+    let world = World::new("connection", move |_, _| Act::Hold(reply.clone().into())).await;
+    let client = world.client();
+    client.ask(&question("a")).await.unwrap();
+    client.ask(&question("b")).await.unwrap();
+}
+
+/// It would get the key and all questions. A test can't change its own environment, so this one
+/// starts another process.
+#[test]
+fn a_proxy_in_the_environment_is_ignored() {
+    let mut again = Command::new(std::env::current_exe().unwrap());
+    again.args(["--exact", "tests::the_request_on_the_wire"]);
+    // Nobody listens there.
+    let done = again.env("HTTP_PROXY", "http://127.0.0.1:9").output();
+    let shown = String::from_utf8(done.unwrap().stdout).unwrap();
+    assert!(shown.contains(" 1 passed"), "{shown}");
+}
+
 /// Words of the service are also in the request ID, and that goes into the log and the ledger.
 #[tokio::test]
 async fn a_request_id_can_hold_the_key() {
-    let (log, _guard) = Log::start();
     let world = World::new("id", |_, _| {
         let head = format!("HTTP/1.1 200 \r\nrequest-id: {KEY}\r\nconnection: close\r\n");
         let length = WHOLE.len();
@@ -379,7 +493,7 @@ async fn a_request_id_can_hold_the_key() {
     client.ask(&question("a")).await.unwrap();
     drop(client);
     let ledger = fs::read_to_string(world.folder.join("spent.jsonl")).unwrap();
-    for text in [log.everything(), ledger] {
+    for text in [world.log.everything(), ledger] {
         assert!(text.contains("[hidden]") && !text.contains(KEY), "{text}");
     }
 }
