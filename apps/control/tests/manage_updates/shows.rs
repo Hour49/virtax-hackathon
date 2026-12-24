@@ -90,6 +90,22 @@ fn it_loads_again_by_itself_only_while_an_update_is_going_on() {
     });
 }
 
+/// The owner has an app and wishes too.
+#[test]
+fn it_leads_back_to_the_app_and_to_the_wishes() {
+    play(async {
+        let during = Office::during(UpdateState::Migrated, None).await;
+        for office in [Office::new().await, during] {
+            let page = office.page().await;
+            assert!(page.text().contains("You are Ms Ionescu"));
+            let links = page.all("a", "href");
+            for link in ["/", "https://app.yours.test/"] {
+                assert!(links.contains(&link.to_owned()), "{link}: {links:?}");
+            }
+        }
+    });
+}
+
 async fn refresh(office: &Office) -> String {
     let mut owner = office.person(OWNER).await;
     owner.open(MANAGE, UPDATES).await;

@@ -8,7 +8,7 @@ use http::{HeaderValue, Request};
 
 type Change = fn(&mut Request<Vec<u8>>);
 
-const FROM_ELSEWHERE: [(&str, Change); 11] = [
+pub const FROM_ELSEWHERE: [(&str, Change); 11] = [
     ("no origin", |r| drop(r.headers_mut().remove("origin"))),
     ("null", |r| origin(r, "null")),
     ("the app in the frame", |r| {

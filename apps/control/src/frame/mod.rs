@@ -6,6 +6,7 @@
 
 mod answers;
 mod around;
+mod bar;
 mod codes;
 mod hop;
 mod html;
