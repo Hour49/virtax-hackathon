@@ -26,6 +26,9 @@ use yours_testkit::fleet::{FleetCall, FleetFault};
 /// The pauses are 5, 10, 20, 40, 80 and 160 seconds, and then always 5 minutes.
 const TRIES: [u64; 9] = [0, 5, 15, 35, 75, 155, 315, 615, 915];
 
+/// So long the real fleet waits for a machine that doesn't answer.
+pub const SLOW: Duration = Duration::from_secs(30);
+
 /// Time goes by for the program. Its clock on the wall stands still.
 pub async fn pass(seconds: u64) {
     sleep(Duration::from_secs(seconds)).await;
@@ -286,16 +289,19 @@ fn a_stop_ends_at_once() {
 }
 
 /// For a while, nobody can make or remove a clean point of a version. Test worlds work.
-struct Stuck {
+pub struct Stuck {
     fleet: Arc<dyn Fleet>,
     is_stuck: AtomicBool,
+    /// So long it takes until it says so.
+    takes: Duration,
 }
 
 impl Stuck {
-    fn puts_itself_before(ports: &mut Ports) -> Arc<Self> {
+    pub fn puts_itself_before(ports: &mut Ports, takes: Duration) -> Arc<Self> {
         let stuck = Arc::new(Self {
             fleet: ports.fleet.clone(),
             is_stuck: AtomicBool::new(true),
+            takes,
         });
         ports.fleet = stuck.clone();
         stuck
@@ -303,6 +309,16 @@ impl Stuck {
 
     fn is_repaired(&self) {
         self.is_stuck.store(false, Ordering::Relaxed);
+    }
+
+    async fn works(&self, or: FleetError) -> Result<(), FleetError> {
+        if !self.is_stuck.load(Ordering::Relaxed) {
+            return Ok(());
+        }
+        if !self.takes.is_zero() {
+            sleep(self.takes).await;
+        }
+        Err(or)
     }
 }
 
@@ -321,10 +337,10 @@ impl Fleet for Stuck {
     }
 
     fn publish<'a>(&'a self, build: &'a NewBuild) -> Answer<'a, PointId, FleetError> {
-        if self.is_stuck.load(Ordering::Relaxed) {
-            return Box::pin(async { Err(FleetError::Full) });
-        }
-        self.fleet.publish(build)
+        Box::pin(async move {
+            self.works(FleetError::Full).await?;
+            self.fleet.publish(build).await
+        })
     }
 
     fn lease<'a>(&'a self, world: &'a World, serves: &'a Serves) -> Answer<'a, Lease, FleetError> {
@@ -336,11 +352,12 @@ impl Fleet for Stuck {
     }
 
     fn retire<'a>(&'a self, what: &'a Retire) -> Answer<'a, (), FleetError> {
-        let is_of_a_version = matches!(what, Retire::Version(_) | Retire::Machines(_));
-        if is_of_a_version && self.is_stuck.load(Ordering::Relaxed) {
-            return Box::pin(async { Err(FleetError::StillStarting) });
-        }
-        self.fleet.retire(what)
+        Box::pin(async move {
+            if matches!(what, Retire::Version(_) | Retire::Machines(_)) {
+                self.works(FleetError::StillStarting).await?;
+            }
+            self.fleet.retire(what).await
+        })
     }
 }
 
@@ -351,7 +368,7 @@ fn a_start_without_room_keeps_their_next_wish_waiting() {
     play(async {
         let (town, mut ben) = kept().await;
         let mut fleet = None;
-        town.starts_with(|ports| fleet = Some(Stuck::puts_itself_before(ports)))
+        town.starts_with(|ports| fleet = Some(Stuck::puts_itself_before(ports, Duration::ZERO)))
             .await;
         let _works = town.works();
         let old = ben.opens("/").await;
@@ -386,7 +403,7 @@ fn a_trial_is_cleared_away_within_a_minute_after_its_time() {
         let before = town.things();
         town.builds().await;
         let mut fleet = None;
-        town.starts_with(|ports| fleet = Some(Stuck::puts_itself_before(ports)))
+        town.starts_with(|ports| fleet = Some(Stuck::puts_itself_before(ports, Duration::ZERO)))
             .await;
         let works = town.works();
         settle().await;

@@ -6,7 +6,7 @@ use crate::outside::{Outside, Through};
 use crate::porter::Porter;
 use crate::reader::read;
 use crate::stage::{HOST, Stage, settle};
-use crate::words::{Known, known_by};
+use crate::words::{Known, known_by, whole};
 use control::frame::SESSION_COOKIE;
 use control::manage::wishes::words::{VERSION, WORDS};
 use control::router;
@@ -403,4 +403,16 @@ pub fn is(page: &Shown, name: &str) {
     let text = read(&page.html);
     let seen = Known::read(page.status, &text);
     assert_eq!(seen, known_by(name), "{name} expected:\n{text}");
+}
+
+/// And does it say exactly what stands in the table? Only the lines with a button are left out, because their
+/// fields are random.
+#[track_caller]
+pub fn reads(page: &Shown, name: &str) {
+    is(page, name);
+    let lines = |text: String| -> Vec<String> {
+        let lines = text.lines().filter(|line| !line.contains(">("));
+        lines.map(str::to_owned).collect()
+    };
+    assert_eq!(lines(read(&page.html)), lines(whole(name)), "{name}");
 }

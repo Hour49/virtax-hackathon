@@ -9,6 +9,7 @@ mod stands;
 mod words;
 
 // The pages in the program, on the fakes.
+mod around;
 mod back;
 mod before;
 mod buttons;

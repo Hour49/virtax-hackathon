@@ -4,7 +4,7 @@ use super::ports::later;
 use super::steps::Asked;
 use super::{Ports, Problem, Stands};
 use yours_core::access::{PersonAccess, Trial};
-use yours_core::choice::{NoReturn, may_return};
+use yours_core::choice::{NoReturn, may_return, works_with};
 use yours_core::ids::{Epoch, PersonId};
 use yours_core::ports::ledger::LedgerError;
 use yours_core::serves::{AppVersion, World};
@@ -73,7 +73,8 @@ impl Ports {
             return Ok(Stands::Trying(Box::new(asked.shown(trial.until))));
         }
         let own = AppVersion::Wish(asked.wish.clone());
-        // Whoever has a version that is built on this one has said yes to this one, too.
+        // Whoever has a version that is built on this one has said yes to this one, too. This relies on the
+        // pages: they build a wish on the version in use, and never on one that is only being tried.
         let is_used = is_open && (*row.version() == own || self.is_built_on(&own).await?);
         Ok(if is_used || is_accepted(record) {
             Stands::Accepted
@@ -109,7 +110,9 @@ impl Ports {
         let live = self.release.live(&World::Live).await.map_err(later)?;
         let build = record.build.as_ref();
         match may_return(person, &record, &updates) {
-            Ok(()) if build.is_some_and(|build| build.release == live.release) => Ok(()),
+            Ok(()) if build.is_some_and(|build| works_with(id, build, &live.release, &updates)) => {
+                Ok(())
+            }
             // Only an update can carry it over to another release.
             Ok(()) => Err(Problem::Changed),
             Err(NoReturn::Updating) => Err(Problem::Updating),

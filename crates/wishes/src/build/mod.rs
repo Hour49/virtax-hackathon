@@ -5,6 +5,7 @@ mod app;
 mod blocks;
 mod code;
 mod frozen;
+mod look;
 #[cfg(test)]
 mod more_tests;
 mod question;
@@ -27,7 +28,9 @@ use yours_core::formats::Label;
 use yours_core::formats::change::{Change, FilePath};
 use yours_core::formats::check::Check;
 use yours_core::ids::{FamilyId, Hash, OperationId, PersonId, PointId, ReleaseId, VersionId};
-use yours_core::operation::{NewOperation, Resume, Runner};
+use yours_core::operation::{
+    NewOperation, Operation, OperationState, PlannedStep, Resume, Runner, Step, StepState,
+};
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::{Dialer, Workspace};
 use yours_core::ports::ledger::{Ledger, LedgerError};
@@ -37,7 +40,7 @@ use yours_core::ports::system::Clock;
 use yours_core::ports::versions::Checks;
 use yours_core::serves::AppVersion;
 use yours_core::time::Time;
-use yours_core::version::{MadeBy, WishWords};
+use yours_core::version::{MadeBy, WishState, WishWords};
 
 /// All that the builder works with.
 pub struct Ports {
@@ -194,7 +197,8 @@ pub enum NotYet {
     Running,
     #[error("there is no such wish")]
     NoSuchWish,
-    #[error(transparent)]
+    /// The text doesn't repeat the reason, which can quote a row: it is for the owner, as in `Later`.
+    #[error("there is trouble with the ledger")]
     Ledger(#[from] LedgerError),
 }
 
@@ -235,19 +239,73 @@ impl Builder {
 
     /// Writes a wish down and does nothing else: first its row, then the operation. The same ID again changes
     /// nothing. After a crash in between there is a row without an operation: that is no wish.
-    pub async fn take(&self, _: NewWish) -> Result<(), NotYet> {
-        Err(later("not written yet"))
+    ///
+    /// Whoever calls it lets one in at a time.
+    pub async fn take(&self, wish: NewWish) -> Result<(), NotYet> {
+        let ledger = &self.tools.ports.ledger;
+        let row = wish.row(WishState::Asked);
+        let (new, steps) = self.plan(wish)?;
+        if ledger.operation(&new.id).await?.is_some() {
+            return Ok(());
+        }
+        // Half a wish may be written again. Any other row can be a version that somebody uses.
+        if let Some(there) = ledger.version(&row.id).await?
+            && (there.state != WishState::Asked || there.author != row.author)
+        {
+            return Err(later("another version has this ID"));
+        }
+        ledger.save_version(&row).await?;
+        let steps = steps.iter().map(|step| PlannedStep {
+            name: step.name().to_owned(),
+            state: StepState::Waiting,
+        });
+        let operation = Operation {
+            id: new.id,
+            kind: new.kind,
+            input: new.input,
+            steps: steps.collect(),
+            state: OperationState::Open,
+        };
+        Ok(ledger.add_operation(&operation).await?)
     }
 
     /// How a wish stands. It only reads, and is in nobody's way: unlike `go_on`, it never works on the wish
     /// and never keeps somebody else from it.
-    pub async fn look(&self, _: &VersionId) -> Result<Look, NotYet> {
-        Err(later("not written yet"))
+    pub async fn look(&self, wish: &VersionId) -> Result<Look, NotYet> {
+        // The row comes first. After the operation, it could speak of what came after the end.
+        let row = self.tools.ports.ledger.version(wish).await?;
+        let operation = self.operation(wish).await?;
+        Look::at(&operation, row.map(|row| row.state))
     }
 
     /// Takes a wish and works on it until it ends, or until our own side is in trouble. That takes
     /// minutes, so it needs a task of its own: dropping it with a page request is like a crash.
     pub async fn start(&self, wish: NewWish) -> Result<End, NotYet> {
+        let (new, steps) = self.plan(wish)?;
+        steps::end(self.tools.ports.runner.start(new, &steps).await)
+    }
+
+    /// Every wish that was taken and has not ended, the oldest first. The program calls `go_on` for each of them:
+    /// nothing else goes on with a wish after a crash.
+    pub async fn waiting(&self) -> Result<Vec<VersionId>, LedgerError> {
+        let open = self.tools.ports.ledger.open_operations().await?;
+        let wishes = open.into_iter().filter(|one| one.kind == KIND);
+        // `plan` made each of these IDs from the one of a version.
+        let versions = wishes.filter_map(|one| VersionId::new(one.id.as_str()).ok());
+        Ok(versions.collect())
+    }
+
+    /// Goes on after a crash or after `Later`. If the wish has ended, it only says how.
+    pub async fn go_on(&self, wish: &VersionId) -> Result<End, NotYet> {
+        let Operation { id, input, .. } = self.operation(wish).await?;
+        let asked = serde_json::from_value(input).map_err(later)?;
+        let steps = steps::plan(&self.tools, asked);
+        let runner = &self.tools.ports.runner;
+        steps::end(runner.resume(&id, &steps, Resume::Finish).await)
+    }
+
+    /// The operation of a new wish, and its steps.
+    fn plan(&self, wish: NewWish) -> Result<(NewOperation, Vec<Box<dyn Step>>), NotYet> {
         let id = OperationId::new(wish.version.as_str()).map_err(later)?;
         let settings = self.settings.clone();
         let asked = Asked { wish, settings };
@@ -256,30 +314,14 @@ impl Builder {
             kind: KIND.to_owned(),
             input: serde_json::to_value(&asked).map_err(later)?,
         };
-        let steps = steps::plan(&self.tools, asked);
-        steps::end(self.tools.ports.runner.start(new, &steps).await)
+        Ok((new, steps::plan(&self.tools, asked)))
     }
 
-    /// Every wish that has begun and not ended, the oldest first. `control` calls this at its start, and `go_on` for
-    /// each one: that comes with #39. Until then, nobody goes on with them after a crash.
-    pub async fn waiting(&self) -> Result<Vec<VersionId>, LedgerError> {
-        let open = self.tools.ports.ledger.open_operations().await?;
-        let wishes = open.into_iter().filter(|one| one.kind == KIND);
-        // `start` made each of these IDs from the one of a version.
-        let versions = wishes.filter_map(|one| VersionId::new(one.id.as_str()).ok());
-        Ok(versions.collect())
-    }
-
-    /// Goes on after a crash or after `Later`. If the wish has ended, it only says how.
-    pub async fn go_on(&self, wish: &VersionId) -> Result<End, NotYet> {
+    async fn operation(&self, wish: &VersionId) -> Result<Operation, NotYet> {
         let id = OperationId::new(wish.as_str()).map_err(later)?;
         let found = self.tools.ports.ledger.operation(&id).await?;
         let found = found.filter(|found| found.kind == KIND);
-        let input = found.ok_or(NotYet::NoSuchWish)?.input;
-        let asked = serde_json::from_value(input).map_err(later)?;
-        let steps = steps::plan(&self.tools, asked);
-        let runner = &self.tools.ports.runner;
-        steps::end(runner.resume(&id, &steps, Resume::Finish).await)
+        found.ok_or(NotYet::NoSuchWish)
     }
 }
 

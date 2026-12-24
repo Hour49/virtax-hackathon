@@ -16,6 +16,10 @@ use yours_wishes::build::Builder;
 /// When our own side is in trouble with a wish, or something panics, that wish waits: `PAUSE`, then twice as
 /// long each time, and `LONGEST` at most. It holds up nobody. The pauses are only in memory: after a restart,
 /// everything is tried at once. At a stop it drops what runs, and that is as safe as a crash.
+///
+/// **What it may log about trouble:** a warning with the ID of the wish and the kind of the trouble, so that
+/// whoever runs this can see which wish waits. Never `why` or the text of an error, and never the `Debug` of a
+/// `Problem`, a `Stands` or a `Trying`: they can repeat what the AI wrote, or a row.
 pub struct Wishing {
     _parts: Parts,
 }
@@ -59,8 +63,13 @@ impl Work for Wishing {
     }
 }
 
-/// Ends the trials whose time is up, and whatever a crash left of a trial or a yes (`Trials::tidy`).
-/// `mount` does it once before the first request.
+/// Ends the trials whose time is up, and whatever a crash left of a trial or a yes (`Trials::tidy`): at once when
+/// the program starts, and then every minute. After an error it logs a warning with its name and the kind of the
+/// trouble, by the rule of `Wishing`.
+///
+/// `mount` doesn't wait for it. It also goes on with every trial that was about to begin, and one machine that
+/// doesn't answer would keep everybody out. `mount` only waits until each open yes is written down
+/// (`OpenYeses`), and starts also when that fails.
 pub struct Settling(pub Arc<Trials>);
 
 impl Settling {
