@@ -134,6 +134,13 @@ pub struct Approval {
     pub taken_back: Option<Time>,
 }
 
+impl Approval {
+    /// Does this yes count for this build now?
+    pub fn covers(&self, build: &BuildHash) -> bool {
+        self.build == *build && self.taken_back.is_none()
+    }
+}
+
 /// Where an update stands (spec 05, "The update as a whole").
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

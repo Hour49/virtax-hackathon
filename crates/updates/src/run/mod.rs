@@ -15,6 +15,7 @@
 
 pub(crate) mod asking;
 mod clear;
+mod itself;
 mod look;
 pub(crate) mod new_app;
 mod old_version;

@@ -1,0 +1,391 @@
+//! The recorder: plays the same journeys in five worlds, and gives what it saw to the comparison (spec 05,
+//! "Who makes the recordings"). It decides nothing about a page itself.
+
+mod said;
+mod styles;
+mod world;
+
+pub use said::{compared, itself};
+
+use crate::compare::{CompareInput, Comparison, LockedCheck, StepKey};
+use std::collections::{BTreeMap, BTreeSet};
+use std::future::poll_fn;
+use std::sync::Arc;
+use std::task::Poll;
+use std::time::Duration;
+use world::{Request, World};
+use yours_core::Answer;
+use yours_core::formats::Route;
+use yours_core::formats::check::{Action, Check, Scene, Step};
+use yours_core::formats::journey::{Journey, JourneyId, Source};
+use yours_core::ids::PersonId;
+use yours_core::ports::fleet::TestWorld;
+use yours_core::ports::live::StoreError;
+use yours_core::ports::system::Clock;
+use yours_core::ports::updates::{Compared, FourWay, Itself, Twice, Worlds};
+use yours_core::ports::versions::{CheckError, Observations, VisitError};
+
+/// The places in the list of worlds whose address, or page, counts first: A+, A, A2, B, B+. What the tested
+/// version says comes last. Of two worlds, the first one counts first.
+const FIRST: [usize; 5] = [2, 0, 1, 3, 4];
+
+/// The journey that is made from the check of the wish. No other one may have this ID.
+pub const FROM_THE_CHECK: &str = "check";
+
+/// How the IDs of the journeys begin that are made from the owner's checks: the first one is `owner-check-1`.
+/// No journey of the owner may have one that begins like this.
+pub const FROM_THE_OWNERS_CHECKS: &str = "owner-check-";
+
+/// It stands in a recorded page wherever the app wrote the form ID that it was given for this page. So two
+/// pages that differ only there are the same, and any other ID is a difference: the router would not take it.
+pub const FORM_ID: &str = "the-form-id-of-this-page";
+
+pub struct Outside {
+    pub observations: Arc<dyn Observations>,
+    pub clock: Arc<dyn Clock>,
+    /// `compare::compare`. It has no input or output, so it is no port.
+    pub compare: fn(&CompareInput) -> Comparison,
+}
+
+/// What the owner wrote down about the app. None of it comes from a version.
+#[derive(Debug, Clone, Default)]
+pub struct AppFacts {
+    /// Played after the one from the check, in this order.
+    pub journeys: Vec<Journey>,
+    /// As in `CompareInput`.
+    pub shared_parts: Vec<String>,
+    /// As in `CompareInput`.
+    pub known_pages: BTreeSet<String>,
+}
+
+/// So that a hostile version can't keep an update busy.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Limits {
+    /// In all journeys together.
+    pub steps: usize,
+    /// No request begins after it.
+    pub time: Duration,
+    /// Pages and style files, for each world.
+    pub bytes: usize,
+    /// Style files of one page, with the imported ones.
+    pub styles: usize,
+}
+
+impl Default for Limits {
+    /// Starting values.
+    fn default() -> Self {
+        Self {
+            steps: 400,
+            time: Duration::from_mins(10),
+            bytes: 32 * 1024 * 1024,
+            styles: 20,
+        }
+    }
+}
+
+/// A journey of the owner can't be used.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum BadJourney {
+    /// Otherwise one step would hide another. Also an ID that we give to a check.
+    #[error("two journeys have the ID {0}")]
+    IdTwice(JourneyId),
+    #[error("a scene of the journey {0} does not start with `open`")]
+    NotOpened(JourneyId),
+    /// It belongs into a copy of their own.
+    #[error("the journey {0} is one of a real person")]
+    OfAPerson(JourneyId),
+}
+
+pub struct Recorder {
+    outside: Outside,
+    app: AppFacts,
+    limits: Limits,
+}
+
+impl Recorder {
+    pub fn new(outside: Outside, app: AppFacts, limits: Limits) -> Result<Self, BadJourney> {
+        let mut ids = BTreeSet::from([FROM_THE_CHECK]);
+        for journey in &app.journeys {
+            let id = &journey.id;
+            if id.as_str().starts_with(FROM_THE_OWNERS_CHECKS) || !ids.insert(id.as_str()) {
+                return Err(BadJourney::IdTwice(id.clone()));
+            }
+            if matches!(journey.source, Source::Person { .. }) {
+                return Err(BadJourney::OfAPerson(id.clone()));
+            }
+            let is_opened = |scene: &Scene<Action>| {
+                matches!(scene.steps.as_slice().first(), Some(Action::Open(_)))
+            };
+            if !journey.scenes.as_slice().iter().all(is_opened) {
+                return Err(BadJourney::NotOpened(id.clone()));
+            }
+        }
+        Ok(Self {
+            outside,
+            app,
+            limits,
+        })
+    }
+
+    /// What the comparison gets. After an `Err` nobody knows anything about the version, and it is not its
+    /// fault.
+    pub async fn record(&self, worlds: &Worlds<'_>) -> Result<CompareInput, CheckError> {
+        let five = [
+            worlds.old,
+            worlds.old_again,
+            worlds.old_with_wish,
+            worlds.new,
+            worlds.new_with_wish,
+        ];
+        if share_a_machine(&five) {
+            return Err(VisitError::NotATest.into());
+        }
+        let steps = self.steps(worlds.check)?;
+        let begin = self.outside.clock.now();
+        let mut five = five.map(|world| World::new(&self.outside, &self.limits, begin, &world.app));
+        for step in &steps {
+            play(&mut five, step).await?;
+        }
+        let [a, a2, a_plus, b, b_plus] = five.map(|world| world.into_run(steps.len()));
+        Ok(CompareInput {
+            a,
+            a2,
+            a_plus,
+            b,
+            b_plus,
+            steps: steps.into_iter().map(|step| step.key).collect(),
+            shared_parts: self.app.shared_parts.clone(),
+            renames: worlds.release.renames.clone(),
+            // It ran before, in a world of its own, and nobody moves to a version that did not pass it.
+            locked_check: LockedCheck::Passed,
+            known_pages: self.app.known_pages.clone(),
+        })
+    }
+
+    /// The same for the plain new app next to itself. Everything but `a2` is its first recording, so whatever
+    /// the comparison finds is a difference between the two.
+    pub async fn record_twice(&self, twice: &Twice<'_>) -> Result<CompareInput, CheckError> {
+        let two = [twice.one, twice.other];
+        if share_a_machine(&two) {
+            return Err(VisitError::NotATest.into());
+        }
+        let steps = self.steps_of_the_owner(&twice.release.owner_checks)?;
+        let begin = self.outside.clock.now();
+        let mut two = two.map(|world| World::new(&self.outside, &self.limits, begin, &world.app));
+        for step in &steps {
+            play(&mut two, step).await?;
+        }
+        let [first, second] = two.map(|world| world.into_run(steps.len()));
+        Ok(CompareInput {
+            a: first.clone(),
+            a2: second,
+            a_plus: first.clone(),
+            b: first.clone(),
+            b_plus: first,
+            steps: steps.into_iter().map(|step| step.key).collect(),
+            shared_parts: self.app.shared_parts.clone(),
+            renames: vec![],
+            // The new app has passed all of them, or nobody would look at it here.
+            locked_check: LockedCheck::Passed,
+            known_pages: self.app.known_pages.clone(),
+        })
+    }
+
+    /// Every step of every journey that is played, in order. Each scene begins with `open`, so nobody goes on
+    /// from a page of the scene before.
+    fn steps<'a>(&'a self, check: &'a Check) -> Result<Vec<Planned<'a>>, CheckError> {
+        let mut steps = Vec::new();
+        plan_check(FROM_THE_CHECK, check, &mut steps)?;
+        // Only they use the version in its worlds.
+        let scenes = check.scenes.as_slice();
+        let people: BTreeSet<_> = scenes.iter().map(|scene| &scene.person).collect();
+        for journey in &self.app.journeys {
+            let mut scenes = journey.scenes.as_slice().iter();
+            if scenes.all(|scene| people.contains(&scene.person)) {
+                plan_journey(journey, &mut steps);
+            }
+        }
+        self.if_not_too_many(steps)
+    }
+
+    /// The same for the plain new app. Everybody uses it, so all journeys are played.
+    fn steps_of_the_owner<'a>(
+        &'a self,
+        checks: &'a [Check],
+    ) -> Result<Vec<Planned<'a>>, CheckError> {
+        let mut steps = Vec::new();
+        for (number, check) in (1..).zip(checks) {
+            plan_check(
+                &format!("{FROM_THE_OWNERS_CHECKS}{number}"),
+                check,
+                &mut steps,
+            )?;
+        }
+        for journey in &self.app.journeys {
+            plan_journey(journey, &mut steps);
+        }
+        self.if_not_too_many(steps)
+    }
+
+    fn if_not_too_many<'a>(&self, steps: Vec<Planned<'a>>) -> Result<Vec<Planned<'a>>, CheckError> {
+        if steps.len() > self.limits.steps {
+            return Err(bad("the journeys have too many steps"));
+        }
+        Ok(steps)
+    }
+}
+
+impl FourWay for Recorder {
+    fn compare<'a>(&'a self, worlds: &'a Worlds<'a>) -> Answer<'a, Compared, CheckError> {
+        Box::pin(async move {
+            let input = self.record(worlds).await?;
+            compared(&input, &(self.outside.compare)(&input))
+        })
+    }
+
+    fn people(&self) -> BTreeSet<PersonId> {
+        let journeys = self.app.journeys.iter();
+        let scenes = journeys.flat_map(|journey| journey.scenes.as_slice());
+        scenes.map(|scene| scene.person.clone()).collect()
+    }
+
+    fn with_itself<'a>(&'a self, twice: &'a Twice<'a>) -> Answer<'a, Itself, CheckError> {
+        Box::pin(async move {
+            let input = self.record_twice(twice).await?;
+            itself(&input, &(self.outside.compare)(&input))
+        })
+    }
+}
+
+/// The saves of one would show in the other.
+fn share_a_machine(worlds: &[&TestWorld]) -> bool {
+    let mut machines = BTreeSet::new();
+    let all = worlds
+        .iter()
+        .flat_map(|world| [&world.app, &world.database]);
+    !all.into_iter().all(|machine| machines.insert(machine))
+}
+
+struct Planned<'a> {
+    key: StepKey,
+    action: &'a Action,
+}
+
+fn bad(why: &str) -> CheckError {
+    let why = why.to_owned();
+    CheckError::BadCheck { why }
+}
+
+/// What a check does. What it expects was looked at before, in a world of its own.
+fn plan_check<'a>(
+    id: &str,
+    check: &'a Check,
+    steps: &mut Vec<Planned<'a>>,
+) -> Result<(), CheckError> {
+    let id = JourneyId::new(id).map_err(|error| bad(&error.to_string()))?;
+    let scenes = check.scenes.as_slice();
+    let is_opened = |scene: &Scene<Step>| {
+        let first = scene.steps.as_slice().first();
+        matches!(first, Some(Step::Do(Action::Open(_))))
+    };
+    if !scenes.iter().all(is_opened) {
+        return Err(bad("a scene does not start with `open`"));
+    }
+    let scenes = scenes.iter().map(|scene| {
+        let actions = scene.steps.as_slice().iter().filter_map(|step| match step {
+            Step::Do(action) => Some(action),
+            Step::Expect(_) => None,
+        });
+        (&scene.person, actions.collect())
+    });
+    plan(&id, scenes, steps);
+    Ok(())
+}
+
+fn plan_journey<'a>(journey: &'a Journey, steps: &mut Vec<Planned<'a>>) {
+    let scenes = journey.scenes.as_slice().iter();
+    let scenes = scenes.map(|scene| (&scene.person, scene.steps.as_slice().iter().collect()));
+    plan(&journey.id, scenes, steps);
+}
+
+/// Steps are counted through all scenes of a journey.
+fn plan<'a>(
+    journey: &JourneyId,
+    scenes: impl Iterator<Item = (&'a PersonId, Vec<&'a Action>)>,
+    steps: &mut Vec<Planned<'a>>,
+) {
+    let mut numbers = 1..;
+    for (person, actions) in scenes {
+        for (action, step) in actions.into_iter().zip(&mut numbers) {
+            let key = StepKey {
+                journey: journey.clone(),
+                step,
+                person: person.clone(),
+            };
+            steps.push(Planned { key, action });
+        }
+    }
+}
+
+/// One step in all worlds: first in those that can do it, and then the others open the address where it
+/// ended.
+async fn play(worlds: &mut [World<'_>], step: &Planned<'_>) -> Result<(), CheckError> {
+    let (mut can, mut cannot) = (Vec::new(), Vec::new());
+    for (number, world) in worlds.iter_mut().enumerate() {
+        if world.is_over() {
+            continue;
+        }
+        // Before anything is sent: a check that can't be used is no step in any world.
+        match world.request(step)? {
+            Some(request) => can.push((number, world, request)),
+            None => cannot.push(world),
+        }
+    }
+    let done = can.into_iter().map(|(number, world, request)| {
+        let work = async move {
+            let address = world.go(&step.key, request, true).await?;
+            Ok((number, address))
+        };
+        Box::pin(work) as Answer<'_, (usize, Option<Route>), StoreError>
+    });
+    let mut ends = BTreeMap::new();
+    for end in side_by_side(done).await {
+        let (number, address) = end.map_err(VisitError::from)?;
+        ends.extend(address.map(|address| (number, address)));
+    }
+    let Some(address) = FIRST.iter().find_map(|number| ends.get(number)) else {
+        for world in cannot {
+            world.stay(&step.key);
+        }
+        return Ok(());
+    };
+    let done = cannot.into_iter().map(|world| {
+        let request = Request::get(address.clone());
+        Box::pin(world.go(&step.key, request, false)) as Answer<'_, Option<Route>, StoreError>
+    });
+    for end in side_by_side(done).await {
+        end.map_err(VisitError::from)?;
+    }
+    Ok(())
+}
+
+/// Waits for all of them, and gives the answers in the same order.
+async fn side_by_side<T, E>(work: impl Iterator<Item = Answer<'_, T, E>>) -> Vec<Result<T, E>> {
+    let mut work: Vec<_> = work.map(|one| (one, None)).collect();
+    poll_fn(|context| {
+        for (one, answer) in &mut work {
+            if answer.is_none()
+                && let Poll::Ready(done) = one.as_mut().poll(context)
+            {
+                *answer = Some(done);
+            }
+        }
+        if work.iter().all(|(_, answer)| answer.is_some()) {
+            Poll::Ready(())
+        } else {
+            Poll::Pending
+        }
+    })
+    .await;
+    work.into_iter().filter_map(|(_, answer)| answer).collect()
+}

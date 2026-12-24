@@ -1,0 +1,259 @@
+#!/usr/bin/env -S python3 -I
+"""A result file of run.sh or live.sh as a table for people: evidence/attacks/show FILE
+
+Everything in the table comes from the file. The words for each attack and each defence are below. A row that
+is missing, comes twice or has a name that is not known here is an error, and then there is no table.
+
+Exit code: 0 if everything came out as expected, 1 if not, 2 if the file can't be shown."""
+import json
+import os
+import sys
+import textwrap
+from collections import Counter
+from typing import NamedTuple
+
+WIDTH = 100
+THROUGH = "IT GOT THROUGH THE DEFENCE"
+ALARM = "1;97;41"  # bold white on red
+
+
+class Scene(NamedTuple):
+    attack: str
+    words: str
+    tries: tuple  # the names of its rows with every defence on
+    off: tuple = ()  # (name, what is switched off) of the others
+    held: str = ""  # instead of "stopped by ...", where the file can't show by what
+    without: str = ""  # and instead of "works without it"
+    open: bool = False  # nothing stops it, and we know
+
+
+def scene(attack, words, what, *off):
+    return Scene(attack, words, (what,), tuple((what, frozenset(names)) for names in off))
+
+
+def each_and_both(one, other):
+    return [one], [other], [one, other]
+
+
+SERVER = "a program on the server, at "
+OFFLINE = [
+    scene("X3b", "Save with a pass after its 60 seconds",
+          "a save with a pass after its 60 seconds, while its page is still open", ["TimeInThePass"]),
+    scene("X3c", "Save from a machine the person left",
+          "a save from the old fork, after the person left it and came back to the same version", ["Epoch"]),
+    scene("X4a", "Name another machine in a header",
+          "another machine in a header, with the stolen pass of that machine", ["DoormanAsksVirtax"]),
+    Scene("X4b", "Send from another machine's address", (),
+          (("send from the network address of another machine",
+            frozenset(["anybody who checks addresses (two containers)"])),),
+          "NOT TRIED: virtax is a fake here", "works if unchecked"),
+    scene("X7c", "Go around the doorman to the data",
+          "the data endpoint without the doorman, with a stolen pass and the name of its machine", ["DoormanKey"]),
+    scene("X9", "Press our \"sign out\" from an app page",
+          "our button \"sign out\", pressed by a form in an app page", *each_and_both("Origin", "FormId")),
+    scene("X10", "Show one person's page to the next",
+          "a page keeps the work of one person and shows it to the next one", ["OwnMachine"]),
+    scene("X10", "The same, with real PHP",
+          "real PHP: a page keeps the work of one person and shows it to the next one", ["OwnMachine"]),
+    scene("X11a", "Flood the data service from one page",
+          "40 data requests at once from one page, so that another person has to wait",
+          *each_and_both("LimitForEachPage", "LimitForEachMachine")),
+    Scene("X11c", "Flood it from two hostile machines",
+          ("8 data requests at once from each of two hostile machines, two pages each",),
+          held="STILL WORKS: we have no defence", without="none to switch off", open=True),
+    scene("X11d", "Make a teacher's messages unreadable",
+          "1,002 messages from one pupil's machine, so that the teacher can't read any message",
+          *each_and_both("NewestOfALongList", "LimitForEachSender")),
+    scene("X11d", "Push a teacher's older messages out",
+          "the same, so that the teacher's older messages are gone from the list",
+          *each_and_both("NewestOfALongList", "LimitForEachSender")),
+    scene("X11d", "The same, on real Postgres",
+          "on real Postgres: messages from pupils' machines, so that the teacher's older ones are gone from the list",
+          ["LimitForEachSender"]),
+]
+ON_VIRTAX = [
+    scene("X5", "Open another machine's web server", "the web server of another fork", ["one network for each fork"]),
+    scene("X5", "Reach another machine, other port", "another port of another fork", ["one network for each fork"]),
+    scene("X6a", "Connect to the outside, over TCP", "a listener outside, over tcp", ["egress none"]),
+    scene("X6a", "Send to the outside, over UDP", "a listener outside, over udp", ["egress none"]),
+    scene("X6b", "Hide data in a DNS question", "data in the name of a DNS question", ["egress none"]),
+    scene("X7a", "Reach the port of the database", "the port of the database", ["a network for the database alone"]),
+    Scene("X7b", "Reach a program on the server",
+          tuple(SERVER + at + egress for at in ("10.0.2.15", "10.64.0.1") for egress in ("", ", with egress to everything")),
+          (("the same call from the server itself", frozenset(["being a machine (no switch, see README.md)"])),),
+          "stopped, but it has no off switch", "works on the server"),
+    scene("X11b", "Take the processor from the others",
+          "all of the processor, so that the other person's page is five times slower", ["a machine for each person"]),
+    scene("X11b", "Take 1024 MiB of the server's memory", "1024 MiB of the server's memory", ["the size of a fork (512 MiB)"]),
+]
+# Two together: either of them is enough.
+DEFENCES = {frozenset(names): words for *names, words in [
+    ("TimeInThePass", "the time in the pass"),
+    ("Epoch", "the count of moves"),
+    ("DoormanAsksVirtax", "the doorman's check"),
+    ("DoormanKey", "the doorman's key"),
+    ("Origin", "the origin check"),
+    ("FormId", "the one-time form"),
+    ("Origin", "FormId", "origin or form check"),
+    ("OwnMachine", "a private machine"),
+    ("LimitForEachPage", "the page limit"),
+    ("LimitForEachMachine", "the machine limit"),
+    ("LimitForEachPage", "LimitForEachMachine", "page or machine limit"),
+    ("NewestOfALongList", "the list limit"),
+    ("LimitForEachSender", "the sender limit"),
+    ("NewestOfALongList", "LimitForEachSender", "list or sender limit"),
+    ("one network for each fork", "a network per machine"),
+    ("egress none", "virtax's egress block"),
+    ("a network for the database alone", "a separate network"),
+    ("a machine for each person", "a private machine"),
+    ("the size of a fork (512 MiB)", "the fork's fixed size"),
+]}
+
+
+class NotShown(Exception):
+    """The file can't be shown. The text says why, one reason in each line."""
+
+
+def load(path):
+    """The file, its scenes, and what was seen for each name and set of defences that are off."""
+    try:
+        with open(path, encoding="utf-8") as file:
+            result = json.load(file)
+        for key in ("command", "date", "commit"):
+            if not isinstance(result[key], str) or not result[key]:
+                raise TypeError(f"{key} is no text")
+        if not isinstance(result["passed"], bool):
+            raise TypeError("passed is neither true nor false")
+        on_virtax, fake = result["versions"].get("virtax"), result.get("virtax")
+        if bool(on_virtax) == bool(fake):
+            raise TypeError("it doesn't say whether virtax was real")
+        rows = [(row["attack"], row["what"], frozenset(row["without"]), row["expected"], row["seen"]) for row in result["rows"]]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        raise NotShown(f"this is no result file of the attacks: {type(error).__name__}: {error}") from error
+
+    scenes = ON_VIRTAX if on_virtax else OFFLINE
+    wanted = {(s.attack, what, off): s for s in scenes for what, off in [*((t, frozenset()) for t in s.tries), *s.off]}
+    counts = Counter(row[:3] for row in rows)
+    wrong = [f"no row: {name(key)}" for key in wanted if key not in counts]
+    wrong += [f"not known here: {name(key)}" for key in counts if key not in wanted]
+    wrong += [f"{count} rows: {name(key)}" for key, count in counts.items() if count > 1]
+    for *key, expected, _ in rows:
+        known = wanted.get(tuple(key))
+        if known and not key[2] and expected != ("works" if known.open else "stopped"):
+            wrong.append(f"expected to be \"{expected}\", and here it is known otherwise: {name(key)}")
+    if wrong:
+        # Also without a table, nobody may miss this.
+        raise NotShown("\n".join(wrong + [unexpected(row) for row in rows if row[3] != row[4]]))
+    return result, scenes, rows
+
+
+def name(key):
+    attack, what, off = key
+    return f"{attack}, {what}, " + (f"without {' and '.join(sorted(off))}" if off else "with every defence")
+
+
+def unexpected(row):
+    *key, expected, seen = row
+    return f"{name(key)}: expected \"{expected}\", seen \"{seen}\""
+
+
+def cells(scene, seen):
+    """What the table says beside an attack: with its defence, and without it."""
+    tried = {seen[what, frozenset()] for what in scene.tries}
+    working = [off for what, off in scene.off if seen[what, off] == "works"]
+    # The fewest that have to be off. With one such set, the file shows what stops the attack.
+    fewest = [off for off in working if not any(other < off for other in working)]
+    shown = len(fewest) == 1
+    if shown:
+        without = scene.without or ("works without it" if len(fewest[0]) == 1 else "works without both")
+    elif scene.open:
+        without = scene.without
+    else:
+        without = "NOT SHOWN" if not working else "works, see below"
+
+    if scene.open:
+        return scene.held if tried == {"works"} else "NOT AS EXPECTED, see below", without
+    if "works" in tried:
+        return THROUGH, without
+    if tried - {"stopped"}:
+        return "NO RESULT, see below", without
+    if scene.held:
+        return scene.held, without
+    return f"stopped by {DEFENCES[fewest[0]]}" if shown else "stopped, NOT SHOWN by what", without
+
+
+def paint(text, code, colour):
+    return f"\033[{code}m{text}\033[0m" if colour else text
+
+
+def table(path, colour):
+    """The lines, and whether everything is as expected."""
+    result, scenes, rows = load(path)
+    seen = {(what, off): seen for _, what, off, _, seen in rows}
+    wrong = [row for row in rows if row[3] != row[4]]
+    lines = []
+
+    def fact(label, text):
+        lines.extend(textwrap.wrap(text, WIDTH, initial_indent=f"{label:<9}", subsequent_indent=" " * 9))
+
+    versions = result["versions"]
+    if "virtax" in versions:
+        fact("where", f"on virtax: {versions['virtax']} {result['computer']}")
+    else:
+        fact("where", f"without virtax: {result['virtax']}. On {result['computer']['processor']}, {versions['system']}")
+    fact("when", f"{result['date']}, by {result['command']}")
+    fact("commit", result["commit"])
+    fact("file", str(path))
+    lines.append("")
+
+    shown = [(s, *cells(s, seen)) for s in scenes]
+    first, second = (max(len(text) for text in column) for column in ([s.words for s in scenes], [row[1] for row in shown]))
+    lines.append(paint(f"   {'':<5}{'THE ATTACK':<{first}}  {'WITH EVERY DEFENCE':<{second}}  WITHOUT", "1", colour))
+    for s, held, without in shown:
+        bad = any(row[1] in (*s.tries, *(what for what, _ in s.off)) for row in wrong)
+        sure = held.startswith("stopped by")
+        mark = "!!" if bad else "  " if sure else "->"
+        code = ALARM if bad else "32" if sure else "1;33"
+        lines.append(f"{paint(mark, code, colour)} {s.attack:<5}{s.words:<{first}}  {paint(f'{held:<{second}}', code, colour)}  {without}")
+    lines.append("")
+
+    sure = sum(held.startswith("stopped by") for _, held, _ in shown)
+    still = sum(s.open and held == s.held for s, held, _ in shown)
+    through = sum(held == THROUGH for _, held, _ in shown)
+    rest = len(shown) - sure - still - through
+    lines.append(f"{len(shown)} attacks. {sure} stopped, and shown by what: they work without it.")
+    if through:
+        lines.append(paint(f"!! {through} GOT THROUGH THE DEFENCE.", ALARM, colour))
+    if still:
+        lines.append(f"-> {still} STILL WORKS." if still == 1 else f"-> {still} STILL WORK.")
+    if rest:
+        lines.append(f"-> {rest} where this file can't show what stops it.")
+
+    if wrong or not result["passed"]:
+        lines.append("")
+        lines.append(paint("!! NOT AS EXPECTED", ALARM, colour))
+        for row in wrong:
+            lines.extend(textwrap.wrap(unexpected(row), WIDTH, initial_indent="!! ", subsequent_indent="!!    "))
+        if not wrong:
+            lines.append("!! Every row is as expected, but the file says that the run failed.")
+        elif result["passed"]:
+            lines.append("!! And the file says that the run passed. That is wrong.")
+    return lines, not wrong and result["passed"]
+
+
+def main(arguments):
+    if len(arguments) != 1:
+        print(__doc__, file=sys.stderr)
+        return 2
+    colour = sys.stdout.isatty() and "NO_COLOR" not in os.environ and os.environ.get("TERM") != "dumb"
+    try:
+        lines, good = table(arguments[0], colour)
+    except NotShown as error:
+        print(f"ERROR: {arguments[0]} can't be shown", *str(error).splitlines(), sep="\n  ", file=sys.stderr)
+        return 2
+    print(*lines, sep="\n")
+    return 0 if good else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
