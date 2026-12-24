@@ -158,6 +158,7 @@ impl MapRoom {
                     id: person(OWNER),
                     name: "Ms Ionescu".to_owned(),
                     role: yours_core::access::Role::Teacher,
+                    about: None,
                 });
             },
             |stage, frame| {

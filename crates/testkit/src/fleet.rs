@@ -30,7 +30,7 @@ use yours_core::ports::fleet::{
     Fleet, FleetError, FreeRoom, MadeFor, NewBuild, Retire, SecondMachine, TestWorld, WorldCopy,
 };
 use yours_core::ports::guest::{Dialer, Limits, Method, PageRequest, Workspace};
-use yours_core::ports::ledger::Ledger;
+use yours_core::ports::ledger::{Ledger, change_version};
 use yours_core::ports::live::{ReleaseState, StoreError};
 use yours_core::ports::platform::{
     Capacity, Machines, Networks, Phase, PlatformError, Points, Size, Tag,
@@ -53,6 +53,7 @@ pub enum FleetCall {
     Publish,
     Lease,
     CopyWorld,
+    FreeRoom,
     Retire,
 }
 
@@ -724,8 +725,14 @@ impl FakeFleet {
             }
         }
         if let Some(row) = self.ledger.version(version).await? {
-            let row = VersionRecord { build: None, ..row };
-            self.ledger.save_version(&row).await?;
+            let gone = |row: &VersionRecord| {
+                let build = None;
+                row.build.is_some().then(|| VersionRecord {
+                    build,
+                    ..row.clone()
+                })
+            };
+            let _ = change_version(&*self.ledger, row, gone).await?;
         }
         let mut state = lock(&self.state);
         state.versions.remove(version);
@@ -886,16 +893,15 @@ impl Fleet for FakeFleet {
     }
 
     fn free_room(&self) -> Answer<'_, FreeRoom, FleetError> {
-        Box::pin(async move {
-            // Not beside a call that makes machines: half of a world would count.
-            let _turn = self.turn().await;
+        // Not beside a call that makes machines: half of a world would count.
+        Box::pin(self.planned(FleetCall::FreeRoom, async move {
             Ok(FreeRoom {
                 bytes: self.platform.room().await?.left_bytes(),
                 idle_bytes: SIZE.memory_bytes * self.awake_and_idle().await?.len() as u64,
                 app_bytes: SIZE.memory_bytes,
                 database_bytes: SIZE.memory_bytes,
             })
-        })
+        }))
     }
 
     fn retire<'a>(&'a self, what: &'a Retire) -> Answer<'a, (), FleetError> {

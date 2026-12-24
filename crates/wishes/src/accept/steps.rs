@@ -1,6 +1,7 @@
 //! "Try it" as one operation: the clean point of the checked version, and then the trial.
 
 use super::ports::{later, refused};
+use super::settle::is_accepted;
 use super::{Ports, Problem, Trying};
 use crate::build::{Checked, NotNoticed};
 use crate::change::apply;
@@ -317,12 +318,14 @@ impl Job {
             made_by: asked.made_by.clone(),
         };
         let record = ports.record(&asked.wish).await?;
-        let record = VersionRecord {
-            state: WishState::Trying,
-            build: Some(build),
-            ..record
+        let ready = |now: &VersionRecord| {
+            (!is_accepted(now)).then(|| VersionRecord {
+                state: WishState::Trying,
+                build: Some(build.clone()),
+                ..now.clone()
+            })
         };
-        Ok(ports.save(&record).await?)
+        Ok(ports.save(record, ready).await?)
     }
 
     async fn built_on(&self) -> Result<BuiltOn, Stop> {

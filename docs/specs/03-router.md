@@ -27,6 +27,37 @@ We need a wildcard name and certificate for this. On a development machine, `*.v
 
 **The sign-in page** has the people in groups: "Pupils", "Teachers" and "Parents", each a `fieldset` with its people in the order of the settings. A group without people is left out. The role stands in the heading and no longer behind each name.
 
+**The name is Wishtree,** with "Apps that become yours" beside it (the owner's choice, 24 December). Both stand above the heading of the sign-in page and of "The app is starting". The title of each page of ours ends in " · Wishtree", such as "Your app · Wishtree". What we say in the frame, in place of the app, has no name of ours: it is the app's place.
+
+**Each button says who somebody is,** so that a stranger knows whom to choose. Under the name stand, in this order:
+
+| Words | When | Known from |
+|---|---|---|
+| "Class 7a", "Teaches 7a and 7b", "Children: Ana Mără, Lina Mără" ("Child:" for one) | Always. A pupil has a class, a teacher the classes they teach, a parent their children, in the order of the school | The invented school, with the list of people (`TestPerson::about`) |
+| "Uses their own version" | Their row has a version of a wish | The live database, now |
+| "Is trying a new version" | Their row has a trial that still runs | The same |
+
+- **It never says what a wish is about.** Everybody can open this page, and a wish can name somebody.
+- **It asks the database once for everybody** (`LiveStore::everyone`), and never the ledger or a machine. For somebody who is signed in it asks nothing more than before.
+- **Without an answer within 1 second (starting value), or after an error, the page comes without the last two,** says "We can't say right now who has a version of their own.", and everybody can sign in. The reason goes into the log. Silence would mean that nobody has one.
+
+**"The app is starting"** stands at all our addresses until `control` is ready. With virtax, it has a list of what the start does, and marks what is over, what runs now and what comes later:
+
+| Step (`StartStep`) | Begins when `control` | Later | Now | Over |
+|---|---|---|---|---|
+| `Virtax` | connects to virtax | Connect to virtax | Connecting to virtax | Connected to virtax |
+| `Database` | connects to the live database | Open the database | Opening the database | The database is open |
+| `Unfinished` | ends what an earlier run left in the middle | Look for work that was cut off | Looking for work that was cut off | Looked for work that was cut off |
+| `School` | makes the test school of the live release | Only the first time: make a test school | Making a test school | The test school is ready |
+| `App` | makes the base of the live release | Only the first time: prepare the school app | Preparing the school app: virtax writes its first disk | The school app is ready |
+
+- **These five are all that `control` knows.** `wiring` says when one begins (`StartSteps::begins`), and that ends the one before. A step that comes again changes nothing: after a way back, the database is opened twice.
+- `School` and `App` begin only if the live release has no base. A later start is over before them, so their lines say "Only the first time".
+- **No time, no percentage and no bar.** virtax doesn't say how far a disk is, so every number would be invented.
+- The list looks like the steps of a wish: `ol.steps`, with `aria-current="step"` on the present one and a sign on each, so that nobody needs the colours.
+- Before the first step, and always with the `offline` profile, the page has no list. That start takes no time.
+- The page looks again every 5 seconds, as before, and nobody has to be signed in for it.
+
 ## Which machine answers?
 
 A pure function decides from the person's current version:
@@ -236,6 +267,8 @@ A wish is marked as failed only when no try is left. Until then it is still bein
 - Before the switch, the one that is not of the new release. The new one belongs to the second tree.
 - After the switch, until everything is cleared up: the new one if it passed, otherwise the old one.
 - Otherwise the last one that has a build. Without any, the last one.
+
+If a twig stays behind, the old build of what it is built on is kept for it, and the next update tests both builds. **Only the result of the build that people use speaks for the wish,** never the one of the kept build.
 
 | The wish | On the map |
 |---|---|

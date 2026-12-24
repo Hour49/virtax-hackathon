@@ -213,8 +213,9 @@ impl Work {
     async fn tell_the_update(&self, event: &Event) -> Result<(), StepError> {
         // The versions count only for other events.
         let versions = Versions::new(BTreeMap::new()).map_err(failed)?;
-        let next = apply(&self.record().await?, &versions, event).map_err(failed)?;
-        let saved = self.parts.ledger.save_update(&next).await;
+        let was = self.record().await?;
+        let next = apply(&was, &versions, event).map_err(failed)?;
+        let saved = self.parts.ledger.replace_update(Some(&was), &next).await;
         saved.map_err(ledger)
     }
 

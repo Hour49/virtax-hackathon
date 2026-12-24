@@ -12,6 +12,7 @@ use std::sync::Arc;
 use yours_core::Answer;
 use yours_core::operation::{Found, Made, Outcome, RunError, SoFar, Step, StepError};
 use yours_core::ports::fleet::FleetError;
+use yours_core::ports::ledger::{Change, change_version};
 use yours_core::ports::model::{ModelError, Question};
 use yours_core::ports::platform::PlatformError;
 use yours_core::serves::{AppVersion, World};
@@ -317,11 +318,25 @@ impl Job {
         }
     }
 
-    /// Nobody else changes the row while the wish is worked on.
+    /// Changes only the state. Who shares or marks it meanwhile is no business of the builder, and a row
+    /// that has a build is no wish any more that somebody works on.
     pub(super) async fn save(&self, state: WishState) -> Result<(), Stop> {
         let row = self.asked.wish.row(state);
-        let saved = self.tools.ports.ledger.save_version(&row).await;
-        saved.map_err(later)
+        let ledger = &self.tools.ports.ledger;
+        let Some(there) = ledger.version(&row.id).await.map_err(later)? else {
+            return ledger.replace_version(None, &row).await.map_err(later);
+        };
+        let becomes = |now: &VersionRecord| {
+            now.build.is_none().then(|| VersionRecord {
+                state,
+                ..now.clone()
+            })
+        };
+        let changed = change_version(&**ledger, there, becomes).await;
+        match changed.map_err(later)? {
+            Change::Stored => Ok(()),
+            Change::NotNeeded(_) => Err(later("the wish is a version already")),
+        }
     }
 
     async fn app(&self) -> Result<App, Stop> {

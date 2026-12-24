@@ -289,6 +289,58 @@ class ContractTests(unittest.TestCase):
         parents = {p["id"] for p in seed["people"] if p["role"] == "parent"}
         self.assertTrue(any(m["to"] in parents for m in seed["messages"]))
 
+    def test_the_demo_school_changes_only_what_no_check_names(self):
+        """An update tests on a copy of the live data, with checks that name the first school's rows."""
+        first, demo = (load_json(ROOT / name) for name in ("seed.json", "demo-school.json"))
+        validate("seed", demo)
+        changed = {(5, "title"), (5, "deadline"), (6, "deadline")}
+        found = {(old["id"], field)
+                 for old, new in zip(first["assignments"], demo["assignments"], strict=True)
+                 for field in old | new if old.get(field) != new.get(field)}
+        self.assertEqual(found, changed)
+        old = len(first["messages"])
+        self.assertEqual(demo["messages"][:old], first["messages"])
+        self.assertEqual([m["id"] for m in demo["messages"][old:]], [7, 8, 9, 10, 11])
+        self.assertEqual(demo["extras"], [], "small records come from using a wish")
+        for part in set(first) - {"assignments", "messages", "extras"}:
+            self.assertEqual(demo[part], first[part], part)
+
+    def test_the_demo_school_has_no_test_data_on_the_first_screen(self):
+        demo = load_json(ROOT / "demo-school.json")
+        self.assertLessEqual(max(len(a["title"]) for a in demo["assignments"]), 40)
+        # The owner's checks look for this message, so it stays. A list begins with the oldest one.
+        odd = [m for m in demo["messages"] if "<" in m["text"]]
+        self.assertEqual([m["id"] for m in odd], [1])
+        ana = sorted((m for m in demo["messages"] if "pupil-1" in (m["from"], m["to"])),
+                     key=lambda m: (m["sent_at"], m["id"]))
+        self.assertEqual([m["id"] for m in ana], [7, 8, 9, 10, 1])
+
+    def test_only_ana_has_missed_two_in_a_row_until_the_end_of_january(self):
+        """The live app has the real time, and a deadline that passes changes who is on the teacher's list."""
+        def listed(name, now):
+            school, found = load_json(ROOT / name), set()
+            for group in school["classes"]:
+                due = sorted((a for a in school["assignments"]
+                              if a["class"] == group["id"] and a["deadline"] < now),
+                             key=lambda a: (a["deadline"], a["id"]))
+                for pupil in group["pupils"]:
+                    missed = [not any(s["pupil"] == pupil and s["assignment"] == a["id"]
+                                      and s["submitted_at"] <= a["deadline"]
+                                      for s in school["submissions"]) for a in due]
+                    if any(one and two for one, two in zip(missed, missed[1:])):
+                        found.add(pupil)
+            return found
+
+        first_day, last_moment = "2026-12-23T12:00:00Z", "2027-01-29T16:00:00Z"
+        deadlines = {a["deadline"] for a in load_json(ROOT / "demo-school.json")["assignments"]}
+        after = {d.replace(":00Z", ":01Z") for d in deadlines if first_day < d < last_moment}
+        self.assertTrue(after)
+        for now in {first_day, last_moment} | after:
+            self.assertEqual(listed("demo-school.json", now), {"pupil-1"}, now)
+        # Why there is a school for the demo at all.
+        self.assertEqual(listed("seed.json", "2026-12-24T16:00:01Z"),
+                         {"pupil-1", "pupil-2", "pupil-3", "pupil-4"})
+
     def test_duplicate_json_keys_are_rejected(self):
         from rules import parse_json
         with self.assertRaisesRegex(ContractError, "duplicate key"):

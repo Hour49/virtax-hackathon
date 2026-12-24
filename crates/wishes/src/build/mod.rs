@@ -254,12 +254,13 @@ impl Builder {
             return Ok(());
         }
         // Half a wish may be written again. Any other row can be a version that somebody uses.
-        if let Some(there) = ledger.version(&row.id).await?
+        let there = ledger.version(&row.id).await?;
+        if let Some(there) = &there
             && (there.state != WishState::Asked || there.author != row.author)
         {
             return Err(later("another version has this ID"));
         }
-        ledger.save_version(&row).await?;
+        ledger.replace_version(there.as_ref(), &row).await?;
         let steps = steps.iter().map(|step| PlannedStep {
             name: step.name().to_owned(),
             state: StepState::Waiting,
