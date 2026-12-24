@@ -243,7 +243,7 @@ impl<'a, T: Item> Version<'a, T> {
     ) -> Result<(), usize> {
         let old = part(a, w.old.clone());
         let (wish, release) = (part(a_plus, w.new.clone()), part(b, r.new.clone()));
-        if w.old.is_empty() && r.old.is_empty() {
+        if w.old.is_empty() && r.old.is_empty() && !w.has_moved && !r.has_moved {
             return self.has_in_any_order(wish, release);
         }
         match (old, wish, release) {
@@ -311,7 +311,8 @@ struct Change {
     new: Range<usize>,
     /// One item became another one of its kind, and we know that it is this one.
     same_kind: bool,
-    /// An item that was here could be at another place now, because one of its kind has come.
+    /// An item that was here could be at another place now, because one of its kind has come. Or one that came here
+    /// could be from another place, because one of its kind is gone.
     has_moved: bool,
 }
 
@@ -364,12 +365,20 @@ fn changes<T: Item>(old: &[T], new: &[T], reading: Reading) -> Option<Vec<Change
         (from_old, from_new) = (at_old + 1, at_new + 1);
     }
     if T::HAS_NEIGHBORS {
-        let come = changes.iter().filter(|change| !change.same_kind);
-        let come = come.flat_map(|change| part(new, change.new.clone()));
-        let come: HashSet<_> = come.filter_map(T::kind).collect();
+        let kinds = |list, place: &Range<usize>| {
+            let items = part(list, place.clone()).iter();
+            items.filter_map(T::kind).collect::<Vec<_>>()
+        };
+        let moves = || changes.iter().filter(|change| !change.same_kind);
+        let gone: HashSet<_> = moves().flat_map(|one| kinds(old, &one.old)).collect();
+        let come: HashSet<_> = moves().flat_map(|one| kinds(new, &one.new)).collect();
         for change in changes.iter_mut().filter(|change| !change.same_kind) {
-            let gone = part(old, change.old.clone()).iter();
-            change.has_moved = gone.filter_map(T::kind).any(|kind| come.contains(&kind));
+            change.has_moved = kinds(old, &change.old)
+                .iter()
+                .any(|kind| come.contains(kind))
+                || kinds(new, &change.new)
+                    .iter()
+                    .any(|kind| gone.contains(kind));
         }
     }
     Some(changes)

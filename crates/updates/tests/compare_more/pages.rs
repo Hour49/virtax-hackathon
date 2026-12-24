@@ -121,6 +121,10 @@ above the first one | W<li>Map</li><li>Poem</li> | W<li>7a Poem</li><li>7a Map</
 below the last one, and nothing but the order is new | <li>Map</li><li>Poem</li>W | <li>Poem</li><li>Map</li>W
 below one that is the first one now | <li>Map</li><li>Poem</li><li>Trip</li>W \
     | <li>7a Trip</li><li>7a Map</li><li>7a Poem</li>W
+between two that stay, and another one stands there now | <li>Map</li><li>Poem</li>W<li>Trip</li> \
+    | <li>Poem</li><li>7a Map</li>W<li>Trip</li>
+the same, on the other side of it | <li>Map</li><li>Poem</li>W<li>Trip</li> \
+    | <li>Poem</li>W<li>7a Map</li><li>Trip</li>
 a pupil in a table | <table><tr><td>Ana<td>8<tr><td>Bo<td>5 W<tr><td>Cy<td>9</table> \
     | <table><tr class=x><td>Cy<td>9<tr class=x><td>Ana<td>8 W<tr class=x><td>Bo<td>5</table>
 rows that have nothing in common with the old ones | <li>1 W</li><li>2</li> | <li>One W</li><li>Two</li>
