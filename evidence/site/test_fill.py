@@ -253,7 +253,7 @@ class Writes(unittest.TestCase):
         self.assertEqual(filled.code, 0, filled.said)
         for words in ('class="draft"', 'class="wait"', "waits for", "The film", "served from containers", "{{"):
             self.assertNotIn(words, filled.page)
-        for words in ("The pictures are the pages that this run stored, before the update and after it.", "<h3>Run it</h3>", "<h3>The repository</h3>",
+        for words in ("The pictures are the pages that this run stored, before the update and after it.", "<h3>Run it</h3><p>On Linux, with at least Rust, a C compiler (gcc), Python 3, Docker and jq.", "<h3>The repository</h3>",
                       '<li class=""><b>33 of 33</b> saves that got an answer during the update were there afterwards, each once</li>'):
             self.assertIn(words, filled.page)
 
