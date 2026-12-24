@@ -107,6 +107,8 @@ fn files_that_do_not_belong_together_are_not_drawn() {
             ),
             ("main|3\nmain 3\n", "\"main 3\" is not"),
             ("main|\n", "\"main|\" is not"),
+            // What a query that failed leaves behind.
+            ("", "nobody uses anything"),
         ] {
             std::fs::write(&kept.people, people).unwrap();
             let why = kept.why_not("release-5").await;
