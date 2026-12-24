@@ -250,6 +250,8 @@ impl Copier {
     /// left alone.
     pub async fn recover(&self) -> Result<Recovered, RunError> {
         let parts = &self.parts;
+        // A copy that was cut off may still pause. If somebody else has it, they say so.
+        let _pausing = parts.one_pause.take();
         let open = parts.ledger.open_operations().await?;
         let of_kind = |kind| open.iter().filter(move |one| one.kind == kind);
         let mut recovered = Recovered::Nothing;
@@ -269,6 +271,12 @@ impl Copier {
             };
         }
         Ok(recovered)
+    }
+
+    /// A copy or a switch is at work now, so whoever saves may be waiting. Whatever is dropped then leaves them
+    /// waiting until `recover`.
+    pub fn is_pausing(&self) -> bool {
+        self.parts.one_pause.is_taken()
     }
 
     /// `Undo` finishes a point that is complete, and takes everything else back. If a step failed or

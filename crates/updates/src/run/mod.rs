@@ -267,6 +267,12 @@ impl Updates {
         }
     }
 
+    /// The piece of work that is running keeps people waiting now: it takes a copy or switches. Let it go on at least
+    /// until that is over. It changes only while `go_on` is polled.
+    pub fn is_pausing(&self) -> bool {
+        self.parts.copier.is_pausing()
+    }
+
     /// The owner's answer to a question, also while a piece of work is running. A "no" makes this try fail, and
     /// the next one gets the reason, unless its check proves nothing: then there is no next one. It may be changed
     /// until the tests are over.
