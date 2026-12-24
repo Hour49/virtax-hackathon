@@ -81,10 +81,12 @@ State them plainly. The README and the video script are written from this file.
   don't replace the program in the middle of an update: let it end, or stop it, first.
 - **That comparison is strict, so it also refuses rebuilt wishes that are fine** but save or work in another way than before: all
   ticks of a task are saved in one go, old ticks are rewritten once in a new form, there are links instead of a box to choose from,
-  put-away messages are in a folded part of the same page, or a warning has a page of its own.
-- **Of the first five planted faults, all 5 are noticed by at least one of our tests, and the comparison stops 2 of 5 harmless changes** (`evidence/faults/`,
-  containers, no virtax). Ten lines are few. The fifth is noticed only since a repair that this experiment led to. Both false alarms come
-  from one renamed label in the release.
+  a button has another text, a list has another order, put-away messages are in a folded part of the same page, or a warning has a page of its own.
+- **Of 20 planted faults, 17 are noticed by at least one of our tests, and the comparison stops 11 of 20 harmless changes by mistake** (`evidence/faults/`,
+  containers, no virtax). It asks a person about 8 more, so only one goes through by itself. Nobody notices the names of other pupils on a page that the wish changes anyway, the same names out of sight in its source, and a
+  wrong order that shows only next to a later deadline. Of the eleven false alarms, three come only from one renamed label, two only from a page that is
+  new in the release, and six from the change itself: other reads (2), other saves, another order, another button, and a menu in place of links.
+- **A rebuilt wish that reads the same data in smaller pieces is stopped by mistake,** for example pupil by pupil instead of a whole class.
 - In the comparison, whoever made a wish opens its pages, but saves nothing there. If a rebuilt version shows everything and saves wrongly for its
   author alone, we may not notice it. Other people who use a shared version, and are neither its author nor in its check, are not looked at in the comparison.
 - A rebuilt wish that is right is stopped if it also changes a page that is new in the release: the old app has no such page to compare with.
