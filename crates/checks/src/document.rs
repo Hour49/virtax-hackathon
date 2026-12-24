@@ -80,8 +80,12 @@ impl fmt::Display for Problem<'_> {
 impl Problem<'_> {
     /// For a problem of one step. Both numbers start at 1.
     pub fn at(self, scene: u64, step: u64) -> CheckError {
-        let why = format!("Scene {scene}, step {step}: {self}");
+        let why = self.place(scene, step);
         CheckError::BadCheck { why }
+    }
+
+    pub fn place(&self, scene: u64, step: u64) -> String {
+        format!("Scene {scene}, step {step}: {self}")
     }
 }
 
