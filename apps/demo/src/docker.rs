@@ -1,7 +1,13 @@
 //! What the demo needs from Docker. `Cli` is the real side, and the tests have a stand-in.
 
+mod archive;
+mod cli;
+mod pipe;
+
 use crate::run::Run;
+pub use cli::Cli;
 use control::shell::serve::{Connection, Door};
+pub use pipe::NoWay;
 use std::path::Path;
 use std::sync::Arc;
 use yours_core::Answer;
@@ -14,17 +20,6 @@ pub enum DockerError {
     NoAnswer { why: String },
     #[error("{why}")]
     Failed { why: String },
-}
-
-/// Why there is no connection to an app.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-pub enum NoWay {
-    /// It may still be starting.
-    #[error("the app takes no connection")]
-    NotTaken,
-    /// This version is gone, and doesn't come back.
-    #[error("{0}")]
-    Gone(String),
 }
 
 /// What Docker knows an image by.
@@ -80,35 +75,4 @@ pub trait Docker: Send + Sync {
 
     /// Also when it runs.
     fn remove<'a>(&'a self, thing: &'a Thing) -> Answer<'a, (), DockerError>;
-}
-
-/// The `docker` command of this computer.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct Cli;
-
-fn not_built<'a, T: Send + 'a>() -> Answer<'a, T, DockerError> {
-    let why = "not built yet".to_owned();
-    Box::pin(async { Err(DockerError::Failed { why }) })
-}
-
-impl Docker for Cli {
-    fn version(&self) -> Answer<'_, String, DockerError> {
-        not_built()
-    }
-
-    fn build<'a>(&'a self, _: &'a Path) -> Answer<'a, Image, DockerError> {
-        not_built()
-    }
-
-    fn start<'a>(&'a self, _: &'a NewContainer) -> Answer<'a, Ways, DockerError> {
-        not_built()
-    }
-
-    fn labelled(&self) -> Answer<'_, Vec<Thing>, DockerError> {
-        not_built()
-    }
-
-    fn remove<'a>(&'a self, _: &'a Thing) -> Answer<'a, (), DockerError> {
-        not_built()
-    }
 }
