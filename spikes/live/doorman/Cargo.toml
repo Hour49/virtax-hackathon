@@ -1,0 +1,17 @@
+# Throwaway: a stand-in for the real doorman (W1-4). Outside the workspace.
+[workspace]
+
+[package]
+name = "doorman"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+http-body-util = "0.1"
+hyper = { version = "1", features = ["client", "http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+tokio = { version = "1", features = ["macros", "net", "rt", "time"] }
+tonic = "0.14"
+tower = { version = "0.5", features = ["util"] }
+virtax-cluster-proto = "=0.1.19"

@@ -156,7 +156,10 @@ pub enum RebuildError {
 pub trait Observations: Send + Sync {
     /// Sends one request to a machine of a test world as this person, with a pass, and returns the
     /// page together with the data operations it caused. Our data service recorded those, so the
-    /// version cannot fake them.
+    /// version cannot fake them. Every page GET gets a router-issued form ID. A POST's
+    /// `_form_id` is checked with the same session/binding rules as the router, and the matching
+    /// same-origin `Origin` is sent. The visit enforces time and response-size limits. A redirect
+    /// is returned as a response, never followed here; the caller decides the next request.
     fn visit<'a>(
         &'a self,
         machine: &'a MachineId,

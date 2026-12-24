@@ -39,7 +39,7 @@ they do not edit the roadmap or grant runtime permissions on their own.
 8. **Selectors and base vocabulary.** Use the name lists and a committed
    base vocabulary, not arbitrary name-map keys or CSS selectors. Preserve the
    four data-derived ID families. Check actors come from the invented school.
-   Runtime selectors must resolve uniquely and records must really exist. The
+   Runtime selectors must resolve uniquely. The
    schema cannot prove that a heading's words do not encode an expected answer.
 9. **Bounded text changes.** Fix the grammar, escapes, LF line endings, allowed
    paths/types and limits. Match full lines using the spec's three-level ladder;

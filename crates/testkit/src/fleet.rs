@@ -660,7 +660,13 @@ impl Fleet for FakeFleet {
                 app: app.clone(),
                 point: self.point_of_image(&image_of(app)?).await?,
             };
-            self.ledger.save_base(&base).await?;
+            if let Err(error) = self.ledger.save_base(&base).await {
+                // Nobody would know the point any more. The row goes first: it may be stored after
+                // all, and must not name a point that is gone.
+                self.ledger.remove_base(release).await?;
+                Points::remove(&*self.platform, &base.point).await?;
+                return Err(error.into());
+            }
             Ok(base.point)
         }))
     }

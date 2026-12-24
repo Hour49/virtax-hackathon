@@ -23,7 +23,7 @@
 2. Create a private network.
 3. Copy the point's boot disk with our own label. We do not use the SDK's shortcut `boot_disk()`, because a crash can leave its copy without our label.
 4. Create the machine from the point, with `Egress::Nothing` and a **complete** set of labels. A fork otherwise inherits the labels of its point.
-5. Wait for "arrived", then for the app's health page. **"Running" does not mean reachable:** the first network packets of a new fork are sometimes lost. In our first live test the first answer usually came after about 150 ms, but after more than 3 s in 5 of 40 cases, because the caller waited out its whole time limit. So we ask with short time limits, well under a second, and ask again.
+5. Wait for "arrived", then for the app's health page. **"Running" does not mean reachable:** a new fork wakes up with the address of the machine it was copied from, and gets its own a moment later. In our live test the first answer came about 150 ms after "running". A call that starts earlier can keep the old address and then never gets an answer. Waiting longer doesn't help, a new try does. So the first tries have a very short time limit (20 ms as a starting value), and we ask again.
 6. Write the machine into the ledger with its world, version, person and epoch. **Only now can it receive a request or read data.**
 
 A fork continues with the memory of its point. The point must therefore hold no person's data, no open database connection and no pass. All forks of a point also share `/etc/machine-id`, so the app must not use it as an identity. A random number generator that was already running in the point can give the same numbers in every fork, so IDs that must be unique come from `control`.
@@ -38,9 +38,12 @@ A fork continues with the memory of its point. The point must therefore hold no 
 
 - **`draining`** starts only when no lease is open. A request that arrives meanwhile waits, and the fork is woken once for all of them.
 - **A lease lasts until the whole answer is sent,** not until the first byte.
+- **A fork can finish a call that its template had begun,** with the template's name in it. So nothing that a guest read before the clean point says who it is. Only its address does, through `WhoIs`.
+- **A lease that is given up counts as finished,** for example when the visitor leaves. The guest may still be working, but its pass ends with the page request ([02](02-data-service.md)), so it can't reach data any more.
 - **`unknown`:** we got no answer to a call. The machine gets no requests until we have looked it up.
 
 - To retire a machine, we first stop giving out leases and wait until the last one is back. **Only then** does it become `retiring`, which refuses all data, and is removed with its disk and its network. If a lease does not come back in time (30 seconds as a starting value), the machine is retired anyway.
+- **A machine that the platform reports as failed is not waited for.** It can't send an answer any more, so its leases protect nothing. It becomes `retiring` at once, which also refuses its data requests, and the next request gets a new machine. A slow answer or an unanswered health question is not a failure: only the platform's own report counts.
 - A fork never changes its person or its version. A new version means a new fork.
 
 ## Smart forks
@@ -92,6 +95,7 @@ At start, before any request is served, and then every few minutes:
 |---|---|
 | No answer to a create call | The operation stays open and the machine is `unknown`. We search by label. An empty list is not proof, because the machine can still appear. We try again under a **new** operation, and remove the old machine if it shows up later |
 | A point fails before it is ready | Remove it and capture again, twice at most |
+| The platform reports a machine as failed | Retire it at once, also with open leases, and start a new one. In a test world: `CannotStart` |
 | No room | Sleep an idle fork, then try again. Otherwise tell the user |
 | A woken fork has an old epoch | Retire it and start one of the current version |
 

@@ -106,13 +106,15 @@ def valid_route(path):
     try:
         decoded = unquote(path, errors="strict")
         parts = urlsplit(decoded)
+        # Cut before decoding: an encoded question mark belongs to the path.
+        segments = unquote(path.split("?")[0], errors="strict").split("/")
     except (UnicodeError, ValueError) as error:
         raise ContractError("route.local", "invalid encoded path") from error
     require(not parts.scheme and not parts.netloc and decoded.startswith("/")
-            and not decoded.startswith("//") and not parts.fragment
+            and not decoded.startswith("//") and "#" not in decoded
             and not any(c in decoded for c in ("\\", "%"))
             and not any(ord(c) < 32 or ord(c) == 127 for c in decoded)
-            and not any(p in (".", "..") for p in parts.path.split("/")),
+            and not any(p in (".", "..") for p in segments),
             "route.local", "path must stay on the same origin with no dot segments")
 
 
@@ -402,7 +404,8 @@ def parse_change(text):
         search = ""
         if kind == "FILE":
             search, position = payload(lines, position, "REPLACE")
-            require(bool(search.strip()), "change.empty_search", "empty or blank-only SEARCH")
+            # Python counts U+001C to U+001F as white space. Unicode and the Rust side do not.
+            require(any(not c.isspace() or c in "\x1c\x1d\x1e\x1f" for c in search), "change.empty_search", "empty or blank-only SEARCH")
         replacement, position = payload(lines, position, "END")
         blocks.append((kind, path, search, replacement))
     require(position == len(lines) - 1 and lines[position] == "DONE", "change.syntax", "truncated change or trailing content")

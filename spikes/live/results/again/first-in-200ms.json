@@ -1,0 +1,942 @@
+{
+ "about": {
+  "when": "2026-12-23T23:11:27+0000",
+  "where": "nested VM, not for publishing",
+  "virtax": "vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.",
+  "kernel": "7.0.0-48-generic",
+  "cpus": 8,
+  "command": "first.py in 20"
+ },
+ "limit of a try, s": 0.2,
+ "result": {
+  "all": {
+   "forks": 40,
+   "more than one try": 40,
+   "most tries": 2,
+   "ms from running to the answer": {
+    "runs": 40,
+    "lowest": 211.5,
+    "middle": 214.85000000000002,
+    "highest": 224.3
+   },
+   "ms from the create command to the answer": {
+    "runs": 40,
+    "lowest": 295.8,
+    "middle": 330.85,
+    "highest": 385.7
+   },
+   "ms from the create command to running": {
+    "runs": 40,
+    "lowest": 81.7,
+    "middle": 114.6,
+    "highest": 170.8
+   },
+   "ms from copying the disk to the answer": {
+    "runs": 40,
+    "lowest": 310.8,
+    "middle": 349.65,
+    "highest": 404.3
+   }
+  },
+  "used address": {
+   "forks": 20,
+   "more than one try": 20,
+   "most tries": 2,
+   "ms from running to the answer": {
+    "runs": 20,
+    "lowest": 211.9,
+    "middle": 214.55,
+    "highest": 219.4
+   },
+   "ms from the create command to the answer": {
+    "runs": 20,
+    "lowest": 317.4,
+    "middle": 345.85,
+    "highest": 385.7
+   },
+   "ms from the create command to running": {
+    "runs": 20,
+    "lowest": 103.3,
+    "middle": 129.35000000000002,
+    "highest": 170.8
+   },
+   "ms from copying the disk to the answer": {
+    "runs": 20,
+    "lowest": 339.4,
+    "middle": 367.45000000000005,
+    "highest": 404.3
+   }
+  },
+  "new address": {
+   "forks": 20,
+   "more than one try": 20,
+   "most tries": 2,
+   "ms from running to the answer": {
+    "runs": 20,
+    "lowest": 211.5,
+    "middle": 215.1,
+    "highest": 224.3
+   },
+   "ms from the create command to the answer": {
+    "runs": 20,
+    "lowest": 295.8,
+    "middle": 319.65,
+    "highest": 371.1
+   },
+   "ms from the create command to running": {
+    "runs": 20,
+    "lowest": 81.7,
+    "middle": 104.8,
+    "highest": 156.4
+   },
+   "ms from copying the disk to the answer": {
+    "runs": 20,
+    "lowest": 310.8,
+    "middle": 335.0,
+    "highest": 399.8
+   }
+  }
+ },
+ "runs": [
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 2,
+   "ms from running to the answer": 215.2411937713623,
+   "ms from the create command to the answer": 325.3319263458252,
+   "ms from the create command to running": 110.09073257446289,
+   "ms from copying the disk to the answer": 343.19305419921875,
+   "every try": [
+    {
+     "began": 1798067463.438198,
+     "ended": 1798067463.638582,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067463.6385934,
+     "ended": 1798067463.648675,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.1",
+   "tries": 2,
+   "ms from running to the answer": 214.54358100891113,
+   "ms from the create command to the answer": 319.37122344970703,
+   "ms from the create command to running": 104.8276424407959,
+   "ms from copying the disk to the answer": 334.6824645996094,
+   "every try": [
+    {
+     "began": 1798067463.7783813,
+     "ended": 1798067463.9787667,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067463.9787776,
+     "ended": 1798067463.989354,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 2,
+   "ms from running to the answer": 216.8283462524414,
+   "ms from the create command to the answer": 345.09825706481934,
+   "ms from the create command to running": 128.26991081237793,
+   "ms from copying the disk to the answer": 367.2788143157959,
+   "every try": [
+    {
+     "began": 1798067464.6362507,
+     "ended": 1798067464.836621,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067464.8366287,
+     "ended": 1798067464.848195,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.2",
+   "tries": 2,
+   "ms from running to the answer": 216.44234657287598,
+   "ms from the create command to the answer": 328.3510208129883,
+   "ms from the create command to running": 111.9086742401123,
+   "ms from copying the disk to the answer": 346.7562198638916,
+   "every try": [
+    {
+     "began": 1798067464.9903772,
+     "ended": 1798067465.1907575,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067465.1907692,
+     "ended": 1798067465.2008586,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 2,
+   "ms from running to the answer": 216.17627143859863,
+   "ms from the create command to the answer": 346.60935401916504,
+   "ms from the create command to running": 130.4330825805664,
+   "ms from copying the disk to the answer": 369.2212104797363,
+   "every try": [
+    {
+     "began": 1798067465.8487585,
+     "ended": 1798067466.0491343,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067466.049146,
+     "ended": 1798067466.0593376,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.3",
+   "tries": 2,
+   "ms from running to the answer": 215.35921096801758,
+   "ms from the create command to the answer": 328.3374309539795,
+   "ms from the create command to running": 112.97821998596191,
+   "ms from copying the disk to the answer": 342.4062728881836,
+   "every try": [
+    {
+     "began": 1798067466.1967847,
+     "ended": 1798067466.397138,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067466.3971505,
+     "ended": 1798067466.4073746,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 2,
+   "ms from running to the answer": 213.8066291809082,
+   "ms from the create command to the answer": 340.8334255218506,
+   "ms from the create command to running": 127.02679634094238,
+   "ms from copying the disk to the answer": 361.2062931060791,
+   "every try": [
+    {
+     "began": 1798067467.0645094,
+     "ended": 1798067467.2648654,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067467.2648766,
+     "ended": 1798067467.274448,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.4",
+   "tries": 2,
+   "ms from running to the answer": 214.21337127685547,
+   "ms from the create command to the answer": 309.6292018890381,
+   "ms from the create command to running": 95.41583061218262,
+   "ms from copying the disk to the answer": 325.37341117858887,
+   "every try": [
+    {
+     "began": 1798067467.3969474,
+     "ended": 1798067467.5973282,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067467.5973392,
+     "ended": 1798067467.607611,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 2,
+   "ms from running to the answer": 214.4021987915039,
+   "ms from the create command to the answer": 347.3036289215088,
+   "ms from the create command to running": 132.90143013000488,
+   "ms from copying the disk to the answer": 369.0378665924072,
+   "every try": [
+    {
+     "began": 1798067468.2754202,
+     "ended": 1798067468.4758344,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067468.475847,
+     "ended": 1798067468.4862494,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.5",
+   "tries": 2,
+   "ms from running to the answer": 215.4397964477539,
+   "ms from the create command to the answer": 317.72756576538086,
+   "ms from the create command to running": 102.28776931762695,
+   "ms from copying the disk to the answer": 335.30426025390625,
+   "every try": [
+    {
+     "began": 1798067468.6158578,
+     "ended": 1798067468.8171031,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067468.8171155,
+     "ended": 1798067468.8275478,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 2,
+   "ms from running to the answer": 211.89308166503906,
+   "ms from the create command to the answer": 330.8897018432617,
+   "ms from the create command to running": 118.99662017822266,
+   "ms from copying the disk to the answer": 349.3790626525879,
+   "every try": [
+    {
+     "began": 1798067469.477022,
+     "ended": 1798067469.677396,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067469.6774049,
+     "ended": 1798067469.6853728,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.6",
+   "tries": 2,
+   "ms from running to the answer": 211.5194797515869,
+   "ms from the create command to the answer": 316.725492477417,
+   "ms from the create command to running": 105.20601272583008,
+   "ms from copying the disk to the answer": 331.21657371520996,
+   "every try": [
+    {
+     "began": 1798067469.8135867,
+     "ended": 1798067470.0139375,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067470.0139463,
+     "ended": 1798067470.0216703,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 2,
+   "ms from running to the answer": 213.81163597106934,
+   "ms from the create command to the answer": 333.5392475128174,
+   "ms from the create command to running": 119.72761154174805,
+   "ms from copying the disk to the answer": 349.8666286468506,
+   "every try": [
+    {
+     "began": 1798067470.6169918,
+     "ended": 1798067470.8173378,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067470.8173468,
+     "ended": 1798067470.8272364,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.7",
+   "tries": 2,
+   "ms from running to the answer": 215.02113342285156,
+   "ms from the create command to the answer": 303.7853240966797,
+   "ms from the create command to running": 88.76419067382812,
+   "ms from copying the disk to the answer": 321.0773468017578,
+   "every try": [
+    {
+     "began": 1798067470.9430757,
+     "ended": 1798067471.143438,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067471.14345,
+     "ended": 1798067471.1535947,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 2,
+   "ms from running to the answer": 215.50559997558594,
+   "ms from the create command to the answer": 350.4037857055664,
+   "ms from the create command to running": 134.89818572998047,
+   "ms from copying the disk to the answer": 368.76511573791504,
+   "every try": [
+    {
+     "began": 1798067471.8055112,
+     "ended": 1798067472.0058715,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067472.005884,
+     "ended": 1798067472.0160744,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.8",
+   "tries": 2,
+   "ms from running to the answer": 214.1103744506836,
+   "ms from the create command to the answer": 295.8345413208008,
+   "ms from the create command to running": 81.72416687011719,
+   "ms from copying the disk to the answer": 310.7781410217285,
+   "every try": [
+    {
+     "began": 1798067472.1227612,
+     "ended": 1798067472.323516,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067472.3235269,
+     "ended": 1798067472.333577,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 2,
+   "ms from running to the answer": 214.16306495666504,
+   "ms from the create command to the answer": 362.0877265930176,
+   "ms from the create command to running": 147.92466163635254,
+   "ms from copying the disk to the answer": 378.9691925048828,
+   "every try": [
+    {
+     "began": 1798067472.991532,
+     "ended": 1798067473.1919138,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067473.1919246,
+     "ended": 1798067473.2017946,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.9",
+   "tries": 2,
+   "ms from running to the answer": 215.09480476379395,
+   "ms from the create command to the answer": 310.0895881652832,
+   "ms from the create command to running": 94.99478340148926,
+   "ms from copying the disk to the answer": 326.096773147583,
+   "every try": [
+    {
+     "began": 1798067473.3228564,
+     "ended": 1798067473.52325,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067473.5232623,
+     "ended": 1798067473.5334876,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 2,
+   "ms from running to the answer": 219.41089630126953,
+   "ms from the create command to the answer": 343.88232231140137,
+   "ms from the create command to running": 124.47142601013184,
+   "ms from copying the disk to the answer": 362.55359649658203,
+   "every try": [
+    {
+     "began": 1798067474.1615279,
+     "ended": 1798067474.361898,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067474.3619099,
+     "ended": 1798067474.3758385,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.10",
+   "tries": 2,
+   "ms from running to the answer": 215.0728702545166,
+   "ms from the create command to the answer": 319.8864459991455,
+   "ms from the create command to running": 104.8135757446289,
+   "ms from copying the disk to the answer": 334.0930938720703,
+   "every try": [
+    {
+     "began": 1798067474.5069249,
+     "ended": 1798067474.707299,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067474.70731,
+     "ended": 1798067474.7173245,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 2,
+   "ms from running to the answer": 214.75982666015625,
+   "ms from the create command to the answer": 379.3313503265381,
+   "ms from the create command to running": 164.57152366638184,
+   "ms from copying the disk to the answer": 394.2101001739502,
+   "every try": [
+    {
+     "began": 1798067475.3988917,
+     "ended": 1798067475.599272,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067475.5992835,
+     "ended": 1798067475.609483,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.11",
+   "tries": 2,
+   "ms from running to the answer": 215.81172943115234,
+   "ms from the create command to the answer": 311.4960193634033,
+   "ms from the create command to running": 95.68428993225098,
+   "ms from copying the disk to the answer": 327.4507522583008,
+   "every try": [
+    {
+     "began": 1798067475.7316604,
+     "ended": 1798067475.9328299,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067475.9328415,
+     "ended": 1798067475.9428487,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 2,
+   "ms from running to the answer": 216.06159210205078,
+   "ms from the create command to the answer": 347.5043773651123,
+   "ms from the create command to running": 131.44278526306152,
+   "ms from copying the disk to the answer": 367.62094497680664,
+   "every try": [
+    {
+     "began": 1798067476.616538,
+     "ended": 1798067476.8169265,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067476.8169382,
+     "ended": 1798067476.8270788,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.12",
+   "tries": 2,
+   "ms from running to the answer": 213.87410163879395,
+   "ms from the create command to the answer": 301.87344551086426,
+   "ms from the create command to running": 87.99934387207031,
+   "ms from copying the disk to the answer": 317.7366256713867,
+   "every try": [
+    {
+     "began": 1798067476.9401267,
+     "ended": 1798067477.1405773,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067477.1405885,
+     "ended": 1798067477.1506279,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 2,
+   "ms from running to the answer": 213.77205848693848,
+   "ms from the create command to the answer": 371.2611198425293,
+   "ms from the create command to running": 157.48906135559082,
+   "ms from copying the disk to the answer": 390.7735347747803,
+   "every try": [
+    {
+     "began": 1798067477.827458,
+     "ended": 1798067478.0278351,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067478.0278459,
+     "ended": 1798067478.0376387,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.13",
+   "tries": 2,
+   "ms from running to the answer": 216.9332504272461,
+   "ms from the create command to the answer": 329.6535015106201,
+   "ms from the create command to running": 112.72025108337402,
+   "ms from copying the disk to the answer": 345.04127502441406,
+   "every try": [
+    {
+     "began": 1798067478.1775072,
+     "ended": 1798067478.377923,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067478.3779354,
+     "ended": 1798067478.3886716,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 2,
+   "ms from running to the answer": 214.90120887756348,
+   "ms from the create command to the answer": 385.6520652770996,
+   "ms from the create command to running": 170.75085639953613,
+   "ms from copying the disk to the answer": 404.2818546295166,
+   "every try": [
+    {
+     "began": 1798067479.0973728,
+     "ended": 1798067479.2977312,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067479.2977421,
+     "ended": 1798067479.3077679,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.14",
+   "tries": 2,
+   "ms from running to the answer": 213.85431289672852,
+   "ms from the create command to the answer": 320.42813301086426,
+   "ms from the create command to running": 106.57382011413574,
+   "ms from copying the disk to the answer": 340.04735946655273,
+   "every try": [
+    {
+     "began": 1798067479.4432673,
+     "ended": 1798067479.6434798,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067479.643496,
+     "ended": 1798067479.6535745,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 2,
+   "ms from running to the answer": 214.2505645751953,
+   "ms from the create command to the answer": 352.96058654785156,
+   "ms from the create command to running": 138.71002197265625,
+   "ms from copying the disk to the answer": 375.7462501525879,
+   "every try": [
+    {
+     "began": 1798067480.3100202,
+     "ended": 1798067480.5104132,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067480.510425,
+     "ended": 1798067480.520488,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.15",
+   "tries": 2,
+   "ms from running to the answer": 221.5859889984131,
+   "ms from the create command to the answer": 340.9717082977295,
+   "ms from the create command to running": 119.3857192993164,
+   "ms from copying the disk to the answer": 355.7465076446533,
+   "every try": [
+    {
+     "began": 1798067480.6674259,
+     "ended": 1798067480.8696578,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067480.8696692,
+     "ended": 1798067480.881822,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 2,
+   "ms from running to the answer": 214.9677276611328,
+   "ms from the create command to the answer": 330.8420181274414,
+   "ms from the create command to running": 115.8742904663086,
+   "ms from copying the disk to the answer": 353.6548614501953,
+   "every try": [
+    {
+     "began": 1798067481.5658271,
+     "ended": 1798067481.7662125,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067481.7662241,
+     "ended": 1798067481.7762434,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.16",
+   "tries": 2,
+   "ms from running to the answer": 217.35858917236328,
+   "ms from the create command to the answer": 321.95043563842773,
+   "ms from the create command to running": 104.59184646606445,
+   "ms from copying the disk to the answer": 335.4818820953369,
+   "every try": [
+    {
+     "began": 1798067481.9036593,
+     "ended": 1798067482.1044106,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067482.1044214,
+     "ended": 1798067482.1174874,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 2,
+   "ms from running to the answer": 214.61820602416992,
+   "ms from the create command to the answer": 331.40110969543457,
+   "ms from the create command to running": 116.78290367126465,
+   "ms from copying the disk to the answer": 349.9259948730469,
+   "every try": [
+    {
+     "began": 1798067482.7722719,
+     "ended": 1798067482.9726374,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067482.9726498,
+     "ended": 1798067482.9830663,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.17",
+   "tries": 2,
+   "ms from running to the answer": 214.7221565246582,
+   "ms from the create command to the answer": 371.14548683166504,
+   "ms from the create command to running": 156.42333030700684,
+   "ms from copying the disk to the answer": 399.84631538391113,
+   "every try": [
+    {
+     "began": 1798067483.1797664,
+     "ended": 1798067483.3801332,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067483.3801446,
+     "ended": 1798067483.3909454,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 2,
+   "ms from running to the answer": 213.61351013183594,
+   "ms from the create command to the answer": 322.51739501953125,
+   "ms from the create command to running": 108.90388488769531,
+   "ms from copying the disk to the answer": 342.3275947570801,
+   "every try": [
+    {
+     "began": 1798067484.0454302,
+     "ended": 1798067484.245778,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067484.2457895,
+     "ended": 1798067484.2557607,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.18",
+   "tries": 2,
+   "ms from running to the answer": 224.28250312805176,
+   "ms from the create command to the answer": 337.57877349853516,
+   "ms from the create command to running": 113.2962703704834,
+   "ms from copying the disk to the answer": 353.0006408691406,
+   "every try": [
+    {
+     "began": 1798067484.3997838,
+     "ended": 1798067484.6001296,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067484.6001408,
+     "ended": 1798067484.6145928,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 2,
+   "ms from running to the answer": 214.0674591064453,
+   "ms from the create command to the answer": 317.37589836120605,
+   "ms from the create command to running": 103.30843925476074,
+   "ms from copying the disk to the answer": 339.3864631652832,
+   "every try": [
+    {
+     "began": 1798067485.2718368,
+     "ended": 1798067485.4722269,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067485.4722388,
+     "ended": 1798067485.4823956,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.19",
+   "tries": 2,
+   "ms from running to the answer": 216.22872352600098,
+   "ms from the create command to the answer": 350.80456733703613,
+   "ms from the create command to running": 134.57584381103516,
+   "ms from copying the disk to the answer": 364.8655414581299,
+   "every try": [
+    {
+     "began": 1798067485.6413774,
+     "ended": 1798067485.8417504,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067485.8417625,
+     "ended": 1798067485.8528976,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "used",
+   "at": "10.64.0.3",
+   "tries": 2,
+   "ms from running to the answer": 214.47181701660156,
+   "ms from the create command to the answer": 382.432222366333,
+   "ms from the create command to running": 167.96040534973145,
+   "ms from copying the disk to the answer": 400.3303050994873,
+   "every try": [
+    {
+     "began": 1798067486.572928,
+     "ended": 1798067486.7733226,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067486.7733345,
+     "ended": 1798067486.7836854,
+     "exit": "0"
+    }
+   ]
+  },
+  {
+   "address": "new",
+   "at": "10.64.9.20",
+   "tries": 2,
+   "ms from running to the answer": 213.23204040527344,
+   "ms from the create command to the answer": 304.9499988555908,
+   "ms from the create command to running": 91.71795845031738,
+   "ms from copying the disk to the answer": 319.61822509765625,
+   "every try": [
+    {
+     "began": 1798067486.8996973,
+     "ended": 1798067487.1000812,
+     "exit": "TimeoutError('timed out')"
+    },
+    {
+     "began": 1798067487.1000926,
+     "ended": 1798067487.1090746,
+     "exit": "0"
+    }
+   ]
+  }
+ ]
+}
