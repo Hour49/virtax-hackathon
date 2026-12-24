@@ -42,8 +42,8 @@ A page over one of them is `TooMuch`. We don't know then what stands on it, so i
 
 | Limit | Why |
 |---|---|
-| 3 MiB of source | The largest page. The longest list of messages fits (spec 02, "Long lists"): 400 KiB of text, in which each `"` needs six bytes, are 2,400 KiB, and 688 bytes of markup are left for each of the 1,000 messages |
-| 100,000 parts: elements and attributes | A few bytes can become many elements, because the parser opens each `<b>` that was never closed again in every paragraph. 27 KB can become 4 million elements |
+| 3,500 KiB of source | The largest page. The longest list of messages has to fit (spec 02, "Long lists"): 400 KiB of text, in which each `"` needs six bytes, are 2,400 KiB. 1 KiB of markup for each of the 1,000 messages, and 100 KiB for the rest of the page |
+| 100,000 parts: elements, attributes and comments | A few bytes can become many elements, because the parser opens each `<b>` that was never closed again in every paragraph. 27 KB can become 4 million elements |
 | 256 elements inside each other | We go through the page by calling ourselves. Without an end, that would crash the whole program |
 | 64 KiB of source that adds nothing to the page | One huge tag, or end tags of nothing. The parser works, and nothing else counts it |
 | 500 different names of over 7 bytes | The parser keeps them in a table with short lists, and a page can choose names that all end up in one list |

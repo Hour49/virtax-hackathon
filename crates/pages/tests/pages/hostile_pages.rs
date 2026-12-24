@@ -98,6 +98,7 @@ pub fn readable() -> Vec<(&'static str, Vec<u8>)> {
         ("the longest list of messages", longest_list()),
         ("240 elements inside each other", nested(240)),
         ("95,000 elements and attributes", parts(95_000)),
+        ("95,000 comments", page(&"<!---->".repeat(95_000))),
         ("a tag of 60 KiB", long_tag(60 * KIB)),
         ("a long title, opened 50 times", long_title_again(50)),
         ("broken bytes and tags", [odd, &page("</p></br>")].concat()),
@@ -107,7 +108,8 @@ pub fn readable() -> Vec<(&'static str, Vec<u8>)> {
 /// A bit over each limit. A reader must stop.
 pub fn too_much() -> Vec<(&'static str, Vec<u8>)> {
     vec![
-        ("a text of 3,073 KiB", page(&"x ".repeat(3_073 * KIB / 2))),
+        ("a text of 3,501 KiB", page(&"x ".repeat(3_501 * KIB / 2))),
+        ("105,000 comments", page(&"<!---->".repeat(105_000))),
         ("270 elements inside each other", nested(270)),
         ("105,000 elements and attributes", parts(105_000)),
         ("a tag of 70 KiB", long_tag(70 * KIB)),
