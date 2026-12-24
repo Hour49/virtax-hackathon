@@ -4,7 +4,7 @@
 use crate::switches::{ALL, Defence, Switches, claims, made_up};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use control::wiring::simple_pages::SESSION_COOKIE;
+use control::frame::SESSION_COOKIE;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};

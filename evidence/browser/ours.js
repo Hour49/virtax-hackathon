@@ -1,4 +1,4 @@
-// The real outer page (W1-16) in real browsers: `npm run ours`. It fails until the page is built.
+// The real outer page (W1-16) in real browsers: `npm run ours`.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync } from "node:fs";

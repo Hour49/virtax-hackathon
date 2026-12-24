@@ -1,8 +1,8 @@
 //! What a second reader found in the router (#80), each with the attack or the person it is about.
 
 use crate::stage::{ANA, BEN, Plan, Stage, enter, hello, play, text};
+use control::frame::Pages;
 use control::router::{GivenBack, OurPage, Show};
-use control::wiring::simple_pages::SimplePages;
 use http::{HeaderValue, Request};
 use std::sync::Arc;
 use yours_core::ports::guest::DialError;
@@ -52,7 +52,7 @@ fn our_page_is_at_most_a_little_longer_than_what_was_sent() {
     play(async {
         let mut stage = Stage::new().await;
         stage
-            .restart_with(|_, outside| outside.pages = Arc::new(SimplePages))
+            .restart_with(|_, outside| outside.pages = Arc::new(Pages))
             .await;
         let most = 2 * MEGABYTE + MEGABYTE / 4;
         for hostile in ["\"", "'", "<"] {

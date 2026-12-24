@@ -4,7 +4,7 @@
 
 The app's page comes from the **real router** (`apps/control/tests/frame/serve`) with the fakes behind it. Our outer page is a **stand-in** (`outer` in `layers.js`), because each layer has to be switched off alone.
 
-`npm run ours` puts the **real outer page** of `apps/control/src/frame` in its place: sign-in, frame, a save, the trial and sign-out. It fails until W1-16 is built.
+`npm run ours` puts the **real outer page** of `apps/control/src/frame` in its place: sign-in, frame, a save, the trial and sign-out.
 
 - **`ways.js`, `pages/hostile.html`:** 25 ways out, each inside a real click. Each runs without protection first, then with every layer but one, then with all of them. A way that doesn't get out without protection "says nothing" and never counts as stopped.
 - **"Stopped" is not decided by waiting.** The hostile page sends a marker last. After that, the same way runs once more without protection. When that one has got out, we look at the others.
