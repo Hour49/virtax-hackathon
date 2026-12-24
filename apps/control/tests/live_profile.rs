@@ -7,6 +7,7 @@ use control::shell::settings::{
     DATABASE_PASSWORD, DOORMAN_KEY, Outside, Real, Restarts, Settings, VIRTAX_KEY,
 };
 use control::shell::work::{Background, WorkState};
+use control::wiring::missing::NotBuilt;
 use control::wiring::recovering::Recovering;
 use control::wiring::tidying::Tidying;
 use control::wiring::{WiringError, live};
@@ -29,6 +30,7 @@ use yours_core::serves::World;
 use yours_core::version::Base;
 use yours_fleet::machines::{self, MachineFleet};
 use yours_fleet::recover::Recovery;
+use yours_testkit::answers::FakeChecks;
 use yours_testkit::build::{operation, release, school_time, update};
 use yours_testkit::connections::FakeConnections;
 use yours_testkit::gate::FakeGate;
@@ -43,6 +45,7 @@ use yours_updates::copy::{
     self, Copier, LiveMachine, MachineParts, PauseLimit, SchoolFiller, SchoolMachine, SchoolParts,
 };
 use yours_updates::pause::OnePause;
+use yours_updates::run::{self, NotBegun, Updates};
 use yours_updates::switch::{self, Switcher};
 
 const RESTARTS: Restarts = Restarts {
@@ -258,6 +261,7 @@ struct Program {
     copier: Arc<Copier>,
     fleet: Arc<MachineFleet>,
     recovering: Recovering,
+    updates: Arc<Updates>,
 }
 
 /// The school is in every machine.
@@ -316,16 +320,31 @@ impl Server {
             fleet: fleet.clone(),
             one_pause,
         }));
-        let recovering = Recovering {
+        let missing = Arc::new(NotBuilt);
+        let updates = Arc::new(Updates::new(run::Parts {
+            ledger: self.ledger.clone(),
+            live: live.clone(),
+            release: live.clone(),
+            fleet: fleet.clone(),
+            releases: missing.clone(),
+            build: missing.clone(),
+            checks: Arc::new(FakeChecks::new(|_, _, _| panic!("no check runs"))),
+            four_way: missing.clone(),
+            records: missing.clone(),
+            old_with_new: missing,
             copier: copier.clone(),
             switcher,
-        };
+            clock: Arc::new(FakeClock::new(school_time())),
+            ids: Arc::new(FakeIds::default()),
+        }));
+        let recovering = Recovering(updates.clone());
         let live = live.clone();
         Program {
             live,
             copier,
             fleet,
             recovering,
+            updates,
         }
     }
 
@@ -466,4 +485,24 @@ async fn what_is_not_over_is_tried_again_until_it_is() {
     sleep(Recovering::EVERY * 4).await;
     assert_eq!(live.gate(&World::Live).await, Ok(Gate::Open));
     assert_eq!(work.states(), [("recovering", WorkState::Done)]);
+}
+
+/// The live profile has no fake for them, and says which ones it waits for.
+#[tokio::test(start_paused = true)]
+async fn no_update_begins_while_a_side_of_it_is_not_built() {
+    let (server, live) = (Server::new(), live_on("release-1"));
+    let updates = server.program(&live, Arc::new(NoHook)).await.updates;
+    let refused = updates.begin(&release("release-2")).await.unwrap_err();
+    assert!(matches!(refused, NotBegun::Release(_)), "{refused:?}");
+    for side in [
+        "BuildAgain",
+        "FourWay",
+        "OldWithNew",
+        "RecordsOfPeople",
+        "Releases",
+    ] {
+        assert!(refused.to_string().contains(side), "{side}: {refused}");
+    }
+    assert_eq!(server.ledger.updates().await, Ok(vec![]));
+    assert_eq!(updates.go_on().await, run::Now::NoUpdate);
 }

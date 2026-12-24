@@ -2,7 +2,7 @@
 
 use super::{Router, Show, ViewError};
 use yours_core::access::PersonAccess;
-use yours_core::choice::{self, Address, Destination, VersionFacts, Wanted};
+use yours_core::choice::{self, Address, Destination, Notice, VersionFacts, Wanted};
 use yours_core::ids::{Epoch, ReleaseId};
 use yours_core::ports::ledger::LedgerError;
 use yours_core::ports::live::{Session, StoreError};
@@ -12,6 +12,7 @@ use yours_core::version::Sharing;
 
 pub(super) struct Route {
     pub session: Session,
+    pub access: PersonAccess,
     pub destination: Destination,
     pub binding: Binding,
 }
@@ -80,9 +81,30 @@ impl Router {
         };
         Ok(Route {
             session,
+            access,
             destination,
             binding,
         })
+    }
+
+    /// What our own page says around the app. No request to the app itself needs it.
+    pub(super) async fn notice(
+        &self,
+        route: &Route,
+        show: Show,
+    ) -> Result<Option<Notice>, ViewError> {
+        let is_on_main = *route.access.version() == AppVersion::Main;
+        if show != Show::Current || !is_on_main {
+            return Ok(route.destination.notice);
+        }
+        let updates = self.outside.ledger.updates();
+        let updates = tokio::time::timeout(self.settings.request_time, updates).await;
+        let updates = updates.map_err(|_| LedgerError::Failed {
+            why: "reading the updates timed out".into(),
+        })??;
+        let (person, live) = (&route.session.person, &route.binding.release);
+        let notice = choice::after_the_update(person, &route.access, live, &updates);
+        Ok(notice)
     }
 
     async fn destination(

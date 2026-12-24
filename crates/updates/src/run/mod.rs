@@ -272,17 +272,19 @@ impl Updates {
     async fn end_what_was_cut_off(&self) -> Result<Option<UpdateRecord>, NotRecovered> {
         let copy = match self.parts.copier.recover().await {
             Ok(Recovered::Nothing | Recovered::Ended) => Ok(()),
-            Ok(Recovered::NotOver { why, .. }) => Err(not_recovered(why)),
-            Err(error) => Err(not_recovered(error)),
+            Ok(Recovered::NotOver { step, why }) => Err(format!("the copy, at {step:?}: {why}")),
+            Err(error) => Err(format!("the copy: {error}")),
         };
         let went_back = match self.parts.switcher.recover().await {
             Ok(None | Some(Ended::NewRelease)) => Ok(None),
             Ok(Some(Ended::OldRelease { why })) => Ok(Some(why)),
-            Ok(Some(Ended::NotOver { why, .. })) => Err(not_recovered(why)),
-            Err(error) => Err(not_recovered(error)),
+            Ok(Some(Ended::NotOver { step, why })) => {
+                Err(format!("the switch, at {step:?}: {why}"))
+            }
+            Err(error) => Err(format!("the switch: {error}")),
         };
-        copy?;
-        let went_back = went_back?;
+        copy.map_err(not_recovered)?;
+        let went_back = went_back.map_err(not_recovered)?;
         let Some(record) = self.going_on().await.map_err(not_recovered)? else {
             return Ok(None);
         };
