@@ -92,9 +92,9 @@ State them plainly. The README and the video script are written from this file.
   version is shared only after a review. A review can miss code that hides well.
 - The attack on our own buttons was tried with "sign out" only. There is no "approve" button yet.
 - One hostile version using all of the processor, or as much memory as it can get, never got through to another person in our
-  runs on virtax. But we can't show reliably that the size of a fork is why. Without that defence the processor attack counted as
-  working in three of six runs and the memory attack in three of five, and only one run of seven came out right in everything. We don't
-  know the reason (`evidence/attacks/README.md`).
+  runs on virtax. In the last three runs we could also show that the size of a fork is why: without that defence both attacks worked
+  each time. Before that, with a worse measure, only one run of seven had shown it. We changed the measure and wrote down its limits
+  before those three runs (`evidence/attacks/README.md`). One of the old failures, too little memory taken in a used fork, isn't fully explained.
 - There are no passwords in the class app: every visitor can choose every invented person.
 - A check can't say "this list doesn't offer Dorian": what a list offers counts as the value of a field, not as text of the
   page.

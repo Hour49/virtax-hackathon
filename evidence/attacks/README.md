@@ -31,7 +31,7 @@ The results are in [`results/`](results), with the command, versions, commit and
 | X9 | Press one of our own buttons from an app page | Separate addresses, the check of `Origin`, a one-time form ID | Each check alone, then both | Offline. The browser's part is in `evidence/browser` ("form to manage", "fetch to manage", "press our button") | **Shown:** `our_own_button_from_an_app_page` in [`offline/pages.rs`](offline/pages.rs), for "sign out". **There is no "approve" button yet** (#45, #51), so X9 has to run again when there is one |
 | X10 | Keep a page of Ana and show it to Ben | A private fork for each person | One shared machine | Offline through the real router. The class app with real PHP in Docker | **Shown:** `a_page_that_keeps_what_it_showed` in [`offline/pages.rs`](offline/pages.rs), and with real PHP in [`guests/hostile/full/test`](../../guests/hostile/full/test). **In a shared machine this attack works.** That is why a version is shared only after a review |
 | X11a | Send a flood of data requests from one page | 4 at once for each page, 8 connections for each machine | Both limits taken away | Offline, with a store that has as many places as our database pool (16) | **Shown:** `a_flood_from_one_page` in [`offline/flood.rs`](offline/flood.rs). Each limit alone is enough |
-| X11b | Fill the memory, or use all of the processor | Each fork has a fixed size | Memory: a machine three times as large. Processor: both people in one machine | Only virtax, with limits inside our own VM | **Shown on virtax in one run of seven,** the fourth on 24 December: `live.sh`. The defence held whenever it was measured. But without it the attack often did not count as working, and then a run says little about the defence. See below |
+| X11b | Fill the memory, or use all of the processor | Each fork has a fixed size | Memory: a machine three times as large. Processor: both people in one machine | Only virtax, with limits inside our own VM | **Shown on virtax** in runs 8 to 10 on 24 December, with a new measure: `live.sh`. With the old one, only one run of seven had shown it: the defence held whenever it was measured, but without it the attack often did not count as working. See below |
 | X11c | Flood the database from **two** hostile machines, each within its limits | **None** | | Offline and real Postgres | **The attack works:** `a_flood_from_two_machines` in [`offline/flood.rs`](offline/flood.rs). Together they hold all 16 connections, and everybody else stands in line. What that costs is measured in [`offline/postgres.rs`](offline/postgres.rs) |
 | X11d | Fill the **teacher's** list with messages, until it is refused or the older ones are gone from it | A long list has the newest items, and each sender has a limit for 24 hours | The old rule is applied to what was saved. The store is told a later time for each save, so no sender ever reaches the limit | Offline and real Postgres | **Shown:** `a_list_of_somebody_else_that_gets_too_long` and `a_list_of_somebody_else_without_its_old_messages` in [`offline/flood.rs`](offline/flood.rs), and the end of [`offline/postgres.rs`](offline/postgres.rs). Either defence keeps the list readable. Only the limit keeps the older messages in it, and only for some days |
 
@@ -100,6 +100,31 @@ server already and didn't count any more.
   growing". How it grew is in the result file.
 
 If a run fails with these limits, it stays in the table, and the limits stay too.
+
+### Runs 8 to 10
+
+Three runs in a row on 24 December with commit `1ee96c1`, which has the text above. **21 of 21 in each.** No other run was made with this measure.
+
+| Run | Processor, with the defence | Without it | Memory, with the defence | Without it |
+|---|---|---|---|---|
+| 8 ([file](results/live-2026-12-24-0618.json)) | 1.1 times slower. The attacker's own page: 31 | 32 | 392 MiB, 413 were available | 1,098 MiB |
+| 9 ([file](results/live-2026-12-24-0621.json)) | 1.1. Own: 28 | 33 | 422, 411 available | 1,052 |
+| 10 ([file](results/live-2026-12-24-0625.json)) | 0.95. Own: 31 | 30 | 423, 411 available | 1,098 |
+
+"Took more than was available" is possible: we see what the server loses, and that includes what virtax itself needs for the machine, and everything else
+that happens on the server.
+
+**What this says about the old failures**
+
+- **Processor: explained.** The same attack, and a page that has to compute, gave about 30 times in every run.
+- **Memory without the defence: probably explained.** The large machine takes its memory slowly on virtax, not within a second as in a container. In run 9
+  it had lost only 408 MiB at the 40th look, which is as often as the old script looked, and 1,052 in the end.
+  In runs 8 and 10 it had nearly everything by then, so this is chance too.
+- **Memory with the defence (235 and 260 MiB): not proven.** An unused fork had 95% of it after 12 to 15 looks, so the old script didn't look too briefly. That the
+  processor attack before it had already taken some of the memory fits the numbers (235 to 345 MiB in a used fork, 392 to 423 in an unused one), but we didn't
+  run the two side by side.
+
+The looks are a bit more than half a second apart, because each one takes time too. So "10 seconds" above is 20 looks.
 
 ## Rules
 

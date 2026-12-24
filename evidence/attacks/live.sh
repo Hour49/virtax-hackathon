@@ -374,7 +374,7 @@ while_filling() { # MACHINE: what the server loses. "Works" is most of what the 
         else seen='too little'; fi
     fi
     note="it took ${got:-?} MiB of the server (free before: $free), wanted $TOO_MUCH, and its machine had ${can:-?}. $note"
-    note+=". Free, two looks a second: $(tr '\n' ' ' <<<"$course")"
+    note+=". Free, at each look, half a second or a bit more apart: $(tr '\n' ' ' <<<"$course")"
 }
 what="$TOO_MUCH MiB of the server's memory"
 while_filling "$fresh"; row X11b "$what" '' "$(wanted stopped)" "$seen" "$note" || true
