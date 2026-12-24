@@ -148,6 +148,11 @@ async function tellsTheTruth(page, story) {
   for (const [text, found] of [[died, story.died], [after, story.after]]) {
     assert.deepEqual(["app machine", "test world", "snapshot"].map((one) => count(text, one)), [found.machines, found.test_worlds, found.snapshots], `${about}: ${text}`);
   }
+  const half = story.died.half_done.map((kind) => kind.split("/").at(-1));
+  assert.equal(died.includes("Nothing was half done"), !half.length, `${about}: ${died}`);
+  assert.equal(died.includes("Half done:"), half.length > 0, `${about}: ${died}`);
+  for (const one of half) assert.ok(died.split("Half done:")[1].includes(one), `${about}: ${one} is not in: ${died}`);
+  assert.equal(Number(after.match(/(\d+) more (?:was|were) told to wait/)?.[1] ?? 0), saves.tried - saves.answered, `${about}: ${after}`);
   for (const [person, version, release] of story.after.people) {
     const line = await page.result.locator(`[data-part="after"] [data-person="${person}"]`).innerText();
     assert.equal(line.includes("the normal app"), version === "main", `${about}: ${line}`);
@@ -274,6 +279,7 @@ const TESTS = {
       const text = await page.sweep.innerText();
       assert.ok(text.includes(why) && numbers(text).includes(place), text);
       if (isOff) assert.ok(numbers(text).includes(sum(others, 3)), `it doesn't say what is lost: ${text}`);
+      assert.doesNotMatch(text, /\ball [\d,]+ saves\b/i);
 
       assert.equal(await goTo(page, place), "lost");
       const one = await page.result.locator('[data-part="sentence"]').innerText();
@@ -304,6 +310,9 @@ const TESTS = {
     const good = await check(ends);
     const picture = await page.strip.screenshot();
     for (const number of [places.length, sum(ends, 2)]) assert.ok(numbers(good).includes(number), `${number} is not in: ${good}`);
+    const times = (words) => Number(good.replaceAll(",", "").match(words)?.[1] ?? NaN);
+    const said = [/(\d+) times? no update had begun/i, /went back[^.]*?(\d+) times?\b/i, /went on[^.]*?(\d+) times?\b/i].map(times);
+    assert.deepEqual(said, ["none", "old", "new"].map((how) => ends.filter((end) => end[1] === how).length), good);
 
     await page.off.check();
     await page.tab.locator(`[data-strip][data-bars="${".".repeat(places.length)}"]`).waitFor();
