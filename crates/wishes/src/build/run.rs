@@ -1,7 +1,7 @@
 //! One run of a check, in a test world of its own.
 
 use super::app::App;
-use super::steps::{Job, Stop, later};
+use super::steps::{Job, Stop, later, left};
 use super::{No, NotUsable};
 use crate::kind::HasKind;
 use std::collections::BTreeSet;
@@ -85,7 +85,10 @@ impl Job {
             beside: None,
         };
         let run = match self.tools.ports.fleet.copy_world(&copy).await {
-            Ok(world) => self.run_in(&world, files, family, check).await,
+            Ok(world) => match self.tools.databases.connect(&copy.made_for, &world).await {
+                Ok(()) => self.run_in(&world, files, family, check).await,
+                Err(error) => Err(later(error)),
+            },
             Err(error) => Err(error.into()),
         };
         // Also after trouble, and if `copy_world` gave no answer: the wish may wait for hours, and two
@@ -98,14 +101,15 @@ impl Job {
         MadeFor::Check(self.asked.wish.version.clone())
     }
 
-    /// Every test world of this wish, also one that nobody can name.
+    /// Every test world of this wish, also one that nobody can name. The database goes before its machine, and if
+    /// that fails, the machine goes anyway.
     pub(super) async fn remove_worlds(&self) -> Result<(), Stop> {
-        let worlds = Retire::Worlds(self.made_for());
+        let made_for = self.made_for();
+        let disconnected = self.tools.databases.disconnect(&made_for).await;
+        let worlds = Retire::Worlds(made_for);
         let removed = self.tools.ports.fleet.retire(&worlds).await;
-        removed.map_err(|error| Stop::Left {
-            kind: error.kind(),
-            why: error.to_string(),
-        })
+        removed.map_err(left)?;
+        disconnected.map_err(left)
     }
 
     async fn run_in(

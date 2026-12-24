@@ -1,0 +1,507 @@
+#!/usr/bin/env -S python3 -I
+"""Compares each number in the README's table "What ran, and what didn't pass" with the stored runs, and its sentence about
+the first commit and the lines of Rust with the history (docs/specs/09-evidence.md):
+
+evidence/check-readme [--root DIR]
+
+Each number is counted in the raw file, never read from a text about it. A row with a new run gets its new file here.
+
+Exit code: 0 if every number is the counted one, otherwise 1."""
+import argparse
+import importlib.machinery
+import importlib.util
+import json
+import os
+import re
+import subprocess
+import sys
+from datetime import date, datetime
+from pathlib import Path
+from typing import NamedTuple
+
+HEADING = "## What ran, and what didn't pass"
+WORDS = {word: number for number, word in enumerate("one two three four five six seven eight nine ten".split(), 1)} | {"sixty": 60, "twice": 2}
+NUMBER = rf"\b(?:\d+(?:,\d{{3}})*|{'|'.join(WORDS)})\b"
+RELEASE = r"\brelease \d+"
+
+GOLDEN_3 = "evidence/golden-3/results/golden-3-*.txt"
+ATTACK_PAGE = (
+    ("golden", "evidence/golden-3/results/golden-3-2026-12-24-054254.txt"),
+    ("attacks", "evidence/attacks/results/live-2026-12-24-0625.json"),
+    ("attacks", "evidence/attacks/results/offline-2026-12-24-1507.json"),
+)
+GOLDEN_1 = "evidence/golden-1/results/golden-1-*.txt"
+GOLDEN_2 = "evidence/golden-2/results/golden-2-*.txt"
+# A run says in its own file which wishes got an answer that we made wrong on purpose. Such a run is no normal update:
+# it is counted as planted, and never as one that passed or did not pass.
+PLANTED = re.compile(r"wishes with a planted mistake: (?!none\b)\S")
+TEN_WISHES = "evidence/ten-wishes/run/wish-*"
+SECOND_JUDGE = "evidence/ten-wishes/second-judge/answers.json"
+FIRST_TEST_2 = "evidence/first-test-2/run/wish-*"
+TARGET = "evidence/first-test-2/PLAN.md"
+FAULTS = "evidence/faults/results/2026-12-24-162200.json"
+PLANNED_FAULTS = "evidence/plans/faults.md"
+PIXELFED = "experiments/pixelfed/vm/results/try-*.txt"
+
+SENTENCE = re.compile(
+    r"The first commit is from (\d+ \w+ \d{4}), and on the evening of (\d+ \w+) "
+    r"there were about ([\d,]+) lines of Rust, about ([\d,]+) of them tests and fakes"
+)
+RUST = ("*.rs",)
+TESTS_AND_FAKES = ("*/tests/*.rs", "*/tests.rs", "crates/testkit/*.rs")
+
+
+class Wrong(Exception):
+    """Something can't be counted. The text says why."""
+
+
+class Count(NamedTuple):
+    """The words around one or more numbers, each written {}, and for each what was counted, what that is and where."""
+
+    words: str
+    numbers: list
+
+
+# Reading the files
+
+
+def module(name, path):
+    """A script beside this one as a module: it reads its own files already."""
+    sys.dont_write_bytecode = True
+    loader = importlib.machinery.SourceFileLoader(name, str(Path(__file__).resolve().parent / path))
+    loaded = importlib.util.module_from_spec(importlib.util.spec_from_loader(name, loader))
+    loader.exec_module(loaded)
+    return loaded
+
+
+page = module("page", "break-it/page")
+show = module("show", "faults/show.py")
+
+
+def files(root, pattern):
+    found = sorted(root.glob(pattern))
+    if not found:
+        raise Wrong(f"there is no {pattern}")
+    return found
+
+
+def text(path):
+    return path.read_text(encoding="utf-8")
+
+
+def data(path):
+    return json.loads(text(path))
+
+
+def same(values):
+    """The one value that all of them have, or all of them, which is then no number of the README."""
+    return "/".join(str(value) for value in sorted(set(values)))
+
+
+def only(found, what):
+    if len(found) != 1:
+        raise Wrong(f"{len(found)} times {what}, and one was wanted")
+    return found[0]
+
+
+# The rows. Each takes the root and the row of the README, and gives its counts.
+
+
+def an_update(root, row):
+    name = only(re.findall(r"\]\((evidence/golden-2/results/[^)]+)\.txt\)", row), "a link to a run in evidence/golden-2/results")
+    run, saves = f"{name}.txt", f"{name}-saves.txt"
+    log = page.log(root / run)
+    lines = text(root / run).splitlines()
+    versions = json.loads(only([line for line in lines if line.startswith('{"id":')], "the ledger's row of the update"))["versions"]
+    at_the_end = {json.loads(found[1])["app"].get("version") for line in lines if (found := re.match(r' +"live" (\{.+\})$', line))}
+    built = [(version["tries"].get("last") or {}).get("built") or {} for version in versions.values()]
+    moved = [one for one in built if one.get("version") in at_the_end]
+    saved = [line for line in text(root / saves).splitlines() if line.split()[3] == "saved"]
+    # Every stored run says at its end how it ended. The files beside a run (its saves, its pages) don't.
+    stored = [path for path in files(root, GOLDEN_2) if re.search(r"\nended with: \d+\n\Z", text(path))]
+    planted = [path for path in stored if PLANTED.search(text(path))]
+    normal = [path for path in stored if path not in planted]
+    passed = [path for path in normal if text(path).endswith("\nended with: 0\n") and page.log(path).failed == 0]
+    earlier = [path for path in normal if not passed or path < min(passed)]
+    return [
+        Count("{} wishes and a real AI", [(len(versions), "wishes in the ledger's row of the update", run)]),
+        Count("Passed {}", [(len(passed), "runs without a planted mistake that ended with 0 and have no FAILED", GOLDEN_2)]),
+        Count("{} of {} checks", [(log.checks - log.failed, "lines ok", run), (log.checks, "lines ok or FAILED", run)]),
+        Count("{} of {} wishes came along", [
+            (len(moved), "wishes whose new version runs at the end", run),
+            (len(versions), "wishes in the ledger's row of the update", run),
+        ]),
+        Count("each of {} confirmed saves", [(len(saved), "saves that were saved", saves)]),
+        Count("{} earlier runs did not pass", [(len(earlier), "stored runs without a planted mistake before the first that passed", GOLDEN_2)]),
+        Count("{} runs with mistakes that we planted", [(len(planted), "stored runs that say that a wish had a planted mistake", GOLDEN_2)]),
+    ]
+
+
+def planted_mistakes(root, row):
+    name = only(re.findall(r"\]\((evidence/golden-2/results/[^)]+)\.txt\)", row), "a link to a run in evidence/golden-2/results")
+    run = f"{name}.txt"
+    log, said = page.log(root / run), text(root / run)
+    names = only(re.findall(rf"{PLANTED.pattern}.*", said), "a line that names the wishes with a planted mistake").split(": ")[-1].split()
+    alone = r': try \d+, \{"own_check":"passed","owner_checks":"passed","comparison":"failed"\}'
+    never_asked = "the owner was never asked about the build with the planted mistake"
+    stopped = [one for one in names if re.search(rf"{one}{alone}", said) and re.search(rf"^    ok  {one}: {never_asked}", said, re.M)]
+    stored = [path for path in files(root, GOLDEN_2) if re.search(r"\nended with: \d+\n\Z", text(path)) and PLANTED.search(text(path))]
+    passed = [path for path in stored if text(path).endswith("\nended with: 0\n") and page.log(path).failed == 0]
+    earlier = [path for path in stored if path not in passed and path < root / run]
+    planted = (len(names), "wishes with a planted mistake", run)
+    return [
+        Count("with {} mistakes that we planted", [planted]),
+        Count("{} of {} were stopped", [(len(stopped), "of these: only the comparison failed, and the owner was never asked", run), planted]),
+        Count("{} of {} checks", [(log.checks - log.failed, "lines ok", run), (log.checks, "lines ok or FAILED", run)]),
+        Count("in {} run", [(len(passed), "runs with a planted mistake that ended with 0 and have no FAILED", GOLDEN_2)]),
+        Count("{} earlier run", [(len(earlier), "stored runs with a planted mistake before it that did not pass", GOLDEN_2)]),
+    ]
+
+
+def ok_and_all(path):
+    """A run of golden path 1: the checks that are ok, and all of them. The people in the browser and the script have a sum each."""
+    said = text(path)
+    lines = re.findall(r"^(    ok|FAILED)  \S", said, re.M)
+    sums = re.findall(r"^(\d+) checks(?: in \w+)?, (\d+) failed\b", said, re.M)
+    found, counted = (len(lines), lines.count("FAILED")), tuple(sum(int(one[at]) for one in sums) for at in (0, 1))
+    if not sums or found != counted:
+        raise Wrong(f"{path.name} counts {counted[0]} checks and {counted[1]} failed, and has {found[0]} and {found[1]}")
+    return len(lines) - lines.count("FAILED"), len(lines)
+
+
+def a_sentence(root, row):
+    name = only(re.findall(r"\]\((evidence/golden-1/results/[^)]+)\.txt\)", row), "a link to a run in evidence/golden-1/results")
+    run, its_wishes = f"{name}.txt", f"{name}-wishes.json"
+    right, checks = ok_and_all(root / run)
+    wishes = data(root / its_wishes)
+    states = [wish["state"] for wish in wishes]
+    passed = [path for path in files(root, GOLDEN_1) if text(path).endswith("\nended with: 0\n") and len(set(ok_and_all(path))) == 1]
+    return [
+        Count("Passed in {} run", [(len(passed), "runs that ended with 0 and have no FAILED", GOLDEN_1)]),
+        Count("{} of {} checks", [(right, "lines ok", run), (checks, "lines ok or FAILED", run)]),
+        Count("with {} sentence", [(len({wish["words"] for wish in wishes}), "different sentences", its_wishes)]),
+        Count("{} people asked for the same page", [(len({wish["author"] for wish in wishes}), "people who made a wish", its_wishes)]),
+        Count("{} kept it", [(states.count("accepted"), "wishes that are accepted", its_wishes)]),
+        Count("{} said no", [(states.count("refused"), "wishes that are refused", its_wishes)]),
+    ]
+
+
+def a_hostile_version(root, _):
+    runs = files(root, GOLDEN_3)
+    logs, cards = [page.log(run) for run in runs], [page.golden(run).cards for run in runs]
+    attacks = (same(len(its) for its in cards), "attacks in each run", GOLDEN_3)
+    never = same(sum(card.state == page.NOT_SHOWN for card in its) for its in cards)
+    return [
+        Count("data in {} ways", [attacks]),
+        Count("{} of {} checks", [
+            (same(log.checks - log.failed for log in logs), "lines ok in each run", GOLDEN_3),
+            (same(log.checks for log in logs), "lines ok or FAILED in each run", GOLDEN_3),
+        ]),
+        Count("each of {} runs", [(len(runs), "runs", GOLDEN_3)]),
+        Count("{} of the {} never worked", [(never, "attacks that work with no set of defences off", GOLDEN_3), attacks]),
+    ]
+
+
+def attack_scenes(root, _):
+    names = ", ".join(name for _, name in ATTACK_PAGE)
+    states = [card.state for read, name in ATTACK_PAGE for card in getattr(page, read)(root / name).cards]
+    offline = ATTACK_PAGE[-1][1]
+    whats = {row["what"] for row in data(root / offline)["rows"] if row["attack"] == "X11c"}
+    machines = re.findall(rf"from each of ({NUMBER}) hostile machines", only(list(whats), "the attack X11c"))
+    return [
+        Count("{} attack scenes", [(len(states), "cards of the page", names)]),
+        Count("{} stopped, and we show by what", [(states.count(page.STOPPED), "cards that are stopped", names)]),
+        Count("{} were stopped or not tried", [(states.count(page.NOT_SHOWN), "cards that don't show what stops it", names)]),
+        Count("{} still works", [(states.count(page.STILL_WORKS), "cards that still work", names)]),
+        Count("{} hostile versions together", [(value(only(machines, "a number of machines in X11c")), "set, in the name of X11c", offline)]),
+    ]
+
+
+def ten_wishes(root, _):
+    folders = files(root, TEN_WISHES)
+    results, first_judge = f"{TEN_WISHES}/result.json", f"{TEN_WISHES}/judge.json"
+    checked = [folder for folder in folders if data(folder / "result.json").get("end") == "checked"]
+    first = [data(folder / "judge.json")["release-1"] for folder in checked]
+    second = {}
+    for answer in data(root / SECOND_JUDGE):
+        second.setdefault(answer["wish"], []).append(answer["holds"])
+    judges = [(list(second.values()), SECOND_JUDGE), (first, first_judge)]
+    both = f"{SECOND_JUDGE}, {first_judge}"
+    (right_second, whole_second), (right_first, whole_first) = (
+        ((sum(map(sum, wishes)), "lines that are right", file), (sum(map(all, wishes)), "wishes that are right in every line", file))
+        for wishes, file in judges
+    )
+    number = (len(folders), "wishes", results)
+    return [
+        Count("{} wishes through our own builder", [number]),
+        Count("{} of {} came out", [(len(checked), "wishes that ended as checked", results), number]),
+        Count("{} judges", [(sum(bool(wishes) for wishes, _ in judges), "judges with answers", both)]),
+        Count("found {} and {} of {} lines right", [
+            right_second, right_first, (same(sum(map(len, wishes)) for wishes, _ in judges), "lines of each judge", both),
+        ]),
+        Count("{} or {} of the {} wishes were right in every line", [whole_second, whole_first, number]),
+    ]
+
+
+def labels(step):
+    """Every label that a step of a check names."""
+    if isinstance(step, dict):
+        return {step["label"]} if isinstance(step.get("label"), str) else set().union(*map(labels, step.values()))
+    return set().union(*map(labels, step)) if isinstance(step, list) else set()
+
+
+def missing_labels(folder):
+    """For each try to move a wish: the labels of the failed step that the new page doesn't have."""
+    scenes = data(folder / "build-1/check.json")["scenes"]
+    for path in files(folder, "move/try-*/result.json"):
+        said = data(path)["text"]
+        failed, _ = json.JSONDecoder().raw_decode(said, said.index("{"))
+        step = scenes[failed["scene"] - 1]["steps"][failed["step"] - 1]
+        yield {label for label in labels(step) if label not in failed["observed"]["text"]}
+
+
+def same_ten_sentences(root, _):
+    folders = files(root, FIRST_TEST_2)
+    moves, judge = f"{FIRST_TEST_2}/move/result.json", f"{FIRST_TEST_2}/judge.json"
+    tries = f"{FIRST_TEST_2}/move/try-*/result.json, {FIRST_TEST_2}/build-1/check.json"
+    survived, stopped, old_labels = [], 0, set()
+    for folder in folders:
+        if data(folder / "move/result.json")["moved_by"]:
+            judged = data(folder / "judge.json")
+            before, after = judged["release-1"], judged["release-2"]
+            if not any(was and not is_now for was, is_now in zip(before, after, strict=True)):
+                survived.append(after)
+        else:
+            gone = list(missing_labels(folder))
+            stopped += all(gone)
+            old_labels = old_labels.union(*gone)
+    number = (len(folders), "wishes", moves)
+    target = only(re.findall(rf"The target is at least ({NUMBER}) of ", text(root / TARGET)), "a target")
+    return [
+        Count("The same {} sentences", [number]),
+        Count("{} of {} survived", [(len(survived), "wishes that were moved without losing a right line", f"{moves}, {judge}"), number]),
+        Count("{} of {} lines", [(sum(map(sum, survived)), "right lines of these after the move", judge), (sum(map(len, survived)), "lines of these", judge)]),
+        Count("Our target was {}", [(value(target), "set, our target", TARGET)]),
+        Count("{} renamed label", [(len(old_labels), "labels that a failed step has and the new page has not", tries)]),
+        Count("the other {}", [(stopped, "wishes that weren't moved because a step with the old label failed", tries)]),
+    ]
+
+
+def planted_faults(root, _):
+    rows = list(show.rows(data(root / FAULTS)))
+    faults = [row for row in rows if row["id"].startswith("F")]
+    harmless = [row for row in rows if row["id"].startswith("H")]
+    planned = re.findall(r"^\| ([FH]\d+) \|", text(root / PLANNED_FAULTS), re.M)
+    return [
+        Count("{} of {} planned", [(len(rows), "faults and harmless changes", FAULTS), (len(set(planned)), "planned lines", PLANNED_FAULTS)]),
+        Count("{} of {} faults noticed", [(sum(any(row["seen"]) for row in faults), "faults that some test notices", FAULTS), (len(faults), "faults", FAULTS)]),
+        Count("{} of {} harmless changes were stopped", [
+            (sum(row["with"].startswith("stops") for row in harmless), "harmless changes that the comparison stops", FAULTS),
+            (len(harmless), "harmless changes", FAULTS),
+        ]),
+        Count("{} faults slipped through", [(sum(not any(row["seen"]) for row in faults), "faults that no test notices", FAULTS)]),
+    ]
+
+
+def pixelfed(root, _):
+    survived = []
+    for path in files(root, PIXELFED):
+        run = text(path)
+        if re.search(r"^ *ok  the wish: the fork shows the times that were saved before the update$", run, re.M) and not re.search(r"^ *FAILED\b", run, re.M):
+            survived.append(run)
+    laid = same(len(re.findall(r"^update: the wish laid over the new release\b", run, re.M)) for run in survived)
+    releases = {release for run in survived for release in re.findall(r"^ *ok  the (?:original|fork) runs (v\S+)", run, re.M)}
+    return [
+        Count("{} wish and", [(laid or "none", "set, wishes laid over the new release in each run", PIXELFED)]),
+        Count("{} real update", [(len(releases) - 1, "set, steps between the releases that these runs name", PIXELFED)]),
+        Count("The wish survived, {}", [(len(survived), "runs without FAILED in which the updated fork shows what was saved", PIXELFED)]),
+    ]
+
+
+# How the first cell of a row begins, and who counts it.
+ROWS = {
+    "An update from beginning to end": an_update,
+    "The same update with {} mistakes that we planted": planted_mistakes,
+    "From a sentence to an app of your own": a_sentence,
+    "A hostile version": a_hostile_version,
+    "{} attack scenes": attack_scenes,
+    "{} wishes through our own builder": ten_wishes,
+    "The same {} sentences": same_ten_sentences,
+    "Faults that we planted": planted_faults,
+    "A real app, Pixelfed": pixelfed,
+}
+
+
+# Comparing
+
+
+def value(number):
+    return WORDS.get(number.lower()) or int(number.replace(",", ""))
+
+
+def pattern(words):
+    return re.compile(rf"((?i:{NUMBER}))".join(re.escape(part) for part in words.split("{}")))
+
+
+def plain(markdown):
+    """What a reader sees of a row: without the addresses of links and without stars."""
+    return re.sub(r"\]\([^)]*\)|[\[*]", "", markdown)
+
+
+def reason(error):
+    if isinstance(error, (Wrong, page.Refused)):
+        said = str(error)
+    elif isinstance(error, OSError):
+        said = f"{error.strerror}: {error.filename}"
+    else:
+        said = f"it is no result that can be counted ({type(error).__name__}: {error})"
+    return " ".join(said.split())
+
+
+def compare(row, counts):
+    """(is it right, the number as the README has it, what was counted, what that is) for each number of a row, in its order."""
+    lines, counted = [], {}
+    for words, numbers in counts:
+        found = list(pattern(words).finditer(row))
+        if len(found) != 1:
+            lines.append((len(row), False, "-", "-", f'the row has "{words}" {len(found)} times, and once was wanted'))
+            continue
+        for group, (wanted, what, file) in enumerate(numbers, 1):
+            counted[found[0].start(group)] = (wanted, f"{what}: {file}")
+    for found in re.finditer(rf"{RELEASE}|({NUMBER})", row, re.I):
+        if found[1]:
+            wanted, what = counted.get(found.start(), ("-", "nobody counts this number"))
+            lines.append((found.start(), str(value(found[1])) == str(wanted), found[1], wanted, what))
+    return [line[1:] for line in sorted(lines, key=lambda line: line[0])]
+
+
+def check_row(root, markdown):
+    row = plain(markdown).strip().strip("|").strip()
+    name = next((name for name in ROWS if pattern(name).match(row)), None)
+    if not name:
+        counts, why = [], "no raw file is known for this row"
+    else:
+        try:
+            counts, why = ROWS[name](root, markdown), ""
+        # Whatever is wrong with a raw file, its row is red and the other rows are still counted.
+        except (Exception, SystemExit) as error:
+            counts, why = [], reason(error)
+    lines = compare(row, counts)
+    if why:
+        lines = [(False, number, "-", why) for _, number, _, _ in lines] or [(False, "-", "-", why)]
+    return name, row.split("|")[0].strip(), lines
+
+
+# The sentence about how fast the code came
+
+
+def git(root, *words, nothing=False):
+    """What git prints. `nothing`: exit code 1 only says that nothing was found."""
+    # In a hook, GIT_DIR and its like name another repository.
+    others = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    done = subprocess.run(["git", "-C", root, *words], capture_output=True, text=True, env=others)
+    if done.returncode and not (nothing and done.returncode == 1 and not done.stderr):
+        raise Wrong(f"git {words[0]}: {done.stderr}")
+    return done.stdout
+
+
+def the_day(said, first):
+    """A day without its year: the first one that is not before the first commit."""
+    for year in range(first.year, first.year + 9):
+        try:
+            day = datetime.strptime(f"{said} {year}", "%d %B %Y").date()
+        except ValueError:
+            continue
+        if day >= first:
+            return day
+    raise Wrong(f"there is no day {said}")
+
+
+def count_lines(root, commit, paths):
+    return sum(map(int, git(root, "grep", "-h", "-c", "--no-color", "", commit, "--", *paths, nothing=True).split()))
+
+
+def first_day(root):
+    """The day of the first commit, if the whole history is here."""
+    if Path(git(root, "rev-parse", "--show-toplevel").removesuffix("\n")).resolve() != root.resolve():
+        raise Wrong("this folder is not the top folder of a git repository")
+    if git(root, "rev-parse", "--is-shallow-repository").strip() != "false":
+        raise Wrong("the history is cut off (a shallow clone)")
+    return date.fromisoformat(git(root, "log", "--reverse", "--format=%aI").split()[0][:10])
+
+
+def last_commit(root, day):
+    """The newest one of that day or before, along the first parents."""
+    for line in git(root, "log", "--first-parent", "--format=%H %cI").splitlines():
+        commit, written = line.split()
+        if date.fromisoformat(written[:10]) <= day:
+            return commit
+    raise Wrong(f"the history has no commit up to {day}")
+
+
+def check_sentence(root, readme):
+    found = SENTENCE.findall(" ".join(plain(readme).split()))
+    if len(found) != 1:
+        return [(False, "-", "-", f"the README has the sentence about the first commit and the lines of Rust {len(found)} times, and once was wanted")]
+    first_said, evening, *numbers = found[0]
+    whats = ("lines of Rust", "lines of Rust in tests and fakes")
+    lines = []
+    try:
+        first_said = str(datetime.strptime(first_said, "%d %B %Y").date())
+        first = first_day(root)
+        lines.append((first_said == str(first), first_said, first, "the author date of the first commit: git log"))
+        day = the_day(evening, first)
+        commit = last_commit(root, day)
+        counts = [count_lines(root, commit, paths) for paths in (RUST, TESTS_AND_FAKES)]
+    except (Wrong, OSError, ValueError) as error:
+        why = reason(error)
+        lines = lines or [(False, first_said, "-", f"the first commit: {why}")]
+        return lines + [(False, said, "-", f"{what}: {why}") for said, what in zip(numbers, whats, strict=True)]
+    for said, what, counted in zip(numbers, whats, counts, strict=True):
+        right = abs(value(said) - counted) * 20 <= counted
+        lines.append((right, said, counted, f"{what} at the end of {day}, at most 5 % away: git, commit {commit[:12]}"))
+    return lines
+
+
+def table(readme):
+    """The rows of the table below the heading."""
+    _, heading, below = readme.partition(f"{HEADING}\n")
+    found = re.match(r"\s*\|.*\n\|[-| :]+\n((?:\|.*(?:\n|$))+)", below)
+    if not heading or not found:
+        raise Wrong(f'README.md has no table below "{HEADING}"')
+    return found[1].splitlines()
+
+
+def main(arguments):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
+    parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parent.parent, metavar="DIR")
+    root = parser.parse_args(arguments).root
+    try:
+        readme = text(root / "README.md")
+    except (OSError, ValueError) as error:
+        print(f"FAILED  -  -  {reason(error)}")
+        return 1
+
+    parts = []
+    try:
+        rows = [check_row(root, markdown) for markdown in table(readme)]
+        parts += [(title, lines) for _, title, lines in rows]
+        gone = [name for name in ROWS if name not in {name for name, _, _ in rows}]
+        parts += [(name, [(False, "-", "-", "the table has no such row any more")]) for name in gone]
+    except Wrong as error:
+        parts.append((HEADING.removeprefix("## "), [(False, "-", "-", reason(error))]))
+    parts.append(("Written by AI agents", check_sentence(root, readme)))
+
+    numbers, failed = 0, 0
+    for title, lines in parts:
+        print(f"== {title}")
+        for right, number, wanted, what in lines:
+            print(f"{'    ok' if right else 'FAILED'}  {number}  {wanted}  {what}")
+            numbers += number != "-"
+            failed += not right
+    print(f"{numbers} numbers, {failed} failed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

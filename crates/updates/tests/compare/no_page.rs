@@ -194,3 +194,69 @@ fn the_silence_of_the_version_is_named_with_its_step() {
         assert_eq!(said(&input), Unsure(Gap::CutOffRun), "{world}");
     }
 }
+
+fn answers(of: [u16; 5]) -> CompareInput {
+    let mut input = touched();
+    for (run, status) in five(&mut input).into_iter().zip(of) {
+        let step = first(run);
+        if status != 200 {
+            shown(step).body = page("Sorry").into();
+            step.operations.clear();
+        }
+        shown(step).status = status;
+    }
+    input
+}
+
+/// The app says 502 when our doorman gave up, and nobody can tell that from a broken version. If the old app has an
+/// error there too, it is a page like any other.
+#[test]
+fn an_error_page_of_one_world_is_a_silence() {
+    let unknown = Unsure(Gap::NoAnswer);
+    let wrong = Failed(Fault::Status);
+    for error in [502, 503, 504] {
+        for (of, says) in [
+            ([200, 200, 200, 200, error], SILENT),
+            ([404, 404, 200, 404, error], SILENT),
+            // The wish repairs a page, and the version doesn't.
+            ([error, error, 200, error, error], SILENT),
+            ([error, 200, 200, 200, 200], unknown),
+            ([200, error, 200, 200, 200], unknown),
+            ([200, 200, error, 200, 200], unknown),
+            ([200, 200, 200, error, 200], unknown),
+            ([200, 200, 200, error, 404], unknown),
+            // The version hides an error that the app has everywhere.
+            ([error, error, error, error, 200], wrong),
+            ([error, error, error, error, 404], wrong),
+        ] {
+            assert_eq!(said(&answers(of)), says, "{of:?}");
+        }
+        assert_eq!(
+            said(&set(untouched(), [error; 4], |step, to| shown(step).status = to)),
+            Same
+        );
+    }
+    for error in [500, 501, 505] {
+        assert_eq!(
+            said(&answers([200, 200, 200, 200, error])),
+            wrong,
+            "{error}"
+        );
+    }
+}
+
+/// As after a step without an answer. And the place has a name, or two rounds could not end in the same one.
+#[test]
+fn nothing_counts_after_an_error_page_that_is_a_silence() {
+    let steps = vec![
+        ("pupil-1", touched()),
+        ("pupil-1", answers([200, 200, 200, 200, 502])),
+        ("pupil-2", mains("A", "A", "A", "B")),
+    ];
+    let input = journey(steps);
+    assert_eq!(said(&input), SILENT);
+    let Verdict::Unsure(why) = compare(&input).overall else {
+        panic!("it is not unsure")
+    };
+    assert_eq!(why.step, Some(key(2, "pupil-1")));
+}

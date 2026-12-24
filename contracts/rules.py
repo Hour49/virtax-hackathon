@@ -316,6 +316,16 @@ def seed_messages(seed, people, membership, classes):
         require(message["sent_at"] <= seed["now"], "seed.time", "message time")
 
 
+def label_renames(renames):
+    labels = load_json(ROOT / "check/app-names.json")["labels"]
+    for rename in renames:
+        require(rename["from"] in labels, "release.label_unknown", rename["from"])
+        require(rename["to"] not in labels, "release.label_not_new", rename["to"])
+    # An old text is one of the app and a new one is not, so no text can be on both sides.
+    for side in ("from", "to"):
+        unique((rename[side] for rename in renames), "release.label_twice")
+
+
 def release_rules(value):
     require(value["id"] != value["previous"], "release.self_upgrade", "previous equals id")
     for field in ("id", "path"):
@@ -336,6 +346,7 @@ def release_rules(value):
             require(rename["from"] in catalog, "release.rename_unknown", rename["from"])
             require(rename["kind"] == catalog[rename["from"]]["kind"], "release.rename_kind", rename["from"])
         unique([*rename.get("renamed_fields", {}).values(), *rename.get("new_fields", {})], "release.rename_field")
+    label_renames(value.get("label_renames", []))
     paths = [value["data_contract"]["schema"]["path"]] + [m["path"] for m in value["migrations"]] + [c["path"] for c in value["owner_checks"]]
     if value["app"]["kind"] == "source":
         paths.append(value["app"]["path"])
