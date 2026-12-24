@@ -357,6 +357,60 @@ const TESTS = {
     await page.end();
   },
 
+  async "what the old rule still says is not shown"({ browser, url, places }) {
+    // The page gets nothing from its workers while `window.held` is a list.
+    const before = (tab) => tab.addInitScript(() => {
+      window.Worker = class extends Worker {
+        constructor(address, options) {
+          super(address, options);
+          this.addEventListener("message", (event) => {
+            if (!window.held) return;
+            event.stopImmediatePropagation();
+            window.held.push([this, event.data]);
+          });
+        }
+      };
+      window.letGo = () => {
+        const held = window.held;
+        window.held = undefined;
+        for (const [worker, data] of held) worker.dispatchEvent(new MessageEvent("message", { data }));
+      };
+    });
+    /** The page while it tries every place, and the end of some place is on its way. */
+    const trying = async () => {
+      const page = await open(browser, url, { before });
+      await page.tab.evaluate(() => (window.held = []));
+      await page.all.click();
+      await page.tab.waitForFunction(() => window.held.some(([, data]) => /none|old|new/.test(JSON.stringify(data))));
+      return page;
+    };
+
+    // The rule changes first, then the ends of the old one arrive. The next picture has only the new end.
+    const late = await trying();
+    await late.off.check();
+    await late.tab.evaluate(() => window.letGo());
+    await late.strip.focus();
+    await late.tab.keyboard.press("Home");
+    await late.ended(1);
+    assert.equal((await late.bars()).slice(1), ".".repeat(places.length - 1), "ends of the old rule are in the strip");
+    assert.deepEqual(late.wrong, []);
+    await late.end();
+
+    // They arrive just before the rule changes, and their picture would be drawn after it.
+    const early = await trying();
+    const [atOnce, afterwards] = await early.tab.evaluate(async () => {
+      window.letGo();
+      document.querySelector("[data-off]").click();
+      const words = document.querySelector("main").innerText;
+      for (let left = 5; left; left -= 1) await new Promise(requestAnimationFrame);
+      return [words, document.querySelector("main").innerText];
+    });
+    assert.equal(afterwards, atOnce, "a late picture writes over what the page says about the rule");
+    assert.equal(await early.bars(), ".".repeat(places.length));
+    assert.deepEqual(early.wrong, []);
+    await early.end();
+  },
+
   async "it needs no network once it is open"({ browser, url, ends }) {
     const page = await open(browser, url);
     await page.context.setOffline(true);
