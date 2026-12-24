@@ -229,6 +229,7 @@ pub struct Tries {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[allow(clippy::large_enum_variant)] // there is one for each version of one update, and most of them are built
 pub enum Try {
     /// It has begun. After a crash it goes on with the same number.
     Running,
