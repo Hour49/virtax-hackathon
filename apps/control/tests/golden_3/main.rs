@@ -27,6 +27,7 @@ use yours_core::ports::live::{AccessChange, LiveStore, ReleaseState, Session};
 use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_testkit::build::{built, contract_2, file, person, release, school_time, version, wish};
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::Inside;
 use yours_testkit::ledger::FakeLedger;
@@ -107,6 +108,7 @@ async fn offline() -> (Town, Arc<Switches>, Shell, Arc<FakeLive>) {
         runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
         ledger,
         fleet: Arc::new(fleet),
+        connections: Arc::new(FakeConnections::new(platform.clone(), live.clone())),
         workspace: platform.clone(),
         dialer: platform,
         kept: Arc::new(yours_testkit::kept_pages::FakeKeptPages::default()),

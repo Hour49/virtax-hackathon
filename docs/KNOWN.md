@@ -81,10 +81,12 @@ State them plainly. The README and the video script are written from this file.
   don't replace the program in the middle of an update: let it end, or stop it, first.
 - **That comparison is strict, so it also refuses rebuilt wishes that are fine** but save or work in another way than before: all
   ticks of a task are saved in one go, old ticks are rewritten once in a new form, there are links instead of a box to choose from,
-  put-away messages are in a folded part of the same page, or a warning has a page of its own.
-- **Of the first five planted faults, all 5 are noticed by at least one of our tests, and the comparison stops 2 of 5 harmless changes** (`evidence/faults/`,
-  containers, no virtax). Ten lines are few. The fifth is noticed only since a repair that this experiment led to. Both false alarms come
-  from one renamed label in the release.
+  a button has another text, a list has another order, put-away messages are in a folded part of the same page, or a warning has a page of its own.
+- **Of 20 planted faults, 17 are noticed by at least one of our tests, and the comparison stops 11 of 20 harmless changes by mistake** (`evidence/faults/`,
+  containers, no virtax). It asks a person about 8 more, so only one goes through by itself. Nobody notices the names of other pupils on a page that the wish changes anyway, the same names out of sight in its source, and a
+  wrong order that shows only next to a later deadline. Of the eleven false alarms, three come only from one renamed label, two only from a page that is
+  new in the release, and six from the change itself: other reads (2), other saves, another order, another button, and a menu in place of links.
+- **A rebuilt wish that reads the same data in smaller pieces is stopped by mistake,** for example pupil by pupil instead of a whole class.
 - In the comparison, whoever made a wish opens its pages, but saves nothing there. If a rebuilt version shows everything and saves wrongly for its
   author alone, we may not notice it. Other people who use a shared version, and are neither its author nor in its check, are not looked at in the comparison.
 - A rebuilt wish that is right is stopped if it also changes a page that is new in the release: the old app has no such page to compare with.
@@ -221,7 +223,7 @@ State them plainly. The README and the video script are written from this file.
   the owner's yes. It passed a fourth wish by itself, in run 8 too. In a run of its own it found two planted mistakes, but that run did not get to the switch.
 - An update takes minutes: 4.6 from "Begin" to the end in run 8, with nothing else of ours on the computer, and 24 in run 7, with other builds beside it.
 - `apps/control/tests/whole-update.sh` runs a whole update without virtax, through the `live` wiring of `control` with real
-  Postgres databases and the real class app in both releases (24 December, six runs with two wishes and one with three: each switched; git
+  Postgres databases and the real class app in both releases (24 December, six runs with two wishes and one with three: each switched, output not stored; git
   carries a wish over, another one stays on its old version, and the third asks the owner because it brings a script). What is not real there:
   **virtax** (a fake, and containers in place of its machines, so it says nothing about isolation, forks of memory, room or times), the doorman, and
   how the wishes came to be (the test writes them, and no AI builds one again).
@@ -244,14 +246,14 @@ State them plainly. The README and the video script are written from this file.
   The map was seen with invented wishes only, in Chromium, not in Firefox, Safari or with a screen reader.
 - Rows of machines that are gone stay in the ledger and only grow in number. The map leaves them out: with 10,000 rows, 200 of them
   still there, that took 2.7 ms in the ledger instead of 87, with 50,000 rows 6.4 instead of 455 (middle of 20, not an optimised
-  build, a file in memory, busy desktop, not for publishing). The cleanup and the start of a machine still read them all, and
+  build, a file in memory, busy desktop, output not stored, not for publishing). The cleanup and the start of a machine still read them all, and
   everybody else who needs the ledger waits for that long.
 - Each page of a running fork costs three calls to virtax before the app gets it (is the machine running, twice, and the tunnel), and nobody has measured
   how much time that takes.
 - An idle private fork goes to sleep after 408 seconds and is removed after 2,184 (36 minutes). A rule works these times out from
   what a fork costs, and they are only as good as its numbers. The size of a sleeping fork was never measured: we take 256 MiB, the
   most that it can be, and with 22 MiB it would be removed after 7 hours. That one waited second is worth 1 GiB of memory for a
-  minute is our choice. The times are the same for every fork, because virtax doesn't say how much memory one machine uses.
+  minute is our choice. For the 112 ms of a wake the output is not stored. The times are the same for every fork, because virtax doesn't say how much memory one machine uses.
 - After a yes, the fork of the trial stays until these times are over, beside the new fork of its person. Nobody can reach it any
   more, and it needs its memory and its disk until then.
 - An open page or a text that somebody is writing doesn't keep a fork awake, because nobody can see an open tab. The text is in the
@@ -260,7 +262,7 @@ State them plainly. The README and the video script are written from this file.
   cases our old guesses (10 minutes, 24 hours) cost less than the rule (`evidence/smart-forks/README.md`).
 - A list of messages or assignments shows only the newest items, at most 1,000 with 400 KiB of text, and the page doesn't
   say so yet (#111). Nobody can delete a message, so older ones can still be pushed out of the list: with the
-  longest messages one person needs six days, and six users of one shared hostile version need one.
+  longest messages one person needs six days (400 KiB, at 72 KiB in 24 hours), and six users of one shared hostile version need one.
 - A hostile version can use up the 50 messages (72 KiB) that its own user has for 24 hours. Then they can't write from the
   main app either, and the page doesn't say why yet.
 - A teacher can't open the list of hand-ins any more when it has over 1,000 or is over 5 MiB. We don't shorten it, because a
@@ -268,7 +270,7 @@ State them plainly. The README and the video script are written from this file.
   needs more than 50 tasks for that, and several pupils together need fewer.
 - Two hostile versions together, each inside its limits, can hold all 16 connections to the database. Everybody else then waits
   in line. With five of them, reading lists of 8 MB (longer than #111 allows), an honest request took up to 0.35 seconds and none failed
-  (two runs, busy desktop, not for publishing). We did not try more.
+  (two runs, busy desktop, not for publishing: `offline-2026-12-24-0407.json` and `-0430.json` in `evidence/attacks/results/`). We did not try more.
 - In a machine that several people share, a hostile page can keep what one person saw and show it to the next. That is why a
   version is shared only after a review. A review can miss code that hides well.
 - The attack on our own buttons was tried with "sign out" and with "The normal app" on the pages for wishes, both
