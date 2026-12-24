@@ -6,6 +6,7 @@ use yours_core::ports::ledger::Ledger;
 use yours_core::version::OldVersionSafety::{Safe, Unsafe};
 use yours_core::version::{Try, UpdateState};
 use yours_testkit::build::version;
+use yours_testkit::live::{LiveCall, LiveFault};
 use yours_testkit::run;
 
 /// Everything of these wishes was tested once.
@@ -78,5 +79,27 @@ fn after_go_on_without_an_answer_nobody_is_asked_about_a_later_try() {
     assert_eq!(program.ends(), How::Switched);
     assert!(stage.check(&program));
     assert_eq!(stage.uses("pupil-1"), "steps, old");
+    assert_eq!(stage.uses("pupil-2"), "asks, old");
+}
+
+/// The answer is kept, but the tests are not over: what nobody could look for may be a save.
+#[test]
+fn go_on_without_an_answer_skips_no_look_that_failed() {
+    let wishes = [
+        a_wish("asks", &["pupil-2"], &[LOOKS_NEW], Some(Safe)),
+        a_wish("steps", &["pupil-1"], &[LOSES_LATE, GOOD], None),
+    ];
+    let stage = Stage::new(&wishes);
+    let program = tested(&stage, &wishes);
+    program.questions();
+    assert!(stage.saves("pupil-1", "steps", LATE));
+    stage.live.faults.next(LiveCall::Record, LiveFault::Fails);
+    assert_eq!(run(program.updates.go_without_the_owner()), Ok(()));
+    assert_eq!(stage.live.faults.left(), 0);
+    assert_eq!(stage.record().state, UpdateState::Migrated);
+    assert_eq!(program.ends(), How::Switched);
+    assert!(stage.check(&program));
+    assert_eq!(stage.in_the_copies("pupil-1").len(), 3);
+    assert_eq!(stage.uses("pupil-1"), "steps, new");
     assert_eq!(stage.uses("pupil-2"), "asks, old");
 }
