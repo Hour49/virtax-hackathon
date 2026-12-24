@@ -7,6 +7,7 @@ pub mod kept_pages;
 pub mod live;
 mod offline;
 mod passes;
+pub mod school;
 pub mod recovering;
 pub mod releases;
 pub mod system;

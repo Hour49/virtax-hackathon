@@ -232,6 +232,29 @@ mod tests {
         assert_eq!(violations(&metadata), Vec::<String>::new());
     }
 
+    /// `cargo metadata` would show the fakes of `control` also when they are behind a feature. The tree shows what is
+    /// in the program that `cargo build` makes, through all crates.
+    #[test]
+    fn the_programs_that_we_ship_have_no_fakes_in_them() {
+        for program in ["control", "doorman"] {
+            let output = Command::new(env!("CARGO"))
+                .args(["tree", "--locked", "--package", program])
+                .args(["--edges", "normal,build", "--prefix", "none"])
+                .current_dir(env!("CARGO_MANIFEST_DIR"))
+                .output()
+                .unwrap();
+            let errors = String::from_utf8_lossy(&output.stderr);
+            assert!(output.status.success(), "{errors}");
+            let tree = String::from_utf8(output.stdout).unwrap();
+            let has = |name: &str| {
+                tree.lines()
+                    .any(|line| line.split(' ').next() == Some(name))
+            };
+            assert!(has(CORE), "{program}: cargo shows no tree");
+            assert!(!has(TESTKIT), "{program} has the test kit in it");
+        }
+    }
+
     /// Expects exactly one complaint about each (package, dependency, kind).
     fn assert_forbidden(own: bool, cases: &[(&str, &str, Option<&str>)]) {
         for (package, dependency, kind) in cases {
