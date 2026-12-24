@@ -331,16 +331,18 @@ the same without the rule. **Not tried yet:** Safari and a real phone.
 
 ## The numbers in the README
 
-**Job:** a number in the table "What ran, and what didn't pass" of [README.md](../../README.md) can't be other than what the stored run says. An
-agent once compared them by hand and found four mistakes that nobody had seen. **Code:** `evidence/check-readme`, Python without packages.
-**Tests:** `evidence/test_check_readme.py`, which also checks the README itself, so `scripts-test/run` turns red with it.
+**Job:** a number in [README.md](../../README.md) or on the front page can't be other than what the stored run says. An agent once compared the table "What ran, and what didn't pass"
+by hand and found four mistakes that nobody had seen. Later "14 MiB against 22" could be changed to 21 and nothing turned red, because only the table was read, and the front page said "two of two runs" when the
+README said three of three. **Code:** `evidence/check-readme`, Python without packages. **Tests:** `evidence/test_check_readme.py` for the table and `evidence/test_check_beside.py` for the rest. Both also
+check the README itself, so `scripts-test/run` turns red with it.
 
 ```bash
 evidence/check-readme [--root DIR]      # DIR/README.md against the files below DIR. Without it: this repository
+evidence/check-readme --page INDEX.html # a built front page too. With "-" from a pipe: curl -s https://wishtree.bogdantruta.com | evidence/check-readme --page -
 ```
 
 - **A number** is written in digits, or is one of the words one to ten, sixty and twice, in a cell of that table. Not the ones in the address of a link, and not
-  the name of a release ("release 1"). Only this table and one sentence are read.
+  the name of a release ("release 1"). What is read outside of the table stands below.
 - **It is counted in the raw file,** never read from a text about it: no README.md, no RESULT.md, no printed or stored summary. If a raw file has a
   sum of its own ("35 checks, 1 failed") that doesn't fit its lines, that is an error too.
 - **One line for each number,** in the order of the table, below `== ` and the first cell of its row as plain text: `    ok` or `FAILED`, the number as the README has it, what was counted, what that is,
@@ -350,7 +352,7 @@ evidence/check-readme [--root DIR]      # DIR/README.md against the files below 
 
 | Row | Raw file | Counted there |
 |---|---|---|
-| An update | The file that the row links to, and its `-saves.txt`. For how often it passed, all `golden-2-*.txt` beside it | Runs that ended with 0 and have no `FAILED`. Those that did not pass: before the first that passed, between the first and the last, and after the last. Lines `ok` and all checks. In the ledger's row of the update: the wishes, and those whose new version runs at the end. Saves that were `saved` |
+| An update | The file that the row links to, and its `-saves.txt` and `-looks.txt`. For how often it passed, all `golden-2-*.txt` beside it | Runs that ended with 0 and have no `FAILED`. Those that did not pass: before the first that passed, between the first and the last, and after the last. Lines `ok` and all checks. In the ledger's row of the update: the wishes, and those whose new version runs at the end. Saves that were `saved`, and that are on a page of the new release in `-looks.txt` and on no page twice: the script's own check would also have been ok if the database had answered with nothing |
 | The same update with mistakes that we planted | The file that the row links to. For how often it passed, all `golden-2-*.txt` beside it that name a wish with a planted mistake | The wishes that it names. Those that were stopped by the comparison alone: the wish's own check and the owner's checks had passed, and the owner was never asked about that build. Lines `ok` and all checks. Runs that passed, and earlier ones that didn't |
 | From a sentence to an app of your own | The file that the row links to. For how often it passed, all `golden-1-*.txt` beside it, and the `-wishes.json` of each that passed | Runs that ended with 0 and have no `FAILED`. Lines `ok` and all checks, which have to fit the two sums of the run together: the one of the people in the browser and the one of the script. In the wishes: the different sentences of all these runs, and the people, the accepted and the refused ones, which have to be as many in each run |
 | A hostile version | `evidence/golden-3/results/golden-3-*.txt` | Checks in each run, the runs, the attacks, and those that work with no set of defences off |
@@ -365,9 +367,23 @@ its file), and the one wish and one update for Pixelfed (the releases named in i
 
 When a row gets a new run, its raw file changes here, in the command and in the README together.
 
+**Outside of the table,** below `== Outside of the table`: each number in digits has to be counted, or the command is red with "nobody counts this number". A number in words ("twice", "three times") is
+compared only where the command knows the sentence, because most of them are no results ("in one moment"). If such a sentence is gone or has other words, that is red too, so whoever changes the sentence
+changes its words in the command. Not read: code, notes in `<!-- -->`, days, years in brackets, versions, and what a computer needs ("4 GB"). Counted there: how often the update and the way from a sentence to a
+yes passed, the pages of the newest run and its broken ones (`-pages.txt`), the wishes, the faults, and what one more fork and one more container need (`spikes/live/results/`, the middle of three runs, after 100 pages).
+
+**Not compared, and written in words:** that five of the eleven false alarms come from a renamed label or a new page. That is a judgement and stands in no raw file.
+
+**The front page's own words** are in `evidence/site/index.template.html`, and their numbers are read by the same rule. The 408 seconds of an idle fork are compared with the test of the rule in `crates/fleet`.
+All other numbers of that page are filled in by `evidence/site/fill.py`.
+
+**A built front page** (`--page`) is compared piece by piece with the page that `fill.py` makes of the stored runs now, from the last update that passed. So a page that is older than the last run is red, with the
+number that it has and the one that the runs have, also when it was right on the day when it was made. It is no part of the tests of the README, because the page that is online is not in the repository: run
+it before each deploy, and after it on the page that is online.
+
 **The sentence about how fast the code came:** "The first commit is from 23 December 2026, and on the evening of 24 December there were about 191,000 lines of Rust, about 126,000 of them tests
 and fakes". The two days and the two numbers may be others, the words not. It is read as plain text, and a line break is a space. Its three lines come after the table, below `== Written by AI agents`, and
-count in the last line. They are checked without the table too, and the table without them.
+count in the last line. They are checked without the table too, and the table without them. They stay the last part.
 
 - **The first day** is the author date of the first commit, the day as it is written there. In the output both are written as 2026-12-23.
 - **The two numbers** are counted with git, at the last commit of the day that the sentence names: along the first parents of `HEAD`, the newest one whose committer date, as it is written there, is not after that
@@ -379,7 +395,7 @@ count in the last line. They are checked without the table too, and the table wi
 
 - [ ] One command repeats each experiment, and the README lists them.
 - [ ] Every number in the README and the video points to a file in `evidence/`.
-- [ ] `evidence/check-readme` finds every number of the README's table "What ran" in the raw files, and the sentence about the first commit and the lines of Rust in the history.
+- [ ] `evidence/check-readme` finds every number of the README's table "What ran" in the raw files, each number in digits outside of it and in the front page's own words, and the sentence about the first commit and the lines of Rust in the history.
 - [ ] Every attack has both runs: defence on, defence off.
 - [ ] The page "Try to break it" is made from the stored results, and `evidence/break-it/test_page.py` passes.
 - [ ] The page "End our server" is made by one command. Its program says the same natively and in the browser, no answered save is lost at any
