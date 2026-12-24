@@ -245,7 +245,7 @@ its file), and the one wish and one update for Pixelfed (the releases named in i
 
 When a row gets a new run, its raw file changes here, in the command and in the README together.
 
-**The sentence about how fast the code came:** "The first commit is from 23 December 2026, and on the evening of 24 December there were about 185,000 lines of Rust, about 121,000 of them tests
+**The sentence about how fast the code came:** "The first commit is from 23 December 2026, and on the evening of 24 December there were about 191,000 lines of Rust, about 126,000 of them tests
 and fakes". The two days and the two numbers may be others, the words not. It is read as plain text, and a line break is a space. Its three lines come after the table, below `== Written by AI agents`, and
 count in the last line. They are checked without the table too, and the table without them.
 
