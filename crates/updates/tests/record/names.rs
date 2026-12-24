@@ -31,7 +31,7 @@ fn everybody_in_the_copy_is_known_and_nobody_else() {
     assert_eq!(stage.records().people, copy);
 }
 
-/// No version of a wish runs in the world A, and nobody has saved anything there yet.
+/// The names are asked for before the first visit, and no operation of a version can change them.
 #[test]
 fn the_old_world_is_asked_once_and_before_the_first_visit() {
     let mut stage = stage(json!([{"open": "/"}, {"open": "/2"}]));
