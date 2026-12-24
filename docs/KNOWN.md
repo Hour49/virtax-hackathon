@@ -113,8 +113,8 @@ State them plainly. The README and the video script are written from this file.
 - If the ledger can't say how somebody's wish ended, because its operation can't be read or was taken back by hand,
   their first page says that it can't be shown, and they can't make another wish until it is repaired. Their app and the
   way back still work.
-- While somebody waits for a wish, the page loads itself again every 10 seconds. In Chromium it stays at the same place,
-  but the focus of the keyboard is lost. A link on the page stops the reloading.
+- While somebody waits for a wish, the page loads itself again every 10 seconds. In Chromium and Firefox it stays at the
+  same place, but the focus of the keyboard is lost. A link on the page stops the reloading.
 - If we can't read who is signed in, the page that says so doesn't load itself again. Whoever waits for a wish has to do
   that.
 - Each view of the pages for wishes reads all versions in the ledger, every 10 seconds while somebody waits. The list
