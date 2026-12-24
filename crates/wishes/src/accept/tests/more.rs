@@ -19,7 +19,7 @@ use yours_testkit::platform::{PlatformCall, PlatformFault};
 use yours_testkit::run;
 
 /// The trial has begun, and the program ended before the ledger knew it.
-fn cut_off_in_the_trial() -> Stage {
+pub fn cut_off_in_the_trial() -> Stage {
     let calls = calls_of_a_start();
     let begins = calls.iter().position(|name| *name == "change_access");
     let stage = Stage::new();

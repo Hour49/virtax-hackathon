@@ -11,6 +11,7 @@ mod tests;
 
 use crate::build::{Builder, End, NotNoticed, NotYet};
 use ports::{later, refused};
+use settle::is_accepted;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use steps::{Asked, Job, KIND, Said};
@@ -118,10 +119,7 @@ impl Trials {
     /// "Try it". It takes seconds and needs a task of its own, like `Builder::start`. A second click
     /// gives the same answer.
     pub async fn start(&self, person: &PersonId, wish: &VersionId) -> Result<Stands, Problem> {
-        let record = self.ports.record(wish).await?;
-        if record.author != *person {
-            return Err(Problem::NoSuchWish);
-        }
+        let record = self.own(person, wish).await?;
         let _claim = self.claim(person, wish)?;
         let is_done = match self.operation(wish).await? {
             Some(operation) => self.go_on(&operation).await?,
@@ -151,6 +149,27 @@ impl Trials {
             }
             Said::Begun(..) | Said::Ended(_) | Said::Nothing => None,
         })
+    }
+
+    /// How this wish of this person stands, for its page. It only reads: it settles nothing, moves nobody,
+    /// removes nothing and waits for nobody, so a page can ask again and again.
+    ///
+    /// `None`: the trial has not begun. `Changed` and `Owner`: so it ended.
+    pub async fn look(
+        &self,
+        person: &PersonId,
+        wish: &VersionId,
+    ) -> Result<Option<Stands>, Problem> {
+        let record = self.own(person, wish).await?;
+        let Some(operation) = self.operation(wish).await? else {
+            // An update gives an accepted wish a new version, and nobody tries that one.
+            return Ok(is_accepted(&record).then_some(Stands::Accepted));
+        };
+        match Said::read(&operation)? {
+            Said::Begun(asked, epoch) => self.ports.look(&asked, epoch).await.map(Some),
+            Said::Ended(reason) => Err(reason.into()),
+            Said::Nothing => Ok(None),
+        }
     }
 
     /// The first answer counts, and a yes after the time counts as none.
@@ -261,6 +280,15 @@ impl Trials {
                 Ok(Claim { trials, person })
             }
         }
+    }
+
+    /// The record of a wish of this person. Somebody else's is none for them.
+    async fn own(&self, person: &PersonId, wish: &VersionId) -> Result<VersionRecord, Problem> {
+        let record = self.ports.record(wish).await?;
+        if record.author != *person {
+            return Err(Problem::NoSuchWish);
+        }
+        Ok(record)
     }
 
     async fn operation(&self, wish: &VersionId) -> Result<Option<Operation>, Problem> {

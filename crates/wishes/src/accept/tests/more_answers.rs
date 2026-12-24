@@ -145,6 +145,21 @@ fn a_version_that_an_update_left_behind_has_changed() {
     assert_eq!(*stage.row(&ana()).version(), AppVersion::Main);
 }
 
+/// `control` runs each of these in a task of its own, or a closed page would stop it in the middle.
+#[test]
+fn every_call_can_move_to_a_task() {
+    fn can_move(_: &impl Send) {}
+    let trials = Stage::new().program();
+    let (ana, steps, main) = (ana(), steps(), AppVersion::Main);
+    can_move(&trials.start(&ana, &steps));
+    can_move(&trials.trying(&ana));
+    can_move(&trials.look(&ana, &steps));
+    can_move(&trials.yes(&ana, &steps));
+    can_move(&trials.no(&ana, &steps));
+    can_move(&trials.go_to(&ana, &main));
+    can_move(&trials.tidy());
+}
+
 /// Its name, how it begins, and what the person or the clock does.
 type Click = (
     &'static str,

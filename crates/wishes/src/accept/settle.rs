@@ -3,7 +3,7 @@
 use super::ports::later;
 use super::steps::Asked;
 use super::{Ports, Problem, Stands};
-use yours_core::access::PersonAccess;
+use yours_core::access::{PersonAccess, Trial};
 use yours_core::choice::{NoReturn, may_return};
 use yours_core::ids::{Epoch, PersonId};
 use yours_core::ports::ledger::LedgerError;
@@ -11,8 +11,13 @@ use yours_core::serves::{AppVersion, World};
 use yours_core::version::{VersionRecord, WishState};
 
 /// Its author said yes to it.
-fn is_accepted(record: &VersionRecord) -> bool {
+pub(super) fn is_accepted(record: &VersionRecord) -> bool {
     matches!(record.state, WishState::Accepted | WishState::Live)
+}
+
+/// The trial with this epoch, also when its time is up.
+fn trial_of(row: &PersonAccess, epoch: Epoch) -> Option<&Trial> {
+    row.stored_trial().filter(|trial| trial.epoch == epoch)
 }
 
 impl Ports {
@@ -24,36 +29,57 @@ impl Ports {
     pub(super) async fn settle(&self, asked: &Asked, epoch: Epoch) -> Result<Stands, Problem> {
         let person = &asked.person;
         let mut row = self.row(person).await?;
-        let has_trial = |row: &PersonAccess| {
-            let trial = row.stored_trial();
-            trial.is_some_and(|trial| trial.epoch == epoch)
-        };
-        if has_trial(&row) && row.trial_at(self.clock.now()).is_none() {
+        if trial_of(&row, epoch).is_some() && row.trial_at(self.clock.now()).is_none() {
             // The time is up. A yes can still be on its way, and this waits for it.
             self.end_trial(person, epoch).await?;
             row = self.row(person).await?;
         }
         let record = self.record(&asked.wish).await?;
-        if record.state != WishState::Trying {
-            let is_theirs = is_accepted(&record);
-            return Ok(if is_theirs {
-                Stands::Accepted
-            } else {
-                Stands::Ended
-            });
+        let trial = trial_of(&row, epoch);
+        let stands = self.stands(asked, &row, trial, &record).await?;
+        if record.state == WishState::Trying {
+            match stands {
+                Stands::Trying(_) => {}
+                Stands::Accepted => {
+                    let state = WishState::Accepted;
+                    self.save(&VersionRecord { state, ..record }).await?;
+                }
+                Stands::Ended => self.remove(asked, WishState::Refused).await?,
+            }
         }
-        if let Some(trial) = row.stored_trial().filter(|_| has_trial(&row)) {
+        Ok(stands)
+    }
+
+    /// The answer of `settle`, read in the same order, but nothing changes and nobody waits for the row. So
+    /// if the time runs out while a yes is still on its way, this says `Ended` until the yes has arrived.
+    pub(super) async fn look(&self, asked: &Asked, epoch: Epoch) -> Result<Stands, Problem> {
+        let row = self.row(&asked.person).await?;
+        let trial = row.trial_at(self.clock.now());
+        let trial = trial.filter(|trial| trial.epoch == epoch);
+        let record = self.record(&asked.wish).await?;
+        self.stands(asked, &row, trial, &record).await
+    }
+
+    /// While the record says `Trying`, the row counts. `trial` is the one of this wish, if it still runs.
+    async fn stands(
+        &self,
+        asked: &Asked,
+        row: &PersonAccess,
+        trial: Option<&Trial>,
+        record: &VersionRecord,
+    ) -> Result<Stands, Problem> {
+        let is_open = record.state == WishState::Trying;
+        if let Some(trial) = trial.filter(|_| is_open) {
             return Ok(Stands::Trying(Box::new(asked.shown(trial.until))));
         }
         let own = AppVersion::Wish(asked.wish.clone());
         // Whoever has a version that is built on this one has said yes to this one, too.
-        if *row.version() == own || self.is_built_on(&own).await? {
-            let state = WishState::Accepted;
-            self.save(&VersionRecord { state, ..record }).await?;
-            return Ok(Stands::Accepted);
-        }
-        self.remove(asked, WishState::Refused).await?;
-        Ok(Stands::Ended)
+        let is_used = is_open && (*row.version() == own || self.is_built_on(&own).await?);
+        Ok(if is_used || is_accepted(record) {
+            Stands::Accepted
+        } else {
+            Stands::Ended
+        })
     }
 
     /// Whoever uses a version that the ledger calls `Trying` has said yes to it.
