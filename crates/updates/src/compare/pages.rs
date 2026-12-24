@@ -98,6 +98,9 @@ const SPACES: [char; 4] = [' ', '\t', '\n', '\r'];
 /// These only stand between two links or words. Any other sign can be a mark, such as a star.
 const BETWEEN: [char; 10] = ['|', '/', '-', '–', '—', '·', ',', '.', ':', ';'];
 
+/// No row has so many cells. So the second cell of a table that stands in the third cell of a row has a number of its own.
+const CELLS: usize = 1 << 20;
+
 /// A namespace and a name in it. An `a` in a drawing is not the `a` of a page.
 pub(super) type Name<'a> = [&'a str; 2];
 
@@ -123,6 +126,8 @@ pub(super) struct Element<'a> {
     /// compared, and there the names around them are the same. So for the words of a row this says as much as the way from the
     /// row on, and it is asked only once.
     way: usize,
+    /// Which cell of its row it is, counted from 1. 0: it is no cell.
+    cell: usize,
     pub name: Name<'a>,
     /// `None`: it is the form ID, which is another one each time.
     pub attributes: BTreeMap<Name<'a>, Option<&'a str>>,
@@ -143,6 +148,7 @@ impl PartialEq for Element<'_> {
         let Self {
             hash,
             way: _,
+            cell: _,
             name,
             attributes,
             inside,
@@ -184,7 +190,7 @@ impl<'a> Item for Node<'a> {
 
     fn words(&self) -> Vec<Word<'_>> {
         let mut words = Vec::with_capacity(MAX_WORDS);
-        self.add_words(0, &mut words);
+        self.add_words(0, 0, &mut words);
         words
     }
 
@@ -299,7 +305,7 @@ impl<'a> Node<'a> {
     }
 
     fn is_cell(&self) -> bool {
-        matches!(self, Self::Element(element) if [[HTML, "td"], [HTML, "th"]].contains(&element.name))
+        matches!(self, Self::Element(element) if element.cell > 0)
     }
 
     /// A style or a script, or something with one inside.
@@ -337,14 +343,23 @@ impl<'a> Node<'a> {
     }
 
     /// Each attribute, each word of its value, and each word of a text or a comment, until there are enough. `around` is the
-    /// number of the way to this node.
-    fn add_words<'n>(&'n self, around: usize, words: &mut Vec<Word<'n>>) {
-        let way = |place, around| Way { place, around };
+    /// number of the way to this node, and `column` the one of the cells around it.
+    fn add_words<'n>(&'n self, around: usize, column: usize, words: &mut Vec<Word<'n>>) {
+        let way = |place, around, column| Way {
+            place,
+            around,
+            column,
+        };
         match self {
             Self::Element(element) => {
+                let column = match element.cell {
+                    0 => column,
+                    // Of more than three tables inside each other, the outer ones don't count.
+                    cell => column.wrapping_mul(CELLS).wrapping_add(cell),
+                };
                 for (name, value) in &element.attributes {
                     if words.len() < MAX_WORDS {
-                        let way = way(Place::Attribute(*name), element.way);
+                        let way = way(Place::Attribute(*name), element.way, column);
                         let [_, name] = name;
                         let bare = [name, ""];
                         words.push(Word { way, bare });
@@ -353,12 +368,12 @@ impl<'a> Node<'a> {
                 }
                 for node in &element.inside {
                     if words.len() < MAX_WORDS {
-                        node.add_words(element.way, words);
+                        node.add_words(element.way, column, words);
                     }
                 }
             }
-            Self::Text(text) => add_words_of(text, way(Place::Text, around), words),
-            Self::Comment(text) => add_words_of(text, way(Place::Comment, around), words),
+            Self::Text(text) => add_words_of(text, way(Place::Text, around, column), words),
+            Self::Comment(text) => add_words_of(text, way(Place::Comment, around, column), words),
             Self::Doctype(_) | Self::Instruction(_) | Self::Shared(_) => {}
         }
     }
@@ -608,7 +623,7 @@ struct Reader<'a, 's> {
 impl<'a> Reader<'a, '_> {
     /// It calls itself for each element inside. `yours_pages::tree` limits how deep that goes.
     fn inside(&mut self, around: Source<'a>, is_exact: bool) -> Vec<Node<'a>> {
-        let mut nodes = Vec::new();
+        let (mut nodes, mut cells) = (Vec::new(), 0);
         for child in around.children() {
             match child.value() {
                 Parsed::Text(text) if is_exact => nodes.push(Node::Text(text.to_string())),
@@ -623,8 +638,11 @@ impl<'a> Reader<'a, '_> {
                     nodes.push(Node::Instruction([&instruction.target, &instruction.data]));
                 }
                 Parsed::Element(_) => {
-                    nodes
-                        .extend(ElementRef::wrap(child).map(|child| self.element(child, is_exact)));
+                    let is_cell = is_one_of(child, &["td", "th"]);
+                    cells += usize::from(is_cell);
+                    let cell = if is_cell { cells } else { 0 };
+                    let child = ElementRef::wrap(child);
+                    nodes.extend(child.map(|child| self.element(child, is_exact, cell)));
                 }
                 // The parser puts one of these around what stands in a `template`.
                 Parsed::Fragment | Parsed::Document => nodes.extend(self.inside(child, is_exact)),
@@ -633,7 +651,7 @@ impl<'a> Reader<'a, '_> {
         nodes
     }
 
-    fn element(&mut self, source: ElementRef<'a>, is_exact: bool) -> Node<'a> {
+    fn element(&mut self, source: ElementRef<'a>, is_exact: bool, cell: usize) -> Node<'a> {
         let element = source.value();
         let name = [&*element.name.ns, &*element.name.local];
         let attributes = element.attrs.iter();
@@ -666,6 +684,7 @@ impl<'a> Reader<'a, '_> {
         let node = Node::Element(Element {
             hash: self.hashes.hash_one((name, &attributes, &inside)),
             way,
+            cell,
             name,
             attributes,
             inside,

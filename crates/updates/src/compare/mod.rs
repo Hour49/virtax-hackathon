@@ -6,9 +6,11 @@
 //! - `silences` finds the error pages that can be our own silence.
 //! - `lists` finds out if the version makes the same difference as before. A wrong "same" would begin there.
 //! - `became` says which of several changed items became which one, or that nobody knows.
+//! - `columns` says the same about the columns of a table.
 //! - `unrecorded` finds what a page runs, loads or opens by itself.
 
 mod became;
+mod columns;
 mod lists;
 mod operations;
 mod pages;

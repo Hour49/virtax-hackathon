@@ -66,6 +66,16 @@ one cell spans both rows | <td rowspan=2>7a, Homework 6, 6 January, OpenW; Homew
     | <td rowspan=2>7a, Homework 6, 7 January, OpenW; Homework 7, 7 January, OpenW
 ";
 
+/// Each cell around a word counts, and not only the closest one, or only the one of the row itself.
+const TABLES_INSIDE: &str = "
+title and day are each in a table of their own | <td><table><td>Homework 6</table>, <td><table><td>6 January</table>, OpenW; \
+      <td><table><td>Homework 7</table>, <td><table><td>6 January</table>, OpenW \
+    | <td><table><td>Homework 6</table>, <td><table><td>7 January</table>, OpenW; \
+      <td><table><td>Homework 7</table>, <td><table><td>7 January</table>, OpenW
+they are in one table | <td><table><td>Homework 6<td>6 January</table>, OpenW; <td><table><td>Homework 7<td>6 January</table>, OpenW \
+    | <td><table><td>Homework 6<td>7 January</table>, OpenW; <td><table><td>Homework 7<td>7 January</table>, OpenW
+";
+
 /// The mark stands in the row with this number, or in none.
 fn table(rows: &str, marked: Option<usize>) -> String {
     let row = |(number, row): (usize, &str)| {
@@ -114,6 +124,11 @@ fn check(tables: &'static str, right: &[Said]) {
 #[test]
 fn the_column_belongs_to_the_place_of_a_word() {
     check(THE_SAME_COLUMNS, &[Same]);
+}
+
+#[test]
+fn each_cell_around_a_word_says_its_column() {
+    check(TABLES_INSIDE, &[Same]);
 }
 
 #[test]

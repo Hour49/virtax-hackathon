@@ -2,6 +2,7 @@
 //! list in another way and change each row too. If the wish has marked one of them, the mark could then stand at
 //! another task, or a message could go to another person.
 
+use super::columns;
 use super::lists::Item;
 use std::cmp::Ordering;
 use std::collections::HashMap;
@@ -29,6 +30,8 @@ pub(super) struct Way<'a> {
     pub place: Place<'a>,
     /// The names of all elements around it, as one number.
     pub around: usize,
+    /// The number of its column. 0: it stands in no cell.
+    pub column: usize,
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Hash)]
@@ -94,21 +97,20 @@ pub(super) fn became<T: Item>(items: &[&T], [old, new]: [&[usize]; 2]) -> HashMa
         let list = if more > 0 { gone } else { come };
         list.push((number, *item, more.unsigned_abs()));
     }
-    let pairs = kinds.into_values().map(|[gone, come]| pairs(&gone, &come));
-    pairs.flatten().collect()
+    let known = kinds.into_values();
+    let known = known.filter_map(|[gone, come]| pairs(&gone, &come));
+    known.flatten().collect()
 }
 
 /// Two are the same one if they have more words in common than each of them has with any other one, and no word has moved
 /// between them and the others. If there is only one of the kind on each side, it is taken for the same one. That can be
-/// wrong, but only an ID could tell.
-fn pairs<T: Item>(gone: &[Changed<T>], come: &[Changed<T>]) -> Vec<(usize, usize)> {
+/// wrong, but only an ID could tell. `None`: nobody knows it of any of them.
+fn pairs<T: Item>(gone: &[Changed<T>], come: &[Changed<T>]) -> Option<Vec<(usize, usize)>> {
     if let ([(old, ..)], [(new, ..)]) = (gone, come) {
-        return vec![(*old, *new)];
+        return Some(vec![(*old, *new)]);
     }
-    let rows = Rows::new([gone, come]);
-    let Some([best_of_old, best_of_new]) = rows.most_in_common() else {
-        return vec![];
-    };
+    let rows = Rows::new([gone, come])?;
+    let [best_of_old, best_of_new] = rows.most_in_common()?;
     let pairs = zip(gone, best_of_old).enumerate();
     let pairs = pairs.filter_map(|(at_old, ((old, ..), best))| {
         let at_new = best.at?;
@@ -117,12 +119,13 @@ fn pairs<T: Item>(gone: &[Changed<T>], come: &[Changed<T>]) -> Vec<(usize, usize
         let words = [rows.old.get(at_old)?, rows.new.get(at_new)?];
         (is_both && !rows.has_moved(words)).then_some((*old, *new))
     });
-    pairs.collect()
+    Some(pairs.collect())
 }
 
 impl Rows {
-    fn new<T: Item>(lists: [&[Changed<T>]; 2]) -> Self {
-        let (mut all, bare) = read(lists);
+    /// `None`: nobody knows which column is which.
+    fn new<T: Item>(lists: [&[Changed<T>]; 2]) -> Option<Self> {
+        let (mut all, bare) = read(lists)?;
         // The word, then its way, then the item.
         all.sort_unstable();
         let [mut old, mut new] = lists.map(|items| vec![vec![]; items.len()]);
@@ -157,13 +160,13 @@ impl Rows {
                 places: begin..places.len(),
             });
         }
-        Self {
+        Some(Self {
             old,
             new,
             words,
             places,
             bare,
-        }
+        })
     }
 
     /// Which new item has the most words in common with each old one, and which old item with each new one. `None`: nobody
@@ -234,12 +237,13 @@ fn sum([[one_old, one_new], [other_old, other_new]]: [[usize; 2]; 2]) -> [usize;
     [one_old + other_old, one_new + other_new]
 }
 
-/// All words of the old items and of the new ones, and how many different ones there are without their ways.
-fn read<T: Item>([gone, come]: [&[Changed<T>]; 2]) -> (Vec<Seen>, usize) {
+/// All words of the old items and of the new ones, and how many different ones there are without their ways. `None`: nobody
+/// knows which column is which.
+fn read<T: Item>([gone, come]: [&[Changed<T>]; 2]) -> Option<(Vec<Seen>, usize)> {
     let mut words = HashMap::with_capacity(ROOM);
     let mut ways = HashMap::with_capacity(ROOM);
     let mut all = Vec::with_capacity(ROOM);
-    let (mut of_old, mut is_whole) = (0, true);
+    let (mut in_cells, mut is_whole) = (Vec::new(), true);
     for (is_new, items) in [(false, gone), (true, come)] {
         for (at, (_, item, _)) in items.iter().enumerate() {
             // Most words have the same way as the one before them.
@@ -252,39 +256,65 @@ fn read<T: Item>([gone, come]: [&[Changed<T>]; 2]) -> (Vec<Seen>, usize) {
                     _ => number_of(way, &mut ways),
                 };
                 last = Some((way, of_way));
-                all.push((number_of(bare, &mut words), of_way, is_new, at));
+                let word = number_of(bare, &mut words);
+                if way.column > 0 {
+                    in_cells.push((word, is_new, way.column));
+                }
+                all.push((word, of_way, is_new, at));
             }
         }
-        if !is_new {
-            of_old = ways.len();
-        }
+    }
+    let columns = columns::became(in_cells)?;
+    if !columns.is_empty() {
+        with_old_columns(&mut all, &mut ways, &columns);
     }
     // Of a longer item nobody knows if a way is gone, or only stands too far down now.
     if is_whole {
-        let replaced = replaced(&ways, of_old, &all);
+        let replaced = replaced(&ways, &all);
         for (_, way, ..) in &mut all {
             *way = replaced.get(way).copied().unwrap_or(*way);
         }
     }
-    (all, words.len())
+    Some((all, words.len()))
+}
+
+/// The new items call each column by its old number. So a way stays the same one if only its column has another number now.
+fn with_old_columns<'a>(
+    all: &mut [Seen],
+    ways: &mut HashMap<Way<'a>, usize>,
+    columns: &HashMap<usize, usize>,
+) {
+    let renamed = ways.iter().filter_map(|(way, number)| {
+        let column = *columns.get(&way.column)?;
+        Some((*number, Way { column, ..*way }))
+    });
+    let renamed = renamed.collect::<Vec<_>>().into_iter();
+    let renamed: HashMap<_, _> = renamed
+        .map(|(number, way)| (number, number_of(way, ways)))
+        .collect();
+    for (_, way, ..) in all.iter_mut().filter(|(.., is_new, _)| *is_new) {
+        *way = renamed.get(way).copied().unwrap_or(*way);
+    }
 }
 
 /// A release can put all titles into another element. So if exactly one way of the old rows is in no new one, and exactly one
 /// way of the new rows was in no old one, the two count as one: the number of the new way, and the one of the old way for it.
-/// Texts, comments and each attribute are asked on their own. The ways of the old rows have the first `of_old` numbers.
-fn replaced(ways: &HashMap<Way, usize>, of_old: usize, all: &[Seen]) -> HashMap<usize, usize> {
-    let mut stays = vec![false; of_old];
+/// Texts, comments and each attribute are asked on their own.
+fn replaced(ways: &HashMap<Way, usize>, all: &[Seen]) -> HashMap<usize, usize> {
+    // Does an old item have it, and a new one?
+    let mut has = vec![[false; 2]; ways.len()];
     for (_, way, is_new, _) in all {
-        if let Some(stays) = stays.get_mut(*way).filter(|_| *is_new) {
-            *stays = true;
+        if let Some([old, new]) = has.get_mut(*way) {
+            *if *is_new { new } else { old } = true;
         }
     }
     let mut changed: HashMap<_, [Vec<usize>; 2]> = HashMap::new();
     for (way, number) in ways {
-        let is_new = match stays.get(*number) {
-            Some(true) => continue,
-            Some(false) => false,
-            None => true,
+        let is_new = match has.get(*number) {
+            Some([true, false]) => false,
+            Some([false, true]) => true,
+            // It stays. Or only the number of its column was another one.
+            _ => continue,
         };
         let [gone, new] = changed.entry(way.place).or_default();
         if is_new { new } else { gone }.push(*number);
