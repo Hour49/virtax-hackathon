@@ -1,0 +1,304 @@
+//! The settings, read once at start. A profile is a JSON file. Secrets come only from the
+//! environment.
+
+use super::work::PAUSE;
+use serde::de::{Deserialize, Deserializer, MapAccess, Visitor};
+use serde_json::{Map, Value};
+use std::ffi::OsString;
+use std::fmt;
+use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::time::Duration;
+use yours_core::secret::Secret;
+
+/// The two secrets of the `live` profile.
+pub const DOORMAN_KEY: &str = "CONTROL_DOORMAN_KEY";
+/// With the password in it.
+pub const DATABASE_URL: &str = "CONTROL_DATABASE_URL";
+/// The shortest key that the doorman may have, in characters.
+pub const SHORTEST_KEY: usize = 32;
+
+#[derive(Debug, Clone)]
+pub struct Settings {
+    /// What comes after `app.`, `try.`, `manage.` and the random labels. Without a port.
+    pub host: String,
+    pub public_address: SocketAddr,
+    /// Where the doorman asks. Always an address of this server only.
+    pub data_address: SocketAddr,
+    pub limits: Limits,
+    pub outside: Outside,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limits {
+    /// How long a request may take to arrive.
+    pub request_time: Duration,
+    /// How long a clean stop may take, all of it together.
+    pub stop_time: Duration,
+    pub restarts: Restarts,
+}
+
+/// How often one piece of background work is started again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Restarts {
+    pub most: u32,
+    pub within: Duration,
+}
+
+/// The real side of the ports or the fakes, never a mix. Nothing here has a default, so `live`
+/// without a secret is an error and not a start with fakes.
+#[derive(Debug, Clone)]
+pub enum Outside {
+    /// The `offline` profile. It names no address to connect to.
+    Fakes,
+    /// The `live` profile.
+    Real(Real),
+}
+
+#[derive(Debug, Clone)]
+pub struct Real {
+    pub ledger_file: PathBuf,
+    pub doorman_key: Secret<String>,
+    pub database_url: Secret<String>,
+}
+
+/// It names the field and never shows its value.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum SettingsError {
+    #[error("the settings are not a JSON object")]
+    NotAnObject,
+    /// For a secret, `field` is the name of the environment variable.
+    #[error("setting {field}: {problem}")]
+    Field { field: String, problem: Problem },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum Problem {
+    #[error("missing")]
+    Missing,
+    #[error("not a value that fits")]
+    Wrong,
+    #[error("this profile has no such setting")]
+    Unknown,
+    #[error("there twice")]
+    Twice,
+}
+
+impl Settings {
+    /// `environment` is asked for the two names above, and only by the `live` profile.
+    pub fn read(
+        file: &str,
+        environment: &dyn Fn(&str) -> Option<OsString>,
+    ) -> Result<Self, SettingsError> {
+        let Fields(pairs) = serde_json::from_str(file).map_err(|_| SettingsError::NotAnObject)?;
+        let mut fields = Map::new();
+        for (field, value) in pairs {
+            if fields.insert(field.clone(), value).is_some() {
+                let problem = Problem::Twice;
+                return Err(SettingsError::Field { field, problem });
+            }
+        }
+        let profile = word(&fields, "profile")?;
+        if !matches!(profile, "offline" | "live") {
+            return Err(wrong("profile"));
+        }
+        known_fields(&fields, profile)?;
+        let host = word(&fields, "host")?;
+        if !dns_name(host) {
+            return Err(wrong("host"));
+        }
+        let public_address = address(&fields, "public_address")?;
+        let data_address = address(&fields, "data_address")?;
+        if !data_address.ip().is_loopback()
+            || (data_address.port() != 0 && data_address == public_address)
+        {
+            return Err(wrong("data_address"));
+        }
+        Ok(Self {
+            host: host.to_ascii_lowercase(),
+            public_address,
+            data_address,
+            limits: Limits {
+                request_time: seconds(&fields, "request_seconds")?,
+                stop_time: seconds(&fields, "stop_seconds")?,
+                restarts: restarts(&fields)?,
+            },
+            outside: if profile == "offline" {
+                Outside::Fakes
+            } else {
+                Outside::Real(real(&fields, environment)?)
+            },
+        })
+    }
+}
+
+/// The fields of an object as they stand there. `Map` would keep the last of two with one name.
+struct Fields(Vec<(String, Value)>);
+
+impl<'de> Deserialize<'de> for Fields {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Pairs;
+        impl<'de> Visitor<'de> for Pairs {
+            type Value = Fields;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("an object")
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Fields, A::Error> {
+                let mut pairs = Vec::new();
+                while let Some(pair) = map.next_entry()? {
+                    pairs.push(pair);
+                }
+                Ok(Fields(pairs))
+            }
+        }
+        deserializer.deserialize_map(Pairs)
+    }
+}
+
+fn wrong(field: &str) -> SettingsError {
+    SettingsError::Field {
+        field: field.into(),
+        problem: Problem::Wrong,
+    }
+}
+
+fn known_fields(fields: &Map<String, Value>, profile: &str) -> Result<(), SettingsError> {
+    const COMMON: &[&str] = &[
+        "profile",
+        "host",
+        "public_address",
+        "data_address",
+        "request_seconds",
+        "stop_seconds",
+        "work_restarts",
+        "work_restarts_within_seconds",
+    ];
+    for field in fields.keys() {
+        if !COMMON.contains(&field.as_str()) && !(profile == "live" && field == "ledger_file") {
+            return Err(SettingsError::Field {
+                field: field.clone(),
+                problem: Problem::Unknown,
+            });
+        }
+    }
+    Ok(())
+}
+
+fn value<'a>(fields: &'a Map<String, Value>, field: &str) -> Result<&'a Value, SettingsError> {
+    fields.get(field).ok_or_else(|| SettingsError::Field {
+        field: field.into(),
+        problem: Problem::Missing,
+    })
+}
+
+fn word<'a>(fields: &'a Map<String, Value>, field: &str) -> Result<&'a str, SettingsError> {
+    value(fields, field)?
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| wrong(field))
+}
+
+fn number(fields: &Map<String, Value>, field: &str) -> Result<u32, SettingsError> {
+    value(fields, field)?
+        .as_u64()
+        .and_then(|n| n.try_into().ok())
+        .ok_or_else(|| wrong(field))
+}
+
+fn seconds(fields: &Map<String, Value>, field: &str) -> Result<Duration, SettingsError> {
+    let seconds = number(fields, field)?;
+    if seconds == 0 {
+        return Err(wrong(field));
+    }
+    Ok(Duration::from_secs(u64::from(seconds)))
+}
+
+/// There is a pause before each restart. If all of them don't fit into the window, the first is
+/// forgotten before the last, and work that always fails would be started again for ever.
+fn restarts(fields: &Map<String, Value>) -> Result<Restarts, SettingsError> {
+    let most = number(fields, "work_restarts")?;
+    let within = seconds(fields, "work_restarts_within_seconds")?;
+    if within <= PAUSE * most {
+        return Err(wrong("work_restarts_within_seconds"));
+    }
+    Ok(Restarts { most, within })
+}
+
+fn address(fields: &Map<String, Value>, field: &str) -> Result<SocketAddr, SettingsError> {
+    word(fields, field)?.parse().map_err(|_| wrong(field))
+}
+
+pub(crate) fn dns_name(name: &str) -> bool {
+    name.len() <= 253
+        && name.split('.').all(|label| {
+            !label.is_empty()
+                && label.len() <= 63
+                && label.starts_with(|c: char| c.is_ascii_alphanumeric())
+                && label.ends_with(|c: char| c.is_ascii_alphanumeric())
+                && label
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || c == b'-')
+        })
+}
+
+fn secret(
+    environment: &dyn Fn(&str) -> Option<OsString>,
+    field: &str,
+) -> Result<String, SettingsError> {
+    let value = environment(field).ok_or_else(|| SettingsError::Field {
+        field: field.into(),
+        problem: Problem::Missing,
+    })?;
+    value.into_string().map_err(|_| wrong(field))
+}
+
+/// No port, or one that exists.
+fn port_fits(url: &http::Uri) -> bool {
+    let Some(authority) = url.authority() else {
+        return false;
+    };
+    let port = authority
+        .as_str()
+        .rsplit('@')
+        .next()
+        .and_then(|address| address.strip_prefix(authority.host()));
+    match port {
+        Some("") => true,
+        Some(port) => port
+            .strip_prefix(':')
+            .and_then(|port| port.parse::<u16>().ok())
+            .is_some_and(|port| port != 0),
+        None => false,
+    }
+}
+
+fn real(
+    fields: &Map<String, Value>,
+    environment: &dyn Fn(&str) -> Option<OsString>,
+) -> Result<Real, SettingsError> {
+    let ledger_file = word(fields, "ledger_file")?;
+    let doorman_key = secret(environment, DOORMAN_KEY)?;
+    if !(SHORTEST_KEY..=4096).contains(&doorman_key.len())
+        || !doorman_key.bytes().all(|c| c.is_ascii_graphic())
+    {
+        return Err(wrong(DOORMAN_KEY));
+    }
+    let database_url = secret(environment, DATABASE_URL)?;
+    let parsed = database_url
+        .parse::<http::Uri>()
+        .map_err(|_| wrong(DATABASE_URL))?;
+    if !matches!(parsed.scheme_str(), Some("postgres" | "postgresql"))
+        || parsed.host().is_none_or(str::is_empty)
+        || !port_fits(&parsed)
+        || parsed.path().len() <= 1
+    {
+        return Err(wrong(DATABASE_URL));
+    }
+    Ok(Real {
+        ledger_file: ledger_file.into(),
+        doorman_key: Secret::new(doorman_key),
+        database_url: Secret::new(database_url),
+    })
+}
