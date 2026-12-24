@@ -207,11 +207,12 @@ fn steps(at: At, try_number: u8) -> String {
     format!("<ol class=\"steps\" role=\"list\">{lines}</ol>")
 }
 
-/// Only what the AI writes has several tries.
+/// Only what the AI writes has several tries. The page gives no reason: a try is also used up when the answer of
+/// the AI was cut off or got lost.
 fn one_more_try(at: At, try_number: u8) -> Option<String> {
     let doing = match at {
         At::WritesTest => "We are writing the test again",
-        At::WritesCode => "We are building it again, because it didn't pass the test",
+        At::WritesCode => "We are building it again",
         At::RunsTest | At::GetsReady => return None,
     };
     (try_number > 1).then(|| format!("{doing} (try {try_number} of {LAST_TRY})"))

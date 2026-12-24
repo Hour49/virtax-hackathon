@@ -5,7 +5,7 @@
 
 use super::places::{Unsure, unsure};
 use yours_core::access::PersonAccess;
-use yours_core::choice::{NoReturn, may_return};
+use yours_core::choice::{NoReturn, may_return, works_with};
 use yours_core::ids::{FamilyId, PersonId, VersionId};
 use yours_core::serves::AppVersion;
 use yours_core::time::Time;
@@ -388,7 +388,7 @@ impl Facts {
         let mut is = Choice::LeftBehind;
         for version in wish.versions.iter().rev() {
             match may_return(&self.person, version, &self.updates) {
-                Ok(()) if self.is_for_the_live_release(version) => {
+                Ok(()) if self.works_now(version) => {
                     return line(version, Choice::Possible);
                 }
                 Err(NoReturn::Updating) => is = Choice::Updating,
@@ -398,14 +398,16 @@ impl Facts {
         line(wish.now, is)
     }
 
-    /// `Trials::go_to` refuses every other one, and `may_return` doesn't look at it: an old version keeps its
-    /// build as long as another app is built on it. `choice::works_with` will take the place of this. It also
-    /// knows the old versions that an update found safe.
-    fn is_for_the_live_release(&self, version: &VersionRecord) -> bool {
+    /// Does it work with the live release? `Trials::go_to` refuses every other one, and `may_return` doesn't
+    /// look at it: an old version keeps its build as long as another app is built on it.
+    fn works_now(&self, version: &VersionRecord) -> bool {
         let mut updates = self.updates.iter().rev();
         let last = updates.find(|update| update.state == UpdateState::Done);
-        let release = version.build.as_ref().map(|build| &build.release);
-        last.is_none_or(|update| release == Some(&update.to))
+        // Before the first update there is only one release.
+        last.is_none_or(|last| {
+            let build = version.build.as_ref();
+            build.is_some_and(|build| works_with(&version.id, build, &last.to, &self.updates))
+        })
     }
 
     fn earlier(&self, about: Option<&FamilyId>) -> Vec<Earlier> {

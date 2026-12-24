@@ -105,7 +105,7 @@ pub fn look_at(unsure: &Unsure) -> String {
     let places: String = places.map(|place| format!("<li>{place}</li>")).collect();
     format!(
         "<h2>Look at this yourself</h2><p>The test can't tell if this is right:</p><ul>{places}</ul>\
-         <details><summary>How we know that</summary><p>We took out one part of the change at a time and ran \
+         <details><summary>How we know that</summary><p>We take out one part of the change at a time and run \
          the test again. {}</p></details>",
         escape(&unsure.parts.join(" "))
     )
