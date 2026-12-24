@@ -2,12 +2,13 @@
 //! of the code learns after trouble with the check.
 
 use super::steps::{Asked, plan};
-use super::{Builder, End, NewWish, No, NotYet, Ports, Role, Settings};
+use super::{Builder, End, NewWish, No, NotYet, Ports, Settings};
 use serde_json::json;
 use std::pin::pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::task::{Context, Waker};
+use yours_core::access::Role;
 use yours_core::formats::check::Check;
 use yours_core::formats::check::FailureReason::{AmbiguousTarget, NotFound};
 use yours_core::formats::release::{AppSource, ImageRef};

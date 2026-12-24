@@ -1,12 +1,13 @@
 //! A wish with everything that it needs, and what each run of a check finds in its test world.
 
 use super::support::{FAMILY, Fakes, live_only, settings};
-use crate::build::{Builder, End, NewWish, NotYet, Role, Settings};
+use crate::build::{Builder, End, NewWish, NotYet, Settings};
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 use yours_core::Answer;
+use yours_core::access::Role;
 use yours_core::formats::change::{FilePath, SourceFile};
 use yours_core::formats::check::{
     Action, Check, Expectation, FailureReason, LinkTarget, Scene, Step,

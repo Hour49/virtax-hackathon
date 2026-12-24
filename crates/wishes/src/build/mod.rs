@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use steps::Asked;
+use yours_core::access::Role;
 use yours_core::formats::Label;
 use yours_core::formats::change::{Change, FilePath};
 use yours_core::formats::check::Check;
@@ -60,21 +61,13 @@ pub struct Settings {
     pub max_answer_tokens: u32,
 }
 
-/// Who asks. "Everything for this week" is another page for a pupil than for a parent.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Role {
-    Teacher,
-    Pupil,
-    Parent,
-}
-
 /// The caller makes both IDs, and takes the role from our own database.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct NewWish {
     pub version: VersionId,
     pub family: FamilyId,
     pub author: PersonId,
+    /// "Everything for this week" is another page for a pupil than for a parent.
     pub role: Role,
     pub words: WishWords,
     pub parent: AppVersion,

@@ -6,12 +6,12 @@
 use super::places::Unsure;
 use super::stands::Page;
 use crate::frame::{ManagePage, Says};
+use yours_core::access::Role;
 use yours_core::ids::VersionId;
 use yours_core::serves::AppVersion;
 use yours_core::time::Time;
 use yours_core::version::WishWords;
 use yours_wishes::accept::{Problem, Trying};
-use yours_wishes::build::Role;
 
 /// A form for a wish sends its `NUMBER` and its `WORDS`, all others the version that they are about.
 pub const NUMBER: &str = "number";

@@ -9,6 +9,7 @@ use control::manage::wishes::places::Unsure;
 use control::manage::wishes::stands::{App, At, Became, Choice, Earlier, Now, Page};
 use control::manage::wishes::words::{self, Around, NotSent, Shows};
 use std::num::NonZeroU8;
+use yours_core::access::Role;
 use yours_core::formats::Label;
 use yours_core::serves::AppVersion;
 use yours_core::text::Text;
@@ -16,7 +17,7 @@ use yours_core::time::Time;
 use yours_core::version::WishWords;
 use yours_testkit::build::{school_time, version, wish};
 use yours_wishes::accept::{Problem, Trying};
-use yours_wishes::build::{No, Role};
+use yours_wishes::build::No;
 
 /// These stand on several pages.
 const PARTS: [(&str, &str); 6] = [
