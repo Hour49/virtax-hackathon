@@ -72,7 +72,13 @@ save_with() { # PAUSE FROM TO AT_ONCE PERSON...
 last_seen() { awk -v who="$1" '$3 == who { seen = $4 " " $5 } END { print seen }' "$work/seen"; }           # PERSON
 sees() { [ "$(last_seen "$1")" = "page $2" ]; }                                                             # PERSON WHAT
 # How often somebody saw something since then, without the last line, which may be half there.
-seen_since() { awk -v since="$1" -v who="$2" '$1 >= since && (who == "" || $3 == who) { print $4, $5 }' "$work/seen"; } # SINCE [PERSON]
+seen_since() { awk -v since="$1" -v who="${2:-}" '$1 >= since && (who == "" || $3 == who) { print $4, $5 }' "$work/seen"; } # SINCE [PERSON]
+# How many of the looks since then were anything but these. Without a single look it says so, and not 0.
+others_since() { # SINCE KINDS
+    local seen
+    seen=$(seen_since "$1")
+    if [ -z "$seen" ]; then echo "no look at all"; else grep -cvE "^($2) " <<<"$seen" || true; fi
+}
 kinds() { sort | uniq -c | awk '{ printf "%s%s %s: %d", (NR > 1 ? ", " : ""), $2, $3, $1 }'; }
 # "old" and "new" in the order in which this person had them, each change once.
 order() { seen_since 0 "$1" | sed -n 's/^page \(old\|new\)-.*/\1/p' | uniq | paste -sd ' '; } # PERSON
@@ -256,8 +262,8 @@ watcher=''
 echo "            in the whole run: $(seen_since 0 | kinds)"
 echo "            since the owner's yes: $(seen_since "$switching" | kinds)"
 echo "            the longest wait for a page was $(awk '$2 - $1 > most { most = $2 - $1 } END { print most }' "$work/seen") ms"
-expect "nobody saw a broken page" 0 "$(seen_since 0 | grep -cv '^\(page\|asked-to-wait\|asked-to-open-again\) ' || true)"
-expect "after the switch, nobody was asked to wait or to open it again" 0 "$(seen_since "$switched" | grep -cv '^page ' || true)"
+expect "nobody saw a broken page" 0 "$(others_since 0 'page|asked-to-wait|asked-to-open-again')"
+expect "after the switch, nobody was asked to wait or to open it again" 0 "$(others_since "$switched" page)"
 
 part "the database, and what is left"
 database=$(live_database)
