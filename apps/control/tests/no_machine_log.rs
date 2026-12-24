@@ -1,5 +1,11 @@
 //! What the log says when a page gets "The app is starting". A process of its own, for the same reason as `log.rs`.
-#![allow(clippy::unwrap_used, clippy::panic, dead_code)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::panic,
+    clippy::indexing_slicing,
+    dead_code,
+    unused_imports
+)]
 
 #[path = "router/stage.rs"]
 mod stage;
