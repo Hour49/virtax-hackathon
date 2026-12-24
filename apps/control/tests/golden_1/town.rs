@@ -29,6 +29,7 @@ use yours_core::version::VersionRecord;
 use yours_testkit::build::{extra, file, release, school_time};
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::Inside;
+use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::live::FakeLive;
 use yours_testkit::platform::FakePlatform;
@@ -110,6 +111,7 @@ impl Town {
             fleet,
             workspace: platform.clone(),
             dialer: platform.clone(),
+            kept: Arc::new(FakeKeptPages::default()),
             clock,
             ids: Arc::new(FakeIds::default()),
             ai: Some(Ai {
