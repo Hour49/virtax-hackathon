@@ -1,0 +1,9 @@
+#!/usr/bin/env -S python3 -I
+"""The page "Try to break it", made from stored results: docs/specs/09-evidence.md says what it has to do.
+
+Not built yet. The tests in test_page.py are the target."""
+import sys
+
+if __name__ == "__main__":
+    print("evidence/break-it/page is not built yet", file=sys.stderr)
+    sys.exit(3)
