@@ -1,0 +1,16 @@
+CHANGE 1
+FILE pages/assignments.php
+SEARCH
+    $submissions = $api->submissions();
+REPLACE
+    $submissions = $api->submissions();
+    if ($me['person']['role'] === 'pupil') {
+        // Open work first, the earliest deadline at the top. Handed-in work keeps its order below.
+        $handedIn = array_column($submissions, 'assignment');
+        $open = array_values(array_filter($assignments, fn(array $a): bool => !in_array($a['id'], $handedIn, true)));
+        $done = array_values(array_filter($assignments, fn(array $a): bool => in_array($a['id'], $handedIn, true)));
+        usort($open, fn(array $a, array $b): int => [$a['deadline'], $a['id']] <=> [$b['deadline'], $b['id']]);
+        $assignments = array_merge($open, $done);
+    }
+END
+DONE

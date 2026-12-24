@@ -1,0 +1,249 @@
+{
+  "names": {
+    "headings": [
+      "On time",
+      "Late",
+      "Never handed in"
+    ],
+    "labels": [],
+    "links": [
+      "Pupil reports",
+      "Open report"
+    ],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "teacher-1",
+      "steps": [
+        {
+          "open": "/"
+        },
+        {
+          "follow": {
+            "link": "Pupil reports"
+          }
+        },
+        {
+          "follow": {
+            "link": "Open report",
+            "within": {
+              "item": "Nico Fenn"
+            }
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Nico Fenn",
+            "target": {
+              "page": true
+            }
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Measure a shadow",
+            "target": {
+              "heading": "On time"
+            }
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Read a weather chart",
+            "target": {
+              "heading": "On time"
+            }
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Compare two leaves",
+            "target": {
+              "heading": "On time"
+            }
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "On time"
+            },
+            "text": "Observe the winter sky"
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Observe the winter sky",
+            "target": {
+              "heading": "Late"
+            }
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "Late"
+            },
+            "text": "Compare two leaves"
+          }
+        }
+      ]
+    },
+    {
+      "as": "teacher-1",
+      "steps": [
+        {
+          "open": "/"
+        },
+        {
+          "follow": {
+            "link": "Pupil reports"
+          }
+        },
+        {
+          "follow": {
+            "link": "Open report",
+            "within": {
+              "item": "Ana Mără"
+            }
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Ana Mără",
+            "target": {
+              "page": true
+            }
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Observe the winter sky",
+            "target": {
+              "heading": "On time"
+            }
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Measure a shadow",
+            "target": {
+              "heading": "On time"
+            }
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "On time"
+            },
+            "text": "Read a weather chart"
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Read a weather chart",
+            "target": {
+              "heading": "Never handed in"
+            }
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Compare two leaves",
+            "target": {
+              "heading": "Never handed in"
+            }
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "Never handed in"
+            },
+            "text": "Measure a shadow"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "Never handed in"
+            },
+            "text": "A short reflection"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "Never handed in"
+            },
+            "text": "Count the garden birds"
+          }
+        }
+      ]
+    },
+    {
+      "as": "teacher-2",
+      "steps": [
+        {
+          "open": "/"
+        },
+        {
+          "follow": {
+            "link": "Pupil reports"
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Sorin Pell",
+            "target": {
+              "page": true
+            }
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "page": true
+            },
+            "text": "Ana Mără"
+          }
+        },
+        {
+          "follow": {
+            "link": "Open report",
+            "within": {
+              "item": "Lina Mără"
+            }
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Lina Mără",
+            "target": {
+              "page": true
+            }
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Count the garden birds",
+            "target": {
+              "heading": "On time"
+            }
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "On time"
+            },
+            "text": "Plan next week's walk"
+          }
+        }
+      ]
+    }
+  ],
+  "version": 1
+}

@@ -1,0 +1,165 @@
+links on the names in Submissions: 0 of 4
+--- the pupils of teacher-1
+PARENTS’ EVENING
+Pupil reports
+One page per pupil: what came in on time, what was late and what never came.
+Pupils in your classes
+Pupil	Class	Report
+Ana Mără	7a	Open report
+Dorian O'Vale	7a	Open report
+Élia Vânt	7a	Open report
+Nico Fenn	7a	Open report
+Lina Mără	7b	Open report
+Sorin Pell	7b	Open report
+
+--- the pupils of teacher-2
+PARENTS’ EVENING
+Pupil reports
+One page per pupil: what came in on time, what was late and what never came.
+Pupils in your classes
+Pupil	Class	Report
+Lina Mără	7b	Open report
+Sorin Pell	7b	Open report
+
+--- the page of Ana, other pupils on it: []
+← Back to all pupils
+CLASS 7a
+Ana Mără
+As of 23 Dec 2026, 12:00 UTC. Work that is not in yet but still has time is not shown.
+On time
+Observe the winter sky
+Class 7a
+Deadline: 14 Dec 2026, 16:00 UTC
+Came in: 14 Dec 2026, 15:00 UTC
+Measure a shadow
+Class 7a
+Deadline: 16 Dec 2026, 16:00 UTC
+Came in: 16 Dec 2026, 15:00 UTC
+Late
+No work came in after its deadline.
+Never handed in
+Read a weather chart
+Class 7a
+Deadline: 18 Dec 2026, 16:00 UTC
+Compare two leaves
+Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+
+--- the page of Dorian, other pupils on it: []
+← Back to all pupils
+CLASS 7a
+Dorian O'Vale
+As of 23 Dec 2026, 12:00 UTC. Work that is not in yet but still has time is not shown.
+On time
+Measure a shadow
+Class 7a
+Deadline: 16 Dec 2026, 16:00 UTC
+Came in: 16 Dec 2026, 15:00 UTC
+Compare two leaves
+Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+Came in: 21 Dec 2026, 15:00 UTC
+Late
+No work came in after its deadline.
+Never handed in
+Observe the winter sky
+Class 7a
+Deadline: 14 Dec 2026, 16:00 UTC
+Read a weather chart
+Class 7a
+Deadline: 18 Dec 2026, 16:00 UTC
+
+--- the page of Élia, other pupils on it: []
+← Back to all pupils
+CLASS 7a
+Élia Vânt
+As of 23 Dec 2026, 12:00 UTC. Work that is not in yet but still has time is not shown.
+On time
+Observe the winter sky
+Class 7a
+Deadline: 14 Dec 2026, 16:00 UTC
+Came in: 14 Dec 2026, 15:00 UTC
+Measure a shadow
+Class 7a
+Deadline: 16 Dec 2026, 16:00 UTC
+Came in: 16 Dec 2026, 15:00 UTC
+Read a weather chart
+Class 7a
+Deadline: 18 Dec 2026, 16:00 UTC
+Came in: 18 Dec 2026, 15:00 UTC
+Late
+No work came in after its deadline.
+Never handed in
+Compare two leaves
+Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+
+--- the page of Nico, other pupils on it: []
+← Back to all pupils
+CLASS 7a
+Nico Fenn
+As of 23 Dec 2026, 12:00 UTC. Work that is not in yet but still has time is not shown.
+On time
+Measure a shadow
+Class 7a
+Deadline: 16 Dec 2026, 16:00 UTC
+Came in: 16 Dec 2026, 15:00 UTC
+Read a weather chart
+Class 7a
+Deadline: 18 Dec 2026, 16:00 UTC
+Came in: 18 Dec 2026, 15:00 UTC
+Compare two leaves
+Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+Came in: 21 Dec 2026, 16:00 UTC
+Late
+Observe the winter sky
+Class 7a
+Deadline: 14 Dec 2026, 16:00 UTC
+Came in: 14 Dec 2026, 17:00 UTC
+Never handed in
+No work is missing.
+
+--- the page of Lina, other pupils on it: []
+← Back to all pupils
+CLASS 7b
+Lina Mără
+As of 23 Dec 2026, 12:00 UTC. Work that is not in yet but still has time is not shown.
+On time
+Count the garden birds
+Class 7b
+Deadline: 18 Dec 2026, 16:00 UTC
+Came in: 18 Dec 2026, 15:00 UTC
+Late
+No work came in after its deadline.
+Never handed in
+No work is missing.
+
+--- Ana after she handed in task 3 late and task 6 on time
+← Back to all pupils
+CLASS 7a
+Ana Mără
+As of 23 Dec 2026, 12:00 UTC. Work that is not in yet but still has time is not shown.
+On time
+Observe the winter sky
+Class 7a
+Deadline: 14 Dec 2026, 16:00 UTC
+Came in: 14 Dec 2026, 15:00 UTC
+Measure a shadow
+Class 7a
+Deadline: 16 Dec 2026, 16:00 UTC
+Came in: 16 Dec 2026, 15:00 UTC
+A short reflection
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+Came in: 23 Dec 2026, 12:00 UTC
+Late
+Read a weather chart
+Class 7a
+Deadline: 18 Dec 2026, 16:00 UTC
+Came in: 23 Dec 2026, 12:00 UTC
+Never handed in
+Compare two leaves
+Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+
