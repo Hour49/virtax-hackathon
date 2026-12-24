@@ -14,7 +14,7 @@ clean() {
     trap - EXIT
     docker rm -fv "$RUN-1" "$RUN-2" "$RUN-3" >/dev/null 2>&1 || true
     docker image rm "$RUN" >/dev/null 2>&1 || true
-    rm -f "${work:?}"/{said,live.json,ledger.sqlite,ledger.sqlite.first-database}
+    rm -f "${work:?}"/{said,live.json,ledger.sqlite,ledger.sqlite.in-use}
     rmdir "${work:?}" || code=1
     exit "$code"
 }
@@ -97,8 +97,8 @@ command=$bin/first-database
 first 1 "first-database without a profile" 'usage: first-database' "$command"
 first 1 "with the offline profile" 'only the live profile' "$command" apps/control/profiles/offline.json
 first 1 "without virtax" 'no connection to virtax' "$command" "$work/live.json"
-first 1 "next to another one" 'another first-database is running' \
-    flock "$work/ledger.sqlite.first-database" "$command" "$work/live.json"
+first 1 "next to another one" "the ledger $work/ledger.sqlite is in use" \
+    flock "$work/ledger.sqlite.in-use" "$command" "$work/live.json"
 
 echo "$checks checks, $failed failed"
 [ "$failed" = 0 ]

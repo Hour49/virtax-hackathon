@@ -59,7 +59,10 @@ impl Outcome {
         (Self::Passed, "works, or the owner said yes"),
         (Self::Differs, "a person decides"),
         (Self::Failed, "does not work, or the owner said no"),
-        (Self::ParentFailed, "what it is built on does not work"),
+        (
+            Self::ParentFailed,
+            "what it is built on does not come along",
+        ),
         (Self::Unsure, "the tests did not say"),
     ];
 

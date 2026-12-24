@@ -202,7 +202,7 @@ fn tested(result: Outcome, doubt: Option<Doubt>) -> &'static str {
         },
         Outcome::Failed => "does not work",
         Outcome::LeftBehind => "stays behind, because the owner said no",
-        Outcome::ParentFailed => "what it is built on does not work",
+        Outcome::ParentFailed => "what it is built on does not come along",
         Outcome::Unsure => "the tests did not say whether it works",
     }
 }

@@ -28,6 +28,7 @@ fn around() -> Around<'static> {
         role: Some(Role::Pupil),
         now: school_time(),
         has_ai: true,
+        note: None,
         number: "0123",
         field: &no_field,
     }
@@ -151,7 +152,10 @@ fn a_problem_is_never_answered_as_fine() {
         Problem::Owner { why: why() },
         Problem::Updating,
         Problem::TooManyRecords,
-        Problem::Later { why: why() },
+        Problem::Later {
+            kind: "virtax: no answer",
+            why: why(),
+        },
     ] {
         let page = first(&Now::Normal, "Tick off steps.", Some(&problem), &around());
         assert_ne!(page.says, Says::Fine, "{problem:?}");
@@ -174,7 +178,12 @@ fn the_field_names_all_that_belongs_to_it() {
         let typed = "And a clock.";
         page(&Shows::NotSent { typed, why }, &around()).body
     };
-    for body in [teacher, nobody, not_sent(NotSent::Empty)] {
+    let noted = Around {
+        note: Some("One.\nTwo."),
+        ..around()
+    };
+    let noted = first(&Now::NoWish, "Tick off steps.", None, &noted).body;
+    for body in [teacher, nobody, not_sent(NotSent::Empty), noted] {
         let (_, named) = body.split_once("aria-describedby=\"").unwrap();
         let named: Vec<_> = named.split_once('"').unwrap().0.split(' ').collect();
         for id in &named {
@@ -183,6 +192,36 @@ fn the_field_names_all_that_belongs_to_it() {
         }
         // And the field itself, for its label.
         assert_eq!(body.matches(" id=\"").count(), named.len() + 1, "{body}");
+    }
+}
+
+/// Whoever runs the program can say what happens to the words, in place of our sentence about the AI service.
+/// Nothing else on the page changes, and without a note nothing at all.
+#[test]
+fn a_note_stands_only_in_the_place_of_our_sentence() {
+    let body = |now: &Now, note| {
+        let around = Around { note, ..around() };
+        first(now, "Tick off steps.", None, &around).body
+    };
+    let forms = states().into_iter().filter(|(_, is_taken)| *is_taken);
+    for (now, _) in forms {
+        let ours = body(&now, None);
+        let (before, rest) = ours.split_once("<p id=\"ai\">").unwrap();
+        let (_, after) = rest.split_once("</p>").unwrap();
+        for (note, shown) in [
+            ("One.", "<p>One.</p>"),
+            (
+                "One.\nTwo.\r\n \n\n Three.\n",
+                "<p>One.</p><p>Two.</p><p>Three.</p>",
+            ),
+            ("<b>\"1\" & 2", "<p>&lt;b&gt;&quot;1&quot; &amp; 2</p>"),
+        ] {
+            let expected = format!("{before}<div id=\"ai\">{shown}</div>{after}");
+            assert_eq!(body(&now, Some(note)), expected, "{note:?}, {now:?}");
+        }
+        for nothing in ["", " ", "\n \t\r\n"] {
+            assert_eq!(body(&now, Some(nothing)), ours, "{nothing:?}, {now:?}");
+        }
     }
 }
 

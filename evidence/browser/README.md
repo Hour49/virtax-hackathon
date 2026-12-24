@@ -10,7 +10,9 @@ The app's page comes from the **real router** (`apps/control/tests/frame/serve`)
 
 `npm run bar` looks at our bar on a phone and on a wide screen: its height, what can be seen, and what the button "More" shows. Its pictures go into `scratch/`.
 
-`npm run tree -- FOLDER` looks at the tree (`/map/tree`) with invented wishes on a wide screen, a laptop and a phone, light and dark: whether picture and legend need scrolling at 1920x1080, whether anything touches or is cut off, and whether `?grow` ends as the same picture. `cargo run -p control --example tree-show -- FOLDER` writes the pages first. Its pictures go into `scratch/tree/`.
+`npm run slow` looks whether our page "This is taking longer than usual" (spec 03, "When the data takes too long") loads itself again in the real closed frame: once, the same address, and with the cookie of the view.
+
+`npm run tree -- FOLDER` looks at the tree (`/map/tree`) with invented wishes on a wide screen, a laptop and a phone, light and dark: whether picture and legend need scrolling at 1920x1080, whether anything touches or is cut off, and whether `?grow` ends as the same picture. `cargo run -p control --example tree-show -- FOLDER` writes the pages first. Its pictures go into `scratch/tree/`. With `-- FOLDER LEDGER PEOPLE RELEASE` it draws the stored ledger of a run that is over. The wishes and results are real then, but the time ("As of 12:00:00 UTC") and the owner's name ("Ms Ionescu") on that page are invented.
 
 - **`ways.js`, `pages/hostile.html`:** 25 ways out, each inside a real click. Each runs without protection first, then with every layer but one, then with all of them. A way that doesn't get out without protection "says nothing" and never counts as stopped.
 - **"Stopped" is not decided by waiting.** The hostile page sends a marker last. After that, the same way runs once more without protection. When that one has got out, we look at the others.

@@ -359,7 +359,7 @@ fn result(result: Outcome, doubt: Option<Doubt>) -> &'static str {
         },
         Outcome::Failed => "Update: it does not work with the new release.",
         Outcome::LeftBehind => "Update: it stays behind, because the owner said no.",
-        Outcome::ParentFailed => "Update: what it is built on does not work with the new release.",
+        Outcome::ParentFailed => "Update: what it is built on does not come along.",
         Outcome::Unsure => {
             "Update: the tests did not say whether it works, so it counts as not working."
         }

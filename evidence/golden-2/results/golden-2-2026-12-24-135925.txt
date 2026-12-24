@@ -1,0 +1,71 @@
+command:  apps/control/tests/golden-2-live.sh 
+commit:   a688ab93dd0ffd8b7806813c9ab6335199db8302
+date:     2026-12-24T13:59:25Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC
+          (AMD Ryzen 7 9800X3D 8-Core Processor, load 41.48 at the start). Times are not for publishing
+beside:   no full workspace run of ours (this run held the queue for heavy jobs), but up to 4 small builds and tests, and other programs
+
+== build, the images, the doorman, and the first start of control (after 0 s)
+            memory, before anything of ours is there: 0 machines with 0 MiB declared; in use on the server 2116 MiB, of that held by machines and points 0, by virtax's storage 623
+            the AI: claude, wishes that have to come along: missed-deadlines put-away handed-in, wishes with a planted mistake: missed-deadlines put-away
+    311 ms  control stopped
+    ok  control stopped cleanly
+== four people have a version, and one has none (after 181 s)
+            each sees the old release, four with their wish and one without
+    ok  the parent puts a message away with their version
+            machines, disks, networks, points: 6 6 6 6
+            memory, before the update: 6 machines with 1792 MiB declared; in use on the server 2619 MiB, of that held by machines and points 378, by virtax's storage 671
+== the owner begins the update (after 225 s)
+            load of this computer, when the update begins: 38.01 42.72 46.37 (1, 5 and 15 minutes), 16 processors
+            Ok(UpdateId("1f0ccdab926b1357165ec9b9db419d44"))
+    ok  it has begun
+    103 ms  Planned works
+            load of this computer, then: 38.01 42.72 46.37 (1, 5 and 15 minutes), 16 processors
+   2959 ms  Copied works
+            load of this computer, then: 38.01 42.72 46.37 (1, 5 and 15 minutes), 16 processors
+            a save during the copy waited 3928 ms at most, saved 6, given back 0, refused 0, unknown 0
+    ok  nobody who saved during the copy was refused
+ 204812 ms  Migrated works
+            load of this computer, then: 43.10 42.79 45.62 (1, 5 and 15 minutes), 16 processors
+2066256 ms  Migrated asks-the-owner missed-deadlines put-away
+            load of this computer, then: 29.10 36.80 42.59 (1, 5 and 15 minutes), 16 processors
+    ok  teacher-1 still sees their old version
+    ok  parent-1 still sees their old version
+    ok  parent-2 still sees their old version
+    ok  pupil-3 still sees their old version
+error: the people who save ended before anybody stopped them: 
+thread 'main' (505909) panicked at apps/control/tests/golden_2/live/../../copy_switch/live/savers.rs:217:15:
+called `Result::unwrap()` on an `Err` value: JoinError::Panic(Id(18), "the run took so long that nobody may send any more", ...)
+==> /tmp/tmp.E0eyYAf8NO/control.said <==
+ INFO control::wiring::live: making the first school and the base, which takes minutes release=release-1
+
+==> /tmp/tmp.E0eyYAf8NO/desk.said <==
+
+==> /tmp/tmp.E0eyYAf8NO/first.said <==
+the live database is in the machine mch_df9bcd9a77298a8b8ae7
+
+==> /tmp/tmp.E0eyYAf8NO/probe.said <==
+
+==> /tmp/tmp.E0eyYAf8NO/savers.said <==
+thread 'tokio-rt-worker' (505925) panicked at apps/control/tests/golden_2/live/../../copy_switch/live/savers.rs:230:13:
+the run took so long that nobody may send any more
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'main' (505909) panicked at apps/control/tests/golden_2/live/../../copy_switch/live/savers.rs:217:15:
+called `Result::unwrap()` on an `Err` value: JoinError::Panic(Id(18), "the run took so long that nobody may send any more", ...)
+
+==> /tmp/tmp.E0eyYAf8NO/waits.said <==
+
+==> /tmp/tmp.E0eyYAf8NO/watcher.said <==
+
+==> /tmp/tmp.E0eyYAf8NO/wishes.said <==
+apps/control/tests/golden-2-live.sh: line 41: 492287 Killed                  "$program" "$work/live.json" serves "$work/steps" < "$work/desk.in" > "$work/desk.out" 2> "$work/desk.said"
+apps/control/tests/golden-2-live.sh: line 41: 492351 Killed                  "$program" watches "$PUBLIC" "$work/seen" 2> "$work/watcher.said"
+apps/control/tests/golden-2-live.sh: line 41: 502569 Killed                  python3 "$HERE/control_waits.py" "$desk" "$work/live.ledger" "$work/waits" vx machine exec "$(live_database)" --no-terminal --timeout 10s -- su postgres -c 'psql -qAtc "SELECT 1"' 2> "$work/waits.said"
+1798120804 INFO ready listen=10.64.255.201:80
+cp: cannot stat '/tmp/tmp.E0eyYAf8NO/machines': No such file or directory
+cp: cannot stat '/tmp/tmp.E0eyYAf8NO/people': No such file or directory
+FAILED, see above
+
+ended with: 1

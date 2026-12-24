@@ -19,7 +19,7 @@ pub use apply::apply;
 pub use comparison::{PageFinding, verdict_of};
 pub use decide::{Decision, GoesTo, Then, decide};
 pub use standing::{Doubt, cannot_start, decision, doubt, left_behind, people, result, rounds};
-pub(crate) use standing::{no_is_final, old_version, waits_for_the_owner};
+pub(crate) use standing::{last_has_failed, no_is_final, old_version, waits_for_the_owner};
 pub use versions::{InUse, TreeError, Versions};
 pub(crate) use work::needs_old_version;
 pub use work::work;
@@ -42,6 +42,10 @@ pub const MOST_ROUNDS: u8 = 3;
 /// purpose, for example when it ends its own machine.
 pub const MOST_GOES: u8 = 3;
 
+/// How many switches may go back because the live database could not be reached (starting value). Each one
+/// holds everybody's pages, and can start the old database again.
+pub const MOST_LOST_SWITCHES: u8 = 3;
+
 pub fn new_update(id: UpdateId, from: ReleaseId, to: ReleaseId) -> UpdateRecord {
     UpdateRecord {
         id,
@@ -51,6 +55,7 @@ pub fn new_update(id: UpdateId, from: ReleaseId, to: ReleaseId) -> UpdateRecord 
         switch: None,
         versions: BTreeMap::new(),
         used_before: BTreeMap::new(),
+        lost_switches: 0,
         why_stopped: None,
         cleared_up: false,
     }
@@ -84,6 +89,9 @@ pub enum Event {
     SwitchNeverHappened(OperationId),
     /// The same, and nothing is wrong with the update: it can be tried again, under a new operation.
     SwitchPutOff(OperationId),
+    /// The same, because the live database could not be reached. `MOST_LOST_SWITCHES` of them stop the update,
+    /// and then the owner reads the `why` of the last one.
+    SwitchLost { switch: OperationId, why: String },
     /// The owner calls it off, or something failed before the switch.
     Stopped,
     /// It is over, and nothing of its tests is left.

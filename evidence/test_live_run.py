@@ -114,6 +114,8 @@ if verb == "copy":
 if change(cut_off):
     interrupt()
 if verb == "list":
+    if os.environ.get("FAULT") == "no first list" and see()["calls"] == 1:
+        sys.exit("no connection")
     def look(state):
         found = [t for t in state["things"].values() if t["kind"] == kind and flag("--label") in (None, t["label"])]
         state["things"].update(state["later"])
@@ -163,8 +165,9 @@ class Run:
         root, fake, programs = self.folder / "repo", self.folder / "fake", self.folder / "bin"
         for folder in (root / "infra", fake, programs, self.folder / "tmp"):
             folder.mkdir(parents=True)
+        # Without the stored results: what lies there afterwards is from this run.
         shutil.copytree(HERE, root / "evidence", ignore=lambda folder, names: [
-            n for n in names if folder == str(HERE) and n not in ("live-run.sh", "power-cuts", "what-is-left")])
+            n for n in names if n == "results" or folder == str(HERE) and n not in ("live-run.sh", "power-cuts", "what-is-left")])
         shutil.copy(HERE.parent / "infra/lib.sh", root / "infra")
         (root / "infra/vm.sh").write_text("#!/bin/sh\n[ \"$1\" != env ] || echo VIRTAX_REGISTRY=r VIRTAX_REGISTRY_PUSH=p\n")
         (root / "infra/vm.sh").chmod(0o755)
@@ -215,6 +218,10 @@ class Scripts(unittest.TestCase):
                 self.assertEqual(run.code, 1, run.said)
                 self.assertIn(word, run.said)
                 self.assertEqual(run.left, [])
+
+    def test_a_vx_that_gives_no_list_does_not_say_that_nobody_uses_the_vm(self):
+        run = Run("what-is-left", FAULT="no first list")
+        self.assertEqual((run.code, run.state["count"], run.left), (1, 0, []), run.said)
 
     def test_nothing_is_left_wherever_it_is_cut_off(self):
         cuts = []

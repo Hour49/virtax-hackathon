@@ -49,6 +49,8 @@ pub enum LiveCall {
 pub enum LiveFault {
     /// It fails and says so. Nothing changed, but a failed `migrate` leaves its first change.
     Fails,
+    /// Only for `migrate`: the same, and the database refused the change itself.
+    Refuses,
     /// No answer, and nothing changed.
     Lost,
     /// No answer, and it happened.
@@ -143,6 +145,12 @@ fn failed() -> StoreError {
     }
 }
 
+fn refused() -> StoreError {
+    StoreError::Refused {
+        why: "a planned refusal".to_owned(),
+    }
+}
+
 fn no_answer() -> StoreError {
     StoreError::Unknown {
         why: "a planned lost answer".to_owned(),
@@ -234,7 +242,7 @@ impl FakeLive {
     ) -> Result<T, E> {
         let fault = call.and_then(|call| self.faults.take(&call));
         match fault {
-            Some(LiveFault::Fails) => return Err(failed().into()),
+            Some(LiveFault::Fails | LiveFault::Refuses) => return Err(failed().into()),
             Some(LiveFault::Lost) => return Err(no_answer().into()),
             None | Some(LiveFault::LostButDone | LiveFault::Late) => {}
         }
@@ -267,7 +275,7 @@ impl FakeLive {
     fn check_read(&self, call: LiveCall) -> Result<(), StoreError> {
         match self.faults.take(&call) {
             None => Ok(()),
-            Some(LiveFault::Fails) => Err(failed()),
+            Some(LiveFault::Fails | LiveFault::Refuses) => Err(failed()),
             Some(LiveFault::Lost | LiveFault::LostButDone | LiveFault::Late) => Err(no_answer()),
         }
     }
@@ -280,7 +288,7 @@ impl FakeLive {
     ) -> Result<T, StoreError> {
         let fault = self.faults.take(&call);
         match fault {
-            Some(LiveFault::Fails) => return Err(failed()),
+            Some(LiveFault::Fails | LiveFault::Refuses) => return Err(failed()),
             Some(LiveFault::Lost) => return Err(no_answer()),
             None | Some(LiveFault::LostButDone | LiveFault::Late) => {}
         }
@@ -765,7 +773,9 @@ impl ReleaseState for FakeLive {
             let fault = self.faults.take(&LiveCall::Migrate);
             let done = match fault {
                 Some(LiveFault::Lost) => return Err(no_answer()),
-                Some(LiveFault::Fails) => migrations.get(..1).unwrap_or_default(),
+                Some(LiveFault::Fails | LiveFault::Refuses) => {
+                    migrations.get(..1).unwrap_or_default()
+                }
                 None | Some(LiveFault::LostButDone | LiveFault::Late) => migrations,
             };
             self.transaction(None, world, |database| {
@@ -778,6 +788,7 @@ impl ReleaseState for FakeLive {
             match fault {
                 None => Ok(()),
                 Some(LiveFault::Fails) => Err(failed()),
+                Some(LiveFault::Refuses) => Err(refused()),
                 Some(_) => Err(no_answer()),
             }
         })

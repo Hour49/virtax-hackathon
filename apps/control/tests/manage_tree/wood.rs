@@ -98,6 +98,11 @@ impl Came {
         self.with(old, json!("not_usable"))
     }
 
+    /// The last try has begun, and nothing came out of it yet.
+    pub fn row_that_is_running(&self, old: &str) -> TestedVersion {
+        self.with(old, json!("running"))
+    }
+
     fn with(&self, old: &str, last: Value) -> TestedVersion {
         let old_version = self.old_is_safe.map(|is_safe| {
             json!({ "build": hash(old), "safety": if is_safe { "safe" } else { "unsafe" } })

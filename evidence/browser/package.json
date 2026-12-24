@@ -7,6 +7,7 @@
     "ours": "node ours.js",
     "shown": "node shown.js",
     "bar": "node bar.js",
+    "slow": "node slow.js",
     "tree": "node tree.js"
   },
   "dependencies": {

@@ -1,0 +1,26 @@
+command:  apps/control/tests/live-start.sh cuts
+commit:   649b44ba5075abf70a541ba7515077520d88ac88
+date:     2026-12-24T10:01:39Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC
+          (AMD Ryzen 7 9800X3D 8-Core Processor, load 8.03 at the start). Times are not for publishing
+
+== build, and the images (after 0 s)
+virtax: vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+== first-database, cut off and called again (after 295 s)
+            cut off at the disk, machine '' (machines, disks, networks, points: 0 1 1 0)
+    ok  cut off at the disk: the second call makes it
+    ok  cut off at the disk: one machine, one disk, one network, no point
+    ok  cut off at the disk: with the school
+            cut off at the filling, machine 'running running' (machines, disks, networks, points: 1 1 1 0)
+    ok  cut off at the filling: the second call makes it
+    ok  cut off at the filling: one machine, one disk, one network, no point
+    ok  cut off at the filling: with the school
+            cut off at the machine, machine 'stopped running' (machines, disks, networks, points: 1 1 1 0)
+    ok  cut off at the machine: the second call makes it
+    ok  cut off at the machine: one machine, one disk, one network, no point
+    ok  cut off at the machine: with the school
+9 checks, 0 failed, 447 s
+all checks passed, everything removed
+
+ended with: 0

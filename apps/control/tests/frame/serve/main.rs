@@ -119,7 +119,8 @@ fn frame(stage: &Stage, router: Arc<Router>, host: &str) -> Frame {
         clock: stage.clock.clone(),
         ids: Arc::new(browser::Numbers::default()),
     };
-    let settings = frame::Settings::new("http", host, browser::people());
+    let mut settings = frame::Settings::new("http", host, browser::people());
+    settings.has_ai = true;
     Frame::new(outside, settings)
 }
 
@@ -208,6 +209,12 @@ async fn obey(
         // To `release-2`. See `Stage::updates` for who gets what.
         "update" => {
             stage.updates().await;
+            json!({})
+        }
+        // From now on, Access gives up a read of every page, or of none.
+        "slow" => {
+            let does = command["does"].as_bool().unwrap();
+            stage.watch.data_takes_too_long(does);
             json!({})
         }
         "ask" => ask(frame, manage, command).await,

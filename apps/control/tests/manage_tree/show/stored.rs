@@ -5,7 +5,7 @@
 //! - RELEASE is the one that was live. It stands in the live database only, so somebody has to say it.
 //!
 //! Files of two different runs would give a picture that is wrong and looks right. So a version or a release
-//! that the ledger doesn't know is an error.
+//! that the ledger doesn't know is an error, and so is a PEOPLE without a line.
 
 use crate::room::{MapRoom, Says};
 use std::collections::BTreeSet;
@@ -19,7 +19,7 @@ fn why<E: Display>(what: impl Display) -> impl FnOnce(E) -> String {
     move |error| format!("{what}: {error}")
 }
 
-pub async fn room(ledger: &Path, people: &Path, live: &str) -> Result<MapRoom, String> {
+pub async fn room(ledger: &Path, path: &Path, live: &str) -> Result<MapRoom, String> {
     // `open` makes a new one if there is none.
     if !ledger.is_file() {
         return Err(format!("{}: there is no such ledger", ledger.display()));
@@ -36,8 +36,12 @@ pub async fn room(ledger: &Path, people: &Path, live: &str) -> Result<MapRoom, S
     if !releases.iter().any(|one| one.as_str() == live) {
         return Err(format!("{live}: the ledger knows only {releases:?}"));
     }
-    let text = std::fs::read_to_string(people).map_err(why(people.display()))?;
+    let text = std::fs::read_to_string(path).map_err(why(path.display()))?;
     let people = text.lines().map(uses).collect::<Result<Vec<_>, _>>()?;
+    // A school has people, so the query has failed.
+    if people.is_empty() {
+        return Err(format!("nobody uses anything: {} is empty", path.display()));
+    }
     for (version, _) in &people {
         let is_known = match version {
             AppVersion::Main => true,

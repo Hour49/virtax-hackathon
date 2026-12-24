@@ -36,7 +36,10 @@ fn it_only_reads_so_nothing_can_be_sent_to_it() {
         let mut owner = room.person(OWNER).await;
         let page = owner.open(MANAGE, TREE).await;
         assert_eq!(page.status, 200);
-        assert!(page.all("form", "action").is_empty());
+        assert!(
+            page.all("form:not([action=\"/sign-out\"])", "action")
+                .is_empty()
+        );
         let sent = owner.post(MANAGE, TREE, &[("still", "yes")]);
         assert_eq!(owner.send(sent).await.status, 404);
         for path in ["/map/tree/", "/map/trees", "/map/tree/1"] {
