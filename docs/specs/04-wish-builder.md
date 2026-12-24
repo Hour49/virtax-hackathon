@@ -91,7 +91,7 @@ Three pages say less, or something else, than one would expect. The words of all
 
 ## What the AI decided for you
 
-*Text and tests, not built yet (#179).*
+*Built (#179), and tested on fakes only: no person has seen a card yet.*
 
 **Why.** Words never say everything, and a check covers only what its writer thought of. When the builder made nine of the ten frozen wishes, 7 of 40 lines of what we had asked for were wrong, and no check noticed one of them ([ten wishes](../../evidence/ten-wishes/README.md)). Work that came in late counted as missed, for example. So before the yes, the person reads at most three **cards**: short sentences of the AI that wrote the code, about what it decided and the words left open. A card stands there only if our check runner has played its steps on the version and all of them passed.
 

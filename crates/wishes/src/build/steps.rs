@@ -61,6 +61,7 @@ enum Does {
     Check(u8),
     Code(u8),
     Blocks,
+    Cards,
 }
 
 /// The check and the code have as many tries each.
@@ -71,7 +72,7 @@ pub const LAST_TRY: u8 = 3;
 /// an update it would leave people behind. A starting value.
 const MOST_ON_EACH_OTHER: usize = 32;
 
-const PLAN: [(&str, Does); 8] = [
+const PLAN: [(&str, Does); 9] = [
     ("app", Does::App),
     ("check-1", Does::Check(1)),
     ("check-2", Does::Check(2)),
@@ -80,6 +81,8 @@ const PLAN: [(&str, Does); 8] = [
     ("code-2", Does::Code(2)),
     ("code-3", Does::Code(LAST_TRY)),
     ("blocks", Does::Blocks),
+    // It has to stay the last one (`Builder::go_on`).
+    ("cards", Does::Cards),
 ];
 
 /// What a done step says, as the ledger keeps it.
@@ -93,6 +96,7 @@ pub(super) enum Done {
     Unusable(Unusable),
     Built(Built),
     Missed(Missed),
+    Cards(Cards),
     No(No),
 }
 
@@ -192,6 +196,7 @@ enum Stand {
         check: FrozenCheck,
         built: Built,
         missed: Missed,
+        cards: Cards,
     },
     Ended(No),
 }
@@ -247,10 +252,15 @@ impl Stand {
                 check,
                 built,
                 missed: Missed::default(),
+                cards: Cards::default(),
             },
             (
                 Self::Built {
-                    app, check, built, ..
+                    app,
+                    check,
+                    built,
+                    cards,
+                    ..
                 },
                 Done::Missed(missed),
             ) => Self::Built {
@@ -258,6 +268,23 @@ impl Stand {
                 check,
                 built,
                 missed,
+                cards,
+            },
+            (
+                Self::Built {
+                    app,
+                    check,
+                    built,
+                    missed,
+                    ..
+                },
+                Done::Cards(cards),
+            ) => Self::Built {
+                app,
+                check,
+                built,
+                missed,
+                cards,
             },
             _ => return None,
         })
@@ -357,7 +384,17 @@ impl Job {
                 self.save(WishState::NotBuilt).await?;
                 Ok(Done::Skipped)
             }
-            (Does::Check(_) | Does::Code(_), _) => Ok(Done::Skipped),
+            (
+                Does::Cards,
+                Stand::Built {
+                    app, check, built, ..
+                },
+            ) => {
+                let records = &check.names().records;
+                let cards = self.cards(&app, records, &built.change).await;
+                cards.map(Done::Cards)
+            }
+            (Does::Check(_) | Does::Code(_) | Does::Cards, _) => Ok(Done::Skipped),
         }
     }
 
@@ -557,6 +594,7 @@ pub(super) fn ended<'a>(
             check,
             built,
             missed,
+            cards,
         } => End::Checked(Box::new(Checked {
             check: check.check().clone(),
             says: check.says().to_owned(),
@@ -568,7 +606,7 @@ pub(super) fn ended<'a>(
             release: app.release,
             not_noticed: missed.not_noticed,
             not_looked_at: missed.not_looked_at,
-            cards: Cards::default(),
+            cards,
             _made_here: (),
         })),
         Stand::Ended(no) => End::No(no),
