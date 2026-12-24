@@ -54,7 +54,8 @@ pub struct Parts {
     pub has_ai: bool,
 }
 
-/// `/`, `/wish`, `/trial/yes`, `/trial/no` and `/use` on `manage.<host>`. Any other address there is a 404.
+/// `/`, `/wish`, `/trial/yes`, `/trial/no` and `/use` on `manage.<host>`. Any other address there is a 404. The
+/// addresses of forms lead to `/` for whoever opens them.
 pub struct Wishes {
     parts: Parts,
     /// Whoever sends a wish holds theirs from the look at their open one until the new one is written down, and
@@ -117,6 +118,8 @@ impl Wishes {
             (&Method::POST, TRIAL_YES) => self.decide(asks, Decision::Yes).await,
             (&Method::POST, TRIAL_NO) => self.decide(asks, Decision::No).await,
             (&Method::POST, USE) => self.use_app(asks).await,
+            // "The app is starting" loads itself again, also in place of the answer to a form.
+            (&Method::GET, WISH | USE) => self.parts.frame.manage_goes_to("/"),
             _ => self.parts.frame.manage_has_no_such_page(),
         }
     }

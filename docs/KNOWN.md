@@ -118,6 +118,8 @@ State them plainly. The README and the video script are written from this file.
   same place, but the focus of the keyboard is lost. A link on the page stops the reloading.
 - If we can't read who is signed in, the page that says so doesn't load itself again. Whoever waits for a wish has to do
   that.
+- A wish that somebody sends while `control` starts is not sent, and nobody says so: they see "The app is starting", and
+  then their first page without it. In Chromium, going back brings the words back.
 - Each view of the pages for wishes reads all versions in the ledger, every 10 seconds while somebody waits. The list
   "Earlier wishes" has no limit.
 - If the database hangs just when somebody goes back to another version, and meanwhile they try a new wish in a second tab

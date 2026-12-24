@@ -178,6 +178,35 @@ fn only_the_answer_got_lost() {
     });
 }
 
+/// They pressed a button while the program started. "The app is starting" loads itself again, and a browser opens the
+/// address of the form for that.
+#[test]
+fn the_address_of_a_form_leads_to_the_first_page() {
+    play(async {
+        let (town, mut ben) = kept().await;
+        let before = town.rows().await;
+        for path in ["/wish", "/use"] {
+            is(&ben.opens(path).await, "their own app");
+            assert_eq!(ben.browser.trail.last().unwrap(), "manage.yours.test/");
+        }
+        assert_eq!(town.rows().await, before);
+    });
+}
+
+/// Whoever pastes a longer text hears that it is too long, and has all of it. With this, a browser would only cut it.
+#[test]
+fn no_browser_cuts_what_they_type() {
+    play(async {
+        let (_town, mut ben) = kept().await;
+        let form = ben.opens("/").await;
+        let back = ben.sends(&form, &"ă".repeat(5_000)).await;
+        is(&back, "too long");
+        for page in [&form, &back] {
+            assert_eq!(page.all("textarea[maxlength]", "maxlength"), [""; 0]);
+        }
+    });
+}
+
 /// No form of ours has such a version.
 #[test]
 fn a_form_about_nothing_changes_nothing() {
