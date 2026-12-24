@@ -1,6 +1,7 @@
 //! `control <profile.json>` starts both listeners, prints their bound addresses, and drains on a signal.
 
 use control::frame::Starting;
+use control::router;
 use control::shell::data::DataEndpoint;
 use control::shell::log::log;
 use control::shell::serve::{Entrance, Shell, Waiting};
@@ -8,8 +9,9 @@ use control::shell::settings::{Settings, SettingsError};
 use control::shell::site::{Public, Sites};
 use control::wiring::system::SystemIds;
 use control::wiring::{self, WiringError};
-use std::io::{Read, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 use tokio::net::TcpListener;
@@ -29,6 +31,23 @@ enum StartError {
     Wiring(#[from] WiringError),
     #[error("cannot bind {part}_address")]
     Listen { part: &'static str },
+    /// Most often it is the same program, started twice.
+    #[error(
+        "{address} is taken. Stop the program that uses it, or change {part}_address in {}.",
+        profile.display()
+    )]
+    Taken {
+        address: SocketAddr,
+        part: &'static str,
+        profile: PathBuf,
+    },
+    #[error("{part}_address in {} can't be used: {address}: {why}", profile.display())]
+    NoSuchAddress {
+        address: SocketAddr,
+        part: &'static str,
+        profile: PathBuf,
+        why: std::io::Error,
+    },
     #[error("cannot register stop signals")]
     Signals,
     #[error("cannot initialize logging")]
@@ -57,11 +76,11 @@ async fn run() -> Result<(), StartError> {
         let place = panic.location().map(ToString::to_string);
         tracing::error!(place, "task panicked");
     }));
-    let settings = settings()?;
+    let (settings, profile) = settings()?;
     let mut terminate = stop_signal(SignalKind::terminate())?;
     let mut interrupt = stop_signal(SignalKind::interrupt())?;
-    let public = bind(settings.public_address, "public").await?;
-    let data = bind(settings.data_address, "data").await?;
+    let public = bind(settings.public_address, "public", &profile).await?;
+    let data = bind(settings.data_address, "data", &profile).await?;
     let public_address = public
         .local_addr()
         .map_err(|_| StartError::Listen { part: "public" })?;
@@ -103,7 +122,7 @@ async fn run() -> Result<(), StartError> {
         parts.work,
         settings.limits,
     );
-    ready(public_address, data_address)?;
+    ready(public_address, data_address, &settings)?;
     tokio::select! { _ = terminate.recv() => {}, _ = interrupt.recv() => {} }
     let cut_off = shell.stop().await;
     if cut_off.requests != 0 || !cut_off.work.is_empty() {
@@ -112,26 +131,46 @@ async fn run() -> Result<(), StartError> {
     Ok(())
 }
 
-fn settings() -> Result<Settings, StartError> {
+/// And the file that they come from.
+fn settings() -> Result<(Settings, PathBuf), StartError> {
     let mut arguments = std::env::args_os().skip(1);
-    let file = arguments.next().ok_or(StartError::Arguments)?;
+    let profile = PathBuf::from(arguments.next().ok_or(StartError::Arguments)?);
     if arguments.next().is_some() {
         return Err(StartError::Arguments);
     }
     let mut text = String::new();
-    std::fs::File::open(file)
+    std::fs::File::open(&profile)
         .and_then(|file| file.take(65_537).read_to_string(&mut text))
         .map_err(|_| StartError::ProfileFile)?;
     if text.len() > 65_536 {
         return Err(StartError::ProfileFile);
     }
-    Ok(Settings::read(&text, &|name| std::env::var_os(name))?)
+    let settings = Settings::read(&text, &|name| std::env::var_os(name))?;
+    Ok((settings, profile))
 }
 
-async fn bind(address: SocketAddr, part: &'static str) -> Result<TcpListener, StartError> {
-    TcpListener::bind(address)
-        .await
-        .map_err(|_| StartError::Listen { part })
+async fn bind(
+    address: SocketAddr,
+    part: &'static str,
+    profile: &Path,
+) -> Result<TcpListener, StartError> {
+    let profile = profile.to_owned();
+    TcpListener::bind(address).await.map_err(|why| {
+        if why.kind() == ErrorKind::AddrInUse {
+            StartError::Taken {
+                address,
+                part,
+                profile,
+            }
+        } else {
+            StartError::NoSuchAddress {
+                address,
+                part,
+                profile,
+                why,
+            }
+        }
+    })
 }
 
 fn twice(listener: TcpListener) -> std::io::Result<(TcpListener, TcpListener)> {
@@ -144,9 +183,12 @@ fn stop_signal(kind: SignalKind) -> Result<Signal, StartError> {
     signal(kind).map_err(|_| StartError::Signals)
 }
 
-fn ready(public: SocketAddr, data: SocketAddr) -> Result<(), StartError> {
+/// The first line is for scripts, the second one for people: `127.0.0.1` would show them nothing.
+fn ready(public: SocketAddr, data: SocketAddr, settings: &Settings) -> Result<(), StartError> {
+    let router::Settings { scheme, host, .. } = wiring::visitors(settings, public.port());
     let mut output = std::io::stdout().lock();
     writeln!(output, "ready public={public} data={data}")
+        .and_then(|()| writeln!(output, "Open {scheme}://app.{host}/ in a browser."))
         .and_then(|()| output.flush())
         .map_err(|_| StartError::Output)
 }
