@@ -35,7 +35,7 @@ Until `switching`, live users are not touched, apart from the short pause for th
 | Switch | the switch's own operation | see "Switch". **Before it, the run asks the live database whether the old release is really live.** If not, the update stops, and nobody's pages are held |
 | Clear up | nothing. All of it can be repeated | `done` or `stopped`, not cleared up: it does all of it again, and `cleared_up` comes last |
 
-**The worlds.** Each world of an update is a fresh copy. In one with the new app, the run changes the database and makes the new release live there, while its gate is still closed. In every world, the test people of the check use the version that runs there. Then the gate opens. No world is used for two versions, and none is there when the piece is over.
+**The worlds.** Each world of an update is a fresh copy. In one with the new app, the run changes the database and makes the new release live there, while its gate is still closed. The switch in that world also gives the test people of the check the version that runs there, and then the gate opens. In a world with the old app nothing is switched. There the gate opens first, because nobody can be moved while it is closed, and then the test people are moved. No world is used for two versions, and none is there when the piece is over.
 
 **Which versions come along.** The ledger says who may return to a version, and not the person's row. Whoever said yes to a version can go back to it, also when they use the main app or another wish today. So an update carries over:
 
@@ -47,11 +47,14 @@ Until `switching`, live users are not touched, apart from the short pause for th
 
 **One round of tests** of a new build, for whatever has no answer yet: its own check, the checks of its parents, and the owner's checks, in one world; then the comparison, in five worlds; then the records of each real person, in two worlds for each of them. A world that was not ready in time goes on starting and takes up room, so the run removes it too. It ends at the first failure, because the next try is new code. **Whatever people save after the copy was taken is not in these tests,** also when somebody starts to use a version during them.
 
-**"We don't know" has a limit.** It costs no try, so a hostile version could keep an update busy for ever: it hangs up during a save, and the visit has no answer. So each build gets three rounds (starting value). After that it stays "unsure": its people go to the old version if that is safe, otherwise to the main app. An old version that is still unknown after three rounds counts as unsafe.
+**"We don't know" has a limit.** It costs no try, so a hostile version could keep an update busy for ever: it switches its machine off in another place each time. So each build gets three rounds (starting value). After that it stays "unsure": its people go to the old version if that is safe, otherwise to the main app. An old version that is still unknown after three rounds counts as unsafe.
 
 | What went wrong | It counts as |
 |---|---|
-| The app gave no answer or too large a page; its machine could not start, was not ready in time or was gone during a visit; the check can't be used | Unsure. The round goes on with the next part, and it is used up |
+| Nobody knows which app gave no answer or too large a page; a machine could not start, was not ready in time or was gone during a visit; the check can't be used | Unsure. The round goes on with the next part, and it is used up |
+| **Only the tested version gave no answer in time**, in a check or in the comparison | Unsure the first time. If a second round, in new worlds, ends in the same place, this part has failed, and the next try hears where (`VersionEvent::Silent`). The place is stored, so it counts after a restart too |
+| Only the tested version gave an answer that the router would show to nobody (`NotShown`), or too large a page | It is the version's fault. In the comparison this try has failed at once. A check says only `request_failed`, as for no answer, so there it takes the second round |
+| The plain new app gave no answer | "Not now", as often as it happens. The owner can stop the update |
 | The check has to type into a field, and in this app it is a list or a box (`CheckError::NotTyped`) | The code is at fault. This try has failed, and the next one gets the reason. In the plain new app it stops the update |
 | Anything else: the database, also in a database change that worked for the plain new app, the ledger, the fleet, the platform, no room | Our own failure. The call ends with "not now", and the round is given back |
 | The program ended | The round is used up, because the version could be what ended it |

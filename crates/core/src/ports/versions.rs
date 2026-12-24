@@ -247,10 +247,13 @@ pub enum VisitError {
     #[error("the machine is not the app of a test world")]
     NotATest,
     /// `NotReached`: nothing was sent. `NoAnswer`: something was, and may have saved. It is also the
-    /// answer when the time was over, when we don't know whether a save was done, and when the router
-    /// would not show the app's answer. `TooLarge`: the page, or more than a thousand operations.
+    /// answer when the time was over, and when we don't know whether a save was done. `TooLarge`: the page, or more than a thousand operations.
     #[error(transparent)]
     Dial(#[from] DialError),
+    /// The app answered, and the router would show it to nobody: a redirect to another site, say, or
+    /// headers that don't fit. That is the fault of the version. `why` has no text of the app.
+    #[error("nobody would see this answer: {why}")]
+    NotShown { why: String },
     /// The database or the ledger failed, before the visit or during it, or saving is paused in the test
     /// world. Also when this person does not use the machine's version there: then nothing was sent.
     #[error(transparent)]
