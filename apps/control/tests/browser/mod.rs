@@ -47,11 +47,23 @@ impl Browser {
 
     /// Our page, and then this page of the app in its frame, from the machine that the person has.
     pub async fn opens(&self, session: &str, path: &str) -> String {
+        let page = self.tries(session, path).await;
+        page.unwrap_or_else(|page| panic!("our page around the app did not come: {page}"))
+    }
+
+    /// The same. `Err`: what came in the place of our page or of the way into its frame.
+    pub async fn tries(&self, session: &str, path: &str) -> Result<String, String> {
         let page = self.ask("GET /", &self.app(), session, "").await;
+        if !page.starts_with("HTTP/1.1 200") {
+            return Err(page);
+        }
         let frame = between(&page, "src=\"http://", "\"");
         let (host, enter) = frame.split_once('/').unwrap();
         let entered = self.ask(&format!("GET /{enter}"), host, "", "").await;
+        if !entered.starts_with("HTTP/1.1 303") {
+            return Err(entered);
+        }
         let cookie = between(&entered, "set-cookie: ", ";");
-        self.ask(&format!("GET {path}"), host, cookie, "").await
+        Ok(self.ask(&format!("GET {path}"), host, cookie, "").await)
     }
 }

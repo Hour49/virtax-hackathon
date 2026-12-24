@@ -16,6 +16,10 @@ mod line;
 mod person;
 mod stage;
 mod stands;
+// Nobody visits during a commit here.
+#[allow(dead_code)]
+#[path = "../whole_update/still.rs"]
+mod still;
 #[path = "../whole_update/virtax.rs"]
 mod virtax;
 #[allow(dead_code)]

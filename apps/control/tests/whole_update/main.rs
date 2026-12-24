@@ -9,6 +9,7 @@ mod apps;
 mod browser;
 mod docker;
 mod film;
+mod still;
 mod virtax;
 #[allow(dead_code)]
 #[path = "../release_checks/wire.rs"]
@@ -160,6 +161,7 @@ impl Server {
             update: parts.owners_update.unwrap(),
             ledger: parts.ledger,
             shell: Shell::start(public, data, parts.work, self.settings.limits),
+            docker: self.virtax.docker.clone(),
         }
     }
 
@@ -184,6 +186,7 @@ struct Open {
     /// Only for reading.
     ledger: Arc<dyn Ledger>,
     shell: Shell,
+    docker: Arc<Docker>,
 }
 
 impl Open {
@@ -226,8 +229,8 @@ impl Open {
     }
 
     /// Until the update is over, or asks the owner something. Somebody uses the normal app meanwhile. The second
-    /// one is how many pages they got.
-    async fn goes_on(&self, visitor: &str) -> (Stops, usize) {
+    /// one is how many pages they got. `live` is the container of the live database.
+    async fn goes_on(&self, visitor: &str, live: &str) -> (Stops, usize) {
         let (since, mut pages, mut last) = (Instant::now(), 0, None);
         loop {
             let standing = self.update.standing();
@@ -243,9 +246,20 @@ impl Open {
             }
             assert!(since.elapsed() < LONGEST, "not over in time: {standing:?}");
             last = Some(standing);
-            let page = self.browser.opens(visitor, "/").await;
-            assert!(!page.starts_with("HTTP/1.1 5"), "{page}");
-            pages += 1;
+            let began = Instant::now();
+            match self.browser.tries(visitor, "/").await {
+                Ok(page) if !page.starts_with("HTTP/1.1 5") => pages += 1,
+                Ok(page) | Err(page) => {
+                    assert!(page.starts_with("HTTP/1.1 5"), "{page}");
+                    let still = &self.docker.still;
+                    let Some(longest) = still.spares(live, began, Instant::now()) else {
+                        panic!("{page}")
+                    };
+                    println!(
+                        "a page failed, not counted: our stand-in held the live database for {longest:?} of it"
+                    );
+                }
+            }
             sleep(Duration::from_millis(200)).await;
         }
     }
@@ -295,8 +309,11 @@ async fn an_update_through_the_live_wiring_carries_a_wish_over_and_keeps_the_oth
     let open = server.opens().await;
     let (sessions, visitor) = open.first_visits(wishes).await;
 
+    let live = server.virtax.databases.lock().unwrap()[&database]
+        .name
+        .clone();
     let update = film::begins(film.as_ref(), &open).await;
-    let (stops, pages) = open.goes_on(&visitor).await;
+    let (stops, pages) = open.goes_on(&visitor, &live).await;
     assert!(pages > 10, "{pages} pages");
     let Stops::Asks(questions) = stops else {
         panic!("nobody was asked: {stops:?}")
@@ -314,7 +331,7 @@ async fn an_update_through_the_live_wiring_carries_a_wish_over_and_keeps_the_oth
         assert!(page.html.contains(ASKS.reads()) && page.html.contains(app));
     }
     film::says_yes(film.as_ref(), &open, &update, question).await;
-    let (stops, _) = open.goes_on(&visitor).await;
+    let (stops, _) = open.goes_on(&visitor, &live).await;
     assert_eq!(stops, Stops::Over(How::Switched));
     let left = shown.kept(&update, &question.version).await.unwrap();
     assert!(left.is_none(), "copies of people's pages are left");

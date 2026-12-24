@@ -1,6 +1,7 @@
 //! Containers in place of what runs in the machines. Each name begins with the one of the run, so that
 //! `whole-update.sh` finds what is left.
 
+use crate::still::Still;
 use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -27,6 +28,7 @@ pub struct Docker {
     /// Where the apps find "data".
     gateway: String,
     number: AtomicUsize,
+    pub still: Arc<Still>,
 }
 
 #[derive(Debug, Clone)]
@@ -41,6 +43,7 @@ impl Docker {
             run,
             gateway,
             number: AtomicUsize::new(0),
+            still: Arc::default(),
         })
     }
 
@@ -84,9 +87,8 @@ impl Docker {
     /// Everything that is on its disk now, as after a power cut. The container stands still meanwhile.
     pub async fn commit(&self, container: &Container, point: &str) -> String {
         let image = format!("{}:{point}", self.run);
-        docker(words(&["commit", &container.name, &image]))
-            .await
-            .unwrap();
+        let commit = docker(words(&["commit", &container.name, &image]));
+        self.still.during(&container.name, commit).await.unwrap();
         image
     }
 
