@@ -10,7 +10,7 @@ The class app is updated from release 1 to release 2 while people use it. The pl
 [docs/specs/05-update-tester.md](../../docs/specs/05-update-tester.md), "Golden path 2 on virtax". Every run keeps what it said in `results/`, also when it fails.
 The times are of a nested VM on a busy desktop and not for publishing.
 
-**Golden path 2 passed on virtax three times (runs 8, 10 and 13); and once more with two mistakes that we planted (run 11), both stopped before anybody had them.** A run passes when it gets
+**Golden path 2 passed on virtax four times (runs 8, 10, 13 and 14); and once more with two mistakes that we planted (run 11), both stopped before anybody had them.** A run passes when it gets
 to its end by itself and every check is ok. Runs with planted mistakes are counted apart, both this one and the one of 15:59, which didn't get to the switch.
 Runs 9 and 12 failed. Before run 8, seven runs without a planted mistake did not pass.
 
@@ -23,6 +23,36 @@ Runs 9 and 12 failed. Before run 8, seven runs without a planted mistake did not
   new release (`-looks.txt`). Run 8 has no such file.
 - **"There is one database: no test world is left"** left out a machine whose `vx machine get` failed, so it could have missed a test world. A later check asks in another way:
   the ledger had six machines in both runs, all of them live and one of them a database, and virtax listed six machines, six disks and six networks. A test world would have been a seventh.
+
+## Run 14, 25 December 2026, 01:21 (`results/golden-2-2026-12-24-232151*`, commit 4100bce4)
+
+**47 checks, 0 failed,** the same 47 as in run 13. The script ended by itself. "Begin" and both yeses went through the owner's real pages, with requests to them and not with a browser. Nothing was planted.
+It ran right after the switch with its kills had passed at the same commit (`evidence/copy-switch/`).
+
+- **The wishes** ended as in runs 8, 10 and 13:
+
+| Wish | Person | What happened | Who said yes |
+|---|---|---|---|
+| 11, `handed-in` | `pupil-3` | Came along. Git alone moved it, and the comparison passed it | Nobody was asked |
+| 1, `missed-deadlines` | `teacher-1` | Came along at the second try. Git's version showed an error page (502) in the wish's own check, twice. The AI's one answer passed the check, and the comparison said "looks different" | `teacher-2`, the owner, after four pairs of pages |
+| 9, `put-away` | `parent-1` | Came along at the first try. Git could not move it. The AI's one answer passed the check, and the comparison said "looks different" | `teacher-2`, the owner, after four pairs of pages |
+| 3, `this-week` | `parent-2` | **Stayed on its old version,** which was tested with the new data as safe. Git's version and two answers of the AI failed the wish's own check at the same step: the check looks for a label that release 2 has renamed | Nobody was asked |
+
+- **The owner's two yeses** came from the test program, as in every run. It opens each pair of pages and looks that the first one is of now and the second one of the new release. It doesn't judge whether a page is good.
+- **The kept pages of the five people** (`-shown/`), read by hand as text, not in a browser: all ten are whole. `teacher-1`, `parent-1` and `pupil-3` have their wish before and after, with "Upcoming work" of release 2 in
+  the menu after it. `parent-2` has "This week" both times and nothing of release 2. `teacher-2`, who asked for nothing, has the normal app of release 1 and then of release 2. The message that `parent-1` had put away
+  before the update is on neither of their two pages.
+- **Pages:** 595 looks of the five people. None was broken, and none took over 2 s. One of the five and the four who save were each told once that the app is newer now.
+- **Saves:** 32 were answered with "saved", and each is in the database once. None was refused or given back.
+  `evidence/history/check.py` (commit 4e1cc52), by hand after the run: no rule broken in 161 pages with messages, 1,566 times a finished save had to be on one, 283 of them across the switch (`-history.txt`).
+- **The AI:** four questions, the same four as in run 13, 0.75 dollars at list prices. For wishes 3 and 9 the answers are word for word those of run 13. The one for
+  wish 1 is another text.
+- **The computer:** the run began only when the load had been under 40 for two minutes. During it, it was 14 to 37 on 16 processors (`-load.txt`), of other programs. No build and no merge check of ours ran beside it. In its
+  first two minutes, before the update began, one small test job of ours did, and a few short commands (a count of the numbers in the README, and commits).
+- **New against run 13:** the commit. It has the changes of batches 14 and 15 in it. Three of them touch what this run does: files of a wish are no longer asked from another wish's machine (#290), a version keeps the check that fits its
+  release (#345, which had nothing to rename here), and pages of the app can't run scripts (#378, which no browser tried here). The checks, the end of each wish and the number of questions are the same.
+- **What it does not show:** it is one run more, with the same four wishes, whose ends we knew before. It is the second normal run in a row that passed with the repair for the error page of run 12, both with the ledger on
+  the other disk. So we still don't know which of the two helped.
 
 ## Run 13, 24 December 2026, 23:04 (`results/golden-2-2026-12-24-210426*`, commit 28955c4)
 

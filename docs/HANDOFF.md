@@ -5,7 +5,7 @@ Replace this file, don't append to it. Keep it under 120 lines. History lives in
 ## NOW (2026-12-24, 23:20 EET)
 
 - **Golden path 1, a wish, has passed on virtax three times, with two different sentences.** The runs and what they don't show are below.
-- **Golden path 2, an update, has passed on virtax three times (runs 8, 10 and 13)** and failed twice since the first pass (runs 9 and 12). A run with two planted mistakes passed too and is counted apart.
+- **Golden path 2, an update, has passed on virtax four times (runs 8, 10, 13 and 14)** and failed twice since the first pass (runs 9 and 12). A run with two planted mistakes passed too and is counted apart.
 - **Batch 13 is on `next` and `main` (28955c4a, 22:21):** 2,905 passed, 0 failed, 76 ignored, with real Postgres, a whole update and a whole wish in containers, 11 tests of the releases and a clean secret scan.
   The script tests were red once, because one of them hit its time limit on a very busy computer. The whole step, repeated alone on the same commit, was green (464 tests).
 - **Batch 14, with this file as its last part:** #326, #325, #333, #311, #335, #330, #332, #343 (with #340), #341, #331, #337, #248 (with #244; one checker for what people saw during an update) and #263.
@@ -43,20 +43,21 @@ Replace this file, don't append to it. Keep it under 120 lines. History lives in
 - **Always say with them:** three runs, two sentences, test programs in the place of the people. Never say that wishes work in general, that a real person did it, or any time.
 - **"This week" works only until Sunday, 27 December.** From Monday, 00:00 UTC, the invented school has nothing in that week. Until then: every run and every film take with that page. Afterwards other words, or a new seed.
 
-### Golden path 2 on virtax: fourteen runs
+### Golden path 2 on virtax: fifteen runs
 
-Three passed, runs 9 and 12 failed, seven before run 8 did not pass, and two had planted mistakes.
+Four passed, runs 9 and 12 failed, seven before run 8 did not pass, and two had planted mistakes.
 
 | Run | Result |
 |---|---|
 | 8 (17:08) and 10 (18:38) | **Passed,** 42 and 46 checks. All answered saves there once, no broken page. Three of four wishes came along, one stayed on its old version, which was tested as safe |
 | 9 (18:02) | Failed at the owner's second question, a 404. Repaired |
-| 11 (19:33), planted | **51 checks, 0 failed.** Two mistakes that we put into the AI's answers were stopped by the comparison alone. Never counted as a third pass. The first planted run (15:59) found both too and didn't get to the switch |
+| 11 (19:33), planted | **51 checks, 0 failed.** Two mistakes that we put into the AI's answers were stopped by the comparison alone. Never counted with the passes. The first planted run (15:59) found both too and didn't get to the switch |
 | 12 (20:15), 8632ad67 | **Failed: 47 checks, 1 failed.** One of 685 pages was our own error page (503). All 36 answered saves were there once, and it switched |
 | 13 (23:04), 28955c4a | **Passed: 47 checks, 0 failed.** All 31 answered saves there once, and none of 590 looks was a broken page. Three of four wishes came along, one stayed on its old version. By hand after it, `evidence/history/check.py` found no broken rule. Its raw files (`golden-2-2026-12-24-210426*`) come with #351 |
+| 14 (25 December, 01:21), 4100bce4 | **Passed: 47 checks, 0 failed.** All 32 answered saves there once, and none of 595 looks was a broken page. The wishes ended as in run 13. By hand after it, `evidence/history/check.py` found no broken rule |
 
 - **Why run 12 failed:** a data request waited 1.5 s for the ledger, behind the commits of the update, and never got to the database. Since #319 a read of a row that nobody is writing no longer waits.
-  **Say only: one normal run with the repair has passed.** That doesn't prove that the cause is gone: run 13 also had its ledger on another disk than run 12.
+  **Say only: two normal runs with the repair have passed.** That doesn't prove that the cause is gone: both also had their ledger on another disk than run 12.
 - Always say with it: we knew the four results before, a busy desktop, no times for publishing, and test programs in the place of the people, the owner's yes included.
 
 ### The switch with kills: two stored runs, both red
