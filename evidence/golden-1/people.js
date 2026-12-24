@@ -64,22 +64,36 @@ let pictures = 0;
  * error page of its own, which would interrupt the next try.
  */
 const GIVEN_UP = /ERR_NETWORK_CHANGED|interrupted by another navigation to "chrome-error:/;
+const saysThatItChanged = () => console.log("            a network of this computer changed, so the page is loaded again");
 async function loads(begin, again = begin) {
   for (let left = 5; ; left--) {
     try {
       return await (left === 5 ? begin() : again());
     } catch (error) {
       if (!left || !GIVEN_UP.test(error.message)) throw error;
-      console.log("            a network of this computer changed, so the page is loaded again");
+      saysThatItChanged();
       await pause(500);
     }
   }
 }
 const goes = (tab, address) => loads(() => tab.goto(address));
+/** Why the last load in this frame failed. */
+const failures = new Map();
+const isAnError = (address) => address.startsWith("chrome-error:");
+/** A page that loads itself, and the first one in a frame, fail without an error here. For any other reason it is one. */
+function isGivenUp(frame) {
+  if (!isAnError(frame.url())) return false;
+  const why = failures.get(frame) ?? "nobody said why";
+  assert.match(why, GIVEN_UP, `a page could not be loaded: ${why}`);
+  saysThatItChanged();
+  return true;
+}
 
+const everybody = [];
 class Person {
   constructor(name) {
     this.name = name;
+    everybody.push(this);
   }
 
   async comes() {
@@ -94,13 +108,29 @@ class Person {
   async tab() {
     const tab = await this.context.newPage();
     tab.setDefaultTimeout(60_000);
+    tab.on("requestfailed", (request) => {
+      if (request.isNavigationRequest()) failures.set(request.frame(), request.failure().errorText);
+    });
     return tab;
   }
 
   /** The app in the frame of our page, once its first page is there. Our own pages stand in the same frame. */
   async inside(tab) {
-    const frame = await (await tab.locator("iframe").elementHandle()).contentFrame();
+    let frame = await this.frameOf(tab);
+    for (let left = 5; isGivenUp(frame); left--) {
+      assert.ok(left, `${this.name}: the network changed at each try`);
+      // The address in the frame works once, so our page has to come with a new one.
+      await goes(tab, tab.url());
+      frame = await this.frameOf(tab);
+    }
     await this.hasTheApp(frame, (heading) => heading.startsWith(GREETING));
+    return frame;
+  }
+
+  /** Once its first load is over. */
+  async frameOf(tab) {
+    const frame = await (await tab.locator("iframe").elementHandle()).contentFrame();
+    await tab.waitForLoadState();
     return frame;
   }
 
@@ -137,8 +167,22 @@ class Person {
     );
   }
 
-  async picture(tab, what) {
-    await tab.screenshot({ path: join(folder, `${String(++pictures).padStart(2, "0")}-${this.name}-${what}.png`) });
+  async picture(tab, what, timeout = 60_000) {
+    await tab.screenshot({ path: join(folder, `${String(++pictures).padStart(2, "0")}-${this.name}-${what}.png`), timeout });
+  }
+
+  /** What stands in each open tab now. Whatever fails here is written down too, so that it doesn't hide why we are here. */
+  async tellsWhatStands() {
+    for (const tab of this.context?.pages() ?? []) {
+      for (const frame of tab.frames()) {
+        const text = await frame.locator("body").innerText({ timeout: 5_000 }).catch((error) => `no text: ${error.message}`);
+        const where = frame.parentFrame() ? "in the frame" : "in a tab";
+        console.log(`            ${this.name} had ${where}: ${frame.url()}: ${text.replace(/\s+/g, " ").slice(0, 300)}`);
+      }
+      await this.picture(tab, "stood-there", 5_000).catch((error) => {
+        console.log(`            no picture: ${error.message.split("\n")[0]}`);
+      });
+    }
   }
 
   /** Our label above the app, and which of these words are on its first page or behind a link with that name. */
@@ -205,12 +249,19 @@ class Person {
   /** To "Your wish is ready to try", without a click in between. */
   async waitsForTheWish() {
     const tab = this.wishing;
+    const address = tab.url();
+    assert.ok(!isAnError(address), "the answer to the wish did not arrive, and a form is not sent twice");
     const [begun, headings] = [Date.now(), []];
     let [heading, waits, since] = ["", 0, 0];
     do {
       assert.ok(Date.now() - begun < LONGEST_WISH, `it takes too long: ${headings}`);
       // In the middle of a reload there is none.
-      heading = await tab.locator("h1").innerText({ timeout: 5_000 }).catch(() => heading);
+      const found = await tab.locator("h1").innerText({ timeout: 5_000 }).catch(() => heading);
+      if (isGivenUp(tab.mainFrame())) {
+        await goes(tab, address);
+        continue;
+      }
+      heading = found;
       if (heading !== headings.at(-1)) {
         headings.push(heading);
         if (heading === WAITS) [waits, since] = [waits + 1, Date.now()];
@@ -219,7 +270,7 @@ class Person {
       const isStuck = heading === WAITS && (waits >= MOST_WAITS || Date.now() - since > LONGEST_WAIT);
       assert.ok(!isStuck, `the wish waits for the ${waits}. time and doesn't go on: ${headings}`);
       await pause(500);
-    } while (NOT_YET.includes(heading));
+    } while (!heading || NOT_YET.includes(heading));
     assert.equal(heading, "Your wish is ready to try", await tab.locator("main").innerText());
     ok(`${this.name}: the wish is ready to try`);
     await this.picture(tab, "ready");
@@ -269,9 +320,7 @@ async function strangersGetNothing(other, marks) {
   ok(`${stays.name} and somebody who is not signed in get nothing of ${other.name}'s wish, also with its address`);
 }
 
-const [yes, stays, no] = await Promise.all([YES, STAYS, NO].map((name) => new Person(name).comes()));
-for (const one of [yes, stays, no]) await one.hasTheNormalApp([], "before");
-await moment("before");
+const [yes, stays, no] = [YES, STAYS, NO].map((name) => new Person(name));
 
 /**
  * Again and again, until the page of the wish says that it is ready. A look that ends later doesn't count.
@@ -323,22 +372,34 @@ async function hasItsOwn(marks, when, what) {
   ok(`${when}: ${yes.name} has their version, with all that was in the trial, and our bar says so`);
 }
 
-const marks = await asksFor(yes);
-await yes.decides("Yes, keep it", "Keep it", "This is your app now");
-await hasItsOwn(marks, "after the yes", "own");
-for (const one of [stays, no]) await one.hasTheNormalApp(marks, "after the yes");
-await moment(`yes ${yes.name}`);
+async function goldenPath() {
+  await Promise.all([yes, stays, no].map((one) => one.comes()));
+  for (const one of [yes, stays, no]) await one.hasTheNormalApp([], "before");
+  await moment("before");
 
-const second = await asksFor(no);
-await no.decides("No, remove it", "Remove it", "This trial is over");
-await no.hasTheNormalApp(second, "after the no");
-const again = await no.tab();
-assert.equal((await goes(again, labelled("try"))).status(), 404);
-ok(`${no.name}: there is no trial any more`);
-await hasItsOwn(marks, "after somebody else's no");
-await stays.hasTheNormalApp([...marks, ...second], "in the end");
-await moment(`no ${no.name}`);
+  const marks = await asksFor(yes);
+  await yes.decides("Yes, keep it", "Keep it", "This is your app now");
+  await hasItsOwn(marks, "after the yes", "own");
+  for (const one of [stays, no]) await one.hasTheNormalApp(marks, "after the yes");
+  await moment(`yes ${yes.name}`);
 
+  const second = await asksFor(no);
+  await no.decides("No, remove it", "Remove it", "This trial is over");
+  await no.hasTheNormalApp(second, "after the no");
+  const again = await no.tab();
+  assert.equal((await goes(again, labelled("try"))).status(), 404);
+  ok(`${no.name}: there is no trial any more`);
+  await hasItsOwn(marks, "after somebody else's no");
+  await stays.hasTheNormalApp([...marks, ...second], "in the end");
+  await moment(`no ${no.name}`);
+}
+
+try {
+  await goldenPath();
+} catch (error) {
+  for (const one of everybody) await one.tellsWhatStands();
+  throw error;
+}
 await browser.close();
 console.log(`            "${STARTING}" was in a frame ${starting} times`);
 console.log(`${checks} checks in ${kind}, ${wrong} failed`);

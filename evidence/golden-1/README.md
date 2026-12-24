@@ -60,7 +60,7 @@ each answer are 2 to 12 questions. On a subscription nobody pays these dollars.
 
 **What is kept,** in `results/`: everything the script says, also when it fails, and the wishes from the ledger with their tests and their
 code. The people and the school are invented. `KEEP` gets the pictures, the logs (also the whole one of the doorman, and
-what happened in the cluster), the last look into the ledger with its open operations, and the answers of the AI with their costs. A run that fails keeps them without `KEEP` too, in a new folder that it names. No file may have the name of the account that
+what happened in the cluster), the last look into the ledger with its open operations, the ledger itself (once `control` has ended), and the answers of the AI with their costs. If a wait runs out, there is also the address, the beginning of the text and a picture of each open tab. The folder stays out of the repo. A run that fails keeps them without `KEEP` too, in a new folder that it names. No file may have the name of the account that
 `claude` is signed in with, the part before the @, in it or in its own name (the path of the home folder doesn't count). The script looks for it at the end, and a search that fails counts
 as a failure.
 

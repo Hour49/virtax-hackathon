@@ -57,7 +57,8 @@ keep() { # CODE
     [ -n "$installs" ] || return 0
     [ "$1" != 0 ] || [ -n "${KEEP:-}" ] || return 0
     kept=${KEEP:-$(mktemp -d)}
-    for one in "$work"/*.said "$work/ledger.json" "$work/events.json" "$work/doorman.log" "$work/ai/spent.jsonl" "$work/ai/answers" "$work/shots"; do
+    # The ledger itself too: it is there when control never got ready, and it has the operations that were taken back.
+    for one in "$work"/*.said "$work"/live.ledger* "$work/ledger.json" "$work/events.json" "$work/doorman.log" "$work/ai/spent.jsonl" "$work/ai/answers" "$work/shots"; do
         [ ! -e "$one" ] || cp -R "$one" "$kept"/ || return 1
     done
     say "what everybody said and saw is in $kept"
@@ -68,7 +69,7 @@ clean() {
     nothing_stops_the_cleanup
     trap '' PIPE
     # The open operations say where a wish got stuck. In a shell of its own, because there may be no answer.
-    [ -z "$is_up" ] || (look) || true
+    [ -z "$is_up" ] || (look) || say "control gave no last answer, so ledger.json is from an earlier moment"
     stop_both
     [ -z "$installs" ] || in_vm "sudo cat $FILES/log" >"$work/doorman.log" || true
     [ -z "$events" ] || kill "$events" 2>/dev/null || true
