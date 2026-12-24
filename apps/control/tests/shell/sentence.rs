@@ -2,7 +2,6 @@
 
 use control::frame::SESSION_COOKIE;
 use control::router;
-use control::shell::site::Site;
 use control::wiring::{Mounted, Ports, mount, mount_with};
 use http::Request;
 use std::sync::Arc;
@@ -74,6 +73,7 @@ async fn pages(mounted: &Mounted) -> Vec<String> {
         if path == "/wish" {
             let origin = format!("http://{host}");
             request = request.method("POST").header("origin", origin);
+            request = request.header("content-type", "application/x-www-form-urlencoded");
         }
         let answer = site.answer(request.body(vec![]).unwrap()).await;
         assert_eq!(answer.status(), status, "{label}{path}");
