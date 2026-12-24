@@ -111,6 +111,36 @@ fn a_save_that_both_still_do_is_not_lost() {
     }
 }
 
+/// The wish makes one of two reminders urgent. The release sends a language with each one, and in one case it also sends
+/// them in another order. Then the place of a save doesn't say which one it was.
+#[test]
+fn a_change_in_another_save_is_never_the_same() {
+    let of = |people: [&str; 2], urgent: &str, more: &str| -> Vec<_> {
+        let remind = |pupil: &str| {
+            let fields = format!("text=Map urgent={}{more}", pupil == urgent);
+            with(operation(Write, "reminders.create", &[pupil]), &fields)
+        };
+        people.map(remind).into()
+    };
+    let (ana, bo) = ("pupil-1", "pupil-2");
+    let new = " lang=1";
+    for (order, urgent, verdict) in [
+        ([ana, bo], ana, Same),
+        ([ana, bo], bo, SAVES),
+        ([bo, ana], bo, SAVES),
+        // It is right, but nobody knows which of the two has moved. A person can't see saves, so it has failed.
+        ([bo, ana], ana, SAVES),
+    ] {
+        let four = [
+            of([ana, bo], "", ""),
+            of([ana, bo], ana, ""),
+            of(order, "", new),
+            of(order, urgent, new),
+        ];
+        assert_eq!(said(&operations(four)), verdict, "{order:?}: {urgent}");
+    }
+}
+
 /// The wish gives the task another title, and the release makes it urgent. Everything else has to stay.
 #[test]
 fn a_save_that_both_change_is_right_in_every_field() {

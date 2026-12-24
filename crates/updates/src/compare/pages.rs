@@ -116,7 +116,8 @@ struct Element<'a> {
 }
 
 impl<'a> Item for Node<'a> {
-    /// Its name and its ID. The class app gives each record an ID, so a task never becomes another task.
+    /// Its name and its ID. So what has an ID never becomes something else. The class app gives one to a task, a
+    /// message, a person and a piece of work, but not to a class, and not to each link to one of these.
     type Kind = (Name<'a>, Option<&'a str>);
 
     fn kind(&self) -> Option<Self::Kind> {
@@ -131,6 +132,12 @@ impl<'a> Item for Node<'a> {
             | Self::Instruction(_)
             | Self::Shared(_) => None,
         }
+    }
+
+    fn words(&self) -> Vec<(&str, &str)> {
+        let mut words = Vec::new();
+        self.add_words(&mut words);
+        words
     }
 
     fn has_both(four: [&Self; 4], reading: Reading) -> Result<(), usize> {
@@ -189,6 +196,31 @@ impl<'a> Item for Node<'a> {
                 1 + is_like(&one.inside, &other.inside).err().unwrap_or(0)
             }
             _ => 0,
+        }
+    }
+}
+
+impl Node<'_> {
+    /// Each attribute, each word of its value, and each word of a text or a comment.
+    fn add_words<'n>(&'n self, words: &mut Vec<(&'n str, &'n str)>) {
+        let words_of = |text: &'n str| {
+            let words = text.split(|letter: char| !letter.is_alphanumeric());
+            words.filter(|word| !word.is_empty())
+        };
+        match self {
+            Self::Element(element) => {
+                for ([_, name], value) in &element.attributes {
+                    words.push((*name, ""));
+                    let value = words_of(value.unwrap_or_default());
+                    words.extend(value.map(|word| (*name, word)));
+                }
+                for node in &element.inside {
+                    node.add_words(words);
+                }
+            }
+            Self::Text(text) => words.extend(words_of(text).map(|word| ("", word))),
+            Self::Comment(text) => words.extend(words_of(text).map(|word| ("", word))),
+            Self::Doctype(_) | Self::Instruction(_) | Self::Shared(_) => {}
         }
     }
 }

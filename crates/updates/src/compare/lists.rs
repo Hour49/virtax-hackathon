@@ -6,6 +6,7 @@
 //! first item that is wrong. What changed is read from the other three alone, so the version has no say in
 //! what it is compared with.
 
+use super::became::became;
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::iter::zip;
@@ -24,6 +25,10 @@ pub(super) trait Item: Eq + Hash {
 
     /// An item can become another one of its kind. `None`: it can only come and go.
     fn kind(&self) -> Option<Self::Kind>;
+
+    /// Its words and values, at any depth, each with the name that it has there. If several items of one kind have
+    /// changed, these say which one became which.
+    fn words(&self) -> Vec<(&str, &str)>;
 
     /// The wish and the release both changed this item. Does the version, the last of the four, have both
     /// changes?
@@ -295,7 +300,7 @@ struct Change {
     /// What was there. Empty: something came in front of this item.
     old: Range<usize>,
     new: Range<usize>,
-    /// One item became another one of its kind.
+    /// One item became another one of its kind, and we know that it is this one.
     same_kind: bool,
 }
 
@@ -344,16 +349,17 @@ fn changes<T: Item>(old: &[T], new: &[T], reading: Reading) -> Option<Vec<Change
     Some(changes)
 }
 
-/// Which item stays as which one: as many equal ones as possible, and then as many of the same kind. If there
-/// are several ways, the earliest. `None`: the lists are too long.
+/// Which item stays as which one: as many equal ones as possible, and then as many as possible of those that became
+/// another one. If there are several ways, the earliest. `None`: the lists are too long.
 fn pairs<T: Item>(old: &[&T], new: &[&T], reading: Reading) -> Option<Vec<(usize, usize)>> {
     let same = zip(old, new).take_while(|(old, new)| old == new).count();
     let (old, new) = (part(old, same..old.len()), part(new, same..new.len()));
     if old.len().saturating_mul(new.len()) > MAX_PAIRS {
         return None;
     }
-    let [old, new] = numbers([old, new]);
-    let moves = table(&old, &new, reading);
+    let ([old, new], items) = numbers([old, new]);
+    let became = became(&items, [&old, &new]);
+    let moves = table(&old, &new, &became, reading);
     let mut pairs: Vec<_> = (0..same).map(|at| (at, at)).collect();
     let (mut at_old, mut at_new) = (0, 0);
     while at_old < old.len() && at_new < new.len() {
@@ -370,26 +376,19 @@ fn pairs<T: Item>(old: &[&T], new: &[&T], reading: Reading) -> Option<Vec<(usize
     Some(pairs)
 }
 
-/// Equal items have equal numbers, and so do their kinds. So the table only compares numbers.
-struct Number {
-    item: usize,
-    kind: Option<usize>,
-}
-
-fn numbers<'a, T: Item>(lists: [&[&'a T]; 2]) -> [Vec<Number>; 2] {
-    let (mut items, mut kinds) = (HashMap::new(), HashMap::new());
-    lists.map(|list| {
+/// Equal items have equal numbers, so the table only compares numbers. With them comes the item of each number.
+fn numbers<'a, T: Item>(lists: [&[&'a T]; 2]) -> ([Vec<usize>; 2], Vec<&'a T>) {
+    let (mut numbers, mut items) = (HashMap::new(), Vec::new());
+    let lists = lists.map(|list| {
         let number = |item: &&'a T| {
-            let next = items.len();
-            let kind = item.kind().map(|kind| {
-                let next = kinds.len();
-                *kinds.entry(kind).or_insert(next)
-            });
-            let item = *items.entry(*item).or_insert(next);
-            Number { item, kind }
+            *numbers.entry(*item).or_insert_with(|| {
+                items.push(*item);
+                items.len() - 1
+            })
         };
         list.iter().map(number).collect()
-    })
+    });
+    (lists, items)
 }
 
 /// What happens next, seen from one item of each list.
@@ -405,23 +404,29 @@ enum Move {
 
 /// The best move for each pair of items, row by row. It is filled from its end, so that the way through it
 /// begins at the start.
-fn table(old: &[Number], new: &[Number], reading: Reading) -> Vec<Move> {
+fn table(
+    old: &[usize],
+    new: &[usize],
+    became: &HashMap<usize, usize>,
+    reading: Reading,
+) -> Vec<Move> {
     let mut moves = vec![Move::Goes; old.len() * new.len()];
     if moves.is_empty() {
         return moves;
     }
-    // One equal item counts more than all pairs of the same kind together.
+    // One equal item counts more than all that became another one.
     let equal = old.len().min(new.len()) + 1;
     // What the rest of both lists is worth, from each item of `new` on.
     let mut worths = vec![0; new.len()];
     for (row, old) in zip(moves.chunks_exact_mut(new.len()), old).rev() {
         let (mut after_new, mut after_both) = (0, 0);
+        let now = became.get(old);
         for ((best, worth), new) in zip(zip(row, &mut worths), new).rev() {
             let after_old = *worth;
-            let pair = if old.item == new.item {
+            let pair = if old == new {
                 equal
             } else {
-                usize::from(old.kind.is_some() && old.kind == new.kind)
+                usize::from(now == Some(new))
             };
             (*best, *worth) = if pair > 0 && pair + after_both >= after_old.max(after_new) {
                 (Move::Stays, pair + after_both)
@@ -445,6 +450,10 @@ mod tests {
 
         fn kind(&self) -> Option<()> {
             None
+        }
+
+        fn words(&self) -> Vec<(&str, &str)> {
+            vec![]
         }
 
         fn has_both(_: [&Self; 4], _: Reading) -> Result<(), usize> {

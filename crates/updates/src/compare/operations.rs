@@ -119,6 +119,18 @@ impl<'a> Item for Operation<'a> {
         Some(self.name)
     }
 
+    /// No field has a space in its name.
+    fn words(&self) -> Vec<(&str, &str)> {
+        let fields = self.content.iter();
+        let fields = fields.map(|(name, value)| (name.as_str(), value.as_str()));
+        let people = self
+            .about
+            .iter()
+            .map(|person| ("a person", person.as_str()));
+        let classes = self.classes.iter().map(|class| ("a class", class.as_str()));
+        fields.chain(people).chain(classes).collect()
+    }
+
     /// Each change in its own field. Whom it is about and in which class are two more of them.
     fn has_both(four: [&Self; 4], _: Reading) -> Result<(), usize> {
         let [_, _, b, b_plus] = four;

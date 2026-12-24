@@ -29,7 +29,7 @@ now there are two, and a line | <li>Map</li> | <li>Map, soon</li> \
     | <li>Map</li><li>Map</li><hr> | <li>Map, soon</li><li>Map</li><hr>
 ";
 
-/// The class app gives each record an ID.
+/// What has an ID is known by it.
 const WITH_IDS: &str = "
 two tasks with one title | <li id=a>Map</li><li id=b>Map</li> | <li id=b>Map</li> \
     | <li id=a>Map</li><li id=b>Map, 7b</li> | <li id=b>Map, 7b</li>
@@ -44,6 +44,116 @@ a new task in front of others that both change \
 fn an_id_says_which_of_two_equal_items_was_changed() {
     check(EQUAL_ITEMS, DIFFERENT);
     check(WITH_IDS, Same);
+}
+
+/// A row of a list of tasks. As in `pages/submissions.php` of the class app, only its link says which task it is.
+fn row(class: &str, task: &str, more: &str) -> String {
+    format!("<li{class}><a href='/submissions?assignment={task}'>Class 7a · {task}</a>{more}</li>")
+}
+
+/// The wish says at one task that all have handed in. The release changes each row, and some releases sort them in
+/// another way too. Then the place of a row doesn't say which one it was.
+#[test]
+fn a_mark_at_another_record_is_never_the_same() {
+    let done = "<b>All handed in</b>";
+    let list = |class: &str, tasks: &[&str], marked: &str| {
+        let more = |task: &str| if task == marked { done } else { "" };
+        let rows = tasks.iter().map(|task| row(class, task, more(task)));
+        rows.collect::<String>()
+    };
+    let new = " class=row";
+    for (old, now, marked, verdict) in [
+        (&["Map", "Poem"][..], &["Map", "Poem"][..], "Map", Same),
+        (&["Map", "Poem"], &["Map", "Poem"], "Poem", DIFFERENT),
+        // They have changed places. Which one of the two has moved?
+        (&["Map", "Poem"], &["Poem", "Map"], "Poem", DIFFERENT),
+        (&["Map", "Poem"], &["Poem", "Map"], "Map", DIFFERENT),
+        // Here it was the last one, and it is the first one now.
+        (
+            &["Map", "Poem", "Trip"],
+            &["Trip", "Map", "Poem"],
+            "Map",
+            Same,
+        ),
+        (
+            &["Map", "Poem", "Trip"],
+            &["Trip", "Map", "Poem"],
+            "Trip",
+            DIFFERENT,
+        ),
+        (
+            &["Map", "Poem", "Trip"],
+            &["Trip", "Map", "Poem"],
+            "Poem",
+            DIFFERENT,
+        ),
+        // The new app doesn't show this task any more, or another one before it.
+        (&["Map", "Poem"], &["Poem", "Essay"], "Poem", DIFFERENT),
+        (&["Map", "Poem"], &["Essay", "Poem"], "Essay", DIFFERENT),
+        (
+            &["Map", "Poem"],
+            &["Essay", "Map", "Poem"],
+            "Essay",
+            DIFFERENT,
+        ),
+        (&["Map", "Poem"], &["Essay", "Map", "Poem"], "Map", Same),
+    ] {
+        let (a, a_plus) = (list("", old, ""), list("", old, "Map"));
+        let found = said(&mains(
+            &a,
+            &a_plus,
+            &list(new, now, ""),
+            &list(new, now, marked),
+        ));
+        assert_eq!(found, verdict, "{now:?}: {marked}");
+    }
+}
+
+/// The same with other ways to change a record: `W` is what the wish adds, and nothing in the other worlds.
+const ANOTHER_RECORD: &str = "
+the text of each row is new | <li>Map W</li><li>Poem</li> | <li>7a: Poem W</li><li>7a: Map</li>
+a line between them | <li>Map W</li><hr><li>Poem</li> | <li>7a Poem W</li><hr><li>7a Map</li>
+a button | <li><a href='/task?id=1'>Map</a>W</li><li><a href='/task?id=2'>Poem</a></li> \
+    | <li class=x><a href='/task?id=2'>Poem</a>W</li><li class=x><a href='/task?id=1'>Map</a></li>
+a line below a task | <li>Map</li>W<li>Poem</li> | <li>7a Poem</li>W<li>7a Map</li>
+a pupil in a table | <table><tr><td>Ana<td>8<tr><td>Bo<td>5 W<tr><td>Cy<td>9</table> \
+    | <table><tr class=x><td>Cy<td>9<tr class=x><td>Ana<td>8 W<tr class=x><td>Bo<td>5</table>
+rows that have nothing in common with the old ones | <li>1 W</li><li>2</li> | <li>One W</li><li>Two</li>
+rows that have as much in common with each of them | <li>Map 1 W</li><li>Map 2</li> \
+    | <li>Map A W</li><li>Map B</li>
+";
+
+#[test]
+fn a_place_does_not_say_which_record_it_is() {
+    for [name, wish, version] in rows(ANOTHER_RECORD) {
+        for added in [
+            "<b>Soon</b>",
+            "<form method=post><button>Hide</button></form>",
+        ] {
+            let [a, a_plus] = ["", added].map(|added| wish.replace('W', added));
+            let [b, b_plus] = ["", added].map(|added| version.replace('W', added));
+            assert_eq!(said(&mains(&a, &a_plus, &b, &b_plus)), DIFFERENT, "{name}");
+        }
+    }
+}
+
+/// To know which row is which, we count for each word how many rows have it. Pages come from machines that nobody
+/// trusts, so there is a limit. Above it nobody knows, and it is never the same.
+#[test]
+fn rows_with_too_much_in_common_are_for_a_person() {
+    let list = |class: &str, rows: usize, more: &str| -> String {
+        let row = |at: usize| {
+            let more = if at == 0 { more } else { "" };
+            let words: String = (0..90).map(|word| format!("w{word} ")).collect();
+            format!("<li{class}>{words}n{at}{more}</li>")
+        };
+        (0..rows).map(row).collect()
+    };
+    for (rows, verdict) in [(200, Same), (220, DIFFERENT)] {
+        let [a, a_plus] = ["", "<b>Soon</b>"].map(|more| list("", rows, more));
+        let [b, b_plus] = ["", "<b>Soon</b>"].map(|more| list(" class=x", rows, more));
+        assert_eq!(said(&mains(&a, &a_plus, &b, &b_plus)), verdict, "{rows}");
+    }
 }
 
 /// If the new app does by itself what the wish did, nobody knows what is left for the wish. The README leaves
