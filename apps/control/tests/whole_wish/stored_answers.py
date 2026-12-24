@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Stands in the place of `claude -p` for whole-wish.sh: it gives the two answers that the AI once gave for wish 3.
+"""Stands in the place of `claude -p` for whole-wish.sh: it gives the three answers that the AI once gave for wish 3.
 
-They are stored in evidence/ten-wishes/run/wish-03. It answers only the two questions that these answers were for: the
+They are stored in evidence/ten-wishes: the test and the code in run/wish-03, and what the AI decided about this very code in
+cards/run/wish-03-product. It answers only the three questions that these answers were for: the
 same instructions to the byte, the same sentence, from a parent, at the first try. For anything else it says why in the
 file `asked` of its CLAUDE_CONFIG_DIR and ends with 3, so an old answer can't pass for one to a new prompt. It doesn't
-compare the app and the test school: whether the answers fit those is what the wish's own test finds out.
+compare the app and the test school: whether the answers fit those is what the wish's own test and the steps of the cards
+find out.
 
 With a file `wrong` in that folder, the code gives its page another link than the wish's own test looks for.
 """
@@ -15,13 +17,15 @@ import re
 import sys
 from pathlib import Path
 
-STORED = Path(__file__).resolve().parents[4] / "evidence/ten-wishes/run/wish-03"
+WISHES = Path(__file__).resolve().parents[4] / "evidence/ten-wishes"
+STORED, DECIDED = WISHES / "run/wish-03", WISHES / "cards/run/wish-03-product"
 MODEL = "claude-opus-5-6"
 # The files crates/wishes/src/build/prompts/NAME.md of the run on 24 December 2026. After a change of a prompt, the AI
 # has to be asked again: don't put a new number here for an old answer.
 PROMPTS = {
     "721be2ac1a5b7e896886af52ab971e121bac43e5142a9a7626ee5d39b36ae946": "wish-check-2",
     "523094d5b1713916a2d6585abab0f6075700aa05818a4cc6e46d4bd99e70394d": "wish-code-3",
+    "3b811cb4488f7f9259300bb95f962070d25612049eb9396d78ef29ed2b32999b": "wish-cards-1",
 }
 AGAIN = {"YOUR LAST ANSWER", "WHY IT CANNOT BE USED", "AN EARLIER CHANGE", "WHAT HAPPENED"}
 
@@ -57,9 +61,13 @@ def answer(instructions, model, question, is_wrong):
     if again := AGAIN & about.keys():
         # What was wrong with the first answer is in there, and nobody else will say it.
         raise Unknown(f"{prompt}: only the first try has an answer. " + " ".join(f"{name}: {about[name]}" for name in sorted(again)))
-    [asked] = [one for one in result["questions"] if one["prompt"] == prompt]
     kind = prompt.rsplit("-", 1)[0]
-    text = (STORED / f"{kind}-try-1.txt").read_text(encoding="utf-8")
+    folder, questions = STORED, result["questions"]
+    if kind == "wish-cards":
+        folder = DECIDED
+        questions = json.loads((folder / "result.json").read_text(encoding="utf-8"))["question"]
+    [asked] = [one for one in questions if one["prompt"] == prompt]
+    text = (folder / f"{kind}-try-1.txt").read_text(encoding="utf-8")
     if is_wrong and kind == "wish-code":
         if text.count(LINK) != 1:
             raise Unknown(f"{prompt}: the stored code has no link to make wrong")

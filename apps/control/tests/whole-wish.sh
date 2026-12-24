@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Golden path 1 with everything real except virtax and the AI: `control` in its `live` wiring, a real Postgres for each
 # machine with a database, the real class app, and one wish from the sentence to the yes. The answers of the AI are the
-# stored ones of evidence/ten-wishes/run/wish-03: whole_wish/stored_answers.py gives them in the place of `claude`, and
-# only to the two questions that they were for. Nothing is asked of a real AI.
+# stored ones of evidence/ten-wishes about wish 3: whole_wish/stored_answers.py gives them in the place of `claude`, and
+# only to the three questions that they were for. Nothing is asked of a real AI.
 # Then once more, with everything new and one word of the stored code wrong: that wish must never be ready to try.
 # If it fails, it says at which step the wish stands, and why.
 # It needs Docker, and opens no port that another computer reaches. However it ends, it removes its containers,

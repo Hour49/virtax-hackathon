@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The program in the place of `claude` answers the two questions that it has answers for, and no other one."""
+"""The program in the place of `claude` answers the three questions that it has answers for, and no other one."""
 import json
 import os
 import subprocess
@@ -37,20 +37,21 @@ class StoredAnswers(unittest.TestCase):
         self.assertTrue(said.startswith("REFUSED "), said)
         self.assertIn(why, said)
 
-    def test_the_two_questions_get_their_answers(self):
-        for prompt, begins in (("wish-check-2", '{"says":'), ("wish-code-3", "CHANGE 1\nNEW pages/this-week.php\n")):
+    def test_the_three_questions_get_their_answers(self):
+        for prompt, begins in (("wish-check-2", '{"says":'), ("wish-code-3", "CHANGE 1\nNEW pages/this-week.php\n"),
+                               ("wish-cards-1", '{"cards":[{"says":"Work from earlier weeks')):
             code, printed, said = self.asks(f"{prompt}.md", question())
             self.assertEqual((code, said), (0, f"{prompt}\n"))
             self.assertTrue(json.loads(printed)["result"].startswith(begins), printed[:200])
 
     def test_the_wrong_code_differs_only_in_its_link(self):
-        for prompt, differs in (("wish-check-2.md", False), ("wish-code-3.md", True)):
+        for prompt, differs in (("wish-check-2.md", False), ("wish-code-3.md", True), ("wish-cards-1.md", False)):
             right, wrong = (json.loads(self.asks(prompt, question(), wrong=wrong)[1])["result"] for wrong in (False, True))
             self.assertEqual(right != wrong, differs)
             self.assertEqual(right, wrong.replace("'That week'", "'This week'"))
 
     def test_a_changed_prompt_gets_no_old_answer(self):
-        for prompt in ("wish-check-2.md", "wish-code-3.md"):
+        for prompt in ("wish-check-2.md", "wish-code-3.md", "wish-cards-1.md"):
             self.refuses("the instructions are none of those", prompt, question(), more=b" ")
 
     def test_another_wish_or_another_person_gets_none(self):
