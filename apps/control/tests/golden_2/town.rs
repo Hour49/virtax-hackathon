@@ -431,8 +431,7 @@ impl Town {
             ai: None,
         };
         let settings = router::Settings::new("http", HOST);
-        let owners = vec![person(OWNER)];
-        let mounted = mount(ports, settings, owners, [3; 32]).await;
+        let mounted = mount(ports, settings, vec![person(OWNER)], [3; 32]).await;
         let mut mounted = mounted.unwrap();
         let updates = Arc::new(outside.updates(&mounted, releases, &help));
         updates.recover().await.unwrap();
