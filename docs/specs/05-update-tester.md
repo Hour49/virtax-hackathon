@@ -35,7 +35,7 @@ Until `switching`, live users are not touched, apart from the short pause for th
 | Switch | the switch's own operation | see "Switch". **Before it, the run asks the live database whether the old release is really live.** If not, the update stops, and nobody's pages are held |
 | Clear up | nothing. All of it can be repeated | `done` or `stopped`, not cleared up: it does all of it again, and `cleared_up` comes last |
 
-**The worlds.** Each world of an update is a fresh copy. In one with the new app, the run changes the database and makes the new release live there, while its gate is still closed. In every world, the test people of the check use the version that runs there. Then the gate opens. No world is used for two versions, and none is there when the piece is over.
+**The worlds.** Each world of an update is a fresh copy. In one with the new app, the run changes the database and makes the new release live there, while its gate is still closed. The switch in that world also gives the test people of the check the version that runs there, and then the gate opens. In a world with the old app nothing is switched. There the gate opens first, because nobody can be moved while it is closed, and then the test people are moved. No world is used for two versions, and none is there when the piece is over.
 
 **Which versions come along.** The ledger says who may return to a version, and not the person's row. Whoever said yes to a version can go back to it, also when they use the main app or another wish today. So an update carries over:
 
