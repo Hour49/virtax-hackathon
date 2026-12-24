@@ -2,6 +2,9 @@
 # `first-database` and `control` themselves, with the `live` profile, on real virtax in the VM of infra/.
 # Nobody else may be using the VM.
 #
+#     live-start.sh cuts       first-database, killed at three places and called again. About a minute
+#     live-start.sh control    everything else. One to two minutes
+#
 # Both programs run on this computer, as they are. The databases and the app are in machines, and the real
 # doorman runs in the VM. A person in Chromium signs in and saves something. In the end, golden path 3 is
 # played at this `control`. However it ends, it removes everything of its own.
@@ -13,13 +16,15 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/../../.." && pwd)
 . "$ROOT/infra/lib.sh"
+what=${1:-}
+[ "$what" = cuts ] || [ "$what" = control ] || die "usage: $0 cuts|control"
 RUN=start-$(random)
 . "$HERE/in-the-vm.sh"
 PUBLIC=127.0.0.1:18180
 DATA=127.0.0.1:18110
 
 shots=$ROOT/evidence/browser/scratch
-[ -d "$ROOT/evidence/browser/node_modules" ] || die "run npm ci --ignore-scripts in evidence/browser first"
+[ "$what" = cuts ] || [ -d "$ROOT/evidence/browser/node_modules" ] || die "run npm ci --ignore-scripts in evidence/browser first"
 mkdir -p "$shots"
 rm -f "$shots/cookies.json"
 
@@ -98,7 +103,7 @@ app_image=$(class_app class-app:start)
 CONTROL_DOORMAN_KEY=$(random)$(random)
 CONTROL_MACHINE_DATABASE_PASSWORD=$(random)$(random)$(random)
 export CONTROL_DOORMAN_KEY CONTROL_MACHINE_DATABASE_PASSWORD CONTROL_VIRTAX_KEY=$VIRTAX_API_KEY
-doorman "$CONTROL_DOORMAN_KEY" "$DATA"
+[ "$what" = cuts ] || doorman "$CONTROL_DOORMAN_KEY" "$DATA"
 echo "virtax: $(vx version)"
 
 part "first-database, cut off and called again"
@@ -140,17 +145,25 @@ cut_it_off() { # NAME
         "$(sql "$(the_machine "$1" | cut -d ' ' -f 1)" 'SELECT count(*) FROM people' || true)"
     remove_ours "$RUN-$1"
 }
-cut_off="$RUN-disk $RUN-machine $RUN-filling"
-# The first one alone: the image is new to virtax then. The other two side by side.
-cut_it_off disk
-cut_it_off machine >"$work/machine.lines" 2>&1 &
-one=$!
-code=0
-cut_it_off filling || code=$?
-wait "$one" || code=$?
-cat "$work/machine.lines"
-[ "$code" = 0 ] || die "a cut did not work"
-checks=$((checks + 3)) failed=$((failed + $(grep -c ^FAILED "$work/machine.lines" || true)))
+ends() {
+    echo "$checks checks, $failed failed, $SECONDS s"
+    [ "$failed" = 0 ]
+    exit
+}
+if [ "$what" = cuts ]; then
+    cut_off="$RUN-disk $RUN-machine $RUN-filling"
+    # The first one alone: the image is new to virtax then. The other two side by side.
+    cut_it_off disk
+    cut_it_off machine >"$work/machine.lines" 2>&1 &
+    one=$!
+    code=0
+    cut_it_off filling || code=$?
+    wait "$one" || code=$?
+    cat "$work/machine.lines"
+    [ "$code" = 0 ] || die "a cut did not work"
+    checks=$((checks + 3)) failed=$((failed + $(grep -c ^FAILED "$work/machine.lines" || true)))
+    ends
+fi
 
 part "first-database"
 profile live "$RUN"
@@ -259,5 +272,4 @@ timeout 200 "$bin/examples/live-start" "$work/live.json" switches >"$work/switch
 grep -E "without|FAILED|checks," "$work/switches.said" || true
 expect "each defence is why" 0 "$code"
 
-echo "$checks checks, $failed failed, $SECONDS s"
-[ "$failed" = 0 ]
+ends

@@ -23,8 +23,8 @@ const DATABASE: &str = "postgres";
 /// Everybody can know it. It opens only a database that has nothing in it: whoever fills one sets our
 /// password in the same transaction.
 pub const STARTING_PASSWORD: &str = "starting-password";
-/// How long a database may take after its machine runs. In our nested VM on a busy computer it took 2 s
-/// at most (24 December 2026).
+/// How long a database may take after its machine runs. In our nested VM on a busy computer it took up
+/// to 2.3 s (24 December 2026).
 const FIRST_ANSWER: Duration = Duration::from_secs(20);
 
 /// A way into a machine by its ID. Whoever uses it limits the time.
