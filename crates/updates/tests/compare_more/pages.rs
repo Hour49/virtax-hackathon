@@ -350,19 +350,20 @@ fn what_both_change_is_found_at_the_deepest_place() {
 #[test]
 fn one_style_is_enough_for_the_wish_to_come_last() {
     let text = "<b>Steps</b>";
-    for style in [
+    let styles = [
         "<link rel=stylesheet href='/new.css'>",
-        "<script>1</script>",
         "<style>b {}</style>",
         "<div><style>b {}</style></div>",
-    ] {
-        for (wish, release) in [(style, text), (text, style)] {
-            let of = |new: &[&str]| format!("<p>A</p>{}", new.concat());
-            let (a, a_plus, b) = (of(&[]), of(&[wish]), of(&[release]));
-            for (end, verdict) in [([release, wish], Same), ([wish, release], DIFFERENT)] {
-                let found = said(&mains(&a, &a_plus, &b, &of(&end)));
-                assert_eq!(found, verdict, "{end:?}");
-            }
+    ];
+    let both_ways = styles.map(|style| [(style, text), (text, style)]);
+    // With a script of the wish, a page is never the same.
+    let script = (text, "<script>1</script>");
+    for (wish, release) in both_ways.into_iter().flatten().chain([script]) {
+        let of = |new: &[&str]| format!("<p>A</p>{}", new.concat());
+        let (a, a_plus, b) = (of(&[]), of(&[wish]), of(&[release]));
+        for (end, verdict) in [([release, wish], Same), ([wish, release], DIFFERENT)] {
+            let found = said(&mains(&a, &a_plus, &b, &of(&end)));
+            assert_eq!(found, verdict, "{end:?}");
         }
     }
 }

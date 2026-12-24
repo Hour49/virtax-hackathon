@@ -259,6 +259,32 @@ impl<'a> Node<'a> {
             Self::Doctype(_) | Self::Instruction(_) | Self::Shared(_) => {}
         }
     }
+
+    /// Those inside of it too, and also in a drawing or a template.
+    fn add_scripts<'n>(&'n self, scripts: &mut Vec<Script<'n, 'a>>) {
+        let Self::Element(element) = self else {
+            return;
+        };
+        if let [_, "script"] = element.name {
+            scripts.push(Script::Element(element));
+        }
+        for (name, value) in &element.attributes {
+            let value = value.unwrap_or_default();
+            if is_script(name, value) {
+                scripts.push(Script::Attribute(*name, value));
+            }
+        }
+        for node in &element.inside {
+            node.add_scripts(scripts);
+        }
+    }
+}
+
+/// What a browser runs: an element with all that is in it, or an attribute with its value.
+#[derive(PartialEq, Eq, Hash)]
+enum Script<'n, 'a> {
+    Element(&'n Element<'a>),
+    Attribute(Name<'a>, &'a str),
 }
 
 fn add_words_of<'n>(text: &'n str, name: &'n str, words: &mut Vec<(&'n str, &'n str)>) {
@@ -304,15 +330,28 @@ pub(super) fn judge(
     let pages = five.map(|page| parts(page, shared, &BTreeSet::new()));
     let is_unclear = |selector: &usize| !is_clear(pages.each_ref().map(|page| page.of(*selector)));
     let in_place: BTreeSet<_> = (0..shared.len()).filter(is_unclear).collect();
+    let mut all: Vec<_> = new_script(&pages).into_iter().collect();
     if in_place.is_empty() {
-        return judge_parts(&pages, shared);
+        all.extend(judge_parts(&pages, shared));
+        return all;
     }
-    let mut all = sure_faults(&pages, shared);
+    all.extend(sure_faults(&pages, shared));
     all.extend(copies(&pages, shared));
     drop(pages);
     let pages = five.map(|page| parts(page, shared, &in_place));
     all.extend(judge_parts(&pages, shared));
     all
+}
+
+/// A script can show or send anything, and nobody has recorded what it does. So the version is never the same if it has one
+/// that the new app doesn't have on this page, or if it has it more often.
+fn new_script([.., b, b_plus]: &[Parts; 5]) -> Option<(Found, String)> {
+    let [in_app, in_version] = [b, b_plus].map(|page| how_often(page.scripts()));
+    let is_new = |(script, number)| in_app.get(script) < Some(number);
+    in_version.iter().any(is_new).then(|| {
+        let place = "a script that the new app doesn't have";
+        (Found::Look(Look::LooksDifferent), place.to_owned())
+    })
 }
 
 /// Is a part with this selector surely the same one in all worlds? There is only one, and if an ID stood around it, then
@@ -460,6 +499,16 @@ impl<'a> Parts<'a> {
     fn of(&self, selector: usize) -> &[SharedPart<'a>] {
         self.shared.get(selector).map_or(&[], Vec::as_slice)
     }
+
+    fn scripts(&self) -> Vec<Script<'_, 'a>> {
+        let mut scripts = Vec::new();
+        let shared = self.shared.iter().flatten();
+        let shared = shared.flat_map(|shared| &shared.part.nodes);
+        for node in self.rest.nodes.iter().chain(shared) {
+            node.add_scripts(&mut scripts);
+        }
+        scripts
+    }
 }
 
 /// A node of the parser's tree. Its type has a name only in the library that scraper uses.
@@ -551,6 +600,13 @@ fn is_form_id(attributes: &BTreeMap<Name, Option<&str>>) -> bool {
     value("type") == Some("hidden")
         && value("name") == Some("_form_id")
         && value("value").is_some_and(|id| FormId::new(id).is_ok())
+}
+
+/// Does a browser run something because of this attribute? It does for `onclick` and all of its kind, and for an address
+/// that is a script, where it leaves out the ends of lines. A page that stands in an attribute can have any script.
+fn is_script([_, name]: &Name, value: &str) -> bool {
+    let address = value.replace(['\t', '\n', '\r'], "").to_ascii_lowercase();
+    name.starts_with("on") || *name == "srcdoc" || address.contains("javascript:")
 }
 
 /// Is there the edge of a block right before this text, and right after it?
