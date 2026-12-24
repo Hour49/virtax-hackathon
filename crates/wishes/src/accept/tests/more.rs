@@ -1,6 +1,6 @@
 //! What the tests for the acceptance criteria leave open.
 
-use super::outside::Trouble;
+use super::outside::{TROUBLE, Trouble};
 use super::stage::{Stage, WEEK, ana, calls_of_a_start, plans, play, steps};
 use crate::accept::steps::{Asked, Job, KIND, id};
 use crate::accept::{Ports, Problem, Stands};
@@ -12,7 +12,7 @@ use yours_core::operation::{
 };
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::{AccessChange, LiveStore, ReleaseState};
-use yours_core::serves::World;
+use yours_core::serves::{AppVersion, World};
 use yours_core::version::{VersionRecord, WishState};
 use yours_testkit::build::{asked, epoch, operation, person, school_time, version, wish};
 use yours_testkit::fleet::{FleetCall, FleetFault};
@@ -374,4 +374,45 @@ fn each_person_starts_one_wish_at_a_time() {
     drop(first);
     let after = run(trials.start(&ana, &plans));
     assert!(matches!(after, Ok(Stands::Trying(_))), "{after:?}");
+}
+
+/// Ana moved while the trial began, so the wish ends and its build goes away. Something fails right there, and
+/// they come back to the app that the wish was built on, before the next `tidy`. The app fits again then, but a
+/// trial now would be one of a version that nobody can open, and a yes to it would stop every update.
+#[test]
+fn a_wish_that_has_lost_its_build_never_begins_a_trial() {
+    let moves_before_the_trial = |stage: &Stage| {
+        let calls = calls_of_a_start();
+        let begins = calls.iter().position(|name| *name == "change_access");
+        let here = stage.clone();
+        stage
+            .outside
+            .before(begins.unwrap(), move || here.move_ana());
+    };
+    let calls = {
+        let stage = Stage::new();
+        moves_before_the_trial(&stage);
+        let answer = run(stage.program().start(&ana(), &steps()));
+        assert_eq!(answer, Err(Problem::Changed));
+        stage.outside.calls()
+    };
+    let retired = calls.iter().rposition(|name| *name == "retire").unwrap();
+    for (number, name) in calls.iter().enumerate().skip(retired) {
+        for what in TROUBLE {
+            let why = format!("{what:?} at call {number}, {name}");
+            let stage = Stage::new();
+            moves_before_the_trial(&stage);
+            stage.outside.trouble(number, what);
+            let _told = play(stage.program().start(&ana(), &steps()));
+            changes(&stage, &AccessChange::MoveTo(AppVersion::Main));
+            let has_build = stage.record("steps").build.is_some();
+            assert_eq!(run(stage.program().tidy()), Ok(()), "{why}");
+            if has_build {
+                // Nothing was removed yet, so the wish still fits.
+                stage.is_trying(&why);
+            } else {
+                stage.is_ended(WishState::NotBuilt, &why);
+            }
+        }
+    }
 }
