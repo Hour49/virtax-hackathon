@@ -206,7 +206,8 @@ outside, or at a moment of a step. Then it starts again, repairs, and goes on un
 - **`at N`** is `{"place", "when", "what", "how", "died", "repair", "after", "saves"}`. `died` and `after` say what somebody finds who looks from outside:
   `release`, `machines` (that are not gone), `test_worlds`, `snapshots`, `half_done` (the kinds of the open operations) and `people`, a list of
   `[person, version, release]` with `main` for the normal app. `repair` lists the places that the program passed after its restart, as `[when, what]`.
-  `saves` is `{"tried", "answered", "lost"}`, where `lost` is a list of `[place, person]`.
+  `saves` is `{"tried", "answered", "lost"}`, where `lost` is a list of `[place, person]`. After the restart the places count on: the first one
+  after an end at place N is N + 1. A save can be lost there too, until the repair has put the old state back.
 - **The checks are those of the crash tests** (`Stage::check`, `Stage::nothing_is_left`), after every end. One that fails ends the program with an
   error, and no line stands there for that place.
 - **The rule is switched off by a fault of the fake:** `LiveFault::ThroughThePause` lets one save through although saves are paused. It is planned for

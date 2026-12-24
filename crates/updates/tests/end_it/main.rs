@@ -254,15 +254,26 @@ fn an_end_just_after_the_switch_goes_on() {
 #[test]
 fn a_lost_save_has_its_place_and_its_person() {
     let place = before_the_switch();
-    let lost = at(place, &["off"])["saves"]["lost"].clone();
-    let lost = lost.as_array().unwrap();
+    let story = at(place, &["off"]);
+    let lost = story["saves"]["lost"].as_array().unwrap();
     assert_eq!(lost.len(), WITHOUT_IT[place - 1].lost);
+    // From the snapshot until the repair has put it back. The places after the restart count on.
     let snapshot = last("before", "capture");
+    let repair = story["repair"].as_array().unwrap();
+    let back = repair
+        .iter()
+        .position(|one| *one == json!(["after", "go_back"]));
+    let back = place + back.unwrap() + 1;
+    let mut places = vec![];
     for one in lost {
         let at = usize::try_from(one[0].as_u64().unwrap()).unwrap();
-        assert!(at >= snapshot && at <= place, "{one}");
+        assert!(at >= snapshot && at <= back, "{one}");
         assert!(["pupil-1", "pupil-2", "pupil-3"].contains(&one[1].as_str().unwrap()));
+        places.push(at);
     }
+    assert!(places.is_sorted_by(|one, next| one < next), "{places:?}");
+    assert!(places.iter().any(|at| *at <= place), "{places:?}");
+    assert!(places.iter().any(|at| *at > place), "{places:?}");
 }
 
 #[test]
