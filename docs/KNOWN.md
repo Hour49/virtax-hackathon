@@ -40,7 +40,10 @@ State them plainly. The README and the video script are written from this file.
   questions together and then refuses. So on a very busy server an honest page can be refused. Nothing is saved then.
 - Putting all machines to sleep before the server stops can't see a wake that is asked for at the very last moment.
 - Database changes have to finish within 10 seconds, or the update fails and nothing changes.
-- Old answers to repeated saves and expired sessions are not deleted yet.
+- A person can save 5,000 times in 24 hours through one version (a starting value). After that, saving is refused until
+  older saves are a day old, and the person sees our page. The count is in memory, so a restart of our server begins it again.
+- The answers to saves stay for a day. A person's next saves then delete them, up to 20 each. Those of people who never
+  save again stay. Expired sessions are not deleted yet.
 - Text with the character U+0000 can't be saved.
 - A save that takes longer than 10 seconds to arrive, or is larger than 1 MB or 1,000 fields, is not read. The page says
   that nothing was saved. We don't have the text then, but going back in the browser usually brings it back.
