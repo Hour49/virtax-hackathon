@@ -97,7 +97,8 @@ begins the update and once after the part "what people see":
     evidence/break-it/page --out break-it.html --golden ... --attacks ... --attacks ...
     evidence/site/pictures.sh evidence/golden-2/results/golden-2-<time>-shown OUT
     evidence/site/fill.py --run evidence/golden-2/results/golden-2-<time>.txt --break-it break-it.html \
-        --template evidence/site/index.template.html --out OUT/index.html --shown evidence/golden-2/results/golden-2-<time>-shown
+        --template evidence/site/index.template.html --out OUT/index.html --shown evidence/golden-2/results/golden-2-<time>-shown \
+        --wish-run evidence/golden-1/results/golden-1-<time>.txt
     evidence/site/preview.sh OUT
     evidence/check-readme --page OUT/index.html     # each number once more, against the stored runs
 

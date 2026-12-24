@@ -66,6 +66,8 @@ OURS = {"golden-2-2026-12-24-160230": "evidence/golden-2/README.md, run 9"}
 # The same for a run that failed by something else, with its cause. We have repaired it (311ef5a2, #319), and each run that
 # passed after it had the repair: evidence/golden-2/README.md, runs 12 and 13.
 REPAIRED = {"golden-2-2026-12-24-181506": "our server waited for a busy disk"}
+# Its ledger was in /tmp, on the main disk. A run whose head has this line had it on another one.
+OTHER_DISK = re.compile(r"^folder: .* with the ledger, was in /data/", re.M)
 # What became of these wishes when they met the same release in an earlier test, in containers and without our server:
 # evidence/first-test-2/run/wish-01, wish-03 and evidence/fourth-wish/run/wish-11, each in move/result.json ("moved_by").
 KNOWN = {"missed-deadlines": "rebuilt", "this-week": "kept", "handed-in": "carried_over"}
@@ -292,12 +294,13 @@ def history(file):
     if len(repaired) > 1:
         raise Missing("the page has no words for more than one run that failed by a cause like this (REPAIRED): " + ", ".join(repaired))
     return apart | {"passes": len(good), "between": between_words(len(between), {name: dict(said)[name] for name in repaired},
-                                                                 sum(ok for name, ok in went if repaired and name > repaired[0])),
+                                                                 [dict(said)[name] for name, ok in went if ok and repaired and name > repaired[0]]),
                     "earlier": good[0], "this": went[-1][1]}
 
 
 def between_words(count, repaired, since):
-    """How often the update failed between two passes and why, as the rest of the sentence about the passes."""
+    """How often the update failed between two passes and why, as the rest of the sentence about the passes. `since` is
+    what the runs say that passed after the repair."""
     if not count:
         return "."
     if not repaired:
@@ -307,8 +310,13 @@ def between_words(count, repaired, since):
     seen = why_not(text).removeprefix(": ")
     if not seen:
         raise Missing(f"{name} failed by a known cause (REPAIRED), and its own lines don't say what people saw")
-    runs = "One normal run with the repair has passed, which does" if since == 1 else f"{since} normal runs with the repair have passed, which does"
-    return (f", and failed {times(count)} in between: {ours}once because {REPAIRED[name]}. In that run {seen}. {runs} not prove that the cause is gone.")
+    moved = sum(bool(OTHER_DISK.search(run)) for run in since)
+    if moved not in (0, len(since)):
+        raise Missing(f"{moved} of the {len(since)} runs since then had their ledger on another disk, and the page has no words for that")
+    disk = ", and the ledger on another disk," if moved else ""
+    runs = f"One normal run with the repair{disk} has" if len(since) == 1 else f"{len(since)} normal runs with the repair{disk} have"
+    return (f", and failed {times(count)} in between: {ours}once because {REPAIRED[name]}. In that run {seen}. "
+            f"{runs} passed, which does not prove that the cause is gone.")
 
 
 def planted_words(runs, stopped):
