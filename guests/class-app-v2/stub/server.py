@@ -49,6 +49,15 @@ def pairs(query):
     return result
 
 
+def form_id(body):
+    """The router looks at the form ID alone. Other names may repeat, as a group of checkboxes does."""
+    fields = parse_qsl(body, keep_blank_values=True, strict_parsing=True, max_num_fields=1000)
+    ids = [value for name, value in fields if name == '_form_id']
+    if len(ids) != 1:
+        raise Refused()
+    return ids[0]
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass  # Never log submitted work, passes, cookies or message bodies.
@@ -224,8 +233,7 @@ class RouterHandler(Handler):
         if self.command == 'POST':
             if self.headers.get_content_type() != 'application/x-www-form-urlencoded' or self.headers.get('Origin') != 'http://' + self.headers.get('Host', '') or self.headers.get('Sec-Fetch-Site', 'same-origin') != 'same-origin':
                 raise Refused()
-            fields = pairs(raw.decode())
-            form = fields.get('_form_id', '')
+            form = form_id(raw.decode())
             registered = STATE.forms.get(form)
             if not registered or registered[:2] != (sid, person) or registered[2] <= time.monotonic():
                 raise Refused()
