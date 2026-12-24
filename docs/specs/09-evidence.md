@@ -139,9 +139,44 @@ kill is `data-kill`; the parts are `data-part="attacks"`, `"kills"` and `"faults
 **To look at before it is merged,** because no test sees it: the page in Chromium and Firefox at 1920, 1280 and 390 px, light and dark, with
 a switch pressed by hand and with the keyboard. At 1920x1080 the first screen shows the heading, the counts and the first row of cards.
 
+## The numbers in the README
+
+**Job:** a number in the table "What ran, and what didn't pass" of [README.md](../../README.md) can't be other than what the stored run says. An
+agent once compared them by hand and found four mistakes that nobody had seen. **Code:** `evidence/check-readme`, Python without packages.
+**Tests:** `evidence/test_check_readme.py`, which also checks the README itself, so `scripts-test/run` turns red with it.
+
+```bash
+evidence/check-readme [--root DIR]      # DIR/README.md against the files below DIR. Without it: this repository
+```
+
+- **A number** is written in digits, or is one of the words one to ten, sixty and twice, in a cell of that table. Not the ones in the address of a link, and not
+  the name of a release ("release 1"). Only this table is read.
+- **It is counted in the raw file,** never read from a text about it: no README.md, no RESULT.md, no printed or stored summary. If a raw file has a
+  sum of its own ("35 checks, 1 failed") that doesn't fit its lines, that is an error too.
+- **One line for each number,** in the order of the table, below `== ` and the first cell of its row as plain text: `    ok` or `FAILED`, the number as the README has it, what was counted, what that is,
+  and the raw file from the root. The last line is `N numbers, M failed`.
+- **Exit code 0** if every number is the counted one, otherwise 1. Also 1, with a line `FAILED` that says why, and never a Python error: a row that has no raw file here, a number
+  that nobody counts, words around a number that the command no longer finds, a raw file that is missing or can't be read, no such table.
+
+| Row | Raw file | Counted there |
+|---|---|---|
+| An update | The file that the row links to, and its `-pages.txt` and `-saves.txt` | Lines `ok` and all checks. In the ledger's row of the update: the wishes, and those whose rebuilt version runs at the end. Saves that were `saved`. Pages, and the `broken` ones with their status |
+| A hostile version | `evidence/golden-3/results/golden-3-*.txt` | Checks in each run, the runs, the attacks, and those that work with no set of defences off |
+| 28 attack scenes | The three files in the example of "Try to break it" | The cards of that page, by state |
+| Ten wishes | `evidence/ten-wishes/run/wish-*/result.json` and `judge.json`, `second-judge/answers.json` | Wishes, those that ended as `checked`, lines, lines that are right and wishes that are right in every line, for each judge |
+| The same ten sentences | `evidence/first-test-2/run/wish-*/`: `move/result.json`, `move/try-*/result.json`, `judge.json`, and `build-1/check.json` | Wishes, those that were moved without losing a right line, the right lines of these and all of them. Wishes that weren't moved because a step with the old label failed |
+| Faults that we planted | The one file in `evidence/faults/results/` that the command names, and `evidence/plans/faults.md` | Faults, those that some test notices, harmless changes, those that the comparison stops. Planned lines |
+| A real app, Pixelfed | `experiments/pixelfed/vm/results/try-*.txt` | Runs without a `FAILED` in which the updated fork shows what was saved with the wish |
+
+**Three numbers are set and not counted:** our target of 9 (`evidence/first-test-2/PLAN.md`), the two hostile versions of X11c (the name of that attack in
+its file), and the one wish and one update for Pixelfed (the releases named in its files). They are compared with where they were set.
+
+When a row gets a new run, its raw file changes here, in the command and in the README together.
+
 ## Done when
 
 - [ ] One command repeats each experiment, and the README lists them.
 - [ ] Every number in the README and the video points to a file in `evidence/`.
+- [ ] `evidence/check-readme` finds every number of the README's table "What ran" in the raw files.
 - [ ] Every attack has both runs: defence on, defence off.
 - [ ] The page "Try to break it" is made from the stored results, and `evidence/break-it/test_page.py` passes.
