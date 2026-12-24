@@ -271,12 +271,12 @@ class Times(unittest.TestCase):
 
     def test_a_subtitle_that_somebody_moved_out_of_its_shot(self):
         def later(cues):
-            return [cue._replace(start=cue.start + 1, end=cue.end + 1) if "in red." in cue.text else cue for cue in cues]
+            return [cue._replace(start=cue.start + 1, end=cue.end + 1) if "Both are red" in cue.text else cue for cue in cues]
         self.assertEqual(len(self.wrong(later)), 1)
 
     def test_one_subtitle_with_words_of_two_shots(self):
         def both(cues):
-            at = next(at for at, cue in enumerate(cues) if "in red." in cue.text)
+            at = next(at for at, cue in enumerate(cues) if "Both are red" in cue.text)
             return [*cues[:at], Cue(cues[at].start, cues[at + 1].end, f"{cues[at].text} {cues[at + 1].text}"), *cues[at + 2:]]
         self.assertIn("words of two shots", self.wrong(both)[-1])
 
@@ -302,7 +302,7 @@ class Numbers(unittest.TestCase):
         self.assertIn("film, the shot at 2:34, said", found[0])
 
     def test_the_screen_has_another_number(self):
-        found = self.failed(plan=changed(PLAN, '"15 of the 29 scenes ran on virtax, 14 without it.', '"16 of the 29 scenes ran on virtax, 14 without it.'))
+        found = self.failed(plan=changed(PLAN, '"15 of the 31 scenes ran on virtax, 16 without it.', '"16 of the 31 scenes ran on virtax, 16 without it.'))
         self.assertTrue(any("on the screen" in line for line in found), found)
 
     def test_a_number_that_nobody_compares(self):
@@ -385,7 +385,7 @@ class Program(unittest.TestCase):
         made, _ = self.make()
         plan = self.folder / "DEMO.md"
         shorter = changed(changed(PLAN, "| 2:23 to 2:34 |", "| 2:23 to 2:33 |"), "| 2:34 to 2:54 |", "| 2:33 to 2:54 |")
-        for why, new in (("not inside of its shot", shorter), ("other words than in the plan", changed(PLAN, "It is on our page, in red.\" | `evidence", "It is on our page.\" | `evidence"))):
+        for why, new in (("not inside of its shot", shorter), ("other words than in the plan", changed(PLAN, "Both are red on our page.\" | `evidence", "Both are on our page.\" | `evidence"))):
             with self.subTest(why=why):
                 plan.write_text(new)
                 code, text = self.run_it("--plan", plan, "check", "film", made / "film.srt")
