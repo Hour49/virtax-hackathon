@@ -4,7 +4,8 @@
 //! the new app with the old. Three people have a wish. One is carried over, one is built again, and one
 //! fails each try. The router, the access check, the check runner and its visits, the copy, the switch
 //! and the run are the real ones. virtax, the databases, the rebuild and the comparison of pages are
-//! fakes (`updates::rebuild` and `updates::compare` have tests of their own).
+//! fakes (`updates::rebuild` and `updates::compare` have tests of their own). So is the test school of the
+//! new release: `live-database.sh` makes the real one on Postgres.
 #![allow(
     clippy::unwrap_used,
     clippy::expect_used,

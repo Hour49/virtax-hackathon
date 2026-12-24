@@ -55,12 +55,19 @@ pub struct ManagePage<'a> {
 impl Frame {
     /// With the look and the policy of all our pages: no script, no frame, and not in a frame.
     pub fn manage_page(&self, page: &ManagePage<'_>) -> Answer {
-        let mut answer = self.page(&Page {
+        self.manage_page_with(page, "")
+    }
+
+    /// The same, and `style` comes after the style of all our pages. It is a part of our program, so nothing
+    /// from outside can get into it. The policy lets no other style in.
+    pub fn manage_page_with(&self, page: &ManagePage<'_>, style: &'static str) -> Answer {
+        let it = Page {
             status: page.says.status(),
             title: page.title,
             body: page.body.clone(),
             frames: None,
-        });
+        };
+        let mut answer = self.page_with(&it, style);
         if let Some(seconds) = page.again_after.filter(|_| !can_be_filled_in(&page.body)) {
             let seconds = HeaderValue::from(u16::from(seconds.get()));
             answer.headers_mut().insert("refresh", seconds);
