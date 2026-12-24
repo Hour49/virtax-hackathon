@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Fills in what follows from other files in our releases (docs/specs/05-update-tester.md, "The releases of the
+# class app").
+echo "releases/make is not built yet" >&2
+exit 1
