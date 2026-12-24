@@ -29,7 +29,8 @@ keep_output() {
         echo "          ($(sed -n 's/^model name\s*: //p' /proc/cpuinfo | head -1), load $(cut -d ' ' -f 1 /proc/loadavg) at the start). Times are not for publishing"
         echo
     } >"$file"
-    OUTPUT_IS_KEPT=yes "$0" "${@:2}" 2>&1 | tee -a "$file" || code=${PIPESTATUS[0]}
+    # What ends the script also reaches `tee`. It has to stay until the cleanup is over, or that dies at its first word.
+    OUTPUT_IS_KEPT=yes "$0" "${@:2}" 2>&1 | { trap '' INT TERM HUP; exec tee -a "$file"; } || code=${PIPESTATUS[0]}
     printf '\nended with: %s\n' "$code" >>"$file"
     say "${file#"$ROOT"/}"
     exit "$code"
