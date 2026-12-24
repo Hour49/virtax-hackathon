@@ -53,7 +53,7 @@ Three passed, runs 9 and 12 failed, seven before run 8 did not pass, and two had
 | 9 (18:02) | Failed at the owner's second question, a 404. Repaired |
 | 11 (19:33), planted | **51 checks, 0 failed.** Two mistakes that we put into the AI's answers were stopped by the comparison alone. Never counted as a third pass. The first planted run (15:59) found both too and didn't get to the switch |
 | 12 (20:15), 8632ad67 | **Failed: 47 checks, 1 failed.** One of 685 pages was our own error page (503). All 36 answered saves were there once, and it switched |
-| 13 (23:04), 28955c4a | **Passed: 47 checks, 0 failed.** All 31 answered saves there once, and none of 590 looks was a broken page. Three of four wishes came along, one stayed on its old version. By hand after it, `evidence/history/check.py` found no broken rule. Its raw files (`golden-2-2026-12-24-210426*`) were not in the repo yet when this was written |
+| 13 (23:04), 28955c4a | **Passed: 47 checks, 0 failed.** All 31 answered saves there once, and none of 590 looks was a broken page. Three of four wishes came along, one stayed on its old version. By hand after it, `evidence/history/check.py` found no broken rule. Its raw files (`golden-2-2026-12-24-210426*`) come with #351 |
 
 - **Why run 12 failed:** a data request waited 1.5 s for the ledger, behind the commits of the update, and never got to the database. Since #319 a read of a row that nobody is writing no longer waits.
   **Say only: one normal run with the repair has passed.** That doesn't prove that the cause is gone: run 13 also had its ledger on another disk than run 12.
