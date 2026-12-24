@@ -554,6 +554,7 @@ People who stay on their old version get a fresh fork of it.
 | 8, 15:08 | None. The real AI | **Passed: 42 of 42 checks, and the script ended by itself.** Wishes 1 and 9 were rebuilt and came along, Elia's was moved by git alone, and wish 3 kept its safe old version. No broken page in 500, and all 33 answered saves are there once |
 | 9, 16:02 | None. The real AI, and the owner's part goes through the owner's real pages | **Failed.** It stopped after the first of two yeses: the page of the second question was a 404, because our page knew no question while the update worked for a moment (`evidence/golden-2/README.md`). Nothing was switched |
 | 10, 16:37 | None. The real AI, and the owner's real pages | **Passed: 46 of 46 checks, and the script ended by itself.** The wishes ended as in run 8. No broken page in 579, and all 36 answered saves are there once |
+| 11, with planted mistakes, 17:33 | None. The real AI, the owner's real pages, and two wrong answers put in before | **Passed: 51 of 51 checks, and the script ended by itself.** Only the comparison stopped the two mistakes, the owner was never asked about them, and the AI's next answers no longer have them. No broken page in 699, but 52 took over 2 s |
 
 **Without an AI,** none of the three wishes can come along: first test 2 showed that git can't move wish 9, and that wishes 1 and 3 merge without a conflict but then a page is broken. So run 4 shows that the update goes to its end, that no save is lost, and that everybody who stays behind is somewhere safe. `COMES` names the wishes that have to come along when there is an AI.
 
@@ -594,6 +595,8 @@ The ledger keeps only the last failure of a version. So the program reads the ro
 |---|---|---|
 | 1, at try 2 | A teacher's message is sent twice | Its own check and the owner's checks pass. The comparison fails, and its reason names `/messages` |
 | 9, at try 1 | "Upcoming work" is in the wrong order | The same, and the reason names `/upcoming` |
+
+**The script never says yes to a planted mistake, as we planted it, word for word.** If the owner is asked about a build that still has that text, it says no, the result names the wish, and that check fails: a test has to catch the mistake, and not the owner. After the no, the version is built again if a try is left, and the owner can be asked about the next build. A build without that text gets its yes, also if the AI has kept the mistake and written it in another way: nothing here notices that.
 
 A version that stops for another reason doesn't count as caught. Then the real AI gets the reason and one more question. Nobody knows whether it repairs the mistake, so these two wishes may stay behind, and then the check "did it come along" fails. If a prompt has changed since run 7, the planted answers are never used, and the check says "never".
 

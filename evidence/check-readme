@@ -133,7 +133,28 @@ def an_update(root, row):
         ]),
         Count("each of {} confirmed saves", [(len(saved), "saves that were saved", saves)]),
         Count("{} earlier runs did not pass", [(len(earlier), "stored runs without a planted mistake before the first that passed", GOLDEN_2)]),
-        Count("{} run with mistakes that we planted", [(len(planted), "stored runs that say that a wish had a planted mistake", GOLDEN_2)]),
+        Count("{} runs with mistakes that we planted", [(len(planted), "stored runs that say that a wish had a planted mistake", GOLDEN_2)]),
+    ]
+
+
+def planted_mistakes(root, row):
+    name = only(re.findall(r"\]\((evidence/golden-2/results/[^)]+)\.txt\)", row), "a link to a run in evidence/golden-2/results")
+    run = f"{name}.txt"
+    log, said = page.log(root / run), text(root / run)
+    names = only(re.findall(rf"{PLANTED.pattern}.*", said), "a line that names the wishes with a planted mistake").split(": ")[-1].split()
+    alone = r': try \d+, \{"own_check":"passed","owner_checks":"passed","comparison":"failed"\}'
+    never_asked = "the owner was never asked about the build with the planted mistake"
+    stopped = [one for one in names if re.search(rf"{one}{alone}", said) and re.search(rf"^    ok  {one}: {never_asked}", said, re.M)]
+    stored = [path for path in files(root, GOLDEN_2) if re.search(r"\nended with: \d+\n\Z", text(path)) and PLANTED.search(text(path))]
+    passed = [path for path in stored if text(path).endswith("\nended with: 0\n") and page.log(path).failed == 0]
+    earlier = [path for path in stored if path not in passed and path < root / run]
+    planted = (len(names), "wishes with a planted mistake", run)
+    return [
+        Count("with {} mistakes that we planted", [planted]),
+        Count("{} of {} were stopped", [(len(stopped), "of these: only the comparison failed, and the owner was never asked", run), planted]),
+        Count("{} of {} checks", [(log.checks - log.failed, "lines ok", run), (log.checks, "lines ok or FAILED", run)]),
+        Count("in {} run", [(len(passed), "runs with a planted mistake that ended with 0 and have no FAILED", GOLDEN_2)]),
+        Count("{} earlier run", [(len(earlier), "stored runs with a planted mistake before it that did not pass", GOLDEN_2)]),
     ]
 
 
@@ -300,6 +321,7 @@ def pixelfed(root, _):
 # How the first cell of a row begins, and who counts it.
 ROWS = {
     "An update from beginning to end": an_update,
+    "The same update with {} mistakes that we planted": planted_mistakes,
     "From a sentence to an app of your own": a_sentence,
     "A hostile version": a_hostile_version,
     "{} attack scenes": attack_scenes,
