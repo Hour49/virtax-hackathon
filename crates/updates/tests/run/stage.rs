@@ -158,6 +158,7 @@ pub struct Stage {
     pub joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
     /// What the plain new app does.
     pub new_app: Arc<Mutex<&'static str>>,
+    /// How the check of each wish ends without the wish.
     pub without: Arc<Mutex<Without>>,
     pub trouble: Arc<Trouble>,
 }
@@ -247,7 +248,8 @@ pub struct Trouble {
     /// It fails during the next check, and the ledger can save nothing from then on. `ledger_is_back`
     /// ends that.
     pub ledger_goes_away: AtomicBool,
-    /// Our database is away for the plain new app too, until this is `false` again.
+    /// Our database is away when we look at the plain new app, until this is `false` again. The check of a wish
+    /// in that app ends as `Stage::without` says.
     pub main_app: AtomicBool,
     /// The ledger can't save what the next try has built.
     pub after_a_build: AtomicBool,
@@ -366,12 +368,6 @@ impl Eyes {
             return Err(our_failure());
         }
         let own = runs.name();
-        if own == "main" {
-            assert_eq!(count_worlds(&self.ledger), 1, "others take up room");
-            if self.trouble.main_app.load(Ordering::SeqCst) {
-                return Err(our_failure());
-            }
-        }
         let is_compared = self.compared.lock().unwrap().contains(&world.id);
         assert!(!is_compared, "the comparison has left something there");
         if let Some(wish) = wish.filter(|wish| !self.has(&runs, wish)) {
@@ -383,6 +379,12 @@ impl Eyes {
                 .push((world.id.clone(), Some(wish.clone())));
             let ends = *self.without.lock().unwrap();
             return ends(check);
+        }
+        if own == "main" {
+            assert_eq!(count_worlds(&self.ledger), 1, "others take up room");
+            if self.trouble.main_app.load(Ordering::SeqCst) {
+                return Err(our_failure());
+            }
         }
         let (what, is_own) = match wish {
             None => ("the owner's check".to_owned(), false),

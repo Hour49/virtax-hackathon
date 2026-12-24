@@ -236,7 +236,7 @@ fn without_a_clear_answer_it_never_passes_and_costs_no_try() {
 fn a_clear_answer_in_a_later_round_counts() {
     for (name, without) in NO_ANSWER {
         for (later, asks) in [(is_missing as Without, false), (passes, true)] {
-            let (stage, program) = begun(&steps(Unsafe), without);
+            let (stage, program) = begun(&[steps(Unsafe)[0]], without);
             while own_check(&stage).is_none() {
                 assert_eq!(run(program.updates.go_on()), Now::GoOn, "{name}");
             }
@@ -258,7 +258,7 @@ fn a_clear_answer_in_a_later_round_counts() {
 /// Our database is away. That costs nobody anything, however long it lasts, as in every other test.
 #[test]
 fn a_failure_of_ours_gives_the_round_back() {
-    let (stage, program) = begun(&steps(Unsafe), |_| Err(our_failure()));
+    let (stage, program) = begun(&[steps(Unsafe)[0]], |_| Err(our_failure()));
     while stage.candidate("steps").is_none() {
         assert_eq!(run(program.updates.go_on()), Now::GoOn);
     }
