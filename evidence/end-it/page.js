@@ -371,7 +371,8 @@ async function start() {
   off.disabled = false;
   begin();
   // A worker that never started would only be missed later, without a network.
-  await Promise.all(pool.free.map(() => pool.ask(["at", String(places.length + 1)], () => {})));
+  // Not over pool.free itself: asking takes a worker out of it.
+  await Promise.all(Array.from({ length: pool.free.length }, () => pool.ask(["at", String(places.length + 1)], () => {})));
   main.dataset.engine = "ready";
 }
 
