@@ -248,7 +248,7 @@ It becomes your app. You can go back at any time.
 <*Keep it*>(/trial/yes; yes steps; version=steps) [Try some more](https://try.yours.test/)"),
     ("yes, but trouble", Says::Failed, "
 # Keep this version?
-! We can't do this right now. We will try again.
+! We can't do this right now. Please try again in a minute.
 > Tick off steps.
 ## Look around yourself
 A test can't see everything.
@@ -268,7 +268,7 @@ What you saved while you tried it goes away too. Your own app stays as it is.
 <Remove it>(/trial/no; no steps; version=steps) [Try some more](https://try.yours.test/)"),
     ("no, but trouble", Says::Failed, "
 # Remove this version?
-! We can't do this right now. We will try again.
+! We can't do this right now. Please try again in a minute.
 > Tick off steps.
 What you saved while you tried it goes away too. Your own app stays as it is.
 <Remove it>(/trial/no; no steps; version=steps) [Try some more](https://try.yours.test/)"),
@@ -326,7 +326,7 @@ Your own app is kept.
 {another}"),
     ("another app, but trouble", Says::Failed, "
 # You use the normal app
-! We can't do this right now. We will try again.
+! We can't do this right now. Please try again in a minute.
 Your own app is kept.
 ## Which app do you use?
 - The normal app | You use this
