@@ -45,10 +45,10 @@ use yours_core::ports::kept_pages::KeptPages;
 use yours_core::ports::ledger::Ledger;
 use yours_core::serves::World;
 use yours_fleet::machines;
-use yours_testkit::build::{person, release, version};
+use yours_testkit::build::version;
 use yours_testkit::guest::Inside;
 use yours_testkit::platform::FakePlatform;
-use yours_updates::run::{How, OwnerSays, Question};
+use yours_updates::run::{How, Question};
 
 /// Uses the normal app.
 const VISITOR: &str = "pupil-3";
@@ -295,13 +295,7 @@ async fn an_update_through_the_live_wiring_carries_a_wish_over_and_keeps_the_oth
     let (sessions, visitor) = open.first_visits().await;
 
     let film = Film::of_this_run();
-    let update = match &film {
-        Some(film) => {
-            film.gets_ready(&open).await;
-            film.begins(&open).await
-        }
-        None => open.update.begin(&release("release-2")).await.unwrap(),
-    };
+    let update = film::begins(film.as_ref(), &open).await;
     let (stops, pages) = open.goes_on(&visitor).await;
     assert!(pages > 10, "{pages} pages");
     let Stops::Asks(questions) = stops else {
@@ -322,17 +316,7 @@ async fn an_update_through_the_live_wiring_carries_a_wish_over_and_keeps_the_oth
     for (page, app) in [(&home.old, OLD), (&home.new, NEW)] {
         assert!(page.html.contains(ASKS.reads()) && page.html.contains(app));
     }
-    if let Some(film) = &film {
-        film.says_yes(&open, &update).await;
-    } else {
-        let answer = OwnerSays {
-            version: question.version.clone(),
-            build: question.build.clone(),
-            by: person(film::OWNER),
-            is_fine: true,
-        };
-        open.update.owner_says(&answer).await.unwrap();
-    }
+    film::says_yes(film.as_ref(), &open, &update, question).await;
     let (stops, _) = open.goes_on(&visitor).await;
     assert_eq!(stops, Stops::Over(How::Switched));
     let left = shown.kept(&update, &question.version).await.unwrap();

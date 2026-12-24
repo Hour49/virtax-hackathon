@@ -9,10 +9,36 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use tokio::time::sleep;
 use yours_core::ids::UpdateId;
+use yours_testkit::build::{person, release};
+use yours_updates::run::{OwnerSays, Question};
 
 /// Five browsers sign in, or the pointer loads four pages again and presses.
 const LONGEST: Duration = Duration::from_secs(900);
-pub const OWNER: &str = "teacher-1";
+const OWNER: &str = "teacher-1";
+
+/// The owner's "Begin": their pointer in a filmed run, and otherwise the test.
+pub async fn begins(film: Option<&Film>, open: &Open) -> UpdateId {
+    let Some(film) = film else {
+        let begun = open.update.begin(&release("release-2")).await;
+        return begun.unwrap();
+    };
+    film.gets_ready(open).await;
+    film.begins(open).await
+}
+
+/// The owner's yes, in the same way.
+pub async fn says_yes(film: Option<&Film>, open: &Open, update: &UpdateId, question: &Question) {
+    if let Some(film) = film {
+        return film.says_yes(open, update).await;
+    }
+    let answer = OwnerSays {
+        version: question.version.clone(),
+        build: question.build.clone(),
+        by: person(OWNER),
+        is_fine: true,
+    };
+    open.update.owner_says(&answer).await.unwrap();
+}
 
 pub struct Film {
     facts: PathBuf,
@@ -50,7 +76,7 @@ impl Film {
     }
 
     /// Everybody signs in, and the film begins.
-    pub async fn gets_ready(&self, open: &Open) {
+    async fn gets_ready(&self, open: &Open) {
         let with_wish = ALL.iter().map(|wish| (wish.who, wish.reads()));
         let people = with_wish.chain([(VISITOR, "asked for nothing")]);
         let people = people.map(|(who, says)| json!({ "person": who, "name": who, "says": says }));
@@ -68,7 +94,7 @@ impl Film {
             .await;
     }
 
-    pub async fn begins(&self, open: &Open) -> UpdateId {
+    async fn begins(&self, open: &Open) -> UpdateId {
         self.tells("begin", "");
         self.waits("the owner pressed \"Begin\"", || {
             open.update.standing() != Standing::Nothing
@@ -80,7 +106,7 @@ impl Film {
     }
 
     /// The owner's yes to the only question, and the ledger has it from them.
-    pub async fn says_yes(&self, open: &Open, update: &UpdateId) {
+    async fn says_yes(&self, open: &Open, update: &UpdateId) {
         self.tells("asks", ASKS.id);
         self.waits("the owner said yes", || {
             !matches!(open.update.standing(), Standing::WaitsForOwner { .. })
