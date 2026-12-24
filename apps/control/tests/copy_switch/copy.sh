@@ -139,11 +139,14 @@ for _ in 1 2 3 4; do
     read -r other its <<<"$(one_more)"
     if [ "$its" = "$at" ]; then break; fi
 done
-echo "            the address was $at, the next one has $its"
+expect "the next machine has the same address" "${at:-an address}" "${its:-none}"
 soon 20 answers "$other"
 does connect "$gone"
-expect "with the old ID, nobody is reached" yes "$([[ "$heard" == *Err* ]] && [[ "$heard" != *28P01* ]] && echo yes)"
+# Only virtax's own answer counts. After any other error, nobody knows who would have been reached.
+expect "with the old ID, nobody is reached: there is no such machine" yes "$([[ "$heard" == *'"the machine could not be reached: it does not exist"'* ]] && echo yes)"
 expect "and nobody asked the other machine" 0 "$(asked_in "$other")"
+does connect "$other"
+expect "and the way was open: with its own ID, the other machine asks for a password" yes "$([[ "$heard" == *"28P01"* ]] && echo yes)"
 remove_labelled "part=$RUN"
 
 part "and the live system"
