@@ -2,6 +2,7 @@
 
 mod check;
 mod code;
+mod on_a_wish;
 mod rebuild;
 mod runs;
 mod support;

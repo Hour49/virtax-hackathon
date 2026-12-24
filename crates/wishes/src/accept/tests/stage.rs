@@ -2,7 +2,8 @@
 
 use super::outside::{Outside, Through, Trouble};
 use crate::accept::{Ports, Problem, Stands, Trials};
-use crate::build::{self, Builder, Checked, End, NewWish, Role, Settings};
+use crate::build::{self, Builder, Checked, End, NewWish, NotYet, Role, Settings};
+use crate::versions::Machines;
 use serde_json::json;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -139,6 +140,8 @@ pub struct Stage {
     pub ledger: Arc<FakeLedger>,
     pub live: Arc<FakeLive>,
     pub fleet: Arc<FakeFleet>,
+    /// What the program gets as its fleet, and for the files in the machines.
+    pub machines: Arc<Machines>,
     pub clock: Arc<FakeClock>,
     pub model: Arc<FakeModel>,
     /// Every call of the program goes through it.
@@ -215,6 +218,7 @@ impl Stage {
             runner: Arc::new(Runner::new(log, Arc::new(NoHook))),
             builder: Arc::default(),
             before: platform.everything(),
+            machines: Machines::new(&fleet, &platform, &ledger),
             platform,
             ledger,
             live,
@@ -226,16 +230,21 @@ impl Stage {
         }
     }
 
-    /// The first half of a wish. The calls that it needs do not count.
-    pub fn build(&self, idea: &Idea) -> Checked {
-        let ended = run(self.builder().start(NewWish {
+    /// The first half of a wish, up to where it ends or waits.
+    pub fn ask(&self, idea: &Idea) -> Result<End, NotYet> {
+        run(self.builder().start(NewWish {
             version: version(idea.id),
             family: family(idea.family),
             author: person(idea.author),
             role: Role::Pupil,
             words: Text::new(idea.words).unwrap(),
             parent: idea.parent.clone(),
-        }));
+        }))
+    }
+
+    /// The first half of a wish. The calls that it needs do not count.
+    pub fn build(&self, idea: &Idea) -> Checked {
+        let ended = self.ask(idea);
         self.outside.forget();
         match ended {
             Ok(End::Checked(checked)) => *checked,
@@ -259,8 +268,8 @@ impl Stage {
 
     fn ports(&self) -> Ports {
         Ports {
-            fleet: self.through(&self.fleet),
-            workspace: self.through(&self.platform),
+            fleet: self.through(&self.machines),
+            workspace: self.through(&self.machines),
             store: self.through(&self.live),
             release: self.through(&self.live),
             ledger: self.through(&self.ledger),
@@ -269,7 +278,7 @@ impl Stage {
         }
     }
 
-    fn builder(&self) -> Arc<Builder> {
+    pub fn builder(&self) -> Arc<Builder> {
         let new = || Arc::new(self.new_builder(&self.ports()));
         self.builder.get_or_init(new).clone()
     }

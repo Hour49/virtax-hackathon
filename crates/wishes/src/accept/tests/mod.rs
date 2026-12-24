@@ -5,6 +5,7 @@ mod back;
 mod look;
 mod more;
 mod more_answers;
+mod on_a_wish;
 mod outside;
 mod stage;
 mod start;

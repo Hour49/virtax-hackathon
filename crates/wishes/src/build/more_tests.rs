@@ -3,6 +3,7 @@
 
 use super::steps::{Asked, plan};
 use super::{Builder, End, NewWish, No, NotYet, Ports, Role, Settings};
+use crate::versions::Machines;
 use serde_json::json;
 use std::pin::pin;
 use std::sync::Arc;
@@ -14,7 +15,7 @@ use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::operation::{
     NoHook, Operation, OperationState, Outcome, Resume, Runner, StepState,
 };
-use yours_core::ports::fleet::{Fleet, NewBuild};
+use yours_core::ports::fleet::Fleet;
 use yours_core::ports::guest::DialError;
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::StoreError;
@@ -25,7 +26,7 @@ use yours_core::text::Text;
 use yours_core::version::{VersionRecord, WishState};
 use yours_testkit::answers::{FakeChecks, check_run};
 use yours_testkit::build::{
-    built, family, file, operation, person, release, school_time, version, wish as version_of,
+    family, file, operation, person, release, school_time, version, wish as version_of,
 };
 use yours_testkit::fleet::{FakeFleet, FleetCall, FleetFault};
 use yours_testkit::guest::{Inside, PlainApp};
@@ -163,21 +164,9 @@ impl Setup {
 
     /// A version on top of another one, as it is after its wish was accepted.
     fn add_version(&self, id: &str, parent: AppVersion) -> VersionRecord {
-        let row = run(async {
-            let base = self.ledger.base(&release("release-1")).await.unwrap();
-            let build = NewBuild {
-                version: version(id),
-                parent: base.unwrap().point,
-                files: vec![],
-            };
-            let mut row = built(id);
-            let point = self.fleet.publish(&build).await.unwrap();
-            row.build.as_mut().unwrap().clean_point = point;
-            row
-        });
-        let row = VersionRecord { parent, ..row };
-        run(self.ledger.save_version(&row)).unwrap();
-        row
+        let page = format!("CHANGE 1\nNEW pages/{id}.php\nCONTENT\nPage of {id}\nEND\nDONE");
+        let machines = Machines::new(&self.fleet, &self.platform, &self.ledger);
+        machines.add_version(id, parent, "release-1", &page)
     }
 
     /// The program ends in the middle of the first `copy_world`: one machine is there, and nobody has
