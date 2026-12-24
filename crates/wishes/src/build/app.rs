@@ -6,9 +6,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use yours_core::formats::change::{Change, FilePath, SourceFile};
 use yours_core::ids::{PointId, ReleaseId};
-use yours_core::ports::fleet::FleetError;
-use yours_core::ports::ledger::Ledger;
-use yours_core::serves::AppVersion;
+use yours_core::lease::Lease;
+use yours_core::ports::platform::PlatformError;
 
 /// Every file of an app with its text, in the order of the paths.
 pub(super) type Files = BTreeMap<FilePath, String>;
@@ -28,25 +27,8 @@ pub(super) struct App {
 /// matters, and a silent choice makes wrong code.
 const LARGEST_APP: usize = 200 * 1024;
 
-/// `NotBuilt` if there is none, or not any more.
-pub(super) async fn clean_point(
-    ledger: &dyn Ledger,
-    app: &AppVersion,
-    release: &ReleaseId,
-) -> Result<PointId, FleetError> {
-    let point = match app {
-        AppVersion::Main => ledger.base(release).await?.map(|base| base.point),
-        AppVersion::Wish(id) => {
-            let build = ledger.version(id).await?.and_then(|version| version.build);
-            build.map(|build| build.clean_point)
-        }
-    };
-    point.ok_or(FleetError::NotBuilt)
-}
-
-/// Reads the files in a machine of its own.
-pub(super) async fn read(ports: &Ports, point: &PointId) -> Result<Vec<SourceFile>, FleetError> {
-    let lease = ports.fleet.workspace(point).await?;
+/// Every file in this machine. It is given back before this answers, so none waits while the AI thinks.
+pub(super) async fn read(ports: &Ports, lease: Lease) -> Result<Vec<SourceFile>, PlatformError> {
     let files = ports.workspace.read_all(lease.machine()).await?;
     lease.finish();
     Ok(files)

@@ -24,7 +24,8 @@ impl Rebuild for Builder {
                 NoWay::NotBuilt(_) | NoWay::NoBase(_) => FleetError::NotBuilt,
                 NoWay::Ledger(error) => error.into(),
             })?;
-            let main = read(ports, &made_of.main).await?;
+            let lease = ports.fleet.workspace(&made_of.main).await?;
+            let main = read(ports, lease).await.map_err(FleetError::from)?;
             let files = files_of(main, &made_of.builds).map_err(|_| {
                 let why = "The files of the version that this one is built on can't be made again.";
                 NotUsable(why.to_owned())

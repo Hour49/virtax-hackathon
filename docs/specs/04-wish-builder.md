@@ -41,7 +41,7 @@ The AI writes **search-and-replace blocks** in plain text: the file, the text to
 - At most 32 wishes can stand on each other (starting value), because an update tests each one with the checks of all that it stands on.
 - **If the wish ends because something below it is gone, doesn't make its files, or is one too many,** the person reads that the owner has to look at it. Only if the parent itself is gone, the person is asked to wish again: an update has built it again then.
 - **Trouble with the main app's machine only delays a wish,** also if virtax refuses to start it. A link in its files, or a file of another kind, ends the wish, and the owner has to look at it.
-- **If no machine starts from the parent's clean point any more,** we have to know whose fault it is. Whoever made the parent can end its machine on purpose, and the new wish would wait for ever. So if it can't start, or its start is refused, in all three runs of a check, we start the main app's machine once. If that works, it is the parent: the wish ends, and the owner has to look at it. If not, it is our own trouble, and the wish waits. A wish on the main app itself always waits.
+- **If no machine starts from the parent's clean point any more,** we have to know whose fault it is. Whoever made the parent can end its machine on purpose, and the new wish would wait for ever. So if it can't start, or its start is refused, in all three runs of a check, we make the same test world once with the main app in it. If that works, it is the parent: the wish ends, and the owner has to look at it. If not, it is our own trouble, also if only the database of the test world doesn't start, and the wish waits. A wish on the main app itself always waits.
 
 ## Checks are data
 
