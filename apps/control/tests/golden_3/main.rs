@@ -16,6 +16,7 @@ use scenes::{ANA, BEN, Town, session_key};
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
+use switches::Switches;
 use tokio::net::TcpListener;
 use town::Doors;
 use yours_core::formats::release::{AppSource, ImageRef};
@@ -76,7 +77,7 @@ async fn versions(fleet: &FakeFleet, ledger: &FakeLedger, live: &FakeLive, app: 
     }
 }
 
-async fn offline() -> (Town, Shell) {
+async fn offline() -> (Town, Arc<Switches>, Shell) {
     let live = Arc::new(FakeLive::new(School::invented(), release("release-1")));
     let ledger = Arc::new(FakeLedger::default());
     let clock = Arc::new(FakeClock::new(school_time()));
@@ -131,8 +132,8 @@ fn doorman_limits() -> doorman::Limits {
 /// long as one of them is there.
 #[tokio::test]
 async fn a_hostile_version_gets_nothing_and_each_defence_is_why() {
-    let (town, shell) = offline().await;
-    let checks = town.plays_every_scene().await;
+    let (town, switches, shell) = offline().await;
+    let checks = town.plays_every_scene(&switches).await;
     let wrong = checks.iter().filter(|check| !check.ok);
     let wrong: Vec<_> = wrong.map(|check| &check.what).collect();
     assert!(wrong.is_empty(), "{wrong:#?}");
