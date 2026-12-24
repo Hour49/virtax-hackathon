@@ -267,8 +267,7 @@ This table belongs near the top of the README, under the picture. Today a judge 
 | "Is the attack real?" | Of six attacks in golden path 3, one never works, also without defences. One attack on the database works (X11c) | Both stand in the table. The video says "five of the six" and mentions X11c |
 | "May I use this?" | There is no licence yet | The owner and Tudor decide |
 
-**What our own documents still say wrongly:** `docs/HANDOFF.md` says that the move of first test 2 is still running, and `docs/KNOWN.md` doesn't
-have its result. Both come from before #143.
+**Missing in our own documents:** `docs/KNOWN.md` doesn't have the result of first test 2 yet (`next` at 4bff051).
 
 ## Decisions for the owner
 
