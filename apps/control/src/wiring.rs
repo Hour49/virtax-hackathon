@@ -36,6 +36,7 @@ use yours_core::ports::live::{LiveStore, ReleaseState};
 use yours_core::ports::model::Model;
 use yours_core::ports::router::PageGate;
 use yours_core::ports::system::{Clock, Ids};
+use yours_core::ports::updates::OpenYeses;
 use yours_core::ports::versions::Observations;
 use yours_core::secret::Secret;
 use yours_core::time::Time;
@@ -112,6 +113,7 @@ pub async fn mount(
     let observations = visits_to_test_worlds(&ports, access.clone());
     let jobs = Jobs::new(ports.live.clone(), ports.release.clone(), vec![]);
     let made = Made::new(&ports, observations.clone())?;
+    made.write_down_yeses().await;
     let outside = router::Outside {
         live: ports.live,
         release: ports.release,
@@ -231,6 +233,14 @@ impl Made {
             wishing: Arc::new(wishing),
             has_ai: ports.ai.is_some(),
         })
+    }
+
+    /// An update can be the next thing that happens, and it goes by what the ledger says. This asks no machine.
+    /// The program starts also when it fails: `Settling` does it again right after that.
+    async fn write_down_yeses(&self) {
+        if self.trials.write_down().await.is_err() {
+            tracing::warn!("no answer from the stores, so an open yes may not be written down yet");
+        }
     }
 
     fn pages(&self, frame: Arc<Frame>, outside: &frame::Outside) -> Wishes {
