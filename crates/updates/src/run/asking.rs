@@ -49,7 +49,9 @@ pub(super) fn blame(error: CheckError) -> Blame {
         CheckError::NotTyped { .. } => Blame::TheCode { why },
         // `NotATest`: the machine is gone, and it can switch itself off.
         CheckError::BadCheck { .. }
-        | CheckError::Visit(VisitError::Dial(_) | VisitError::NotATest) => Blame::Nobody { why },
+        | CheckError::Visit(
+            VisitError::Dial(_) | VisitError::NotShown { .. } | VisitError::NotATest,
+        ) => Blame::Nobody { why },
         CheckError::Visit(VisitError::Store(_)) => Blame::Us { why },
     }
 }
