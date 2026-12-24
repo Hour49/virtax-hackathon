@@ -26,8 +26,8 @@ pub(super) trait Item: Eq + Hash {
     /// An item can become another one of its kind. `None`: it can only come and go.
     fn kind(&self) -> Option<Self::Kind>;
 
-    /// Its words and values, at any depth, each with the name that it has there. If several items of one kind have
-    /// changed, these say which one became which.
+    /// Its first words and values, at any depth, each with the name that it has there: about `MAX_WORDS`. If several items
+    /// of one kind have changed, these say which one became which.
     fn words(&self) -> Vec<(&str, &str)>;
 
     /// The wish and the release both changed this item. Does the version, the last of the four, have both

@@ -15,6 +15,10 @@ const MAX_LOOKS: usize = 4_000_000;
 /// An item that changed, with its number.
 type Changed<'i, T> = (usize, &'i T);
 
+/// So many words of an item say which one it is, counted from its start. Elements can stand inside each other 256 times,
+/// and each one has all the words of those in it.
+pub(super) const MAX_WORDS: usize = 200;
+
 /// What became of the items that changed, by their numbers. Equal items have equal numbers, and `items` has the item
 /// of each number. What isn't in the result is gone, or new, or nobody knows.
 pub(super) fn became<T: Item>(items: &[&T], [old, new]: [&[usize]; 2]) -> HashMap<usize, usize> {

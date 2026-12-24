@@ -2,6 +2,7 @@
 //! release.
 
 use super::Found;
+use super::became::MAX_WORDS;
 use super::lists::{Item, Reading, begins_right, same_difference, value_fits};
 use super::types::{Fault, Gap};
 use std::borrow::Cow;
@@ -128,7 +129,8 @@ impl<'a> Item for Operation<'a> {
             .iter()
             .map(|person| ("a person", person.as_str()));
         let classes = self.classes.iter().map(|class| ("a class", class.as_str()));
-        fields.chain(people).chain(classes).collect()
+        let words = people.chain(classes).chain(fields);
+        words.take(MAX_WORDS).collect()
     }
 
     /// Each change in its own field. Whom it is about and in which class are two more of them.

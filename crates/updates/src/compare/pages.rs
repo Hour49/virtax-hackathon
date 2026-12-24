@@ -3,6 +3,7 @@
 //! the form ID.
 
 use super::Found;
+use super::became::MAX_WORDS;
 use super::lists::{self, Item, Reading, is_like, same_difference, value_fits};
 use super::types::{Fault, Look};
 use scraper::{ElementRef, Node as Parsed, Selector};
@@ -227,28 +228,34 @@ impl<'a> Node<'a> {
         names
     }
 
-    /// Each attribute, each word of its value, and each word of a text or a comment.
+    /// Each attribute, each word of its value, and each word of a text or a comment, until there are enough.
     fn add_words<'n>(&'n self, words: &mut Vec<(&'n str, &'n str)>) {
-        let words_of = |text: &'n str| {
-            let words = text.split(|letter: char| !letter.is_alphanumeric());
-            words.filter(|word| !word.is_empty())
-        };
         match self {
             Self::Element(element) => {
                 for ([_, name], value) in &element.attributes {
-                    words.push((*name, ""));
-                    let value = words_of(value.unwrap_or_default());
-                    words.extend(value.map(|word| (*name, word)));
+                    if words.len() < MAX_WORDS {
+                        words.push((name, ""));
+                        add_words_of(value.unwrap_or_default(), name, words);
+                    }
                 }
                 for node in &element.inside {
-                    node.add_words(words);
+                    if words.len() < MAX_WORDS {
+                        node.add_words(words);
+                    }
                 }
             }
-            Self::Text(text) => words.extend(words_of(text).map(|word| ("", word))),
-            Self::Comment(text) => words.extend(words_of(text).map(|word| ("", word))),
+            Self::Text(text) => add_words_of(text, "", words),
+            Self::Comment(text) => add_words_of(text, "", words),
             Self::Doctype(_) | Self::Instruction(_) | Self::Shared(_) => {}
         }
     }
+}
+
+fn add_words_of<'n>(text: &'n str, name: &'n str, words: &mut Vec<(&'n str, &'n str)>) {
+    let parts = text.split(|letter: char| !letter.is_alphanumeric());
+    let parts = parts.take(MAX_WORDS.saturating_sub(words.len()));
+    let found = parts.filter(|word| !word.is_empty());
+    words.extend(found.map(|word| (name, word)));
 }
 
 /// A part of a page that is compared on its own.

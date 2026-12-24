@@ -165,6 +165,33 @@ fn rows_with_too_much_in_common_are_for_a_person() {
     }
 }
 
+/// Elements can stand inside each other 256 times, and each one has all the words of those in it. So only the first 200
+/// words of a row say which one it is.
+#[test]
+fn a_long_row_is_known_by_its_beginning() {
+    let words: String = (0..250).map(|word| format!("w{word} ")).collect();
+    let list = |class: &str, own_first: bool, more: &str| -> String {
+        let row = |own: &str, more: &str| {
+            let text = if own_first {
+                [own, " ", &words]
+            } else {
+                [&words, " ", own]
+            };
+            format!("<li{class}>{}{more}</li>", text.concat())
+        };
+        row("Map", more) + &row("Poem", "")
+    };
+    for (own_first, verdict) in [(true, Same), (false, DIFFERENT)] {
+        let [a, a_plus] = ["", "<b>Soon</b>"].map(|more| list("", own_first, more));
+        let [b, b_plus] = ["", "<b>Soon</b>"].map(|more| list(" class=x", own_first, more));
+        assert_eq!(
+            said(&mains(&a, &a_plus, &b, &b_plus)),
+            verdict,
+            "{own_first}"
+        );
+    }
+}
+
 /// Release 2 has the title of a task in a `header`, which is compared on its own. The ID stands around it.
 #[test]
 fn the_id_around_a_shared_part_says_whose_it_is() {
