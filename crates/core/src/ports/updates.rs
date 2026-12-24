@@ -135,6 +135,7 @@ pub enum NoBuild {
     /// - the answer of the AI breaks the format or does not fit the files, or what it makes does not start,
     /// - a question that may have been paid got no answer (`ModelError`),
     /// - the new parent is another wish, and its machine does not start or does not give its files,
+    /// - a build on the way to the new parent does not make the files that it names,
     /// - the AI has to be asked, and a file of the new app is no UTF-8 text with LF line ends.
     ///
     /// The next try gets the reason. It goes to the AI, so it has no expectation of the check and nobody's

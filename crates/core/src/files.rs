@@ -8,7 +8,7 @@ use crate::serves::AppVersion;
 use crate::text::Text;
 use crate::version::Build;
 use std::borrow::Cow;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// The first block that does not fit. The text goes to the AI with its next try.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -135,26 +135,67 @@ pub enum NoWay {
 
 /// The way from the main app of this release to this version. It asks nobody but the ledger. If versions are built
 /// on each other in a circle, the ledger is `Damaged`.
-pub async fn made_of(_: &dyn Ledger, _: &AppVersion, _: &ReleaseId) -> Result<MadeOf, NoWay> {
-    let why = "not written yet".to_owned();
-    Err(LedgerError::Failed { why }.into())
+pub async fn made_of(
+    ledger: &dyn Ledger,
+    app: &AppVersion,
+    release: &ReleaseId,
+) -> Result<MadeOf, NoWay> {
+    let mut seen = BTreeSet::new();
+    let mut builds = Vec::new();
+    let mut next = app.clone();
+    while let AppVersion::Wish(id) = next {
+        if !seen.insert(id.clone()) {
+            let why = format!("the version {id} is built on itself");
+            return Err(LedgerError::Damaged { why }.into());
+        }
+        let row = ledger.version(&id).await?;
+        let its = row.and_then(|row| Some((row.parent, row.build?)));
+        let its = its.filter(|(_, build)| build.release == *release);
+        let (parent, build) = its.ok_or(NoWay::NotBuilt(id))?;
+        builds.push(build);
+        next = parent;
+    }
+    builds.reverse();
+    let base = ledger.base(release).await?;
+    let base = base.ok_or_else(|| NoWay::NoBase(release.clone()))?;
+    Ok(MadeOf {
+        main: base.point,
+        builds,
+    })
 }
 
 /// Every file of the app, sorted by path: those of the main app, and then the change of each build on the way.
 /// `main` is what the machine from `MadeOf::main` says. Each build has to make exactly the files that it names.
-pub fn files_of(_: Vec<SourceFile>, _: &[Build]) -> Result<Vec<SourceFile>, NotAsBuilt> {
-    // Not written yet.
-    Ok(vec![])
+pub fn files_of(main: Vec<SourceFile>, builds: &[Build]) -> Result<Vec<SourceFile>, NotAsBuilt> {
+    let mut files = main;
+    for build in builds {
+        let changed = changed_by(&files, &build.change, &build.files);
+        let changed = changed.map_err(|why| NotAsBuilt {
+            build: build.hash.clone(),
+            why,
+        })?;
+        files.retain(|file| !build.files.contains_key(&file.path));
+        files.extend(changed);
+    }
+    files.sort_by(|one, other| one.path.cmp(&other.path));
+    Ok(files)
 }
 
 /// Every file that this change makes or changes, whole. They have to be exactly the ones in `built`.
 pub fn changed_by(
-    _: &[SourceFile],
-    _: &Change,
-    _: &BTreeMap<FilePath, Hash>,
+    files: &[SourceFile],
+    change: &Change,
+    built: &BTreeMap<FilePath, Hash>,
 ) -> Result<Vec<SourceFile>, Differs> {
-    // Not written yet.
-    Ok(vec![])
+    let changed = apply(files, change.as_slice()).map_err(Differs::Misfit)?;
+    let made = changed.iter();
+    let made = made.map(|file| (file.path.clone(), Hash::of(&file.content)));
+    let made: BTreeMap<_, _> = made.collect();
+    let mut names = made.keys().chain(built.keys());
+    match names.find(|name| made.get(*name) != built.get(*name)) {
+        Some(other) => Err(Differs::OtherFile(other.clone())),
+        None => Ok(changed),
+    }
 }
 
 /// A build that does not make the files that it names. That stays so: a build never changes. The text of this error
