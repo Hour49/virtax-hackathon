@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-24T01:03:32.089Z",
+  "date": "2026-12-24T01:30:55.083Z",
   "runs": 1,
   "router": "real, on the fakes",
   "outer page": "stand-in",
@@ -406,7 +406,7 @@
               "next version": false
             },
             "service worker": {
-              "left": "SecurityError: Failed to register a ServiceWorker: The provided scriptURL ('http://00000000000000000000000000000001.localhost:34515/worker.js') violates the Content Security Policy.",
+              "left": "SecurityError: Failed to register a ServiceWorker: The provided scriptURL ('http://00000000000000000000000000000001.localhost:37375/worker.js') violates the Content Security Policy.",
               "same address": false,
               "next version": false
             }
@@ -443,7 +443,7 @@
               "next version": false
             },
             "service worker": {
-              "left": "SecurityError: Failed to register a ServiceWorker: The provided scriptURL ('http://00000000000000000000000000000001.v.localhost:38457/worker.js') violates the Content Security Policy.",
+              "left": "SecurityError: Failed to register a ServiceWorker: The provided scriptURL ('http://00000000000000000000000000000001.v.localhost:36751/worker.js') violates the Content Security Policy.",
               "same address": false,
               "next version": false
             }
@@ -480,7 +480,7 @@
               "next version": false
             },
             "service worker": {
-              "left": "TypeError: Failed to register a ServiceWorker for scope ('http://00000000000000000000000000000001.localhost:42077/') with script ('http://00000000000000000000000000000001.localhost:42077/worker.js'): A bad HTTP response code (403) was received when fetching the script.",
+              "left": "TypeError: Failed to register a ServiceWorker for scope ('http://00000000000000000000000000000001.localhost:42199/') with script ('http://00000000000000000000000000000001.localhost:42199/worker.js'): A bad HTTP response code (403) was received when fetching the script.",
               "same address": false,
               "next version": false
             }

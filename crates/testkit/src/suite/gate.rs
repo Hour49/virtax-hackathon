@@ -1,5 +1,6 @@
 //! The suite for `PageGate`. A gate that closes too early lets a page save while an update changes
-//! the database, and one that forgets somebody keeps them waiting.
+//! the database, one that waits for a hostile page makes everybody miss the update, and one that forgets
+//! somebody keeps them waiting.
 
 use super::cases;
 use std::future::Future;
@@ -15,13 +16,18 @@ pub const NOT_PROVEN: [&str; 3] = [
     "a visitor who leaves does not keep the gate from closing",
 ];
 
-/// People who open pages.
+/// People who open pages and save.
 pub trait Visitors: Send + Sync {
-    /// One more page request. Its page stays in the machine until `one_is_done`.
+    /// One more page view. It stays in the machine until `one_is_done`, or until the gate ends it. Then
+    /// it asks again.
     fn one_comes(&self);
+    /// One more save. It stays in the machine until `one_is_done`, or until the gate ends it.
+    fn one_saves(&self);
     fn in_machines(&self) -> usize;
-    /// One page in a machine gets its answer.
+    /// One request in a machine gets its answer. The suite asks only while all of them are of one kind.
     fn one_is_done(&self);
+    /// The time that a closing gate gives to running saves goes by.
+    fn saves_take_too_long(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>>;
     /// Done when nobody can go on by themselves.
     fn settle(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>>;
 }
@@ -35,7 +41,9 @@ pub struct Setup {
 /// Runs every case.
 pub async fn run(make: impl AsyncFn() -> Setup) {
     cases! { make;
-        closing_waits_for_every_page
+        closing_ends_page_views_and_waits_for_saves
+        a_save_that_takes_too_long_does_not_keep_the_gate_open
+        a_save_has_all_its_time_again_when_the_gate_opens
         a_closed_gate_holds_pages_until_it_opens
         closing_and_opening_can_be_repeated
         a_closing_that_was_given_up_leaves_the_gate_closed
@@ -56,24 +64,70 @@ impl Setup {
         self.visitors.settle().await;
     }
 
+    async fn save(&self, count: usize) {
+        for _ in 0..count {
+            self.visitors.one_saves();
+        }
+        self.visitors.settle().await;
+    }
+
     async fn is_done(&self) {
         self.visitors.one_is_done();
         self.visitors.settle().await;
     }
 }
 
-async fn closing_waits_for_every_page(setup: Setup) {
+async fn closing_ends_page_views_and_waits_for_saves(setup: Setup) {
     setup.come(2).await;
-    assert_eq!(setup.visitors.in_machines(), 2);
+    setup.save(2).await;
+    assert_eq!(setup.visitors.in_machines(), 4);
     let mut closes = setup.gate.close();
-    assert!(!is_done(&mut closes));
+    assert!(!is_done(&mut closes), "two saves are still in a machine");
+    setup.visitors.settle().await;
+    assert_eq!(setup.visitors.in_machines(), 2, "a page view goes on");
     // Somebody who comes now does not make it longer.
     setup.come(1).await;
+    setup.save(1).await;
     assert_eq!(setup.visitors.in_machines(), 2);
     setup.is_done().await;
-    assert!(!is_done(&mut closes), "one page is still in a machine");
+    assert!(!is_done(&mut closes), "one save is still in a machine");
     setup.is_done().await;
     assert!(is_done(&mut closes));
+    assert_eq!(setup.visitors.in_machines(), 0);
+    setup.gate.open();
+    setup.visitors.settle().await;
+    // The two that were ended, and the two that came later.
+    assert_eq!(setup.visitors.in_machines(), 4, "somebody was forgotten");
+}
+
+async fn a_save_that_takes_too_long_does_not_keep_the_gate_open(setup: Setup) {
+    setup.save(2).await;
+    let mut closes = setup.gate.close();
+    assert!(!is_done(&mut closes));
+    setup.visitors.saves_take_too_long().await;
+    // The gate may need one more look to end them, and they need a moment to go.
+    let _ = is_done(&mut closes);
+    setup.visitors.settle().await;
+    assert_eq!(setup.visitors.in_machines(), 0);
+    drop(closes);
+    assert!(is_done(&mut setup.gate.close()));
+    setup.gate.open();
+    setup.visitors.settle().await;
+    assert_eq!(setup.visitors.in_machines(), 0, "a save was sent again");
+}
+
+/// The update was called off in time.
+async fn a_save_has_all_its_time_again_when_the_gate_opens(setup: Setup) {
+    setup.save(1).await;
+    {
+        let mut closes = setup.gate.close();
+        assert!(!is_done(&mut closes));
+    }
+    setup.gate.open();
+    setup.visitors.saves_take_too_long().await;
+    setup.visitors.settle().await;
+    assert_eq!(setup.visitors.in_machines(), 1);
+    setup.is_done().await;
     assert_eq!(setup.visitors.in_machines(), 0);
 }
 
@@ -104,7 +158,7 @@ async fn closing_and_opening_can_be_repeated(setup: Setup) {
 }
 
 async fn a_closing_that_was_given_up_leaves_the_gate_closed(setup: Setup) {
-    setup.come(1).await;
+    setup.save(1).await;
     {
         let mut closes = setup.gate.close();
         assert!(!is_done(&mut closes));

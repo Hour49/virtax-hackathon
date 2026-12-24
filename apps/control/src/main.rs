@@ -1,8 +1,122 @@
-//! The control program: starts everything and wires it together.
+//! `control <profile.json>` starts both listeners, prints their bound addresses, and drains on a signal.
 
+use control::shell::data::DataEndpoint;
+use control::shell::log::log;
+use control::shell::serve::{Entrance, Shell};
+use control::shell::settings::{Settings, SettingsError};
+use control::shell::site::Public;
+use control::wiring::{self, WiringError};
+use std::io::{Read, Write};
+use std::net::SocketAddr;
 use std::process::ExitCode;
+use std::sync::Arc;
+use tokio::net::TcpListener;
+use tokio::signal::unix::{Signal, SignalKind, signal};
+use tracing_subscriber::filter::LevelFilter;
+use tracing_subscriber::util::SubscriberInitExt;
 
-fn main() -> ExitCode {
-    eprintln!("control is not built yet");
-    ExitCode::FAILURE
+#[derive(Debug, thiserror::Error)]
+enum StartError {
+    #[error("usage: control <profile.json>")]
+    Arguments,
+    #[error("cannot read profile file (at most 64 KiB of UTF-8)")]
+    ProfileFile,
+    #[error(transparent)]
+    Settings(#[from] SettingsError),
+    #[error(transparent)]
+    Wiring(#[from] WiringError),
+    #[error("cannot bind {part}_address")]
+    Listen { part: &'static str },
+    #[error("cannot register stop signals")]
+    Signals,
+    #[error("cannot initialize logging")]
+    Logging,
+    #[error("cannot report readiness")]
+    Output,
+}
+
+#[tokio::main]
+async fn main() -> ExitCode {
+    match run().await {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("{error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+async fn run() -> Result<(), StartError> {
+    log(LevelFilter::INFO, std::io::stderr)
+        .try_init()
+        .map_err(|_| StartError::Logging)?;
+    // Rust's default hook prints arbitrary panic payloads, which may contain a request or a key.
+    std::panic::set_hook(Box::new(|panic| {
+        let place = panic.location().map(ToString::to_string);
+        tracing::error!(place, "task panicked");
+    }));
+    let settings = settings()?;
+    let mut terminate = stop_signal(SignalKind::terminate())?;
+    let mut interrupt = stop_signal(SignalKind::interrupt())?;
+    let public = bind(settings.public_address, "public").await?;
+    let data = bind(settings.data_address, "data").await?;
+    let public_address = public
+        .local_addr()
+        .map_err(|_| StartError::Listen { part: "public" })?;
+    let data_address = data
+        .local_addr()
+        .map_err(|_| StartError::Listen { part: "data" })?;
+    let parts = wiring::connect(&settings, public_address.port()).await?;
+    let shell = Shell::start(
+        Entrance {
+            door: Box::new(public),
+            site: Arc::new(Public::new(&settings.host, parts.sites)),
+        },
+        Entrance {
+            door: Box::new(data),
+            site: Arc::new(DataEndpoint::new(parts.doorman_key, parts.access)),
+        },
+        parts.work,
+        settings.limits,
+    );
+    ready(public_address, data_address)?;
+    tokio::select! { _ = terminate.recv() => {}, _ = interrupt.recv() => {} }
+    let cut_off = shell.stop().await;
+    if cut_off.requests != 0 || !cut_off.work.is_empty() {
+        tracing::error!(requests = cut_off.requests, work = ?cut_off.work, "stop deadline reached");
+    }
+    Ok(())
+}
+
+fn settings() -> Result<Settings, StartError> {
+    let mut arguments = std::env::args_os().skip(1);
+    let file = arguments.next().ok_or(StartError::Arguments)?;
+    if arguments.next().is_some() {
+        return Err(StartError::Arguments);
+    }
+    let mut text = String::new();
+    std::fs::File::open(file)
+        .and_then(|file| file.take(65_537).read_to_string(&mut text))
+        .map_err(|_| StartError::ProfileFile)?;
+    if text.len() > 65_536 {
+        return Err(StartError::ProfileFile);
+    }
+    Ok(Settings::read(&text, &|name| std::env::var_os(name))?)
+}
+
+async fn bind(address: SocketAddr, part: &'static str) -> Result<TcpListener, StartError> {
+    TcpListener::bind(address)
+        .await
+        .map_err(|_| StartError::Listen { part })
+}
+
+fn stop_signal(kind: SignalKind) -> Result<Signal, StartError> {
+    signal(kind).map_err(|_| StartError::Signals)
+}
+
+fn ready(public: SocketAddr, data: SocketAddr) -> Result<(), StartError> {
+    let mut output = std::io::stdout().lock();
+    writeln!(output, "ready public={public} data={data}")
+        .and_then(|()| output.flush())
+        .map_err(|_| StartError::Output)
 }

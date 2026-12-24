@@ -1,7 +1,9 @@
 //! How a session gets from `app` to `try` and `manage`, which are other sites for a browser.
 
-use crate::browser::{APP, MANAGE, Ours, TRY};
+use crate::browser::{APP, Browser, MANAGE, Ours, TRY};
 use crate::stage::{ANA, play};
+use control::frame::Settings;
+use std::sync::Arc;
 use yours_testkit::live::{LiveCall, LiveFault};
 
 #[test]
@@ -84,6 +86,59 @@ fn a_code_works_for_a_minute() {
             assert_eq!(ana.person(MANAGE).await.is_some(), works, "{seconds}");
         }
     });
+}
+
+/// Codes that wait are in memory, so there is an end to them.
+#[test]
+fn a_person_with_too_many_codes_loses_their_own_oldest_one() {
+    play(async {
+        let ours = Ours::new().await;
+        let most = Settings::new("https", "yours.test", vec![]).person_codes;
+        let mut waiting = vec![waits(&ours, "pupil-2").await];
+        for _ in 0..=most {
+            waiting.push(waits(&ours, ANA).await);
+        }
+        // Ben's is older than all of hers.
+        assert_eq!(
+            work(waiting).await,
+            [&[true, false][..], &vec![true; most]].concat()
+        );
+    });
+}
+
+#[test]
+fn too_many_codes_of_everybody_end_the_oldest_of_all() {
+    play(async {
+        let ours = Ours::with(|settings| {
+            settings.person_codes = 2;
+            settings.all_codes = 3;
+        })
+        .await;
+        let mut waiting = vec![];
+        for id in ["pupil-2", ANA, "parent-1", ANA] {
+            waiting.push(waits(&ours, id).await);
+        }
+        assert_eq!(work(waiting).await, [false, true, true, true]);
+    });
+}
+
+/// A browser of its own that has a code for `manage` and has not used it.
+async fn waits(ours: &Arc<Ours>, id: &str) -> (Browser, String) {
+    let mut browser = ours.browser();
+    browser.signs_in(id).await;
+    let code = browser.stops_before(MANAGE).await.pop().unwrap();
+    // Otherwise it would just get another one.
+    browser.cookies.remove(APP);
+    (browser, code)
+}
+
+async fn work(waiting: Vec<(Browser, String)>) -> Vec<bool> {
+    let mut all = vec![];
+    for (mut browser, code) in waiting {
+        browser.open(MANAGE, &code).await;
+        all.push(browser.person(MANAGE).await.is_some());
+    }
+    all
 }
 
 /// `Browser::send` stops at every redirect that leaves our three addresses.

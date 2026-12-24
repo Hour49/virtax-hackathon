@@ -12,7 +12,8 @@ use yours_core::secret::Secret;
 use yours_core::time::Time;
 
 const MAX_VIEWS: usize = 4096;
-const MAX_SESSION_VIEWS: usize = 32;
+/// Open ones, and as many ended ones, over all sessions of a person.
+const MAX_PERSON_VIEWS: usize = 32;
 const MAX_FORMS: usize = 256;
 pub(super) const COOKIE: &str = "__Host-view";
 const ENTER: &str = "/_enter?code=";
@@ -34,7 +35,7 @@ struct Record {
     code: Option<Secret<String>>,
     code_until: Time,
     cookie: Secret<String>,
-    /// Oldest first. `None`: the view was pushed out by newer ones of its session.
+    /// Oldest first. `None`: the view was pushed out by newer ones of its person.
     forms: Option<VecDeque<(FormId, Time)>>,
 }
 
@@ -46,7 +47,8 @@ pub(super) struct Views {
 
 pub(super) struct Authenticated {
     pub grant: Grant,
-    pub entered: Option<Secret<String>>,
+    /// The request came with the right code for this address. `use_code` turns it into the cookie.
+    pub code: Option<Secret<String>>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -62,15 +64,20 @@ pub(super) enum ViewRefused {
 }
 
 impl Views {
-    /// In a full session the oldest view ends. Nobody pushes out a view of another session.
+    /// Signing in again gives nobody more views, so one person fills only their own part. If the store is
+    /// full all the same, the oldest views go, whoever has them: a new visitor is never locked out.
     fn insert(&mut self, mut record: Record, now: Time) -> Result<(), StoreError> {
         self.records.retain(|_, record| now < record.until);
         let address = record.grant.address.clone();
-        let session = record.grant.session.clone();
-        self.make_room(&session);
-        if self.records.len() >= MAX_VIEWS || self.records.contains_key(&address) {
+        self.make_room(&record.grant.person);
+        if self.records.len() >= MAX_VIEWS
+            && let Some(oldest) = self.oldest(true, |_| true).or(self.oldest(false, |_| true))
+        {
+            self.records.remove(&oldest);
+        }
+        if self.records.contains_key(&address) {
             return Err(StoreError::Failed {
-                why: "view capacity exhausted or random ID repeated".into(),
+                why: "random ID repeated".into(),
             });
         }
         record.number = self.next_number;
@@ -79,33 +86,35 @@ impl Views {
         Ok(())
     }
 
-    /// An ended view is kept for a while, so that its frame hears "moved" and not "refused". Those
-    /// are limited for each session too: otherwise one person who reloads often enough would fill
-    /// the store for everyone.
-    fn make_room(&mut self, session: &Secret<String>) {
-        if let Some(oldest) = self.oldest(session, false)
+    /// An ended view is kept for a while, so that its frame hears "moved" and not "refused". Those are
+    /// limited for each person too.
+    fn make_room(&mut self, person: &PersonId) {
+        let is_theirs = |record: &Record| record.grant.person == *person;
+        let count = |views: &Self, ended: bool| {
+            let views = views.records.values().filter(|view| is_theirs(view));
+            views.filter(|view| view.forms.is_none() == ended).count()
+        };
+        if count(self, false) >= MAX_PERSON_VIEWS
+            && let Some(oldest) = self.oldest(false, is_theirs)
             && let Some(record) = self.records.get_mut(&oldest)
         {
             record.forms = None;
             record.code = None;
         }
-        if let Some(oldest) = self.oldest(session, true) {
+        if count(self, true) > MAX_PERSON_VIEWS
+            && let Some(oldest) = self.oldest(true, is_theirs)
+        {
             self.records.remove(&oldest);
         }
     }
 
-    /// The oldest view of this session among the open or the ended ones, if there is no room for
-    /// one more.
-    fn oldest(&self, session: &Secret<String>, ended: bool) -> Option<String> {
-        let views: Vec<_> = self
-            .records
-            .values()
-            .filter(|known| known.forms.is_none() == ended)
-            .filter(|known| known.grant.session.expose() == session.expose())
-            .collect();
-        let most = MAX_SESSION_VIEWS - usize::from(!ended);
-        let oldest = views.iter().min_by_key(|known| known.number)?;
-        (views.len() > most).then(|| oldest.grant.address.clone())
+    /// The oldest one among the open or the ended views that fit.
+    fn oldest(&self, ended: bool, fits: impl Fn(&Record) -> bool) -> Option<String> {
+        let views = self.records.values();
+        views
+            .filter(|known| known.forms.is_none() == ended && fits(known))
+            .min_by_key(|known| known.number)
+            .map(|oldest| oldest.grant.address.clone())
     }
 }
 
@@ -151,17 +160,14 @@ impl Router {
         request: &Request<Vec<u8>>,
     ) -> Result<Authenticated, ViewRefused> {
         let address = headers::address(request)?;
-        let mut views = self.views();
-        let record = views
-            .records
-            .get_mut(address)
-            .ok_or(ViewRefused::Credential)?;
+        let views = self.views();
+        let record = views.records.get(address).ok_or(ViewRefused::Credential)?;
         let path = request
             .uri()
             .path_and_query()
             .ok_or(ViewRefused::Credential)?
             .as_str();
-        let entered = if let Some(code) = path.strip_prefix(ENTER) {
+        let code = if let Some(code) = path.strip_prefix(ENTER) {
             if request.method() != http::Method::GET
                 || self.outside.clock.now() >= record.code_until
                 || !record
@@ -171,10 +177,9 @@ impl Router {
             {
                 return Err(ViewRefused::Credential);
             }
-            record.code = None;
-            Some(record.cookie.clone())
+            record.code.clone()
         } else {
-            let cookie = cookie(request.headers())?;
+            let cookie = cookie(request.headers(), COOKIE).ok_or(ViewRefused::Credential)?;
             if cookie != record.cookie.expose() {
                 return Err(ViewRefused::Credential);
             }
@@ -182,8 +187,18 @@ impl Router {
         };
         Ok(Authenticated {
             grant: record.grant.clone(),
-            entered,
+            code,
         })
+    }
+
+    /// The cookie of the view, once.
+    pub(super) fn use_code(&self, grant: &Grant, code: &Secret<String>) -> Option<Secret<String>> {
+        let mut views = self.views();
+        let record = views.records.get_mut(&grant.address)?;
+        record
+            .code
+            .take_if(|known| known.expose() == code.expose())?;
+        Some(record.cookie.clone())
     }
 
     pub(super) fn issue_form(&self, grant: &Grant) -> Result<FormId, ViewRefused> {
@@ -227,26 +242,86 @@ impl Router {
     }
 }
 
-/// The value of our cookie. A page of another view can set cookies for the whole host, with any bytes
-/// in them, so what isn't ours is passed over and never refused.
-fn cookie(headers: &HeaderMap) -> Result<&str, ViewRefused> {
+/// The value of this cookie of ours, if it is there once. A page of another view can set cookies for the
+/// whole host, with any bytes in them, so what isn't ours is passed over and never refused.
+pub(crate) fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     let pairs = headers.get_all("cookie").into_iter();
     let mut ours = pairs
         .flat_map(|header| header.as_bytes().split(|byte| *byte == b';'))
         .filter_map(|pair| {
             pair.trim_ascii()
-                .strip_prefix(COOKIE.as_bytes())?
+                .strip_prefix(name.as_bytes())?
                 .strip_prefix(b"=")
         });
     match (ours.next(), ours.next()) {
-        (Some(value), None) => std::str::from_utf8(value).map_err(|_| ViewRefused::Credential),
-        (Some(_), Some(_)) | (None, _) => Err(ViewRefused::Credential),
+        (Some(value), None) => std::str::from_utf8(value).ok(),
+        (Some(_), Some(_)) | (None, _) => None,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn record(person: &str, address: String) -> Record {
+        let person = yours_testkit::build::person(person);
+        let secret = |text: &str| Secret::new(text.to_owned());
+        let (now, epoch) = (
+            yours_testkit::build::school_time(),
+            yours_testkit::build::epoch(1),
+        );
+        Record {
+            number: 0,
+            grant: Grant {
+                address,
+                session: secret("one"),
+                person,
+                show: Show::Current,
+                binding: Binding {
+                    version: yours_core::serves::AppVersion::Main,
+                    epoch,
+                    displayed: yours_core::serves::AppVersion::Main,
+                    pass_epoch: epoch,
+                    release: yours_testkit::build::release("release-1"),
+                },
+            },
+            until: now.plus(3600),
+            code: None,
+            code_until: now,
+            cookie: secret("cookie"),
+            forms: Some(VecDeque::new()),
+        }
+    }
+
+    /// Sixty-four people have as many views as they may, which fills the store.
+    #[test]
+    fn a_full_store_gives_up_the_oldest_ended_view_and_then_the_oldest_open_one() {
+        let now = yours_testkit::build::school_time();
+        let mut views = Views::default();
+        let opens = |views: &mut Views, person: &str, name: String| {
+            views.insert(record(person, name), now).unwrap();
+            assert!(views.records.len() <= MAX_VIEWS);
+        };
+        for reload in 0..64 {
+            for person in 0..64 {
+                let (who, name) = (format!("person-{person}"), format!("{person}-{reload}"));
+                opens(&mut views, &who, name);
+            }
+        }
+        assert_eq!(views.records.len(), MAX_VIEWS);
+        opens(&mut views, "somebody-new", "new".to_owned());
+        // The very first view was ended long ago, and the 33rd of each person is still open.
+        assert!(!views.records.contains_key("0-0") && views.records.contains_key("1-0"));
+        assert!(views.records.contains_key("new"));
+        views.records.retain(|_, view| view.forms.is_some());
+        for number in views.records.len()..MAX_VIEWS {
+            let person = format!("other-{}", number / 32);
+            opens(&mut views, &person, format!("other-{number}"));
+        }
+        assert!(views.records.contains_key("0-32"));
+        opens(&mut views, "one-more", "one more".to_owned());
+        assert!(!views.records.contains_key("0-32") && views.records.contains_key("1-32"));
+    }
 
     #[test]
     fn cookies_require_the_host_prefix_and_exactly_one_value() {
@@ -257,10 +332,10 @@ mod tests {
         ] {
             let mut headers = HeaderMap::new();
             headers.insert("cookie", value.parse().unwrap());
-            assert!(cookie(&headers).is_err());
+            assert!(cookie(&headers, COOKIE).is_none());
         }
         let mut headers = HeaderMap::new();
         headers.insert("cookie", "theme=dark; __Host-view=x; z=1".parse().unwrap());
-        assert_eq!(cookie(&headers).unwrap(), "x");
+        assert_eq!(cookie(&headers, COOKIE), Some("x"));
     }
 }

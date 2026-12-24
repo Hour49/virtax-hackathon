@@ -53,6 +53,22 @@ fn signing_in_opens_a_session_for_a_week() {
     });
 }
 
+/// Nobody knows who they are yet, so a limit for them would be a limit for everybody.
+#[test]
+fn a_crowd_of_strangers_pushes_nobody_out_of_the_sign_in() {
+    play(async {
+        let ours = Ours::new().await;
+        let mut ana = ours.browser();
+        let form = ana.open(APP, "/").await.form_id(SIGN_IN);
+        for _ in 0..5000 {
+            let answer = ours.frame.answer(ours.browser().get(APP, "/")).await;
+            assert_eq!(answer.status(), 200);
+        }
+        let fields = [(control::frame::FORM_ID, form.as_str()), ("person", ANA)];
+        assert!(ana.send(ana.post(APP, SIGN_IN, &fields)).await.has_frame());
+    });
+}
+
 /// A key from before the sign-in could be known to somebody else.
 #[test]
 fn every_sign_in_has_a_new_key_and_ends_the_old_session() {

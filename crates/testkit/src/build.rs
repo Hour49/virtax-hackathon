@@ -14,7 +14,7 @@ use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::text::{Few, Text};
 use yours_core::time::Time;
-use yours_core::version::{Build, MadeBy, Sharing, VersionRecord, WishState};
+use yours_core::version::{Approval, Build, MadeBy, Sharing, VersionRecord, WishState};
 
 macro_rules! ids {
     ($($name:ident $kind:ident;)*) => {$(
@@ -137,6 +137,17 @@ pub fn built(id: &str) -> VersionRecord {
         build: Some(build),
         ..asked(id)
     }
+}
+
+/// The owner's "yes" to this version, if it is built.
+pub fn approved(version: &VersionRecord) -> Option<Approval> {
+    let build = version.build.as_ref()?;
+    Some(Approval {
+        build: build.hash.clone(),
+        by: person("owner-1"),
+        at: school_time(),
+        taken_back: None,
+    })
 }
 
 /// A person who opens a page. It makes everything that the data service wants to see: a running

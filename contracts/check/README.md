@@ -50,7 +50,7 @@ them. Names describe interfaces, not expected people or answers. The check
 reviewer must keep that boundary too: a schema cannot decide whether arbitrary
 prose or a record example is an answer disguised as an interface description.
 
-Five rules hold for every check, and the code-writing call is always told them:
+Seven rules hold for every check, and the code-writing call is always told them:
 
 - Show several things of one kind as table rows or as list items.
 - Use a declared heading once on a page, and a declared link or label once on a
@@ -58,6 +58,9 @@ Five rules hold for every check, and the code-writing call is always told them:
 - Put a declared heading first in its own `section`.
 - Give each field a `label`, wrapping the control or linked by `for` to its ID.
 - Put radio buttons in a `fieldset` with a `legend` naming the group.
+- Let a field for something that can be saved show what is saved now.
+- Give a new page a link in the menu, unless the person's own words say where to
+  find it.
 
 Checks and code come from separate calls. Freeze the check after testing it on
 the base. Rebuilds and repairs follow the same projection rule, even though the

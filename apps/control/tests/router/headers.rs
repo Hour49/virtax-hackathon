@@ -221,6 +221,9 @@ fn a_redirect_stays_on_the_same_address() {
             ("/steps?done=1#top".to_owned(), "/steps?done=1#top"),
             (format!("{own}/steps?x=//y"), "/steps?x=//y"),
             (own.clone(), "/"),
+            // The only name that an app has for itself.
+            ("http://localhost/steps?x=1".to_owned(), "/steps?x=1"),
+            ("http://localhost".to_owned(), "/"),
         ];
         for (place, path) in &fine {
             stage.watch.plan("/go", Plan::Page(redirect(&[place])));
@@ -264,6 +267,13 @@ fn a_redirect_to_anywhere_else_is_not_passed_on() {
             format!("https://{address}.evil.test/"),
             format!("https://{address}@evil.test/"),
             format!("https://evil.test\\@{address}/"),
+            "https://localhost/".to_owned(),
+            "http://localhost:8080/".to_owned(),
+            "http://localhost.evil.test/".to_owned(),
+            "http://localhost@evil.test/".to_owned(),
+            "http://localhost//evil.test/".to_owned(),
+            "http://localhost\\evil.test/".to_owned(),
+            "//localhost/".to_owned(),
             "https://app.yours.test/".to_owned(),
             "https://manage.yours.test/".to_owned(),
             "javascript:alert(1)".to_owned(),

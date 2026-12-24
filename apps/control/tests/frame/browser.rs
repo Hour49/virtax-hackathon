@@ -55,6 +55,10 @@ pub struct Ours {
 
 impl Ours {
     pub async fn new() -> Arc<Self> {
+        Self::with(|_| {}).await
+    }
+
+    pub async fn with(change: impl FnOnce(&mut Settings)) -> Arc<Self> {
         let stage = Stage::new().await;
         let outside = Outside {
             live: stage.watch.clone(),
@@ -63,7 +67,9 @@ impl Ours {
             clock: stage.clock.clone(),
             ids: Arc::new(Numbers::default()),
         };
-        let frame = Frame::new(outside, Settings::new("https", HOST, people()));
+        let mut settings = Settings::new("https", HOST, people());
+        change(&mut settings);
+        let frame = Frame::new(outside, settings);
         Arc::new(Self { stage, frame })
     }
 

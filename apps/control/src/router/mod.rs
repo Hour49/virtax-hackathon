@@ -1,6 +1,7 @@
 //! The router: sessions, random addresses, choice of version, the gate and headers (spec 03).
 //!
-//! `transport` bounds HTTP input; `views` authenticates an address and its one-use entry code;
+//! `site` is the way in from the shell, which bounds HTTP input; `views` authenticates an address and
+//! its one-use entry code;
 //! `forms` validates saves; `admission` bounds each session and the process; `gate` holds whole
 //! requests before `routing` reads current rights.
 //! `request` then leases a machine, opens a pass and calls the dialer. `headers` filters the whole
@@ -15,7 +16,7 @@ mod gate;
 mod headers;
 mod request;
 mod routing;
-mod transport;
+mod site;
 mod views;
 
 #[cfg(test)]
@@ -36,6 +37,8 @@ use yours_core::ports::live::{LiveStore, ReleaseState, StoreError};
 use yours_core::ports::router::PageGate;
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::secret::Secret;
+
+pub(crate) use views::cookie;
 
 /// The only headers of the browser that the app gets. The router adds `x-app-pass` and
 /// `x-app-form-id`.
@@ -99,8 +102,11 @@ pub struct PassError {
 pub enum OurPage {
     /// Not signed in here, a wrong origin, or a request that no browser sends.
     Refused,
-    /// The request is over the limit.
+    /// The request is over a limit: its bytes, its headers or the number of its fields. Nothing was sent,
+    /// and the text is not here.
     TooLarge,
+    /// The request did not come completely in time. Nothing was sent, and the text is not here.
+    TooSlow,
     /// This address is over: the person has another version, epoch or trial now. Our page around the
     /// frame has to open a new one.
     Moved,
@@ -121,8 +127,11 @@ pub enum OurPage {
     GivenBack { why: GivenBack, typed: Typed },
 }
 
-/// The fields of a save, in order and without our form ID. A person never loses what they typed, so
-/// every page of ours that stands in place of a save shows it again. `None`: it was a page view.
+/// The fields of a save, in order and without our form ID. Every page of ours that stands in place of a
+/// save shows them again, so that a person doesn't lose what they typed. `None`: it was a page view.
+///
+/// Only a save that we did not read completely has no text here: `TooLarge` and `TooSlow`. Those pages
+/// say that nothing was saved, and that "back" in the browser usually still has the text.
 ///
 /// It prints only how many fields there are, so that no log shows what somebody wrote.
 #[derive(Clone, PartialEq, Eq)]
@@ -147,6 +156,7 @@ impl OurPage {
         match self {
             Self::Refused => 403,
             Self::Moved | Self::GivenBack { .. } => 409,
+            Self::TooSlow => 408,
             Self::TooLarge => 413,
             Self::Failed { .. } | Self::SaveUnknown { .. } => 502,
             Self::Starting { .. } | Self::Updating { .. } => 503,
@@ -195,18 +205,20 @@ pub enum ViewError {
 /// The starting values are from spec 03. Those marked with (guess) are ours.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settings {
-    /// `https`. Without a certificate, on `*.v.localhost`, `http`.
+    /// `https`. Without a certificate, on `*.localhost`, `http`.
     pub scheme: String,
     /// What comes after the label, with the port if it is not the usual one.
     pub host: String,
     pub request_bytes: usize,
     pub answer_bytes: usize,
-    /// How long a browser may take to send its request. (guess)
+    /// How long one look into the database may take. (guess)
     pub request_time: Duration,
     /// How long the app may take to answer. Less than the life of a pass. (guess)
     pub answer_time: Duration,
     pub machine_time: Duration,
     pub gate_time: Duration,
+    /// How long running saves may go on when the gate closes. Then their pass ends.
+    pub save_time: Duration,
     /// How many requests may wait at the gate.
     pub gate_places: usize,
     /// Running and waiting requests together, across all views of one session.
@@ -227,6 +239,7 @@ impl Settings {
             answer_time: Duration::from_secs(30),
             machine_time: Duration::from_secs(10),
             gate_time: Duration::from_secs(10),
+            save_time: Duration::from_secs(5),
             gate_places: 200,
             session_requests: 16,
             code_life: Duration::from_secs(60),
@@ -271,7 +284,7 @@ impl Router {
 /// The switch closes the database's gate only after this one.
 impl PageGate for Router {
     fn close(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
-        Box::pin(self.gate.close())
+        Box::pin(self.gate.close(self.settings.save_time))
     }
 
     fn open(&self) {

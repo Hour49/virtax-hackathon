@@ -66,6 +66,7 @@ fn without_text() -> Vec<(OurPage, &'static str)> {
     let mut all = pages(None);
     all.push((OurPage::Refused, "not allowed"));
     all.push((OurPage::TooLarge, "too large"));
+    all.push((OurPage::TooSlow, "too long to arrive"));
     all.push((OurPage::Moved, "Open again"));
     all
 }
@@ -101,6 +102,18 @@ fn only_the_pages_that_know_say_that_nothing_was_saved() {
         let says = text(&html(&page)).contains("Nothing was saved");
         let knows = !matches!(page, OurPage::SaveUnknown { .. });
         assert_eq!(says, knows, "{page:?}");
+    }
+}
+
+/// We don't have the text any more, but the browser usually does.
+#[test]
+fn a_save_that_was_not_read_says_so_and_how_to_get_the_text_back() {
+    for page in [OurPage::TooLarge, OurPage::TooSlow] {
+        let html = html(&page);
+        let text = text(&html).to_lowercase();
+        assert!(text.contains("nothing was saved"), "{page:?}: {html}");
+        assert!(text.contains("go back"), "{page:?}: {html}");
+        assert!(text.contains("usually"), "{page:?}: {html}");
     }
 }
 

@@ -1,0 +1,11 @@
+{
+  "profile": "offline",
+  "host": "localhost",
+  "scheme": "http",
+  "public_address": "127.0.0.1:8080",
+  "data_address": "127.0.0.1:8081",
+  "request_seconds": 10,
+  "stop_seconds": 20,
+  "work_restarts": 5,
+  "work_restarts_within_seconds": 60
+}

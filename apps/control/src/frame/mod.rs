@@ -46,6 +46,10 @@ pub struct Settings {
     pub session_life: Duration,
     /// How long a code works that carries a session from `app` to `try` or `manage`. (guess)
     pub code_life: Duration,
+    /// So many codes wait for one person, over all browsers. One more ends the oldest of theirs. (guess)
+    pub person_codes: usize,
+    /// So many codes wait for everybody. One more ends the oldest of all. (guess)
+    pub all_codes: usize,
 }
 
 impl Settings {
@@ -56,6 +60,8 @@ impl Settings {
             people,
             session_life: Duration::from_secs(7 * 24 * 60 * 60),
             code_life: Duration::from_secs(60),
+            person_codes: 8,
+            all_codes: 256,
         }
     }
 }
@@ -75,6 +81,9 @@ pub struct Outside {
 /// A person signs in on `app.<host>` only, and each address has a cookie of its own. `try` and
 /// `manage` get the session with a code that works once, for a minute, and only in the browser that
 /// asked for it.
+///
+/// The codes are all that it keeps in memory, up to the limits in `Settings`. The sign-in page keeps
+/// nothing: nobody knows yet who asks, so strangers would use up any limit for everybody.
 pub struct Frame {
     _outside: Outside,
     _settings: Settings,

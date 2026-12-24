@@ -22,12 +22,15 @@ mod headers {
 
 use control::frame::{self, Frame};
 use control::router::{OurPage, OurPages, Outside, Router, Settings, Show};
+use control::shell::serve::{Entrance, Shell};
+use control::shell::settings::{Limits as Times, Restarts};
 use http::Request;
 use serde_json::{Value, json};
 use stage::{Plan, Stage};
 use std::io::{BufRead, Write};
 use std::net::Ipv4Addr;
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
 use yours_core::Answer;
@@ -171,6 +174,31 @@ fn say(answer: &Value) {
     out.flush().unwrap();
 }
 
+/// The program's own listener. The front sends it only what is for a view.
+async fn listens(router: Arc<Router>) -> (Shell, u16) {
+    let request_time = router.settings().request_time;
+    let mut doors = vec![];
+    for _ in ["public", "data"] {
+        let door = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        doors.push(door);
+    }
+    let port = doors[0].local_addr().unwrap().port();
+    let mut entrances = doors.into_iter().map(|door| Entrance {
+        door: Box::new(door),
+        site: router.clone(),
+    });
+    let limits = Times {
+        request_time,
+        stop_time: Duration::from_secs(20),
+        restarts: Restarts {
+            most: 0,
+            within: Duration::from_secs(1),
+        },
+    };
+    let (public, data) = (entrances.next().unwrap(), entrances.next().unwrap());
+    (Shell::start(public, data, vec![], limits), port)
+}
+
 /// The first argument is what browsers see behind the label, with the port of the front.
 fn main() {
     let host = std::env::args().nth(1).unwrap();
@@ -179,9 +207,7 @@ fn main() {
         let stage = Stage::new().await;
         let router = router(&stage, &host).await;
         let frame = frame(&stage, router.clone(), &host);
-        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
-        let port = listener.local_addr().unwrap().port();
-        tokio::spawn(router.clone().serve(listener));
+        let (shell, port) = listens(router.clone()).await;
         say(&json!({ "port": port }));
         let (sender, mut commands) = mpsc::unbounded_channel();
         std::thread::spawn(move || {
@@ -196,5 +222,6 @@ fn main() {
         while let Some(command) = commands.recv().await {
             say(&obey(&stage, &router, &frame, &command).await);
         }
+        drop(shell);
     });
 }
