@@ -96,6 +96,9 @@ pub const NOT_COMPARED: &str = "cannot be compared to the end";
 /// The others answer the same request.
 pub const SILENT: &str = "gives no answer in the comparison";
 pub const LOSES: &str = "loses the records of a person";
+/// It finds every record but those with a key that begins with `LATE`.
+pub const LOSES_LATE: &str = "loses what is saved during its tests";
+pub const LATE: &str = "late";
 /// The answer of the AI does not fit.
 pub const NOT_USABLE: &str = "no version";
 /// It ends its own machine each time that it is built. To us that looks like trouble of the platform.
@@ -131,6 +134,9 @@ pub const fn a_wish(
 
 /// What the tests of versions were asked, such as `"check of steps on steps"`.
 type Asked = Arc<Mutex<Vec<String>>>;
+
+/// The keys of the small records that a person had in the copy, for each test of them.
+type InTheCopies = Arc<Mutex<Vec<(PersonId, Vec<String>)>>>;
 
 /// How the plain new app answers somebody who looks around in it. Each page has a link to the next one.
 #[derive(Debug, Clone)]
@@ -171,7 +177,8 @@ pub struct Stage {
     clock: Arc<FakeClock>,
     ids: Arc<FakeIds>,
     pub asked: Asked,
-    /// Who began to use a version after the copy was taken, so their records are not in it.
+    in_the_copies: InTheCopies,
+    /// Who began to use a version after the first copy was taken, so their records are not in that one.
     pub joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
     /// What the plain new app does.
     pub new_app: Arc<Mutex<&'static str>>,
@@ -294,6 +301,7 @@ struct Eyes {
     live: Arc<FakeLive>,
     new_app: Arc<Mutex<&'static str>>,
     asked: Asked,
+    in_the_copies: InTheCopies,
     joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
     trouble: Arc<Trouble>,
     ran: Ran,
@@ -520,12 +528,21 @@ impl Eyes {
             let kept = extra(one.family.as_str(), "kept");
             let found = run(self.live.record(&world, one.person, &kept)).unwrap();
             let joined_later = self.joined_later.lock().unwrap().contains(one.person);
-            assert_eq!(
-                found.is_none(),
-                joined_later,
+            assert!(
+                found.is_some() || joined_later,
                 "no copy of the live database"
             );
         }
+        let keys = [one.old_with_wish, one.new_with_wish].map(|world| {
+            let world = World::Test(world.id.clone());
+            let keys = run(self.live.records(&world, one.person, one.family)).unwrap();
+            let keys = keys.into_iter().map(|key| key.to_string());
+            keys.collect::<Vec<_>>()
+        });
+        assert_eq!(keys[0], keys[1], "both worlds are from the same copy");
+        let has_late = keys[0].iter().any(|key| key.starts_with(LATE));
+        let seen = (one.person.clone(), keys[0].clone());
+        self.in_the_copies.lock().unwrap().push(seen);
         if let Some(happens) = self.trouble.meanwhile.lock().unwrap().take() {
             happens();
         }
@@ -536,10 +553,10 @@ impl Eyes {
             return Ok(Verdict::Unsure);
         }
         self.note(format!("records of {} in {}", one.person, new.name()));
-        Ok(if new.text == LOSES {
-            Verdict::Failed
-        } else {
-            Verdict::Passed
+        Ok(match new.text.as_str() {
+            LOSES => Verdict::Failed,
+            LOSES_LATE if has_late => Verdict::Failed,
+            _ => Verdict::Passed,
         })
     }
 }
@@ -629,6 +646,7 @@ impl Stage {
             live: live.clone(),
             new_app: new_app.clone(),
             asked: Asked::default(),
+            in_the_copies: Arc::default(),
             joined_later: Arc::default(),
             trouble: Arc::default(),
             ran: Arc::default(),
@@ -650,6 +668,7 @@ impl Stage {
             kept: Arc::default(),
             yeses: Arc::new(FakeOpenYeses::new(live.clone(), ledger.clone())),
             asked: eyes.asked,
+            in_the_copies: eyes.in_the_copies,
             joined_later: eyes.joined_later,
             trouble: eyes.trouble,
             speed,
@@ -738,15 +757,20 @@ impl Stage {
 
     /// Saves a small record of this wish through the version that the person uses now.
     pub fn saves(&self, name: &str, family: &str, key: &str) -> bool {
+        self.saves_as(name, family, key, key)
+    }
+
+    /// The same, with this text in it.
+    pub fn saves_as(&self, name: &str, family: &str, key: &str, text: &str) -> bool {
         let id = person(name);
         let access = run(self.live.access(&World::Live, &id)).unwrap().unwrap();
         let AppVersion::Wish(version) = access.version() else {
             return false;
         };
-        let mut who = Visitor::new(name).sends(&format!("{family} {key}"));
+        let mut who = Visitor::new(name).sends(&format!("{family} {key} {text}"));
         who.release = self.live_release();
         let who = who.on(version.as_str(), family, access.epoch());
-        let write = put(family, key, serde_json::json!(key));
+        let write = put(family, key, serde_json::json!(text));
         run(self.live.save(&who.arrive(), step(1), &write, who.now)).is_ok()
     }
 
@@ -1014,6 +1038,13 @@ impl Stage {
     pub fn goes(&self, id: &str) -> u8 {
         let record = self.record();
         record.versions.get(&version(id)).map_or(0, |row| row.goes)
+    }
+
+    /// The keys of the records of this person in the copy, for each test of them.
+    pub fn in_the_copies(&self, name: &str) -> Vec<Vec<String>> {
+        let all = self.in_the_copies.lock().unwrap();
+        let its = all.iter().filter(|(who, _)| *who == person(name));
+        its.map(|(_, keys)| keys.clone()).collect()
     }
 
     /// How often each person began to look around in the plain new app.
