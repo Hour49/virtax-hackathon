@@ -1,15 +1,20 @@
 #!/usr/bin/env bash
 # Tries the image in ordinary containers with 2 processors, before anyone tries it on virtax. Nothing in them reaches the
 # internet. See README.md, "In a container".
-#   ./trial.sh 2g     about 1.5 minutes. Needs the image pixelfed-vm and what ../base needs for pages.mjs
+#   ./trial.sh 2g              all parts, about a minute for each. Needs the image pixelfed-vm and what ../base needs for pages.mjs
+#   ./trial.sh 2g use update   only these
+# IMAGE=... takes another image. One with a user's wish also gets the locked check of ../wish, which needs "npm ci" there.
+# AT_ONCE=4 runs that many parts at the same time. Each has one machine.
 set -euo pipefail
 cd "$(dirname "$0")"
 export MSYS_NO_PATHCONV=1 # Git Bash on Windows would rewrite paths that belong to the container
 MEMORY=${1:?the memory of a container is missing, such as 2g}
 LABEL=pixelfed-trial
+IMAGE=${IMAGE:-pixelfed-vm}
 OUT=$(mktemp -d)
 
 die() { echo "FAILED: $*" >&2; exit 1; }
+remove_part() { docker ps -aq --filter "label=$LABEL=$1" | xargs -r docker rm -f >/dev/null; }
 remove() {
   docker ps -aq --filter "label=$LABEL" | xargs -r docker rm -f >/dev/null
   docker network ls -q --filter "label=$LABEL" | xargs -r docker network rm >/dev/null
@@ -18,8 +23,10 @@ remove() {
 trap 'remove; rm -r "$OUT"' EXIT
 remove
 
+WISH=$(docker run --rm --network none "$IMAGE" wish)
+
 machine() { # NAME IMAGE [FLAG...] : /run and /tmp are in memory, as in a virtax machine
-  docker run -d --name "$LABEL-$1" --label "$LABEL" --network "$LABEL" --cpus 2 --memory "$MEMORY" --memory-swap "$MEMORY" \
+  docker run -d --name "$LABEL-$1" --label "$LABEL=$part" --network "$LABEL" --cpus 2 --memory "$MEMORY" --memory-swap "$MEMORY" \
     --tmpfs /run --tmpfs /tmp "${@:3}" "$2" >/dev/null
 }
 inside() { local name=$1; shift; docker exec "$LABEL-$name" pixelfed "$@"; }
@@ -47,7 +54,7 @@ healthy() { # NAME RELEASE
 }
 # A way in from this PC for the browser: a second container on both networks. The machine itself has no way out.
 door() { # NAME PORT
-  docker run -d --name "$LABEL-door-$1" --label "$LABEL" -p "127.0.0.1:$2:8080" --entrypoint frankenphp pixelfed-vm \
+  docker run -d --name "$LABEL-door-$1" --label "$LABEL=$part" -p "127.0.0.1:$2:8080" --entrypoint frankenphp "$IMAGE" \
     reverse-proxy --from http://:8080 --to "$LABEL-$1:8080" >/dev/null
   docker network connect "$LABEL" "$LABEL-door-$1"
 }
@@ -55,15 +62,27 @@ browse() { # NAME ADDRESS
   LAB_PASSWORD=$(docker exec "$LABEL-$1" sed -n 's/^LAB_PASSWORD=//p' /var/lib/pixelfed/settings.env) node ../base/pages.mjs "$2" 50
 }
 
+# The locked check of the wish, in a browser: does the wish work, and is everything else as before?
+locked() { # NAME PROJECT : original, fork or plain, as in locked.config.mjs
+  local dir=$OUT/$1 failed=0
+  mkdir -p "$dir"
+  docker exec "$LABEL-$1" sed -n '/^LAB_PASSWORD=/p' /var/lib/pixelfed/settings.env >"$dir/secrets.env"
+  (cd ../wish && PIXELFED_LAB=$(cygpath -m "$dir" 2>/dev/null || echo "$dir") npx playwright test bakery untouched \
+    -c ../vm/locked.config.mjs --project "$2" --output "test-results/$2") >"$dir/said" 2>&1 || failed=1
+  grep -oE '(✓|ok|✘|x) .*|^ +[0-9]+ (passed|failed).*' "$dir/said" | sed 's/^ */locked check: /'
+  return "$failed"
+}
+
 # The old release: idle, 50 pages in a browser, a stop and a second start.
 use() {
-  machine use pixelfed-vm
+  machine use "$IMAGE"
   first_page use 1
   door use 18081
   sleep 15
   memory use idle
   browse use http://pixelfed.localhost:18081
   memory use 'after 50 pages'
+  [ -z "$WISH" ] || locked use original || die "$(cat "$OUT/use/said")"
   healthy use 0.15.2
   docker exec "$LABEL-use" curl -s -m 3 http://1.1.1.1/ >/dev/null && die "it reaches the internet"
   docker stop -t 60 "$LABEL-use" >/dev/null
@@ -74,14 +93,14 @@ use() {
   healthy use 0.15.2
 }
 
-# The update to the new release, under a new address, as in a fork.
+# The update to the new release, under a new address, as in a fork. With the user's wish, if there is one.
 update() {
-  machine update pixelfed-vm
+  machine update "$IMAGE"
   first_page update 1
   inside update facts >"$OUT/before"
   inside update visit 'before the update' >/dev/null
   echo "the old address is in: $(inside update holds pixelfed.localhost:18081)"
-  inside update update http://fork.localhost:18082
+  inside update update http://fork.localhost:18082 ${WISH:+"$WISH"}
   inside update facts >"$OUT/after"
   diff "$OUT/before" "$OUT/after" || die "the update changed people, posts or pictures"
   echo "unchanged: $(cut -f1 "$OUT/after" | cut -d' ' -f1 | sort | uniq -c | tr -s ' \n' ' ')"
@@ -91,13 +110,25 @@ update() {
   door update 18082
   browse update http://fork.localhost:18082
   memory update 'after the update and 50 pages'
+  [ -z "$WISH" ] || locked update fork || die "$(cat "$OUT/update/said")"
   healthy update 0.16.0-beta.1
+}
+
+# The same update without the wish: the locked check has to say no, and only because of the wish.
+refused() {
+  machine refused "$IMAGE"
+  first_page refused 1
+  inside refused update http://plain.localhost:18083
+  door refused 18083
+  if locked refused plain; then die "the locked check passed without the wish"; fi
+  grep -oE -m 1 'THE WISH IS MISSING.*' "$OUT/refused/said" && grep -q '^ *1 passed' "$OUT/refused/said" || die "it failed for another reason: $(cat "$OUT/refused/said")"
+  healthy refused 0.16.0-beta.1
 }
 
 # A copy of the files at one instant while people save, as a power cut would leave them. Then a start from that copy.
 power_cut() {
   local saved uring=(--security-opt seccomp=unconfined) # MariaDB then writes with io_uring, as it can on virtax
-  machine cut pixelfed-vm "${uring[@]}"
+  machine cut "$IMAGE" "${uring[@]}"
   first_page cut 1
   inside cut facts >"$OUT/uncut"
   : >"$OUT/saves"
@@ -125,7 +156,7 @@ power_cut() {
 # A program that is killed comes back and is counted. One that can't come back stops the machine, which says why.
 deaths() {
   local state
-  machine deaths pixelfed-vm
+  machine deaths "$IMAGE"
   first_page deaths 1
   docker exec "$LABEL-deaths" supervisorctl signal KILL worker >/dev/null
   sleep 3
@@ -138,12 +169,16 @@ deaths() {
 }
 
 main() {
-  local parts=(use update power_cut deaths) part job failed=
+  local parts=("$@") part job failed=
+  [ $# -gt 0 ] || parts=(use update power_cut deaths ${WISH:+refused})
   docker network create --internal --label "$LABEL" "$LABEL" >/dev/null
-  echo "$(docker version -f 'Docker {{.Server.Version}}, kernel {{.Server.KernelVersion}}'), 2 processors, $MEMORY, image $(docker image inspect -f '{{.Id}}' pixelfed-vm | cut -c8-19)"
-  for part in "${parts[@]}"; do (set -e; "$part") >"$OUT/$part.txt" 2>&1 & done
+  echo "$(docker version -f 'Docker {{.Server.Version}}, kernel {{.Server.KernelVersion}}'), 2 processors, $MEMORY, image $(docker image inspect -f '{{.Id}}' "$IMAGE" | cut -c8-19)${WISH:+ with the wish $WISH}"
+  for part in "${parts[@]}"; do
+    while [ "$(jobs -rp | wc -l)" -ge "${AT_ONCE:-1}" ]; do sleep 0.5; done
+    (set -e; trap 'remove_part "$part"' EXIT; "$part") >"$OUT/$part.txt" 2>&1 &
+  done
   for job in $(jobs -p); do wait "$job" || failed=yes; done
   for part in "${parts[@]}"; do sed "s/^/$part: /" "$OUT/$part.txt"; done
   [ -z "$failed" ] || die "see above"
 }
-main; exit # on one line, so that editing this file can't disturb a run that is still going
+main "${@:2}"; exit # on one line, so that editing this file can't disturb a run that is still going

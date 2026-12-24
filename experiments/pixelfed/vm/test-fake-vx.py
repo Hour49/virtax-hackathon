@@ -5,8 +5,10 @@ copy running programs, so a fork starts again here, and its times mean nothing.
 
     BREAK   calls that match this pattern fail
     REFUSE  the first call that matches is refused for now, with code 4
-    SPOIL   "PATTERN=>COMMAND": after a call that matches, the command runs in that machine
+    SPOIL   "PATTERN=>COMMAND" on each line: after a call that matches, the command runs in that machine
     OPEN    set: machines reach the internet
+
+It has room for two machines, because the scripts promise not to need more.
 """
 import fcntl, json, os, re, socket, subprocess, sys
 
@@ -39,9 +41,10 @@ def docker(*words):
 
 
 def spoil(machine):
-    pattern, _, command = os.environ.get("SPOIL", "").partition("=>")
-    if command and re.search(pattern, LINE):
-        docker("exec", machine, "sh", "-c", command)
+    for rule in os.environ.get("SPOIL", "").splitlines():
+        pattern, _, command = rule.partition("=>")
+        if re.search(pattern, LINE):
+            docker("exec", machine, "sh", "-c", command)
 
 
 with open(f"{HERE}/calls", "a") as calls:
@@ -127,6 +130,8 @@ elif command == "machine create":
         stop("a machine from a point has its size, and needs a copy of its disk", 2)
     if given["--egress"] != "eth0=none":
         stop("the machine may send", 2)
+    if sum(phase(t["id"]) == "running" for t in things().values() if t["kind"] == "machine") >= 2:
+        stop("no worker has room for the machine")
     size = point["size"] if point else [given["--cpus"], given["--memory"].lower()]
     made = make("machine", disk=words[0], size=size)
     docker("run", "-d", "--name", made["id"], "--hostname", given["--name"], "--network", given["--net"].split("=")[1],

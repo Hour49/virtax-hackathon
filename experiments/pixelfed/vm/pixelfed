@@ -5,6 +5,7 @@ set -euo pipefail
 
 DATA=/var/lib/pixelfed             # everything that changes, and a link to the release that runs
 OLD=/var/www/html NEW=/var/www/new # v0.15.2 and v0.16.0-beta1
+WISHES=/var/www/wishes             # a user's change to the new release, as files. Only in an image built with one
 NOW=/run/pixelfed                  # in memory, so it is empty after every start
 
 die() { echo "pixelfed: $*" >&2; exit 1; }
@@ -30,7 +31,8 @@ soon() { # SECONDS COMMAND... : tries until the command works
   done
 }
 
-page() { curl -sf -m 5 --connect-to ::127.0.0.1:8080 "$APP_URL/"; }
+listens() { true <>/dev/tcp/127.0.0.1/8080; }
+page() { curl -sf -m 30 --connect-to ::127.0.0.1:8080 "$APP_URL/"; }
 redis_answers() { [ "$(redis-cli ping)" = PONG ]; }
 no_jobs() { # none waits or runs. Those for later don't count, as in ../base/lab.sh
   local queues
@@ -51,7 +53,10 @@ data_answers() { soon 60 mariadb-admin ping; soon 60 redis_answers; }
 # The web server first, because it writes down the settings that the other two read.
 start_pixelfed() {
   data_answers
+  DATA_AT=$(now)
   control start web
+  soon 180 listens
+  LISTENS_AT=$(now)
   soon 180 page
   PAGE_AT=$(now)
   control start worker scheduler
@@ -66,7 +71,8 @@ serve() {
   start_supervisor
   trap 'stopping=yes; kill "$SUPERVISOR"' TERM INT
   { # beside it, so that a stop is heard at any time
-    if (start_pixelfed && echo "pixelfed: first page after $((PAGE_AT - from)) ms"); then exit; fi
+    if (start_pixelfed && echo "pixelfed: MariaDB and Redis after $((DATA_AT - from)) ms, web server after" \
+      "$((LISTENS_AT - from)) ms, first page after $((PAGE_AT - from)) ms"); then exit; fi
     supervisorctl shutdown
   } &
   while kill -0 "$SUPERVISOR" 2>/dev/null; do wait "$SUPERVISOR" || true; done
@@ -150,17 +156,22 @@ moved_from() { # URL : nothing may be left of the old address
   [ "$left" = "redis 0 database 0" ] || die "the old address $1 is still there: $left"
 }
 
-# The plain update, in place: jobs are finished, the database is changed as a step of its own, and the new release starts.
-# A fork needs an address of its own.
-update() { # [URL]
+# The update, in place: jobs are finished, the database is changed as a step of its own, and the new release starts. A fork
+# needs an address of its own. With a WISH the new release gets the user's change, built again for it. Without, it is plain.
+update() { # [URL [WISH]]
   local from changes old=$APP_URL
   [ "$(readlink "$DATA/release")" = "$OLD" ] || die "the new release runs already"
+  [ $# -lt 2 ] || [ -d "$WISHES/$2" ] || die "no such wish: $2"
   started
   LAP=$(now) from=$LAP
   control stop web scheduler # from here on nobody can save
   soon 60 no_jobs
   control stop worker
   lap "old release finished its jobs and stopped"
+  if [ $# = 2 ]; then
+    cp -a "$WISHES/$2"/* "$NEW/"
+    lap "the wish laid over the new release"
+  fi
   ln -sfn "$NEW" "$DATA/release"
   artisan migrate --force >"$DATA/log/update.log" 2>&1 || { cat "$DATA/log/update.log" >&2; die "the database changes failed"; }
   changes=$(grep -c ' DONE$' "$DATA/log/update.log") || die "the update made no database changes"
@@ -209,7 +220,12 @@ state() {
   echo "deaths $(grep -c 'not expected' "$NOW/supervisord.log" || true)"
 }
 
-login() { echo "noor.visits@example.test $LAB_PASSWORD"; } # an invented visitor. New in every image
+wish() { [ ! -d "$WISHES" ] || ls "$WISHES"; } # nothing in an image without one
+
+login() { # invented people. The password is new in every image
+  echo "noor.visits@example.test $LAB_PASSWORD"
+  [ ! -d "$WISHES" ] || echo "morningcrust@example.test $LAB_PASSWORD (the baker)"
+}
 
 logs() { # [LINES]
   tail -n "${1:-30}" "$NOW/supervisord.log" "$DATA"/log/*.log "$DATA/storage/logs/laravel.log" 2>&1 || true
@@ -261,7 +277,7 @@ command=${1:?a command is missing}
 shift
 case $command in
   build) build; exit ;;
-  serve | run | watch | update | address | facts | holds | state | login | logs) settings; "$command" "$@"; exit ;;
+  serve | run | watch | update | address | facts | holds | state | wish | login | logs) settings; "$command" "$@"; exit ;;
   visit) settings; as_web php /etc/pixelfed/visitor.php "$@"; exit ;;
   *) die "no such command: $command" ;;
 esac

@@ -7,6 +7,7 @@ cd "$(dirname "$0")" || exit
 # Two names and not two ports of one name, because a browser shares the login between those.
 ADDRESS=http://pixelfed.localhost:18081
 FORK_ADDRESS=http://fork.localhost:18082
+PLAIN_ADDRESS=http://plain.localhost:18083 # a fork that is updated without the user's wish
 MACHINE_LABEL=pixelfed=machine # what start.sh makes. try.sh has a label of its own
 
 # Everything on the screen is also in this file, and `detail` writes only there.
@@ -28,7 +29,7 @@ tunnel() { # MACHINE PORT : it warns about every page that fails, so only its la
 page() { curl -sf -m "${PATIENCE:-5}" -o /dev/null --connect-to "::127.0.0.1:$2" "$1/"; } # ADDRESS PORT
 first_page() { # MACHINE ADDRESS PORT
   local until=$((SECONDS + 180))
-  until page "$2" "$3"; do
+  until PATIENCE=30 page "$2" "$3"; do # the first page of a cold machine is slow
     [ "$SECONDS" -lt "$until" ] || die "no page within 3 minutes"
     [ "$(vx machine get "$1" --json | jq -r .phase)" = running ] || die "the machine stopped: $(vx machine get "$1" | grep -iE 'phase|ended|called off')"
     sleep 0.05

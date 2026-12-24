@@ -2,7 +2,7 @@
 # Puts Pixelfed v0.15.2 with people and pictures into one virtax machine and waits for its first page. See README.md.
 #   ./start.sh           build the image, bring it to the registry, start the machine. An earlier one is removed first.
 #   ./start.sh remove    remove everything that start.sh made
-# MEMORY=1G ./start.sh makes a smaller machine.
+# MEMORY=1G ./start.sh makes a smaller machine. WISH=bakery ./start.sh puts a user's change into both releases, from ../wish.
 set -euo pipefail
 . "$(dirname "$0")/shared.sh"
 MEMORY=${MEMORY:-2G}
@@ -20,7 +20,7 @@ remove_labelled "$MACHINE_LABEL"
 [ $# = 0 ] || die "usage: start.sh [remove]"
 remove_label=$MACHINE_LABEL # until everything works
 
-step "image built" docker build -q -f Dockerfile -t "$VIRTAX_REGISTRY_PUSH/$IMAGE" .. >/dev/null
+step "image built" docker build -q -f Dockerfile --build-arg "WISH=${WISH:-}" -t "$VIRTAX_REGISTRY_PUSH/$IMAGE" .. >/dev/null
 step "image in the registry" docker push -q "$VIRTAX_REGISTRY_PUSH/$IMAGE" >/dev/null
 net=$(vx network create --name pixelfed --label "$MACHINE_LABEL" --json | made)
 boot=$(vx disk from-image "$VIRTAX_REGISTRY/$IMAGE" --name pixelfed-boot --label "$MACHINE_LABEL" --json | made)
@@ -42,6 +42,7 @@ grep -qx 'release 0.15.2' <<<"$state" || die "not the old release: $state"
 remove_label=
 echo
 row "machine" "$machine, 2 processors, $MEMORY"
+[ -z "${WISH:-}" ] || row "with the wish" "$WISH"
 row "running after" "$running ms"
 row "first page after" "$first ms"
 row "memory in use" "$(sed -n 's/^memory //p' <<<"$state") MiB"
