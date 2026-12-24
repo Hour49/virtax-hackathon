@@ -394,6 +394,8 @@ A legend under the picture explains the signs of the machines (each with a shape
 
 The four reasons are those of "What a person hears after an update", with the same rules: "it did not work in our tests", "a page of it looks different", "it is built on another version that could not come along", "we could not test it completely".
 
+**A try that did not pass** is a dead twig with a cross, at most three on the way to a level, also if the wish came along later. It comes from `TestedVersion::failures` of a done update. The last try of a wish that came along has passed, so it never has a cross, also if the ledger has kept a failure of it. In words: "2 tries did not pass." With more than 12 wishes there is no room for them beside the other branches, and only the words say it. When the version that a wish is built on is built again, the wish's tries begin again and the earlier ones are not known any more. A try can also fail through trouble of our own, such as a page that ended with a 502. So the page doesn't say that our tests stopped it, and never that a mistake was planted.
+
 **Where the facts come from.** Everything is stored already, and nothing is guessed.
 
 | Fact | Where it comes from |

@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 
 /// With more wishes than this, there is no room for anything beside a branch but its signs.
 pub(super) const MANY: usize = 40;
-/// Up to so many, each branch says beside its end how it came through.
+/// Up to so many, each branch says beside its end how it came through, and has room for the tries that did not pass.
 pub(super) const MOST_WORDS: usize = 12;
 /// Up to so many are drawn larger. We film this one, and thin lines in a wide picture would look like a mistake.
 const FEW: usize = 4;
