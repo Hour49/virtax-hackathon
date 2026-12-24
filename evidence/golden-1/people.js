@@ -6,10 +6,12 @@
 // Headings alone prove nothing, so the page of the wish also has to show rows. With TEACHER=teacher-1 that is a task which
 // she sets a moment before (class app). She sets another one, which the child hands in: with HANDED_IN=never it may not be on the
 // page, otherwise it is only written down if it is. Without a teacher, ROWS says it: {"there": [...], "never": [...]}.
+// With FILM=FOLDER the tab in which the first wish is made is filmed into it (film.js), only in Chromium. All checks stay the same.
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { BROWSERS } from "../browser/browsers.js";
+import * as film from "./film.js";
 
 const [app, WORDS, GREETING, folder, kind = "chromium"] = process.argv.slice(2);
 /** So often at least somebody looks at their app for each wish. */
@@ -21,7 +23,7 @@ const STAYS = "pupil-3";
 /** Makes the same wish and says no. */
 const NO = "parent-2";
 const LONGEST_WISH = 25 * 60_000;
-const { TEACHER, ROWS, HANDED_IN = "either" } = process.env;
+const { TEACHER, ROWS, HANDED_IN = "either", FILM } = process.env;
 assert.ok(TEACHER || ROWS, "TEACHER or ROWS has to say what the page of the wish shows");
 assert.ok(["never", "either"].includes(HANDED_IN), "HANDED_IN is never or either");
 /** The deadline was on 14 December 2026, and both children have handed it in. */
@@ -63,7 +65,8 @@ let starting = 0;
 let wrong = 0;
 const ok = (text) => (checks++, console.log(`    ok  ${text}`));
 
-const browser = await BROWSERS[kind]();
+assert.ok(!FILM || kind === "chromium", "only Chromium can be filmed");
+const browser = await BROWSERS[kind](FILM ? film.BROWSER : undefined);
 const labelled = (label, path = "/") => new URL(path, app.replace("//app.", `//${label}.`)).href;
 let pictures = 0;
 
@@ -105,7 +108,8 @@ class Person {
   }
 
   async comes() {
-    this.context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    this.isFilmed = Boolean(FILM) && this.name === YES;
+    this.context = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...(this.isFilmed ? film.CONTEXT : {}) });
     this.open = await this.tab();
     await goes(this.open, app);
     await this.open.locator(`form[action="/sign-in"] [value="${this.name}"]`).click();
@@ -267,10 +271,12 @@ class Person {
   async sendsTheWish() {
     this.wishing = await this.tab();
     const tab = this.wishing;
+    if (this.isFilmed) this.film = await film.films(tab, FILM);
     await goes(tab, app);
     // Our bar calls it that for whoever has no wish yet.
     await tab.getByRole("link", { name: "Make a wish", exact: true }).click();
     await tab.locator('form[action="/wish"] textarea').fill(WORDS);
+    await this.film?.isDrawn();
     await tab.getByRole("button", { name: "Send my wish" }).click();
     await tab.locator("h1", { hasNotText: "Make a wish" }).waitFor();
   }
@@ -324,6 +330,7 @@ class Person {
     await tab.getByRole("heading", { level: 1, name: heading }).waitFor();
     ok(`${this.name} pressed "${button}", and the page says "${heading}"`);
     await this.picture(tab, "decided");
+    if (this.film) console.log(`            the wish of ${this.name} is on film: ${await this.film.ends()} pictures`);
   }
 
   /** With the address of somebody else's app, and on every page of ours that could tell of it. */

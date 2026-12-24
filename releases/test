@@ -19,7 +19,7 @@ clean() {
 trap clean EXIT
 
 echo "== build"
-program=$(cargo test --locked -p control --test release_checks --no-run --message-format json |
+program=$(cargo test --locked -p control --test release_checks --no-run --message-format json-render-diagnostics |
     jq -r 'select(.reason == "compiler-artifact" and .target.name == "release_checks") | .executable // empty')
 [ -x "$program" ] || { echo "no test program" >&2; exit 1; }
 docker build -q -t "$RUN-1" guests/class-app >/dev/null &

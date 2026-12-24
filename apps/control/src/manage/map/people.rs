@@ -49,13 +49,11 @@ mod tests {
         let tries = |id: &str| AccessChange::StartTrial {
             version: version(id),
             until: school_time().plus(60),
+            copies: None,
         };
         for who in ["pupil-1", "pupil-2"] {
             change(&live, who, tries("a")).await;
-            let yes = AccessChange::Accept {
-                epoch: epoch(2),
-                copy_records: None,
-            };
+            let yes = AccessChange::Accept { epoch: epoch(2) };
             change(&live, who, yes).await;
         }
         change(&live, "pupil-2", tries("b")).await;
