@@ -505,14 +505,17 @@ def page(attack_groups, kill_groups, fault_group=None):
         look = f' class="{look}"' if look else ""
         return f'<li{look} data-count="{name}"><b>{number}</b> {text}</li>'
 
-    bad = states.count(NOT_AS_EXPECTED)
+    bad = states.count(NOT_AS_EXPECTED) + sum(not kill.held for group in kill_groups for kill in group.cards)
+    bad += sum(len(group.wrong) for group in (*attack_groups, *kill_groups))
+    not_tried = sum(not card.was_tried for card in cards)
+    not_tried = {0: "", 1: " One attack was not tried."}.get(not_tried, f" {not_tried} attacks were not tried.")
     counts = [
         count("scenes", len(cards), "attack scenes"),
         count(STOPPED, states.count(STOPPED), "stopped, and we show by what", "stopped"),
         count(STILL_WORKS, states.count(STILL_WORKS), "still works" if states.count(STILL_WORKS) == 1 else "still work", "bad"),
         count(NOT_SHOWN, states.count(NOT_SHOWN), "not shown by what"),
         count(NOT_AS_EXPECTED, bad, "not as expected", "bad" if bad else ""),
-        count("kills", dead, "kill of our controller" if dead == 1 else "kills of our controller"),
+        count("kills", dead, "kill around an update" if dead == 1 else "kills around an update"),
     ]
     broken, fault_counts = faults_html(fault_group)
     counts += [count(*each) for each in fault_counts]
@@ -520,14 +523,15 @@ def page(attack_groups, kill_groups, fault_group=None):
     hostile = [group_html(group, [card_html(card, next(numbers)) for card in group.cards]) for group in attack_groups]
     if any(group.has_x10 for group in attack_groups):
         x10 = ("One person's page can be shown to the next one (X10 in our list of attacks) in a machine that several people "
-               "share, and that is why a version is shared only after a review.")
+               "share. That is why sharing will need a review first. It is not open yet.")
         hostile.append(f'<p class="note" data-note="shared">{x10}</p>')
     if kill_groups:
-        killed = ["<p>An update moves everybody to the new release at once. We killed our own controller with "
-                  "<code>kill -9</code> around that moment, started it again, and checked what people had saved.</p>"]
+        killed = ["<p>Our controller moves everybody to a new release at once. A test program with the same code moved everybody, "
+                  "and we killed it with <code>kill -9</code> around that moment. Then we started our controller and checked "
+                  "what people had saved.</p>"]
         killed += [group_html(group, [kill_html(kill) for kill in group.cards]) for group in kill_groups]
     else:
-        killed = ["<p>No run is stored in the repository yet.</p>"]
+        killed = ["<p>This page was made without a run with kills.</p>"]
     newline = "\n"
     return f"""<!doctype html>
 <html lang="en">
@@ -543,7 +547,7 @@ def page(attack_groups, kill_groups, fault_group=None):
 <header>
 <p class="whose">Wishtree</p>
 <h1>Try to break it</h1>
-<p class="lead">In Wishtree, an AI writes the code of every version, so we treat each one as hostile. We attacked our own system, and every card is a recording of that. Take a defence away to see the same attack work. This page runs nothing.</p>
+<p class="lead">In Wishtree, an AI writes the code of every version, so we treat each one as hostile. We attacked our own system: every card comes from a stored run, and each group says if that was on virtax.{not_tried} Take a defence away to see the same attack work. This page runs nothing.</p>
 <ul class="counts">
 {newline.join(counts)}
 </ul>

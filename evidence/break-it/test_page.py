@@ -207,10 +207,18 @@ class Attacks(unittest.TestCase):
             self.assertEqual(made.count(state), number, state)
             self.assertEqual(len([c for c in cards if c.attributes["data-state"] == state]), number, state)
 
+    def test_it_says_at_the_top_how_many_attacks_were_not_tried(self):
+        for made, says in ((everything(), "One attack was not tried."), (Made("--attacks", ON_VIRTAX), "")):
+            lead = next(e for e in made.page.tags("p") if e.attributes.get("class") == "lead").text
+            with self.subTest(says=says):
+                self.assertIn(says, lead)
+                self.assertEqual("not tried" in lead, bool(says))
+
     def test_it_says_that_x10_works_in_a_machine_that_people_share(self):
         note = everything().page.one("data-note", "shared").text
         self.assertIn("X10", note)
-        self.assertIn("review", note)
+        # Nobody can share a version yet, so the page may not sound as if it were open.
+        self.assertIn("sharing will need a review first. It is not open yet.", note)
         only_virtax = Made("--attacks", ON_VIRTAX)
         self.assertEqual(only_virtax.page.marked("data-note", "shared"), [])
 
@@ -304,6 +312,7 @@ class Recorded(unittest.TestCase):
     def test_it_says_that_it_is_a_recording_and_whose_page_it_is(self):
         page = everything().page
         self.assertIn("This page runs nothing", page.text)
+        self.assertIn("every card comes from a stored run, and each group says if that was on virtax", page.text)
         self.assertEqual([title.text for title in page.tags("title")], ["Try to break it · Wishtree"])
         self.assertEqual([heading.text for heading in page.tags("h1")], ["Try to break it"])
 
@@ -410,6 +419,13 @@ class Kills(unittest.TestCase):
         for text in ("44 checks, 0 failed", "2026-12-24", "vx 0.1.19", "1272815", KILLS.name):
             self.assertIn(text, recorded)
 
+    def test_the_page_says_that_a_test_program_was_killed(self):
+        page = everything().page
+        text = page.one("data-part", "kills").text
+        self.assertIn("A test program with the same code moved everybody", text)
+        self.assertNotIn("made without a run", text)
+        self.assertNotIn("our controller", page.one("data-count", "kills").text)
+
     def test_no_time_of_the_run_is_on_the_page(self):
         text = everything().page.one("data-part", "kills").text
         for time in ("2063", "1721", "2293", "163 s", "752 ms", " ms"):
@@ -427,6 +443,7 @@ class Kills(unittest.TestCase):
         states = [card.attributes["data-state"] for card in made.page.marked("data-kill")]
         self.assertEqual(states, ["held", "failed", "held"])
         self.assertIn("FAILED", made.page.marked("data-kill")[1].text)
+        self.assertEqual(made.count("not-as-expected"), 1)
 
     def test_a_kill_log_that_did_not_end_makes_no_page(self):
         path = rewritten(KILLS, ("\nended with: 0\n", "\n"))
@@ -441,7 +458,7 @@ class Kills(unittest.TestCase):
         self.assertEqual(made.code, 0)
         part = made.page.one("data-part", "kills")
         self.assertEqual(part.marked("data-kill"), [])
-        self.assertIn("No run is stored", part.text)
+        self.assertIn("This page was made without a run with kills", part.text)
         self.assertEqual(made.count("kills"), 0)
 
 
@@ -456,6 +473,7 @@ class OnNoCard(unittest.TestCase):
             path.unlink()
         group = made.page.one("data-source", path.name)
         cards = group.marked("data-attack") + group.marked("data-kill")
+        self.assertEqual(made.count("not-as-expected"), group.text.count("NOT AS EXPECTED."))
         return made.code, group.text, {card.attributes["data-state"] for card in cards}
 
     def test_a_failure_that_is_on_no_card_is_said_by_its_group(self):
