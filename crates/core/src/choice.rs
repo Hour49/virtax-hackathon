@@ -125,8 +125,8 @@ fn new_build(tested: Option<&TestedVersion>) -> Option<&Candidate> {
     }
 }
 
-/// `None`: the version was in no test.
-fn why_not(tested: Option<&TestedVersion>) -> WhyNot {
+/// `None`: the version was in no test. Ask it only about a version whose people did not go to the new build.
+pub fn why_not(tested: Option<&TestedVersion>) -> WhyNot {
     let Some(tested) = tested else {
         return WhyNot::NotSure;
     };
