@@ -1,5 +1,5 @@
 //! What we say inside the frame, in place of the app. The page is on the app's address, so it has no
-//! form, and its links stay there. The way to a new address is the button "Open again" above the frame.
+//! form, and its links stay there. The way to a new address is the link "Open again" above the frame.
 
 use super::html::{escape, inside};
 use super::news;
@@ -12,12 +12,13 @@ use std::fmt::Write;
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Pages;
 
-const BUTTON_ABOVE: &str = "Press \"Open again\" above.";
-const COPY_FIRST: &str = "What you typed is below. Copy it before you press \"Open again\".";
+const OPEN_AGAIN: &str = "Press \"Open again\" above. On a phone it is behind \"More\".";
+const COPY_FIRST: &str = "What you typed is below. Copy it before you press \"Open again\". On a phone it is \
+     behind \"More\".";
 const NOTHING_SAVED: &str = "Nothing was saved.";
 
 const NORMAL_APP: &str = "Your version of the app has a problem here. You can do it in the normal app: use the \
-     link \"Normal app\" above. You keep your version.";
+     link \"Normal app\" above. On a phone it is behind \"More\". You keep your version.";
 
 fn given_back(why: GivenBack) -> (&'static str, &'static str) {
     match why {
@@ -121,7 +122,7 @@ impl OurPages for Pages {
             | OurPage::AfterUpdate { .. }
             | OurPage::GivenBack { .. }
             | OurPage::Refused => {
-                write!(body, "<p>{}</p>", escape(BUTTON_ABOVE))
+                write!(body, "<p>{}</p>", escape(OPEN_AGAIN))
             }
             OurPage::TooLarge | OurPage::TooSlow => Ok(()),
             OurPage::Starting { .. }

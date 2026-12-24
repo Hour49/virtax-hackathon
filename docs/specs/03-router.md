@@ -21,11 +21,11 @@
 
 We need a wildcard name and certificate for this. On a development machine, `*.v.localhost` works.
 
-**The name without a label** (`localhost:8080` say) is what everybody types first. `GET /` there answers with a short page of ours and one link, to `app`. The link comes from the settings and never from the request. The page knows nobody, sets no cookie, has no form, and there is nothing else at this name: every other path and every form gets a 404. While the program starts, it says so like all our addresses. The shell hands this name to the site of `app`. Every other host, also `127.0.0.1`, still gets an empty 404.
+**The name without a label** (`localhost:8080` say) is what everybody types first. `GET /` there answers with a short page of ours: the name with "Apps that become yours", one sentence ("A school app that everybody can change for themselves: write a wish, try what comes out, and keep it if you like it."), and one link, "Open Wishtree", to `app`. Its title is "Welcome · Wishtree". The link comes from the settings and never from the request. The page knows nobody, sets no cookie, has no form, and there is nothing else at this name: every other path and every form gets a 404. While the program starts, it says so like all our addresses. The shell hands this name to the site of `app`. Every other host, also `127.0.0.1`, still gets an empty 404.
 
 **The start says what to open.** `control` prints `ready public=... data=...` for scripts, and then a line for people: `Open http://app.localhost:8080/ in a browser.` If one of its two addresses can't be used, it ends with code 1 before anything is made. It names the address and the setting, and for a port that is taken it says what to do: "127.0.0.1:8080 is taken. Stop the program that uses it, or change public_address in <the profile>."
 
-**The sign-in page** has the people in groups: "Pupils", "Teachers" and "Parents", each a `fieldset` with its people in the order of the settings. A group without people is left out. The role stands in the heading and no longer behind each name.
+**The sign-in page** has the people in groups: "Pupils", "Teachers" and "Parents", each a `fieldset` with its people in the order of the settings. A group without people is left out. The role stands in the heading and no longer behind each name. Above them stands: "This is a school app to try out. All people in it are invented, so there is no password. Everybody can choose the same person as you. Choose anybody, for example Ana Mără." The example is the first person on the page. Nothing says "not signed in yet": the page also comes after "Sign out".
 
 **The name is Wishtree,** with "Apps that become yours" beside it (the owner's choice, 24 December). Both stand above the heading of the sign-in page and of "The app is starting". The title of each page of ours ends in " · Wishtree", such as "Your app · Wishtree". What we say in the frame, in place of the app, has no name of ours: it is the app's place.
 
@@ -78,8 +78,9 @@ Our page around the app has one bar. It says whose version stands below it, and 
 - **First comes the label:** "Your version: " and the words of the wish, or "The normal app". What it says belongs to what the frame shows, so `/normal`, and the main app in place of a version that cannot start, are "The normal app".
 - **The words are the wish of the ledger** (`View::words`, from the same look that chooses the machine). An app can write anything into its own page and nothing into our bar.
 - **They are one short line:** every line end, tab and control character becomes a space, several spaces become one, and the marks that turn the direction of a text are left out. Over 60 characters (starting value), the first 60 stay, with "…" after them. Then they are escaped, and stand in a `<bdi>`. If nothing is left, the label is "Your version".
-- Then come "Open again" as a button, and the links "Normal app", "Try your new version" and "My wishes", the name of the person, and "Sign out".
-- **On a phone, the bar is one line too** (at most 56 px at 390 and at 360 px of width). The label gives way with "…", "Open again" stays, and everything else is behind one button, "More". It works with the keyboard, Escape closes it, and nothing in it needs a script (the attribute `popover` does that). In a browser that doesn't know `popover`, everything is shown, and the bar may be higher.
+- **Whoever has never made a wish gets the button "Make a wish",** to `/` on `manage`, in the colour of our main buttons. It takes the place of the link "My wishes". It is there only if the ledger says that they have no wish, an AI is set up, and they use the normal app or a version of their own. If we can't know one of these, the link "My wishes" stands there as before.
+- Then come the links "Normal app", "Try your new version", "My wishes" and "Open again", the name of the person, and "Sign out".
+- **On a phone, the bar is one line too** (at most 56 px at 390 and at 360 px of width). The label gives way with "…", "Make a wish" stays, and everything else is behind one button, "More". It works with the keyboard, Escape closes it, and nothing in it needs a script (the attribute `popover` does that). In a browser that doesn't know `popover`, everything is shown, and the bar may be higher.
 
 `npm run bar` in `evidence/browser` measures it in Chromium and Firefox.
 
@@ -116,9 +117,35 @@ An update changes the app of everybody at one moment. Each person hears in one p
 - **"The app was updated." is said only in a browser in which this person has seen another release.** Somebody new has nothing to compare it with.
 - There is no button to close it. It would have to load the page again, and what somebody has typed in the app would be gone.
 
-**"Open again" is a button in our bar.** Nothing moves by itself, because somebody may be typing. Pages in the frame can't move the tab, so each of them names the button.
+**"Open again" is a link in our bar,** and on a phone it is behind "More". Nothing moves by itself, because somebody may be typing. Pages in the frame can't move the tab, so each of them names the link: "Press "Open again" above. On a phone it is behind "More"." The page about a version with a problem says the same of "Normal app". Our bar can't show it only when it is needed: it was made when the page was opened, and the reason comes later, in the frame.
 
 **Typed text.** A save that comes after the switch gets the text back, as in "The gate". "Open again" opens a new page and takes that text away, so the page says first: "Copy it before you press "Open again"." What somebody is still typing stays in their page until they send it.
+
+### What a person hears about their wish
+
+It stands in the same line under the bar, when our page on `app` is opened. A page that is open already doesn't change. `/normal` and `try` never have it.
+
+| When | The line | Until |
+|---|---|---|
+| Their row in the live database has a trial that still runs | "Your wish is ready." and the link "Try it", to `try` | They say yes or no, or the time is up |
+| Their latest wish is `NotBuilt` in the ledger | "We didn't build your wish." and the link "See why", to `/` on `manage` | It was said once in this browser, remembered like the news of an update |
+| The same, and the wish ended because the app can do it (`No::Already`) | "Your wish: the app can do this already." and the link "See where", to the same page | The same |
+
+**One line at a time.** The first that fits is said:
+
+1. "Your version could not start": it says what stands below.
+2. News of an update that this browser has not said yet.
+3. "Your wish is ready."
+4. `VersionLeftBehind`, again.
+5. "We didn't build your wish.", or "the app can do this already".
+
+What was not said waits for the next time. The line has no words of the wish and no reason: whoever looks over a shoulder reads neither. If the ledger can't be read, there is no line about a wish that was not built, and it is said the next time. **Why a wish was not built stands in its operation,** which has the ID of the version. If that can't be read, or there is none, the line is "We didn't build your wish.", which is true for both.
+
+"Their latest wish" is the family that they made last, as on the first page of `manage`: a new version that an update made of an older wish is no new wish.
+
+### The bar of a trial
+
+"New on the first page: "Steps"." stands in place of "Look around, then decide." if we are certain of it ([04](04-wish-builder.md), "Where the new thing is"). Otherwise the bar is as before. **The words come from the AI's check, so they are text from outside:** made one short line like the words of a wish in our bar, escaped, in a `<bdi>`, and never a link.
 
 ## A request
 
@@ -206,6 +233,7 @@ Also:
 | Approvals | Owner | Factory results, the code change, approve or refuse |
 | Updates | Owner | Each version's result, and what differs |
 | Map | Owner, demo | The live tree: versions, machines, who sleeps, memory |
+| Tree | Owner, demo | The past of every wish: each release, and how the wish came through it |
 
 Plain pages built on the server. The map refreshes itself (see "The live map").
 
@@ -216,7 +244,8 @@ Plain pages built on the server. The map refreshes itself (see "The live map").
 - **A button whose session has ended says so** (403), with a link to the first page: somebody has signed out in another tab, or chosen another person. `Frame::session` answers that itself, for every form from `manage`. It can't send the browser to `app` as it does for a page, because our own `form-action 'self'` stops a form there, and the browser says nothing about it.
 - A page can load itself again after some seconds (the header `Refresh`). One with something to type or choose in never does, because that would be lost.
 - The status is one of a short list: 200, 400, 403, 404, 409, 502 and 503.
-- A bar says who somebody is and leads to "My wishes" (`/` on `manage`) and to their app, but not to the page that they are on. An owner also gets "The map" and "Updates". Nobody else has these links, because for them there are no such pages.
+- A bar says who somebody is and leads to "My wishes" (`/` on `manage`) and to their app, but not to the page that they are on. An owner also gets "The map" and "Updates". Nobody else has these links, because for them there are no such pages. The bar ends with the button "Sign out".
+- **"Sign out" is a deed like every other one** (`POST /sign-out` on `manage`). It ends the session, so `app` and `try` are signed out too. The answer is a page, "You are signed out", with the link "Sign in" to `app`. It can't send the browser there, for the reason above. The hidden fields of its form don't stop a page from loading itself again.
 - If a form was refused, the page may show the typed text again only when the form came from `manage` itself. Otherwise another page could put words into ours.
 
 **The way there:** our bar has a link "My wishes" for everybody who is signed in, also around the normal app ("Our bar" above). It never stands in the closed frame.
@@ -255,6 +284,16 @@ It shows the words of the wish, and for each pair its place, the page as people 
 - **If the pages are too large, missing, damaged or can't be read, the page says so, and the owner can still answer.** What was left out is named. The update must not wait for something that nobody has any more.
 - It never loads itself again: that would throw away the place that somebody has scrolled to.
 
+**The question can be another one:** without the wish, its check passes in the new app too, or fails only in a way that proves nothing ([05](05-update-tester.md), "Does the check still prove something?"). In the update's row, `OwnCheck` of the last build is `LooksDifferent` then. The row does not say which of the two it was, so the sentence has to be true for both. Everywhere, "a page looks different" would be wrong for it, unless the comparison says so as well. Then both sentences are there.
+
+| Where | What it says |
+|---|---|
+| In the list of what waits for the owner, for each wish, and on the page of the question | "Without this wish, its check does not fail in the way that it should. Perhaps the new app does this by itself now, or the check does not see the difference." |
+| How the version stands | "Its check does not show whether it works with the new release." After a yes: "It comes along, because the owner said yes." After a no: "It stays behind, because the owner said no." |
+| In place of the two pages, if the comparison says that none looks different | "The comparison found no page that looks different." |
+| The two answers | "Take it along", and "Leave it behind" |
+| Under them | "If you leave it behind, we don't build it again: its check would say the same. Its people keep the old version if it is safe with the new data. Otherwise they get the normal app. The wish is kept." |
+
 **The pages are hostile,** because a version wrote them. So nothing of them is on `manage`:
 
 | | |
@@ -275,7 +314,7 @@ It shows the words of the wish, and for each pair its place, the page as people 
 
 **What it shows.** A picture, and under it the same facts in words. In the middle stands the main app with its release. Around it stand the wishes, each joined by a line to what it is built on, and beside each wish its machines. **While an update is going on, a second tree grows next to the first:** the new release, with every wish in the same place, first dotted, then marked with its result. When the switch has happened, the new tree moves into the place of the old one, and says that it is live now.
 
-A wish is marked as failed only when no try is left. Until then it is still being tested.
+A wish is marked as failed only when no try is left. Until then it is still being tested. After a no to a check that proves nothing, none is left. Then the words are "Update: it stays behind, because the owner said no.", because nothing shows that it does not work.
 
 | Fact | Where it comes from |
 |---|---|
@@ -324,10 +363,10 @@ If what a wish is built on is missing in the ledger, or wishes are built on each
 |---|---|
 | Not tested yet | Dotted circle |
 | Being built and tested | Half-filled disc |
-| Works | Full disc |
-| Works, but a page looks different | Diamond |
-| Does not work | Cross |
-| What it is built on does not work | Bar |
+| Works, or the owner said yes | Full disc |
+| A person decides: a page looks different, or its check proves nothing | Diamond |
+| Does not work, or the owner said no and its check proves nothing | Cross |
+| What it is built on does not come along | Bar |
 | The tests did not say | Triangle |
 
 A legend under the picture explains the signs of the machines (each with a shape of its own too) and of a shared wish, and those of the results as long as there is a second tree. Under each tree stands which release it is: "Live: release-1" and "Tested on a copy: release-2". After the switch, until everything is cleared up: "Live now: release-2. Before: release-1.", and the last step of the update says "release-2 is live". Only the live database can make the map say "live".
@@ -335,6 +374,61 @@ A legend under the picture explains the signs of the machines (each with a shape
 **We film it,** so at 1920x1080 the whole picture, both lines under the trees and the legend are on the first screen, with 1, 12 and 200 wishes, before, during and after an update.
 
 **The picture** is SVG that the server draws. Wishes that nothing is built on stand on the outer ring, so 200 of them fit without touching. If the words are shown and there are 12 wishes or fewer, a wide screen has them in the picture too: next to the circles, or in a narrow list beside the two trees while an update is going on. Screen readers skip the picture. The policy forbids `style` attributes, so positions are SVG attributes, and the style of the map comes with the page, in our one `<style>`. At 360 px the second tree stands below the first.
+
+### The tree
+
+`/map/tree` on `manage` (`apps/control/src/manage/map/`), beside the map and with the same rules: for the owners only, it only reads, it has no form of its own and no script, and it never shows who somebody is. The map shows what runs **now**. The tree shows **the whole life of the app**: which wish came along by itself, which one the AI rebuilt, which one stayed behind and why. Each of the two pages has a link to the other.
+
+**It is the picture of the name:** the app is called Wishtree (owner, 24 December 2026). The app is the trunk, the wishes are the branches. The heading of the page is "Wishtree".
+
+**What it shows.** The normal app is the trunk. Each release is a level, the oldest at the bottom. Each wish is a branch that leaves the trunk at the release it was made on, and a wish that is built on another one is a twig of that branch. On each level the branch has a sign that says how it got there. While an update is going on, one more level grows on top, dotted.
+
+| Way | On the branch | In words | When |
+|---|---|---|---|
+| `made` | Open circle, in the colour of the trunk | "Made on release-1." | The first level of the wish |
+| `self` | Whole line, disc | "release-2: came along by itself." | It passed, and `Candidate::how` is `carried_over` |
+| `ai` | The line is cut and begins anew, a square with the number of the try | "release-2: rebuilt by the AI, 2nd try." | It passed, and `how` is `rebuilt`, or the try is the 2nd or 3rd: these always ask the AI |
+| `along` | Whole line, an open shape: half a square, half a disc, because it was one of the two | "release-2: came along. Nobody wrote down how." | It passed at the 1st try, in a row from before `how` was stored |
+| `old` | The line ends one level below. Dotted from there, two bars | "release-2: kept the old version, because ..." | It did not pass, and the old version is safe with the new data |
+| `main` | The same, with an arrow back down to the trunk. A cross already means "does not work" on the level that grows | "release-2: the normal app for now, because ..." | It did not pass, and no test shows that the old version is safe |
+
+The four reasons are those of "What a person hears after an update", with the same rules: "it did not work in our tests", "a page of it looks different", "it is built on another version that could not come along", "we could not test it completely".
+
+**Where the facts come from.** Everything is stored already, and nothing is guessed.
+
+| Fact | Where it comes from |
+|---|---|
+| The levels | The updates of the ledger that are done, oldest first: `from` of the first one, then each `to`. Without any, one level: `from` of the update that is going on, or else the live release, or else the one that the builds name, or else "unknown". An update that was stopped makes no level. **No update has a date, so the tree shows none** |
+| Which level is live | The live database, as on the map. If it gives no answer, no level is called live. It switches a moment before the ledger hears of it: from then on the new level is live, and the page no longer says that it is tested on a copy |
+| What an update did with a wish | The `TestedVersion` of that update, also long after it is cleared up. The rows of old versions say nothing about it: they lose their build |
+| On which release a wish was made | The lowest one that anything names: the release of a build that it still has, or `from` of a done update that tested it |
+| The level that grows | `Results` and the update, as in the second tree of the map |
+| Machines | The ledger, as on the map: a leaf for each one that serves the wish in the live world |
+| How many people use it | The live database, through the port `People`, which gives numbers and no names |
+
+- **"It passed" means what it meant in the update** (`updates::plan`): every part of the test passed, or a page looked different and the owner said yes. The parts of a done update are those in its row. Its people are those who used the version when the switch began (`used_before`), and the author. Somebody without an answer about their records is one of them: then nobody went to the new version, and the tree says that we could not test it completely. A wish that is built on another one passed only if it was tested on the build of that one that came along itself.
+- **Which wishes:** those that people can use, and those in the making, which are a dotted bud on the live level. The numbers and the parents are those of the map. A wish that was refused is not on the tree, also if a machine of it is left: the map shows that.
+- **A wish without a row in a done update** gets no sign on that level, only a dotted line, and is counted nowhere. In words: "release-2: it was not part of this update." We don't know more than that.
+- **A wish can have two rows in one update.** If a twig stays behind, the old build of its parent is kept for it, and the next update carries both builds over (`needed` in `run/clear.rs`). The branch follows the wish from build to build: in each update it takes the row of the version that came out of the one before. The kept build is not on the tree and is not counted.
+- **A wish that stayed behind can come back.** The next update tries again. Then its branch goes on at that level, and the gap stays visible.
+- **While an update is going on, nobody has moved.** So the level on top never says that a wish came along. A wish that passed has its way (`self`, `ai`, `along`) with the words "works by itself", "works, rebuilt by the AI, 1st try" or "works". If its check proves nothing and the owner said yes, nobody has shown that it works. Then the words are "the owner said yes" or "rebuilt by the AI, 1st try, and the owner said yes", and it is not counted among those that work. All others have the results of the map: `waits`, `tested`, `failed`, `differs`, `parent-failed`, `unsure`. The words of a question about the check are "its check does not show whether it works", and after a no to it "stays behind, because the owner said no". As soon as the update is done, the level is one like the others.
+- **What we don't know is called unknown.** If the live database does not say who uses what within 2 seconds, all branches are equally thin, and the words say that we don't know how many people use them. Never 0. If the results of an update that is going on can't be read, the level on top has no signs, and the page says why. If the switch has begun and the live database does not say which release is live, nobody knows whether people have moved. Then the page says only that the switch has begun.
+
+**Thickness** is the number of people, by its root, so that 50 people don't cover their neighbours. Above the trunk stands how many use the normal app. In words: "1 person uses it.", "24 people use it.", "Nobody uses it now." or "We don't know how many people use it."
+
+**The item of the normal app** (`#main-app`) says "release-1 is live", while an update is going on also "release-2 is being tested on a copy", and how many people use it.
+
+**Above the picture** stands in numbers how often, over all updates that are done, a wish came along by itself, was rebuilt by the AI, kept its old version, or got the normal app. How often nobody knows how stands there only if it happened.
+
+**With one and with three wishes** it has to look finished, because that is what we film. With 4 wishes or fewer, the lines, signs and words are drawn larger. With 12 or fewer, each branch says beside its end how it came through the last update, and its words if the owner asked for them (`?words`). With more there is a list beside the picture of those that are not on the newest level, at most 13, and how many more there are.
+
+**The sizes.** The picture is made for a wide screen, for a laptop and for a phone. All of them show the same, and CSS chooses one. With more than 40 wishes, one drawing serves a wide screen and a laptop. At 1920x1080, picture and legend are on the first screen. The same facts in words stand below: one item for each wish, and with more than 40 wishes folded into a `details`.
+
+**With 200 wishes** the page stays under 400 KB after one update and under 1 MB after five (starting values).
+
+**It loads itself again** every 3 seconds while an update is not cleared up, and otherwise every 30 seconds (starting values), because history only changes with an update. `?still` and `?words` do what they do on the map. A result that has just come in is marked, by the same memory as the map's.
+
+**`?grow` shows how the tree grew,** release by release, once, about 1.6 seconds for each level (starting value). It is CSS alone, it does not load itself again, and with `prefers-reduced-motion` the whole tree is there at once. We film this one.
 
 ## Done when
 
@@ -350,3 +444,5 @@ A legend under the picture explains the signs of the machines (each with a shape
 - [ ] Every wish and every machine of the ledger is on the map exactly once, with 1, 12 and 200 wishes.
 - [ ] The map shows nobody's name or ID, and what it can't read is called unknown.
 - [ ] At 1920x1080 the picture, the lines under it and the legend need no scrolling, measured in a browser with 1, 12 and 200 wishes, before, during and after an update.
+- [ ] The tree says of every wish and every update what the ledger has stored, also after three more updates, and guesses nothing.
+- [ ] At 1920x1080 the tree and its legend need no scrolling, measured in a browser with 1, 3, 12 and 200 wishes, with and without an update, and somebody has looked at the pictures, also at 1280 and 390 px.

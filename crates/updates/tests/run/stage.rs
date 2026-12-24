@@ -132,6 +132,14 @@ pub const fn a_wish(
 /// What the tests of versions were asked, such as `"check of steps on steps"`.
 type Asked = Arc<Mutex<Vec<String>>>;
 
+/// How the check of a wish ends in the new app that the wish is not in.
+pub type Without = fn(&Check) -> Result<CheckRun, CheckError>;
+
+/// As it should be: what the wish brings is not there.
+pub fn is_missing(check: &Check) -> Result<CheckRun, CheckError> {
+    Ok(check_run(check, &[(1, 2, FailureReason::ExpectationFailed)]).unwrap())
+}
+
 /// How the plain new app answers somebody who looks around in it. Each page has a link to the next one.
 #[derive(Debug, Clone)]
 pub struct Speed {
@@ -175,6 +183,8 @@ pub struct Stage {
     pub joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
     /// What the plain new app does.
     pub new_app: Arc<Mutex<&'static str>>,
+    /// How the check of each wish ends without the wish.
+    pub without: Arc<Mutex<Without>>,
     pub trouble: Arc<Trouble>,
     pub speed: Arc<Mutex<Speed>>,
     /// Who looked around in the plain new app.
@@ -270,7 +280,8 @@ pub struct Trouble {
     /// It fails during the next check, and the ledger can save nothing from then on. `ledger_is_back`
     /// ends that.
     pub ledger_goes_away: AtomicBool,
-    /// Our database is away for the plain new app too, until this is `false` again.
+    /// Our database is away when we look at the plain new app, until this is `false` again. The check of a wish
+    /// in that app ends as `Stage::without` says.
     pub main_app: AtomicBool,
     /// The ledger can't save what the next try has built.
     pub after_a_build: AtomicBool,
@@ -297,6 +308,9 @@ struct Eyes {
     joined_later: Arc<Mutex<BTreeSet<PersonId>>>,
     trouble: Arc<Trouble>,
     ran: Ran,
+    without: Arc<Mutex<Without>>,
+    /// The worlds of the comparisons. The journeys save something there, and so does a check.
+    compared: Arc<Mutex<BTreeSet<TestWorldId>>>,
 }
 
 /// What runs in a test world.
@@ -323,6 +337,20 @@ fn count_worlds(ledger: &FakeLedger) -> usize {
 }
 
 impl Eyes {
+    fn new(ledger: &Arc<FakeLedger>, live: &Arc<FakeLive>) -> Self {
+        Self {
+            ledger: ledger.clone(),
+            live: live.clone(),
+            new_app: Arc::new(Mutex::new(GOOD)),
+            asked: Asked::default(),
+            joined_later: Arc::default(),
+            trouble: Arc::default(),
+            ran: Arc::default(),
+            without: Arc::new(Mutex::new(is_missing)),
+            compared: Arc::default(),
+        }
+    }
+
     /// The world is ready for a visit of this person.
     fn look(&self, world: &TestWorld, who: &PersonId) -> Runs {
         let row = run(self.ledger.machine(&world.app)).unwrap().unwrap();
@@ -358,6 +386,21 @@ impl Eyes {
         runs
     }
 
+    /// Is this wish in the app, or in one that it is built on?
+    fn has(&self, runs: &Runs, wish: &FamilyId) -> bool {
+        let mut version = runs.version.clone();
+        while let Some(record) = version {
+            if record.family == *wish {
+                return true;
+            }
+            version = match &record.parent {
+                AppVersion::Main => None,
+                AppVersion::Wish(parent) => run(self.ledger.version(parent)).unwrap(),
+            };
+        }
+        false
+    }
+
     fn note(&self, what: String) {
         self.asked.lock().unwrap().push(what);
     }
@@ -379,6 +422,18 @@ impl Eyes {
             return Err(our_failure());
         }
         let own = runs.name();
+        let is_compared = self.compared.lock().unwrap().contains(&world.id);
+        assert!(!is_compared, "the comparison has left something there");
+        if let Some(wish) = wish.filter(|wish| !self.has(&runs, wish)) {
+            assert_eq!(count_worlds(&self.ledger), 1, "others take up room");
+            self.note(format!("check of {wish} without it, in {own}"));
+            self.ran
+                .lock()
+                .unwrap()
+                .push((world.id.clone(), Some(wish.clone())));
+            let ends = *self.without.lock().unwrap();
+            return ends(check);
+        }
         if own == "main" {
             assert_eq!(count_worlds(&self.ledger), 1, "others take up room");
             if self.trouble.main_app.load(Ordering::SeqCst) {
@@ -429,6 +484,12 @@ impl Eyes {
         let names: BTreeSet<_> = all.iter().map(|world| world.id.as_str()).collect();
         assert_eq!(names.len(), 5, "each has its own copy");
         assert_eq!(count_worlds(&self.ledger), 5, "others take up room");
+        let ran = self.ran.lock().unwrap();
+        let has_run = |world: &&TestWorld| ran.iter().any(|(id, _)| *id == world.id);
+        assert!(!all.iter().any(has_run), "a check has left something there");
+        drop(ran);
+        let ids = all.iter().map(|world| world.id.clone());
+        self.compared.lock().unwrap().extend(ids);
         for one in worlds.people {
             for world in all {
                 self.look(world, one);
@@ -623,16 +684,7 @@ impl Stage {
         let school = fleet.capture_school(&first).await.unwrap();
         fleet.build_base(&first, &app("a"), &school).await.unwrap();
         drop(fleet.lease(&World::Live, &main_app(OLD)).await.unwrap());
-        let new_app = Arc::new(Mutex::new(GOOD));
-        let eyes = Eyes {
-            ledger: ledger.clone(),
-            live: live.clone(),
-            new_app: new_app.clone(),
-            asked: Asked::default(),
-            joined_later: Arc::default(),
-            trouble: Arc::default(),
-            ran: Arc::default(),
-        };
+        let eyes = Eyes::new(&ledger, &live);
         let [checks, compares, records, looks_twice] = std::array::from_fn(|_| eyes.clone());
         let speed = Arc::<Mutex<Speed>>::default();
         let stage = Self {
@@ -652,6 +704,7 @@ impl Stage {
             asked: eyes.asked,
             joined_later: eyes.joined_later,
             trouble: eyes.trouble,
+            without: eyes.without,
             speed,
             old_tests_have_worlds: AtomicBool::new(false),
             ids: Arc::default(),
@@ -662,7 +715,7 @@ impl Stage {
             database,
             releases,
             clock,
-            new_app,
+            new_app: eyes.new_app,
         };
         stage.four_way.people.lock().unwrap().insert(person(PLAYER));
         stage

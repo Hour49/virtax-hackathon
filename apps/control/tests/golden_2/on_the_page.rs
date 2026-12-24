@@ -10,6 +10,7 @@ use tokio::time::sleep;
 use yours_core::ports::ledger::Ledger;
 
 const MAP: &str = "/map";
+const TREE: &str = "/map/tree";
 const UPDATES: &str = "/updates";
 const BEGIN: &str = "/updates/begin";
 /// The tree of the new release.
@@ -43,6 +44,8 @@ async fn the_owner_gets_both_pages_and_the_way_to_them() {
     }
     let map = page(&town, MAP).await;
     assert!(map.contains("release-1") && !map.contains(NEXT), "{map}");
+    assert!(map.contains(&format!("<a href=\"{TREE}\">")), "{map}");
+    assert!(page(&town, TREE).await.contains("release-1"));
     let updates = page(&town, UPDATES).await;
     assert!(updates.contains("No update is going on"), "{updates}");
 }
@@ -55,7 +58,7 @@ async fn for_a_pupil_there_are_no_such_pages() {
     assert_eq!(status(&first), "200", "{first}");
     let nothing = same_each_time(&town.manage(ANA, "/no-such-page").await);
     assert_eq!(status(&nothing), "404", "{nothing}");
-    for path in [MAP, UPDATES] {
+    for path in [MAP, TREE, UPDATES] {
         assert!(!first.contains(path), "{first}");
         let answer = town.manage(ANA, path).await;
         assert_eq!(same_each_time(&answer), nothing, "{path}");
@@ -102,6 +105,11 @@ async fn an_update_that_the_owner_begins_on_the_page_is_seen_on_the_map_until_it
         map.contains("release-2 is live") && !map.contains(NEXT),
         "{map}"
     );
+    // The numbers are from the live database. Zoe got the normal app.
+    let tree = page(&town, TREE).await;
+    assert_eq!(tree.matches("1 person uses it.").count(), 2, "{tree}");
+    assert_eq!(tree.matches("Nobody uses it now.").count(), 1, "{tree}");
+    assert!(!tree.contains("We don't know how many"), "{tree}");
     for name in [ANA, BEN, ZOE, VISITOR] {
         assert!(town.sees(name).await.contains("new app"), "{name}");
     }

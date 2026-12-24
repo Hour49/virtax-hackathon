@@ -1,7 +1,9 @@
 //! How each version stands, for the owner. It only reads.
 
 use super::{NotDone, Question, Updates, question};
-use crate::plan::{Versions, needs_old_version, old_version, result};
+use crate::plan::{
+    MOST_TRIES, Versions, last_has_failed, needs_old_version, no_is_final, old_version, result,
+};
 use std::collections::BTreeMap;
 use yours_core::ids::VersionId;
 use yours_core::ports::versions::LastFailure;
@@ -41,6 +43,33 @@ pub enum OldVersionCan {
     Stay,
     /// Also if every round of its test ended without an answer.
     NotStay,
+}
+
+/// What comes after a try that has failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AfterFailure {
+    /// It can also be on its way already.
+    AnotherTry,
+    /// There were as many as there may be.
+    NoTryLeft,
+    /// The owner left it behind, because its check proves nothing. Nothing shows that it does not work.
+    OwnerSaidNo,
+}
+
+impl Stands {
+    /// For a version whose result is `Failed`. `update` is the one that it stands in.
+    pub fn after_failure(&self, update: &UpdateRecord) -> AfterFailure {
+        let row = update.versions.get(&self.version);
+        let tries = row.and_then(|row| row.tries.as_ref());
+        let is_on_its_way = tries.is_some_and(|tries| !last_has_failed(tries));
+        if tries.is_some_and(no_is_final) {
+            AfterFailure::OwnerSaidNo
+        } else if self.tries < MOST_TRIES || is_on_its_way {
+            AfterFailure::AnotherTry
+        } else {
+            AfterFailure::NoTryLeft
+        }
+    }
 }
 
 impl Updates {

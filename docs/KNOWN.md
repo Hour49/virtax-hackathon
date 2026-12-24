@@ -81,32 +81,41 @@ State them plainly. The README and the video script are written from this file.
   don't replace the program in the middle of an update: let it end, or stop it, first.
 - **That comparison is strict, so it also refuses rebuilt wishes that are fine** but save or work in another way than before: all
   ticks of a task are saved in one go, old ticks are rewritten once in a new form, there are links instead of a box to choose from,
-  put-away messages are in a folded part of the same page, or a warning has a page of its own.
-- **Of the first five planted faults, all 5 are noticed by at least one of our tests, and the comparison stops 2 of 5 harmless changes** (`evidence/faults/`,
-  containers, no virtax). Ten lines are few. The fifth is noticed only since a repair that this experiment led to. Both false alarms come
-  from one renamed label in the release.
+  a button has another text, a list has another order, put-away messages are in a folded part of the same page, or a warning has a page of its own.
+- **Of 20 planted faults, 17 are noticed by at least one of our tests, and the comparison stops 11 of 20 harmless changes by mistake** (`evidence/faults/`,
+  containers, no virtax). It asks a person about 8 more, so only one goes through by itself. Nobody notices the names of other pupils on a page that the wish changes anyway, the same names out of sight in its source, and a
+  wrong order that shows only next to a later deadline. Of the eleven false alarms, three come only from one renamed label, two only from a page that is
+  new in the release, and six from the change itself: other reads (2), other saves, another order, another button, and a menu in place of links.
+- **A rebuilt wish that reads the same data in smaller pieces is stopped by mistake,** for example pupil by pupil instead of a whole class.
 - In the comparison, whoever made a wish opens its pages, but saves nothing there. If a rebuilt version shows everything and saves wrongly for its
   author alone, we may not notice it. Other people who use a shared version, and are neither its author nor in its check, are not looked at in the comparison.
 - A rebuilt wish that is right is stopped if it also changes a page that is new in the release: the old app has no such page to compare with.
 - If a rebuilt wish has its style rules at another place in the style file, a person is asked about every page with that file, for this one cause.
+- An update asks whether the check of a wish also passes in the new app without the wish, but only after a build. If the release does the
+  thing by itself, the change often fits nowhere, and the AI has had its three tries before a person is asked.
 - If a new release does by itself what a wish did, the wish never counts as "the same". On a page a person decides. If both save
   the same, the version is not carried over, because it could send a message twice.
 - If a wish adds something, and a new release takes away or moves what stood right beside it, nobody knows if the two belonged
   together. On a page a person decides. If it is a save, the version is not carried over, although it may be right.
 - Which row of a list became which one is known by its ID, or else by its words. If a release sorts a list anew and changes each
-  row, a person often decides. But in four cases a mark of the wish can stand at another record, and nobody is asked: there is
-  only one row of a kind and the new app shows another record in its place; the new app shows a new record right beside the mark;
-  the names stand in one list and the marks in another one, as in the columns of a table, and only the names are sorted anew; or
-  the release changes rows without an ID so that one has more words of another old row than of its own, for example because every
-  date moves by a day. The fourth case is there for saves too: then the wrong message could be the urgent one.
-- The comparison runs no scripts. If a version has a script that the new app doesn't have on that page, a person decides, because
-  nobody recorded what it does. Of a script file or a picture we see only that a page loads it, and not what is in it.
+  row, a person often decides. But in three cases a mark of the wish can stand at another record, and nobody is asked: the new app
+  shows another record in the place of the old one, and it is the only row that changed or has the same words, such as the same
+  date; the mark is a row of its own and the new app shows a new record right beside it, as another row; or the names stand in one
+  list and the marks in another one, as in the columns of a table, and only the names are sorted anew. The first case is there for
+  saves too: then the wrong message could be the urgent one.
+- If a new release moves words from one row to another one, for example because every date moves by a day, it is often not clear
+  which row is which, unless the rows have an ID. On a page a person decides about the wish's change there. If these are the saves
+  of one step, the version is not carried over, although it may be right.
+- If a wish and a new release both add something at the same place of a page, and not the same kind of element (as two links in
+  the menu), a person decides. Otherwise a mark of the wish could stand at a new record, and nobody would know. If one of the two
+  adds only a style or a script, that is no question: the wish's has to come last.
+- If a page of a version runs, loads or opens something by itself (a script, a picture, a film, the next page) and the new app
+  doesn't do that on this page, a person decides, because nobody recorded what it shows. If the new app does it too, nobody is
+  asked: we see that the page loads it, and not whether the version has put something else behind that address.
 - The comparison takes any 32 digits in a form for the form's ID, also those that the router never gave. A version that makes them
   up passes, and then nothing can be saved on that page.
-- If a wish and a new release both add a page title, a base address or an automatic reload at the same place, the browser takes the
-  first one. We don't check which one that is.
-- If a wish makes a page open another one by itself after some seconds, we compare the page and not where it leads, unless a
-  journey opens that one too.
+- If a wish and a new release both add a page title or a base address at the same place, the browser takes the first one. We don't
+  check which one that is.
 - The list of new names in a release can't say that a field is gone. A wish that saved such a field is not carried over.
 - The comparison doesn't see spaces that only a style shows, such as line breaks in a message. Style files are compared line by
   line, so we see that a wish's lines are all there and not that they still do something. A new release can bring a stronger rule,
@@ -151,6 +160,9 @@ State them plainly. The README and the video script are written from this file.
 - With an AI that nobody can ask for a while (the plan is used up, or nobody is signed in), an update waits for it. The owner can stop the update.
 - The class app has no passwords: everybody picks who they are. So on a public demo, whoever picks a person from the setting `owners`
   can start and stop an update. Leave that list empty there, or put the whole demo behind a login.
+- "New on the first page: ..." in a trial is proved for a person of the test school with the same role, and not for the one who reads it.
+  If a page shows the link only to some people, the hint can be wrong. If the check doesn't begin with a new link on the first page, the trial gives no hint.
+- What the app says about a wish ("Your wish is ready.") appears when the page is opened. A page that is open already doesn't change.
 - A trial of a wish lasts 7 days. Without a yes by then, the wish goes away with everything that was saved in it.
 - While the start of a trial waits, for example for room, its author can't try another wish, and can't say no to this one
   yet.
@@ -178,6 +190,8 @@ State them plainly. The README and the video script are written from this file.
   that.
 - A wish that somebody sends while `control` starts is not sent, and nobody says so: they see "The app is starting", and
   then their first page without it. In Chromium, going back brings the words back.
+- A second `control` on the same ledger file does not start. Nothing notices one that runs with a copy of the file, or after somebody
+  deleted the `.in-use` file beside the ledger while the first one runs. The two would remove each other's machines.
 - Each view of the pages for wishes reads all versions in the ledger, every 10 seconds while somebody waits. The list
   "Earlier wishes" has no limit.
 - If the database hangs just when somebody goes back to another version, and meanwhile they try a new wish in a second tab
@@ -213,7 +227,7 @@ State them plainly. The README and the video script are written from this file.
   the owner's yes. It passed a fourth wish by itself, in run 8 too. In a run of its own it found two planted mistakes, but that run did not get to the switch.
 - An update takes minutes: 4.6 from "Begin" to the end in run 8, with nothing else of ours on the computer, and 24 in run 7, with other builds beside it.
 - `apps/control/tests/whole-update.sh` runs a whole update without virtax, through the `live` wiring of `control` with real
-  Postgres databases and the real class app in both releases (24 December, six runs with two wishes and one with three: each switched; git
+  Postgres databases and the real class app in both releases (24 December, six runs with two wishes and one with three: each switched, output not stored; git
   carries a wish over, another one stays on its old version, and the third asks the owner because it brings a script). What is not real there:
   **virtax** (a fake, and containers in place of its machines, so it says nothing about isolation, forks of memory, room or times), the doorman, and
   how the wishes came to be (the test writes them, and no AI builds one again).
@@ -231,26 +245,29 @@ State them plainly. The README and the video script are written from this file.
   test failed.
 - On a phone, a tap into the app doesn't close the menu "More" in our bar: that tap never reaches our page, and our pages have no
   script. "More" itself and Escape close it. The bar was measured in Chromium and Firefox, not in Safari or with a screen reader.
-- The live map and the owner's page about updates are connected in both profiles, but nobody has opened them on virtax yet.
-  In the `offline` profile an update takes less than a second, so there the map is seen only before and after it.
-  The map was seen with invented wishes only, in Chromium, not in Firefox, Safari or with a screen reader.
+- The live map, the tree with the past of all wishes (`/map/tree`) and the owner's page about updates are connected in both profiles, but
+  nobody has opened them on virtax yet. In the `offline` profile an update takes less than a second, so there they are seen only before and
+  after it. Both were seen in Chromium and Firefox with invented wishes. The tree was also drawn from the stored ledgers of an update in
+  containers and of run 8 on virtax. Neither was tried in Safari or with a screen reader.
+- If somebody begins to use a version in the moment before the switch, after the update has read who uses what, they stay on the old one and
+  the others move. The tree says one thing for the whole wish, so it can be wrong for one of them.
 - Rows of machines that are gone stay in the ledger and only grow in number. The map leaves them out: with 10,000 rows, 200 of them
   still there, that took 2.7 ms in the ledger instead of 87, with 50,000 rows 6.4 instead of 455 (middle of 20, not an optimised
-  build, a file in memory, busy desktop, not for publishing). The cleanup and the start of a machine still read them all, and
+  build, a file in memory, busy desktop, output not stored, not for publishing). The cleanup and the start of a machine still read them all, and
   everybody else who needs the ledger waits for that long.
 - Each page of a running fork costs three calls to virtax before the app gets it (is the machine running, twice, and the tunnel), and nobody has measured
   how much time that takes.
 - An idle private fork goes to sleep after 408 seconds and is removed after 2,184 (36 minutes). A rule works these times out from
   what a fork costs, and they are only as good as its numbers. The size of a sleeping fork was never measured: we take 256 MiB, the
   most that it can be, and with 22 MiB it would be removed after 7 hours. That one waited second is worth 1 GiB of memory for a
-  minute is our choice. The times are the same for every fork, because virtax doesn't say how much memory one machine uses.
+  minute is our choice. For the 112 ms of a wake the output is not stored. The times are the same for every fork, because virtax doesn't say how much memory one machine uses.
 - An open page or a text that somebody is writing doesn't keep a fork awake, because nobody can see an open tab. The text is in the
   browser, so nothing is lost, but the next click waits until the fork is awake again, or for a new one.
 - The rule was compared with fixed choices on invented clicks only, as a calculation. We have no recorded clicks. In one of the nine
   cases our old guesses (10 minutes, 24 hours) cost less than the rule (`evidence/smart-forks/README.md`).
 - A list of messages or assignments shows only the newest items, at most 1,000 with 400 KiB of text, and the page doesn't
   say so yet (#111). Nobody can delete a message, so older ones can still be pushed out of the list: with the
-  longest messages one person needs six days, and six users of one shared hostile version need one.
+  longest messages one person needs six days (400 KiB, at 72 KiB in 24 hours), and six users of one shared hostile version need one.
 - A hostile version can use up the 50 messages (72 KiB) that its own user has for 24 hours. Then they can't write from the
   main app either, and the page doesn't say why yet.
 - A teacher can't open the list of hand-ins any more when it has over 1,000 or is over 5 MiB. We don't shorten it, because a
@@ -258,7 +275,7 @@ State them plainly. The README and the video script are written from this file.
   needs more than 50 tasks for that, and several pupils together need fewer.
 - Two hostile versions together, each inside its limits, can hold all 16 connections to the database. Everybody else then waits
   in line. With five of them, reading lists of 8 MB (longer than #111 allows), an honest request took up to 0.35 seconds and none failed
-  (two runs, busy desktop, not for publishing). We did not try more.
+  (two runs, busy desktop, not for publishing: `offline-2026-12-24-0407.json` and `-0430.json` in `evidence/attacks/results/`). We did not try more.
 - When the database stands still, saves wait too. A read that we give up after 1.5 seconds keeps its connection until the
   database has answered or ended it (after 10 seconds, or 15 if it says nothing at all). 16 such reads hold every connection, and a save waits behind them.
   The doorman ends it after 2 seconds, and the person reads "Was it saved?", also if nothing was saved. Saves have no connections of their own.
