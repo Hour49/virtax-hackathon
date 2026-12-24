@@ -172,6 +172,7 @@ type Judge = Box<dyn Fn(&Worlds<'_>) -> Compared + Send + Sync>;
 /// The test decides about each comparison.
 pub struct FakeFourWay {
     judge: Judge,
+    releases: Mutex<Vec<NewRelease>>,
     pub faults: Faults<(), CheckError>,
 }
 
@@ -179,8 +180,14 @@ impl FakeFourWay {
     pub fn new(judge: impl Fn(&Worlds<'_>) -> Compared + Send + Sync + 'static) -> Self {
         Self {
             judge: Box::new(judge),
+            releases: Mutex::default(),
             faults: Faults::default(),
         }
+    }
+
+    /// The release that each comparison was given, in order.
+    pub fn releases(&self) -> Vec<NewRelease> {
+        lock(&self.releases).clone()
     }
 
     pub fn all_same() -> Self {
@@ -194,6 +201,7 @@ impl FakeFourWay {
 impl FourWay for FakeFourWay {
     fn compare<'a>(&'a self, worlds: &'a Worlds<'a>) -> Answer<'a, Compared, CheckError> {
         Box::pin(async move {
+            lock(&self.releases).push(worlds.release.clone());
             match self.faults.take(&()) {
                 Some(error) => Err(error),
                 None => Ok((self.judge)(worlds)),

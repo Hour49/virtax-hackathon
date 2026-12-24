@@ -1,7 +1,7 @@
 //! One round of tests of a new build: everything that has no answer yet, until something fails.
 
 use super::Updates;
-use super::asking::{Blame, Failed, Question, Says, blame};
+use super::asking::{Blame, Failed, NoAnswer, Question, Says, blame};
 use super::new_app::owner_checks;
 use super::record::{Going, Halt, not_now};
 use super::tries::{build_of, made_by};
@@ -14,7 +14,7 @@ use yours_core::ports::fleet::TestWorld;
 use yours_core::ports::updates::{NewRelease, OnePerson, Worlds};
 use yours_core::ports::versions::{CheckError, LastFailure};
 use yours_core::serves::{AppVersion, Serves};
-use yours_core::version::{Part, Verdict, VersionRecord};
+use yours_core::version::{Part, Try, Verdict, VersionRecord};
 
 /// What `plan::work` asks for.
 pub(super) struct Round {
@@ -33,7 +33,8 @@ struct Sides {
     inherited: Vec<Question>,
 }
 
-/// A verdict, and why it is no pass.
+/// A verdict, and why it is no pass. `Unsure` with a reason: only the tested version gave no answer, and
+/// this is where.
 type Found = (Verdict, Option<LastFailure>);
 
 fn other_test(why: impl Into<String>) -> LastFailure {
@@ -69,17 +70,37 @@ fn found_by(error: CheckError) -> Result<Found, Halt> {
     }
 }
 
-fn why_failed(part: Part, failed: Failed) -> LastFailure {
-    let what = match part {
+fn name_of(part: Part) -> &'static str {
+    match part {
         Part::OwnCheck => "its own check",
         Part::ParentChecks => "the check of a wish that it is built on",
         Part::OwnerChecks | Part::Comparison => "the owner's check",
-    };
+    }
+}
+
+fn why_silent(part: Part, silent: NoAnswer) -> LastFailure {
+    if part == Part::OwnCheck {
+        return LastFailure::CheckFailed(silent.failure);
+    }
+    let (what, place) = (name_of(part), silent.place());
+    other_test(format!("{what} got no answer: {place}"))
+}
+
+fn why_failed(part: Part, failed: Failed) -> LastFailure {
+    let what = name_of(part);
     match failed {
         Failed::AtStep(failure) if part == Part::OwnCheck => LastFailure::CheckFailed(failure),
         // What the page showed is only for the wish whose check it is.
         Failed::AtStep(failure) => other_test(format!("{what} failed: {:?}", failure.reason)),
         Failed::NotTyped { why } => other_test(format!("{what} failed: {why}")),
+    }
+}
+
+fn found_in(going: &Going, id: &VersionId, part: Part) -> Option<Verdict> {
+    let tries = going.record.versions.get(id)?.tries.as_ref()?;
+    match &tries.last {
+        Try::Built(new) => new.found.get(&part).copied(),
+        Try::Running | Try::NotUsable => None,
     }
 }
 
@@ -191,6 +212,13 @@ impl Updates {
         (verdict, why): Found,
     ) -> Result<bool, Halt> {
         let build = round.build.clone();
+        if let (Verdict::Unsure, Some(why)) = (verdict, &why) {
+            let why = why.clone();
+            let silent = VersionEvent::Silent { build, part, why };
+            self.note(going, round, silent, None).await?;
+            // The plan knows whether an earlier round ended in the same place.
+            return Ok(found_in(going, &round.version, part) != Some(Verdict::Failed));
+        }
         let event = VersionEvent::Found {
             build,
             part,
@@ -251,6 +279,7 @@ impl Updates {
             let says = self.ask(world, questions).await.map_err(Halt::NotNow)?;
             let found = match says {
                 Says::Passed => (Verdict::Passed, None),
+                Says::Silent(silent) => (Verdict::Unsure, Some(why_silent(*part, silent))),
                 Says::Unsure { .. } => (Verdict::Unsure, None),
                 Says::Failed(failed) => (Verdict::Failed, Some(why_failed(*part, failed))),
             };
@@ -343,8 +372,11 @@ impl Updates {
         match self.parts.four_way.compare(&worlds).await {
             Ok(compared) => {
                 let differs = || other_test("the pages differ from those of the old release");
-                let why = (compared.verdict == Verdict::Failed)
-                    .then(|| compared.failure.unwrap_or_else(differs));
+                let why = match compared.verdict {
+                    Verdict::Failed => Some(compared.failure.unwrap_or_else(differs)),
+                    Verdict::Unsure => compared.failure,
+                    Verdict::Passed | Verdict::LooksDifferent => None,
+                };
                 Ok((compared.verdict, why))
             }
             Err(error) => found_by(error),

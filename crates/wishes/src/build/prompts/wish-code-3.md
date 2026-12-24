@@ -13,7 +13,8 @@ lines, and stand nowhere else.
   So your code works for any data and names nothing from this example.
 - NAMES: what the test calls things.
 - FAMILY ID: the wish keeps its small records under this ID.
-- WHO ASKS: a teacher, a pupil or a parent. The change is for this role.
+- WHO ASKS: a teacher, a pupil or a parent. The change is for this role. This part can be missing:
+  then AN EARLIER CHANGE shows for whom it is.
 - THE WISH: what the person wrote.
 - AN EARLIER CHANGE: one that was made for this wish before. It is not in THE APP. WHAT HAPPENED says what was wrong with it.
   Without that part it was right, for an older release of the app: build the same for the files as they are now.
@@ -131,7 +132,7 @@ WHAT HAPPENED is a sentence, or a document in JSON: which step of the test faile
 | `reason` | Usual cause |
 |---|---|
 | `not_found` | A declared name is not on the page in `observed.path`, or not as the rules in NAMES say. Or that page didn't load |
-| `ambiguous_target` | A declared name is there twice |
+| `ambiguous_target` | A declared name is there twice, or one control has two of the names |
 | `expectation_failed` | The place is there and shows the wrong thing. Read the wish again, then look at the calculation, the edges, and what is in the list too much or too little |
 | `record_not_found` | Nothing was saved, or under another key or family |
 | `invalid_field_value` | A field is of another kind than its name says, is disabled, or lacks an option |

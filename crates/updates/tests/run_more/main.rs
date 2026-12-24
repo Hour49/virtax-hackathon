@@ -11,11 +11,13 @@ mod failures;
 #[path = "../run/outside.rs"]
 mod outside;
 mod returns;
+mod silent;
 #[path = "../run/stage.rs"]
 mod stage;
 mod versions;
 
 use stage::{BROKEN, GOOD, LOOKS_NEW, NEW, Now, Stage, Wish, a_wish, answer};
+use yours_core::formats::release::Release;
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{AccessChange, LiveStore};
 use yours_core::ports::updates::{NewRelease, ReleaseError, Releases};
@@ -70,6 +72,24 @@ fn a_release_without_an_owners_check_is_refused() {
     );
     assert!(is_damaged, "{refused:?}");
     assert_eq!(run(stage.ledger.updates()), Ok(vec![]));
+}
+
+/// The comparison needs the names that the new release gives to old operations.
+#[test]
+fn the_comparison_gets_the_release_that_is_tested() {
+    let stage = Stage::new(&[a_wish("steps", &["pupil-1"], &[GOOD], None)]);
+    let example = "../../contracts/release/examples/valid-renamed-fields.json";
+    let example = std::fs::read(example).unwrap();
+    let example: Release = serde_json::from_slice(&example).unwrap();
+    let new = NewRelease {
+        renames: example.operation_renames.as_slice().to_vec(),
+        ..run(stage.releases.release(&release(NEW))).unwrap()
+    };
+    assert!(!new.renames.is_empty());
+    stage.releases.add(new.clone());
+    let program = stage.updates();
+    assert!(stage.check(&program));
+    assert_eq!(stage.four_way.releases(), [new]);
 }
 
 /// The plan alone would let the update go on as soon as each version has a result, also when a try is left.

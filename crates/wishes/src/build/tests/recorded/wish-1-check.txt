@@ -1,0 +1,19 @@
+{"says":"The test opens the new list as two teachers: one must see only the pupil who missed two deadlines one right after the other, and the other must see nobody. Pupils who missed just one, who handed in work between two missed ones, or whose work is not due yet must not be in the list.",
+"check":{"version":1,
+"names":{"links":["Missed two in a row"],"headings":["Missed two in a row"],"labels":[],"records":[]},
+"scenes":[
+{"as":"teacher-1","steps":[
+{"open":"/"},
+{"follow":{"link":"Missed two in a row"}},
+{"expect_text":{"target":{"heading":"Missed two in a row"},"contains":"Ana Mără"}},
+{"expect_absent":{"target":{"heading":"Missed two in a row"},"text":"Dorian O'Vale"}},
+{"expect_absent":{"target":{"heading":"Missed two in a row"},"text":"Élia Vânt"}},
+{"expect_absent":{"target":{"heading":"Missed two in a row"},"text":"Nico Fenn"}},
+{"expect_absent":{"target":{"heading":"Missed two in a row"},"text":"Lina Mără"}},
+{"expect_absent":{"target":{"heading":"Missed two in a row"},"text":"Sorin Pell"}}]},
+{"as":"teacher-2","steps":[
+{"open":"/"},
+{"follow":{"link":"Missed two in a row"}},
+{"expect_absent":{"target":{"heading":"Missed two in a row"},"text":"Ana Mără"}},
+{"expect_absent":{"target":{"heading":"Missed two in a row"},"text":"Lina Mără"}},
+{"expect_absent":{"target":{"heading":"Missed two in a row"},"text":"Sorin Pell"}}]}]}}

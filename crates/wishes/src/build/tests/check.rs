@@ -18,7 +18,7 @@ use yours_core::version::WishState;
 use yours_testkit::build::{file, release};
 use yours_testkit::run;
 
-const PROMPT: &str = include_str!("../prompts/wish-check-1.md");
+const PROMPT: &str = include_str!("../prompts/wish-check-2.md");
 
 /// An answer that ends the wish.
 const NO: &str = r#"{"no":"scripts"}"#;
@@ -117,7 +117,10 @@ fn an_answer_that_cannot_be_read_is_asked_for_again() {
         (r#"{"says":"It looks."}"#.to_owned(), SHAPE),
         (r#"{"no":"maybe"}"#.to_owned(), SHAPE),
         (r#"{"no":"already"}"#.to_owned(), SHAPE),
-        (r#"{"no":"already","look_at":"Settings"}"#.to_owned(), SHAPE),
+        (
+            r#"{"no":"already","look_at":"Settings"}"#.to_owned(),
+            r#""look_at" has to be a text from KNOWN NAMES, letter for letter."#,
+        ),
         (r#"{"no":"scripts","look_at":"Messages"}"#.to_owned(), SHAPE),
         (
             changed(|it| it["check"]["scenes"][0]["steps"][2] = long_step),
@@ -468,7 +471,7 @@ fn the_check_prompt_keeps_its_word() {
     let [question, _] = both(app(), wish(), "no test");
     assert_eq!(
         (question.prompt.as_str(), question.prompt_version),
-        ("wish-check", 1)
+        ("wish-check", 2)
     );
     assert_eq!(question.instructions, PROMPT);
     assert_eq!(
@@ -476,7 +479,7 @@ fn the_check_prompt_keeps_its_word() {
         ("a-model".to_owned(), 16_000)
     );
     // A new text needs a new number, and starts with a case that failed.
-    let hash = "6649efe29dd1d5e2b96fbd6720f1c554f0de5b9fabef0012aab4a609bc25aa2e";
+    let hash = "721be2ac1a5b7e896886af52ab971e121bac43e5142a9a7626ee5d39b36ae946";
     assert_eq!(Hash::of(PROMPT.as_bytes()).as_str(), hash);
 
     // What the prompt shows as an answer can be used as one.

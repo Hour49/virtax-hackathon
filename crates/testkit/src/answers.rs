@@ -84,8 +84,8 @@ pub struct FakeChecks {
     runs: Mutex<Vec<(Option<FamilyId>, TestWorldId)>>,
     /// The next run fails like this.
     pub faults: Faults<(), CheckError>,
-    /// The next run ends after so many steps, and says nothing about the others.
-    pub cut_off: Faults<(), usize>,
+    /// The next run shows this.
+    pub shows: Faults<(), CheckRun>,
 }
 
 impl FakeChecks {
@@ -99,7 +99,7 @@ impl FakeChecks {
             judge: Box::new(judge),
             runs: Mutex::default(),
             faults: Faults::default(),
-            cut_off: Faults::default(),
+            shows: Faults::default(),
         }
     }
 
@@ -120,13 +120,10 @@ impl Checks for FakeChecks {
             lock(&self.runs).push((wish.cloned(), world.id.clone()));
             match self.faults.take(&()) {
                 Some(error) => Err(error),
-                None => {
-                    let mut run = (self.judge)(check, wish, world)?;
-                    if let Some(steps) = self.cut_off.take(&()) {
-                        run.steps.truncate(steps);
-                    }
-                    Ok(run)
-                }
+                None => match self.shows.take(&()) {
+                    Some(run) => Ok(run),
+                    None => (self.judge)(check, wish, world),
+                },
             }
         })
     }

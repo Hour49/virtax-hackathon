@@ -45,6 +45,11 @@ base64 = "0.22.1"
 doorman = { path = "../doorman" }
 tokio = { workspace = true, features = ["test-util"] }
 
+# The attacks that need no virtax. `evidence/attacks/run.sh` starts them and writes the result file.
+[[test]]
+name = "attacks"
+path = "../../evidence/attacks/offline/main.rs"
+
 # The real router on the fakes, for evidence/browser.
 [[example]]
 name = "frame-stage"
