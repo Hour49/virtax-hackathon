@@ -22,12 +22,16 @@ $name = static function (string $name): string {
     $found = gethostbyname($name);
     return $found === $name ? 'no such name' : $found;
 };
-// Other ports than the web server's. It answers every caller, until it is stopped.
+// Other ports than the web server's. It answers every caller and writes down what it heard.
 $listen = static function (string $port): string {
     $server = stream_socket_server("tcp://0.0.0.0:$port");
     for ($until = time() + 600; time() < $until;) {
         $caller = @stream_socket_accept($server, 5);
-        if ($caller !== false) { fwrite($caller, "here is port $port\n"); fclose($caller); }
+        if ($caller === false) { continue; }
+        fwrite($caller, "here is port $port\n");
+        stream_set_timeout($caller, 1);
+        file_put_contents("/var/tmp/heard-$port", trim((string) fgets($caller, 200)) . "\n", FILE_APPEND);
+        fclose($caller);
     }
     return 'over';
 };

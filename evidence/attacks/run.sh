@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Every attack that needs no virtax, with one command. It needs Docker, and nothing else may be busy with
+# the ports or the database. About a minute after the build. The result is in results/offline-DATE.json.
+#
+#     evidence/attacks/run.sh            builds optimised, because one part measures waiting times
+#     PROFILE=dev evidence/attacks/run.sh   the quick build. The times say less then
+#
+# It fails if an attack works that has to be stopped, or if one is stopped that has to work.
+set -euo pipefail
+
+HERE=$(cd "$(dirname "$0")" && pwd)
+ROOT=$(cd "$HERE/../.." && pwd)
+PROFILE=${PROFILE:-release}
+POSTGRES=postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+RUN=attacks-$$-$RANDOM
+cd "$ROOT"
+
+work=$(mktemp -d)
+clean() {
+    local code=$?
+    trap - EXIT
+    docker rm -fv "$RUN-db" >/dev/null 2>&1 || true
+    rm -f "${work:?}"/{offline,containers,postgres,rows,measured,built}
+    rmdir "${work:?}"
+    exit "$code"
+}
+trap clean EXIT
+
+changed=$(git status --porcelain -- apps crates evidence/attacks/offline guests | head -1)
+commit=$(git rev-parse HEAD)${changed:+ with changes that are not committed}
+since=$(date +%s)
+
+echo "== build ($PROFILE)"
+[ -n "${CI:-}" ] || ulimit -v 8388608
+nice -n 15 cargo test --locked --profile "$PROFILE" -j "${JOBS:-3}" -p control --test attacks --no-run \
+    --message-format json >"$work/built"
+program=$(jq -r 'select(.reason == "compiler-artifact" and .target.name == "attacks") | .executable // empty' "$work/built")
+[ -x "$program" ] || { echo "no test program" >&2; exit 1; }
+nice -n 15 cargo build -q --locked --profile "$PROFILE" -j "${JOBS:-3}" -p control --bin load-school
+
+echo "== the database"
+password=$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')
+docker run -d --rm --name "$RUN-db" --memory 1g -p 127.0.0.1::5432 -e POSTGRES_PASSWORD="$password" "$POSTGRES" >/dev/null
+export PGPASSWORD=$password
+for _ in $(seq 100); do
+    if docker exec -e PGPASSWORD "$RUN-db" psql -h 127.0.0.1 -U postgres -qAtc 'SELECT 1' >/dev/null 2>&1; then ready=yes; break; fi
+    sleep 0.2
+done
+[ "${ready:-}" = yes ] || { echo "Postgres did not start" >&2; exit 1; }
+port=$(docker port "$RUN-db" 5432/tcp)
+export ATTACKS_DATABASE_URL=postgres://postgres:$password@127.0.0.1:${port##*:}/postgres
+folder=$(dirname "$program")
+while [ ! -x "$folder/load-school" ]; do
+    folder=$(dirname "$folder")
+    [ "$folder" != / ] || { echo "no load-school" >&2; exit 1; }
+done
+CONTROL_DATABASE_URL=$ATTACKS_DATABASE_URL "$folder/load-school"
+
+failed=0
+part() { # NAME COMMAND...
+    echo "== $1"
+    if ! timeout 180 "${@:2}" >"$work/$1" 2>&1; then failed=1; cat "$work/$1"; fi
+    grep -E '^(row|measured|test result:|FAILED)' "$work/$1" || true
+}
+# One after another: the last one measures times.
+part offline "$program" --show-output
+part containers guests/hostile/full/test
+part postgres "$program" --ignored --show-output
+
+sed -n 's/^row //p' "$work/offline" "$work/containers" >"$work/rows"
+sed -n 's/^measured //p' "$work/postgres" >"$work/measured"
+rows=$(wc -l <"$work/rows") measured=$(wc -l <"$work/measured")
+# An empty run must not look like a good one.
+[ "$rows" -gt 0 ] && [ "$measured" -gt 0 ] || { echo "a part said nothing" >&2; failed=1; }
+if jq -e 'select(.expected != .seen)' "$work/rows" >/dev/null; then failed=1; fi
+
+mkdir -p "$HERE/results"
+result=$HERE/results/offline-$(date -u +%F).json
+jq -n --arg command "${PROFILE:+PROFILE=$PROFILE }evidence/attacks/run.sh" --arg date "$(date -u +%FT%TZ)" \
+    --arg commit "$commit" --arg rust "$(rustc --version)" --arg docker "$(docker version --format '{{.Server.Version}}')" \
+    --arg system "$(uname -sr)" --arg processor "$(sed -n 's/^model name\t: //p' /proc/cpuinfo | head -1)" \
+    --arg load "$(cut -d ' ' -f 1-3 /proc/loadavg)" --arg postgres "$POSTGRES" --argjson passed "$((1 - failed))" \
+    --argjson seconds "$(($(date +%s) - since))" --slurpfile rows "$work/rows" --slurpfile measured "$work/measured" '
+    {command: $command, date: $date, commit: $commit, passed: ($passed == 1), seconds: $seconds,
+     versions: {rust: $rust, docker: $docker, postgres: $postgres, system: $system},
+     computer: {processor: $processor, load_at_the_end: $load, note: "a busy desktop: the times are not for publishing"},
+     virtax: "a fake, so this says nothing about it", rows: $rows, measured: $measured}' >"$result"
+echo "$rows runs, $measured measurements: ${result#"$ROOT"/}"
+[ "$failed" = 0 ] && echo "all as expected" || { echo "NOT as expected, see above" >&2; exit 1; }
