@@ -9,6 +9,7 @@ The app's page comes from the **real router** (`apps/control/tests/frame/serve`)
 - **`ways.js`, `pages/hostile.html`:** 25 ways out, each inside a real click. Each runs without protection first, then with every layer but one, then with all of them. A way that doesn't get out without protection "says nothing" and never counts as stopped.
 - **"Stopped" is not decided by waiting.** The hostile page sends a marker last. After that, the same way runs once more without protection. When that one has got out, we look at the others.
 - **`address.js`:** whether a form save arrives, whether cookies can lock a person out, and what the next version finds of the one before it. On `localhost` and on `v.localhost`.
+- **`person.js`:** one person at a running `control` on virtax: comes while it starts, signs in, saves, and looks again after a restart. `apps/control/tests/live-start.sh control` calls it.
 - **`results/`:** raw results with date and browser versions. One run for each file.
 
 `npm test` fails if a way gets out with all layers on, or if one no longer gets out without them.

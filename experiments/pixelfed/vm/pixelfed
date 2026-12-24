@@ -1,0 +1,285 @@
+#!/usr/bin/env bash
+# All of Pixelfed in one machine: MariaDB, Redis, the web server, one queue worker and the scheduler. See README.md.
+# The machine runs "pixelfed serve". The other commands are for `vx machine exec`.
+set -euo pipefail
+
+DATA=/var/lib/pixelfed             # everything that changes, and a link to the release that runs
+OLD=/var/www/html NEW=/var/www/new # v0.15.2 and v0.16.0-beta1
+WISHES=/var/www/wishes             # a user's change to the new release, as files. Only in an image built with one
+NOW=/run/pixelfed                  # in memory, so it is empty after every start
+
+die() { echo "pixelfed: $*" >&2; exit 1; }
+now() { date +%s%3N; }
+
+# As real variables, which win over those of the image. Every program reads them when it starts, so a new address or
+# release only needs a restart.
+settings() { set -a; . "$DATA/settings.env"; . "$DATA/address.env"; set +a; }
+
+set_address() { # URL : web pages answer only under the name in APP_DOMAIN
+  local name=${1#*://}
+  printf 'APP_URL=%s\nAPP_DOMAIN=%s\nADMIN_DOMAIN=%s\n' "$1" "${name%%:*}" "${name%%:*}" >"$DATA/address.env"
+  settings
+}
+
+control() { supervisorctl "$@" >/dev/null || die "supervisorctl $*: $(supervisorctl status || true)"; }
+
+soon() { # SECONDS COMMAND... : tries until the command works
+  local until=$((SECONDS + $1)); shift
+  until "$@" >/dev/null 2>&1; do
+    [ "$SECONDS" -lt "$until" ] || die "waited in vain for: $*"
+    sleep 0.1
+  done
+}
+
+listens() { true <>/dev/tcp/127.0.0.1/8080; }
+page() { curl -sf -m 30 --connect-to ::127.0.0.1:8080 "$APP_URL/"; }
+redis_answers() { [ "$(redis-cli ping)" = PONG ]; }
+no_jobs() { # none waits or runs. Those for later don't count, as in ../base/lab.sh
+  local queues
+  queues=$(redis-cli --scan --pattern '*queues:*') && ! grep -qvE '^$|:(notify|delayed)$' <<<"$queues"
+}
+
+as_web() { (cd "$DATA/release" && setpriv --reuid=www-data --regid=www-data --init-groups "$@"); }
+artisan() { as_web php artisan "$@"; }
+
+start_supervisor() { # with MariaDB and Redis
+  mkdir -p "$NOW"
+  install -d -o mysql /run/mysqld
+  supervisord -c /etc/supervisor/supervisord.conf & SUPERVISOR=$!
+}
+
+data_answers() { soon 60 mariadb-admin ping; soon 60 redis_answers; }
+
+# The web server first, because it writes down the settings that the other two read.
+start_pixelfed() {
+  data_answers
+  DATA_AT=$(now)
+  control start web
+  soon 180 listens
+  LISTENS_AT=$(now)
+  soon 180 page
+  PAGE_AT=$(now)
+  control start worker scheduler
+  touch "$NOW/started"
+}
+# A stop in the middle of a start would make that start fail, and with it the machine.
+started() { soon 180 test -e "$NOW/started"; }
+
+serve() {
+  local from
+  from=$(now)
+  start_supervisor
+  trap 'stopping=yes; kill "$SUPERVISOR"' TERM INT
+  { # beside it, so that a stop is heard at any time
+    if (start_pixelfed && echo "pixelfed: MariaDB and Redis after $((DATA_AT - from)) ms, web server after" \
+      "$((LISTENS_AT - from)) ms, first page after $((PAGE_AT - from)) ms"); then exit; fi
+    supervisorctl shutdown
+  } &
+  while kill -0 "$SUPERVISOR" 2>/dev/null; do wait "$SUPERVISOR" || true; done
+  [ -z "${stopping:-}" ] || exit 0
+  echo "pixelfed: the machine stops, because a program could not go on"
+  logs
+  sleep 2 # so that whoever follows the machine's log gets these lines
+  exit 1
+}
+
+run() { # PROGRAM : for supervisord.conf, as www-data
+  local release
+  cd "$DATA/release"
+  release=$(pwd -P)
+  case $1 in
+    web)
+      export APP_BASE_DIR=$release CADDY_SERVER_ROOT=$release/public AUTORUN_ENABLED=true AUTORUN_LARAVEL_MIGRATION=false
+      exec docker-php-serversideup-entrypoint frankenphp run --config /etc/frankenphp/Caddyfile --adapter caddyfile
+      ;;
+    worker)
+      exec php artisan queue:work redis --tries=3 --timeout=300 --memory=400 \
+        --queue=high,inbox,pushnotify,follow,default,shared,feed,story,groups,deliver,mmo,media-store,low,delete,adelete,move,intbg
+      ;;
+    scheduler) exec php artisan schedule:work ;;
+    *) die "no such program: $1" ;;
+  esac
+}
+
+# supervisord reports here when it gave up on a program.
+watch() {
+  echo READY
+  read -r _
+  supervisorctl shutdown >&2
+}
+
+lap() { # says how long the step took that ends here
+  local t=${2:-$(now)}
+  printf 'update: %-42s %6d ms\n' "$1" $((t - LAP))
+  LAP=$t
+}
+
+# Pixelfed keeps full picture addresses in Redis and in the database (media.thumbnail_url). Without this, a fork under a new
+# address shows the pictures of the original.
+move_to() { # URL
+  local old=$APP_URL
+  set_address "$1"
+  mariadb -NB pixelfed <<SQL | mariadb pixelfed || die "the addresses in the database were not changed"
+SELECT CONCAT('UPDATE \`', table_name, '\` SET \`', column_name, '\` = REPLACE(\`', column_name, '\`, "$old/", "$1/") WHERE \`',
+  column_name, '\` LIKE "%$old/%";') FROM information_schema.columns
+  WHERE table_schema = 'pixelfed' AND is_generated = 'NEVER' AND (data_type LIKE '%char' OR data_type LIKE '%text');
+SQL
+  artisan cache:clear >/dev/null || die "Redis was not cleared"
+}
+
+# How many values in Redis and rows in the database hold this text. A slash is written in several ways, so ask for "name:port".
+holds() { # TEXT
+  local db script redis=0 rows
+  script=$(cat <<'LUA'
+local found = 0
+for _, key in ipairs(redis.call('KEYS', '*')) do
+  local kind, value = redis.call('TYPE', key).ok
+  if kind == 'string' then value = {redis.call('GET', key)}
+  elseif kind == 'hash' then value = redis.call('HGETALL', key)
+  elseif kind == 'set' then value = redis.call('SMEMBERS', key)
+  elseif kind == 'list' then value = redis.call('LRANGE', key, 0, -1)
+  elseif kind == 'zset' then value = redis.call('ZRANGE', key, 0, -1)
+  else return redis.error_reply('cannot read a ' .. kind) end
+  if string.find(key .. ' ' .. table.concat(value, ' '), ARGV[1], 1, true) then found = found + 1 end
+end
+return found
+LUA
+  )
+  for db in 0 1; do redis=$((redis + $(redis-cli -e -n "$db" eval "$script" 0 "$1"))); done
+  rows=$(mariadb-dump --no-create-info --skip-extended-insert pixelfed | awk -v text="$1" 'index($0, text) {n++} END {print n + 0}')
+  echo "redis $redis database $rows"
+}
+
+moved_from() { # URL : nothing may be left of the old address
+  local left
+  left=$(holds "${1#*://}")
+  [ "$left" = "redis 0 database 0" ] || die "the old address $1 is still there: $left"
+}
+
+# The update, in place: jobs are finished, the database is changed as a step of its own, and the new release starts. A fork
+# next to the original needs an address of its own. One that takes its place keeps the address: no URL then. With a WISH the new
+# release gets the user's change, built again for it. Without, it is plain.
+update() { # [URL] [WISH]
+  local from changes old=$APP_URL url='' wish='' word
+  for word in "$@"; do if [[ $word == *://* ]]; then url=$word; else wish=$word; fi; done
+  [ "$(readlink "$DATA/release")" = "$OLD" ] || die "the new release runs already"
+  [ -z "$wish" ] || [ -d "$WISHES/$wish" ] || die "no such wish: $wish"
+  started
+  LAP=$(now) from=$LAP
+  control stop web scheduler # from here on nobody can save
+  soon 60 no_jobs
+  control stop worker
+  lap "old release finished its jobs and stopped"
+  if [ -n "$wish" ]; then
+    cp -a "$WISHES/$wish"/* "$NEW/"
+    lap "the wish laid over the new release"
+  fi
+  ln -sfn "$NEW" "$DATA/release"
+  artisan migrate --force >"$DATA/log/update.log" 2>&1 || { cat "$DATA/log/update.log" >&2; die "the database changes failed"; }
+  changes=$(grep -c ' DONE$' "$DATA/log/update.log") || die "the update made no database changes"
+  lap "$changes database changes"
+  [ -z "$url" ] || { move_to "$url"; lap "new address"; }
+  start_pixelfed
+  lap "new release started" "$PAGE_AT"
+  echo "update: no page for $((PAGE_AT - from)) ms"
+  [ -z "$url" ] || moved_from "$old"
+}
+
+# A new address without an update.
+address() { # URL
+  local old=$APP_URL
+  started
+  control stop web scheduler worker
+  move_to "$1"
+  start_pixelfed
+  moved_from "$old"
+}
+
+# What people would miss, one line each. The same as in ../base/lab.sh.
+facts() {
+  mariadb -NB pixelfed <<'SQL'
+SELECT 'person', u.username, u.name, p.bio FROM users u JOIN profiles p ON p.user_id = u.id
+  WHERE u.deleted_at IS NULL AND p.deleted_at IS NULL ORDER BY u.id;
+SELECT 'avatar', p.username, a.media_path, a.cdn_url, a.is_remote, a.remote_url FROM profiles p
+  LEFT JOIN avatars a ON a.profile_id = p.id AND a.deleted_at IS NULL ORDER BY p.username;
+SELECT 'follow', a.username, b.username FROM followers f JOIN profiles a ON a.id = f.profile_id
+  JOIN profiles b ON b.id = f.following_id ORDER BY a.username, b.username;
+SELECT 'post', p.username, s.id, s.scope, s.caption, m.caption, m.media_path, m.thumbnail_path FROM statuses s
+  JOIN profiles p ON p.id = s.profile_id JOIN media m ON m.status_id = s.id
+  WHERE s.deleted_at IS NULL AND m.deleted_at IS NULL ORDER BY s.id, m.id;
+SQL
+  (cd "$DATA/storage/app/public" && find m avatars -type f ! -name .gitignore -exec sha256sum {} +) | sort -k 2 | sed 's/^/file /'
+}
+
+state() {
+  local answer
+  started # before that, not everything runs
+  answer=$(curl -sf -m 5 --connect-to ::127.0.0.1:8080 "$APP_URL/api/v1/instance") || die "the web server doesn't answer"
+  echo "release $(grep -oE 'Pixelfed [0-9][^)"]*' <<<"$answer" | cut -d' ' -f2)"
+  echo "address $APP_URL"
+  awk '/^MemTotal/ {t = $2} /^MemAvailable/ {a = $2} END {printf "memory %.0f\n", (t - a) / 1024}' /proc/meminfo
+  echo "running $(supervisorctl status | grep -cE '^(mariadb|redis|web|worker|scheduler) +RUNNING')"
+  echo "deaths $(grep -c 'not expected' "$NOW/supervisord.log" || true)"
+}
+
+wish() { [ ! -d "$WISHES" ] || ls "$WISHES"; } # nothing in an image without one
+
+login() { # invented people. The password is new in every image
+  echo "noor.visits@example.test $LAB_PASSWORD"
+  [ ! -d "$WISHES" ] || echo "morningcrust@example.test $LAB_PASSWORD (the baker)"
+}
+
+logs() { # [LINES]
+  tail -n "${1:-30}" "$NOW/supervisord.log" "$DATA"/log/*.log "$DATA/storage/logs/laravel.log" 2>&1 || true
+}
+
+# Once, while the image is built.
+build() {
+  local release
+  mkdir -p "$DATA/log"
+  install -d -o redis "$DATA/redis"
+  install -o www-data /dev/null "$DATA/log/php.log"
+  mv "$OLD/storage" "$DATA/storage"
+  rm -r "$NEW/storage"
+  chown www-data: "$NEW" # COPY gave the folder itself to root
+  for release in "$OLD" "$NEW"; do ln -s "$DATA/storage" "$release/storage"; done
+  ln -s "$OLD" "$DATA/release"
+  mariadb-install-db --no-defaults --user=mysql --datadir="$DATA/mysql" --skip-test-db >/dev/null
+  install -m 640 -g www-data /etc/pixelfed/pixelfed.env "$DATA/settings.env"
+  cat >>"$DATA/settings.env" <<ENV
+
+# One machine
+DB_HOST=127.0.0.1
+REDIS_HOST=127.0.0.1
+HOME=/var/www
+PHP_ERROR_LOG=$DATA/log/php.log
+SHOW_WELCOME_MESSAGE=false
+APP_KEY=base64:$(openssl rand -base64 32)
+DB_PASSWORD=$(openssl rand -hex 16)
+LAB_PASSWORD=$(openssl rand -hex 8)
+ENV
+  set_address http://pixelfed.localhost:18081
+
+  start_supervisor
+  data_answers
+  mariadb -e "CREATE DATABASE pixelfed; CREATE USER pixelfed@127.0.0.1 IDENTIFIED BY '$DB_PASSWORD'; GRANT ALL ON pixelfed.* TO pixelfed@127.0.0.1"
+  artisan migrate --force
+  artisan instance:actor
+  artisan import:cities
+  artisan passport:keys
+  artisan passport:client --personal --name=lab --provider=users
+  start_pixelfed
+  as_web php </etc/pixelfed/seed.php
+  supervisorctl shutdown
+  wait "$SUPERVISOR"
+  truncate -s 0 "$DATA"/log/*.log # what a machine logs is only its own
+}
+
+command=${1:?a command is missing}
+shift
+case $command in
+  build) build; exit ;;
+  serve | run | watch | update | address | facts | holds | state | wish | login | logs) settings; "$command" "$@"; exit ;;
+  visit) settings; as_web php /etc/pixelfed/visitor.php "$@"; exit ;;
+  *) die "no such command: $command" ;;
+esac
