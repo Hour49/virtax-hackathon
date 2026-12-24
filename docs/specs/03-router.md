@@ -316,7 +316,7 @@ If what a wish is built on is missing in the ledger, or wishes are built on each
 | Works, or the owner said yes | Full disc |
 | A person decides: a page looks different, or its check proves nothing | Diamond |
 | Does not work, or the owner said no and its check proves nothing | Cross |
-| What it is built on does not work | Bar |
+| What it is built on does not come along | Bar |
 | The tests did not say | Triangle |
 
 A legend under the picture explains the signs of the machines (each with a shape of its own too) and of a shared wish, and those of the results as long as there is a second tree. Under each tree stands which release it is: "Live: release-1" and "Tested on a copy: release-2". After the switch, until everything is cleared up: "Live now: release-2. Before: release-1.", and the last step of the update says "release-2 is live". Only the live database can make the map say "live".
