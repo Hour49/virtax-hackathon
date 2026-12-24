@@ -458,7 +458,7 @@ async fn rights_revocation_waits_for_an_authorized_save_then_blocks_its_repeat()
 async fn leave_sessions(sql: &tokio_postgres::Client, count: i32) {
     let until = i64::try_from(school_time().seconds()).unwrap();
     sql.execute(
-        "INSERT INTO sessions SELECT 'old-' || n, 'pupil-1', $2 + n FROM generate_series(1, $1::integer) n",
+        "INSERT INTO sessions SELECT 'old-' || n, 'pupil-1', $2::bigint + n FROM generate_series(1, $1::integer) n",
         &[&count, &until],
     )
     .await
