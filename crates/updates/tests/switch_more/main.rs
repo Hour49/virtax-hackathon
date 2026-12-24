@@ -123,7 +123,10 @@ fn one_lost_answer_does_not_leave_it_open() {
         assert_eq!(stage.check(&program), is_new);
     }
     let stage = Stage::new();
-    stage.live.faults.next(LiveCall::Migrate, LiveFault::Fails);
+    stage
+        .live
+        .faults
+        .next(LiveCall::Migrate, LiveFault::Refuses);
     let faults = &stage.database.faults;
     faults.next(DatabaseCall::GoBack, DatabaseFault::Fails);
     let program = stage.program(Places::default());

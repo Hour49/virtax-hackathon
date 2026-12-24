@@ -23,7 +23,7 @@ use yours_core::serves::{AppVersion, World};
 use yours_testkit::build::{person, school_time};
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::gate::FakeGate;
-use yours_testkit::live::FakeLive;
+use yours_testkit::live::{FakeLive, LiveCall, LiveFault};
 use yours_testkit::live_database::FakeDatabase;
 use yours_testkit::places::Places;
 use yours_testkit::run;
@@ -72,6 +72,11 @@ pub enum Strange {
     /// "pupil-1" goes back to the main app when the pages are held and saving is not paused yet.
     /// Our own pages on `manage` don't wait at the router's gate.
     SomebodyMoves,
+    /// The database is away for a moment when the switch asks for everybody. Writing down the yeses asks for
+    /// the same before that, so a planned failure would hit that step.
+    LosesThePeople,
+    /// The plan does not name everyone, and the database says so.
+    ForgetsSomebody,
 }
 
 pub struct State {
@@ -108,7 +113,18 @@ impl ReleaseState for Seam<State> {
         world: &'a World,
         migrations: &'a [Migration],
     ) -> Answer<'a, (), StoreError> {
-        let call = self.inner.live.migrate(world, migrations);
+        let call = async {
+            let answer = self.inner.live.migrate(world, migrations).await;
+            let mut strange = self.inner.strange.lock().unwrap();
+            if strange
+                .take_if(|one| *one == Strange::LosesThePeople)
+                .is_some()
+            {
+                let faults = &self.inner.live.faults;
+                faults.next(LiveCall::Everyone, LiveFault::Fails);
+            }
+            answer
+        };
         Box::pin(self.places.around("migrate", call))
     }
     fn switch<'a>(&'a self, world: &'a World, switch: &'a Switch) -> Answer<'a, (), SwitchError> {
@@ -118,13 +134,19 @@ impl ReleaseState for Seam<State> {
             if strange == Some(Strange::SomebodyElses) {
                 switch.operation = OperationId::new("somebody-elses").unwrap();
             }
+            if strange == Some(Strange::ForgetsSomebody) {
+                switch.people.pop();
+            }
             let answer = self.inner.live.switch(world, &switch).await;
             match strange {
                 Some(Strange::SaysOtherRelease) => Err(SwitchError::OtherRelease),
                 Some(Strange::SomebodyElses) => {
                     Err(StoreError::Unknown { why: "lost".into() }.into())
                 }
-                Some(Strange::SomebodyMoves) | None => answer,
+                Some(
+                    Strange::SomebodyMoves | Strange::LosesThePeople | Strange::ForgetsSomebody,
+                )
+                | None => answer,
             }
         };
         Box::pin(self.places.around("switch", call))

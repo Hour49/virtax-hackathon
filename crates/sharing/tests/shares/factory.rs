@@ -112,6 +112,7 @@ fn nothing_goes_in_during_an_update() {
         used_before: [].into(),
         why_stopped: None,
         cleared_up: false,
+        lost_switches: 0,
     };
     run(stage.ledger.save_update(&open)).unwrap();
     let program = stage.start();

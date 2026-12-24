@@ -25,7 +25,7 @@ async fn main() {
     let arguments: Vec<_> = std::env::args().skip(1).collect();
     let arguments: Vec<_> = arguments.iter().map(String::as_str).collect();
     if let ["saves", address, file] = arguments[..] {
-        return savers::save(address.parse().unwrap(), file).await;
+        return savers::save(address.parse().unwrap(), file, savers::Group::everybody()).await;
     }
     if let ["limits"] = arguments[..] {
         return println!("{MOST_SENT} {MOST_SENT_TEXT}");

@@ -101,6 +101,7 @@ fn update(state: UpdateState, to: &str) -> UpdateRecord {
         used_before: [].into(),
         why_stopped: None,
         cleared_up: false,
+        lost_switches: 0,
     }
 }
 

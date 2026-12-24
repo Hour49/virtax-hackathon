@@ -5,6 +5,7 @@
 use super::migrate::SCHEMA;
 use super::pool::Pool;
 use super::*;
+use crate::v2;
 use serde_json::json;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use tokio::task::JoinHandle;
@@ -174,7 +175,7 @@ async fn a_migration_runs_once_and_only_if_we_have_its_sql() {
     let first = migration("first", SCHEMA);
     let unknown = [first.clone(), migration("other", "DROP TABLE people")];
     let refused = store.migrate(&live, &unknown).await;
-    assert!(matches!(refused, Err(StoreError::Failed { .. })));
+    assert!(matches!(refused, Err(StoreError::Refused { .. })));
     assert_eq!(count(&sql, tables).await, 0);
 
     store
@@ -186,7 +187,67 @@ async fn a_migration_runs_once_and_only_if_we_have_its_sql() {
     assert_eq!(store.gate(&live).await, Ok(Gate::Open));
 
     let again = store.migrate(&live, &[first]).await;
-    assert!(matches!(again, Err(StoreError::Failed { why }) if why.contains("23505")));
+    assert!(matches!(again, Err(StoreError::Refused { why }) if why.contains("23505")));
+}
+
+/// The first says nothing about the release. The second is the fault of the release, however often it
+/// comes.
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn a_change_whose_connection_is_cut_off_has_failed_and_a_wrong_one_is_refused() {
+    let live = World::Live;
+    let change = [migration(v2::CHANGE_ID, v2::CHANGE)];
+    let changed = "SELECT count(*) FROM pg_attribute WHERE attname = 'due_at'";
+    let (settings, sql) = school().await;
+
+    // It waits for this table, and then its connection is ended.
+    sql.batch_execute("BEGIN; LOCK TABLE assignments")
+        .await
+        .unwrap();
+    let store = adapter(&settings, "cut-off").await;
+    let mut changing = {
+        let (store, change) = (store.clone(), change.clone());
+        tokio::spawn(async move { store.migrate(&World::Live, &change).await })
+    };
+    let observer = connect(&settings).await;
+    let (backend, _) = waiting(&observer, "cut-off", &mut changing).await;
+    let end = "SELECT pg_terminate_backend($1)";
+    observer.query_one(end, &[&backend]).await.unwrap();
+    let cut_off = changing.await.unwrap();
+    assert!(
+        matches!(cut_off, Err(StoreError::Failed { .. })),
+        "{cut_off:?}"
+    );
+    sql.batch_execute("ROLLBACK").await.unwrap();
+    assert_eq!(count(&sql, changed).await, 0);
+
+    // The same change is fine, so it was not its fault.
+    assert_eq!(store.migrate(&live, &change).await, Ok(()));
+    assert_eq!(count(&sql, changed).await, 1);
+
+    // There is no table that it could change.
+    let empty = adapter(&database().await, "wrong").await;
+    for _ in 0..2 {
+        let wrong = empty.migrate(&live, &change).await;
+        assert!(
+            matches!(&wrong, Err(StoreError::Refused { why }) if why.contains("42P01")),
+            "{wrong:?}"
+        );
+    }
+}
+
+/// Nobody answers at all. That says nothing about the change either.
+#[tokio::test]
+async fn a_change_that_reaches_no_database_has_failed() {
+    // Port 1 answers nobody.
+    let settings = Secret::new("host=127.0.0.1 port=1 user=app".to_owned());
+    let pool = Arc::new(Pool::new(&settings).unwrap());
+    let change = [migration(v2::CHANGE_ID, v2::CHANGE)];
+    let failed = migrate::migrate(&pool, &change).await;
+    assert!(
+        matches!(failed, Err(StoreError::Failed { .. })),
+        "{failed:?}"
+    );
 }
 
 #[tokio::test]

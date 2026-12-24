@@ -73,7 +73,10 @@ fn whoever_said_yes_to_an_untested_version_meanwhile_gets_the_main_app() {
 fn a_yes_that_cannot_be_written_down_stops_the_switch() {
     let stage = Stage::new();
     let why = "a planned failure".to_owned();
-    stage.yeses.faults.next((), YesNotWritten { why });
+    stage
+        .yeses
+        .faults
+        .next((), YesNotWritten::NotStored { why });
     let program = stage.program(Places::default());
     let ended = run(program.switcher.switch(&stage.order));
     assert!(matches!(ended, Ok(Ended::OldRelease { .. })), "{ended:?}");

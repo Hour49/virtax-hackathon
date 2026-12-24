@@ -64,7 +64,10 @@ fn a_yes_in_the_last_moment_is_kept() {
 fn a_yes_that_cannot_be_written_down_stops_the_update() {
     let (stage, program) = says_yes_late();
     let why = "a planned failure".to_owned();
-    stage.yeses.faults.next((), YesNotWritten { why });
+    stage
+        .yeses
+        .faults
+        .next((), YesNotWritten::NotStored { why });
     let How::Stopped { why } = program.ends() else {
         panic!("it was switched");
     };

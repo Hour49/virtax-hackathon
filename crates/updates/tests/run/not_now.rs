@@ -153,7 +153,7 @@ fn fleet(call: FleetCall, fault: FleetFault) -> impl Fn(&Stage) {
 }
 
 /// What can go wrong in the look at the plain new app.
-const NEW_APP_FAILS: [(&str, Fails); 11] = [
+const NEW_APP_FAILS: [(&str, Fails); 12] = [
     ("no clean point", |stage| {
         fleet(FleetCall::Publish, FleetFault::Lost)(stage);
     }),
@@ -173,6 +173,12 @@ const NEW_APP_FAILS: [(&str, Fails); 11] = [
         fleet(FleetCall::CopyWorld, FleetFault::StillStarting)(stage);
     }),
     ("database change", |stage| {
+        stage
+            .live
+            .faults
+            .next(LiveCall::Migrate, LiveFault::Refuses);
+    }),
+    ("database change, not reached", |stage| {
         stage.live.faults.next(LiveCall::Migrate, LiveFault::Fails);
     }),
     ("gate", |stage| {
