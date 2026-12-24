@@ -47,6 +47,7 @@ async fn setup() -> Setup {
     };
     let order = |number: u8| TryOrder {
         old: old.clone(),
+        check: old.build.as_ref().unwrap().check.clone(),
         old_parent: Some(main_app(0)),
         version: version(&format!("steps-try-{number}")),
         release: release("release-2"),
