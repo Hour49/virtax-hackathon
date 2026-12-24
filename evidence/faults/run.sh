@@ -43,7 +43,7 @@ trap 'exit 143' TERM
 
 echo "== build. Raw output: $work"
 uv run -q "$HERE/versions.py" "$work" "$@"
-program=$(cargo test --locked -q -p control --test faults --no-run --message-format json |
+program=$(cargo test --locked -q -p control --test faults --no-run --message-format json-render-diagnostics |
     jq -r 'select(.reason == "compiler-artifact" and .target.name == "faults") | .executable // empty')
 [ -x "$program" ] || { echo "no test program" >&2; exit 1; }
 export program

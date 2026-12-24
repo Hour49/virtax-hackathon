@@ -34,7 +34,7 @@ since=$(date +%s)
 echo "== build ($PROFILE)"
 [ -n "${CI:-}" ] || ulimit -v 8388608
 nice -n 15 cargo test --locked --profile "$PROFILE" -j "${JOBS:-3}" -p control --test attacks --no-run \
-    --message-format json >"$work/built"
+    --message-format json-render-diagnostics >"$work/built"
 program=$(jq -r 'select(.reason == "compiler-artifact" and .target.name == "attacks") | .executable // empty' "$work/built")
 [ -x "$program" ] || { echo "no test program" >&2; exit 1; }
 nice -n 15 cargo build -q --locked --profile "$PROFILE" -j "${JOBS:-3}" -p control --bin load-school
