@@ -1,6 +1,5 @@
 //! What the switch talks to: the fakes, with a place around every call where the program can end.
 
-use std::collections::BTreeMap;
 use std::future::{Future, pending};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -14,16 +13,16 @@ use yours_core::ports::fleet::{Fleet, FleetError, NewBuild, Retire, TestWorld, W
 use yours_core::ports::live::{
     AccessChange, Gate, LiveRelease, LiveStore, ReleaseState, StoreError, Switch, SwitchError,
 };
+use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::{PlatformError, Points, Seen, Tag, Which};
 use yours_core::ports::router::PageGate;
 use yours_core::serves::{AppVersion, World};
 use yours_testkit::build::{person, school_time};
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::gate::FakeGate;
-use yours_testkit::live::{DatabasePoint, FakeLive};
-use yours_testkit::platform::FakePlatform;
+use yours_testkit::live::FakeLive;
+use yours_testkit::live_database::FakeDatabase;
 use yours_testkit::run;
-use yours_updates::switch::LiveDatabase;
 
 /// The places where the program can end, in the order in which it comes to them.
 #[derive(Default)]
@@ -158,62 +157,13 @@ impl ReleaseState for Seam<State> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum BackFault {
-    Fails,
-    Lost,
-    LostButDone,
-}
-
-/// The machine of the live database, and its points. A point holds the rows of the moment when it is
-/// ready: until then, saves still get into it. That is what the first live test showed.
-pub struct FakeDatabase {
-    pub platform: Arc<FakePlatform>,
-    pub live: Arc<FakeLive>,
-    pub machine: MachineId,
-    /// The switch that must not be undone.
-    pub switch: OperationId,
-    pub rows: Mutex<BTreeMap<PointId, DatabasePoint>>,
-    pub fault: Mutex<Option<BackFault>>,
-    pub times: AtomicUsize,
-}
-
-impl FakeDatabase {
-    async fn replace(&self, point: &PointId) -> Result<(), StepError> {
-        let world = World::Live;
-        let live = look(&self.live);
-        assert_ne!(
-            live.last_switch.as_ref(),
-            Some(&self.switch),
-            "it goes back after the switch"
-        );
-        self.platform.ready(point).await?;
-        let rows = self.rows.lock().unwrap().get(point).cloned();
-        // Nobody waited until it was ready, so it has what was changed since.
-        let rows = rows.unwrap_or_else(|| self.live.point(&world).unwrap());
-        self.live.start_from(&rows, world.clone());
-        let gate = self.live.gate(&world).await.unwrap();
-        assert_eq!(gate, Gate::Closed, "the point was taken before the pause");
-        self.times.fetch_add(1, Ordering::Relaxed);
-        Ok(())
-    }
-}
-
 impl LiveDatabase for Seam<FakeDatabase> {
     fn machine(&self) -> Answer<'_, MachineId, PlatformError> {
-        Box::pin(async { Ok(self.inner.machine.clone()) })
+        self.inner.machine()
     }
-    fn go_back<'a>(&'a self, point: &'a PointId, _: &'a Tag) -> Answer<'a, (), StepError> {
-        Box::pin(self.places.around("go back", async {
-            let fault = self.inner.fault.lock().unwrap().take();
-            let lost = StepError::Unknown { why: "lost".into() };
-            match fault {
-                Some(BackFault::Fails) => return Err(StepError::Failed { why: "no".into() }),
-                Some(BackFault::Lost) => return Err(lost),
-                None | Some(BackFault::LostButDone) => self.inner.replace(point).await?,
-            }
-            fault.map_or(Ok(()), |_| Err(lost))
-        }))
+    fn go_back<'a>(&'a self, point: &'a PointId, tag: &'a Tag) -> Answer<'a, (), StepError> {
+        let call = self.inner.go_back(point, tag);
+        Box::pin(self.places.around("go back", call))
     }
 }
 
@@ -223,32 +173,29 @@ impl Points for Seam<FakeDatabase> {
         machine: &'a MachineId,
         tag: &'a Tag,
     ) -> Answer<'a, PointId, PlatformError> {
-        assert_eq!(*machine, self.inner.machine, "a point of another machine");
-        let call = self.inner.platform.capture(machine, tag);
+        let call = async {
+            assert_eq!(Ok(machine.clone()), self.inner.machine().await);
+            self.inner.capture(machine, tag).await
+        };
         Box::pin(self.places.around("take a point", call))
     }
     fn ready<'a>(&'a self, point: &'a PointId) -> Answer<'a, (), PlatformError> {
-        Box::pin(self.places.around("point is ready", async {
-            self.inner.platform.ready(point).await?;
-            let mut rows = self.inner.rows.lock().unwrap();
-            let now = || self.inner.live.point(&World::Live).unwrap();
-            rows.entry(point.clone()).or_insert_with(now);
-            Ok(())
-        }))
+        let call = self.inner.ready(point);
+        Box::pin(self.places.around("point is ready", call))
     }
     fn copy_boot_disk<'a>(
         &'a self,
         point: &'a PointId,
         tag: &'a Tag,
     ) -> Answer<'a, yours_core::ids::DiskId, PlatformError> {
-        self.inner.platform.copy_boot_disk(point, tag)
+        self.inner.copy_boot_disk(point, tag)
     }
     fn remove<'a>(&'a self, point: &'a PointId) -> Answer<'a, (), PlatformError> {
-        let call = Points::remove(&*self.inner.platform, point);
+        let call = Points::remove(&*self.inner, point);
         Box::pin(self.places.around("remove the point", call))
     }
     fn list<'a>(&'a self, which: &'a Which) -> Answer<'a, Vec<Seen<PointId>>, PlatformError> {
-        let call = Points::list(&*self.inner.platform, which);
+        let call = Points::list(&*self.inner, which);
         Box::pin(self.places.around("list points", call))
     }
 }

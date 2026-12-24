@@ -3,10 +3,9 @@
 //! The old release has four wishes. "steps" was built again. "notes" was not, and its old version is
 //! safe with the new data. "dark" was not either, and is unsafe. "draft" is only being tried.
 
-use crate::outside::{FakeDatabase, LetIn, Pages, Places, Seam, State, Strange};
+use crate::outside::{LetIn, Pages, Places, Seam, State, Strange};
 use std::collections::{BTreeMap, BTreeSet};
 use std::pin::Pin;
-use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use yours_core::access::PersonAccess;
@@ -19,7 +18,7 @@ use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::{
     AccessChange, ChangeError, DataError, Gate, LiveStore, ReleaseState, Saved,
 };
-use yours_core::ports::platform::{Machines, Networks, Points, Tag, Which};
+use yours_core::ports::platform::{Points, Tag, Which};
 use yours_core::ports::router::PageGate;
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::version::{
@@ -30,15 +29,17 @@ use yours_testkit::build::{
     Visitor, extra, file, main_app, operation, person, put, release, school_time, step, update,
     version, wish,
 };
-use yours_testkit::fleet::{FakeFleet, SIZE, private};
+use yours_testkit::fleet::{FakeFleet, private};
 use yours_testkit::gate::FakeGate;
 use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::live::FakeLive;
+use yours_testkit::live_database::FakeDatabase;
 use yours_testkit::platform::FakePlatform;
 use yours_testkit::run;
 use yours_testkit::school::School;
 use yours_testkit::system::FakeClock;
+use yours_updates::pause::OnePause;
 use yours_updates::plan::{InUse, Versions, new_update};
 use yours_updates::switch::{Ended, Order, Parts, SwitchFailed, Switcher};
 
@@ -73,6 +74,7 @@ pub struct Stage {
 /// One run of the program.
 pub struct Program {
     pub switcher: Switcher,
+    pub one_pause: OnePause,
     pub pages: Arc<Pages>,
     pub places: Arc<Places>,
 }
@@ -217,7 +219,8 @@ impl Stage {
             };
             fleet.publish(&build).await.unwrap();
         }
-        let database = Self::database(&platform, &live).await;
+        let database = FakeDatabase::start(platform.clone(), live.clone()).await;
+        let database = database.unwrap();
         let stage = Self {
             platform,
             ledger,
@@ -238,28 +241,6 @@ impl Stage {
         Self {
             before: stage.access(),
             ..stage
-        }
-    }
-
-    async fn database(platform: &Arc<FakePlatform>, live: &Arc<FakeLive>) -> FakeDatabase {
-        let image = ImageRef::new(format!("postgres@sha256:{}", "c".repeat(64))).unwrap();
-        platform.add_image(&image, Arc::new(PlainApp), Inside::default());
-        let tag = Tag {
-            operation: operation("the-database"),
-            step: 0,
-        };
-        let network = Networks::create(&**platform, &tag).await.unwrap();
-        let machine = Machines::create(&**platform, &image, SIZE, &network, &tag);
-        let machine = machine.await.unwrap();
-        platform.arrived(&machine).await.unwrap();
-        FakeDatabase {
-            platform: platform.clone(),
-            live: live.clone(),
-            machine,
-            switch: operation(SWITCH),
-            rows: Mutex::default(),
-            fault: Mutex::default(),
-            times: Default::default(),
         }
     }
 
@@ -364,6 +345,7 @@ impl Stage {
             live: self.live.clone(),
             strange: self.strange.clone(),
         };
+        let one_pause = OnePause::default();
         let switcher = Switcher::new(Parts {
             runner: Arc::new(Runner::new(log, places.clone())),
             ledger: self.ledger.clone(),
@@ -382,9 +364,11 @@ impl Stage {
                 inner: self.fleet.clone(),
                 places: places.clone(),
             }),
+            one_pause: one_pause.clone(),
         });
         Program {
             switcher,
+            one_pause,
             pages,
             places,
         }
@@ -437,7 +421,7 @@ impl Stage {
     }
 
     pub fn times_back(&self) -> usize {
-        self.database.times.load(Ordering::Relaxed)
+        self.database.times_back()
     }
 
     /// Everything that has to hold when the switch is over, one way or the other. The answer is

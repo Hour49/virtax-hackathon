@@ -12,34 +12,21 @@
 //! a switch that never happened, the clean points of old versions (a later try can still need them),
 //! and `plan::cannot_start`.
 
+use super::pause::OnePause;
 use super::plan::{Refused, Versions};
 use std::sync::Arc;
-use yours_core::Answer;
 use yours_core::formats::release::Migration;
-use yours_core::ids::{MachineId, OperationId, PointId, UpdateId};
+use yours_core::ids::{OperationId, UpdateId};
 use yours_core::operation::{RunError, Runner, StepError};
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::live::{LiveStore, ReleaseState};
-use yours_core::ports::platform::{PlatformError, Points, Tag};
+use yours_core::ports::live_database::LiveDatabase;
+use yours_core::ports::platform::Points;
 use yours_core::ports::router::PageGate;
 
 /// The kind of the operation in the ledger. `recover` looks for it, and leaves all others alone.
 pub const KIND: &str = "updates/switch";
-
-/// The machine that the live database runs in. Its points are made and removed through `Points`.
-pub trait LiveDatabase: Send + Sync {
-    /// The one that the data service talks to now.
-    fn machine(&self) -> Answer<'_, MachineId, PlatformError>;
-
-    /// Stops the live database and starts one from this point in its place. Everything that was
-    /// changed since then is gone. Done when the data service talks to the new one and nothing can
-    /// reach the old one any more. Saving is paused in it, because it was when the point was taken.
-    ///
-    /// What it creates carries the tag. After `Unknown` or a crash it is called again with the same
-    /// tag and point: then it finishes what it had begun.
-    fn go_back<'a>(&'a self, point: &'a PointId, tag: &'a Tag) -> Answer<'a, (), StepError>;
-}
 
 /// What the switch works with.
 #[derive(Clone)]
@@ -52,6 +39,8 @@ pub struct Parts {
     pub points: Arc<dyn Points>,
     pub database: Arc<dyn LiveDatabase>,
     pub fleet: Arc<dyn Fleet>,
+    /// The same one as in the copy.
+    pub one_pause: OnePause,
 }
 
 /// Which update to switch to. The ledger has the rest.
@@ -83,6 +72,10 @@ pub enum Ended {
 /// The switch did not run, or was cut off. After `Run`, it is as after a crash: call `recover`.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum SwitchFailed {
+    /// Nothing was done. A copy of the live system is being taken, or one that was cut off is not
+    /// ended yet: `copy::KIND` is among the open operations. Try again.
+    #[error("saving is paused for a copy")]
+    Paused,
     /// Nothing was done.
     #[error("the ledger has no such update")]
     NoSuchUpdate,

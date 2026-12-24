@@ -1,7 +1,8 @@
 //! The one moment that decides, and answers that don't come.
 
-use crate::outside::{BackFault, Places, Strange};
-use crate::stage::{Program, SWITCH, Stage};
+use crate::outside::{Places, Strange};
+use crate::stage::{Going, Program, SWITCH, Stage};
+use yours_core::operation::{Operation, OperationState};
 use yours_core::ports::fleet::Fleet;
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::{Gate, LiveStore, ReleaseState, StoreError, Switch, SwitchError};
@@ -11,9 +12,11 @@ use yours_testkit::build::{main_app, operation, release, update};
 use yours_testkit::fleet::{FleetCall, FleetFault};
 use yours_testkit::ledger::{LedgerCall, LedgerFault};
 use yours_testkit::live::{LiveCall, LiveFault};
+use yours_testkit::live_database::{DatabaseCall, DatabaseFault};
 use yours_testkit::platform::{PlatformCall, PlatformFault};
 use yours_testkit::run;
-use yours_updates::switch::Ended;
+use yours_updates::copy;
+use yours_updates::switch::{Ended, SwitchFailed};
 
 fn switched(stage: &Stage) -> (Program, Ended) {
     let program = stage.program(Places::default());
@@ -204,10 +207,14 @@ fn ends_whole(plan: impl Fn(&Stage), goes_back: bool) {
 
 #[test]
 fn a_way_back_that_fails_is_tried_again() {
-    for fault in [BackFault::Fails, BackFault::Lost, BackFault::LostButDone] {
+    for fault in [
+        DatabaseFault::Fails,
+        DatabaseFault::Lost,
+        DatabaseFault::LostButDone,
+    ] {
         let stage = Stage::new();
         stage.live.faults.next(LiveCall::Migrate, LiveFault::Fails);
-        *stage.database.fault.lock().unwrap() = Some(fault);
+        stage.database.faults.next(DatabaseCall::GoBack, fault);
         let (mut program, ended) = switched(&stage);
         if matches!(ended, Ended::NotOver { .. }) {
             // The database still has half of the changes.
@@ -303,4 +310,48 @@ fn a_ledger_that_fails_keeps_the_gates_as_after_a_crash() {
             }
         }
     }
+}
+
+/// The database has one gate. Whoever is done first would open it for the other one too.
+#[test]
+fn no_switch_begins_while_a_copy_pauses_saving() {
+    let stage = Stage::new();
+    let program = stage.program(Places::default());
+    let paused = |answer| assert_eq!(answer, Err(SwitchFailed::Paused));
+
+    let copy = program.one_pause.take().unwrap();
+    paused(run(program.switcher.switch(&stage.order)));
+    drop(copy);
+
+    // One that was cut off, before a restart.
+    let cut_off = Operation {
+        id: operation("a-copy"),
+        kind: copy::KIND.to_owned(),
+        input: serde_json::json!({}),
+        steps: vec![],
+        state: OperationState::Open,
+    };
+    run(stage.ledger.add_operation(&cut_off)).unwrap();
+    paused(run(program.switcher.switch(&stage.order)));
+    assert_eq!(program.places.passed(), 0, "something was done");
+    assert!(!program.pages.gate.is_closed());
+    assert_eq!(stage.record().state, UpdateState::Ready);
+
+    run(stage.ledger.set_state(&cut_off.id, OperationState::Undone)).unwrap();
+    let ended = run(program.switcher.switch(&stage.order));
+    assert_eq!(ended, Ok(Ended::NewRelease));
+    assert!(stage.check(&program));
+}
+
+#[test]
+fn no_copy_begins_during_a_switch() {
+    let stage = Stage::new();
+    let program = stage.program(Places::default());
+    let running = run(program.pages.gate.save());
+    let mut switch = Going::new(program.switcher.switch(&stage.order));
+    assert!(switch.go_on().is_none());
+    assert!(program.one_pause.take().is_none());
+    drop(running);
+    assert_eq!(switch.go_on(), Some(Ok(Ended::NewRelease)));
+    assert!(program.one_pause.take().is_some(), "it keeps the pause");
 }
