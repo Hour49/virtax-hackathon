@@ -11,6 +11,7 @@
 mod after_update;
 mod around;
 mod browser;
+mod door;
 mod forms;
 mod hop;
 mod sign_in;

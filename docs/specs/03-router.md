@@ -19,6 +19,12 @@
 
 We need a wildcard name and certificate for this. On a development machine, `*.v.localhost` works.
 
+**The name without a label** (`localhost:8080` say) is what everybody types first. `GET /` there answers with a short page of ours and one link, to `app`. The link comes from the settings and never from the request. The page knows nobody, sets no cookie, has no form, and there is nothing else at this name: every other path and every form gets a 404. While the program starts, it says so like all our addresses. The shell hands this name to the site of `app`. Every other host, also `127.0.0.1`, still gets an empty 404.
+
+**The start says what to open.** `control` prints `ready public=... data=...` for scripts, and then a line for people: `Open http://app.localhost:8080/ in a browser.` If one of its two addresses can't be used, it ends with code 1 before anything is made. It names the address and the setting, and for a port that is taken it says what to do: "127.0.0.1:8080 is taken. Stop the program that uses it, or change public_address in <the profile>."
+
+**The sign-in page** has the people in groups: "Pupils", "Teachers" and "Parents", each a `fieldset` with its people in the order of the settings. A group without people is left out. The role stands in the heading and no longer behind each name.
+
 ## Which machine answers?
 
 A pure function decides from the person's current version:
@@ -57,7 +63,7 @@ An update changes the app of everybody at one moment. Each person hears in one p
 
 | Why | They keep the old one, because | It could not come along, because | In the ledger |
 |---|---|---|---|
-| `DidNotWork` | the new one did not work in our tests. | it did not work in our tests. | The last try made nothing usable, or one of its tests failed, or the test of this person's records |
+| `DidNotWork` | the new one did not work in our tests. | it did not work in our tests. | The last try made nothing usable, or one of its tests failed, also if it was about somebody else's records |
 | `LooksDifferent` | a page of the new one looks different. | a page of it looks different now. | No test failed, the comparison says "looks different", and the owner has not said yes |
 | `BuiltOnAnother` | it is built on another version that could not come along. | the same | No try has begun |
 | `NotSure` | we could not test the new one completely. | we could not test it completely. | Everything else, also a version that was in no test |

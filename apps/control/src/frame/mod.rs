@@ -27,6 +27,7 @@ pub use manage::{ManagePage, Says};
 pub use starting::Starting;
 use std::sync::Arc;
 use std::time::Duration;
+use yours_core::access::Role;
 use yours_core::ids::{FormId, PersonId};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{LiveStore, Session};
@@ -67,6 +68,8 @@ const LONGEST_PATH: usize = 512;
 pub struct TestPerson {
     pub id: PersonId,
     pub name: String,
+    /// The sign-in page has a group for each role.
+    pub role: Role,
 }
 
 #[derive(Debug, Clone)]
