@@ -2,12 +2,12 @@
 
 Replace this file, don't append to it. Keep it under 120 lines. History lives in git.
 
-## NOW (2026-12-24, 20:50 EET)
+## NOW (2026-12-24, 21:05 EET)
 
-- **Golden path 1, a wish, has passed on virtax twice, with two different sentences.** Both runs and what they don't show are below.
+- **Golden path 1, a wish, has passed on virtax three times, with two different sentences.** The runs and what they don't show are below.
 - **Golden path 2, an update, passed twice (runs 8 and 10) and failed twice since the first pass (runs 9 and 12).** A run with two planted mistakes passed too and is counted apart.
-- **Batch 9 is on `next` and `main` (5c896cd4).** Its full check: 2,819 passed, 0 failed, 72 ignored, with real Postgres, a whole update in containers, 11 tests of the
-  releases, 381 script tests and a clean secret scan. **Batch 10** starts with one joined commit (#288): the README with run 12 and with the second sentence, #301, #302 and this file.
+- **Batch 10 is on `next` and `main` (101a3e72):** #288 (it holds #295, #301 and #302), #304, #254 and #307. Its full check: 2,822 passed, 0 failed, 72 ignored, with real
+  Postgres, a whole update in containers, 11 tests of the releases, 428 script tests and a clean secret scan. **Batch 11** gets the third run of golden path 1 with #305, the licences, and #297, #303, #306 and #308 when they are read.
 - `next` holds everything that is reviewed and green, and `main` follows each green check of `next`. Start from there.
 - The app is called **Wishtree**: https://wishtree.bogdantruta.com. Issue #2 is the board. Work packages are the issues #9 to #59.
 - **GitHub starts no CI job since 24 December, 07:28** (billing). The jobs `release-checks` and `scripts` have never run there, so the first real run is wanted by 30 December. Until then
@@ -18,7 +18,7 @@ Replace this file, don't append to it. Keep it under 120 lines. History lives in
 
 | What | State |
 |---|---|
-| Golden path 1, a wish | Passed twice on virtax with a real AI: see below. Offline in every `cargo test`, and in two browsers. `evidence/golden-1/README.md` |
+| Golden path 1, a wish | Passed three times on virtax with a real AI: see below. Offline in every `cargo test`, and in two browsers. `evidence/golden-1/README.md` |
 | Golden path 2, an update | On virtax with a real AI: see below. `evidence/golden-2/README.md` |
 | Golden path 3, a hostile version | **Passed on virtax,** 51 of 51 checks in each of two runs. The sixth attack never worked, not even without a defence. `evidence/golden-3/` |
 | Copy, switch, way back, kills with -9 | Ran and passed, but the output isn't stored, so no number of theirs is used. The first stored run of the switch was red: see below |
@@ -36,7 +36,8 @@ Replace this file, don't append to it. Keep it under 120 lines. History lives in
   passed its own test, one person kept it, and the other said no and stayed on the main app.
 - **Second run, 20:31 (6fb7fe28): passed,** 26 checks of the script and 32 in Chromium, with "Show me one page with what my child still has to hand in." The script made two new tasks before each look:
   the one still open was on the page, the one just handed in was not. The wish's own test ran twice and passed. The orchestrator looked at the pictures. Not seen: the task of the parent's other child.
-- **Always say with them:** two runs, two sentences, test programs in the place of the people. Never say that wishes work in general, that a real person did it, or any time.
+- **Third run, 20:50 (8839683c): passed,** 26 and 32 checks, with the first sentence again. The tab of the first person was filmed for the video, and the film isn't in the repo.
+- **Always say with them:** three runs, two sentences, test programs in the place of the people. Never say that wishes work in general, that a real person did it, or any time.
 - **"This week" works only until Sunday, 27 December.** From Monday, 00:00 UTC, the invented school has nothing in that week. Until then: every run and every film take with that page. Afterwards other words, or a new seed.
 
 ### Golden path 2 on virtax: thirteen stored runs
@@ -52,8 +53,8 @@ Two passed, runs 9 and 12 failed, seven before run 8 did not pass, and two had p
 
 - **Why run 12 failed: data requests wait for the ledger.** That request may take 1.5 s, waited for the ledger all that time and never got to the database. Looks into the ledger wait behind its commits, and
   each commit waits for the disk, up to 0.8 s near that page. What kept the disk busy is not known. The run's ledger was on the main disk of the desktop; the next runs have it on the other one, and that is no repair.
-- **Next:** vx-speed read the code: the view of a running version writes nothing, its reads only stand in line behind the update's commits. Proposal: answer them from rows that are already on the disk.
-  First a red test, then the orchestrator decides who builds it. **No new normal run before that.** Run 11's slow pages (52 of 699 over 2 s) probably have the same cause; not proven.
+- **Next:** vx-speed read the code: the view of a running version writes nothing, its reads only stand in line behind the update's commits. The orchestrator has accepted the repair: the ledger keeps the rows
+  that are already on the disk in memory too and answers from there, unless a write of that row waits or runs. No write and no file changes. vx-speed builds it, vq-engine writes the tests. **After it, one normal run; none before.** Run 11's slow pages (52 of 699 over 2 s) probably have the same cause; not proven.
 - Always say with it: a busy desktop, no times for publishing, and test programs in the place of the people.
 
 ### The red run of the switch
@@ -72,6 +73,7 @@ copy of the shared VM's disk, and the film takes with "this week" done. The shar
 ### Decided, and still in force
 
 - The owner has confirmed both changes of release 2 and the new text of "Deadline". A changed rename needs a new reading, and an agent never does that.
+- The licences, decided by both owners on 24 December: Apache-2.0 for our own code, AGPL-3.0-only for all of `experiments/pixelfed`, our scripts there too.
 - The AI for wishes is `claude -p` behind the port `Model`, only for the owner's own wishes. `control` accepts it only if no other computer reaches it.
 - The check of a wish has to fail in the new app without the wish, or a person decides. A passed check means only that the wish does what its check looks for.
 - A shared version is the picked wish itself. Every update ends every approval. Nobody builds on somebody else's wish until both parts of #41 are in (part A is on `next`).
@@ -83,30 +85,31 @@ copy of the shared VM's disk, and the film takes with "this week" done. The shar
 
 | Who | PRs |
 |---|---|
-| vx-access, the only one on the virtax server | The live runs, #301 (run 12, the switch script) |
-| vx-ai | #302 (golden path 1, second run), #305 (a run of it that films the tab) |
+| vx-access, the only one on the virtax server | The live runs |
+| vx-ai | #305 with the third run of golden path 1 |
 | vx-core | #287, golden path 1 on real containers. Its 8 runs with a fault wait for places |
-| vx-share | #288 (the joined commit), #297, #220 (size of a sleeping fork), #261 (cleanup for the public day), #163 (text of #185) |
+| vx-share | #297, #220 (size of a sleeping fork), #261 (cleanup for the public day), #163 (text of #185) |
 | vx-join | #185 (approve and join; waits for #41, part B), #247 (`control` without the test kit; by 30 December or out) |
 | vx-data | #292 (whoever saves while an update is tested; by 29 December or a known limit) |
-| vq-engine | #304 (a race in a test), and the red test for the ledger's line |
+| vq-engine | The tests for the ledger repair |
+| vx-speed | The ledger repair |
+| vq-web | #303 (scripts show the compiler's error) |
 | vq-safe | #291 and #296: a hostile version or a stranger can't fill the database. By 30 December, or it stands in KNOWN.md |
 | vx-alarms | #286, a page that names the wrong person. Decided by one run of all forty planted lines, by 28 December |
 | vx-deep | #298, #249 (loud disk; not on virtax any more), #262, #277 (the forty lines in CI; waits for CI) |
-| vx-look | #295 (README, inside #288), #279 |
-| vx-story | #254 (the page at the domain), #263 and #300 (the film), #209 (kills after a row of delays; read again before it runs), #226 (now in the README) |
+| vx-look | #279, #308 (the tree shows tries that did not pass) |
+| vx-story | The page at the domain, #263 and #300 (the film), #209 (kills after a row of delays; read again before it runs), #226 (now in the README) |
 | vx-demo | #255 with #227 ("End our server" as a page; by 30 December or out), #248 with #244 (one checker for the history) |
-| vx-virtax | #159 (final measurements; they need a quiet computer), a small text repair |
+| vx-virtax | #159 (final measurements; they need a quiet computer), the LICENSE file and its texts |
 | vx-map | Second reader of #290, and why a wish ended for the owner |
 | Tudor's agents | #290 (#41, part B; one must), #186 and #213 (`demo/start`), #221 (what the AI decided for you), #144 (second part) |
 | Resting until after the event | #266 and #272. #128 is on `next` in another form |
 
-**Next on virtax,** one user at a time: the film take of the first wish (by 27 December), the switch with stored output, the power cuts, whether storage of sleeping forks comes back, the doorman, #209, two forks.
+**Next on virtax,** one user at a time: the switch with stored output, two short checks of vx-map, the doorman, and the normal update first of all as soon as the ledger repair is in. Then the power cuts, whether storage of sleeping forks comes back, #209, two forks.
 
 ### Waiting for the owner of the project
 
-- The day on which the repo becomes public (proposal: 30 December), and the billing for CI. #261 takes this file out on that day, so nobody merges it before.
-- The licence: Apache-2.0 for our code and AGPL-3.0-only for `experiments/pixelfed`. Bogdan agrees if Tudor does. Wanted by 29 December.
+- **The day on which the repo becomes public is open.** Tudor hasn't decided, so nobody counts 30 December as agreed. Also the billing for CI. #261 takes this file out on that day, so nobody merges it before.
 - Who speaks in the video (by 29 December). What the owners have read of the code themselves (for the README).
 - The description and link of the repo. Whether we may tell the virtax people what we found about storage and the flush.
 - The power cuts on 26 December, 10:00: the desktop is busy for about an hour.

@@ -51,7 +51,7 @@ const states = {};
 
 async function tryBrowser(name) {
   const parts = Array.from({ length: PARTS[name] }, (_, part) => WAYS.filter((_, i) => i % PARTS[name] === part));
-  const windows = await Promise.all([...parts, null].map(BROWSERS[name]));
+  const windows = await Promise.all([...parts, null].map(() => BROWSERS[name]()));
   const last = windows.at(-1);
   const others = async () => {
     const addresses = await tryAddresses(last);
