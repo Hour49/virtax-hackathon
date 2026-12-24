@@ -107,9 +107,11 @@ jobs:
         run: bash crates/adapters/postgres/tests/run-postgres.sh
 
   # Also Postgres, but it builds all of `control`, so it has a job and a cache of its own.
+  # Its limit is longer than a build without a cache (5 to 10 minutes, calculated) and the time that whole-update.sh
+  # gives itself (17 minutes), so that the script can still say what hangs.
   live-profile:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     defaults:
       run:
         shell: bash # with pipefail, so that tee doesn't hide a failure
@@ -231,9 +233,10 @@ jobs:
           test "$(grep -cE '^Ran [1-9][0-9]* tests? in ' "$RUNNER_TEMP/suite.log")" = 3
           if grep -E 'skipped=' "$RUNNER_TEMP/suite.log"; then exit 1; fi
 
+  # It builds all of `control` too: 5 to 10 minutes without a cache (calculated), and its tests may take 5.
   release-checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
         shell: bash
