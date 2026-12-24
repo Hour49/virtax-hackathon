@@ -3146,6 +3146,7 @@ name = "yours-updates"
 version = "0.1.0"
 dependencies = [
  "scraper",
+ "serde",
  "serde_json",
  "thiserror",
  "tracing",

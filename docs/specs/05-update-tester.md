@@ -285,6 +285,17 @@ If no folder has the ID and there is one whose manifest we can't read at all, th
 
 **Nothing of it is connected before the last side of an update is there.** `Updates::begin` reads the release first, so a missing `Releases` is what refuses every update until then. The setting comes with it.
 
+### What the owner says about the app
+
+Three things about an app nobody can work out from a version, because a version could lie about them: which journeys are played, which parts all pages share, and which pages there are. The owner writes them into `releases/<ID>.facts.json`, one file for each release. `releases/make --to FOLDER` puts them beside the releases, and `ReleaseFolder::facts` reads them.
+
+- **It is the file of the release that the update goes to.** Its journeys are played in the old app and in the new one. If the two have another name for a field, the journey fills in the form twice, once with each name: each app can do one of them.
+- **Each person of the test school has a journey alone.** Only the test people of the wish's check use the version, and a journey with anybody else in it is not played. So whoever the check is about, their day in the app is played. A pupil hands in work and writes a message. A teacher sets a task, looks at the hand-ins and writes a message. A parent reads. All of them open the lists and a task.
+- **A task of the test school is opened by its address,** not by its title: a title is data, and a wish may show the list in another way.
+- **No hash covers the file.** It is not a part of the release, so the owner can add a journey without a new release. Whoever can write into that folder can take journeys away, and then less is compared.
+- **The reader is strict.** An unknown field, another release, an empty list, an entry that is there twice, a page that is not an absolute path or has a query, something that is no CSS selector, a journey that the recorder can't use, and a journey that opens a page that is not in the list: each is refused, with the place. A missing file is an error too, and never "no journeys".
+- **`releases/test` tries both files on the real apps.** It fails if a journey has a step that neither app can do, if somebody does not save what they should, if a journey comes to a page that is not in the list, or if no journey comes to a page that is in it.
+
 ### The releases of the class app
 
 `releases/` has one folder for each release, with its `release.json` and the owner's checks. A person writes them. `releases/make` only writes what follows from other files.

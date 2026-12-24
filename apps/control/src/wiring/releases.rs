@@ -44,7 +44,7 @@ const OURS: [Contract; 2] = [
 /// Each release has a folder in it, and that one's name is the SHA-256 of the `release.json` inside. It is
 /// read again each time. An error names the rule and the file or field, and shows no content.
 pub struct ReleaseFolder {
-    folder: PathBuf,
+    pub(super) folder: PathBuf,
 }
 
 impl ReleaseFolder {
@@ -65,7 +65,7 @@ impl Releases for ReleaseFolder {
     }
 }
 
-fn damaged(why: impl Into<String>) -> ReleaseError {
+pub(super) fn damaged(why: impl Into<String>) -> ReleaseError {
     ReleaseError::Damaged { why: why.into() }
 }
 
@@ -293,7 +293,7 @@ fn manifest(folder: &Path) -> Result<Option<(ReleaseId, Vec<u8>)>, ReleaseError>
 
 /// An ordinary file. Nothing on the way to it is a link either, so it is in the folder. `None`: it is not
 /// there.
-fn open(folder: &Path, path: &str) -> Result<Option<File>, ReleaseError> {
+pub(super) fn open(folder: &Path, path: &str) -> Result<Option<File>, ReleaseError> {
     let mut place = folder.to_owned();
     let mut parts = path.split('/').peekable();
     while let Some(part) = parts.next() {
@@ -314,7 +314,7 @@ fn open(folder: &Path, path: &str) -> Result<Option<File>, ReleaseError> {
     Ok(Some(file))
 }
 
-fn whole(file: File, path: &str) -> Result<Vec<u8>, ReleaseError> {
+pub(super) fn whole(file: File, path: &str) -> Result<Vec<u8>, ReleaseError> {
     let mut bytes = Vec::new();
     // One more, to see that there is more.
     let read = file.take(MOST_BYTES + 1).read_to_end(&mut bytes);
