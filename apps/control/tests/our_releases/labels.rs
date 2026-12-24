@@ -52,7 +52,7 @@ fn rename_in_checks(tree: &Tree, entries: &[(&str, &str)]) {
                 }
             }
             Value::Array(all) => all.iter_mut().for_each(|value| change(value, entries)),
-            _ => {}
+            Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => {}
         }
     }
     for check in manifest(tree)["owner_checks"].as_array().unwrap() {
