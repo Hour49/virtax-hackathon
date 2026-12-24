@@ -9,16 +9,28 @@ TARGET=x86_64-unknown-linux-gnu
 FILES=/var/lib/virtax/services/host/doorman
 in_vm() { "$INFRA/vm.sh" ssh "$@"; }
 
+# Each commit into the ledger waits for the disk under `work`. On our desktop /tmp shares its disk with everything else
+# (run 12 of golden path 2 failed there), so the folders of the runs are on the second one.
+if [ -z "${TMPDIR:-}" ] && [ -d /data/virtax ]; then mkdir -p /data/virtax/tmp; export TMPDIR=/data/virtax/tmp; fi
+
 store='' tunnel='' installs=''
 
 # keep_output NAME ARGUMENT...: starts the script once more with these arguments, and keeps everything it says
-# in a file of its own, also when it fails. In that second start it does nothing.
+# in a file of its own in RESULTS, also when it fails. In that second start it does nothing. BESIDE says in one line
+# what else may run on this computer meanwhile. The second start finds the file in KEPT_OUTPUT.
+RESULTS=${RESULTS:-evidence/golden-3/results}
 keep_output() {
-    [ -z "${OUTPUT_IS_KEPT:-}" ] || return 0
+    if [ -n "${OUTPUT_IS_KEPT:-}" ]; then
+        # Without these, bash can give the cleanup a 0 after ctrl+c, and a run that was cut off says that it passed.
+        trap 'exit 129' HUP
+        trap 'exit 130' INT
+        trap 'exit 143' TERM
+        return 0
+    fi
     local file code=0 changed
-    changed=$(git -C "$ROOT" status --porcelain -- . ':!evidence/golden-3/results' | head -1)
-    mkdir -p "$ROOT/evidence/golden-3/results"
-    file=$ROOT/evidence/golden-3/results/$1-$(date -u +%F-%H%M%S).txt
+    changed=$(git -C "$ROOT" status --porcelain -- . ":!$RESULTS" | head -1)
+    mkdir -p "$ROOT/$RESULTS"
+    file=$ROOT/$RESULTS/$1-$(date -u +%F-%H%M%S).txt
     {
         echo "command:  ${0#"$ROOT"/} ${*:2}"
         echo "commit:   $(git -C "$ROOT" rev-parse HEAD)${changed:+ with changes that are not committed}"
@@ -26,13 +38,19 @@ keep_output() {
         echo "virtax:   $(use_our_vm && vx version)"
         echo "computer: one server in a VM (nested, 8 processors, 8 GiB, kernel $(in_vm uname -r)) on a busy desktop PC"
         echo "          ($(sed -n 's/^model name\s*: //p' /proc/cpuinfo | head -1), load $(cut -d ' ' -f 1 /proc/loadavg) at the start). Times are not for publishing"
+        echo "folder:   the run's own, with the ledger, was in ${TMPDIR:-/tmp} ($(df --output=source "${TMPDIR:-/tmp}" | tail -1))"
+        echo "beside:   ${BESIDE:-nobody has written down what else ran on this computer}"
         echo
     } >"$file"
-    OUTPUT_IS_KEPT=yes "$0" "${@:2}" 2>&1 | tee -a "$file" || code=${PIPESTATUS[0]}
+    # What ends the script also reaches `tee`. It has to stay until the cleanup is over, or that dies at its first word.
+    OUTPUT_IS_KEPT=yes KEPT_OUTPUT=$file "$0" "${@:2}" 2>&1 | { trap '' INT TERM HUP; exec tee -a "$file"; } || code=${PIPESTATUS[0]}
     printf '\nended with: %s\n' "$code" >>"$file"
     say "${file#"$ROOT"/}"
     exit "$code"
 }
+
+# The first thing in a cleanup. Otherwise a second ctrl+c ends it in the middle, and machines stay behind.
+nothing_stops_the_cleanup() { trap '' HUP INT TERM; }
 
 nobody_uses_the_vm() {
     local machines
@@ -63,9 +81,9 @@ push() {
     printf '%s/%s@%s' "$VIRTAX_REGISTRY" "${1%:*}" "$digest"
 }
 
-# class_app NAME:TAG: the class app that asks our doorman. Prints the same as `push`.
+# class_app NAME:TAG [FOLDER]: the class app that asks our doorman. Prints the same as `push`.
 class_app() {
-    docker build -q -t "$RUN-app" "$ROOT/guests/class-app" >/dev/null
+    docker build -q -t "$RUN-app" "$ROOT/guests/${2:-class-app}" >/dev/null
     printf 'FROM %s\nENV APP_DATA_URL=http://%s\n' "$RUN-app" "$AT" |
         docker build -q -t "$VIRTAX_REGISTRY_PUSH/$1" - >/dev/null
     docker image rm "$RUN-app" >/dev/null

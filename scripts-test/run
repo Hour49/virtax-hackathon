@@ -132,7 +132,16 @@ def run(file, command, may_skip, may_call, folder):
     return not why, tests, line, said
 
 
+def tests_can_be_cut_off():
+    """What is ignored here (nohup, or `run &` in a script) is ignored in every program that we start too, and a bash that
+    begins so can't trap it. What is caught here begins there as usual, so we catch it and do nothing."""
+    for one in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        if signal.getsignal(one) == signal.SIG_IGN:
+            signal.signal(one, lambda *_: None)
+
+
 def main(wanted):
+    tests_can_be_cut_off()
     known = {"run": {}, "not_here": {}, "may_skip": {}, "may_call": {}} | tomllib.loads((ROOT / "scripts-test/tests.toml").read_text(encoding="utf-8"))
     files = test_files()
     commands, wrong = plan(files, known)

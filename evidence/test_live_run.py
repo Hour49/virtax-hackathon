@@ -94,6 +94,8 @@ if name == "docker":
     if change(cut_off):
         interrupt()
     if args[0] == "ps":
+        if os.environ.get("FAULT") == "no docker at the end" and "-aq" in args:
+            sys.exit("no docker")
         print("\n".join(i for i, label in see()["containers"].items() if f"label={label}" == flag("--filter")))
     if args[0] == "kill":
         change(lambda state: [state["containers"].pop(i, None) for i in args[1:]])
@@ -114,6 +116,8 @@ if verb == "copy":
 if change(cut_off):
     interrupt()
 if verb == "list":
+    if os.environ.get("FAULT") == "no first list" and see()["calls"] == 1:
+        sys.exit("no connection")
     def look(state):
         found = [t for t in state["things"].values() if t["kind"] == kind and flag("--label") in (None, t["label"])]
         state["things"].update(state["later"])
@@ -143,9 +147,11 @@ elif verb == "exec":
     elif "pg_postmaster_start_time" in text:
         print("always the same" if os.environ.get("FAULT") == "old memory" else thing["id"])
     elif "LEFT JOIN" in text:
+        # The script waits for 50 answers of each client before its first cut. So with 10 there, one is missing at any speed.
         lost = os.environ.get("FAULT") == "a lost save"
         for saved in point["saved"]:
-            print(f"{saved - 10 * lost}|{saved - 10 * lost}")
+            there = 10 if lost else saved
+            print(f"{there}|{there}")
     elif "php" in args:
         first, tail = args[-2:]
         blind, dirty = os.environ.get("FAULT") == "blind", os.environ.get("FAULT") == "somebody else"
@@ -163,8 +169,9 @@ class Run:
         root, fake, programs = self.folder / "repo", self.folder / "fake", self.folder / "bin"
         for folder in (root / "infra", fake, programs, self.folder / "tmp"):
             folder.mkdir(parents=True)
+        # Without the stored results: what lies there afterwards is from this run.
         shutil.copytree(HERE, root / "evidence", ignore=lambda folder, names: [
-            n for n in names if folder == str(HERE) and n not in ("live-run.sh", "power-cuts", "what-is-left")])
+            n for n in names if n == "results" or folder == str(HERE) and n not in ("live-run.sh", "power-cuts", "what-is-left")])
         shutil.copy(HERE.parent / "infra/lib.sh", root / "infra")
         (root / "infra/vm.sh").write_text("#!/bin/sh\n[ \"$1\" != env ] || echo VIRTAX_REGISTRY=r VIRTAX_REGISTRY_PUSH=p\n")
         (root / "infra/vm.sh").chmod(0o755)
@@ -215,6 +222,30 @@ class Scripts(unittest.TestCase):
                 self.assertEqual(run.code, 1, run.said)
                 self.assertIn(word, run.said)
                 self.assertEqual(run.left, [])
+
+    def test_one_missing_save_is_enough_for_the_judge(self):
+        """The run above loses many. This is the rule itself, with four clients that have 50 answers each."""
+        right = ["50|50"] * 4
+        machines = {"all are there": (right, 0), "more than was answered": (["51|51", *right[1:]], 0),
+                    "the last one is missing": (["49|49", *right[1:]], 1), "a hole before the last one": (["50|49", *right[1:]], 1),
+                    "a client is gone": (right[1:], 1)}
+        with tempfile.TemporaryDirectory() as folder:
+            before, after = pathlib.Path(folder, "before"), pathlib.Path(folder, "after")
+            before.write_text("50\n" * 4)
+            for name, (lines, code) in machines.items():
+                with self.subTest(name):
+                    after.write_text("".join(f"{line}\n" for line in lines))
+                    judged = subprocess.run([HERE / "power-cuts/live.sh", "judge", before, after], capture_output=True, text=True)
+                    self.assertEqual((judged.returncode, judged.stdout + judged.stderr), (code, ""))
+
+    def test_a_vx_that_gives_no_list_does_not_say_that_nobody_uses_the_vm(self):
+        run = Run("what-is-left", FAULT="no first list")
+        self.assertEqual((run.code, run.state["count"], run.left), (1, 0, []), run.said)
+
+    def test_a_docker_that_gives_no_list_does_not_say_that_no_container_is_left(self):
+        run = Run("what-is-left", FAULT="no docker at the end")
+        self.assertEqual((run.code, run.left), (1, []), run.said)
+        self.assertIn("NOBODY KNOWS if there are still containers", run.said)
 
     def test_nothing_is_left_wherever_it_is_cut_off(self):
         cuts = []

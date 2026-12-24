@@ -1,0 +1,117 @@
+command:  apps/control/tests/golden-2-live.sh 
+commit:   310ce5310b4d39a17bca5a21c6d24a316495062e
+date:     2026-12-24T11:35:38Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC
+          (AMD Ryzen 7 9800X3D 8-Core Processor, load 14.75 at the start). Times are not for publishing
+
+== build, the images, the doorman, and the first start of control (after 1 s)
+            memory, before anything of ours is there: 0 machines with 0 MiB declared; in use on the server 1789 MiB, of that held by machines and points 0, by virtax's storage 364
+      8 ms  control stopped
+    ok  control stopped cleanly
+== three people have a version, and one has none (after 77 s)
+            each sees the old release, three with their wish and one without
+    ok  the parent puts a message away with their version
+            machines, disks, networks, points: 5 5 5 5
+            memory, before the update: 5 machines with 1536 MiB declared; in use on the server 2412 MiB, of that held by machines and points 353, by virtax's storage 483
+== the owner begins the update (after 92 s)
+            Ok(UpdateId("5a3f46b6ea3fe1c2e492eafd30108c39"))
+    ok  it has begun
+    108 ms  Planned works
+    942 ms  Copied works
+            a save during the copy waited 309 ms at most, saved 6, given back 0, refused 0, unknown 0
+    ok  nobody who saved during the copy was refused
+  30206 ms  Migrated works
+ 445418 ms  Ready works
+ 445721 ms  Switching works
+ 446326 ms  Done works
+ 447270 ms  Done over Switched
+    ok  it has switched, and everything is cleared up
+            the owner was asked: never
+            a save during the switch waited 3287 ms at most, saved 156, given back 2, refused 0, unknown 0
+== what became of the three versions (after 573 s)
+{"id":"5a3f46b6ea3fe1c2e492eafd30108c39","from":"release-1","to":"release-2","state":"done","switch":"b13385a622c4e0a91ed1acf0d9600327","versions":{"missed-deadlines":{"tries":{"parent":null,"number":3,"last":"not_usable"},"old_version":{"build":"343d26a4aa20843af10a15f98fd70879ce7c79517daa104178e878196a5821e4","safety":"safe"},"rounds":{"343d26a4aa20843af10a15f98fd70879ce7c79517daa104178e878196a5821e4":1,"c2413d4ad3b3e2c5408d27e98064d168dbf85ba4e5a6fe2ec3637c7680444f0d":1},"silent":{},"last_failure":{"not_usable":{"why":"no AI is set up"}}},"put-away":{"tries":{"parent":null,"number":3,"last":"not_usable"},"old_version":{"build":"045889b77d30af2fa2cc3d5813f2441bb53837d01880b2153c765320000fbf26","safety":"unsafe"},"rounds":{"045889b77d30af2fa2cc3d5813f2441bb53837d01880b2153c765320000fbf26":1},"silent":{},"last_failure":{"not_usable":{"why":"no AI is set up"}}},"this-week":{"tries":{"parent":null,"number":3,"last":"not_usable"},"old_version":{"build":"1fae79e762202c91b53682b43d07aeb62677032f61f27e93f7382c94bc7ce639","safety":"safe"},"rounds":{"1fae79e762202c91b53682b43d07aeb62677032f61f27e93f7382c94bc7ce639":1,"b0109ef38eebb95f582673e883dd4aee94b86e57c94900d2213966e9b98c7fbc":1},"silent":{},"last_failure":{"not_usable":{"why":"no AI is set up"}}}},"used_before":{"parent-1":{"version":"put-away","last_epoch":2},"parent-2":{"version":"this-week","last_epoch":2},"teacher-1":{"version":"missed-deadlines","last_epoch":2}},"why_stopped":null,"cleared_up":true}
+            each change of a version's row: when (ms since the program was ready), which one, and why the last try failed
+            41631 missed-deadlines: try 1, "running", old one not tested, last failure null
+            46697 missed-deadlines: try 1, {}, old one not tested, last failure null
+            48117 missed-deadlines: try 1, {"own_check":"failed"}, old one not tested, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_text","reason":"not_found","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            49862 missed-deadlines: try 2, "running", old one not tested, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_text","reason":"not_found","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            50974 missed-deadlines: try 3, "running", old one not tested, last failure {"not_usable":{"why":"no AI is set up"}}
+            52623 missed-deadlines: try 3, "not_usable", old one not tested, last failure {"not_usable":{"why":"no AI is set up"}}
+            201722 missed-deadlines: try 3, "not_usable", old one safe, last failure {"not_usable":{"why":"no AI is set up"}}
+            201722 put-away: try 1, "running", old one not tested, last failure null
+            203070 put-away: try 1, "not_usable", old one not tested, last failure {"not_usable":{"why":"no AI is set up"}}
+            203175 put-away: try 2, "running", old one not tested, last failure {"not_usable":{"why":"no AI is set up"}}
+            203937 put-away: try 2, "not_usable", old one not tested, last failure {"not_usable":{"why":"no AI is set up"}}
+            204039 put-away: try 3, "running", old one not tested, last failure {"not_usable":{"why":"no AI is set up"}}
+            204800 put-away: try 3, "not_usable", old one not tested, last failure {"not_usable":{"why":"no AI is set up"}}
+            280389 put-away: try 3, "not_usable", old one unsafe, last failure {"not_usable":{"why":"no AI is set up"}}
+            280697 this-week: try 1, "running", old one not tested, last failure null
+            287805 this-week: try 1, {}, old one not tested, last failure null
+            293534 this-week: try 1, {"own_check":"failed"}, old one not tested, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_status","reason":"expectation_failed","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            295102 this-week: try 2, "running", old one not tested, last failure {"check_failed":{"version":1,"scene":1,"step":3,"operation":"expect_status","reason":"expectation_failed","observed":{"path":"/a-page-that-is-not-in-the-owners-list","status":502,"text":"","truncated":false}}}
+            297390 this-week: try 3, "running", old one not tested, last failure {"not_usable":{"why":"no AI is set up"}}
+            301059 this-week: try 3, "not_usable", old one not tested, last failure {"not_usable":{"why":"no AI is set up"}}
+            301160 this-week: try 3, "not_usable", old one not tested, last failure {"not_usable":{"why":"no AI is set up"}}
+            456432 this-week: try 3, "not_usable", old one safe, last failure {"not_usable":{"why":"no AI is set up"}}
+    ok  missed-deadlines came along
+            the old build of missed-deadlines, with the new data beside the new app: safe
+    ok  teacher-1 is where the test of the old version says
+    ok  put-away came along
+            the old build of put-away, with the new data beside the new app: unsafe
+    ok  parent-1 is where the test of the old version says
+    ok  this-week came along
+            the old build of this-week, with the new data beside the new app: safe
+    ok  parent-2 is where the test of the old version says
+    ok  teacher-2 is on the main app
+== what people see (after 574 s)
+    ok  teacher-1 sees
+    ok  teacher-1 had each release once, in this order
+    ok  parent-1 sees
+    ok  parent-1 had each release once, in this order
+    ok  parent-2 sees
+    ok  parent-2 had each release once, in this order
+    ok  teacher-2 sees
+    ok  teacher-2 had each release once, in this order
+    ok  the message is still away for whoever has the wish, and the others are there
+            in the whole run: asked-to-open-again 409: 1, page new-plain-says-nothing: 6, page new-plain-says-why: 6, page old-plain-says-nothing: 104, page old-with-wish-says-nothing: 327
+            since the owner's yes: asked-to-open-again 409: 1, page new-plain-says-nothing: 6, page new-plain-says-why: 6, page old-plain-says-nothing: 101, page old-with-wish-says-nothing: 318
+            the longest wait for a page was 4333 ms
+    ok  nobody saw a broken page
+    ok  after the switch, nobody was asked to wait or to open it again
+== the database, and what is left (after 589 s)
+    ok  there is one database: no test world is left
+    ok  release 2 is live, its gate is open, and its change was done
+    ok  at the end: every line of the people can be read
+    ok  at the end: each of 174 answered saves is there once
+    ok  at the end: none that was given back or refused is there, and none is there twice
+            one person sent 40 messages at most (50 are allowed), and 596 bytes (73728)
+    ok  no save was refused because somebody had sent too much
+            machines, disks, networks, points: 6 6 6 5, before the update 5 5 5 5
+FAILED  as many machines, disks and networks as before: wanted '5 5 5', got '6 6 6'
+            memory, after the update: 6 machines with 1792 MiB declared; in use on the server 2662 MiB, of that held by machines and points 571, by virtax's storage 482
+            the memory in 521 looks: at most 2766 MiB in use on the server, 260 s after the first look, and at most 587 MiB held
+30 checks, 1 failed, 595 s
+==> /tmp/tmp.Rk0Mnw6EEz/control.said <==
+ INFO control::wiring::live: making the first school and the base, which takes minutes release=release-1
+
+==> /tmp/tmp.Rk0Mnw6EEz/desk.said <==
+
+thread 'tokio-rt-worker' (507375) panicked at apps/control/tests/golden_2/live/desk.rs:77:46:
+called `Result::unwrap()` on an `Err` value: Failed { why: "database is locked" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+==> /tmp/tmp.Rk0Mnw6EEz/first.said <==
+the live database is in the machine mch_394e48ee5fe7500d7d64
+
+==> /tmp/tmp.Rk0Mnw6EEz/probe.said <==
+
+==> /tmp/tmp.Rk0Mnw6EEz/savers.said <==
+
+==> /tmp/tmp.Rk0Mnw6EEz/watcher.said <==
+
+==> /tmp/tmp.Rk0Mnw6EEz/wishes.said <==
+1798112168 INFO ready listen=10.64.255.201:80
+FAILED, see above
+
+ended with: 1

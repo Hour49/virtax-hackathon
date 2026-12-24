@@ -1,6 +1,7 @@
 //! The recorder: plays the same journeys in five worlds, and gives what it saw to the comparison (spec 05,
 //! "Who makes the recordings"). It decides nothing about a page itself.
 
+mod counts;
 mod facts;
 mod kept;
 mod said;
@@ -11,6 +12,7 @@ pub use facts::BadFacts;
 pub use said::{compared, itself};
 
 use crate::compare::{CompareInput, Comparison, LockedCheck, StepKey};
+use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::poll_fn;
 use std::sync::Arc;
@@ -186,7 +188,10 @@ impl Recorder {
         for step in &after {
             play(&mut five, step).await?;
         }
+        let by_the_check = typed(&steps).into_values().flatten().collect();
         steps.extend(after);
+        let mut typed = typed(&steps);
+        typed.insert(id, by_the_check);
         let [a, a2, a_plus, b, b_plus] = five.map(|world| world.into_run(steps.len()));
         Ok(CompareInput {
             a,
@@ -200,6 +205,8 @@ impl Recorder {
             // It ran before, in a world of its own, and nobody moves to a version that did not pass it.
             locked_check: LockedCheck::Passed,
             known_pages: self.app.known_pages.clone(),
+            people: people()?,
+            typed,
         })
     }
 
@@ -229,6 +236,8 @@ impl Recorder {
             // The new app has passed all of them, or nobody would look at it here.
             locked_check: LockedCheck::Passed,
             known_pages: self.app.known_pages.clone(),
+            people: BTreeMap::new(),
+            typed: BTreeMap::new(),
         })
     }
 
@@ -276,7 +285,9 @@ impl FourWay for Recorder {
     fn compare<'a>(&'a self, worlds: &'a Worlds<'a>) -> Answer<'a, Compared, CheckError> {
         Box::pin(async move {
             let input = self.record(worlds).await?;
-            let mut compared = compared(&input, &(self.outside.compare)(&input))?;
+            let comparison = (self.outside.compare)(&input);
+            counts::logs_a_failure(&input, &comparison);
+            let mut compared = compared(&input, &comparison)?;
             if matches!(compared.verdict, Said::Passed | Said::LooksDifferent) {
                 let journeys = self.app.journeys.iter();
                 let left = journeys.filter(|journey| !is_played(journey, worlds.people));
@@ -320,6 +331,38 @@ fn share_a_machine(worlds: &[&TestWorld]) -> bool {
 struct Planned<'a> {
     key: StepKey,
     action: &'a Action,
+}
+
+#[derive(Deserialize)]
+struct School {
+    people: Vec<Person>,
+}
+
+#[derive(Deserialize)]
+struct Person {
+    id: PersonId,
+    name: String,
+}
+
+/// The people of the test school, and of the one of the demo. The worlds are copies of the live data, so with any
+/// other school the comparison knows nobody.
+fn people() -> Result<BTreeMap<PersonId, String>, CheckError> {
+    let school = serde_json::from_str(include_str!("../../../../contracts/seed.json"));
+    let School { people } = school.map_err(|_| said::ours("the test school"))?;
+    Ok(people.into_iter().map(|one| (one.id, one.name)).collect())
+}
+
+/// What we planned, and never what a version saved: it could save all names and then show them.
+fn typed(steps: &[Planned]) -> BTreeMap<JourneyId, Vec<String>> {
+    let mut typed = BTreeMap::<_, Vec<_>>::new();
+    for Planned { key, action } in steps {
+        if let Action::Submit(submit) = action {
+            let words = typed.entry(key.journey.clone()).or_default();
+            let fields = submit.fields.as_slice().iter();
+            words.extend(fields.map(|field| field.value.clone()));
+        }
+    }
+    typed
 }
 
 fn bad(why: &str) -> CheckError {

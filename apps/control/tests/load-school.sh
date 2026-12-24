@@ -13,7 +13,7 @@ clean() {
     local code=$?
     trap - EXIT
     docker rm -fv "$RUN" >/dev/null 2>&1 || true
-    rm -f "${work:?}"/{said,before,after,live.json,ledger.sqlite}
+    rm -f "${work:?}"/{said,before,after,live.json,ledger.sqlite,ledger.sqlite.in-use}
     rmdir "${work:?}"
     exit "$code"
 }
@@ -41,7 +41,7 @@ load() { CONTROL_DATABASE_URL=$(url "$1") "$bin/load-school" >"$work/said" 2>&1;
 checks=0 failed=0
 expect() { # TEXT WANTED GOT
     checks=$((checks + 1))
-    if [ "$2" = "$3" ]; then echo "    ok  $1"
+    if [ "$2" = "$3" ]; then echo "    ok  $1: wanted and got '$3'"
     else echo "FAILED  $1: wanted '$2', got '$3'"; failed=$((failed + 1)); fi
 }
 refused() { # DATABASE TEXT: the exit code and the words are right, and nothing changed

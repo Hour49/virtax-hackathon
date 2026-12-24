@@ -5,6 +5,7 @@ use super::settle::is_accepted;
 use super::{Ports, Problem, Trying};
 use crate::build::{Checked, NotNoticed};
 use crate::change::apply;
+use crate::owner::ForOwner;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -98,14 +99,19 @@ impl Asked {
 #[serde(rename_all = "snake_case")]
 pub(super) enum Reason {
     Changed,
-    Owner { why: String },
+    Owner {
+        /// Older rows don't have it.
+        #[serde(default)]
+        reason: ForOwner,
+        why: String,
+    },
 }
 
 impl From<Reason> for Problem {
     fn from(reason: Reason) -> Self {
         match reason {
             Reason::Changed => Self::Changed,
-            Reason::Owner { why } => Self::Owner { why },
+            Reason::Owner { reason, why } => Self::Owner { reason, why },
         }
     }
 }
@@ -156,7 +162,10 @@ impl From<PlatformError> for Stop {
     fn from(error: PlatformError) -> Self {
         match error {
             // Asking again would end in the same way, and until then they could not try another wish.
-            PlatformError::Refused { why } => Self::Ends(Reason::Owner { why }),
+            PlatformError::Refused { why } => Self::Ends(Reason::Owner {
+                reason: ForOwner::Refused,
+                why,
+            }),
             PlatformError::NotNow { .. }
             | PlatformError::Full { .. }
             | PlatformError::Gone
@@ -229,7 +238,12 @@ impl Job {
         [Does::Publish, Does::Trial].map(step).into()
     }
 
-    fn wait(&self, problem: Problem) -> StepError {
+    /// The runner keeps only a text, and nobody may log that, so the log hears the kind here.
+    fn wait(&self, step: &str, problem: Problem) -> StepError {
+        if let Problem::Later { kind, .. } = &problem {
+            let wish = &self.asked.wish;
+            tracing::warn!(%wish, step, kind, "our own side is in trouble");
+        }
         let why = problem.to_string();
         *self.waits.lock().unwrap_or_else(PoisonError::into_inner) = Some(problem);
         StepError::Unknown { why }
@@ -305,7 +319,10 @@ impl Job {
             files,
         };
         let clean_point = match ports.fleet.publish(&new).await {
-            Err(FleetError::CannotStart { why }) => return Err(Stop::Ends(Reason::Owner { why })),
+            Err(FleetError::CannotStart { why }) => {
+                let reason = ForOwner::DoesNotStart;
+                return Err(Stop::Ends(Reason::Owner { reason, why }));
+            }
             published => published?,
         };
         let build = Build {
@@ -341,7 +358,8 @@ impl Job {
 
     /// The changed files, made again from the parent. They have to be the ones that passed the check.
     async fn files(&self) -> Result<Vec<SourceFile>, Stop> {
-        let owner = |why: String| Stop::Ends(Reason::Owner { why });
+        let reason = ForOwner::OtherFiles;
+        let owner = |why: String| Stop::Ends(Reason::Owner { reason, why });
         let lease = self.ports.fleet.workspace(&self.asked.point).await;
         let lease = lease.map_err(Stop::without_the_parent)?;
         let files = self.ports.workspace.read_all(lease.machine()).await?;
@@ -426,7 +444,7 @@ impl Step for TryStep {
     fn run<'a>(&'a self, so_far: &'a SoFar) -> Answer<'a, Made, StepError> {
         Box::pin(async move {
             let worked = self.job.work(self.does, so_far).await;
-            worked.map_err(|problem| self.job.wait(problem))
+            worked.map_err(|problem| self.job.wait(self.name(), problem))
         })
     }
 
@@ -443,7 +461,7 @@ impl Step for TryStep {
                 Does::Publish => ports.remove(asked, WishState::NotBuilt).await,
                 Does::Trial => self.job.end_own_trial().await,
             };
-            undone.map_err(|problem| self.job.wait(problem))
+            undone.map_err(|problem| self.job.wait(self.name(), problem))
         })
     }
 }

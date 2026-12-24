@@ -4,6 +4,7 @@ description = "The program that serves pages, versions and data"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 publish.workspace = true
 default-run = "control"
 
@@ -72,6 +73,11 @@ path = "tests/shown_pages/serve/main.rs"
 name = "frame_log"
 path = "tests/frame/log.rs"
 
+# Golden path 1 on virtax, and its rehearsal. The scripts in `evidence/golden-1` start it.
+[[example]]
+name = "golden-1-live"
+path = "tests/golden_1/live/main.rs"
+
 # Golden path 3 on virtax. `tests/golden_3/live.sh` starts it.
 [[example]]
 name = "golden-3-live"
@@ -92,7 +98,17 @@ path = "tests/recovery/live/main.rs"
 name = "copy-switch-live"
 path = "tests/copy_switch/live/main.rs"
 
+# Golden path 2 on virtax. `tests/golden-2-live.sh` starts it.
+[[example]]
+name = "golden-2-live"
+path = "tests/golden_2/live/main.rs"
+
 # The live map with an invented update, for people and for the film.
 [[example]]
 name = "map-show"
 path = "tests/manage_map/show/main.rs"
+
+# The tree with invented wishes as files, to look at and to measure.
+[[example]]
+name = "tree-show"
+path = "tests/manage_tree/show/main.rs"

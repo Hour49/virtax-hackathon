@@ -13,7 +13,8 @@ The first one needs the VM of [infra](../../infra/README.md) with room for five 
 in `results/`, also when it fails: command, commit, date, version, computer, every cut, and how it ended. The raw numbers stay in the folder
 that its first lines name.
 
-**It has not run on virtax yet.** So there is no result, only the script and its test.
+**24 December 2026, 16:40, on virtax: 8 cuts, 0 failed** (`results/`, commit 8a8a5a7, one run). Every save that was answered before a cut is there after it, with none missing in
+between, and each database repaired itself. The live database never started again, and all four clients went on saving.
 
 | A cut fails if | Shown on fakes |
 |---|---|
@@ -23,8 +24,9 @@ that its first lines name.
 
 **What it doesn't show**
 
-- What the machine had given to its disk without a flush is kept here. A real cut of the server's power can lose that. So this is the death of a
-  machine and not of the server.
+- **It is the death of a machine and not of the server.** Everything that the machine had given to its disk is kept here. When the server itself loses
+  its power, virtax can lose what it had not pushed to its pool yet, at most 2 GiB of each disk, **also what the machine had flushed**
+  ([its docs](https://docs.virtax.dev/internals/storage), "Writes and flushes" and "When a worker stops"). So an answered save can be lost then. We have not measured how much.
 - A point is taken while virtax works normally. A crash of virtax itself is something else.
 - The cuts hit saves, and not the switch of an update. That is the next step.
 

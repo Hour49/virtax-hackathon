@@ -1,5 +1,6 @@
 //! The real parts of `control`, put together for an update, with a stop at any moment.
 
+use crate::savers::now;
 use control::shell::settings::Real;
 use control::wiring::databases::{self, Databases};
 use control::wiring::live::{self, Live};
@@ -25,7 +26,7 @@ use yours_core::ports::router::PageGate;
 use yours_core::ports::updates::{OpenYeses, YesNotWritten};
 use yours_core::serves::{Serves, World};
 use yours_fleet::machines;
-use yours_updates::copy::{self, Copier, LiveMachine, MachineParts, PauseLimit};
+use yours_updates::copy::{self, Copier, LiveMachine, MachineParts, PauseLimit, SchoolMaker};
 use yours_updates::pause::OnePause;
 
 /// The one database change that is invented here. It puts something into each row, as a real one may.
@@ -40,8 +41,7 @@ pub struct Stage {
     pub runner: Arc<Runner>,
     pub one_pause: OnePause,
     pub stops: Arc<Stops>,
-    databases: Databases,
-    real: Real,
+    pub schools: Arc<dyn SchoolMaker>,
 }
 
 impl Stage {
@@ -70,22 +70,20 @@ impl Stage {
         let connected = Connections::connect(&*live.store, &World::Live, &machine).await;
         connected.unwrap();
         let stops = Arc::new(Stops::default());
+        let (size, image) = (settings.database, &real.database_image);
         Self {
             runner: Arc::new(Runner::new(live.ledger.clone(), stops.clone())),
             live,
-            virtax,
             database,
             one_pause: OnePause::default(),
             stops,
-            databases,
-            real: real.clone(),
+            schools: databases::schools(&virtax, &databases, image, size),
+            virtax,
         }
     }
 
     /// `points` is virtax, or something in front of it. `pages` is the gate of the router that people use.
     pub fn copier(&self, points: Arc<dyn Points>, pages: Arc<dyn PageGate>) -> Copier {
-        let size = self.live.fleet.settings().database;
-        let image = &self.real.database_image;
         Copier::new(copy::Parts {
             runner: self.runner.clone(),
             ledger: self.live.ledger.clone(),
@@ -95,7 +93,7 @@ impl Stage {
             database: self.database.clone(),
             fleet: self.live.fleet.clone(),
             connections: self.live.store.clone(),
-            schools: databases::schools(&self.virtax, &self.databases, image, size),
+            schools: self.schools.clone(),
             limit: Arc::new(Limit(5)),
             one_pause: self.one_pause.clone(),
         })
@@ -150,13 +148,35 @@ impl PauseLimit for Limit {
     }
 }
 
-/// Where the program stands still, until somebody kills it.
+/// What happens at a step of an update besides the step.
 #[derive(Default)]
-pub struct Stops(pub Mutex<Option<(&'static str, When)>>);
+pub struct Stops {
+    /// Where the program stands still, until somebody kills it.
+    pub stands: Mutex<Option<(&'static str, When)>>,
+    /// The file of the people who save. While a switch keeps them out, they send quickly (`savers.rs`), and
+    /// `FILE.stopped` has a moment (ms) at which no save could get in, so the script can look for one that waited.
+    pub saves: Mutex<Option<String>>,
+}
+
+impl Stops {
+    fn tells_the_people(&self, moment: &Moment<'_>) {
+        let Some(file) = &*self.saves.lock().unwrap() else {
+            return;
+        };
+        match (moment.step, moment.when) {
+            ("hold pages", When::Acted) => std::fs::write(format!("{file}.quick"), "").unwrap(),
+            ("change the database", When::Started) => {
+                std::fs::write(format!("{file}.stopped"), format!("{}\n", now())).unwrap();
+            }
+            _ => {}
+        }
+    }
+}
 
 impl Hook for Stops {
     fn at(&self, moment: &Moment<'_>) -> Go {
-        if *self.0.lock().unwrap() == Some((moment.step, moment.when)) {
+        self.tells_the_people(moment);
+        if *self.stands.lock().unwrap() == Some((moment.step, moment.when)) {
             println!("stands still at {} {:?}", moment.step, moment.when);
             loop {
                 std::thread::park();

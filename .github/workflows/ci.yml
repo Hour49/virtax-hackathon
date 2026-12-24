@@ -47,10 +47,11 @@ jobs:
       - name: Licences and known security problems
         run: cargo deny --locked check
 
-  # A job of its own: without a cache, it alone takes about 8 minutes.
+  # A job of its own. Without a cache we expect 10 to 17 minutes on 2 processors (calculated on 24 December 2026
+  # from a run elsewhere: 572 processor seconds to build and 193 to test).
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,9 +61,11 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Test
         run: cargo test --locked
-      - name: Room left on the disk
+      - name: The runner, and the room left on its disk
         if: always()
         run: |
+          nproc
+          free -g
           df -h .
           du -sh target
 
@@ -104,9 +107,11 @@ jobs:
         run: bash crates/adapters/postgres/tests/run-postgres.sh
 
   # Also Postgres, but it builds all of `control`, so it has a job and a cache of its own.
+  # Its limit is longer than a build without a cache (5 to 10 minutes, calculated) and the time that whole-update.sh
+  # gives itself (17 minutes), so that the script can still say what hangs.
   live-profile:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     defaults:
       run:
         shell: bash # with pipefail, so that tee doesn't hide a failure
@@ -125,8 +130,11 @@ jobs:
         run: apps/control/tests/live-database.sh 2>&1 | tee "$RUNNER_TEMP/start.log"
       - name: Golden path 2 with everything real except virtax
         run: apps/control/tests/whole-update.sh 2>&1 | tee "$RUNNER_TEMP/update.log"
-      - name: Checks ran in all four
+      - name: Golden path 1 with everything real except virtax and the AI
+        run: apps/control/tests/whole-wish.sh 2>&1 | tee "$RUNNER_TEMP/wish.log"
+      - name: Checks ran in all five
         run: |
+          [ "$(grep -cE '^test result: ok\. 1 passed' "$RUNNER_TEMP/wish.log")" = 2 ]
           grep -E '^test result: ok\. 1 passed' "$RUNNER_TEMP/update.log"
           grep -E '^[1-9][0-9]* checks, 0 failed$' "$RUNNER_TEMP/start.log"
           grep -E '^[1-9][0-9]* checks, 0 failed$' "$RUNNER_TEMP/school.log"
@@ -176,6 +184,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # check-readme compares the README with the whole history
       - name: Install uv
         run: |
           cd "$RUNNER_TEMP"
@@ -227,9 +236,10 @@ jobs:
           test "$(grep -cE '^Ran [1-9][0-9]* tests? in ' "$RUNNER_TEMP/suite.log")" = 3
           if grep -E 'skipped=' "$RUNNER_TEMP/suite.log"; then exit 1; fi
 
+  # It builds all of `control` too: 5 to 10 minutes without a cache (calculated), and its tests may take 5.
   release-checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
         shell: bash
@@ -243,7 +253,9 @@ jobs:
       - name: The owner's checks of both releases, on the real app in containers
         run: releases/test 2>&1 | tee "$RUNNER_TEMP/suite.log"
       - name: Tests ran and none was skipped
-        run: grep -E '^test result: ok\. [1-9][0-9]* passed; 0 failed; 0 ignored' "$RUNNER_TEMP/suite.log"
+        # A block, because YAML reads ": " in a plain line as a key.
+        run: |
+          grep -E '^test result: ok\. [1-9][0-9]* passed; 0 failed; 0 ignored' "$RUNNER_TEMP/suite.log"
 
   hostile-guest:
     runs-on: ubuntu-24.04

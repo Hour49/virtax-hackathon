@@ -5,13 +5,16 @@ use crate::stage::{
 };
 use yours_core::formats::release::Migration;
 use yours_core::ids::ReleaseId;
+use yours_core::machine::{MachineState, Purpose};
+use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{LiveStore, ReleaseState, Switch};
-use yours_core::serves::World;
+use yours_core::serves::{Serves, World};
 use yours_core::version::UpdateState;
 use yours_testkit::build::{operation, person, release};
 use yours_testkit::fleet::{FleetCall, FleetFault};
 use yours_testkit::live::{LiveCall, LiveFault};
 use yours_testkit::run;
+use yours_updates::plan::MOST_LOST_SWITCHES;
 
 const SCHOOL: [Wish; 2] = [
     a_wish("steps", &["pupil-1"], &[GOOD], None),
@@ -82,7 +85,27 @@ fn a_new_app_that_cannot_start_stops_the_update() {
 /// It leaves its first change in place, and only in a copy.
 #[test]
 fn a_database_change_that_fails_stops_the_update() {
-    stops_after(|stage| stage.live.faults.next(LiveCall::Migrate, LiveFault::Fails));
+    stops_after(|stage| {
+        stage
+            .live
+            .faults
+            .next(LiveCall::Migrate, LiveFault::Refuses)
+    });
+}
+
+/// The database of a world was away for a moment. That says nothing about the release, so the same comes
+/// again, in a new world.
+#[test]
+fn a_connection_that_is_lost_during_a_change_is_no_verdict() {
+    let stage = Stage::new(&SCHOOL[..1]);
+    let program = stage.program();
+    stage.begins(&program);
+    stage.live.faults.next(LiveCall::Migrate, LiveFault::Fails);
+    program.why_not_now();
+    assert_eq!(stage.live.faults.left(), 0);
+    assert_eq!(stage.worlds(), 0, "the half changed copy is gone");
+    assert_eq!(program.goes_on(), Now::NoUpdate);
+    assert!(stage.check(&program));
 }
 
 /// Nobody knows if it is the fault of the release, so the same comes again.
@@ -194,7 +217,7 @@ fn somebody_switches_to(stage: &Stage, to: &ReleaseId) {
     run(live.open_gate(&world)).unwrap();
 }
 
-/// The switch goes back: a database change that worked on the copy fails on the live database.
+/// The switch goes back: a database change that worked on the copy is refused by the live database.
 #[test]
 fn a_switch_that_goes_back_leaves_everything_as_it_was() {
     let stage = Stage::new(&SCHOOL[..1]);
@@ -205,12 +228,124 @@ fn a_switch_that_goes_back_leaves_everything_as_it_was() {
         assert_eq!(run(program.updates.go_on()), Now::GoOn);
     }
     assert!(stage.saves("pupil-1", "steps", "late"));
-    stage.live.faults.next(LiveCall::Migrate, LiveFault::Fails);
+    stage
+        .live
+        .faults
+        .next(LiveCall::Migrate, LiveFault::Refuses);
     assert!(matches!(program.ends(), How::Stopped { .. }));
     assert_eq!(stage.database.times_back(), 1);
     assert!(!stage.check(&program));
     assert_eq!(run(stage.live.everyone(&World::Live)).unwrap(), before);
     assert!(stage.has("pupil-1", "steps", "late"));
+    assert!(stage.saves("pupil-1", "steps", "after"));
+}
+
+/// The switch starts the new main app before it holds anybody's page. When it goes back, that app and its release
+/// stay until the update is cleared up, which a new program does as well.
+#[test]
+fn the_new_app_of_a_switch_that_went_back_goes_when_the_update_is_cleared_up() {
+    let stage = Stage::new(&SCHOOL[..1]);
+    let program = until_the_switch(&stage);
+    stage
+        .live
+        .faults
+        .next(LiveCall::Migrate, LiveFault::Refuses);
+    assert_eq!(run(program.updates.go_on()), Now::GoOn);
+    let record = stage.record();
+    assert_eq!(record.state, UpdateState::Stopped);
+    let new_app = Purpose::App(Serves::Everyone {
+        release: record.to.clone(),
+    });
+    let has_new_app = || {
+        let rows = run(stage.ledger.machines()).unwrap();
+        rows.iter().any(|row| {
+            row.purpose == new_app && row.world == World::Live && row.state != MachineState::Gone
+        })
+    };
+    assert!(has_new_app());
+    assert!(run(stage.ledger.base(&record.to)).unwrap().is_some());
+
+    drop(program);
+    let program = stage.program_after_a_crash();
+    assert!(matches!(program.ends(), How::Stopped { .. }));
+    assert!(!has_new_app());
+    assert_eq!(run(stage.ledger.base(&record.to)), Ok(None));
+    assert!(!stage.check(&program));
+}
+
+/// Brings an update so far that only the switch is left.
+fn until_the_switch(stage: &Stage) -> Program {
+    let program = stage.program();
+    stage.begins(&program);
+    while stage.record().state != UpdateState::Ready {
+        assert_eq!(run(program.updates.go_on()), Now::GoOn);
+    }
+    program
+}
+
+/// The connection to the live database is lost during its change, or during the switch itself. People work on in
+/// the old release, and the same update switches a little later, also in a new program. Nothing is built or
+/// tested again.
+#[test]
+fn a_switch_that_loses_the_live_database_comes_again() {
+    use LiveCall::{Migrate, Switch};
+    for (call, restarts) in [
+        (Migrate, false),
+        (Migrate, true),
+        (Switch, false),
+        (Switch, true),
+    ] {
+        let stage = Stage::new(&SCHOOL[..1]);
+        let mut program = until_the_switch(&stage);
+        let tested = (stage.asked().len(), stage.builds.orders().len());
+        assert!(stage.saves("pupil-1", "steps", "before"));
+        stage.live.faults.next(call, LiveFault::Fails);
+        let why = program.why_not_now();
+        assert!(why.contains("the database failed"), "{why}");
+        assert_eq!(stage.database.times_back(), 1);
+        assert_eq!(stage.record().state, UpdateState::Ready);
+        assert_eq!(stage.live_release(), stage.record().from);
+        assert!(stage.saves("pupil-1", "steps", "between"));
+
+        if restarts {
+            drop(program);
+            program = stage.program_after_a_crash();
+        }
+        assert_eq!(program.goes_on(), Now::NoUpdate);
+        assert!(stage.check(&program), "it was not switched");
+        for key in ["kept", "before", "between"] {
+            assert!(stage.has("pupil-1", "steps", key), "{key} is lost");
+        }
+        let now = (stage.asked().len(), stage.builds.orders().len());
+        assert_eq!(now, tested);
+    }
+}
+
+/// Each one holds everybody's pages, so the third one is the last.
+#[test]
+fn a_live_database_that_stays_away_stops_the_update_and_nobody_blames_the_release() {
+    let stage = Stage::new(&SCHOOL[..1]);
+    let before = run(stage.live.everyone(&World::Live)).unwrap();
+    let program = until_the_switch(&stage);
+    for _ in 1..MOST_LOST_SWITCHES {
+        stage
+            .live
+            .faults
+            .next(LiveCall::CloseGate, LiveFault::Fails);
+        program.why_not_now();
+    }
+    stage
+        .live
+        .faults
+        .next(LiveCall::CloseGate, LiveFault::Fails);
+    let How::Stopped { why } = program.ends() else {
+        panic!("it was switched");
+    };
+    assert!(why.contains("could not be reached"), "{why}");
+    assert!(why.ends_with("a planned failure"), "{why}");
+    assert_eq!(stage.record().why_stopped, Some(why));
+    assert!(!stage.check(&program));
+    assert_eq!(run(stage.live.everyone(&World::Live)).unwrap(), before);
     assert!(stage.saves("pupil-1", "steps", "after"));
 }
 

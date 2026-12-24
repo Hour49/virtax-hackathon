@@ -14,6 +14,7 @@ mod admission;
 pub(crate) mod forms;
 mod gate;
 pub(crate) mod headers;
+mod no_machine;
 mod request;
 mod routing;
 mod site;
@@ -50,6 +51,9 @@ pub const TO_THE_APP: [&str; 3] = ["accept", "accept-language", "content-type"];
 /// browser protection.
 pub const TO_THE_BROWSER: [&str; 2] = ["content-type", "location"];
 
+/// After so many seconds, the browser asks again for a page that waits for something of ours to start.
+pub(crate) const AGAIN: &str = "5";
+
 /// Everything that the router reaches outside of itself.
 #[derive(Clone)]
 pub struct Outside {
@@ -81,7 +85,16 @@ pub trait Passes: Send + Sync {
     fn open(&self, page: &OpenPage) -> Result<Secret<String>, PassError>;
     /// The page is over: answered, failed or cancelled. The router asks before it shows the app's
     /// answer, because the app cannot know: its machine hears "refused" for everything.
-    fn close(&self, request: &RequestId) -> Saves;
+    fn close(&self, request: &RequestId) -> Ended;
+}
+
+/// What we know ourselves about a page request that is over. Nothing of it comes from the app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[must_use = "the person has to hear that a save is uncertain"]
+pub struct Ended {
+    pub saves: Saves,
+    /// We gave up a read of this page because its time was over.
+    pub data_took_too_long: bool,
 }
 
 /// What became of the saves of one page request.
@@ -90,6 +103,8 @@ pub trait Passes: Send + Sync {
 pub enum Saves {
     /// We know of each one whether it was saved. Also when there was none.
     Known,
+    /// The same, and we refused at least one, because this version saved too much today.
+    TooMany,
     /// At least one got no answer from the database, or is still running.
     Uncertain,
 }
@@ -126,9 +141,14 @@ pub enum OurPage {
         offers_normal_app: bool,
         typed: Option<Typed>,
     },
+    /// "This is taking longer than usual." A page view whose data took too long. Nothing can have been saved.
+    /// `loads_again`: the browser asks once more by itself.
+    SlowData { loads_again: bool },
     /// "We don't know whether this was saved. Please look before you send it again." The app gave no
     /// good answer to a save, or `Passes::close` said `Uncertain`. We never send it again.
     SaveUnknown { typed: Typed },
+    /// "This version has saved too much today. Your last change was not saved." The app heard only "refused".
+    TooManySaves { typed: Typed },
     /// Nothing was sent, and it has to be sent from a new page.
     GivenBack { why: GivenBack, typed: Typed },
 }
@@ -137,7 +157,7 @@ pub enum OurPage {
 /// save shows them again, so that a person doesn't lose what they typed. `None`: it was a page view.
 ///
 /// Only a save that we did not read completely has no text here: `TooLarge` and `TooSlow`. Those pages
-/// say that nothing was saved, and that "back" in the browser usually still has the text.
+/// say that nothing was saved, and that "back" has the text only in some browsers (not in Firefox).
 ///
 /// It prints only how many fields there are, so that no log shows what somebody wrote.
 #[derive(Clone, PartialEq, Eq)]
@@ -164,8 +184,9 @@ impl OurPage {
             Self::Moved | Self::AfterUpdate { .. } | Self::GivenBack { .. } => 409,
             Self::TooSlow => 408,
             Self::TooLarge => 413,
+            Self::TooManySaves { .. } => 429,
             Self::Failed { .. } | Self::SaveUnknown { .. } => 502,
-            Self::Starting { .. } | Self::Updating { .. } => 503,
+            Self::Starting { .. } | Self::Updating { .. } | Self::SlowData { .. } => 503,
         }
     }
 }
@@ -269,6 +290,7 @@ pub struct Router {
     views: std::sync::Mutex<views::Views>,
     gate: gate::Gate,
     requests: admission::Requests,
+    no_machine: no_machine::NoMachine,
 }
 
 impl Router {
@@ -287,6 +309,7 @@ impl Router {
             views: std::sync::Mutex::default(),
             gate: gate::Gate::new(closed),
             requests: admission::Requests::default(),
+            no_machine: no_machine::NoMachine::default(),
         }
     }
 

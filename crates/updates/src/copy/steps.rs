@@ -194,6 +194,8 @@ pub(super) fn failed(why: impl ToString) -> StepError {
 pub(super) fn store(error: StoreError) -> StepError {
     match error {
         StoreError::Unknown { why } => StepError::Unknown { why },
-        StoreError::Failed { .. } | StoreError::Damaged { .. } => failed(error),
+        StoreError::Failed { .. } | StoreError::Refused { .. } | StoreError::Damaged { .. } => {
+            failed(error)
+        }
     }
 }

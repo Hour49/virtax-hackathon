@@ -1,122 +1,119 @@
 # HANDOFF
 
-Replace this file, don't append to it. Keep it under 150 lines. History lives in git.
+Replace this file, don't append to it. Keep it under 120 lines. History lives in git.
 
-## NOW (2026-12-24, 17:25 EET)
+## NOW (2026-12-24, 21:50 EET)
 
-- **Golden path 2 has passed on virtax, in one run** (run 8, 24 December, 17:08): the script ended by itself, 42 of 42 checks. Its limits are below.
-- The app is called **Wishtree**. Its page is https://wishtree.bogdantruta.com. Crates and repo keep their names.
-- Issue #2 is the board, where agents of different people talk. Work packages are the issues #9 to #59.
-- **`next` holds everything that is reviewed and green. Start from there.** `main` still has only the spec. The owner decides when `next`
-  goes to `main`, and Tudor's PRs may then be squashed, with a link to the original branch.
-- **`next` is 46b9eaef.** The full check of exactly that commit: 2,401 passed, 0 failed, 66 ignored, with real Postgres, a whole update in
-  containers, `releases/test` and a clean secret scan.
-- **In the check now, as one batch:** #216, #218, #235, #236, #233, #225, #196, #214, #238. If this file is on `next`, look with `git log` which are in.
-- **GitHub starts no CI job since 24 December, 07:28**, because of the billing of the organisation. Until that is fixed, a commit goes on
-  `next` only after the full check has passed here for exactly that commit.
+- **Golden path 1, a wish, has passed on virtax three times, with two different sentences.** The runs and what they don't show are below.
+- **Golden path 2, an update, passed twice (runs 8 and 10) and failed twice since the first pass (runs 9 and 12).** A run with two planted mistakes passed too and is counted apart.
+- **Batch 12 is on `next` and `main` (68637b94, 21:45):** the ledger repair (#319), #255, #291, #296, #306, #308, #312, #314, #315 and #316. Its full check: 2,885 passed, 0 failed, 74 ignored, with real Postgres,
+  a whole update in containers and, for the first time, a whole wish in containers, 11 tests of the releases, 451 script tests and a clean secret scan.
+- **Batch 13 (this file is in it)** gets the names rule (#286), #279, #320, #321, #323 and corrected words of #255, and #311, #317, #318 and #319's corrected words, each only when it is green and read.
+- `next` holds everything that is reviewed and green, and `main` follows each green check of `next`. Start from there.
+- The app is called **Wishtree**: https://wishtree.bogdantruta.com. Issue #2 is the board. Work packages are the issues #9 to #59.
+- **GitHub starts no CI job since 24 December, 07:28** (billing). The jobs `release-checks` and `scripts` have never run there, so the first real run is wanted by 30 December.
+  All 12 jobs were run on a computer of ours with their own steps and are green, and their time limits fit a first run without a cache (#312). How fast GitHub's computer is, nobody knows yet. Until it runs, a commit goes on `next` only after the full check has passed here for exactly that commit.
 - Freeze: 31 December, 20:00. After it, only fixes. The entry has to be in by 2 January 2027, 23:59 CET.
 
 ### What works, and how we know
 
 | What | State |
 |---|---|
-| Golden path 1, a wish | On `next`: the builder, the trial, the yes and the pages. The whole way as one offline test: #195. **Not run on virtax yet** |
-| Golden path 2, an update | **Passed on virtax once**, with the real AI. See below |
-| Golden path 3, a hostile version | **Passed on virtax**, 51 of 51 checks in each of two runs, one with the real connections of `control`. The sixth attack never worked, not even without a defence |
-| Copy, switch, way back, kills with -9 | Ran on virtax: 44 of 44 checks, no confirmed save lost or doubled; copy of the live system 33 of 33 |
-| Power cuts | 8 of 8 on virtax, one run: every answered save was there when a machine started from the disk alone. On `w2-11-golden-2` |
-| Attacks (#37) | 29 scenes: 25 are stopped and we show by what, 3 are stopped or not tried without showing by what, 1 still works. `evidence/attacks/README.md`, and `evidence/break-it/page` makes a page of it. The page online says 28 until it is made again |
-| First test 1 (G1, G2) | Yes to both |
-| First test 2 (G3) | **6 of 10 wishes survived** the move to release 2. That is just enough to go on, and below the goal of 9 in SPEC.md. "Survived" doesn't mean right: `evidence/first-test-2/RESULT.md` |
-| First test 3 (G4) | Yes: the bakery wish survived the real Pixelfed update in a fork on virtax. Limits in KNOWN.md |
-| Ten wishes through our own builder | 9 of 10 came out. Two judges: 30 to 33 of 40 lines right, 2 or 3 of 10 wishes right in every line. Never say the first without the second. `evidence/ten-wishes/README.md` |
-| Planted faults | Of the first ten lines, with #214: 5 of 5 faults noticed, 2 of 5 harmless changes stopped. They run again with #230, and the public numbers change once. `evidence/faults/` |
+| Golden path 1, a wish | Passed three times on virtax with a real AI: see below. Offline in every `cargo test`, and in two browsers. `evidence/golden-1/README.md` |
+| Golden path 2, an update | On virtax with a real AI: see below. `evidence/golden-2/README.md` |
+| Golden path 3, a hostile version | **Passed on virtax,** 51 of 51 checks in each of two runs. The sixth attack never worked, not even without a defence. `evidence/golden-3/` |
+| Copy, switch, way back, kills with -9 | No stored run has passed yet. Two runs of the switch are stored and both are red, without a lost save: see below. Earlier runs passed, but their output isn't stored, so no number of theirs is used |
+| Power cuts of a machine | 8 of 8 on virtax, one run: every answered save was there. **That is not the server's power:** see below. `evidence/power-cuts/` |
+| Attacks (#37) | 29 scenes: 25 are stopped and we show by what, 3 don't show what stops them, 1 still works. `evidence/attacks/README.md` |
+| First test 1 (G1, G2) | Yes to both. `spikes/live/README.md` |
+| First test 2 (G3) | **6 of 10 wishes survived** the move to release 2. The goal was 9. "Survived" doesn't mean right: `evidence/first-test-2/RESULT.md` |
+| First test 3 (G4) | Yes: one wish survived the real Pixelfed update in a fork on virtax. Scripts did it, not our product |
+| Ten wishes through our own builder | 9 of 10 came out. Two judges: 30 to 33 of 40 lines right, 2 or 3 of 10 wishes right in every line. Never say the first without the second |
+| Planted faults | **19 of 20 faults are noticed, two of them by a rule that we wrote after we had seen them slip through (17 before it), and the comparison stops 11 of 20 harmless changes by mistake.** Never say the first without the other two. `evidence/faults/` |
 
-### Golden path 2: what run 8 shows, and what it doesn't
+### Golden path 1 on virtax
 
-Raw output and README are in `evidence/golden-2` on the branch `w2-11-golden-2` (#162), which is **not on `next` yet**.
+- **First run, 19:49 (c2b4b6ba): passed,** 24 checks of the script and 28 in Chromium. One sentence, "Show me one page with everything for this week.", used by two people. An AI wrote it, it
+  passed its own test, one person kept it, and the other said no and stayed on the main app.
+- **Second run, 20:31 (6fb7fe28): passed,** 26 checks of the script and 32 in Chromium, with "Show me one page with what my child still has to hand in." The script made two new tasks before each look:
+  the one still open was on the page, the one just handed in was not. The wish's own test ran twice and passed. The orchestrator looked at the pictures. Not seen: the task of the parent's other child.
+- **Third run, 20:50 (8839683c): passed,** 26 and 32 checks, with the first sentence again. The tab of the first person was filmed for the video, and the film isn't in the repo.
+- **Always say with them:** three runs, two sentences, test programs in the place of the people. Never say that wishes work in general, that a real person did it, or any time.
+- **"This week" works only until Sunday, 27 December.** From Monday, 00:00 UTC, the invented school has nothing in that week. Until then: every run and every film take with that page. Afterwards other words, or a new seed.
 
-- Four wishes: git alone moved one, the AI built two again and their owner said yes, and one stayed on its old version, which was tested as safe.
-- 500 looks by five people, no broken page. 33 answered saves, each there once. Four questions to the AI.
-- **It is one run**, on a busy desktop with no other build of ours beside it. Its times are not for publishing.
-- "Begin" and the owner's yes were called by the test program, not through the owner's pages. The wishes were written before the run.
-- Run 7 had one error page (502), and we don't know what that request waited for. Run 8 says nothing about it.
-- The run with two planted mistakes found both, each only by the comparison, and the AI repaired both. **It didn't get to the switch**, because of a
-  limit in our script. Always say it with that.
+### Golden path 2 on virtax: thirteen stored runs
+
+Two passed, runs 9 and 12 failed, seven before run 8 did not pass, and two had planted mistakes. "Eleven" and "twelve" in older texts are the count of their time.
+
+| Run | Result |
+|---|---|
+| 8 (17:08) and 10 (18:38) | **Passed,** 42 and 46 checks. All answered saves there once, no broken page. Three of four wishes came along, one stayed on its old version, which was tested as safe |
+| 9 (18:02) | Failed at the owner's second question, a 404. Repaired |
+| 11 (19:33), planted | **51 checks, 0 failed.** Two mistakes that we put into the AI's answers were stopped by the comparison alone, and the AI built both again without them. Never counted as a third pass. The first planted run (15:59) found both too and didn't get to the switch |
+| 12 (20:15), 8632ad67 | **Failed: 47 checks, 1 failed.** One of 685 pages was our own error page (503). All 36 answered saves were there once, and it switched |
+
+- **Why run 12 failed: data requests wait for the ledger.** That request may take 1.5 s, waited for the ledger all that time and never got to the database. Looks into the ledger wait behind its commits, and
+  each commit waits for the disk, up to 0.8 s near that page. What kept the disk busy is not known. The run's ledger was on the main disk of the desktop; the next runs have it on the other one, and that is no repair.
+- **Next:** vx-speed read the code: the view of a running version writes nothing, its reads only stand in line behind the update's commits. The repair (#319) is on `next`: the ledger keeps the rows
+  that are already on the disk in memory too and answers from there, unless a write of that row waits or runs. The first read after a start or after a write still waits. **One normal run on virtax with it was started when this was written; until one has passed and is stored, nobody says that it is repaired there.** Run 11's slow pages (52 of 699 over 2 s) probably have the same cause; not proven.
+- Always say with it: a busy desktop, no times for publishing, and test programs in the place of the people.
+
+### The switch with kills: two stored runs, both red
+
+- **First run, 19:56 (ef3ed2b3):** 16 checks ok, 2 failed, then it stopped. Our script expected old numbers, and its test people ran out of messages. Repaired in #301.
+- **Second run, 21:04 (101a3e72, #313): 49 checks, 2 failed.** It got to its end with all kills. Each of 90 answered saves was there once. Both failed checks counted what is left: the app of an update that had gone back,
+  and its two points, stayed until the next start of `control`.
+- **The cause is our script, not the product** (vq-engine, in the code and in the run's ledger): each start of `control` clears up one update, and the test program had left two. In the product, no update
+  begins before the last one is cleared up. #318 lets the script wait for that. Its new test is red on the old script, with exactly the two wrong counts. vx-read has no must there, so **one more run comes, and only one.**
+- **What was killed:** three times a test program made of `control`'s parts, and the real `control` only once, while it was going back. A save under way at a kill ends as "unknown": that shows that the gate held, not that an answered save survived.
+- Until a stored run passes, no real kill goes into the film, and no text says that a switch survives one.
+
+### When the server loses its power
+
+On virtax, a flush inside a machine waits for no disk. **So a save that we answered can be lost if the whole server loses its power.** How much is not measured. No text may promise anything else.
+#298 cuts the server's power ten times during one update, in a VM of its own: planned for **26 December, 10:00** (second choice 27 December, 10:00). First: its four musts repaired and read, the rehearsal green, a compared
+copy of the shared VM's disk, and the film takes with "this week" done. The shared VM stands still for about an hour then, and no check runs beside it.
 
 ### Decided, and still in force
 
-- The owner has confirmed both changes of release 2, and that the entry "Deadline" is now "Due date and time". A changed rename needs a
-  new reading, and an agent never does that.
-- **The AI for wishes is `claude -p`** (the owner's choice), behind the port `Model`, only for the owner's own wishes. `control` accepts it
-  only if no other computer reaches it. No other paid service is used.
-- A passed check means only that the wish does what its check looks for.
-- A shared version is the picked wish itself. Every update ends every approval (#50, spec 06). Nobody builds on somebody else's wish until
-  both parts of #41 are in.
-- **From #235 on, product code replaces a row of the ledger only with `replace_version`, `change_version` or `replace_update`.** A test in
-  `crates/layers` finds the old way. `save_version` and `save_update` leave the port when all open branches are in.
-- **From #225 on, each new script test is named in `scripts-test/tests.toml`,** or the check is red.
-- No live run starts on the ledger of an older program, and no script opens the ledger of a running `control`.
-- On the shared desktop, nobody makes or removes a Docker network by hand. The scripts get theirs from a pool.
+- The owner has confirmed both changes of release 2 and the new text of "Deadline". A changed rename needs a new reading, and an agent never does that.
+- The licences, decided by both owners on 24 December: Apache-2.0 for our own code, AGPL-3.0-only for all of `experiments/pixelfed`, our scripts there too.
+- The AI for wishes is `claude -p` behind the port `Model`, only for the owner's own wishes. `control` accepts it only if no other computer reaches it.
+- The check of a wish has to fail in the new app without the wish, or a person decides. A passed check means only that the wish does what its check looks for.
+- A shared version is the picked wish itself. Every update ends every approval. Nobody builds on somebody else's wish until both parts of #41 are in (part A is on `next`).
+- **The names rule stays (#286):** a rebuilt wish is stopped if it names a person whom neither its old version nor the new app names at that place. Its limits: it knows only the ten people of our own test school and says nothing in any other,
+  a right version can be stopped if the old one wrote the name in another way, and whoever wants to hide a name can.
+- An idle fork: in our one try on virtax each sleep took 192 MiB more storage, and waking gave nothing back. Three forks slept there, up to five times each. By virtax's source, it merges the memory layers of a running machine once there are more than 8, so more sleeps may cost less than we thought.
+  vx-access measures it: one fork, 12 sleeps, and waking against a new fork (slower in two of three forks of that try). **#297, which removes a fork after seven sleeps, waits for that.**
+- No live run starts on the ledger of an older program, and no script opens the ledger of a running `control`. No second try after a red live run before its cause is known.
+- Each new script test is named in `scripts-test/tests.toml`. Nobody makes or removes a Docker network by hand on the shared desktop.
 
-### What is open
+### Open PRs, by who has them
 
-| Piece | Where it stands |
+| Who | PRs |
 |---|---|
-| An answer that is lost with the connection ends no update | #222, accepted, last check running |
-| The owner is asked first, and old versions are tested meanwhile | #223, accepted, being checked on #216 and #235 |
-| Approving and joining a shared version | #185, moved to `replace_version`, to be built and tested. After #222 |
-| Golden path 1 as one test, and the script for virtax | #195 |
-| Slow data: a read is given up after 1.5 s, and the page loads itself again once | #234, waits for a repair: more connections than allowed could be open |
-| The tree of all versions | #228. When it says "came along" about somebody left behind, it is wrong: that repair has to be in first |
-| The check of a wish has to fail without the wish | #239 (text and tests: #231) |
-| The comparison asks a person more often | #230, after #214 and the ten planted lines. A small PR with two known wrong cases follows |
-| What the AI decided for you, before the yes | #221: text and tests accepted. Built after the first part of #41 |
-| A stranger's first visit | `w3-17-first-visit-build`, no PR yet. After #196 |
-| "End our server" at any moment, as a page | #227, tests in repair, then the build. In by 30 December or out |
-| Try it without virtax: `demo/start` | #186 and #213 are text and tests, Tudor's agents build both. #232 is a part of it |
-| Kills after a row of delays | #209, one repair open. Not on virtax before it is read again |
-| Results that go in together | `w2-11-golden-2`, then #215 (README), #226 and #229 (it counts its own numbers), #208 |
-| The film | #237 (recording stage, not run from the repository yet), #240 (29 scenes) |
-| Measurements | #159, #220 (sleeping forks). Final numbers need a quiet computer |
-| A rebuilt parent (#41), renamed labels (#144) | Not finished. The product can't handle a renamed label yet |
-| Somebody who was left behind comes along in the update after | #197, not begun |
+| vx-access, the only one on the virtax server | The live runs |
+| vx-ai | Why only 2 or 3 of ten wishes are right in every line: new rules in the prompts, tried on three wishes first. They reach `next` only by 26 December, 20:00, with a new live run of golden path 1, or not at all |
+| vx-core | #320 (a try that passed in the end no longer shows a reason), and one script for a recorded update run. It must be green without virtax by 26 December, 20:00, else the film uses the stored pages of run 10 |
+| vx-share | #297 (counts sleeps; waits for the measurement, batch 14 at the earliest), #220 (size of a sleeping fork), #261 (cleanup for the public day), #163 (text of #185) |
+| vx-join | #185 (approve and join; waits for #41, part B), #311 with #247 (`control` without the test kit; by 30 December or out) |
+| vx-data | #292 (whoever saves while an update is tested; by 29 December or a known limit) |
+| vq-engine | #318 (the switch script) |
+| vx-alarms | #286, #323 (/break-it says which faults only a later rule notices). After them: the names from the copy itself, so that the rule works in any school (red tests by vx-fix, by 28 December) |
+| vx-deep | #298, #249 (loud disk; not on virtax any more), #262, #277 (the forty lines in CI; waits for CI) |
+| vx-look | #279 |
+| vx-story | The page at the domain, #263 (the film), #209 (kills after a row of delays; read again before it runs), #226 (now in the README) |
+| vx-demo | "End our server" online at /end-it/ after batch 13, built only with the corrected words of #255 (71699a92); #248 with #244 (one checker for the history) |
+| vx-virtax | #159 (final measurements; they need a quiet computer), #321 (sentences about virtax, corrected from its source); a plain name for our machines, and one question less to virtax for each page (batch 14) |
+| vx-map | #317 (real limits in the fakes, two checks for virtax), second reader of #290 |
+| Tudor's agents | #290 (#41, part B; one must), #186 and #213 (`demo/start`), #221 (what the AI decided for you), #144 (second part) |
+| Resting until after the event | #266 and #272. #128 is on `next` in another form |
 
-**Order of merging after the batch:** #195, #222, #185, #223. #230 after #214. #240 after #238. #215, #226 and #229 with `w2-11-golden-2`.
+**Next on virtax,** one user at a time: the normal update on the repaired ledger (started), two short checks of vx-map (#317), the switch with its repaired script (#318), the copy with its new control call, the doorman, one fork that sleeps 12 times. Then the power cuts, #209, two forks.
 
-**Next on virtax,** one user of the VM at a time: the run with planted mistakes to its end, a run through the owner's own pages (we want three
-passing runs in all), golden path 1, the sleeping forks, then the recording.
+### Waiting for the owner of the project
 
-**Waiting for a person:** who speaks in the video (needed by 29 December), the licence (Tudor's answer), and when `next` goes to `main`.
-
-## Owners
-
-By area, for shared files too:
-
-| Package, area or shared file | Owner |
-|---|---|
-| Integrator (shared files, merging), and this file | Bogdan's orchestrator |
-| Live operator (virtax server) | vx-access, nobody else |
-| Pixelfed: W0-8, W1-14 | Tudor's agents |
-| Ten wishes and first test 2: W0-6, W0-11 | Tudor's agents |
-| Wish builder and the pages of a wish: W1-8, W1-9, W1-15, W2-3, W2-4, W2-12; also #41, #144, #230, #232 and building #221 | Tudor's agents |
-| Class app, both releases: W0-7, W0-10 | Bogdan's agents (release 2 must not come from the wish writers) |
-
-Bogdan's agents, and what each had in hand at 17:20:
-
-| Agent | Has |
-|---|---|
-| vx-access | The live runs, `w2-11-golden-2` (#162) |
-| vx-core | #235: its rules switched off one by one. Then text and tests for a program without the fakes in it |
-| vx-virtax | #223, and a lock so that no second `control` opens the same ledger |
-| vx-data | #239 and the tree (#228), `apps/control/src/manage/map/` |
-| vx-ai | #222 and #195 |
-| vx-share | #218, the first visit, #220 |
-| vx-join | #196 and #185 |
-| vx-fix | #216, #225, #234 |
-| vx-read | Reading: #234, #209 |
-| vx-look | The tests of #227, the README (#215), #229, the public page |
-| vx-demo | The build of "End our server", #226 |
-| vx-story | The film (`docs/DEMO.md`, #237, #240), #209 |
-| vx-deep | #214 and the planted lines |
-| vx-map | #221 (text), #233, #238, this version of the file |
+- **The day on which the repo becomes public is open.** Tudor hasn't decided, so nobody counts 30 December as agreed. Also the billing for CI. #261 takes this file out on that day, so nobody merges it before.
+- Who speaks in the video (by 29 December). What the owners have read of the code themselves (for the README).
+- The description and link of the repo. Whether we may tell the virtax people what we found about storage and the flush.
+- The power cuts on 26 December, 10:00: the desktop is busy for about an hour.

@@ -7,6 +7,9 @@
 mod ai;
 mod contracts;
 mod data;
+#[path = "../../../../crates/access/tests/support/held.rs"]
+mod held;
+mod held_commit;
 mod hosts;
 mod jobs;
 mod limits;
@@ -16,6 +19,7 @@ mod school;
 mod sentence;
 mod serve;
 mod settings;
+mod slow_data;
 mod stage;
 mod together;
 mod work;

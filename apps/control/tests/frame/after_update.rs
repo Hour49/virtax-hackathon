@@ -41,7 +41,7 @@ async fn school() -> Arc<Ours> {
 }
 
 /// The sentences around the app. A screen reader reads each one out (`role=status`).
-fn notices(page: &Shown) -> Vec<String> {
+pub fn notices(page: &Shown) -> Vec<String> {
     let (parsed, status) = (page.parsed(), selector("[role=\"status\"]"));
     let all = parsed.select(&status);
     all.map(|one| text(&one.html())).collect()
@@ -255,23 +255,9 @@ fn every_sentence_is_plain_and_says_why() {
         };
         let html = String::from_utf8(Pages.html(&page)).unwrap();
         assert_eq!(all(&html, "h1", "id").len(), 1);
-        let expected = format!("{heading} {says} Press \"Open again\" above.");
+        let expected = format!(
+            "{heading} {says} Press \"Open again\" above. On a phone it is behind \"More\"."
+        );
         assert_eq!(text(&html), expected, "{notice:?}");
     }
-}
-
-/// The page in the frame can't move the tab, so the button is above it.
-#[test]
-fn open_again_is_a_button_in_our_bar() {
-    play(async {
-        let (_ours, browsers) = after_the_update().await;
-        for (mut browser, _) in browsers {
-            let page = browser.open(APP, "/").await;
-            let parsed = page.parsed();
-            let buttons = selector("header a.button[href=\"/\"]");
-            let buttons: Vec<_> = parsed.select(&buttons).collect();
-            assert_eq!(buttons.len(), 1, "{}", page.html);
-            assert_eq!(buttons[0].text().collect::<String>(), "Open again");
-        }
-    });
 }

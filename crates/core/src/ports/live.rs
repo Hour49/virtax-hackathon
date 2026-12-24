@@ -112,6 +112,7 @@ pub trait LiveStore: Send + Sync {
         now: Time,
     ) -> Answer<'a, PersonAccess, ChangeError>;
 
+    /// A person keeps their newest `MOST_SESSIONS`, this one too. The others end with it, or nothing changes.
     fn add_session<'a>(&'a self, session: &'a Session) -> Answer<'a, (), StoreError>;
     /// `Ok(None)`: there is no such session, or it has run out.
     fn session<'a>(
@@ -150,9 +151,12 @@ pub enum DataError {
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum StoreError {
-    /// Nothing changed.
+    /// Nothing changed. It says nothing about what was asked for: the connection can have been lost.
     #[error("the database failed: {why}")]
     Failed { why: String },
+    /// Only from `migrate`: the change itself can't be done, so the same one fails again.
+    #[error("the database refused the change: {why}")]
+    Refused { why: String },
     /// No answer to a commit: it may have happened.
     #[error("no answer: {why}")]
     Unknown { why: String },
@@ -203,6 +207,10 @@ pub enum ChangeError {
     Store(#[from] StoreError),
 }
 
+/// Open and run out ones, for each person (starting value). Whoever signs in doesn't have to sign out, so
+/// without a limit a stranger could fill the live database.
+pub const MOST_SESSIONS: usize = 10_000;
+
 #[derive(Debug, Clone)]
 pub struct Session {
     /// What the browser's cookie holds.
@@ -235,7 +243,7 @@ pub trait ReleaseState: Send + Sync {
     fn open_gate<'a>(&'a self, world: &'a World) -> Answer<'a, (), StoreError>;
 
     /// Runs the database changes in order. They do nothing outside the database. After a failure
-    /// some of them may be in place: go back to the point.
+    /// some of them may be in place: go back to the point. Only `Refused` is about the changes.
     fn migrate<'a>(
         &'a self,
         world: &'a World,

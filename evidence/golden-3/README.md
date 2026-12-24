@@ -20,6 +20,8 @@ fails: command, commit, date, version, computer, every check, and how it ended.
 | [`golden_3/live.sh`](results/golden-3-2026-12-24-054058.txt) | 51 of 51 |
 | [`golden_3/live.sh`](results/golden-3-2026-12-24-054254.txt) | 51 of 51 |
 | [`live-start.sh control`](results/start-control-2026-12-24-054357.txt) | 16 of 16. In it: 9 of 9 at `control` itself, and 51 of 51 with the defences switched off |
+| [`live-start.sh cuts`](results/start-cuts-2026-12-24-100139.txt), after a merge had changed the script | 9 of 9 |
+| [`live-start.sh control`](results/start-control-2026-12-24-100906.txt), the same | 16 of 16, with the same 9 of 9 and 51 of 51 in it |
 
 Earlier runs of that day kept no files.
 
@@ -27,3 +29,9 @@ Earlier runs of that day kept no files.
 - `control` has no switches. So the runs without a defence always use the test program, on the same machines.
 - `control` ran on the PC and not in the VM. The attacks came through a plain client and not a browser. A test program had put the
   hostile versions in while `control` was stopped.
+- **Three checks of the `cuts` run prove less than they say.** "One machine, one disk, one network, no point" (its lines 13, 17 and 21) counted a list that virtax
+  didn't give as 0. The ones for machine, disk and network are real answers. **"No point" proves nothing:** no later line of that file shows that virtax answered this question.
+- The same mistake was in "nothing is new" of both `control` runs (line 17). There a later list helps: "one machine, and two points" (line 21) names exactly the two points that
+  `control` made in between, and nothing is removed between the two, so there was none before.
+- "The same machines and the same points" (line 38 of both) compares two lists, and two lists without an answer would be the same too. The files don't have the lists, so
+  they can't show that virtax answered.

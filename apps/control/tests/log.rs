@@ -2,12 +2,16 @@
 //! log lines are wanted, so tests without a log next to this one would switch it off now and then.
 #![allow(clippy::unwrap_used, clippy::panic, dead_code)]
 
+#[path = "../../../crates/access/tests/support/held.rs"]
+mod held;
 #[path = "shell/stage.rs"]
 mod stage;
 
 use control::shell::data::{KEY_HEADER, MACHINE_HEADER};
+use control::shell::site::Site;
+use held::Held;
 use http::Method;
-use stage::{DOORMAN, FORM, MESSAGE, classroom};
+use stage::{DOORMAN, FORM, MESSAGE, classroom, classroom_on};
 use std::io::{self, Write};
 use std::sync::{Arc, Mutex};
 
@@ -79,4 +83,26 @@ fn the_log_names_the_reason_and_holds_no_key_pass_or_content() {
     ] {
         assert!(!log.contains(hidden), "{hidden}");
     }
+}
+
+/// One line for each, so that somebody can count them (spec 02, "A read has 1.5 seconds").
+#[test]
+fn a_read_that_is_given_up_has_one_line_with_its_operation() {
+    let room = classroom_on("pupil-1", |live| Held::new(&live, true));
+    let log = Log::default();
+    let writer = log.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .with_ansi(false)
+        .with_max_level(tracing::Level::INFO)
+        .with_writer(move || writer.clone())
+        .finish();
+    let mut clock = tokio::runtime::Builder::new_current_thread();
+    let clock = clock.enable_time().start_paused(true).build().unwrap();
+    tracing::subscriber::with_default(subscriber, || {
+        clock.block_on(room.endpoint.answer(room.read("/v1/me")));
+    });
+    let log = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+    assert_eq!(log.lines().count(), 1, "{log}");
+    assert!(log.contains("data took too long"), "{log}");
+    assert!(log.contains("operation=\"me.get\""), "{log}");
 }

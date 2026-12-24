@@ -19,6 +19,7 @@ use yours_core::version::WishWords;
 use yours_testkit::build::{school_time, version, wish};
 use yours_wishes::accept::{Problem, Trying};
 use yours_wishes::build::No;
+use yours_wishes::owner::ForOwner;
 
 /// These stand on several pages.
 const PARTS: [(&str, &str); 6] = [
@@ -40,10 +41,13 @@ What should your app do for you?
 []
 {send}",
     ),
-    ("{close}", "You can close this page. We go on without it."),
+    (
+        "{close}",
+        "You can close this page. You find your wish under \"My wishes\".",
+    ),
     (
         "{looks}",
-        "This page looks again every 10 seconds. [Stop that](/?still)",
+        "This page reloads every 10 seconds. [Stop reloading](/?still)",
     ),
     (
         "{tried}",
@@ -216,15 +220,11 @@ The test can't tell if this is right:
 - how it looks: colours, sizes and spaces
 + How we know that
   We take out one part of the change at a time and run the test again. It still passed without part 2. It still passed without part 4.
-{tried}
 It becomes your app. You can go back at any time.
 <*Keep it*>(/trial/yes; yes steps; version=steps) [Try some more](https://try.yours.test/)"),
     ("yes, all noticed?", Says::Fine, "
 # Keep this version?
 > Tick off steps.
-## Look around yourself
-A test can't see everything.
-{tried}
 It becomes your app. You can go back at any time.
 <*Keep it*>(/trial/yes; yes steps; version=steps) [Try some more](https://try.yours.test/)"),
     ("yes, but too many records", Says::NotPossible, "
@@ -232,27 +232,18 @@ It becomes your app. You can go back at any time.
 ! You saved too much with this wish. Delete something, then say yes again.
 > Tick off steps.
 [*Open the trial*](https://try.yours.test/)
-## Look around yourself
-A test can't see everything.
-{tried}
 It becomes your app. You can go back at any time.
 <Keep it>(/trial/yes; yes steps; version=steps)"),
     ("yes, but an update", Says::NotNow, "
 # Keep this version?
 ! One moment, we are updating. Please try again.
 > Tick off steps.
-## Look around yourself
-A test can't see everything.
-{tried}
 It becomes your app. You can go back at any time.
 <*Keep it*>(/trial/yes; yes steps; version=steps) [Try some more](https://try.yours.test/)"),
     ("yes, but trouble", Says::Failed, "
 # Keep this version?
 ! We can't do this right now. Please try again in a minute.
 > Tick off steps.
-## Look around yourself
-A test can't see everything.
-{tried}
 It becomes your app. You can go back at any time.
 <*Keep it*>(/trial/yes; yes steps; version=steps) [Try some more](https://try.yours.test/)"),
     ("no?", Says::Fine, "
@@ -276,7 +267,7 @@ What you saved while you tried it goes away too. Your own app stays as it is.
     ("their own app", Says::Fine, "
 # This is your app now
 > Tick off steps.
-You can go back at any time.
+When you said yes, only your app changed. You can go back at any time.
 [*Open my app*](https://app.yours.test/)
 ## Which app do you use?
 - The normal app | <Use this>(/use; use main; version=main)
@@ -285,7 +276,7 @@ You can go back at any time.
     ("their own app, trouble with a wish", Says::Fine, "
 # This is your app now
 > Tick off steps.
-You can go back at any time.
+When you said yes, only your app changed. You can go back at any time.
 [*Open my app*](https://app.yours.test/)
 ## Which app do you use?
 - The normal app | <Use this>(/use; use main; version=main)
@@ -309,7 +300,7 @@ You can go back at any time.
     ("their own app, no AI", Says::Fine, "
 # This is your app now
 > Tick off steps.
-You can go back at any time.
+When you said yes, only your app changed. You can go back at any time.
 [*Open my app*](https://app.yours.test/)
 {no AI}"),
     ("the normal app", Says::Fine, "
@@ -566,7 +557,10 @@ fn sentences() -> Vec<(No, &'static str)> {
             "Your version still waits for the last update of the app. You can make a new wish when it is done.",
         ),
         (
-            No::Owner { why },
+            No::Owner {
+                reason: ForOwner::CheckNotUsable,
+                why,
+            },
             "We can't finish this wish. The owner of the app has to look at it.",
         ),
     ]
@@ -829,6 +823,7 @@ fn state(name: &str) -> Option<Now> {
 
 fn later() -> Problem {
     Problem::Later {
+        kind: "virtax: no answer",
         why: "secret: the wish of ana".to_owned(),
     }
 }

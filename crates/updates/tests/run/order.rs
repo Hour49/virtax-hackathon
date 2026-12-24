@@ -1,16 +1,20 @@
 //! Which version comes when, what each test is about, and what a try gets.
 
+use crate::calls::Calls;
 use crate::stage::{
     BREAKS_APP, BREAKS_PARENT, BROKEN, DIFFERS, DISTURBED, GOOD, HIDES, LOSES, NOT_USABLE, Now,
     Stage, TESTER, Wish, a_wish, another_page, id,
 };
 use std::collections::BTreeSet;
+use std::sync::Arc;
+use yours_core::files::MadeOf;
+use yours_core::ids::{BuildHash, Hash};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::updates::TryOrder;
 use yours_core::ports::versions::LastFailure;
 use yours_core::serves::AppVersion;
-use yours_core::version::BuiltOn;
 use yours_core::version::OldVersionSafety::{Safe, Unsafe};
+use yours_core::version::{BuiltOn, UpdateState};
 use yours_testkit::build::{person, release, wish};
 use yours_testkit::run;
 
@@ -60,6 +64,85 @@ fn the_parent_comes_first_and_its_child_is_built_on_the_new_one() {
     assert_eq!(versions.len(), 3, "each try makes a version of its own");
 }
 
+type People = &'static [&'static str];
+
+/// Whose wishes stand on each other: those of one person, on the one of somebody else, and of three. It changes
+/// nothing.
+const AUTHORS: [[People; 3]; 3] = [
+    [&["pupil-1"], &["pupil-1"], &["pupil-1"]],
+    [&["pupil-2"], &["pupil-1"], &["pupil-1"]],
+    [&["pupil-3"], &["pupil-2"], &["pupil-1"]],
+];
+
+/// Nobody asks the machine of a wish for its files, so the order has all that they are made of. The build of the
+/// version itself is in its row.
+#[test]
+fn both_sides_are_the_main_app_and_each_build_on_the_way() {
+    const IDS: [&str; 3] = ["first", "second", "third"];
+    for people in AUTHORS {
+        let parents = ["main", IDS[0], IDS[1]];
+        let wishes = [0, 1, 2].map(|place| Wish {
+            parent: parents[place],
+            ..a_wish(IDS[place], people[place], &[GOOD], Some(Safe))
+        });
+        let stage = Stage::new(&wishes);
+        let main = |id: &str| {
+            let base = run(stage.ledger.base(&release(id)));
+            base.unwrap().unwrap().point
+        };
+        // The switch removes the old main app.
+        let old_main = main("release-1");
+        let before = IDS.map(|id| stage.version(id).build.unwrap());
+        let program = stage.updates();
+        assert!(stage.check(&program));
+        let after = IDS.map(|id| {
+            let new = stage.candidate(id).unwrap().version;
+            stage.version(new.as_str()).build.unwrap()
+        });
+        let orders = stage.builds.orders();
+        assert_eq!(orders.len(), 3);
+        for (place, order) in orders.iter().enumerate() {
+            let old = MadeOf {
+                main: old_main.clone(),
+                builds: before[..place].to_vec(),
+            };
+            let new = MadeOf {
+                main: main("release-2"),
+                builds: after[..place].to_vec(),
+            };
+            assert_eq!(order.old_parent, Some(old), "{people:?}: {}", IDS[place]);
+            assert_eq!(order.parent.made_of, new, "{people:?}: {}", IDS[place]);
+        }
+    }
+}
+
+/// The tries know which build of the parent has passed. If its row has another one, the child would say that it is built on
+/// the one and stand on the other. So it waits, and that costs no go.
+#[test]
+fn nothing_is_built_on_another_build_than_the_one_that_passed() {
+    let stage = Stage::new(&[top(&[GOOD]), child(&[GOOD])]);
+    let program = stage.program();
+    stage.begins(&program);
+    while stage.times_asked("records of pupil-2 in top") == 0 {
+        assert_eq!(run(program.updates.go_on()), Now::GoOn);
+    }
+    let new = stage.candidate("top").unwrap();
+    let has = |hash: BuildHash| {
+        let id = new.version.as_str();
+        stage.change_version(id, |row| row.build.as_mut().unwrap().hash = hash);
+    };
+    has(BuildHash(Hash::of(b"another build")));
+    for _ in 0..3 {
+        assert!(!program.why_not_now().is_empty());
+        assert_eq!(orders(&stage), [("top".to_owned(), 1)]);
+        assert_eq!(stage.goes("child"), 0, "it is given back");
+    }
+    has(new.build.clone());
+    assert_eq!(program.goes_on(), Now::NoUpdate);
+    assert!(stage.check(&program));
+    assert_eq!(stage.uses("pupil-1"), "child, new");
+}
+
 /// The first worlds of a version come after the last ones of the version before are gone.
 #[test]
 fn one_version_is_tested_at_a_time() {
@@ -94,7 +177,8 @@ fn a_child_waits_when_its_parent_does_not_make_it() {
     assert_eq!(stage.uses("pupil-2"), "main");
 }
 
-/// Its own check, that of its parent and the owner's one. The parent has no such parent.
+/// Its own check, that of its parent and the owner's one. The parent has no such parent. And its own check once
+/// more, in the app that it is built on, where the wish is missing.
 #[test]
 fn a_new_version_has_to_pass_every_test() {
     let stage = Stage::new(&[top(&[GOOD]), child(&[GOOD])]);
@@ -105,11 +189,13 @@ fn a_new_version_has_to_pass_every_test() {
         "the new app with itself",
         "check of top on top",
         "the owner's check on top",
+        "check of top without it, in main",
         "comparison of top with main",
         "records of pupil-2 in top",
         "check of child on child",
         "check of top on child",
         "the owner's check on child",
+        "check of child without it, in top",
         "comparison of child with top",
         "records of pupil-1 in child",
     ];
@@ -242,11 +328,70 @@ fn a_version_from_before_the_last_release_has_no_old_parent() {
 
     let stage = Stage::new(&[top(&[GOOD]), child(&[GOOD])]);
     let base = run(stage.ledger.base(&release("release-1"))).unwrap();
-    let parent = stage.version("top").build.unwrap().clean_point;
+    let main = base.unwrap().point;
+    let parent = stage.version("top").build.unwrap();
     stage.updates();
-    let points = stage.builds.orders().into_iter();
-    let points: Vec<_> = points.map(|order| order.old_parent).collect();
-    assert_eq!(points, [Some(base.unwrap().point), Some(parent)]);
+    let sides = stage.builds.orders().into_iter();
+    let sides: Vec<_> = sides.map(|order| order.old_parent.unwrap()).collect();
+    let made_of = |builds| MadeOf {
+        main: main.clone(),
+        builds,
+    };
+    assert_eq!(sides, [made_of(vec![]), made_of(vec![parent])]);
+}
+
+/// The other wish still has its clean point. But the main app under it is gone, and its machine could say anything. The
+/// update goes on, and the AI is asked in the first try.
+#[test]
+fn a_wish_on_a_wish_from_before_the_last_release_has_none_either() {
+    // Both were left behind. The second case can't happen, and it must not give a shorter chain.
+    for left_behind in [&["top", "child"][..], &["top"][..]] {
+        let stage = Stage::new(&[top(&[GOOD]), child(&[GOOD])]);
+        for id in left_behind {
+            stage.change_version(id, |record| {
+                record.build.as_mut().unwrap().release = release("release-0");
+            });
+        }
+        let program = stage.updates();
+        assert!(stage.check(&program));
+        let orders = stage.builds.orders();
+        let has_none = |order: &TryOrder| (order.old.id.to_string(), order.old_parent.is_none());
+        let expected = [("top".to_owned(), true), ("child".to_owned(), true)];
+        assert_eq!(
+            orders.iter().map(has_none).collect::<Vec<_>>(),
+            expected,
+            "{left_behind:?}"
+        );
+    }
+}
+
+/// Each call of the ledger fails once, up to the order for the child. Whoever takes that for something that is gone
+/// pays for a question that nobody needs.
+#[test]
+fn a_ledger_that_fails_is_no_old_side_that_is_gone() {
+    for fails in 1.. {
+        let stage = Stage::new(&[top(&[GOOD]), child(&[GOOD])]);
+        let program = stage.program();
+        stage.begins(&program);
+        while stage.record().state != UpdateState::Migrated {
+            assert_eq!(run(program.updates.go_on()), Now::GoOn);
+        }
+        let ledger = Arc::new(Calls::new(stage.ledger.open_again(), fails));
+        let program = stage.start_on(Arc::default(), ledger.clone(), None);
+        for _ in 0..100 {
+            if stage.builds.orders().len() == 2 {
+                break;
+            }
+            run(program.updates.go_on());
+        }
+        let orders = stage.builds.orders();
+        assert_eq!(orders.len(), 2, "call {fails}");
+        let has_all = orders.iter().all(|order| order.old_parent.is_some());
+        assert!(has_all, "call {fails}: {orders:?}");
+        if !ledger.has_failed() {
+            return;
+        }
+    }
 }
 
 /// The AI is busy. That is no try, and the same one comes again, however often.

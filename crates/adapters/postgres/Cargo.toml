@@ -4,6 +4,7 @@ description = "The live database"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
+license.workspace = true
 publish.workspace = true
 
 [lints]
@@ -13,12 +14,14 @@ workspace = true
 yours-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-tokio = { workspace = true, features = ["rt", "sync", "time"] }
+tracing.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
 postgres-protocol = "0.6.13" # hashes a password as the server does
 tokio-postgres = { version = "0.7.19", features = ["with-serde_json-1"] }
 
 [dev-dependencies]
 yours-testkit.workspace = true
+tracing-subscriber = { version = "0.3", default-features = false, features = ["fmt", "registry"] }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "io-util", "sync", "test-util"] }
 
 # It needs a database, so a plain `cargo test` leaves it out. The job `postgres` in

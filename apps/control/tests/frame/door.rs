@@ -14,6 +14,13 @@ fn the_address_without_a_label_leads_to_the_app() {
         assert_eq!((page.status, page.has_frame()), (200, false));
         assert_eq!(page.all("a", "href"), [format!("https://{APP}/")]);
         assert_eq!(page.all("h1", "id").len(), 1);
+        // The name, what this is, and the link: whoever comes here has never heard of it.
+        assert_eq!(
+            page.text(),
+            "Wishtree Apps that become yours A school app that everybody can change for themselves: write a wish, \
+             try what comes out, and keep it if you like it. Open Wishtree"
+        );
+        assert!(page.html.contains("<title>Welcome · Wishtree</title>"));
         // It is a sign and no part of the app: it knows nobody, and leaves nothing behind.
         assert!(visitor.cookies.is_empty(), "{:?}", visitor.cookies);
         assert!(page.all("form, button, input", "name").is_empty());

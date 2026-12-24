@@ -6,7 +6,11 @@
     "test": "node run.js",
     "ours": "node ours.js",
     "shown": "node shown.js",
-    "bar": "node bar.js"
+    "starting": "node starting.js",
+    "bar": "node bar.js",
+    "end-it": "node end-it.js",
+    "slow": "node slow.js",
+    "tree": "node tree.js"
   },
   "dependencies": {
     "playwright-core": "1.65.2"

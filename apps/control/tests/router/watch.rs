@@ -1,7 +1,7 @@
 //! Stands between the router and the fakes. It can hold a call back until the test lets it go, and it
 //! writes down everything that is never right, whatever the test is about.
 
-use control::router::{OpenPage, OurPage, OurPages, PassError, Passes, Saves, TO_THE_APP};
+use control::router::{Ended, OpenPage, OurPage, OurPages, PassError, Passes, Saves, TO_THE_APP};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
@@ -92,7 +92,10 @@ struct State {
     asked_for_everyone: usize,
     everyone_is_silent: bool,
     /// The database gives no answer to saves.
-    saves_are_uncertain: bool,
+    /// `None`: as with `Known`.
+    saves: Option<Saves>,
+    /// Access gives up a read of every page.
+    data_takes_too_long: bool,
     in_machines: usize,
     must_be_empty: bool,
     wrong: Vec<String>,
@@ -150,7 +153,12 @@ impl Watch {
 
     /// Whether Access knows what became of the saves, from now on.
     pub fn saves_are(&self, saves: Saves) {
-        self.state().saves_are_uncertain = saves == Saves::Uncertain;
+        self.state().saves = Some(saves);
+    }
+
+    /// Whether Access gives up a read of each page, from now on. The app hears only "refused".
+    pub fn data_takes_too_long(&self, does: bool) {
+        self.state().data_takes_too_long = does;
     }
 
     /// Every machine that was asked for, in order.
@@ -403,7 +411,7 @@ impl Passes for Watch {
         Ok(Secret::new(token))
     }
 
-    fn close(&self, request: &RequestId) -> Saves {
+    fn close(&self, request: &RequestId) -> Ended {
         let mut state = self.state();
         let in_machines = state.in_machines;
         state.closed_with.push(in_machines);
@@ -413,10 +421,10 @@ impl Passes for Watch {
             wrote |= is_it && page.may_write;
             !is_it
         });
-        if wrote && state.saves_are_uncertain {
-            Saves::Uncertain
-        } else {
-            Saves::Known
+        let saves = state.saves.filter(|_| wrote).unwrap_or(Saves::Known);
+        Ended {
+            saves,
+            data_took_too_long: state.data_takes_too_long,
         }
     }
 }

@@ -1,0 +1,51 @@
+command:  apps/control/tests/golden-2-live.sh 
+commit:   410dc0ea7ae80f58246a5d51dd82af47685f31f5
+date:     2026-12-24T11:50:37Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB, kernel 7.0.0-48-generic) on a busy desktop PC
+          (AMD Ryzen 7 9800X3D 8-Core Processor, load 25.72 at the start). Times are not for publishing
+
+== build, the images, the doorman, and the first start of control (after 1 s)
+            memory, before anything of ours is there: 0 machines with 0 MiB declared; in use on the server 1897 MiB, of that held by machines and points 0, by virtax's storage 475
+            the AI: claude, wishes that have to come along: missed-deadlines put-away
+      5 ms  control stopped
+    ok  control stopped cleanly
+== three people have a version, and one has none (after 98 s)
+            each sees the old release, three with their wish and one without
+    ok  the parent puts a message away with their version
+            machines, disks, networks, points: 5 5 5 5
+            memory, before the update: 5 machines with 1536 MiB declared; in use on the server 2476 MiB, of that held by machines and points 355, by virtax's storage 550
+== the owner begins the update (after 112 s)
+            Ok(UpdateId("42eadc90aa0e444ed5494ccf1d9b1194"))
+    ok  it has begun
+     58 ms  Planned works
+   1285 ms  Copied works
+            a save during the copy waited 1118 ms at most, saved 6, given back 0, refused 0, unknown 0
+    ok  nobody who saved during the copy was refused
+  49225 ms  Migrated works
+==> /tmp/tmp.KPOdjlsjuX/control.said <==
+ INFO control::wiring::live: making the first school and the base, which takes minutes release=release-1
+
+==> /tmp/tmp.KPOdjlsjuX/desk.said <==
+
+==> /tmp/tmp.KPOdjlsjuX/first.said <==
+the live database is in the machine mch_037a7664274595fefe26
+
+==> /tmp/tmp.KPOdjlsjuX/probe.said <==
+
+==> /tmp/tmp.KPOdjlsjuX/savers.said <==
+thread 'tokio-rt-worker' (865381) panicked at apps/control/tests/golden_2/live/../../copy_switch/live/savers.rs:230:13:
+the run took so long that nobody may send any more
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'main' (865378) panicked at apps/control/tests/golden_2/live/../../copy_switch/live/savers.rs:217:15:
+called `Result::unwrap()` on an `Err` value: JoinError::Panic(Id(17), "the run took so long that nobody may send any more", ...)
+
+==> /tmp/tmp.KPOdjlsjuX/watcher.said <==
+
+==> /tmp/tmp.KPOdjlsjuX/wishes.said <==
+apps/control/tests/golden-2-live.sh: line 41: 861632 Killed                  "$program" "$work/live.json" serves "$work/steps" < "$work/desk.in" > "$work/desk.out" 2> "$work/desk.said"
+1798113079 INFO ready listen=10.64.255.201:80
+FAILED, see above
+
+ended with: 143

@@ -3,16 +3,22 @@
 //! `tests/compare/README.md` has the rules, and the tests for each. Here:
 //! - `step` judges one step in all five worlds.
 //! - `pages`, `styles` and `operations` turn what was recorded into lists that can be compared.
+//! - `silences` finds the error pages that can be our own silence.
 //! - `lists` finds out if the version makes the same difference as before. A wrong "same" would begin there.
 //! - `became` says which of several changed items became which one, or that nobody knows.
+//! - `names` finds people whom only the version names.
+//! - `unrecorded` finds what a page runs, loads or opens by itself.
 
 mod became;
 mod lists;
+mod names;
 mod operations;
 mod pages;
+mod silences;
 mod step;
 mod styles;
 mod types;
+mod unrecorded;
 
 pub use types::*;
 
@@ -26,6 +32,8 @@ use yours_core::formats::journey::JourneyId;
 /// If the wish and the release both change the largest pages that the limits let through, a step takes some
 /// seconds. So call it where that blocks nobody.
 pub fn compare(input: &CompareInput) -> Comparison {
+    let named = silences::named(input);
+    let input = named.as_ref().unwrap_or(input);
     let runs = [&input.a, &input.a2, &input.a_plus, &input.b, &input.b_plus];
     let worlds = runs.map(World::new);
     let lists = OwnLists::new(input, runs);
@@ -77,7 +85,7 @@ impl Found {
 fn judge(key: &StepKey, worlds: &[World; 5], lists: &OwnLists) -> Verdict {
     let findings = match worlds.each_ref().map(|world| world.step(key)) {
         [Ok(a), Ok(a2), Ok(a_plus), Ok(b), Ok(b_plus)] => {
-            step::judge([a, a2, a_plus, b, b_plus], lists)
+            step::judge(key, [a, a2, a_plus, b, b_plus], lists)
         }
         // Whatever the other worlds show, the missing one could have shown it too.
         recorded => {
@@ -159,6 +167,7 @@ fn whole_version(input: &CompareInput, runs: [&Run; 5]) -> Vec<Found> {
 /// What we know ourselves about the app and its release. `None`: that list is wrong, so nothing is compared with
 /// it, and no step counts as the same.
 struct OwnLists<'a> {
+    input: &'a CompareInput,
     /// The selector of each part, and its text.
     shared_parts: Option<Vec<(&'a str, Selector)>>,
     renames: Option<Renames<'a>>,
@@ -170,6 +179,7 @@ impl<'a> OwnLists<'a> {
         let steps = runs.into_iter().flat_map(|run| run.steps.values());
         let operations = steps.flat_map(|step| &step.operations);
         Self {
+            input,
             shared_parts: input.shared_parts.iter().map(selector).collect(),
             renames: Renames::new(&input.renames, operations),
         }

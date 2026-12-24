@@ -6,8 +6,8 @@ use std::collections::BTreeSet;
 use yours_core::ids::{BuildHash, PersonId, VersionId};
 use yours_core::serves::AppVersion;
 use yours_core::version::{
-    Candidate, OldVersionSafety, Part, Tries, Try, UpdateRecord, UpdateState, Verdict,
-    VersionResult,
+    Candidate, OldVersionSafety, Part, TestedVersion, Tries, Try, UpdateRecord, UpdateState,
+    Verdict, VersionResult,
 };
 
 /// The answers about a build that are still missing or unsure.
@@ -122,7 +122,7 @@ pub(super) fn tested(new: &Candidate, info: &InUse) -> Option<Verdict> {
 }
 
 /// The result of the last try on this build of its parent. `None`: it has not ended.
-pub(super) fn last_try(tries: &Tries, info: &InUse) -> Option<VersionResult> {
+pub(crate) fn last_try(tries: &Tries, info: &InUse) -> Option<VersionResult> {
     let new = match &tries.last {
         Try::Running => return None,
         Try::NotUsable => return Some(VersionResult::Failed),
@@ -136,6 +136,54 @@ pub(super) fn last_try(tries: &Tries, info: &InUse) -> Option<VersionResult> {
         (Verdict::LooksDifferent, Some(false)) => VersionResult::Failed,
         (Verdict::LooksDifferent, None) => VersionResult::NeedsPerson,
     })
+}
+
+/// What a person has to decide about a new build.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Doubt {
+    Page,
+    /// Without the wish, its check does not fail as it should, so it proves nothing.
+    Check,
+    CheckAndPage,
+}
+
+/// `None`: the tests of its last build have found neither.
+pub fn doubt(row: &TestedVersion) -> Option<Doubt> {
+    let new = row.tries.as_ref().and_then(candidate)?;
+    let is_open = |part| new.found.get(&part) == Some(&Verdict::LooksDifferent);
+    match (is_open(Part::OwnCheck), is_open(Part::Comparison)) {
+        (true, true) => Some(Doubt::CheckAndPage),
+        (true, false) => Some(Doubt::Check),
+        (false, true) => Some(Doubt::Page),
+        (false, false) => None,
+    }
+}
+
+/// The owner said no to a build whose check proves nothing. Each other build has the same check, so none comes. They
+/// were asked when every test had its answer and none had failed, so what fails later changes nothing about it.
+pub(crate) fn no_is_final(tries: &Tries) -> bool {
+    candidate(tries).is_some_and(|new| {
+        new.found.get(&Part::OwnCheck) == Some(&Verdict::LooksDifferent)
+            && new.owner.as_ref().is_some_and(|answer| !answer.is_fine)
+    })
+}
+
+/// Has the last try failed itself? While it is built and tested, `result` is still that of the one before.
+pub(crate) fn last_has_failed(tries: &Tries) -> bool {
+    match &tries.last {
+        Try::Running => false,
+        Try::NotUsable => true,
+        Try::Built(new) => {
+            let mut verdicts = new.found.values().chain(new.records_of.values());
+            verdicts.any(|verdict| *verdict == Verdict::Failed)
+                || new.owner.as_ref().is_some_and(|answer| !answer.is_fine)
+        }
+    }
+}
+
+/// Can another try come after this one, if it has failed?
+pub(super) fn has_another(tries: &Tries) -> bool {
+    tries.number < MOST_TRIES && !no_is_final(tries)
 }
 
 /// The tries on this build of the parent. Those on an older one were for something that is gone.
@@ -203,7 +251,7 @@ fn has_tries_left(record: &UpdateRecord, versions: &Versions, id: &VersionId) ->
     let (Some(tries), Some(info)) = (tries(record, id), versions.get(id)) else {
         return true;
     };
-    tries.number < MOST_TRIES || last_try(tries, info) != Some(VersionResult::Failed)
+    has_another(tries) || last_try(tries, info) != Some(VersionResult::Failed)
 }
 
 /// What happens to the people of a version. Without a result it is as for `Unsure`.

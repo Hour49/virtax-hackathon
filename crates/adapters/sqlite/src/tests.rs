@@ -58,6 +58,7 @@ fn an_update(id: &str) -> UpdateRecord {
         switch: None,
         versions: [].into(),
         used_before: Default::default(),
+        lost_switches: 0,
         why_stopped: None,
         cleared_up: false,
     }

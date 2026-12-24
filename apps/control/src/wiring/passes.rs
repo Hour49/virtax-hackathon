@@ -1,6 +1,6 @@
 //! The router's passes come from the access check.
 
-use crate::router::{OpenPage, PassError, Passes, Saves};
+use crate::router::{Ended, OpenPage, PassError, Passes, Saves};
 use yours_access::{Access, ActivePage, PageEnd};
 use yours_core::ids::RequestId;
 use yours_core::secret::Secret;
@@ -20,11 +20,18 @@ impl Passes for Access {
         })
     }
 
-    fn close(&self, request: &RequestId) -> Saves {
+    fn close(&self, request: &RequestId) -> Ended {
+        let data_took_too_long = self.data_took_too_long(request);
+        let too_many_saves = self.too_many_saves(request);
         // The router doesn't say how the page ended, and Access uses it for the log alone.
-        match self.end(request, PageEnd::Finished) {
-            Ok(()) => Saves::Known,
+        let saves = match self.end(request, PageEnd::Finished) {
             Err(_) => Saves::Uncertain,
+            Ok(()) if too_many_saves => Saves::TooMany,
+            Ok(()) => Saves::Known,
+        };
+        Ended {
+            saves,
+            data_took_too_long,
         }
     }
 }

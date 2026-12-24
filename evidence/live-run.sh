@@ -12,7 +12,7 @@ ROOT=$(cd "$EVIDENCE/.." && pwd)
 # begin NAME: sets RUN and LABEL (for all that is made), and WORK, a new folder for the raw numbers, which stays.
 # From here on, everything that is said also goes into a file in evidence/NAME/results.
 begin() {
-    local file changed
+    local file changed machines
     changed=$(git -C "$ROOT" status --porcelain -- . ":!evidence/$1/results" | head -1)
     use_our_vm
     RUN=$1-$(random) LABEL=evidence=$RUN
@@ -35,7 +35,8 @@ begin() {
     echo "raw:      $WORK"
     echo "by hand:  bash -c '. infra/lib.sh; use_our_vm; remove_labelled $LABEL'    (only after kill -9)"
     echo
-    [ -z "$(ids machine)" ] || die "somebody uses the VM: there are machines"
+    machines=$(ids machine) # by itself, or a vx that fails would say "none"
+    [ -z "$machines" ] || die "somebody uses the VM: there are machines"
 }
 
 # In a process group of its own: ctrl+c doesn't reach it, and `the_end` ends all of it, with what it has started.
@@ -57,7 +58,7 @@ end_of() {
 }
 
 the_end() {
-    local code=$? try left=unknown
+    local code=$? try left=unknown containers
     trap '' HUP INT TERM PIPE # once it cleans up, nothing stops it
     trap - EXIT
     set +e
@@ -76,7 +77,13 @@ the_end() {
         echo "STILL THERE after $try tries, with the label $LABEL"
         code=1
     fi
-    [ -z "$(docker ps -aq --filter "label=$LABEL")" ] || { echo "STILL THERE: containers with the label $LABEL"; code=1; }
+    if ! containers=$(docker ps -aq --filter "label=$LABEL"); then
+        echo "NOBODY KNOWS if there are still containers with the label $LABEL: docker gave no answer"
+        code=1
+    elif [ -n "$containers" ]; then
+        echo "STILL THERE: containers with the label $LABEL"
+        code=1
+    fi
     [ "$code" = 0 ] && echo "as expected, everything removed" || echo "NOT as expected, see above"
     printf '\nended with: %s\n' "$code"
     exec >/dev/null 2>&1
