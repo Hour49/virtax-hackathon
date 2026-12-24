@@ -10,13 +10,16 @@ use crate::words::{Known, known_by};
 use control::frame::SESSION_COOKIE;
 use control::manage::wishes::words::{VERSION, WORDS};
 use control::router;
+use control::shell::settings::Restarts;
 use control::shell::site::{Answered, Site};
+use control::shell::work::Background;
 use control::wiring::{Ai, Mounted, Ports, mount};
 use http::{Request, Response};
 use serde_json::json;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use yours_core::access::PersonAccess;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::{PersonId, VersionId};
@@ -67,7 +70,9 @@ fn answers() -> Vec<Recording> {
     let mut answers = Vec::from(page_and_test(STEPS, "Steps", style));
     answers.extend(page_and_test(CLOCK, "Clock", ""));
     answers.push(Recording::new("wish-check", r#"{"no":"scripts"}"#).about(SCRIPTS));
-    answers
+    // The same, if the first answer did not arrive.
+    let again: Vec<_> = answers.iter().cloned().map(|one| one.on_try(2)).collect();
+    [answers, again].concat()
 }
 
 /// Where the program is. A restart puts a new one behind it. Nobody asks while it is off.
@@ -189,6 +194,15 @@ impl Town {
         Person { browser }
     }
 
+    /// What goes on in the background, as the program runs it. To drop it is a crash.
+    pub fn works(&self) -> Background {
+        let restarts = Restarts {
+            most: 5,
+            within: Duration::from_secs(60),
+        };
+        Background::start(self.program(|program| program.work.clone()), restarts)
+    }
+
     /// Does by hand what goes on in the background: whatever waits is built, and its author can try it.
     pub async fn builds(&self) {
         let (builder, trials) =
@@ -206,6 +220,14 @@ impl Town {
     /// The answer to one request, without following it.
     pub async fn answers(&self, request: Request<Vec<u8>>) -> Shown {
         shown(self.door.answer(request).await)
+    }
+
+    /// The browser or the program is gone before the answer. A call that hangs has to see to that.
+    pub async fn is_cut_off(&self, request: Request<Vec<u8>>) {
+        tokio::select! {
+            answer = self.answers(request) => panic!("it was answered: {}", answer.html),
+            () = settle() => {}
+        }
     }
 
     /// After how many seconds the browser loads this page again. Empty: it stays as it is.
@@ -244,6 +266,16 @@ impl Town {
         let mut versions = self.rows().await.versions;
         versions.retain(|version| !self.before.contains(&version.id));
         versions
+    }
+
+    /// How many machines, points, networks and disks there are.
+    pub fn things(&self) -> BTreeMap<String, usize> {
+        let mut things = BTreeMap::new();
+        for one in self.stage().watch.platform.everything() {
+            let kind = one.trim_end_matches(|c: char| c.is_ascii_digit());
+            *things.entry(kind.to_owned()).or_default() += 1;
+        }
+        things
     }
 
     pub async fn version(&self, id: &VersionId) -> VersionRecord {
