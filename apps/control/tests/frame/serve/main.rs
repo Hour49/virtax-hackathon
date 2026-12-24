@@ -45,14 +45,18 @@ use yours_core::ports::guest::{DialError, Dialer, Limits, Page, PageRequest};
 use yours_core::text::Text;
 use yours_core::version::VersionRecord;
 use yours_testkit::build::person;
+use yours_testkit::fleet::{FleetCall, FleetFault};
 use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::system::FakeIds;
 
-/// Says only which page it is.
+/// Says only which page it is. The one of a machine that starts is the real one: `starting.js` looks at it.
 struct Names;
 
 impl OurPages for Names {
     fn html(&self, page: &OurPage) -> Vec<u8> {
+        if matches!(page, OurPage::Starting { .. }) {
+            return frame::Pages.html(page);
+        }
         let name = format!("{page:?}");
         let name = name.split([' ', '{']).next().unwrap();
         format!("<!doctype html><title>ours</title><p id=ours>{name}</p>").into_bytes()
@@ -198,6 +202,14 @@ async fn obey(
         }
         "try" => {
             stage.tries(word("person"), word("version")).await;
+            json!({})
+        }
+        // So many requests come before the machine is there.
+        "starts" => {
+            for _ in 0..command["requests"].as_u64().unwrap() {
+                let faults = &stage.fleet.faults;
+                faults.next(FleetCall::Lease, FleetFault::StillStarting);
+            }
             json!({})
         }
         "words" => {

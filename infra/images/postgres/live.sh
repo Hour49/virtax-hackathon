@@ -35,7 +35,7 @@ trap clean EXIT
 checks=0 failed=0
 expect() { # TEXT WANTED GOT
     checks=$((checks + 1))
-    if [ "$2" = "$3" ]; then echo "    ok  $1"; else echo "FAILED  $1: wanted '$2', got '$3'"; failed=$((failed + 1)); fi
+    if [ "$2" = "$3" ]; then echo "    ok  $1: wanted and got '$3'"; else echo "FAILED  $1: wanted '$2', got '$3'"; failed=$((failed + 1)); fi
 }
 ms() { date +%s%3N; }
 took() { printf '%7d ms  %s\n' $(($(ms) - $1)) "$2"; } # SINCE TEXT

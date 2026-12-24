@@ -61,6 +61,11 @@ impl Access {
         }
     }
 
+    /// The time by which it decides.
+    pub fn now(&self) -> Time {
+        self.clock.now()
+    }
+
     /// Another limit than `MOST_RUNNING`.
     pub fn with_most_running(mut self, most: usize) -> Self {
         self.most_running = most;
@@ -317,7 +322,8 @@ fn say_if_refused(
     result: Result<Output, Error>,
 ) -> Result<Output, Error> {
     if let Err(error) = &result {
-        tracing::warn!(%machine, ?operation, ?error, "no data for this request");
+        // A machine can be refused as often as it likes. Whoever gives it the answer limits the lines in the log.
+        tracing::debug!(%machine, ?operation, ?error, "no data for this request");
     }
     result
 }
