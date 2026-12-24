@@ -29,7 +29,9 @@ pub(crate) mod worlds;
 
 use crate::copy::{Copier, Recovered};
 use crate::pause::{OnePause, Pausing};
-use crate::plan::{Event, Refused, TreeError, VersionEvent, Versions, Work, new_update, work};
+use crate::plan::{
+    Doubt, Event, Refused, TreeError, VersionEvent, Versions, Work, doubt, new_update, work,
+};
 use crate::switch::{Ended, Switcher};
 use record::{Going, Halt, not_now};
 pub use results::Stands;
@@ -97,7 +99,8 @@ pub enum How {
     Stopped { why: String },
 }
 
-/// A page of the wish looks different, and all else fits. The owner sees both side by side.
+/// A page of the wish looks different, and the owner sees both side by side. Or its check passes without the wish
+/// too, so it proves nothing (`plan::doubt`). All else fits.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Question {
     /// The one that people use now.
@@ -232,8 +235,8 @@ impl Updates {
         }
     }
 
-    /// The owner's answer to a question. A "no" makes this try fail, and the next one gets the reason. It
-    /// may be changed until the tests are over.
+    /// The owner's answer to a question. A "no" makes this try fail, and the next one gets the reason, unless its
+    /// check proves nothing: then there is no next one. It may be changed until the tests are over.
     pub async fn owner_says(&self, answer: &OwnerSays) -> Result<(), NotDone> {
         let (_busy, mut going) = self.for_the_owner().await?;
         let id = &answer.version;
@@ -244,10 +247,25 @@ impl Updates {
         };
         let mut events = vec![Event::Version(id.clone(), says)];
         let row = going.record.versions.get(id);
-        if let (false, Some(tries)) = (answer.is_fine, row.and_then(|row| row.tries.as_ref())) {
-            let why =
-                "a page looks different from before, and the owner did not want that".to_owned();
-            let why = LastFailure::OtherTest { why };
+        if let (false, Some((row, tries))) = (
+            answer.is_fine,
+            row.and_then(|row| Some((row, row.tries.as_ref()?))),
+        ) {
+            let why = match doubt(row) {
+                Some(Doubt::Check) => {
+                    "its check passes without it too, and the owner left it behind"
+                }
+                Some(Doubt::CheckAndPage) => {
+                    "its check passes without it too, a page looks different from before, and the owner left it \
+                     behind"
+                }
+                Some(Doubt::Page) | None => {
+                    "a page looks different from before, and the owner did not want that"
+                }
+            };
+            let why = LastFailure::OtherTest {
+                why: why.to_owned(),
+            };
             let number = tries.number;
             events.push(Event::Version(
                 id.clone(),

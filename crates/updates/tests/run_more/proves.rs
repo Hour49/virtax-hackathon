@@ -1,0 +1,98 @@
+//! More about a check that has to fail without the wish (`tests/run/proves.rs`): which check is asked, and what
+//! counts as an answer.
+
+use crate::stage::{GOOD, LOOKS_NEW, Now, Program, Stage, a_wish, answer, is_missing};
+use yours_core::formats::check::{Check, FailureReason};
+use yours_core::ports::versions::{CheckError, CheckRun, LastFailure};
+use yours_core::version::OldVersionSafety::{Safe, Unsafe};
+use yours_core::version::{Part, Verdict};
+use yours_testkit::answers::check_run;
+use yours_testkit::build::person;
+use yours_testkit::run;
+
+/// Only the check of the new version is about this person.
+const NEW_TESTER: &str = "pupil-5";
+
+fn change_check(stage: &Stage, id: &str, change: impl FnOnce(&mut serde_json::Value)) {
+    stage.change_version(id, |record| {
+        let build = record.build.as_mut().unwrap();
+        let mut check = serde_json::to_value(&build.check).unwrap();
+        change(&mut check);
+        build.check = serde_json::from_value(check).unwrap();
+    });
+}
+
+fn is_built(stage: &Stage, program: &Program) -> String {
+    while stage.candidate("steps").is_none() {
+        assert_eq!(run(program.updates.go_on()), Now::GoOn);
+    }
+    stage.candidate("steps").unwrap().version.to_string()
+}
+
+fn passes(check: &Check) -> Result<CheckRun, CheckError> {
+    Ok(check_run(check, &[]).unwrap())
+}
+
+/// With renamed labels, the new version has another check than the old one. The old one looks for labels that the
+/// new app has nowhere, so it always fails there, and that would count as a proof.
+#[test]
+fn it_is_the_check_of_the_new_version_and_not_of_the_old_one() {
+    fn only_the_old_one_fails(check: &Check) -> Result<CheckRun, CheckError> {
+        if check.scenes.as_slice()[0].person == person(NEW_TESTER) {
+            passes(check)
+        } else {
+            is_missing(check)
+        }
+    }
+    let stage = Stage::new(&[a_wish("steps", &["pupil-1"], &[GOOD], Some(Unsafe))]);
+    *stage.without.lock().unwrap() = only_the_old_one_fails;
+    let program = stage.program();
+    stage.begins(&program);
+    let new = is_built(&stage, &program);
+    change_check(&stage, &new, |check| {
+        check["scenes"][0]["as"] = NEW_TESTER.into();
+    });
+    assert_eq!(program.questions().len(), 1);
+    let found = stage.candidate("steps").unwrap().found;
+    assert_eq!(found[&Part::OwnCheck], Verdict::LooksDifferent);
+}
+
+/// The silence came after the answer, so it can't be the reason for it.
+#[test]
+fn what_failed_before_a_step_without_an_answer_counts() {
+    fn missing_and_then_silent(check: &Check) -> Result<CheckRun, CheckError> {
+        let fails = [
+            (1, 2, FailureReason::ExpectationFailed),
+            (2, 1, FailureReason::RequestFailed),
+        ];
+        Ok(check_run(check, &fails).unwrap())
+    }
+    let stage = Stage::new(&[a_wish("steps", &["pupil-1"], &[GOOD], Some(Unsafe))]);
+    change_check(&stage, "steps", |check| {
+        let again = check["scenes"][0].clone();
+        check["scenes"].as_array_mut().unwrap().push(again);
+    });
+    *stage.without.lock().unwrap() = missing_and_then_silent;
+    stage.updates();
+    assert_eq!(stage.uses("pupil-1"), "steps, new");
+}
+
+/// The owner reads later why it was left behind. If a page differs too, that belongs to it.
+#[test]
+fn a_no_says_all_that_the_owner_was_asked_about() {
+    for (makes, page) in [(GOOD, false), (LOOKS_NEW, true)] {
+        let tries: &'static [&'static str] = vec![makes].leak();
+        let stage = Stage::new(&[a_wish("steps", &["pupil-1"], tries, Some(Safe))]);
+        *stage.without.lock().unwrap() = passes;
+        let program = stage.program();
+        stage.begins(&program);
+        let question = program.questions().remove(0);
+        run(program.updates.owner_says(&answer(&question, false))).unwrap();
+        let failures = &stage.record().versions[&question.version].failures;
+        let Some(LastFailure::OtherTest { why }) = failures.get(&1) else {
+            panic!("{failures:?}");
+        };
+        assert!(why.contains("its check passes without it too"), "{why}");
+        assert_eq!(why.contains("a page looks different"), page, "{why}");
+    }
+}

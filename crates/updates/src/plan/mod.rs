@@ -18,7 +18,7 @@ mod work;
 pub use apply::apply;
 pub use comparison::{PageFinding, verdict_of};
 pub use decide::{Decision, GoesTo, Then, decide};
-pub use standing::{cannot_start, decision, left_behind, people, result, rounds};
+pub use standing::{Doubt, cannot_start, decision, doubt, left_behind, people, result, rounds};
 pub use versions::{InUse, TreeError, Versions};
 pub use work::work;
 
@@ -184,8 +184,8 @@ pub enum Refused {
     NotTheNextGo,
     #[error("one try begins only {MOST_GOES} times")]
     NoGoLeft,
-    /// Only the comparison can say `LooksDifferent`, and an update never goes on with a new app
-    /// that nobody is sure about.
+    /// Only the comparison and its own check can say `LooksDifferent`, and an update never goes on with a new
+    /// app that nobody is sure about.
     #[error("this test can't have this verdict")]
     WrongVerdict,
     #[error("the owner was not asked about this build")]

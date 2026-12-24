@@ -12,6 +12,7 @@ mod itself;
 #[path = "../run/outside.rs"]
 mod outside;
 mod page_text;
+mod proves;
 mod returns;
 mod silent;
 #[path = "../run/stage.rs"]

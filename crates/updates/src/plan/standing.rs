@@ -6,8 +6,8 @@ use std::collections::BTreeSet;
 use yours_core::ids::{BuildHash, PersonId, VersionId};
 use yours_core::serves::AppVersion;
 use yours_core::version::{
-    Candidate, OldVersionSafety, Part, Tries, Try, UpdateRecord, UpdateState, Verdict,
-    VersionResult,
+    Candidate, OldVersionSafety, Part, TestedVersion, Tries, Try, UpdateRecord, UpdateState,
+    Verdict, VersionResult,
 };
 
 /// The answers about a build that are still missing or unsure.
@@ -138,6 +138,38 @@ pub(super) fn last_try(tries: &Tries, info: &InUse) -> Option<VersionResult> {
     })
 }
 
+/// What a person has to decide about a new build.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Doubt {
+    Page,
+    /// Its check passes without the wish too, so it proves nothing.
+    Check,
+    CheckAndPage,
+}
+
+/// `None`: the tests of its last build have found neither.
+pub fn doubt(row: &TestedVersion) -> Option<Doubt> {
+    let new = row.tries.as_ref().and_then(candidate)?;
+    let is_open = |part| new.found.get(&part) == Some(&Verdict::LooksDifferent);
+    match (is_open(Part::OwnCheck), is_open(Part::Comparison)) {
+        (true, true) => Some(Doubt::CheckAndPage),
+        (true, false) => Some(Doubt::Check),
+        (false, true) => Some(Doubt::Page),
+        (false, false) => None,
+    }
+}
+
+/// Can another try do better than this one, which has failed? Not if the owner said no to a build whose check
+/// proves nothing: each one has the same check.
+pub(super) fn has_another(tries: &Tries, info: &InUse) -> bool {
+    let is_refused = |new: &Candidate| {
+        new.found.get(&Part::OwnCheck) == Some(&Verdict::LooksDifferent)
+            && tested(new, info) == Some(Verdict::LooksDifferent)
+            && new.owner.as_ref().is_some_and(|answer| !answer.is_fine)
+    };
+    tries.number < MOST_TRIES && !candidate(tries).is_some_and(is_refused)
+}
+
 /// The tries on this build of the parent. Those on an older one were for something that is gone.
 pub(super) fn tries_on<'a>(
     record: &'a UpdateRecord,
@@ -186,7 +218,7 @@ fn has_tries_left(record: &UpdateRecord, versions: &Versions, id: &VersionId) ->
     let (Some(tries), Some(info)) = (tries(record, id), versions.get(id)) else {
         return true;
     };
-    tries.number < MOST_TRIES || last_try(tries, info) != Some(VersionResult::Failed)
+    has_another(tries, info) || last_try(tries, info) != Some(VersionResult::Failed)
 }
 
 /// What happens to the people of a version. Without a result it is as for `Unsure`.

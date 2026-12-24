@@ -1,7 +1,7 @@
 //! One round of tests of a new build: everything that has no answer yet, until something fails.
 
 use super::Updates;
-use super::asking::{Blame, Failed, NoAnswer, Question, Says, blame};
+use super::asking::{Blame, Failed, NoAnswer, Question, Says, blame, without_the_wish};
 use super::look::Begun;
 use super::new_app::owner_checks;
 use super::record::{Going, Halt, not_now};
@@ -257,8 +257,8 @@ impl Updates {
         self.note(going, round, [event], why).await
     }
 
-    /// Its own check, then those of the versions that it is built on, then the owner's. Each answer is stored
-    /// at once, so nothing is asked twice.
+    /// Its own check, also without the wish, then those of the versions that it is built on, then the owner's. Each
+    /// answer is stored at once, so nothing is asked twice.
     async fn checks(&self, going: &mut Going, round: &Round, sides: &Sides) -> Result<bool, Halt> {
         let own = vec![Question {
             check: build_of(&sides.old)?.check.clone(),
@@ -285,6 +285,9 @@ impl Updates {
                 }
             }
             let found = match says {
+                Says::Passed if part == Part::OwnCheck => {
+                    (self.its_check_proves_something(going, sides).await?, None)
+                }
                 Says::Passed => (Verdict::Passed, None),
                 Says::Silent(silent) => (Verdict::Unsure, Some(why_silent(part, silent))),
                 Says::Unsure { .. } => (Verdict::Unsure, None),
@@ -322,12 +325,36 @@ impl Updates {
         says.map_err(Halt::Unclear)
     }
 
-    /// The app that a version is built on, before and after the update.
-    async fn without_the_wish(
+    /// Its own check has passed. In the app that it is built on, the same check has to fail: the release can do
+    /// by itself now what the check looks for. No answer there says nothing about the version, so no try fails
+    /// for it.
+    async fn its_check_proves_something(
         &self,
-        row: &VersionRecord,
-        release: &ReleaseId,
-    ) -> Result<App, Halt> {
+        going: &Going,
+        sides: &Sides,
+    ) -> Result<Verdict, Halt> {
+        let check = &build_of(&sides.new)?.check;
+        let wanted = Wanted {
+            app: self.app_without(&sides.new, &going.record.to).await?,
+            people: people_of([check]),
+            new: Some(&sides.release),
+        };
+        let world = match self.world(&going.record, &wanted).await {
+            Ok(world) => world,
+            Err(error) => return unsure_without(error).map(|(verdict, _)| verdict),
+        };
+        let wish = Some(&sides.new.family);
+        let ran = self.parts.checks.run(check, wish, &world).await;
+        self.drop_worlds(&[world]).await.map_err(not_now)?;
+        match ran.map_err(blame) {
+            Ok(run) => Ok(without_the_wish(&run, check)),
+            Err(Blame::TheCode { .. } | Blame::Nobody { .. }) => Ok(Verdict::Unsure),
+            Err(Blame::Us { why }) => Err(Halt::Unclear(why)),
+        }
+    }
+
+    /// The app that a version is built on, before and after the update.
+    async fn app_without(&self, row: &VersionRecord, release: &ReleaseId) -> Result<App, Halt> {
         match &row.parent {
             AppVersion::Wish(parent) => app_of(&self.row(parent).await?),
             AppVersion::Main => {
@@ -359,9 +386,9 @@ impl Updates {
             people: people.clone(),
             new,
         };
-        let old = self.without_the_wish(&sides.old, &going.record.from);
+        let old = self.app_without(&sides.old, &going.record.from);
         let old = old.await?;
-        let new = self.without_the_wish(&sides.new, &going.record.to).await?;
+        let new = self.app_without(&sides.new, &going.record.to).await?;
         let all = [
             wanted(old.clone(), None),
             wanted(old, None),

@@ -297,12 +297,13 @@ pub enum Verdict {
     /// It could not run to its end.
     Unsure,
     Passed,
-    /// Only the comparison says this: a page of the wish looks different, and all else fits.
+    /// A person decides, and all else fits. The comparison says it: a page of the wish looks different. Or its own
+    /// check: it passes without the wish too, so it proves nothing.
     LooksDifferent,
     Failed,
 }
 
-/// What the owner said about a page that looks different. It is not an approval for sharing.
+/// What the owner said about a build that `LooksDifferent`. It is not an approval for sharing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OwnerAnswer {
     pub by: PersonId,
