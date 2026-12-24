@@ -381,7 +381,9 @@ impl Eyes {
         assert_eq!(names.len(), 5, "each has its own copy");
         assert_eq!(count_worlds(&self.ledger), 5, "others take up room");
         for one in worlds.people {
-            all.map(|world| self.look(world, one));
+            for world in all {
+                self.look(world, one);
+            }
         }
         let [old, again, old_wish, new, new_wish] = all.map(|world| self.look(world, who));
         let is_new = [&old, &again, &old_wish, &new, &new_wish].map(|runs| runs.is_new);

@@ -32,6 +32,10 @@ const FIRST: [usize; 5] = [2, 0, 1, 3, 4];
 /// The journey that is made from the check of the wish. No other one may have this ID.
 pub const FROM_THE_CHECK: &str = "check";
 
+/// Whoever uses the version and isn't in the check opens the pages where its steps ended. No other journey may
+/// have this ID.
+pub const PAGES_OF_THE_CHECK: &str = "check-pages";
+
 /// How the IDs of the journeys begin that are made from the owner's checks: the first one is `owner-check-1`.
 /// No journey of the owner may have one that begins like this.
 pub const FROM_THE_OWNERS_CHECKS: &str = "owner-check-";
@@ -104,7 +108,7 @@ pub struct Recorder {
 
 impl Recorder {
     pub fn new(outside: Outside, app: AppFacts, limits: Limits) -> Result<Self, BadJourney> {
-        let mut ids = BTreeSet::from([FROM_THE_CHECK]);
+        let mut ids = BTreeSet::from([FROM_THE_CHECK, PAGES_OF_THE_CHECK]);
         for journey in &app.journeys {
             let id = &journey.id;
             if id.as_str().starts_with(FROM_THE_OWNERS_CHECKS) || !ids.insert(id.as_str()) {
@@ -140,12 +144,36 @@ impl Recorder {
         if share_a_machine(&five) {
             return Err(VisitError::NotATest.into());
         }
-        let steps = self.steps(worlds.check, worlds.people)?;
+        let mut steps = Vec::new();
+        plan_check(FROM_THE_CHECK, worlds.check, &mut steps)?;
+        let scenes = worlds.check.scenes.as_slice();
+        let not_in_it = |person: &&PersonId| scenes.iter().all(|scene| scene.person != **person);
+        let others: Vec<_> = worlds.people.iter().filter(not_in_it).collect();
+        let journeys = self.journeys_of(worlds.people);
+        // Every step of the check can end at another page.
+        self.if_not_too_many(steps.len() * (1 + others.len()) + journeys.len())?;
+
         let begin = self.outside.clock.now();
         let mut five = five.map(|world| World::new(&self.outside, &self.limits, begin, &world.app));
+        let mut pages = Vec::new();
         for step in &steps {
+            if let Some(page) = play(&mut five, step).await?.map(Action::Open)
+                && !pages.contains(&page)
+            {
+                pages.push(page);
+            }
+        }
+        let id = JourneyId::new(PAGES_OF_THE_CHECK).map_err(|error| bad(&error.to_string()))?;
+        let opens = others
+            .iter()
+            .map(|person| (*person, pages.iter().collect()));
+        let mut after = Vec::new();
+        plan(&id, opens, &mut after);
+        after.extend(journeys);
+        for step in &after {
             play(&mut five, step).await?;
         }
+        steps.extend(after);
         let [a, a2, a_plus, b, b_plus] = five.map(|world| world.into_run(steps.len()));
         Ok(CompareInput {
             a,
@@ -191,22 +219,17 @@ impl Recorder {
         })
     }
 
-    /// Every step of every journey that is played, in order. Each scene begins with `open`, so nobody goes on
-    /// from a page of the scene before.
-    fn steps<'a>(
-        &'a self,
-        check: &'a Check,
-        people: &[PersonId],
-    ) -> Result<Vec<Planned<'a>>, CheckError> {
+    /// Every step of the owner's journeys that these people can play alone, in order. Each scene begins with
+    /// `open`, so nobody goes on from a page of the scene before.
+    fn journeys_of(&self, people: &[PersonId]) -> Vec<Planned<'_>> {
         let mut steps = Vec::new();
-        plan_check(FROM_THE_CHECK, check, &mut steps)?;
         for journey in &self.app.journeys {
             let mut scenes = journey.scenes.as_slice().iter();
             if scenes.all(|scene| people.contains(&scene.person)) {
                 plan_journey(journey, &mut steps);
             }
         }
-        self.if_not_too_many(steps)
+        steps
     }
 
     /// The same for the plain new app. Everybody uses it, so all journeys are played.
@@ -225,14 +248,15 @@ impl Recorder {
         for journey in &self.app.journeys {
             plan_journey(journey, &mut steps);
         }
-        self.if_not_too_many(steps)
+        self.if_not_too_many(steps.len())?;
+        Ok(steps)
     }
 
-    fn if_not_too_many<'a>(&self, steps: Vec<Planned<'a>>) -> Result<Vec<Planned<'a>>, CheckError> {
-        if steps.len() > self.limits.steps {
+    fn if_not_too_many(&self, steps: usize) -> Result<(), CheckError> {
+        if steps > self.limits.steps {
             return Err(bad("the journeys have too many steps"));
         }
-        Ok(steps)
+        Ok(())
     }
 }
 
@@ -329,8 +353,8 @@ fn plan<'a>(
 }
 
 /// One step in all worlds: first in those that can do it, and then the others open the address where it
-/// ended.
-async fn play(worlds: &mut [World<'_>], step: &Planned<'_>) -> Result<(), CheckError> {
+/// ended. `None`: it ended nowhere.
+async fn play(worlds: &mut [World<'_>], step: &Planned<'_>) -> Result<Option<Route>, CheckError> {
     let (mut can, mut cannot) = (Vec::new(), Vec::new());
     for (number, world) in worlds.iter_mut().enumerate() {
         if world.is_over() {
@@ -358,16 +382,17 @@ async fn play(worlds: &mut [World<'_>], step: &Planned<'_>) -> Result<(), CheckE
         for world in cannot {
             world.stay(&step.key);
         }
-        return Ok(());
+        return Ok(None);
     };
     let done = cannot.into_iter().map(|world| {
         let request = Request::get(address.clone());
         Box::pin(world.go(&step.key, request, false)) as Answer<'_, Option<Route>, StoreError>
     });
+    let address = address.clone();
     for end in side_by_side(done).await {
         end.map_err(VisitError::from)?;
     }
-    Ok(())
+    Ok(Some(address))
 }
 
 /// Waits for all of them, and gives the answers in the same order.
