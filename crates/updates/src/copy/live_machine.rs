@@ -6,7 +6,7 @@ use yours_core::Answer;
 use yours_core::ids::{MachineId, PointId};
 use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::operation::StepError;
-use yours_core::ports::ledger::LedgerError;
+use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::{PlatformError, Tag};
 use yours_core::serves::World;
@@ -27,8 +27,8 @@ impl LiveMachine {
     }
 
     /// The rows of the live database that are not gone.
-    async fn rows(&self) -> Result<Vec<MachineRecord>, LedgerError> {
-        let mut rows = self.parts.ledger.machines().await?;
+    pub(super) async fn rows_in(ledger: &dyn Ledger) -> Result<Vec<MachineRecord>, LedgerError> {
+        let mut rows = ledger.machines().await?;
         rows.retain(|row| {
             row.world == World::Live
                 && row.purpose == Purpose::Database
@@ -49,7 +49,7 @@ impl LiveMachine {
         let parts = &self.parts;
         let disconnected = parts.connections.disconnect(&World::Live).await;
         disconnected.map_err(store)?;
-        let rows = self.rows().await.map_err(ledger)?;
+        let rows = Self::rows_in(&*parts.ledger).await.map_err(ledger)?;
         let (new, mut old): (Vec<_>, Vec<_>) = rows
             .into_iter()
             .partition(|row| row.operation == tag.operation && row.state == MachineState::Running);
@@ -108,7 +108,8 @@ impl LiveMachine {
 impl LiveDatabase for LiveMachine {
     fn machine(&self) -> Answer<'_, MachineId, PlatformError> {
         Box::pin(async move {
-            let rows = self.rows().await.map_err(|error| PlatformError::Unknown {
+            let rows = Self::rows_in(&*self.parts.ledger).await;
+            let rows = rows.map_err(|error| PlatformError::Unknown {
                 why: format!("the ledger: {error}"),
             })?;
             let running = rows

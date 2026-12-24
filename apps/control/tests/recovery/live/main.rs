@@ -85,7 +85,8 @@ fn real(ledger: &str) -> Real {
     Real {
         ledger_file: PathBuf::from(setting("RECOVERY_FOLDER")).join(ledger),
         doorman_key: Secret::new(String::new()),
-        database_url: Secret::new(String::new()),
+        database_password: Secret::new(String::new()),
+        database_image: ImageRef::new(setting("RECOVERY_IMAGE")).unwrap(),
         virtax: Virtax {
             api: setting("VIRTAX_API"),
             key: Secret::new(setting("VIRTAX_API_KEY")),

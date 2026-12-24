@@ -1,0 +1,128 @@
+//! Fills an empty database with the tables of release 1 and the invented school of
+//! `contracts/seed.json`. The database of the next release needs its own tables (W2-8).
+
+use super::migrate::SCHEMA;
+use super::pool::{Pool, Tx, damaged, failed, get};
+use super::worlds::{Login, Tunnels};
+use postgres_protocol::password::scram_sha_256;
+use serde_json::Value;
+use std::sync::Arc;
+use std::time::Duration;
+use yours_core::ids::{MachineId, ReleaseId};
+use yours_core::ports::live::StoreError;
+use yours_core::secret::Secret;
+
+/// The release whose tables these are. The schema writes the same name into its row.
+pub const RELEASE: &str = "release-1";
+const SEED: &str = include_str!("../../../../../contracts/seed.json");
+
+/// Any table, view, index or sequence, also of somebody else. A list of our own names would miss the
+/// tables of the next release.
+const HAS_SOMETHING: &str = "SELECT EXISTS (
+    SELECT FROM pg_class JOIN pg_namespace ON pg_namespace.oid = relnamespace
+    WHERE nspname !~ '^pg_' AND nspname <> 'information_schema') AS something";
+
+macro_rules! from_seed {
+    ($($table:literal)*) => {
+        [$(concat!(
+            "INSERT INTO ", $table, " SELECT * FROM jsonb_populate_recordset(NULL::", $table,
+            ", $1::jsonb -> '", $table, "')"
+        )),*]
+    };
+}
+/// The seed has these tables under the same name, with the same columns.
+const TABLES: [&str; 7] =
+    from_seed!("people" "classes" "parents" "assignments" "submissions" "messages" "extras");
+
+macro_rules! next_numbers {
+    ($($table:literal)*) => {
+        concat!($(
+            "SELECT setval(pg_get_serial_sequence('", $table, "', 'id'), (SELECT max(id) FROM ",
+            $table, "));"
+        ),*)
+    };
+}
+/// The seed brings their numbers, so the next number has to be told.
+const NUMBERED: &str = next_numbers!("assignments" "submissions" "messages");
+const EVERYONE: &str = "INSERT INTO access (person, version, epoch, last_epoch)
+    SELECT id, 'main', 1, 1 FROM people";
+
+/// `ALTER ROLE` takes no parameters. The server keeps what is a hash already as it is.
+const SET_PASSWORD: &str = "DO $$ BEGIN
+    EXECUTE format('ALTER ROLE CURRENT_USER PASSWORD %L', current_setting('yours.password'));
+    END $$";
+
+/// The database at this address, whose password stays the same.
+pub async fn fill(url: &Secret<String>) -> Result<(), StoreError> {
+    let pool = Arc::new(Pool::new(url)?);
+    let filled = fill_empty(&pool, None).await;
+    pool.close().await;
+    filled
+}
+
+/// The database in a new machine. It still has the starting password of its image, which anybody can
+/// know, and gets ours together with the school: both or nothing. It waits at most this long until
+/// the database answers. No connection of ours is left in the end.
+pub async fn fill_machine(
+    tunnels: Arc<dyn Tunnels>,
+    machine: &MachineId,
+    release: &ReleaseId,
+    starting: &Secret<String>,
+    limit: Duration,
+) -> Result<(), StoreError> {
+    if release.as_str() != RELEASE {
+        let why = format!("we have the tables of {RELEASE} only, not of {release} (W2-8)");
+        return Err(failed("the school", &why));
+    }
+    let ours = tunnels.login(machine)?;
+    let start = Login {
+        password: starting.clone(),
+        ..ours
+    };
+    let pool = Arc::new(Pool::in_machine(tunnels, machine, &start));
+    let filled = async {
+        pool.answers(limit).await?;
+        fill_empty(&pool, Some(&ours.password)).await
+    };
+    let filled = filled.await;
+    pool.close().await;
+    filled
+}
+
+/// One transaction.
+async fn fill_empty(pool: &Arc<Pool>, password: Option<&Secret<String>>) -> Result<(), StoreError> {
+    let tx = pool.write().await?;
+    let steps = async {
+        school(&tx).await?;
+        match password {
+            Some(password) => set_password(&tx, password).await,
+            None => Ok(()),
+        }
+    };
+    let filled = steps.await;
+    tx.finish(filled).await
+}
+
+async fn school(tx: &Tx) -> Result<(), StoreError> {
+    let seed: Value = serde_json::from_str(SEED).map_err(damaged)?;
+    let row = tx.row("look for tables", HAS_SOMETHING, &[]).await?;
+    let row = row.ok_or_else(|| failed("look for tables", "no answer"))?;
+    if get(&row, "something")? {
+        let why = "the database is not empty. Nothing was changed";
+        return Err(failed("the school", why));
+    }
+    tx.batch("the tables", SCHEMA).await?;
+    for table in TABLES {
+        tx.run("the school", table, &[&seed]).await?;
+    }
+    tx.batch("the next numbers", NUMBERED).await?;
+    tx.batch("everyone's access", EVERYONE).await
+}
+
+/// The server never sees the password itself, so it can't get into the server's log either.
+async fn set_password(tx: &Tx, password: &Secret<String>) -> Result<(), StoreError> {
+    let hash = scram_sha_256(password.expose().as_bytes());
+    let keep = "SELECT set_config('yours.password', $1, true)";
+    tx.run("the password", keep, &[&hash]).await?;
+    tx.batch("the password", SET_PASSWORD).await
+}

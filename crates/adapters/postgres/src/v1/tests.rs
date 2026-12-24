@@ -25,14 +25,14 @@ use locks::{hold, pause_in, waiting};
 const LOCK: i64 = 92_001;
 static NEXT: AtomicUsize = AtomicUsize::new(0);
 
-async fn connect(settings: &str) -> Client {
+pub async fn connect(settings: &str) -> Client {
     let (client, connection) = tokio_postgres::connect(settings, NoTls).await.unwrap();
     tokio::spawn(connection);
     client
 }
 
 /// A new, empty database.
-async fn database() -> String {
+pub async fn database() -> String {
     let port = std::env::var("VX_PG_PORT").expect("start the container of run-postgres.sh first");
     let server = format!("host=127.0.0.1 port={port} user=postgres");
     let number = NEXT.fetch_add(1, Ordering::SeqCst);
@@ -88,11 +88,11 @@ fn sending(store: Arc<Postgres>) -> JoinHandle<Result<Saved, DataError>> {
     tokio::spawn(async move { send(&store, "a form", &message("Hello")).await })
 }
 
-async fn count(sql: &Client, query: &str) -> i64 {
+pub async fn count(sql: &Client, query: &str) -> i64 {
     sql.query_one(query, &[]).await.unwrap().get(0)
 }
 
-const MESSAGES: &str = "SELECT count(*) FROM messages";
+pub const MESSAGES: &str = "SELECT count(*) FROM messages";
 
 /// Stops every save of a message inside its commit.
 async fn stop_in_commit(sql: &Client) {
@@ -789,7 +789,7 @@ fn silent() -> Arc<Machines> {
     })
 }
 
-fn machine(id: &str) -> MachineId {
+pub fn machine(id: &str) -> MachineId {
     MachineId::new(id).unwrap()
 }
 
