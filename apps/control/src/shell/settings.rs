@@ -22,11 +22,22 @@ pub const SHORTEST_KEY: usize = 32;
 pub struct Settings {
     /// What comes after `app.`, `try.`, `manage.` and the random labels. Without a port.
     pub host: String,
+    pub scheme: Scheme,
     pub public_address: SocketAddr,
     /// Where the doorman asks. Always an address of this server only.
     pub data_address: SocketAddr,
     pub limits: Limits,
     pub outside: Outside,
+}
+
+/// How a browser reaches us.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Scheme {
+    /// Straight at `public_address`. Only for names on this computer: browsers trust those without a
+    /// certificate and accept our cookies there.
+    Http,
+    /// Something in front of us has the certificate, on the usual port.
+    Https,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -103,8 +114,8 @@ impl Settings {
             return Err(wrong("profile"));
         }
         known_fields(&fields, profile)?;
-        let host = word(&fields, "host")?;
-        if !dns_name(host) {
+        let host = word(&fields, "host")?.to_ascii_lowercase();
+        if !dns_name(&host) {
             return Err(wrong("host"));
         }
         let public_address = address(&fields, "public_address")?;
@@ -115,7 +126,8 @@ impl Settings {
             return Err(wrong("data_address"));
         }
         Ok(Self {
-            host: host.to_ascii_lowercase(),
+            scheme: scheme(&fields, &host)?,
+            host,
             public_address,
             data_address,
             limits: Limits {
@@ -168,6 +180,7 @@ fn known_fields(fields: &Map<String, Value>, profile: &str) -> Result<(), Settin
     const COMMON: &[&str] = &[
         "profile",
         "host",
+        "scheme",
         "public_address",
         "data_address",
         "request_seconds",
@@ -224,6 +237,15 @@ fn restarts(fields: &Map<String, Value>) -> Result<Restarts, SettingsError> {
         return Err(wrong("work_restarts_within_seconds"));
     }
     Ok(Restarts { most, within })
+}
+
+fn scheme(fields: &Map<String, Value>, host: &str) -> Result<Scheme, SettingsError> {
+    let is_here = host == "localhost" || host.ends_with(".localhost");
+    match word(fields, "scheme")? {
+        "https" => Ok(Scheme::Https),
+        "http" if is_here => Ok(Scheme::Http),
+        _ => Err(wrong("scheme")),
+    }
 }
 
 fn address(fields: &Map<String, Value>, field: &str) -> Result<SocketAddr, SettingsError> {

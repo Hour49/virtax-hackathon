@@ -12,4 +12,5 @@ mod refusals;
 mod serve;
 mod settings;
 mod stage;
+mod together;
 mod work;

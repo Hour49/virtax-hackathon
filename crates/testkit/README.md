@@ -18,6 +18,7 @@ Fakes for every port of `crates/core`, the test suites for the ports, and test d
 | `LiveStore`, `ReleaseState` | `live::FakeLive` |
 | `Machines`, `Points`, `Networks`, `Disks`, `Capacity`, `Workspace`, `Dialer`, `Identity` | `platform::FakePlatform`, with a `guest::GuestApp` in each machine |
 | `Fleet` | `fleet::FakeFleet`, on a `FakePlatform` and a ledger |
+| `PageGate` | `gate::FakeGate`, with pages that stay open as long as your test wants |
 | `Ledger`, `OperationLog` | `ledger::FakeLedger` |
 | `Model` | `model::FakeModel`, with recorded replies |
 | `Checks`, `Rebuild`, `Observations` | `answers`, with the answers of your test |

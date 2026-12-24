@@ -11,7 +11,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::time::{Instant, sleep};
 
 const A_MOMENT: Duration = Duration::from_millis(1);
-const LONG_PAGE: usize = 5 << 20;
+const LONG_PAGE: usize = 1 << 20;
 
 /// Far more than fits between the server and a visitor who doesn't read.
 struct LongPage;
@@ -113,6 +113,40 @@ async fn an_answer_that_nobody_takes_is_given_up() {
     assert!(read_all(&mut slow).await.len() > LONG_PAGE);
     sleep(ANSWER_TIME / 2 + A_MOMENT).await;
     assert!(read_all(&mut stuck).await.len() < LONG_PAGE);
+}
+
+/// Every place is taken by somebody who doesn't read. The next visitor waits, and then gets in.
+#[tokio::test(start_paused = true)]
+async fn visitors_who_take_no_answer_give_their_places_back() {
+    let program = program(Arc::new(LongPage), vec![]);
+    let mut stuck = Vec::new();
+    for _ in 0..MOST_CONNECTIONS {
+        let mut page = program.public.connect().unwrap();
+        page.write_all(&get(APP)).await.unwrap();
+        stuck.push(page);
+        // One after the other, so that they are not all built at once.
+        sleep(A_MOMENT).await;
+    }
+    let asked = Instant::now();
+    assert_ne!(status(&program.public.ask(&get(MANAGE)).await), "no answer");
+    assert!(!asked.elapsed().is_zero() && asked.elapsed() <= ANSWER_TIME);
+}
+
+/// Somebody else's connection broke while it came in. A running request goes on.
+#[tokio::test(start_paused = true)]
+async fn a_failed_accept_ends_no_running_request() {
+    let held = Arc::new(Held::default());
+    let program = program(held.clone(), vec![]);
+    let mut page = program.public.connect().unwrap();
+    page.write_all(&get(APP)).await.unwrap();
+    sleep(A_MOMENT).await;
+    assert_eq!(held.count(), 1);
+    for _ in 0..3 {
+        program.public.fail();
+    }
+    sleep(Duration::from_secs(1)).await;
+    held.let_go();
+    assert_eq!(status(&read_all(&mut page).await), "200");
 }
 
 /// The page was saved and built. The stop has to wait until the visitor has it.
