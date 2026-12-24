@@ -170,10 +170,11 @@ impl Town {
                 model: self.porter.clone(),
                 settings,
                 at_once: Ai::AT_ONCE,
+                note: None,
             }),
         };
         change(&mut ports);
-        let mounted = mount(ports, router::Settings::new("https", HOST), [3; 32]).await;
+        let mounted = mount(ports, router::Settings::new("https", HOST), vec![], [3; 32]).await;
         let mounted = mounted.unwrap();
         *self.door.0.lock().unwrap() = Some(mounted.sites.manage.clone());
         *self.program.lock().unwrap() = Some(mounted);

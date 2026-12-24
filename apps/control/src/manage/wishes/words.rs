@@ -114,6 +114,8 @@ pub struct Around<'a> {
     pub now: Time,
     /// Without an AI nobody can make a wish. All the rest works.
     pub has_ai: bool,
+    /// In place of our sentence about the AI service. Text of whoever runs the program.
+    pub note: Option<&'a str>,
     /// The number in the form for a wish.
     pub number: &'a str,
     /// `Frame::deed_field` for this session. Markup.

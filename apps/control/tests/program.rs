@@ -3,14 +3,14 @@
 #![cfg(target_os = "linux")]
 #![allow(clippy::unwrap_used, clippy::panic)]
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::ffi::OsStr;
 use std::fs;
 use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::os::unix::ffi::OsStrExt;
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, ChildStdout, Command, Stdio};
 
 const OFFLINE: &str = include_str!("../profiles/offline.json");
 
@@ -38,15 +38,101 @@ fn control(profile: &PathBuf) -> Command {
 }
 
 fn ask(address: &str, host: &str) -> String {
+    let request = format!("GET / HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n");
+    send(address, &request)
+}
+
+fn send(address: &str, request: &str) -> String {
     let mut stream = TcpStream::connect(address).unwrap();
     // Longer than it may take, so that no answer is a failure and not a test that never ends.
     let limit = Some(std::time::Duration::from_secs(5));
     stream.set_read_timeout(limit).unwrap();
-    let request = format!("GET / HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n\r\n");
     stream.write_all(request.as_bytes()).unwrap();
     let mut answer = String::new();
     stream.read_to_string(&mut answer).unwrap();
     answer
+}
+
+/// Keeps the cookies of each host and follows redirects.
+struct Browser {
+    address: String,
+    /// By host, then by name.
+    cookies: BTreeMap<String, BTreeMap<String, String>>,
+}
+
+impl Browser {
+    fn new(address: &str) -> Self {
+        Self {
+            address: address.to_owned(),
+            cookies: BTreeMap::new(),
+        }
+    }
+
+    fn host(&self, label: &str) -> String {
+        let port = self.address.rsplit(':').next().unwrap();
+        format!("{label}.localhost:{port}")
+    }
+
+    fn open(&mut self, label: &str, path: &str) -> String {
+        let host = self.host(label);
+        self.follows(&host, path, None)
+    }
+
+    /// Presses the button of this form on this page. `more` comes after its hidden field.
+    fn sends(&mut self, label: &str, page: &str, action: &str, more: &str) -> String {
+        let page = self.open(label, page);
+        let form = page.split_once(&format!("action=\"{action}\"")).unwrap().1;
+        let field = form.split_once("name=\"_form_id\" value=\"").unwrap().1;
+        let field = field.split_once('"').unwrap().0;
+        let host = self.host(label);
+        self.follows(&host, action, Some(format!("_form_id={field}&{more}")))
+    }
+
+    fn follows(&mut self, host: &str, path: &str, form: Option<String>) -> String {
+        let (mut host, mut path, mut form) = (host.to_owned(), path.to_owned(), form);
+        for _ in 0..8 {
+            let answer = self.ask(&host, &path, form.take());
+            let head = answer.split("\r\n\r\n").next().unwrap();
+            let headers = head.lines().filter_map(|line| line.split_once(": "));
+            let named = |wanted: &'static str| {
+                let all = headers.clone();
+                all.filter(move |(name, _)| name.eq_ignore_ascii_case(wanted))
+                    .map(|(_, value)| value)
+            };
+            let jar = self.cookies.entry(host.clone()).or_default();
+            for cookie in named("set-cookie") {
+                let (name, value) = cookie.split(';').next().unwrap().split_once('=').unwrap();
+                jar.insert(name.to_owned(), value.to_owned());
+            }
+            let Some(to) = named("location").next() else {
+                return answer;
+            };
+            (host, path) = match to.strip_prefix("http://") {
+                Some(rest) => {
+                    let (host, path) = rest.split_once('/').unwrap();
+                    (host.to_owned(), format!("/{path}"))
+                }
+                None => (host, to.to_owned()),
+            };
+        }
+        panic!("too many redirects, the last one to {host}{path}")
+    }
+
+    fn ask(&self, host: &str, path: &str, form: Option<String>) -> String {
+        let jar = self.cookies.get(host).into_iter().flatten();
+        let cookies: Vec<_> = jar.map(|(name, value)| format!("{name}={value}")).collect();
+        let cookies = cookies.join("; ");
+        let (method, body) = form.map_or(("GET", String::new()), |form| ("POST", form));
+        let length = body.len();
+        send(
+            &self.address,
+            &format!(
+                "{method} {path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\nCookie: {cookies}\r\n\
+                 Origin: http://{host}\r\nContent-Type: application/x-www-form-urlencoded\r\n\
+                 Content-Length: {length}\r\n\r\n{body}"
+            ),
+        )
+    }
 }
 
 /// The sockets that the process holds, as (local port, state). `0A` is a listener.
@@ -80,13 +166,21 @@ fn sockets(process: u32) -> Vec<(String, String)> {
     found
 }
 
-#[test]
-fn the_offline_profile_starts_answers_a_page_and_stops() {
+struct Started {
+    program: Program,
+    /// What it prints after "ready". Nobody may drop this while the program still prints.
+    output: BufReader<ChildStdout>,
+    public: String,
+    data: String,
+}
+
+/// Starts the offline profile.
+fn starts(name: &str) -> Started {
     // Port 0: the system picks one that is free, so two runs don't disturb each other.
     let text = OFFLINE
         .replace("127.0.0.1:8080", "127.0.0.1:0")
         .replace("127.0.0.1:8081", "127.0.0.1:0");
-    let mut command = control(&profile("offline-free-ports.json", &text));
+    let mut command = control(&profile(name, &text));
     let mut program = Program(command.stdout(Stdio::piped()).spawn().unwrap());
     let mut ready = String::new();
     let mut output = BufReader::new(program.0.stdout.take().unwrap());
@@ -95,8 +189,19 @@ fn the_offline_profile_starts_answers_a_page_and_stops() {
     let ["ready", public, data] = words[..] else {
         panic!("it did not start: {ready:?}")
     };
-    let public = public.strip_prefix("public=").unwrap();
-    let data = data.strip_prefix("data=").unwrap();
+    Started {
+        public: public.strip_prefix("public=").unwrap().to_owned(),
+        data: data.strip_prefix("data=").unwrap().to_owned(),
+        program,
+        output,
+    }
+}
+
+#[test]
+fn the_offline_profile_starts_answers_a_page_and_stops() {
+    let started = starts("offline-free-ports.json");
+    let (public, data) = (started.public.as_str(), started.data.as_str());
+    let (mut program, mut output) = (started.program, started.output);
     let port = public.rsplit(':').next().unwrap();
     let app = format!("http://app.localhost:{port}/");
 
@@ -107,6 +212,16 @@ fn the_offline_profile_starts_answers_a_page_and_stops() {
         page.contains(">Pupils<") && page.contains(">Ana Mără<"),
         "{page}"
     );
+    // What the school says about them.
+    for about in [
+        "Class 7a",
+        "Teaches 7a and 7b",
+        "Teaches 7b",
+        "Children: Ana Mără, Lina Mără",
+        "Child: Élia Vânt",
+    ] {
+        assert!(page.contains(&format!(">{about}<")), "{about}: {page}");
+    }
     let door = ask(public, &format!("localhost:{port}"));
     assert!(door.starts_with("HTTP/1.1 200 "), "{door}");
     assert!(door.contains(&format!("href=\"{app}\"")), "{door}");
@@ -136,6 +251,36 @@ fn the_offline_profile_starts_answers_a_page_and_stops() {
     let mut open = String::new();
     output.read_to_string(&mut open).unwrap();
     assert_eq!(open, format!("Open {app} in a browser.\n"));
+}
+
+/// Everything that somebody needs who only wants to see it: no key, no virtax.
+#[test]
+fn in_the_offline_profile_the_owner_begins_an_update_and_sees_it_on_the_map() {
+    let started = starts("offline-owner.json");
+    let mut pupil = Browser::new(&started.public);
+    pupil.sends("app", "/", "/sign-in", "person=pupil-1");
+    for path in ["/map", "/updates"] {
+        let page = pupil.open("manage", path);
+        assert!(page.starts_with("HTTP/1.1 404 "), "{path}: {page}");
+    }
+
+    let mut owner = Browser::new(&started.public);
+    owner.sends("app", "/", "/sign-in", "person=teacher-1");
+    let map = owner.open("manage", "/map");
+    assert!(map.contains("offline-1 is live"), "{map}");
+    let begin = ("/updates", "/updates/begin", "release=offline-2");
+    let mut page = owner.sends("manage", begin.0, begin.1, begin.2);
+    assert!(page.starts_with("HTTP/1.1 200 "), "{page}");
+    let mut looks = 0;
+    while !page.contains("No update is going on") {
+        looks += 1;
+        assert!(looks < 10_000, "it never ended: {page}");
+        page = owner.open("manage", "/updates");
+    }
+    let over = "The update from offline-1 to offline-2 is over. The new release is live.";
+    assert!(page.contains(over), "{page}");
+    let map = owner.open("manage", "/map");
+    assert!(map.contains("offline-2 is live"), "{map}");
 }
 
 /// The first start makes machines and takes minutes. Whoever comes meanwhile gets a page that says so,
@@ -184,6 +329,8 @@ fn a_start_that_takes_long_says_so_and_can_be_stopped() {
     assert!(ask(&public, "example.test").starts_with("HTTP/1.1 404 "));
     let door = ask(&public, "localhost");
     assert!(door.contains("is starting"), "{door}");
+    // It waits for virtax, and says so.
+    assert!(page.contains("Connecting to virtax"), "{page}");
 
     let id = program.0.id().to_string();
     let told = Command::new("kill").args(["-TERM", &id]).status().unwrap();

@@ -239,6 +239,8 @@ pub fn all_same(input: &CompareInput) -> Comparison {
 pub struct Stage {
     site: Arc<Site>,
     pub check: Check,
+    /// Whoever made the wish. `None`: somebody in the check.
+    pub author: Option<PersonId>,
     /// Of the new release.
     pub owner_checks: Vec<Check>,
     pub app: AppFacts,
@@ -282,6 +284,7 @@ pub fn stage(steps: Value) -> Stage {
     Stage {
         site: Arc::new(Site::new()),
         check: check(&[("pupil-1", steps)]),
+        author: None,
         owner_checks: vec![],
         app: AppFacts::default(),
         limits: Limits::default(),
@@ -338,8 +341,12 @@ impl Stage {
             beside: None,
         });
         let [old, old_again, old_with_wish, new, new_with_wish] = &worlds;
+        let scenes = self.check.scenes.as_slice().iter();
+        let mut people: Vec<_> = scenes.map(|scene| scene.person.clone()).collect();
+        people.extend(self.author.clone());
         act(&Worlds {
             check: &self.check,
+            people: &people,
             release: &new_release(),
             old,
             old_again,

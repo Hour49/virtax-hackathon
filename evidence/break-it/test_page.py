@@ -12,7 +12,7 @@ from pathlib import Path
 
 HERE = Path(__file__).parent
 ATTACKS = HERE.parent / "attacks"
-OFFLINE = ATTACKS / "results/offline-2026-12-24-0539.json"
+OFFLINE = ATTACKS / "results/offline-2026-12-24-1507.json"
 ON_VIRTAX = ATTACKS / "results/live-2026-12-24-0625.json"
 GOLDEN = HERE.parent / "golden-3/results/golden-3-2026-12-24-054254.txt"
 KILLS = HERE / "tests/kills-example.txt"
@@ -150,7 +150,7 @@ class Attacks(unittest.TestCase):
     def test_each_line_of_the_table_is_one_card_that_says_the_same(self):
         made = everything()
         self.assertEqual((made.code, made.said), (0, ""))
-        for path, lines in ((OFFLINE, 13), (ON_VIRTAX, 9)):
+        for path, lines in ((OFFLINE, 14), (ON_VIRTAX, 9)):
             rows = table(path)
             self.assertEqual(len(rows), lines)
             part = made.page.one("data-source", path.name)
@@ -183,13 +183,15 @@ class Attacks(unittest.TestCase):
         without = card.one("data-without").text
         self.assertTrue(without.startswith("Works without the time in the pass"), without)
         self.assertIn("test program", without)
-        self.assertTrue(made.card("X9").one("data-without").text.startswith("Works without origin or form check"))
+        for button in ("sign out", "Use this"):
+            card = made.card("X9", f'Press our "{button}" from an app page')
+            self.assertTrue(card.one("data-without").text.startswith("Works without origin or form check"), button)
         ids = [i.attributes["id"] for i in made.page.tags("input")]
         self.assertEqual(len(ids), len(set(ids)))
 
     def test_only_a_stopped_attack_has_a_switch(self):
         made = everything()
-        self.assertEqual(len(made.page.marked("data-attack")), 28)
+        self.assertEqual(len(made.page.marked("data-attack")), 29)
         for card in made.page.marked("data-attack"):
             stopped = card.attributes["data-state"] == "stopped"
             with self.subTest(card=card.heading):
@@ -200,8 +202,8 @@ class Attacks(unittest.TestCase):
         made = everything()
         cards = made.page.marked("data-attack")
         self.assertEqual(made.count("scenes"), len(cards))
-        self.assertEqual(made.count("scenes"), 28)
-        for state, number in (("stopped", 24), ("still-works", 1), ("not-shown", 3), ("not-as-expected", 0)):
+        self.assertEqual(made.count("scenes"), 29)
+        for state, number in (("stopped", 25), ("still-works", 1), ("not-shown", 3), ("not-as-expected", 0)):
             self.assertEqual(made.count(state), number, state)
             self.assertEqual(len([c for c in cards if c.attributes["data-state"] == state]), number, state)
 
@@ -223,7 +225,7 @@ class Attacks(unittest.TestCase):
         self.assertEqual(card.attributes["data-state"], "not-as-expected")
         self.assertIn("GOT THROUGH", card.one("data-with").text)
         self.assertEqual(card.tags("input"), [])
-        self.assertEqual((made.count("not-as-expected"), made.count("stopped")), (1, 10))
+        self.assertEqual((made.count("not-as-expected"), made.count("stopped")), (1, 11))
 
     def test_a_defence_that_is_not_shown_to_matter_is_no_longer_called_what_stops_it(self):
         path = changed(OFFLINE, lambda result: row(result, "X3b", "TimeInThePass").update(seen="stopped"))
@@ -253,7 +255,7 @@ class Attacks(unittest.TestCase):
 class Recorded(unittest.TestCase):
     def test_each_group_says_once_when_where_and_from_which_file(self):
         made = everything()
-        for path, texts in ((OFFLINE, ("2026-12-24", "without virtax", "a fake", "09e1164e0af5")),
+        for path, texts in ((OFFLINE, ("2026-12-24", "without virtax", "a fake", "46b9eaefd4b1")),
                             (ON_VIRTAX, ("2026-12-24", "on virtax", "vx 0.1.19", "1ee96c1636d8")),
                             (GOLDEN, ("2026-12-24", "on virtax", "vx 0.1.19", "0e88bc5a5570"))):
             part = made.page.one("data-source", path.name)

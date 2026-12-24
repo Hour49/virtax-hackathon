@@ -654,6 +654,7 @@ fn with(shows: &Shows<'_>, role: Role, has_ai: bool) -> ManagePage<'static> {
         role: Some(role),
         now: school_time(),
         has_ai,
+        note: None,
         number: "0123",
         field: &field,
     };
@@ -1063,8 +1064,11 @@ fn every_no_has_its_sentence() {
     let send = full("{send}");
     for (no, sentence) in sentences() {
         let page = shown_no(no.clone());
-        // After "Please ask again." nobody has to look for other words.
-        let label = if sentence.ends_with("Please ask again.") {
+        // Nobody has to look for other words if theirs were not the reason.
+        let label = if matches!(
+            no,
+            No::NoAnswer | No::Updated | No::WaitsForUpdate | No::Owner { .. }
+        ) {
             "Your wish"
         } else {
             "Say it another way"
