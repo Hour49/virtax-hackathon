@@ -174,12 +174,16 @@ with its version or "without virtax" with what the file says about the fake, the
   that still ended with another code than 0. The exit code is 1.
 - **A `note:` in the head** of a `--golden` or `--kills` file is shown by its group, after "The file says about itself:". So a file that was
   put together by hand can't pass as a run.
+- **In plain words:** the run 190446 failed because an app and its two snapshots were left over, and its checks say that only in numbers. The page says it in a sentence, with the
+  cause from `evidence/copy-switch/README.md`, because the file doesn't have it. Only this file gets the sentence, and only if every failed check is about what was left over
+  and the last count of the answered saves is as expected.
 - **The counts at the top** are counted from the cards: attack scenes, stopped, still works, not shown by what, not as expected, kills.
   "Not as expected" also counts each kill with a `FAILED` line, and what a group says after "NOT AS EXPECTED."
 - **If a file has X10,** the page says in one sentence that X10 works in a machine that several people share, that this is why sharing
   will need a review first, and that sharing is not open yet.
 - **It says "This page runs nothing"**, that every card comes from a stored run, and how many attacks were not tried.
   Its title is "Try to break it · Wishtree".
+- **Links:** its name at the top leads to the front page. Under "A dead controller" it leads to `/end-it/`, with what is a stand-in there. It has no others.
 
 | Line of a `--faults` file | `data-state` | What it says |
 |---|---|---|
@@ -296,7 +300,7 @@ part has to come after the rule for `/*`. **After publishing,** `curl -sI` on th
 
 ### What the page says and does
 
-1. The title is "End our server at any moment". The first sentence under it says that this is **the part of our server that carries out updates**.
+1. The name at the top leads to the front page. The title is "End our server at any moment". The first sentence under it says that this is **the part of our server that carries out updates**.
    These words are on the page once.
 2. **The strip** has one bar for each place. It has four parts with their names: copy, build and test each wish, switch, clear up. The switch gets half of
    the width, and the page says so. A bar shows by its height *and* its colour whether it is not tried yet, `none`, `old`, `new` or lost.
