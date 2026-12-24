@@ -7,7 +7,7 @@
 #
 # **The script holds the database at both steps, so that the kill hits them, and it starts `control` again.** Neither happens by
 # itself. How: kill_switch/kill.sh. These are two of the ten steps of a switch, one on each side of the mark, and nothing here
-# says anything about a kill at another one. crates/updates/tests/run/crash.rs has them all, on fakes.
+# says anything about a kill at another one. The owner is a test program that sends the requests of their pages, without a browser. crates/updates/tests/run/crash.rs has them all, on fakes.
 #
 # However it ends, it removes everything of its own. Everything a run says goes into a file in evidence/kill-switch/results. The
 # times are of a nested VM and not for publishing.
@@ -36,7 +36,8 @@ clean() {
     local code=$? pid
     trap - EXIT
     nothing_stops_the_cleanup
-    for pid in $savers $answers $holder $control; do kill -9 "$pid" 2>/dev/null || true; done
+    # With what the loop of the answers has started: nobody else would end that.
+    for pid in $savers $answers ${answers:+$(pgrep -P "$answers")} $holder $control; do kill -9 "$pid" 2>/dev/null || true; done
     [ "$code" = 0 ] || tail -n 6 "$work"/*.said >&2 || true
     # One that was just starting can be back for a moment after the stop, so there is a second try.
     remove_ours "$RUN" || remove_ours "$RUN" || code=1
@@ -77,9 +78,9 @@ ready
 
 part "kill -9 before the mark, with the database changed already"
 points=$(count point "$RUN")
-# Three at a time, one save each 20 seconds: about 17 minutes. A person may send 48 in all.
+# Three at a time, one save each 30 seconds: 19 minutes until nobody can take over. A person may send 48 in all.
 # shellcheck disable=SC2086 # each person is a word
-save_with 20000 1 19 3 $PEOPLE
+save_with 30000 1 19 3 $PEOPLE
 some_saves 3
 who=$(people "$(live_database)")
 expect "Cai uses his own version" "parent-2|this-week" "$(grep '^parent-2|' <<<"$who")"
@@ -95,7 +96,7 @@ sql "$live" "DROP TRIGGER kill_holds ON release; DROP FUNCTION kill_holds()" || 
 
 part "kill -9 after the mark, before the saves are let in"
 # shellcheck disable=SC2086
-save_with 20000 20 38 3 $PEOPLE
+save_with 30000 20 38 3 $PEOPLE
 some_saves 3
 begins_and_is_killed after "let saves in" "release-2 f 1 0"
 starts_again

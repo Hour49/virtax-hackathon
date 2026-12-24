@@ -27,7 +27,7 @@ sleep() { command sleep 0.02; }
 program=program_
 program_() { case $1 in owner-begins) does begins; touch "$work/begun"; echo "begun: 200 Updates · Wishtree" ;; esac; }
 # One database, and a second one as soon as the update has its copy.
-live_database() { echo db-1; [ ! -e "$work/begun" ] || [ -n "${NO_COPY:-}" ] || echo db-copy; }
+live_database() { echo db-1; if [ -n "${NO_ANSWER:-}" ] && [ -e "$work/begun" ]; then echo no-answer; return 1; fi; [ ! -e "$work/begun" ] || [ -n "${NO_COPY:-}" ] || echo db-copy; }
 is_alive() { kill -0 "$control" 2>/dev/null; }
 # The lock is a file. The statement of `control` waits while it is there.
 vx() { touch "$work/lock"; while [ -e "$work/lock" ]; do command sleep 0.02; done; }
@@ -107,7 +107,9 @@ class Kill(unittest.TestCase):
         over = "echo ready; while :; do [ ! -e \"${0%/*}/begun\" ] || echo 'the update is over' >&2; sleep 0.02; done"
         for why, says, options in (("the update went through", "the update is over, and nothing was held", {"control": over, "NEVER_WAITS": "yes"}),
                                    ("control has ended", "control has ended by itself", {"control": "echo ready; sleep 0.3", "NEVER_WAITS": "yes"}),
-                                   ("there is never a copy", "not in time: is_copied", {"NO_COPY": "yes", "LONGEST": "1"})):
+                                   ("there is never a copy", "not in time: is_copied", {"NO_COPY": "yes", "LONGEST": "1"}),
+                                   ("virtax does not say what is there", "not in time: is_copied", {"NO_ANSWER": "yes", "LONGEST": "1"}),
+                                   ("the switch does not come in time", "not in time: is_held", {"NEVER_WAITS": "yes", "LONGEST": "1"})):
             with self.subTest(why):
                 said, calls = run(BEFORE, **options)
                 self.assertIn(says, said)
