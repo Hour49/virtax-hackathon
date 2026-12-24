@@ -1,0 +1,170 @@
+//! The question about a wish whose check passes without the wish too (spec 03, "Two pages side by side").
+
+use crate::browser::{MANAGE, Shown};
+use crate::office::{OWNER, Office, buttons, record};
+use crate::stage::play;
+use control::manage::updates::{FINE, LOOK, NOT_FINE, NOT_SHOWN, VERSION};
+use yours_core::ids::{BuildHash, Hash};
+use yours_core::ports::kept_pages::{Differs, KeptPage, KeptPages, PagePair, SideBySide};
+use yours_core::ports::ledger::Ledger;
+use yours_core::version::{
+    Candidate, How, NotSeen, Part, TestedVersion, Tries, Try, UpdateState, Verdict, VersionResult,
+};
+use yours_testkit::build::{built, update, version};
+use yours_updates::run::{Now, Question, Stands};
+
+const PROVES_NOTHING: &str = "The check of this wish passes without it too. So the new app may do this by itself \
+                              now, or the check does not see the difference.";
+const NO_PAGE: &str = "The comparison found no page that looks different.";
+const NOT_AGAIN: &str =
+    "If you leave it behind, we don't build it again: its check would say the same.";
+
+fn build() -> BuildHash {
+    BuildHash(Hash::of(b"the new build"))
+}
+
+/// The wish `steps` waits for the owner, and its tests said this.
+async fn asks(own_check: Verdict, comparison: Verdict) -> Office {
+    let question = Question {
+        version: version("steps"),
+        new: version("steps-new"),
+        build: build(),
+    };
+    let now = Some(Now::WaitsForOwner(vec![question]));
+    let office = Office::during(UpdateState::Migrated, now).await;
+    let new = Candidate {
+        version: version("steps-new"),
+        build: build(),
+        how: Some(How::CarriedOver),
+        found: [
+            (Part::OwnCheck, own_check),
+            (Part::OwnerChecks, Verdict::Passed),
+            (Part::Comparison, comparison),
+        ]
+        .into(),
+        records_of: [].into(),
+        owner: None,
+        not_seen: NotSeen::default(),
+    };
+    let tested = TestedVersion {
+        tries: Some(Tries {
+            parent: None,
+            number: 1,
+            last: Try::Built(new),
+        }),
+        ..TestedVersion::default()
+    };
+    let mut row = record("first", UpdateState::Migrated);
+    row.versions.insert(version("steps"), tested);
+    office.saves(&row).await;
+    let wish = built("steps");
+    office.ours.stage.ledger.save_version(&wish).await.unwrap();
+    *office.script.results.lock().unwrap() = Some(Ok(vec![Stands {
+        version: version("steps"),
+        result: Some(VersionResult::NeedsPerson),
+        tries: 1,
+        failures: [].into(),
+        not_seen: NotSeen::default(),
+    }]));
+    office
+}
+
+async fn looks(office: &Office) -> Shown {
+    let path = format!("{LOOK}?{VERSION}=steps");
+    let page = office.person(OWNER).await.open(MANAGE, &path).await;
+    assert_eq!(page.status, 200, "{}", page.html);
+    page
+}
+
+async fn keeps_a_page(office: &Office) {
+    let page = |text: &str| KeptPage {
+        address: yours_core::formats::Route::new("/messages").unwrap(),
+        html: format!("<p>{text}</p>"),
+        styles: [].into(),
+    };
+    let pages = SideBySide {
+        update: update("first"),
+        version: version("steps"),
+        build: build(),
+        differs: Differs {
+            pairs: vec![PagePair {
+                place: "journey check, step 1, on /messages".to_owned(),
+                old: page("before"),
+                new: page("after"),
+            }],
+            left_out: vec![],
+        },
+    };
+    office.kept.keep(&pages).await.unwrap();
+}
+
+/// No page differs, so nothing may say that one does, and nothing is missing.
+#[test]
+fn the_owner_reads_that_the_check_proves_nothing() {
+    play(async {
+        let office = asks(Verdict::LooksDifferent, Verdict::Passed).await;
+        let list = office.page().await.text();
+        assert!(list.contains(PROVES_NOTHING), "{list}");
+        let stands = "Its check does not show whether it works with the new release.";
+        assert!(list.contains(stands), "{list}");
+        let page = looks(&office).await;
+        let text = page.text();
+        for sentence in [PROVES_NOTHING, NO_PAGE, NOT_AGAIN] {
+            assert!(text.contains(sentence), "{sentence}: {text}");
+        }
+        assert!(!text.contains(NOT_SHOWN), "{text}");
+        for wrong in [
+            "looks different:",
+            "a page looks",
+            "it looks different there",
+        ] {
+            assert!(!list.contains(wrong) && !text.contains(wrong), "{wrong}");
+        }
+        assert_eq!(page.all("iframe", "src").len(), 0);
+    });
+}
+
+#[test]
+fn the_answers_say_what_happens_to_the_wish() {
+    play(async {
+        let office = asks(Verdict::LooksDifferent, Verdict::Passed).await;
+        let page = looks(&office).await;
+        let mut found = buttons(&page);
+        found.sort();
+        assert_eq!(found, [FINE, NOT_FINE]);
+        let text = page.text();
+        assert!(text.contains("Take it along"), "{text}");
+        assert!(text.contains("Leave it behind"), "{text}");
+        assert!(!text.contains("Not like this"), "{text}");
+    });
+}
+
+/// One answer for both, so both have to be there.
+#[test]
+fn a_page_that_looks_different_too_is_shown_beside_it() {
+    play(async {
+        let office = asks(Verdict::LooksDifferent, Verdict::LooksDifferent).await;
+        keeps_a_page(&office).await;
+        let page = looks(&office).await;
+        let text = page.text();
+        assert!(text.contains(PROVES_NOTHING), "{text}");
+        assert!(text.contains(NOT_AGAIN), "{text}");
+        assert!(!text.contains(NO_PAGE), "{text}");
+        assert_eq!(page.all("iframe", "src").len(), 2);
+    });
+}
+
+/// The question that was there before stays as it was.
+#[test]
+fn a_page_that_looks_different_says_nothing_about_the_check() {
+    play(async {
+        let office = asks(Verdict::Passed, Verdict::LooksDifferent).await;
+        keeps_a_page(&office).await;
+        let list = office.page().await.text();
+        let page = looks(&office).await;
+        let text = page.text();
+        assert!(!list.contains(PROVES_NOTHING) && !text.contains(PROVES_NOTHING));
+        assert!(text.contains("Not like this"), "{text}");
+        assert_eq!(page.all("iframe", "src").len(), 2);
+    });
+}
