@@ -389,12 +389,12 @@ fn a_yes_is_written_down_before_any_machine_is_asked() {
     let undisturbed = a_yes_and_a_start();
     assert_eq!(run(undisturbed.program().tidy()), Ok(()));
     let calls = undisturbed.outside.calls();
+    let first = |name: &str| calls.iter().position(|one| *one == name).unwrap();
     for slow in ["workspace", "read_all", "retire", "publish"] {
-        let number = calls.iter().position(|name| *name == slow);
         let stage = a_yes_and_a_start();
         // It never answers.
         let hangs = Trouble::CrashBefore;
-        stage.outside.trouble(number.unwrap(), hangs);
+        stage.outside.trouble(first(slow), hangs);
         assert_eq!(play(stage.program().tidy()), None, "{slow}");
         assert_eq!(stage.record("steps").state, WishState::Accepted, "{slow}");
     }
@@ -405,6 +405,16 @@ fn a_yes_is_written_down_before_any_machine_is_asked() {
     stage.live.faults.next(LiveCall::Gate, fails);
     let told = run(stage.program().tidy());
     assert!(matches!(told, Err(Problem::Later { .. })), "{told:?}");
+    assert_eq!(stage.record("steps").state, WishState::Accepted);
+
+    // While the gate is closed, an error still says that the ledger did not take it.
+    let stage = a_yes_and_a_start();
+    run(stage.live.close_gate(&World::Live)).unwrap();
+    let save = first("save_version");
+    stage.outside.trouble(save, Trouble::Lost);
+    let told = run(stage.program().tidy());
+    assert!(matches!(told, Err(Problem::Later { .. })), "{told:?}");
+    assert_eq!(run(stage.program().tidy()), Ok(()));
     assert_eq!(stage.record("steps").state, WishState::Accepted);
 }
 
