@@ -8,6 +8,7 @@ goes through the owner's own pages.
 The page "Try to break it" is made here by evidence/break-it/page, from the results that are in the repository.
 """
 import html
+import json
 import os
 import pathlib
 import re
@@ -41,10 +42,18 @@ KEPT = changed(changed(RUN_8, "== the owner begins the update", "    ok  the pag
 # Run 8, with the two lines of a run in which the test program went through the owner's pages.
 PAGES = changed(changed(RUN_8, "    ok  it has begun\n", '    ok  the owner presses "Begin" on their page\n'),
                 "    ok  the owner says yes to each question\n", "    ok  the owner looks at the pages of each question and says yes there\n")
-# An invented result of golden path 1 on virtax: the head and the end of run 8 under the name that its script may get,
-# on another day. No such run is stored on 24 December 2026.
-WISH = re.sub(r"(?m)^date:(\s+)2026-12-24T", r"date:\g<1>2026-12-25T",
-              changed(RUN_8, "command:  apps/control/tests/golden-2-live.sh", "command:  apps/control/tests/golden-1-live.sh"))
+# The stored run of golden path 1 on virtax, and the wishes that it stored beside it.
+NAME_WISH = "golden-1-2026-12-24-174950"
+WISH = (EVIDENCE / f"golden-1/results/{NAME_WISH}.txt").read_text(encoding="utf-8")
+WISHES = (EVIDENCE / f"golden-1/results/{NAME_WISH}-wishes.json").read_text(encoding="utf-8")
+NEVER_ASKED = "    ok  missed-deadlines: the owner was never asked about the build with the planted mistake: wanted and got 'yes'\n"
+
+
+def wishes(change):
+    """The stored wishes with one thing changed."""
+    value = json.loads(WISHES)
+    change(value)
+    return json.dumps(value)
 # Every line that a rule reads. Without any one of them nothing may be written.
 NEEDED = {
     "the head's command": r"^command: .*\n",
@@ -85,9 +94,10 @@ ONE_LESS = re.sub(r'<article[^>]*data-attack="X9"[^>]*>.*?</article>', "", BREAK
 class Filled:
     """One call of the program, as somebody would type it. `shown` are the files in the folder of stored pages, which
     lies beside the run's file under its name with "-shown", or under the name `shown_as`. `beside` are other stored
-    runs in the folder of this one: the name of each, and what it says."""
+    runs in the folder of this one: the name of each, and what it says. `wish` is what the run of golden path 1 says, and
+    `its_wishes` what it stored beside it (None: no such file)."""
 
-    def __init__(self, run, *flags, template=TEMPLATE, page=BREAK_IT, shown=None, shown_as=None, named=NAME_8, beside=None, wish=None):
+    def __init__(self, run, *flags, template=TEMPLATE, page=BREAK_IT, shown=None, shown_as=None, named=NAME_8, beside=None, wish=None, its_wishes=WISHES):
         with tempfile.TemporaryDirectory(prefix="fill-") as name:
             folder = pathlib.Path(name)
             (folder / f"{named}.txt").write_text(run, encoding="utf-8")
@@ -95,8 +105,10 @@ class Filled:
                 (folder / f"{other}.txt").write_text(said, encoding="utf-8")
             shown_as = shown_as or f"{named}-shown"
             if wish is not None:
-                (folder / "wish.txt").write_text(wish, encoding="utf-8")
-                flags = (*flags, "--wish-run", folder / "wish.txt")
+                (folder / f"{NAME_WISH}.txt").write_text(wish, encoding="utf-8")
+                if its_wishes is not None:
+                    (folder / f"{NAME_WISH}-wishes.json").write_text(its_wishes, encoding="utf-8")
+                flags = (*flags, "--wish-run", folder / f"{NAME_WISH}.txt")
             (folder / "template.html").write_text(template, encoding="utf-8")
             (folder / "break-it.html").write_text(page, encoding="utf-8")
             if shown is not None:
@@ -186,7 +198,7 @@ class Writes(unittest.TestCase):
                       '<li class=""><b>15 of 15</b> saves that came during the switch itself got the answer “saved”</li>',
                       "<li><b>3 of 4</b> wishes of the run came along to the new release. 1 stayed on its old version, which was tested with the new data first</li>",
                       "Three ways through one update",
-                      "<p>The whole update has passed once. Our server can",
+                      "<p>The whole update has passed once.</p>",
                       "The numbers are those of the last run that passed, on virtax 0.1.19 in a VM on a desktop PC, on 24 December 2026 (commit <code>4970c17</code>), with a real AI and invented people."
                       " The run had 1 more person with a wish, counted here and not shown.",
                       "<strong>Came along by itself</strong><br>The change still fitted the new release. Its check passed there, and nobody asked the AI.",
@@ -236,15 +248,25 @@ class Writes(unittest.TestCase):
             self.assertIn(words, filled.page)
 
     def test_the_real_page_of_run_10_is_written_from_the_files_that_the_repository_has(self):
-        run = EVIDENCE / "golden-2/results/golden-2-2026-12-24-163738.txt"
+        """From the stored runs up to run 11, the second one with planted mistakes: a run that is stored later does not change this test."""
+        stored, last = EVIDENCE / "golden-2/results", "golden-2-2026-12-24-173307"
         with tempfile.TemporaryDirectory(prefix="fill-") as name:
             folder = pathlib.Path(name)
+            (folder / "runs").mkdir()
+            for file in stored.iterdir():
+                if file.name[:len(last)] <= last:
+                    (folder / "runs" / file.name).symlink_to(file)
+            run = folder / "runs/golden-2-2026-12-24-163738.txt"
             (folder / "break-it.html").write_text(BREAK_IT, encoding="utf-8")
             done = subprocess.run([sys.executable, "-B", HERE / "fill.py", "--run", run, "--break-it", folder / "break-it.html", "--template", HERE / "index.template.html",
-                                   "--out", folder / "index.html", "--shown", run.with_name(run.stem + "-shown")], capture_output=True, text=True)
+                                   "--out", folder / "index.html", "--shown", run.with_name(run.stem + "-shown"),
+                                   "--wish-run", EVIDENCE / f"golden-1/results/{NAME_WISH}.txt"], capture_output=True, text=True)
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
             page = html.unescape((folder / "index.html").read_text(encoding="utf-8"))
-        for words in ("<p>The whole update has passed twice, and failed once in between by a mistake of ours. 7 earlier runs did not pass. Not counted in these: 1 run with mistakes that we planted. Our server can't build a new wish yet: no run on virtax has gone from a sentence to the yes.</p>",
+        for words in ("<p>The whole update has passed twice, and failed once in between by a mistake of ours. 7 earlier runs did not pass. Not counted in these: 2 runs with mistakes that we planted. One of them got to its end with every check ok: both planted mistakes were stopped before anybody had them.</p>",
+                      "<p>Our server has taken a new wish from its sentence to the yes once on virtax, on 24 December 2026: “Show me one page with everything for this week.” An AI wrote the change. "
+                      "Two people asked for it: one kept it, and one said no and stayed on the main app. A test program made their clicks. "
+                      "That is one run with one sentence: it is not the run of this page, and it says little about other wishes.</p>",
                       "The numbers are those of the last run that passed, on virtax 0.1.19 in a VM on a desktop PC, on 24 December 2026 (commit <code>412e0ef</code>), with a real AI and invented people.",
                       "<b>36 of 36</b>", "<b>0 of 580</b>", "1 showed the note that the app is newer now", "<b>15 of 15</b>", "<b>3 of 4</b>",
                       "A test program sent the clicks through the owner's real pages: “Begin”, and the yes when the owner was asked about 2 versions that looked different.",
@@ -273,34 +295,51 @@ class Writes(unittest.TestCase):
         later = "golden-2-2026-12-25-090000"
         for beside, words in (({NAME_7: RUN_7}, "The whole update has passed once. 1 earlier run did not pass."),
                               ({NAME_7: RUN_7, "golden-2-2026-12-24-103540": RUN_7}, "The whole update has passed once. 2 earlier runs did not pass."),
-                              # What comes after this run does not count, whether it passed or not.
-                              ({later: RUN_7, "golden-2-2026-12-25-100000": RUN_8}, "The whole update has passed once.")):
+                              # A run after this one that did not pass is no earlier run, and it is not left out.
+                              ({later: RUN_7}, "The whole update has passed once. 1 later run did not pass.")):
             with self.subTest(words):
                 filled = Filled(RUN_8, "--draft", beside=beside)
                 self.assertEqual(filled.code, 0, filled.said)
-                self.assertIn(f"<p>{words} Our server can", filled.page)
+                self.assertIn(f"<p>{words}</p>", filled.page)
+        # The page says "the last run that passed", so a newer run that passed writes nothing, also as a draft.
+        filled = Filled(RUN_8, "--draft", beside={later: RUN_7, "golden-2-2026-12-25-100000": RUN_8})
+        self.assertEqual((filled.code, filled.page), (2, None), filled.said)
+        self.assertIn("a newer run of the update passed, and the page is made from the last one that passed: golden-2-2026-12-25-100000", filled.said)
         # The run after run 9: one that passed before it, and one that did not before that.
         filled = Filled(RUN_8, "--draft", named=later, beside={NAME_7: RUN_7, NAME_8: RUN_8, NAME_9: RUN_7})
         self.assertEqual(filled.code, 0, filled.said)
-        self.assertIn("<p>The whole update has passed twice, and failed once in between by a mistake of ours. 1 earlier run did not pass. Our server can", filled.page)
+        self.assertIn("<p>The whole update has passed twice, and failed once in between by a mistake of ours. 1 earlier run did not pass.</p>", filled.page)
         self.assertIn("The numbers are those of the last run that passed, on virtax", filled.page)
 
     def test_a_run_with_a_planted_mistake_is_named_apart_and_is_neither_a_pass_nor_a_run_that_did_not_pass(self):
-        planted_7, planted_8 = (changed(run, "wishes with a planted mistake: none", "wishes with a planted mistake: missed-deadlines") for run in (RUN_7, RUN_8))
+        planted_7, silent_8 = (changed(run, "wishes with a planted mistake: none", "wishes with a planted mistake: missed-deadlines") for run in (RUN_7, RUN_8))
+        planted_8 = changed(silent_8, "== the owner begins the update", f"{NEVER_ASKED}== the owner begins the update")
+        told = " It got to its end with every check ok: its planted mistake was stopped before anybody had it."
         last = "golden-2-2026-12-24-180000"
         for beside, words in (
                 # One that passed, before this run: the update has still passed once.
-                ({"golden-2-2026-12-24-140000": planted_8}, "The whole update has passed once. Not counted in these: 1 run with mistakes that we planted."),
+                ({"golden-2-2026-12-24-140000": planted_8}, f"The whole update has passed once. Not counted in these: 1 run with mistakes that we planted.{told}"),
+                # One after this run: planted runs are counted whenever they ran.
+                ({"golden-2-2026-12-25-090000": planted_7}, "The whole update has passed once. Not counted in these: 1 run with mistakes that we planted."),
                 # One that did not pass, before the first that passed: it is no earlier run that did not pass.
                 ({NAME_7: RUN_7, "golden-2-2026-12-24-140000": planted_7}, "The whole update has passed once. 1 earlier run did not pass. Not counted in these: 1 run with mistakes that we planted.")):
             with self.subTest(words):
                 filled = Filled(RUN_8, "--draft", beside=beside)
                 self.assertEqual(filled.code, 0, filled.said)
-                self.assertIn(f"<p>{words} Our server can", filled.page)
+                self.assertIn(f"<p>{words}</p>", filled.page)
+        # One that passed and does not say that the owner was never asked about the planted build: nobody may write that it was stopped.
+        filled = Filled(RUN_8, "--draft", beside={"golden-2-2026-12-24-140000": silent_8})
+        self.assertEqual((filled.code, filled.page), (2, None), filled.said)
+        self.assertIn("does not say that the owner was never asked about: missed-deadlines", filled.said)
+        # Two that passed: the page has no words for that.
+        filled = Filled(RUN_8, "--draft", beside={"golden-2-2026-12-24-140000": planted_8, "golden-2-2026-12-24-141000": planted_8})
+        self.assertEqual((filled.code, filled.page), (2, None), filled.said)
+        self.assertIn("no words for more than one run with planted mistakes that passed", filled.said)
         # Two between two runs that passed, one of them passed itself: twice stays twice, nothing failed in between, and nothing is refused.
         filled = Filled(RUN_8, "--draft", named=last, beside={NAME_8: RUN_8, "golden-2-2026-12-24-160000": planted_7, "golden-2-2026-12-24-170000": planted_8})
         self.assertEqual(filled.code, 0, filled.said)
-        self.assertIn("<p>The whole update has passed twice. Not counted in these: 2 runs with mistakes that we planted. Our server can", filled.page)
+        self.assertIn("<p>The whole update has passed twice. Not counted in these: 2 runs with mistakes that we planted. "
+                      "One of them got to its end with every check ok: its planted mistake was stopped before anybody had it.</p>", filled.page)
 
     def test_the_page_is_not_made_from_a_run_with_a_planted_mistake(self):
         planted = changed(KEPT, "wishes with a planted mistake: none", "wishes with a planted mistake: missed-deadlines")
@@ -313,7 +352,7 @@ class Writes(unittest.TestCase):
     def test_a_run_that_has_not_passed_is_not_told_as_one_that_did(self):
         filled = Filled(RUN_7, "--draft", named=NAME_9, beside={NAME_8: RUN_8})
         self.assertEqual(filled.code, 0, filled.said)
-        self.assertIn("<p> Our server can", filled.page)
+        self.assertIn("<p></p>\n  <p>Our server can", filled.page)
         self.assertIn("The numbers are those of one run, on virtax", filled.page)
         self.assertNotIn("has passed", filled.page)
 
@@ -340,20 +379,42 @@ class Writes(unittest.TestCase):
         for filled in (Filled(RUN_8, "--draft"), Filled(KEPT, shown=EVERY)):
             self.assertEqual(filled.code, 0, filled.said)
             page = html.unescape(filled.page)
-            self.assertIn(" Our server can't build a new wish yet: no run on virtax has gone from a sentence to the yes.</p>", page)
-            self.assertNotIn("has built a new wish", page)
+            self.assertIn("<p>Our server can't build a new wish yet: no run on virtax has gone from a sentence to the yes.</p>", page)
+            self.assertNotIn("has taken a new wish", page)
 
-    def test_with_a_run_of_golden_path_1_that_passed_the_page_says_that_it_did_so_once_and_on_which_day(self):
+    def test_with_the_run_of_golden_path_1_the_page_says_what_that_one_run_did(self):
         filled = Filled(KEPT, shown=EVERY, wish=WISH)
         self.assertEqual(filled.code, 0, filled.said)
         page = html.unescape(filled.page)
-        self.assertIn("Our server has built a new wish from its sentence to the yes once on virtax: one run of a test script, "
-                      "on 25 December 2026, and not the run of this page.</p>", page)
+        self.assertIn("<p>Our server has taken a new wish from its sentence to the yes once on virtax, on 24 December 2026: “Show me one page with everything for this week.” "
+                      "An AI wrote the change. Two people asked for it: one kept it, and one said no and stayed on the main app. A test program made their clicks. "
+                      "That is one run with one sentence: it is not the run of this page, and it says little about other wishes.</p>", page)
         self.assertNotIn("can't build a new wish", page)
+        # Nothing of what the wish's own test said, no time, and no count of its checks (D109, D61).
+        for words in ("17:49", "174950", "52", "Due this week", "passed its"):
+            self.assertNotIn(words, page[page.index("Our server has taken"):page.index("it says little about other wishes")])
+
+    def test_the_sentence_and_the_people_of_the_wish_are_those_of_its_stored_wishes(self):
+        other = wishes(lambda all_: [wish.update(words="Show me <b>my</b> week.") for wish in all_])
+        page = html.unescape(Filled(KEPT, shown=EVERY, wish=WISH, its_wishes=other).page)
+        self.assertIn("on 24 December 2026: “Show me <b>my</b> week.” An AI wrote", page)
+        # The second person kept it too, and the run says so.
+        both = changed(WISH, "    ok  after the no: parent-2 has the normal app", "    ok  after the yes: parent-2 has their version")
+        filled = Filled(KEPT, shown=EVERY, wish=both, its_wishes=wishes(lambda all_: all_[1].update(state="accepted")))
+        self.assertEqual(filled.code, 0, filled.said)
+        self.assertIn("An AI wrote the change. Two people asked for it and kept it. A test program", html.unescape(filled.page))
+
+    def test_a_sentence_of_the_wish_cannot_put_html_into_the_page(self):
+        filled = Filled(KEPT, shown=EVERY, wish=WISH, its_wishes=wishes(lambda all_: [wish.update(words="<script>x</script>") for wish in all_]))
+        self.assertEqual(filled.code, 0, filled.said)
+        self.assertNotIn("<script>x", filled.page)
 
     def test_a_run_of_a_wish_that_has_not_passed_or_is_of_another_script_writes_nothing(self):
         for wish, why in ((changed(WISH, "ended with: 0", "ended with: 1"), "the run of a wish has not passed"),
                           (re.sub(r"(?m)^(\d+) checks, 0 failed", r"\1 checks, 1 failed", WISH), "the run of a wish has not passed"),
+                          # The people in the browser have a sum of their own.
+                          (re.sub(r"(?m)^(\d+) checks in chromium, 0 failed", r"\1 checks in chromium, 1 failed", WISH), "the run of a wish has not passed"),
+                          (changed(WISH, "    ok  the ledger says accepted", "FAILED  the ledger says accepted"), "the run of a wish has not passed"),
                           (RUN_8, "has to be one of golden path 1, and this is: apps/control/tests/golden-2-live.sh"),
                           (re.sub(r"(?m)^virtax: .*\n", "", WISH), "the version of virtax in the wish's run"),
                           (re.sub(r"(?m)^date: .*\n", "", WISH), "the date of the wish's run")):
@@ -361,6 +422,33 @@ class Writes(unittest.TestCase):
                 filled = Filled(KEPT, shown=EVERY, wish=wish)
                 self.assertEqual((filled.code, filled.page), (2, None), filled.said)
                 self.assertIn(why, filled.said)
+
+    def test_what_the_run_of_a_wish_does_not_say_is_not_written(self):
+        kept_by_nobody = wishes(lambda all_: all_[0].update(state="refused"))
+        for wish, its_wishes, why in (
+                (WISH, None, "the wishes of the wish's run can't be read"),
+                (WISH, "[", "the wishes of the wish's run can't be read"),
+                (WISH, wishes(lambda all_: all_[1].update(words="Something else.")), "the page has no words for these wishes: 2 sentences"),
+                (WISH, wishes(lambda all_: all_[1].update(state="trying")), "the page has no words for these wishes"),
+                (WISH, wishes(lambda all_: all_[1].update(author="parent-1")), "the page has no words for these wishes"),
+                (WISH, kept_by_nobody, "the page has no words for these wishes"),
+                # The stored wishes say that the second person kept it too, and the run saw them on the main app.
+                (WISH, wishes(lambda all_: all_[1].update(state="accepted")), 'does not say 1 times "ok  after the yes: parent-2 has their version"'),
+                (changed(WISH, "    ok  after the no: parent-2 has the normal app", "    ok  after the no: parent-2 was asked again"), WISHES,
+                 'does not say 1 times "ok  after the no: parent-2 has the normal app"'),
+                (WISH.replace("    ok  the AI wrote it\n", "", 1), WISHES, 'does not say 2 times "ok  the AI wrote it"')):
+            with self.subTest(why):
+                filled = Filled(KEPT, shown=EVERY, wish=wish, its_wishes=its_wishes)
+                self.assertEqual((filled.code, filled.page), (2, None), filled.said)
+                self.assertIn(why, filled.said)
+
+    def test_a_second_stored_run_of_golden_path_1_writes_nothing(self):
+        for name in ("golden-1-2026-12-24-120000", "golden-1-2026-12-25-090000"):
+            with self.subTest(name):
+                filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={name: changed(WISH, "ended with: 0", "ended with: 1")})
+                self.assertEqual((filled.code, filled.page), (2, None), filled.said)
+                self.assertIn(f"the page has words for one stored run of golden path 1, and its folder has: ", filled.said)
+                self.assertIn(name, filled.said)
 
     def test_a_run_whose_two_lines_about_the_owner_do_not_fit_each_other_writes_nothing(self):
         mixed = changed(RUN_8, "    ok  it has begun\n", '    ok  the owner presses "Begin" on their page\n')

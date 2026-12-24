@@ -24,17 +24,24 @@ writes only with `--draft`, and the page then has a yellow bar that says why and
 - **Nobody in the run made a wish.** We wrote the sentences, the versions were built before the run and outside of
   our server, and a test program put them in (`apps/control/tests/golden-2-live.sh`). The page says so at its top.
 - **Whether our server can build a new wish:** without `--wish-run` the page says "Our server can't build a new wish
-  yet: no run on virtax has gone from a sentence to the yes." With `--wish-run FILE`, the stored result of a live run
-  of golden path 1 that passed, it says that it did so once, on that file's day, in one run of a test script that was
-  not the run of this page. No such file exists on 24 December 2026, and the name that the rule expects of its script
-  (`apps/control/tests/golden-1...`) is a guess until it does.
+  yet: no run on virtax has gone from a sentence to the yes." With `--wish-run FILE`, the stored result of
+  `evidence/golden-1/live.sh` (`golden-1-DATE-TIME.txt`, with its `-wishes.json` beside it), it says what that one run
+  did: the day, the sentence, how many people asked for it, how many kept it and how many said no, that an AI wrote
+  the change and that a test program made the clicks. The sentence and the people come from the stored wishes, and
+  the run's own lines have to say the same of each person. Nothing is written if the run did not pass (it has a sum
+  for the people in the browser and one for the script), if its folder has a second stored run, or if the wishes have
+  a shape that the page has no words for. No time, no count of checks, and nothing of what the wish's own check said.
 - **How often the whole update passed:** counted from the stored runs that lie in the folder of the run's file and
   are not newer than it. A run passed if its file says "N checks, 0 failed" and "ended with: 0". The page names the
   runs that passed, those that failed between the first and the last of them, and those before the first. "By a
   mistake of ours" is said of a failed run only if `OURS` in `fill.py` names it with the place where its cause is
-  written down; another failed run in between writes nothing, until somebody has looked. A run with a planted
-  mistake (its own file says "wishes with a planted mistake:" with something else than "none") is none of these: it
-  is named apart, never counted as a run that passed or did not pass, and no page is made from it.
+  written down; another failed run in between writes nothing, until somebody has looked. A newer run that did not
+  pass is named as a later run, and with a newer run that passed nothing is written: the page says that its numbers
+  are those of the last run that passed. A run with a planted mistake (its own file says "wishes with a planted
+  mistake:" with something else than "none") is none of these, whenever it ran: it is named apart, never counted as
+  a run that passed or did not pass, and no page is made from it. If one of them passed, the page says that its
+  planted mistakes were stopped before anybody had them, and only if the run says of each named wish "the owner was
+  never asked about the build with the planted mistake". For two that passed the page has no words yet.
 - **The counts under them:** the saves that were answered and are there once, the looks at a page and how many showed
   an error or a note of the app, the saves during the switch, and how many of the run's wishes came along.
 - **No time.** The runs are made in a nested VM on a busy computer, and their files say that their times are not for

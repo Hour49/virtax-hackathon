@@ -11,11 +11,12 @@ cards are counted by their marks, and each card that the template shows must be 
 
 The page also says how often the whole update has passed. That is counted from the stored runs that lie in the
 folder of RESULT.txt and are not newer than it (golden-2-DATE-TIME.txt): a run passed if it says "N checks, 0 failed"
-and "ended with: 0".
+and "ended with: 0". Newer runs that did not pass are named apart, and with a newer run that passed nothing is written,
+because the page is made from the last run that passed. Runs with planted mistakes are counted in the whole folder.
 
 The page also says whether our server can build a new wish. Without --wish-run it says that it can't yet. With
---wish-run FILE, the stored result of a live run of golden path 1 that passed, it says that it did so once, on that
-file's day, and that this was not the run of the page.
+--wish-run FILE, the stored result of evidence/golden-1/live.sh (golden-1-DATE-TIME.txt, with its -wishes.json beside
+it), it says what that one run did: the sentence, who kept it and who said no. It has words for one stored run only.
 
 It ends with
     0  the page is written
@@ -60,6 +61,11 @@ OURS = {"golden-2-2026-12-24-160230": "evidence/golden-2/README.md, run 9"}
 # A run says in its own file which wishes got an answer that we made wrong on purpose. Such a run is no normal update:
 # the page names it apart, and never counts it as one that passed or did not pass.
 PLANTED = re.compile(r"wishes with a planted mistake: (?!none\b)\S")
+# What a run with planted mistakes says of each of them when the build that had it never got to the owner.
+NEVER_ASKED = "the owner was never asked about the build with the planted mistake"
+# How a stored run of golden path 1 is named: a wish from its sentence to the yes, through our server on virtax.
+WISH_RUN = re.compile(r"golden-1-\d{4}-\d\d-\d\d-\d{6}\.txt")
+COUNTS = ("no", "one", "two", "three", "four", "five", "six")
 
 # What a look can show that is neither the app nor an error: the kind in the run's file, and the words of the page.
 NOTES = {"told-of-the-update": "showed the note that the app is newer now", "asked-to-wait": "asked the person to wait",
@@ -207,47 +213,99 @@ def passed(text):
     return bool(re.search(r"^\d+ checks, 0 failed, \d+ s$", text, re.M) and re.search(r"^ended with: 0$", text, re.M))
 
 
+def stopped_in(name, text):
+    """How many mistakes a run that passed had planted, if it says of each that its build never got to the owner."""
+    wishes = one(text, r"wishes with a planted mistake: (.+)$", "the wishes with a planted mistake").split()
+    silent = [wish for wish in wishes if not re.search(rf"^    ok  {re.escape(wish)}: {NEVER_ASKED}\b", text, re.M)]
+    if silent:
+        raise Missing(f"{name} passed with planted mistakes, and does not say that the owner was never asked about: {', '.join(silent)}")
+    return len(wishes)
+
+
 def history(file):
-    """The stored runs in the folder of this one, up to it: how many passed, how many failed between the first and
-    the last of those, how many came before the first, and whether this one passed. Runs with a planted mistake are
-    none of these, and are counted by themselves."""
+    """The stored runs in the folder of this one. Up to it: how many passed, how many failed between the first and
+    the last of those, how many came before the first, and whether this one passed. After it: how many did not pass.
+    Runs with a planted mistake are none of these, whenever they ran: they are counted by themselves, with the
+    mistakes of each one that passed."""
     if not STORED.fullmatch(file.name):
         raise Missing(f"the run's file is not named like a stored run (golden-2-DATE-TIME.txt), so the runs before it can't be counted: {file.name}")
-    said = [(other.stem, other.read_text(encoding="utf-8"))
-            for other in sorted(file.parent.iterdir()) if STORED.fullmatch(other.name) and other.name <= file.name]
-    planted = [name for name, text in said if PLANTED.search(text)]
-    if file.stem in planted:
+    said = [(other.stem, other.read_text(encoding="utf-8")) for other in sorted(file.parent.iterdir()) if STORED.fullmatch(other.name)]
+    planted = [(name, text) for name, text in said if PLANTED.search(text)]
+    if file.stem in dict(planted):
         raise Missing("this run had a planted mistake, so it is no normal update: the page is not made from it")
-    went = [(name, passed(text)) for name, text in said if name not in planted]
+    normal = [(name, passed(text)) for name, text in said if name not in dict(planted)]
+    went = [run for run in normal if run[0] <= file.stem]
+    later = [run for run in normal if run[0] > file.stem]
+    if any(ok for _, ok in later):
+        raise Missing("a newer run of the update passed, and the page is made from the last one that passed: " + ", ".join(name for name, ok in later if ok))
+    apart = {"planted": len(planted), "stopped": [stopped_in(name, text) for name, text in planted if passed(text)], "later": len(later)}
     good = [at for at, (_, ok) in enumerate(went) if ok]
     if not good:
-        return {"passes": 0, "between": 0, "earlier": len(went), "this": False, "planted": len(planted)}
+        return apart | {"passes": 0, "between": 0, "earlier": len(went), "this": False}
     between = [name for name, ok in went[good[0]:good[-1]] if not ok]
     unknown = [name for name in between if name not in OURS]
     if unknown:
         raise Missing("a run failed between two that passed, and fill.py does not know whose mistake it was (OURS): " + ", ".join(unknown))
-    return {"passes": len(good), "between": len(between), "earlier": good[0], "this": went[-1][1], "planted": len(planted)}
+    return apart | {"passes": len(good), "between": len(between), "earlier": good[0], "this": went[-1][1]}
+
+
+def planted_words(runs, stopped):
+    """The sentences about the runs with planted mistakes. `stopped` has the count of mistakes of each one that passed."""
+    if not runs:
+        return ""
+    words = f" Not counted in these: {runs} run{'' if runs == 1 else 's'} with mistakes that we planted."
+    if not stopped:
+        return words
+    if len(stopped) > 1:
+        raise Missing("the page has no words for more than one run with planted mistakes that passed")
+    what = {1: "its planted mistake was stopped before anybody had it", 2: "both planted mistakes were stopped before anybody had them"}.get(
+        stopped[0], f"all {stopped[0]} planted mistakes were stopped before anybody had them")
+    return f"{words} {'It' if runs == 1 else 'One of them'} got to its end with every check ok: {what}."
 
 
 def wish_words(file):
     """What the page says about making a new wish. `file` is the stored result of a live run of golden path 1 (a wish
-    from its sentence to the yes, through our server on virtax), or `None` while there is none."""
+    from its sentence to the yes, through our server on virtax), or `None` while there is none. Each word about the
+    run is read from it or from the wishes that it stored beside it."""
     if file is None:
         return "Our server can't build a new wish yet: no run on virtax has gone from a sentence to the yes."
     text = file.read_text(encoding="utf-8")
     command = one(text, r"^command:\s+(\S.*)$", "the command of the wish's run")
-    # No such script exists on 24 December 2026, so its name is a guess: the first real file shows whether it holds.
-    if not command.startswith("apps/control/tests/golden-1"):
+    if not command.startswith("evidence/golden-1/live.sh"):
         raise Missing(f"the run of a wish has to be one of golden path 1, and this is: {command.strip()}")
     one(text, r"^virtax:\s+vx (\d+\.\d+\.\d+)\b", "the version of virtax in the wish's run")
-    if not passed(text):
+    # The people in the browser and the script have a sum each.
+    sums = re.findall(r"^\d+ checks(?: in \w+)?, (\d+) failed\b", text, re.M)
+    if not sums or any(int(failed) for failed in sums) or re.search(r"^FAILED", text, re.M) or not re.search(r"^ended with: 0$", text, re.M):
         raise Missing("the run of a wish has not passed")
+    stored = sorted(other.name for other in file.parent.iterdir() if WISH_RUN.fullmatch(other.name))
+    if stored != [file.name]:
+        raise Missing(f"the page has words for one stored run of golden path 1, and its folder has: {', '.join(stored) or 'none with the name of a stored run'}")
     try:
         day = datetime.datetime.strptime(one(text, r"^date:\s+(\S+)$", "the date of the wish's run"), "%Y-%m-%dT%H:%M:%SZ")
     except ValueError as error:
         raise Missing(f"the date of the wish's run can't be read: {error}") from error
-    return ("Our server has built a new wish from its sentence to the yes once on virtax: one run of a test script, "
-            f"on {day.day} {MONTHS[day.month - 1]} {day.year}, and not the run of this page.")
+    try:
+        wishes = [(wish["words"], wish["author"], wish["state"]) for wish in json.loads(file.with_name(f"{file.stem}-wishes.json").read_text(encoding="utf-8"))]
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        raise Missing(f"the wishes of the wish's run can't be read: {type(error).__name__}: {error}") from error
+    sentences, people = {words for words, _, _ in wishes}, [author for _, author, _ in wishes]
+    kept, refused = ([author for _, author, state in wishes if state == wanted] for wanted in ("accepted", "refused"))
+    if len(sentences) != 1 or not kept or len(kept) + len(refused) != len(people) or len(set(people)) != len(people) or len(people) >= len(COUNTS):
+        raise Missing(f"the page has no words for these wishes: {len(sentences)} sentences, and their people and states are {sorted((author, state) for _, author, state in wishes)}")
+    lines = [("the AI wrote it", "")] * len(people)
+    lines += [(f"after the yes: {author} has their version", r"\b") for author in kept] + [(f"after the no: {author} has the normal app", r"\b") for author in refused]
+    for line in sorted(set(lines)):
+        if len(re.findall(rf"^    ok  {re.escape(line[0])}{line[1] or '$'}", text, re.M)) != lines.count(line):
+            raise Missing(f'the wish\'s run does not say {lines.count(line)} times "ok  {line[0]}"')
+    asked = f"{COUNTS[len(people)].capitalize()} {'person' if len(people) == 1 else 'people'} asked for it"
+    if not refused:
+        asked += " and kept it."
+    else:
+        asked += f": {COUNTS[len(kept)]} kept it, and {COUNTS[len(refused)]} said no and stayed on the main app."
+    return (f"Our server has taken a new wish from its sentence to the yes once on virtax, on {day.day} {MONTHS[day.month - 1]} {day.year}: "
+            f"“{sentences.pop()}” An AI wrote the change. {asked} A test program made their clicks. "
+            "That is one run with one sentence: it is not the run of this page, and it says little about other wishes.")
 
 
 def times(count):
@@ -368,7 +426,8 @@ def marks(run, past, wish, draft_because):
             f"The whole update has passed {times(past['passes'])}"
             + (f", and failed {times(past['between'])} in between by a mistake of ours" if past["between"] else "") + "."
             + (f" {past['earlier']} earlier run{'' if past['earlier'] == 1 else 's'} did not pass." if past["earlier"] else "")
-            + (f" Not counted in these: {past['planted']} run{'' if past['planted'] == 1 else 's'} with mistakes that we planted." if past["planted"] else "")),
+            + (f" {past['later']} later run{'' if past['later'] == 1 else 's'} did not pass." if past["later"] else "")
+            + planted_words(past["planted"], past["stopped"])),
         "numbers_of": "the last run that passed" if past["this"] else "one run",
         "wish_words": wish,
         "owner_words": {"call": "A test program pressed the owner's buttons: “Begin”",
