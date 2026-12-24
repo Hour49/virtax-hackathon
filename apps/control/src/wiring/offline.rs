@@ -3,6 +3,7 @@
 use super::live::{FOR_A_COPY, FOR_A_SWITCH, Limit};
 use super::{Mounted, Parts, Ports, WiringError, mount, not_connected, random};
 use crate::router;
+use crate::shell::settings::LiveSchool;
 use serde_json::json;
 use std::collections::BTreeSet;
 use std::fmt::Display;
@@ -47,8 +48,9 @@ fn wrong(_: impl Display) -> WiringError {
 pub(super) async fn connect(
     router: router::Settings,
     owners: Vec<PersonId>,
+    school: LiveSchool,
 ) -> Result<Parts, WiringError> {
-    let fakes = Fakes::new().await?;
+    let fakes = Fakes::new(school).await?;
     let releases = fakes.releases().await?;
     let mut mounted = mount(fakes.ports(), router, owners, random()?).await?;
     let updates = Arc::new(fakes.updates(&mounted, releases).await?);
@@ -78,10 +80,14 @@ struct Fakes {
 }
 
 impl Fakes {
-    async fn new() -> Result<Self, WiringError> {
+    async fn new(school: LiveSchool) -> Result<Self, WiringError> {
         let release = ReleaseId::new(FIRST).map_err(wrong)?;
         let time = Time::from_seconds(1_798_027_200).map_err(wrong)?;
-        let live = Arc::new(FakeLive::new(School::invented(), release));
+        let school = match school {
+            LiveSchool::Test => School::invented(),
+            LiveSchool::Demo => School::for_the_demo(),
+        };
+        let live = Arc::new(FakeLive::new(school, release));
         let ledger = Arc::new(FakeLedger::default());
         let clock = Arc::new(FakeClock::new(time));
         let platform = Arc::new(FakePlatform::default());
