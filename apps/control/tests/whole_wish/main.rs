@@ -102,7 +102,8 @@ async fn from_the_sentence_to_the_yes(server: Arc<Server>, open: Arc<Open>) {
     let before = everything(&server);
 
     let ours = author.opens_ours().await;
-    let wishes = author.follows(&ours, "My wishes").await;
+    // The bar calls it that for whoever has no wish yet.
+    let wishes = author.follows(&ours, "Make a wish").await;
     assert_eq!(wishes.heading(), "Make a wish");
     let mut page = author.presses(&wishes, "Send my wish", Some(WISH)).await;
     let (since, mut last) = (Instant::now(), String::new());

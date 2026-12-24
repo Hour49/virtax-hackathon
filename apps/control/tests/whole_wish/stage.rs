@@ -9,6 +9,7 @@ use control::shell::data::DataEndpoint;
 use control::shell::serve::{Entrance, Shell};
 use control::shell::settings::{Outside, Real, Settings};
 use control::shell::site::Public;
+use control::wiring::alone::Alone;
 use control::wiring::databases::Databases;
 use control::wiring::live::{self, Live};
 use control::wiring::{Ports, mount, visitors};
@@ -48,11 +49,14 @@ pub struct Open {
     /// Its own connection. Whoever opens the file a second time holds up its commits.
     pub ledger: Arc<dyn Ledger>,
     shell: Shell,
+    /// The ledger is ours until then.
+    alone: Alone,
 }
 
 impl Open {
     pub async fn stops(self) {
         let cut_off = self.shell.stop().await;
+        drop(self.alone);
         assert!(cut_off.work.is_empty(), "{:?}", cut_off.work);
     }
 }
@@ -118,6 +122,7 @@ impl Server {
 
     /// As `main` puts it together.
     pub async fn opens(&self) -> Open {
+        let alone = Alone::with(&self.real().ledger_file).unwrap();
         let door = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = door.local_addr().unwrap();
         let router = visitors(&self.settings, address.port());
@@ -140,6 +145,7 @@ impl Server {
             address,
             ledger: parts.ledger,
             shell: Shell::start(public, data, parts.work, self.settings.limits),
+            alone,
         }
     }
 

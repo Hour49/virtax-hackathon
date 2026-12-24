@@ -35,7 +35,7 @@ trap 'exit 143' TERM
 
 echo "== build"
 # Its path, and not `cargo test` again below: that could wait for another build while the time limit runs.
-test_program=$(cargo test -q --locked -p control --test whole_wish --no-run --message-format=json |
+test_program=$(cargo test -q --locked -p control --test whole_wish --no-run --message-format=json-render-diagnostics |
     jq -r 'select(.reason == "compiler-artifact" and .profile.test and .executable).executable')
 [ -x "$test_program" ]
 docker build -q -t "$RUN:postgres" infra/images/postgres >/dev/null
