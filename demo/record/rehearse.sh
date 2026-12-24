@@ -23,6 +23,8 @@ trap ends EXIT
 # ffmpeg catches a ctrl+c and ends with a code of its own, so without this the script would go on to the next layout.
 # Not `exit 130`: a second ctrl+c just after the first would end it without a cleanup.
 trap 'ends 130' INT
+trap 'ends 143' TERM
+trap 'ends 129' HUP
 elia=$1 mira=$2 cai=$3 toma=$4 owner_page=$5 one_page=$6
 NOTE="REHEARSAL without virtax"
 # A page with an error opens a window too. So each address has to answer before anything starts.

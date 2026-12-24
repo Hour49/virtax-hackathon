@@ -43,6 +43,7 @@ cleanup() { # [CODE]: the exit code after a signal
 trap cleanup EXIT
 trap 'cleanup 130' INT # not `exit 130`: a second ctrl+c just after the first would end it without a cleanup
 trap 'cleanup 143' TERM
+trap 'cleanup 129' HUP
 
 run_part() (
     local part=$1
@@ -58,6 +59,7 @@ run_part() (
     trap remove_container EXIT
     trap 'remove_container 130' INT
     trap 'remove_container 143' TERM
+    trap 'remove_container 129' HUP
     # Keep PID 1 alive across the crash tests; remove this container and its volume on exit.
     docker run --detach --rm --name "$VX_PG_CONTAINER" --label vx-test=data-tests-1 \
         --memory 1g --publish 127.0.0.1::5432 \

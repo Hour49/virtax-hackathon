@@ -46,6 +46,7 @@ clean() { # [CODE]: the exit code after a signal
 trap clean EXIT
 trap 'clean 130' INT # not `exit 130`: a second ctrl+c just after the first would end it without a cleanup
 trap 'clean 143' TERM
+trap 'clean 129' HUP
 
 echo "== build. Raw output: $work"
 uv run -q "$HERE/versions.py" "$work" "$@"
