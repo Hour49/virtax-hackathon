@@ -170,7 +170,7 @@ State them plainly. The README and the video script are written from this file.
   find it again after a restart of `control`. They can't make a wish, get a version of their own or see an update yet.
 - Not built yet: sharing a version, the pages for the owner, and the tool for the final measurements.
 - A whole update has not run on virtax yet. `apps/control/tests/whole-update.sh` runs one through the `live` wiring of `control` with real
-  Postgres databases and the real class app in both releases (24 December, four runs: each switched, one wish carried over by git, one kept on its
+  Postgres databases and the real class app in both releases (24 December, five runs: each switched, one wish carried over by git, one kept on its
   old version). What is not real there: **virtax** (a fake, and containers in place of its machines, so it says nothing about isolation, forks of
   memory, room or times), the doorman, and how the two wishes came to be (the test writes them, and no AI builds one again).
 - The faster tests of golden path 2 (`apps/control/tests/golden_2`) have more fakes: the databases, the releases, the comparison of pages, the
