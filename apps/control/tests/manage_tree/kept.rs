@@ -89,6 +89,7 @@ fn how_an_update_stood_that_was_not_over_is_unknown() {
         let again = again.unwrap().page_at("/map/tree").await;
         *run.script.results.lock().unwrap() = Says::Fails;
         assert_eq!(again.html, run.page_at("/map/tree").await.html);
+        assert!(again.text().contains("We can't read the results now"));
     });
 }
 

@@ -33,7 +33,7 @@ pub(in crate::manage::map) fn page(
     format!(
         "{}{}<div class=\"sky{busy}\">{}{}</div>{}{}",
         top(wanted, facts.now),
-        numbers(&tree),
+        numbers(&tree, map.knows_results),
         sky(&tree, wanted.words),
         behind(&tree),
         legend(&tree),
@@ -75,7 +75,7 @@ fn top(wanted: Wanted, now: Time) -> String {
 }
 
 /// What is live and what is tested, and how often each thing happened so far.
-fn numbers(tree: &Tree<'_>) -> String {
+fn numbers(tree: &Tree<'_>, knows_results: bool) -> String {
     let wishes = tree.branches.len();
     let live = match tree.named(LevelState::Live) {
         Some(live) => format!("<b>{}</b> is live.", escape(live)),
@@ -89,6 +89,7 @@ fn numbers(tree: &Tree<'_>) -> String {
             (all + 1, work + usize::from(sign.way.is_there()))
         });
         let work = match all {
+            0 if !knows_results => ". We can't read the results now".to_owned(),
             0 => String::new(),
             all => format!(": <b>{work} of {all}</b> work already"),
         };
