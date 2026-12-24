@@ -143,6 +143,7 @@ impl Found {
         Ok(NewRelease {
             owner_checks: checks.collect::<Result<_, _>>()?,
             id: release.id,
+            previous: release.previous,
             app: release.app,
             migrations: release.migrations.into(),
             contract: release.data_contract.version,

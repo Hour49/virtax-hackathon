@@ -2,6 +2,7 @@
 
 use super::Updates;
 use super::asking::{Blame, Failed, NoAnswer, Question, Says, blame};
+use super::look::Begun;
 use super::new_app::owner_checks;
 use super::record::{Going, Halt, not_now};
 use super::tries::{build_of, made_by};
@@ -13,7 +14,7 @@ use yours_core::formats::check::Check;
 use yours_core::ids::{BuildHash, PersonId, ReleaseId, VersionId};
 use yours_core::ports::fleet::TestWorld;
 use yours_core::ports::updates::{NewRelease, OnePerson, Worlds};
-use yours_core::ports::versions::{CheckError, LastFailure};
+use yours_core::ports::versions::{CheckError, LastFailure, TEXT_FIELD};
 use yours_core::serves::{AppVersion, Serves};
 use yours_core::version::{Part, Try, Verdict, VersionRecord};
 
@@ -79,18 +80,33 @@ pub(super) fn unsure_without(error: NoWorld) -> Result<Found, Halt> {
         | NoWorld::NotReady {
             serves: Serves::Shared { .. } | Serves::Private { .. },
         } => Ok((Verdict::Unsure, None)),
+        NoWorld::NotStarted {
+            serves: Serves::Shared { .. } | Serves::Private { .. },
+            ..
+        } => Err(Halt::Unclear(error.to_string())),
         NoWorld::CannotStart { .. }
         | NoWorld::NotReady { .. }
+        | NoWorld::NotStarted { .. }
         | NoWorld::DatabaseChange { .. }
         | NoWorld::Ours { .. } => Err(not_now(error)),
     }
 }
 
+/// The words of the check runner are for the owner, in the log. The next try gets a sentence that is always
+/// the same.
+fn not_typed(why: &str) -> LastFailure {
+    tracing::info!(
+        why,
+        "a check had to type into something that is no text field"
+    );
+    other_test(TEXT_FIELD)
+}
+
 fn found_by(error: CheckError) -> Result<Found, Halt> {
     match blame(error) {
-        Blame::TheCode { why } => Ok((Verdict::Failed, Some(other_test(why)))),
+        Blame::TheCode { why } => Ok((Verdict::Failed, Some(not_typed(&why)))),
         Blame::Nobody { .. } => Ok((Verdict::Unsure, None)),
-        Blame::Us { why } => Err(Halt::NotNow(why)),
+        Blame::Us { why } => Err(Halt::Unclear(why)),
     }
 }
 
@@ -116,7 +132,7 @@ fn why_failed(part: Part, failed: Failed) -> LastFailure {
         Failed::AtStep(failure) if part == Part::OwnCheck => LastFailure::CheckFailed(failure),
         // What the page showed is only for the wish whose check it is.
         Failed::AtStep(failure) => other_test(format!("{what} failed: {:?}", failure.reason)),
-        Failed::NotTyped { why } => other_test(format!("{what} failed: {why}")),
+        Failed::NotTyped { why } => not_typed(&why),
     }
 }
 
@@ -141,30 +157,15 @@ impl Updates {
     pub(super) async fn round(&self, going: &mut Going, round: &Round) -> Result<(), Halt> {
         let number = rounds(&going.record, &round.version, &round.build) + 1;
         let ended = self.tests(going, round, number).await;
-        if ended.is_err() {
-            self.give_back(going, &round.version, &round.build, number)
-                .await;
-        }
-        ended
-    }
-
-    /// The round ended because of us, so it does not count.
-    pub(super) async fn give_back(
-        &self,
-        going: &mut Going,
-        version: &VersionId,
-        build: &BuildHash,
-        round: u8,
-    ) {
-        // The failure can have been a save that was done, and nobody said so.
-        if let Ok(Some(record)) = self.going_on().await {
-            going.record = record;
-        }
-        let build = build.clone();
-        let given_back = VersionEvent::RoundGivenBack { build, round };
-        let event = Event::Version(version.clone(), given_back);
-        // If this fails too, the round stays used, as after a crash.
-        let _ = self.tell(going, &[event]).await;
+        let begun = Begun {
+            version: &round.version,
+            made: None,
+            given_back: VersionEvent::RoundGivenBack {
+                build: round.build.clone(),
+                round: number,
+            },
+        };
+        self.settle(going, begun, ended).await
     }
 
     async fn tests(&self, going: &mut Going, round: &Round, number: u8) -> Result<(), Halt> {
@@ -314,7 +315,7 @@ impl Updates {
         };
         let says = self.ask(&world, first, questions).await;
         self.drop_worlds(&[world]).await.map_err(not_now)?;
-        says.map_err(Halt::NotNow)
+        says.map_err(Halt::Unclear)
     }
 
     /// The app that a version is built on, before and after the update.

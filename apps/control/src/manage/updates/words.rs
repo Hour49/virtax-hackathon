@@ -70,6 +70,13 @@ pub(super) fn not_begun(error: &NotBegun) -> Refusal {
             not_possible("Another update is going on. The next one can begin when it is over.")
         }
         NotBegun::AlreadyLive => not_possible("This release is live already."),
+        NotBegun::Follows { previous, live } => not_possible(&format!(
+            "This release was made to replace {previous}, but {live} is live now. Its changes to the \
+             database fit only {previous}, so no update has begun."
+        )),
+        NotBegun::FollowsNone { live } => not_possible(&format!(
+            "This release is only for a first installation, but {live} is live now, so no update has begun."
+        )),
         NotBegun::Release(ReleaseError::Missing) => not_possible(
             "There is no release with this ID on our server. Please check the ID and the folder.",
         ),

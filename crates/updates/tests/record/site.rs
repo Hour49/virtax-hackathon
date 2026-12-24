@@ -297,6 +297,7 @@ pub fn new_release() -> NewRelease {
     let reference = ImageRef::new(format!("app@sha256:{}", "b".repeat(64))).unwrap();
     NewRelease {
         id: release("release-2"),
+        previous: Some(release("release-1")),
         app: AppSource::Image { reference },
         migrations: vec![],
         owner_checks: vec![],

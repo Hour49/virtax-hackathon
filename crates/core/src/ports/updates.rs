@@ -20,6 +20,9 @@ pub trait Releases: Send + Sync {
 #[derive(Debug, Clone, PartialEq)]
 pub struct NewRelease {
     pub id: ReleaseId,
+    /// The one that it was made to replace: its database changes lead from there. None if it is only for a
+    /// first installation.
+    pub previous: Option<ReleaseId>,
     pub app: AppSource,
     /// The database changes, in order.
     pub migrations: Vec<Migration>,
@@ -141,8 +144,16 @@ pub enum NoBuild {
     /// We don't know. It costs no try: the platform, the fleet or the AI could not be reached, the money for
     /// the AI is used up, or what this try left could not be removed. The same try comes again later, and
     /// pays for nothing twice.
+    ///
+    /// Something hostile in a version can cause this too, and nobody here can tell. So the run looks whether
+    /// the plain new app can be built and tested now. If it can, this counts against the version.
     #[error("it cannot be built now: {why}")]
     NotNow { why: String },
+    /// As `NotNow`, and certainly not because of this version: the AI is busy, or the money for it is used up.
+    /// It never counts against the version, so it has no limit. A question that the AI refuses is `NotNow`,
+    /// because what is in the version can be why.
+    #[error("it cannot be built now, and that is not because of the version: {why}")]
+    Ours { why: String },
 }
 
 /// The comparison of the four worlds (spec 05, "Four-way check").

@@ -158,6 +158,7 @@ Plain pages built on the server. The map refreshes itself (see "The live map").
 
 - Our look and our policy, and no script.
 - **A form works only from our own page, for one session and one deed.** Its hidden ID follows from the session key, the deed and what the deed is about, for example "yes" and the version. So nothing is stored, nobody else can know it, and a button on an old page can't act on something newer. The request has to come from `manage` itself, as a form. Otherwise nothing changes, and the page says so.
+- **A button whose session has ended says so** (403), with a link to the first page: somebody has signed out in another tab, or chosen another person. `Frame::session` answers that itself, for every form from `manage`. It can't send the browser to `app` as it does for a page, because our own `form-action 'self'` stops a form there, and the browser says nothing about it.
 - A page can load itself again after some seconds (the header `Refresh`). One with something to type or choose in never does, because that would be lost.
 - The status is one of a short list: 200, 400, 403, 404, 409, 502 and 503.
 - A bar says who somebody is and leads to "My wishes" (`/` on `manage`) and to their app, but not to the page that they are on.
@@ -183,7 +184,7 @@ Plain pages built on the server. The map refreshes itself (see "The live map").
 
 - **A button never does more than its page said.** "Begin" belongs to the number of updates there were, and the other two to the one update that was shown. If something else has happened meanwhile, nothing changes, and the page says so.
 - **After a button comes the page again** (303), so a reload sends nothing twice.
-- **A refusal says why** in our own words: the release does not exist, can't be used or is live already; a piece of work is running; the switch has begun. If we can't know whether it was done, we say that, and never "it did not work".
+- **A refusal says why** in our own words: the release does not exist, can't be used, is live already or follows another release than the live one; a piece of work is running; the switch has begun. If we can't know whether it was done, we say that, and never "it did not work".
 - **What a version's page showed is never on our page,** also not as text. A check that failed keeps it for the next try, so the owner only sees which step it was. Everything else that comes from outside is escaped.
 - While an update is going on, the page loads itself again every 5 seconds (starting value). Otherwise it does not, because somebody may be typing the ID of a release. It always has a link "Look again", and the bar that all pages on `manage` have.
 - The two pages of a question side by side, and the answer to it, come in a later step. Until then the owner can only go on without an answer, or stop.
