@@ -121,6 +121,10 @@ State them plainly. The README and the video script are written from this file.
   task can stand in the row before it. The same can happen if every day moves by one and the titles are gone, or if they move into
   another element and a new line in front names another task: then the mark can stand at a task whose new day is the old day of the
   right one. Nobody is asked in any of these. Only an ID in each row rules all this out.
+- **A sixth one is about the column:** if two cells of one row both move, such as a start and an end that are a day apart and move by
+  one day, the mark of one can stand at the other, because that one has the text now that the marked one had. Nobody is asked, and an
+  ID in the row doesn't help. In our random tables this was so for 24 of 25,019 marks in a wrong column, and for 18 before we compared
+  column by column.
 - If a new release moves words from one row to another one, for example because every date moves by a day, if it changes the
   elements of the rows in more than one place, or if it adds a column with the same words as another one, it is often not clear which
   row is which, unless the rows have an ID. On a page a person decides about the wish's change there. If words move between the saves
