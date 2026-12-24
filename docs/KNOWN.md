@@ -41,8 +41,11 @@ State them plainly. The README and the video script are written from this file.
 - What people save after an update has taken its copy is not in the tests of their new version.
 - The tries to bring a wish along end with the update. Whoever is left behind gets another chance with the next release, or
   by making the wish again.
-- A wish that touches a file of over 2,000 lines or 256 KiB is never merged into a new release. The AI is asked instead, so
+- A wish that touches a file of over 2,000 lines is never merged into a new release. The AI is asked instead, so
   each update costs a question for it.
+- The AI gets no app of over 200 KiB, all its files together. In a larger one nobody can make a wish. If a new release makes the
+  app that large, an older wish comes along only if it can be merged. Otherwise, and always if it touches a file of over 256 KiB,
+  it is left behind without a question.
 - If our own program is ended three times while it tests the same version, that version is not carried over, although nothing
   may be wrong with it. We can't tell whether the version ended it. Its people stay safe. A failure that our program can still
   report, such as a database that does not answer, costs the version nothing: the update waits.
