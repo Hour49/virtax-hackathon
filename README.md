@@ -11,7 +11,7 @@ Toma asked for nothing and has the normal app.*
 
 Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change and a check for what it understood,
 Mira tries it in a virtual machine of her own, and her yes changes her app only. When the app gets a new release, every version is built and tested
-again on a copy of the live system. **Both halves have run on virtax, with test programs in the place of the people:** the way from a sentence to a yes
+again on a copy of the live system. **Both halves have passed on virtax, with test programs in the place of the people:** the way from a sentence to a yes
 once, with another sentence than Mira's, and the update twice, with wishes that were written before it.
 
 <!-- MISSING: the video, at most 3 minutes. -->
@@ -131,7 +131,7 @@ with nothing but git, curl, gcc and Rust installed, our page answered.
 guests/class-app/test --serve
 # our server on fakes. Needs Rust (rustup) and a C compiler (gcc). Then open http://app.localhost:8080
 cargo run -p control -- apps/control/profiles/offline.json
-# the tests that need nothing else
+# the tests without Docker. They need at least a C compiler and Python 3 too
 cargo test
 # the attacks that need no virtax. Needs Docker, Rust, a C compiler, Python 3 and jq
 evidence/attacks/run.sh
