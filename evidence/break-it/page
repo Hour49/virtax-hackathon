@@ -246,7 +246,7 @@ def golden_card(attack, seen):
 LEFT_OVER = "nothing else is left"
 WHY_LEFT_OVER = {
     "live-switch-2026-12-24-190446.txt":
-        "In plain words: an app that nobody needed was left over until the next start of our controller, because our test script "
+        "In plain words: an app that nobody needed and its two snapshots were left over until the next start of our controller, because our test script "
         "began updates before the last one was cleared up. Each of {} answered saves was there.",
 }
 

@@ -452,7 +452,7 @@ class Kills(unittest.TestCase):
         self.assertEqual(made.count("not-as-expected"), 1)
 
     LEFT_OVER = HERE.parent / "copy-switch/results/live-switch-2026-12-24-190446.txt"
-    PLAIN_WORDS = ("In plain words: an app that nobody needed was left over until the next start of our controller, because our test script "
+    PLAIN_WORDS = ("In plain words: an app that nobody needed and its two snapshots were left over until the next start of our controller, because our test script "
                    "began updates before the last one was cleared up. Each of 90 answered saves was there.")
 
     def named(self, *pairs, name=None):

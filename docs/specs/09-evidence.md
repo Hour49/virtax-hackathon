@@ -174,7 +174,7 @@ with its version or "without virtax" with what the file says about the fake, the
   that still ended with another code than 0. The exit code is 1.
 - **A `note:` in the head** of a `--golden` or `--kills` file is shown by its group, after "The file says about itself:". So a file that was
   put together by hand can't pass as a run.
-- **In plain words:** the run 190446 failed because an app was left over, and its checks say that only in numbers. The page says it in a sentence, with the
+- **In plain words:** the run 190446 failed because an app and its two snapshots were left over, and its checks say that only in numbers. The page says it in a sentence, with the
   cause from `evidence/copy-switch/README.md`, because the file doesn't have it. Only this file gets the sentence, and only if every failed check is about what was left over
   and the last count of the answered saves is as expected.
 - **The counts at the top** are counted from the cards: attack scenes, stopped, still works, not shown by what, not as expected, kills.
