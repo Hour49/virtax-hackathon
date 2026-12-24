@@ -112,9 +112,9 @@ pub fn escape(text: &str) -> String {
     safe
 }
 
-/// For a page of our own address. `nonce` lets the style in.
-pub(super) fn outside(title: &str, nonce: &str, body: &str) -> String {
-    let style = format!("<style nonce=\"{}\">{OUTSIDE}</style>", escape(nonce));
+/// For a page of our own address. `nonce` lets the style in, and `more` is what this page adds to it.
+pub(super) fn outside(title: &str, nonce: &str, more: &'static str, body: &str) -> String {
+    let style = format!("<style nonce=\"{}\">{OUTSIDE}{more}</style>", escape(nonce));
     document(title, &style, body)
 }
 
