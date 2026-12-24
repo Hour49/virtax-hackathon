@@ -2,7 +2,8 @@
 //! connects to somebody (spec 07, "Safe to fork"). The prompt forbids it, and this finds where the AI forgot that.
 //!
 //! **It finds an honest mistake and protects nobody.** `$f = 'ti' . 'me'; $f()` gets through, and so does a call inside of
-//! a string, as in `"{$a[time()]}"`. What protects people are the walls around a version.
+//! a string, as in `"{$a[time()]}"`. So do `$_SERVER['REQUEST_TIME']`, `new DateTime(null)`, and code behind `<?` alone, which
+//! the image runs. What protects people are the walls around a version.
 //!
 //! **What a call is.** Only `.php` files are read, and as PHP. No code is what stands outside `<?php` and `<?=`, or in a
 //! string, a heredoc or a comment. If one of these has no end, it goes on to the end of the file. A call is a name and then
@@ -28,6 +29,10 @@
 //! what stands in a text and not in code (`<script`, `style=`, `onclick=`). Every name counts that begins with `session_`
 //! or `apcu_`, and `fopen` only with a fixed mode that writes: it begins with `w`, `a`, `x` or `c`.
 
+use Forbidden::{Clock, Format, Keeps, NoDate, Random, Waits};
+use std::collections::HashMap;
+use std::ops::Range;
+use yours_core::files::quote;
 use yours_core::formats::change::{FilePath, SourceFile};
 
 /// A call that the app must not have, in a line that a change adds. The text goes to the AI with its next try, and nothing
@@ -69,10 +74,466 @@ pub enum Forbidden {
 
 /// Names the first such call in the lines that a change adds, in the order of `after`. `before` is the app without the
 /// change, and `after` is what `apply` made of it.
-pub fn no_forbidden_call(
-    _before: &[SourceFile],
-    _after: &[SourceFile],
-) -> Result<(), ForbiddenCall> {
-    // The tests are there first (#243).
+pub fn no_forbidden_call(before: &[SourceFile], after: &[SourceFile]) -> Result<(), ForbiddenCall> {
+    let is_php = |file: &&SourceFile| file.path.as_str().ends_with(".php");
+    for SourceFile { path, content } in after.iter().filter(is_php) {
+        let old = before.iter().find(|old| old.path == *path);
+        let old = old.map_or([].as_slice(), |old| old.content.as_slice());
+        if let Some((call, why)) = first_call(content, &added(old, content)) {
+            let file = path.clone();
+            return Err(ForbiddenCall { call, file, why });
+        }
+    }
     Ok(())
+}
+
+/// Where the lines stand that the file has more often than before.
+fn added(before: &[u8], after: &[u8]) -> Vec<Range<usize>> {
+    let lines = |text| <[u8]>::split_inclusive(text, |byte| *byte == b'\n');
+    let mut more = HashMap::new();
+    for line in lines(after) {
+        *more.entry(line.trim_ascii()).or_insert(0) += 1;
+    }
+    for line in lines(before) {
+        *more.entry(line.trim_ascii()).or_insert(0) -= 1;
+    }
+    let mut end = 0;
+    let places = lines(after).filter_map(|line| {
+        let start = end;
+        end += line.len();
+        let is_added = more.get(line.trim_ascii()) > Some(&0);
+        is_added.then_some(start..end)
+    });
+    places.collect()
+}
+
+/// The first call of the list whose name stands in one of these lines.
+fn first_call(code: &[u8], lines: &[Range<usize>]) -> Option<(String, Forbidden)> {
+    let pieces = pieces(code);
+    (0..pieces.len()).find_map(|place| {
+        let (before, [Piece::Name(name, at), behind @ ..]) = pieces.split_at(place) else {
+            return None;
+        };
+        let (call, arguments) = call(before, name, behind)?;
+        let why = forbidden(&call, arguments)?;
+        let is_added = lines.iter().any(|line| line.contains(at));
+        is_added.then_some((call, why))
+    })
+}
+
+/// The call with this name, written as in the list, and the code behind its bracket.
+fn call<'a>(
+    before: &[Piece],
+    name: &[u8],
+    behind: &'a [Piece<'a>],
+) -> Option<(String, &'a [Piece<'a>])> {
+    let is = |one: &[u8], other: &str| one.eq_ignore_ascii_case(other.as_bytes());
+    let arguments = match behind {
+        [Piece::Other(b"("), arguments @ ..] => Some(arguments),
+        _ => None,
+    };
+    match before {
+        [.., Piece::Name(new, _)] if is(new, "new") => {
+            let mut classes = ["DateTime", "DateTimeImmutable", "PDO"].into_iter();
+            let class = classes.find(|class| is(name, class))?;
+            // A class needs no brackets. Then it gets nothing, as with `()`.
+            let nothing: &[Piece] = &[Piece::Other(b")")];
+            let nothing = (!behind.is_empty()).then_some(nothing);
+            Some((format!("new {class}"), arguments.or(nothing)?))
+        }
+        [.., Piece::Name(class, _), Piece::Other(b"::")]
+            if is(name, "createFromFormat")
+                && (is(class, "DateTime") || is(class, "DateTimeImmutable")) =>
+        {
+            Some(("createFromFormat".to_owned(), arguments?))
+        }
+        [.., Piece::Other(b"->" | b"::")] => None,
+        [.., Piece::Name(function, _)] | [.., Piece::Name(function, _), Piece::Other(b"&")]
+            if is(function, "function") =>
+        {
+            None
+        }
+        _ => {
+            let name = quote(&String::from_utf8_lossy(name));
+            Some((name.to_ascii_lowercase(), arguments?))
+        }
+    }
+}
+
+/// The list: why the app must not have this call, if it must not.
+fn forbidden(call: &str, arguments: &[Piece]) -> Option<Forbidden> {
+    match call {
+        "time" | "microtime" | "hrtime" | "date" | "gmdate" | "getdate" | "idate" | "localtime"
+        | "gettimeofday" | "mktime" | "gmmktime" => Some(Clock),
+        "new DateTime"
+        | "new DateTimeImmutable"
+        | "date_create"
+        | "date_create_immutable"
+        | "strtotime" => {
+            let is_empty = matches!(arguments, [Piece::Other(b")"), ..]);
+            let is_now = is_empty || fixed(arguments).is_some_and(|text| !begins_with_date(text));
+            is_now.then_some(NoDate)
+        }
+        "createFromFormat" | "date_create_from_format" | "date_create_immutable_from_format" => {
+            (!leaves_nothing_out(fixed(arguments)?)).then_some(Format)
+        }
+        "mt_rand"
+        | "mt_srand"
+        | "rand"
+        | "srand"
+        | "uniqid"
+        | "shuffle"
+        | "str_shuffle"
+        | "array_rand"
+        | "random_int"
+        | "random_bytes"
+        | "openssl_random_pseudo_bytes"
+        | "lcg_value" => Some(Random),
+        "setcookie" | "setrawcookie" | "file_put_contents" | "fwrite" | "fputs" | "mkdir"
+        | "unlink" | "rename" | "touch" | "copy" | "move_uploaded_file" | "pfsockopen"
+        | "mysqli_connect" | "pg_pconnect" | "curl_init" | "new PDO" => Some(Keeps),
+        "fopen" => {
+            let mode = fixed(second(arguments)?)?;
+            matches!(mode, [b'w' | b'a' | b'x' | b'c', ..]).then_some(Keeps)
+        }
+        "sleep" | "usleep" => Some(Waits),
+        _ if call.starts_with("session_") || call.starts_with("apcu_") => Some(Keeps),
+        _ => None,
+    }
+}
+
+/// The argument that begins here, if it is a fixed text and nothing else.
+fn fixed<'a>(arguments: &[Piece<'a>]) -> Option<&'a [u8]> {
+    match arguments {
+        [Piece::Text(text), Piece::Other(b"," | b")"), ..] => Some(text),
+        _ => None,
+    }
+}
+
+/// The code from the second argument on.
+fn second<'a>(arguments: &'a [Piece<'a>]) -> Option<&'a [Piece<'a>]> {
+    let mut open = 0;
+    for (place, piece) in arguments.iter().enumerate() {
+        let Piece::Other(sign) = piece else { continue };
+        match *sign {
+            b"(" | b"[" | b"{" => open += 1,
+            b")" | b"]" | b"}" if open == 0 => return None,
+            b")" | b"]" | b"}" => open -= 1,
+            b"," if open == 0 => return arguments.get(place + 1..),
+            _ => {}
+        }
+    }
+    None
+}
+
+/// With a year, a month and a day, as in `2026-12-24`.
+fn begins_with_date(text: &[u8]) -> bool {
+    let form = b"0000-00-00";
+    let fits = |(byte, like): (&u8, &u8)| match like {
+        b'0' => byte.is_ascii_digit(),
+        _ => byte == like,
+    };
+    text.len() >= form.len() && text.iter().zip(form).all(fits)
+}
+
+/// Whether PHP takes nothing from the clock for this format, which is written as in the code.
+fn leaves_nothing_out(format: &[u8]) -> bool {
+    // In quotes, `\\` is one `\`.
+    let format = String::from_utf8_lossy(format).replace(r"\\", r"\");
+    let mut letters = format.chars();
+    let mut parts = String::new();
+    while let Some(letter) = letters.next() {
+        if letter == '\\' {
+            letters.next();
+        } else {
+            parts.push(letter);
+        }
+    }
+    let has = |any: &str| parts.contains(|letter: char| any.contains(letter));
+    has("!|U") || ["Yy", "mnMF", "dj", "GHghis"].into_iter().all(has)
+}
+
+/// PHP code without its blanks and comments, and without what stands outside of it.
+enum Piece<'a> {
+    /// With its namespace, but without a `\` before it. And where it stands.
+    Name(&'a [u8], usize),
+    /// What stands between two quotes, with no variable in it.
+    Text(&'a [u8]),
+    /// Anything else: `(`, `->`, `$me`, `?>`. A text with a variable is a `$`.
+    Other(&'a [u8]),
+}
+
+fn pieces(code: &[u8]) -> Vec<Piece<'_>> {
+    let mut reader = Reader {
+        code,
+        at: 0,
+        open: Vec::new(),
+    };
+    let mut pieces = Vec::new();
+    reader.skip_html();
+    while reader.at < code.len() {
+        let is_in_text = reader.open.last().is_some_and(|text| text.braces == 0);
+        let piece = if is_in_text {
+            reader.text()
+        } else {
+            reader.code()
+        };
+        // Code inside of a text is read only to find the end of the text.
+        if reader.open.is_empty() {
+            pieces.extend(piece);
+        }
+    }
+    pieces
+}
+
+/// Goes through a file from left to right. Whatever stands there, each step goes on, so it always ends.
+struct Reader<'a> {
+    code: &'a [u8],
+    at: usize,
+    /// The texts around this place. Each stands in the code of the one before it, as in `"{$a["{$b}"]}"`.
+    open: Vec<Text<'a>>,
+}
+
+struct Text<'a> {
+    from: usize,
+    end: End<'a>,
+    /// In `'…'` and `<<<'TEXT'`, a `$` is only a letter.
+    is_raw: bool,
+    has_variable: bool,
+    /// How many are open in its code, which begins with `{$` or `${`. With none, the text itself goes on.
+    braces: usize,
+}
+
+enum End<'a> {
+    Quote(u8),
+    /// Of a heredoc.
+    Label(&'a [u8]),
+}
+
+impl<'a> Reader<'a> {
+    fn rest(&self) -> &'a [u8] {
+        self.code.get(self.at..).unwrap_or_default()
+    }
+
+    fn take(&mut self, length: usize) -> &'a [u8] {
+        let piece = self.rest().get(..length).unwrap_or_default();
+        self.at += length;
+        piece
+    }
+
+    /// Goes on behind the next `end`. If there is none, the file ends here.
+    fn skip(&mut self, end: &[u8]) {
+        let mut places = self.rest().windows(end.len());
+        let more = places.position(|place| place == end);
+        self.at = more.map_or(self.code.len(), |more| self.at + more + end.len());
+    }
+
+    /// Goes to the next code.
+    fn skip_html(&mut self) {
+        while self.at < self.code.len() {
+            self.skip(b"<?");
+            if let [b'=', ..] | [b'p', b'h', b'p', b' ' | b'\t' | b'\r' | b'\n', ..] = self.rest() {
+                return;
+            }
+        }
+    }
+
+    /// Reads on in code.
+    fn code(&mut self) -> Option<Piece<'a>> {
+        if let Some(text) = self.begins() {
+            self.at = text.from;
+            self.open.push(text);
+            return None;
+        }
+        let (rest, at) = (self.rest(), self.at);
+        match rest {
+            [] => None,
+            [b' ' | b'\t' | b'\r' | b'\n', ..] => {
+                self.at += 1;
+                None
+            }
+            [b'/', b'*', ..] => {
+                self.at += 2;
+                self.skip(b"*/");
+                None
+            }
+            // An attribute begins with `#[`.
+            [b'/', b'/', ..] | [b'#', ..] if !rest.starts_with(b"#[") => {
+                let mut places = rest.windows(2);
+                let end = places.position(|place| matches!(place, [b'\n', _] | b"?>"));
+                self.at += end.unwrap_or(rest.len());
+                None
+            }
+            [b'?', b'>', ..] => {
+                self.skip_html();
+                Some(Piece::Other(b"?>"))
+            }
+            [byte, ..] if is_name(*byte) || *byte == b'\\' => {
+                let name = self.take(count(rest, |byte| is_name(byte) || byte == b'\\'));
+                Some(Piece::Name(name.strip_prefix(b"\\").unwrap_or(name), at))
+            }
+            [b'$', name @ ..] => Some(Piece::Other(self.take(1 + count(name, is_name)))),
+            [b'-', b'>', ..] | [b':', b':', ..] => Some(Piece::Other(self.take(2))),
+            [sign, ..] => {
+                match (sign, self.open.last_mut()) {
+                    (b'{', Some(text)) => text.braces += 1,
+                    (b'}', Some(text)) => text.braces -= 1,
+                    _ => {}
+                }
+                Some(Piece::Other(self.take(1)))
+            }
+        }
+    }
+
+    /// The text that begins here.
+    fn begins(&self) -> Option<Text<'a>> {
+        let (from, end, is_raw) = match self.rest() {
+            [quote @ (b'\'' | b'"' | b'`'), ..] => {
+                (self.at + 1, End::Quote(*quote), *quote == b'\'')
+            }
+            [b'<', b'<', b'<', rest @ ..] => {
+                let (_, rest) = rest.split_at(count(rest, is_blank));
+                let (quote, rest) = rest.split_at(count(rest, |byte| matches!(byte, b'\'' | b'"')));
+                let (label, rest) = rest.split_at(count(rest, is_name));
+                let rest = rest.strip_prefix(quote)?.strip_prefix(b"\n")?;
+                let from = self.code.len() - rest.len();
+                (from, End::Label(label), quote == b"'")
+            }
+            _ => return None,
+        };
+        Some(Text {
+            from,
+            end,
+            is_raw,
+            has_variable: false,
+            braces: 0,
+        })
+    }
+
+    /// Reads on in the last text that is open, up to its end or to code in it.
+    fn text(&mut self) -> Option<Piece<'a>> {
+        let mut text = self.open.pop()?;
+        loop {
+            if let Some(length) = self.end_of(&text) {
+                let says = self.code.get(text.from..self.at)?;
+                self.at += length;
+                return Some(match text.end {
+                    End::Quote(b'\'' | b'"') if !text.has_variable => Piece::Text(says),
+                    End::Quote(_) | End::Label(_) => Piece::Other(b"$"),
+                });
+            }
+            self.at += match self.rest() {
+                [] => return None,
+                [b'\\', _, ..] => 2,
+                [b'{', b'$', ..] | [b'$', b'{', ..] if !text.is_raw => {
+                    self.at += 2;
+                    (text.has_variable, text.braces) = (true, 1);
+                    self.open.push(text);
+                    return None;
+                }
+                [b'$', letter, ..] if !text.is_raw && is_name(*letter) => {
+                    text.has_variable = true;
+                    1
+                }
+                _ => 1,
+            };
+        }
+    }
+
+    /// How long the end of this text is, if it stands here.
+    fn end_of(&self, text: &Text) -> Option<usize> {
+        let rest = self.rest();
+        match text.end {
+            End::Quote(quote) => rest.starts_with(&[quote]).then_some(1),
+            // It is the first word in its line, and the whole word.
+            End::Label(label) => {
+                let behind = rest.strip_prefix(label)?.first();
+                let mut before = self.code.get(..self.at)?.iter().rev();
+                let is_first = before.find(|byte| !is_blank(**byte)) == Some(&b'\n');
+                let is_whole = !behind.is_some_and(|byte| is_name(*byte));
+                (is_first && is_whole).then_some(label.len())
+            }
+        }
+    }
+}
+
+/// How many bytes of this kind come first.
+fn count(code: &[u8], is_kind: impl Fn(u8) -> bool) -> usize {
+    code.iter().take_while(|byte| is_kind(**byte)).count()
+}
+
+fn is_blank(byte: u8) -> bool {
+    matches!(byte, b' ' | b'\t')
+}
+
+/// PHP allows every letter in a name, not only those of ASCII.
+fn is_name(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || byte == b'_' || !byte.is_ascii()
+}
+
+/// What the tests of the rule (`calls_tests.rs`) don't reach.
+#[cfg(test)]
+mod tests {
+    use super::no_forbidden_call;
+    use yours_testkit::build::file;
+
+    fn found(file_text: &str) -> Option<String> {
+        let after = [file("pages/week.php", file_text)];
+        let error = no_forbidden_call(&[], &after).err()?;
+        Some(error.call)
+    }
+
+    /// The code in a text can have quotes and braces of its own.
+    #[test]
+    fn a_text_ends_where_it_ends_for_php() {
+        for text in [
+            r#""{$a["it's"]} time (UTC)""#,
+            r#""${a["}"]} time (UTC)""#,
+            r#""{$a(function () { return "}"; })} time (UTC)""#,
+            r#""{$a["{$b["c"]} time (UTC)"]} time (UTC)""#,
+            r#"`echo "It's time (UTC)"`"#,
+            "<<<A\n{$a[\"it's\"]} time (UTC)\nA",
+            "<<<A\nNo A time (UTC)\nA",
+        ] {
+            let code = format!("<?php\n$x = {text};\n");
+            assert_eq!(found(&code), None, "{code}");
+            let more = format!("{code}time();\n");
+            assert_eq!(found(&more).as_deref(), Some("time"), "{more}");
+        }
+        assert_eq!(found("<p>It's time (UTC)</p>\n<?php\n"), None);
+    }
+
+    #[test]
+    fn only_the_mode_of_fopen_itself_counts() {
+        for (code, is_found) in [
+            ("fopen(path($a, 'r'), 'w');", true),
+            ("fopen(path($a, 'w'), 'r');", false),
+            ("$a = [fopen(...), path($b, 'w')];", false),
+        ] {
+            let found = found(&format!("<?php\n{code}\n"));
+            assert_eq!(found.is_some(), is_found, "{code}");
+        }
+    }
+
+    #[test]
+    fn a_format_is_read_as_php_reads_it() {
+        for (code, is_found) in [
+            // In quotes, this is `Y-m-d\H`.
+            (r"date_create_from_format('Y-m-d\\H', $a);", true),
+            ("date_create_from_format('Y-d H:i', $a);", true),
+            ("date_create_from_format('j F y G', $a);", false),
+            // Another class has a rule of its own.
+            ("Week::createFromFormat('Y-m-d', $a);", false),
+        ] {
+            let found = found(&format!("<?php\n{code}\n"));
+            assert_eq!(found.is_some(), is_found, "{code}");
+        }
+    }
+
+    /// The name is the only thing in the reason that the AI chooses.
+    #[test]
+    fn a_long_name_is_cut() {
+        let call = found(&format!("<?php\nsession_{}();\n", "a".repeat(1_000)));
+        assert_eq!(call.map(|call| call.len()), Some(80));
+    }
 }
