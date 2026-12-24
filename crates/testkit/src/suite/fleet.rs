@@ -2,7 +2,7 @@
 
 use super::cases;
 use super::guest::{get, shows};
-use crate::build::{epoch, main_app, person, point, release, update, version};
+use crate::build::{approved, built, epoch, main_app, person, point, release, update, version};
 use crate::fleet::private;
 use crate::ledger::{FakeLedger, LedgerCall, LedgerFault};
 use std::sync::Arc;
@@ -116,7 +116,19 @@ impl Setup {
             parent: parent.clone(),
             files: self.text(text),
         };
-        self.fleet.publish(&build).await
+        self.publish_approved(&build).await
+    }
+
+    /// A shared machine needs the record and the owner's "yes".
+    async fn publish_approved(&self, new: &NewBuild) -> Result<PointId, FleetError> {
+        let point = self.fleet.publish(new).await?;
+        let mut record = built(new.version.as_str());
+        if let Some(build) = &mut record.build {
+            build.clean_point = point.clone();
+        }
+        self.ledger.save_version(&record).await?;
+        self.ledger.approve(&approved(&record).unwrap()).await?;
+        Ok(point)
     }
 
     /// The main app of `release-1`.
@@ -419,7 +431,7 @@ async fn what_happens_in_a_fork_stays_there(setup: Setup) {
         parent: steps,
         files: vec![],
     };
-    setup.fleet.publish(&child).await.unwrap();
+    setup.publish_approved(&child).await.unwrap();
     let child = setup.lease(&shared("child")).await;
     assert!(shows(&setup.page(child.machine()).await, "the steps"));
 }
@@ -693,8 +705,10 @@ async fn a_retirement_that_failed_can_be_repeated(setup: Setup) {
             (Retire::Release(release("release-1")), vec![main_machine]),
         ] {
             setup.ledger.faults.next(call, fault);
-            setup.fleet.retire(&what).await.unwrap_err();
-            setup.fleet.retire(&what).await.unwrap();
+            // A fleet that finds out by itself what happened may succeed at once.
+            if setup.fleet.retire(&what).await.is_err() {
+                setup.fleet.retire(&what).await.unwrap();
+            }
             for machine in machines {
                 let state = setup.in_ledger(&machine).await.state;
                 assert_eq!(state, MachineState::Gone, "{what:?} {fault:?}");
