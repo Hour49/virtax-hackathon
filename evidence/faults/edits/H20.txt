@@ -1,0 +1,8 @@
+CHANGE 1
+FILE pages/new-assignment.php
+SEARCH
+                    <button type="submit" name="anyway" value="<?= h($classDay) ?>">Set assignment anyway</button>
+REPLACE
+                    <button type="submit" name="anyway" value="<?= h($classDay) ?>">Set it anyway</button>
+END
+DONE

@@ -183,6 +183,7 @@ pub struct FakeFourWay {
     judge: Judge,
     twice: JudgeOfTwo,
     releases: Mutex<Vec<NewRelease>>,
+    players: Mutex<Vec<Vec<PersonId>>>,
     pub faults: Faults<(), CheckError>,
     /// The next comparison says this.
     pub says: Faults<(), Compared>,
@@ -200,6 +201,7 @@ impl FakeFourWay {
             judge: Box::new(judge),
             twice: Box::new(|_| Itself::Same),
             releases: Mutex::default(),
+            players: Mutex::default(),
             faults: Faults::default(),
             says: Faults::default(),
             people: Mutex::default(),
@@ -219,6 +221,11 @@ impl FakeFourWay {
         lock(&self.releases).clone()
     }
 
+    /// Who used the version in each comparison, in order.
+    pub fn players(&self) -> Vec<Vec<PersonId>> {
+        lock(&self.players).clone()
+    }
+
     pub fn all_same() -> Self {
         Self::new(|_| Compared {
             verdict: Verdict::Passed,
@@ -233,6 +240,7 @@ impl FourWay for FakeFourWay {
     fn compare<'a>(&'a self, worlds: &'a Worlds<'a>) -> Answer<'a, Compared, CheckError> {
         Box::pin(async move {
             lock(&self.releases).push(worlds.release.clone());
+            lock(&self.players).push(worlds.people.to_vec());
             match self.faults.take(&()) {
                 Some(error) => Err(error),
                 None => Ok(match self.says.take(&()) {

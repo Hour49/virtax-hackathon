@@ -53,6 +53,7 @@ pub enum FleetCall {
     Publish,
     Lease,
     CopyWorld,
+    FreeRoom,
     Retire,
 }
 
@@ -892,16 +893,15 @@ impl Fleet for FakeFleet {
     }
 
     fn free_room(&self) -> Answer<'_, FreeRoom, FleetError> {
-        Box::pin(async move {
-            // Not beside a call that makes machines: half of a world would count.
-            let _turn = self.turn().await;
+        // Not beside a call that makes machines: half of a world would count.
+        Box::pin(self.planned(FleetCall::FreeRoom, async move {
             Ok(FreeRoom {
                 bytes: self.platform.room().await?.left_bytes(),
                 idle_bytes: SIZE.memory_bytes * self.awake_and_idle().await?.len() as u64,
                 app_bytes: SIZE.memory_bytes,
                 database_bytes: SIZE.memory_bytes,
             })
-        })
+        }))
     }
 
     fn retire<'a>(&'a self, what: &'a Retire) -> Answer<'a, (), FleetError> {

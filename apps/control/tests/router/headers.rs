@@ -79,8 +79,11 @@ fn assert_safe_policy(policy: &str) {
     for name in ["default-src", "form-action", "base-uri", "frame-ancestors"] {
         assert!(directives.contains_key(name), "no {name} in {policy}");
     }
-    let workers = directives.get("worker-src").unwrap();
-    assert_eq!(*workers, ["'none'"], "service workers would stay");
+    // Service workers would stay, and a page of a version opens nothing inside itself.
+    for name in ["worker-src", "frame-src", "object-src"] {
+        let sources = directives.get(name).unwrap();
+        assert_eq!(*sources, ["'none'"], "{name}");
+    }
 }
 
 pub fn ancestors(answer: &Response<Vec<u8>>) -> String {

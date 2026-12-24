@@ -14,6 +14,7 @@ Levels: **rule** calls one part directly, **shell** runs both listeners in memor
 | **#31:** background work stops cleanly | `work::a_stop_waits_for_the_work_to_end`, `work_that_does_not_listen_is_dropped_after_the_limit`, `nothing_is_started_again_during_a_stop`; `jobs::a_stop_ends_the_running_job_and_starts_no_other` | rule |
 | **#31:** and starts again after a crash | `work::work_is_started_again_after_an_error_and_after_a_panic`; `jobs::a_restart_goes_on_with_the_jobs_that_wait` | rule |
 | **Settings:** one typed struct, two committed profiles | `settings::the_offline_profile_needs_no_keys_and_asks_for_none`, `the_live_profile_gets_its_secrets_from_the_environment` | rule |
+| `school` picks what a new live database begins with (spec 07) | `settings::a_profile_can_ask_for_the_school_of_the_demo`, `school::offline_begins_with_the_school_of_the_profile`; `live-database.sh` for `first-database` | rule, program |
 | A field that is there twice, restarts that never run out | `settings::a_field_that_is_there_twice_is_named`, `every_wrong_value_is_named`, `the_shortest_window_that_can_fill_and_an_address_without_a_port_are_fine` | rule |
 | A secret that is not text is wrong, not missing | `a_secret_that_is_not_text_does_not_fit` | program |
 | Secrets only from the environment, never shown | `settings::a_missing_or_wrong_secret_is_named_and_never_shown`, `an_unknown_field_is_named` (a secret in the file) | rule |

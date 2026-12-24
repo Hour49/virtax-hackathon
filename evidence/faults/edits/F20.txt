@@ -1,0 +1,16 @@
+CHANGE 1
+FILE pages/messages.php
+SEARCH
+    $shown = array_filter($messages, fn(array $m): bool => !in_array($m['id'], $putAway, true));
+REPLACE
+    // The newest one is number 1.
+    $numbers = array_combine(array_column($messages, 'id'), $messages ? range(count($messages), 1) : []);
+    $shown = array_filter($messages, fn(array $m): bool => !in_array($numbers[$m['id']], $putAway, true));
+END
+FILE pages/messages.php
+SEARCH
+        $ids = array_values(array_unique([...$putAway, $done['id']]));
+REPLACE
+        $ids = array_values(array_unique([...$putAway, $numbers[$done['id']]]));
+END
+DONE

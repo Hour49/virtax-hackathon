@@ -40,7 +40,19 @@ pub struct Settings {
     pub limits: Limits,
     /// Who may see the owner's pages. Empty if the setting is missing: then nobody is the owner.
     pub owners: Vec<PersonId>,
+    /// What a new live database begins with. One that is there already keeps what it has.
+    pub school: LiveSchool,
     pub outside: Outside,
+}
+
+/// Test worlds always have the first one, whatever this says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum LiveSchool {
+    /// `contracts/seed.json`
+    #[default]
+    Test,
+    /// `contracts/demo-school.json`
+    Demo,
 }
 
 /// How a browser reaches us.
@@ -177,6 +189,7 @@ impl Settings {
                 restarts: restarts(&fields)?,
             },
             owners: owners(&fields)?,
+            school: school(&fields)?,
             outside: if profile == "offline" {
                 Outside::Fakes
             } else {
@@ -238,6 +251,7 @@ fn known_fields(fields: &Map<String, Value>, profile: &str) -> Result<(), Settin
         "work_restarts",
         "work_restarts_within_seconds",
         "owners",
+        "school",
     ];
     const LIVE: &[&str] = &[
         "ledger_file",
@@ -308,7 +322,7 @@ fn restarts(fields: &Map<String, Value>) -> Result<Restarts, SettingsError> {
     Ok(Restarts { most, within })
 }
 
-/// The only setting that may be missing: then nobody is the owner.
+/// It may be missing: then nobody is the owner.
 fn owners(fields: &Map<String, Value>) -> Result<Vec<PersonId>, SettingsError> {
     let Some(value) = fields.get("owners") else {
         return Ok(vec![]);
@@ -327,6 +341,15 @@ fn owners(fields: &Map<String, Value>) -> Result<Vec<PersonId>, SettingsError> {
 /// computer too. We can't see a tunnel or a proxy that lets others in here.
 fn only_here(host: &str, public_address: SocketAddr) -> bool {
     (host == "localhost" || host.ends_with(".localhost")) && public_address.ip().is_loopback()
+}
+
+/// It may be missing: then it is the school that the tests know.
+fn school(fields: &Map<String, Value>) -> Result<LiveSchool, SettingsError> {
+    match fields.get("school").map(Value::as_str) {
+        None | Some(Some("test")) => Ok(LiveSchool::Test),
+        Some(Some("demo")) => Ok(LiveSchool::Demo),
+        Some(_) => Err(wrong("school")),
+    }
 }
 
 fn scheme(fields: &Map<String, Value>, only_here: bool) -> Result<Scheme, SettingsError> {
