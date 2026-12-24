@@ -4,7 +4,9 @@ use crate::access::PersonAccess;
 use crate::ids::{Epoch, PersonId, ReleaseId, VersionId};
 use crate::serves::{AppVersion, Serves};
 use crate::time::Time;
-use crate::version::{UpdateRecord, UpdateState, VersionRecord, WishState};
+use crate::version::{
+    Build, OldVersionSafety, UpdateRecord, UpdateState, VersionRecord, WishState,
+};
 
 /// Which of our addresses the person came through.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -98,7 +100,7 @@ pub enum NoReturn {
 }
 
 /// May this person go back to this accepted version? Ask it for every ID that a person sends, right before
-/// `AccessChange::MoveTo`. `updates` are all updates of the ledger.
+/// `AccessChange::MoveTo`, and `works_with` too. `updates` are all updates of the ledger.
 ///
 /// The state alone does not say it: an update builds a version again with the state of the old one, before
 /// any test, and what failed stays in the ledger until the update is cleared up.
@@ -132,6 +134,26 @@ pub fn may_return(
         return Err(NoReturn::Updating);
     }
     Ok(())
+}
+
+/// Does this build work with the live release? It is made for it, or the finished update to it has tested
+/// exactly this build as an old version, and it was safe. `updates` are all updates of the ledger.
+///
+/// `may_return` says nothing about this. A version that an update has replaced keeps its build as long as
+/// another one is built on it. Nobody has tested that build with the new data, and only this refuses it.
+pub fn works_with(
+    version: &VersionId,
+    build: &Build,
+    live: &ReleaseId,
+    updates: &[UpdateRecord],
+) -> bool {
+    let found_it_safe = |update: &UpdateRecord| {
+        let is_the_one = update.state == UpdateState::Done && update.to == *live;
+        let tested = update.versions.get(version).filter(|_| is_the_one);
+        let test = tested.and_then(|tested| tested.old_version.as_ref());
+        test.is_some_and(|test| test.build == build.hash && test.safety == OldVersionSafety::Safe)
+    };
+    build.release == *live || updates.iter().any(found_it_safe)
 }
 
 pub fn wanted(address: Address, access: &PersonAccess, now: Time) -> Result<Wanted, NoTrial> {

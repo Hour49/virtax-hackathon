@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "names": {
+    "links": [],
+    "headings": ["My note"],
+    "labels": ["Note to myself", "Save note"],
+    "records": [
+      {
+        "name": "note",
+        "key_pattern": "assignment-{id}",
+        "meaning": "The note this pupil wrote to themselves on the page of the assignment with this ID.",
+        "example": {"text": "Bring a ruler on Monday."}
+      }
+    ]
+  },
+  "scenes": [
+    {
+      "as": "pupil-1",
+      "steps": [
+        {"open": "/assignment?id=4"},
+        {"submit": {"form": {"label": "Save note"}, "fields": [{"label": "Note to myself", "value": "Compare my maple leaf with Élia's"}]}},
+        {"open": "/assignment?id=1"},
+        {"expect_field": {"label": "Note to myself", "value": ""}},
+        {"expect_absent": {"target": {"heading": "My note"}, "text": "maple leaf"}},
+        {"submit": {"form": {"label": "Save note"}, "fields": [{"label": "Note to myself", "value": "Look for Orion after dinner"}]}},
+        {"open": "/assignment?id=4"},
+        {"expect_field": {"label": "Note to myself", "value": "Compare my maple leaf with Élia's"}},
+        {"open": "/assignment?id=1"},
+        {"expect_field": {"label": "Note to myself", "value": "Look for Orion after dinner"}},
+        {"expect_record": {"record": "note", "parameters": {"id": 4}, "equals": {"text": "Compare my maple leaf with Élia's"}}},
+        {"expect_record": {"record": "note", "parameters": {"id": 1}, "equals": {"text": "Look for Orion after dinner"}}}
+      ]
+    },
+    {
+      "as": "pupil-1",
+      "steps": [
+        {"open": "/assignment?id=4"},
+        {"submit": {"form": {"label": "Save note"}, "fields": [{"label": "Note to myself", "value": "Leaf 1 < leaf 2? Say \"why\" & <b>how</b>, don't write &lt;"}]}},
+        {"open": "/assignment?id=4"},
+        {"expect_field": {"label": "Note to myself", "value": "Leaf 1 < leaf 2? Say \"why\" & <b>how</b>, don't write &lt;"}},
+        {"expect_record": {"record": "note", "parameters": {"id": 4}, "equals": {"text": "Leaf 1 < leaf 2? Say \"why\" & <b>how</b>, don't write &lt;"}}},
+        {"open": "/assignment?id=1"},
+        {"expect_field": {"label": "Note to myself", "value": "Look for Orion after dinner"}}
+      ]
+    },
+    {
+      "as": "pupil-1",
+      "steps": [
+        {"open": "/assignment?id=6"},
+        {"submit": {"form": {"label": "Save note"}, "fields": [{"label": "Note to myself", "value": "Ask Dorian which question he chose"}]}},
+        {"open": "/assignment?id=6"},
+        {"expect_field": {"label": "Note to myself", "value": "Ask Dorian which question he chose"}},
+        {"submit": {"form": {"label": "Hand in"}, "fields": [{"label": "Work", "value": "I learned to measure a shadow. Why is it longest in winter?"}]}},
+        {"open": "/assignment?id=6"},
+        {"expect_text": {"target": {"page": true}, "contains": "I learned to measure a shadow. Why is it longest in winter?"}},
+        {"expect_field": {"label": "Note to myself", "value": "Ask Dorian which question he chose"}}
+      ]
+    },
+    {
+      "as": "teacher-1",
+      "steps": [
+        {"open": "/submissions?assignment=6"},
+        {"expect_text": {"target": {"data_id": "person-pupil-1"}, "contains": "I learned to measure a shadow. Why is it longest in winter?"}},
+        {"expect_absent": {"target": {"page": true}, "text": "which question he chose"}},
+        {"open": "/assignment?id=6"},
+        {"expect_status": 200},
+        {"expect_absent": {"target": {"page": true}, "text": "which question he chose"}},
+        {"open": "/assignment?id=1"},
+        {"expect_status": 200},
+        {"expect_absent": {"target": {"page": true}, "text": "Orion"}}
+      ]
+    },
+    {
+      "as": "parent-1",
+      "steps": [
+        {"open": "/assignment?id=1"},
+        {"expect_status": 200},
+        {"expect_absent": {"target": {"page": true}, "text": "Orion"}},
+        {"open": "/assignment?id=6"},
+        {"expect_status": 200},
+        {"expect_absent": {"target": {"page": true}, "text": "which question he chose"}}
+      ]
+    },
+    {
+      "as": "pupil-2",
+      "steps": [
+        {"open": "/assignment?id=1"},
+        {"expect_field": {"label": "Note to myself", "value": ""}},
+        {"expect_absent": {"target": {"page": true}, "text": "Orion"}},
+        {"submit": {"form": {"label": "Save note"}, "fields": [{"label": "Note to myself", "value": "Borrow a star map"}]}},
+        {"open": "/assignment?id=1"},
+        {"expect_field": {"label": "Note to myself", "value": "Borrow a star map"}}
+      ]
+    },
+    {
+      "as": "pupil-1",
+      "steps": [
+        {"open": "/assignment?id=1"},
+        {"expect_field": {"label": "Note to myself", "value": "Look for Orion after dinner"}}
+      ]
+    }
+  ]
+}

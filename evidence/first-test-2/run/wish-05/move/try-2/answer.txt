@@ -1,0 +1,97 @@
+CHANGE 1
+FILE lib/html.php
+SEARCH
+function posted(string $name): string
+REPLACE
+// The time of day without its date, such as "16:00 UTC".
+function time_of_day(string $value): string
+{
+    if (!valid_timestamp($value)) {
+        throw new DataFailure(false, false);
+    }
+    return (new DateTimeImmutable($value))->format('H:i') . ' UTC';
+}
+
+// Names the day by its distance from the school clock, such as "tomorrow, 16:00 UTC".
+// Counts calendar days, not periods of 24 hours: at 23:00, work due at 01:00 is due tomorrow.
+// The pages that only teachers open keep when(): there, new work is set by its date.
+function relative_when(string $value, string $now): string
+{
+    if (!valid_timestamp($value) || !valid_timestamp($now)) {
+        throw new DataFailure(false, false);
+    }
+    $today = (new DateTimeImmutable($now))->setTime(0, 0);
+    $date = (new DateTimeImmutable($value))->setTime(0, 0);
+    $days = (int) $today->diff($date)->format('%r%a');
+    $day = match ($days) {
+        -1 => 'yesterday',
+        0 => 'today',
+        1 => 'tomorrow',
+        default => $days > 0 ? 'in ' . $days . ' days' : abs($days) . ' days ago',
+    };
+    return $day . ', ' . time_of_day($value);
+}
+
+function posted(string $name): string
+END
+FILE lib/assignment-detail.php
+SEARCH
+                <time datetime="<?= h($assignment['due_at']) ?>"><?= h(when($assignment['due_at'])) ?></time>
+REPLACE
+                <time datetime="<?= h($assignment['due_at']) ?>"><?= h(relative_when($assignment['due_at'], $me['now'])) ?></time>
+END
+FILE lib/assignment-detail.php
+SEARCH
+            <p class="muted"><?= h(when($submission['submitted_at'])) ?></p>
+REPLACE
+            <p class="muted"><?= h(relative_when($submission['submitted_at'], $me['now'])) ?></p>
+END
+FILE lib/assignment-detail.php
+SEARCH
+                    <p class="muted"><?= h(when($work['submitted_at'])) ?></p>
+REPLACE
+                    <p class="muted"><?= h(relative_when($work['submitted_at'], $me['now'])) ?></p>
+END
+FILE lib/message-view.php
+SEARCH
+function render_message(array $message, array $names): void
+REPLACE
+function render_message(array $message, array $names, string $now): void
+END
+FILE lib/message-view.php
+SEARCH
+            <span><?= h(when($message['sent_at'])) ?></span>
+REPLACE
+            <span><?= h(relative_when($message['sent_at'], $now)) ?></span>
+END
+FILE pages/messages.php
+SEARCH
+        <?php foreach ($messages as $message) { render_message($message, $names); } ?>
+REPLACE
+        <?php foreach ($messages as $message) { render_message($message, $names, $me['now']); } ?>
+END
+FILE pages/assignments.php
+SEARCH
+                    <span>Due date and time: <?= h(when($assignment['due_at'])) ?></span>
+REPLACE
+                    <span>Due date and time: <?= h(relative_when($assignment['due_at'], $me['now'])) ?></span>
+END
+FILE pages/home.php
+SEARCH
+        . '<p class="muted">School time: ' . h(when($me['now'])) . '</p>';
+REPLACE
+        . '<p class="muted">School time: ' . h(time_of_day($me['now'])) . '</p>';
+END
+FILE pages/upcoming.php
+SEARCH
+    <p class="muted">From school time: <?= h(when($me['now'])) ?>. All times are UTC.</p>
+REPLACE
+    <p class="muted">From school time: <?= h(time_of_day($me['now'])) ?>. All times are UTC.</p>
+END
+FILE pages/upcoming.php
+SEARCH
+                    <p class="muted">Due date and time: <?= h(when($assignment['due_at'])) ?></p>
+REPLACE
+                    <p class="muted">Due date and time: <?= h(relative_when($assignment['due_at'], $me['now'])) ?></p>
+END
+DONE

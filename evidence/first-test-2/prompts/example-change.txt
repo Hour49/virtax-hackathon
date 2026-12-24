@@ -1,0 +1,20 @@
+CHANGE 1
+FILE lib/html.php
+SEARCH
+        . '<footer>Classroom '
+REPLACE
+        . '<footer>Classroom, a school app '
+END
+NEW pages/hello.php
+CONTENT
+<?php
+declare(strict_types=1);
+
+$handler = static function (DataApi $api, array $me): string
+{
+    echo '<h1>Hello</h1>';
+    return 'Hello';
+};
+return ['menu' => 'Hello', 'roles' => ['teacher'], 'order' => 50, 'handler' => $handler];
+END
+DONE

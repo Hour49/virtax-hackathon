@@ -1,0 +1,259 @@
+{
+ "version": 1,
+ "names": {
+  "links": [],
+  "headings": [
+   "Messages to deal with"
+  ],
+  "labels": [
+   "Put this message away"
+  ],
+  "records": [
+   {
+    "name": "put-away",
+    "key_pattern": "messages",
+    "meaning": "The IDs of the messages this person has put away.",
+    "example": [
+     2,
+     9
+    ]
+   }
+  ]
+ },
+ "scenes": [
+  {
+   "as": "parent-1",
+   "steps": [
+    {
+     "open": "/messages"
+    },
+    {
+     "submit": {
+      "form": {
+       "label": "Put this message away",
+       "within": {
+        "data_id": "message-6"
+       }
+      },
+      "fields": []
+     }
+    },
+    {
+     "open": "/messages"
+    },
+    {
+     "expect_absent": {
+      "target": {
+       "heading": "Messages to deal with"
+      },
+      "text": "Thank you for helping with my bird count."
+     }
+    },
+    {
+     "expect_text": {
+      "target": {
+       "heading": "Messages to deal with"
+      },
+      "contains": "May I draw the birds for our next walk?"
+     }
+    }
+   ]
+  },
+  {
+   "as": "parent-2",
+   "steps": [
+    {
+     "open": "/messages"
+    },
+    {
+     "submit": {
+      "form": {
+       "label": "Put this message away",
+       "within": {
+        "data_id": "message-3"
+       }
+      },
+      "fields": []
+     }
+    },
+    {
+     "open": "/messages"
+    },
+    {
+     "expect_status": 200
+    }
+   ]
+  },
+  {
+   "as": "teacher-1",
+   "steps": [
+    {
+     "open": "/messages"
+    },
+    {
+     "expect_text": {
+      "target": {
+       "page": true
+      },
+      "contains": "The next task has six short steps."
+     }
+    },
+    {
+     "submit": {
+      "form": {
+       "label": "Send message"
+      },
+      "fields": [
+       {
+        "label": "Recipient",
+        "value": "Cai Vânt"
+       },
+       {
+        "label": "Pupil",
+        "value": "Élia Vânt"
+       },
+       {
+        "label": "Message",
+        "value": "Please send warm boots for the winter walk."
+       }
+      ]
+     }
+    },
+    {
+     "open": "/messages"
+    },
+    {
+     "submit": {
+      "form": {
+       "label": "Send message"
+      },
+      "fields": [
+       {
+        "label": "Recipient",
+        "value": "Cai Vânt"
+       },
+       {
+        "label": "Pupil",
+        "value": "Élia Vânt"
+       },
+       {
+        "label": "Message",
+        "value": "The class photo is on Friday morning."
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "as": "parent-2",
+   "steps": [
+    {
+     "open": "/messages"
+    },
+    {
+     "expect_text": {
+      "target": {
+       "heading": "Messages to deal with"
+      },
+      "contains": "Please send warm boots for the winter walk."
+     }
+    },
+    {
+     "expect_text": {
+      "target": {
+       "heading": "Messages to deal with"
+      },
+      "contains": "The class photo is on Friday morning."
+     }
+    },
+    {
+     "expect_absent": {
+      "target": {
+       "heading": "Messages to deal with"
+      },
+      "text": "The next task has six short steps."
+     }
+    },
+    {
+     "submit": {
+      "form": {
+       "label": "Put this message away",
+       "within": {
+        "item": "The class photo is on Friday morning."
+       }
+      },
+      "fields": []
+     }
+    },
+    {
+     "open": "/messages"
+    },
+    {
+     "expect_absent": {
+      "target": {
+       "heading": "Messages to deal with"
+      },
+      "text": "The class photo is on Friday morning."
+     }
+    },
+    {
+     "expect_absent": {
+      "target": {
+       "heading": "Messages to deal with"
+      },
+      "text": "The next task has six short steps."
+     }
+    },
+    {
+     "expect_text": {
+      "target": {
+       "heading": "Messages to deal with"
+      },
+      "contains": "Please send warm boots for the winter walk."
+     }
+    }
+   ]
+  },
+  {
+   "as": "pupil-5",
+   "steps": [
+    {
+     "open": "/messages"
+    },
+    {
+     "expect_text": {
+      "target": {
+       "page": true
+      },
+      "contains": "Thank you for helping with my bird count."
+     }
+    }
+   ]
+  },
+  {
+   "as": "parent-1",
+   "steps": [
+    {
+     "open": "/messages"
+    },
+    {
+     "expect_absent": {
+      "target": {
+       "heading": "Messages to deal with"
+      },
+      "text": "Thank you for helping with my bird count."
+     }
+    },
+    {
+     "expect_text": {
+      "target": {
+       "heading": "Messages to deal with"
+      },
+      "contains": "May I draw the birds for our next walk?"
+     }
+    }
+   ]
+  }
+ ]
+}

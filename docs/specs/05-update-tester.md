@@ -43,7 +43,7 @@ Until `switching`, live users are not touched, apart from the short pause for th
 - every version that somebody uses, whatever the ledger says
 - the versions that these are built on
 
-**`accepted` alone gives nobody a version.** A new version has the state of the old one from its first moment, before any test, and one that failed is there until the update is cleared up. So whoever lets a person go back to a version asks `choice::may_return` right before the move. It says no to a new version until its update is cleared up, and to every version between the switch and then.
+**`accepted` alone gives nobody a version.** A new version has the state of the old one from its first moment, before any test, and one that failed is there until the update is cleared up. So whoever lets a person go back to a version asks `choice::may_return` right before the move. It says no to a new version until its update is cleared up, and to every version between the switch and then. It asks `choice::works_with` too, because `may_return` says nothing about the release: the build has to be made for the live one, or the finished update to it has found exactly this build safe.
 
 **The author of an accepted version is one of its real people**, if they are still in the school, so their records are looked for too. After the switch, whoever was on the main app stays there and gets no notice, because it was their own choice. They can return to the new version. This has a price: each accepted wish is tested in every update, also when nobody uses it now.
 

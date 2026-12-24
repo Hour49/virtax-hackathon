@@ -1,0 +1,274 @@
+[
+ {
+  "scene": 1,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 2,
+  "operation": "expect_text",
+  "result": "passed"
+ },
+ {
+  "scene": 1,
+  "step": 3,
+  "operation": "submit",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 1,
+   "step": 3,
+   "operation": "submit",
+   "reason": "not_found",
+   "observed": {
+    "path": "/messages",
+    "status": 200,
+    "text": "Skip to content C Classroom Iona MărăParent YOUR CLASSROOM HomeAssignmentsMessages KEEP IN TOUCH Messages Questions, encouragement and the little things that help. You can read your conversations and your child’s messages. Parents cannot send messages here. Toma Brin → Lina Mără18 Dec 2026, 12:00 UTC There is no task due this week. About Lina Mără Lina Mără → Mira Lumen18 Dec 2026, 14:00 UTC May I draw the birds for our next walk? About Lina Mără Lina Mără → Toma Brin18 Dec 2026, 14:05 UTC Thank you for helping with my bird count. About Lina Mără Mira Lumen → Ana Mără22 Dec 2026, 09:00 UTC Display this as text: <script>alert('hello')</script> About Ana Mără Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 1,
+  "step": 4,
+  "operation": "open",
+  "result": "not_reached"
+ },
+ {
+  "scene": 1,
+  "step": 5,
+  "operation": "expect_absent",
+  "result": "not_reached"
+ },
+ {
+  "scene": 1,
+  "step": 6,
+  "operation": "expect_text",
+  "result": "not_reached"
+ },
+ {
+  "scene": 2,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 2,
+  "step": 2,
+  "operation": "expect_text",
+  "result": "passed"
+ },
+ {
+  "scene": 2,
+  "step": 3,
+  "operation": "submit",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 3,
+  "step": 2,
+  "operation": "expect_absent",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 3,
+   "step": 2,
+   "operation": "expect_absent",
+   "reason": "not_found",
+   "observed": {
+    "path": "/messages",
+    "status": 200,
+    "text": "Skip to content C Classroom Iona MărăParent YOUR CLASSROOM HomeAssignmentsMessages KEEP IN TOUCH Messages Questions, encouragement and the little things that help. You can read your conversations and your child’s messages. Parents cannot send messages here. Toma Brin → Lina Mără18 Dec 2026, 12:00 UTC There is no task due this week. About Lina Mără Lina Mără → Mira Lumen18 Dec 2026, 14:00 UTC May I draw the birds for our next walk? About Lina Mără Lina Mără → Toma Brin18 Dec 2026, 14:05 UTC Thank you for helping with my bird count. About Lina Mără Mira Lumen → Ana Mără22 Dec 2026, 09:00 UTC Display this as text: <script>alert('hello')</script> About Ana Mără Lina Mără → Toma Brin23 Dec 2026, 12:00 UTC Can we look for owls on the walk? About Lina Mără Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 3,
+  "step": 3,
+  "operation": "expect_text",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 3,
+   "step": 3,
+   "operation": "expect_text",
+   "reason": "not_found",
+   "observed": {
+    "path": "/messages",
+    "status": 200,
+    "text": "Skip to content C Classroom Iona MărăParent YOUR CLASSROOM HomeAssignmentsMessages KEEP IN TOUCH Messages Questions, encouragement and the little things that help. You can read your conversations and your child’s messages. Parents cannot send messages here. Toma Brin → Lina Mără18 Dec 2026, 12:00 UTC There is no task due this week. About Lina Mără Lina Mără → Mira Lumen18 Dec 2026, 14:00 UTC May I draw the birds for our next walk? About Lina Mără Lina Mără → Toma Brin18 Dec 2026, 14:05 UTC Thank you for helping with my bird count. About Lina Mără Mira Lumen → Ana Mără22 Dec 2026, 09:00 UTC Display this as text: <script>alert('hello')</script> About Ana Mără Lina Mără → Toma Brin23 Dec 2026, 12:00 UTC Can we look for owls on the walk? About Lina Mără Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 3,
+  "step": 4,
+  "operation": "expect_text",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 3,
+   "step": 4,
+   "operation": "expect_text",
+   "reason": "not_found",
+   "observed": {
+    "path": "/messages",
+    "status": 200,
+    "text": "Skip to content C Classroom Iona MărăParent YOUR CLASSROOM HomeAssignmentsMessages KEEP IN TOUCH Messages Questions, encouragement and the little things that help. You can read your conversations and your child’s messages. Parents cannot send messages here. Toma Brin → Lina Mără18 Dec 2026, 12:00 UTC There is no task due this week. About Lina Mără Lina Mără → Mira Lumen18 Dec 2026, 14:00 UTC May I draw the birds for our next walk? About Lina Mără Lina Mără → Toma Brin18 Dec 2026, 14:05 UTC Thank you for helping with my bird count. About Lina Mără Mira Lumen → Ana Mără22 Dec 2026, 09:00 UTC Display this as text: <script>alert('hello')</script> About Ana Mără Lina Mără → Toma Brin23 Dec 2026, 12:00 UTC Can we look for owls on the walk? About Lina Mără Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 3,
+  "step": 5,
+  "operation": "submit",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 3,
+   "step": 5,
+   "operation": "submit",
+   "reason": "not_found",
+   "observed": {
+    "path": "/messages",
+    "status": 200,
+    "text": "Skip to content C Classroom Iona MărăParent YOUR CLASSROOM HomeAssignmentsMessages KEEP IN TOUCH Messages Questions, encouragement and the little things that help. You can read your conversations and your child’s messages. Parents cannot send messages here. Toma Brin → Lina Mără18 Dec 2026, 12:00 UTC There is no task due this week. About Lina Mără Lina Mără → Mira Lumen18 Dec 2026, 14:00 UTC May I draw the birds for our next walk? About Lina Mără Lina Mără → Toma Brin18 Dec 2026, 14:05 UTC Thank you for helping with my bird count. About Lina Mără Mira Lumen → Ana Mără22 Dec 2026, 09:00 UTC Display this as text: <script>alert('hello')</script> About Ana Mără Lina Mără → Toma Brin23 Dec 2026, 12:00 UTC Can we look for owls on the walk? About Lina Mără Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 3,
+  "step": 6,
+  "operation": "open",
+  "result": "not_reached"
+ },
+ {
+  "scene": 3,
+  "step": 7,
+  "operation": "expect_absent",
+  "result": "not_reached"
+ },
+ {
+  "scene": 3,
+  "step": 8,
+  "operation": "expect_absent",
+  "result": "not_reached"
+ },
+ {
+  "scene": 3,
+  "step": 9,
+  "operation": "expect_text",
+  "result": "not_reached"
+ },
+ {
+  "scene": 4,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 4,
+  "step": 2,
+  "operation": "expect_text",
+  "result": "passed"
+ },
+ {
+  "scene": 4,
+  "step": 3,
+  "operation": "submit",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 4,
+   "step": 3,
+   "operation": "submit",
+   "reason": "not_found",
+   "observed": {
+    "path": "/messages",
+    "status": 200,
+    "text": "Skip to content C Classroom Cai VântParent YOUR CLASSROOM HomeAssignmentsMessages KEEP IN TOUCH Messages Questions, encouragement and the little things that help. You can read your conversations and your child’s messages. Parents cannot send messages here. Mira Lumen → Cai Vânt22 Dec 2026, 11:00 UTC The next task has six short steps. About Élia Vânt Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 4,
+  "step": 4,
+  "operation": "open",
+  "result": "not_reached"
+ },
+ {
+  "scene": 4,
+  "step": 5,
+  "operation": "expect_status",
+  "result": "not_reached"
+ },
+ {
+  "scene": 5,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 5,
+  "step": 2,
+  "operation": "submit",
+  "result": "passed"
+ },
+ {
+  "scene": 6,
+  "step": 1,
+  "operation": "open",
+  "result": "passed"
+ },
+ {
+  "scene": 6,
+  "step": 2,
+  "operation": "expect_text",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 6,
+   "step": 2,
+   "operation": "expect_text",
+   "reason": "not_found",
+   "observed": {
+    "path": "/messages",
+    "status": 200,
+    "text": "Skip to content C Classroom Cai VântParent YOUR CLASSROOM HomeAssignmentsMessages KEEP IN TOUCH Messages Questions, encouragement and the little things that help. You can read your conversations and your child’s messages. Parents cannot send messages here. Mira Lumen → Cai Vânt22 Dec 2026, 11:00 UTC The next task has six short steps. About Élia Vânt Élia Vânt → Mira Lumen23 Dec 2026, 12:00 UTC I would like to press a leaf for my notebook. About Élia Vânt Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ },
+ {
+  "scene": 6,
+  "step": 3,
+  "operation": "expect_absent",
+  "result": "failed",
+  "failure": {
+   "version": 1,
+   "scene": 6,
+   "step": 3,
+   "operation": "expect_absent",
+   "reason": "not_found",
+   "observed": {
+    "path": "/messages",
+    "status": 200,
+    "text": "Skip to content C Classroom Cai VântParent YOUR CLASSROOM HomeAssignmentsMessages KEEP IN TOUCH Messages Questions, encouragement and the little things that help. You can read your conversations and your child’s messages. Parents cannot send messages here. Mira Lumen → Cai Vânt22 Dec 2026, 11:00 UTC The next task has six short steps. About Élia Vânt Élia Vânt → Mira Lumen23 Dec 2026, 12:00 UTC I would like to press a leaf for my notebook. About Élia Vânt Classroom One place for schoolwork and conversations.",
+    "truncated": false
+   }
+  }
+ }
+]

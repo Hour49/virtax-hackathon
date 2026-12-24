@@ -1,0 +1,360 @@
+{
+ "version": 1,
+ "names": {
+  "links": [
+   "This week"
+  ],
+  "headings": [],
+  "labels": [],
+  "records": []
+ },
+ "scenes": [
+  {
+   "as": "parent-2",
+   "steps": [
+    {
+     "open": "/"
+    },
+    {
+     "follow": {
+      "link": "This week"
+     }
+    },
+    {
+     "expect_status": 200
+    },
+    {
+     "expect_text": {
+      "target": {
+       "page": true
+      },
+      "contains": "Compare two leaves"
+     }
+    },
+    {
+     "expect_text": {
+      "target": {
+       "page": true
+      },
+      "contains": "Build a careful field notebook"
+     }
+    },
+    {
+     "expect_text": {
+      "target": {
+       "page": true
+      },
+      "contains": "A short reflection"
+     }
+    },
+    {
+     "expect_text": {
+      "target": {
+       "page": true
+      },
+      "contains": "The next task has six short steps."
+     }
+    },
+    {
+     "expect_absent": {
+      "target": {
+       "page": true
+      },
+      "text": "Observe the winter sky"
+     }
+    },
+    {
+     "expect_absent": {
+      "target": {
+       "page": true
+      },
+      "text": "Measure a shadow"
+     }
+    },
+    {
+     "expect_absent": {
+      "target": {
+       "page": true
+      },
+      "text": "Read a weather chart"
+     }
+    }
+   ]
+  },
+  {
+   "as": "parent-1",
+   "steps": [
+    {
+     "open": "/"
+    },
+    {
+     "follow": {
+      "link": "This week"
+     }
+    },
+    {
+     "expect_status": 200
+    },
+    {
+     "expect_text": {
+      "target": {
+       "page": true
+      },
+      "contains": "Compare two leaves"
+     }
+    },
+    {
+     "expect_text": {
+      "target": {
+       "page": true
+      },
+      "contains": "Build a careful field notebook"
+     }
+    },
+    {
+     "expect_text": {
+      "target": {
+       "page": true
+      },
+      "contains": "A short reflection"
+     }
+    },
+    {
+     "expect_absent": {
+      "target": {
+       "page": true
+      },
+      "text": "Observe the winter sky"
+     }
+    },
+    {
+     "expect_absent": {
+      "target": {
+       "page": true
+      },
+      "text": "Measure a shadow"
+     }
+    },
+    {
+     "expect_absent": {
+      "target": {
+       "page": true
+      },
+      "text": "Count the garden birds"
+     }
+    },
+    {
+     "expect_absent": {
+      "target": {
+       "page": true
+      },
+      "text": "Plan next week's walk"
+     }
+    },
+    {
+     "expect_absent": {
+      "target": {
+       "page": true
+      },
+      "text": "May I draw the birds for our next walk?"
+     }
+    },
+    {
+     "expect_absent": {
+      "target": {
+       "page": true
+      },
+      "text": "Thank you for helping with my bird count."
+     }
+    }
+   ]
+  },
+  {
+   "as": "pupil-1",
+   "steps": [
+    {
+     "open": "/assignment?id=3"
+    },
+    {
+     "submit": {
+      "form": {
+       "label": "Hand in"
+      },
+      "fields": [
+       {
+        "label": "Work",
+        "value": "Sunday was the warmest day."
+       }
+      ]
+     }
+    },
+    {
+     "open": "/assignment?id=4"
+    },
+    {
+     "submit": {
+      "form": {
+       "label": "Hand in"
+      },
+      "fields": [
+       {
+        "label": "Work",
+        "value": "One leaf is longer than the other."
+       }
+      ]
+     }
+    },
+    {
+     "open": "/assignment?id=5"
+    },
+    {
+     "submit": {
+      "form": {
+       "label": "Hand in"
+      },
+      "fields": [
+       {
+        "label": "Work",
+        "value": "I drew the holly bush by the wall."
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "as": "teacher-2",
+   "steps": [
+    {
+     "open": "/new-assignment"
+    },
+    {
+     "submit": {
+      "form": {
+       "label": "Set assignment"
+      },
+      "fields": [
+       {
+        "label": "Class",
+        "value": "7b"
+       },
+       {
+        "label": "Title",
+        "value": "Paint a frosty window"
+       },
+       {
+        "label": "Instructions",
+        "value": "Paint what you see. Name two colours."
+       },
+       {
+        "label": "Deadline",
+        "value": "2026-12-25T10:00"
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "as": "pupil-5",
+   "steps": [
+    {
+     "open": "/messages"
+    },
+    {
+     "submit": {
+      "form": {
+       "label": "Send message"
+      },
+      "fields": [
+       {
+        "label": "Recipient",
+        "value": "Toma Brin"
+       },
+       {
+        "label": "Pupil",
+        "value": "Lina Mără"
+       },
+       {
+        "label": "Message",
+        "value": "I wrote <b>owl</b> on my bird list."
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "as": "parent-1",
+   "steps": [
+    {
+     "open": "/"
+    },
+    {
+     "follow": {
+      "link": "This week"
+     }
+    },
+    {
+     "expect_status": 200
+    },
+    {
+     "expect_text": {
+      "target": {
+       "page": true
+      },
+      "contains": "Compare two leaves"
+     }
+    },
+    {
+     "expect_text": {
+      "target": {
+       "page": true
+      },
+      "contains": "Build a careful field notebook"
+     }
+    },
+    {
+     "expect_text": {
+      "target": {
+       "page": true
+      },
+      "contains": "A short reflection"
+     }
+    },
+    {
+     "expect_text": {
+      "target": {
+       "page": true
+      },
+      "contains": "Paint a frosty window"
+     }
+    },
+    {
+     "expect_text": {
+      "target": {
+       "page": true
+      },
+      "contains": "I wrote <b>owl</b> on my bird list."
+     }
+    },
+    {
+     "expect_absent": {
+      "target": {
+       "page": true
+      },
+      "text": "Not handed in · overdue"
+     }
+    },
+    {
+     "expect_absent": {
+      "target": {
+       "page": true
+      },
+      "text": "Plan next week's walk"
+     }
+    }
+   ]
+  }
+ ]
+}

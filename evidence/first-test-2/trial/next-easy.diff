@@ -1,0 +1,13 @@
+--- a/guests/class-app/pages/home.php
++++ b/guests/class-app/pages/home.php
+@@ -33,8 +33,8 @@
+         . '<section class="panel">'
+         . '<p class="eyebrow">SCHOOLWORK</p>'
+         . '<p class="number">' . count($assignments) . '</p>'
+-        . '<h2>Assignments to view</h2>'
+-        . '<p>All the work shared with you, in deadline order.</p>'
++        . '<h2>Assignments for you</h2>'
++        . '<p>All the work shared with you. The first deadline comes first.</p>'
+         . '</section>'
+         . '<section class="panel">'
+         . '<p class="eyebrow">CONVERSATIONS</p>'
