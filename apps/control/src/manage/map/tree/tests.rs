@@ -71,6 +71,7 @@ fn stands(id: &str, result: VersionResult) -> Stands {
         tries: 3,
         failures: BTreeMap::new(),
         not_seen: NotSeen::default(),
+        asks: None,
     }
 }
 

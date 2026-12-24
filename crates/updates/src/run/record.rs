@@ -1,8 +1,12 @@
 //! The update's row in the ledger. It is the only state of the run, and it is stored before anything that
 //! it speaks of begins.
+//!
+//! The run and the owner write into the same row, also at the same time. So every store holds `Alone`, reads the
+//! row again, and changes only what it is about.
 
 use super::{NotDone, Updates};
-use crate::plan::{Event, Versions, apply};
+use crate::plan::{Event, Refused, Versions, apply};
+use futures_util::lock::MutexGuard;
 use std::collections::BTreeMap;
 use yours_core::ports::ledger::LedgerError;
 use yours_core::version::{UpdateRecord, UpdateState};
@@ -48,7 +52,30 @@ impl Going {
     }
 }
 
+/// Nobody else stores the row until it is dropped.
+pub(super) struct Alone<'a>(#[expect(dead_code)] MutexGuard<'a, ()>);
+
+/// The record after all of these events.
+pub(super) fn after(going: &Going, events: &[Event]) -> Result<UpdateRecord, Refused> {
+    let mut next = going.record.clone();
+    for event in events {
+        next = apply(&next, &going.versions, event)?;
+    }
+    Ok(next)
+}
+
 impl Updates {
+    pub(super) async fn alone(&self) -> Alone<'_> {
+        Alone(self.row.lock().await)
+    }
+
+    /// The row as it is now. The owner can have answered since it was read.
+    pub(super) async fn alone_with(&self, going: &mut Going) -> Result<Alone<'_>, NotDone> {
+        let alone = self.alone().await;
+        going.record = self.going_on().await?.ok_or(NotDone::NoUpdate)?;
+        Ok(alone)
+    }
+
     /// `None`: no update is going on.
     pub(super) async fn going_on(&self) -> Result<Option<UpdateRecord>, LedgerError> {
         let all = self.parts.ledger.updates().await?;
@@ -57,6 +84,7 @@ impl Updates {
 
     pub(super) async fn store(
         &self,
+        _alone: &Alone<'_>,
         going: &mut Going,
         next: UpdateRecord,
     ) -> Result<(), LedgerError> {
@@ -65,23 +93,23 @@ impl Updates {
             self.parts.ledger.replace_update(was, &next).await?;
             going.record = next;
         }
+        self.old_test.ends_if_needless(going);
         Ok(())
     }
 
     /// Stores all of these events at once, or none.
     pub(super) async fn tell(&self, going: &mut Going, events: &[Event]) -> Result<(), NotDone> {
-        let mut next = going.record.clone();
-        for event in events {
-            next = apply(&next, &going.versions, event)?;
-        }
-        Ok(self.store(going, next).await?)
+        let alone = self.alone_with(going).await?;
+        let next = after(going, events)?;
+        Ok(self.store(&alone, going, next).await?)
     }
 
     /// The first reason stays.
     pub(super) async fn stops(&self, going: &mut Going, why: &str) -> Result<(), NotDone> {
-        let mut next = apply(&going.record, &going.versions, &Event::Stopped)?;
+        let alone = self.alone_with(going).await?;
+        let mut next = after(going, &[Event::Stopped])?;
         next.why_stopped.get_or_insert_with(|| why.to_owned());
-        Ok(self.store(going, next).await?)
+        Ok(self.store(&alone, going, next).await?)
     }
 
     /// A switch that went back leaves an update that is stopped and does not say why.
