@@ -61,7 +61,7 @@ How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The
 | `crates/checks` | Runs a check document against a version | `core`, `scraper`, `html5ever` |
 | `crates/updates` | Copy, rebuild, compare, switch | `core`, `scraper`, `html5ever`, `diffy` |
 | `crates/sharing` | Matching, factory, approval | `core` |
-| `crates/adapters/*` | The real side of each port | `core`, tokio, `tokio-stream`, `sha2`, and **one** library that talks to the outside |
+| `crates/adapters/*` | The real side of each port | `core`, tokio, `tokio-stream`, `sha2`, `postgres-protocol`, and **one** library that talks to the outside |
 | `crates/testkit` | A fake for every port, builders for test data | `core` |
 | `apps/control` | HTTP routes, settings, wiring | Everything, `axum`, `hyper` |
 | `apps/doorman` | The host service | `core`, tokio, `hyper` and `tonic` with their helpers, virtax's `hosted.proto`. No database library |

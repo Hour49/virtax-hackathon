@@ -13,6 +13,9 @@ mod release;
 mod repeats;
 mod rights;
 mod saves;
+pub mod school;
+#[cfg(test)]
+mod school_tests;
 #[cfg(test)]
 mod tests;
 mod worlds;
