@@ -6,7 +6,7 @@
 use std::collections::HashSet;
 use std::ffi::OsStr;
 use std::fs;
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::os::unix::ffi::OsStrExt;
 use std::path::PathBuf;
@@ -140,7 +140,9 @@ fn a_start_that_takes_long_says_so_and_can_be_stopped() {
     settings["virtax_api"] = silent.into();
     settings["public_address"] = public.clone().into();
     settings["data_address"] = "127.0.0.1:0".into();
-    settings["ledger_file"] = "/nowhere/ledger.sqlite".into();
+    let ledger = format!("silent-{}.sqlite", std::process::id());
+    let ledger = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(ledger);
+    settings["ledger_file"] = ledger.to_str().unwrap().into();
     let mut command = control(&profile("live-silent.json", &settings.to_string()));
     let long = "synthetic-secret-for-tests-0123456789";
     command.env("CONTROL_DOORMAN_KEY", long);
@@ -148,7 +150,16 @@ fn a_start_that_takes_long_says_so_and_can_be_stopped() {
     command.env("CONTROL_VIRTAX_KEY", "synthetic");
     let mut program = Program(command.stdout(Stdio::piped()).spawn().unwrap());
     // From now on it waits for virtax.
-    let _called = virtax.accept().unwrap();
+    virtax.set_nonblocking(true).unwrap();
+    let _called = loop {
+        match virtax.accept() {
+            Ok(called) => break called,
+            Err(error) => assert_eq!(error.kind(), ErrorKind::WouldBlock),
+        }
+        let ended = program.0.try_wait().unwrap();
+        assert!(ended.is_none(), "it ended before it asked virtax");
+        std::thread::yield_now();
+    };
 
     let page = ask(&public, "app.localhost");
     assert!(page.starts_with("HTTP/1.1 503 "), "{page}");
@@ -166,6 +177,7 @@ fn a_start_that_takes_long_says_so_and_can_be_stopped() {
     let mut output = program.0.stdout.take().unwrap();
     output.read_to_string(&mut said).unwrap();
     assert_eq!(said, "", "it was never ready");
+    fs::remove_file(ledger).unwrap();
 }
 
 #[test]

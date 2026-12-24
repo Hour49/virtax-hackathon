@@ -29,6 +29,10 @@ clean() {
     local code=$?
     trap - EXIT
     [ -z "$control" ] || { kill -9 "$control" 2>/dev/null || true; wait "$control" 2>/dev/null || true; }
+    # A cut that did not work can leave one behind, also one that stands still.
+    for file in "$work"/*.pid; do
+        [ -e "$file" ] && [ "$(readlink "/proc/$(<"$file")/exe")" = "$bin/first-database" ] && kill -9 "$(<"$file")" || true
+    done
     [ "$code" = 0 ] || tail -n 5 "$work"/*.said >&2 || true
     # One that was just starting can be back for a moment after the stop, so there is a second try.
     for mark in "$RUN" $cut_off; do remove_ours "$mark" || remove_ours "$mark" || code=1; done
@@ -101,37 +105,52 @@ part "first-database, cut off and called again"
 the_machine() { ours machine "$RUN-$1"; }                   # NAME: id, phase, wanted, label
 has_a_disk() { [ "$(count disk "$RUN-$1")" -gt 0 ]; }       # NAME
 has_a_machine() { [ -n "$(the_machine "$1")" ]; }           # NAME
-runs() { the_machine "$1" | grep -q ' running '; }          # NAME
 answers() { [ "$(sql "$1" 'SELECT 1')" = 1 ]; }             # MACHINE
-waits_for_us() { [ "$(sql "$machine" "SELECT count(*) FROM pg_stat_activity WHERE application_name = 'data-service' AND wait_event_type = 'Lock'")" = 1 ]; }
+waits_for_us() { [ "$(sql "$1" "SELECT count(*) FROM pg_stat_activity WHERE application_name = 'data-service' AND wait_event_type = 'Lock'")" = 1 ]; }
+is_locked() { [ "$(sql "$1" "SELECT count(*) FROM pg_stat_activity WHERE wait_event = 'PgSleep'")" = 1 ]; } # MACHINE
 at_the_disk() { soon 60 has_a_disk disk; }
 at_the_machine() { soon 200 has_a_machine machine; }
 at_the_filling() {
-    soon 200 runs filling
+    local machine
+    soon 200 has_a_machine filling
+    # It stands still until nobody can make a table any more. Then it goes on and waits for us.
+    kill -STOP "$program"
     machine=$(the_machine filling | cut -d ' ' -f 1)
-    # Nobody makes a table while this holds. It tries until the database answers, sooner than we do.
+    soon 60 answers "$machine"
     vx machine exec "$machine" --no-terminal --timeout 40s -- su postgres -c \
-        'until psql -qc "BEGIN; LOCK TABLE pg_class IN SHARE MODE; SELECT pg_sleep(30)"; do :; done' >/dev/null 2>&1 &
-    soon 20 waits_for_us
+        'psql -qc "BEGIN; LOCK TABLE pg_class IN SHARE MODE; SELECT pg_sleep(30)"' >/dev/null 2>&1 &
+    soon 20 is_locked "$machine"
+    kill -CONT "$program"
+    soon 20 waits_for_us "$machine"
 }
-for name in disk machine filling; do
-    cut_off+=" $RUN-$name"
-    profile "$name" "$RUN-$name"
-    "$bin/first-database" "$work/$name.json" >"$work/$name.said" 2>&1 &
+cut_it_off() { # NAME
+    local program code=0
+    profile "$1" "$RUN-$1"
+    "$bin/first-database" "$work/$1.json" >"$work/$1.said" 2>&1 &
     program=$!
-    "at_the_$name"
-    left=$(the_machine "$name")
-    kill -9 "$program" 2>/dev/null || die "$name: it had ended already: $(cat "$work/$name.said")"
+    echo "$program" >"$work/$1.pid"
+    "at_the_$1"
+    kill -9 "$program" 2>/dev/null || die "$1: it had ended already: $(cat "$work/$1.said")"
     wait "$program" 2>/dev/null || true
-    echo "            cut off at the $name, with '$(cut -d ' ' -f 2,3 <<<"$left")' (machines, disks, networks, points: $(things "$RUN-$name"))"
-    code=0
-    "$bin/first-database" "$work/$name.json" >"$work/$name.said" 2>&1 || code=$?
-    expect "cut off at the $name: the second call makes it" 0 "$code"
-    expect "cut off at the $name: one machine, one disk, one network, no point" "1 1 1 0" "$(things "$RUN-$name")"
-    expect "cut off at the $name: with the school" "$(jq '.people | length' "$ROOT/contracts/seed.json")" \
-        "$(sql "$(the_machine "$name" | cut -d ' ' -f 1)" 'SELECT count(*) FROM people' || true)"
-    remove_ours "$RUN-$name"
-done
+    echo "            cut off at the $1, machine '$(the_machine "$1" | cut -d ' ' -f 2,3)' (machines, disks, networks, points: $(things "$RUN-$1"))"
+    "$bin/first-database" "$work/$1.json" >"$work/$1.said" 2>&1 || code=$?
+    expect "cut off at the $1: the second call makes it" 0 "$code"
+    expect "cut off at the $1: one machine, one disk, one network, no point" "1 1 1 0" "$(things "$RUN-$1")"
+    expect "cut off at the $1: with the school" "$(jq '.people | length' "$ROOT/contracts/seed.json")" \
+        "$(sql "$(the_machine "$1" | cut -d ' ' -f 1)" 'SELECT count(*) FROM people' || true)"
+    remove_ours "$RUN-$1"
+}
+cut_off="$RUN-disk $RUN-machine $RUN-filling"
+# The first one alone: the image is new to virtax then. The other two side by side.
+cut_it_off disk
+cut_it_off machine >"$work/machine.lines" 2>&1 &
+one=$!
+code=0
+cut_it_off filling || code=$?
+wait "$one" || code=$?
+cat "$work/machine.lines"
+[ "$code" = 0 ] || die "a cut did not work"
+checks=$((checks + 3)) failed=$((failed + $(grep -c ^FAILED "$work/machine.lines" || true)))
 
 part "first-database"
 profile live "$RUN"
