@@ -20,6 +20,10 @@ A test program starts `control`'s own wiring (`golden-1-live serve`), and nothin
 itself, because the script has to read the ledger, and whoever opens the file a second time holds up its commits. So the script asks for it,
 and the answer comes through the connection that is already there.
 
+**Which kind of build it is.** The live profile uses no fake: virtax, the databases, the ledger, the clock and the AI are the real ones.
+But the program contains the test kit with its fakes, because its offline profile and the rehearsal need them. The live profile takes
+two things from there, both of the invented school: the people whom one can choose at the sign-in, and the fixed time of the test worlds.
+
 It needs the VM of [infra](../../infra/README.md), and nobody else may use it. It also needs `npm ci --ignore-scripts` in
 [evidence/browser](../browser/README.md), and a `claude` that is signed in. That sign-in is for the owner's own wishes only (spec 04).
 
