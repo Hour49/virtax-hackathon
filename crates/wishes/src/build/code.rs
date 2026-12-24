@@ -72,8 +72,9 @@ impl Job {
             happened: why,
         };
         let question = about.question(settings, try_number);
-        let Some(answer) = self.ask(&question).await? else {
-            return Ok(self.cut_off("Make a smaller change."));
+        let answer = match self.ask(&question, "Make a smaller change.").await? {
+            Ok(answer) => answer,
+            Err(done) => return Ok(done),
         };
         let built = match self.build(app, &checks, &question, &answer).await {
             // No other try comes, so the owner has to see that the check was refused.

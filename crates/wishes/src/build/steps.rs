@@ -70,7 +70,7 @@ pub(super) enum Done {
 /// An answer that used up its try.
 #[derive(Serialize, Deserialize)]
 pub(super) struct Unusable {
-    /// `None`: it was cut off.
+    /// `None`: there was none, or it was cut off.
     pub answer: Option<String>,
     pub why: String,
 }
@@ -333,19 +333,23 @@ impl Job {
         })
     }
 
-    /// `None`: the answer was cut off.
-    pub(super) async fn ask(&self, question: &Question) -> Result<Option<String>, Stop> {
-        match self.tools.ports.model.ask(question).await {
-            Ok(reply) => Ok(Some(reply.text)),
-            Err(ModelError::CutOff) => Ok(None),
-            Err(error) => Err(later(error)),
-        }
-    }
-
-    pub(super) fn cut_off(&self, advice: &str) -> Done {
-        let most = with_commas(self.asked.settings.max_answer_tokens);
-        let why = format!("The answer was cut off at {most} tokens. {advice}");
-        Done::Unusable(Unusable { answer: None, why })
+    /// The inner error: there is no answer, and the try is used up. `advice` is for one that got too long.
+    pub(super) async fn ask(
+        &self,
+        question: &Question,
+        advice: &str,
+    ) -> Result<Result<String, Done>, Stop> {
+        let why = match self.tools.ports.model.ask(question).await {
+            Ok(reply) => return Ok(Ok(reply.text)),
+            Err(ModelError::CutOff) => {
+                let most = with_commas(self.asked.settings.max_answer_tokens);
+                format!("The answer was cut off at {most} tokens. {advice}")
+            }
+            // As our own trouble, it would be paid again each time that the wish goes on.
+            Err(ModelError::NoText) => "There was no answer.".to_owned(),
+            Err(error) => return Err(later(error)),
+        };
+        Ok(Err(Done::Unusable(Unusable { answer: None, why })))
     }
 
     async fn check(&self, app: &App, last: Option<Unusable>, try_number: u8) -> Result<Done, Stop> {
@@ -358,8 +362,9 @@ impl Job {
             last,
         };
         let question = about.question(settings, try_number);
-        let Some(answer) = self.ask(&question).await? else {
-            return Ok(self.cut_off("Write a shorter test."));
+        let answer = match self.ask(&question, "Write a shorter test.").await? {
+            Ok(answer) => answer,
+            Err(done) => return Ok(done),
         };
         let frozen = self.freeze(app, &answer).await;
         used_up(frozen.map(Done::Frozen), answer)

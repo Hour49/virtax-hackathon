@@ -558,3 +558,31 @@ fn a_run_with_the_wish_needs_a_result_for_every_step() {
         assert!(matches!(end, Ok(End::Checked(_))), "{end:?}");
     }
 }
+
+/// As our own trouble, it would be paid again each time that the wish goes on.
+#[test]
+fn an_ai_that_gives_no_text_gets_three_questions() {
+    let declines = |setup: &Setup| {
+        for _ in 0..3 {
+            setup.model.faults.next((), ModelError::NoText);
+        }
+    };
+    let [check, code] = [setup(), setup()];
+    declines(&check);
+    let end = run(check.builder.start(wish()));
+    assert_eq!(end, Ok(End::No(No::NoCheck)));
+    assert_eq!(check.model.asked().len(), 3);
+    let what = "WHY IT CANNOT BE USED ===\nThere was no answer.\n";
+    assert!(check.last_input().ends_with(what), "{}", check.last_input());
+
+    // The question about the code has no recorded answer, so this wish waits until the AI declines.
+    let end = run(code.builder.start(wish()));
+    assert!(matches!(end, Err(NotYet::Later { .. })), "{end:?}");
+    let asked = code.model.asked().len();
+    declines(&code);
+    let end = run(code.builder.go_on(&wish().version));
+    assert_eq!(end, Ok(End::No(No::NoCode)));
+    assert_eq!(code.model.asked().len(), asked + 3);
+    let what = "WHAT HAPPENED ===\nThere was no answer.\n";
+    assert!(code.last_input().ends_with(what), "{}", code.last_input());
+}
