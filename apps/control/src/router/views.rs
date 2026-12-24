@@ -1,10 +1,11 @@
 //! Bounded, process-local views. A cookie authenticates exactly one immutable view binding.
 
+use super::forms::{Issued, RepeatedId};
 use super::headers;
 use super::routing::Binding;
 use super::{Router, Show, View, ViewError};
 use http::{HeaderMap, Request};
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 use std::sync::{MutexGuard, PoisonError};
 use yours_core::ids::{FormId, PersonId};
 use yours_core::ports::live::StoreError;
@@ -14,7 +15,6 @@ use yours_core::time::Time;
 const MAX_VIEWS: usize = 4096;
 /// Open ones, and as many ended ones, over all sessions of a person.
 const MAX_PERSON_VIEWS: usize = 32;
-const MAX_FORMS: usize = 256;
 pub(super) const COOKIE: &str = "__Host-view";
 const ENTER: &str = "/_enter?code=";
 
@@ -35,8 +35,8 @@ struct Record {
     code: Option<Secret<String>>,
     code_until: Time,
     cookie: Secret<String>,
-    /// Oldest first. `None`: the view was pushed out by newer ones of its person.
-    forms: Option<VecDeque<(FormId, Time)>>,
+    /// `None`: the view was pushed out by newer ones of its person.
+    forms: Option<Issued>,
 }
 
 #[derive(Default)]
@@ -59,8 +59,8 @@ pub(super) enum ViewRefused {
     Request(#[from] headers::Invalid),
     #[error("the view has ended")]
     Over,
-    #[error("the random form ID was repeated")]
-    RepeatedId,
+    #[error(transparent)]
+    RepeatedId(#[from] RepeatedId),
 }
 
 impl Views {
@@ -145,7 +145,7 @@ impl Router {
             code: Some(code),
             code_until: now.plus(self.settings.code_life.as_secs()),
             cookie: Secret::new(random()),
-            forms: Some(VecDeque::new()),
+            forms: Some(Issued::default()),
         };
         self.views().insert(record, now)?;
         Ok(View {
@@ -209,16 +209,7 @@ impl Router {
             .get_mut(&grant.address)
             .ok_or(ViewRefused::Credential)?;
         let forms = record.forms.as_mut().ok_or(ViewRefused::Over)?;
-        forms.retain(|(_, until)| now < *until);
-        let form = FormId::random(self.outside.ids.as_ref());
-        if forms.iter().any(|(known, _)| *known == form) {
-            return Err(ViewRefused::RepeatedId);
-        }
-        if forms.len() >= MAX_FORMS {
-            forms.pop_front();
-        }
-        forms.push_back((form.clone(), now.plus(self.settings.form_life.as_secs())));
-        Ok(form)
+        Ok(forms.issue(self.outside.ids.as_ref(), now, self.settings.form_life)?)
     }
 
     pub(super) fn view_is_over(&self, grant: &Grant) -> bool {
@@ -234,11 +225,7 @@ impl Router {
             .records
             .get(&grant.address)
             .and_then(|record| record.forms.as_ref())
-            .is_some_and(|forms| {
-                forms
-                    .iter()
-                    .any(|(known, until)| known == form && self.outside.clock.now() < *until)
-            })
+            .is_some_and(|forms| forms.knows(form, self.outside.clock.now()))
     }
 }
 
@@ -289,7 +276,7 @@ mod tests {
             code: None,
             code_until: now,
             cookie: secret("cookie"),
-            forms: Some(VecDeque::new()),
+            forms: Some(Issued::default()),
         }
     }
 

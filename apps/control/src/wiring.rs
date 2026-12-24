@@ -10,6 +10,7 @@ use crate::router::{self, Router};
 use crate::shell::settings::{Outside, Scheme, Settings};
 use crate::shell::site::{Answered, Site, Sites};
 use crate::shell::work::{Jobs, Work};
+use crate::visits::{self, Visits};
 use http::{HeaderValue, Request, Response};
 use std::sync::Arc;
 use yours_access::Access;
@@ -22,6 +23,7 @@ use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::{LiveStore, ReleaseState};
 use yours_core::ports::router::PageGate;
 use yours_core::ports::system::{Clock, Ids};
+use yours_core::ports::versions::Observations;
 use yours_core::secret::Secret;
 use yours_core::time::Time;
 use yours_testkit::fleet::FakeFleet;
@@ -50,6 +52,8 @@ pub struct Mounted {
     /// The router's gate, for the switch of an update.
     pub gate: Arc<dyn PageGate>,
     pub work: Vec<Arc<dyn Work>>,
+    /// Visits to test worlds, for checks and for the tests of an update.
+    pub observations: Arc<dyn Observations>,
 }
 
 /// `pass_key` signs the passes. It is random and made at every start.
@@ -62,6 +66,18 @@ pub async fn mount(ports: Ports, router: router::Settings, pass_key: [u8; 32]) -
         vec![],
     ));
     let pages = frame::Settings::new(&router.scheme, &router.host, invented_people());
+    let visits = visits::Outside {
+        live: ports.live.clone(),
+        release: ports.release.clone(),
+        ledger: ports.ledger.clone(),
+        access: access.clone(),
+        dialer: ports.dialer.clone(),
+        clock: ports.clock.clone(),
+        ids: ports.ids.clone(),
+    };
+    // Every test world has the time of the invented school.
+    let fixed_time = School::invented().now.0;
+    let observations = Arc::new(Visits::new(visits, visits::Settings::new(fixed_time)));
     let jobs = Jobs::new(ports.live.clone(), ports.release.clone(), vec![]);
     let outside = router::Outside {
         live: ports.live,
@@ -93,6 +109,7 @@ pub async fn mount(ports: Ports, router: router::Settings, pass_key: [u8; 32]) -
         },
         gate: router,
         work: vec![Arc::new(jobs)],
+        observations,
     }
 }
 
