@@ -9,10 +9,14 @@ the runs are made in a nested VM on a busy computer, and their own head says tha
 has a mark {{name}} for each of them. PAGE.html is the page "Try to break it" as evidence/break-it/page made it: its
 cards are counted by their marks, and each card that the template shows must be on it in the same state.
 
+The page also says how often the whole update has passed. That is counted from the stored runs that lie in the
+folder of RESULT.txt and are not newer than it (golden-2-DATE-TIME.txt): a run passed if it says "N checks, 0 failed"
+and "ended with: 0".
+
 It ends with
     0  the page is written
-    2  nothing is written: a line that a rule needs is missing or can't be read, the run has not passed, or one of
-       the four people of the page is not in it
+    2  nothing is written: a line that a rule needs is missing or can't be read, the run has not passed, one of
+       the four people of the page is not in it, or the pages for the pictures are not the ones that this run kept
 
 --draft writes a page to look at: with the yellow bar, with the marks that still wait, and also for a run that has
 not passed or lacks a person. The bar says why, and a person who is not in the run has a card that says so. A
@@ -22,8 +26,8 @@ The template: {{name}} is a value, {{#draft}}...{{/draft}} stays only in a draft
 real page. The real page may have no mark that waits for something (class="wait").
 
 The pictures are not made here: pictures.sh beside this file makes them from the pages that a run stored. The real
-page says that they are those pages, so it is refused unless FOLDER has them: <person>-before.html and
-<person>-after.html for each of the four. No run stores them yet (README.md beside this file says what is missing).
+page says that they are those pages, so it is refused unless the run's file says that it kept them, and FOLDER is
+the folder beside that file (RESULT-shown) and has <person>-before.html and <person>-after.html for each of the four.
 """
 import argparse
 import datetime
@@ -38,6 +42,17 @@ PEOPLE = ("pupil-3", "teacher-1", "parent-2", "teacher-2")
 MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
           "November", "December")
 
+
+# Who pressed "Begin" and said the owner's yes: the two lines of the run for each way. A test program does both, by
+# a call in the owner's place or through the owner's own pages. The page has a sentence for each.
+BY_CALL = ("it has begun", "the owner says yes to each question")
+BY_PAGES = ('the owner presses "Begin" on their page', "the owner looks at the pages of each question and says yes there")
+
+# How a stored run is named. The names of one day sort by their time.
+STORED = re.compile(r"golden-2-\d{4}-\d\d-\d\d-\d{6}\.txt")
+# Runs that failed between two that passed, and whose cause is written down as a mistake of ours: the run, and where
+# it says so. The page says "by a mistake of ours" of them, so a failed run that is not here writes nothing.
+OURS = {"golden-2-2026-12-24-160230": "evidence/golden-2/README.md, run 9"}
 
 # What a look can show that is neither the app nor an error: the kind in the run's file, and the words of the page.
 NOTES = {"told-of-the-update": "showed the note that the app is newer now", "asked-to-wait": "asked the person to wait",
@@ -122,6 +137,16 @@ def read(text):
     # Who said "Begin" and "yes": in this script a test program does, in the owner's place, and the page says so.
     if run["command"].split()[0] != "apps/control/tests/golden-2-live.sh":
         raise Missing(f"the page says that a test program pressed the owner's buttons, and knows that only of golden-2-live.sh: {run['command']}")
+    begun = re.findall(r"^    ok  (%s)$" % "|".join(re.escape(way[0]) for way in (BY_CALL, BY_PAGES)), text, re.M)
+    said_yes = re.findall(r"^    ok  (%s)$" % "|".join(re.escape(way[1]) for way in (BY_CALL, BY_PAGES)), text, re.M)
+    for name, (begin, yes) in (("call", BY_CALL), ("pages", BY_PAGES)):
+        if begun == [begin] and said_yes == ([yes] if run["asked"] else []):
+            run["owner_by"] = name
+            break
+    else:
+        raise Missing(f"how the owner's buttons were pressed can't be read: begun by {begun}, yes by {said_yes}")
+    # Whether the run says that it kept each person's page, before the update and after it.
+    run["kept_pages"] = sorted(re.findall(r"^    ok  the page and the style sheet of each person are kept, (before|after) the update$", text, re.M))
 
     record = one(text, r'^(\{"id":.*"versions":.*\})$', "the update's record")
     try:
@@ -170,6 +195,32 @@ def read(text):
     return run
 
 
+def passed(text):
+    """Whether a stored run got to its end by itself with every check ok."""
+    return bool(re.search(r"^\d+ checks, 0 failed, \d+ s$", text, re.M) and re.search(r"^ended with: 0$", text, re.M))
+
+
+def history(file):
+    """The stored runs in the folder of this one, up to it: how many passed, how many failed between the first and
+    the last of those, how many came before the first, and whether this one passed."""
+    if not STORED.fullmatch(file.name):
+        raise Missing(f"the run's file is not named like a stored run (golden-2-DATE-TIME.txt), so the runs before it can't be counted: {file.name}")
+    went = [(other.stem, passed(other.read_text(encoding="utf-8")))
+            for other in sorted(file.parent.iterdir()) if STORED.fullmatch(other.name) and other.name <= file.name]
+    good = [at for at, (_, ok) in enumerate(went) if ok]
+    if not good:
+        return {"passes": 0, "between": 0, "earlier": len(went), "this": False}
+    between = [name for name, ok in went[good[0]:good[-1]] if not ok]
+    unknown = [name for name in between if name not in OURS]
+    if unknown:
+        raise Missing("a run failed between two that passed, and fill.py does not know whose mistake it was (OURS): " + ", ".join(unknown))
+    return {"passes": len(good), "between": len(between), "earlier": good[0], "this": went[-1][1]}
+
+
+def times(count):
+    return {1: "once", 2: "twice"}.get(count, f"{count} times")
+
+
 def attacks(page, template):
     """The counts of the page "Try to break it", by the marks of its cards."""
     card = r'<article[^>]*data-attack="([^"]+)"[^>]*data-state="([^"]+)"[^>]*>(.*?)</article>'
@@ -188,8 +239,9 @@ def attacks(page, template):
     return {"scenes": str(len(cards)), "stopped_shown": str(shown), "not_shown": str(len(cards) - shown - still), "still_works": str(still)}
 
 
-def refusals(run, shown):
-    """Why this run may not fill the public page. Empty: it may. `shown` is the folder of the pages it stored, or `None`."""
+def refusals(run, shown, beside):
+    """Why this run may not fill the public page. Empty: it may. `shown` is the folder of the pages it stored, or
+    `None`. `beside` is where that folder has to be: next to the run's file, under its name with "-shown"."""
     why = []
     if run["failed"] or run["ended"]:
         why.append(f"the run has not passed: {run['checks'] - run['failed']} of {run['checks']} checks")
@@ -208,6 +260,13 @@ def refusals(run, shown):
              if shown is None or not (shown / f"{person}-{when}.html").is_file()]
     if lacks:
         why.append("the run stored no page for the pictures" if shown is None else "the run's stored pages lack " + ", ".join(lacks))
+    if shown is not None:
+        # The page says that the pictures are of this run. So the run has to say that it kept them, and the folder
+        # has to be the one that lies beside its file.
+        if run["kept_pages"] != ["after", "before"]:
+            why.append("the run's file does not say that it kept each person's page, before the update and after it")
+        if shown.resolve() != beside.resolve():
+            why.append(f"the stored pages are not the folder beside the run's file ({beside.name})")
     return why
 
 
@@ -242,8 +301,8 @@ def outcome(person, run):
     return "stay", "Back on the main app", "No new version passed its check, and the old one was not safe with the new data. Our page says why."
 
 
-def marks(run, draft_because):
-    """The value of each {{mark}} of the template."""
+def marks(run, past, draft_because):
+    """The value of each {{mark}} of the template. `past` is what `history` counted."""
     others = sum(1 for person, they in run["people"].items() if person not in PEOPLE and they["wish"])
     plain = sum(1 for person, they in run["people"].items() if person not in PEOPLE and not they["wish"])
     with_wish = [they for they in run["people"].values() if they["wish"]]
@@ -271,8 +330,16 @@ def marks(run, draft_because):
         "class:switch_saves": "against" if run["switch_not_saved"] else "",
         "wishes_along": f"{along} of {len(with_wish)}", "wishes_rest": (". " + ", and ".join(rest)) if rest else "",
         "ways": {0: "No wish went", 1: "One way", 2: "Two ways", 3: "Three ways"}[ways],
-        "asked_words": "" if not asked else (", and the yes when the owner was asked about "
-                                             + ("one version" if asked == 1 else f"{asked} versions") + " that looked different"),
+        # Only a run that passed is told as one of those that passed. The draft of another one says nothing of them.
+        "runs_words": "" if not past["this"] else (
+            f"The whole update has passed {times(past['passes'])}"
+            + (f", and failed {times(past['between'])} in between by a mistake of ours" if past["between"] else "") + "."
+            + (f" {past['earlier']} earlier run{'' if past['earlier'] == 1 else 's'} did not pass." if past["earlier"] else "")),
+        "numbers_of": "the last run that passed" if past["this"] else "one run",
+        "owner_words": {"call": "A test program pressed the owner's buttons: “Begin”",
+                        "pages": "A test program sent the clicks through the owner's real pages: “Begin”"}[run["owner_by"]]
+                       + ("" if not asked else (", and the yes when the owner was asked about "
+                                                + ("one version" if asked == 1 else f"{asked} versions") + " that looked different")) + ".",
         "times_words": " We publish no time of this run: the computer was busy with other work." if run["busy"] else "",
         "ai_words": "a real AI" if run["ai"] == "claude" else "no AI",
         "others_words": ("" if not others else f" The run had {others} more {'person' if others == 1 else 'people'} with a wish, counted here and not shown.")
@@ -325,12 +392,12 @@ def main(arguments):
     options = parser.parse_args(arguments)
     try:
         run = read(options.run.read_text(encoding="utf-8"))
-        why = refusals(run, options.shown)
+        why = refusals(run, options.shown, options.run.with_name(options.run.stem + "-shown"))
         if why and not options.draft:
             print("fill: nothing written: " + "; ".join(why), file=sys.stderr)
             return 2
         template = options.template.read_text(encoding="utf-8")
-        values = marks(run, why) | attacks(options.break_it.read_text(encoding="utf-8"), template)
+        values = marks(run, history(options.run), why) | attacks(options.break_it.read_text(encoding="utf-8"), template)
         page, unused = fill(template, values, options.draft)
     except (Missing, OSError) as error:
         print(f"fill: nothing written: {error}", file=sys.stderr)

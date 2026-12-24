@@ -13,7 +13,7 @@
 
 [may_skip]
 "evidence/first-test-2/test_ask.py" = { tests = 1, why = "it needs the claude program" }
-"evidence/site/test_pictures.py" = { tests = 1, why = "it needs a Chromium without a window" }
+"evidence/site/test_pictures.py" = { tests = 2, why = "they need a Chromium without a window" }
 
 [may_call]
 "evidence/first-test-2/test_ask.py" = { claude = "its request goes to a closed port of this computer, so to no model" }

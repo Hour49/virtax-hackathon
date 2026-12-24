@@ -9,8 +9,8 @@
 # <person>-after.png, 520 by 700, for the four people of the page. These are the names that index.template.html uses.
 #
 # Nothing here asks a server: each page is opened from a file, with its own style sheet beside it. It refuses if a
-# file is missing or a picture is there already, and then it makes no picture at all. NO RUN STORES THESE FILES YET
-# (README.md beside this file), so this has run on invented pages only (test_pictures.py).
+# file is missing or a picture is there already, and then it makes no picture at all. Run 10 of 24 December 2026 was
+# the first that stored these files (README.md beside this file); test_pictures.py uses invented pages.
 #
 # It needs a Chromium that can run without a window: CHROME, or the newest one that Playwright keeps.
 set -euo pipefail

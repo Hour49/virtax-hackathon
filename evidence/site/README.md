@@ -4,28 +4,44 @@ The front page of https://wishtree.bogdantruta.com is made from one stored live 
 is typed by hand: `fill.py` takes each one from the run's own file, by rules that are in its code, and refuses what
 it can't read.
 
-**State, 24 December 2026: only a draft can be made.** Run 8 passed with the four people of the page, so its numbers
-may fill the page. But the real page says that its pictures are the pages that the run stored, and no run stores a
-page yet. Until one does, `fill.py` writes only with `--draft`: the page then has a yellow bar that says why, and
-it is not for publishing.
+**State, 24 December 2026:** run 10 of that day passed and kept the page of each person, before the update and
+after it, so the real page can be made from it. Run 8 passed too, and kept no page: for a run like that `fill.py`
+writes only with `--draft`, and the page then has a yellow bar that says why and is not for publishing.
 
 | File | What it does |
 |---|---|
 | `fill.py` | `--run RESULT.txt --break-it PAGE.html --template index.template.html --out index.html [--shown FOLDER] [--draft]` |
 | `index.template.html` | The page, with a mark `{{name}}` for each value. `{{#draft}}...{{/draft}}` stays only in a draft, `{{^draft}}...{{/draft}}` only in the real page |
-| `pictures.sh` | `SHOWN OUT`: the eight pictures of the page from the pages that a run stored. Run on invented pages only |
-| `test_fill.py`, `test_pictures.py` | Both on the files in this repository. The second one needs a Chromium for one of its tests |
+| `pictures.sh` | `SHOWN OUT`: the eight pictures of the page from the pages that a run stored |
+| `preview.sh` | `OUT`: `preview.png`, 1200 by 630, the picture that a shared link shows. It is the top of the filled page after "After the update", as a browser shows it |
+| `test_fill.py`, `test_pictures.py` | Both on the files in this repository: runs 7, 8 and 10, and invented pages. The second one needs a Chromium for two of its tests |
 
 ## What the page says, and where it comes from
 
 - **The four cards:** what became of each person's version, from the update's record in the run's file and from the
-  machines that the run lists at its end. The sentence on a card is one of four fixed ones, chosen by rule.
+  machines that the run lists at its end. The sentence on a card is one of four fixed ones, chosen by rule. It stands
+  between the person's sentence and their page, so that it is on the first screen and in the preview.
+- **Nobody in the run made a wish.** We wrote the sentences, the versions were built before the run and outside of
+  our server, and a test program put them in (`apps/control/tests/golden-2-live.sh`). The page says so at its top.
+- **How often the whole update passed:** counted from the stored runs that lie in the folder of the run's file and
+  are not newer than it. A run passed if its file says "N checks, 0 failed" and "ended with: 0". The page names the
+  runs that passed, those that failed between the first and the last of them, and those before the first. "By a
+  mistake of ours" is said of a failed run only if `OURS` in `fill.py` names it with the place where its cause is
+  written down; another failed run in between writes nothing, until somebody has looked.
 - **The counts under them:** the saves that were answered and are there once, the looks at a page and how many showed
   an error or a note of the app, the saves during the switch, and how many of the run's wishes came along.
 - **No time.** The runs are made in a nested VM on a busy computer, and their files say that their times are not for
   publishing.
-- **Who pressed the owner's buttons:** in `golden-2-live.sh` a test program does. The page says so, and `fill.py`
-  writes nothing for a run of another script, so that this sentence is looked at again when the owner's pages are used.
+- **Who pressed the owner's buttons:** in `golden-2-live.sh` a test program does, and the page says so. Which
+  sentence it gets is read from two lines of the run: a call in the owner's place ("it has begun", "the owner says yes
+  to each question"), or the clicks sent through the owner's real pages ("the owner presses "Begin" on their page",
+  "the owner looks at the pages of each question and says yes there"). Any other pair of lines, or a run of another
+  script, writes nothing.
+- **The pictures are of the same run.** The real page says so. It is refused unless the run's file says twice that
+  the page and the style sheet of each person are kept, and the folder given with `--shown` is the one that lies
+  beside that file under its name with `-shown`.
+- **What is not there yet is not on the real page:** the film, the one command of the demo and the public address
+  stand only in a draft, each with a mark that waits. A real page with such a mark is refused.
 - **The attacks:** counted from the cards of the page "Try to break it" as `evidence/break-it/page` made it. Each card
   that the front page shows has to be on that page in the same state.
 
@@ -45,13 +61,21 @@ begins the update and once after the part "what people see":
 - A page that could not be fetched is a failed check of the run, not a missing file.
 - Everybody in these files is invented, as everything in the test school.
 
-## The order, once a run has stored them
+## The order
 
     evidence/break-it/page --out break-it.html --golden ... --attacks ... --attacks ...
     evidence/site/pictures.sh evidence/golden-2/results/golden-2-<time>-shown OUT
     evidence/site/fill.py --run evidence/golden-2/results/golden-2-<time>.txt --break-it break-it.html \
         --template evidence/site/index.template.html --out OUT/index.html --shown evidence/golden-2/results/golden-2-<time>-shown
+    evidence/site/preview.sh OUT
 
-Then look at `OUT/index.html` in two browsers, at 1280 and at 390, before and after "After the update". The page
-still has three marks that wait (the film, the command of the demo, the public address): `fill.py` refuses the real
-page while one of them is there.
+Then look at `OUT/index.html` in two browsers, at 1280 and at 390, before and after "After the update", and at
+`OUT/preview.png`. Made so from run 10 on 24 December 2026 and looked at in Chromium (1280, 900, 390) and Firefox
+(1280). Whether it is online is not this folder's matter.
+
+## What the page can't know
+
+- **Scripts that the server adds.** The page has no script of ours, and says only that. What reaches a browser
+  depends on the server in front of it.
+- **The idle forks:** the row about them is fixed text in the template, from `docs/specs/01-fleet.md` (408 seconds)
+  and from one run about the room that a sleep takes on the disk. No rule of `fill.py` reads them.

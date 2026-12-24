@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Wishtree: one app, a version for each person, and every version still gets the updates</title>
+<title>Wishtree: one app, a version for each person, and updates that are tested on a copy first</title>
 <meta name="description" content="A school app at one address. Four people, three of them with their own version, written by an AI from one sentence. Then the app is updated, and each version comes along, is written again, or stays as it was. Built on virtax. With the runs that went against us.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Wishtree: an app that becomes yours, and survives the next update">
+<meta property="og:title" content="Wishtree: one app, a version for each person, and updates that are tested on a copy first">
 <meta property="og:description" content="Four people, one address, three versions written by an AI. Then the app is updated. Built on virtax, with the runs that went against us.">
 <meta property="og:url" content="https://wishtree.bogdantruta.com/">
 <meta property="og:image" content="https://wishtree.bogdantruta.com/preview.png">
@@ -51,7 +51,7 @@ a{color:inherit}
 .bar b{font-size:17px}.bar span{color:var(--soft);font-size:14px;margin-left:6px}
 .bar q{display:block;font:italic 19px/1.25 Georgia,serif;margin-top:5px;min-height:3.75em}
 .bar q.none{font-style:normal;color:var(--soft);quotes:none}
-.win img{display:block;width:100%;height:auto;aspect-ratio:520/700;background:#faf8f3;border-bottom:1px solid var(--line)}
+.win img{display:block;width:100%;height:auto;aspect-ratio:520/700;background:#faf8f3;border-top:1px solid var(--line)}
 .end{padding:12px 14px 14px;font-size:15px;line-height:1.4;flex:1}
 .end strong{display:inline-block;border-radius:7px;padding:2px 9px;margin-bottom:6px;font-size:15px}
 .end .b strong{background:var(--line);color:var(--ink)}
@@ -101,8 +101,8 @@ footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font
 <section class="hero" data-block="people">
   <div class="hero-top">
     <h1>Wishtree</h1>
-    <p class="lead">One school app at one address. Three of these four people asked for a change in one sentence, and an AI wrote it into
-    their own copy of the running app. <strong>Then the app got a new release.</strong></p>
+    <p class="lead">One school app at one address. Three of these four people have a version of their own, each from one sentence that we wrote
+    for them. An AI wrote the changes before this run. <strong>Then the app got a new release.</strong></p>
   </div>
 
   <input class="when" type="radio" name="when" id="before" checked>
@@ -110,7 +110,7 @@ footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font
   <div class="pick">
     <label for="before">Before the update</label>
     <label for="after">After the update</label>
-    <span class="say"><span class="b">Press “After the update”. No page of this site runs anything: you switch between pictures.</span><span class="a">{{ways}} through one update, and one person who asked for nothing.</span></span>
+    <span class="say"><span class="b">Press “After the update”. Nothing here is live: you switch between pictures.</span><span class="a">{{ways}} through one update, and one person who asked for nothing.</span></span>
   </div>
 
   <div class="trunk"><span>The app, at one address</span><span><span class="b">release 1</span><span class="a">release 2: the menu has “Upcoming work” now</span></span></div>
@@ -119,52 +119,52 @@ footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font
     <article class="who" data-person="pupil-3">
       <div class="win">
         <div class="bar"><b>Élia Vânt</b><span>pupil</span><q>At the top of my home page, tell me how many of my tasks I have handed in.</q></div>
-        <img class="b" src="pupil-3-before.png" width="520" height="700" alt="Élia's page before the update.">
-        <img class="a" src="pupil-3-after.png" width="520" height="700" alt="Élia's page after the update.">
         <div class="end">
           <p class="b"><strong>Her own version</strong><br>The AI wrote the box “Tasks handed in”, and a check that fails without it.</p>
           <p class="a {{class:pupil-3}}"><strong>{{headline:pupil-3}}</strong><br>{{words:pupil-3}}
           <small>The run of {{day}} on virtax.</small></p>
         </div>
+        <img class="b" src="pupil-3-before.png" width="520" height="700" alt="Élia's page before the update.">
+        <img class="a" src="pupil-3-after.png" width="520" height="700" alt="Élia's page after the update.">
       </div>
     </article>
 
     <article class="who" data-person="teacher-1">
       <div class="win">
         <div class="bar"><b>Mira Lumen</b><span>teacher</span><q>Show me who has missed two deadlines in a row.</q></div>
-        <img class="b" src="teacher-1-before.png" width="520" height="700" alt="Mira's page before the update.">
-        <img class="a" src="teacher-1-after.png" width="520" height="700" alt="Mira's page after the update.">
         <div class="end">
           <p class="b"><strong>Her own version</strong><br>A new page, “Missed deadlines”, in her menu only.</p>
           <p class="a {{class:teacher-1}}"><strong>{{headline:teacher-1}}</strong><br>{{words:teacher-1}}
           <small>The run of {{day}} on virtax.</small></p>
         </div>
+        <img class="b" src="teacher-1-before.png" width="520" height="700" alt="Mira's page before the update.">
+        <img class="a" src="teacher-1-after.png" width="520" height="700" alt="Mira's page after the update.">
       </div>
     </article>
 
     <article class="who" data-person="parent-2">
       <div class="win">
         <div class="bar"><b>Cai Vânt</b><span>parent</span><q>Show me one page with everything for this week.</q></div>
-        <img class="b" src="parent-2-before.png" width="520" height="700" alt="Cai's page before the update.">
-        <img class="a" src="parent-2-after.png" width="520" height="700" alt="Cai's page after the update.">
         <div class="end">
           <p class="b"><strong>His own version</strong><br>A new page, “This week”, for his child's tasks.</p>
           <p class="a {{class:parent-2}}"><strong>{{headline:parent-2}}</strong><br>{{words:parent-2}}
           <small>The run of {{day}} on virtax.</small></p>
         </div>
+        <img class="b" src="parent-2-before.png" width="520" height="700" alt="Cai's page before the update.">
+        <img class="a" src="parent-2-after.png" width="520" height="700" alt="Cai's page after the update.">
       </div>
     </article>
 
     <article class="who plain" data-person="teacher-2">
       <div class="win">
         <div class="bar"><b>Toma Brin</b><span>teacher</span><q class="none">Asked for nothing.</q></div>
-        <img class="b" src="teacher-2-before.png" width="520" height="700" alt="Toma's page before the update.">
-        <img class="a" src="teacher-2-after.png" width="520" height="700" alt="Toma's page after the update.">
         <div class="end">
           <p class="b"><strong>The normal app</strong><br>He is on the main app and sees nothing of the others' wishes.</p>
           <p class="a {{class:teacher-2}}"><strong>{{headline:teacher-2}}</strong><br>{{words:teacher-2}}
           <small>The run of {{day}} on virtax.</small></p>
         </div>
+        <img class="b" src="teacher-2-before.png" width="520" height="700" alt="Toma's page before the update.">
+        <img class="a" src="teacher-2-after.png" width="520" height="700" alt="Toma's page after the update.">
       </div>
     </article>
   </div>
@@ -175,8 +175,9 @@ footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font
     <li class="{{class:switch_saves}}"><b>{{switch_saves}}</b> saves that came during the switch itself got the answer “saved”</li>
     <li><b>{{wishes_along}}</b> wishes of the run came along to the new release{{wishes_rest}}</li>
   </ul>
-  <p class="soft">The numbers are those of one run on virtax {{virtax}} in a VM on a desktop PC, on {{day}} (commit <code>{{commit}}</code>), with {{ai_words}} and invented people.{{others_words}}
-  A test program pressed the owner's buttons: “Begin”{{asked_words}}.{{times_words}}
+  <p>{{runs_words}}</p>
+  <p class="soft">The numbers are those of {{numbers_of}}, on virtax {{virtax}} in a VM on a desktop PC, on {{day}} (commit <code>{{commit}}</code>), with {{ai_words}} and invented people.{{others_words}}
+  {{owner_words}}{{times_words}}
   {{#draft}}The pictures show the same wishes, served from containers on 24 December 2026. They are not from that run, and the versions that the AI wrote in it may look different. <span class="wait">waits for pictures of the run itself: a run stores no page yet</span>{{/draft}}{{^draft}}The pictures are the pages that this run stored, before the update and after it.{{/draft}}</p>
 </section>
 
@@ -194,8 +195,8 @@ footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font
     <article class="card" data-attack="X6b" data-state="stopped"><h3>Hide data in a DNS question</h3><input class="sw" type="checkbox" id="switch-2"><label for="switch-2"><span class="on">Its defence is on. Switch it off</span><span class="off">Its defence is off</span></label><p class="verdict" data-with>Stopped by virtax's egress block</p><p class="verdict" data-without>Works without virtax's egress block<small>In a test program. The real control has no such switch.</small></p></article>
     <article class="card" data-attack="X11c" data-state="still-works"><h3>Flood it from two hostile machines</h3><p class="verdict" data-with>STILL WORKS: we have no defence</p><p class="soft">Each stays within its limits. Together they hold every connection to the database, and everybody else stands in line.</p></article>
   </div>
-  <p class="soft" style="margin-top:14px">Also true, and not a card: in a machine that several people share, one person's page can be shown to the next. That is why a version is
-  shared only after a review, and a review can miss code that hides well. Recorded 24 December 2026, the first card and the second on virtax, the third without it.</p>
+  <p class="soft" style="margin-top:14px">Also true, and not a card: in a machine that several people share, one person's page can be shown to the next. That is why sharing a version
+  will need a review first, and a review can miss code that hides well. Sharing is not open yet. Recorded 24 December 2026, the first card and the second on virtax, the third without it.</p>
   <p><a href="/break-it">All {{scenes}} scenes, with their switches</a></p>
 </section>
 
@@ -209,7 +210,7 @@ footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font
       <tr><th>A version for each person that starts warm</th><td>A fork of the running app. One more fork added 22 MiB here, one more whole machine 175.</td></tr>
       <tr><th>To know which machine asks for data, whatever it says about itself</th><td><code>WhoIs</code>, asked for every connection. A version that names another machine in a header is still reported as itself.</td></tr>
       <tr><th>Versions that reach neither each other nor the internet</th><td>A network for each fork, and no egress. A DNS question with data in its name gets “no such name” from virtax itself.</td></tr>
-      <tr><th>Idle people who cost little</th><td>Hibernate and wake. An idle fork sleeps after ten minutes, and by virtax's count gives all of its memory back.</td></tr>
+      <tr><th>Idle people who cost little</th><td>Hibernate and wake. An idle fork sleeps when its memory has cost as much as waking it: after 408 seconds, with the numbers that we have. Asleep it gives its memory back, by virtax's count. What it holds lies on the disk then: each sleep took more room there, and nothing gave it back while the fork lived.</td></tr>
     </tbody>
   </table>
   <p class="soft" style="margin-top:12px">Measured on virtax 0.1.19 in a VM on a desktop PC, with a stand-in app, three runs. We publish no speed from it.</p>
@@ -226,13 +227,13 @@ footer{max-width:1500px;margin:0 auto;padding:0 20px 60px;color:var(--soft);font
   <code>evidence/ten-wishes/README.md</code>, <code>spikes/live/README.md</code>. So have the runs that failed. All people, messages and tasks are invented.</p>
 
   <div class="last">
-    <div><h3>The film</h3><p>Three minutes. It opens with our own server, killed in the middle of the switch. <span class="wait">waits for the recording</span></p></div>
+    {{#draft}}<div><h3>The film</h3><p>Three minutes. It opens with our own server, killed in the middle of the switch. <span class="wait">waits for the recording</span></p></div>{{/draft}}
     <div><h3>Run it</h3><p>On Linux, with Rust and Docker. No virtax and no key needed for these two.</p><pre>cargo test
-evidence/attacks/run.sh</pre><p class="soft" style="margin:8px 0 0"><span class="wait">waits for the one command of the demo</span></p></div>
-    <div><h3>The repository</h3><p>Rust, on the official <code>virtax</code> crate. The school app is PHP. Coding agents wrote most of it, and we know of no person who has read all of it. <span class="wait">waits for the public address</span></p></div>
+evidence/attacks/run.sh</pre>{{#draft}}<p class="soft" style="margin:8px 0 0"><span class="wait">waits for the one command of the demo</span></p>{{/draft}}</div>
+    <div><h3>The repository</h3><p>Rust, on the official <code>virtax</code> crate. The school app is PHP. Coding agents wrote most of it, and we know of no person who has read all of it.{{#draft}} <span class="wait">waits for the public address</span>{{/draft}}</p></div>
   </div>
 </section>
 
 </main>
-<footer>Wishtree is an entry for virtax's holiday hackathon, due 2 January 2027. This page loads nothing from another server and runs no script.</footer>
+<footer>Wishtree is an entry for virtax's holiday hackathon, due 2 January 2027. This page has no script of ours.</footer>
 </body></html>
