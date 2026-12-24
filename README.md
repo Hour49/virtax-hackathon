@@ -53,7 +53,8 @@ Neither needs virtax. What ran on virtax ran on our desktop, and there you have 
 in five worlds: the old app twice, the old app with the wish, the new app, and the new app with the wish. What differs between the first
 two is noise. What the release changed for everybody should not be blamed on the wish. It still is when the
 release renames a label or adds a page: that alone caused five of the eleven mistakes with harmless changes above. The rest is judged
-[step by step](crates/updates/src/compare/step.rs), for pages and for saves.
+[step by step](crates/updates/src/compare/step.rs), for pages and for saves. Running the old app twice to know the noise is the idea of Twitter's
+[Diffy](https://github.com/twitter-archive/diffy) (2015). Different here: each copy has a running database, the wish is on both sides, and saves are compared too.
 
 **Everybody moves to the new release at one moment, or nobody does, even if our server dies in the middle.** Then its own notes prove nothing, so
 [only the live database says whether the switch happened](crates/updates/src/switch/mod.rs), under a lock. Before the switch
@@ -122,16 +123,17 @@ There is [one text for each part](docs/specs), and [the plan as we wrote it](SPE
 
 ## Try it
 
-On Linux. We have not tried it on a fresh computer yet.
+On Linux, with git. On an empty computer we have tried only the second command so far: in Debian 13 (a container with 4 processors and 4 GB),
+with nothing but git, curl, gcc and Rust installed, our page answered.
 
 ```bash
 # the school app alone. Needs Docker and Python 3
 guests/class-app/test --serve
-# our server on fakes. Needs Rust. Then open http://app.localhost:8080
+# our server on fakes. Needs Rust (rustup) and a C compiler (gcc). Then open http://app.localhost:8080
 cargo run -p control -- apps/control/profiles/offline.json
 # the tests that need nothing else
 cargo test
-# the attacks that need no virtax. Needs Docker
+# the attacks that need no virtax. Needs Docker, Rust, a C compiler, Python 3 and jq
 evidence/attacks/run.sh
 ```
 
@@ -151,6 +153,7 @@ computer with Tailscale that can stop name lookups for a moment.
 - A passed check shows that the app does what the AI understood, and not what the person meant.
 - A wish that changes only the looks is refused, because no check could tell whether it works.
 - Sharing a version is not open yet. It will need a review first, because in a shared machine a hostile version can show one person's page to the next.
+- A power cut of the server can take back saves that we had already answered, because on virtax [a flush inside a machine waits for no disk](https://docs.virtax.dev/internals/storage). We have not measured how many.
 - virtax runs in a VM on a busy desktop PC, so we publish no speed.
 - The way to the AI through `claude -p` is for the owner's own wishes. A public demo needs a key.
 
