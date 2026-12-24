@@ -1,7 +1,9 @@
 //! Connects the features to the ports they use. Live never substitutes a fake.
 
+pub mod live;
 mod passes;
 pub mod system;
+pub mod tidying;
 
 use crate::frame::{self, Frame, Pages, TestPerson};
 use crate::router::{self, Router};
@@ -130,8 +132,13 @@ pub struct Parts {
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum WiringError {
-    #[error("no connection to {part}")]
-    NotConnected { part: &'static str },
+    #[error("no connection to {part}: {why}")]
+    NotConnected { part: &'static str, why: String },
+    /// Some of the program is not built yet. `live` never puts a fake there.
+    #[error("the live profile cannot start, still missing: {}", what.join("; "))]
+    Missing { what: Vec<String> },
+    #[error("the base of {release} was made from another image than the one in app_image")]
+    OtherApp { release: ReleaseId },
     #[error("system randomness unavailable")]
     Randomness,
     #[error("invalid offline seed")]
@@ -142,10 +149,7 @@ pub enum WiringError {
 pub async fn connect(settings: &Settings, port: u16) -> Result<Parts, WiringError> {
     match &settings.outside {
         Outside::Fakes => offline(visitors(settings, port)).await,
-        // The real adapters do not implement these ports yet. Do not connect any fake beside them.
-        Outside::Real(_) => Err(WiringError::NotConnected {
-            part: "postgres adapter",
-        }),
+        Outside::Real(real) => live::connect(real, visitors(settings, port)).await,
     }
 }
 
