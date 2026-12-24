@@ -71,7 +71,7 @@ some_saves() { soon 120 has_saved $(($(saved) + $1)); } # that many more
 stop_savers() { touch "$work/saves.stop"; wait "$savers"; savers=''; }
 # The longest time that one person waited for an answer to a save since then, and how it went.
 longest() { awk -v since="$1" '$2 >= since { t = $2 - $1; if (t > most) most = t; n[$4]++ }
-    END { printf "%d ms at most, saved %d, given back %d, unknown %d", most, n["saved"], n["nothing"], n["unknown"] }' "$work/saves"; } # SINCE
+    END { printf "%d ms at most, saved %d, given back %d, refused %d, unknown %d", most, n["saved"], n["nothing"], n["refused"], n["unknown"] }' "$work/saves"; } # SINCE
 # Every save in the database, and how often.
 in_database() { sql "$1" "SELECT text, count(*) FROM messages WHERE text LIKE 'save-%' GROUP BY text" | sort; } # MACHINE
 nothing_lost() { # MACHINE TEXT
@@ -80,10 +80,10 @@ nothing_lost() { # MACHINE TEXT
     in_database "$1" >"$work/there"
     awk -F '[ |]' 'NR == FNR { there[$1] = $2; next } $4 == "saved" && there[$3] != 1 { n++ } END { print n + 0 }' \
         "$work/there" "$work/heard" >"$work/lost"
-    awk -F '[ |]' 'NR == FNR { there[$1] = $2; next } $4 == "nothing" && $3 in there { n++ } END { print n + 0 }' \
+    awk -F '[ |]' 'NR == FNR { there[$1] = $2; next } ($4 == "nothing" || $4 == "refused") && $3 in there { n++ } END { print n + 0 }' \
         "$work/there" "$work/heard" >"$work/wrong"
     expect "$2: each of $(grep -c " saved$" "$work/heard") answered saves is there once" 0 "$(<"$work/lost")"
-    expect "$2: none that was given back is there, and none is there twice" "0 0" \
+    expect "$2: none that was given back or refused is there, and none is there twice" "0 0" \
         "$(<"$work/wrong") $(awk -F '|' '$2 > 1' "$work/there" | wc -l)"
 }
 address() { vx machine get "$1" --json | jq -er '[.shape.devices[] | select(.kind == "net") | .address][0] // error("no address")'; }

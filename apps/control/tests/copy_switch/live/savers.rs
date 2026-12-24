@@ -21,6 +21,8 @@ enum Heard {
     Saved,
     /// We said that nothing was saved.
     Nothing,
+    /// The app said that it was refused. Nothing was saved then either, but they are not told so.
+    Refused,
     /// No answer, or one that leaves it open.
     Unknown,
 }
@@ -137,6 +139,7 @@ impl Open {
         match answer {
             Some(answer) if answer.starts_with("HTTP/1.1 303") => Heard::Saved,
             Some(answer) if answer.contains("Nothing was saved") => Heard::Nothing,
+            Some(answer) if answer.starts_with("HTTP/1.1 403") => Heard::Refused,
             Some(_) | None => Heard::Unknown,
         }
     }
@@ -195,6 +198,7 @@ async fn one(server: SocketAddr, name: &'static str, file: String) {
         let word = match heard {
             Heard::Saved => "saved",
             Heard::Nothing => "nothing",
+            Heard::Refused => "refused",
             Heard::Unknown => "unknown",
         };
         writeln!(log, "{sent} {} {text} {word}", now()).unwrap();

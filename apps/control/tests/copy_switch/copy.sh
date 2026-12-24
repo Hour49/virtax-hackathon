@@ -106,32 +106,34 @@ echo "            a save meanwhile waited $(longest "$begun")"
 expect "nothing is left of it" "$before" "$(things "$RUN")"
 
 part "8. an address that belongs to another machine now"
-# One of ours that is gone, and a stranger with its address.
-stranger() { # prints the machine and its address
+# One of ours that is gone, and another one with its address. Both have the whole mark of this ledger,
+# because the adapter refuses all others: so nothing but the ID tells them apart.
+mark=$(ours machine "$RUN" | awk 'NR == 1 { print $NF }')
+one_more() { # prints the machine and its address
     local disk network machine
-    disk=$(vx disk from-image "$database_image" --name "$RUN-8" --label "yours=$RUN" --json 2>/dev/null | made)
+    disk=$(vx disk from-image "$database_image" --name "$RUN-8" --label "yours=$mark" --label "part=$RUN" --json 2>/dev/null | made)
     vx disk wait "$disk" >/dev/null 2>&1
-    network=$(vx network create --name "$RUN-8" --label "yours=$RUN" --json | made)
-    machine=$(timeout 60 vx machine create "$disk" --name "$RUN-8" --label "yours=$RUN" --cpus 1 --memory 512M \
+    network=$(vx network create --name "$RUN-8" --label "yours=$mark" --label "part=$RUN" --json | made)
+    machine=$(timeout 60 vx machine create "$disk" --name "$RUN-8" --label "yours=$mark" --label "part=$RUN" --cpus 1 --memory 512M \
         --net "eth0=$network" --egress eth0=none --wait --json 2>/dev/null | made)
     echo "$machine $(address "$machine")"
 }
-read -r gone at <<<"$(stranger)"
+read -r gone at <<<"$(one_more)"
 soon 20 answers "$gone"
 does connect "$gone"
 expect "with the ID, somebody asks for a password there" yes "$([[ "$heard" == *"28P01"* ]] && echo yes)"
 expect "and that is in its log" yes "$(vx machine logs "$gone" 2>&1 | grep -q 'password authentication failed' && echo yes)"
-remove_labelled "yours=$RUN"
+remove_labelled "part=$RUN"
 for _ in 1 2 3 4; do
-    read -r other its <<<"$(stranger)"
+    read -r other its <<<"$(one_more)"
     if [ "$its" = "$at" ]; then break; fi
 done
-echo "            the address was $at, the stranger has $its"
+echo "            the address was $at, the next one has $its"
 soon 20 answers "$other"
 does connect "$gone"
 expect "with the old ID, nobody is reached" yes "$([[ "$heard" == *Err* ]] && [[ "$heard" != *28P01* ]] && echo yes)"
-expect "and nobody asked the stranger" 0 "$(vx machine logs "$other" 2>&1 | grep -c 'password authentication failed' || true)"
-remove_labelled "yours=$RUN"
+expect "and nobody asked the other machine" 0 "$(vx machine logs "$other" 2>&1 | grep -c 'password authentication failed' || true)"
+remove_labelled "part=$RUN"
 
 part "and the live system"
 stop_savers
