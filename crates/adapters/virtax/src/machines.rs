@@ -1,0 +1,222 @@
+use crate::error::{after_a_change, platform};
+use crate::stand::Stand;
+use crate::{Virtax, labels, or_gone, within};
+use tokio::time::{Instant, timeout_at};
+use virtax::{Bytes, Egress, Net};
+use yours_core::Answer;
+use yours_core::formats::release::ImageRef;
+use yours_core::ids::{DiskId, MachineId, NetworkId, PointId};
+use yours_core::ports::platform::{Machines, Phase, PlatformError, Seen, Size, Tag, Which};
+
+/// The one way into a machine. It must have this name in a fork too, because virtax matches the
+/// devices of a fork with those of its point by name.
+fn only_net(network: &NetworkId) -> Net {
+    Net::new("eth0", network.as_str()).egress(Egress::Nothing)
+}
+
+impl Virtax {
+    pub(crate) async fn our_machine(
+        &self,
+        machine: &MachineId,
+    ) -> Result<virtax::Machine, PlatformError> {
+        let machine = self.client.machine(machine.as_str()).get().await;
+        let machine = machine.map_err(platform)?;
+        self.check_ours(&machine.labels)?;
+        Ok(machine)
+    }
+
+    async fn make_machine(
+        &self,
+        image: &ImageRef,
+        size: Size,
+        network: &NetworkId,
+        tag: &Tag,
+    ) -> Result<MachineId, PlatformError> {
+        // Before the disk, so that there is nothing to take back.
+        self.our_network(network).await?;
+        let disk = self.disk_from(image, tag).await?;
+        let size = virtax::Size::new(size.processors, Bytes::new(size.memory_bytes));
+        let machine = self.client.machines().create_oci(&disk, size);
+        let machine = machine.net(only_net(network));
+        let labels = self.labels(tag).into_iter();
+        let machine = labels.fold(machine, |machine, (key, value)| machine.label(key, value));
+        match machine.await {
+            Ok(machine) => labels::own_id(machine.id.to_string(), MachineId::new),
+            Err(error) => Err(self.take_back_disk(&disk, platform(error)).await),
+        }
+    }
+
+    async fn disk_from(
+        &self,
+        image: &ImageRef,
+        tag: &Tag,
+    ) -> Result<virtax::DiskId, PlatformError> {
+        let _one_at_a_time = self.image.lock().await;
+        let disk = self.client.disks().from_image(image.as_str());
+        let disk = disk.labels(self.labels(tag)).await.map_err(platform)?.id;
+        self.ready_disk(&disk).await?;
+        Ok(disk)
+    }
+
+    async fn make_fork(
+        &self,
+        point: &PointId,
+        boot: &DiskId,
+        network: &NetworkId,
+        tag: &Tag,
+    ) -> Result<MachineId, PlatformError> {
+        tokio::try_join!(
+            self.our_point(point),
+            self.our_disk(boot),
+            self.our_network(network)
+        )?;
+        let machines = self.client.machines();
+        let fork = machines.create_from_point(point.as_str(), boot.as_str());
+        let fork = fork.net(only_net(network));
+        // All of them, or the fork has the labels of its point.
+        let labels = self.labels(tag).into_iter();
+        let fork = labels.fold(fork, |fork, (key, value)| fork.label(key, value));
+        let fork = fork.await.map_err(platform)?;
+        labels::own_id(fork.id.to_string(), MachineId::new)
+    }
+
+    /// Waits until the machine rests, and says whether that is where it should be.
+    async fn follow(&self, machine: &MachineId, goal: virtax::Phase) -> Result<(), PlatformError> {
+        let end = Instant::now() + self.long;
+        let mut changes = self.client.machine(machine.as_str()).watch();
+        let mut last = None;
+        loop {
+            let Ok(change) = timeout_at(end, changes.next()).await else {
+                return Err(last.map_or_else(
+                    || crate::unknown("virtax does not say where the machine is"),
+                    |stand: Stand| stand.too_late(),
+                ));
+            };
+            let Some(change) = change else {
+                return Err(PlatformError::Gone);
+            };
+            let stand = Stand::from(&change.map_err(platform)?);
+            if let Some(answer) = stand.reached(goal) {
+                return answer;
+            }
+            last = Some(stand);
+        }
+    }
+
+    /// Where our machine stands now.
+    async fn stand(&self, machine: &MachineId) -> Result<Stand, PlatformError> {
+        let machine = within(self.short, self.our_machine(machine)).await?;
+        Ok(Stand::from(&machine))
+    }
+
+    /// Asks for the phase, unless the machine has it or is on its way there, and waits for it.
+    async fn bring_to(
+        &self,
+        machine: &MachineId,
+        goal: virtax::Phase,
+        ask: virtax::Lifecycle,
+    ) -> Result<(), PlatformError> {
+        let stand = self.stand(machine).await?;
+        if stand.is_at(goal) {
+            return Ok(());
+        }
+        if stand.wanted != goal {
+            within(self.short, async { ask.await.map_err(platform) }).await?;
+        }
+        self.follow(machine, goal).await
+    }
+
+    async fn stop_and_remove(&self, machine: &MachineId) -> Result<(), PlatformError> {
+        let mut stand = self.stand(machine).await?;
+        if stand.phase != stand.wanted && stand.wanted == virtax::Phase::Hibernated {
+            // A stop would now take half a minute. One that sleeps can be removed at once. If it
+            // does not fall asleep, it is stopped below.
+            match self.follow(machine, virtax::Phase::Hibernated).await {
+                Ok(()) | Err(PlatformError::NotNow { .. }) => {}
+                Err(error) => return Err(error),
+            }
+            stand = self.stand(machine).await?;
+        }
+        let handle = self.client.machine(machine.as_str());
+        let holds_memory = |phase| matches!(phase, virtax::Phase::Running | virtax::Phase::Paused);
+        let must_stop = holds_memory(stand.phase) || holds_memory(stand.wanted);
+        if must_stop {
+            let stop = async { handle.stop().force().await.map_err(platform) };
+            within(self.short, stop).await?;
+            let stopped = self.follow(machine, virtax::Phase::Stopped).await;
+            stopped.map_err(after_a_change)?;
+        }
+        let remove = async { handle.remove().await.map_err(platform) };
+        match within(self.short, remove).await {
+            Ok(_) => Ok(()),
+            Err(error) if must_stop => Err(after_a_change(error)),
+            Err(error) => Err(error),
+        }
+    }
+}
+
+impl Machines for Virtax {
+    fn create<'a>(
+        &'a self,
+        image: &'a ImageRef,
+        size: Size,
+        network: &'a NetworkId,
+        tag: &'a Tag,
+    ) -> Answer<'a, MachineId, PlatformError> {
+        Box::pin(within(
+            self.long,
+            self.make_machine(image, size, network, tag),
+        ))
+    }
+
+    fn start_from<'a>(
+        &'a self,
+        point: &'a PointId,
+        boot: &'a DiskId,
+        network: &'a NetworkId,
+        tag: &'a Tag,
+    ) -> Answer<'a, MachineId, PlatformError> {
+        Box::pin(within(
+            self.short,
+            self.make_fork(point, boot, network, tag),
+        ))
+    }
+
+    fn phase<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, Phase, PlatformError> {
+        Box::pin(async move { self.stand(machine).await?.phase() })
+    }
+
+    fn arrived<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
+        Box::pin(async move {
+            self.stand(machine).await?;
+            self.follow(machine, virtax::Phase::Running).await
+        })
+    }
+
+    fn sleep<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
+        let ask = self.client.machine(machine.as_str()).hibernate();
+        Box::pin(self.bring_to(machine, virtax::Phase::Hibernated, ask))
+    }
+
+    fn wake<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
+        let ask = self.client.machine(machine.as_str()).wake();
+        Box::pin(self.bring_to(machine, virtax::Phase::Running, ask))
+    }
+
+    fn remove<'a>(&'a self, machine: &'a MachineId) -> Answer<'a, (), PlatformError> {
+        Box::pin(async move { or_gone(self.stop_and_remove(machine).await) })
+    }
+
+    fn list<'a>(&'a self, which: &'a Which) -> Answer<'a, Vec<Seen<MachineId>>, PlatformError> {
+        Box::pin(within(self.short, async move {
+            let asked = labels::asked(&self.mark, which);
+            let list = self.client.machines().list();
+            let list = asked
+                .iter()
+                .fold(list, |list, (key, value)| list.label(key, value));
+            let all = list.await.map_err(platform)?.into_iter();
+            let all = all.map(|one| (one.id.to_string(), one.labels));
+            labels::seen(&asked, all, MachineId::new)
+        }))
+    }
+}

@@ -10,7 +10,10 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+tokio = { workspace = true, features = ["macros", "sync", "time"] }
+virtax.workspace = true
 yours-core.workspace = true
 
 [dev-dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread", "test-util"] }
 yours-testkit.workspace = true
