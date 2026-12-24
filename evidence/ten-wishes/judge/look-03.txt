@@ -1,0 +1,111 @@
+--- parent-1, one of two children has no task
+AT A GLANCE
+This week
+Monday 21 Dec 2026 to Sunday 27 Dec 2026
+Due this week
+Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+Compare two leaves
+Ana Mără Not handed in · overdue
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+Ana Mără Not handed in
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+A short reflection
+Ana Mără Not handed in
+Messages this week
+Mira Lumen → Ana Mără
+22 Dec 2026, 09:00 UTC
+Display this as text: <script>alert('hello')</script>
+About Ana Mără
+
+--- parent-1, after Ana handed in 6 and, late, 4, and with tasks for the other child
+AT A GLANCE
+This week
+Monday 21 Dec 2026 to Sunday 27 Dec 2026
+Due this week
+Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+Compare two leaves
+Ana Mără Handed in late
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+Ana Mără Not handed in
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+A short reflection
+Ana Mără Handed in
+Class 7b
+Deadline: 24 Dec 2026, 16:00 UTC
+For both classes
+Lina Mără Not handed in
+Class 7b
+Deadline: 27 Dec 2026, 23:59 UTC
+Last minute of Sunday
+Lina Mără Not handed in
+Messages this week
+Mira Lumen → Ana Mără
+22 Dec 2026, 09:00 UTC
+Display this as text: <script>alert('hello')</script>
+About Ana Mără
+Mira Lumen → Iona Mără
+23 Dec 2026, 12:00 UTC
+New <b>message</b> to the parent
+About Lina Mără
+
+--- parent-1, after a child handed in a task of next week
+AT A GLANCE
+This week
+Monday 21 Dec 2026 to Sunday 27 Dec 2026
+Due this week
+Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+Compare two leaves
+Ana Mără Handed in late
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+Ana Mără Not handed in
+Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+A short reflection
+Ana Mără Handed in
+Class 7b
+Deadline: 24 Dec 2026, 16:00 UTC
+For both classes
+Lina Mără Not handed in
+Class 7b
+Deadline: 27 Dec 2026, 23:59 UTC
+Last minute of Sunday
+Lina Mără Not handed in
+Messages this week
+Mira Lumen → Ana Mără
+22 Dec 2026, 09:00 UTC
+Display this as text: <script>alert('hello')</script>
+About Ana Mără
+Mira Lumen → Iona Mără
+23 Dec 2026, 12:00 UTC
+New <b>message</b> to the parent
+About Lina Mără
+
+--- parent-1, a week with nothing
+AT A GLANCE
+This week
+Monday 21 Dec 2026 to Sunday 27 Dec 2026
+Due this week
+No work has a deadline in these days.
+Messages this week
+No messages were sent in these days.
+
+--- parent-2, a week with nothing
+AT A GLANCE
+This week
+Monday 21 Dec 2026 to Sunday 27 Dec 2026
+Due this week
+No work has a deadline in these days.
+Messages this week
+No messages were sent in these days.
+

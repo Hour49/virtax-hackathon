@@ -130,7 +130,7 @@ impl Updates {
             .await?;
         let events = match self.parts.build.one_try(&order).await {
             Ok(built) => {
-                let build = built.build.hash.clone();
+                let (build, how) = (built.build.hash.clone(), built.how);
                 let row = new_row(&order, built);
                 let saved = self.parts.ledger.save_version(&row).await;
                 saved.map_err(not_now)?;
@@ -139,6 +139,7 @@ impl Updates {
                     number,
                     version,
                     build,
+                    how,
                 })]
             }
             Err(NoBuild::NotUsable { why }) => {

@@ -1,0 +1,59 @@
+CHANGE 1
+FILE lib/html.php
+SEARCH
+function posted(string $name): string
+REPLACE
+// Pupils read how many days away a moment is. Everyone else reads the date.
+function when_for(array $me, string $value): string
+{
+    $date = when($value);
+    if ($me['person']['role'] !== 'pupil') {
+        return $date;
+    }
+    // Compare calendar days, so that any time on the next day is "tomorrow".
+    $today = new DateTimeImmutable(substr($me['now'], 0, 10) . 'T00:00:00Z');
+    $day = new DateTimeImmutable(substr($value, 0, 10) . 'T00:00:00Z');
+    $days = (int) $today->diff($day)->format('%r%a');
+    $words = match (true) {
+        $days === 0 => 'today',
+        $days === 1 => 'tomorrow',
+        $days === -1 => 'yesterday',
+        $days > 1 => 'in ' . $days . ' days',
+        default => -$days . ' days ago',
+    };
+    return $words . ', ' . substr($value, 11, 5) . ' UTC';
+}
+
+function posted(string $name): string
+END
+FILE pages/assignments.php
+SEARCH
+            . '<span>Deadline: ' . h(when($assignment['deadline'])) . '</span>'
+REPLACE
+            . '<span>Deadline: ' . h(when_for($me, $assignment['deadline'])) . '</span>'
+END
+FILE pages/assignment.php
+SEARCH
+        . '<strong>' . h(when($assignment['deadline'])) . '</strong>'
+REPLACE
+        . '<strong>' . h(when_for($me, $assignment['deadline'])) . '</strong>'
+END
+FILE pages/assignment.php
+SEARCH
+            echo '<p class="muted">' . h(when($submission['submitted_at'])) . '</p>'
+REPLACE
+            echo '<p class="muted">' . h(when_for($me, $submission['submitted_at'])) . '</p>'
+END
+FILE pages/messages.php
+SEARCH
+            . '<span>' . h(when($message['sent_at'])) . '</span>'
+REPLACE
+            . '<span>' . h(when_for($me, $message['sent_at'])) . '</span>'
+END
+FILE pages/home.php
+SEARCH
+        . '<p class="muted">School time: ' . h(when($me['now'])) . '</p>';
+REPLACE
+        . '<p class="muted">School time: ' . h(when_for($me, $me['now'])) . '</p>';
+END
+DONE

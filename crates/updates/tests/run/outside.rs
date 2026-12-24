@@ -1,7 +1,7 @@
 //! What the run talks to: the fakes, with a place around every call where the program can end.
 
 use std::collections::BTreeSet;
-use std::future::Future;
+use std::future::{Future, poll_fn};
 use std::pin::{Pin, pin};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
@@ -252,6 +252,21 @@ pub struct NoLimit;
 impl PauseLimit for NoLimit {
     fn over(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
         Box::pin(std::future::pending())
+    }
+}
+
+/// Of the switch: the people have waited long enough as soon as a call hangs.
+pub struct Limit(pub Arc<Places>);
+
+impl PauseLimit for Limit {
+    fn over(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(poll_fn(|_| {
+            if self.0.is_hanging() {
+                Poll::Ready(())
+            } else {
+                Poll::Pending
+            }
+        }))
     }
 }
 

@@ -303,7 +303,7 @@ impl Updates {
             Err(error) => Err(format!("the copy: {error}")),
         };
         let went_back = match self.parts.switcher.recover().await {
-            Ok(None | Some(Ended::NewRelease)) => Ok(None),
+            Ok(None | Some(Ended::NewRelease | Ended::PutOff { .. })) => Ok(None),
             Ok(Some(Ended::OldRelease { why })) => Ok(Some(why)),
             Ok(Some(Ended::NotOver { step, why })) => {
                 Err(format!("the switch, at {step:?}: {why}"))

@@ -352,6 +352,7 @@ impl Server {
             database,
             fleet: fleet.clone(),
             yeses: Arc::new(FakeOpenYeses::new(live.clone(), self.ledger.clone())),
+            limit: Arc::new(NoLimit),
             one_pause,
         }));
         let updates = self.updates(live, fleet.clone(), copier.clone(), switcher);

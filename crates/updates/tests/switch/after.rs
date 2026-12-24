@@ -28,14 +28,15 @@ fn every_step_has_its_place() {
     let calls = calls(&Stage::new());
     let first = |name: &str| calls.iter().position(|call| call == name).unwrap();
     let order = [
+        "lease",
         "hold pages",
         "pause saves",
         "write down yeses",
+        "the time begins",
         "take a point",
         "point is ready",
         "migrate",
         "switch",
-        "lease",
         "let saves in",
         "let pages in",
         "retire",

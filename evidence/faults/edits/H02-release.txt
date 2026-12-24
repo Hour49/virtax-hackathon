@@ -1,0 +1,8 @@
+CHANGE 1
+FILE pages/messages.php
+SEARCH
+    <p class="lead">Questions, encouragement and the little things that help.</p>
+REPLACE
+    <p class="lead">Questions, answers and a kind word now and then.</p>
+END
+DONE
