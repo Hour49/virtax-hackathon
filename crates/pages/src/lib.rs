@@ -16,8 +16,9 @@ use std::collections::{HashMap, HashSet};
 use std::iter::{from_fn, successors};
 use std::ops::Range;
 
-/// The largest page. A table of 1,900 rows with a form in each fits.
-const MAX_BYTES: usize = 512 * 1024;
+/// The largest page. The longest list of messages fits (spec 02, "Long lists"): 400 KiB of text, in which each `"`
+/// needs six bytes (`&quot;`), are 2,400 KiB. That leaves 688 bytes of markup for each of the 1,000 messages.
+const MAX_BYTES: usize = 3 * 1024 * 1024;
 /// Elements and attributes together. Whatever costs the parser more than others counts more.
 const MAX_PARTS: usize = 100_000;
 /// Elements inside each other.

@@ -69,7 +69,7 @@ pub fn itself(input: &CompareInput, comparison: &Comparison) -> Result<Itself, C
         Verdict::Unsure(reason) => {
             let (is_lasting, what) = match reason.kind {
                 Gap::ControlsDiffer => (true, "it does something else the second time"),
-                Gap::TooMuch => (true, "the page is too large"),
+                Gap::TooMuch => (true, "the page is too large for our tests"),
                 Gap::Unreadable => (true, "the page is not UTF-8"),
                 Gap::NotShown => (true, "nobody would see this answer"),
                 Gap::NoAnswer | Gap::SilentVersion => (false, "no answer in time"),

@@ -66,6 +66,10 @@ impl Updates {
                 return Err(Halt::Stop(why));
             }
             Says::Silent(silent) => {
+                // It would be as large the next time.
+                if let Some(why) = silent.too_large(&questions) {
+                    return Err(Halt::Stop(format!("the new app can't be tested: {why}")));
+                }
                 let why = format!("the new app gave no answer: {}", silent.place());
                 return Err(Halt::NotNow(why));
             }
