@@ -261,6 +261,10 @@ State them plainly. The README and the video script are written from this file.
 - If an answer is longer than allowed, Claude Code asks a second time by itself before we can stop it. So such a failure costs up to twice as much.
 - If our own program is killed while it asks through `claude -p`, that one process goes on until its answer is there. The answer is lost and counts in full.
 
+- **The data service knows only the class app.** Its port has the operations of the class app's two contracts by name (`LiveStore` in
+  `crates/core/src/ports/live.rs`). So another app can't use it without a change in the core, in the Postgres side and in the fake. Pixelfed ran
+  as a separate test with its own data, without our data service.
+
 ## Declare in the submission
 
 - CLAUDE.md and the files in docs/ were adapted from a set of working rules written before the event. No code was
