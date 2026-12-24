@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream};
+use tokio::net::{TcpSocket, TcpStream};
 use tokio::task::JoinSet;
 
 use super::{KEY, PERSONAL};
@@ -39,6 +39,7 @@ impl Captured {
 
 pub struct Backend {
     pub address: SocketAddr,
+    _port: Option<TcpSocket>,
     accepted: Arc<AtomicUsize>,
     records: Arc<Mutex<Vec<Captured>>>,
     task: tokio::task::JoinHandle<()>,
@@ -46,15 +47,22 @@ pub struct Backend {
 
 impl Backend {
     pub async fn new(mode: Mode) -> Self {
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let address = listener.local_addr().unwrap();
+        let socket = TcpSocket::new_v4().unwrap();
+        socket.bind("127.0.0.1:0".parse().unwrap()).unwrap();
+        let address = socket.local_addr().unwrap();
+        // Down: nobody listens, but the port stays ours, so that no other test gets it.
+        let (listener, port) = if matches!(mode, Mode::Down) {
+            (None, Some(socket))
+        } else {
+            (Some(socket.listen(128).unwrap()), None)
+        };
         let accepted = Arc::new(AtomicUsize::new(0));
         let records = Arc::new(Mutex::new(Vec::new()));
         let (count, saved) = (accepted.clone(), records.clone());
         let task = tokio::spawn(async move {
-            if matches!(mode, Mode::Down) {
-                return;
-            }
+            let Some(listener) = listener else {
+                return std::future::pending().await;
+            };
             let mut children = JoinSet::new();
             loop {
                 let (stream, _) = listener.accept().await.unwrap();
@@ -65,6 +73,7 @@ impl Backend {
         });
         Self {
             address,
+            _port: port,
             accepted,
             records,
             task,

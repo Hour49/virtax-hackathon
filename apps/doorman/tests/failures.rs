@@ -201,6 +201,9 @@ impl Log {
 #[tokio::test(start_paused = true)]
 async fn logs_never_contain_keys_passes_headers_paths_bodies_or_worker_errors() {
     let log = Log::default();
+    // With one subscriber only, tracing asks whichever test comes to a line first whether anybody
+    // wants it, and keeps that test's "no" for all.
+    let _second = tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default());
     let _guard = tracing::subscriber::set_default(log.subscriber());
     let mut f = Fixture::new(Mode::Ok).await;
     let body = format!("{{\"text\":\"{PERSONAL}\"}}");
