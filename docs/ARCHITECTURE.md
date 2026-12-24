@@ -1,6 +1,6 @@
 # Architecture
 
-How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The files in [specs/](specs/) describe each part in detail. Facts about virtax link to its docs and are not yet confirmed by our own runs.
+How the code is organised and why. [SPEC.md](../SPEC.md) says what we build. The files in [specs/](specs/) describe each part in detail. Facts about virtax link to its docs. What our own runs confirmed is in [spikes/live](../spikes/live/README.md), [infra](../infra/README.md) and [the attacks](../evidence/attacks/README.md).
 
 ## The idea in one picture
 

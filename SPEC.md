@@ -6,7 +6,7 @@ Spec v2.1, 2026-12-24. Working title. For the virtax hackathon, due 2 January 20
 
 You ask for a change in plain words and get your own version of the app. Changes that many people want become shared. When the app is updated, every version is tested on a copy of the live system before anyone is switched.
 
-**Status:** nothing is built or measured yet. Statements about virtax come from its docs and source code, not from our own runs. What is still undecided is listed under [Still open](#still-open).
+**Status, 24 December 2026:** many parts are built and pass their tests on fakes. A part of it ran on virtax: telling forks apart, the attack test, the attacks that need virtax, and one wish and one update on Pixelfed. Sharing, the owner's pages and the measurements are not built yet. [KNOWN.md](docs/KNOWN.md) has the limits. Other statements about virtax come from its docs and source code. What is still undecided is listed under [Still open](#still-open).
 
 **How we build it:** [roadmap](docs/ROADMAP.md), [work packages](docs/WORK_PACKAGES.md), [architecture](docs/ARCHITECTURE.md), [engineering standards](docs/ENGINEERING.md), and one [detailed spec](docs/specs/) for each part.
 
@@ -117,7 +117,7 @@ For new and personal changes, whose code nobody has reviewed.
 - Outgoing traffic is set to `Egress::Nothing`. virtax allows everything by default, and a "deny all" rule still lets DNS lookups out.
 - Nothing that must last lives in a fork. Data, login sessions and waiting jobs are kept outside it.
 
-**Why this can be affordable:** forks of the same point share its memory and store only what they change. How much a real app changes is our first measurement. The first try, with a stand-in app: one more fork costs about an eighth of one more whole machine, but more than one more container.
+**Why this can be affordable:** forks of the same point share its memory and store only what they change. In our first measurement, with a stand-in app, one more fork cost 22 MiB, one more whole machine 175 and one more container 14 (virtax in a VM, [raw files](spikes/live/README.md)). So a fork costs about an eighth of a whole machine, but more than a container. How much a real app changes is not measured yet.
 
 **What limits it:** virtax decides whether a machine fits by its *declared* size, not by what it really uses. So our machines are small, and the number of running forks has a hard limit. Sleeping forks don't count.
 
@@ -251,7 +251,7 @@ If either answer is missing, the request is refused. Otherwise it checks what th
 | Problem | virtax feature | Without it |
 |---|---|---|
 | A version must start fast and warm | **Points and forks** | Start the whole app each time |
-| Many versions must fit in memory | **Forks** share the memory of their point | A full copy for each one |
+| Many versions must fit in memory | **Forks** share the memory of their point | A whole machine for each one. Containers need even less memory, but share the host's kernel |
 | Idle people should cost little | **Hibernate and wake** | Keep everything running, or lose its state |
 | AI-written code must be contained | **A VM and a private network** each | Containers share the host's kernel |
 | Data must be protected from the VM | **Host service** and `WhoIs` | Trust what the VM says about itself |
@@ -268,7 +268,7 @@ If either answer is missing, the request is refused. Otherwise it checks what th
 5. Smart forks with the simple rule
 6. The measurements
 
-**Then, on Pixelfed,** an open-source app in the style of Instagram: one wish and one real update, from v0.15.2 to v0.16.0-beta1. This is a real release of 17 December 2026 with 1,402 commits that we did not write. **If no wish works on it by 27 December, we show the class app only and say so.**
+**Then, on Pixelfed,** an open-source app in the style of Instagram: one wish and one real update, from v0.15.2 to v0.16.0-beta1. This is a real release of 17 December 2026 with 1,402 commits that we did not write. **If no wish works on it by 27 December, we show the class app only and say so.** One wish worked on 24 December, so Pixelfed stays in.
 
 **If there is time:** suggest matching wishes automatically, more Pixelfed wishes, forks used for one request and then deleted.
 
@@ -313,9 +313,9 @@ We measure on one desktop. Anything about larger scale is an estimate and is lab
 
 ## First tests, before building the rest
 
-1. **Can private forks work?** Two forks call the data service, and it must tell them apart. Then measure how many forks virtax lets us start, how much memory each really uses after real page requests, and how long it takes to start, wake and delete one.
+1. **Can private forks work?** Two forks call the data service, and it must tell them apart. Then measure how many forks virtax lets us start, how much memory each really uses after real page requests, and how long it takes to start, wake and delete one. **Answered on 24 December: yes,** with a stand-in for the class app ([results](spikes/live/README.md)).
 2. **Do wishes survive?** Ten different wishes, then one update that breaks their code.
-3. **Does Pixelfed work?** One wish on v0.15.2, moved to v0.16.0-beta1. Settled by 27 December.
+3. **Does Pixelfed work?** One wish on v0.15.2, moved to v0.16.0-beta1. Settled by 27 December. **Answered on 24 December: yes,** in a fork on virtax ([results](experiments/pixelfed/vm/README.md)).
 
 If a result is poor, we change the design before going further.
 
@@ -350,9 +350,9 @@ The customer is a software company that already maintains custom changes for its
 
 | Question | Current plan | Decided by |
 |---|---|---|
-| Are private forks cheap enough? | One per active person | First test 1 |
+| Are private forks cheap enough? | One per active person. First test 1 said yes, with a stand-in app | The measurements with the real class app |
 | Should some forks serve one request and then be deleted? | No, one fork per person | First test 1, then smart fork measurements |
-| How much Pixelfed? | One wish, one update | First test 3 |
+| How much Pixelfed? | One wish, one update. Both worked | Answered by first test 3 |
 | May low-risk changes, such as layout only, be shared without the owner's click? | No | Owner |
 | How does a person use two shared versions at once? | Not supported at first | Owner |
 
