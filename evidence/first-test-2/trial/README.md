@@ -27,7 +27,7 @@ Claude Opus 5.6 at its highest effort, `claude` 2.1.357, one run each. List pric
 | Repair | 186 | 28,468 | 23,876 | $0.71 |
 | Check of the look-only wish | 3 | 27,784 | 116 | $0.22 |
 
-Up to three of these ran at the same time. A running call needs about 185 MB of memory and a test world about 35 MB. A check in two fresh
+Two of these ran side by side most of the time, and three for two seconds. A running call needs about 185 MB of memory and a test world about 35 MB. A check in two fresh
 worlds takes 5 to 8 seconds.
 
 ## Repeat it
