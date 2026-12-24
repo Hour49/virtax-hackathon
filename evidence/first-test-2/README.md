@@ -37,6 +37,9 @@ python count.py run
 The scripts changed once after the build and before the move, in commit 46fac8b: they could not start release 2. All runs on release 1 were
 repeated with the new ones, and every step was the same (`run/output-repeat.txt`).
 
+After the run, `world.py` changed so that Linux can repeat it: Docker's client there refuses one container both a network of ours and Docker's
+`bridge`, so the stand-in gets a second network of ours for its port. The app is still only on the network without a way out.
+
 A run that stopped, for example at a usage limit, goes on when the same command is given again. The judge's answers go into
 `run/wish-03/judge.json`, one value for each "Done when" line, and `null` for "gone":
 `{"release-1": [true, true, false], "release-2": [true, null, false]}`.
