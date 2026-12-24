@@ -352,12 +352,15 @@ impl Town {
             release: outside.live.clone(),
             ledger: outside.ledger.clone(),
             fleet: outside.fleet.clone(),
+            workspace: outside.platform.clone(),
             dialer: outside.platform.clone(),
             clock: outside.clock.clone(),
             ids: outside.ids.clone(),
+            runner: Arc::new(Runner::new(outside.ledger.clone(), Arc::new(NoHook))),
+            ai: None,
         };
         let settings = router::Settings::new("http", HOST);
-        let mounted = mount(ports, settings, [3; 32]).await;
+        let mounted = mount(ports, settings, [3; 32]).await.unwrap();
         let updates = outside.updates(&mounted, releases);
         updates.recover().await.unwrap();
         let Mounted {

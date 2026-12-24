@@ -95,6 +95,8 @@ impl Stage {
         let clock = Arc::new(FakeClock::new(school_time()));
         let platform = Arc::new(FakePlatform::default());
         let fleet = FakeFleet::new(platform.clone(), ledger.clone(), clock.clone());
+        // A test world needs data. Only the pages of wishes make one.
+        let fleet = fleet.with_live(live.clone());
         let (fleet, turns) = (Arc::new(fleet), Arc::<Turns>::default());
         let watch = Arc::new(Watch::new(
             live.clone(),
