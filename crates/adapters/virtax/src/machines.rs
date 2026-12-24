@@ -201,11 +201,9 @@ impl Virtax {
         let running = virtax::Phase::Running;
         let mut stand = self.stand(machine).await?;
         if stand.phase != stand.wanted && stand.wanted != running {
-            let rests = self.follow(machine, stand.wanted, self.long).await;
+            // Also when it got somewhere else or takes too long: what counts is where it is then.
+            let _ = self.follow(machine, stand.wanted, self.long).await;
             stand = self.stand(machine).await?;
-            if stand.phase != stand.wanted {
-                rests?;
-            }
         }
         let handle = self.client.machine(machine.as_str());
         let ask = if stand.phase == virtax::Phase::Stopped {
