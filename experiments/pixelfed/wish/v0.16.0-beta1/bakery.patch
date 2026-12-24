@@ -115,10 +115,10 @@ index 7ded945..e4b2555 100644
           * The maximum number of characters from a status that will be scanned
 diff --git a/resources/js/__tests__/pickup.test.ts b/resources/js/__tests__/pickup.test.ts
 new file mode 100644
-index 0000000..d78ba56
+index 0000000..2b75357
 --- /dev/null
 +++ b/resources/js/__tests__/pickup.test.ts
-@@ -0,0 +1,126 @@
+@@ -0,0 +1,191 @@
 +import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query'
 +import { flushPromises, mount, RouterLinkStub } from '@vue/test-utils'
 +import { AxiosError, type AxiosResponse } from 'axios'
@@ -128,16 +128,33 @@ index 0000000..d78ba56
 +import { keys } from '@/api/keys'
 +import { updatePickup } from '@/api/settings'
 +import ProfilePickup from '@/components/profile/ProfilePickup.vue'
++import ProfileViewSwitch from '@/components/ProfileViewSwitch.vue'
++import { useProfile } from '@/composables/useAccount'
++import ProfileShow from '@/pages/profile/show.vue'
 +import PickupPage from '@/pages/settings/pickup.vue'
 +import type { PickupTime, ProfilePage } from '@/types/pixelfed'
 +
 +vi.mock('@/api/accounts')
 +vi.mock('@/api/settings')
++// Its default picture is a file that only the server has.
++vi.mock('@/components/Avatar.vue', () => ({ default: { template: '<img />' } }))
 +
 +const times = [
 +  { day: 'Tuesday', from: '07:00', to: '11:00' },
 +  { day: 'Sunday', from: '08:00', to: '10:30' },
 +]
++
++const page = { template: '<div />' }
++
++function createTestRouter() {
++  return createRouter({
++    history: createMemoryHistory(),
++    routes: [
++      { path: '/settings/pickup', name: 'settingsPickup', component: page },
++      { path: '/@:username', name: 'profile', component: page },
++    ],
++  })
++}
 +
 +describe('ProfilePickup', () => {
 +  function panel(props: { times: PickupTime[]; isSelf: boolean }) {
@@ -147,7 +164,10 @@ index 0000000..d78ba56
 +  it('shows visitors the days that have times', () => {
 +    const wrapper = panel({ times, isSelf: false })
 +    expect(wrapper.get('h2').text()).toBe('Pickup')
-+    expect(wrapper.findAll('dl > div').map((day) => day.text())).toEqual(['Tuesday07:00 – 11:00', 'Sunday08:00 – 10:30'])
++    expect(wrapper.findAll('dl > div').map((day) => day.text())).toEqual([
++      'Tuesday07:00 – 11:00',
++      'Sunday08:00 – 10:30',
++    ])
 +    expect(wrapper.text()).not.toContain('Edit pickup times')
 +  })
 +
@@ -166,19 +186,15 @@ index 0000000..d78ba56
 +  let queryClient: QueryClient
 +
 +  async function form() {
-+    const page = { template: '<div />' }
-+    const router = createRouter({
-+      history: createMemoryHistory(),
-+      routes: [
-+        { path: '/settings/pickup', name: 'settingsPickup', component: page },
-+        { path: '/@:username', name: 'profile', component: page },
-+      ],
-+    })
++    const router = createTestRouter()
 +    await router.push('/settings/pickup')
 +    const wrapper = mount(PickupPage, { global: { plugins: [router, [VueQueryPlugin, { queryClient }]] } })
 +    await flushPromises()
 +    const field = (label: string) => {
-+      const id = wrapper.findAll('label').find((item) => item.text() === label)?.attributes('for')
++      const id = wrapper
++        .findAll('label')
++        .find((item) => item.text() === label)
++        ?.attributes('for')
 +      return wrapper.get<HTMLInputElement>(`[id="${id}"]`)
 +    }
 +    return { wrapper, router, field }
@@ -243,6 +259,55 @@ index 0000000..d78ba56
 +
 +    expect(wrapper.findAll('[role=alert]').map((alert) => alert.text())).toEqual(['Too early.', 'Too early.'])
 +    expect(router.currentRoute.value.name).toBe('settingsPickup')
++  })
++})
++
++describe('visitors with an open app', () => {
++  const queryClient = new QueryClient()
++
++  beforeEach(() => {
++    queryClient.clear()
++    queryClient.setQueryData(keys.session(), null)
++    queryClient.setQueryData(keys.siteConfig(), {})
++    vi.mocked(fetchProfile)
++      .mockReset()
++      .mockImplementation(async (acct) => {
++        const account = { id: acct, acct, username: acct }
++        const pickup = acct === 'morningcrust' ? { pickup: times } : {}
++        return { account, posts: [], can_view_posts: true, ...pickup } as unknown as ProfilePage
++      })
++  })
++
++  it('get the times again each time they open the bakery', async () => {
++    async function open(acct: string) {
++      const profile = { setup: () => useProfile(acct), template: '<div />' }
++      const wrapper = mount(profile, { global: { plugins: [[VueQueryPlugin, { queryClient }]] } })
++      await flushPromises()
++      wrapper.unmount()
++    }
++    for (const acct of ['morningcrust', 'pia', 'morningcrust', 'pia']) {
++      await open(acct)
++    }
++    expect(vi.mocked(fetchProfile).mock.calls.flat()).toEqual(['morningcrust', 'pia', 'morningcrust'])
++  })
++
++  it('see the bakery as a grid after they picked "Feed" on another profile', async () => {
++    const router = createTestRouter()
++    await router.push('/@pia')
++    const wrapper = mount(ProfileShow, {
++      shallow: true,
++      props: { username: 'pia' },
++      global: { plugins: [router, [VueQueryPlugin, { queryClient }]] },
++    })
++    await flushPromises()
++    const views = []
++    wrapper.getComponent(ProfileViewSwitch).vm.$emit('update:modelValue', 'feed')
++    for (const username of ['morningcrust', 'pia']) {
++      await wrapper.setProps({ username })
++      await flushPromises()
++      views.push(wrapper.getComponent(ProfileViewSwitch).props('modelValue'))
++    }
++    expect(views).toEqual(['layout', 'feed'])
 +  })
 +})
 diff --git a/resources/js/api/settings.ts b/resources/js/api/settings.ts
@@ -533,10 +598,10 @@ index 7f52bce..b58ed00 100644
              Route::get('feeds-and-media', [WebUiController::class, 'show'])->name('settings.feeds-and-media');
 diff --git a/tests/Feature/Settings/PickupTimesTest.php b/tests/Feature/Settings/PickupTimesTest.php
 new file mode 100644
-index 0000000..3bb2a12
+index 0000000..0fd9a90
 --- /dev/null
 +++ b/tests/Feature/Settings/PickupTimesTest.php
-@@ -0,0 +1,186 @@
+@@ -0,0 +1,188 @@
 +<?php
 +
 +use App\Models\Profile;
@@ -702,6 +767,8 @@ index 0000000..3bb2a12
 +it('opens the form for the owner only', function () {
 +    $this->get('/settings/pickup')->assertRedirect('/login');
 +    $this->actingAs($this->visitor)->get('/settings/pickup')->assertNotFound();
++
++    $this->flushSession(); // Laravel logs out whoever takes over another person's session.
 +    $this->actingAs($this->baker)->get('/settings/pickup')->assertOk();
 +});
 +
