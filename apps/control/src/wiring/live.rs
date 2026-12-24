@@ -1,22 +1,24 @@
-//! The real side of every port. No fake gets in here: what cannot be connected or is not built yet
-//! ends the start with its name.
+//! The real side of every port. No fake gets in here: what cannot be connected ends the start with its
+//! name.
 
 use super::databases::{self, Databases, Streams};
+use super::facts::{Comparing, WithFacts};
 use super::kept_pages::KeptPagesFolder;
-use super::missing::NotBuilt;
 use super::recovering::Recovering;
+use super::releases::ReleaseFolder;
 use super::system::{SystemClock, SystemIds};
 use super::tidying::Tidying;
-use super::{Mounted, Parts, Ports, WiringError, installation, mount, random};
+use super::{Ai, Mounted, Parts, Ports, WiringError, installation, mount, not_connected, random};
 use crate::router;
-use crate::shell::settings::{self, Real};
-use std::collections::BTreeSet;
+use crate::shell::settings::{self, AiSettings, Real};
+use crate::updates::{Connected, OwnersUpdate};
 use std::fmt::Display;
 use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::time::sleep;
+use yours_adapter_llm as llm;
 use yours_adapter_postgres::v1::Postgres;
 use yours_adapter_sqlite::SqliteLedger;
 use yours_adapter_virtax::{App, Virtax};
@@ -36,9 +38,13 @@ use yours_core::serves::World;
 use yours_fleet::machines::{self, MachineFleet};
 use yours_fleet::recover::Recovery;
 use yours_updates::copy::{self, Copier, FirstParts, LiveMachine, MachineParts, PauseLimit};
+use yours_updates::old_version::{self, Mixed};
 use yours_updates::pause::OnePause;
+use yours_updates::rebuild::{self, Rebuilder};
+use yours_updates::records::Records;
 use yours_updates::run::{self, Updates};
 use yours_updates::switch::{self, Switcher};
+use yours_wishes::build;
 
 /// For a call that virtax answers at once.
 const SHORT: Duration = Duration::from_secs(10);
@@ -61,15 +67,12 @@ pub struct Live {
     pub store: Arc<Postgres>,
     pub ledger: Arc<SqliteLedger>,
     pub fleet: Arc<MachineFleet>,
+    pub workspace: Arc<dyn Workspace>,
     pub dialer: Arc<dyn Dialer>,
+    /// The one of the whole program: the run of an update writes them, and the owner's page shows them.
     pub kept: Arc<KeptPagesFolder>,
-}
-
-fn not_connected(part: &'static str) -> impl Fn(&dyn Display) -> WiringError {
-    move |why| WiringError::NotConnected {
-        part,
-        why: why.to_string(),
-    }
+    /// The one of the whole program: for wishes, trials and updates.
+    pub runner: Arc<Runner>,
 }
 
 pub(super) async fn connect(real: &Real, router: router::Settings) -> Result<Parts, WiringError> {
@@ -84,6 +87,8 @@ pub async fn start<P: Platform>(
     streams: Arc<dyn Streams>,
     router: router::Settings,
 ) -> Result<Parts, WiringError> {
+    // First, because it is quick and a person may have to do something for it.
+    let ai = real.ai.as_ref().map(ai).transpose()?;
     let databases = Databases {
         streams,
         password: real.database_password.clone(),
@@ -96,9 +101,11 @@ pub async fn start<P: Platform>(
     // To end what was cut off, the live database is needed, except in the middle of a way back: then
     // there is no live one, and the way back connects the new one itself.
     let connected = connect_live(&database, &live.store).await;
-    let mut mounted = mount(live.ports(), router, random()?).await;
+    let ports = Ports { ai, ..live.ports() };
+    let mut mounted = mount(ports, router, random()?).await?;
     let parts = UpdateParts::new(real, &live, &platform, &databases, database, &mounted);
-    let updates = parts.connect(&live, platform, &mounted)?;
+    let releases = Arc::new(ReleaseFolder::new(real.releases.clone()));
+    let updates = parts.connect(&live, platform, &mounted, releases)?;
     let recovering = Recovering(updates.clone());
     let is_over = recovering.pass().await;
     if connected.is_err() {
@@ -109,6 +116,12 @@ pub async fn start<P: Platform>(
     if !is_over {
         mounted.work.push(Arc::new(recovering));
     }
+    let run = Connected {
+        updates: updates.clone(),
+        ledger: live.ledger.clone(),
+    };
+    let owners_update = Arc::new(OwnersUpdate::new(Arc::new(run), Arc::new(SystemClock)));
+    mounted.work.push(owners_update.clone());
     let recovery = Recovery::new((*live.fleet).clone(), parts.database);
     mounted.work.push(Arc::new(Tidying(recovery)));
     Ok(Parts {
@@ -116,7 +129,49 @@ pub async fn start<P: Platform>(
         sites: mounted.sites,
         work: mounted.work,
         updates: Some(updates),
+        owners_update: Some(owners_update),
+        ledger: live.ledger.clone(),
         doorman_key: real.doorman_key.clone(),
+    })
+}
+
+/// It asks nothing yet. A `claude` that is missing or signed out shows at the first wish.
+pub fn ai(settings: &AiSettings) -> Result<Ai, WiringError> {
+    let failed = not_connected("the AI");
+    let way = match &settings.way {
+        settings::Way::Key(key) => llm::Way::Key(key.clone()),
+        settings::Way::Claude {
+            program,
+            scratch,
+            config,
+            address,
+        } => llm::Way::Claude(llm::Claude {
+            program: program.clone(),
+            scratch: scratch.clone(),
+            config: config.clone(),
+            address: address.clone(),
+        }),
+    };
+    let price = llm::Price {
+        input: settings.input_price.into(),
+        output: settings.output_price.into(),
+    };
+    let client = llm::Client::open(llm::Settings {
+        folder: settings.folder.clone(),
+        paid: Some(llm::Paid {
+            way,
+            prices: [(settings.model.clone(), price)].into(),
+            cap_micro_dollars: settings.cap.into(),
+        }),
+    });
+    let at_once = usize::try_from(settings.at_once).map_err(|error| failed(&error))?;
+    Ok(Ai {
+        model: Arc::new(client.map_err(|error| failed(&error))?),
+        settings: build::Settings {
+            model: settings.model.clone(),
+            max_answer_tokens: settings.max_answer_tokens,
+        },
+        at_once,
     })
 }
 
@@ -138,7 +193,6 @@ struct UpdateParts {
     one_pause: OnePause,
     database: Arc<LiveMachine>,
     copier: Arc<Copier>,
-    kept: Arc<KeptPagesFolder>,
 }
 
 impl UpdateParts {
@@ -150,7 +204,7 @@ impl UpdateParts {
         database: Arc<LiveMachine>,
         mounted: &Mounted,
     ) -> Self {
-        let runner = Arc::new(Runner::new(live.ledger.clone(), Arc::new(NoHook)));
+        let runner = live.runner.clone();
         let one_pause = OnePause::default();
         let size = live.fleet.settings().database;
         let copier = Arc::new(Copier::new(copy::Parts {
@@ -171,17 +225,20 @@ impl UpdateParts {
             one_pause,
             database,
             copier,
-            kept: live.kept.clone(),
         }
     }
 
-    /// The whole update. No update can begin while one of its sides is missing.
+    /// The whole update.
     fn connect(
         &self,
         live: &Live,
         points: Arc<dyn Points>,
         mounted: &Mounted,
+        releases: Arc<ReleaseFolder>,
     ) -> Result<Arc<Updates>, WiringError> {
+        let known_pages = releases.known_pages();
+        let known_pages = known_pages
+            .map_err(|error| not_connected("the releases (setting `releases`)")(&error))?;
         let switcher = Switcher::new(switch::Parts {
             runner: self.runner.clone(),
             ledger: live.ledger.clone(),
@@ -191,33 +248,71 @@ impl UpdateParts {
             points,
             database: self.database.clone(),
             fleet: live.fleet.clone(),
-            yeses: Arc::new(NotBuilt),
+            yeses: mounted.trials.clone(),
             limit: Arc::new(Limit(FOR_A_SWITCH)),
             one_pause: self.one_pause.clone(),
         });
         let checks = CheckRunner::new(mounted.observations.clone());
         let checks = checks.map_err(|error| not_connected("the check runner")(&error))?;
-        let missing = Arc::new(NotBuilt);
+        let checks = Arc::new(checks);
+        let clock = Arc::new(SystemClock);
+        let build = Rebuilder::new(rebuild::Ports {
+            fleet: live.fleet.clone(),
+            workspace: live.workspace.clone(),
+            rebuild: mounted.rebuild.clone(),
+        });
+        let four_way = Comparing {
+            releases: WithFacts(releases.clone()),
+            observations: mounted.observations.clone(),
+            clock: clock.clone(),
+        };
+        let records = Records {
+            live: live.store.clone(),
+            observations: mounted.observations.clone(),
+            clock: clock.clone(),
+        };
         Ok(Arc::new(Updates::new(run::Parts {
             ledger: live.ledger.clone(),
             live: live.store.clone(),
             release: live.store.clone(),
             fleet: live.fleet.clone(),
-            releases: missing.clone(),
-            build: missing.clone(),
-            checks: Arc::new(checks),
-            four_way: missing.clone(),
-            records: missing.clone(),
-            old_with_new: missing,
+            releases: Arc::new(WithFacts(releases.clone())),
+            build: Arc::new(build),
+            checks: checks.clone(),
+            four_way: Arc::new(four_way),
+            records: Arc::new(records),
+            old_with_new: Arc::new(self.old_with_new(live, mounted, checks, releases)),
             observations: mounted.observations.clone(),
-            kept: self.kept.clone(),
+            kept: live.kept.clone(),
             copier: self.copier.clone(),
             switcher: Arc::new(switcher),
+            clock,
+            ids: Arc::new(SystemIds),
+            known_pages,
+        })))
+    }
+
+    fn old_with_new(
+        &self,
+        live: &Live,
+        mounted: &Mounted,
+        checks: Arc<CheckRunner>,
+        releases: Arc<ReleaseFolder>,
+    ) -> Mixed {
+        Mixed::new(old_version::Parts {
+            ledger: live.ledger.clone(),
+            live: live.store.clone(),
+            release: live.store.clone(),
+            fleet: live.fleet.clone(),
+            // It asks for the release that an old version was built for, and compares nothing. So it needs
+            // nothing that the owner says about that app.
+            releases,
+            checks,
+            observations: mounted.observations.clone(),
+            copier: self.copier.clone(),
             clock: Arc::new(SystemClock),
             ids: Arc::new(SystemIds),
-            // The owner's list comes with the recorder, which needs it too. Until then no page has a name.
-            known_pages: BTreeSet::new(),
-        })))
+        })
     }
 }
 
@@ -334,8 +429,10 @@ impl Live {
         };
         Ok(Self {
             store,
+            runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),
             ledger,
             fleet: Arc::new(MachineFleet::new(outside, settings)),
+            workspace: platform.clone(),
             dialer: platform,
             kept: Arc::new(KeptPagesFolder::beside(ledger_file)),
         })
@@ -347,10 +444,14 @@ impl Live {
             release: self.store.clone(),
             ledger: self.ledger.clone(),
             fleet: self.fleet.clone(),
+            workspace: self.workspace.clone(),
             dialer: self.dialer.clone(),
             kept: self.kept.clone(),
             clock: Arc::new(SystemClock),
             ids: Arc::new(SystemIds),
+            runner: self.runner.clone(),
+            // `start` takes it from the settings.
+            ai: None,
         }
     }
 }
