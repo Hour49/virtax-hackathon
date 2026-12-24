@@ -79,8 +79,10 @@ enum Styles {
     TooMuch,
     /// This one gave no answer.
     NoAnswer(Route),
-    /// Nothing more can be recorded in this world.
+    /// The machine is gone, or the time is over.
     Over,
+    /// There was no room for one.
+    Full,
 }
 
 /// What the person has in front of them.
@@ -211,7 +213,8 @@ impl<'a> World<'a> {
                             path = at;
                             Err(NoPage::NoAnswer)
                         }
-                        Styles::Over => {
+                        end @ (Styles::Over | Styles::Full) => {
+                            self.is_full = matches!(end, Styles::Full);
                             self.is_over = true;
                             return Ok(None);
                         }
@@ -358,7 +361,7 @@ impl<'a> World<'a> {
                 End::Page(file, _) if styles::is_used(&file) => {
                     size += file.body.len();
                     if !self.has_room(size) {
-                        return Ok(Styles::Over);
+                        return Ok(Styles::Full);
                     }
                     ahead.extend(styles::of_file(&file.body, &at));
                     files.insert(address.to_string(), file.body);
