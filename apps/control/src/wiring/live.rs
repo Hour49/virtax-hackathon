@@ -7,16 +7,16 @@ use super::recovering::Recovering;
 use super::releases::ReleaseFolder;
 use super::system::{SystemClock, SystemIds};
 use super::tidying::Tidying;
-use super::{Mounted, Parts, Ports, WiringError, installation, mount, not_connected, random};
+use super::{Ai, Mounted, Parts, Ports, WiringError, installation, mount, not_connected, random};
 use crate::router;
-use crate::shell::settings::{self, Real};
-
+use crate::shell::settings::{self, AiSettings, Real};
 use std::fmt::Display;
 use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::time::sleep;
+use yours_adapter_llm as llm;
 use yours_adapter_postgres::v1::Postgres;
 use yours_adapter_sqlite::SqliteLedger;
 use yours_adapter_virtax::{App, Virtax};
@@ -42,6 +42,7 @@ use yours_updates::rebuild::{self, Rebuilder};
 use yours_updates::records::Records;
 use yours_updates::run::{self, Updates};
 use yours_updates::switch::{self, Switcher};
+use yours_wishes::build;
 
 /// For a call that virtax answers at once.
 const SHORT: Duration = Duration::from_secs(10);
@@ -87,6 +88,8 @@ pub async fn start<P: Platform>(
     router: router::Settings,
     owners: Vec<PersonId>,
 ) -> Result<Parts, WiringError> {
+    // First, because it is quick and a person may have to do something for it.
+    let ai = real.ai.as_ref().map(ai).transpose()?;
     let databases = Databases {
         streams,
         password: real.database_password.clone(),
@@ -99,7 +102,8 @@ pub async fn start<P: Platform>(
     // To end what was cut off, the live database is needed, except in the middle of a way back: then
     // there is no live one, and the way back connects the new one itself.
     let connected = connect_live(&database, &live.store).await;
-    let mut mounted = mount(live.ports(), router, owners, random()?).await?;
+    let ports = Ports { ai, ..live.ports() };
+    let mut mounted = mount(ports, router, owners, random()?).await?;
     let parts = UpdateParts::new(real, &live, &platform, &databases, database, &mounted);
     let releases = Arc::new(ReleaseFolder::new(real.releases.clone()));
     let updates = parts.connect(&live, platform.clone(), &mounted, releases)?;
@@ -123,6 +127,46 @@ pub async fn start<P: Platform>(
         updates: Some(updates),
         owners_update: Some(owners_update),
         doorman_key: real.doorman_key.clone(),
+    })
+}
+
+/// It asks nothing yet. A `claude` that is missing or signed out shows at the first wish.
+pub fn ai(settings: &AiSettings) -> Result<Ai, WiringError> {
+    let failed = not_connected("the AI");
+    let way = match &settings.way {
+        settings::Way::Key(key) => llm::Way::Key(key.clone()),
+        settings::Way::Claude {
+            program,
+            scratch,
+            config,
+            address,
+        } => llm::Way::Claude(llm::Claude {
+            program: program.clone(),
+            scratch: scratch.clone(),
+            config: config.clone(),
+            address: address.clone(),
+        }),
+    };
+    let price = llm::Price {
+        input: settings.input_price.into(),
+        output: settings.output_price.into(),
+    };
+    let client = llm::Client::open(llm::Settings {
+        folder: settings.folder.clone(),
+        paid: Some(llm::Paid {
+            way,
+            prices: [(settings.model.clone(), price)].into(),
+            cap_micro_dollars: settings.cap.into(),
+        }),
+    });
+    let at_once = usize::try_from(settings.at_once).map_err(|error| failed(&error))?;
+    Ok(Ai {
+        model: Arc::new(client.map_err(|error| failed(&error))?),
+        settings: build::Settings {
+            model: settings.model.clone(),
+            max_answer_tokens: settings.max_answer_tokens,
+        },
+        at_once,
     })
 }
 
@@ -393,7 +437,7 @@ impl Live {
             clock: Arc::new(SystemClock),
             ids: Arc::new(SystemIds),
             runner: self.runner.clone(),
-            // The settings of a profile have no AI yet.
+            // `start` takes it from the settings.
             ai: None,
         }
     }
