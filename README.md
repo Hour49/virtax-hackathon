@@ -85,7 +85,7 @@ and a network of its own, and because a running database can be copied together 
 
 - Decisions are plain code without input or output. virtax, the database, the AI and the clock each sit behind a trait.
   [A test](crates/layers/src/lib.rs) fails if a crate depends on something that the [architecture](docs/ARCHITECTURE.md) doesn't allow.
-- The traits for virtax, the databases, the AI and the checks have a real side and a fake one, and [the same tests](crates/testkit/src/suite) run
+- The traits for virtax, the stores, the AI and the checks have a real side and a fake one, and [the same tests](crates/testkit/src/suite) run
   against both. A fake can't prove that forks are kept apart, so the attacks from one fork on another run on virtax.
 - An attack has to work once its defence is switched off, or the test that stops it proves nothing. Only test programs have such switches.
 - The AI proposes and the code decides. The check for a wish is written before the change, and it is data and not a program ([D6](docs/ARCHITECTURE.md#decisions)).
