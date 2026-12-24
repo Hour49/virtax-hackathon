@@ -9,10 +9,16 @@
 )]
 
 mod ends;
+#[path = "../run/held.rs"]
+mod held;
+#[path = "../run/held_fleet.rs"]
+mod held_fleet;
 #[path = "../run/outside.rs"]
 mod outside;
 #[path = "../run/stage.rs"]
 mod stage;
+#[path = "../run/turnstile.rs"]
+mod turnstile;
 
 use ends::{Usage, answer};
 use serde_json::{Value, json};
