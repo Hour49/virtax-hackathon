@@ -12,6 +12,7 @@ use yours_access::{Access, Error, MOST_RUNNING, Output, PageEnd, SaveUncertain};
 use yours_core::Answer;
 use yours_core::access::{Arrived, PersonAccess, Refusal};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
+use yours_core::formats::class_app_v2;
 use yours_core::ids::*;
 use yours_core::machine::{MachineRecord, MachineState};
 use yours_core::operation::{self, OperationState, StepState};
@@ -97,6 +98,8 @@ impl LiveStore for Held<FakeLive> {
         })
     }
     pass_on! {
+        fn read_v2(from: &'a Arrived, read: &'a Read, now: Time) -> Answer<'a, Value, DataError>;
+        fn save_v2(from: &'a Arrived, step: SaveStep, write: &'a class_app_v2::Write, now: Time) -> Answer<'a, Saved, DataError>;
         fn record(world: &'a World, person: &'a PersonId, record: &'a ExtraRef) -> Answer<'a, Option<Value>, StoreError>;
         fn access(world: &'a World, person: &'a PersonId) -> Answer<'a, Option<PersonAccess>, StoreError>;
         fn everyone(world: &'a World) -> Answer<'a, Vec<(PersonId, PersonAccess)>, StoreError>;

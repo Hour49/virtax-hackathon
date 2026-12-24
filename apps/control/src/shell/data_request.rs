@@ -131,6 +131,8 @@ fn write(request: &Request<Vec<u8>>) -> Result<Write, Error> {
 pub(super) fn status(operation: &Operation) -> StatusCode {
     match operation {
         Operation::Read(_)
+        | Operation::ReadV2(_)
+        | Operation::SaveV2 { .. }
         | Operation::Save {
             write: Write::PutExtra(..),
             ..

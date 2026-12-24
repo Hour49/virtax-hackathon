@@ -114,7 +114,7 @@ impl Access {
         let machine = self.ledger.machine(machine).await?;
         let now = self.clock.now();
         let form = match operation {
-            Operation::Read(_) => None,
+            Operation::Read(_) | Operation::ReadV2(_) | Operation::SaveV2 { .. } => None,
             Operation::Save { form, .. } => Some(form),
         };
         let saves = form.is_some();
@@ -172,6 +172,10 @@ impl Access {
             Operation::Save { step, write, .. } => {
                 let saved = self.live.save(arrived, *step, write, now).await;
                 saved.map(Output::Saved).map_err(Error::from_save)
+            }
+            // Not built yet.
+            Operation::ReadV2(_) | Operation::SaveV2 { .. } => {
+                Err(Refusal::OperationNotAllowed.into())
             }
         }
     }

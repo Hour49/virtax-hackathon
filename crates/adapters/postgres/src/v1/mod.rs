@@ -28,6 +28,7 @@ use worlds::Worlds;
 use yours_core::Answer;
 use yours_core::access::{Arrived, PersonAccess};
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
+use yours_core::formats::class_app_v2;
 use yours_core::formats::release::Migration;
 use yours_core::ids::{JobId, MachineId, PersonId, SaveStep};
 use yours_core::ports::connections::Connections;
@@ -137,6 +138,25 @@ impl LiveStore for Postgres {
         write!(self.pool(from.world()), |tx| saves::save(
             &tx, from, step, write, now
         ))
+    }
+
+    fn read_v2<'a>(
+        &'a self,
+        _: &'a Arrived,
+        _: &'a class_app_v2::Read,
+        _: Time,
+    ) -> Answer<'a, Value, DataError> {
+        Box::pin(async { Err(crate::v2::not_built().into()) })
+    }
+
+    fn save_v2<'a>(
+        &'a self,
+        _: &'a Arrived,
+        _: SaveStep,
+        _: &'a class_app_v2::Write,
+        _: Time,
+    ) -> Answer<'a, Saved, DataError> {
+        Box::pin(async { Err(crate::v2::not_built().into()) })
     }
 
     fn record<'a>(

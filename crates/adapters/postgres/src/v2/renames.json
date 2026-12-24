@@ -1,0 +1,10 @@
+[
+  {
+    "from_contract": "class-app-v1",
+    "to_contract": "class-app-v2",
+    "from": "assignments.create",
+    "to": "assignments.schedule",
+    "kind": "write",
+    "why": "Both add one assignment to one class, for the same people and under the same rules. Only the field for its time has another name, and the value in it is the same."
+  }
+]
