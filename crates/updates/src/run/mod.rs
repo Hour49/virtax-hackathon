@@ -32,7 +32,7 @@ use crate::pause::{OnePause, Pausing};
 use crate::plan::{Event, Refused, TreeError, VersionEvent, Versions, Work, new_update, work};
 use crate::switch::{Ended, Switcher};
 use record::{Going, Halt, not_now};
-pub use results::Stands;
+pub use results::{Asks, OldVersionCan, Stands};
 use rounds::Round;
 use std::collections::BTreeSet;
 use std::sync::Arc;

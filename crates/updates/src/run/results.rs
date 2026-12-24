@@ -1,6 +1,6 @@
 //! How each version stands, for the owner. It only reads.
 
-use super::{NotDone, Updates};
+use super::{NotDone, Question, Updates};
 use crate::plan::result;
 use yours_core::ids::VersionId;
 use yours_core::ports::versions::LastFailure;
@@ -16,6 +16,26 @@ pub struct Stands {
     pub tries: u8,
     /// Why the last try did not pass. It can have text that a hostile page showed.
     pub last_failure: Option<LastFailure>,
+    /// Only if it waits for the owner's answer. It is there as soon as the comparison says so, also while
+    /// something runs.
+    pub asks: Option<Asks>,
+}
+
+/// What the owner has to know before the answer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Asks {
+    pub question: Question,
+    /// What becomes of its people without a yes, if no later try passes.
+    pub old_version: OldVersionCan,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OldVersionCan {
+    /// Its test is not over. Nobody may guess.
+    StillChecking,
+    Stay,
+    /// Also if every round of its test ended without an answer.
+    NotStay,
 }
 
 impl Updates {
@@ -51,6 +71,8 @@ impl Updates {
                 result: result(update, &versions, id),
                 tries: tries.map_or(0, |tries| tries.number),
                 last_failure: row.and_then(|row| row.last_failure.clone()),
+                // Not built yet.
+                asks: None,
             }
         };
         let all = versions.parents_first().into_iter();

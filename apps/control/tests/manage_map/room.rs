@@ -254,6 +254,7 @@ pub fn stands(id: &str, result: Option<VersionResult>, tries: u8) -> Stands {
         result,
         tries,
         last_failure: None,
+        asks: None,
     }
 }
 
