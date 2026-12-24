@@ -8,6 +8,29 @@
 | `evidence/golden-1/rehearse.sh` | The same, and Chromium and Firefox, and Chromium once more with a film. The people are also stopped in the middle, and no browser may be left | By hand, one to two minutes |
 | `evidence/golden-1/live.sh` | Everything: `control`'s own wiring, virtax, Postgres, the class app, `claude -p` and Chromium | By hand, about three minutes. **Three runs, on 24 December 2026, with two sentences. All three passed** |
 
+## The second half: the wish goes through an update
+
+```bash
+apps/control/tests/whole-wish.sh update    # the rehearsal: containers, stored answers, Chromium. No virtax, no AI
+UPDATE=yes evidence/golden-1/live.sh       # on virtax, with the AI. The results are called wish-update-DATE-TIME
+python3 evidence/golden-1/test_then_update.py    # the five rules, each with worlds that break it
+```
+
+`parent-1` writes "Show me one page with what my child still has to hand in.", tries it and says yes. In the same installation the owner
+then begins release 2 on their own page, people save meanwhile, and `parent-1` opens the app again.
+
+**Not run on virtax yet.** The end is open: the wish comes along by itself, the AI rebuilds it, its person keeps the old version or gets the main app,
+or the update stops. An update that stops because of trouble of the platform is a result too, and is counted. In each case five rules have to hold (`then-update.sh`): nobody else changes version, no
+answered save is lost, `parent-1` has an app that works, nothing is left over, and our bar says what really happened and why.
+
+**What to know about any result of it:**
+
+- We chose the sentence ourselves, and we knew release 2 when we chose it. Release 2 has renamed the label "Deadline", and neither this wish nor its test uses that label. An earlier wish whose test
+  does ("everything for this week") stayed on its old version in every run of golden path 2 that got to its end.
+- The rehearsal goes the same way with a stored version of this wish, before the first run. In the live run the AI writes the version anew.
+- The owner is a program: if a page looks different, it opens the question and says yes. The people are programs too, `parent-1` in Chromium.
+- Our guess, committed before the first run: the wish comes along by itself. It is one new page.
+
 ## The three runs of 24 December 2026
 
 ### The first: "Show me one page with everything for this week."
