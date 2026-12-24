@@ -5,6 +5,7 @@ mod after;
 mod commit;
 mod crash;
 mod outside;
+mod patience;
 mod people;
 mod saves;
 mod stage;
