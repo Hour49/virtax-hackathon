@@ -154,7 +154,8 @@ impl Trials {
     /// How this wish of this person stands, for its page. It only reads: it settles nothing, moves nobody,
     /// removes nothing and waits for nobody, so a page can ask again and again.
     ///
-    /// `None`: the trial has not begun. `Changed` and `Owner`: so it ended.
+    /// `None`: the trial has not begun, or its start is not done, so nobody can answer yet. `Changed` and
+    /// `Owner`: so it ended.
     pub async fn look(
         &self,
         person: &PersonId,
