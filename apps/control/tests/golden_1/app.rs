@@ -1,0 +1,157 @@
+//! The app in the machines. It shows its files as they are, so whatever a wish changes in them is what a person
+//! sees. A page can keep one text for the person, and asks the data endpoint of `control` for it.
+
+use crate::shell::{DOORMAN, Street, status};
+use control::frame::FORM_ID;
+use control::shell::data::{KEY_HEADER, MACHINE_HEADER};
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, Weak};
+use yours_core::Answer;
+use yours_core::formats::change::FilePath;
+use yours_core::ids::Hash;
+use yours_core::machine::Purpose;
+use yours_core::ports::guest::{CommandResult, DialError, Identity, Method, Page};
+use yours_core::ports::ledger::Ledger;
+use yours_core::serves::{Serves, World};
+use yours_testkit::guest::{GuestApp, Inside, PlainApp, Visit};
+use yours_testkit::ledger::FakeLedger;
+use yours_testkit::platform::FakePlatform;
+
+/// The start page of the normal app.
+pub const HOME: &str = "<h1>Home</h1>\n<p>Your tasks</p>\n";
+/// In a file: the ID of the form that this page may send.
+pub const FORM: &str = "{form}";
+/// The AI has to put the family of the wish here. `{note f7c2}` is then what the person saved with it.
+pub const FAMILY: &str = "the-family";
+const KEY: &str = "step";
+
+/// Who was shown a page of the live system, and from which files.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Served {
+    pub serves: Serves,
+    pub files: BTreeMap<FilePath, Hash>,
+}
+
+pub struct App {
+    pub data: Street,
+    pub platform: Weak<FakePlatform>,
+    pub ledger: Arc<FakeLedger>,
+    pub served: Arc<Mutex<Vec<Served>>>,
+}
+
+impl App {
+    async fn page(&self, visit: &Visit<'_>) -> Page {
+        let path = visit.request.path.as_str();
+        if path == "/health" {
+            return html(200, "ok");
+        }
+        let platform = self.platform.upgrade().unwrap();
+        let machine = platform.who_is(visit.address).await.unwrap();
+        let row = self.ledger.machine(&machine).await.unwrap().unwrap();
+        let files = visit.inside.lock().unwrap().files.clone();
+        if let (World::Live, Purpose::App(serves)) = (&row.world, row.purpose) {
+            let hashes = files.iter();
+            let hashes = hashes.map(|(path, text)| (path.clone(), Hash::of(text)));
+            self.served.lock().unwrap().push(Served {
+                serves,
+                files: hashes.collect(),
+            });
+        }
+        let name = if path == "/" { "/home" } else { path };
+        let file = FilePath::new(format!("pages{name}.php")).unwrap();
+        let Some(text) = files.get(&file) else {
+            return html(404, "no such page");
+        };
+        let text = String::from_utf8(text.clone()).unwrap();
+        let form = header(visit, "x-app-form-id");
+        let text = text.replace(FORM, form);
+        let Some((before, rest)) = text.split_once("{note ") else {
+            return html(200, &text);
+        };
+        let (family, after) = rest.split_once('}').unwrap();
+        let path = format!("/v1/extras/{family}/{KEY}");
+        if visit.request.method == Method::Post {
+            let sent = json!({ "value": sent(&visit.request.body) }).to_string();
+            let headers = format!(
+                "x-app-form-id: {form}\r\nx-app-step: 1\r\nContent-Type: application/json; charset=utf-8\r\n"
+            );
+            let line = format!("PUT {path}");
+            let saved = self.ask(visit, machine.as_str(), &line, &headers, &sent);
+            if status(&saved.await) != "200" {
+                return html(409, "not saved");
+            }
+            let mut answer = html(303, "");
+            let back = visit.request.path.clone();
+            answer.headers.push(("location".into(), back));
+            return answer;
+        }
+        let line = format!("GET {path}");
+        let answer = self.ask(visit, machine.as_str(), &line, "", "").await;
+        assert_eq!(status(&answer), "200", "{answer}");
+        let note: Value = serde_json::from_str(answer.rsplit("\r\n\r\n").next().unwrap()).unwrap();
+        let note = note["value"].as_str().unwrap_or("nothing yet");
+        html(200, &format!("{before}{note}{after}"))
+    }
+
+    /// What the doorman makes of the app's request.
+    async fn ask(
+        &self,
+        visit: &Visit<'_>,
+        machine: &str,
+        line: &str,
+        headers: &str,
+        body: &str,
+    ) -> String {
+        let (pass, length) = (header(visit, "x-app-pass"), body.len());
+        let ask = format!(
+            "{line} HTTP/1.1\r\nHost: data\r\nConnection: close\r\n{KEY_HEADER}: {DOORMAN}\r\n\
+             {MACHINE_HEADER}: {machine}\r\nx-app-pass: {pass}\r\n{headers}\
+             Content-Length: {length}\r\n\r\n{body}"
+        );
+        self.data.ask(ask.as_bytes()).await
+    }
+}
+
+/// The only field besides the ID of the form.
+fn sent(body: &[u8]) -> String {
+    let fields = String::from_utf8(body.to_vec()).unwrap();
+    let mut fields = fields.split('&').filter_map(|field| field.split_once('='));
+    let (_, text) = fields.find(|(name, _)| !decoded(name).eq(FORM_ID)).unwrap();
+    decoded(text)
+}
+
+fn decoded(text: &str) -> String {
+    let mut parts = text.split('%');
+    let mut bytes = parts.next().unwrap().replace('+', " ").into_bytes();
+    for part in parts {
+        let (code, rest) = part.split_at(2);
+        bytes.push(u8::from_str_radix(code, 16).unwrap());
+        bytes.extend(rest.replace('+', " ").bytes());
+    }
+    String::from_utf8(bytes).unwrap()
+}
+
+fn header<'a>(visit: &'a Visit<'_>, name: &str) -> &'a str {
+    let mut headers = visit.request.headers.iter();
+    let found = headers.find(|(known, _)| known == name);
+    found.map(|(_, value)| value.as_str()).unwrap()
+}
+
+fn html(status: u16, body: &str) -> Page {
+    Page {
+        status,
+        headers: vec![("content-type".into(), "text/html; charset=utf-8".into())],
+        body: format!("<!doctype html><body><main>{body}</main></body>").into(),
+    }
+}
+
+impl GuestApp for App {
+    fn answer<'a>(&'a self, visit: Visit<'a>) -> Answer<'a, Page, DialError> {
+        Box::pin(async move { Ok(self.page(&visit).await) })
+    }
+
+    fn command(&self, inside: &mut Inside, command: &[String]) -> CommandResult {
+        PlainApp.command(inside, command)
+    }
+}

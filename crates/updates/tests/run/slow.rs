@@ -3,8 +3,8 @@
 
 use crate::outside::until_it_ends;
 use crate::stage::{
-    BROKEN, GOOD, HANGS_UP, How, NEW, NOT_COMPARED, NOT_NOW, Now, Program, SILENT, Speed, Stage,
-    TEACHER, Wish, a_wish, id, no_answer, our_failure,
+    BROKEN, GOOD, HANGS_UP, How, LOSES, NEW, NOT_COMPARED, NOT_NOW, Now, Program, SILENT, Speed,
+    Stage, TEACHER, Wish, a_wish, id, no_answer, our_failure,
 };
 use std::sync::atomic::Ordering;
 use yours_core::ports::guest::DialError;
@@ -184,6 +184,24 @@ fn one_look_is_enough_for_a_round() {
     let unsure = new.found.values().chain(new.records_of.values());
     let unsure = unsure.filter(|one| **one == Verdict::Unsure).count();
     assert_eq!(unsure, 3, "the round went on after it");
+}
+
+/// One slow moment of ours can break the same page twice, and then the records behind it look lost.
+#[test]
+fn lost_records_count_only_on_a_quick_server() {
+    let stage = Stage::new(&[steps(&[LOSES, GOOD], None)]);
+    let program = until_a_candidate(&stage);
+    is_slow(&stage);
+    for _ in 0..2 * MOST_ROUNDS {
+        let why = waits(&program, "lost records");
+        assert!(why.contains("server is too slow"), "{why}");
+        assert_eq!(stage.rounds("steps"), 0, "it is given back");
+    }
+    assert_eq!(stage.builds.orders().len(), 1, "it costs no try");
+    is_quick(&stage);
+    assert_eq!(program.goes_on(), Now::NoUpdate);
+    assert!(stage.check(&program));
+    assert_eq!(stage.builds.orders().len(), 2, "and now it is a failure");
 }
 
 /// Whatever is known needs no look.
