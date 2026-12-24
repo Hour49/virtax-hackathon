@@ -24,7 +24,7 @@ use yours_core::serves::AppVersion;
 use yours_core::text::Text;
 use yours_testkit::answers::{FakeChecks, check_run};
 use yours_testkit::build::{family, file, operation, person, release, school_time, version};
-use yours_testkit::connections::FakeConnections;
+use yours_testkit::connections::{ConnectionsCall, ConnectionsFault, FakeConnections};
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::{GuestApp, Inside, PlainApp, Visit};
 use yours_testkit::ledger::{FakeLedger, LedgerCall, LedgerFault};
@@ -91,6 +91,7 @@ type Broken = Option<(RangeInclusive<u8>, VisitError)>;
 struct Setup {
     ledger: Arc<FakeLedger>,
     model: Arc<FakeModel>,
+    connections: Arc<FakeConnections>,
     builder: Builder,
 }
 
@@ -125,11 +126,12 @@ fn setup(codes: &[&str], broken: Broken) -> Setup {
     let checks = FakeChecks::new(move |check, _, _| {
         judge(runs.fetch_add(1, Ordering::Relaxed), &broken, check)
     });
+    let connections = Arc::new(FakeConnections::new(platform.clone(), live.clone()));
     let ports = Ports {
         model: model.clone(),
         checks: Arc::new(checks),
         fleet,
-        connections: Arc::new(FakeConnections::new(platform.clone(), live.clone())),
+        connections: connections.clone(),
         workspace: platform.clone(),
         dialer: platform,
         store: live.clone(),
@@ -145,6 +147,7 @@ fn setup(codes: &[&str], broken: Broken) -> Setup {
     Setup {
         ledger,
         model,
+        connections,
         builder: Builder::new(ports, settings).unwrap(),
     }
 }
@@ -190,6 +193,16 @@ fn all_that_can_go_wrong() {
     let why = PLANTED.to_owned();
     refused.model.faults.next((), ModelError::Refused { why });
     refused.waits("ai-refuses");
+
+    // The database of the test world, before a run and after it.
+    for (id, call) in [
+        ("no-database", ConnectionsCall::Connect),
+        ("not-let-go", ConnectionsCall::Disconnect),
+    ] {
+        let setup = setup(&[ONE], None);
+        setup.connections.faults.next(call, ConnectionsFault::Fails);
+        setup.waits(id);
+    }
 
     // `/health` ran the change, so both of these use up a try.
     setup(&[BROKEN, ONE], None).is_built("health-500");
@@ -246,6 +259,8 @@ fn the_log_says_what_kind_of_trouble_it_was_and_nothing_of_its_text() {
             "step=\"check-1\"",
             "AI: refused the question",
         ],
+        ["wish=no-database", "step=\"check-1\"", "database: failed"],
+        ["wish=not-let-go", "step=\"check-1\"", "database: failed"],
         ["wish=health-500", "status=500", "not healthy"],
         ["wish=health-silent", "app: no whole answer", "not healthy"],
         // The first block has it, and then nobody looks at the others.
