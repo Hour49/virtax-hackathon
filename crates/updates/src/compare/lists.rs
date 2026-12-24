@@ -6,7 +6,7 @@
 //! first item that is wrong. What changed is read from the other three alone, so the version has no say in
 //! what it is compared with.
 
-use super::became::became;
+use super::became::{Word, became};
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::iter::zip;
@@ -26,9 +26,9 @@ pub(super) trait Item: Eq + Hash {
     /// An item can become another one of its kind. `None`: it can only come and go.
     fn kind(&self) -> Option<Self::Kind>;
 
-    /// Its first words and values, at any depth, each with the name that it has there: about `MAX_WORDS`. If several items
-    /// of one kind have changed, these say which one became which.
-    fn words(&self) -> Vec<(&str, &str)>;
+    /// Its first words and values, at any depth, each with the place where it stands: about `MAX_WORDS`. If several items of
+    /// one kind have changed, these say which one became which.
+    fn words(&self) -> Vec<Word<'_>>;
 
     /// The wish and the release both changed this item. Does the version, the last of the four, have both
     /// changes?
@@ -562,7 +562,7 @@ mod tests {
             None
         }
 
-        fn words(&self) -> Vec<(&str, &str)> {
+        fn words(&self) -> Vec<Word<'_>> {
             vec![]
         }
 

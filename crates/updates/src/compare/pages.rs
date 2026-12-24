@@ -3,7 +3,7 @@
 //! the form ID.
 
 use super::Found;
-use super::became::MAX_WORDS;
+use super::became::{MAX_WORDS, Place, Way, Word};
 use super::lists::{self, Item, Order, Reading, how_often, is_like, same_difference, value_fits};
 use super::types::{Fault, Look};
 use super::unrecorded::{self, Unrecorded};
@@ -101,6 +101,9 @@ const BETWEEN: [char; 10] = ['|', '/', '-', '–', '—', '·', ',', '.', ':', '
 /// A namespace and a name in it. An `a` in a drawing is not the `a` of a page.
 pub(super) type Name<'a> = [&'a str; 2];
 
+/// Each way in the five pages has a number: the one around an element, and the name of that element. 0 is outside of all.
+type Ways<'a> = HashMap<(usize, Name<'a>), usize>;
+
 /// It has people's words, so it can't be printed.
 #[derive(PartialEq, Eq, Hash)]
 pub(super) enum Node<'a> {
@@ -113,10 +116,13 @@ pub(super) enum Node<'a> {
     Shared(usize),
 }
 
-#[derive(PartialEq, Eq)]
 pub(super) struct Element<'a> {
     /// Of all the rest. Every list around this element asks for it, and there can be 256 of them. So it is made only once.
     hash: u64,
+    /// The number of its way, from the start of the page or of a part that is compared on its own. Only rows at one place are
+    /// compared, and there the names around them are the same. So for the words of a row this says as much as the way from the
+    /// row on, and it is asked only once.
+    way: usize,
     pub name: Name<'a>,
     /// `None`: it is the form ID, which is another one each time.
     pub attributes: BTreeMap<Name<'a>, Option<&'a str>>,
@@ -130,6 +136,25 @@ impl Element<'_> {
         ["link", "script", "style"].contains(&name)
     }
 }
+
+/// It is the same one wherever it stands: a script that the wish has put into another element is no new script.
+impl PartialEq for Element<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        let Self {
+            hash,
+            way: _,
+            name,
+            attributes,
+            inside,
+        } = self;
+        *hash == other.hash
+            && *name == other.name
+            && *attributes == other.attributes
+            && *inside == other.inside
+    }
+}
+
+impl Eq for Element<'_> {}
 
 impl Hash for Element<'_> {
     fn hash<H: Hasher>(&self, state: &mut H) {
@@ -157,9 +182,9 @@ impl<'a> Item for Node<'a> {
         }
     }
 
-    fn words(&self) -> Vec<(&str, &str)> {
-        let mut words = Vec::new();
-        self.add_words(&mut words);
+    fn words(&self) -> Vec<Word<'_>> {
+        let mut words = Vec::with_capacity(MAX_WORDS);
+        self.add_words(0, &mut words);
         words
     }
 
@@ -302,34 +327,41 @@ impl<'a> Node<'a> {
         }
     }
 
-    /// Each attribute, each word of its value, and each word of a text or a comment, until there are enough.
-    fn add_words<'n>(&'n self, words: &mut Vec<(&'n str, &'n str)>) {
+    /// Each attribute, each word of its value, and each word of a text or a comment, until there are enough. `around` is the
+    /// number of the way to this node.
+    fn add_words<'n>(&'n self, around: usize, words: &mut Vec<Word<'n>>) {
+        let way = |place, around| Way { place, around };
         match self {
             Self::Element(element) => {
-                for ([_, name], value) in &element.attributes {
+                for (name, value) in &element.attributes {
                     if words.len() < MAX_WORDS {
-                        words.push((name, ""));
-                        add_words_of(value.unwrap_or_default(), name, words);
+                        let way = way(Place::Attribute(*name), element.way);
+                        let [_, name] = name;
+                        let bare = [name, ""];
+                        words.push(Word { way, bare });
+                        add_words_of(value.unwrap_or_default(), way, words);
                     }
                 }
                 for node in &element.inside {
                     if words.len() < MAX_WORDS {
-                        node.add_words(words);
+                        node.add_words(element.way, words);
                     }
                 }
             }
-            Self::Text(text) => add_words_of(text, "", words),
-            Self::Comment(text) => add_words_of(text, "", words),
+            Self::Text(text) => add_words_of(text, way(Place::Text, around), words),
+            Self::Comment(text) => add_words_of(text, way(Place::Comment, around), words),
             Self::Doctype(_) | Self::Instruction(_) | Self::Shared(_) => {}
         }
     }
 }
 
-fn add_words_of<'n>(text: &'n str, name: &'n str, words: &mut Vec<(&'n str, &'n str)>) {
+/// Only its first parts are looked at, because a text can have a million signs and no word.
+fn add_words_of<'n>(text: &'n str, way: Way<'n>, words: &mut Vec<Word<'n>>) {
     let parts = text.split(|letter: char| !letter.is_alphanumeric());
-    let parts = parts.take(MAX_WORDS.saturating_sub(words.len()));
-    let found = parts.filter(|word| !word.is_empty());
-    words.extend(found.map(|word| (name, word)));
+    let found = parts.take(MAX_WORDS).filter(|word| !word.is_empty());
+    let found = found.take(MAX_WORDS.saturating_sub(words.len()));
+    let found = found.map(|word| ["", word]);
+    words.extend(found.map(|bare| Word { way, bare }));
 }
 
 /// A part of a page that is compared on its own.
@@ -365,8 +397,8 @@ pub(super) fn judge(
     five: [&(Tree, &[u8]); 5],
     shared: &[(&str, Selector)],
 ) -> Vec<(Found, String)> {
-    let hashes = RandomState::new();
-    let pages = five.map(|page| parts(page, shared, &BTreeSet::new(), &hashes));
+    let (hashes, mut ways) = (RandomState::new(), Ways::new());
+    let pages = five.map(|page| parts(page, shared, &BTreeSet::new(), &hashes, &mut ways));
     let is_unclear = |selector: &usize| !is_clear(pages.each_ref().map(|page| page.of(*selector)));
     let in_place: BTreeSet<_> = (0..shared.len()).filter(is_unclear).collect();
     let [.., in_app, in_version] = &pages;
@@ -379,7 +411,7 @@ pub(super) fn judge(
     all.extend(sure_faults(&pages, shared));
     all.extend(copies(&pages, shared));
     drop(pages);
-    let pages = five.map(|page| parts(page, shared, &in_place, &hashes));
+    let pages = five.map(|page| parts(page, shared, &in_place, &hashes, &mut ways));
     all.extend(judge_parts(&pages, shared));
     all
 }
@@ -494,21 +526,24 @@ fn judge_part([a, a2, a_plus, b, b_plus]: [&Part; 5]) -> Option<(Found, String)>
     (!is_same).then(|| (Found::Look(Look::LooksDifferent), place(nodes)))
 }
 
-/// The parts of the selectors with the numbers `in_place` stay where they are. All five pages need the same `hashes`, or
-/// equal elements would count as different ones.
+/// The parts of the selectors with the numbers `in_place` stay where they are. All five pages need the same `hashes` and
+/// `ways`, or equal elements would count as different ones.
 fn parts<'a>(
     (tree, body): &'a (Tree, &[u8]),
     selectors: &[(&str, Selector)],
     in_place: &BTreeSet<usize>,
     hashes: &RandomState,
+    ways: &mut Ways<'a>,
 ) -> Parts<'a> {
     let mut reader = Reader {
         selectors,
         in_place,
         hashes,
+        ways,
         shared: BTreeMap::new(),
         found: BTreeMap::new(),
         id: None,
+        way: 0,
     };
     let nodes = reader.inside(tree.html.tree.root(), false);
     // The parser also leaves out this mark, and doesn't count it.
@@ -551,11 +586,14 @@ struct Reader<'a, 's> {
     selectors: &'s [(&'s str, Selector)],
     in_place: &'s BTreeSet<usize>,
     hashes: &'s RandomState,
+    ways: &'s mut Ways<'a>,
     shared: BTreeMap<(usize, usize), SharedPart<'a>>,
     /// How many each selector has found.
     found: BTreeMap<usize, usize>,
     /// The closest ID around the place where it is.
     id: Option<&'a str>,
+    /// The way to that place.
+    way: usize,
 }
 
 impl<'a> Reader<'a, '_> {
@@ -607,12 +645,18 @@ impl<'a> Reader<'a, '_> {
         });
         let [namespace, local] = name;
         let is_exact = is_exact || namespace != HTML || EXACT.contains(&local);
-        let around = self.id;
+        let (around, way_around) = (self.id, self.way);
         self.id = attributes.get(&["", "id"]).copied().flatten().or(around);
+        // The new app can have a part that is compared on its own inside of other elements.
+        let from = if place.is_some() { 0 } else { way_around };
+        let next = self.ways.len() + 1;
+        let way = *self.ways.entry((from, name)).or_insert(next);
+        self.way = way;
         let inside = self.inside(*source, is_exact);
-        self.id = around;
+        (self.id, self.way) = (around, way_around);
         let node = Node::Element(Element {
             hash: self.hashes.hash_one((name, &attributes, &inside)),
+            way,
             name,
             attributes,
             inside,

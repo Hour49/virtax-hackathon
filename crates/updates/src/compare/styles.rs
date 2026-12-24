@@ -1,6 +1,7 @@
 //! The style files of a page, line by line.
 
 use super::Found;
+use super::became::Word;
 use super::lists::{Item, Order, Reading, same_difference, value_fits};
 use super::types::{Fault, Look};
 use super::unrecorded;
@@ -23,7 +24,7 @@ impl Item for Line<'_> {
     }
 
     /// A line can only come and go, so nobody asks.
-    fn words(&self) -> Vec<(&str, &str)> {
+    fn words(&self) -> Vec<Word<'_>> {
         vec![]
     }
 

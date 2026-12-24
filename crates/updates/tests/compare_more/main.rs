@@ -9,3 +9,4 @@ mod results;
 #[path = "../compare/support.rs"]
 mod support;
 mod unrecorded;
+mod ways;

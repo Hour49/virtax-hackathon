@@ -2,39 +2,76 @@
 //! list in another way and change each row too. If the wish has marked one of them, the mark could then stand at
 //! another task, or a message could go to another person.
 
-use super::lists::{Item, how_often};
+use super::lists::Item;
 use std::cmp::Ordering;
 use std::collections::HashMap;
+use std::hash::Hash;
 use std::iter::zip;
+use std::ops::Range;
 
 /// We look at each pair of changed items of one kind, and at each word that the two have in common. This is enough
 /// for 200 rows with 98 words that are in all of them, or for 1,400 rows with one. Above that nobody knows which one
 /// is which, so nothing that both changed there is ever the same.
 const MAX_LOOKS: usize = 4_000_000;
 
+/// A word of an item. The 7 of "Homework 7" is not the 7 of "7 January": two words are the same only if their ways are, too.
+#[derive(Clone, Copy)]
+pub(super) struct Word<'a> {
+    pub way: Way<'a>,
+    /// What it is without its way: a name and the word itself. The name is the one of a field in a save, or of an attribute
+    /// if the attribute itself is meant.
+    pub bare: [&'a str; 2],
+}
+
+/// Where in its item a word stands. In a save the name of the field says that, so all words of a save have one way.
+#[derive(Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub(super) struct Way<'a> {
+    pub place: Place<'a>,
+    /// The names of all elements around it, as one number.
+    pub around: usize,
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub(super) enum Place<'a> {
+    #[default]
+    Text,
+    Comment,
+    Attribute([&'a str; 2]),
+}
+
 /// An item that changed, with its number, and how many more of it are in its own list than in the other one.
 type Changed<'i, T> = (usize, &'i T, usize);
 
-/// The same without the item. An element has the words of all that is in it, so nobody reads them twice.
-struct Row {
-    number: usize,
-    /// How often it has each word. Equal words have equal numbers.
-    words: HashMap<usize, usize>,
+/// The changed items of one kind by their words. An element has the words of all that is in it, so nobody reads them twice.
+struct Rows {
+    /// How often each old item has each word, and each new one, in the order of the numbers of the words.
+    old: Vec<Vec<(usize, usize)>>,
+    new: Vec<Vec<(usize, usize)>>,
+    /// By their numbers. Those that differ only in their way stand together.
+    words: Vec<Known>,
+    /// For each word one after the other: which of the new ones have it, and how often.
+    places: Vec<(usize, usize)>,
+    /// How often all old ones have a word together, and all new ones, whatever its way is.
+    bare: Vec<[usize; 2]>,
 }
 
-/// A word of the items that changed.
-#[derive(Clone, Default)]
-struct Word {
-    /// Which of the new ones have it, and how often.
-    places: Vec<(usize, usize)>,
+struct Known {
+    /// The number that it has without its way.
+    bare: usize,
     /// How often all old ones have it together, and all new ones.
-    in_old: usize,
-    in_new: usize,
+    often: [usize; 2],
+    places: Range<usize>,
 }
+
+/// A word on the first look: its number without its way, the one of its way, if a new item has it, and which one.
+type Seen = (usize, usize, bool, usize);
 
 /// So many words of an item say which one it is, counted from its start. Elements can stand inside each other 256 times,
 /// and each one has all the words of those in it.
 pub(super) const MAX_WORDS: usize = 200;
+
+/// Room for the words of two rows on each side. A map that has to grow makes the hashes of all that is in it again.
+const ROOM: usize = 4 * MAX_WORDS;
 
 /// What became of the items that changed, by their numbers. Equal items have equal numbers, and `items` has the item
 /// of each number. What isn't in the result is gone, or new, or nobody knows.
@@ -68,97 +105,201 @@ fn pairs<T: Item>(gone: &[Changed<T>], come: &[Changed<T>]) -> Vec<(usize, usize
     if let ([(old, ..)], [(new, ..)]) = (gone, come) {
         return vec![(*old, *new)];
     }
-    let ([gone, come], words) = count(gone, come);
-    let shared = gone.iter().flat_map(|old| old.words.keys());
-    let shared = shared.filter_map(|word| words.get(*word));
-    let shared = shared.map(|word| word.places.len());
-    if shared.sum::<usize>() + gone.len() * come.len() > MAX_LOOKS {
+    let rows = Rows::new([gone, come]);
+    let Some([best_of_old, best_of_new]) = rows.most_in_common() else {
         return vec![];
-    }
-    let mut best_of_new = vec![Best::default(); come.len()];
-    let mut best_of_old = Vec::new();
-    for (at_old, old) in gone.iter().enumerate() {
-        let mut in_common = vec![0; come.len()];
-        for (word, number) in &old.words {
-            let places = words.get(*word).map(|word| &word.places);
-            for (at_new, other) in places.into_iter().flatten() {
-                if let Some(sum) = in_common.get_mut(*at_new) {
-                    *sum += number.min(other);
+    };
+    let pairs = zip(gone, best_of_old).enumerate();
+    let pairs = pairs.filter_map(|(at_old, ((old, ..), best))| {
+        let at_new = best.at?;
+        let (new, ..) = come.get(at_new)?;
+        let is_both = best_of_new.get(at_new)?.at == Some(at_old);
+        let words = [rows.old.get(at_old)?, rows.new.get(at_new)?];
+        (is_both && !rows.has_moved(words)).then_some((*old, *new))
+    });
+    pairs.collect()
+}
+
+impl Rows {
+    fn new<T: Item>(lists: [&[Changed<T>]; 2]) -> Self {
+        let (mut all, bare) = read(lists);
+        // The word, then its way, then the item.
+        all.sort_unstable();
+        let [mut old, mut new] = lists.map(|items| vec![vec![]; items.len()]);
+        let mut bare = vec![[0; 2]; bare];
+        let (mut words, mut places) = (vec![], vec![]);
+        for same in all.chunk_by(|(word, way, ..), other| (*word, *way) == (other.0, other.1)) {
+            let (begin, mut often) = (places.len(), [0; 2]);
+            for same in same.chunk_by(PartialEq::eq) {
+                let Some((.., is_new, at)) = same.first().copied() else {
+                    continue;
+                };
+                let [of_old, of_new] = &mut often;
+                let [gone, come] = lists;
+                let (rows, items, often) = if is_new {
+                    places.push((at, same.len()));
+                    (&mut new, come, of_new)
+                } else {
+                    (&mut old, gone, of_old)
+                };
+                if let (Some(row), Some((.., copies))) = (rows.get_mut(at), items.get(at)) {
+                    row.push((words.len(), same.len()));
+                    *often += same.len() * copies;
                 }
             }
-        }
-        let mut best = Best::default();
-        for (at_new, (number, best_of_new)) in zip(in_common, &mut best_of_new).enumerate() {
-            best.add(at_new, number);
-            best_of_new.add(at_old, number);
-        }
-        best_of_old.push(best);
-    }
-    let mut pairs = Vec::new();
-    for (at_old, (old, best)) in zip(&gone, best_of_old).enumerate() {
-        let new = best
-            .at
-            .and_then(|at| Some((come.get(at)?, best_of_new.get(at)?)));
-        if let Some((new, best)) = new
-            && best.at == Some(at_old)
-            && !has_moved(old, new, &words)
-        {
-            pairs.push((old.number, new.number));
-        }
-    }
-    pairs
-}
-
-/// The old rows and the new ones, and all of their words by number.
-fn count<T: Item>(gone: &[Changed<T>], come: &[Changed<T>]) -> ([Vec<Row>; 2], Vec<Word>) {
-    let mut numbers = HashMap::new();
-    let rows = [gone, come].map(|items| {
-        let rows = items.iter().map(|(number, item, _)| {
-            let words = item.words().into_iter().map(|word| {
-                let next = numbers.len();
-                *numbers.entry(word).or_insert(next)
+            let word = same.first().map_or(0, |(word, ..)| *word);
+            if let Some(bare) = bare.get_mut(word) {
+                *bare = sum([*bare, often]);
+            }
+            words.push(Known {
+                bare: word,
+                often,
+                places: begin..places.len(),
             });
-            Row {
-                number: *number,
-                words: how_often(words),
-            }
-        });
-        rows.collect::<Vec<_>>()
-    });
-    let [old, new] = &rows;
-    let mut words = vec![Word::default(); numbers.len()];
-    for ((.., copies), row) in zip(gone, old) {
-        for (word, number) in &row.words {
-            if let Some(word) = words.get_mut(*word) {
-                word.in_old += number * copies;
-            }
+        }
+        Self {
+            old,
+            new,
+            words,
+            places,
+            bare,
         }
     }
-    for (at, ((.., copies), row)) in zip(come, new).enumerate() {
-        for (word, number) in &row.words {
-            if let Some(word) = words.get_mut(*word) {
-                word.in_new += number * copies;
-                word.places.push((at, *number));
-            }
+
+    /// Which new item has the most words in common with each old one, and which old item with each new one. `None`: nobody
+    /// looks at so many.
+    fn most_in_common(&self) -> Option<[Vec<Best>; 2]> {
+        let places = |word: usize| self.places.get(self.words.get(word)?.places.clone());
+        let shared = self.old.iter().flatten();
+        let shared = shared.map(|(word, _)| places(*word).map_or(0, <[_]>::len));
+        if shared.sum::<usize>() + self.old.len() * self.new.len() > MAX_LOOKS {
+            return None;
         }
+        let mut best_of_new = vec![Best::default(); self.new.len()];
+        let mut best_of_old = Vec::new();
+        for (at_old, old) in self.old.iter().enumerate() {
+            let mut in_common = vec![0; self.new.len()];
+            for (word, number) in old {
+                for (at_new, other) in places(*word).into_iter().flatten() {
+                    if let Some(sum) = in_common.get_mut(*at_new) {
+                        *sum += number.min(other);
+                    }
+                }
+            }
+            let mut best = Best::default();
+            for (at_new, (number, best_of_new)) in zip(in_common, &mut best_of_new).enumerate() {
+                best.add(at_new, number);
+                best_of_new.add(at_old, number);
+            }
+            best_of_old.push(best);
+        }
+        Some([best_of_old, best_of_new])
     }
-    (rows, words)
+
+    /// These two have lost a word that all others together have more often now, or the other way round. Then the old one can
+    /// have become one of the others: if a release moves every date by a day, a task can have more words in common with the
+    /// new row of the task before it than with its own. A word that is gone everywhere, or new everywhere, says nothing.
+    ///
+    /// It is asked with the way of the word and without it. A title that has moved into another row can stand in another
+    /// element there. And if its number is a day too, there can be as many of that number as before, only at other ways.
+    fn has_moved(&self, [old, new]: [&Vec<(usize, usize)>; 2]) -> bool {
+        let old = old.iter().map(|(word, number)| (*word, [*number, 0]));
+        let new = new.iter().map(|(word, number)| (*word, [0, *number]));
+        let mut here: Vec<_> = old.chain(new).collect();
+        here.sort_by_key(|(word, _)| *word);
+        let known = |(word, _): &(usize, _)| self.words.get(*word);
+        let bare = |one: &(usize, _)| known(one).map(|word| word.bare);
+        let mut with_way = here.chunk_by(|(one, _), (other, _)| one == other);
+        let mut without = here.chunk_by(|one, other| bare(one) == bare(other));
+        with_way.any(|same| moves(same, same.first().and_then(known).map(|word| word.often)))
+            || without.any(|same| {
+                let word = same.first().and_then(bare);
+                moves(same, word.and_then(|word| self.bare.get(word)).copied())
+            })
+    }
 }
 
-/// These two have lost a word that all others together have more often now, or the other way round. Then the old one can
-/// have become one of the others: if a release moves every date by a day, a task can have more words in common with the new
-/// row of the task before it than with its own. A word that is gone everywhere, or new everywhere, says nothing.
-fn has_moved(old: &Row, new: &Row, words: &[Word]) -> bool {
-    let often = |row: &Row, word| row.words.get(word).copied().unwrap_or_default();
-    let mut of_both = old.words.keys().chain(new.words.keys());
-    of_both.any(|word| {
-        let (in_old, in_new) = (often(old, word), often(new, word));
-        in_old != in_new
-            && words.get(*word).is_some_and(|all| {
-                // The others had it `all.in_old - in_old` times and have it `all.in_new - in_new` times.
-                (all.in_new + in_old).cmp(&(all.in_old + in_new)) == in_old.cmp(&in_new)
-            })
-    })
+/// How often these two have the word, and how often all have it: both first in the old rows and then in the new ones.
+fn moves(here: &[(usize, [usize; 2])], all: Option<[usize; 2]>) -> bool {
+    let here = here.iter().map(|(_, often)| *often);
+    let [in_old, in_new] = here.fold([0; 2], |one, other| sum([one, other]));
+    in_old != in_new
+        && all.is_some_and(|[all_old, all_new]| {
+            // The others had it `all_old - in_old` times and have it `all_new - in_new` times.
+            (all_new + in_old).cmp(&(all_old + in_new)) == in_old.cmp(&in_new)
+        })
+}
+
+fn sum([[one_old, one_new], [other_old, other_new]]: [[usize; 2]; 2]) -> [usize; 2] {
+    [one_old + other_old, one_new + other_new]
+}
+
+/// All words of the old items and of the new ones, and how many different ones there are without their ways.
+fn read<T: Item>([gone, come]: [&[Changed<T>]; 2]) -> (Vec<Seen>, usize) {
+    let mut words = HashMap::with_capacity(ROOM);
+    let mut ways = HashMap::with_capacity(ROOM);
+    let mut all = Vec::with_capacity(ROOM);
+    let (mut of_old, mut is_whole) = (0, true);
+    for (is_new, items) in [(false, gone), (true, come)] {
+        for (at, (_, item, _)) in items.iter().enumerate() {
+            // Most words have the same way as the one before them.
+            let mut last = None;
+            let of_item = item.words();
+            is_whole &= of_item.len() < MAX_WORDS;
+            for Word { way, bare } in of_item {
+                let of_way = match last {
+                    Some((last, number)) if last == way => number,
+                    _ => number_of(way, &mut ways),
+                };
+                last = Some((way, of_way));
+                all.push((number_of(bare, &mut words), of_way, is_new, at));
+            }
+        }
+        if !is_new {
+            of_old = ways.len();
+        }
+    }
+    // Of a longer item nobody knows if a way is gone, or only stands too far down now.
+    if is_whole {
+        let replaced = replaced(&ways, of_old, &all);
+        for (_, way, ..) in &mut all {
+            *way = replaced.get(way).copied().unwrap_or(*way);
+        }
+    }
+    (all, words.len())
+}
+
+/// A release can put all titles into another element. So if exactly one way of the old rows is in no new one, and exactly one
+/// way of the new rows was in no old one, the two count as one: the number of the new way, and the one of the old way for it.
+/// Texts, comments and each attribute are asked on their own. The ways of the old rows have the first `of_old` numbers.
+fn replaced(ways: &HashMap<Way, usize>, of_old: usize, all: &[Seen]) -> HashMap<usize, usize> {
+    let mut stays = vec![false; of_old];
+    for (_, way, is_new, _) in all {
+        if let Some(stays) = stays.get_mut(*way).filter(|_| *is_new) {
+            *stays = true;
+        }
+    }
+    let mut changed: HashMap<_, [Vec<usize>; 2]> = HashMap::new();
+    for (way, number) in ways {
+        let is_new = match stays.get(*number) {
+            Some(true) => continue,
+            Some(false) => false,
+            None => true,
+        };
+        let [gone, new] = changed.entry(way.place).or_default();
+        if is_new { new } else { gone }.push(*number);
+    }
+    let replaced = changed.into_values();
+    let replaced = replaced.filter_map(|[gone, new]| match (&gone[..], &new[..]) {
+        ([gone], [new]) => Some((*new, *gone)),
+        _ => None,
+    });
+    replaced.collect()
+}
+
+fn number_of<T: Eq + Hash>(one: T, numbers: &mut HashMap<T, usize>) -> usize {
+    let next = numbers.len();
+    *numbers.entry(one).or_insert(next)
 }
 
 /// Which one has the most words in common with an item?
@@ -202,9 +343,11 @@ mod tests {
             Some(())
         }
 
-        fn words(&self) -> Vec<(&str, &str)> {
+        fn words(&self) -> Vec<Word<'_>> {
             READ.set(READ.get() + 1);
-            self.split(' ').map(|word| ("", word)).collect()
+            let way = Way::default();
+            let words = self.split(' ').map(|word| ["", word]);
+            words.map(|bare| Word { way, bare }).collect()
         }
 
         fn has_both(_: [&Self; 4], _: Reading) -> Result<(), usize> {
