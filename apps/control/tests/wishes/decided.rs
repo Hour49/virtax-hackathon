@@ -2,13 +2,13 @@
 //! decided for you").
 
 use crate::browser::Shown;
+use crate::outside::Trouble;
 use crate::stage::{ANA, BEN, play};
 use crate::town::{DECIDED, LINES, Person, Town, is, typed};
 use std::collections::BTreeSet;
 use yours_core::ids::VersionId;
 use yours_core::serves::AppVersion;
 use yours_core::version::WishState;
-use yours_testkit::ledger::{LedgerCall, LedgerFault};
 use yours_testkit::live::{LiveCall, LiveFault};
 
 const YES: &str = "/trial/yes";
@@ -105,18 +105,27 @@ fn the_sentence_is_still_there_after_a_restart() {
     });
 }
 
-/// Without the sentence, the form would look as if we had forgotten their "no".
+/// Without the sentence, the form would look as if we had forgotten their "no". So whichever call to the stores gets no
+/// answer, the page says that it can't be shown.
 #[test]
-fn if_the_ledger_is_silent_the_form_waits() {
+fn if_a_store_is_silent_the_form_waits() {
     play(async {
         let (town, mut ben, wish) = tried(LINES).await;
         let question = ben.opens(NO).await;
         ben.presses(&question, NO).await;
         let address = format!("/?again={wish}&card=1");
-        let faults = &town.stage().ledger.faults;
-        faults.next(LedgerCall::ReadOperation, LedgerFault::Fails);
-        is(&ben.opens(&address).await, "no answer from the stores");
-        assert_eq!(faults.left(), 0);
+        town.outside.forget();
+        let form = ben.opens(&address).await;
+        assert_eq!(typed(&form), with(LINES, DECIDED[0]));
+        let calls = town.outside.calls();
+        assert!(calls.contains(&"operation"), "{calls:?}");
+        for (number, name) in calls.iter().enumerate() {
+            town.outside.forget();
+            town.outside.trouble(number, Trouble::Lost);
+            let page = ben.opens(&address).await;
+            assert!(!says(&page, LINES), "{name}: {}", page.text());
+        }
+        town.outside.forget();
         let form = ben.opens(&address).await;
         assert_eq!(typed(&form), with(LINES, DECIDED[0]));
     });

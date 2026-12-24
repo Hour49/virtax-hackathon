@@ -179,7 +179,13 @@ fn a_card_that_breaks_a_rule_takes_no_other_with_it() {
         assert_eq!(made.cards, cards(&["It says Hello."], &[Bad(1)]), "{what}");
         assert_eq!(setup.runs().len(), BEFORE + 1, "{what}");
     }
-    // At the edge of the rules.
+}
+
+/// At the edge of the rules.
+#[test]
+fn a_card_that_just_keeps_the_rules_is_shown() {
+    let says = |says: &str| card(says, THERE);
+    let scenes = |scenes: &[Value]| json!({ "says": "It says Hello.", "scenes": scenes });
     for fine in [
         says(&"é".repeat(160)),
         says("It leaves out what has a shadow."),

@@ -76,7 +76,7 @@ This does not make a check complete. A page that simply prints the expected name
 
 **Why.** Words never say everything, and a check covers only what its writer thought of. When the builder made nine of the ten frozen wishes, 7 of 40 lines of what we had asked for were wrong, and no check noticed one of them ([ten wishes](../../evidence/ten-wishes/README.md)). Work that came in late counted as missed, for example. So before the yes, the person reads at most three **cards**: short sentences of the AI that wrote the code, about what it decided and the words left open. A card stands there only if our check runner has played its steps on the version and all of them passed.
 
-In a first try, such cards named **4 of the 7** wrong lines. Of the 26 cards that a person would have read, 16 were useful, 4 were noise and 1 was false ([result](../../evidence/ten-wishes/cards/RESULT.md)). Nobody has tested yet whether a person then says no.
+In a first try, such cards named **4 of the 7** wrong lines. Of the 26 cards that a person would have read, 16 were useful, 4 were noise and 1 was false ([result](../../evidence/ten-wishes/cards/RESULT.md)). Nobody has tested yet whether a person then says no. **The prompt of the product is a changed text** (three cards, one person, the rule for the last scene), and it has not been asked yet. [The plan](../../evidence/ten-wishes/cards/PLAN.md) says what we will count.
 
 ### The question
 
@@ -142,7 +142,7 @@ After that button the person is at `/?again=ID&card=1`, the form for a wish. In 
 - **The address has the number of the card and never its text,** so no link can put words into the form. The sentence comes from the ledger, for a wish of this person only. A number without a card counts as none.
 - If the wish was decided in the meantime, that answer counts. After a yes, the button leads to `/`, and not to the form.
 - If the words and the sentence are too long together, the form still has both, and says so when it is sent.
-- If the ledger can't say what the card was, the page can't be shown, and it looks again. The form without the sentence would look as if we had forgotten the "no".
+- If a store gives no answer about the card, the page can't be shown, and it looks again. The form without the sentence would look as if we had forgotten the "no".
 
 ### When something doesn't work
 
