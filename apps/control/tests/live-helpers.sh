@@ -11,11 +11,14 @@ ms() { date +%s%3N; }
 took() { printf '%7d ms  %s\n' $(($(ms) - $1)) "$2"; } # SINCE TEXT
 part() { echo "== $1 (after $SECONDS s)"; }
 # A mark ends with the name of the ledger, which is random: yours=MARK.NAME
-ours() { # KIND MARK: like `list`, for every ledger with this mark
+ours() { # KIND MARK: like `list`, for every ledger with this mark. It fails as `list` does: if vx fails, or if
+    # its answer is not one complete list (nothing at all, or an error that ends with 0)
     local answer
     answer=$(vx "$1" list --json) || return 1
-    jq -r --arg mark "$2." '.[] | arrays | .[] | select((.labels.yours // "") | startswith($mark))
-        | [.id, .phase // empty, .wanted // empty, .labels.yours] | join(" ")' <<<"$answer"
+    jq -rs --arg mark "$2." 'if length == 1 and ([.[0][]? | arrays] | length) == 1
+        then .[0][] | arrays | .[] | select((.labels.yours // "") | startswith($mark))
+            | [.id, .phase // empty, .wanted // empty, .labels.yours] | join(" ")
+        else error("not a list") end' <<<"$answer"
 }
 remove_ours() { # MARK
     local kind lines all='' label failed=0
@@ -26,9 +29,19 @@ remove_ours() { # MARK
     for label in $(awk 'NF { print $NF }' <<<"$all" | sort -u); do remove_labelled "yours=$label" || failed=1; done
     return "$failed"
 }
-our_ids() { ours "$1" "$2" | cut -d ' ' -f 1 | sort; } # KIND MARK
-count() { ours "$1" "$2" | grep -c . || true; }        # KIND MARK
-things() { echo "$(count machine "$1") $(count disk "$1") $(count network "$1") $(count point "$1")"; } # MARK
+# A list that virtax did not give is not an empty one. Then these three say "no-answer" where the ids or the number
+# would be, and fail: a check that reads them is red and shows where, and `before=$(things ...)` ends the script.
+our_ids() { local lines; lines=$(ours "$1" "$2") || { echo no-answer; return 1; }; cut -d ' ' -f 1 <<<"$lines" | sort; } # KIND MARK
+count() { local lines; lines=$(ours "$1" "$2") || { echo no-answer; return 1; }; grep -c . <<<"$lines" || true; }        # KIND MARK
+things() { # MARK: how many machines, disks, networks and points
+    local kind all='' bad=0
+    for kind in machine disk network point; do all+="$(count "$kind" "$1") " || bad=1; done
+    echo "${all% }"
+    return "$bad"
+}
+# listed NUMBER IDS: yes, if these are so many ids and virtax gave every list. To ask before two lists are compared:
+# two that virtax did not give are equal, and so are two empty ones.
+listed() { if [ "$(wc -w <<<"$2")" = "$1" ] && [[ $2 != *no-answer* ]]; then echo yes; else echo no; fi; }
 sql() { vx machine exec "$1" --no-terminal --timeout 10s -- su postgres -c "psql -qAtc \"$2\"" 2>/dev/null; } # MACHINE SQL
 # soon SECONDS COMMAND...: until it says yes.
 soon() {
