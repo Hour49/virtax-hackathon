@@ -20,9 +20,12 @@ use yours_core::Answer;
 use yours_core::formats::change::Block;
 use yours_core::formats::check::Check;
 use yours_core::formats::release::{AppSource, ImageRef, Migration};
-use yours_core::ids::Hash;
+use yours_core::ids::{Hash, PointId, ReleaseId};
+use yours_core::lease::Lease;
 use yours_core::operation::{NoHook, Runner};
-use yours_core::ports::fleet::{Fleet, NewBuild};
+use yours_core::ports::fleet::{
+    Fleet, FleetError, FreeRoom, NewBuild, Retire, TestWorld, WorldCopy,
+};
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::{
     AccessChange, Gate, LiveRelease, LiveStore, ReleaseState, Session, StoreError, Switch,
@@ -31,7 +34,7 @@ use yours_core::ports::live::{
 use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::updates::{BuildAgain, Compared, NewRelease};
 use yours_core::secret::Secret;
-use yours_core::serves::World;
+use yours_core::serves::{Serves, World};
 use yours_core::text::Few;
 use yours_core::version::{NotSeen, OldVersionSafety, Verdict};
 use yours_testkit::build::{built, extra, file, person, release, school_time, version, wish};
@@ -105,6 +108,48 @@ slowly! {
     open_gate(world: &'a World) -> (), StoreError;
     migrate(world: &'a World, all: &'a [Migration]) -> (), StoreError;
     switch(world: &'a World, switch: &'a Switch) -> (), SwitchError;
+}
+
+/// virtax takes a moment to say which test worlds are left. Each piece of the run begins with that question, also the
+/// look after an answer of the owner.
+struct SlowFleet(Arc<FakeFleet>);
+
+impl Fleet for SlowFleet {
+    fn build_base<'a>(
+        &'a self,
+        release: &'a ReleaseId,
+        app: &'a AppSource,
+        school: &'a PointId,
+    ) -> Answer<'a, PointId, FleetError> {
+        self.0.build_base(release, app, school)
+    }
+
+    fn workspace<'a>(&'a self, from: &'a PointId) -> Answer<'a, Lease, FleetError> {
+        self.0.workspace(from)
+    }
+
+    fn publish<'a>(&'a self, build: &'a NewBuild) -> Answer<'a, PointId, FleetError> {
+        self.0.publish(build)
+    }
+
+    fn lease<'a>(&'a self, world: &'a World, serves: &'a Serves) -> Answer<'a, Lease, FleetError> {
+        self.0.lease(world, serves)
+    }
+
+    fn copy_world<'a>(&'a self, copy: &'a WorldCopy) -> Answer<'a, TestWorld, FleetError> {
+        self.0.copy_world(copy)
+    }
+
+    fn free_room(&self) -> Answer<'_, FreeRoom, FleetError> {
+        self.0.free_room()
+    }
+
+    fn retire<'a>(&'a self, what: &'a Retire) -> Answer<'a, (), FleetError> {
+        Box::pin(async move {
+            a_moment().await;
+            self.0.retire(what).await
+        })
+    }
 }
 
 fn image(letter: &str) -> AppSource {
@@ -331,7 +376,7 @@ impl Outside {
             ledger: self.ledger.clone(),
             live: self.live.clone(),
             release: slowly,
-            fleet: self.fleet.clone(),
+            fleet: Arc::new(SlowFleet(self.fleet.clone())),
             releases: Arc::new(releases),
             build: self.builds_again(mounted, help),
             checks: Arc::new(checks),

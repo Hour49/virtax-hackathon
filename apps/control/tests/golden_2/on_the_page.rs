@@ -150,28 +150,12 @@ async fn works_until(town: &Town, is_so: impl Fn(&str) -> bool) -> usize {
     panic!("it never came")
 }
 
-/// Run 9 on virtax, 24 December 2026: after the first yes, the page of the second question was a 404.
-#[tokio::test(start_paused = true)]
-async fn after_one_answer_the_page_of_the_other_question_is_still_there() {
-    let (town, [steps, _]) = asked_twice().await;
-    assert_eq!(status(&answers(&town, &steps, FINE, "steps").await), "303");
-    let other = page(&town, &look("notes")).await;
-    assert_eq!(status(&answers(&town, &other, FINE, "notes").await), "303");
-    works_until(&town, |updates| updates.contains("The new release is live")).await;
-    for name in [ANA, BEN] {
-        assert!(town.sees(name).await.contains("the wish"), "{name}");
-    }
-}
-
-/// While a piece of work runs, an answer can be put off. The owner is told so, and the same button works a moment
-/// later. It never was a wrong form.
-#[tokio::test(start_paused = true)]
-async fn after_one_answer_the_other_open_page_can_still_be_answered() {
-    let (town, [steps, notes]) = asked_twice().await;
-    assert_eq!(status(&answers(&town, &steps, FINE, "steps").await), "303");
+/// Presses "It is fine" on this page until the yes is taken. While a piece of work runs, it can be put
+/// off: the owner is told so, and the same button works a moment later.
+async fn says_yes(town: &Town, page: &str, wish: &str) {
     let mut said = Vec::new();
     while said.last().is_none_or(|last| last != "303") {
-        let answer = answers(&town, &notes, FINE, "notes").await;
+        let answer = answers(town, page, FINE, wish).await;
         said.push(status(&answer).to_owned());
         assert!(
             ["303", "409"].contains(&status(&answer)),
@@ -180,6 +164,31 @@ async fn after_one_answer_the_other_open_page_can_still_be_answered() {
         assert!(said.len() < 1_000, "it is put off for ever");
         sleep(Duration::from_millis(1)).await;
     }
+}
+
+/// Run 9 on virtax, 24 December 2026: after the first yes, the page of the second question was a 404.
+#[tokio::test(start_paused = true)]
+async fn after_one_answer_the_page_of_the_other_question_is_still_there() {
+    let (town, [steps, _]) = asked_twice().await;
+    assert_eq!(status(&answers(&town, &steps, FINE, "steps").await), "303");
+    let updates = page(&town, UPDATES).await;
+    assert!(!updates.contains(GO_ON), "the run has looked again already");
+    let other = page(&town, &look("notes")).await;
+    says_yes(&town, &other, "notes").await;
+    works_until(&town, |updates| updates.contains("The new release is live")).await;
+    for name in [ANA, BEN] {
+        assert!(town.sees(name).await.contains("the wish"), "{name}");
+    }
+}
+
+/// It never was a wrong form.
+#[tokio::test(start_paused = true)]
+async fn after_one_answer_the_other_open_page_can_still_be_answered() {
+    let (town, [steps, notes]) = asked_twice().await;
+    assert_eq!(status(&answers(&town, &steps, FINE, "steps").await), "303");
+    let updates = page(&town, UPDATES).await;
+    assert!(!updates.contains(GO_ON), "the run has looked again already");
+    says_yes(&town, &notes, "notes").await;
 }
 
 /// A new try takes minutes, and the owner can look at the other question meanwhile.
