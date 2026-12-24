@@ -6,6 +6,7 @@ use crate::formats::{FormatOne, Label};
 use crate::text::{Few, Invalid};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
+use std::mem;
 
 /// The check as it was frozen, and the labels that have another text in the release of its build. The frozen one
 /// never changes, and only this makes the one that runs.
@@ -61,9 +62,41 @@ impl SavedCheck {
     /// This check for the release that comes with this list. It is the same one if no step looks for a label of the
     /// app that has another text there. A label that the wish declares is its own, and keeps its text.
     pub fn for_release(&self, renames: &[LabelRename]) -> Result<Self, NotForRelease> {
-        // Not written yet.
-        let _ = renames;
-        Ok(self.clone())
+        Self::with(self.saved.clone(), |frozen| {
+            let before = self.labels.get(frozen);
+            let text = before.unwrap_or(frozen);
+            let rename = renames.iter().find(|rename| rename.from == *text);
+            rename.map(|rename| &rename.to).or(before)
+        })
+    }
+
+    /// `now` says which text a frozen label of the app has in the release, if it has another one. All of them are put
+    /// in at once and from the frozen texts, because the new text of one can be the old text of another.
+    fn with<'a>(
+        saved: Check,
+        now: impl Fn(&Label) -> Option<&'a Label>,
+    ) -> Result<Self, NotForRelease> {
+        let own = saved.names.labels.as_slice();
+        let (mut to_run, mut labels) = (saved.clone(), BTreeMap::new());
+        for label in to_run.labels_looked_for() {
+            let new = now(label).filter(|new| *new != label);
+            let Some(new) = new.filter(|_| !own.contains(label)) else {
+                continue;
+            };
+            if own.contains(new) {
+                return Err(NotForRelease::OwnLabel(new.clone()));
+            }
+            let frozen = mem::replace(label, new.clone());
+            labels.insert(frozen, new.clone());
+        }
+        // The runner refuses a label that no list has.
+        let names = own.iter().chain(labels.values()).cloned().collect();
+        to_run.names.labels = Few::new(names).map_err(|_| NotForRelease::TooManyNames)?;
+        Ok(Self {
+            saved,
+            labels,
+            to_run,
+        })
     }
 }
 
@@ -89,17 +122,20 @@ impl From<SavedCheck> for Stored {
     }
 }
 
-/// Labels that were never put into this check are an error.
+/// Labels that were never put into this check are an error. Then somebody has changed the row.
 impl TryFrom<Stored> for SavedCheck {
     type Error = Invalid;
     fn try_from(stored: Stored) -> Result<Self, Invalid> {
-        // Not written yet.
-        let _ = stored.labels;
+        let labels = stored.labels;
         let saved = Check {
             version: stored.version,
             names: stored.names,
             scenes: stored.scenes,
         };
-        Ok(saved.into())
+        let read = Self::with(saved, |frozen| labels.get(frozen)).ok();
+        let read = read.filter(|read| read.labels == labels);
+        read.ok_or(Invalid {
+            what: "list of new labels",
+        })
     }
 }
