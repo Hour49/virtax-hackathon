@@ -18,6 +18,7 @@ BUILT = "The built front page"
 FILL = ROOT / "evidence/site/fill.py"
 MEMORY = "spikes/live/results/g2-{}-run{}.json"
 COPIES = "spikes/live/results/postgres-single.json"
+OTHERS = "evidence/others/brun-2013-figure-4.json"
 SECONDS = "crates/fleet/src/policy/tests.rs"
 
 
@@ -82,6 +83,15 @@ def the_last_update_had_its_ledger_on_the_same_disk():
     return once(str(last_update_that_passed()), "with the ledger, was in /data/", "with the ledger, was in /")
 
 
+def a_merge_of_others_more_passed():
+    def change(figure):
+        git = figure["projects"]["Git"]
+        git["clean, failed a test"] -= 1
+        git["clean, passed"] += 1
+
+    return with_json(OTHERS, change)
+
+
 def a_later_save_in_a_copy():
     return with_json(COPIES, lambda run: run["result"]["newest save in a copy, ms after the capture call returned"].update(highest=140.4))
 
@@ -113,6 +123,7 @@ RAW = {
     "a wish less in the last update that passed": ([OUTSIDE], one_wish_less, "wishes in the ledger"),
     "the run between them passed": ([OUTSIDE], lambda: it_passed(did_not_pass(newest=False)), "between the first"),
     "the ledger was on the same disk": ([OUTSIDE], the_last_update_had_its_ledger_on_the_same_disk, "another disk"),
+    "a merge of others more passed": ([OUTSIDE], a_merge_of_others_more_passed, "the figure of others"),
     "a save less at a kill": ([OUTSIDE], a_save_less_at_a_kill, "saves is there once"),
     "a later save in a copy": ([OUTSIDE], a_later_save_in_a_copy, "latest save"),
     "a run less from a sentence to a yes": ([OUTSIDE], lambda: a_run_less(sentence_runs()[0]), "golden-1"),
@@ -144,7 +155,8 @@ class OutsideOfTheTable(unittest.TestCase):
         for hide in (r"(?s)```.*?```|<!--.*?-->", r"`[^`\n]*`|\]\([^)]*\)|\brelease \d+|\([1-4]\)"):  # The last ones are the marks of the picture.
             without = re.sub(hide, lambda found: " " * len(found[0]), without)
         self.assertEqual(len(without), len(README))
-        places = [found.span() for found in re.finditer(rf"\b(?:{'|'.join(map(re.escape, set(counted)))})\b", without, re.I)]
+        # The longest first: "1,428" is not a 1.
+        places = [found.span() for found in re.finditer(rf"\b(?:{'|'.join(map(re.escape, sorted(set(counted), key=len, reverse=True)))})\b", without, re.I)]
 
         def changed(place):
             return check({"README.md": README[: place[0]] + other(README[slice(*place)]) + README[place[1] :]})
