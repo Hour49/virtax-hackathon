@@ -213,6 +213,7 @@ impl Outside {
                 .unwrap();
             releases.add(NewRelease {
                 id: release(id),
+                previous: (id == "release-2").then(|| release("release-1")),
                 app: image(letter),
                 migrations: migrations(),
                 owner_checks: vec![check_for("new app")],

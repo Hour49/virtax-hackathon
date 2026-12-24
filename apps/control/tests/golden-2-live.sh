@@ -305,6 +305,17 @@ expect "there is one database: no test world is left" 1 "$(wc -w <<<"$database")
 expect "release 2 is live, its gate is open, and its change was done" "release-2 t 1 0" "$(row "$database")"
 nothing_lost "$database" "at the end"
 nobody_sent_too_much "$database"
+# At a switch everybody gets a new epoch, and a machine for an older one lets nobody in any more. The switch takes
+# them away in its last step, which can wait up to 30 seconds for the pages that are still open there.
+old_machines() {
+    desk machines
+    echo "$heard" >"$work/machines"
+    jq '[.[].purpose | objects | .app | select(.kind == "private")]
+        | group_by(.person) | map((map(.epoch) | max) as $now | map(select(.epoch < $now)) | length) | add // 0' "$work/machines"
+}
+no_old_machine() { [ "$(old_machines)" = 0 ]; }
+(soon 40 no_old_machine) || true
+expect "no machine is left that nobody can use any more" 0 "$(old_machines)"
 after=$(things "$RUN")
 echo "            machines, disks, networks, points: $after, before the update $before"
 desk machines
@@ -312,10 +323,6 @@ echo "$heard" >"$work/machines"
 jq -r '.[] | "            \(.world | tojson) \(.purpose | tojson)"' "$work/machines"
 count=$(jq length "$work/machines")
 expect "virtax has the machines of the ledger, each with one disk and one network" "$count $count $count" "${after% *}"
-# At a switch everybody gets a new epoch, and a machine for an older one lets nobody in any more.
-# Known to fail since run 4, until the clearing up takes them away.
-expect "no machine is left that nobody can use any more" 0 "$(jq '[.[].purpose | objects | .app | select(.kind == "private")]
-    | group_by(.person) | map((map(.epoch) | max) as $now | map(select(.epoch < $now)) | length) | add // 0' "$work/machines")"
 if [ "$AI" = claude ]; then
     echo "            the questions to the AI:"
     sed 's/^/            /' "$work/ai/spent.jsonl"

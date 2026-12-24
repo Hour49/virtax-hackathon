@@ -176,6 +176,7 @@ fn releases(fleet: &FakeFleet) -> Arc<FakeReleases> {
             .unwrap();
         releases.add(NewRelease {
             id: release(id),
+            previous: (id == NEW).then(|| release(OLD)),
             app,
             migrations: migrations(),
             owner_checks: vec![check_of(TEACHER)],
