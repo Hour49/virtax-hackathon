@@ -45,6 +45,7 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
         a_yes_and_an_answer_about_sharing_are_not_lost_to_an_older_row
         all_rows_survive_a_restart
         a_row_from_before_we_wrote_down_how_is_still_read
+        a_row_from_before_we_counted_lost_switches_is_still_read
         two_releases_have_a_base_each
         a_yes_can_be_taken_back_and_given_again
         a_plan_is_added_once
@@ -148,6 +149,7 @@ fn an_update() -> UpdateRecord {
             },
         )]
         .into(),
+        lost_switches: 2,
         why_stopped: Some("the owner called it off".to_owned()),
         cleared_up: true,
     }
@@ -338,6 +340,20 @@ async fn a_row_from_before_we_wrote_down_how_is_still_read(setup: Setup) {
     let last = &steps.tries.as_ref().unwrap().last;
     let nobody_knows = matches!(last, Try::Built(new) if new.how.is_none());
     assert!(nobody_knows, "{last:?}");
+}
+
+async fn a_row_from_before_we_counted_lost_switches_is_still_read(setup: Setup) {
+    let mut old = json!(an_update());
+    let count = old.as_object_mut().unwrap().remove("lost_switches");
+    assert_eq!(count, Some(json!(2)));
+    let row: UpdateRecord = serde_json::from_value(old.clone()).unwrap();
+    assert_eq!(row.lost_switches, 0);
+    let ledger = (setup.open)().await;
+    ledger.save_update(&row).await.unwrap();
+    drop(ledger);
+    let ledger = (setup.open)().await;
+    let read = ledger.update(&row.id).await.unwrap().unwrap();
+    assert_eq!(json!(read), old);
 }
 
 fn a_base(id: &str, letter: &str) -> Base {

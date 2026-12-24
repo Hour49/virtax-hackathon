@@ -1,13 +1,13 @@
 //! `control` as the program mounts it, on the fakes, with people in front of it. They press what stands on
 //! the page, so no test sends a form that nobody gets. The program can end and start again.
 
-use crate::browser::{Browser, MANAGE, Numbers, Ours, Shown, header, selector};
+use crate::browser::{APP, Browser, MANAGE, Numbers, Ours, Shown, TRY, header, selector};
 use crate::outside::{Outside, Through};
 use crate::porter::Porter;
 use crate::reader::read;
 use crate::stage::{HOST, Stage, settle};
 use crate::words::{Known, known_by, whole};
-use control::frame::SESSION_COOKIE;
+use control::frame::{SESSION_COOKIE, escape};
 use control::manage::wishes::words::{VERSION, WORDS};
 use control::router;
 use control::shell::settings::Restarts;
@@ -42,6 +42,24 @@ pub const STEPS: &str = "Tick off steps.";
 pub const CLOCK: &str = "Show a clock.";
 /// The AI says that no wish can do this.
 pub const SCRIPTS: &str = "Blink all the time.";
+/// The AI says that the app can do this already.
+pub const ALREADY: &str = "Show me my messages.";
+/// It puts a new link on the first page, and its test follows it.
+pub const NOTES: &str = "Give me a page for my notes.";
+/// The same, and the text of the link attacks. It has more characters than our bar shows.
+pub const NASTY_LINK: &str = "Give me a page with a strange name.";
+
+/// The text of the new link.
+pub fn link_of(wish: &str) -> String {
+    match wish {
+        NOTES => "My notes".to_owned(),
+        NASTY_LINK => format!(
+            "<b>\"Notes\"</b>&amp;<a href=//evil.test>{}</a>",
+            "x".repeat(60)
+        ),
+        _ => panic!("{wish} has no link"),
+    }
+}
 
 /// A new page, and how its test finds it.
 fn page_and_test(words: &str, heading: &str, more: &str) -> [Recording; 2] {
@@ -66,11 +84,42 @@ fn page_and_test(words: &str, heading: &str, more: &str) -> [Recording; 2] {
     ]
 }
 
+/// A link on the first page to a new one.
+fn link_and_test(words: &str) -> [Recording; 2] {
+    let link = link_of(words);
+    let check = json!({
+        "says": "The test opens the new page and looks for One.",
+        "check": {
+            "version": 1,
+            "names": { "links": [link], "headings": ["Notes"], "labels": [], "records": [] },
+            "scenes": [{ "as": "pupil-2", "steps": [
+                { "open": "/" },
+                { "follow": { "link": link } },
+                { "expect_text": { "target": { "heading": "Notes" }, "contains": "One" } },
+            ] }],
+        },
+    });
+    let link = escape(&link);
+    let change = format!(
+        "CHANGE 1\nFILE pages/home.php\nSEARCH\n<h1>Home</h1>\nREPLACE\n<h1>Home</h1>\n\
+         <a href=\"/notes\">{link}</a>\nEND\nNEW pages/notes.php\nCONTENT\n<section><h1>Notes</h1>\n\
+         <p>One</p></section>\nEND\nDONE\n"
+    );
+    [
+        Recording::new("wish-check", &check.to_string()).about(words),
+        Recording::new("wish-code", &change).about(words),
+    ]
+}
+
 fn answers() -> Vec<Recording> {
     let style = "NEW public/app.css\nCONTENT\np { margin: 0 }\nEND\n";
     let mut answers = Vec::from(page_and_test(STEPS, "Steps", style));
     answers.extend(page_and_test(CLOCK, "Clock", ""));
     answers.push(Recording::new("wish-check", r#"{"no":"scripts"}"#).about(SCRIPTS));
+    let already = r#"{"no":"already","look_at":"Messages"}"#;
+    answers.push(Recording::new("wish-check", already).about(ALREADY));
+    answers.extend(link_and_test(NOTES));
+    answers.extend(link_and_test(NASTY_LINK));
     // The same, if the first answer did not arrive.
     let again: Vec<_> = answers.iter().cloned().map(|one| one.on_try(2)).collect();
     [answers, again].concat()
@@ -120,7 +169,7 @@ impl Town {
     pub async fn with(change: impl FnOnce(&mut Ports)) -> Self {
         let door = Arc::<Door>::default();
         let behind = door.clone();
-        let ours = Ours::with_pages(|_| {}, |_, _| Some(behind)).await;
+        let ours = Ours::with_pages(|settings| settings.has_ai = true, |_, _| Some(behind)).await;
         a_small_app(&ours.stage).await;
         let before = ours.stage.ledger.versions().await.unwrap();
         let model = Arc::new(FakeModel::new(answers()));
@@ -192,8 +241,10 @@ impl Town {
         let key = format!("{name}-{number:032}");
         self.stage().signs_in(name, &key).await;
         let mut browser = self.ours.browser();
-        let cookies = browser.cookies.entry(MANAGE.to_owned()).or_default();
-        cookies.insert(SESSION_COOKIE.to_owned(), key);
+        for host in [APP, TRY, MANAGE] {
+            let cookies = browser.cookies.entry(host.to_owned()).or_default();
+            cookies.insert(SESSION_COOKIE.to_owned(), key.clone());
+        }
         Person { browser }
     }
 

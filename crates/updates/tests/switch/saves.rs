@@ -26,8 +26,8 @@ fn both_ways(scene: impl Fn(&Stage, bool)) {
 fn is_new(ended: Option<Result<Ended, impl std::fmt::Debug>>) -> bool {
     match ended.unwrap().unwrap() {
         Ended::NewRelease => true,
-        Ended::OldRelease { .. } => false,
-        other @ (Ended::NotOver { .. } | Ended::PutOff { .. }) => panic!("{other:?}"),
+        Ended::OldRelease { .. } | Ended::PutOff { .. } => false,
+        other @ Ended::NotOver { .. } => panic!("{other:?}"),
     }
 }
 

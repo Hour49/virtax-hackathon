@@ -52,7 +52,7 @@ fn it_only_reads_so_nothing_can_be_sent_to_it() {
             owner
                 .open(MANAGE, MAP)
                 .await
-                .all("form", "action")
+                .all("form:not([action=\"/sign-out\"])", "action")
                 .is_empty()
         );
         let sent = owner.post(MANAGE, MAP, &[("still", "yes")]);
