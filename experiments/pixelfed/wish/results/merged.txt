@@ -1,0 +1,173 @@
+24 December 2026, 01:22 UTC
+
+$ ../base/lab.sh start merged
+merged (v0.16.0-beta1-merged): first page after 9254 ms on http://127.0.0.1:8095
+(exit code 0)
+
+$ npx playwright test bakery untouched --project=merged
+
+Running 2 tests using 2 workers
+
+  ok 2 [merged] › untouched.spec.mjs:5:1 › not the wish: the home feed and the other profiles work as before (4.2s)
+  x  1 [merged] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times (8.9s)
+
+
+  1) [merged] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times › the baker sets Monday 06:00-15:00, Sunday 06:30-14:00 
+
+    Error: THE WISH IS MISSING: the baker finds nothing on their own profile to edit pickup times
+
+    expect(locator).toBeVisible() failed
+
+    Locator: getByRole('button', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i }).or(getByRole('link', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i })).first()
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - THE WISH IS MISSING: the baker finds nothing on their own profile to edit pickup times getByRole('button', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i }).or(getByRole('link', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i })).first() with timeout 5000ms
+      - waiting for getByRole('button', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i }).or(getByRole('link', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i })).first()
+
+
+       at bakery.mjs:70
+
+      68 |   const week = { [first]: someTimes(), [second]: someTimes() }
+      69 |   await test.step(`the baker sets ${shown(week)}`, async () => {
+    > 70 |     await expect(editPickup(baker).first(), 'THE WISH IS MISSING: the baker finds nothing on their own profile to edit pickup times').toBeVisible()
+         |                                                                                                                                       ^
+      71 |     await setPickup(baker, week)
+      72 |     await seesPickup(baker, 'the baker', week)
+      73 |     await baker.reload()
+        at experiments\pixelfed\wish\bakery.mjs:70:135
+        at shopWindow (experiments\pixelfed\wish\bakery.mjs:69:3)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\bakery-the-wish-a-shop-win-095e7-he-bakery-with-pickup-times-merged\test-failed-3.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\bakery-the-wish-a-shop-win-095e7-he-bakery-with-pickup-times-merged\test-failed-2.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\bakery-the-wish-a-shop-win-095e7-he-bakery-with-pickup-times-merged\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\bakery-the-wish-a-shop-win-095e7-he-bakery-with-pickup-times-merged\error-context.md
+
+  1 failed
+    [merged] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times ─────
+  1 passed (10.7s)
+(exit code 1)
+
+$ npx playwright test bakery untouched --project=merged
+
+Running 2 tests using 2 workers
+
+  ok 1 [merged] › untouched.spec.mjs:5:1 › not the wish: the home feed and the other profiles work as before (3.3s)
+  x  2 [merged] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times (8.8s)
+
+
+  1) [merged] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times › the baker sets Monday 07:00-16:00, Sunday 09:30-17:00 
+
+    Error: THE WISH IS MISSING: the baker finds nothing on their own profile to edit pickup times
+
+    expect(locator).toBeVisible() failed
+
+    Locator: getByRole('button', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i }).or(getByRole('link', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i })).first()
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - THE WISH IS MISSING: the baker finds nothing on their own profile to edit pickup times getByRole('button', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i }).or(getByRole('link', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i })).first() with timeout 5000ms
+      - waiting for getByRole('button', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i }).or(getByRole('link', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i })).first()
+
+
+       at bakery.mjs:70
+
+      68 |   const week = { [first]: someTimes(), [second]: someTimes() }
+      69 |   await test.step(`the baker sets ${shown(week)}`, async () => {
+    > 70 |     await expect(editPickup(baker).first(), 'THE WISH IS MISSING: the baker finds nothing on their own profile to edit pickup times').toBeVisible()
+         |                                                                                                                                       ^
+      71 |     await setPickup(baker, week)
+      72 |     await seesPickup(baker, 'the baker', week)
+      73 |     await baker.reload()
+        at experiments\pixelfed\wish\bakery.mjs:70:135
+        at shopWindow (experiments\pixelfed\wish\bakery.mjs:69:3)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\bakery-the-wish-a-shop-win-095e7-he-bakery-with-pickup-times-merged\test-failed-2.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\bakery-the-wish-a-shop-win-095e7-he-bakery-with-pickup-times-merged\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\bakery-the-wish-a-shop-win-095e7-he-bakery-with-pickup-times-merged\test-failed-3.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\bakery-the-wish-a-shop-win-095e7-he-bakery-with-pickup-times-merged\error-context.md
+
+  1 failed
+    [merged] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times ─────
+  1 passed (10.6s)
+(exit code 1)
+
+$ npx playwright test bakery untouched --project=merged
+
+Running 2 tests using 2 workers
+
+  ok 2 [merged] › untouched.spec.mjs:5:1 › not the wish: the home feed and the other profiles work as before (4.4s)
+  x  1 [merged] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times (11.3s)
+
+
+  1) [merged] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times › the baker sets Wednesday 08:00-13:00, Friday 06:00-16:00 
+
+    Error: THE WISH IS MISSING: the baker finds nothing on their own profile to edit pickup times
+
+    expect(locator).toBeVisible() failed
+
+    Locator: getByRole('button', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i }).or(getByRole('link', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i })).first()
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - THE WISH IS MISSING: the baker finds nothing on their own profile to edit pickup times getByRole('button', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i }).or(getByRole('link', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i })).first() with timeout 5000ms
+      - waiting for getByRole('button', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i }).or(getByRole('link', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i })).first()
+
+
+       at bakery.mjs:70
+
+      68 |   const week = { [first]: someTimes(), [second]: someTimes() }
+      69 |   await test.step(`the baker sets ${shown(week)}`, async () => {
+    > 70 |     await expect(editPickup(baker).first(), 'THE WISH IS MISSING: the baker finds nothing on their own profile to edit pickup times').toBeVisible()
+         |                                                                                                                                       ^
+      71 |     await setPickup(baker, week)
+      72 |     await seesPickup(baker, 'the baker', week)
+      73 |     await baker.reload()
+        at experiments\pixelfed\wish\bakery.mjs:70:135
+        at shopWindow (experiments\pixelfed\wish\bakery.mjs:69:3)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\bakery-the-wish-a-shop-win-095e7-he-bakery-with-pickup-times-merged\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\bakery-the-wish-a-shop-win-095e7-he-bakery-with-pickup-times-merged\test-failed-2.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\bakery-the-wish-a-shop-win-095e7-he-bakery-with-pickup-times-merged\test-failed-3.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\bakery-the-wish-a-shop-win-095e7-he-bakery-with-pickup-times-merged\error-context.md
+
+  1 failed
+    [merged] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times ─────
+  1 passed (14.8s)
+(exit code 1)
+
+$ ../base/lab.sh stop merged
+(exit code 0)

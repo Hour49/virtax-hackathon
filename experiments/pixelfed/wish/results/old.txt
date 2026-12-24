@@ -1,0 +1,173 @@
+24 December 2026, 01:14 UTC
+
+$ ../base/lab.sh start old
+old (v0.15.2): first page after 14976 ms on http://127.0.0.1:8091
+(exit code 0)
+
+$ npx playwright test bakery untouched --project=old-or-updated
+
+Running 2 tests using 2 workers
+
+  ok 1 [old-or-updated] › untouched.spec.mjs:5:1 › not the wish: the home feed and the other profiles work as before (8.4s)
+  x  2 [old-or-updated] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times (15.6s)
+
+
+  1) [old-or-updated] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times › the baker sets Wednesday 09:00-15:30, Friday 08:00-16:00 
+
+    Error: THE WISH IS MISSING: the baker finds nothing on their own profile to edit pickup times
+
+    expect(locator).toBeVisible() failed
+
+    Locator: getByRole('button', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i }).or(getByRole('link', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i })).first()
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - THE WISH IS MISSING: the baker finds nothing on their own profile to edit pickup times getByRole('button', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i }).or(getByRole('link', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i })).first() with timeout 5000ms
+      - waiting for getByRole('button', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i }).or(getByRole('link', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i })).first()
+
+
+       at bakery.mjs:70
+
+      68 |   const week = { [first]: someTimes(), [second]: someTimes() }
+      69 |   await test.step(`the baker sets ${shown(week)}`, async () => {
+    > 70 |     await expect(editPickup(baker).first(), 'THE WISH IS MISSING: the baker finds nothing on their own profile to edit pickup times').toBeVisible()
+         |                                                                                                                                       ^
+      71 |     await setPickup(baker, week)
+      72 |     await seesPickup(baker, 'the baker', week)
+      73 |     await baker.reload()
+        at experiments\pixelfed\wish\bakery.mjs:70:135
+        at shopWindow (experiments\pixelfed\wish\bakery.mjs:69:3)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\bakery-the-wish-a-shop-win-095e7-he-bakery-with-pickup-times-old-or-updated\test-failed-2.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\bakery-the-wish-a-shop-win-095e7-he-bakery-with-pickup-times-old-or-updated\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\bakery-the-wish-a-shop-win-095e7-he-bakery-with-pickup-times-old-or-updated\test-failed-3.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\bakery-the-wish-a-shop-win-095e7-he-bakery-with-pickup-times-old-or-updated\error-context.md
+
+  1 failed
+    [old-or-updated] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times 
+  1 passed (21.9s)
+(exit code 1)
+
+$ npx playwright test bakery untouched --project=old-or-updated
+
+Running 2 tests using 2 workers
+
+  ok 2 [old-or-updated] › untouched.spec.mjs:5:1 › not the wish: the home feed and the other profiles work as before (3.9s)
+  x  1 [old-or-updated] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times (9.5s)
+
+
+  1) [old-or-updated] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times › the baker sets Monday 09:30-17:00, Thursday 09:00-16:30 
+
+    Error: THE WISH IS MISSING: the baker finds nothing on their own profile to edit pickup times
+
+    expect(locator).toBeVisible() failed
+
+    Locator: getByRole('button', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i }).or(getByRole('link', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i })).first()
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - THE WISH IS MISSING: the baker finds nothing on their own profile to edit pickup times getByRole('button', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i }).or(getByRole('link', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i })).first() with timeout 5000ms
+      - waiting for getByRole('button', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i }).or(getByRole('link', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i })).first()
+
+
+       at bakery.mjs:70
+
+      68 |   const week = { [first]: someTimes(), [second]: someTimes() }
+      69 |   await test.step(`the baker sets ${shown(week)}`, async () => {
+    > 70 |     await expect(editPickup(baker).first(), 'THE WISH IS MISSING: the baker finds nothing on their own profile to edit pickup times').toBeVisible()
+         |                                                                                                                                       ^
+      71 |     await setPickup(baker, week)
+      72 |     await seesPickup(baker, 'the baker', week)
+      73 |     await baker.reload()
+        at experiments\pixelfed\wish\bakery.mjs:70:135
+        at shopWindow (experiments\pixelfed\wish\bakery.mjs:69:3)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\bakery-the-wish-a-shop-win-095e7-he-bakery-with-pickup-times-old-or-updated\test-failed-2.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\bakery-the-wish-a-shop-win-095e7-he-bakery-with-pickup-times-old-or-updated\test-failed-3.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\bakery-the-wish-a-shop-win-095e7-he-bakery-with-pickup-times-old-or-updated\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\bakery-the-wish-a-shop-win-095e7-he-bakery-with-pickup-times-old-or-updated\error-context.md
+
+  1 failed
+    [old-or-updated] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times 
+  1 passed (12.8s)
+(exit code 1)
+
+$ npx playwright test bakery untouched --project=old-or-updated
+
+Running 2 tests using 2 workers
+
+  ok 1 [old-or-updated] › untouched.spec.mjs:5:1 › not the wish: the home feed and the other profiles work as before (4.7s)
+  x  2 [old-or-updated] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times (9.5s)
+
+
+  1) [old-or-updated] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times › the baker sets Monday 09:00-13:00, Friday 07:30-14:30 
+
+    Error: THE WISH IS MISSING: the baker finds nothing on their own profile to edit pickup times
+
+    expect(locator).toBeVisible() failed
+
+    Locator: getByRole('button', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i }).or(getByRole('link', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i })).first()
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+      - THE WISH IS MISSING: the baker finds nothing on their own profile to edit pickup times getByRole('button', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i }).or(getByRole('link', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i })).first() with timeout 5000ms
+      - waiting for getByRole('button', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i }).or(getByRole('link', { name: /\b(edit|set|change|add|manage)\b.*pick[\s-]?up/i })).first()
+
+
+       at bakery.mjs:70
+
+      68 |   const week = { [first]: someTimes(), [second]: someTimes() }
+      69 |   await test.step(`the baker sets ${shown(week)}`, async () => {
+    > 70 |     await expect(editPickup(baker).first(), 'THE WISH IS MISSING: the baker finds nothing on their own profile to edit pickup times').toBeVisible()
+         |                                                                                                                                       ^
+      71 |     await setPickup(baker, week)
+      72 |     await seesPickup(baker, 'the baker', week)
+      73 |     await baker.reload()
+        at experiments\pixelfed\wish\bakery.mjs:70:135
+        at shopWindow (experiments\pixelfed\wish\bakery.mjs:69:3)
+
+    attachment #1: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\bakery-the-wish-a-shop-win-095e7-he-bakery-with-pickup-times-old-or-updated\test-failed-1.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #2: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\bakery-the-wish-a-shop-win-095e7-he-bakery-with-pickup-times-old-or-updated\test-failed-3.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    attachment #3: screenshot (image/png) ──────────────────────────────────────────────────────────
+    test-results\bakery-the-wish-a-shop-win-095e7-he-bakery-with-pickup-times-old-or-updated\test-failed-2.png
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+    Error Context: test-results\bakery-the-wish-a-shop-win-095e7-he-bakery-with-pickup-times-old-or-updated\error-context.md
+
+  1 failed
+    [old-or-updated] › bakery.spec.mjs:4:1 › the wish: a shop window for the bakery, with pickup times 
+  1 passed (11.9s)
+(exit code 1)
+
+$ ../base/lab.sh stop old
+(exit code 0)

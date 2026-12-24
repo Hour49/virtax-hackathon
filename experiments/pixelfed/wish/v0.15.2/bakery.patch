@@ -1,0 +1,437 @@
+diff --git a/app/Http/Controllers/Settings/PickupSettings.php b/app/Http/Controllers/Settings/PickupSettings.php
+new file mode 100644
+index 0000000..8b929d4
+--- /dev/null
++++ b/app/Http/Controllers/Settings/PickupSettings.php
+@@ -0,0 +1,51 @@
++<?php
++
++namespace App\Http\Controllers\Settings;
++
++use App\Models\UserSetting;
++use App\Services\AccountService;
++use Illuminate\Http\Request;
++
++trait PickupSettings
++{
++    protected $pickupDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
++
++    public function pickup(Request $request)
++    {
++        abort_if($request->user()->username !== config('instance.pickup_username'), 404);
++
++        return view('settings.pickup', [
++            'days' => $this->pickupDays,
++            'pickup' => collect($request->user()->settings->other['pickup'] ?? [])->keyBy('day'),
++        ]);
++    }
++
++    public function pickupStore(Request $request)
++    {
++        $user = $request->user();
++        abort_if($user->username !== config('instance.pickup_username'), 404);
++
++        $rules = [];
++        foreach ($this->pickupDays as $day) {
++            $rules["{$day}_from"] = "nullable|required_with:{$day}_to|date_format:H:i";
++            $rules["{$day}_to"] = "nullable|required_with:{$day}_from|date_format:H:i|after:{$day}_from";
++        }
++        $this->validate($request, $rules, ['after' => 'The :attribute time must be later than :date.']);
++
++        $pickup = [];
++        foreach ($this->pickupDays as $day) {
++            if ($request->filled("{$day}_from")) {
++                $pickup[] = ['day' => $day, 'from' => $request->input("{$day}_from"), 'to' => $request->input("{$day}_to")];
++            }
++        }
++
++        $settings = UserSetting::firstOrCreate(['user_id' => $user->id]);
++        $other = $settings->other ?? [];
++        $other['pickup'] = $pickup;
++        $settings->other = $other;
++        $settings->save();
++        AccountService::del($user->profile_id);
++
++        return redirect($user->url());
++    }
++}
+diff --git a/app/Http/Controllers/SettingsController.php b/app/Http/Controllers/SettingsController.php
+index 3525bff..d72de2b 100644
+--- a/app/Http/Controllers/SettingsController.php
++++ b/app/Http/Controllers/SettingsController.php
+@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
+ use App\Http\Controllers\Settings\ExportSettings;
+ use App\Http\Controllers\Settings\HomeSettings;
+ use App\Http\Controllers\Settings\LabsSettings;
++use App\Http\Controllers\Settings\PickupSettings;
+ use App\Http\Controllers\Settings\PrivacySettings;
+ use App\Http\Controllers\Settings\RelationshipSettings;
+ use App\Http\Controllers\Settings\SecuritySettings;
+@@ -30,6 +31,7 @@ class SettingsController extends Controller
+     use ExportSettings,
+         HomeSettings,
+         LabsSettings,
++        PickupSettings,
+         PrivacySettings,
+         RelationshipSettings,
+         SecuritySettings;
+diff --git a/app/Transformer/Api/AccountTransformer.php b/app/Transformer/Api/AccountTransformer.php
+index be816a0..62988ed 100644
+--- a/app/Transformer/Api/AccountTransformer.php
++++ b/app/Transformer/Api/AccountTransformer.php
+@@ -78,6 +78,10 @@ class AccountTransformer extends Fractal\TransformerAbstract
+             'has_story' => app(StoryIndexService::class)->hasActiveStory($profile->id),
+         ];
+ 
++        if ($local && $profile->username === config('instance.pickup_username')) {
++            $res['pickup'] = UserSetting::whereUserId($profile->user_id)->first()->other['pickup'] ?? [];
++        }
++
+         $moved = $this->resolveMoved($profile);
+         if ($moved) {
+             $res['moved'] = $moved;
+diff --git a/config/instance.php b/config/instance.php
+index a5fbc25..7b94eb6 100644
+--- a/config/instance.php
++++ b/config/instance.php
+@@ -181,6 +181,12 @@ return [
+         'pid' => env('PF_ADMIN_PID', null),
+     ],
+ 
++    /*
++     * The account whose profile shows pickup times. This version of Pixelfed was made
++     * for this one person, so no other account says anything about pickup.
++     */
++    'pickup_username' => 'morningcrust',
++
+     'custom_filters' => [
+         /*
+          * The maximum number of characters from a status that will be scanned
+diff --git a/resources/assets/components/Profile.vue b/resources/assets/components/Profile.vue
+index abccbb4..d1db8ad 100644
+--- a/resources/assets/components/Profile.vue
++++ b/resources/assets/components/Profile.vue
+@@ -112,7 +112,8 @@ export default {
+             this.relationship = undefined;
+             this.owner = false;
+ 
+-            if (this.cachedProfile && this.cachedUser) {
++            // a cached profile can have old pickup times
++            if (this.cachedProfile && this.cachedUser && !this.cachedProfile.pickup) {
+                 this.curUser = this.cachedUser;
+                 this.profile = this.cachedProfile;
+                 // this.fetchPosts();
+diff --git a/resources/assets/components/partials/profile/ProfileFeed.vue b/resources/assets/components/partials/profile/ProfileFeed.vue
+index 12945ca..c1cbf30 100644
+--- a/resources/assets/components/partials/profile/ProfileFeed.vue
++++ b/resources/assets/components/partials/profile/ProfileFeed.vue
+@@ -577,7 +577,7 @@
+             init() {
+                 this.user = window._sharedData.user;
+ 
+-                if(this.$store.state.profileLayout != 'grid') {
++                if(this.$store.state.profileLayout != 'grid' && !this.profile.pickup) {
+                     let index = this.$store.state.profileLayout === 'masonry' ? 1 : 2;
+                     this.toggleLayout(index);
+                 }
+diff --git a/resources/assets/components/partials/profile/ProfilePickup.vue b/resources/assets/components/partials/profile/ProfilePickup.vue
+new file mode 100644
+index 0000000..9b65e2c
+--- /dev/null
++++ b/resources/assets/components/partials/profile/ProfilePickup.vue
+@@ -0,0 +1,28 @@
++<template>
++    <div v-if="owner || times.length" class="card card-body shadow-none mb-3">
++        <h2 class="h5 font-weight-bold">Pickup</h2>
++
++        <table v-if="times.length" class="w-100">
++            <tr v-for="time in times" :key="time.day">
++                <th scope="row" class="font-weight-normal">{{ time.day }}</th>
++                <td class="pl-3 text-right">{{ time.from }} &ndash; {{ time.to }}</td>
++            </tr>
++        </table>
++
++        <a v-if="owner" class="btn btn-light font-weight-bold btn-block mt-2" href="/settings/pickup">Edit pickup times</a>
++    </div>
++</template>
++
++<script type="text/javascript">
++export default {
++    props: {
++        times: {
++            type: Array
++        },
++
++        owner: {
++            type: Boolean
++        }
++    }
++}
++</script>
+diff --git a/resources/assets/components/partials/profile/ProfileSidebar.vue b/resources/assets/components/partials/profile/ProfileSidebar.vue
+index d245184..65d49a7 100644
+--- a/resources/assets/components/partials/profile/ProfileSidebar.vue
++++ b/resources/assets/components/partials/profile/ProfileSidebar.vue
+@@ -296,6 +296,8 @@
+                 </div>
+             </div>
+ 
++            <profile-pickup v-if="profile.pickup" :times="profile.pickup" :owner="profile.id == user.id" />
++
+             <div class="d-none d-md-block card card-body shadow-none py-2">
+                 <p v-if="profile.website" class="small">
+ 					<span class="text-lighter mr-2">
+@@ -358,8 +360,13 @@
+ 
+ <script type="text/javascript">
+ import {mapGetters} from 'vuex'
++import ProfilePickup from './ProfilePickup.vue';
+ 
+ export default {
++    components: {
++        "profile-pickup": ProfilePickup
++    },
++
+     props: {
+         profile: {
+             type: Object
+diff --git a/resources/assets/js/components/Profile.vue b/resources/assets/js/components/Profile.vue
+index 6fe438e..aa850e9 100644
+--- a/resources/assets/js/components/Profile.vue
++++ b/resources/assets/js/components/Profile.vue
+@@ -154,6 +154,7 @@
+                                             {{$t("profile.joined")}} {{joinedAtFormat(profile.created_at)}}
+                                         </span>
+                                     </p>
++                                    <profile-pickup v-if="profile.pickup" class="border" :times="profile.pickup" :owner="profile.id == user.id" />
+                                 </div>
+                             </div>
+                         </div>
+@@ -603,6 +604,7 @@
+ <script type="text/javascript">
+     import VueMasonry from 'vue-masonry-css'
+     import StatusCard from './partials/StatusCard.vue';
++    import ProfilePickup from './../../components/partials/profile/ProfilePickup.vue';
+     import { parseLinkHeader } from '@web3-storage/parse-link-header';
+ 
+     export default {
+@@ -615,6 +617,7 @@
+ 
+         components: {
+             StatusCard,
++            ProfilePickup,
+         },
+ 
+         data() {
+diff --git a/resources/views/settings/pickup.blade.php b/resources/views/settings/pickup.blade.php
+new file mode 100644
+index 0000000..bd4f8e0
+--- /dev/null
++++ b/resources/views/settings/pickup.blade.php
+@@ -0,0 +1,30 @@
++@extends('settings.template')
++
++@section('section')
++
++	<div class="title">
++		<h3 class="font-weight-bold">Pickup</h3>
++	</div>
++	<hr>
++	<p class="text-muted">Your profile shows the days you fill in. Leave the other days empty.</p>
++	<form method="post">
++		@csrf
++		@foreach($days as $day)
++		<div class="form-row">
++			@foreach(['from', 'to'] as $end)
++			<div class="form-group col-6">
++				<label for="{{$day}}_{{$end}}" class="font-weight-bold">{{$day}} {{$end}}</label>
++				<input type="time" class="form-control" id="{{$day}}_{{$end}}" name="{{$day}}_{{$end}}" value="{{old($day.'_'.$end, $pickup[$day][$end] ?? '')}}">
++			</div>
++			@endforeach
++		</div>
++		@endforeach
++		<hr>
++		<div class="form-group row">
++			<div class="col-12 text-right">
++				<button type="submit" class="btn btn-primary font-weight-bold py-0 px-5">Save</button>
++			</div>
++		</div>
++	</form>
++
++@endsection
+diff --git a/routes/web.php b/routes/web.php
+index 04f4131..ffd3cf6 100644
+--- a/routes/web.php
++++ b/routes/web.php
+@@ -400,6 +400,8 @@ Route::domain(config('pixelfed.domain.app'))->middleware(['localization'])->grou
+         Route::post('timeline', [SettingsController::class, 'updateTimelineSettings']);
+         Route::get('media', [SettingsController::class, 'mediaSettings'])->name('settings.media');
+         Route::post('media', [SettingsController::class, 'updateMediaSettings']);
++        Route::get('pickup', [SettingsController::class, 'pickup'])->name('settings.pickup');
++        Route::post('pickup', [SettingsController::class, 'pickupStore']);
+ 
+         Route::prefix('account/aliases')->middleware('dangerzone')->group(function () {
+             Route::get('manage', [ProfileAliasController::class, 'index']);
+diff --git a/tests/Feature/Settings/PickupTimesTest.php b/tests/Feature/Settings/PickupTimesTest.php
+new file mode 100644
+index 0000000..54a6482
+--- /dev/null
++++ b/tests/Feature/Settings/PickupTimesTest.php
+@@ -0,0 +1,157 @@
++<?php
++
++use App\Models\Profile;
++use App\Models\User;
++use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
++use Illuminate\Support\Facades\Auth;
++
++uses(LazilyRefreshDatabase::class);
++
++/*
++|--------------------------------------------------------------------------
++| Pickup times
++|--------------------------------------------------------------------------
++|
++| One account, the bakery, shows on its profile when customers can pick up
++| their orders. Only its owner can change the times, and no other account
++| says anything about pickup.
++|
++*/
++
++beforeEach(function () {
++    $this->baker = User::factory()->create(['username' => config('instance.pickup_username')])->refresh();
++    $this->visitor = User::factory()->create()->refresh();
++});
++
++/** Signs someone in with a session of their own, and reads them from the database like a real request does. */
++function signIn(User $user)
++{
++    return test()->flushSession()->actingAs($user->fresh());
++}
++
++function savePickup(array $times)
++{
++    return signIn(test()->baker)->from('/settings/pickup')->post('/settings/pickup', $times);
++}
++
++/** The account as the profile page gets it, for someone without an account. */
++function publicAccount(User $user): array
++{
++    Auth::logout();
++
++    return test()->getJson('/api/pixelfed/v1/accounts/'.$user->profile_id)->assertOk()->json();
++}
++
++it('shows everyone the chosen days in the order of the week', function () {
++    savePickup([
++        'Sunday_from' => '08:00', 'Sunday_to' => '10:30',
++        'Tuesday_from' => '07:00', 'Tuesday_to' => '11:00',
++        'Wednesday_from' => '', 'Wednesday_to' => '',
++    ])->assertSessionHasNoErrors();
++
++    expect(publicAccount($this->baker)['pickup'])->toBe([
++        ['day' => 'Tuesday', 'from' => '07:00', 'to' => '11:00'],
++        ['day' => 'Sunday', 'from' => '08:00', 'to' => '10:30'],
++    ]);
++});
++
++it('takes the baker to the profile after saving, to see what customers see', function () {
++    savePickup(['Monday_from' => '07:00', 'Monday_to' => '11:00'])->assertRedirect('/'.$this->baker->username);
++});
++
++it('shows changed times at once, although accounts are cached', function () {
++    savePickup(['Friday_from' => '07:00', 'Friday_to' => '11:00']);
++    expect(publicAccount($this->baker)['pickup'][0]['to'])->toBe('11:00');
++
++    savePickup(['Friday_from' => '07:00', 'Friday_to' => '12:00']);
++    expect(publicAccount($this->baker)['pickup'][0]['to'])->toBe('12:00');
++
++    savePickup([]);
++    expect(publicAccount($this->baker)['pickup'])->toBe([]);
++});
++
++it('gives the owner a form with the saved times', function () {
++    savePickup(['Saturday_from' => '06:45', 'Saturday_to' => '09:15']);
++
++    signIn($this->baker)->get('/settings/pickup')
++        ->assertOk()
++        ->assertSeeInOrder(['Friday to', 'Saturday from', 'value="06:45"', 'Saturday to', 'value="09:15"', 'Sunday from'], false);
++});
++
++it('keeps the other settings, and other forms keep the times', function () {
++    $this->baker->settings->update(['other' => ['enable_reblogs' => true], 'crawlable' => false]);
++
++    savePickup(['Monday_from' => '07:00', 'Monday_to' => '11:00']);
++    $settings = $this->baker->settings->refresh();
++    expect($settings->other['enable_reblogs'])->toBeTrue()
++        ->and((bool) $settings->crawlable)->toBeFalse();
++
++    signIn($this->baker)->post('/settings/privacy', ['disable_embeds' => 'on'])->assertRedirect();
++    signIn($this->baker)->post('/settings/timeline', ['photo_reblogs_only' => 'on'])->assertRedirect();
++    expect(publicAccount($this->baker)['pickup'])->toHaveCount(1);
++});
++
++it('works for a baker without a settings row', function () {
++    $this->baker->settings->delete();
++    expect(publicAccount($this->baker)['pickup'])->toBe([]);
++
++    savePickup(['Monday_from' => '07:00', 'Monday_to' => '11:00']);
++    expect(publicAccount($this->baker)['pickup'])->toHaveCount(1);
++});
++
++it('refuses bad times and keeps the old ones', function (array $times, string $field) {
++    savePickup(['Monday_from' => '07:00', 'Monday_to' => '11:00']);
++
++    savePickup($times)->assertRedirect('/settings/pickup')->assertSessionHasErrors($field);
++
++    expect(publicAccount($this->baker)['pickup'])->toBe([['day' => 'Monday', 'from' => '07:00', 'to' => '11:00']]);
++})->with([
++    'not a time' => [['Monday_from' => 'early', 'Monday_to' => '11:00'], 'Monday_from'],
++    'no such hour' => [['Monday_from' => '07:00', 'Monday_to' => '25:00'], 'Monday_to'],
++    'markup' => [['Monday_from' => '07:00', 'Monday_to' => '11:00<script>alert(1)</script>'], 'Monday_to'],
++    'a list' => [['Monday_from' => ['07:00'], 'Monday_to' => '11:00'], 'Monday_from'],
++    'to before from' => [['Monday_from' => '11:00', 'Monday_to' => '07:00'], 'Monday_to'],
++    'to is from' => [['Monday_from' => '07:00', 'Monday_to' => '07:00'], 'Monday_to'],
++    'only from' => [['Monday_from' => '07:00'], 'Monday_to'],
++    'only to' => [['Monday_to' => '11:00'], 'Monday_from'],
++    'one bad day among good ones' => [
++        ['Monday_from' => '08:00', 'Monday_to' => '12:00', 'Friday_from' => '9', 'Friday_to' => '10:00'], 'Friday_from',
++    ],
++]);
++
++it('refuses everyone but the owner', function () {
++    savePickup(['Monday_from' => '07:00', 'Monday_to' => '11:00']);
++    $change = [
++        'Monday_from' => '01:00', 'Monday_to' => '02:00',
++        'username' => $this->baker->username, 'user_id' => $this->baker->id, 'id' => $this->baker->profile_id,
++    ];
++
++    $admin = User::factory()->admin()->create()->refresh();
++    foreach ([$this->visitor, $admin] as $other) {
++        signIn($other)->get('/settings/pickup')->assertNotFound();
++        signIn($other)->post('/settings/pickup', $change)->assertNotFound();
++        expect($other->settings->refresh()->other)->toBeNull();
++    }
++
++    Auth::logout();
++    $this->get('/settings/pickup')->assertRedirect('/login');
++    $this->post('/settings/pickup', $change)->assertRedirect('/login');
++
++    expect(publicAccount($this->baker)['pickup'])->toBe([['day' => 'Monday', 'from' => '07:00', 'to' => '11:00']]);
++});
++
++it('adds nothing to other accounts', function () {
++    // Pickup times that got into someone else's settings must not show either.
++    $this->visitor->settings->update(['other' => ['pickup' => [['day' => 'Monday', 'from' => '07:00', 'to' => '11:00']]]]);
++    expect(publicAccount($this->visitor))->not->toHaveKey('pickup');
++
++    // Another server can have an account with the same name.
++    $name = $this->baker->username;
++    $remote = new Profile;
++    $remote->username = "@{$name}@remote.example";
++    $remote->domain = 'remote.example';
++    $remote->remote_url = "https://remote.example/users/{$name}";
++    $remote->save();
++    $account = $this->getJson('/api/pixelfed/v1/accounts/'.$remote->id)->assertOk()->json();
++    expect($account)->toHaveKey('username', $name)->not->toHaveKey('pickup');
++});
