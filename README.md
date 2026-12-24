@@ -11,7 +11,7 @@ Toma asked for nothing and has the normal app.*
 
 Mira, a teacher, asks: "Show me who has missed two deadlines in a row." An AI writes the change and a check for what it understood,
 Mira tries it in a virtual machine of her own, and her yes changes her app only. When the app gets a new release, every version is built and tested
-again on a copy of the live system. **Both halves have run on virtax, with test programs in the place of the people:** the way from a sentence to a yes
+again on a copy of the live system. **Both halves have passed on virtax, with test programs in the place of the people:** the way from a sentence to a yes
 once, with another sentence than Mira's, and the update twice, with wishes that were written before it.
 
 <!-- MISSING: the video, at most 3 minutes. -->
@@ -23,7 +23,7 @@ An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax
 
 | | Where it ran | Result |
 |---|---|---|
-| **An update from beginning to end,** with test programs in the place of the people, four wishes and a real AI | virtax | **Passed twice, last with [46 of 46 checks](evidence/golden-2/results/golden-2-2026-12-24-163738.txt).** 3 of 4 wishes came along, and each of 36 confirmed saves was there once. A test program sent the owner's clicks. The run in between [failed](evidence/golden-2/README.md) by a mistake of ours, now repaired, and 7 earlier runs did not pass. Not counted in any of these: two runs with mistakes that we planted |
+| **An update from beginning to end,** with test programs in the place of the people, four wishes and a real AI | virtax | **Passed twice, last with [46 of 46 checks](evidence/golden-2/results/golden-2-2026-12-24-163738.txt): 3 of 4 wishes came along, and each of 36 confirmed saves was there once. But one run between them and one run after them [failed](evidence/golden-2/README.md):** the first by a mistake of ours, now repaired, the newest by a single error page. 7 earlier runs did not pass. A test program sent the owner's clicks. Not counted in any of these: two runs with mistakes that we planted |
 | **The same update with two mistakes that we planted** in the AI's answers | virtax | **Two of two were stopped before anybody had them, by the comparison alone: [51 of 51 checks](evidence/golden-2/results/golden-2-2026-12-24-173307.txt), in one run.** One earlier run found both too, but did not get to its end |
 | **From a sentence to an app of your own,** with test programs in the place of the people and a real AI | virtax | **Passed in one run, [52 of 52 checks](evidence/golden-1/results/golden-1-2026-12-24-174950.txt), with one sentence.** Two people asked for the same page: one kept it, one said no and stayed on the main app. That says little about other wishes |
 | **A hostile version** asks for another person's data in six ways | virtax | **It gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of two runs.** One of the six never worked, not even without our defences, so we can't say what stops it |
@@ -131,7 +131,7 @@ with nothing but git, curl, gcc and Rust installed, our page answered.
 guests/class-app/test --serve
 # our server on fakes. Needs Rust (rustup) and a C compiler (gcc). Then open http://app.localhost:8080
 cargo run -p control -- apps/control/profiles/offline.json
-# the tests that need nothing else
+# the tests without Docker. They need at least a C compiler and Python 3 too
 cargo test
 # the attacks that need no virtax. Needs Docker, Rust, a C compiler, Python 3 and jq
 evidence/attacks/run.sh
@@ -148,7 +148,7 @@ computer with Tailscale that can stop name lookups for a moment.
 
 ## What doesn't work
 
-- The update has passed on virtax twice, and failed once in between. 7 earlier runs did not pass, and two runs with mistakes that we planted are not counted here. A test program sent the owner's clicks, and no person has done it.
+- The update has passed on virtax twice, and failed once in between and once after. In [the newest run](evidence/golden-2/README.md), 1 of 685 pages that the test people opened was an error page, because the disk was busy and our ledger had to wait for it. That is not repaired. 7 earlier runs did not pass, and two runs with mistakes that we planted are not counted here. A test program sent the owner's clicks, and no person has done it.
 - The way from a sentence to a yes has passed there once, with one sentence. Test programs made the clicks, and no person has done it. We don't know how other wishes go.
 - A passed check shows that the app does what the AI understood, and not what the person meant.
 - A wish that changes only the looks is refused, because no check could tell whether it works.
