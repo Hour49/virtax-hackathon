@@ -21,6 +21,7 @@ use yours_testkit::platform::FakePlatform;
 use yours_testkit::run;
 use yours_testkit::school::{Extra, School};
 use yours_testkit::system::FakeClock;
+use yours_testkit::updates::FakeReleases;
 
 pub const NOTHING: [&str; 0] = [];
 
@@ -57,6 +58,8 @@ pub struct Fakes {
     pub fleet: Arc<FakeFleet>,
     pub connections: Arc<FakeConnections>,
     pub model: Arc<FakeModel>,
+    /// Empty at first: then nobody knows the owner's checks.
+    pub releases: Arc<FakeReleases>,
     /// All that was there before the builder did something.
     before: Vec<String>,
 }
@@ -90,6 +93,7 @@ impl Fakes {
             fleet: Arc::new(fleet.with_live(live.clone())),
             live,
             model: Arc::new(FakeModel::new(answers)),
+            releases: Arc::default(),
             before: vec![],
         };
         fakes.add_release("release-1", program, files);
@@ -145,6 +149,7 @@ impl Fakes {
             store: self.live.clone(),
             release: self.live.clone(),
             ledger: self.ledger.clone(),
+            releases: self.releases.clone(),
             clock: self.clock.clone(),
             runner: Arc::new(Runner::new(self.ledger.clone(), hook)),
         }

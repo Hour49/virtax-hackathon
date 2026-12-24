@@ -33,6 +33,7 @@ use yours_core::ports::ledger::Ledger;
 use yours_core::ports::live::ReleaseState;
 use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::{Capacity, Disks, Machines, Networks, Points};
+use yours_core::ports::updates::Releases;
 use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_fleet::machines::{self, MachineFleet};
@@ -110,10 +111,13 @@ pub async fn start<P: Platform>(
     // there is no live one, and the way back connects the new one itself.
     steps.begins(StartStep::Database);
     let connected = connect_live(&database, &live.store).await;
-    let ports = Ports { ai, ..live.ports() };
+    let releases = Arc::new(ReleaseFolder::new(real.releases.clone()));
+    let ports = Ports {
+        ai,
+        ..live.ports(releases.clone())
+    };
     let mut mounted = mount(ports, router, owners, random()?).await?;
     let parts = UpdateParts::new(real, &live, &platform, &databases, database, &mounted);
-    let releases = Arc::new(ReleaseFolder::new(real.releases.clone()));
     let updates = parts.connect(&live, platform.clone(), &mounted, releases)?;
     let recovering = Recovering(updates.clone());
     steps.begins(StartStep::Unfinished);
@@ -447,7 +451,7 @@ impl Live {
         })
     }
 
-    pub fn ports(&self) -> Ports {
+    pub fn ports(&self, releases: Arc<dyn Releases>) -> Ports {
         Ports {
             live: self.store.clone(),
             release: self.store.clone(),
@@ -457,6 +461,7 @@ impl Live {
             workspace: self.workspace.clone(),
             dialer: self.dialer.clone(),
             kept: self.kept.clone(),
+            releases,
             clock: Arc::new(SystemClock),
             ids: Arc::new(SystemIds),
             runner: self.runner.clone(),

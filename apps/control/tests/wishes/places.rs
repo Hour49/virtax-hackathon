@@ -45,6 +45,7 @@ fn passed_without(parts: &[(u8, &str, &[u8])], not_looked_at: &[u8]) -> Trying {
         says: "It ticks two steps.".to_owned(),
         not_noticed: parts.collect(),
         not_looked_at: not_looked_at.to_vec(),
+        owner_checks: yours_wishes::build::OwnerChecks::Passed,
     }
 }
 

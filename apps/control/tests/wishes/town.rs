@@ -15,7 +15,7 @@ use control::shell::site::{Answered, Site};
 use control::shell::work::Background;
 use control::wiring::{Ai, Mounted, Ports, mount};
 use http::{Request, Response};
-use serde_json::json;
+use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -27,6 +27,7 @@ use yours_core::operation::{NoHook, Operation, Runner};
 use yours_core::ports::fleet::{Fleet, Retire};
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::LiveStore;
+use yours_core::ports::updates::NewRelease;
 use yours_core::serves::World;
 use yours_core::version::VersionRecord;
 use yours_testkit::build::{file, person, release};
@@ -35,6 +36,7 @@ use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::model::{FakeModel, Recording};
 use yours_testkit::orders::Order;
+use yours_testkit::updates::FakeReleases;
 use yours_wishes::accept::Stands;
 use yours_wishes::build::{End, Settings};
 
@@ -218,6 +220,7 @@ impl Town {
             workspace: self.through(&stage.watch.platform),
             dialer: stage.watch.platform.clone(),
             kept: Arc::new(FakeKeptPages::default()),
+            releases: Arc::new(with_check(&home_is_there())),
             clock: stage.clock.clone(),
             ids: self.numbers.clone(),
             ai: Some(Ai {
@@ -363,6 +366,34 @@ async fn a_small_app(stage: &Stage) {
     fleet.add_app(&app, Arc::new(PlainApp), inside).unwrap();
     let school = fleet.capture_school(&one).await.unwrap();
     fleet.build_base(&one, &app, &school).await.unwrap();
+}
+
+/// The live release, with this check of the owner.
+pub fn with_check(steps: &Value) -> FakeReleases {
+    let check = json!({
+        "version": 1,
+        "names": { "links": [], "headings": [], "labels": [], "records": [] },
+        "scenes": [{ "as": "pupil-1", "steps": steps }],
+    });
+    let reference = ImageRef::new(format!("small-app@sha256:{}", "c".repeat(64))).unwrap();
+    let releases = FakeReleases::default();
+    releases.add(NewRelease {
+        id: release("release-1"),
+        previous: None,
+        app: AppSource::Image { reference },
+        migrations: vec![],
+        owner_checks: vec![serde_json::from_value(check).unwrap()],
+        contract: 1.try_into().unwrap(),
+        keeps: vec![],
+        renames: vec![],
+    });
+    releases
+}
+
+/// No wish of the town breaks it.
+fn home_is_there() -> Value {
+    let home = json!({ "target": { "page": true }, "contains": "Home" });
+    json!([{ "open": "/" }, { "expect_text": home }])
 }
 
 /// Somebody who is signed in, at their browser.

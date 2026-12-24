@@ -53,7 +53,7 @@ pub enum Stands {
     Ended,
 }
 
-/// All that the page shows before a yes. The last three come from `Checked`. Don't log it: `Debug` shows
+/// All that the page shows before a yes. The last four come from `Checked`. Don't log it: `Debug` shows
 /// what the AI wrote.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Trying {
@@ -62,6 +62,7 @@ pub struct Trying {
     pub says: String,
     pub not_noticed: Vec<NotNoticed>,
     pub not_looked_at: Vec<u8>,
+    pub owner_checks: OwnerChecks,
 }
 
 /// The text is what the person reads. `why` can quote what the AI wrote, so a log gets only the kind of the

@@ -18,6 +18,7 @@ mod follow;
 mod heard;
 mod make;
 mod more_pages;
+mod next_update;
 mod no_ai;
 mod others;
 mod porter;

@@ -80,6 +80,7 @@ fn states() -> Vec<(Now, bool)> {
         says: "It ticks two steps.".to_owned(),
         not_noticed: vec![],
         not_looked_at: vec![],
+        owner_checks: yours_wishes::build::OwnerChecks::Passed,
     };
     let ready = Now::Ready {
         words: words(),

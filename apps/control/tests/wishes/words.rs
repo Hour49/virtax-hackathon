@@ -18,11 +18,11 @@ use yours_core::time::Time;
 use yours_core::version::WishWords;
 use yours_testkit::build::{school_time, version, wish};
 use yours_wishes::accept::{Problem, Trying};
-use yours_wishes::build::No;
+use yours_wishes::build::{Misses, No, OwnerChecks};
 use yours_wishes::owner::ForOwner;
 
 /// These stand on several pages.
-const PARTS: [(&str, &str); 6] = [
+const PARTS: [(&str, &str); 7] = [
     (
         "{send}",
         "Your words go to an AI service on the internet, exactly as you type them. So no names, and nothing private.
@@ -55,12 +55,18 @@ What should your app do for you?
 The AI that wrote the test says:
 > It ticks two steps.",
     ),
+    (
+        "{fails}",
+        "## At the next update
+The owner of the app tests every update. One of these tests doesn't fit this version. As a teacher, it looks for \"22 Jan 2027, 09:30 UTC\" on a page and doesn't find it.
+So this version will probably not come along. Then you keep it as it is for as long as that is safe. Otherwise you get the normal app.",
+    ),
 ];
 
 /// The name of a page, how it is answered, and all that a person reads on it. The wish in it is always
 /// `Tick off steps.`, and the version made of it is `steps`.
 #[rustfmt::skip]
-const PAGES: [(&str, Says, &str); 61] = [
+const PAGES: [(&str, Says, &str); 65] = [
     ("no wish, a pupil", Says::Fine, "
 # Make a wish
 What should your app do for you?
@@ -211,6 +217,42 @@ A test can't see everything.
 {tried}
 ## Did you try it?
 [Keep it](/trial/yes) [Remove it](/trial/no)"),
+    ("ready, but a check of the owner fails", Says::Fine, "
+# Your wish is ready to try
+> Tick off steps.
+[*Try it*](https://try.yours.test/)
+It is your own app with the change. Only the new part can save something.
+You can try it for 7 more days. Until you say yes, your app stays as it is.
+{fails}
+## Look around yourself
+A test can't see everything.
+{tried}
+## Did you try it?
+[Keep it](/trial/yes) [Remove it](/trial/no)"),
+    ("ready, but nobody knows about the next update", Says::Fine, "
+# Your wish is ready to try
+> Tick off steps.
+[*Try it*](https://try.yours.test/)
+It is your own app with the change. Only the new part can save something.
+You can try it for 7 more days. Until you say yes, your app stays as it is.
+## At the next update
+We couldn't find out if this version will come along.
+## Look around yourself
+A test can't see everything.
+{tried}
+## Did you try it?
+[Keep it](/trial/yes) [Remove it](/trial/no)"),
+    ("yes, but a check of the owner fails?", Says::Fine, "
+# Keep this version?
+> Tick off steps.
+{fails}
+It becomes your app. You can go back at any time.
+<*Keep it*>(/trial/yes; yes steps; version=steps) [Try some more](https://try.yours.test/)"),
+    ("yes, but nobody knows about the next update?", Says::Fine, "
+# Keep this version?
+> Tick off steps.
+It becomes your app. You can go back at any time.
+<*Keep it*>(/trial/yes; yes steps; version=steps) [Try some more](https://try.yours.test/)"),
     ("yes?", Says::Fine, "
 # Keep this version?
 > Tick off steps.
@@ -585,6 +627,27 @@ fn left(seconds: u64) -> Trying {
         says: "It ticks two steps.".to_owned(),
         not_noticed: vec![],
         not_looked_at: vec![],
+        owner_checks: OwnerChecks::Passed,
+    }
+}
+
+/// A check of the owner looks for a date, and the wish took it away.
+fn no_date() -> Trying {
+    let text = Text::new("22 Jan 2027, 09:30 UTC").unwrap();
+    fails(Role::Teacher, Misses::Text(text))
+}
+
+fn fails(role: Role, misses: Misses) -> Trying {
+    Trying {
+        owner_checks: OwnerChecks::Fails { role, misses },
+        ..trying(7)
+    }
+}
+
+fn not_tried() -> Trying {
+    Trying {
+        owner_checks: OwnerChecks::NotTried,
+        ..trying(7)
     }
 }
 
@@ -805,6 +868,8 @@ fn state(name: &str) -> Option<Now> {
         "it waits" => Now::Waits { words },
         "ready" => ready(trying(7), some_parts()),
         "ready, all noticed" => ready(trying(7), Unsure::default()),
+        "ready, but a check of the owner fails" => ready(no_date(), Unsure::default()),
+        "ready, but nobody knows about the next update" => ready(not_tried(), Unsure::default()),
         "ready, one more day" => ready(left(86_400 + 3_599), Unsure::default()),
         "ready, less than an hour" => ready(left(3_599), Unsure::default()),
         "the trial is over" => Now::Over { words },
@@ -875,7 +940,7 @@ fn answer(name: &str) -> ManagePage<'static> {
 fn question(name: &str) -> ManagePage<'static> {
     let (words, wish, trying) = (&steps(), &version("steps"), &trying(7));
     let (unsure, parts) = (&Unsure::default(), &some_parts());
-    let yes = |unsure, problem| {
+    let yes_to = |trying, unsure, problem| {
         made(&Shows::Yes {
             words,
             trying,
@@ -883,6 +948,7 @@ fn question(name: &str) -> ManagePage<'static> {
             problem,
         })
     };
+    let yes = |unsure, problem| yes_to(trying, unsure, problem);
     let no = |problem| {
         made(&Shows::No {
             wish,
@@ -893,6 +959,8 @@ fn question(name: &str) -> ManagePage<'static> {
     match name {
         "yes?" => yes(parts, None),
         "yes, all noticed?" => yes(unsure, None),
+        "yes, but a check of the owner fails?" => yes_to(&no_date(), unsure, None),
+        "yes, but nobody knows about the next update?" => yes_to(&not_tried(), unsure, None),
         "yes, but too many records" => yes(unsure, Some(&Problem::TooManyRecords)),
         "yes, but an update" => yes(unsure, Some(&Problem::Updating)),
         "yes, but trouble" => yes(unsure, Some(&later())),
@@ -984,6 +1052,51 @@ fn every_state_says_what_it_is() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// What the owner's check looked for, in plain words. A long text is cut: the person has to know which one it is, and
+/// not all of it.
+#[test]
+fn every_failed_check_of_the_owner_has_its_sentence() {
+    let label = |text: &str| Label::new(text).unwrap();
+    let text = |text: &str| Text::new(text).unwrap();
+    let long = "x".repeat(81);
+    let cut = format!(
+        "As a pupil, it looks for \"{}…\" on a page and doesn't find it.",
+        "x".repeat(80)
+    );
+    for (role, misses, sentence) in [
+        (Role::Pupil, Misses::Text(text(&long)), cut.as_str()),
+        (
+            Role::Teacher,
+            Misses::Text(text("22 Jan")),
+            "As a teacher, it looks for \"22 Jan\" on a page and doesn't find it.",
+        ),
+        (
+            Role::Parent,
+            Misses::NotAbsent(text("Ben")),
+            "As a parent, it finds \"Ben\" on a page where it shouldn't be.",
+        ),
+        (
+            Role::Pupil,
+            Misses::Link(label("Tasks")),
+            "As a pupil, it looks for the link \"Tasks\" and can't follow it.",
+        ),
+        (
+            Role::Pupil,
+            Misses::Form(label("Hand in")),
+            "As a pupil, it can't send the form \"Hand in\".",
+        ),
+        (
+            Role::Teacher,
+            Misses::Else,
+            "As a teacher, it finds a page that isn't as it should be.",
+        ),
+    ] {
+        let page = alone(ready(fails(role, misses), Unsure::default()));
+        let text = read(&made(&first(&page)).body);
+        assert!(text.contains(sentence), "{sentence} expected:\n{text}");
+    }
 }
 
 #[test]

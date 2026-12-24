@@ -133,6 +133,7 @@ fn trying() -> Trying {
             with: vec![],
         }],
         not_looked_at: vec![],
+        owner_checks: yours_wishes::build::OwnerChecks::Passed,
     }
 }
 

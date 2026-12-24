@@ -40,6 +40,7 @@ async fn program() -> Mounted {
         workspace: platform.clone(),
         dialer: platform,
         kept: pages,
+        releases: Arc::new(yours_testkit::updates::FakeReleases::default()),
         clock,
         ids: Arc::new(FakeIds::default()),
         ai: None,

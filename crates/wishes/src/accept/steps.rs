@@ -3,7 +3,7 @@
 use super::ports::{later, refused};
 use super::settle::is_accepted;
 use super::{Ports, Problem, Trying};
-use crate::build::{Checked, NotNoticed};
+use crate::build::{Checked, NotNoticed, OwnerChecks};
 use crate::change::apply;
 use crate::owner::ForOwner;
 use serde::{Deserialize, Serialize};
@@ -59,6 +59,9 @@ pub(super) struct Asked {
     says: String,
     not_noticed: Vec<NotNoticed>,
     not_looked_at: Vec<u8>,
+    /// Older rows don't have it.
+    #[serde(default)]
+    owner_checks: OwnerChecks,
 }
 
 impl Asked {
@@ -76,6 +79,7 @@ impl Asked {
             says: checked.says,
             not_noticed: checked.not_noticed,
             not_looked_at: checked.not_looked_at,
+            owner_checks: checked.owner_checks,
         }
     }
 
@@ -90,6 +94,7 @@ impl Asked {
             says: self.says.clone(),
             not_noticed: self.not_noticed.clone(),
             not_looked_at: self.not_looked_at.clone(),
+            owner_checks: self.owner_checks.clone(),
         }
     }
 }

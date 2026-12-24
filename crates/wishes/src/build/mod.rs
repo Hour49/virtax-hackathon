@@ -8,6 +8,7 @@ mod frozen;
 mod look;
 #[cfg(test)]
 mod more_tests;
+mod owner_checks;
 mod question;
 mod rebuild;
 mod run;
@@ -16,6 +17,7 @@ mod steps;
 mod tests;
 
 pub use frozen::FrozenCheck;
+pub use owner_checks::{Misses, OwnerChecks};
 pub use steps::LAST_TRY;
 
 use crate::kind::{HasKind, Kind};
@@ -41,6 +43,7 @@ use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::live::{LiveStore, ReleaseState};
 use yours_core::ports::model::Model;
 use yours_core::ports::system::Clock;
+use yours_core::ports::updates::Releases;
 use yours_core::ports::versions::Checks;
 use yours_core::serves::AppVersion;
 use yours_core::time::Time;
@@ -58,6 +61,8 @@ pub struct Ports {
     pub store: Arc<dyn LiveStore>,
     pub release: Arc<dyn ReleaseState>,
     pub ledger: Arc<dyn Ledger>,
+    /// The owner's checks of the live release are in it.
+    pub releases: Arc<dyn Releases>,
     pub clock: Arc<dyn Clock>,
     /// The one of the whole program, or two could work on the same wish.
     pub runner: Arc<Runner>,
@@ -138,6 +143,7 @@ pub struct Checked {
     /// Blocks without which the check passes too.
     pub not_noticed: Vec<NotNoticed>,
     pub not_looked_at: Vec<u8>,
+    pub owner_checks: OwnerChecks,
     _made_here: (),
 }
 
