@@ -54,7 +54,15 @@ State them plainly. The README and the video script are written from this file.
 - Old answers to repeated saves and expired sessions are not deleted yet.
 - Text with the character U+0000 can't be saved.
 - A save that takes longer than 10 seconds to arrive, or is larger than 1 MB or 1,000 fields, is not read. The page says
-  that nothing was saved. We don't have the text then, but going back in the browser usually brings it back.
+  that nothing was saved. We don't have the text then. In Chromium, going back in the browser brings it back. **In Firefox
+  it is gone,** although our page says that the browser usually still has it: all our pages forbid the browser to store
+  them, and then Firefox forgets what was typed there, too (tried on 24 December, Firefox 162).
+- **A wish or a save of over 1 MiB mostly ends in the browser's own error, "The connection was reset", and not on our
+  page.** That is about a million letters, or 175,000 like "ă". We refuse it by its size, read no more and close, and our
+  answer can get lost on the way. Nothing is saved then, and nobody works on such a wish. On 24 December, with browsers on
+  Windows and `control` on fakes in Docker Desktop, Chromium showed our page in 1 of 31 tries. Firefox did in 19 of 20 up
+  to 1.2 million letters, and in none of 19 from 1.5 million on. A program on the same Linux as `control` got the answer
+  each time (80 tries).
 - An update cuts off a save that is still running after 5 seconds. The person is told that we don't know whether it was
   saved.
 - **What people save while an update is being tested is in no test.** The new version of a wish is tested in a copy of the live data. Whatever somebody saves with their
@@ -159,6 +167,12 @@ State them plainly. The README and the video script are written from this file.
   nothing, and a second round that ends at the same place counts against the version. If our doorman gives up twice in the same place, a good
   version loses a try. That includes a doorman that doesn't hear in time which machine is calling. If virtax's worker fails outright, the
   doorman says 403, and that still counts against the version the first time.
+- The test of people's saved records looks a second time at once after such a page, not in a second round. The two looks are only seconds
+  apart, so a longer slow spell of ours can hit the same page twice and cost a good version one try, if the server is quick again when we ask.
+  If a page of the old version is broken both times and not all of somebody's records were found, nobody knows what was behind it. If that
+  page is really broken, the version stays unsure, and nobody is moved to it.
+- One page of an old version that always says 502, 503 or 504 makes its test with the new data end without an answer, so it doesn't count
+  as safe, and its people get the normal app until they have a new version.
 - While an update switches, every page waits. If the way back takes over 8 seconds to make, the switch is put off and comes again later.
   Then people have waited for nothing, and it can happen more than once. After 10 seconds they see "one moment, we are updating". The new order (the
   new app runs before anybody waits) has run on virtax five times, in runs 7, 8, 10, 11 and 12 (`evidence/golden-2/`). The limit was not reached there, so it was tested on fakes only.
