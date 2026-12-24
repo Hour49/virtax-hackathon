@@ -305,9 +305,14 @@ async fn copier(
 
 impl Stage {
     pub async fn new() -> Self {
+        Self::in_school(School::invented()).await
+    }
+
+    /// An update tests on a copy of the live data, so the owner's checks run in this school.
+    pub async fn in_school(school: School) -> Self {
         let platform = Arc::new(FakePlatform::default());
         let ledger = Arc::new(FakeLedger::default());
-        let live = Arc::new(FakeLive::new(School::invented(), release(OLD)));
+        let live = Arc::new(FakeLive::new(school, release(OLD)));
         let database = FakeDatabase::start(platform.clone(), live.clone()).await;
         let database = Arc::new(database.unwrap());
         let clock = Arc::new(FakeClock::new(school_time()));

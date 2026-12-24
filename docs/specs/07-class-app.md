@@ -34,6 +34,27 @@ About six pages, built on the server, with good plain design and no frontend fra
 
 One file, `seed.json`, typed by hand and used by the stub and by the real database. One school, two classes, two teachers, six pupils, two parents, a fixed "now". All names are invented. One teacher teaches both classes, and the child with nothing this week has a parent in the data. It holds the hard cases on purpose: two missed deadlines in a row, two that are not in a row, a late hand-in, two equal deadlines, a child with nothing this week, names with special letters and an apostrophe, a very long title, and a message that contains `<script>`.
 
+### The school of the demo
+
+`contracts/demo-school.json` is what the demo's **live** database begins with. Test worlds never have it: they keep `seed.json`, because the AI writes its checks for that one.
+
+**Why the first school doesn't do for a demo.** The live app has the real time. Assignments 5 and 6 are due on 24 December at 16:00 UTC, and nobody has handed them in. From then on **all four pupils of 7a have missed two deadlines in a row**, and the teacher's list, which has only Ana's name on it in the video, has four. Its longest title also fills the first screen of a phone, and the `<script>` message is the only one that Ana has.
+
+**It is the first school with a few changes, not another one.** An update tests on a copy of the live data, and there the owner's checks of both releases look for rows of the first school to the letter. In a school with other rows, every update would stop at the plain new app.
+
+| Changed | Why |
+|---|---|
+| Assignment 5 is called "Keep a plant notebook" | Ana's steps stand higher on the page |
+| Assignments 5 and 6 are due on 29 January 2027, 16:00 UTC | Until then, only Ana has missed two in a row. **After that, the story is over:** all four are on the list |
+| Five more messages about Ana, older than the others | Her list begins with a conversation. The `<script>` message has to stay, because both releases have a check that looks for it. It is the last one now |
+| No small records | They come from using a wish |
+
+Names, classes, hand-ins and the fixed "now" are the same. `contracts/test_contracts.py` holds this list, so nobody can change more by accident, and `releases/test` runs the owner's checks of both releases in this school too.
+
+**A limit:** a check that counts all messages of Ana, or names assignment 5 by its long title, passes in the test school and fails in an update of the demo.
+
+**How a profile picks it:** `"school": "demo"`, in both profiles. Without it, or with `"test"`, it is the first school. Any other value ends the start with the name of the setting. It says only what a **new** live database begins with: `first-database` puts it in, and `offline` starts with it. A database that is there already is never changed by it. The school that `Copier::school` makes for the test worlds, also on the first start, stays `seed.json`, whatever the profile says. The people on the sign-in page are the same in both.
+
 ## Two releases
 
 The second release must be a **real** test for the update tester, not a friendly one:
