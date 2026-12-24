@@ -147,7 +147,14 @@ pub struct Worlds<'a> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Compared {
     pub verdict: Verdict,
-    /// For the next try. Only when it failed.
+    /// For the next try, when it failed.
+    ///
+    /// With `Unsure`: only the tested version gave no answer in time, here, and the same request was
+    /// answered in the other worlds. If another round ends in the same place, the run counts it as
+    /// failed. `None`: nobody knows whose fault it is.
+    ///
+    /// An answer that nobody would see (`VisitError::NotShown`) or that is too large is `Failed` at once,
+    /// if only the tested version gives it.
     pub failure: Option<LastFailure>,
 }
 

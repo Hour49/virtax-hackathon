@@ -112,6 +112,14 @@ pub enum VersionEvent {
         part: Part,
         verdict: Verdict,
     },
+    /// Only this new build gave no answer in this part. The first time we don't know why. When a later
+    /// round ends in the same place, the part has failed, and the next try hears `why`. Send it after
+    /// `TestsBegin`.
+    Silent {
+        build: BuildHash,
+        part: Part,
+        why: LastFailure,
+    },
     /// This person's small records were looked for in this new build.
     RecordsOf {
         build: BuildHash,

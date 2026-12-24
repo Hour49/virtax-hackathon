@@ -527,6 +527,10 @@ fn what_a_step_chose_was_not_typed() {
 fn a_form_is_never_sent_again() {
     let seen = "<p>What you sent</p>";
     let too_large = || Err(DialError::TooLarge.into());
+    let not_shown = || {
+        let why = "a redirect leaves this view".to_owned();
+        Err(yours_core::ports::versions::VisitError::NotShown { why })
+    };
     for (answer, outcome) in [
         (page(200, format!("<main>{seen}</main>")), "ok"),
         (page(422, format!("<main>{seen}</main>")), "ok"),
@@ -535,6 +539,7 @@ fn a_form_is_never_sent_again() {
         (redirect(308, "/done"), "request_failed"),
         (lost(), "request_failed"),
         (too_large(), "request_failed"),
+        (not_shown(), "request_failed"),
     ] {
         let site = Site::new().page("/", &form("")).page("/done", seen);
         let submit = json!({"submit": {"form": {"heading": "Plan"}, "fields": []}});

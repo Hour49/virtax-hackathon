@@ -242,9 +242,10 @@ impl<'a> Play<'a> {
             .await
         {
             Ok(observation) => Ok((path, observation.page)),
-            Err(VisitError::Dial(DialError::NoAnswer { .. } | DialError::TooLarge)) => {
-                Err(FailureReason::RequestFailed.into())
-            }
+            Err(
+                VisitError::NotShown { .. }
+                | VisitError::Dial(DialError::NoAnswer { .. } | DialError::TooLarge),
+            ) => Err(FailureReason::RequestFailed.into()),
             Err(
                 error @ (VisitError::NotATest
                 | VisitError::Dial(DialError::NotReached { .. })

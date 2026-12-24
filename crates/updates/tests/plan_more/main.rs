@@ -198,6 +198,93 @@ fn only_the_last_round_can_be_given_back() {
     refuses(&stage, &first, MOST_ROUNDS, Refused::OtherBuild);
 }
 
+fn silent(build: &yours_core::ids::BuildHash, part: Part, place: &str) -> V {
+    let (build, why) = (build.clone(), format!("no answer at {place}"));
+    let why = LastFailure::OtherTest { why };
+    V::Silent { build, part, why }
+}
+
+/// The first time it can be anything. If a new world ends in the same place, it is the version, and the
+/// next try hears where.
+#[test]
+fn the_same_silence_in_two_rounds_is_a_failure() {
+    let mut stage = Stage::new(&ALONE);
+    stage.is_built("steps", 1);
+    stage.all_pass_but("steps", Some(Part::Comparison));
+    let first = new("steps", 1);
+    stage.of("steps", begins(&first, 1));
+    for _ in 0..3 {
+        // The same one again, because nobody knew if it was stored.
+        stage.of("steps", silent(&first, Part::Comparison, "/steps"));
+        assert_eq!(stage.result("steps"), Some(VersionResult::Unsure));
+    }
+    stage.of("steps", begins(&first, 2));
+    for _ in 0..2 {
+        stage.of("steps", silent(&first, Part::Comparison, "/steps"));
+        assert_eq!(stage.result("steps"), Some(VersionResult::Failed));
+    }
+    let why = "no answer at /steps".to_owned();
+    let last = &stage.record.versions[&version("steps")].last_failure;
+    assert_eq!(*last, Some(LastFailure::OtherTest { why }));
+}
+
+/// Another place, another part or another build is another silence. It stays unsure to the end.
+#[test]
+fn another_silence_is_no_proof() {
+    let mut stage = Stage::new(&ALONE);
+    stage.is_built("steps", 1);
+    let first = new("steps", 1);
+    for (round, part, place) in [
+        (1, Part::OwnCheck, "/a"),
+        (2, Part::OwnerChecks, "/a"),
+        (3, Part::OwnCheck, "/b"),
+    ] {
+        stage.of("steps", begins(&first, round));
+        stage.of("steps", silent(&first, part, place));
+        assert_eq!(
+            stage.result("steps"),
+            (round == 3).then_some(VersionResult::Unsure)
+        );
+    }
+    stage.finds("steps", Part::OwnCheck, Verdict::Failed);
+    stage.is_built("steps", 2);
+    let second = new("steps", 2);
+    for round in 1..=3 {
+        stage.of("steps", begins(&second, round));
+    }
+    stage.of("steps", silent(&second, Part::OwnerChecks, "/a"));
+    let tries = stage.record.versions[&version("steps")].tries.clone();
+    let yours_core::version::Try::Built(new) = tries.unwrap().last else {
+        panic!("it was built");
+    };
+    assert_eq!(new.found[&Part::OwnerChecks], Verdict::Unsure);
+}
+
+/// The text of the page before it can change. The step counts.
+#[test]
+fn the_same_step_of_a_check_is_the_same_place() {
+    let failure = |step: u64, text: &str| {
+        let failure = serde_json::json!({
+            "version": 1, "scene": 1, "step": step, "operation": "open", "reason": "request_failed",
+            "observed": { "path": "/", "status": null, "text": text, "truncated": false },
+        });
+        LastFailure::CheckFailed(serde_json::from_value(failure).unwrap())
+    };
+    for (step, fails) in [(1, true), (2, false)] {
+        let mut stage = Stage::new(&ALONE);
+        stage.is_built("steps", 1);
+        stage.all_pass_but("steps", Some(Part::OwnCheck));
+        let build = new("steps", 1);
+        for (round, why) in [(1, failure(1, "one")), (2, failure(step, "two"))] {
+            stage.of("steps", begins(&build, round));
+            let (build, part) = (build.clone(), Part::OwnCheck);
+            stage.of("steps", V::Silent { build, part, why });
+        }
+        let result = stage.result("steps");
+        assert_eq!(result == Some(VersionResult::Failed), fails, "step {step}");
+    }
+}
+
 /// The next try gets it. Tries on another build of the parent begin without one.
 #[test]
 fn the_last_failure_stays_until_the_tries_begin_again() {
