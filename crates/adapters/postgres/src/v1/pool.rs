@@ -484,12 +484,12 @@ impl Tx {
         sql: &'static str,
         params: &[Param<'_>],
     ) -> Result<u64, StoreError> {
-        verdict(what, self.client.execute(sql, params)).await
+        verdict(what, self.connection.client.execute(sql, params)).await
     }
 
     /// As `batch`, for a change of a release.
     pub async fn batch_change(&self, what: &str, sql: &'static str) -> Result<(), StoreError> {
-        verdict(what, self.client.batch_execute(sql)).await
+        verdict(what, self.connection.client.batch_execute(sql)).await
     }
 
     /// Commits what went well, and undoes the rest.
