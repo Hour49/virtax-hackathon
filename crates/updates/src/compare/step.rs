@@ -5,7 +5,7 @@
 //! - **B:** the new app. **B+:** the new app with the wish. This is the version that is judged.
 //!
 //! This file puts the findings together. The rules for a page are in `pages.rs` and `lists.rs`, and docs/KNOWN.md says
-//! where they are still wrong: too often about a change that does no harm.
+//! where they are still wrong: they stop changes that do no harm, and they miss some faults.
 
 use super::operations;
 use super::types::{Fault, Gap, NoPage, RecordedStep, StepKey};

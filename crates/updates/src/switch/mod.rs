@@ -144,7 +144,8 @@ impl Switcher {
     ///
     /// When a step fails, or gives no answer, it asks the live database itself and goes the right
     /// way: `NotOver` comes only if that gives no clear answer either, or if something fails on the
-    /// way back or after the switch. Dropping the future is the same as a crash.
+    /// way back or after the switch. The update is then none of the three, until `recover` has gone on with it.
+    /// Dropping the future is the same as a crash.
     ///
     /// If the point takes too long, everything is taken back and the update is `Ready` again. The same if the
     /// live database can't be reached at any step up to the switch itself, but not more often than
