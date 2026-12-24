@@ -7,13 +7,14 @@
 
 | Operation | Result |
 |---|---|
-| `build_base(release)` | A clean point of this release's main app. The points of two releases exist side by side during an update |
+| `build_base(release, school)` | A clean point of this release's main app. The caller has made `school` first: the clean point of a database with this release's schema and the invented school, for test worlds. A release is never recorded without it. The points of two releases exist side by side during an update |
 | `workspace(from_point)` | A machine for building a change, with test data only |
 | `publish(version, from_point)` | A clean point for a new version, made from a fresh build that no person has used |
 | `lease(version, person)` | For the main app: `lease(release)`. A machine that is ready to answer, and a **lease** on it. The machine cannot be put to sleep or removed until the lease is given back |
 | `trial(version, person)` | The same, for a version the person is only trying |
 | `copy_world(update, version)` | Machines for one test world |
 | `retire(world, version or release)` | Everything of it is gone |
+| `retire(all worlds of a wish or an update)` | Also a half-made one that nobody could name after a crash. Every wish check and every update test begins with it |
 
 **The fleet never decides which release is live.** Only the live database knows that ([05](05-update-tester.md), "One moment decides"). Whoever asks for a machine of the main app names the release. Otherwise two places would hold the same fact, and a crash between them would make them disagree.
 
