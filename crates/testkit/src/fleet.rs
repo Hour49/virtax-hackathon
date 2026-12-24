@@ -896,6 +896,15 @@ impl Fleet for FakeFleet {
                 Retire::Machines(version) => {
                     self.retire_machines(|serves| runs(serves, version)).await
                 }
+                Retire::OldForks(now) => {
+                    let is_old = |serves: &Serves| match serves {
+                        Serves::Private { person, epoch, .. } => {
+                            now.get(person).is_some_and(|now| epoch < now)
+                        }
+                        Serves::Everyone { .. } | Serves::Shared { .. } => false,
+                    };
+                    self.retire_machines(is_old).await
+                }
                 Retire::Release(release) => {
                     let is_its = |serves: &Serves| {
                         matches!(serves, Serves::Everyone { release: of } if of == release)

@@ -45,7 +45,7 @@ use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::ledger::FakeLedger;
 use yours_testkit::live::FakeLive;
 use yours_testkit::platform::FakePlatform;
-use yours_testkit::school::{Role, School};
+use yours_testkit::school::School;
 use yours_testkit::system::{FakeClock, FakeIds};
 use yours_updates::copy::FirstFailed;
 use yours_updates::run::Updates;
@@ -261,16 +261,10 @@ impl Made {
 /// Everybody in the invented school. A visitor chooses one of them.
 fn invented_people() -> Vec<TestPerson> {
     let people = School::invented().people.into_iter();
-    let people = people.map(|one| {
-        let role = match one.role {
-            Role::Pupil => "pupil",
-            Role::Teacher => "teacher",
-            Role::Parent => "parent",
-        };
-        TestPerson {
-            name: format!("{}, {role}", one.name),
-            id: one.id,
-        }
+    let people = people.map(|one| TestPerson {
+        id: one.id,
+        name: one.name,
+        role: one.role,
     });
     people.collect()
 }

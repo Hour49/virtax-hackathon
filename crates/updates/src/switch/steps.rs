@@ -5,6 +5,7 @@ use super::{Order, Parts};
 use crate::plan::{Event, Versions, apply, people};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
+use std::iter;
 use std::sync::Arc;
 use yours_core::Answer;
 use yours_core::ids::{OperationId, PointId, VersionId};
@@ -278,12 +279,14 @@ impl Work {
         }
     }
 
-    /// The old main app, and the machines of every version that nobody uses or tries now. People are
-    /// back in already, so somebody may have chosen an old version again.
+    /// The old main app, the machines of every version that nobody uses or tries now, and every private one
+    /// from before the switch: it gave everybody a new epoch. People are back in already, so somebody may
+    /// have chosen an old version again. Their new fork has their epoch of now, or a higher one.
     async fn retire_the_old(&self) -> Result<(), StepError> {
         let everyone = self.parts.live.everyone(&World::Live).await;
-        let mut used = BTreeSet::new();
-        for (_, access) in everyone.map_err(store)? {
+        let (mut used, mut now) = (BTreeSet::new(), BTreeMap::new());
+        for (person, access) in everyone.map_err(store)? {
+            now.insert(person, access.epoch());
             if let AppVersion::Wish(version) = access.version() {
                 used.insert(version.clone());
             }
@@ -304,7 +307,8 @@ impl Work {
             .collect();
         let old = versions.difference(&used).cloned().map(Retire::Machines);
         let release = Retire::Release(self.update.from.clone());
-        for what in old.chain([release]) {
+        let old_forks = Retire::OldForks(now);
+        for what in iter::once(old_forks).chain(old).chain([release]) {
             self.parts.fleet.retire(&what).await.map_err(fleet)?;
         }
         Ok(())

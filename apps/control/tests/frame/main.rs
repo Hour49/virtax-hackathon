@@ -8,8 +8,10 @@
     clippy::indexing_slicing
 )]
 
+mod after_update;
 mod around;
 mod browser;
+mod door;
 mod forms;
 mod hop;
 mod sign_in;
@@ -18,6 +20,7 @@ mod stage;
 mod trial;
 #[path = "../router/watch.rs"]
 mod watch;
+mod whose;
 mod words;
 
 /// The stage looks here in the router's own tests.

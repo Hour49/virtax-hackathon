@@ -5,6 +5,7 @@ use super::html::escape;
 use super::{Answer, BROWSER_COOKIE, FORM_ID, Frame, Or, SESSION_COOKIE, SIGN_IN};
 use crate::router::{cookie, field, single};
 use http::{Request, StatusCode};
+use yours_core::access::Role;
 use yours_core::ids::{Hash, PersonId};
 use yours_core::ports::live::Session;
 use yours_core::secret::Secret;
@@ -53,17 +54,19 @@ impl Frame {
     pub(super) fn sign_in_page(&self, request: &Request<Vec<u8>>) -> Answer {
         let known = cookie(request.headers(), BROWSER_COOKIE).filter(|known| known.len() == 32);
         let browser = known.map_or_else(|| self.random(), str::to_owned);
-        let people = self.settings.people.iter().map(|one| {
-            let (id, name) = (escape(one.id.as_str()), escape(&one.name));
-            format!("<button name=\"person\" value=\"{id}\">{name}</button>")
-        });
+        let groups = [
+            (Role::Pupil, "Pupils"),
+            (Role::Teacher, "Teachers"),
+            (Role::Parent, "Parents"),
+        ];
+        let groups = groups.map(|(role, title)| self.group(role, title));
         let body = format!(
             "<main><h1>Who do you want to be?</h1>\
              <p>You are not signed in yet. This is a school app to try out. All people in it are invented, so there is no password. \
              Everybody can choose the same person as you.</p>\
              <form method=\"post\" action=\"{SIGN_IN}\" class=\"people\">{}{}</form></main>",
             hidden(&sign_in_form(&browser)),
-            people.collect::<String>()
+            groups.concat()
         );
         let mut answer = self.page(&Page {
             status: StatusCode::OK,
@@ -78,6 +81,21 @@ impl Frame {
             set_cookie(&mut answer, SESSION_COOKIE, "", Some(0));
         }
         answer
+    }
+
+    /// Nothing, if there is nobody with this role.
+    fn group(&self, role: Role, title: &str) -> String {
+        let people = self.settings.people.iter().filter(|one| one.role == role);
+        let buttons: String = people
+            .map(|one| {
+                let (id, name) = (escape(one.id.as_str()), escape(&one.name));
+                format!("<button name=\"person\" value=\"{id}\">{name}</button>")
+            })
+            .collect();
+        if buttons.is_empty() {
+            return buttons;
+        }
+        format!("<fieldset><legend>{title}</legend>{buttons}</fieldset>")
     }
 
     pub(super) async fn sign_in(&self, request: &Request<Vec<u8>>) -> Or<Answer> {

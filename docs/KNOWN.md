@@ -42,8 +42,11 @@ State them plainly. The README and the video script are written from this file.
 - The tries to bring a wish along end with the update. Whoever is left behind gets another chance with the next release, or
   by making the wish again.
 - If our own program is ended three times while it tests the same version, that version is not carried over, although nothing
-  may be wrong with it. We can't tell whether the version ended it. Its people stay safe. A failure that our program can still
-  report, such as a database that does not answer, costs the version nothing: the update waits.
+  may be wrong with it. We can't tell whether the version ended it. Its people stay safe.
+- After a failure that a version could have caused, such as a machine that is gone, an update looks whether the plain new app
+  can be built and tested now. If it can't, the failure was ours and costs the version nothing: the update waits. If it can, the
+  failure counts against the version. So three short failures of ours that hit the same version, and are over a moment later,
+  leave it behind for this update, although nothing may be wrong with it.
 - A question to the AI can be paid without us getting the answer: the connection breaks, the service fails, or it takes over
   ten minutes. We can't tell, so it uses up one of the three tries. Three of these in one update leave a version behind,
   although nothing is wrong with it. A wish that is being built ends the same way. A service that fails quickly can do that
@@ -153,11 +156,17 @@ State them plainly. The README and the video script are written from this file.
 - The way from a sentence to an accepted version works only offline, in the tests of our pages
   (`apps/control/tests/wishes`). Golden path 1 as a whole, with the router and with other people, has no test of its own
   yet. A whole update has passed only on fakes.
+- After an update, each browser remembers for itself what it has told a person. So on a second device, or after deleting the
+  cookies, they hear once more that their version came along or stays. The reason is one of four short ones and doesn't say which
+  test failed.
+- On a phone, a tap into the app doesn't close the menu "More" in our bar: that tap never reaches our page, and our pages have no
+  script. "More" itself and Escape close it. The bar was measured in Chromium and Firefox, not in Safari or with a screen reader.
 - The live map is built, but nothing leads to it yet: `control` has to connect it to the real ledger, virtax and the live database.
   It was seen with invented wishes only, in Chromium, not in Firefox, Safari or with a screen reader.
-- The map reads all rows of machines every 3 seconds, also those that are gone, and these only grow. With 10,000 rows that took 84 ms in
-  the ledger and 28 ms for the page, with 50,000 rows 372 and 80 ms (middle of 20, not an optimised build, busy desktop, not for publishing).
-  Everybody else who needs the ledger waits for that long.
+- Rows of machines that are gone stay in the ledger and only grow in number. The map leaves them out: with 10,000 rows, 200 of them
+  still there, that took 2.7 ms in the ledger instead of 87, with 50,000 rows 6.4 instead of 455 (middle of 20, not an optimised
+  build, a file in memory, busy desktop, not for publishing). The cleanup and the start of a machine still read them all, and
+  everybody else who needs the ledger waits for that long.
 - An idle private fork goes to sleep after 10 minutes and is removed after 24 hours. Both are guesses. The rule that weighs
   memory against the time to wake a fork isn't built.
 - A list of messages or assignments shows only the newest items, at most 1,000 with 400 KiB of text, and the page doesn't

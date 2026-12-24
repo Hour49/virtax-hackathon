@@ -14,6 +14,7 @@
 | `trial(version, person)` | The same, for a version the person is only trying |
 | `copy_world(update, version)` | Machines for one test world |
 | `retire(world, version or release)` | Everything of it is gone |
+| `retire(old forks)` | The private machines of these people from before their epoch of now. Called after a switch |
 | `retire(all worlds of a wish or an update)` | Also a half-made one that nobody could name after a crash. Every wish check and every update test begins with it |
 
 **The fleet never decides which release is live.** Only the live database knows that ([05](05-update-tester.md), "One moment decides"). Whoever asks for a machine of the main app names the release. Otherwise two places would hold the same fact, and a crash between them would make them disagree.

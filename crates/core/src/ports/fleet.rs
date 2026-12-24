@@ -3,11 +3,14 @@
 use crate::Answer;
 use crate::formats::change::SourceFile;
 use crate::formats::release::AppSource;
-use crate::ids::{MachineId, PointId, ReleaseId, TestWorldId, UpdateId, VersionId};
+use crate::ids::{
+    Epoch, MachineId, PersonId, PointId, ReleaseId, TestWorldId, UpdateId, VersionId,
+};
 use crate::lease::Lease;
 use crate::ports::platform::PlatformError;
 use crate::serves::{Serves, World};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 pub trait Fleet: Send + Sync {
     /// The clean point of a release's main app. The bases of two releases can exist side by side.
@@ -115,6 +118,10 @@ pub enum Retire {
     Version(VersionId),
     /// Only the machines of a version, for example after an approval was taken back.
     Machines(VersionId),
+    /// The private machines of these people in the live system from before this epoch of theirs, of
+    /// whatever version. Nobody can use one any more. An epoch never goes down, so an answer about the
+    /// epochs that is a little old still names no machine that somebody can use.
+    OldForks(BTreeMap<PersonId, Epoch>),
     /// The machine of a release's main app, its base and its test school. Forks that were made from it stay.
     Release(ReleaseId),
 }

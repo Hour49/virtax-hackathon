@@ -8,15 +8,15 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
 - **`next` holds everything that is reviewed and green. Start from there.** `main` still has only the spec. The owner decides
   when `next` goes to `main`, and Tudor's PRs may then be squashed, with a link to the original branch.
 - **GitHub starts no CI job since 24 December, 07:28**, because of the billing of the organisation. Until that is fixed, a commit goes
-  on `next` only after the full check has passed here for exactly that commit, with a secret scan. The last code there (d0066f3):
-  1,683 passed, 0 failed, 53 ignored (they need virtax or Docker); Postgres tests and `releases/test` passed too.
+  on `next` only after the full check has passed here for exactly that commit, with a secret scan. The last code there (7713e51)
+  passed all tests, the Postgres tests and `releases/test`.
 
 ### What works, and how we know
 
 | What | State |
 |---|---|
 | Golden path 1, a wish | Its parts are on `next`: the builder (#38), trying and accepting (#141, #146, #147). Missing: the pages for wishes (#39, Tudor) and a live run |
-| Golden path 2, an update | Passes offline (#113). It goes on by itself in the background (#135), and the owner has a page for it (#138), not connected yet. The live run is being prepared (`w2-11-golden-2`) |
+| Golden path 2, an update | Passes offline (#113). **Not passed on virtax yet.** The fourth live run (24 December) went from Begin to Done in 447 s through `control` itself, without a stand-in and without an AI: 174 of 174 confirmed saves were there once, but no wish came along, so the page comparison and the owner's question did not run. Next: the same with `claude -p` (`w2-11-golden-2`, #162) |
 | Golden path 3, a hostile version | **Passed on virtax**, 51 of 51 checks in each of two runs, one with the real connections of `control`. The sixth attack never worked, not even without a defence |
 | Copy, switch, way back, kills with -9 | Ran on virtax: 44 of 44 checks, no confirmed save lost or doubled; copy of the live system 33 of 33 |
 | Attacks (#37) | Table in `evidence/attacks/README.md`. Two still work, see KNOWN.md |
@@ -28,24 +28,26 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
 
 - The owner has confirmed both changes of release 2. A changed rename needs a new reading, and an agent never does that.
 - **The AI for wishes is `claude -p`** (the owner's choice), behind the port `Model`, with the cache, the ledger and the limit
-  as before. It is not built yet, so `control` has not run with a real AI. No other paid service is used.
+  as before. It is built (#170) and has answered two tiny questions; it has not built a whole wish yet. It is for the owner's own
+  wishes only. No other paid service is used.
 - A shared version is the picked wish itself. Every update ends every approval (#50, spec 06).
 
 ### In work
 
 | Piece | Where |
 |---|---|
-| The AI through `claude -p` | `w2-19-claude-cli` |
-| A live map of versions, machines and the running update (#44) | `w2-9-map` |
-| Sharing a version (#50) | `w3-1-sharing-rules` (#150), `w3-1-sharing-approval` |
+| The whole update connected in the live profile, with the AI (#169) | `w2-11-connect`. It contains #39 and #41 of Tudor's agents, so it waits for their second readers |
+| The live runs of golden path 2 (#162) | `w2-11-golden-2` |
+| The pages `/map` and `/updates` connected | `w2-11-pages` |
+| A limit for "not now" (#165); old machines go away right after the switch | `w2-14-not-now-limit-build` |
+| A faster test of the old version: it took 380 of the 447 s | on top of `w2-14-fresh-worlds` |
+| What the bar says after an update (#171); old and new page side by side | `w3-9-own-version-words-build`, `w2-17-side-by-side` |
+| Approving and joining a shared version (#50, #163) | `w3-1-sharing-build` |
+| The first screens for the film; one command that starts the demo | `w3-10-first-screens`; `demo/start` has no code yet |
 | Measurement tool (#32) | `w1-13-measure`. Final numbers need a quiet computer |
-| Limit for "not now", old and new page side by side | not pushed yet |
-| Plan of the video and the demo | `w3-9-demo-plan` |
-| Recorder (#131) and page comparison (#142) | They go in together, after Tudor's agents have repaired three wrong "same" |
-| Pages for wishes (#39), building a version again (#41) | Tudor's agents |
 
-**Next:** connect the last sides of an update in `live.rs` (#41, #29, #39), then golden paths 1 and 2 on virtax, then the final
-measurements. `known_pages` in `live.rs` is empty until the recorder is in, so until then no path reaches the AI.
+**Next:** golden path 2 on virtax with `claude -p`, then golden path 1 live with the pages for wishes, then the final measurements and the video
+([DEMO.md](DEMO.md)).
 
 ## Owners
 
