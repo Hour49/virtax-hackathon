@@ -234,6 +234,50 @@ class Clean(unittest.TestCase):
         self.assertIn(("rmi", "-f", "an-image"), done)
 
 
+class Docker:
+    """Stands in for `docker`: it keeps networks and containers, refuses what Docker's client for Linux refuses, and can fail at one call."""
+
+    def __init__(self, fails_at=0):
+        self.networks, self.containers, self.calls, self.fails_at = {}, {}, 0, fails_at
+
+    def __call__(self, command, **_):
+        args, self.calls = command[1:], self.calls + 1
+        given = lambda option: [value for name, value in zip(args, args[1:]) if name == option]
+        if self.calls == self.fails_at:
+            return mock.Mock(returncode=1, stderr=b"planted")
+        if args[:2] == ["network", "create"]:
+            self.networks[args[-1]] = ("internal" if "--internal" in args else "open", *given("--label"))
+        elif args[0] == "create":
+            on = [re.sub("^name=([^,]+).*", r"\1", network) for network in given("--network")]
+            if 0 < len(self.networks.keys() & on) < len(on):
+                return mock.Mock(returncode=1, stderr=b"cannot attach both user-defined and non-user-defined network-modes")
+            self.containers[given("--name")[0]] = on
+        elif args[0] == "rm":
+            self.containers = {name: on for name, on in self.containers.items() if name not in args}
+        elif args[:2] == ["network", "rm"]:  # not one that a container is still on
+            used = sum(self.containers.values(), [])
+            self.networks = {name: kind for name, kind in self.networks.items() if name not in args or name in used}
+        return mock.Mock(returncode=0, stdout=b"127.0.0.1:1")
+
+
+class Networks(unittest.TestCase):
+    def test_only_the_stand_in_has_a_way_out_and_nothing_stays_whichever_step_fails(self):
+        release, docker, label = world.Release(ft2.ROOT), Docker(), f"ft2={world.RUN}"
+        release.images = ["app", "stand-in"]
+        place = world.World(release, {"pages/new.php": "new"})
+        with mock.patch.object(world.World, "wait"):
+            with mock.patch.object(world.subprocess, "run", docker), place:
+                on = {name.removeprefix(place.name): sorted(docker.networks[n] for n in networks) for name, networks in docker.containers.items()}
+                self.assertEqual(on, {"-app": [("internal", label)], "-stub": [("internal", label), ("open", label)]})
+                steps = docker.calls
+            self.assertEqual((docker.networks, docker.containers), ({}, {}))
+            for number in range(1, steps + 1):
+                docker = Docker(fails_at=number)
+                with mock.patch.object(world.subprocess, "run", docker), self.assertRaises(world.Trouble), place:
+                    pass
+                self.assertEqual((docker.networks, docker.containers), ({}, {}), f"after a start that failed at step {number} of {steps}")
+
+
 PAGE = """<!doctype html><body><nav><a href="/new">Menu link</a></nav><main><h1>Tasks</h1>
 <section><h2>Short steps</h2><ul id="assignment-5">
  <li>Plant a <b>bea</b>n<ul><li>inner</li></ul> <a href="/a">Open</a> <label><input type="checkbox" name="b1" value="1" checked>Done</label></li>
