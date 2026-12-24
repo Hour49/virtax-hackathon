@@ -268,8 +268,7 @@ impl Stage {
         let image = ImageRef::new(format!("app@sha256:{}", "a".repeat(64))).unwrap();
         platform.add_image(&image, guest.clone(), Inside::default());
         ledger.save_version(&the_wish()).await.unwrap();
-        let worlds = ["world-1", "world-2"].map(|id| TestWorldId::new(id).unwrap());
-        let [world, other_world] = worlds;
+        let [world, other_world] = ["world-1", "world-2"].map(|id| TestWorldId::new(id).unwrap());
         prepare(&live, [&world, &other_world]).await;
         let steps = Purpose::App(Serves::Shared {
             version: version("steps"),
@@ -290,8 +289,7 @@ impl Stage {
         let key = Secret::new(PASS_KEY);
         let (store, books) = (slow.clone(), ledger.clone());
         let access = Arc::new(Access::new(key, clock.clone(), books, store, vec![]));
-        let doorman = Secret::new(DOORMAN.to_owned());
-        let endpoint = DataEndpoint::new(doorman, access.clone());
+        let endpoint = DataEndpoint::new(Secret::new(DOORMAN.to_owned()), access.clone());
         *guest.data.lock().unwrap() = Some(Arc::new(endpoint));
         let mut settings = Settings::new(school_time());
         change(&mut settings);
