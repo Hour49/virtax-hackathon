@@ -96,6 +96,7 @@ vx disk from-image 10.0.2.15:5000/my-app:1                                      
 
 - It has no sign-in, because virtax fetches the image of a host service (our doorman) without one. Machines can't reach it (checked by `try.sh`).
 - virtax fetches from a private address only if it keeps a sign-in for that registry. `vm.sh install` saves an unused one.
+- `images/postgres` is the database for our machines. Its README says what is in it and how it was tried.
 - **The doorman must be one static program.** virtax takes the files out of the image and starts the program on the server itself, without the image's libraries around it.
 
 ## Change the cluster file

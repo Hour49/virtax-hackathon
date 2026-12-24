@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Tries the image in a container, without virtax. A few seconds. Needs Docker.
+set -euo pipefail
+
+cd "$(dirname "$0")"
+NAME=vx-postgres-$$-$RANDOM
+trap 'docker rm -fv "$NAME" >/dev/null 2>&1 || true; docker image rm "$NAME" >/dev/null 2>&1 || true' EXIT
+docker build -q -t "$NAME" . >/dev/null
+# As in a virtax machine, /run and /tmp are in memory: what the image has there is gone.
+docker run -d --name "$NAME" --memory 512m --network none --tmpfs /run --tmpfs /tmp "$NAME" >/dev/null
+
+failed=0 checks=0
+expect() { # TEXT WANTED GOT
+    checks=$((checks + 1))
+    if [ "$2" = "$3" ]; then echo "    ok  $1"; else echo "FAILED  $1: wanted '$2', got '$3'"; failed=$((failed + 1)); fi
+}
+inside() { docker exec "$NAME" "$@"; }
+sql() { inside psql -qAtc "$1"; }
+by_password() { docker exec -e PGPASSWORD="$1" "$NAME" psql -h 127.0.0.1 -U postgres -qAtc "SELECT 'in'" 2>&1 | grep -oE "^in$|password authentication failed|no password supplied" | head -1; }
+settings() { sql "SELECT string_agg(setting, ' ' ORDER BY name) FROM pg_settings WHERE name IN ($1)"; }
+starts() {
+    for _ in $(seq 100); do if sql 'SELECT 1' >/dev/null 2>&1; then return; fi; sleep 0.1; done
+    docker logs "$NAME" >&2
+    exit 1
+}
+
+starts
+expect "the starting password opens it over the network" in "$(by_password starting-password)"
+expect "a wrong one does not, from 127.0.0.1 either" "password authentication failed" "$(by_password wrong)"
+expect "none does not" "no password supplied" "$(by_password '')"
+expect "the superuser and his database are all there is" "postgres postgres" \
+    "$(sql "SELECT (SELECT string_agg(rolname, ' ') FROM pg_roles WHERE rolcanlogin) || ' ' || (SELECT string_agg(datname, ' ') FROM pg_database WHERE datallowconn AND datname NOT LIKE 'template%')")"
+expect "an answered commit is on the disk" "on on on" "$(settings "'fsync', 'full_page_writes', 'synchronous_commit'")"
+expect "the data is not in a volume" "/var/lib/postgresql/ours 0" \
+    "$(sql 'SHOW data_directory') $(docker inspect "$NAME" | jq '[.[0].Mounts[] | select(.Destination == "/var/lib/postgresql/ours")] | length')"
+
+sql 'CREATE TABLE notes (id int PRIMARY KEY, text text)'
+sql "INSERT INTO notes VALUES (1, 'a-private-note')"
+sql "INSERT INTO notes VALUES (1, 'a-private-note')" 2>/dev/null || true
+sql "SELECT 'a-private-note' FROM nowhere" 2>/dev/null || true
+sql "SELECT 'a-private-note'::int" 2>/dev/null || true
+sql "ALTER ROLE postgres PASSWORD 'a-private-note'"
+log=$(docker logs "$NAME" 2>&1)
+expect "failed statements are in the log" yes "$(grep -q 'duplicate key value' <<<"$log" && echo yes)"
+expect "their text and the text of the others are not" "" "$(grep -E 'INSERT|SELECT|ALTER ROLE|STATEMENT|DETAIL' <<<"$log" || true)"
+
+docker exec -d "$NAME" psql -c 'SELECT pg_sleep(60)'
+docker stop -t 20 "$NAME" >/dev/null
+expect "it stops cleanly, although somebody is connected" "0 yes" \
+    "$(docker inspect -f '{{.State.ExitCode}}' "$NAME") $(docker logs "$NAME" 2>&1 | tail -1 | grep -q 'database system is shut down' && echo yes)"
+docker start "$NAME" >/dev/null
+starts
+expect "and what was saved is there afterwards" "a-private-note" "$(sql 'SELECT text FROM notes')"
+expect "without a recovery" "" "$(docker logs "$NAME" 2>&1 | grep 'not properly shut down' || true)"
+echo "$checks checks, $failed failed"
+[ "$failed" = 0 ]
