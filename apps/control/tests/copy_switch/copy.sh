@@ -3,7 +3,7 @@
 # .agents/reports/copy-tests-1.md.
 inside() { local machine=$1; shift; vx machine exec "$machine" --no-terminal --timeout 12s -- "$@" 2>/dev/null; }
 # The machine itself has to say "reached" or "blocked". A question that never got there says neither.
-vm_port() { in_vm "if nc -z -w 3 $1 $2; then echo reached; else echo blocked; fi"; }                        # ADDRESS PORT
+vm_port() { in_vm "if nc -z -w 3 $1 $2 2>/dev/null; then echo reached; else echo blocked; fi"; }            # ADDRESS PORT
 database_port() { inside "$1" sh -c "if nc -z -w 3 $2 $3; then echo reached; else echo blocked; fi"; }      # MACHINE ADDRESS PORT
 database_name() { inside "$1" sh -c "if timeout 6 nslookup $2 >/dev/null 2>&1; then echo reached; else echo blocked; fi"; } # MACHINE NAME
 # The image of the app has no `nc`, but PHP.
@@ -81,13 +81,14 @@ expect "its database does neither" "blocked blocked" "$(database_port "$test_dat
 remove_labelled "yours=$RUN"
 
 part "9. the machine of a test world goes away under a query"
+does read "$world"
+expect "the data service gets its rows from there" yes "$([[ "$heard" == *rows ]] && echo yes)"
 vx machine exec "$test_database" --no-terminal --timeout 40s -- su postgres -c \
     'psql -qc "BEGIN; LOCK TABLE messages; SELECT pg_sleep(30)"' >/dev/null 2>&1 &
 holds() { [ "$(sql "$test_database" "SELECT count(*) FROM pg_stat_activity WHERE wait_event = 'PgSleep'")" = 1 ]; }
-waits() { [ "$(sql "$test_database" "SELECT count(*) FROM pg_stat_activity WHERE application_name = 'data-service' AND wait_event_type = 'Lock'")" = 1 ]; }
 soon 20 holds
 does read "$world"
-soon 9 waits
+expect "while somebody holds the table, the same question waits" yes "$([[ "$heard" == *"still waits" ]] && echo yes)"
 does lose "$world"
 expect "disconnect ends at once" yes "$([[ "$heard" =~ took\ [0-9]{1,3}\ ms:\ Ok ]] && echo yes)"
 expect "and the query has an error" yes "$([[ "$heard" == *"the query: error"* ]] && echo yes)"

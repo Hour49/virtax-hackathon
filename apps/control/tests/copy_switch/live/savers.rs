@@ -12,6 +12,8 @@ use tokio::net::TcpStream;
 use tokio::time::{sleep, timeout};
 
 const PEOPLE: [&str; 3] = ["pupil-1", "pupil-2", "pupil-3"];
+/// Between two saves of one person. The page shows at most 1,000 messages, and a run takes minutes.
+const PAUSE: Duration = Duration::from_millis(300);
 
 /// What the person knows about a save.
 enum Heard {
@@ -199,5 +201,6 @@ async fn one(server: SocketAddr, name: &'static str, file: String) {
         if !matches!(heard, Heard::Saved) || !page.loads(server).await {
             open = None;
         }
+        sleep(PAUSE).await;
     }
 }

@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # The switch and the way back. copy-switch-live.sh runs it.
-vm_port() { in_vm "if nc -z -w 3 $1 $2; then echo reached; else echo blocked; fi"; } # ADDRESS PORT
+vm_port() { in_vm "if nc -z -w 3 $1 $2 2>/dev/null; then echo reached; else echo blocked; fi"; } # ADDRESS PORT
 row() { sql "$1" "SELECT concat_ws(' ', (SELECT release FROM release), (SELECT open FROM gate),
     (SELECT count(*) FROM information_schema.columns WHERE column_name = 'invented'))"; } # MACHINE
 # After an update: what the database says, what people heard, and what is on virtax. A main app and a
@@ -10,8 +10,10 @@ stands() { # TEXT "RELEASE OPEN COLUMNS" RELEASES
     database=$(live_database)
     expect "$1: the release, the gate, and the change of the database" "$2" "$(row "$database")"
     nothing_lost "$database" "$1"
-    settled() { [ "$(things "$RUN")" = "2 2 2 $((2 * $3))" ]; }
-    soon 30 settled "$@"
+    for _ in {1..60}; do
+        if [ "$(things "$RUN")" = "2 2 2 $((2 * $3))" ]; then break; fi
+        sleep 0.5
+    done
     expect "$1: one database and one app, and nothing else is left" "2 2 2 $((2 * $3))" "$(things "$RUN")"
 }
 title() { "$program" looks "$PUBLIC"; }
@@ -60,7 +62,7 @@ desk switch update-3 switch-3 release-2 good before
 hears "stands still"
 kill_desk
 start_control
-is_gone() { ! our_ids machine "$RUN" | grep -q "$database"; }
+is_gone() { local all; all=$(our_ids machine "$RUN") && [[ "$all" != *"$database"* ]]; } # a failed list says nothing
 soon 30 is_gone
 kill_control
 echo "            there is no live database now (machines, disks, networks, points: $(things "$RUN"))"

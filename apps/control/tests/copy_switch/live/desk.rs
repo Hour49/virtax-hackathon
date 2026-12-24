@@ -10,10 +10,11 @@ use control::wiring::system::{SystemClock, SystemIds};
 use control::wiring::{Mounted, mount, visitors};
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use tokio::io::{AsyncBufReadExt, BufReader, stdin};
 use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
+use tokio::time::timeout;
 use yours_access::{Access, ActivePage};
 use yours_core::formats::class_app_v1::Read;
 use yours_core::formats::pass::{Pass, PassFor};
@@ -109,7 +110,7 @@ impl Desk {
             ["world", update] => self.starts_a_world(update).await,
             ["gate", world] => self.opens_and_closes(world).await,
             ["pass", place, machine, file] => self.writes_a_pass(place, machine, file).await,
-            ["read", world] => self.reads(world),
+            ["read", world] => self.reads(world).await,
             ["lose", world] => self.loses(world).await,
             ["connect", machine] => self.connects(machine).await,
             ["clear", update] => format!("{:?}", self.copier.clear(&id(update)).await),
@@ -180,22 +181,28 @@ impl Desk {
         "written".to_owned()
     }
 
-    /// Goes on in the background: somebody else holds the table.
-    fn reads(&mut self, world: &str) -> String {
+    /// The answer, or that there is none yet: then somebody holds the table, and it goes on waiting.
+    async fn reads(&mut self, world: &str) -> String {
         let (store, world) = (self.stage.live.store.clone(), self.world(world));
-        self.reading = Some(tokio::spawn(async move {
+        let mut reading = tokio::spawn(async move {
             let now = SystemClock.now();
             let row = store.access(&world, &person("pupil-1")).await;
             let visitor = Visitor {
                 epoch: row.unwrap().unwrap().epoch(),
                 release: ReleaseId::new("release-1").unwrap(),
-                ..Visitor::new("pupil-1").at(now)
+                ..Visitor::new("pupil-1").at(now).in_world(&world)
             };
             let read = Read::Messages { about_pupil: None };
             let answer = store.read(&visitor.arrive(), &read, now).await;
             answer.map_or_else(|error| format!("error: {error}"), |_| "rows".to_owned())
-        }));
-        "begun".to_owned()
+        });
+        match timeout(Duration::from_secs(2), &mut reading).await {
+            Ok(answer) => answer.unwrap(),
+            Err(_) => {
+                self.reading = Some(reading);
+                "still waits".to_owned()
+            }
+        }
     }
 
     async fn loses(&mut self, world: &str) -> String {
