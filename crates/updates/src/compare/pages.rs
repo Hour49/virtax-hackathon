@@ -4,7 +4,7 @@
 
 use super::Found;
 use super::became::MAX_WORDS;
-use super::lists::{self, Item, Reading, how_often, is_like, same_difference, value_fits};
+use super::lists::{self, Item, Order, Reading, how_often, is_like, same_difference, value_fits};
 use super::types::{Fault, Look};
 use super::unrecorded::{self, Unrecorded};
 use scraper::{ElementRef, Node as Parsed, Selector};
@@ -174,12 +174,22 @@ impl<'a> Item for Node<'a> {
     }
 
     /// The last style wins, a script can change all that stands before it, and of two fields with one name PHP takes
-    /// the last one.
-    fn last_wins(wish: &[Self], release: &[Self]) -> bool {
-        let has_style = |nodes: &[Self]| nodes.iter().any(Self::has_style);
-        has_style(wish)
-            || has_style(release)
-            || !Self::fields(wish).is_disjoint(&Self::fields(release))
+    /// the last one. All others may only change places if they are of one kind: a line below the name of a task belongs
+    /// to that task.
+    fn order(wish: &[Self], release: &[Self]) -> Order {
+        let new = || wish.iter().chain(release);
+        if new().any(Self::has_style) {
+            return Order::WishLast;
+        }
+        let kinds = new().filter(|node| node.says_something()).map(Self::kind);
+        let names: BTreeSet<_> = kinds.map(|kind| kind.map(|(name, _)| name)).collect();
+        if names.len() > 1 {
+            Order::Unknown
+        } else if Self::fields(wish).is_disjoint(&Self::fields(release)) {
+            Order::Any
+        } else {
+            Order::WishLast
+        }
     }
 
     fn says_something(&self) -> bool {

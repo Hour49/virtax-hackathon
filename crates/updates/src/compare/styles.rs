@@ -1,7 +1,7 @@
 //! The style files of a page, line by line.
 
 use super::Found;
-use super::lists::{Item, Reading, same_difference, value_fits};
+use super::lists::{Item, Order, Reading, same_difference, value_fits};
 use super::types::{Fault, Look};
 use super::unrecorded;
 use std::collections::{BTreeMap, BTreeSet};
@@ -31,8 +31,8 @@ impl Item for Line<'_> {
         Err(0)
     }
 
-    fn last_wins(_: &[Self], _: &[Self]) -> bool {
-        true
+    fn order(_: &[Self], _: &[Self]) -> Order {
+        Order::WishLast
     }
 
     fn says_something(&self) -> bool {

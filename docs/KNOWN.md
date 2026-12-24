@@ -62,10 +62,14 @@ State them plainly. The README and the video script are written from this file.
   together. On a page a person decides. If it is a save, the version is not carried over, although it may be right.
 - Which row of a list became which one is known by its ID, or else by its words. If a release sorts a list anew and changes each
   row, a person often decides. But in four cases a mark of the wish can stand at another record, and nobody is asked: there is
-  only one row of a kind and the new app shows another record in its place; the new app shows a new record right beside the mark;
-  the names stand in one list and the marks in another one, as in the columns of a table, and only the names are sorted anew; or
-  the release changes rows without an ID so that one has more words of another old row than of its own, for example because every
-  date moves by a day. The fourth case is there for saves too: then the wrong message could be the urgent one.
+  only one row of a kind and the new app shows another record in its place; the mark is a row of its own and the new app shows a
+  new record right beside it, as another row; the names stand in one list and the marks in another one, as in the columns of a
+  table, and only the names are sorted anew; or the release changes rows without an ID so that one has more words of another old
+  row than of its own, for example because every date moves by a day. The fourth case is there for saves too: then the wrong
+  message could be the urgent one.
+- If a wish and a new release both add something at the same place of a page, and not the same kind of element (as two links in
+  the menu), a person decides. Otherwise a mark of the wish could stand at a new record, and nobody would know. Only a style or
+  a script is no question there: the wish's has to come last.
 - If a page of a version runs, loads or opens something by itself (a script, a picture, a film, the next page) and the new app
   doesn't do that on this page, a person decides, because nobody recorded what it shows. If the new app does it too, nobody is
   asked: we see that the page loads it, and not whether the version has put something else behind that address.

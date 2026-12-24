@@ -310,6 +310,43 @@ fn something_new_does_not_stay_without_what_stood_beside_it() {
     check(ITS_NEIGHBOR_IS_GONE, DIFFERENT);
 }
 
+/// The page, what the wish adds at the `+`, and what the release adds there. If that is a new record, the mark of the wish
+/// can stand at that one now.
+const A_MARK_AT_A_NEW_RECORD: &str = "
+below a task | <li>Map</li>+<li>Poem</li> | <p>Late</p> | <li>Essay</li>
+below the last one | <li>Map</li>+ | <p>Late</p> | <li>Essay</li>
+above a task | +<li>Map</li> | <h2>Late</h2> | <li>Essay</li>
+each task has an ID | <li id=a>Map</li>+<li id=b>Poem</li> | <p>Late</p> | <li id=c>Essay</li>
+a word beside a task | <b>Map</b>+<b>Poem</b> | late | <b>Essay</b>
+a button | <li>Map</li>+<li>Poem</li> | <form method=post><button>Hide</button></form> | <li>Essay</li>
+the new task has such a line too | <li>Map</li>+<li>Poem</li> | <p>Late</p> | <li>Essay</li><p>Open</p>
+each has a field with the same name | <li>Map</li>+<li>Poem</li> | <p>Late <input name=a></p> | <li>Essay <input name=a></li>
+a part like those that all pages share | <p>Map</p>+<p>Poem</p> | <nav>Late</nav> | <p>Essay</p>
+";
+
+/// Here it means nothing which one comes first.
+const TWO_OF_A_KIND: &str = "
+two links | <a href='/'>Home</a>+ | <a href='/week'>Week</a> | <a href='/marks'>Marks</a>
+two tasks with an ID | <li id=a>Map</li>+<li id=b>Poem</li> | <li id=c>Trip</li> | <li id=d>Essay</li>
+an empty line says nothing | <li>Map</li>+<li>Poem</li> | <hr> | <li>Essay</li>
+";
+
+#[test]
+fn a_mark_at_a_new_record_is_for_a_person() {
+    for (table, verdict) in [(A_MARK_AT_A_NEW_RECORD, DIFFERENT), (TWO_OF_A_KIND, Same)] {
+        for [name, page, wish, release] in rows(table) {
+            let of = |new: &[&str]| page.replace('+', &new.concat());
+            let (a, a_plus, b) = (of(&[]), of(&[wish]), of(&[release]));
+            for both in [[wish, release], [release, wish]].map(|both| of(&both)) {
+                // The second time without a menu around it, so that a `nav` of the wish is a shared part.
+                for input in [mains, worlds].map(|input| input(&a, &a_plus, &b, &both)) {
+                    assert_eq!(said(&input), verdict, "{name}: {both}");
+                }
+            }
+        }
+    }
+}
+
 /// The wish changes what stands before a text, and the release what stands after it. The text stays.
 #[test]
 fn a_text_between_two_changes_counts() {
