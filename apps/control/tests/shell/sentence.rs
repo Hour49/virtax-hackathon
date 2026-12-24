@@ -89,11 +89,11 @@ async fn pages(mounted: &Mounted) -> Vec<String> {
 async fn whoever_mounts_it_may_hand_over_a_sentence() {
     let router = || router::Settings::new("http", "localhost:8080");
     let sentence = Some(SENTENCE.to_owned());
-    let with = mount_with(ports().await, router(), [3; 32], sentence).await;
+    let with = mount_with(ports().await, router(), vec![], [3; 32], sentence).await;
     for page in pages(&with.unwrap()).await {
         assert_eq!(page.matches(SENTENCE).count(), 1, "{page}");
     }
-    let without = mount(ports().await, router(), [3; 32]).await;
+    let without = mount(ports().await, router(), vec![], [3; 32]).await;
     for page in pages(&without.unwrap()).await {
         assert!(!page.contains("class=\"sentence\""), "{page}");
     }
