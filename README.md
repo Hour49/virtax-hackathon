@@ -37,8 +37,8 @@ test world. The ten wishes above were built by a test program with stand-ins, an
 
 You have no reason to believe a table that we wrote. So:
 
-1. **Recount it.** `evidence/check-readme` needs only Python and takes less than a second. It counts every number of the table above in the raw
-   files. Change one number in the README and run it again: it names the file that says otherwise.
+1. **Recount it.** `evidence/check-readme` needs only Python and git, and a clone with the whole history. It takes less than a second and counts every
+   number of the table above in the raw files. Change one number in the README and run it again: it names the file that says otherwise.
 2. **Plant a fault.** `evidence/faults/run.sh F01 H03` puts one fault and one harmless change in front of our tests. It needs Rust, Docker, uv and jq.
    [`lines.json`](evidence/faults/lines.json) has all forty, with the three faults that nobody notices.
 
