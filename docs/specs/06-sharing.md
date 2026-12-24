@@ -30,7 +30,7 @@ Each one works alone, and they are built in this order.
 |---|---|---|
 | 1. Decisions | `alike`, `factory` and `approval` in `crates/sharing`: facts in, answer out | Nothing for people yet. Every rule below has a test |
 | 2. Approval | The owner names wishes, the runs, the row in the ledger, approving and taking back as operations. The factory is a port, and each part of it that isn't built says "unsure" | Everything on fakes. On the real thing no version gets as far as the owner, because an unsure part does not pass |
-| 3. Joining | Trying the shared version, yes with copied records, going back, a personal layer on top | Three people in one machine, on fakes |
+| 3. Joining | `joining` (the decision) and `Joins`: trying the shared version, yes with copied records, going back, a personal layer on top | Three people in one machine, on fakes |
 | 4. Factory | The marker test with its planted fault, the attacks, the notes for the owner | The owner can approve a real version |
 | 5. Live | The whole way on virtax, also through an update | The list under "Done when" |
 | 6. One version for all | The wish builder makes one version that passes everyone's check, unchanged. It needs parts 1 and 2 and the AI | The way out when the answer is "different" |
@@ -160,14 +160,63 @@ Trying a version is no yes. An owner who approved may join later, and the approv
 
 **The remaining risk, stated openly:** while the VM answers Alice, its code can read everything Alice may read. Approved code that hides this well could still show it to another person. Review and the marker test lower this risk and do not remove it.
 
+## Joining
+
+`joining::offer` decides, and `Joins` (`crates/sharing/src/joins.rs`) carries it out. Each answer is **one write to the person's row**, so nothing can be left half done and no operation is needed. The router starts the machines, with the first page.
+
+**Who may try it.** The first line that fits is the answer:
+
+| The person | Answer |
+|---|---|
+| None of the named wishes is theirs | It is not for them: nobody has run their check on this version |
+| It is their own wish, or they use it, or something built on it | They have said yes already |
+| Joined once, and does not use their old wish now | The same. They go back without a trial |
+| The current version has no approval for its build, can't start, or doesn't work with the live release | It is not shared |
+| An update is not cleared up yet | One moment |
+| Anybody else whose wish was named | They may try it, for 7 days (starting value) |
+
+- **A trial always runs in a fork of its own,** also of a shared version. Only the yes brings them to the shared machine.
+- **After the start we look again.** An owner's no or an update can come in between. Then the trial ends at once.
+- **A yes needs the approval too.** If it was taken back during the trial, the yes is refused and says why, and a no ends the trial.
+- **One trial at a time.** Own wishes and shared versions are tried through two parts of the program. So the database itself refuses a trial while one of another version runs, and the person hears that they have to answer that one first.
+- **The answer names the trial that the page showed,** so an old page can't answer a later trial. The first answer counts.
+
+### What happens to the small records
+
+**Small records belong to a wish family.** A rebuild keeps the family. A shared version has the family of the wish that was picked, so its author has nothing to copy.
+
+**Nothing is copied before the yes.** A trial lasts for days, and the person goes on using their old version. A copy from the first day would bring back a tick that they have removed since. So the trial looks through to the old records, as they are at that moment. In the shared family it shows the first of these:
+
+1. what they saved or deleted in the trial
+2. the record in the family of their old wish
+3. the accepted record in the shared family, from an earlier time there
+
+The yes makes exactly this the accepted records, in the same transaction. The no leaves nothing behind. **The old records stay** until their private version is removed, so going back loses nothing from before.
+
+| Their old wish | What the page says before the trial and before the yes |
+|---|---|
+| Keeps no records | Nothing |
+| Every kind that it keeps is also kept by the shared version, with the same name and the same pattern of keys | They come along |
+| Any other case, also if no build of it is left | They start empty, and the old records stay |
+
+- **The old wish** is the one that they use now, also below something built on it. If they use none of the named ones, it is the first one of theirs in the owner's order.
+- Whoever joined, went back, and uses their old wish again is offered the trial again. Only so do the records come along that they have made there since.
+- A list of renamed records from the owner is not built. Until then, other names mean starting empty.
+- **A limit:** we compare names and keys, not what is in a record. The check of their wish has passed on this version, and that is all we know about it.
+
+### Going back, and coming again
+
+- Anybody may leave at any time, to the main app or to a version that is theirs.
+- **Theirs** is what they wished for or once joined. Whose wish was only named has to try it first.
+- This needs no approval. Without one, they get the same version in a fork of their own.
+- **Who joined is kept in the ledger,** because the row names only the version of now. `Joins` writes it down before it says so. After a crash, whatever writes down the other yeses does it, before the person can leave and before an update moves anybody.
+
 ## Building on top
 
-- A personal layer is a version whose parent is a shared version. It always runs in private forks.
-- Two levels only: shared, then personal.
+- A personal layer is a version whose parent is a shared version. It is made like any other wish, always runs in private forks, and nobody else sees it.
+- **A shared version is built on the main app only.** What people build on top of it stays private.
 - If the shared parent changes, its layers are rebuilt and checked like any other version.
-- **Small records belong to a wish family.** A rebuild keeps the family. A shared version has the family of the wish that was picked, so its author has nothing to copy.
-- When a person joins a shared version, their records are **copied** into its family in the same transaction as their "yes". If they already have the same record there, the copy wins, because it is what they used last. The old ones stay until their private version is removed, so going back loses nothing from before.
-- Copying works if both versions use the same record names and formats, or if the owner gave a list of renamed ones. Otherwise the person is told that they start empty, before they say yes.
+- Whoever joins leaves the layers on their old version behind. They can go back to them.
 
 ## Done when
 
@@ -176,6 +225,7 @@ Trying a version is no yes. An owner who approved may join later, and the approv
 - [ ] Neither the AI, nor the author of the wish, nor a matched person can approve. Tested by trying.
 - [ ] A click on an old build is refused, and so is one on a build that the factory has not passed.
 - [ ] The marker test passes, and catches the planted fault.
-- [ ] Saved ticks survive joining the shared version, and going back.
+- [ ] Saved ticks survive joining the shared version, and going back. A tick that was removed in the old version during the trial does not come back with the yes.
+- [ ] Whoever's wish was not named can't try it, and whoever only tries it is on no shared machine.
 - [ ] A changed patch ends the approval, and the people go back to private forks.
 - [ ] Taking back an approval moves everyone within one request each.

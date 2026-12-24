@@ -9,20 +9,24 @@ use std::pin::Pin;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
+use yours_core::access::PersonAccess;
+use yours_core::choice::{Address, VersionFacts, Wanted, wanted};
 use yours_core::formats::check::{Action, Check, FailureReason, Step};
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::{BuildHash, FamilyId, Hash, VersionId};
-use yours_core::machine::{MachineState, Purpose};
+use yours_core::machine::{MachineRecord, MachineState, Purpose};
 use yours_core::operation::Runner;
 use yours_core::ports::fleet::{Fleet, NewBuild, TestWorld};
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::{AccessChange, Gate, LiveStore, ReleaseState};
+use yours_core::ports::system::Clock;
 use yours_core::ports::versions::{CheckError, CheckRun, StepRun};
 use yours_core::serves::{AppVersion, Serves, World};
 use yours_core::sharing::{FactoryPart, Outcome, SharedWish};
 use yours_core::version::{Approval, Sharing, VersionRecord};
 use yours_sharing::alike::Run;
 use yours_sharing::approval::{Click, stands};
+use yours_sharing::joins::{self, Joins};
 use yours_sharing::shares::{Compared, Ports, Problem, Shares};
 use yours_testkit::answers::{FakeChecks, check_run};
 use yours_testkit::build::{
@@ -266,10 +270,7 @@ impl Stage {
 
     pub fn program(&self, places: Places, trouble: Option<Trouble>) -> Program {
         let places = Arc::new(places);
-        let paper = Arc::new(Paper {
-            trouble,
-            ..Paper::default()
-        });
+        let paper = Arc::new(Paper::with(trouble));
         fn seam<T>(inner: Arc<T>, places: &Arc<Places>, paper: &Arc<Paper>) -> Arc<Seam<T>> {
             Arc::new(Seam {
                 inner,
@@ -312,6 +313,52 @@ impl Stage {
     /// A program without trouble.
     pub fn start(&self) -> Program {
         self.program(Places::default(), None)
+    }
+
+    /// The part of a program that lets people join.
+    pub fn joins(&self, places: &Arc<Places>, paper: &Arc<Paper>) -> Joins {
+        fn seam<T>(inner: &Arc<T>, places: &Arc<Places>, paper: &Arc<Paper>) -> Arc<Seam<T>> {
+            Arc::new(Seam {
+                inner: inner.clone(),
+                places: places.clone(),
+                paper: paper.clone(),
+            })
+        }
+        Joins::new(joins::Ports {
+            store: seam(&self.live, places, paper),
+            release: seam(&self.live, places, paper),
+            ledger: seam(&self.ledger, places, paper),
+            clock: self.clock.clone(),
+        })
+    }
+
+    pub fn access(&self, name: &str) -> PersonAccess {
+        run(self.live.access(&World::Live, &person(name)))
+            .unwrap()
+            .unwrap()
+    }
+
+    /// The machine that the router chooses for this person at this address, by the rules of `choice`.
+    pub fn machine_of(&self, address: Address, name: &str) -> MachineRecord {
+        let row = self.access(name);
+        let Ok(Wanted::Version(wanted)) = wanted(address, &row, self.clock.now()) else {
+            panic!("{name} has no version at {address:?}: {row:?}");
+        };
+        let row = self.row(wanted.version.as_str());
+        let build = row.build.unwrap().hash;
+        let approval = run(self.ledger.approval(&build)).unwrap();
+        let covers = approval.is_some_and(|approval| approval.covers(&build));
+        let is_shared = row.sharing == Sharing::Shared && covers;
+        let facts = VersionFacts {
+            is_shared,
+            cannot_start: false,
+        };
+        let live = release("release-1");
+        let to = wanted.destination(&person(name), facts, &live);
+        let lease = run(self.fleet.lease(&World::Live, &to.serves)).unwrap();
+        let machine = lease.machine().clone();
+        lease.finish();
+        run(self.ledger.machine(&machine)).unwrap().unwrap()
     }
 
     /// A new program goes on until nothing is left to do.
@@ -364,7 +411,6 @@ impl Stage {
     }
 
     pub fn clock_seconds(&self) -> u64 {
-        use yours_core::ports::system::Clock;
         self.clock.now().seconds()
     }
 

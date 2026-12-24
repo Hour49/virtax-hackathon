@@ -6,6 +6,7 @@ mod look;
 mod more;
 mod more_answers;
 mod outside;
+mod shared;
 mod stage;
 mod start;
 mod trouble;

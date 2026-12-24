@@ -4,6 +4,7 @@
 mod compare;
 mod crash;
 mod factory;
+mod join;
 mod outside;
 mod owner;
 mod stage;
