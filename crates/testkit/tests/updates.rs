@@ -2,6 +2,7 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
 use std::sync::Arc;
+use yours_core::files::MadeOf;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ports::fleet::{Fleet, NewBuild};
 use yours_core::ports::updates::{NewParent, TryOrder};
@@ -40,15 +41,20 @@ async fn setup() -> Setup {
     };
     let point = fleet.publish(&published).await.unwrap();
     old.build.as_mut().unwrap().clean_point = point;
+    let main_app = |place: usize| MadeOf {
+        main: points[place].clone(),
+        builds: vec![],
+    };
     let order = |number: u8| TryOrder {
         old: old.clone(),
-        old_parent: Some(points[0].clone()),
+        old_parent: Some(main_app(0)),
         version: version(&format!("steps-try-{number}")),
         release: release("release-2"),
         parent: NewParent {
             version: AppVersion::Main,
             on: BuiltOn::Release(release("release-2")),
             point: points[1].clone(),
+            made_of: main_app(1),
         },
         number,
         last_failure: (number > 1).then(|| LastFailure::OtherTest {

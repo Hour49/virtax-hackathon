@@ -11,7 +11,8 @@
 # last check looks for it.
 #
 # WORDS is the wish. It has to put something on the first page or behind a new link there, because that is where the
-# people look for it.
+# people look for it. A teacher sets a task a moment before each look, and the page of the wish has to show it. For a wish
+# that shows no tasks of this week, ROWS says what has to stand there instead (people.js).
 #
 # KEEP is a folder for what the people saw and what the programs and the AI said. A run that fails keeps it without KEEP
 # too, and says where. BESIDE says what else runs on this computer meanwhile.
@@ -134,7 +135,7 @@ database=$(live_database)
 [ "$(wc -w <<<"$database")" = 1 ] || die "wanted one database machine, got '$database' of $(things "$RUN") machines, disks, networks, points"
 
 part "three people, and the wish \"$WORDS\""
-start_people 4500 "http://app.localhost:${PUBLIC##*:}/" "$WORDS" "Hello, " "$work/shots"
+TEACHER=teacher-1 start_people 4500 "http://app.localhost:${PUBLIC##*:}/" "$WORDS" "Hello, " "$work/shots"
 hear_the_people
 
 part "the AI, and what is kept"

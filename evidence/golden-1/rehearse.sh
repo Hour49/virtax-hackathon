@@ -21,7 +21,8 @@ starts() { # KIND: the program and its people, in a folder of their own
     start_program "$program" rehearse 127.0.0.1:0
     hears 60
     # More looks than the router keeps views.
-    LOOKS=40 start_people 170 "$heard" "Let me write down the next step that I want to do." Home "$shots" "$1"
+    # Of the page with the steps: nobody has saved one, and what the test of the wish saves stays in its own school.
+    ROWS='{"there": ["nothing yet"], "never": ["Written by the test"]}' LOOKS=40 start_people 170 "$heard" "Let me write down the next step that I want to do." Home "$shots" "$1"
 }
 ends() {
     local code=$?
@@ -37,6 +38,9 @@ in_one_browser() ( # KIND
         echo "$1: $line"
         case $line in
         "@ ready "*) look; marks_of "${line##* }" >&"$to" ;;
+        "@ tried "*) look; [ "$(own_test "${line##* }")" = "true true" ] || die "$1: the wish's own test said '$(own_test "${line##* }")'"
+            echo "$1:     ok  the wish's own test ran twice with this change, and passed both times"
+            echo >&"$to" ;;
         "@ "*) echo >&"$to" ;;
         esac
     done

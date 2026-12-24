@@ -34,11 +34,11 @@ pub fn assert_protected(answer: &Response<Vec<u8>>) {
     assert_safe_policy(&only("content-security-policy"));
     for name in answer.headers().keys() {
         let is_cookie = name == "set-cookie" && answer.status() == 303;
-        // Only our own page about slow data loads itself again, and the header names no address.
+        // Only two pages of ours load themselves again, slow data and a machine that starts. The header names no address.
         let is_again = name == "refresh"
             && answer.status() == 503
             && text(answer).starts_with(OURS)
-            && all(answer, "refresh") == ["2"];
+            && ["2", "5"].contains(&all(answer, "refresh").join(" ").as_str());
         let is_known = is_cookie || is_again || KNOWN.contains(&name.as_str());
         assert!(is_known, "{name}");
     }
