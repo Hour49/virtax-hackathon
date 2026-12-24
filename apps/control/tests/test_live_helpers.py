@@ -8,6 +8,7 @@ infra/lib.sh are the real files. This says nothing about virtax.
 import json
 import os
 import pathlib
+import re
 import subprocess
 import tempfile
 import unittest
@@ -44,6 +45,19 @@ def run(commands, fails="", says=("", ""), **lists):
 
 
 ONE = {"machine": ["m1"], "disk": ["d1"], "network": ["n1"]}
+# Every script with an `expect` of its own.
+EXPECTS = [HERE / name for name in ("live-helpers.sh", "live-database.sh", "load-school.sh", "recovery/live.sh")]
+EXPECTS += [ROOT / "apps/doorman/live.sh", ROOT / "infra/images/postgres/live.sh"]
+
+
+class Expect(unittest.TestCase):
+    def test_a_check_says_what_it_saw_also_when_it_is_ok(self):
+        for path in EXPECTS:
+            with self.subTest(path.relative_to(ROOT)):
+                its = re.search(r"^expect\(\) \{.*?^\}", path.read_text(), re.M | re.S)[0]
+                script = f'say() {{ echo "$*"; }}; checks=0 failed=0\n{its}\nexpect "Ana sees" "page 2" "page 2"; expect "Ben sees" "page 2" "page 1"; echo "$failed"'
+                said = subprocess.run(["bash", "-euc", script], capture_output=True, text=True, timeout=60).stdout
+                self.assertEqual(said, "    ok  Ana sees: wanted and got 'page 2'\nFAILED  Ben sees: wanted 'page 2', got 'page 1'\n1\n")
 
 
 class Counting(unittest.TestCase):

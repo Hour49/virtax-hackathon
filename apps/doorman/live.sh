@@ -59,7 +59,7 @@ trap clean EXIT
 
 failed=0
 expect() { # TEXT WANTED GOT
-    if [ "$2" = "$3" ]; then say "    ok  $1"
+    if [ "$2" = "$3" ]; then say "    ok  $1: wanted and got '$3'"
     else say "FAILED  $1: wanted '$2', got '$3'"; failed=1; fi
 }
 
