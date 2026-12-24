@@ -46,8 +46,10 @@ State them plainly. The README and the video script are written from this file.
   that nothing was saved. We don't have the text then, but going back in the browser usually brings it back.
 - An update cuts off a save that is still running after 5 seconds. The person is told that we don't know whether it was
   saved.
-- **What people save while an update is being tested is in no test.** The new version of a wish is tested in a copy of the live data. Whatever somebody saves with their
-  wish after that copy is all there after the switch, but nobody has looked whether the new version still shows it. The longer the tests take, the more that can be.
+- **What people save in the last moment before a switch is in no test.** The new version of a wish is tested in a copy of the live data. Before the tests are over, the
+  update asks once more who has other small records now, and tests only these people again in a new copy, at most three copies in one update. Whoever saves after the last
+  look, or during each of the three, comes along although nobody has looked whether the new version still shows that. If a switch is put off, that time gets longer.
+  All of it is still there after the switch. How long a second copy holds the saves on virtax is not measured.
 - The tries to bring a wish along end with the update. Whoever is left behind gets another chance with the next release, or
   by making the wish again.
 - A wish that touches a file of over 2,000 lines is never merged into a new release. The AI is asked instead, so
