@@ -231,12 +231,15 @@ def why_not(text):
     if len(failed) != 1 or not failed[0].startswith("nobody saw a broken page"):
         return ""
     try:
-        run = read(text)
+        saves = one(text, r"^(    ok|FAILED)  at the end: each of \d+ answered saves is there once", "the saves at the end")
+        kinds = one(text, r"^\s+in the whole run: (.+)$", "the looks of the whole run")
     except Missing:
         return ""
-    if not run["broken"] or not run["saves_there"]:
+    looks = re.findall(r"(?:^|, )([a-z-]+) [^:,]+: (\d+)", kinds)
+    broken = sum(int(count) for kind, count in looks if kind == "broken")
+    if not broken or saves.strip() != "ok":
         return ""
-    return f": {run['broken']} of its {thousands(run['looks'])} looks at a page showed an error page, and every answered save was there"
+    return f": {broken} of its {thousands(sum(int(count) for _, count in looks))} looks at a page showed an error page, and every answered save was there"
 
 
 def history(file):
@@ -289,7 +292,8 @@ def wish_passed(text):
 
 def wish_run(file, text):
     """What one stored run of golden path 1 that passed did: its day, its sentence, how many people kept the wish and
-    how many said no. Each is read from the run or from the wishes that it stored beside it, and the two have to agree."""
+    how many said no, and how often it looked whether the wish's page shows the right tasks. Each is read from the run
+    or from the wishes that it stored beside it, and the two have to agree."""
     command = one(text, r"^command:\s+(\S.*)$", "the command of the wish's run")
     if not command.startswith("evidence/golden-1/live.sh"):
         raise Missing(f"the run of a wish has to be one of golden path 1, and this is: {command.strip()}")
@@ -309,9 +313,11 @@ def wish_run(file, text):
     lines = [("the AI wrote it", "")] * len(people)
     lines += [(f"after the yes: {author} has their version", r"\b") for author in kept] + [(f"after the no: {author} has the normal app", r"\b") for author in refused]
     for line in sorted(set(lines)):
-        if len(re.findall(rf"^    ok  {re.escape(line[0])}{line[1] or '$'}", text, re.M)) != lines.count(line):
+        if len(re.findall(rf"^    ok  {re.escape(line[0])}{line[1] or '(?:: wanted and got .*)?$'}", text, re.M)) != lines.count(line):
             raise Missing(f'the wish\'s run does not say {lines.count(line)} times "ok  {line[0]}"')
-    return day, sentences.pop(), len(kept), len(refused)
+    # A newer run sets new tasks before each look at the wish's page, and one of them is handed in.
+    looks = len(re.findall(r"^    ok  .*: the page of \S+'s wish shows \".*\", and not \"", text, re.M))
+    return day, sentences.pop(), len(kept), len(refused), looks
 
 
 def count(number):
@@ -338,21 +344,31 @@ def wish_words(file):
                 f"and {'it did not pass' if rest == 1 else 'none of them passed'}.")
     others = f" {count(rest).capitalize()} other run{'' if rest == 1 else 's'} did not pass." if rest else ""
     if len(runs) == 1:
-        day, sentence, kept, refused = runs[0]
+        day, sentence, kept, refused, _ = runs[0]
         asked = f"{count(kept + refused).capitalize()} {'person' if kept + refused == 1 else 'people'} asked for it"
         asked += " and kept it." if not refused else f": {count(kept)} kept it, and {count(refused)} said no and stayed on the main app."
         return (f"Our server has taken a new wish from its sentence to the yes once on virtax, on {on(day)}: "
                 f"“{sentence}” An AI wrote the change. {asked} A test program made their clicks.{others} "
                 "That is one run with one sentence: it is not the run of this page, and it says little about other wishes.")
-    days = sorted({day for day, _, _, _ in runs})
+    days = sorted({run[0] for run in runs})
     when = f"all on {on(days[0])}" if len(days) == 1 else f"from {on(days[0])} to {on(days[-1])}"
-    sentences = [f"“{sentence}”" for sentence in dict.fromkeys(sentence for _, sentence, _, _ in runs)]
-    kept, refused = (sum(run[at] for run in runs) for at in (2, 3))
-    made = f"{count(kept + refused).capitalize()} wishes were made in them: {count(kept)} {'was' if kept == 1 else 'were'} kept"
-    made += "." if not refused else f", and {count(refused)} {'was' if refused == 1 else 'were'} refused by the person who had asked, who stayed on the main app."
-    told = f"Each run had the sentence {sentences[0]}" if len(sentences) == 1 else "Their sentences: " + ", ".join(sentences[:-1]) + f" and {sentences[-1]}"
-    return (f"Our server has taken a new wish from its sentence to the yes in {count(len(runs))} runs on virtax, {when}. An AI wrote each change. "
-            f"{made} A test program made the clicks. {told}{others} "
+    sentences = [f"“{sentence}”" for sentence in dict.fromkeys(run[1] for run in runs)]
+    told = f"each time with the sentence {sentences[0]}" if len(sentences) == 1 else f"with {count(len(sentences))} sentences: " + ", ".join(sentences[:-1]) + f" and {sentences[-1]}"
+    shapes = {(run[2], run[3]) for run in runs}
+    if len(shapes) == 1:
+        kept, refused = shapes.pop()
+        asked = f"In each run {count(kept + refused)} {'person' if kept + refused == 1 else 'people'} asked for the wish"
+        asked += " and kept it." if not refused else f": {count(kept)} kept it, and {count(refused)} said no and stayed on the main app."
+    else:
+        kept, refused = (sum(run[at] for run in runs) for at in (2, 3))
+        asked = f"{count(kept + refused).capitalize()} wishes were made in them: {count(kept)} {'was' if kept == 1 else 'were'} kept"
+        asked += "." if not refused else f", and {count(refused)} {'was' if refused == 1 else 'were'} refused by the person who had asked, who stayed on the main app."
+    looked = [run[4] for run in runs if run[4]]
+    shown = "" if not looked else (
+        f" In {'each run' if len(looked) == len(runs) else count(len(looked)) + ' of them'} new tasks were set while it ran, and the page of the wish was looked at "
+        f"{count(sum(looked))} times{' in all' if len(looked) > 1 else ''}: a new open task was on it each time, and the tasks that were handed in were not.")
+    return (f"Our server has taken a new wish from its sentence to the yes in {count(len(runs))} of {count(len(stored))} runs on virtax, {when}, {told} "
+            f"{asked} An AI wrote each change, and test programs made the clicks.{shown} "
             f"None of them is the run of this page, and {count(len(runs))} runs say little about other wishes.")
 
 

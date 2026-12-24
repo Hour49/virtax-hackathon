@@ -47,6 +47,15 @@ PAGES = changed(changed(RUN_8, "    ok  it has begun\n", '    ok  the owner pres
 NAME_WISH = "golden-1-2026-12-24-174950"
 WISH = (EVIDENCE / f"golden-1/results/{NAME_WISH}.txt").read_text(encoding="utf-8")
 WISHES = (EVIDENCE / f"golden-1/results/{NAME_WISH}-wishes.json").read_text(encoding="utf-8")
+# The second one, with another sentence. It sets new tasks before each look at the wish's page.
+NAME_WISH_2 = "golden-1-2026-12-24-183109"
+WISH_2 = (EVIDENCE / f"golden-1/results/{NAME_WISH_2}.txt").read_text(encoding="utf-8")
+WISHES_2 = (EVIDENCE / f"golden-1/results/{NAME_WISH_2}-wishes.json").read_text(encoding="utf-8")
+BOTH_WISHES = ("<p>Our server has taken a new wish from its sentence to the yes in two of two runs on virtax, all on 24 December 2026, with two sentences: "
+               "“Show me one page with everything for this week.” and “Show me one page with what my child still has to hand in.” "
+               "In each run two people asked for the wish: one kept it, and one said no and stayed on the main app. An AI wrote each change, and test programs made the clicks. "
+               "In one of them new tasks were set while it ran, and the page of the wish was looked at four times: a new open task was on it each time, and the tasks that were handed in were not. "
+               "None of them is the run of this page, and two runs say little about other wishes.</p>")
 NEVER_ASKED = "    ok  missed-deadlines: the owner was never asked about the build with the planted mistake: wanted and got 'yes'\n"
 
 
@@ -257,17 +266,19 @@ class Writes(unittest.TestCase):
             for file in stored.iterdir():
                 if file.name[:len(last)] <= last:
                     (folder / "runs" / file.name).symlink_to(file)
+            (folder / "wishes").mkdir()
+            for file in (EVIDENCE / "golden-1/results").iterdir():
+                if file.is_file() and file.name[:len(NAME_WISH_2)] <= NAME_WISH_2:
+                    (folder / "wishes" / file.name).symlink_to(file)
             run = folder / "runs/golden-2-2026-12-24-163738.txt"
             (folder / "break-it.html").write_text(BREAK_IT, encoding="utf-8")
             done = subprocess.run([sys.executable, "-B", HERE / "fill.py", "--run", run, "--break-it", folder / "break-it.html", "--template", HERE / "index.template.html",
                                    "--out", folder / "index.html", "--shown", run.with_name(run.stem + "-shown"),
-                                   "--wish-run", EVIDENCE / f"golden-1/results/{NAME_WISH}.txt"], capture_output=True, text=True)
+                                   "--wish-run", folder / "wishes" / f"{NAME_WISH}.txt"], capture_output=True, text=True)
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
             page = html.unescape((folder / "index.html").read_text(encoding="utf-8"))
         for words in ("<p>The whole update has passed twice, and failed once in between by a mistake of ours. 7 earlier runs did not pass. 1 later run did not pass: 1 of its 685 looks at a page showed an error page, and every answered save was there. Not counted in these: 2 runs with mistakes that we planted. One of them got to its end with every check ok: both planted mistakes were stopped before anybody had them.</p>",
-                      "<p>Our server has taken a new wish from its sentence to the yes once on virtax, on 24 December 2026: “Show me one page with everything for this week.” An AI wrote the change. "
-                      "Two people asked for it: one kept it, and one said no and stayed on the main app. A test program made their clicks. "
-                      "That is one run with one sentence: it is not the run of this page, and it says little about other wishes.</p>",
+                      BOTH_WISHES,
                       "The numbers are those of the last run that passed, on virtax 0.1.19 in a VM on a desktop PC, on 24 December 2026 (commit <code>412e0ef</code>), with a real AI and invented people.",
                       "<b>36 of 36</b>", "<b>0 of 580</b>", "1 showed the note that the app is newer now", "<b>15 of 15</b>", "<b>3 of 4</b>",
                       "A test program sent the clicks through the owner's real pages: “Begin”, and the yes when the owner was asked about 2 versions that looked different.",
@@ -297,13 +308,14 @@ class Writes(unittest.TestCase):
         for beside, words in (({NAME_7: RUN_7}, "The whole update has passed once. 1 earlier run did not pass."),
                               ({NAME_7: RUN_7, "golden-2-2026-12-24-103540": RUN_7}, "The whole update has passed once. 2 earlier runs did not pass."),
                               # A run after this one that did not pass is no earlier run, and it is not left out.
-                              ({later: RUN_7}, "The whole update has passed once. 1 later run did not pass.")):
+                              # Run 7 says of itself why: its one failed check is the one about broken pages.
+                              ({later: RUN_7}, "The whole update has passed once. 1 later run did not pass: 2 of its 1,028 looks at a page showed an error page, and every answered save was there.")):
             with self.subTest(words):
                 filled = Filled(RUN_8, "--draft", beside=beside)
                 self.assertEqual(filled.code, 0, filled.said)
                 self.assertIn(f"<p>{words}</p>", filled.page)
         # Why a later run did not pass is said only if its one failed check is the one about broken pages.
-        other = changed(RUN_12, "    ok  it has begun", "FAILED  it has begun")
+        other = RUN_12.replace("    ok  ", "FAILED  ", 1)
         for said, words in ((RUN_12, "1 later run did not pass: 1 of its 685 looks at a page showed an error page, and every answered save was there."),
                             (other, "1 later run did not pass.")):
             filled = Filled(RUN_8, "--draft", beside={later: said})
@@ -473,16 +485,26 @@ class Writes(unittest.TestCase):
         its = wishes(lambda all_: [wish.update(words="Show me who is late.", state="accepted") for wish in all_])
         filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={second: both, f"{second}-wishes.json": its, "golden-1-2026-12-26-090000": red})
         self.assertEqual(filled.code, 0, filled.said)
-        self.assertIn("<p>Our server has taken a new wish from its sentence to the yes in two runs on virtax, from 24 December 2026 to 25 December 2026. An AI wrote each change. "
-                      "Four wishes were made in them: three were kept, and one was refused by the person who had asked, who stayed on the main app. A test program made the clicks. "
-                      "Their sentences: “Show me one page with everything for this week.” and “Show me who is late.” One other run did not pass. "
+        self.assertIn("<p>Our server has taken a new wish from its sentence to the yes in two of three runs on virtax, from 24 December 2026 to 25 December 2026, with two sentences: "
+                      "“Show me one page with everything for this week.” and “Show me who is late.” "
+                      "Four wishes were made in them: three were kept, and one was refused by the person who had asked, who stayed on the main app. "
+                      "An AI wrote each change, and test programs made the clicks. "
                       "None of them is the run of this page, and two runs say little about other wishes.</p>", html.unescape(filled.page))
+        # The two runs that are stored: the second one looked four times whether the wish's page shows the right tasks.
+        filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={NAME_WISH_2: WISH_2, f"{NAME_WISH_2}-wishes.json": WISHES_2})
+        self.assertEqual(filled.code, 0, filled.said)
+        self.assertIn(BOTH_WISHES, html.unescape(filled.page))
+        # A look of which the run does not say that it was right is not told.
+        fewer = WISH_2.replace("the page of parent-2's wish shows", "the page of parent-2's wish was open and shows", 1)
+        filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={NAME_WISH_2: fewer, f"{NAME_WISH_2}-wishes.json": WISHES_2})
+        self.assertIn("the page of the wish was looked at three times:", html.unescape(filled.page))
         # The same sentence twice on one day is told once.
         same = "golden-1-2026-12-24-200000"
         filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={same: WISH, f"{same}-wishes.json": WISHES})
         self.assertEqual(filled.code, 0, filled.said)
-        self.assertIn("in two runs on virtax, all on 24 December 2026. An AI wrote each change. Four wishes were made in them: two were kept, and two were refused by the person who had asked, "
-                      "who stayed on the main app. A test program made the clicks. Each run had the sentence “Show me one page with everything for this week.” None of them", html.unescape(filled.page))
+        self.assertIn("in two of two runs on virtax, all on 24 December 2026, each time with the sentence “Show me one page with everything for this week.” "
+                      "In each run two people asked for the wish: one kept it, and one said no and stayed on the main app. An AI wrote each change, and test programs made the clicks. "
+                      "None of them", html.unescape(filled.page))
         # A second run that passed and has no stored wishes: nothing is written.
         filled = Filled(KEPT, shown=EVERY, wish=WISH, beside={same: WISH})
         self.assertEqual((filled.code, filled.page), (2, None), filled.said)

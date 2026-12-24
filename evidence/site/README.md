@@ -31,14 +31,17 @@ writes only with `--draft`, and the page then has a yellow bar that says why and
   the run's own lines have to say the same of each person. A run passed if it ended with 0 and has no FAILED line and
   no failed check in either of its two sums (the people in the browser, and the script). Runs that did not pass are
   counted and named as such, and if none passed the page says that our server can't build a new wish yet. Several
-  runs that passed are told together, each sentence once. Nothing is written if a run that passed has no stored
+  runs that passed are told together ("in N of M runs"), each sentence once, and "in each run" only of what every
+  run has. That a new open task was on the wish's page and the tasks that were handed in were not is said only of
+  the runs whose own lines say it, with the count of those looks. Nothing is written if a run that passed has no stored
   wishes or wishes of a shape that the page has no words for. No time, no count of checks, and nothing of what the wish's own check said.
 - **How often the whole update passed:** counted from the stored runs that lie in the folder of the run's file and
   are not newer than it. A run passed if its file says "N checks, 0 failed" and "ended with: 0". The page names the
   runs that passed, those that failed between the first and the last of them, and those before the first. "By a
   mistake of ours" is said of a failed run only if `OURS` in `fill.py` names it with the place where its cause is
   written down; another failed run in between writes nothing, until somebody has looked. A newer run that did not
-  pass is named as a later run, and with a newer run that passed nothing is written: the page says that its numbers
+  pass is named as a later run (one such run with why, in half a sentence from its own lines, if its only failed
+  check is the one about broken pages and every answered save was there), and with a newer run that passed nothing is written: the page says that its numbers
   are those of the last run that passed. A run with a planted mistake (its own file says "wishes with a planted
   mistake:" with something else than "none") is none of these, whenever it ran: it is named apart, never counted as
   a run that passed or did not pass, and no page is made from it. If one of them passed, the page says that its
