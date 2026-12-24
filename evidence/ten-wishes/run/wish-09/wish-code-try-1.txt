@@ -1,0 +1,58 @@
+CHANGE 1
+FILE pages/messages.php
+SEARCH
+    $errors = [];
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        if ($me['person']['role'] === 'parent') { throw new DataFailure(true, true); }
+REPLACE
+    $errors = [];
+    $parent = $me['person']['role'] === 'parent';
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && $parent) {
+        $done = posted('message');
+        if (!in_array($done, array_map('strval', array_column($messages, 'id')), true)) { throw new DataFailure(true, true); }
+        save_or_error(fn() => $api->saveExtra('k4m9', 'message-' . $done, ['put_away' => true]), '/messages', $errors);
+    } elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
+END
+FILE pages/messages.php
+SEARCH
+    if (!$messages) { echo '<p class="empty">No messages yet.</p>'; }
+REPLACE
+    if ($parent) {
+        echo '<section class="section">'
+            . '<h2>Still to deal with</h2>';
+        $received = count($messages);
+        $messages = array_filter($messages, static function (array $m) use ($api): bool {
+            $saved = $api->extra('k4m9', 'message-' . $m['id']);
+            return ($saved['value']['put_away'] ?? false) !== true;
+        });
+        if ($received && !$messages) { echo '<p class="empty">You have put away all your messages.</p>'; }
+        if (!$received) { echo '<p class="empty">No messages yet.</p>'; }
+    } elseif (!$messages) { echo '<p class="empty">No messages yet.</p>'; }
+END
+FILE pages/messages.php
+SEARCH
+            . '<p class="muted">About ' . h($names[$message['about_pupil']]) . '</p>'
+            . '</li>';
+    }
+    echo '</ol>';
+REPLACE
+            . '<p class="muted">About ' . h($names[$message['about_pupil']]) . '</p>';
+        if ($parent) {
+            form_start('/messages');
+            echo '<input type="hidden" name="message" value="' . h($message['id']) . '">'
+                . '<button type="submit">Put away</button>'
+                . '</form>';
+        }
+        echo '</li>';
+    }
+    echo '</ol>';
+    if ($parent) { echo '</section>'; }
+END
+FILE public/app.css
+SEARCH
+.messages .muted { margin-bottom: 0; }
+REPLACE
+.messages .muted { margin-bottom: 0; }
+.messages form { margin-top: 18px; }
+END
+DONE

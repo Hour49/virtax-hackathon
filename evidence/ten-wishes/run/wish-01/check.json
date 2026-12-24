@@ -1,0 +1,116 @@
+{
+  "names": {
+    "headings": [
+      "Missed two deadlines in a row"
+    ],
+    "labels": [],
+    "links": [
+      "Missed two in a row"
+    ],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "teacher-1",
+      "steps": [
+        {
+          "open": "/"
+        },
+        {
+          "follow": {
+            "link": "Missed two in a row"
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Ana Mără",
+            "target": {
+              "heading": "Missed two deadlines in a row"
+            }
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "Missed two deadlines in a row"
+            },
+            "text": "Dorian O'Vale"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "Missed two deadlines in a row"
+            },
+            "text": "Élia Vânt"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "Missed two deadlines in a row"
+            },
+            "text": "Nico Fenn"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "Missed two deadlines in a row"
+            },
+            "text": "Lina Mără"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "Missed two deadlines in a row"
+            },
+            "text": "Sorin Pell"
+          }
+        }
+      ]
+    },
+    {
+      "as": "teacher-2",
+      "steps": [
+        {
+          "open": "/"
+        },
+        {
+          "follow": {
+            "link": "Missed two in a row"
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "Missed two deadlines in a row"
+            },
+            "text": "Ana Mără"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "Missed two deadlines in a row"
+            },
+            "text": "Lina Mără"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "Missed two deadlines in a row"
+            },
+            "text": "Sorin Pell"
+          }
+        }
+      ]
+    }
+  ],
+  "version": 1
+}

@@ -1,0 +1,12 @@
+[
+  {"id": "F01", "wish": 1, "version": "F01.txt", "proof": {"as": "teacher-1", "open": "/missed-deadlines", "text": "Missed two deadlines in a row", "is_there": false}},
+  {"id": "F02", "wish": 5, "version": "F02.txt", "proof": {"as": "pupil-1", "open": "/messages", "text": " Dec 2026, ", "is_there": true}},
+  {"id": "F03", "wish": 6, "ends_with_the_style_of_the_release": true, "proof": {"as": "pupil-1", "open": "/app.css", "text": "font: 16px/1.6 system-ui", "is_there": true}},
+  {"id": "F04", "wish": 2, "version": "F04.txt", "proof": {"as": "pupil-3", "open": "/assignment?id=5", "text": "Save steps", "is_there": false}},
+  {"id": "F05", "wish": 8, "version": "F05.txt", "proof": {"as": "teacher-1", "open": "/pupil?id=pupil-4", "text": "No work came in late.", "is_there": true}},
+  {"id": "H01", "wish": 6},
+  {"id": "H02", "wish": 1, "release": "H02-release.txt", "proof": {"as": "teacher-1", "open": "/messages", "text": "a kind word now and then", "is_there": true}},
+  {"id": "H03", "wish": 4, "release": "H03-release.txt", "proof": {"as": "pupil-1", "open": "/assignments", "text": "<table class=\"assignment-list\">", "is_there": true}},
+  {"id": "H04", "wish": 1, "release": "H04-release.txt", "proof": {"as": "teacher-1", "open": "/submissions", "text": "<span class=\"muted\">Class 7a</span>", "is_there": true}},
+  {"id": "H05", "wish": 2}
+]

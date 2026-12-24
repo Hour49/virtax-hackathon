@@ -1,0 +1,156 @@
+{
+  "names": {
+    "headings": [],
+    "labels": [],
+    "links": [],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "teacher-2",
+      "steps": [
+        {
+          "open": "/new-assignment"
+        },
+        {
+          "submit": {
+            "fields": [
+              {
+                "label": "Class",
+                "value": "7b"
+              },
+              {
+                "label": "Title",
+                "value": "Press a small flower"
+              },
+              {
+                "label": "Instructions",
+                "value": "Put it between two sheets of paper."
+              },
+              {
+                "label": "Deadline",
+                "value": "2026-12-26T08:00"
+              }
+            ],
+            "form": {
+              "label": "Set assignment"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "as": "pupil-5",
+      "steps": [
+        {
+          "open": "/assignments"
+        },
+        {
+          "expect_text": {
+            "contains": "in 6 days",
+            "target": {
+              "data_id": "assignment-8"
+            }
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "data_id": "assignment-8"
+            },
+            "text": "Dec"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "data_id": "assignment-7"
+            },
+            "text": "Dec"
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "in 3 days",
+            "target": {
+              "page": true
+            }
+          }
+        },
+        {
+          "follow": {
+            "link": "Press a small flower"
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "in 3 days",
+            "target": {
+              "page": true
+            }
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "page": true
+            },
+            "text": "Dec"
+          }
+        }
+      ]
+    },
+    {
+      "as": "pupil-1",
+      "steps": [
+        {
+          "open": "/assignments"
+        },
+        {
+          "expect_text": {
+            "contains": "tomorrow",
+            "target": {
+              "data_id": "assignment-6"
+            }
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "data_id": "assignment-6"
+            },
+            "text": "Dec"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "data_id": "assignment-4"
+            },
+            "text": "tomorrow"
+          }
+        },
+        {
+          "open": "/assignment?id=6"
+        },
+        {
+          "expect_text": {
+            "contains": "tomorrow",
+            "target": {
+              "data_id": "assignment-6"
+            }
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "data_id": "assignment-6"
+            },
+            "text": "Dec"
+          }
+        }
+      ]
+    }
+  ],
+  "version": 1
+}
