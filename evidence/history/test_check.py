@@ -44,6 +44,12 @@ SAVES = [(1000, 1100, A, "saved")]
 LOOKS = [look(1200, 1300, "pupil-1", "old", A), look(5000, 5100, "pupil-1", "new", A)]
 
 
+def setUpModule():
+    # Python ends with 2 if there is no such file, and that would look like "it proves nothing".
+    if not CHECK.is_file():
+        raise FileNotFoundError(CHECK)
+
+
 class Rules(unittest.TestCase):
     def says(self, saves, looks, code, wrong=()):
         found = check(saves, looks)
