@@ -32,7 +32,8 @@ enum StartError {
     Wiring(#[from] WiringError),
     #[error("cannot bind {part}_address")]
     Listen { part: &'static str },
-    /// Most often it is the same program, started twice.
+    /// With the `offline` profile, most often it is the same program, started twice. With `live`, the ledger is
+    /// in use then, and that comes first.
     #[error(
         "{address} is taken. Stop the program that uses it, or change {part}_address in {}.",
         profile.display()
@@ -80,6 +81,11 @@ async fn run() -> Result<(), StartError> {
     let (settings, profile) = settings()?;
     let mut terminate = stop_signal(SignalKind::terminate())?;
     let mut interrupt = stop_signal(SignalKind::interrupt())?;
+    // Before the addresses: whoever starts the same program twice should not go and change its address.
+    if let Outside::Real(real) = &settings.outside {
+        // Only the end of the program gives it back: what a stop cuts off can write until then.
+        std::mem::forget(Alone::with(&real.ledger_file)?);
+    }
     let public = bind(settings.public_address, "public", &profile).await?;
     let data = bind(settings.data_address, "data", &profile).await?;
     let public_address = public
@@ -88,10 +94,6 @@ async fn run() -> Result<(), StartError> {
     let data_address = data
         .local_addr()
         .map_err(|_| StartError::Listen { part: "data" })?;
-    if let Outside::Real(real) = &settings.outside {
-        // Only the end of the program gives it back: what a stop cuts off can write until then.
-        std::mem::forget(Alone::with(&real.ledger_file)?);
-    }
     // Both take from the same queue, so nobody is turned away when the second one takes over.
     let (public, meanwhile) = twice(public).map_err(|_| StartError::Listen { part: "public" })?;
     let steps = Arc::new(StartSteps::default());

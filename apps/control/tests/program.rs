@@ -46,6 +46,11 @@ fn control(profile: &PathBuf) -> Command {
     command
 }
 
+fn free_address() -> String {
+    let free = TcpListener::bind("127.0.0.1:0").unwrap();
+    free.local_addr().unwrap().to_string()
+}
+
 /// virtax takes each call and never answers, so a live `control` stays where it is after its first call.
 struct Silent {
     address: String,
@@ -69,10 +74,14 @@ impl Silent {
     fn settings(&self, ledger: &Path) -> serde_json::Value {
         let mut settings: serde_json::Value =
             serde_json::from_str(include_str!("../profiles/live.json")).unwrap();
-        settings["virtax_api"] = self.address.clone().into();
-        settings["public_address"] = "127.0.0.1:0".into();
-        settings["data_address"] = "127.0.0.1:0".into();
-        settings["ledger_file"] = ledger.to_str().unwrap().into();
+        let ours = [
+            ("virtax_api", self.address.as_str()),
+            ("public_address", "127.0.0.1:0"),
+            ("data_address", "127.0.0.1:0"),
+            ("ledger_file", ledger.to_str().unwrap()),
+        ];
+        let fields = settings.as_object_mut().unwrap();
+        fields.extend(ours.map(|(name, value)| (name.to_owned(), value.into())));
         settings
     }
 
@@ -349,9 +358,7 @@ fn in_the_offline_profile_the_owner_begins_an_update_and_sees_it_on_the_map() {
 #[test]
 fn a_start_that_takes_long_says_so_and_can_be_stopped() {
     let silent = Silent::new();
-    let free = TcpListener::bind("127.0.0.1:0").unwrap();
-    let public = free.local_addr().unwrap().to_string();
-    drop(free);
+    let public = free_address();
     let folder = own_folder("silent");
     let mut settings = silent.settings(&folder.join("ledger.sqlite"));
     settings["public_address"] = public.clone().into();
@@ -391,9 +398,12 @@ fn a_second_program_on_the_same_ledger_is_refused_until_the_first_one_has_ended(
     let folder = own_folder("one-ledger");
     let (ledger, link) = (folder.join("ledger.sqlite"), folder.join("link.sqlite"));
     symlink(&ledger, &link).unwrap();
-    let of = |name: &str, ledger: &Path| profile(name, &silent.settings(ledger).to_string());
-    let by_name = of("live-one-ledger.json", &ledger);
-    let by_link = of("live-one-ledger-link.json", &link);
+    // The same profile twice, so its address is taken too. The answer has to be about the ledger all the same.
+    let mut settings = silent.settings(&ledger);
+    settings["public_address"] = free_address().into();
+    let by_name = profile("live-one-ledger.json", &settings.to_string());
+    let by_link = silent.settings(&link).to_string();
+    let by_link = profile("live-one-ledger-link.json", &by_link);
     let starts = |program: &str, profile: &PathBuf| {
         let mut command = Command::new(program);
         command.arg(profile).env_clear();
@@ -409,7 +419,12 @@ fn a_second_program_on_the_same_ledger_is_refused_until_the_first_one_has_ended(
         assert_eq!(output.status.code(), Some(1), "{program}: {error}");
         assert_eq!(output.stdout, b"", "{program}");
         let sentence = format!("the ledger {} is in use", ledger.display());
-        assert!(error.contains(&sentence), "{program}: {error}");
+        // Whoever reads it can find the other program.
+        let lock = fs::canonicalize(ledger).unwrap();
+        let which = format!("`fuser {}.in-use`", lock.display());
+        for part in [sentence, which] {
+            assert!(error.contains(&part), "{part}: {program}: {error}");
+        }
     };
     let runs = |program: &str| {
         // Calls of the one before, which is gone.

@@ -424,10 +424,11 @@ pub enum WiringError {
     #[error("no connection to {part}: {why}")]
     NotConnected { part: &'static str, why: String },
     #[error(
-        "the ledger {} is in use: another control or first-database runs with it. Stop that one first.",
-        file.display()
+        "the ledger {} is in use: another control or first-database runs with it. Stop that one first: \
+         `fuser {}` says which one it is. Deleting that file does not help.",
+        file.display(), lock.display()
     )]
-    LedgerInUse { file: PathBuf },
+    LedgerInUse { file: PathBuf, lock: PathBuf },
     #[error("cannot lock the ledger {}: {why}", file.display())]
     LedgerNotLocked { file: PathBuf, why: String },
     /// Only the image of the first release is in the settings.

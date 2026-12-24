@@ -33,18 +33,21 @@ impl Alone {
             file: ledger.to_owned(),
             why: why.to_string(),
         };
-        let file = beside(ledger).and_then(File::create).map_err(not_locked)?;
+        let lock = beside(ledger).map_err(not_locked)?;
+        let file = File::create(&lock).map_err(not_locked)?;
         match file.try_lock() {
             Ok(()) => Ok(Self { locked: file }),
             Err(TryLockError::WouldBlock) => Err(WiringError::LedgerInUse {
                 file: ledger.to_owned(),
+                lock,
             }),
             Err(TryLockError::Error(why)) => Err(not_locked(why)),
         }
     }
 }
 
-/// The same for every way to write the name of the ledger, also through a link. Before the first start there is
+/// The same for every way to write the name of the ledger, also through a symbolic link. A hard link is another
+/// name that nobody can tell from the first one, so it gets another lock. Before the first start there is
 /// no ledger yet, only its folder.
 fn beside(ledger: &Path) -> io::Result<PathBuf> {
     let real = match fs::canonicalize(ledger) {
@@ -76,9 +79,10 @@ mod tests {
         folder
     }
 
-    fn in_use(ledger: &Path) -> WiringError {
+    fn in_use(ledger: &Path, lock: &Path) -> WiringError {
         WiringError::LedgerInUse {
             file: ledger.to_owned(),
+            lock: lock.to_owned(),
         }
     }
 
@@ -89,8 +93,9 @@ mod tests {
         // The first start: there is no ledger yet.
         let first = Alone::with(&ledger).unwrap();
         let error = Alone::with(&ledger).unwrap_err();
-        assert_eq!(error, in_use(&ledger));
-        assert!(error.to_string().contains(ledger.to_str().unwrap()));
+        let lock = fs::canonicalize(&folder).unwrap();
+        let lock = lock.join("ledger.sqlite.in-use");
+        assert_eq!(error, in_use(&ledger, &lock));
         // Another ledger in the same folder is free.
         drop(Alone::with(&other).unwrap());
 
@@ -100,7 +105,7 @@ mod tests {
         symlink(&ledger, &link).unwrap();
         let long = folder.join(".").join("ledger.sqlite");
         for name in [&ledger, &link, &long] {
-            assert_eq!(Alone::with(name).unwrap_err(), in_use(name));
+            assert_eq!(Alone::with(name).unwrap_err(), in_use(name, &lock));
         }
 
         drop(first);
