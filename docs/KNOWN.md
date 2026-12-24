@@ -195,11 +195,11 @@ State them plainly. The README and the video script are written from this file.
 - What a person can do on virtax today: open the class app in a browser, choose an invented person, use its pages, save, and
   find it again after a restart of `control`. They can't make a wish, get a version of their own or see an update yet.
 - Not built yet: approving a shared version and joining it (only the decisions are there), and the tool for the final measurements. The owner's page
-  about an update is connected, but nobody has used it on virtax yet: in the runs there, a test program called what its buttons call.
-- The building again of wishes by the AI has run on virtax three times to the end (runs 5, 7 and 8), with the same three wishes. Two came along each time, and the third
+  about an update has been used on virtax only by a test program that sends requests to it (runs 9 and 10), and never by a person in a browser.
+- The building again of wishes by the AI has run on virtax four times to the end (runs 5, 7, 8 and 10), with the same three wishes. Two came along each time, and the third
   failed its own check three times. So the comparison of pages judged only the first two. It said "looks different" each time, and the test program gave
-  the owner's yes. It passed a fourth wish by itself, in run 8 too. In a run of its own it found two planted mistakes, but that run did not get to the switch.
-- An update takes minutes: 4.6 from "Begin" to the end in run 8, with nothing else of ours on the computer, and 24 in run 7, with other builds beside it.
+  the owner's yes. It passed a fourth wish by itself, in runs 8 and 10 too. In a run of its own it found two planted mistakes, but that run did not get to the switch.
+- An update takes minutes: 4.6 from "Begin" to the end in run 8 and 6.4 in run 10, with nothing else of ours on the computer, and 24 in run 7, with other builds beside it.
 - `apps/control/tests/whole-update.sh` runs a whole update without virtax, through the `live` wiring of `control` with real
   Postgres databases and the real class app in both releases (24 December, six runs with two wishes and one with three: each switched; git
   carries a wish over, another one stays on its old version, and the third asks the owner because it brings a script). What is not real there:
@@ -209,11 +209,12 @@ State them plainly. The README and the video script are written from this file.
   search for people's records, the test of an old version, and in all but one of them the building again.
 - The way from a sentence to an accepted version works only offline, in the tests of our pages
   (`apps/control/tests/wishes`). Golden path 1 as a whole, with the router and with other people, has no test of its own
-  yet. An update was started on virtax nine times on 24 December. Runs 1 and 6 were stopped in the middle, runs 2 to 4 got to the end with fakes
+  yet. An update was started on virtax eleven times on 24 December. Runs 1 and 6 were stopped in the middle, runs 2 to 4 got to the end with fakes
   for some parts or without an AI, and run 5 was finished by hand. In run 7 the script got to its end by itself, two wishes were
   rebuilt by the AI and came along, and no save was lost. But one person got an error page (502), because a data request took over 2 seconds.
-  **Run 8 passed: 42 of 42 checks.** That is one run, on a busy desktop but with no other build of ours beside it. "Begin" and
-  the owner's yes were called by the test program, and one of the four wishes stayed on its old version, as expected. We don't know what the 502 of run 7 waited for: `evidence/golden-2/README.md`.
+  **Runs 8 and 10 passed,** with 42 and 46 checks. Run 9, between them, failed: after the owner's first yes, the page of the second question was
+  a 404, and that is repaired. Two runs are few, on a busy desktop but with no other build of ours beside them. In run 8 the test program called what the owner's
+  buttons call, and in run 10 it used the owner's pages. One of the four wishes stayed on its old version each time, as expected. We don't know what the 502 of run 7 waited for: `evidence/golden-2/README.md`.
 - After an update, each browser remembers for itself what it has told a person. So on a second device, or after deleting the
   cookies, they hear once more that their version came along or stays. The reason is one of four short ones and doesn't say which
   test failed.
@@ -263,8 +264,8 @@ State them plainly. The README and the video script are written from this file.
 - **Which stored runs show a real AI,** always through `claude -p` and with one model (`claude-opus-5-6`):
   - *New wishes:* `evidence/ten-wishes/run/`, 24 December. Our builder asked 19 questions, and 9 of 10 wishes came out. A test program ran it, not `control`: the class
     app was in one container, and virtax, the database and the ledger were fakes. Coming out doesn't mean right: `evidence/ten-wishes/README.md`.
-  - *Building again after an update, on virtax, in `control`'s own wiring:* `evidence/golden-2/results/golden-2-2026-12-24-115037*` (run 5), `-131008*` (run 7)
-    and `-150835*` (run 8), 24 December, four questions each. Two of three rebuilt wishes came along each time. Only run 8 counts as passed.
+  - *Building again after an update, on virtax, in `control`'s own wiring:* `evidence/golden-2/results/golden-2-2026-12-24-115037*` (run 5), `-131008*` (run 7),
+    `-150835*` (run 8) and `-163738*` (run 10), 24 December, four questions each. Two of three rebuilt wishes came along each time. Only runs 8 and 10 count as passed.
   - *By our scripts, and not by the product:* `evidence/first-test-2/`, `evidence/fourth-wish/`, and the recorded answers to wishes 1 to 3 in
     `crates/wishes/src/build/tests/recorded/`.
   - **Not run yet:** `control` building a new wish from somebody's sentence with a real AI, on virtax or without it. All other tests of the builder use recorded or

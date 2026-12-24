@@ -10,8 +10,26 @@ The class app is updated from release 1 to release 2 while people use it. The pl
 [docs/specs/05-update-tester.md](../../docs/specs/05-update-tester.md), "Golden path 2 on virtax". Every run keeps what it said in `results/`, also when it fails.
 The times are of a nested VM on a busy desktop and not for publishing.
 
-**Golden path 2 passed on virtax once: run 8.** It passes when one run gets to its end by itself and every check is ok.
-The run after it, run 9, failed.
+**Golden path 2 passed on virtax twice: runs 8 and 10.** It passes when one run gets to its end by itself and every check is ok.
+Run 9, between them, failed.
+
+## Run 10, 24 December 2026, 18:38 (`results/golden-2-2026-12-24-163738*`, commit 412e0ef)
+
+**46 checks, 0 failed.** The script ended by itself after 670 s; the update took 382 s of that, from "Begin" to the end. "Begin" and both yeses went through the owner's
+real pages, with requests to them and not with a browser. For each of the two questions four pairs of pages were opened, the page of now and then the new one, and each yes was
+taken at the first press. Every address that the owner asked, with its answer, is in `-owner.txt`.
+
+- **The wishes** ended as in run 8: 1, 9 and 11 came along, and wish 3 stayed on its old version, which was tested as safe.
+- **Pages:** 579 pages of the app for the five people who look, and none was broken. The slowest took 2.6 s. One of them and the four who save were each told once that the app is newer now.
+- **Saves:** 36 were answered with "saved", and each is in the database once. None was refused or given back. The longest wait was 0.3 s during the switch and 0.6 s during the copy.
+- **The history of saves and pages** breaks no rule (`-history.txt`): 161 pages with messages, and 1,616 times a finished save had to be on one, 335 of them across the switch. This was
+  checked by hand after the run, with `evidence/history/check.py` of commit 7d7a715. The script doesn't do it yet, so it is not one of the 46 checks.
+- **What people saw** is in `-shown/`: the page and the style sheet of each of the five, before and after.
+- **The AI:** four questions, 0.73 dollars at list prices.
+- **Commits into the ledger:** 2,586, middle 13 ms, 99% under 94 ms, longest 675 ms. No other build or test of ours ran beside it (load 20 to 35 of other programs, 16 processors).
+
+**What it doesn't show:** a yes also counts for pages that the owner sees only by name. The result file lists the names. The wishes
+were again written before, and wish 3 again did not come along.
 
 ## Run 9, 24 December 2026, 18:02 (`results/golden-2-2026-12-24-160230*`, commit 716c71c4)
 
