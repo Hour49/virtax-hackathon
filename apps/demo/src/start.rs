@@ -1,14 +1,16 @@
 //! From nothing to three open windows, and back to nothing.
 
 use crate::checks;
-use crate::containers::{Container, Line};
+use crate::containers::{Container, Line, NotMade, begin};
 use crate::docker::{Docker, DockerError, Image, NewContainer, Thing};
+use crate::homes::{Homes, Wants};
 use crate::product::{Product, host};
 use crate::recorded::Recorded;
 use crate::remove::remove;
 use crate::run::Run;
 use crate::versions::{Finished, VersionsError, finished, hostile, normal_app};
-use std::future::{pending, ready};
+use later::Later;
+use std::future::ready;
 use std::io::{self, ErrorKind, Write};
 use std::path::PathBuf;
 use std::pin::{Pin, pin};
@@ -17,6 +19,7 @@ use tokio::net::TcpListener;
 use yours_core::access::Role;
 use yours_core::formats::change::SourceFile;
 
+mod later;
 #[cfg(test)]
 mod tests;
 
@@ -276,19 +279,18 @@ impl Demo<'_> {
         let image = image.map_err(at(Step::Image))?;
         self.ok("the school app is built")?;
 
-        let product = self.opens(door, &image, app, versions).await?;
+        let (product, wants) = self.opens(door, &image, app, versions).await?;
         self.ok("Ana and Mira have their versions, Toma has the normal app")?;
         self.stop.or(checks::three_pages(port)).await??;
         self.ok("the same address gives three different pages")?;
         self.stop.or(checks::hostile(port)).await??;
         self.ok("the hostile version got nothing of Ana's")?;
-        if !self.settings.check {
-            self.says_what_to_open(port)?;
-            // Nothing else ends it, so the answer is always the stop.
-            let _: Result<(), Ended> = self.stop.or(pending::<()>()).await;
+        if self.settings.check {
+            product.close().await;
+            return Ok(());
         }
-        product.close().await;
-        Ok(())
+        self.says_what_to_open(port)?;
+        Err(Later::new(self, image, product, wants).lasts().await)
     }
 
     /// After `kill -9` nobody has cleaned up.
@@ -308,21 +310,24 @@ impl Demo<'_> {
         image: &Image,
         app: Vec<SourceFile>,
         versions: Vec<Finished>,
-    ) -> Result<Product, Ended> {
-        let mut homes = vec![self.home("normal-app", image, vec![]).await?];
+    ) -> Result<(Product, Wants), Ended> {
+        let mut first = vec![self.home("normal-app", image, vec![]).await?];
         for version in &versions {
             let (name, files) = (version.record.id.as_str(), version.files.clone());
-            homes.push(self.home(name, image, files).await?);
+            first.push(self.home(name, image, files).await?);
         }
-        let containers: Vec<_> = homes.iter().map(|(one, _)| one.clone()).collect();
+        let containers: Vec<_> = first.iter().map(|(one, _)| one.clone()).collect();
+        let app = app.into_iter().map(|file| (file.path, file.content));
+        let (homes, wants) = Homes::new(containers.clone(), app.collect(), self.settings.most_new);
         let recorded = self.settings.recorded.clone();
         let ready = async {
             for container in containers {
                 container.is_up().await?;
             }
-            Product::open(door, homes, app, versions, recorded).await
+            Product::open(door, first, homes, versions, recorded).await
         };
-        Ok(self.stop.or(ready).await?.map_err(Failed::Broken)?)
+        let product = self.stop.or(ready).await?.map_err(Failed::Broken)?;
+        Ok((product, wants))
     }
 
     async fn home(
@@ -331,26 +336,42 @@ impl Demo<'_> {
         image: &Image,
         files: Vec<SourceFile>,
     ) -> Result<(Arc<Container>, Line), Ended> {
+        let new = self.begins(name, image, files);
+        let made = self.stop.after(begin(&*self.docker, new)).await?;
+        let (container, line) = made.map_err(|why| match why {
+            NotMade::Docker(why) => at(Step::Versions)(why),
+            NotMade::NoWall(found) => Failed::NoWall(found),
+        })?;
+        Ok((Arc::new(container), line))
+    }
+
+    /// The container of this run with this name.
+    fn thing(&self, name: &str) -> Thing {
         let run = self.settings.run;
-        let name = format!("yours-demo-{run}-{name}");
-        self.began.push(Thing {
-            id: name.clone(),
-            run,
-        });
-        let new = NewContainer {
-            run,
-            name,
+        let id = format!("yours-demo-{run}-{name}");
+        Thing { id, run }
+    }
+
+    /// Whatever Docker answers, from now on it counts as ours.
+    fn begins(&mut self, name: &str, image: &Image, files: Vec<SourceFile>) -> NewContainer {
+        let its = self.thing(name);
+        self.began.push(its.clone());
+        NewContainer {
+            run: its.run,
+            name: its.id,
             image: image.clone(),
             files,
-        };
-        let ways = self.stop.after(self.docker.start(&new)).await?;
-        let ways = ways.map_err(at(Step::Versions))?;
-        // Its own loopback, where our relay is, and nothing else.
-        if ways.interfaces != ["lo"] {
-            return Err(Failed::NoWall(ways.interfaces.join(" ")).into());
         }
-        let container = Container::new(ways.pages, new.files);
-        Ok((Arc::new(container), Line(ways.questions)))
+    }
+
+    /// Trouble with a new version, after the start. If nobody reads it, the demo goes on all the same: whoever uses it has
+    /// the address already.
+    fn tells(&mut self, why: &str) {
+        let said = writeln!(
+            self.says,
+            "\nTrouble with a new version: {why}.\nIts wish waits and is tried again. Everybody else goes on."
+        );
+        let _ = said.and_then(|()| self.says.flush());
     }
 
     fn says_what_to_open(&mut self, port: u16) -> Result<(), Failed> {

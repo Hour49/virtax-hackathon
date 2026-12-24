@@ -7,6 +7,7 @@ mod checks;
 mod containers;
 pub mod docker;
 mod files;
+mod homes;
 mod product;
 pub mod recorded;
 mod remove;

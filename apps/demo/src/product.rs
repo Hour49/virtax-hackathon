@@ -2,7 +2,8 @@
 //! and the database.
 
 use crate::cast::{ANA, MIRA, SAYS, TOMA};
-use crate::containers::{Container, Containers, Line};
+use crate::containers::{Container, Data, Line};
+use crate::homes::Homes;
 use crate::recorded::{Player, Recorded, note};
 use crate::school::school;
 use crate::versions::{Finished, RELEASE};
@@ -19,7 +20,6 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::TcpListener;
-use yours_core::formats::change::SourceFile;
 use yours_core::formats::release::{AppSource, ImageRef};
 use yours_core::ids::{PersonId, PointId, ReleaseId};
 use yours_core::operation::{NoHook, Runner};
@@ -65,7 +65,10 @@ pub fn host(port: u16) -> String {
 /// The server while it runs. If it is dropped, all of it ends at once.
 pub struct Product {
     public: Waiting,
+    /// Of the first four.
     lines: Vec<Waiting>,
+    /// For the lines of all others.
+    pub data: Data,
     background: Background,
 }
 
@@ -105,21 +108,17 @@ impl Outside {
     }
 
     /// The main app. Its files run in its container, and the builder reads them here.
-    async fn main_app(
-        &self,
-        release: &ReleaseId,
-        containers: Containers,
-    ) -> Result<PointId, String> {
+    async fn main_app(&self, release: &ReleaseId, homes: Homes) -> Result<PointId, String> {
         // Only the fakes see it. The real one is an image of Docker.
         let image = ImageRef::new(format!("class-app@sha256:{}", "0".repeat(64)));
         let app = AppSource::Image {
             reference: image.map_err(text)?,
         };
         let inside = Inside {
-            files: containers.image.clone(),
+            files: homes.image.clone(),
             ..Inside::default()
         };
-        let added = self.fleet.add_app(&app, Arc::new(containers), inside);
+        let added = self.fleet.add_app(&app, Arc::new(homes), inside);
         added.map_err(text)?;
         let school = self.fleet.capture_school(release).await.map_err(text)?;
         let base = self.fleet.build_base(release, &app, &school).await;
@@ -203,28 +202,19 @@ fn key() -> [u8; 32] {
 }
 
 impl Product {
-    /// `homes`: the containers, each with its line. All of them have to be up. `app`: the files of the normal one.
+    /// `first`: the containers of `homes` that are there already, each with its line. All of them have to be up.
     /// `recorded`: the wishes that can be made. `Err` says what failed.
     pub async fn open(
         door: TcpListener,
-        homes: Vec<(Arc<Container>, Line)>,
-        app: Vec<SourceFile>,
+        first: Vec<(Arc<Container>, Line)>,
+        homes: Homes,
         versions: Vec<Finished>,
         recorded: Vec<Recorded>,
     ) -> Result<Self, String> {
         let port = door.local_addr().map_err(text)?.port();
         let release = ReleaseId::new(RELEASE).map_err(text)?;
         let outside = Outside::new(&release).await?;
-        let all = homes.iter().map(|(container, _)| container.clone());
-        let containers = Containers {
-            all: all.collect(),
-            image: app
-                .into_iter()
-                .map(|file| (file.path, file.content))
-                .collect(),
-        };
-        let main = outside.main_app(&release, containers);
-        let main = main.await?;
+        let main = outside.main_app(&release, homes).await?;
         for version in versions {
             outside.give(version, &main).await?;
         }
@@ -237,12 +227,16 @@ impl Product {
         let mounted = mounted.await.map_err(text)?;
         let doorman: String = key().iter().map(|byte| format!("{byte:02x}")).collect();
         let header = HeaderValue::from_str(&doorman).map_err(text)?;
-        let endpoint = Arc::new(DataEndpoint::new(Secret::new(doorman), mounted.access));
-        let lines = homes.into_iter().map(|(container, line)| {
-            line.serve(&container, endpoint.clone(), header.clone(), LIMITS)
-        });
+        let data = Data {
+            endpoint: Arc::new(DataEndpoint::new(Secret::new(doorman), mounted.access)),
+            key: header,
+            limits: LIMITS,
+        };
+        let lines = first.into_iter();
+        let lines = lines.map(|(container, line)| data.serves(&container, line));
         Ok(Self {
             lines: lines.collect(),
+            data,
             background: Background::start(mounted.work, LIMITS.restarts),
             public: Waiting::start(
                 Entrance {

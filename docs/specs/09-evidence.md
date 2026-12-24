@@ -248,7 +248,7 @@ Open http://app.localhost:8080 in three places. All private windows of one brows
 Ctrl-C ends it and removes everything but the image of the app.
 ```
 
-**The four versions are made side by side, and removed side by side.** One after the other, each call to Docker is waited for alone. In a trial on 24 December on a busy computer (a load of about 60), starting and stopping took 59 s one after the other and 10 s side by side, once each. That is a trial, not a measurement.
+**The versions are made one after the other, and removed one after the other,** the first four and later those of wishes. So whatever ends the demo finds one open call to Docker at most, and there is never one container too many.
 
 **A line stands there only after its check.** A failure ends the program with 1 and prints two sentences on the error output: what is wrong, and what to do.
 
