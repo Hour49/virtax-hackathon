@@ -63,6 +63,13 @@ fn unusable(error: io::Error) -> OpenError {
     OpenError::Io { why }
 }
 
+fn not_locked(error: TryLockError) -> OpenError {
+    match error {
+        TryLockError::WouldBlock => OpenError::InUse,
+        TryLockError::Error(error) => unusable(error),
+    }
+}
+
 impl Ledger {
     pub fn open(folder: &Path, cap: u64) -> Result<Self, OpenError> {
         let path = std::path::absolute(folder.join("spent.jsonl")).map_err(unusable)?;
@@ -72,10 +79,7 @@ impl Ledger {
             }
             file => file.map_err(unusable)?,
         };
-        file.try_lock().map_err(|error| match error {
-            TryLockError::WouldBlock => OpenError::InUse,
-            TryLockError::Error(error) => unusable(error),
-        })?;
+        file.try_lock().map_err(not_locked)?;
         let mut lines = Vec::new();
         file.read_to_end(&mut lines).map_err(unusable)?;
         // A crash cut what comes after the last line break. The request of that line never went out,

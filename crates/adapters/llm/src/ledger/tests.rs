@@ -11,11 +11,12 @@ mod server;
 
 use self::log::Log;
 use self::server::{Act, Request, Server, WHOLE, busy, send, whole};
-use super::{Ledger, add_up};
+use super::{Ledger, add_up, not_locked};
 use crate::{Client, OpenError, Paid, Price, Settings, Sleep, anthropic, lock, unless};
 use std::collections::BTreeMap;
-use std::fs::{self, File};
+use std::fs::{self, File, TryLockError};
 use std::future::ready;
+use std::io;
 use std::path::PathBuf;
 use std::sync::{Arc, MutexGuard, OnceLock};
 use tracing::Level;
@@ -193,6 +194,13 @@ async fn a_ledger_that_cant_be_opened_is_not_a_missing_one() {
     fs::create_dir(&file).unwrap();
     let error = Ledger::open(&world.folder, 0).err();
     assert!(matches!(error, Some(OpenError::Io { .. })), "{error:?}");
+}
+
+/// Some network drives have no locks. Nobody should look for another process then.
+#[test]
+fn a_ledger_that_cant_be_locked_is_not_in_use() {
+    let error = not_locked(TryLockError::Error(io::Error::other("no locks here")));
+    assert!(matches!(error, OpenError::Io { .. }), "{error:?}");
 }
 
 #[tokio::test]
