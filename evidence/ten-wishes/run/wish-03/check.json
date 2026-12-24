@@ -1,0 +1,154 @@
+{
+  "names": {
+    "headings": [
+      "Due this week",
+      "Messages this week"
+    ],
+    "labels": [],
+    "links": [
+      "This week"
+    ],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "parent-1",
+      "steps": [
+        {
+          "open": "/"
+        },
+        {
+          "follow": {
+            "link": "This week"
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Compare two leaves",
+            "target": {
+              "heading": "Due this week"
+            }
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Build a careful field notebook",
+            "target": {
+              "heading": "Due this week"
+            }
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "A short reflection",
+            "target": {
+              "heading": "Due this week"
+            }
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "Due this week"
+            },
+            "text": "Read a weather chart"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "Due this week"
+            },
+            "text": "Count the garden birds"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "Due this week"
+            },
+            "text": "Plan next week's walk"
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Display this as text",
+            "target": {
+              "heading": "Messages this week"
+            }
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "Messages this week"
+            },
+            "text": "There is no task due this week."
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "Messages this week"
+            },
+            "text": "Thank you for helping with my bird count."
+          }
+        }
+      ]
+    },
+    {
+      "as": "parent-2",
+      "steps": [
+        {
+          "open": "/"
+        },
+        {
+          "follow": {
+            "link": "This week"
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Compare two leaves",
+            "target": {
+              "heading": "Due this week"
+            }
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "A short reflection",
+            "target": {
+              "heading": "Due this week"
+            }
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "Due this week"
+            },
+            "text": "Read a weather chart"
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "The next task has six short steps.",
+            "target": {
+              "heading": "Messages this week"
+            }
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "Messages this week"
+            },
+            "text": "Display this as text"
+          }
+        }
+      ]
+    }
+  ],
+  "version": 1
+}

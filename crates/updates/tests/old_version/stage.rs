@@ -7,7 +7,9 @@
 
 use crate::outside::{FakeSchools, NoLimit, Seam, until_it_ends};
 use std::collections::{BTreeMap, BTreeSet};
+use std::pin::pin;
 use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll, Waker};
 use yours_core::Answer;
 use yours_core::formats::check::{Check, FailureReason};
 use yours_core::formats::class_app_v1::ExtraRef;
@@ -25,7 +27,7 @@ use yours_core::ports::versions::{
     CheckError, CheckRun, Checks, Observation, Observations, VisitError,
 };
 use yours_core::serves::{AppVersion, Serves, World};
-use yours_core::version::OldVersionSafety;
+use yours_core::version::{OldVersionSafety, VersionRecord};
 use yours_testkit::answers::{Asked, FakeApp, FakeChecks, check_run, html};
 use yours_testkit::build::{
     built, family, file, operation, release, school_time, update, version, wish,
@@ -115,6 +117,8 @@ pub struct Plan {
     pub hides_for_others: Option<&'static str>,
     /// One more page of an app in one half.
     pub page: Option<(usize, App, Result<Observation, VisitError>)>,
+    /// What this person gets there instead, in every world.
+    pub page_for: Vec<(App, &'static str, VisitError)>,
 }
 
 impl Default for Plan {
@@ -136,6 +140,7 @@ impl Default for Plan {
             always: vec![],
             hides_for_others: None,
             page: None,
+            page_for: vec![],
         }
     }
 }
@@ -334,12 +339,16 @@ impl Eyes {
 
     fn page(&self, asked: &Asked) -> Result<Observation, VisitError> {
         let (world, app) = self.look(&asked.machine, &asked.person);
+        let its = (app, asked.person.as_str());
+        let mut for_one = self.plan.page_for.iter();
+        let for_one = for_one.find(|(app, who, _)| (*app, *who) == its);
         match asked.request.path.as_str() {
             "/" => {
                 let links = "<a href=\"/saved\">All</a> <a href=\"/more\">More</a>";
                 Ok(html(200, links))
             }
             "/saved" => Ok(html(200, &self.saved(world, app, &asked.person))),
+            "/more" if for_one.is_some() => Err(for_one.unwrap().2.clone()),
             "/more" => match &self.plan.page {
                 Some((h, a, page)) if (*h, *a) == (half_of(world), app) => page.clone(),
                 Some(_) | None => Ok(html(200, "Nothing more")),
@@ -383,6 +392,18 @@ fn seam<T: ?Sized>(places: &Arc<Places>, inner: Arc<T>) -> Arc<Seam<T>> {
     Arc::new(Seam { inner, places })
 }
 
+/// Runs a call to its end, without a clock. `goes_on` lets something happen that the call waits for.
+fn with_help<T>(call: impl Future<Output = T>, mut goes_on: impl FnMut()) -> T {
+    let mut call = pin!(call);
+    let mut context = Context::from_waker(Waker::noop());
+    loop {
+        if let Poll::Ready(answer) = call.as_mut().poll(&mut context) {
+            return answer;
+        }
+        goes_on();
+    }
+}
+
 pub struct Stage {
     platform: Arc<FakePlatform>,
     pub ledger: Arc<FakeLedger>,
@@ -410,6 +431,7 @@ fn app_of(letter: &str) -> AppSource {
 fn release_of(id: &str, letter: &str, contract: u64, check: Check) -> NewRelease {
     NewRelease {
         id: release(id),
+        previous: (id == NEW).then(|| release(OLD)),
         app: app_of(letter),
         migrations: migrations(),
         owner_checks: vec![check],
@@ -525,29 +547,55 @@ impl Stage {
     /// One test of the old version. `None`: the program ended in it.
     pub fn test(&self, places: Places) -> Option<Result<Option<OldVersionSafety>, CheckError>> {
         let places = Arc::new(places);
-        let live = seam(&places, self.live.clone());
+        let mixed = self.mixed(&places, |visits| visits);
+        let old = self.old();
+        let ended = until_it_ends(mixed.test(&the_update(), &old, &self.new));
+        *self.calls.lock().unwrap() = places.calls();
+        ended
+    }
+
+    /// The same, and `through` stands between the test and the visits. `goes_on` is called each time that the
+    /// test waits for one of them.
+    pub fn test_through(
+        &self,
+        through: impl FnOnce(Arc<dyn Observations>) -> Arc<dyn Observations>,
+        goes_on: impl FnMut(),
+    ) -> Result<Option<OldVersionSafety>, CheckError> {
+        let mixed = self.mixed(&Arc::default(), through);
+        let old = self.old();
+        let ended = with_help(mixed.test(&the_update(), &old, &self.new), goes_on);
+        assert_eq!(self.worlds(), 0, "a world is left after {ended:?}");
+        ended
+    }
+
+    fn old(&self) -> VersionRecord {
+        let rows = self.ledger.open_again();
+        run(rows.version(&version("steps"))).unwrap().unwrap()
+    }
+
+    fn mixed(
+        &self,
+        places: &Arc<Places>,
+        through: impl FnOnce(Arc<dyn Observations>) -> Arc<dyn Observations>,
+    ) -> Mixed {
+        let live = seam(places, self.live.clone());
         let (checks, pages) = (self.eyes.clone(), self.eyes.clone());
         let checks: Arc<dyn Checks> = Arc::new(FakeChecks::new(move |check, wish, world| {
             checks.check(check, wish, world)
         }));
         let pages = Arc::new(FakeApp::new(move |asked| pages.page(asked)));
-        let mixed = Mixed::new(Parts {
-            ledger: seam(&places, self.ledger.clone()),
+        Mixed::new(Parts {
+            ledger: seam(places, self.ledger.clone()),
             live: live.clone(),
             release: live,
-            fleet: seam(&places, self.fleet.clone()),
+            fleet: seam(places, self.fleet.clone()),
             releases: self.releases.clone(),
-            checks: seam(&places, checks),
-            observations: seam(&places, pages),
-            copier: Arc::new(self.copier(&places)),
+            checks: seam(places, checks),
+            observations: through(seam(places, pages)),
+            copier: Arc::new(self.copier(places)),
             clock: self.clock.clone(),
             ids: self.ids.clone(),
-        });
-        let rows = self.ledger.open_again();
-        let old = run(rows.version(&version("steps"))).unwrap().unwrap();
-        let ended = until_it_ends(mixed.test(&the_update(), &old, &self.new));
-        *self.calls.lock().unwrap() = places.calls();
-        ended
+        })
     }
 
     /// How the test ends. Nothing of it is left then, and the live system did not notice it.

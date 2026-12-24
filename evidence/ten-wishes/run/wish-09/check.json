@@ -1,0 +1,185 @@
+{
+  "names": {
+    "headings": [
+      "Still to deal with"
+    ],
+    "labels": [
+      "Put away"
+    ],
+    "links": [],
+    "records": [
+      {
+        "example": {
+          "put_away": true
+        },
+        "key_pattern": "message-{message}",
+        "meaning": "This parent has put this message away with the button Put away in its row, so it is no longer listed under Still to deal with on the Messages page.",
+        "name": "put-away"
+      }
+    ]
+  },
+  "scenes": [
+    {
+      "as": "parent-1",
+      "steps": [
+        {
+          "open": "/messages"
+        },
+        {
+          "expect_count": {
+            "exactly": 4,
+            "in": {
+              "heading": "Still to deal with"
+            }
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "There is no task due this week.",
+            "target": {
+              "heading": "Still to deal with"
+            }
+          }
+        },
+        {
+          "submit": {
+            "fields": [],
+            "form": {
+              "label": "Put away",
+              "within": {
+                "item": "There is no task due this week."
+              }
+            }
+          }
+        },
+        {
+          "open": "/"
+        },
+        {
+          "follow": {
+            "link": "Messages"
+          }
+        },
+        {
+          "expect_count": {
+            "exactly": 3,
+            "in": {
+              "heading": "Still to deal with"
+            }
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "Still to deal with"
+            },
+            "text": "There is no task due this week."
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Thank you for helping with my bird count.",
+            "target": {
+              "heading": "Still to deal with"
+            }
+          }
+        },
+        {
+          "submit": {
+            "fields": [],
+            "form": {
+              "label": "Put away",
+              "within": {
+                "item": "Thank you for helping with my bird count."
+              }
+            }
+          }
+        },
+        {
+          "open": "/"
+        },
+        {
+          "follow": {
+            "link": "Messages"
+          }
+        },
+        {
+          "expect_count": {
+            "exactly": 2,
+            "in": {
+              "heading": "Still to deal with"
+            }
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "Still to deal with"
+            },
+            "text": "There is no task due this week."
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "heading": "Still to deal with"
+            },
+            "text": "Thank you for helping with my bird count."
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "May I draw the birds for our next walk?",
+            "target": {
+              "heading": "Still to deal with"
+            }
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Display this as text:",
+            "target": {
+              "heading": "Still to deal with"
+            }
+          }
+        },
+        {
+          "expect_record": {
+            "equals": {
+              "put_away": true
+            },
+            "parameters": {
+              "message": 4
+            },
+            "record": "put-away"
+          }
+        }
+      ]
+    },
+    {
+      "as": "pupil-5",
+      "steps": [
+        {
+          "open": "/messages"
+        },
+        {
+          "expect_text": {
+            "contains": "There is no task due this week.",
+            "target": {
+              "page": true
+            }
+          }
+        },
+        {
+          "expect_text": {
+            "contains": "Thank you for helping with my bird count.",
+            "target": {
+              "page": true
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "version": 1
+}
