@@ -664,6 +664,12 @@ impl Stage {
     /// The program from its start. Nobody has called `recover` yet, so its gate for pages is closed.
     pub fn start(&self, places: Places) -> Program {
         let places = Arc::new(places);
+        let ledger = seam(&places, self.ledger.clone());
+        self.start_with(places, ledger)
+    }
+
+    /// The run reads and writes through this ledger, and everything else as always.
+    pub fn start_with(&self, places: Arc<Places>, ledger: Arc<dyn Ledger>) -> Program {
         let gate = FakeGate::default();
         run(gate.close());
         let pages = Arc::new(Pages {
@@ -675,7 +681,7 @@ impl Stage {
         let (copier, switcher) = self.copier_and_switcher(&places, &pages);
         let live = seam(&places, self.live.clone());
         let updates = Updates::new(Parts {
-            ledger: seam(&places, self.ledger.clone()),
+            ledger,
             live: live.clone(),
             release: live,
             fleet: seam(&places, self.fleet.clone()),

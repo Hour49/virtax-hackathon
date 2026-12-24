@@ -44,7 +44,7 @@ pub fn files(all: &[(&str, &str)]) -> Files {
         .collect()
 }
 
-fn sources(files: Files) -> Vec<SourceFile> {
+pub fn sources(files: Files) -> Vec<SourceFile> {
     let all = files.into_iter();
     all.map(|(path, content)| SourceFile { path, content })
         .collect()
@@ -391,6 +391,23 @@ impl Stage {
 
     pub fn lies(&self, lies: Lies) {
         *self.outside.lies.lock().unwrap() = lies;
+    }
+
+    pub fn point_of(&self, app: App) -> PointId {
+        let mut points = self.outside.points.iter();
+        points.find(|(_, its)| *its == app).unwrap().0.clone()
+    }
+
+    /// The clean points whose fresh machines were asked for files, sorted.
+    pub fn asked_for_files(&self) -> Vec<PointId> {
+        let asked = self.outside.asked_for_files.lock().unwrap().clone();
+        let points = asked.into_iter().map(|point| match point {
+            Some(point) => point,
+            None => panic!("a machine was asked that people can have used"),
+        });
+        let mut points: Vec<_> = points.collect();
+        points.sort();
+        points
     }
 
     /// Every question to the AI so far.
