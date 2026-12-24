@@ -128,9 +128,8 @@ impl Postgres {
 }
 
 impl Names for Postgres {
-    fn names<'a>(&'a self, _: &'a World) -> Answer<'a, BTreeMap<PersonId, String>, StoreError> {
-        let why = "the names of people are not built yet".to_owned();
-        Box::pin(async move { Err(StoreError::Failed { why }) })
+    fn names<'a>(&'a self, world: &'a World) -> Answer<'a, BTreeMap<PersonId, String>, StoreError> {
+        read!(self.pool(world), read, |tx| rights::names(&tx))
     }
 }
 

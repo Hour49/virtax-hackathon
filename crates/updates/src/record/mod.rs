@@ -12,7 +12,6 @@ pub use facts::BadFacts;
 pub use said::{compared, itself};
 
 use crate::compare::{CompareInput, Comparison, LockedCheck, StepKey};
-use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::poll_fn;
 use std::sync::Arc;
@@ -29,6 +28,7 @@ use yours_core::ports::live::{Names, StoreError};
 use yours_core::ports::system::Clock;
 use yours_core::ports::updates::{Compared, FourWay, Itself, NewRelease, Twice, Worlds};
 use yours_core::ports::versions::{CheckError, Observations, VisitError};
+use yours_core::serves;
 use yours_core::version::Verdict as Said;
 
 /// The places in the list of worlds whose address, or page, counts first: A+, A, A2, B, B+. What the tested
@@ -169,6 +169,7 @@ impl Recorder {
         let journeys = self.journeys_of(worlds.people);
         // Every step of the check can end at another page.
         self.if_not_too_many(steps.len() * (1 + others.len()) + journeys.len())?;
+        let people = self.people_of(worlds.old).await?;
 
         let begin = self.outside.clock.now();
         let mut five = five.map(|world| World::new(&self.outside, &self.limits, begin, &world.app));
@@ -207,7 +208,7 @@ impl Recorder {
             // It ran before, in a world of its own, and nobody moves to a version that did not pass it.
             locked_check: LockedCheck::Passed,
             known_pages: self.app.known_pages.clone(),
-            people: people()?,
+            people,
             typed,
         })
     }
@@ -241,6 +242,18 @@ impl Recorder {
             people: BTreeMap::new(),
             typed: BTreeMap::new(),
         })
+    }
+
+    /// Everybody in the school that this world is a copy of. Without them the comparison would find no name that
+    /// is too much, and nobody would hear of it.
+    async fn people_of(&self, world: &TestWorld) -> Result<BTreeMap<PersonId, String>, CheckError> {
+        let world = serves::World::Test(world.id.clone());
+        let people = self.outside.names.names(&world).await;
+        let people = people.map_err(VisitError::from)?;
+        if people.is_empty() {
+            return Err(said::ours("a school with nobody in it"));
+        }
+        Ok(people)
     }
 
     /// Every step of the owner's journeys that these people can play alone, in order. Each scene begins with
@@ -333,25 +346,6 @@ fn share_a_machine(worlds: &[&TestWorld]) -> bool {
 struct Planned<'a> {
     key: StepKey,
     action: &'a Action,
-}
-
-#[derive(Deserialize)]
-struct School {
-    people: Vec<Person>,
-}
-
-#[derive(Deserialize)]
-struct Person {
-    id: PersonId,
-    name: String,
-}
-
-/// The people of the test school, and of the one of the demo. The worlds are copies of the live data, so with any
-/// other school the comparison knows nobody.
-fn people() -> Result<BTreeMap<PersonId, String>, CheckError> {
-    let school = serde_json::from_str(include_str!("../../../../contracts/seed.json"));
-    let School { people } = school.map_err(|_| said::ours("the test school"))?;
-    Ok(people.into_iter().map(|one| (one.id, one.name)).collect())
 }
 
 /// What we planned, and never what a version saved: it could save all names and then show them.

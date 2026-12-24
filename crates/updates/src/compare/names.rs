@@ -13,8 +13,10 @@ pub(super) fn judge(key: &StepKey, input: &CompareInput, pages: [&[u8]; 3]) -> O
     let mut expected = input.typed.get(&key.journey).cloned().unwrap_or_default();
     expected.extend([a_plus, b]);
     let is_new = |name| has(&b_plus, name) && !expected.iter().any(|text| has(text, name));
-    let mut people = input.people.iter();
-    let is_wrong = people.any(|(id, name)| *id != key.person && is_new(name));
+    // Somebody else can have the same name as whoever looks.
+    let own = input.people.get(&key.person);
+    let mut names = input.people.values();
+    let is_wrong = names.any(|name| own != Some(name) && is_new(name));
     is_wrong.then_some((Found::Fault(Fault::Names), None))
 }
 
