@@ -149,11 +149,14 @@ State them plainly. The README and the video script are written from this file.
 - What a person can do on virtax today: open the class app in a browser, choose an invented person, use its pages, save, and
   find it again after a restart of `control`. They can't make a wish, get a version of their own or see an update yet.
 - Not built yet: sharing a version, the pages for the owner, and the tool for the final measurements.
-- The comparison of pages and the building again of a wish by the AI are connected in the `live` profile, and have not run on virtax yet.
+- The comparison of pages and the building again of a wish by the AI have run on virtax once, with two wishes. The comparison said "looks
+  different" about both, so a person had to decide each time. It has not been seen to pass a wish by itself, or to find a planted fault, there.
+- An update is slow. In that run it took about 30 minutes, on a busy desktop: 335 to 600 seconds for the test of each old version alone.
 - The way from a sentence to an accepted version works only offline, in the tests of our pages
   (`apps/control/tests/wishes`). Golden path 1 as a whole, with the router and with other people, has no test of its own
-  yet. A whole update ran on virtax four times on 24 December, the last time through `control` itself without an AI, so
-  no wish came along. Golden path 2 has not passed there yet: `evidence/golden-2/results`.
+  yet. A whole update ran on virtax five times on 24 December. In the last run two wishes were rebuilt by the AI and came along,
+  through `control` itself, but the script had to be helped by hand, so golden path 2 has not passed there in one piece yet:
+  `evidence/golden-2/results`.
 - The live map is built, but nothing leads to it yet: `control` has to connect it to the real ledger, virtax and the live database.
   It was seen with invented wishes only, in Chromium, not in Firefox, Safari or with a screen reader.
 - The map reads all rows of machines every 3 seconds, also those that are gone, and these only grow. With 10,000 rows that took 84 ms in

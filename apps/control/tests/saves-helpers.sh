@@ -7,7 +7,11 @@ LINE='^[0-9]{13} [0-9]{13} save-(pupil|teacher)-[1-9]-[0-9]+ (saved|nothing|refu
 saved() { cat "$work/saves" 2>/dev/null | grep -c ' saved$' || true; } # 0 while there is no file
 has_saved() { [ "$(saved)" -ge "$1" ]; }
 some_saves() { soon 120 has_saved $(($(saved) + $1)); } # that many more
-stop_savers() { touch "$work/saves.stop"; wait "$savers"; savers=''; }
+stop_savers() {
+    touch "$work/saves.stop"
+    wait "$savers" || die "the people who save ended before anybody stopped them: $(tail -3 "$work/savers.said")"
+    savers=''
+}
 # The longest time that one person waited for an answer to a save since then, and how it went.
 longest() { awk -v since="$1" '$2 >= since { t = $2 - $1; if (t > most) most = t; n[$4]++ }
     END { printf "%d ms at most, saved %d, given back %d, refused %d, unknown %d", most, n["saved"], n["nothing"], n["refused"], n["unknown"] }' "$work/saves"; } # SINCE

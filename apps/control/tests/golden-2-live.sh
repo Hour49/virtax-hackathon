@@ -205,7 +205,8 @@ while :; do
         echo "            a save during the copy waited $(longest "$begun")"
         expect "nobody who saved during the copy was refused" 0 "$(not_saved "$begun")"
         # Two people save now and then while the versions are tested.
-        save_with 5000 1 40 2 pupil-3 pupil-4 pupil-5 pupil-6
+        # Each may send 50 a day, and this is enough for the 45 minutes of the loop.
+        save_with 40000 1 40 2 pupil-3 pupil-4 pupil-5 pupil-6
     fi ;;
     esac
     case "$stands" in
@@ -228,6 +229,10 @@ while :; do
 done
 expect "it has switched, and everything is cleared up" "Done over Switched" "$stands"
 echo "            the owner was asked: ${asked:-never}"
+if [ -z "$asked" ]; then
+    stop_savers
+    save_with 1500 26 40 3 teacher-1 pupil-1 pupil-2 teacher-2
+fi
 some_saves 6
 # Without a question to the owner nobody marked the moment of the switch.
 switching=${switching:-$begun}
