@@ -41,7 +41,7 @@ pub struct Ports {
     pub runner: Arc<Runner>,
 }
 
-/// How a wish stands.
+/// How a wish stands. Don't log it: `Debug` shows what the AI wrote.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Stands {
     Trying(Box<Trying>),
@@ -51,7 +51,8 @@ pub enum Stands {
     Ended,
 }
 
-/// All that the page shows before a yes. The last three come from `Checked`.
+/// All that the page shows before a yes. The last three come from `Checked`. Don't log it: `Debug` shows
+/// what the AI wrote.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Trying {
     pub wish: VersionId,
@@ -61,7 +62,8 @@ pub struct Trying {
     pub not_looked_at: Vec<u8>,
 }
 
-/// The text is what the person reads. `why` is for the owner.
+/// The text is what the person reads. `why` is for the owner. It can quote what the AI wrote, so a log gets
+/// only the kind of the problem.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum Problem {
     /// Also for somebody else's wish.
@@ -79,8 +81,9 @@ pub enum Problem {
     /// The trial goes on.
     #[error("You saved too much with this wish. Delete something, then say yes again.")]
     TooManyRecords,
-    /// Our own side is in trouble. `Trials::tidy` goes on with it.
-    #[error("We can't do this right now. We will try again.")]
+    /// Our own side is in trouble. `Trials::tidy` goes on with a start that the ledger has, and with an
+    /// answer that the row has. Everything else is forgotten, so the person has to send it again.
+    #[error("We can't do this right now. Please try again in a minute.")]
     Later { why: String },
 }
 
@@ -154,7 +157,8 @@ impl Trials {
     /// How this wish of this person stands, for its page. It only reads: it settles nothing, moves nobody,
     /// removes nothing and waits for nobody, so a page can ask again and again.
     ///
-    /// `None`: the trial has not begun. `Changed` and `Owner`: so it ended.
+    /// `None`: the trial has not begun, or its start is not done, so nobody can answer yet. `Changed` and
+    /// `Owner`: so it ended.
     pub async fn look(
         &self,
         person: &PersonId,
@@ -228,20 +232,22 @@ impl Trials {
         Err(problem)
     }
 
-    /// `control` calls it at its start, before the first request, and then every minute. An error says that
+    /// `control` calls it in the background, right after its start and then every minute. An error says that
     /// something has to wait for the next call.
     ///
-    /// While the gate is closed, this only writes down each yes that the ledger doesn't know yet, because
-    /// everybody waits. An update asks for the same through `OpenYeses`, after it has closed the gate and
-    /// before it reads the rows. Otherwise it could hide such a yes.
+    /// First it writes down each yes that the ledger doesn't know yet. While the gate is closed it does
+    /// nothing else, because everybody waits. `OpenYeses` does only this first part. `control` waits for it
+    /// before the first request. An update asks for it after it has closed the gate and before it reads the
+    /// rows, or the update could hide such a yes.
     pub async fn tidy(&self) -> Result<(), Problem> {
         let ports = &self.ports;
+        // This comes first, because it asks no machine. Each start below can wait half a minute for one.
+        let mut first = self.write_down().await.map_err(later);
         let gate = ports.release.gate(&World::Live).await.map_err(later)?;
         if gate == Gate::Closed {
-            return self.write_down().await.map_err(later);
+            return first;
         }
         // One wish in trouble does not stop the others.
-        let mut first = Ok(());
         for operation in ports.ledger.open_operations().await.map_err(later)? {
             if operation.kind == KIND {
                 first = first.and(self.go_on(&operation).await.map(drop));

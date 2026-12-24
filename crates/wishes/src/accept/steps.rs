@@ -180,6 +180,17 @@ impl From<FleetError> for Stop {
     }
 }
 
+impl Stop {
+    /// Why there is no machine of the parent. Nothing of the wish would be in it yet, so a refusal is about
+    /// the parent or about us: virtax called its start off, say, or does not take our key.
+    fn without_the_parent(error: FleetError) -> Self {
+        if matches!(error, FleetError::Platform(PlatformError::Refused { .. })) {
+            return Self::Waits(later(error));
+        }
+        error.into()
+    }
+}
+
 /// One wish at work. Its steps share it.
 pub(super) struct Job {
     ports: Arc<Ports>,
@@ -328,7 +339,8 @@ impl Job {
     /// The changed files, made again from the parent. They have to be the ones that passed the check.
     async fn files(&self) -> Result<Vec<SourceFile>, Stop> {
         let owner = |why: String| Stop::Ends(Reason::Owner { why });
-        let lease = self.ports.fleet.workspace(&self.asked.point).await?;
+        let lease = self.ports.fleet.workspace(&self.asked.point).await;
+        let lease = lease.map_err(Stop::without_the_parent)?;
         let files = self.ports.workspace.read_all(lease.machine()).await?;
         lease.finish();
         let files = apply(&files, self.asked.change.as_slice());
@@ -346,7 +358,12 @@ impl Job {
     /// it, so that one stays.
     async fn begin(&self) -> Result<Epoch, Stop> {
         let Asked { person, wish, .. } = &self.asked;
-        let row = self.ports.row(person).await?;
+        let mut row = self.ports.row(person).await?;
+        let begun = row.stored_trial().filter(|trial| trial.version == *wish);
+        if begun.is_some() {
+            // An earlier run can have begun it twice, and the second trial can still be on its way.
+            row = self.ports.final_row(person).await?;
+        }
         if *row.version() == AppVersion::Wish(wish.clone()) {
             // They have said yes already. No trial can have the epoch of the version in use.
             return Ok(row.epoch());
@@ -372,8 +389,9 @@ impl Job {
         Ok(epoch)
     }
 
+    /// Also one that is still on its way. It would begin although nothing of its version is left.
     async fn end_own_trial(&self) -> Result<(), Problem> {
-        let row = self.ports.row(&self.asked.person).await?;
+        let row = self.ports.final_row(&self.asked.person).await?;
         match row.stored_trial() {
             Some(trial) if trial.version == self.asked.wish => {
                 self.ports.end_trial(&self.asked.person, trial.epoch).await

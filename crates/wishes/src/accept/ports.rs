@@ -70,6 +70,13 @@ impl Ports {
         }
     }
 
+    /// The row when nothing is on its way to it any more. No trial has the first epoch, so this call ends
+    /// none: it only waits for the row.
+    pub(super) async fn final_row(&self, person: &PersonId) -> Result<PersonAccess, Problem> {
+        self.end_trial(person, Epoch::FIRST).await?;
+        self.row(person).await
+    }
+
     /// Is another wish built on this version?
     pub(super) async fn is_built_on(&self, version: &AppVersion) -> Result<bool, Problem> {
         let all = self.ledger.versions().await.map_err(later)?;
