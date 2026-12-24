@@ -111,13 +111,10 @@ async fn a_whole_visit() -> Vec<String> {
     let own = ben.presses(&yes, "/trial/yes").await;
     ledger.next(LedgerCall::Read, LedgerFault::Fails);
     ben.sends(&own, CLOCK).await;
-    let own = ben.sends(&own, SCRIPTS).await;
+    ben.sends(&own, SCRIPTS).await;
     sleep(Duration::from_secs(1)).await;
-    let own = match own.status {
-        200 => ben.opens("/").await,
-        _ => own,
-    };
-    let normal = ben.chooses(&own, "main").await;
+    let not_built = ben.opens("/").await;
+    let normal = ben.chooses(&not_built, "main").await;
     let mut secrets = normal.all("input[name=\"_form_id\"]", "value");
     for who in [&ben, &again] {
         let cookies = who.browser.cookies.values();
