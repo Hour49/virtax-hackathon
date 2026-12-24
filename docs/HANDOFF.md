@@ -99,7 +99,7 @@ One batch at a time, each checked as a whole. No check starts while a live run i
 | Kills after a row of delays | #209, no must left. After the other live runs |
 | A loud neighbour on the disk | #249, no must left. Last on virtax |
 | Sleeping forks | #220, waits for its turn on virtax. No number yet |
-| The page at the domain, filled from one stored run | #254, a draft until a run stores its pages |
+| The page at the domain, filled from one stored run | #254, still a draft. Run 10 is the first run that stored what people saw, so it can be filled now |
 | The film | #237 (recording stage), #263 (the plan). No recording before both readers have seen the repairs of #237 |
 | Final measurements | #159. They need a quiet computer |
 | Somebody who was left behind comes along in the update after | #197, not begun |
