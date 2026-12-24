@@ -10,6 +10,44 @@ The times are of a nested VM on a busy desktop and not for publishing.
 | `evidence/golden-1/rehearse.sh` | The same, and Chromium and Firefox, and Chromium once more with a film. The people are also stopped in the middle, and no browser may be left | By hand, one to two minutes |
 | `evidence/golden-1/live.sh` | Everything: `control`'s own wiring, virtax, Postgres, the class app, `claude -p` and Chromium | By hand, about three minutes. **Three runs, on 24 December 2026, with two sentences. All three passed** |
 
+## The second half: the wish goes through an update
+
+```bash
+apps/control/tests/whole-wish.sh update    # the rehearsal: containers, stored answers, Chromium. No virtax, no AI
+UPDATE=yes evidence/golden-1/live.sh       # on virtax, with the AI. The results are called wish-update-DATE-TIME
+python3 evidence/golden-1/test_then_update.py    # the six rules, each with worlds that break it
+```
+
+`parent-1` writes "Show me one page with what my child still has to hand in.", tries it and says yes. In the same installation the owner
+then begins release 2 on their own page, people save meanwhile, and `parent-1` opens the app again.
+
+**Not run on virtax yet.** The end is open: the wish comes along by itself, the AI rebuilds it, its person keeps the old version or gets the main app,
+or the update stops. An update that stops because of trouble of the platform is a result too, and is counted, with the reason that the ledger gives. In each case
+six rules have to hold (`then-update.sh`): nobody else changes version, no answered save is lost, `parent-1` has an app that works, only what is on a short list
+is still there, our bar says what really happened and why, and the update has ended and is cleared up. One that never begins or never ends makes the run red.
+
+Beside its output a run stores what was counted, also when it fails: each save and its answer (`-saves.txt`), the saves in the database (`-saves-in-the-database.txt`),
+what the four people saw (`-saw.json`) and the last look into the ledger (`-ledger.json`).
+
+**What to know about any result of it:**
+
+- We chose the sentence ourselves, and we knew release 2 when we chose it. The wish's own test does not use the label "Deadline", which release 2 has renamed. An earlier wish whose test
+  does ("everything for this week") stayed on its old version in every run of golden path 2 that got to its end.
+- **We were wrong about the code.** We had written that the wish does not use that label either. Its page shows it on each row, and reads the field behind it, which release 2 calls `due_at` and not
+  `deadline`. The first rehearsal showed it, on 24 December 2026: git moved the code without a conflict, the page was an error on release 2, and the wish's own test stopped it. So `parent-1`
+  kept the old version, and our bar said why.
+- The rehearsal goes the same way with a stored version of this wish, before the first run. In its first case the version is built again, with an answer in which we changed the two names
+  ourselves. That shows the way of a rebuild, and not that the AI finds it. In the live run the AI writes the version anew, and has to find that out alone.
+- The owner is a program: if a page looks different, it opens the question and says yes. The people are programs too, `parent-1` in Chromium.
+- Our first guess, committed before the rehearsal: the wish comes along by itself, because it is one new page. The rehearsal showed that it can't, if the AI writes the code as before. Our guess now,
+  committed before the first run on virtax: the AI rebuilds it.
+
+## Red without the change, green with it
+
+At its end a run says for each wish what the wish's own test did without the change and with it, and is red if that is not "failed" and "passed twice". Both come from what
+`control` has stored: the ledger keeps a test only after two runs without the change in which it failed in the same way, with the link that was missing from the first page, and the log has a line for
+each run with the change. Which other steps failed in the two runs without the change is stored nowhere. This check came after the three runs below, so none of their outputs has it.
+
 ## The three runs of 24 December 2026
 
 ### The first: "Show me one page with everything for this week."

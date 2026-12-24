@@ -2,7 +2,7 @@
 
 `npm ci --ignore-scripts`, then `npm test`. It takes about 40 seconds and needs the browsers of Playwright 1.65.2 (`npx playwright-core install chromium firefox`). It is not part of CI. Everything stays on this computer: `*.localhost` names, and servers that only listen on 127.0.0.1.
 
-The app's page comes from the **real router** (`apps/control/tests/frame/serve`) with the fakes behind it. Our outer page is a **stand-in** (`outer` in `layers.js`), because each layer has to be switched off alone.
+The app's page comes from the **real router** (`apps/control/tests/frame/serve`) with the fakes behind it. For `npm test` it is told that the app has scripts. For the class app it runs none, and then most of these ways would not even begin. Our outer page is a **stand-in** (`outer` in `layers.js`), because each layer has to be switched off alone.
 
 `npm run ours` puts the **real outer page** of `apps/control/src/frame` in its place: sign-in, frame, a save, the trial and sign-out.
 
@@ -20,11 +20,12 @@ an engine that does not start. It builds the page first, or takes a folder: `npm
 
 `npm run slow` looks whether our page "This is taking longer than usual" (spec 03, "When the data takes too long") loads itself again in the real closed frame: once, the same address, and with the cookie of the view.
 
-`npm run tree -- FOLDER` looks at the tree (`/map/tree`) with invented wishes on a wide screen, a laptop and a phone, light and dark: whether picture and legend need scrolling at 1920x1080, whether anything touches or is cut off, and whether `?grow` ends as the same picture. `cargo run -p control --example tree-show -- FOLDER` writes the pages first. Its pictures go into `scratch/tree/`. With `-- FOLDER LEDGER PEOPLE RELEASE` it draws the stored ledger of a run that is over. The wishes and results are real then, but the time ("As of 12:00:00 UTC") and the owner's name ("Ms Ionescu") on that page are invented.
+`npm run tree -- FOLDER` looks at the tree (`/map/tree`) with invented wishes on a wide screen, a laptop and a phone, light and dark, and in a window that is nearly square: whether picture and legend need scrolling at 1920x1080, whether anything touches or is cut off, and whether `?grow` ends as the same picture. `cargo run -p control --example tree-show -- FOLDER` writes the pages first. Its pictures go into `scratch/tree/`. With `-- FOLDER LEDGER PEOPLE RELEASE` it draws the stored ledger of a run that is over. The wishes and results are real then, but the time ("As of 12:00:00 UTC") and the owner's name ("Ms Ionescu") on that page are invented.
 
 - **`ways.js`, `pages/hostile.html`:** 25 ways out, each inside a real click. Each runs without protection first, then with every layer but one, then with all of them. A way that doesn't get out without protection "says nothing" and never counts as stopped.
 - **"Stopped" is not decided by waiting.** The hostile page sends a marker last. After that, the same way runs once more without protection. When that one has got out, we look at the others.
 - **`address.js`:** whether a form save arrives, whether cookies can lock a person out, and what the next version finds of the one before it. On `localhost` and on `v.localhost`.
+- **`pupil.js`:** a teacher opens a page with a pupil's text in it (X12 of [`evidence/attacks`](../attacks/README.md), which starts it).
 - **`person.js`:** one person at a running `control` on virtax: comes while it starts, signs in, saves, and looks again after a restart. `apps/control/tests/live-start.sh control` calls it.
 - **`results/`:** raw results with date and browser versions. One run for each file.
 

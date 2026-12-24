@@ -17,7 +17,7 @@
 "evidence/site/test_pictures.py" = { tests = 2, why = "they need a Chromium without a window" }
 
 [may_call]
-"evidence/first-test-2/test_ask.py" = { claude = "its request goes to a closed port of this computer, so to no model" }
+"evidence/first-test-2/test_ask.py" = { claude = "its request goes to a port that the test itself listens on, so to no model" }
 
 [not_here]
 "apps/control/tests/control_waits.py" = "no test: golden-2-live.sh measures with it"
@@ -34,6 +34,7 @@
 "apps/control/tests/load-school.sh" = "needs Docker: run by the CI job live-profile"
 "apps/control/tests/recovery/live.sh" = "needs virtax: by hand"
 "apps/control/tests/saves-helpers.sh" = "functions for the scripts that need virtax; test_missing_answers.py runs those that a missing answer could fool, on a fake vx"
+"apps/control/tests/take-hooks.sh" = "functions for golden-2-live.sh when it is filmed; test_take_hooks.py runs them on stand-ins"
 "apps/control/tests/whole-update.sh" = "needs Docker: run by the CI job live-profile"
 "apps/control/tests/whole-wish.sh" = "needs Docker: run by the CI job live-profile"
 "apps/control/tests/whole_wish/stored_answers.py" = "no test: whole-wish.sh starts it in the place of claude"

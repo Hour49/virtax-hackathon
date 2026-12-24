@@ -36,6 +36,7 @@ use yours_testkit::system::FakeClock;
 pub const ANA: &str = "pupil-1";
 pub const BEN: &str = "pupil-2";
 pub const CEM: &str = "pupil-3";
+pub const TEACHER: &str = "teacher-1";
 /// Everybody here has a machine of their own.
 pub const PUPILS: [&str; 6] = [ANA, BEN, CEM, "pupil-4", "pupil-5", "pupil-6"];
 /// From contracts/seed.json. Only the pupil and the teacher may read it.

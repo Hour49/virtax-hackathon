@@ -179,6 +179,7 @@ async fn the_first_release_can_be_used() {
     assert!(matches!(first.app, AppSource::Source { .. }), "{first:?}");
     assert_eq!(json!(first.contract), json!(1));
     assert!(first.migrations.is_empty() && first.keeps.is_empty() && first.renames.is_empty());
+    assert_eq!(first.label_renames, []);
     assert!(!first.owner_checks.is_empty());
     assert_eq!(first.previous, None);
 }
@@ -188,6 +189,8 @@ async fn the_first_release_can_be_used() {
 async fn the_second_release_can_be_used_as_it_is_here() {
     let second = read(&Tree::copy().fill(&[]), "release-2").await.unwrap();
     assert_eq!(second.renames.len(), 2);
+    // Until its owner has signed one.
+    assert_eq!(second.label_renames, []);
     assert_eq!(second.previous, Some(ReleaseId::new("release-1").unwrap()));
 }
 

@@ -51,6 +51,33 @@ async fn every_label_of_our_app_can_be_renamed_and_every_check_counts() {
     read(&releases, "release-2").await.unwrap();
 }
 
+/// An update has nothing else to go by. Who has read an entry, and when, goes with it.
+#[tokio::test]
+async fn the_list_comes_out_as_the_owner_has_signed_it() {
+    let releases = empty_folder();
+    let mut draft = good();
+    rename(
+        &mut draft,
+        &[("Work", "What you did"), ("Title", "Headline")],
+    );
+    let second = &mut draft.manifest["label_renames"][1];
+    second["reviewed_by"] = json!("owner-2");
+    second["reviewed_at"] = json!("2026-12-24T08:30:00Z");
+    let new = ["What you did", "Headline"];
+    need(&mut draft, "checks/teacher.json", &new);
+    draft.put(&releases);
+    let read = read(&releases, "release-2").await.unwrap();
+    assert_eq!(json!(read.label_renames), draft.manifest["label_renames"]);
+}
+
+#[tokio::test]
+async fn without_a_list_no_label_has_another_text() {
+    let releases = empty_folder();
+    good().put(&releases);
+    let read = read(&releases, "release-2").await.unwrap();
+    assert_eq!(read.label_renames, []);
+}
+
 #[tokio::test]
 async fn a_list_that_does_not_fit_our_app_is_refused_and_named() {
     let lists: [&[Entry<'_>]; 6] = [

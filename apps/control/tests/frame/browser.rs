@@ -86,7 +86,15 @@ impl Ours {
         change: impl FnOnce(&mut Settings),
         manage: impl FnOnce(&Stage, &Arc<Frame>) -> Option<Arc<dyn Site>>,
     ) -> Arc<Self> {
-        let stage = Stage::new().await;
+        Self::around(Stage::new().await, change, manage)
+    }
+
+    /// Our page in front of the router of this stage.
+    pub fn around(
+        stage: Stage,
+        change: impl FnOnce(&mut Settings),
+        manage: impl FnOnce(&Stage, &Arc<Frame>) -> Option<Arc<dyn Site>>,
+    ) -> Arc<Self> {
         let ledger = Arc::new(stage.ledger.open_again());
         let outside = Outside {
             live: stage.watch.clone(),

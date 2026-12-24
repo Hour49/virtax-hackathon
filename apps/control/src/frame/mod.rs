@@ -37,7 +37,9 @@ use yours_core::ports::live::{LiveStore, Session};
 use yours_core::ports::system::{Clock, Ids};
 
 /// The words in `sandbox`. `allow-same-origin` gives the app its own random address back, not ours.
-pub const SANDBOX: [&str; 3] = ["allow-forms", "allow-same-origin", "allow-scripts"];
+pub const SANDBOX: [&str; 2] = ["allow-forms", "allow-same-origin"];
+/// One more word, only if the router's settings say that the app has scripts.
+const ALLOW_SCRIPTS: &str = "allow-scripts";
 /// On `app.<host>`: `POST` with the field `person`.
 pub const SIGN_IN: &str = "/sign-in";
 /// On `app.<host>` and `manage.<host>`: `POST`.

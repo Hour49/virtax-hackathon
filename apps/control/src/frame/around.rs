@@ -5,7 +5,7 @@ use super::html::escape;
 use super::news;
 use super::whose;
 use super::wish_news::{self, Line};
-use super::{Answer, Frame, Or, SANDBOX, SESSION_COOKIE, TRIAL_NO, TRIAL_YES};
+use super::{ALLOW_SCRIPTS, Answer, Frame, Or, SANDBOX, SESSION_COOKIE, TRIAL_NO, TRIAL_YES};
 use crate::router::{Show, View, ViewError, cookie};
 use http::{Request, StatusCode};
 use yours_core::ports::live::Session;
@@ -115,9 +115,13 @@ impl Frame {
     /// The closed frame with the app, below our bar. The policy names its address and no other.
     fn around(&self, view: &View, title: &str, bar: &str, style: &'static str) -> Answer {
         let origin = format!("{}://{}", self.settings.scheme, view.address);
+        let mut sandbox = SANDBOX.to_vec();
+        if self.outside.router.settings().app_has_scripts {
+            sandbox.push(ALLOW_SCRIPTS);
+        }
         let body = format!(
             "<div class=\"app\">{bar}<iframe title=\"The app\" sandbox=\"{}\" src=\"{}{}\"></iframe></div>",
-            SANDBOX.join(" "),
+            sandbox.join(" "),
             escape(&origin),
             escape(view.enter.expose())
         );
