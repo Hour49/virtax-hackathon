@@ -21,7 +21,6 @@ async fn names(operation: &str) -> Vec<String> {
     let boot = model::PointDisk {
         name: "boot".to_owned(),
         disk: "frozen".to_owned(),
-        ..model::PointDisk::default()
     };
     let point = model::Point {
         id: "point".to_owned(),
@@ -51,8 +50,7 @@ async fn names(operation: &str) -> Vec<String> {
     let fork = virtax.start_from(&point, &boot, &network, &tag(4)).await;
     fork.unwrap();
     Disks::create(&virtax, 16 << 20, &tag(5)).await.unwrap();
-    let names = fake.world().names.clone();
-    names
+    fake.world().names.clone()
 }
 
 /// Also that they are new each time: without a name of its own, a list can't tell a fork from others.
