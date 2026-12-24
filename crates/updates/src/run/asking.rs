@@ -4,7 +4,8 @@ use super::Updates;
 use yours_core::formats::check::{Check, Failure, FailureReason};
 use yours_core::ids::FamilyId;
 use yours_core::ports::fleet::TestWorld;
-use yours_core::ports::versions::{CheckError, CheckRun, StepRun, VisitError};
+use yours_core::ports::versions::{CheckError, CheckRun, CheckWorth, StepRun, VisitError};
+use yours_core::version::Verdict;
 
 pub(crate) struct Question {
     pub check: Check,
@@ -101,6 +102,29 @@ pub(crate) fn says(run: CheckRun, check: &Check, number: usize) -> Says {
             let why = "a check was cut off".to_owned();
             Says::Unsure { why }
         }
+    }
+}
+
+/// What its own check says in the app without the wish. By the rule of the first build, it has to fail there.
+/// `LooksDifferent`: it proves nothing, so a person decides.
+pub(super) fn without_the_wish(run: &CheckRun, check: &Check) -> Verdict {
+    if run.steps.len() != check.count_steps() {
+        return Verdict::Unsure;
+    }
+    // What failed after a step without an answer can be missing because of that step.
+    let is_silent = |step: &StepRun| match step {
+        StepRun::Failed(failure) => failure.reason == FailureReason::RequestFailed,
+        StepRun::Passed | StepRun::NotReached => false,
+    };
+    let answers = run.steps.iter().take_while(|step| !is_silent(step));
+    let before = CheckRun {
+        steps: answers.cloned().collect(),
+    };
+    match before.without_the_wish(check) {
+        CheckWorth::Useful => Verdict::Passed,
+        CheckWorth::Ambiguous => Verdict::LooksDifferent,
+        CheckWorth::ProvesNothing if before.steps.len() < run.steps.len() => Verdict::Unsure,
+        CheckWorth::ProvesNothing => Verdict::LooksDifferent,
     }
 }
 

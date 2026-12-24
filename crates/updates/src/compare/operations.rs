@@ -3,7 +3,7 @@
 
 use super::Found;
 use super::became::MAX_WORDS;
-use super::lists::{Item, Reading, begins_right, same_difference, value_fits};
+use super::lists::{Item, Order, Reading, begins_right, same_difference, value_fits};
 use super::types::{Fault, Gap};
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
@@ -147,8 +147,9 @@ impl<'a> Item for Operation<'a> {
         if fits { Ok(()) } else { Err(0) }
     }
 
-    fn last_wins(_: &[Self], _: &[Self]) -> bool {
-        false
+    /// A save says itself what it is about.
+    fn order(_: &[Self], _: &[Self]) -> Order {
+        Order::Any
     }
 
     /// The one beside it can be about the same thing, as a message about a new task.

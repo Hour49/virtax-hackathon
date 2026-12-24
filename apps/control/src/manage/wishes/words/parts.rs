@@ -39,15 +39,31 @@ pub fn form(form: &Form<'_>, around: &Around<'_>) -> String {
     format!(
         "<form method=\"post\" action=\"{WISH}\">{}{}{problem}<label for=\"words\">{}</label>{example}\
          <textarea id=\"words\" name=\"{WORDS}\" rows=\"3\" required dir=\"auto\" \
-         aria-describedby=\"{about}ai\">{}</textarea>\
-         <p id=\"ai\">Your words go to an AI service on the internet, exactly as you type them. \
-         <strong>So no names, and nothing private.</strong></p>{}</form>",
+         aria-describedby=\"{about}ai\">{}</textarea>{}{}</form>",
         deed_field(&Deed::Wish { number }, around),
         hidden(NUMBER, number),
         form.label,
         in_a_field(form.typed),
+        where_they_go(around.note),
         act(&["<button class=\"main\">Send my wish</button>".to_owned()]),
     )
+}
+
+/// What happens to the words in the field, which is described by all of it. A `note` takes the place of our own
+/// sentence, with a paragraph for each line that says something.
+fn where_they_go(note: Option<&str>) -> String {
+    let lines = note.unwrap_or_default().lines().map(str::trim);
+    let lines = lines.filter(|line| !line.is_empty());
+    let lines: String = lines
+        .map(|line| format!("<p>{}</p>", escape(line)))
+        .collect();
+    if lines.is_empty() {
+        "<p id=\"ai\">Your words go to an AI service on the internet, exactly as you type them. \
+         <strong>So no names, and nothing private.</strong></p>"
+            .to_owned()
+    } else {
+        format!("<div id=\"ai\">{lines}</div>")
+    }
 }
 
 /// What somebody typed, to copy it.

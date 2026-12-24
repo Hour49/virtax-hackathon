@@ -37,6 +37,20 @@ fn a_child_of_an_unsure_parent_does_not_hold_up_the_update() {
     assert_eq!(stage.goes_to("top"), GoesTo::MainApp);
 }
 
+/// The page of the question says that it is not built again. A test that fails later, for example the one of somebody
+/// who joined after the answer, changes nothing about that.
+#[test]
+fn a_no_to_a_check_that_proves_nothing_stays_the_end_when_another_test_fails_later() {
+    let mut stage = Stage::new(&[("steps", "main", &["ana"])]);
+    stage.is_built("steps", 1);
+    stage.finds("steps", Part::OwnCheck, Verdict::LooksDifferent);
+    stage.all_pass_but("steps", Some(Part::OwnCheck));
+    stage.owner_says("steps", false);
+    stage.finds("steps", Part::OwnerChecks, Verdict::Failed);
+    assert_eq!(stage.result("steps"), Some(VersionResult::Failed));
+    assert_eq!(stage.work(), [old_work("steps")]);
+}
+
 /// A test of the child ends while the owner says no to its parent, and then yes after all. The answer
 /// is about the same two builds, so it is not lost.
 #[test]

@@ -5,6 +5,7 @@
 //! out what the plan of a test did. Each time that it looks into a world, the stage makes sure that the
 //! world is right.
 
+use crate::held_fleet::{Call, HeldFleet};
 use crate::outside::{FakeSchools, NoLimit, Seam, until_it_ends};
 use crate::turnstile::{Turnstile, with_help};
 use std::collections::{BTreeMap, BTreeSet};
@@ -494,6 +495,8 @@ pub struct Stage {
     eyes: Arc<Eyes>,
     new: NewRelease,
     calls: Mutex<Vec<String>>,
+    /// With this, a world counts as taken room only when it is ready, and it waits here before that.
+    pub slow_worlds: Option<Arc<Turnstile<()>>>,
 }
 
 fn the_update() -> UpdateId {
@@ -571,6 +574,7 @@ impl Stage {
             eyes: Arc::new(eyes),
             new,
             calls: Mutex::default(),
+            slow_worlds: None,
         };
         stage.add_versions().await;
         // As the update does it before anything is tested.
@@ -621,12 +625,32 @@ impl Stage {
             pages: Arc::new(FakeGate::default()),
             points: database.clone(),
             database,
-            fleet: seam(places, self.fleet.clone()),
+            fleet: self.fleet_of_worlds(places),
             connections: seam(places, Arc::new(connections)),
             schools: seam(places, Arc::new(FakeSchools(self.platform.clone()))),
             limit: Arc::new(NoLimit),
             one_pause: OnePause::default(),
         })
+    }
+
+    fn fleet_of_worlds(&self, places: &Arc<Places>) -> Arc<dyn Fleet> {
+        let fleet = seam(places, self.fleet.clone());
+        match &self.slow_worlds {
+            None => fleet,
+            Some(turnstile) => Arc::new(HeldFleet {
+                inner: fleet,
+                turnstile: turnstile.clone(),
+                waits: |call| matches!(call, Call::CopyWorld).then_some(()),
+                removed: Box::new(|_| {}),
+            }),
+        }
+    }
+
+    /// The next world is ready, if one is being made.
+    fn makes_a_world(&self) -> bool {
+        let slow = self.slow_worlds.as_ref();
+        let slow = slow.filter(|slow| !slow.waiting().is_empty());
+        slow.inspect(|slow| slow.call(0)).is_some()
     }
 
     /// One test of the old version. `None`: the program ended in it.
@@ -652,10 +676,11 @@ impl Stage {
         let old = self.old();
         let ended = with_help(mixed.test(&the_update(), &old, &self.new), || {
             let waiting = turnstile.waiting();
-            if !waiting.is_empty() {
-                turnstile.call(next(&waiting));
+            if waiting.is_empty() {
+                return self.makes_a_world();
             }
-            !waiting.is_empty()
+            turnstile.call(next(&waiting));
+            true
         });
         *self.calls.lock().unwrap() = places.calls();
         ended
