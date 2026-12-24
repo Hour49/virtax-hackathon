@@ -51,6 +51,22 @@ class SaversLast(unittest.TestCase):
         self.assertGreaterEqual(lasts(*switch), 3 * 13_000 * 0.8)
         self.assertGreaterEqual(lasts(*after), 10 * 60_000)
 
+    def test_the_people_of_the_switch_with_its_kills_last_twice_as_long_as_it_takes(self):
+        # copy-switch-live.sh switch, 24 December 2026, 19:56: they had nobody left after 98 s.
+        rust = (HERE / "copy_switch/live/savers.rs").read_text()
+        people = re.findall(r'^    "((?:pupil|teacher)-\d)",$', rust, re.M)
+        at_once = int(re.search(r"^const AT_ONCE: usize = (\d+);", rust, re.M)[1])
+        most = ALLOWED - int(re.search(r"^const MOST_SAVES: usize = MOST_SENT - (\d+);", rust, re.M)[1])
+        script = (HERE / "copy_switch/switch.sh").read_text()
+        pause = int(re.search(r"^start_savers (\d+) ", script, re.M)[1])
+        # The script itself waits for so many saves. Each `stands` waits for some.
+        in_stands = int(re.search(r"^    some_saves (\d+)$", script, re.M)[1])
+        waits_for = sum(map(int, re.findall(r"^some_saves (\d+)$", script, re.M))) + in_stands * len(re.findall(r'^stands "', script, re.M))
+        self.assertEqual(waits_for, 54)
+        # Everything else takes about 90 s in a quiet run.
+        takes = 90_000 + waits_for * pause // at_once
+        self.assertGreaterEqual(lasts(pause, 1, most, at_once, people), 2 * takes)
+
     def test_nobody_uses_a_number_twice_or_sends_too_much(self):
         numbers = {}
         for _, first, last, _, people in groups()[1]:

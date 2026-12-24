@@ -55,8 +55,9 @@ fn key() -> [u8; 32] {
     key
 }
 
-pub async fn serve(settings: &Settings, real: &Real) {
+pub async fn serve(settings: &Settings, real: &Real, saves: &str) {
     let stage = Stage::open(real).await;
+    *stage.stops.saves.lock().unwrap() = Some(saves.to_owned());
     let public = TcpListener::bind(settings.public_address).await.unwrap();
     let data = TcpListener::bind(settings.data_address).await.unwrap();
     let router = visitors(settings, settings.public_address.port());
@@ -252,7 +253,7 @@ impl Desk {
             "none" => vec![],
             other => panic!("not {other}"),
         };
-        *stage.stops.0.lock().unwrap() = match stop {
+        *stage.stops.stands.lock().unwrap() = match stop {
             "never" => None,
             "before" => Some(("switch", When::Started)),
             "after" => Some(("switch", When::Acted)),
