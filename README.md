@@ -21,38 +21,38 @@ An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax
 
 | | Where it ran | Result |
 |---|---|---|
-| **An update from beginning to end,** with people saving, four wishes and a real AI | virtax | **Passed once: [42 of 42 checks](evidence/golden-2/results/golden-2-2026-12-24-150835.txt).** 3 of 4 wishes came along: 1 by git alone, and 2 built again by the AI. The person with the other wish kept the old version. Each of 33 confirmed saves was there once, 0 of 500 pages were errors, and 1 person was told that the app is newer now. **What it doesn't show:** a test program called "Begin" and the owner's yes to 2 wishes, and the versions of release 1 were put in beforehand. The complete run before it [did not pass](evidence/golden-2/README.md). The run after it, the first through the owner's own pages, stopped at the owner's yes: the first yes worked, and then the page of the second question was missing, by a mistake of ours |
-| **A hostile version** asks for another person's data in six ways | virtax | Gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of two runs. One of the six never worked, not even without our defences, so we can't say what stops it |
-| **29 attack scenes,** each with its defence and, where possible, without it | virtax and this computer | [25 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it). 3 were stopped or not tried, and we can't show by what. **[One still works](evidence/attacks/README.md):** two hostile versions together can hold every database connection |
-| **Ten wishes** through our own builder | Containers | 9 of 10 came out. Two judges, both AI agents, found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right, and only 2 or 3 of the ten wishes right in every line |
-| **The same ten sentences,** built by agents before our builder existed, then moved to a new release by scripts | Containers | [6 of 10 survived](evidence/first-test-2/RESULT.md): what was right before was right after, which doesn't mean that all of it was right (19 of 27 lines). Our target was 9. One renamed label stopped the other four |
-| **Faults that we planted,** beside changes that do no harm | Containers | The first ten of sixty planned: [5 of 5 faults noticed, after a repair, and 2 of 5 harmless changes stopped by mistake](evidence/faults/README.md). Before the repair, nobody noticed a wish that works only for the people in its check |
-| **A real app, Pixelfed:** one wish and one real update | A fork on virtax | [The wish survived, twice](experiments/pixelfed/vm/README.md). Scripts and coding agents did it, not our product |
+| **An update from beginning to end,** with people saving, four wishes and a real AI | virtax | **Passed once: [42 of 42 checks](evidence/golden-2/results/golden-2-2026-12-24-150835.txt).** 3 of 4 wishes came along, and each of 33 confirmed saves was there once. A test program said the owner's yes. The next run [failed](evidence/golden-2/README.md), by a mistake of ours |
+| **A hostile version** asks for another person's data in six ways | virtax | **It gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of two runs.** One of the six never worked, not even without our defences, so we can't say what stops it |
+| **29 attack scenes,** each with its defence and, where possible, without it | virtax and this computer | **[25 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it).** 3 were stopped or not tried, and we can't show by what. [One still works](evidence/attacks/README.md): two hostile versions together can hold every database connection |
+| **Ten wishes** through our own builder | Containers | **9 of 10 came out, but only 2 or 3 of the ten wishes were right in every line.** Two judges, both AI agents, found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right |
+| **The same ten sentences,** built by agents before our builder existed, then moved to a new release by scripts | Containers | **[6 of 10 survived](evidence/first-test-2/RESULT.md).** Our target was 9. What was right before was right after, but not all of it was right (19 of 27 lines). One renamed label stopped the other four |
+| **Faults that we planted,** beside changes that do no harm | Containers | **[5 of 5 faults noticed](evidence/faults/README.md), after a repair.** But 2 of 5 harmless changes were stopped by mistake. These are the first ten of sixty planned |
+| **A real app, Pixelfed:** one wish and one real update | A fork on virtax | **[The wish survived, twice](experiments/pixelfed/vm/README.md).** Scripts and coding agents did it, not our product |
 
 **Not on virtax yet:** the whole way from a sentence to an accepted wish. The page with the attacks is made from the
 stored runs by [`evidence/break-it/page`](evidence/break-it/page).
 
 ## What was hard
 
-**Finding out whose fault a changed page is.** After an update every page may look different, and that is no fault. So the same clicks run
+**After an update every page may look different, so we have to find out whose fault each difference is.** The same clicks run
 in five worlds: the old app twice, the old app with the wish, the new app, and the new app with the wish. What differs between the first
 two is noise. What the release changed for everybody should not be blamed on the wish. It still is when the
 release renames a label: that caused both mistakes with harmless changes above. The rest is judged
 [step by step](crates/updates/src/compare/step.rs), for pages and for saves.
 
-**Moving everybody at one moment, or nobody.** Our server can die in the middle. Then its own notes prove nothing, so
+**Everybody moves to the new release at one moment, or nobody does, even if our server dies in the middle.** Then its own notes prove nothing, so
 [only the live database says whether the switch happened](crates/updates/src/switch/mod.rs), under a lock. Before the switch
 everything can be taken back. After it nothing goes back, because people have saved since.
 
-**Letting somebody stay behind.** If a wish can't be built again, the old version may still work beside the new release, or it may damage
-the new data. On a copy, we [play the owner's checks and then look around as that person](crates/updates/src/old_version/mod.rs) before we decide. If
+**If a wish can't be built again, its person keeps the old version, but only if that is safe.** It may still work beside the new release, or it
+may damage the new data. On a copy, we [play the owner's checks and then look around as that person](crates/updates/src/old_version/mod.rs) before we decide. If
 the old version isn't safe, the person gets the normal app.
 
-**Code that nobody has reviewed.** An AI wrote it, so every version counts as hostile. It has no key, no way to the internet and no
+**An AI writes the code of a version and nobody reviews it, so every version counts as hostile.** It has no key, no way to the internet and no
 connection to the database. For each page it gets a signed pass that names the person, the version and the machine, and that ends with the
 page. [Every data request is checked](crates/access/src/service.rs) against the pass and against what virtax says about the caller.
 
-**Calls without an answer.** If virtax doesn't answer in time, the machine may exist or not. That is a
+**If virtax doesn't answer in time, the machine that we asked for may exist or not.** That is a
 [result of its own](crates/core/src/ports/platform.rs), `Unknown`. We look for the machine by its label and don't create a second one.
 
 ## What virtax does here
@@ -67,8 +67,9 @@ A *point* is a snapshot of a running machine, with its memory and disk. A *fork*
 | Versions that can't reach each other or the internet | A network for each fork, and `Egress::Nothing` | [`machines.rs`](crates/adapters/virtax/src/machines.rs) |
 | Idle people who cost little | Hibernate and wake | [`decisions.rs`](crates/fleet/src/machines/decisions.rs) |
 
-**A container needs less memory than a fork:** one more person added [14 MiB against 22](spikes/live/README.md). We use forks because each one has a kernel
-and a network of its own, and because a running database can be copied together with its memory.
+**A container needs less memory than a fork:** one more person added [14 MiB against 22](spikes/live/README.md). That was a stand-in app and not the school
+app, with virtax in a VM on a desktop PC. We use forks because each one has a kernel and a network of its own, and because a running database can be
+copied together with its memory.
 
 ## How it is built
 
@@ -152,5 +153,8 @@ ones in `docs/` were adapted from working rules that existed before the event. N
 
 ## Licences
 
-The licence of our own code is not decided yet. Our changes to [Pixelfed](https://github.com/pixelfed/pixelfed) are under its licence, the
+The licence of our own code is not decided yet. It uses virtax's SDK, which is Apache-2.0. The virtax server is not open source: it has
+[a licence of its own](https://github.com/boxd-sh/virtax/blob/main/LICENSE), PolyForm Noncommercial with an exception for small companies, so read it before you use this at work.
+
+Our changes to [Pixelfed](https://github.com/pixelfed/pixelfed) are under its licence, the
 [AGPL-3.0](experiments/pixelfed/wish/AGPL-3.0.txt). We have no connection to that project. All people and messages in the examples are invented.
