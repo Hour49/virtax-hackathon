@@ -1,6 +1,7 @@
 //! Runs checks in a test world.
 
 use super::Updates;
+use crate::crawl::can_be_our_silence;
 use yours_core::formats::check::{Check, Failure, FailureReason};
 use yours_core::ids::FamilyId;
 use yours_core::ports::fleet::TestWorld;
@@ -86,7 +87,7 @@ pub(crate) fn says(run: CheckRun, check: &Check, number: usize) -> Says {
     let mut silent = None;
     for step in run.steps {
         match step {
-            StepRun::Failed(failure) if failure.reason == FailureReason::RequestFailed => {
+            StepRun::Failed(failure) if is_silent(&failure) => {
                 silent.get_or_insert(failure);
             }
             StepRun::Failed(failure) => return Says::Failed(Failed::AtStep(failure)),
@@ -105,6 +106,12 @@ pub(crate) fn says(run: CheckRun, check: &Check, number: usize) -> Says {
     }
 }
 
+/// The reason and the page stay in it, for the next try.
+fn is_silent(failure: &Failure) -> bool {
+    let status = failure.observed.status;
+    failure.reason == FailureReason::RequestFailed || status.is_some_and(can_be_our_silence)
+}
+
 /// What its own check says in the app without the wish. By the rule of the first build, it has to fail there.
 /// `LooksDifferent`: it proves nothing, so a person decides.
 pub(super) fn without_the_wish(run: &CheckRun, check: &Check) -> Verdict {
@@ -112,11 +119,8 @@ pub(super) fn without_the_wish(run: &CheckRun, check: &Check) -> Verdict {
         return Verdict::Unsure;
     }
     // What failed after a step without an answer can be missing because of that step.
-    let is_silent = |step: &StepRun| match step {
-        StepRun::Failed(failure) => failure.reason == FailureReason::RequestFailed,
-        StepRun::Passed | StepRun::NotReached => false,
-    };
-    let answers = run.steps.iter().take_while(|step| !is_silent(step));
+    let gave_none = |step: &StepRun| matches!(step, StepRun::Failed(failure) if is_silent(failure));
+    let answers = run.steps.iter().take_while(|step| !gave_none(step));
     let before = CheckRun {
         steps: answers.cloned().collect(),
     };

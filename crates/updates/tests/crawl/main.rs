@@ -321,3 +321,26 @@ fn our_own_failure_is_an_error_and_never_the_end_of_the_app() {
         }
     }
 }
+
+/// The app says so when our doorman gave up. The page says nothing then about what the app has there, and the
+/// others still do.
+#[test]
+fn an_error_page_that_can_be_our_silence_is_not_all_seen() {
+    for (status, saw_all) in [
+        (500, true),
+        (501, true),
+        (502, false),
+        (503, false),
+        (504, false),
+        (505, true),
+    ] {
+        let app = app([
+            ("/", links(&["/error", "/b"])),
+            ("/error", Ok(html(status, "<p>Sorry</p>"))),
+        ]);
+        let look = sees(&app);
+        assert_eq!(look.saw_all, saw_all, "{status}");
+        assert_eq!(paths(&app), ["/", "/error", "/b"], "{status}");
+        assert_eq!(look.pages.len(), 3, "{status}");
+    }
+}

@@ -44,10 +44,10 @@ struct Held {
 }
 
 impl Run for Held {
-    fn state(&self) -> Answer<'_, Option<UpdateState>, LedgerError> {
+    fn going(&self) -> Answer<'_, Option<(UpdateId, UpdateState)>, LedgerError> {
         Box::pin(async {
             self.lets_go.notified().await;
-            self.script.state().await
+            self.script.going().await
         })
     }
 

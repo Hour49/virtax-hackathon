@@ -13,6 +13,7 @@ use control::shell::site::Public;
 use control::wiring::{Mounted, Ports, mount};
 use serde_json::json;
 use std::collections::BTreeSet;
+use std::sync::atomic::AtomicU8;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::time::sleep;
@@ -77,6 +78,8 @@ pub struct Town {
     pub data: Arc<Held<FakeLive>>,
     pub ledger: Arc<FakeLedger>,
     pub clock: Arc<FakeClock>,
+    /// For so many requests of the apps, the doorman gives up before `control` has them.
+    pub gives_up: Arc<AtomicU8>,
     /// Which apps `uses_the_app` has met.
     pub seen: Mutex<BTreeSet<&'static str>>,
     public: Street,
@@ -218,6 +221,7 @@ struct Outside {
     fleet: Arc<FakeFleet>,
     clock: Arc<FakeClock>,
     ids: Arc<FakeIds>,
+    gives_up: Arc<AtomicU8>,
 }
 
 impl Outside {
@@ -234,6 +238,7 @@ impl Outside {
         Self {
             fleet: Arc::new(fleet),
             ids: Arc::default(),
+            gives_up: Arc::default(),
             platform,
             ledger,
             live,
@@ -255,6 +260,7 @@ impl Outside {
                 is_new: id == "release-2",
                 says,
                 data: data.clone(),
+                gives_up: self.gives_up.clone(),
                 platform: Arc::downgrade(&self.platform),
                 ledger: self.ledger.clone(),
                 live: self.live.clone(),
@@ -287,6 +293,12 @@ impl Outside {
         let base = self.fleet.build_base(&first, &image("a"), &school).await;
         base.unwrap();
         releases
+    }
+
+    async fn add_wishes(&self) {
+        for (id, who) in [("steps", ANA), ("notes", BEN), ("dark", ZOE)] {
+            self.add_wish(id, who).await;
+        }
     }
 
     async fn add_wish(&self, id: &str, who: &str) {
@@ -328,7 +340,7 @@ impl Outside {
     }
 
     /// Of the program. `live` holds back what the owner reads.
-    fn ports(&self, live: Arc<Held>) -> Ports {
+    fn ports(&self, live: Arc<Held<FakeLive>>) -> Ports {
         Ports {
             live,
             release: self.live.clone(),
@@ -499,9 +511,7 @@ impl Town {
         let (data, data_door) = door();
         let outside = Outside::new().await;
         let releases = outside.add_releases(&data, says, &help).await;
-        for (id, who) in [("steps", ANA), ("notes", BEN), ("dark", ZOE)] {
-            outside.add_wish(id, who).await;
-        }
+        outside.add_wishes().await;
         outside.sign_in().await;
         let held = Held::new(&outside.live, false);
         let settings = router::Settings::new("http", HOST);
@@ -542,6 +552,7 @@ impl Town {
             data: held,
             ledger: outside.ledger,
             clock: outside.clock,
+            gives_up: outside.gives_up,
             seen: Mutex::default(),
             public,
             _shell: shell,

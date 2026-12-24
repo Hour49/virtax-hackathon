@@ -105,7 +105,7 @@ async fn the_two_lookups_share_their_time() {
             hour * 4 / 10,
             Failure::Refused("an app header is there twice"),
         ),
-        (hour * 6 / 10, Failure::Refused("the worker took too long")),
+        (hour * 6 / 10, Failure::NotSaid),
     ] {
         let identity = Arc::new(Slow(Duration::from_secs(each)));
         let door = Door::new(identity, config("a key")).unwrap();
@@ -157,18 +157,51 @@ impl Write for Written {
     }
 }
 
+impl Written {
+    fn subscriber(&self) -> impl tracing::Subscriber + Send + Sync + 'static {
+        let writer = self.clone();
+        tracing_subscriber::fmt()
+            .with_ansi(false)
+            .with_writer(move || writer.clone())
+            .finish()
+    }
+
+    fn text(&self) -> String {
+        String::from_utf8(self.0.lock().unwrap().clone()).unwrap()
+    }
+}
+
+/// "Refused" would be a lie to the app: nobody said no. The operator still reads why.
+#[tokio::test(start_paused = true)]
+async fn only_a_worker_that_is_late_is_no_refusal() {
+    let _second = tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default());
+    for (silent, status, why) in [
+        (true, "504", "the worker took too long"),
+        (false, "403", "no machine has this address"),
+    ] {
+        let written = Written::default();
+        let _guard = tracing::subscriber::set_default(written.subscriber());
+        let (mut machine, stream) = tokio::io::duplex(1024);
+        let door = door(silent);
+        let mut answer = [0; 12];
+        let ((), read) = tokio::join!(
+            door.serve(stream, "10.0.0.1".parse().unwrap()),
+            machine.read_exact(&mut answer)
+        );
+        read.unwrap();
+        assert_eq!(answer, *format!("HTTP/1.1 {status}").as_bytes());
+        let text = written.text();
+        assert!(text.contains("refused") && text.contains(why), "{text}");
+    }
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_machine_cannot_fill_the_log() {
     let written = Written::default();
-    let writer = written.clone();
-    let subscriber = tracing_subscriber::fmt()
-        .with_ansi(false)
-        .with_writer(move || writer.clone())
-        .finish();
     // With only one subscriber in the program, tracing asks the thread that comes to a line first
     // whether anybody wants it, and that can be another test's.
     let _second = tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default());
-    let _guard = tracing::subscriber::set_default(subscriber);
+    let _guard = tracing::subscriber::set_default(written.subscriber());
     let door = door(false);
     let address = "10.0.0.1".parse().unwrap();
     for _ in 0..1000 {
@@ -176,7 +209,7 @@ async fn a_machine_cannot_fill_the_log() {
     }
     tokio::time::advance(BETWEEN_LINES).await;
     door.report(address, Failure::Late);
-    let text = String::from_utf8(written.0.lock().unwrap().clone()).unwrap();
+    let text = written.text();
     let lines: Vec<_> = text.lines().collect();
     assert_eq!(lines.len(), 2, "{text}");
     assert!(lines[1].contains("unsaid_before=999"), "{text}");
