@@ -89,6 +89,12 @@ State them plainly. The README and the video script are written from this file.
   on the owner's list of pages. In the `live` profile that list is still empty, so the AI hears only which step failed and not on which page.
 - The class app has no passwords: everybody picks who they are. So on a public demo, whoever picks a person from the setting `owners`
   can start and stop an update. Leave that list empty there, or put the whole demo behind a login.
+- Sharing a version runs only in tests: on fakes, with the ledger in SQLite and with the people's rows in Postgres. `control`
+  doesn't call it yet and has no pages for it. The factory isn't built either, so no real version can get as far as the owner's yes.
+- When somebody joins a shared version, their small records come along if both versions keep the same kinds: the same names and
+  the same patterns of keys. We don't compare what is in a record. Otherwise they start empty, and the old records stay.
+- A live database that was made before 24 December 2026 has no place for the trial of a shared version, and `control` can't read
+  its people any more. It needs `ALTER TABLE access ADD trial_copies_from text, ADD trial_copies_to text`, or has to be made again.
 - A trial of a wish lasts 7 days. Without a yes by then, the wish goes away with everything that was saved in it.
 - While the start of a trial waits, for example for room, its author can't try another wish, and can't say no to this one
   yet.
@@ -140,7 +146,7 @@ State them plainly. The README and the video script are written from this file.
   Raw output: `evidence/golden-3/`.
 - What a person can do on virtax today: open the class app in a browser, choose an invented person, use its pages, save, and
   find it again after a restart of `control`. They can't make a wish, get a version of their own or see an update yet.
-- Not built yet: sharing a version, the comparison of pages in an update,
+- Not built yet: the pages for sharing a version, the comparison of pages in an update,
   building a wish again after an update, and the tool for the final measurements.
 - The way from a sentence to an accepted version works only offline, in the tests of our pages
   (`apps/control/tests/wishes`). Golden path 1 as a whole, with the router and with other people, has no test of its own

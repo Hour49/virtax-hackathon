@@ -395,7 +395,8 @@ impl Facts {
         }
         let mut is = Choice::LeftBehind;
         for version in wish.versions.iter().rev() {
-            match may_return(&self.person, version, &self.updates) {
+            // These are their own wishes. Shared versions of others have no place on this page yet.
+            match may_return(&self.person, version, None, &self.updates) {
                 Ok(()) if self.works_now(version) => {
                     return line(version, Choice::Possible);
                 }
