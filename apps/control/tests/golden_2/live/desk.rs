@@ -5,6 +5,7 @@
 use crate::savers::now;
 use control::frame::StartSteps;
 use control::shell::data::DataEndpoint;
+use control::shell::log::log;
 use control::shell::serve::{Entrance, Shell};
 use control::shell::settings::Settings;
 use control::shell::site::Public;
@@ -20,6 +21,8 @@ use tokio::io::{AsyncBufReadExt, BufReader, stdin};
 use tokio::net::TcpListener;
 use tokio::sync::Mutex;
 use tokio::time::sleep;
+use tracing_subscriber::filter::LevelFilter;
+use tracing_subscriber::util::SubscriberInitExt;
 use yours_core::ids::UpdateId;
 use yours_core::machine::{MachineRecord, MachineState};
 use yours_core::ports::ledger::Ledger;
@@ -71,6 +74,8 @@ fn appends(file: &Path) -> File {
 }
 
 pub async fn serve(settings: &Settings, steps: PathBuf) {
+    // As in the real program. The script keeps it as `desk.said`.
+    log(LevelFilter::INFO, std::io::stderr).try_init().unwrap();
     let public = TcpListener::bind(settings.public_address).await.unwrap();
     let data = TcpListener::bind(settings.data_address).await.unwrap();
     let port = settings.public_address.port();
