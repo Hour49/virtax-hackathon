@@ -1,0 +1,103 @@
+# One Pixelfed server. lab.sh sets TAG, PORT, the project name and the passwords.
+#
+# Pixelfed ships its own compose file. This one differs where the test needs it:
+# - MariaDB instead of MySQL 9 (pixelfed/pixelfed#7640)
+# - no automatic database changes: lab.sh runs them as a step of its own
+# - no fixed container names and no restart policy, so that several servers fit side by side
+# - only the web server has a way out. Everything else sits on a network without internet.
+# - one queue worker instead of Horizon, which needs 1.5 to 1.8 GB while idle (see README.md).
+#   WORKER="php artisan horizon" WORKER_MEMORY=4g gives the shipped setup.
+# The memory limits add up to 2.3 GB, so three servers stay within 8 GB.
+
+x-pixelfed: &pixelfed
+  image: pixelfed-lab:${TAG:?}
+  env_file: pixelfed.env
+  environment: &environment
+    APP_KEY: ${APP_KEY:?}
+    APP_URL: http://127.0.0.1:${PORT:?}
+    DB_PASSWORD: ${DB_PASSWORD:?}
+    LAB_PASSWORD: ${LAB_PASSWORD:?}
+  volumes:
+    - storage:/var/www/html/storage
+  networks:
+    - inside
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  app:
+    <<: *pixelfed
+    environment:
+      <<: *environment
+      AUTORUN_ENABLED: "true"
+      AUTORUN_LARAVEL_MIGRATION: "false"
+    ports:
+      - 127.0.0.1:${PORT:?}:8080
+    networks:
+      - inside
+      - outside
+    mem_limit: 1g
+    memswap_limit: 1g
+
+  worker:
+    <<: *pixelfed
+    command: ${WORKER:-php artisan queue:work redis --tries=3 --timeout=300 --memory=400
+      --queue=high,inbox,pushnotify,follow,default,shared,feed,story,groups,deliver,mmo,media-store,low,delete,adelete,move,intbg}
+    healthcheck: &none
+      disable: true # the image's own check asks for a web server
+    mem_limit: ${WORKER_MEMORY:-512m}
+    memswap_limit: ${WORKER_MEMORY:-512m}
+
+  scheduler:
+    <<: *pixelfed
+    command: php artisan schedule:work
+    healthcheck: *none
+    mem_limit: 320m
+    memswap_limit: 320m
+
+  db:
+    image: mariadb:11.8
+    environment:
+      MARIADB_DATABASE: pixelfed
+      MARIADB_USER: pixelfed
+      MARIADB_PASSWORD: ${DB_PASSWORD:?}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    volumes:
+      - db:/var/lib/mysql
+    networks:
+      - inside
+    healthcheck:
+      test: healthcheck.sh --connect --innodb_initialized
+      interval: 1s
+      timeout: 5s
+      retries: 60
+    mem_limit: 384m
+    memswap_limit: 384m
+
+  redis:
+    image: redis:8-alpine
+    command: redis-server --appendonly yes
+    volumes:
+      - redis:/data
+    networks:
+      - inside
+    healthcheck:
+      test: redis-cli ping
+      interval: 1s
+      timeout: 3s
+      retries: 60
+    mem_limit: 128m
+    memswap_limit: 128m
+
+networks:
+  inside:
+    internal: true
+  outside:
+
+volumes:
+  db:
+  redis:
+  storage:
