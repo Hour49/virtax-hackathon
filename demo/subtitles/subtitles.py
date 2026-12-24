@@ -62,8 +62,11 @@ SENTENCES = (
     ("run-stored", "165", "2:35", "Its output is in the repository.", ""),
 )
 LOST, NOT_ENDED = "The run we recorded lost N of M answered saves.", "The run we recorded did not get to its end."
-# Without the kill the planted mistake opens the film, and these words stand at its old place.
-KILL, MISTAKE = "0:00", "1:43"
+# Without the kill the film opens with its name and the planted mistake, which then has other words, and the four windows don't say the
+# name any more. OTHER_KILL stands at the mistake's old place.
+KILL, WINDOWS, MISTAKE = "0:00", "0:17", "1:43"
+NAME, NAME_SECONDS = "Wishtree.", 1
+OPENING = "We planted a mistake in a change that an AI wrote: this line sends every message twice. Both checks passed. We played the same day in five copies of the running database. The old app twice: what differs there is noise. In one, a message was saved twice. That stopped it."
 OTHER_KILL = "We kill a test program made of our server's parts, in the middle of the switch. The real server repairs it."
 # The name of each pause, and the plan's note where it is.
 PAUSES = {"page-back": "silence until the page is back", "switch": "the switch"}
@@ -155,7 +158,7 @@ def instead(shot, old, new):
 
 def shots(plan, cut, forms):
     """The shots of this film: with the sentences that it may say, and where its pauses put them."""
-    for words in (NOT_ENDED, OTHER_KILL, *(without for *_, without in SENTENCES if without)):
+    for words in (NOT_ENDED, NAME, OPENING, OTHER_KILL, *(without for *_, without in SENTENCES if without)):
         if f'"{words}"' not in plan:
             raise Wrong(f"the plan no longer has these words in quotes: {words}")
     found = {shot.name: shot for shot in rows(plan, cut)}
@@ -166,9 +169,12 @@ def shots(plan, cut, forms):
         last = [*found][-1]
         found[last] = instead(found[last], LOST, NOT_ENDED if forms.not_ended else lost(forms))
     elif "kill" not in forms.on:
-        opening = found.pop(KILL)
-        old_place = opening._replace(said=f'"{OTHER_KILL}"', screen="", place="low")
-        found = {MISTAKE: found[MISTAKE]} | {KILL if name == MISTAKE else name: old_place if name == MISTAKE else shot for name, shot in found.items()}
+        kill, mistake, windows = (found.pop(name) for name in (KILL, MISTAKE, WINDOWS))
+        name = kill._replace(name="the title", end=kill.start + NAME_SECONDS, said=f'"{NAME}"', screen="", place="low")
+        windows = instead(windows, f'"{NAME} ', '"')._replace(end=windows.end - NAME_SECONDS)
+        first = [name, mistake._replace(said=f'"{OPENING}"'), windows]
+        found[MISTAKE] = kill._replace(said=f'"{OTHER_KILL}"', screen="", place="low")
+        found = dict(enumerate([*first, *(found[name] for name in sorted(found))]))
     now, placed = 0.0, []
     for shot in found.values():
         length = shot.end - shot.start
@@ -433,17 +439,18 @@ COMPARED = (
     ("<on> of the <all> scenes ran on virtax, <off> without it", "<all> attack scenes,.*?<on> on virtax, <off> without it"),
     ("Our target: <target> of <all> wishes survive an update. <did> did", "<did> of <all> survived. Our target was <target>"),
     ("<did> of <all>: in containers, not on virtax", "<did> of <all> survived"),
-    ("<passed> of <all> passed, and at most <right> were right in every line", "<passed> of <all> came out, but only 2 or <right> of the ten wishes were right in every line"),
-    ("comparison stops <stopped> of <all> harmless changes", "but <stopped> of <all> harmless changes were stopped by mistake"),
-    ("The <stopped> of <all>: in containers", "but <stopped> of <all> harmless changes were stopped by mistake"),
+    ("<passed> of <all> passed their check, and at most <right> were right in every line", "<passed> of <all> came out, but only 2 or <right> of the ten wishes were right in every line"),
+    ("stops <stopped> of <all> harmless changes by mistake, and asks a person about <asked> more", "but <stopped> of <all> harmless changes were stopped by mistake, and a person is asked about <asked> more"),
+    ("stops <stopped> of <all> harmless changes, and asks a person about <asked> more", "but <stopped> of <all> harmless changes were stopped by mistake, and a person is asked about <asked> more"),
+    ("<stopped> of <all> harmless changes stopped by mistake, <asked> more asked of a person", "but <stopped> of <all> harmless changes were stopped by mistake, and a person is asked about <asked> more"),
+    ("<stopped> of <all> stopped, <asked> more asked of a person", "but <stopped> of <all> harmless changes were stopped by mistake, and a person is asked about <asked> more"),
     ("Saves sent up to <late> milliseconds", "saves sent up to <late> ms after the answer"),
     ("sent up to <late> ms after the answer", "saves sent up to <late> ms after the answer"),
     ("<runs> runs so far, with <wishes> different wishes", "Passed in <runs> of <runs> runs with <wishes> sentences"),
     ("<fork> mebibytes, a container <container>, a whole machine <machine>", MEMORY),
     ("<fork> MiB with a fork, <container> with a container, <machine> with a whole machine", MEMORY),
-    ("Git alone merged <merged> of our <all> wishes without a conflict. In <broken> of these <merged> a page was unavailable (<status>)",
+    ("Git merged <merged> of our <all> wishes without a conflict. In <broken>, a page was unavailable (<status>)",
      "git alone merged <merged> of our <all> wishes into a new release without a conflict, and in <broken> of these <merged> a page was unavailable (<status>)"),
-    ("Diffy, from <year>", "Diffy (<year>)"),
     ("Diffy, <year>", "Diffy (<year>)"),
     ("in <copies> copies of the running database", "The same clicks run in <copies> worlds"),
     ("Two of the <copies> copies run the old app", "The same clicks run in <copies> worlds"),
