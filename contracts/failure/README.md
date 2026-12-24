@@ -18,7 +18,8 @@ check and then try to redact it.
 | `observed.truncated` | Whether the page text exceeded that limit |
 
 `ambiguous_target` means that two or more forms, links, headings, fields, options
-or items fit. Whether the check or the code is at fault is decided by the
+or items fit, or that two labels of one `submit` mean the same control. Whether the
+check or the code is at fault is decided by the
 [acceptance rules](../check/README.md#acceptance-is-a-runtime-decision). `not_found` means zero matching page targets. Do not combine them or
 pick the first target. `record_not_found` means the trusted extra does not exist.
 `expectation_failed` reports a comparison failure without the expected value;

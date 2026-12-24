@@ -162,6 +162,28 @@ pub fn read(html: &[u8]) -> Result<Page, TooMuch> {
     collect(&parsed.tree.finish(), &parsed.forms.into_inner())
 }
 
+/// All that the parser made of a page, for whoever compares two of them.
+pub struct Tree {
+    /// With the doctype, the comments and the contents of templates. At most `MAX_DEPTH` elements lie
+    /// inside each other.
+    pub html: Html,
+    /// How often the parser found something wrong with a tag. What it leaves out shows only here, such as
+    /// the second attribute of one name, or a form in a form.
+    pub errors: usize,
+}
+
+/// It has the limits of `read`.
+pub fn tree(html: &[u8]) -> Result<Tree, TooMuch> {
+    let parsed = parse(html)?;
+    // The end of a page can bring elements, too.
+    if parsed.too_much() {
+        return Err(TooMuch);
+    }
+    let errors = parsed.errors.get();
+    let html = parsed.tree.finish();
+    Ok(Tree { html, errors })
+}
+
 /// `forms` has the form of each control that the parser gave to one.
 fn collect(html: &Html, forms: &HashMap<NodeId, NodeId>) -> Result<Page, TooMuch> {
     let mut reader = Reader {
@@ -230,10 +252,18 @@ impl TokenSink for Tags {
     type Handle = NodeId;
 
     fn process_token(&self, token: Token, line: u64) -> TokenSinkResult<NodeId> {
+        let counted = &self.0.sink;
         if let Token::TagToken(tag) = &token {
-            self.0.sink.count_tag(tag);
+            counted.count_tag(tag);
         }
-        self.0.process_token(token, line)
+        let is_text = matches!(token, Token::CharacterTokens(_));
+        let errors = counted.errors.get();
+        let result = self.0.process_token(token, line);
+        // It says what is wrong with a text once for each part, and the parts come from our pieces.
+        if is_text {
+            counted.errors.set(errors);
+        }
+        result
     }
 
     fn end(&self) {
@@ -255,6 +285,7 @@ struct Counted {
     parts: Cell<usize>,
     too_deep: Cell<bool>,
     grew: Cell<bool>,
+    errors: Cell<usize>,
 }
 
 impl Counted {
@@ -266,6 +297,7 @@ impl Counted {
             parts: Cell::default(),
             too_deep: Cell::default(),
             grew: Cell::default(),
+            errors: Cell::default(),
         }
     }
 
@@ -333,7 +365,6 @@ impl TreeSink for Counted {
     type ElemName<'a> = <HtmlTreeSink as TreeSink>::ElemName<'a>;
 
     pass_on! {
-        parse_error(message: Cow<'static, str>);
         get_document() -> NodeId;
         create_comment(text: StrTendril) -> NodeId;
         create_pi(target: StrTendril, data: StrTendril) -> NodeId;
@@ -347,6 +378,10 @@ impl TreeSink for Counted {
 
     fn finish(self) -> Self {
         self
+    }
+
+    fn parse_error(&self, _: Cow<'static, str>) {
+        self.errors.set(self.errors.get() + 1);
     }
 
     fn elem_name<'a>(&'a self, element: &'a NodeId) -> Self::ElemName<'a> {
@@ -741,6 +776,63 @@ mod tests {
         ] {
             assert_eq!(text(main) == "Ana", seen, "{main}");
         }
+    }
+
+    fn tree_of(html: &str) -> Tree {
+        tree(html.as_bytes()).ok().unwrap()
+    }
+
+    #[test]
+    fn a_tree_has_what_no_person_sees() {
+        let page = "<!doctype html><!--a--><template><b title=\"b\">c</b></template><p>d";
+        assert_eq!(
+            tree_of(page).html.html(),
+            "<!DOCTYPE html><!--a--><html><head><template><b title=\"b\">c</b></template></head>\
+             <body><p>d</p></body></html>"
+        );
+    }
+
+    /// The tree is the same with and without it, so only the number tells.
+    #[test]
+    fn what_the_parser_leaves_out_is_counted() {
+        for (page, more) in [
+            (
+                "<!doctype html><p a>x</p>",
+                "<!doctype html><p a a=\"b\">x</p>",
+            ),
+            ("<!doctype html><p>x</p>", "<!doctype html><p>x</p a>"),
+            ("<!doctype html><p>x</p>", "<!doctype html><p>x<td a></p>"),
+            (
+                "<!doctype html><form></form>",
+                "<!doctype html><form><form a></form>",
+            ),
+        ] {
+            let (page, more) = (tree_of(page), tree_of(more));
+            assert_eq!(page.html, more.html);
+            assert_eq!((page.errors, more.errors), (0, 1));
+        }
+    }
+
+    /// The parser complains about a text once for each part that it gets. This one has no place in a
+    /// table, and we cut it into two or three.
+    #[test]
+    fn the_number_of_errors_does_not_depend_on_our_pieces() {
+        let text = "a".repeat(PIECE + 100);
+        let errors = |before| {
+            let before = " ".repeat(before);
+            tree_of(&format!("<!--{before}--><table><b>{text}")).errors
+        };
+        assert!((1..PIECE).all(|before| errors(before) == errors(0)));
+    }
+
+    /// Only the end of this page shows that a text stands in its table. The parser puts it in front of
+    /// the table, and opens every `<b>` again for it.
+    #[test]
+    fn a_tree_keeps_its_depth_to_the_end() {
+        let many: String = (0..240).map(|n| format!("<b a{n}>")).collect();
+        let page = format!("<p>{many}</p>{}<table>", "<div>".repeat(240));
+        assert!(tree(page.as_bytes()).is_ok());
+        assert!(tree((page + "x").as_bytes()).is_err());
     }
 
     #[test]

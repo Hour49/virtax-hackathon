@@ -92,7 +92,8 @@ pub enum Retire {
     /// crash. It covers each `copy_world` that had begun before this call. Whoever makes test worlds
     /// calls it first. The operation that made the machines says what they are for.
     Worlds(MadeFor),
-    /// All machines and the clean point of a version.
+    /// All machines and clean points of a version, also of a `publish` that began before this call and
+    /// whose answer nobody got, after a restart too. Its record then has no build any more.
     Version(VersionId),
     /// Only the machines of a version, for example after an approval was taken back.
     Machines(VersionId),

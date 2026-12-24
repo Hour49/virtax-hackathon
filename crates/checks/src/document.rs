@@ -27,6 +27,8 @@ pub enum Problem<'a> {
     NoSuchPerson(&'a PersonId),
     NotOpened,
     NotInNames(List, &'a Label),
+    /// Without its text, because that can be one that the check typed, or a part of it.
+    NoSuchLink,
     NoSuchRecord(&'a RecordName),
     WrongParameters(&'a RecordName),
     NoWish,
@@ -58,6 +60,9 @@ impl fmt::Display for Problem<'_> {
                     List::Labels => "label",
                 };
                 write!(f, "the {kind} \"{name}\" is not in names.")
+            }
+            Self::NoSuchLink => {
+                f.write_str("the link is neither in names nor typed by an earlier step.")
             }
             Self::NoSuchRecord(name) => write!(f, "the record \"{name}\" is not in names."),
             Self::WrongParameters(name) => {
@@ -139,14 +144,17 @@ impl Known {
         whole(check).map_err(|problem| CheckError::BadCheck {
             why: problem.to_string(),
         })?;
+        // The scenes share a database, so one can open what an earlier one made.
+        let mut typed = BTreeSet::new();
         for (number, scene) in (1..).zip(check.scenes.as_slice()) {
             start(scene).map_err(|problem| problem.at(number, 1))?;
             if !self.people.contains(&scene.person) {
                 return Err(Problem::NoSuchPerson(&scene.person).at(number, 1));
             }
             for (step_number, step) in (1..).zip(scene.steps.as_slice()) {
-                self.step(&check.names, wish, step)
+                self.step(check, wish, step, &typed)
                     .map_err(|problem| problem.at(number, step_number))?;
+                typed.extend(texts(step));
             }
         }
         Ok(())
@@ -154,20 +162,12 @@ impl Known {
 
     fn step<'a>(
         &self,
-        names: &Names,
+        check: &Check,
         wish: Option<&FamilyId>,
         step: &'a Step,
+        typed: &BTreeSet<&str>,
     ) -> Result<(), Problem<'a>> {
-        for (list, name) in names_in(step) {
-            let (app, declared) = match list {
-                List::Links => (&self.app.links, &names.links),
-                List::Headings => (&self.app.headings, &names.headings),
-                List::Labels => (&self.app.labels, &names.labels),
-            };
-            if !app.contains(name) && !declared.as_slice().contains(name) {
-                return Err(Problem::NotInNames(list, name));
-            }
-        }
+        self.names(check, step, typed)?;
         if let Step::Do(Action::Submit(submit)) = step {
             let fields = submit.fields.as_slice().iter();
             let mut places = Vec::new();
@@ -182,10 +182,53 @@ impl Known {
             record, parameters, ..
         }) = step
         {
-            extra(names, wish, record, parameters)?;
+            extra(&check.names, wish, record, parameters)?;
         }
         Ok(())
     }
+
+    /// A step looks only for names. The text of a link can also be one that was typed before.
+    pub fn names<'a>(
+        &self,
+        check: &Check,
+        step: &'a Step,
+        typed: &BTreeSet<&str>,
+    ) -> Result<(), Problem<'a>> {
+        let names = &check.names;
+        for (list, name) in names_in(step) {
+            let (app, declared) = match list {
+                List::Links => (&self.app.links, &names.links),
+                List::Headings => (&self.app.headings, &names.headings),
+                List::Labels => (&self.app.labels, &names.labels),
+            };
+            let is_link = matches!(list, List::Links);
+            let is_typed = is_link && typed.contains(name.as_str());
+            if app.contains(name) || declared.as_slice().contains(name) || is_typed {
+                continue;
+            }
+            let mut all = steps(check).flat_map(texts);
+            return Err(if is_link && all.any(|text| !text.is_empty()) {
+                Problem::NoSuchLink
+            } else {
+                Problem::NotInNames(list, name)
+            });
+        }
+        Ok(())
+    }
+}
+
+fn steps(check: &Check) -> impl Iterator<Item = &Step> {
+    let scenes = check.scenes.as_slice().iter();
+    scenes.flat_map(|scene| scene.steps.as_slice())
+}
+
+/// What a step types, or chooses in a list. Only the page shows which of the two.
+pub fn texts(step: &Step) -> impl Iterator<Item = &str> {
+    let fields = match step {
+        Step::Do(Action::Submit(submit)) => submit.fields.as_slice(),
+        Step::Do(Action::Open(_) | Action::Follow(_)) | Step::Expect(_) => &[],
+    };
+    fields.iter().map(|field| &*field.value)
 }
 
 /// The rules that need no single step.
@@ -204,12 +247,10 @@ fn whole(check: &Check) -> Result<(), Problem<'_>> {
     if let Some(name) = twice(records) {
         return Err(Problem::RecordTwice(name));
     }
-    let scenes = check.scenes.as_slice().iter();
-    let steps = scenes.flat_map(|scene| scene.steps.as_slice());
-    if steps.clone().count() > MAX_STEPS {
+    if steps(check).count() > MAX_STEPS {
         return Err(Problem::TooManySteps);
     }
-    if !steps.clone().any(|step| matches!(step, Step::Expect(_))) {
+    if !steps(check).any(|step| matches!(step, Step::Expect(_))) {
         return Err(Problem::NoExpectation);
     }
     Ok(())

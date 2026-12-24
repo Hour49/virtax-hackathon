@@ -384,8 +384,9 @@ pub enum FailureReason {
     ExpectationFailed,
     /// Nothing on the page fits the target.
     NotFound,
-    /// Several things fit. Without the wish, the check is bad. If it happens only with the wish, the
-    /// change put something on the page twice.
+    /// Several things fit, or two labels of one `submit` mean the same control. Without the wish, the
+    /// check is bad. If it happens only with the wish, the change put something on the page twice or gave
+    /// one control two names.
     AmbiguousTarget,
     RequestFailed,
     RecordNotFound,

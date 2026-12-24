@@ -27,6 +27,7 @@
 mod activity;
 mod build;
 mod cleanup;
+mod compare;
 mod coordinator;
 mod decisions;
 mod lifecycle;
@@ -41,6 +42,9 @@ mod unfinished;
 #[cfg(test)]
 mod tests;
 
+pub(crate) use compare::Unreadable;
+
+use crate::recover::Pass;
 use build::NewBase;
 use std::sync::Arc;
 use std::time::Duration;
@@ -52,6 +56,7 @@ use yours_core::operation::{Hook, Outcome, Resume, RunError};
 use yours_core::ports::fleet::{Fleet, FleetError, NewBuild, Retire, TestWorld, WorldCopy};
 use yours_core::ports::guest::{Dialer, Workspace};
 use yours_core::ports::ledger::Ledger;
+use yours_core::ports::live_database::LiveDatabase;
 use yours_core::ports::platform::{Capacity, Disks, Machines, Networks, Points, Size};
 use yours_core::ports::system::{Clock, Ids};
 use yours_core::serves::{Serves, World};
@@ -140,6 +145,16 @@ impl MachineFleet {
     pub async fn tidy(&self) -> Result<(), FleetError> {
         let inner = self.inner.clone();
         coordinator::wait(tokio::spawn(async move { inner.tidy().await })).await
+    }
+
+    /// Virtax against the ledger: what is left over goes, and what is lost is written down.
+    pub(crate) async fn compare(
+        &self,
+        live: &dyn LiveDatabase,
+        unreadable: &Unreadable,
+        pass: &mut Pass,
+    ) {
+        self.inner.compare(live, unreadable, pass).await;
     }
 
     /// W2-10 chooses whether an interrupted operation should finish or be undone.

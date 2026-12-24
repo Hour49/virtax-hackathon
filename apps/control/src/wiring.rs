@@ -1,6 +1,7 @@
 //! Connects the features to the ports they use. Live never substitutes a fake.
 
 pub mod databases;
+mod installation;
 pub mod live;
 mod passes;
 pub mod recovering;

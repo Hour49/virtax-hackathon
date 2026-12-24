@@ -1,9 +1,9 @@
 //! What the names in a check mean on a page. There must be exactly one thing that fits.
 
-use crate::page::{Element, Page};
 use std::collections::{BTreeMap, BTreeSet};
 use yours_core::formats::check::{FailureReason, FormTarget, LinkTarget, Place, WholePage, Within};
 use yours_core::formats::{DataId, Label};
+use yours_pages::{Element, Page};
 
 pub type Found<T> = Result<T, FailureReason>;
 
@@ -317,7 +317,7 @@ mod tests {
 
     fn page(main: &str) -> Page {
         let html = format!("<!doctype html><main>{main}</main>");
-        crate::page::read(html.as_bytes()).ok().unwrap()
+        yours_pages::read(html.as_bytes()).ok().unwrap()
     }
 
     #[test]

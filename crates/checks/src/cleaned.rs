@@ -1,8 +1,8 @@
 //! What a browser keeps of the text in an `input`. The rest is neither shown nor sent.
 
-use crate::page::Element;
 use std::borrow::Cow;
 use yours_core::time::TextTime;
+use yours_pages::Element;
 
 pub fn cleaned<'t>(field: &Element, text: &'t str) -> Cow<'t, str> {
     let kind = field.attribute("type").unwrap_or_default();
