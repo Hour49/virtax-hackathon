@@ -47,7 +47,9 @@ State them plainly. The README and the video script are written from this file.
 - The test of an old version with the new data finds only what the owner's checks save. If they save nothing, no old version
   counts as safe. The same happens if the checks of the two releases get in each other's way, for example when both hand in
   the same assignment as the same pupil: that works only once.
-- While the live system is copied for an update, saves are refused for a moment (at most 5 seconds). Nothing of them is stored.
+- While the live system is copied for an update, new saves wait (planned: at most 5 seconds) and then go on, each one once. After
+  10 seconds, or when 200 requests wait already, the person gets their text back instead. A save that was already running and is
+  slower than 1 second is refused; nothing of it is stored, and it can be sent again.
   Making them wait instead is being built (#40).
 - After a switch, nobody can go back to an older version of theirs until the update is cleared up.
 - The connection to the database is not encrypted. It stays on one server.
