@@ -75,8 +75,8 @@ fn radio_on<'p>(page: &'p Page, radio: &Element) -> Option<&'p Element> {
     elements.find(|one| same_group(one, radio) && one.attribute("checked").is_some())
 }
 
-/// The options of a list that the page chose. Without a mark that is the first one that can be chosen,
-/// and of several marks the last one counts.
+/// The options of a list that the page chose. Of several marks the last one counts. Without a mark it is
+/// the first one that can be chosen, unless the list shows several at once.
 fn chosen<'p>(page: &'p Page, list: &Element) -> Vec<&'p Element> {
     let options = page.inside(list).iter();
     let mut options = options.filter(|element| element.name() == "option");
@@ -87,8 +87,9 @@ fn chosen<'p>(page: &'p Page, list: &Element) -> Vec<&'p Element> {
     if list.attribute("multiple").is_some() {
         return marked;
     }
-    let one = marked.pop().or_else(|| options.find(|o| !o.disabled));
-    one.into_iter().collect()
+    let size = list.attribute("size").and_then(|size| size.parse().ok());
+    let first = options.find(|o| !o.disabled && size.unwrap_or(1) <= 1);
+    marked.pop().or(first).into_iter().collect()
 }
 
 /// The one option that fits, if a person can choose it.
@@ -263,4 +264,130 @@ fn of_box(element: &Element) -> &str {
 fn encoded(text: &str) -> String {
     let text = text.replace("\r\n", "\n").replace('\r', "\n");
     escape(&text.replace('\n', "\r\n"), "*-._ ").replace(' ', "+")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{Value, from_value, json};
+
+    fn page(main: &str) -> Page {
+        let html = format!("<!doctype html><main>{main}</main>");
+        crate::page::read(html.as_bytes()).ok().unwrap()
+    }
+
+    /// What is sent when these fields are set and "Go" is pressed, or why nothing is sent.
+    fn sent(fields: &str, set: Value) -> String {
+        let page = page(&format!(
+            "<form method=\"post\">{fields}<button>Go</button></form>"
+        ));
+        let submit = json!({"form": {"label": "Go"}, "fields": set});
+        let submit: Submit = from_value(submit).unwrap();
+        match fill(&page, &submit) {
+            Ok(filled) => filled.body,
+            Err(Stop::Failed(reason)) => format!("{reason:?}"),
+            Err(Stop::BadCheck(problem)) => problem.to_string(),
+            Err(Stop::Visit(error)) => error.to_string(),
+        }
+    }
+
+    /// The bodies come from Chromium 147: a script gave it these forms and asked what it would send.
+    #[test]
+    fn rare_controls_are_sent_like_a_browser() {
+        for (fields, body) in [
+            (
+                "<div hidden><textarea name=\"t\">\n two  words</textarea>\
+                 <select name=\"l\"><option>Fern  leaf</option></select></div>",
+                "t=+two++words&l=Fern+leaf",
+            ),
+            (
+                "<input type=\"radio\" name=\"r\" value=\"1\" checked>\
+                 <input type=\"radio\" name=\"r\" value=\"2\" checked>",
+                "r=2",
+            ),
+            (
+                "<input type=\"radio\" name=\"r\" value=\"1\" checked>\
+                 <input type=\"radio\" name=\"r\" value=\"2\" checked disabled>",
+                "",
+            ),
+            // Only the first legend of a closed fieldset stays open.
+            (
+                "<fieldset disabled><legend><input name=\"first\" value=\"1\"></legend>\
+                 <legend><input name=\"second\" value=\"1\"></legend>\
+                 <input name=\"out\" value=\"1\">\
+                 <fieldset><legend><input name=\"inner\" value=\"1\"></legend></fieldset></fieldset>",
+                "first=1",
+            ),
+            (
+                "<input name=\"a\" value=\"1\" form=\"gone\"> <input name=\"b\" value=\"1\" form=\"p\">\
+                 <p id=\"p\"></p> <input name=\"c\" value=\"1\">",
+                "c=1",
+            ),
+            (
+                "<select name=\"s\" size=\"3\"><option>x</option></select>\
+                 <select name=\"one\" size=\"1\"><option>x</option></select>",
+                "one=x",
+            ),
+            (
+                "<select name=\"o\"><optgroup disabled><option selected>x</option></optgroup>\
+                 <option>y</option></select>",
+                "",
+            ),
+            ("<input type=\"CHECKBOX\" name=\"c\" checked>", "c=on"),
+            (
+                "<input type=\"image\" name=\"i\"> <input type=\"reset\" name=\"r\" value=\"1\">\
+                 <input type=\"button\" name=\"b\" value=\"1\">",
+                "",
+            ),
+            (
+                "<input type=\"hidden\" name=\"h\" value=\"a&#13;b&#13;&#10;c&#10;d\">",
+                "h=a%0D%0Ab%0D%0Ac%0D%0Ad",
+            ),
+        ] {
+            assert_eq!(sent(fields, json!([])), body, "{fields}");
+        }
+    }
+
+    /// For a browser this is one group, and only the last button is on.
+    const TWO_LEGENDS: &str = r#"<fieldset><legend>Plant</legend>
+<input type="radio" name="x" value="f" id="f" checked> <label for="f">Fern</label></fieldset>
+<fieldset><legend>Colour</legend>
+<label><input type="radio" name="x" value="r" checked> Red</label></fieldset>"#;
+
+    #[test]
+    fn a_group_can_go_on_under_another_legend() {
+        let page = page(TWO_LEGENDS);
+        let holds = |label: &str, value: &str| {
+            let field = json!({"label": label, "value": value});
+            holds(&page, &from_value(field).unwrap()) == Ok(true)
+        };
+        assert!(holds("Colour", "Red") && holds("Plant", ""));
+        let fern = json!({"label": "Plant", "value": "Fern"});
+        let red = json!({"label": "Colour", "value": "Red"});
+        assert_eq!(sent(TWO_LEGENDS, json!([])), "x=r");
+        assert_eq!(sent(TWO_LEGENDS, json!([fern])), "x=f");
+        let twice = "the field \"Colour\" is set twice.";
+        assert_eq!(sent(TWO_LEGENDS, json!([fern, red])), twice);
+    }
+
+    /// A page can show a hint that way. It is there, and nobody can choose it.
+    #[test]
+    fn a_hidden_option_is_shown_and_not_chosen() {
+        let list = "<label>Class <select><option hidden>Choose</option></select></label>";
+        let hint = json!({"label": "Class", "value": "Choose"});
+        let field = from_value(hint.clone()).unwrap();
+        assert_eq!(holds(&page(list), &field), Ok(true));
+        assert_eq!(sent(list, json!([hint])), "InvalidFieldValue");
+    }
+
+    /// `disabled` on a fieldset closes the list, and its options stay as they are.
+    #[test]
+    fn a_closed_list_still_shows_its_option() {
+        let list = "<fieldset disabled><label>Class <select name=\"c\"><option>7a</option></select>\
+                    </label></fieldset>";
+        let class = json!({"label": "Class", "value": "7a"});
+        let field = from_value(class.clone()).unwrap();
+        assert_eq!(holds(&page(list), &field), Ok(true));
+        assert_eq!(sent(list, json!([class])), "InvalidFieldValue");
+    }
 }

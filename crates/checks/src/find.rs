@@ -304,3 +304,41 @@ pub fn form<'p>(page: &'p Page, target: &FormTarget) -> Found<(&'p Element, Opti
     };
     Ok((at_or_in(page, place, "form")?, None))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{from_value, json};
+
+    fn page(main: &str) -> Page {
+        let html = format!("<!doctype html><main>{main}</main>");
+        crate::page::read(html.as_bytes()).ok().unwrap()
+    }
+
+    #[test]
+    fn places_of_the_same_words_can_overlap() {
+        // The first place starts before the item and ends in it. The second one is inside.
+        let page = page("<p>Ana</p><ul><li>Ana Ana</li><li>Ana</li></ul>");
+        let found = innermost(&page, "Ana Ana");
+        let texts = found.iter().map(|item| page.text_of(item));
+        assert_eq!(texts.collect::<Vec<_>>(), ["Ana Ana"]);
+    }
+
+    #[test]
+    fn a_form_is_found_by_any_of_its_labels() {
+        let page = page(
+            "<form id=\"f\"><fieldset><legend>Colour</legend>\
+             <label><input type=\"radio\" name=\"c\"> Red</label></fieldset>\
+             <label>Search <input></label> <button>Search</button> <button>Save</button></form>",
+        );
+        let by = |label: &str| {
+            let target: FormTarget = from_value(json!({"label": label})).unwrap();
+            let (form, button) = form(&page, &target)?;
+            Ok((form.attribute("id"), button.is_some()))
+        };
+        assert_eq!(by("Colour"), Ok((Some("f"), false)));
+        assert_eq!(by("Save"), Ok((Some("f"), true)));
+        // The field and the button are both named so.
+        assert_eq!(by("Search"), Err(FailureReason::AmbiguousTarget));
+    }
+}

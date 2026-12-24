@@ -307,3 +307,61 @@ fn failure<'a>(
         },
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::{from_value, json};
+    use yours_core::ids::TestWorldId;
+    use yours_core::ports::versions::Observation;
+    use yours_testkit::answers::FakeObservations;
+    use yours_testkit::build::{machine, person};
+
+    /// Without an address there is nowhere to send the form again, so nothing is refused.
+    #[test]
+    fn a_form_may_answer_with_307_that_leads_nowhere() {
+        let steps = json!([
+            {"open": "/"},
+            {"submit": {"form": {"label": "Send message"}, "fields": []}},
+            {"expect_text": {"target": {"page": true}, "contains": "Saved"}},
+        ]);
+        let check = json!({
+            "version": 1,
+            "names": {"links": [], "headings": [], "labels": [], "records": []},
+            "scenes": [{"as": "pupil-1", "steps": steps}],
+        });
+        let check: Check = from_value(check).unwrap();
+        let world = TestWorld {
+            id: TestWorldId::new("world-1").unwrap(),
+            app: machine("app-1"),
+            database: machine("database-1"),
+        };
+        let form = "<form method=\"post\" action=\"/a\"><button>Send message</button></form>";
+        let site = FakeObservations::default();
+        for (path, status, body) in [("/", 200, form), ("/a", 307, "<main>Saved</main>")] {
+            let page = guest::Page {
+                status,
+                headers: vec![],
+                body: body.into(),
+            };
+            let operations = vec![];
+            let shown = Observation { page, operations };
+            site.shows(&world.app, &person("pupil-1"), path, shown);
+        }
+        let runner = Runner::new(Arc::new(site)).unwrap();
+        let run = yours_testkit::run(runner.run(&check, None, &world));
+        assert!(run.unwrap().passed());
+    }
+
+    /// A list that got longer than the failure document allows must not end in a wrong number.
+    #[test]
+    fn a_failure_has_no_wrong_number() {
+        let screen = Screen {
+            path: Route::new("/").unwrap(),
+            status: None,
+            page: Page::default(),
+        };
+        let at = |place| failure(place, StepKind::Open, FailureReason::NotFound, &screen).is_ok();
+        assert!(at((10, 50)) && !at((11, 1)) && !at((1, 51)));
+    }
+}

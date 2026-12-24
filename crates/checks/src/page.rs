@@ -574,3 +574,67 @@ impl Reader<'_> {
         self.page
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn is_read(html: &str) -> bool {
+        read(html.as_bytes()).is_ok()
+    }
+
+    /// The parser would work on some of these for seconds, and they keep every limit but one.
+    #[test]
+    fn work_that_the_page_does_not_show_counts() {
+        let many =
+            |count: usize, unit: fn(usize) -> String| (0..count).map(unit).collect::<String>();
+        let open = |count| many(count, |n| format!("<b a{n}>")) + &"<b></b>".repeat(20_000);
+        let names = |count| many(count, |n| format!("<p a-name-{n}>"));
+        let one_tag = |count| format!("<p {}>", many(count, |n| format!("a{n} ")));
+        let again = |count| "<body>".to_owned() + &many(count, |n| format!("<html a{n}>x"));
+        for (name, fine, too_much) in [
+            (
+                "every <b> is compared with all open ones",
+                open(20),
+                open(200),
+            ),
+            ("new names have to be looked up", names(400), names(600)),
+            (
+                "attributes of one tag are compared",
+                one_tag(2_000),
+                one_tag(10_000),
+            ),
+            (
+                "a second <html> is sorted into the first",
+                again(900),
+                again(1_100),
+            ),
+        ] {
+            assert!(is_read(&fine), "{name}");
+            assert!(!is_read(&too_much), "{name}");
+        }
+    }
+
+    /// While the parser works, a limit saves time. Then it saves us from calling ourselves too often. Each
+    /// has to hold without the other.
+    #[test]
+    fn the_depth_is_limited_twice() {
+        for (depth, fine) in [(MAX_DEPTH, true), (MAX_DEPTH + 1, false)] {
+            // `html` and `body` are around them.
+            let html = "<div>".repeat(depth - 2);
+            assert_eq!(parse(html.as_bytes()).is_ok(), fine, "{depth}");
+            let html = Html::parse_document(&html);
+            assert_eq!(collect(&html, &HashMap::new()).is_ok(), fine, "{depth}");
+        }
+    }
+
+    #[test]
+    fn a_mark_between_two_pieces_stays() {
+        let mark = "\u{feff}";
+        let first = format!("<p>{}", "a".repeat(PIECE - 3));
+        let page = read(format!("{mark}{first}{mark}b").as_bytes())
+            .ok()
+            .unwrap();
+        assert_eq!(page.text(), format!("{}{mark}b", "a".repeat(PIECE - 3)));
+    }
+}
