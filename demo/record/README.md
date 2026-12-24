@@ -88,6 +88,25 @@ answer. **Not seen on virtax:** how long one round takes, and whether its one qu
 `control` starts and ends the other sessions of the live database. That is why it has to be read once more, and
 tried alone on the VM, before it runs beside a run that counts.
 
+## A take from the film of one tab
+
+The scene from a sentence to a yes is not recorded on this stage. `evidence/golden-1/live.sh` films the one tab in which
+the test program makes the wish (1920x1200, only the page, at its real times), and `label.sh` makes a take of that file:
+
+```bash
+demo/record/label.sh FILM.mp4 TAKE.mp4 REST
+```
+
+The take is 1920x1080: the upper 1920x1020 of the film, cut and not scaled, and under it a black strip of 60 lines with
+one line of text: "A test program types and clicks." and then REST, which is the date of that run and which of the
+stored runs it is, as the stored files say on that day. The strip covers nothing of the page. The first half of the line
+is fixed in the script, so no take of such a run is made without it. It refuses a film of another size and a line of more
+than 95 signs (a longer one can lose its beginning), draws a `%` as it is written, and replaces nothing. The tab's film
+is full-range video, and the take is limited range. The line and where the take came from are written beside it.
+`python3 demo/record/test_label.py` tests it with a fake ffmpeg. Real takes were made on 24 December 2026 and looked at:
+from a film of the offline rehearsal, and from the film of the third run of golden path 1 on virtax (`docs/DEMO.md` says
+how that one was cut before it came here). The takes are not in the repository.
+
 ## Rules for a take
 
 They are in `docs/DEMO.md`, "Rules for the recording". For the stage they mean:
