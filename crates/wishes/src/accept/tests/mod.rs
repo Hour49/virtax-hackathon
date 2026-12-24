@@ -2,6 +2,9 @@
 
 mod answer;
 mod back;
+mod look;
+mod more;
+mod more_answers;
 mod outside;
 mod stage;
 mod start;
