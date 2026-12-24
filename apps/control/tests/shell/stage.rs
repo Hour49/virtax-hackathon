@@ -172,6 +172,14 @@ pub struct Classroom {
 
 /// The machine is shared, so that every person can use the same one.
 pub fn classroom(person: &str) -> Classroom {
+    classroom_on(person, |live| live)
+}
+
+/// The same, with this between the data service and the store.
+pub fn classroom_on(
+    person: &str,
+    between: impl FnOnce(Arc<FakeLive>) -> Arc<dyn LiveStore>,
+) -> Classroom {
     let visitor = Visitor::new(person).on("version-steps", "family-steps", epoch(2));
     let mut machine = visitor.machine();
     machine.purpose = Purpose::App(Serves::Shared {
@@ -189,7 +197,7 @@ pub fn classroom(person: &str) -> Classroom {
         Secret::new([3; 32]),
         Arc::new(FakeClock::new(school_time())),
         ledger,
-        live.clone(),
+        between(live.clone()),
         vec![],
     ));
     let pass = open(&access, visitor.pass());

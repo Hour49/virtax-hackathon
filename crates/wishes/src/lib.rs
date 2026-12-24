@@ -3,6 +3,7 @@
 pub mod accept;
 pub mod build;
 pub mod change;
+mod kind;
 #[cfg(test)]
 #[path = "versions_tests.rs"]
 mod versions;

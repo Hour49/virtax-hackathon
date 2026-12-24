@@ -131,13 +131,6 @@ async fn after_a_try(
     found: serde_json::Value,
     owner: Option<bool>,
 ) -> Shown {
-    let room = MapRoom::new().await;
-    room.adds(&built("a")).await;
-    room.updates(
-        UpdateState::Migrated,
-        vec![stands("a", Some(result), number)],
-    )
-    .await;
     let new = json!({
         "version": "a-2",
         "build": Hash::of(b"a-2"),
@@ -145,7 +138,19 @@ async fn after_a_try(
         "records_of": {},
         "owner": owner.map(|is_fine| json!({ "by": "teacher-1", "is_fine": is_fine })),
     });
-    let tries = json!({ "parent": null, "number": number, "last": { "built": new } });
+    with_the_last_try(number, result, json!({ "built": new })).await
+}
+
+/// `last` as it stands in the ledger.
+async fn with_the_last_try(number: u8, result: VersionResult, last: serde_json::Value) -> Shown {
+    let room = MapRoom::new().await;
+    room.adds(&built("a")).await;
+    room.updates(
+        UpdateState::Migrated,
+        vec![stands("a", Some(result), number)],
+    )
+    .await;
+    let tries = json!({ "parent": null, "number": number, "last": last });
     let row = json!({ "tries": tries, "old_version": null });
     let mut update = room.ledger.updates().await.unwrap().remove(0);
     let row = serde_json::from_value(row).unwrap();
@@ -198,6 +203,59 @@ fn after_a_no_to_a_check_that_proves_nothing_no_other_try_is_announced() {
                 assert_eq!(text.contains(other), other == words, "{other}: {text}");
             }
         }
+    });
+}
+
+/// Until the third try has a result of its own, the one before counts, and that one failed. The third can still pass.
+#[test]
+fn a_third_try_that_is_on_its_way_is_not_a_wish_that_does_not_work() {
+    let nothing_failed_yet = json!({ "own_check": "passed", "comparison": "unsure" });
+    let has_failed = json!({ "own_check": "failed" });
+    let built = |found| {
+        json!({ "built": {
+            "version": "a-2", "build": Hash::of(b"a-2"), "found": found, "records_of": {}, "owner": null,
+        } })
+    };
+    play(async move {
+        for (last, shown, words) in [
+            (json!("running"), "tested", "built and tested again"),
+            (built(json!({})), "tested", "built and tested again"),
+            (
+                built(nothing_failed_yet),
+                "tested",
+                "built and tested again",
+            ),
+            (built(has_failed), "failed", "it does not work"),
+            (json!("not_usable"), "failed", "it does not work"),
+        ] {
+            let page = with_the_last_try(3, VersionResult::Failed, last.clone()).await;
+            assert_eq!(marks(&page, "next")[&1].result, shown, "{last}");
+            let text = wish_says(&page, 1);
+            assert!(text.contains(words), "{words}: {text}");
+        }
+    });
+}
+
+/// It can also wait for a person, or stay behind because of a no. Then nothing shows that it does not work.
+#[test]
+fn a_wish_whose_parent_gives_it_nothing_does_not_say_that_the_parent_does_not_work() {
+    play(async {
+        let room = MapRoom::new().await;
+        room.adds(&built("a")).await;
+        room.adds(&on("b", "a")).await;
+        let twig = stands("b", Some(VersionResult::ParentFailed), 0);
+        let all = vec![stands("a", Some(VersionResult::NeedsPerson), 1), twig];
+        room.updates(UpdateState::Migrated, all).await;
+        let page = room.page().await;
+        let text = wish_says(&page, 2);
+        assert!(
+            text.contains("what it is built on does not come along"),
+            "{text}"
+        );
+        let all = page.text();
+        assert!(!all.contains("built on does not work"), "{all}");
+        // The mark is explained in the same words.
+        assert!(all.matches("built on does not come along").count() > 1);
     });
 }
 

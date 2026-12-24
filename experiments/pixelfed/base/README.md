@@ -1,6 +1,6 @@
 # Pixelfed, before and after a real update
 
-Two unmodified releases of [Pixelfed](https://github.com/pixelfed/pixelfed) (AGPL-3.0) with the same invented people, and
+Two unmodified releases of [Pixelfed](https://github.com/pixelfed/pixelfed) (AGPL-3.0-only) with the same invented people, and
 the plain update from one to the other. This is the ground for first test 3 in SPEC.md. Everything on this
 page ran in plain containers, not on virtax.
 

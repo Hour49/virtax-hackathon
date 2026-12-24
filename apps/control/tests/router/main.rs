@@ -14,6 +14,7 @@ mod headers;
 mod reading;
 mod requests;
 mod rules;
+mod slow_data;
 mod stage;
 mod views;
 mod watch;

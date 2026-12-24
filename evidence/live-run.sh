@@ -12,7 +12,7 @@ ROOT=$(cd "$EVIDENCE/.." && pwd)
 # begin NAME: sets RUN and LABEL (for all that is made), and WORK, a new folder for the raw numbers, which stays.
 # From here on, everything that is said also goes into a file in evidence/NAME/results.
 begin() {
-    local file changed
+    local file changed machines
     changed=$(git -C "$ROOT" status --porcelain -- . ":!evidence/$1/results" | head -1)
     use_our_vm
     RUN=$1-$(random) LABEL=evidence=$RUN
@@ -35,7 +35,8 @@ begin() {
     echo "raw:      $WORK"
     echo "by hand:  bash -c '. infra/lib.sh; use_our_vm; remove_labelled $LABEL'    (only after kill -9)"
     echo
-    [ -z "$(ids machine)" ] || die "somebody uses the VM: there are machines"
+    machines=$(ids machine) # by itself, or a vx that fails would say "none"
+    [ -z "$machines" ] || die "somebody uses the VM: there are machines"
 }
 
 # In a process group of its own: ctrl+c doesn't reach it, and `the_end` ends all of it, with what it has started.

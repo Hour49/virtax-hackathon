@@ -37,6 +37,8 @@ struct Record {
     cookie: Secret<String>,
     /// `None`: the view was pushed out by newer ones of its person.
     forms: Option<Issued>,
+    /// Our page about slow data has loaded itself again, and no page of the app was shown since.
+    has_loaded_again: bool,
 }
 
 #[derive(Default)]
@@ -148,6 +150,7 @@ impl Router {
             code_until: now.plus(self.settings.code_life.as_secs()),
             cookie: Secret::new(random()),
             forms: Some(Issued::default()),
+            has_loaded_again: false,
         };
         self.views().insert(record, now)?;
         Ok(View {
@@ -216,6 +219,19 @@ impl Router {
         Ok(forms.issue(self.outside.ids.as_ref(), now, self.settings.form_life)?)
     }
 
+    /// May our page about slow data load itself again? Once, until the view shows a page of the app.
+    pub(super) fn may_load_again(&self, grant: &Grant) -> bool {
+        let mut views = self.views();
+        let record = views.records.get_mut(&grant.address);
+        record.is_some_and(|record| !std::mem::replace(&mut record.has_loaded_again, true))
+    }
+
+    pub(super) fn shows_the_app(&self, grant: &Grant) {
+        if let Some(record) = self.views().records.get_mut(&grant.address) {
+            record.has_loaded_again = false;
+        }
+    }
+
     pub(super) fn view_is_over(&self, grant: &Grant) -> bool {
         self.views()
             .records
@@ -281,6 +297,7 @@ mod tests {
             code_until: now,
             cookie: secret("cookie"),
             forms: Some(Issued::default()),
+            has_loaded_again: false,
         }
     }
 
