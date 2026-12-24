@@ -4,7 +4,7 @@ use super::Updates;
 use super::look::Begun;
 use super::record::{Going, Halt, not_now};
 use crate::plan::{Event, VersionEvent};
-use yours_core::files::MadeOf;
+use yours_core::files::{MadeOf, NoWay, made_of};
 use yours_core::ids::{BuildHash, Hash, PointId, ReleaseId, UpdateId, VersionId};
 use yours_core::ports::fleet::Retire;
 use yours_core::ports::ledger::LedgerError;
@@ -162,20 +162,27 @@ impl Updates {
         (parent, number): (Option<&BuildHash>, u8),
     ) -> Result<TryOrder, Halt> {
         let old = self.row(id).await?;
-        let old_parent = match &old.parent {
-            AppVersion::Main => self.base(&build_of(&old)?.release).await?,
-            AppVersion::Wish(id) => self.row(id).await?.build.map(|build| build.clean_point),
-        };
         let row = record.versions.get(id);
         Ok(TryOrder {
             parent: self.new_parent(record, &old.parent, parent).await?,
+            old_parent: self.old_parent(&old).await?,
             old,
-            old_parent: old_parent.map(only_this_point),
             version,
             release: record.to.clone(),
             number,
             last_failure: row.and_then(|row| row.last_failure.clone()),
         })
+    }
+
+    /// `None`: something of it is gone, and nothing brings it back. The last step of a switch removes the clean point
+    /// of the release before, so that is so for whatever an update has left behind there.
+    async fn old_parent(&self, old: &VersionRecord) -> Result<Option<MadeOf>, Halt> {
+        let release = &build_of(old)?.release;
+        match made_of(&*self.parts.ledger, &old.parent, release).await {
+            Ok(made_of) => Ok(Some(made_of)),
+            Err(NoWay::NotBuilt(_) | NoWay::NoBase(_)) => Ok(None),
+            Err(NoWay::Ledger(error)) => Err(not_now(error)),
+        }
     }
 
     async fn new_parent(
@@ -184,35 +191,27 @@ impl Updates {
         old: &AppVersion,
         build: Option<&BuildHash>,
     ) -> Result<NewParent, Halt> {
-        let missing = || Halt::NotNow("what the version is built on is not there".to_owned());
-        let (AppVersion::Wish(old), Some(build)) = (old, build) else {
-            let point = self.base(&record.to).await?.ok_or_else(missing)?;
-            return Ok(NewParent {
-                version: AppVersion::Main,
-                on: BuiltOn::Release(record.to.clone()),
-                made_of: only_this_point(point.clone()),
-                point,
+        let (version, on) = if let (AppVersion::Wish(old), Some(build)) = (old, build) {
+            let new = the_tries(record, old).and_then(|tries| match &tries.last {
+                Try::Built(new) if new.build == *build => Some(new.version.clone()),
+                Try::Built(_) | Try::Running | Try::NotUsable => None,
             });
+            let missing = || not_now("what the version is built on is not there");
+            let new = new.ok_or_else(missing)?;
+            (AppVersion::Wish(new), BuiltOn::Version(build.clone()))
+        } else {
+            (AppVersion::Main, BuiltOn::Release(record.to.clone()))
         };
-        let new = the_tries(record, old).and_then(|tries| match &tries.last {
-            Try::Built(new) if new.build == *build => Some(&new.version),
-            Try::Built(_) | Try::Running | Try::NotUsable => None,
-        });
-        let row = self.row(new.ok_or_else(missing)?).await?;
-        let point = build_of(&row)?.clean_point.clone();
+        let made_of = made_of(&*self.parts.ledger, &version, &record.to).await;
+        let made_of = made_of.map_err(not_now)?;
+        let itself = made_of.builds.last().map(|build| &build.clean_point);
         Ok(NewParent {
-            made_of: only_this_point(point.clone()),
-            point,
-            version: AppVersion::Wish(row.id),
-            on: BuiltOn::Version(build.clone()),
+            point: itself.unwrap_or(&made_of.main).clone(),
+            version,
+            on,
+            made_of,
         })
     }
-}
-
-/// Until the code is written: the machine of the app itself, whatever it says.
-fn only_this_point(main: PointId) -> MadeOf {
-    let builds = vec![];
-    MadeOf { main, builds }
 }
 
 /// The same wish of the same person. Nobody shares it before its tests are over.
