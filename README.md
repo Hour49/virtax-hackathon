@@ -5,9 +5,9 @@ Ask for a change in plain words, get your own version of the app, and keep it wh
 <!-- MISSING: the tree of the first complete live update, evidence/golden-2/tree/tree.svg, drawn from its ledger. -->
 *Missing: a picture of a real update. The app is the trunk, each wish is a branch, and each half circle is a release.*
 
-A pupil asks: "Split long tasks into short steps and let me tick them off." An AI writes the change, a check shows whether it works, and
-the pupil tries it in a virtual machine of their own before saying yes. When the app gets a new release, every version is built and tested
-again on a copy of the live system, and nobody is moved to a version that failed.
+A teacher asks: "I give the same homework every year. Let me start from an old task, so I don't have to type it all again." An AI writes the
+change and a check for what it understood, and the teacher tries it in a virtual machine of their own before saying yes. When the app gets a
+new release, every version is built and tested again on a copy of the live system, and nobody is moved to a version that failed.
 
 <!-- MISSING: the video, at most 3 minutes. -->
 *Missing: the video.*
@@ -18,22 +18,23 @@ An entry for the holiday hackathon of [virtax](https://github.com/boxd-sh/virtax
 
 | | Where it ran | Result |
 |---|---|---|
-| **An update from beginning to end,** with people saving, three wishes and a real AI | virtax | **Not passed: [34 of 35 checks](evidence/golden-2/results/golden-2-2026-12-24-131008.txt).** Two of three wishes were built again and moved, the third person kept the old version. Each of 114 confirmed saves was there once. But two pages were errors, a 502 and a 409, and we allow none |
+| **An update from beginning to end,** with people saving, three wishes and a real AI | virtax | **Not passed: [34 of 35 checks](evidence/golden-2/results/golden-2-2026-12-24-131008.txt).** Two of three wishes were built again and moved, the third person kept the old version. Each of 114 confirmed saves was there once. But 2 of 1,028 pages were errors, a 502 and a 409, and we allow none. A test program pressed the owner's buttons, also the yes to both wishes, and the versions of release 1 were put in beforehand |
 | **A hostile version** asks for another person's data in six ways | virtax | Gets nothing: [51 of 51 checks](evidence/golden-3/README.md) in each of two runs. One of the six never worked, not even without our defences, so we can't say what stops it |
-| **28 attack scenes,** each with its defence and, where possible, without it | virtax and this computer | [24 stopped, and we show by what](evidence/attacks/README.md). For 3 we can't show that. **One still works:** two hostile versions together can hold every database connection |
+| **28 attack scenes,** each with its defence and, where possible, without it | virtax and this computer | [24 stopped, and we show by what](https://wishtree.bogdantruta.com/break-it). 3 were stopped or not tried, and we can't show by what. **[One still works](evidence/attacks/README.md):** two hostile versions together can hold every database connection |
 | **Ten wishes** through our own builder | Containers | 9 of 10 came out. Two judges, both AI agents, found [30](evidence/ten-wishes/second-judge/README.md) and [33](evidence/ten-wishes/README.md) of 40 lines right, and only 2 or 3 of the ten wishes right in every line |
-| **The same ten wishes** moved to a new release, by scripts | Containers | [6 of 10](evidence/first-test-2/RESULT.md). Our target was 9. One renamed label stopped the other four |
-| **Faults that we planted,** beside changes that do no harm | Containers | [4 of 5 faults noticed. 2 of 5 harmless changes stopped by mistake](evidence/faults/README.md) |
+| **The same ten sentences,** built by agents before our builder existed, then moved to a new release by scripts | Containers | [6 of 10 survived](evidence/first-test-2/RESULT.md): what was right before was right after, which doesn't mean that all of it was right (19 of 27 lines). Our target was 9. One renamed label stopped the other four |
+| **Faults that we planted,** beside changes that do no harm | Containers | The first ten of sixty planned: [4 of 5 faults noticed, 2 of 5 harmless changes stopped by mistake](evidence/faults/README.md) |
 | **A real app, Pixelfed:** one wish and one real update | A fork on virtax | [The wish survived, twice](experiments/pixelfed/vm/README.md). Scripts and coding agents did it, not our product |
 
-**Not on virtax yet:** the whole way from a sentence to an accepted wish. The recordings of the attacks are also on one page:
-[Try to break it](https://wishtree.bogdantruta.com/break-it).
+**Not on virtax yet:** the whole way from a sentence to an accepted wish. The page with the attacks is made from the
+stored runs by [`evidence/break-it/page`](evidence/break-it/page).
 
 ## What was hard
 
 **Finding out whose fault a changed page is.** After an update every page may look different, and that is no fault. So the same clicks run
 in five worlds: the old app twice, the old app with the wish, the new app, and the new app with the wish. What differs between the first
-two is noise. What the release changed for everybody is not blamed on the wish. The rest is judged
+two is noise. What the release changed for everybody should not be blamed on the wish. It still is when the
+release renames a label: that caused both mistakes with harmless changes above. The rest is judged
 [step by step](crates/updates/src/compare/step.rs), for pages and for saves.
 
 **Moving everybody at one moment, or nobody.** Our server can die in the middle. Then its own notes prove nothing, so
@@ -84,8 +85,8 @@ and a network of its own, and because a running database can be copied together 
 
 - Decisions are plain code without input or output. virtax, the database, the AI and the clock each sit behind a trait.
   [A test](crates/layers/src/lib.rs) fails if a crate depends on something that the [architecture](docs/ARCHITECTURE.md) doesn't allow.
-- Each trait has a real side and a fake one, and [the same tests](crates/testkit/src/suite) run against both. A fake can't prove that forks are kept
-  apart, so everything about isolation also runs on virtax.
+- The traits for virtax, the databases, the AI and the checks have a real side and a fake one, and [the same tests](crates/testkit/src/suite) run
+  against both. A fake can't prove that forks are kept apart, so the attacks from one fork on another run on virtax.
 - An attack has to work once its defence is switched off, or the test that stops it proves nothing. Only test programs have such switches.
 - The AI proposes and the code decides. The check for a wish is written before the change, and it is data and not a program ([D6](docs/ARCHITECTURE.md#decisions)).
 
@@ -107,7 +108,8 @@ evidence/attacks/run.sh
 ```
 
 The first command prints an address, where you choose one of ten invented people. In the second you see our page with the closed frame, but
-the app in it is a fake that says only "The offline app".
+the app in it is a fake that says only "The offline app". The school app and the attacks make Docker networks and remove them again, and on a
+computer with Tailscale that can stop name lookups for a moment.
 
 **On real virtax:** [infra](infra/README.md) puts it into a VM on a Linux computer with KVM and about 11 GiB of free memory. Then:
 
@@ -125,15 +127,16 @@ apps/control/tests/golden-2-live.sh      # the whole update. AI=claude lets the 
 - virtax runs in a VM on a busy desktop PC, so we publish no speed.
 - The way to the AI through `claude -p` is for the owner's own wishes. A public demo needs a key.
 
-All limits that we know are in [docs/KNOWN.md](docs/KNOWN.md).
+The longer list is in [docs/KNOWN.md](docs/KNOWN.md).
 
 ## Written by AI agents
 
-Coding agents wrote most of the code, the tests and the texts. People set the goals and took the open decisions. An agent that is not the
-author reads each part before it goes in, and the judges above are agents too.
+Coding agents wrote most of the code, the tests and the texts. People set the goals and took the large decisions. The judges above are
+agents too. Our rule is that an agent that is not the author reads each change. Since 24 December that reader comes from the same AI
+provider as the author. Most of this can't be checked on GitHub: on 24 December, 49 of the 87 pull requests merged into `next` had no comment or review.
 <!-- MISSING: what a person has read. Ask the owner, don't guess. -->
-We know of no person who has read all of it. The agents' rules are in [CLAUDE.md](CLAUDE.md). That file and the ones in `docs/`
-were adapted from working rules that existed before the event. No code was brought in.
+We know of no person who has read all of it. The agents' rules are in [CLAUDE.md](CLAUDE.md). That file and the first
+ones in `docs/` were adapted from working rules that existed before the event. No code was brought in.
 
 ## Licences
 
