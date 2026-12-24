@@ -4,7 +4,7 @@ use crate::stage::{Stage, fork_of, play, settle};
 use std::time::Duration;
 use tokio::time::Instant;
 use yours_core::machine::Purpose;
-use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, NewBuild, WorldCopy};
+use yours_core::ports::fleet::{Fleet, FleetError, MadeFor, NewBuild, SecondApp, WorldCopy};
 use yours_core::ports::guest::Workspace;
 use yours_core::ports::platform::Points;
 use yours_core::ports::platform::Which;
@@ -212,6 +212,7 @@ fn a_test_world_has_one_network_of_its_own() {
         let points = Points::list(&*stage.platform, &Which::AllOurs).await;
         assert_eq!(points.unwrap().len(), 3);
         let copy = WorldCopy {
+            beside: None,
             made_for: MadeFor::Check(version("steps")),
             app: stage.base().await,
             serves: main_app("release-1"),
@@ -226,6 +227,37 @@ fn a_test_world_has_one_network_of_its_own() {
         let world = World::Test(one.id);
         let held = stage.lease_in(&world, &main_app("release-1")).await;
         assert_eq!(held.unwrap().machine, one.app);
+        stage.assert_clean();
+    });
+}
+
+/// Nobody may get a world in which only one of them works.
+#[test]
+fn a_test_world_with_a_broken_app_leaves_nothing() {
+    play(async {
+        let stage = Stage::new().await;
+        let (good, broken) = (stage.base().await, stage.broken_app(BROKEN).await);
+        let database = stage.database().await;
+        let before = stage.platform.everything();
+        let rows = stage.rows().await;
+        for (first, second) in [(&good, &broken), (&broken, &good)] {
+            let copy = WorldCopy {
+                made_for: MadeFor::Check(version("steps")),
+                app: first.clone(),
+                serves: main_app("release-1"),
+                database: database.clone(),
+                beside: Some(SecondApp {
+                    app: second.clone(),
+                    serves: main_app("release-2"),
+                }),
+            };
+            let world = stage.fleet.copy_world(&copy).await;
+            let is_broken = matches!(world, Err(FleetError::CannotStart { .. }));
+            assert!(is_broken, "{world:?}");
+            settle().await;
+            assert_eq!(stage.platform.everything(), before);
+            assert_eq!(stage.rows().await, rows);
+        }
         stage.assert_clean();
     });
 }

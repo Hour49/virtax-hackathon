@@ -8,7 +8,7 @@ use yours_core::access::Arrived;
 use yours_core::access::PersonAccess;
 use yours_core::formats::class_app_v1::{ExtraRef, Read, Write};
 use yours_core::formats::class_app_v2;
-use yours_core::ids::{JobId, PersonId, SaveStep};
+use yours_core::ids::{ExtraKey, FamilyId, JobId, PersonId, SaveStep};
 use yours_core::ports::live::{
     AccessChange, ChangeError, DataError, Job, LiveStore, Saved, Session, StoreError,
 };
@@ -158,6 +158,15 @@ impl LiveStore for Store {
         record: &'a ExtraRef,
     ) -> Answer<'a, Option<serde_json::Value>, StoreError> {
         self.inner.record(world, person, record)
+    }
+
+    fn records<'a>(
+        &'a self,
+        world: &'a World,
+        person: &'a PersonId,
+        family: &'a FamilyId,
+    ) -> Answer<'a, Vec<ExtraKey>, StoreError> {
+        self.inner.records(world, person, family)
     }
 
     fn access<'a>(

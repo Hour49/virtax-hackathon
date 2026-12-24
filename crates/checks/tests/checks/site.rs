@@ -236,6 +236,7 @@ pub fn check(steps: Value) -> Check {
 
 pub fn world() -> TestWorld {
     TestWorld {
+        beside: None,
         id: TestWorldId::new("world-1").unwrap(),
         app: machine("app-1"),
         database: machine("database-1"),

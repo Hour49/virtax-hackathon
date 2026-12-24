@@ -253,6 +253,7 @@ fn nobody_goes_to_sleep_for_something_that_does_not_fit_anyway() {
     play(async {
         let stage = Stage::new().await;
         let copy = WorldCopy {
+            beside: None,
             made_for: MadeFor::Check(version("steps")),
             app: stage.base().await,
             serves: main_app("release-1"),

@@ -1,5 +1,5 @@
-//! Fakes that give the answers of a test: `Checks`, `Rebuild` and `Observations`. For what they do
-//! not know, they fail and say so.
+//! Fakes that give the answers of a test: `Checks`, `Rebuild` and `Observations`, once from a list and
+//! once from a function. For what they do not know, they fail and say so.
 
 use crate::fault::Faults;
 use crate::lock;
@@ -11,15 +11,16 @@ use yours_core::formats::check::{
     Action, Check, Expectation, Failure, FailureReason, Observed, Step, StepKind,
 };
 use yours_core::formats::class_app_v1::ExtraRef;
+use yours_core::formats::release::{ContractName, FieldName, OperationKind, OperationName};
 use yours_core::formats::{FormatOne, Route};
-use yours_core::ids::{FamilyId, MachineId, PersonId, TestWorldId, VersionId};
+use yours_core::ids::{FamilyId, Hash, MachineId, PersonId, TestWorldId, VersionId};
 use yours_core::ports::fleet::TestWorld;
-use yours_core::ports::guest::PageRequest;
+use yours_core::ports::guest::{Page, PageRequest};
 use yours_core::ports::live::StoreError;
 use yours_core::ports::model::ModelError;
 use yours_core::ports::versions::{
-    CheckError, CheckRun, Checks, Observation, Observations, Rebuild, RebuildError, RebuildOrder,
-    Rebuilt, StepRun, VisitError,
+    CheckError, CheckRun, Checks, DataOperation, Observation, Observations, Rebuild, RebuildError,
+    RebuildOrder, Rebuilt, StepRun, VisitError,
 };
 use yours_core::text::Invalid;
 
@@ -231,5 +232,97 @@ impl Observations for FakeObservations {
             let id = (world.clone(), person.clone(), name(record));
             Ok(lock(&self.records).get(&id).cloned())
         })
+    }
+}
+
+/// Who asked what in a visit.
+#[derive(Clone)]
+pub struct Asked {
+    pub machine: MachineId,
+    pub person: PersonId,
+    pub request: PageRequest,
+}
+
+type Answers = Box<dyn Fn(&Asked) -> Result<Observation, VisitError> + Send + Sync>;
+
+/// `Observations` whose pages come from a function, so they can follow from what was saved before. It
+/// keeps every request, and has no records.
+pub struct FakeApp {
+    answers: Answers,
+    asked: Mutex<Vec<Asked>>,
+}
+
+impl FakeApp {
+    pub fn new(
+        answers: impl Fn(&Asked) -> Result<Observation, VisitError> + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            answers: Box::new(answers),
+            asked: Mutex::default(),
+        }
+    }
+
+    /// Every request so far, in order.
+    pub fn asked(&self) -> Vec<Asked> {
+        lock(&self.asked).clone()
+    }
+}
+
+impl Observations for FakeApp {
+    fn visit<'a>(
+        &'a self,
+        machine: &'a MachineId,
+        person: &'a PersonId,
+        request: &'a PageRequest,
+    ) -> Answer<'a, Observation, VisitError> {
+        Box::pin(async move {
+            let asked = Asked {
+                machine: machine.clone(),
+                person: person.clone(),
+                request: request.clone(),
+            };
+            lock(&self.asked).push(asked.clone());
+            (self.answers)(&asked)
+        })
+    }
+
+    fn record<'a>(
+        &'a self,
+        _: &'a TestWorldId,
+        _: &'a PersonId,
+        _: &'a ExtraRef,
+    ) -> Answer<'a, Option<Value>, StoreError> {
+        let why = "this fake has no records".to_owned();
+        Box::pin(async { Err(StoreError::Failed { why }) })
+    }
+}
+
+/// A page with this status and HTML, made without a data operation.
+pub fn html(status: u16, body: &str) -> Observation {
+    Observation {
+        page: Page {
+            status,
+            headers: vec![],
+            body: body.as_bytes().to_vec(),
+        },
+        operations: vec![],
+    }
+}
+
+/// The version asked for this small record of the person, and got an answer.
+#[allow(clippy::unwrap_used)] // As the other builders of test data.
+pub fn asks_for(family: &str, key: &str) -> DataOperation {
+    let field = |(name, value): (&str, &str)| {
+        let json = Value::from(value).to_string();
+        (FieldName::new(name).unwrap(), Hash::of(json.as_bytes()))
+    };
+    DataOperation {
+        contract: ContractName::new("class-app-v1").unwrap(),
+        operation: OperationName::new("extras.get").unwrap(),
+        kind: OperationKind::Read,
+        about: vec![],
+        classes: vec![],
+        content: [("family", family), ("key", key)].map(field).into(),
+        allowed: true,
     }
 }

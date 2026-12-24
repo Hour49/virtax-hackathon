@@ -41,6 +41,12 @@ State them plainly. The README and the video script are written from this file.
 - If our own program is ended three times while it tests the same version, that version is not carried over, although nothing
   may be wrong with it. We can't tell whether the version ended it. Its people stay safe. A failure that our program can still
   report, such as a database that does not answer, costs the version nothing: the update waits.
+- Whether a rebuilt wish still finds somebody's old records is seen only on pages that links lead to. We see that the version
+  asks for the record, not that it shows it. If the old version shows none of somebody's records any more, that person's test
+  passes without having compared anything. The log counts these cases.
+- The test of an old version with the new data finds only what the owner's checks save. If they save nothing, no old version
+  counts as safe. The same happens if the checks of the two releases get in each other's way, for example when both hand in
+  the same assignment as the same pupil: that works only once.
 - While the live system is copied for an update, saves are refused for a moment (at most 5 seconds). Nothing of them is stored.
   Making them wait instead is being built (#40).
 - After a switch, nobody can go back to an older version of theirs until the update is cleared up.

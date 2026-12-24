@@ -309,11 +309,29 @@ impl Stage {
         self.capture_database(&made_by).await.0
     }
 
+    /// A clean point whose app says that it is broken. The fleet itself never makes one.
+    pub async fn broken_app(&self, text: &str) -> PointId {
+        let files = [("pages/steps.php", text)];
+        let made_by = operation("a-broken-app");
+        self.capture("broken", 'e', &files, &made_by).await.0
+    }
+
     async fn capture_database(&self, made_by: &OperationId) -> (PointId, MachineId) {
+        self.capture("database", 'd', &[], made_by).await
+    }
+
+    async fn capture(
+        &self,
+        name: &str,
+        letter: char,
+        files: &[(&str, &str)],
+        made_by: &OperationId,
+    ) -> (PointId, MachineId) {
+        let digest = letter.to_string().repeat(64);
         let source = AppSource::Image {
-            reference: ImageRef::new(format!("database@sha256:{}", "d".repeat(64))).unwrap(),
+            reference: ImageRef::new(format!("{name}@sha256:{digest}")).unwrap(),
         };
-        add_app(&self.platform, &source, &[]);
+        add_app(&self.platform, &source, files);
         let AppSource::Image { reference } = &source else {
             unreachable!("it is an image")
         };
