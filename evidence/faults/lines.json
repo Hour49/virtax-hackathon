@@ -1,0 +1,12 @@
+[
+  {"id": "F01", "wish": 1, "version": "F01.txt"},
+  {"id": "F02", "wish": 5, "version": "F02.txt"},
+  {"id": "F03", "wish": 6, "ends_with_the_style_of_the_release": true},
+  {"id": "F04", "wish": 2, "version": "F04.txt"},
+  {"id": "F05", "wish": 8, "version": "F05.txt"},
+  {"id": "H01", "wish": 6},
+  {"id": "H02", "wish": 1, "release": "H02-release.txt"},
+  {"id": "H03", "wish": 4, "release": "H03-release.txt"},
+  {"id": "H04", "wish": 1, "release": "H04-release.txt"},
+  {"id": "H05", "wish": 2}
+]

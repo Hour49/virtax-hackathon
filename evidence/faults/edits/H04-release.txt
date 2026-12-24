@@ -1,0 +1,8 @@
+CHANGE 1
+FILE pages/submissions.php
+SEARCH
+            . '<th scope="row">' . h($pupil['name']) . '</th>'
+REPLACE
+            . '<th scope="row">' . h($pupil['name']) . ' <span class="muted">Class ' . h($class['name']) . '</span></th>'
+END
+DONE
