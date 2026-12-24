@@ -2,6 +2,7 @@
 
 use crate::pages::{ActivePage, PageEnd, Pages, SaveUncertain};
 use crate::pass::{Key, authentic, sign};
+use crate::watch::{Note, Watch, Watched};
 use crate::{Error, Operation, Output};
 use std::fmt;
 use std::sync::Arc;
@@ -65,8 +66,23 @@ impl Access {
     /// The router calls it when it forwards a page request. The answer is the pass for the machine.
     pub fn open(&self, page: ActivePage) -> Result<Secret<String>, Error> {
         let wire = sign(&self.key, &page.pass)?;
-        self.pages.open(page, self.clock.now())?;
+        self.pages.open(page, None, self.clock.now())?;
         Ok(wire)
+    }
+
+    /// Like `open`, and writes down what comes with this pass, at most `most` operations. For a visit to
+    /// a test world.
+    pub fn open_watched(&self, page: ActivePage, most: usize) -> Result<Secret<String>, Error> {
+        let wire = sign(&self.key, &page.pass)?;
+        let watch = Watch::new(most);
+        self.pages.open(page, Some(watch), self.clock.now())?;
+        Ok(wire)
+    }
+
+    /// Like `end`, and gives the recording away. `None`: the page has ended already, or nobody watched
+    /// it. That is not the same as a page without operations.
+    pub fn end_watched(&self, request: &RequestId) -> Option<Watched> {
+        self.pages.end_watched(request)
     }
 
     /// The router calls it when the page request is over, however it ended. From then on nothing
@@ -102,8 +118,26 @@ impl Access {
         operation: &Operation,
     ) -> Result<Output, Error> {
         let pass = wire.and_then(|wire| authentic(&self.key, wire));
-        // Before the first `await`: whoever waits for the ledger has a place already.
         let own = pass.as_ref().filter(|pass| pass.machine == *machine);
+        // Before the first `await`, so the list has the order in which they arrived.
+        let note = own.map(|pass| Note::new(&self.pages, pass, operation));
+        let note = note.transpose()?.flatten();
+        let result = self.decide(machine, pass.as_ref(), own, operation).await;
+        if let Some(note) = note {
+            note.over(&result);
+        }
+        result
+    }
+
+    /// `own` is the pass, if it is for this machine.
+    async fn decide(
+        &self,
+        machine: &MachineId,
+        pass: Option<&Pass>,
+        own: Option<&Pass>,
+        operation: &Operation,
+    ) -> Result<Output, Error> {
+        // Before the first `await`: whoever waits for the ledger has a place already.
         let place = self.pages.place(own, self.most_running)?;
         let wishes = match own.filter(|_| place.has_page()) {
             Some(pass) => self.wishes(pass.app_version.clone()).await,
@@ -118,12 +152,12 @@ impl Access {
             Operation::Save { form, .. } => Some(form),
         };
         let saves = form.is_some();
-        let names = pass.as_ref().map(|pass| &pass.request);
+        let names = pass.map(|pass| &pass.request);
         let (arrived, time) = place.start(names, saves, |page| {
             // A refusal says more than the ledger's failure, so it goes first.
             let none = Wishes::default();
             let known = wishes.as_ref().unwrap_or(&none);
-            let checked = check(machine.as_ref(), pass.as_ref(), page, known, form, now)?;
+            let checked = check(machine.as_ref(), pass, page, known, form, now)?;
             wishes.as_ref().map_err(|error| *error)?;
             Ok(checked)
         })?;

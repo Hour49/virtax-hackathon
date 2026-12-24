@@ -96,8 +96,6 @@ class School:
         pupils = self.pupils(person)
         role = self.people[person]['role']
         resource = op.split('.')[0]
-        if resource == 'extras' and parameters['family'] != 'family-steps':
-            raise Refused()
         if write:
             if resource == 'assignments' and not (role == 'teacher' and body['class'] in classes and body['deadline'] > self.seed['now']):
                 raise Refused()

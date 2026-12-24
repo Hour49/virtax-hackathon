@@ -15,11 +15,13 @@ use yours_core::secret::Secret;
 
 /// The three secrets of the `live` profile.
 pub const DOORMAN_KEY: &str = "CONTROL_DOORMAN_KEY";
-/// With the password in it.
+/// The password of our databases in machines.
+pub const DATABASE_PASSWORD: &str = "CONTROL_MACHINE_DATABASE_PASSWORD";
+/// A database at an address, only for `load-school`. With the password in it.
 pub const DATABASE_URL: &str = "CONTROL_DATABASE_URL";
 /// The key of virtax's API.
 pub const VIRTAX_KEY: &str = "CONTROL_VIRTAX_KEY";
-/// The shortest key that the doorman may have, in characters.
+/// The shortest key that the doorman and our databases may have, in characters.
 pub const SHORTEST_KEY: usize = 32;
 
 #[derive(Debug, Clone)]
@@ -74,7 +76,9 @@ pub enum Outside {
 pub struct Real {
     pub ledger_file: PathBuf,
     pub doorman_key: Secret<String>,
-    pub database_url: Secret<String>,
+    pub database_password: Secret<String>,
+    /// Postgres, with nothing in it. The live database and the test schools begin with it.
+    pub database_image: ImageRef,
     pub virtax: Virtax,
     /// The release that this image is. We can make its base. Those of later releases come from updates.
     pub release: ReleaseId,
@@ -85,7 +89,8 @@ pub struct Real {
 pub struct Virtax {
     pub api: String,
     pub key: Secret<String>,
-    /// The label on everything we make there. Two systems on one server need two marks.
+    /// The label on everything we make there. In the profile it is a name for people, and `live::marked` adds the
+    /// name of the ledger.
     pub mark: String,
     /// For calls that wait. The first disk from a new image took up to 146 s.
     pub long: Duration,
@@ -213,6 +218,7 @@ fn known_fields(fields: &Map<String, Value>, profile: &str) -> Result<(), Settin
         "virtax_long_seconds",
         "release",
         "app_image",
+        "database_image",
     ];
     for field in fields.keys() {
         if !COMMON.contains(&field.as_str())
@@ -332,7 +338,7 @@ fn real(
     Ok(Real {
         ledger_file: ledger_file.into(),
         doorman_key: key(environment, DOORMAN_KEY, SHORTEST_KEY)?,
-        database_url: database_url(environment)?,
+        database_password: key(environment, DATABASE_PASSWORD, SHORTEST_KEY)?,
         virtax: Virtax {
             api: virtax_api(fields)?,
             mark: virtax_mark(fields)?,
@@ -340,8 +346,13 @@ fn real(
             key: key(environment, VIRTAX_KEY, 1)?,
         },
         release: ReleaseId::new(word(fields, "release")?).map_err(|_| wrong("release"))?,
-        app_image: ImageRef::new(word(fields, "app_image")?).map_err(|_| wrong("app_image"))?,
+        app_image: image(fields, "app_image")?,
+        database_image: image(fields, "database_image")?,
     })
+}
+
+fn image(fields: &Map<String, Value>, field: &str) -> Result<ImageRef, SettingsError> {
+    ImageRef::new(word(fields, field)?).map_err(|_| wrong(field))
 }
 
 /// It goes into a header, so it has no spaces and no line ends.
@@ -357,7 +368,7 @@ fn key(
     Ok(Secret::new(key))
 }
 
-/// Also for `load-school`, which reads nothing else.
+/// For `load-school`, which reads nothing else.
 pub fn database_url(
     environment: &dyn Fn(&str) -> Option<OsString>,
 ) -> Result<Secret<String>, SettingsError> {
