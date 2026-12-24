@@ -1,0 +1,374 @@
+//! The plan of a wish, and what its steps do. All that a step knows is the input and what the done steps
+//! say.
+
+use super::app::{App, as_text, clean_point, read};
+use super::frozen::{self, FrozenCheck};
+use super::question::AboutCheck;
+use super::{End, NewWish, No, NotUsable, NotYet, Settings, Tools};
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+use yours_core::Answer;
+use yours_core::operation::{Found, Made, Outcome, RunError, SoFar, Step, StepError};
+use yours_core::ports::fleet::FleetError;
+use yours_core::ports::model::{ModelError, Question};
+use yours_core::serves::World;
+use yours_core::version::{Sharing, VersionRecord, WishState};
+
+/// The input of the operation. A wish goes on with the settings that it began with, or the same question
+/// would be a new one and cost again.
+#[derive(Serialize, Deserialize)]
+pub(super) struct Asked {
+    pub wish: NewWish,
+    pub settings: Settings,
+}
+
+/// One wish at work.
+pub(super) struct Job {
+    pub tools: Arc<Tools>,
+    pub asked: Asked,
+}
+
+/// What a step is for. The number is the one of the try.
+#[derive(Clone, Copy)]
+enum Does {
+    App,
+    Check(u8),
+    Code(u8),
+    Blocks,
+}
+
+const PLAN: [(&str, Does); 8] = [
+    ("app", Does::App),
+    ("check-1", Does::Check(1)),
+    ("check-2", Does::Check(2)),
+    ("check-3", Does::Check(3)),
+    ("code-1", Does::Code(1)),
+    ("code-2", Does::Code(2)),
+    ("code-3", Does::Code(3)),
+    ("blocks", Does::Blocks),
+];
+
+/// What a done step says, as the ledger keeps it.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Done {
+    /// It was not needed any more.
+    Skipped,
+    App(App),
+    Frozen(#[serde(deserialize_with = "frozen::from_done_step")] FrozenCheck),
+    Unusable(Unusable),
+    No(No),
+}
+
+/// An answer that used up its try.
+#[derive(Serialize, Deserialize)]
+pub(super) struct Unusable {
+    /// `None`: it was cut off.
+    pub answer: Option<String>,
+    pub why: String,
+}
+
+/// Why a step does not get to its end.
+pub(super) enum Stop {
+    /// The try is used up.
+    Unusable(NotUsable),
+    /// The wish has ended.
+    No(No),
+    /// Our own side is in trouble. No try is used.
+    Later { why: String },
+    /// The same, but the same run may go well the next time.
+    Visit { why: String },
+    /// A test world can still be there. No wish ends before it is gone.
+    Left { why: String },
+}
+
+pub(super) fn later(why: impl ToString) -> Stop {
+    let why = why.to_string();
+    Stop::Later { why }
+}
+
+impl Stop {
+    fn why(self) -> String {
+        match self {
+            Self::Unusable(NotUsable(why))
+            | Self::Later { why }
+            | Self::Visit { why }
+            | Self::Left { why } => why,
+            Self::No(no) => no.to_string(),
+        }
+    }
+}
+
+impl From<NotUsable> for Stop {
+    fn from(why: NotUsable) -> Self {
+        Self::Unusable(why)
+    }
+}
+
+impl From<FleetError> for Stop {
+    fn from(error: FleetError) -> Self {
+        match error {
+            FleetError::NotBuilt => Self::No(No::Updated),
+            FleetError::Full
+            | FleetError::StillStarting
+            | FleetError::CannotStart { .. }
+            | FleetError::OtherBase
+            | FleetError::Platform(_)
+            | FleetError::Ledger(_) => later(error),
+        }
+    }
+}
+
+/// Where a wish stands.
+enum Stand {
+    New,
+    /// The files are read. `last` is the last answer about the check.
+    Read {
+        app: App,
+        last: Option<Unusable>,
+    },
+    Frozen,
+    Ended(No),
+}
+
+impl Stand {
+    /// `made` is what the step with this name says. `None`: it is not done yet.
+    fn read<'a>(made: impl Fn(&str) -> Option<&'a Made>) -> Result<Self, String> {
+        let mut stand = Self::New;
+        for (name, _) in PLAN {
+            let Some(made) = made(name) else { continue };
+            let done = Done::deserialize(made).map_err(|error| format!("{name}: {error}"))?;
+            let next = stand.after(done);
+            stand = next.ok_or_else(|| format!("{name} does not fit to the steps before it"))?;
+        }
+        Ok(stand)
+    }
+
+    /// `None` if no step can say this here.
+    fn after(self, done: Done) -> Option<Self> {
+        Some(match (self, done) {
+            (stand, Done::Skipped) => stand,
+            (_, Done::No(no)) => Self::Ended(no),
+            (Self::New, Done::App(app)) => Self::Read { app, last: None },
+            (Self::Read { app, .. }, Done::Unusable(last)) => Self::Read {
+                app,
+                last: Some(last),
+            },
+            (Self::Read { .. }, Done::Frozen(_)) => Self::Frozen,
+            _ => return None,
+        })
+    }
+}
+
+struct WishStep {
+    job: Arc<Job>,
+    name: &'static str,
+    does: Does,
+}
+
+pub(super) fn plan(tools: &Arc<Tools>, asked: Asked) -> Vec<Box<dyn Step>> {
+    let tools = Arc::clone(tools);
+    let job = Arc::new(Job { tools, asked });
+    let step = |(name, does)| -> Box<dyn Step> {
+        let job = Arc::clone(&job);
+        Box::new(WishStep { job, name, does })
+    };
+    PLAN.into_iter().map(step).collect()
+}
+
+impl Step for WishStep {
+    fn name(&self) -> &str {
+        self.name
+    }
+
+    fn run<'a>(&'a self, so_far: &'a SoFar) -> Answer<'a, Made, StepError> {
+        Box::pin(async move {
+            let stand = Stand::read(|name| so_far.made(name)).map_err(unknown)?;
+            let done = match self.job.work(self.does, stand).await {
+                Ok(done) => done,
+                Err(Stop::No(no)) => Done::No(no),
+                Err(stop) => return Err(unknown(stop.why())),
+            };
+            serde_json::to_value(&done).map_err(unknown)
+        })
+    }
+
+    /// A step can always be repeated. It removes the test worlds of the time before, and the same
+    /// question gets the answer that was kept.
+    fn look<'a>(&'a self, _: &'a SoFar) -> Answer<'a, Found, StepError> {
+        Box::pin(async { Ok(Found::RunAgain) })
+    }
+
+    fn undo<'a>(&'a self, _: &'a SoFar, _: Option<&'a Made>) -> Answer<'a, (), StepError> {
+        Box::pin(async {
+            let removed = self.job.remove_worlds().await;
+            removed.map_err(|stop| unknown(stop.why()))
+        })
+    }
+}
+
+/// The operation stays open. After `Failed` it would be undone, and the reason forgotten.
+fn unknown(why: impl ToString) -> StepError {
+    let why = why.to_string();
+    StepError::Unknown { why }
+}
+
+impl Job {
+    async fn work(&self, does: Does, stand: Stand) -> Result<Done, Stop> {
+        // After a crash, a test world of this wish can still be there. It goes before the question, or
+        // trouble with that one would keep it for as long as the wish waits.
+        self.remove_worlds().await?;
+        match (does, stand) {
+            (Does::App, _) => self.app().await.map(Done::App),
+            (Does::Check(number), Stand::Read { app, last }) => {
+                self.check(&app, last, number).await
+            }
+            (Does::Code(number), Stand::Frozen) => {
+                Err(later(format!("code-{number} is not written yet")))
+            }
+            (Does::Blocks, _) => {
+                self.save(WishState::NotBuilt).await?;
+                Ok(Done::Skipped)
+            }
+            (Does::Check(_) | Does::Code(_), _) => Ok(Done::Skipped),
+        }
+    }
+
+    /// The whole row, made from the input. Nobody else changes it while the wish is worked on.
+    async fn save(&self, state: WishState) -> Result<(), Stop> {
+        let wish = self.asked.wish.clone();
+        let row = VersionRecord {
+            id: wish.version,
+            parent: wish.parent,
+            family: wish.family,
+            author: wish.author,
+            words: wish.words,
+            state,
+            sharing: Sharing::Private,
+            cannot_start: false,
+            build: None,
+        };
+        let saved = self.tools.ports.ledger.save_version(&row).await;
+        saved.map_err(later)
+    }
+
+    async fn app(&self) -> Result<App, Stop> {
+        // The data service finds the family of a version in its row.
+        self.save(WishState::Asked).await?;
+        let ports = &self.tools.ports;
+        let live = ports.release.live(&World::Live).await.map_err(later)?;
+        let release = live.release;
+        let base = ports.ledger.base(&release).await.map_err(later)?;
+        let school = base.ok_or(FleetError::NotBuilt)?.school;
+        let parent = clean_point(&*ports.ledger, &self.asked.wish.parent, &release).await?;
+        let files = as_text(read(ports, &parent).await?);
+        let files = files.map_err(|NotUsable(why)| Stop::No(No::Owner { why }))?;
+        Ok(App {
+            release,
+            parent,
+            school,
+            files,
+        })
+    }
+
+    /// `None`: the answer was cut off.
+    async fn ask(&self, question: &Question) -> Result<Option<String>, Stop> {
+        match self.tools.ports.model.ask(question).await {
+            Ok(reply) => Ok(Some(reply.text)),
+            Err(ModelError::CutOff) => Ok(None),
+            Err(error) => Err(later(error)),
+        }
+    }
+
+    fn cut_off(&self, advice: &str) -> Done {
+        let most = with_commas(self.asked.settings.max_answer_tokens);
+        let why = format!("The answer was cut off at {most} tokens. {advice}");
+        Done::Unusable(Unusable { answer: None, why })
+    }
+
+    async fn check(&self, app: &App, last: Option<Unusable>, try_number: u8) -> Result<Done, Stop> {
+        let Asked { wish, settings } = &self.asked;
+        let about = AboutCheck {
+            files: &app.files,
+            school: &self.tools.school,
+            role: wish.role,
+            words: &wish.words,
+            last,
+        };
+        let question = about.question(settings, try_number);
+        let Some(answer) = self.ask(&question).await? else {
+            return Ok(self.cut_off("Write a shorter test."));
+        };
+        let frozen = self.freeze(app, &answer).await;
+        used_up(frozen.map(Done::Frozen), answer)
+    }
+
+    /// From an answer to a check that counts.
+    async fn freeze(&self, app: &App, answer: &str) -> Result<FrozenCheck, Stop> {
+        let draft = self.tools.known.draft(answer)?;
+        self.save(WishState::Sorted).await?;
+        let first = self.run(app, &draft.check).await?;
+        // A second run could not save it.
+        draft.is_useful(&first)?;
+        let second = self.run(app, &draft.check).await?;
+        Ok(FrozenCheck::freeze(draft, &first, &second)?)
+    }
+}
+
+/// An answer that cannot be used is a result: the next try learns from it.
+fn used_up(ended: Result<Done, Stop>, answer: String) -> Result<Done, Stop> {
+    match ended {
+        Err(Stop::Unusable(NotUsable(why))) => Ok(Done::Unusable(Unusable {
+            answer: Some(answer),
+            why,
+        })),
+        ended => ended,
+    }
+}
+
+/// How the operation ended, or why it did not.
+pub(super) fn end(outcome: Result<Outcome, RunError>) -> Result<End, NotYet> {
+    let made = match outcome {
+        Ok(Outcome::Done(made)) => made,
+        Ok(Outcome::StillOpen { step, why }) => {
+            let why = match why {
+                StepError::Unknown { why } | StepError::Failed { why } => why,
+                StepError::Platform(error) => error.to_string(),
+            };
+            return Err(super::later(format!("{step}: {why}")));
+        }
+        // Somebody took it back by hand.
+        Ok(Outcome::Undone { .. }) | Err(RunError::NotFound) => return Err(NotYet::NoSuchWish),
+        Err(RunError::AlreadyRunning) => return Err(NotYet::Running),
+        Err(RunError::Ledger(error)) => return Err(error.into()),
+        Err(error @ (RunError::Stopped | RunError::SameName | RunError::OtherPlan)) => {
+            return Err(super::later(error));
+        }
+    };
+    let no = match Stand::read(|name| made.get(name)).map_err(super::later)? {
+        Stand::New => return Err(super::later("no step says what the app is")),
+        Stand::Read { .. } => No::NoCheck,
+        Stand::Frozen => No::NoCode,
+        Stand::Ended(no) => no,
+    };
+    Ok(End::No(no))
+}
+
+/// `16,000`
+fn with_commas(number: u32) -> String {
+    match number {
+        0..1000 => number.to_string(),
+        _ => format!("{},{:03}", with_commas(number / 1000), number % 1000),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_long_number_has_commas() {
+        let numbers = [0, 999, 1_000, 16_000, 1_000_005].map(with_commas);
+        assert_eq!(numbers, ["0", "999", "1,000", "16,000", "1,000,005"]);
+    }
+}

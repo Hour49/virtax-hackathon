@@ -83,6 +83,8 @@ macro_rules! through {
 through!(LiveStore for FakeLive {
     #[plain] read(from: &'a Arrived, read: &'a Read, now: Time) -> serde_json::Value, DataError;
     #[plain] save(from: &'a Arrived, step: SaveStep, write: &'a Write, now: Time) -> Saved, DataError;
+    #[plain] read_v2(from: &'a Arrived, read: &'a Read, now: Time) -> serde_json::Value, DataError;
+    #[plain] save_v2(from: &'a Arrived, step: SaveStep, write: &'a yours_core::formats::class_app_v2::Write, now: Time) -> Saved, DataError;
     #[plain] record(world: &'a World, person: &'a PersonId, record: &'a ExtraRef) -> Option<serde_json::Value>, StoreError;
     #[plain] access(world: &'a World, person: &'a PersonId) -> Option<PersonAccess>, StoreError;
     #[plain] everyone(world: &'a World) -> Vec<(PersonId, PersonAccess)>, StoreError;
