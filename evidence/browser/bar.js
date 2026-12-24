@@ -11,7 +11,31 @@ const APP = "<!doctype html><title>app</title><p>app</p>";
 // One line: a button of 44 px, 4 px above and below, and the line under it.
 const ONE_LINE = 56;
 const PHONES = [390, 360];
-const LINKS = ["Normal app", "Try your new version", "My wishes"];
+const LINKS = ["Normal app", "Try your new version", "My wishes", "Open again"];
+
+// Somebody who has never made a wish: the button for it has to be there without a click, also on a phone.
+async function stranger(browser, app, name) {
+  const tab = await (await browser.newContext()).newPage();
+  tab.setDefaultTimeout(5_000);
+  await tab.goto(app);
+  await tab.locator('form[action="/sign-in"] [value="pupil-2"]').click();
+  const bar = tab.locator("header.bar");
+  const wish = bar.getByRole("link", { name: "Make a wish" });
+  for (const width of [...PHONES, 1280]) {
+    await tab.setViewportSize({ width, height: 844 });
+    await tab.goto(app);
+    await tab.frameLocator("iframe").locator("p").waitFor();
+    assert.ok(await wish.isVisible(), `no button for a wish at ${width}`);
+    assert.ok(await bar.locator(".whose").isVisible(), `nobody sees whose version it is at ${width}`);
+    const { height } = await wish.boundingBox();
+    assert.ok(height >= 44, `only ${height} px for a finger at ${width}`);
+    const { height: high } = await bar.boundingBox();
+    assert.ok(high <= ONE_LINE, `the bar is ${high} px high at ${width}`);
+    const wide = await tab.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    assert.ok(wide <= 0, `${wide} px too wide at ${width}`);
+    await tab.screenshot({ path: new URL(`scratch/bar-stranger-${width}-${name}.png`, import.meta.url).pathname });
+  }
+}
 
 async function visit(name) {
   const browser = await BROWSERS[name]();
@@ -39,7 +63,6 @@ async function visit(name) {
     const { height: high } = await bar.boundingBox();
     assert.ok(high <= ONE_LINE, `the bar is ${high} px high at ${width}`);
     assert.ok(await bar.locator(".whose").isVisible());
-    assert.ok(await again.isVisible());
   };
   const picture = (what) => tab.screenshot({ path: new URL(`scratch/bar-${what}-${name}.png`, import.meta.url).pathname });
 
@@ -68,15 +91,17 @@ async function visit(name) {
   assert.ok(!(await more.isVisible()), "there is room for everything");
   for (const one of others()) assert.ok(await one.isVisible());
   await picture(1280);
+  await stranger(browser, app, name);
 
   await stage.ask({ do: "update" });
   await tab.setViewportSize({ width: 390, height: 844 });
-  // Nothing moves by itself, and the button in the bar opens the app again.
-  assert.equal(await tab.getByRole("status").count(), 0);
+  // Nothing moves by itself. The link behind "More" opens the app again, with other words above it than before.
+  const line = tab.getByRole("status");
+  assert.match(await line.textContent(), /Your wish is ready/);
+  await more.click();
   await again.click();
-  await tab.getByRole("status").waitFor();
+  await line.filter({ hasText: "your version came along" }).waitFor();
   await tab.frameLocator("iframe").locator("p").waitFor();
-  assert.match(await tab.getByRole("status").textContent(), /your version came along/);
   await picture("390-after-the-update");
   assert.deepEqual(wrong, []);
   await browser.close();

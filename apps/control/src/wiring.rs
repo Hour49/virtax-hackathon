@@ -28,7 +28,7 @@ use crate::shell::work::{Jobs, Work};
 use crate::updates::{Connected, OwnersUpdate};
 use crate::visits::{self, Visits};
 use http::request::Parts as Head;
-use http::{Request, Response};
+use http::{Method, Request, Response};
 use people::invented_people;
 use std::fmt::Display;
 use std::path::PathBuf;
@@ -196,6 +196,7 @@ pub async fn mount_with(
     let mut pages = frame::Settings::new(&router.scheme, &router.host, invented_people());
     pages.owners.clone_from(&owners);
     pages.sentence = sentence;
+    pages.has_ai = ports.ai.is_some();
     let observations = visits_to_test_worlds(&ports, access.clone());
     let jobs = Jobs::new(ports.live.clone(), ports.release.clone(), vec![]);
     let made = Made::new(&ports, observations.clone())?;
@@ -503,6 +504,14 @@ impl Site for ManagePages {
         }
         Box::pin(async move {
             let session = self.frame.session(&request).await;
+            // It is on every page of `manage`, so no group of pages has it alone.
+            if (request.method(), request.uri().path()) == (&Method::POST, frame::SIGN_OUT) {
+                let signed_out = match session {
+                    Ok(session) => self.frame.manage_signs_out(&request, &session).await,
+                    Err(answer) => Err(answer),
+                };
+                return signed_out.unwrap_or_else(|answer| *answer);
+            }
             self.wishes.answer(&request, session).await
         })
     }

@@ -154,6 +154,9 @@ State them plainly. The README and the video script are written from this file.
 - With an AI that nobody can ask for a while (the plan is used up, or nobody is signed in), an update waits for it. The owner can stop the update.
 - The class app has no passwords: everybody picks who they are. So on a public demo, whoever picks a person from the setting `owners`
   can start and stop an update. Leave that list empty there, or put the whole demo behind a login.
+- "New on the first page: ..." in a trial is proved for a person of the test school with the same role, and not for the one who reads it.
+  If a page shows the link only to some people, the hint can be wrong. If the check doesn't begin with a new link on the first page, the trial gives no hint.
+- What the app says about a wish ("Your wish is ready.") appears when the page is opened. A page that is open already doesn't change.
 - A trial of a wish lasts 7 days. Without a yes by then, the wish goes away with everything that was saved in it.
 - While the start of a trial waits, for example for room, its author can't try another wish, and can't say no to this one
   yet.

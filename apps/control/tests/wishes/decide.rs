@@ -155,12 +155,14 @@ fn a_yes_comes_after_what_was_not_tested() {
         let (first, question) = (ben.opens("/").await, ben.opens(YES).await);
         for page in [&first, &question] {
             let text = page.text();
-            assert!(text.contains(&trying.says), "{text}");
             assert!(!missed.places.is_empty() && !missed.parts.is_empty());
             for told in missed.places.iter().chain(&missed.parts) {
                 assert!(text.contains(told), "{told:?} is not in {text}");
             }
         }
+        // What the AI says about its own test is no reason for a yes, so only the first page has it.
+        assert!(first.text().contains(&trying.says), "{}", first.text());
+        assert!(!question.text().contains(&trying.says));
         // The first page leads to the question, and never past it.
         let forms = format!("form[action=\"{YES}\"]");
         assert_eq!(first.all(&forms, "method"), [""; 0]);
