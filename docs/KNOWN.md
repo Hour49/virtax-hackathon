@@ -2,6 +2,8 @@
 
 State them plainly. The README and the video script are written from this file.
 
+## Wishes, their checks and hostile pages
+
 - The numbers in SPEC.md are targets, not results.
 - A wish check can be satisfied by a page that simply prints the expected text. Reading the check and the four-way
   comparison lower this risk and do not remove it.
@@ -33,6 +35,9 @@ State them plainly. The README and the video script are written from this file.
 - Without Chrome 152 or later, a link opened in a new tab can carry data out of a hostile page.
 - On a normal domain, a hostile version could fill the browser with cookies for all our addresses and lock its user out
   until they delete them. A real installation needs a domain on the Public Suffix List.
+
+## Power cuts, virtax and memory
+
 - Our crash tests cover a crash of our controller, not a power cut. A test for power cuts of a machine ran on virtax
   once, on 24 December: 8 cuts, and no answered save was missing (`evidence/power-cuts/`). It doesn't cut the power of the server.
 - **If the whole server loses its power, answered saves can be lost.** On virtax, a flush inside a machine waits for no disk: its docs say that a
@@ -67,6 +72,9 @@ State them plainly. The README and the video script are written from this file.
   questions together and then says 504. So on a very busy server an honest page can fail. Nothing is saved then, but a
   person who was saving reads "Was it saved?", because the app can't tell this from a save without an answer.
 - Putting all machines to sleep before the server stops can't see a wake that is asked for at the very last moment.
+
+## Saves and updates
+
 - Database changes have to finish within 10 seconds, or the update fails and nothing changes.
 - A person can save 5,000 times in 24 hours through one version (a starting value). After that, saving is refused until
   older saves are a day old, and the person sees our page. The count is in memory, so a restart of our server begins it again.
@@ -231,6 +239,9 @@ State them plainly. The README and the video script are written from this file.
 - Without an AI, a wish comes along to a new release only if git can carry it over. Otherwise its person stays on the old version while that one is
   safe, or gets the normal app. In our `live` profile the AI is off.
 - With an AI that nobody can ask for a while (the plan is used up, or nobody is signed in), an update waits for it. The owner can stop the update.
+
+## The pages for people, Pixelfed, and what has run on virtax
+
 - The class app has no passwords: everybody picks who they are. So on a public demo, whoever picks a person from the setting `owners`
   can start and stop an update. Leave that list empty there, or put the whole demo behind a login.
 - "New on the first page: ..." in a trial is proved for a person of the test school with the same role, and not for the one who reads it.
@@ -356,6 +367,9 @@ State them plainly. The README and the video script are written from this file.
   still there, that took 2.7 ms in the ledger instead of 87, with 50,000 rows 6.4 instead of 455 (middle of 20, not an optimised
   build, a file in memory, busy desktop, output not stored, not for publishing). The cleanup and the start of a machine still read them all, and
   everybody else who needs the ledger waits for that long.
+
+## Sleeping machines, limits and safety
+
 - Each page of a running fork costs three calls to virtax before the app gets it (is the machine running, twice, and the tunnel), and nobody has measured
   how much time that takes.
 - An idle private fork goes to sleep after 408 seconds and is removed after 2,184 (36 minutes). A rule works these times out from
@@ -393,6 +407,9 @@ State them plainly. The README and the video script are written from this file.
 - There are no passwords in the class app: every visitor can choose every invented person.
 - A person has at most 10,000 sessions (a starting value). So 10,000 sign-ins as one person sign out everybody else who is that
   person. Sessions that have run out count too, and are deleted only when newer ones push them out.
+
+## The AI and our tests
+
 - A check can't say "this list doesn't offer Dorian": what a list offers counts as the value of a field, not as text of the
   page.
 - A wish counts as checked when its check passes twice. If the version gives no answer, the run is done again up to two times,
