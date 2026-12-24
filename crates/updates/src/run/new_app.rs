@@ -56,9 +56,10 @@ impl Updates {
             NoWorld::CannotStart { .. } | NoWorld::DatabaseChange { .. } => {
                 Halt::Stop(error.to_string())
             }
-            NoWorld::NotReady { .. } | NoWorld::NobodyThere | NoWorld::Ours { .. } => {
-                not_now(error)
-            }
+            NoWorld::NotReady { .. }
+            | NoWorld::NotStarted { .. }
+            | NoWorld::NobodyThere
+            | NoWorld::Ours { .. } => not_now(error),
         })?;
         let says = self.ask(&world, &questions).await;
         let dropped = self.drop_worlds(&[world]).await;

@@ -145,20 +145,27 @@ type Fails = fn(&Stage);
 
 /// Everything of ours that a round of tests needs, and more often than there are rounds. A database that
 /// is away for some minutes must not cost anybody their version.
+///
+/// A version could cause the first four itself. There the trouble lasts until we look at the plain new app.
+/// The others are ours for certain, and nobody has to look.
 #[test]
 fn our_own_failures_cost_nobody_their_version() {
     let ways: [(&str, Fails); 10] = [
         ("check", |stage| {
             stage.checks.faults.next((), our_failure());
+            stage.checks.faults.next((), our_failure());
         }),
         ("comparison", |stage| {
             stage.four_way.faults.next((), our_failure());
+            stage.trouble.main_app.store(true, Ordering::SeqCst);
         }),
         ("records", |stage| {
             stage.trouble.records.store(1, Ordering::SeqCst);
+            stage.trouble.main_app.store(true, Ordering::SeqCst);
         }),
         ("no world", |stage| {
             let faults = &stage.fleet.faults;
+            faults.next(FleetCall::CopyWorld, FleetFault::Lost);
             faults.next(FleetCall::CopyWorld, FleetFault::Lost);
         }),
         ("no room", |stage| {
@@ -185,7 +192,7 @@ fn our_own_failures_cost_nobody_their_version() {
             faults.next(LedgerCall::Save, LedgerFault::FailsButDone);
         }),
     ];
-    for (name, fails) in ways {
+    for (number, (name, fails)) in ways.into_iter().enumerate() {
         let stage = Stage::new(&[steps(&[GOOD], None)]);
         let program = stage.program();
         stage.begins(&program);
@@ -195,7 +202,12 @@ fn our_own_failures_cost_nobody_their_version() {
             let now = run(program.updates.go_on());
             assert!(matches!(now, Now::NotNow { .. }), "{name}: {now:?}");
             assert_eq!(stage.rounds("steps"), 0, "{name}: it is given back");
+            assert_eq!(stage.fleet.faults.left(), 0, "{name}");
+            assert_eq!(stage.checks.faults.left(), 0, "{name}");
         }
+        let looks = if number < 4 { 2 * MOST_ROUNDS } else { 0 };
+        assert_eq!(program.looks(), usize::from(looks), "{name}");
+        stage.trouble.main_app.store(false, Ordering::SeqCst);
         assert_eq!(program.goes_on(), Now::NoUpdate, "{name}");
         assert!(stage.check(&program));
         assert_eq!(stage.uses("pupil-1"), "steps, new", "{name}");
@@ -216,6 +228,8 @@ fn a_failure_of_ours_gives_a_silent_version_no_more_rounds() {
     }
     let program = stage.program();
     stage.begins(&program);
+    until_a_candidate(&stage, &program);
+    stage.trouble.main_app.store(true, Ordering::SeqCst);
     for wasted in 0..MOST_ROUNDS {
         program.why_not_now();
         assert_eq!(stage.rounds("steps"), wasted);
@@ -317,6 +331,7 @@ fn the_owner_can_stop_an_update_that_waits_for_us() {
     let program = stage.program();
     stage.begins(&program);
     until_a_candidate(&stage, &program);
+    stage.trouble.main_app.store(true, Ordering::SeqCst);
     for _ in 0..20 {
         stage.four_way.faults.next((), our_failure());
         program.why_not_now();
@@ -335,9 +350,12 @@ fn our_own_failures_do_not_make_an_old_version_unsafe() {
     stage.old_with_new.answers(&id("steps"), Err(our_failure()));
     let program = stage.program();
     stage.begins(&program);
+    until_a_candidate(&stage, &program);
+    stage.trouble.main_app.store(true, Ordering::SeqCst);
     for _ in 0..2 * MOST_ROUNDS {
         program.why_not_now();
     }
+    stage.trouble.main_app.store(false, Ordering::SeqCst);
     stage.old_with_new.says(&id("steps"), Some(Safe));
     assert_eq!(program.goes_on(), Now::NoUpdate);
     assert!(stage.check(&program));

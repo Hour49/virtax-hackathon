@@ -42,8 +42,11 @@ State them plainly. The README and the video script are written from this file.
 - The tries to bring a wish along end with the update. Whoever is left behind gets another chance with the next release, or
   by making the wish again.
 - If our own program is ended three times while it tests the same version, that version is not carried over, although nothing
-  may be wrong with it. We can't tell whether the version ended it. Its people stay safe. A failure that our program can still
-  report, such as a database that does not answer, costs the version nothing: the update waits.
+  may be wrong with it. We can't tell whether the version ended it. Its people stay safe.
+- After a failure that a version could have caused, such as a machine that is gone, an update looks whether the plain new app
+  can be built and tested now. If it can't, the failure was ours and costs the version nothing: the update waits. If it can, the
+  failure counts against the version. So three short failures of ours that hit the same version, and are over a moment later,
+  leave it behind for this update, although nothing may be wrong with it.
 - A question to the AI can be paid without us getting the answer: the connection breaks, the service fails, or it takes over
   ten minutes. We can't tell, so it uses up one of the three tries. Three of these in one update leave a version behind,
   although nothing is wrong with it. A wish that is being built ends the same way. A service that fails quickly can do that

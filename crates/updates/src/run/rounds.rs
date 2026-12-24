@@ -2,6 +2,7 @@
 
 use super::Updates;
 use super::asking::{Blame, Failed, NoAnswer, Question, Says, blame};
+use super::look::Begun;
 use super::new_app::owner_checks;
 use super::record::{Going, Halt, not_now};
 use super::tries::{build_of, made_by};
@@ -79,8 +80,13 @@ pub(super) fn unsure_without(error: NoWorld) -> Result<Found, Halt> {
         | NoWorld::NotReady {
             serves: Serves::Shared { .. } | Serves::Private { .. },
         } => Ok((Verdict::Unsure, None)),
+        NoWorld::NotStarted {
+            serves: Serves::Shared { .. } | Serves::Private { .. },
+            ..
+        } => Err(Halt::Unclear(error.to_string())),
         NoWorld::CannotStart { .. }
         | NoWorld::NotReady { .. }
+        | NoWorld::NotStarted { .. }
         | NoWorld::DatabaseChange { .. }
         | NoWorld::Ours { .. } => Err(not_now(error)),
     }
@@ -90,7 +96,7 @@ fn found_by(error: CheckError) -> Result<Found, Halt> {
     match blame(error) {
         Blame::TheCode { why } => Ok((Verdict::Failed, Some(other_test(why)))),
         Blame::Nobody { .. } => Ok((Verdict::Unsure, None)),
-        Blame::Us { why } => Err(Halt::NotNow(why)),
+        Blame::Us { why } => Err(Halt::Unclear(why)),
     }
 }
 
@@ -141,30 +147,15 @@ impl Updates {
     pub(super) async fn round(&self, going: &mut Going, round: &Round) -> Result<(), Halt> {
         let number = rounds(&going.record, &round.version, &round.build) + 1;
         let ended = self.tests(going, round, number).await;
-        if ended.is_err() {
-            self.give_back(going, &round.version, &round.build, number)
-                .await;
-        }
-        ended
-    }
-
-    /// The round ended because of us, so it does not count.
-    pub(super) async fn give_back(
-        &self,
-        going: &mut Going,
-        version: &VersionId,
-        build: &BuildHash,
-        round: u8,
-    ) {
-        // The failure can have been a save that was done, and nobody said so.
-        if let Ok(Some(record)) = self.going_on().await {
-            going.record = record;
-        }
-        let build = build.clone();
-        let given_back = VersionEvent::RoundGivenBack { build, round };
-        let event = Event::Version(version.clone(), given_back);
-        // If this fails too, the round stays used, as after a crash.
-        let _ = self.tell(going, &[event]).await;
+        let begun = Begun {
+            version: &round.version,
+            made: None,
+            given_back: VersionEvent::RoundGivenBack {
+                build: round.build.clone(),
+                round: number,
+            },
+        };
+        self.settle(going, begun, ended).await
     }
 
     async fn tests(&self, going: &mut Going, round: &Round, number: u8) -> Result<(), Halt> {
@@ -301,7 +292,7 @@ impl Updates {
         all: &[(Part, &Vec<Question>)],
     ) -> Result<bool, Halt> {
         for (part, questions) in all {
-            let says = self.ask(world, questions).await.map_err(Halt::NotNow)?;
+            let says = self.ask(world, questions).await.map_err(Halt::Unclear)?;
             let found = match says {
                 Says::Passed => (Verdict::Passed, None),
                 Says::Silent(silent) => (Verdict::Unsure, Some(why_silent(*part, silent))),
