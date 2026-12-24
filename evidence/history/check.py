@@ -40,28 +40,22 @@ class Away(NamedTuple):
     text: str
 
 
-class Unreadable(Exception):
-    """The history is not whole, so nothing can be said about the run."""
-
-
 def each_line(path, read):
-    """What `read` makes of each line. If it can't read some of them, all of those are named."""
+    """What `read` makes of each line, and what it can't read: the reasons, with the file and the line."""
     try:
         with open(path, "rb") as file:
             lines = file.read().split(b"\n")
     except OSError as error:
-        raise Unreadable(f"{path}: {error.strerror}") from error
+        return [], [f"{path}: {error.strerror}"]
     if not lines[-1]:
         lines.pop()
-    found, bad = [], []
+    found, lost = [], []
     for number, line in enumerate(lines, 1):
         try:
             found.append(read(line.decode()))
-        except ValueError as error:  # also what is no JSON and no UTF-8
-            bad.append(f"{path}, line {number}: {error}")
-    if bad:
-        raise Unreadable("\n".join(bad))
-    return found
+        except (ValueError, RecursionError) as error:  # also what is no JSON, no UTF-8, or too deep
+            lost.append(f"{path}, line {number}: {error}")
+    return found, lost
 
 
 def in_order(begins, ends):
@@ -70,8 +64,8 @@ def in_order(begins, ends):
 
 
 def read_saves(path):
-    """Each save by its text."""
-    saves = {}
+    """Each save by its text, and what can't be read. Of a text that is there twice, nobody knows which one is right."""
+    saves, twice = {}, set()
 
     def read(line):
         found = SAVE.fullmatch(line)
@@ -80,11 +74,12 @@ def read_saves(path):
         save = Save(int(found[1]), int(found[2]), found[4], found[5])
         in_order(save.sent, save.answered)
         if found[3] in saves:
+            twice.add(found[3])
             raise ValueError(f"{found[3]} is there twice")
         saves[found[3]] = save
 
-    each_line(path, read)
-    return saves
+    lost = each_line(path, read)[1]
+    return {text: save for text, save in saves.items() if text not in twice}, lost
 
 
 def is_word(value):
@@ -114,56 +109,72 @@ def read_look(line):
 class History:
     """`before` means everywhere: over by at least 1 ms when the other one began."""
 
-    def __init__(self, saves, lines):
-        self.saves = saves
+    def __init__(self, saves_file, looks_file):
+        self.saves, self.lost_saves = read_saves(saves_file)
+        lines, self.lost_looks = each_line(looks_file, read_look)
         self.looks = sorted((one for one in lines if isinstance(one, Look)), key=lambda look: (look.asked, look.had))
-        # When each save was finished at the latest, and how we know.
-        self.finished = {text: (save.answered, "answered") for text, save in saves.items() if save.heard == "saved"}
-        self.may_see = {(save.who, text) for text, save in saves.items()}
-        for look in self.looks:
-            for text in look.saves:
-                self.may_see.add((look.who, text))
-                seen = (look.had, f"on a page of {look.who}")
-                self.finished[text] = min(self.finished.get(text, seen), seen)
         self.away = {}
         for one in lines:
             if isinstance(one, Away):
                 key = (one.who, one.text)
                 self.away[key] = min(one.asked, self.away.get(key, one.asked))
 
-    def has_to_be_there(self):
-        """Each look with each save that has to be on it."""
+        # (rule, why, look, text) for what should not be on a page. Such a save says nothing else.
+        self.wrongly_there = [(*found, look, text) for look in self.looks for text in look.saves if (found := self.why_not(look, text))]
+        wrong = {text for *_, text in self.wrongly_there}
+        good = {text: save for text, save in self.saves.items() if text not in wrong}
+        # Since when each save was certainly there, and how we know.
+        self.finished = {text: (save.answered, "answered") for text, save in good.items() if save.heard == "saved"}
+        # (who, sender): this person has to see all saves of this sender.
+        self.has_to_see = {(save.who, save.who) for save in good.values()}
         for look in self.looks:
-            for text in self.saves:
+            for text in look.saves:
+                if text in good:
+                    self.has_to_see.add((look.who, good[text].who))
+                    seen = (look.had, f"on a page of {look.who}")
+                    self.finished[text] = min(self.finished.get(text, seen), seen)
+
+    def why_not(self, look, text):
+        """The rule and the reason, if this save should not be on this page."""
+        save = self.saves.get(text)
+        if save is None:
+            # It can be in the line that nobody can read.
+            return None if self.lost_saves else ("nowhere", "nobody sent it")
+        if look.had < save.sent:
+            return "nowhere", f"sent only at {save.sent}"
+        if save.heard in ("nothing", "refused"):
+            return "refused", f"its sender heard '{save.heard}' at {save.answered}"
+        return None
+
+    def had_to_be_there(self):
+        """Each look with each finished save that had to be on it."""
+        for look in self.looks:
+            for text, (since, _) in self.finished.items():
                 put_away = self.away.get((look.who, text))
                 if (
-                    (look.who, text) in self.may_see
-                    and text in self.finished
-                    and self.finished[text][0] < look.asked
+                    since < look.asked
+                    and (look.who, self.saves[text].who) in self.has_to_see
                     and (put_away is None or look.had < put_away)
                 ):
                     yield look, text
 
-    def wrong(self):
+    def broken(self):
         """(rule, who, text, what shows it), once for each page that shows it."""
-        for look, text in self.has_to_be_there():
+        # If a line of the looks is lost, somebody could have put the message away there.
+        for look, text in [] if self.lost_looks else self.had_to_be_there():
             if text not in look.saves:
-                at, how = self.finished[text]
-                yield "missing", look.who, text, f"{how} at {at}, and not on {look}"
-        first_new = {}
+                since, how = self.finished[text]
+                yield "missing", look.who, text, f"{how} at {since}, and not on {look}"
+        for rule, why, look, text in self.wrongly_there:
+            yield rule, look.who, text, f"{why}, and it is on {look}"
         for look in self.looks:
             for text, times in look.saves.items():
-                save = self.saves.get(text)
                 if times > 1:
                     yield "twice", look.who, text, f"{times} times on {look}"
-                if save is None:
-                    yield "nowhere", look.who, text, f"nobody sent it, and it is on {look}"
-                elif look.had < save.sent:
-                    yield "nowhere", look.who, text, f"sent at {save.sent}, and on {look}"
-                elif save.heard in ("nothing", "refused"):
-                    yield "refused", look.who, text, f"heard {save.heard} at {save.answered}, and on {look}"
-            if look.release == "new" and look.had <= first_new.get(look.who, look).had:
-                first_new[look.who] = look
+        first_new = {}
+        for look in sorted(self.looks, key=lambda look: look.had):
+            if look.release == "new":
+                first_new.setdefault(look.who, look)
         for look in self.looks:
             new = first_new.get(look.who)
             if look.release == "old" and new and new.had < look.asked:
@@ -172,34 +183,48 @@ class History:
     def numbers(self):
         """How many looks, how often a finished save had to be there, and how often across the switch."""
         switch = min((look.asked for look in self.looks if look.release == "new"), default=None)
-        all_of_them = list(self.has_to_be_there())
-        across = [1 for look, text in all_of_them if look.release == "new" and self.finished[text][0] < switch]
-        return len(self.looks), len(all_of_them), len(across)
+        had_to = list(self.had_to_be_there())
+        across = [text for look, text in had_to if look.release == "new" and self.finished[text][0] < switch]
+        return len(self.looks), len(had_to), len(across)
+
+    def proves_nothing(self):
+        """Each reason why this run proves nothing."""
+        yield from self.lost_saves + self.lost_looks
+        last = {}
+        for look in self.looks:
+            last[look.who] = look.asked
+        for text, save in self.saves.items():
+            # If a line of the looks is lost, it can be this one.
+            if save.heard == "saved" and last.get(save.who, 0) <= save.answered and not self.lost_looks:
+                yield f"{save.who} never opened the page after {text} was answered at {save.answered}"
+        _, had_to, across = self.numbers()
+        if not had_to:
+            yield "no finished save had to be on any page"
+        elif not across:
+            yield "no save that was finished before the switch had to be on a page after it"
 
 
 def main(arguments):
     if len(arguments) != 2:
         print("usage: evidence/history/check.py SAVES LOOKS", file=sys.stderr)
         return 2
-    try:
-        history = History(read_saves(arguments[0]), each_line(arguments[1], read_look))
-    except Unreadable as error:
-        print(f"{error}\nIt proves nothing: the history is not whole.", file=sys.stderr)
-        return 2
+    history = History(*arguments)
     broken = {}
-    for rule, who, text, why in history.wrong():
-        broken.setdefault((rule, who, text), []).append(why)
-    for (rule, who, text), whys in broken.items():
+    for *rule, why in history.broken():
+        broken.setdefault(tuple(rule), []).append(why)
+    nothing = list(history.proves_nothing())
+
+    for rule, whys in broken.items():
         more = f" (and {len(whys) - 1} more like this)" if len(whys) > 1 else ""
-        print(f"WRONG {rule} {who} {text} {whys[0]}{more}")
+        print("WRONG", *rule, whys[0] + more)
+    for why in nothing:
+        print(f"IT PROVES NOTHING: {why}")
+    for who, looks in sorted(Counter(look.who for look in history.looks).items()):
+        new = sum(look.who == who and look.release == "new" for look in history.looks)
+        print(f"{who}: {looks} looks, {new} of them of the new release")
     looks, had_to, across = history.numbers()
     print(f"{looks} looks, {had_to} times a finished save had to be there, {across} of them across the switch")
-    if broken:
-        return 1
-    if not had_to or not across:
-        print("It proves nothing: no finished save had to be there" + (" after the switch." if had_to else "."), file=sys.stderr)
-        return 2
-    return 0
+    return 1 if broken else 2 if nothing else 0
 
 
 if __name__ == "__main__":
