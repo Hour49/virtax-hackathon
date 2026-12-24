@@ -3,21 +3,57 @@
 
 use crate::stage::{ANA, HOST, Plan, Stage, Tab, html, play};
 use control::router::{Settings, Show};
+use control::shell::serve::{Entrance, Shell};
+use control::shell::settings::{Limits, Restarts};
+use control::shell::site::{Answered, Public, Site, Sites};
+use http::{Request, Response};
 use std::net::SocketAddr;
+use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::time::Instant;
 use yours_core::ports::router::PageGate;
 
-/// A router on a socket, and a view that is open.
-async fn listens() -> (Tab, SocketAddr) {
+/// The other addresses of ours. No test here may get this answer.
+struct Elsewhere;
+
+impl Site for Elsewhere {
+    fn answer<'a>(&'a self, _: Request<Vec<u8>>) -> Answered<'a> {
+        Box::pin(async { Response::new(b"elsewhere".to_vec()) })
+    }
+}
+
+async fn entrance(site: Arc<dyn Site>) -> (Entrance, SocketAddr) {
+    let door = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = door.local_addr().unwrap();
+    let door = Box::new(door);
+    (Entrance { door, site }, address)
+}
+
+/// A router behind the public listener of the program, and a view that is open.
+async fn listens() -> (Tab, SocketAddr, Shell) {
     let stage = Stage::new().await;
     let tab = stage.opens(ANA, Show::Current).await;
-    let socket = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let address = socket.local_addr().unwrap();
-    tokio::spawn(stage.router.clone().serve(socket));
-    (tab, address)
+    let elsewhere = Arc::new(Elsewhere);
+    let sites = Sites {
+        app: elsewhere.clone(),
+        trial: elsewhere.clone(),
+        manage: elsewhere.clone(),
+        views: stage.router.clone(),
+    };
+    let (public, address) = entrance(Arc::new(Public::new(HOST, sites))).await;
+    let (data, _) = entrance(elsewhere).await;
+    let limits = Limits {
+        request_time: stage.router.settings().request_time,
+        stop_time: Duration::from_secs(20),
+        restarts: Restarts {
+            most: 0,
+            within: Duration::from_secs(1),
+        },
+    };
+    let shell = Shell::start(public, data, vec![], limits);
+    (tab, address, shell)
 }
 
 /// Sends the bytes and reads until the router closes the connection. If it does not, we stop after
@@ -58,7 +94,7 @@ fn save_head(tab: &Tab) -> String {
 #[test]
 fn a_page_and_a_save_go_through_a_socket() {
     play(async {
-        let (tab, address) = listens().await;
+        let (tab, address, _shell) = listens().await;
         let get = head(&tab, "GET /steps?a=%2F");
         let answer = talk(
             address,
@@ -87,7 +123,7 @@ fn a_page_and_a_save_go_through_a_socket() {
 #[test]
 fn forged_identity_headers_in_every_spelling_change_nothing() {
     play(async {
-        let (tab, address) = listens().await;
+        let (tab, address, _shell) = listens().await;
         let spellings = [
             "X-App-Pass: forged",
             "x-app-pass: forged\r\nx-app-pass: forged",
@@ -135,7 +171,7 @@ fn forged_identity_headers_in_every_spelling_change_nothing() {
 #[test]
 fn a_request_with_two_hosts_is_refused() {
     play(async {
-        let (tab, address) = listens().await;
+        let (tab, address, _shell) = listens().await;
         let (own, cookie) = (tab.view.address.clone(), tab.cookie.clone());
         let end = format!("cookie: {cookie}\r\nconnection: close\r\n\r\n");
         let heads = [
@@ -149,7 +185,7 @@ fn a_request_with_two_hosts_is_refused() {
         ];
         for head in heads {
             let answer = talk(address, format!("{head}{end}").as_bytes()).await;
-            assert!(["400", "403"].contains(&status(&answer)), "{head}{answer}");
+            assert!(["400", "404"].contains(&status(&answer)), "{head}{answer}");
         }
         assert!(tab.stage.watch.leases().is_empty());
     });
@@ -159,7 +195,7 @@ fn a_request_with_two_hosts_is_refused() {
 #[test]
 fn a_hidden_second_request_never_arrives() {
     play(async {
-        let (tab, address) = listens().await;
+        let (tab, address, _shell) = listens().await;
         let form = tab.form().await;
         let hidden = format!("{}\r\n", head(&tab, "GET /hidden"));
         let body = format!("_form_id={form}");
@@ -190,7 +226,7 @@ fn a_hidden_second_request_never_arrives() {
 #[test]
 fn a_body_over_the_limit_is_refused_early() {
     play(async {
-        let (tab, address) = listens().await;
+        let (tab, address, _shell) = listens().await;
         let begin = Instant::now();
         let long = format!("{}content-length: 1048577\r\n\r\n", save_head(&tab));
         assert_eq!(status(&talk(address, long.as_bytes()).await), "413");
@@ -209,7 +245,7 @@ fn a_body_over_the_limit_is_refused_early() {
 #[test]
 fn a_request_that_never_ends_is_given_up() {
     play(async {
-        let (tab, address) = listens().await;
+        let (tab, address, _shell) = listens().await;
         let time = Settings::new("https", HOST).request_time;
         let body = format!("{}content-length: 100\r\n\r\n_form_id=", save_head(&tab));
         for request in [head(&tab, "GET /"), body, String::new()] {
@@ -226,7 +262,7 @@ fn a_request_that_never_ends_is_given_up() {
 #[test]
 fn a_browser_that_goes_away_frees_the_machine() {
     play(async {
-        let (tab, address) = listens().await;
+        let (tab, address, _shell) = listens().await;
         tab.stage.watch.plan("/never", Plan::Never);
         let mut stream = TcpStream::connect(address).await.unwrap();
         let request = format!("{}\r\n", head(&tab, "GET /never"));
@@ -245,7 +281,7 @@ fn a_browser_that_goes_away_frees_the_machine() {
 #[test]
 fn the_app_cannot_write_into_the_head_of_the_answer() {
     play(async {
-        let (tab, address) = listens().await;
+        let (tab, address, _shell) = listens().await;
         for value in ["text/html\r\nset-cookie: a=1", "text/html\nset-cookie: a=1"] {
             let mut page = html(200, "hello");
             page.headers = vec![("content-type".to_owned(), value.to_owned())];

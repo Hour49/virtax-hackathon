@@ -174,7 +174,7 @@ impl Router {
             record.code = None;
             Some(record.cookie.clone())
         } else {
-            let cookie = cookie(request.headers())?;
+            let cookie = cookie(request.headers(), COOKIE).ok_or(ViewRefused::Credential)?;
             if cookie != record.cookie.expose() {
                 return Err(ViewRefused::Credential);
             }
@@ -227,20 +227,20 @@ impl Router {
     }
 }
 
-/// The value of our cookie. A page of another view can set cookies for the whole host, with any bytes
+/// The value of this cookie of ours, if it is there once. A page of another view can set cookies for the whole host, with any bytes
 /// in them, so what isn't ours is passed over and never refused.
-fn cookie(headers: &HeaderMap) -> Result<&str, ViewRefused> {
+pub(crate) fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     let pairs = headers.get_all("cookie").into_iter();
     let mut ours = pairs
         .flat_map(|header| header.as_bytes().split(|byte| *byte == b';'))
         .filter_map(|pair| {
             pair.trim_ascii()
-                .strip_prefix(COOKIE.as_bytes())?
+                .strip_prefix(name.as_bytes())?
                 .strip_prefix(b"=")
         });
     match (ours.next(), ours.next()) {
-        (Some(value), None) => std::str::from_utf8(value).map_err(|_| ViewRefused::Credential),
-        (Some(_), Some(_)) | (None, _) => Err(ViewRefused::Credential),
+        (Some(value), None) => std::str::from_utf8(value).ok(),
+        (Some(_), Some(_)) | (None, _) => None,
     }
 }
 
@@ -257,10 +257,10 @@ mod tests {
         ] {
             let mut headers = HeaderMap::new();
             headers.insert("cookie", value.parse().unwrap());
-            assert!(cookie(&headers).is_err());
+            assert!(cookie(&headers, COOKIE).is_none());
         }
         let mut headers = HeaderMap::new();
         headers.insert("cookie", "theme=dark; __Host-view=x; z=1".parse().unwrap());
-        assert_eq!(cookie(&headers).unwrap(), "x");
+        assert_eq!(cookie(&headers, COOKIE), Some("x"));
     }
 }

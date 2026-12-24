@@ -2,7 +2,7 @@
 
 use super::settings::dns_name;
 use http::request::Parts;
-use http::{HeaderValue, Request, Response, StatusCode};
+use http::{HeaderMap, HeaderValue, Request, Response, StatusCode, Uri};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -82,23 +82,41 @@ impl Public {
 impl Site for Public {
     fn answer<'a>(&'a self, request: Request<Vec<u8>>) -> Answered<'a> {
         Box::pin(async move {
-            let Some(label) = self.label(&request) else {
-                return empty(StatusCode::NOT_FOUND);
-            };
-            let site = match label.as_str() {
-                "app" => &self.sites.app,
-                "try" => &self.sites.trial,
-                "manage" => &self.sites.manage,
-                _ => &self.sites.views,
-            };
-            site.answer(request).await
+            match self.site(request.headers(), request.uri()) {
+                Some(site) => site.answer(request).await,
+                None => empty(StatusCode::NOT_FOUND),
+            }
         })
+    }
+
+    fn before_the_body(&self, head: &Parts) -> Option<Response<Vec<u8>>> {
+        match self.site(&head.headers, &head.uri) {
+            Some(site) => site.before_the_body(head),
+            None => Some(empty(StatusCode::NOT_FOUND)),
+        }
+    }
+
+    fn in_place_of_an_answer(&self, head: &Parts, why: NoAnswer) -> Response<Vec<u8>> {
+        match self.site(&head.headers, &head.uri) {
+            Some(site) => site.in_place_of_an_answer(head, why),
+            None => empty(StatusCode::NOT_FOUND),
+        }
     }
 }
 
 impl Public {
-    fn label(&self, request: &Request<Vec<u8>>) -> Option<String> {
-        let mut hosts = request.headers().get_all(http::header::HOST).iter();
+    fn site(&self, headers: &HeaderMap, target: &Uri) -> Option<&dyn Site> {
+        let site = match self.label(headers, target)?.as_str() {
+            "app" => &self.sites.app,
+            "try" => &self.sites.trial,
+            "manage" => &self.sites.manage,
+            _ => &self.sites.views,
+        };
+        Some(site.as_ref())
+    }
+
+    fn label(&self, headers: &HeaderMap, target: &Uri) -> Option<String> {
+        let mut hosts = headers.get_all(http::header::HOST).iter();
         let host = hosts.next()?.to_str().ok()?;
         if hosts.next().is_some() {
             return None;
@@ -107,8 +125,7 @@ impl Public {
         if host.contains('@') || (host.contains(':') && authority.port_u16().is_none()) {
             return None;
         }
-        if request
-            .uri()
+        if target
             .authority()
             .is_some_and(|target| !target.as_str().eq_ignore_ascii_case(host))
         {

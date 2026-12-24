@@ -56,7 +56,6 @@ async fn run() -> Result<(), StartError> {
         tracing::error!(place, "task panicked");
     }));
     let settings = settings()?;
-    let parts = wiring::connect(&settings).await?;
     let mut terminate = stop_signal(SignalKind::terminate())?;
     let mut interrupt = stop_signal(SignalKind::interrupt())?;
     let public = bind(settings.public_address, "public").await?;
@@ -67,6 +66,7 @@ async fn run() -> Result<(), StartError> {
     let data_address = data
         .local_addr()
         .map_err(|_| StartError::Listen { part: "data" })?;
+    let parts = wiring::connect(&settings, public_address.port()).await?;
     let shell = Shell::start(
         Entrance {
             door: Box::new(public),
