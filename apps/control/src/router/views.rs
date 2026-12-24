@@ -127,6 +127,7 @@ impl Router {
     pub async fn view(&self, key: &Secret<String>, show: Show) -> Result<View, ViewError> {
         let route = self.route(key, show).await?;
         let notice = self.notice(&route, show).await?;
+        let release = route.binding.release.clone();
         let random = || FormId::random(self.outside.ids.as_ref()).to_string();
         let address = format!("{}.{}", random(), self.settings.host);
         let code = Secret::new(random());
@@ -153,6 +154,9 @@ impl Router {
             address,
             enter,
             notice,
+            // Not built yet.
+            words: None,
+            release,
         })
     }
 

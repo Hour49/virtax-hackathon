@@ -58,17 +58,39 @@ pub struct Destination {
 pub enum Notice {
     /// "Your version could not start, so this is the normal app."
     VersionCannotStart,
-    /// "The app was updated, and your version could not come along. ..."
-    VersionLeftBehind,
+    /// "The app was updated, and your version could not come along, because ... This is the normal app. ..."
+    VersionLeftBehind(WhyNot),
+    /// "The app was updated, and your version came along."
+    VersionCameAlong,
+    /// "The app was updated. You keep your old version for now, because ..."
+    OldVersionStays(WhyNot),
+    /// "The app was updated." All that we know, or all there is to say.
+    AppUpdated,
+}
+
+/// Why nobody goes to the new build of a version. It only explains: where a person is now says the live
+/// database, and never this.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WhyNot {
+    /// A test failed.
+    DidNotWork,
+    /// A page looks different now, and the owner has not said yes to it.
+    LooksDifferent,
+    /// It is built on another version that nobody goes to.
+    BuiltOnAnother,
+    /// No test failed, and not all of them could say something. Also when it was in no test.
+    NotSure,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("the person is not trying a version, or the time is up")]
 pub struct NoTrial;
 
-/// What a person has to know on the main app after the update that made this release live: their version
-/// was not carried over, so the update brought them here. As soon as they choose something themselves,
-/// they get a new epoch, and the notice is over.
+/// What the update that made this release live did with a person who used a version (spec 03, "What a
+/// person hears after an update"). As soon as they choose something themselves, they get a new epoch, and
+/// this is over.
+///
+/// Not built yet: only `VersionLeftBehind`, always with the same reason.
 pub fn after_the_update(
     person: &PersonId,
     access: &PersonAccess,
@@ -83,7 +105,7 @@ pub fn after_the_update(
     };
     let is_on_main = *access.version() == AppVersion::Main;
     let is_left = is_on_main && updates.iter().any(brought_here);
-    is_left.then_some(Notice::VersionLeftBehind)
+    is_left.then_some(Notice::VersionLeftBehind(WhyNot::NotSure))
 }
 
 /// Why a person can't go back to a version now.

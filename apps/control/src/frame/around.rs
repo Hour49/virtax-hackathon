@@ -53,9 +53,11 @@ impl Frame {
             Notice::VersionCannotStart => {
                 "<p class=\"notice\" role=\"status\">Your version could not start, so this is the normal app.</p>"
             }
-            Notice::VersionLeftBehind => {
+            Notice::VersionLeftBehind(_) => {
                 "<p class=\"notice\" role=\"status\">The app was updated, and your version could not come along. This is the normal app. Your wish and everything you saved are kept.</p>"
             }
+            // Not built yet.
+            Notice::VersionCameAlong | Notice::OldVersionStays(_) | Notice::AppUpdated => "",
         });
         let bar = format!(
             "<header class=\"bar\"><p>You are <strong>{}</strong></p><nav aria-label=\"Our links\">{}\
