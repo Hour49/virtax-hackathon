@@ -70,7 +70,7 @@ pub struct RecordedStep {
     pub page: Page,
     /// In the order in which they arrived.
     pub operations: Vec<RecordedOperation>,
-    /// The whole style files of the page, by their address.
+    /// The whole style files of the page, by their address. Also those that another one imports.
     pub styles: BTreeMap<String, Vec<u8>>,
 }
 
@@ -129,37 +129,40 @@ pub enum Look {
     Noise,
 }
 
-/// Why the comparison could not be finished.
+/// Why the comparison could not be finished. If several are true, the last one of them here is named.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Gap {
-    MissingRun,
-    CutOffRun,
-    MissingStep,
+    CheckUnknown,
     /// There are no steps at all.
     NothingToCompare,
-    /// The old app did something else the second time: a step, a status, a save or a read.
+    MissingStep,
+    CutOffRun,
+    MissingRun,
+    /// The old app did something else the second time: a step, a status, a header, a save or a read. Nobody
+    /// knows then what the version has to do there.
     ControlsDiffer,
     /// A page is over a limit of the page reader.
     TooMuch,
     /// A page is not UTF-8.
     Unreadable,
-    CheckUnknown,
+    /// Our own list or selector is wrong, so testing again doesn't help.
     BadRenames,
     BadSelector,
 }
 
-/// What is wrong with the version.
+/// What is wrong with the version. If several are true, the last one of them here is named, because it can
+/// be the reason for the others: a step that can't be done saves nothing either.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Fault {
     CheckFailed,
+    Headers,
+    /// The wish doesn't change this style file, and it is not the one of the new app.
+    Styles,
+    /// The same for a part of the page.
+    Content,
+    Reads,
+    Saves,
+    Status,
     /// The step can't be done any more, or it can although the new app took it away.
     Way,
-    Status,
-    Headers,
-    /// The wish doesn't touch this part of the page, and it is not the one of the new app.
-    Content,
-    /// The same for a style file.
-    Styles,
-    Saves,
-    Reads,
 }

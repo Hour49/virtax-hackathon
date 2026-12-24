@@ -74,6 +74,19 @@ fn saves_of_the_app_stay_with_the_wish() {
         ("with the wish", and_tick(old()), and_tick(new()), Same),
         ("the tick is gone", and_tick(old()), new(), SAVES),
         (
+            "the tick twice",
+            and_tick(old()),
+            and_tick(and_tick(new())),
+            SAVES,
+        ),
+        ("cut off", and_tick(old()), vec![task("A")], SAVES),
+        (
+            "the release's is gone",
+            and_tick(old()),
+            and_tick(old()),
+            SAVES,
+        ),
+        (
             "the task is gone",
             and_tick(old()),
             vec![task("A"), tick("1")],
@@ -82,9 +95,20 @@ fn saves_of_the_app_stay_with_the_wish() {
         // The wish asks first, so this step saves nothing any more.
         ("held back", vec![task("B")], vec![task("C")], Same),
         ("no longer held back", vec![task("B")], new(), SAVES),
+        ("another one", vec![tick("1")], vec![task("D")], SAVES),
     ] {
         let found = said(&operations([old(), a_plus, new(), now]));
         assert_eq!(found, verdict, "{name}");
+    }
+    // Both save something new at the same place, and no recording says which one comes first.
+    let log = || task("Log");
+    for (now, verdict) in [
+        (vec![log(), tick("1")], Same),
+        (vec![tick("1"), log()], Same),
+        (vec![log(), tick("2")], SAVES),
+    ] {
+        let found = said(&operations([vec![], vec![tick("1")], vec![log()], now]));
+        assert_eq!(found, verdict);
     }
 }
 
@@ -176,6 +200,15 @@ fn reads_of_the_app_are_no_fault_of_the_wish() {
         let found = said(&operations([vec![], a_plus, b, b_plus]));
         assert_eq!(found, verdict, "{name}");
     }
+    // The wish needs less than the app.
+    for (b, b_plus, verdict) in [
+        (vec![tasks()], vec![], Same),
+        (vec![tasks(), marks()], vec![marks()], Same),
+        (vec![tasks(), marks()], vec![], READS),
+    ] {
+        let found = said(&operations([vec![tasks()], vec![], b, b_plus]));
+        assert_eq!(found, verdict);
+    }
 }
 
 fn rename(kind: OperationKind, from: (u8, &str), to: (u8, &str)) -> Rename {
@@ -229,6 +262,14 @@ fn a_reviewed_rename_changes_the_name_and_nothing_else() {
             renamed(),
             SAVES,
         ),
+        // And release 2 a new one with the old name.
+        (
+            "a new one with the old name",
+            vec![put()],
+            tick(),
+            in_v2(tick(), "extras.put"),
+            SAVES,
+        ),
         // A name that stays needs no line in the list.
         (
             "the same name",
@@ -241,6 +282,29 @@ fn a_reviewed_rename_changes_the_name_and_nothing_else() {
         let mut input = operations([vec![], vec![saved], vec![], vec![now]]);
         input.renames = list;
         assert_eq!(said(&input), verdict, "{name}");
+    }
+}
+
+/// Release 2 has new names for a save of the app, for a save of the wish and for a read.
+#[test]
+fn a_rename_is_for_reads_too_and_for_the_app() {
+    let put = || rename(Write, (1, "extras.put"), (2, "records.put"));
+    let list = || rename(Read, (1, "submissions.list"), (2, "work.list"));
+    let work = || read("submissions.list", &["pupil-1"]);
+    let new_tick = |step| in_v2(tick(step), "records.put");
+    for (renames, verdict) in [
+        (vec![put(), list()], Same),
+        (vec![put()], READS),
+        (vec![list()], SAVES),
+    ] {
+        let mut input = operations([
+            vec![tick("1")],
+            vec![tick("1"), tick("2"), work()],
+            vec![new_tick("1")],
+            vec![new_tick("1"), new_tick("2"), in_v2(work(), "work.list")],
+        ]);
+        input.renames = renames;
+        assert_eq!(said(&input), verdict);
     }
 }
 
@@ -258,6 +322,7 @@ fn a_list_that_gives_one_name_two_meanings_is_not_used() {
         ),
         ("a chain", [of(put, records), of(records, (3, "notes.put"))]),
         ("a circle", [of(put, records), of(records, put)]),
+        ("inside one contract", [of(put, delete), of(records, notes)]),
     ] {
         let mut input = untouched();
         input.renames = list.into();

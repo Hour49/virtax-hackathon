@@ -3,6 +3,8 @@
 
 mod evidence;
 mod hostile;
+#[path = "../../../pages/tests/pages/hostile_pages.rs"]
+mod hostile_pages;
 mod operations;
 mod pages;
 mod results;

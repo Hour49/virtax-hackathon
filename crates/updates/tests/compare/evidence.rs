@@ -122,11 +122,13 @@ fn faults_in_saves() -> Vec<Case> {
     ]
 }
 
-/// A step that the old version could do and the new one can't.
+/// A step that the old version could do and the new one can't, so it saves nothing.
 fn stuck() -> CompareInput {
-    set(touched(), [true, true, true, false], |step, possible| {
-        step.possible = possible
-    })
+    let mut input = operations([(); 4].map(|()| vec![tick("1")]));
+    let version = first(&mut input.b_plus);
+    version.possible = false;
+    version.operations.clear();
+    input
 }
 
 fn faults_in_journeys() -> Vec<Case> {

@@ -77,6 +77,17 @@ fn what_is_missing_is_never_the_same() {
             Unsure(Gap::CutOffRun)
         );
         assert_eq!(after(&|run| run.steps.clear()), Unsure(Gap::MissingStep));
+        // As they really look: with no steps, or only the first ones.
+        for (state, gap) in [
+            (RunState::Missing, Gap::MissingRun),
+            (RunState::CutOff, Gap::CutOffRun),
+        ] {
+            let without_steps = after(&|run| {
+                run.state = state;
+                run.steps.clear();
+            });
+            assert_eq!(without_steps, Unsure(gap));
+        }
         // Somebody else's page is not the one we wanted.
         let of_another = after(&|run| {
             let step = first(run).clone();
@@ -149,11 +160,29 @@ fn a_status_is_as_before() {
         ("now the app has it too", [404, 200, 200, 200], true),
         ("the release takes a page away", [200, 200, 404, 404], true),
         ("the version still has it", [200, 200, 404, 200], false),
+        ("another error", [404, 404, 404, 502], false),
+        ("not allowed, and not missing", [404, 404, 404, 403], false),
     ] {
         let input = set(untouched(), of, |step, status| step.page.status = status);
         let verdict = if right { Same } else { Failed(Fault::Status) };
         assert_eq!(said(&input), verdict, "{name}");
     }
+}
+
+/// An error page has other words too, and a step that can't be done saves nothing. The AI has to hear the
+/// reason and not what came of it.
+#[test]
+fn the_reason_counts_more_than_what_came_of_it() {
+    let input = operations([(); 4].map(|()| vec![tick("1")]));
+    let mut input = set(input, [200, 200, 200, 500], |step, status| {
+        step.page.status = status
+    });
+    let version = first(&mut input.b_plus);
+    version.page.body = page("Sorry").into();
+    version.operations.clear();
+    assert_eq!(said(&input), Failed(Fault::Status));
+    first(&mut input.b_plus).possible = false;
+    assert_eq!(said(&input), Failed(Fault::Way));
 }
 
 #[test]
@@ -173,7 +202,8 @@ fn headers_are_as_before() {
     }
 }
 
-/// Nobody sees these on a page, so the owner can't judge them. Another recording may help.
+/// Nobody sees these on a page, so the owner can't judge them. Another recording may help. Until then nobody
+/// knows if the version is right there, so it doesn't cost the AI one of its tries.
 #[test]
 fn the_old_app_has_to_do_the_same_twice() {
     let read = || operation(Read, "me.get", &["pupil-1"]);
@@ -193,6 +223,12 @@ fn the_old_app_has_to_do_the_same_twice() {
         let mut input = touched();
         change(first(&mut input.a2));
         assert_eq!(said(&input), Unsure(Gap::ControlsDiffer), "{name}");
+        change(first(&mut input.b_plus));
+        assert_eq!(said(&input), Unsure(Gap::ControlsDiffer), "{name}");
+        // It excuses nothing else.
+        let mut input = mains("A", "A", "A", "B");
+        change(first(&mut input.a2));
+        assert_eq!(said(&input), Failed(Fault::Content), "{name}");
     }
     let mut input = operations([(); 4].map(|()| vec![read()]));
     first(&mut input.a2).operations = vec![read(), read()];
