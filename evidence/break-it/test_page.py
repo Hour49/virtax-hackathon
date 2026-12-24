@@ -207,10 +207,18 @@ class Attacks(unittest.TestCase):
             self.assertEqual(made.count(state), number, state)
             self.assertEqual(len([c for c in cards if c.attributes["data-state"] == state]), number, state)
 
+    def test_it_says_at_the_top_how_many_attacks_were_not_tried(self):
+        for made, says in ((everything(), "One attack was not tried."), (Made("--attacks", ON_VIRTAX), "")):
+            lead = next(e for e in made.page.tags("p") if e.attributes.get("class") == "lead").text
+            with self.subTest(says=says):
+                self.assertIn(says, lead)
+                self.assertEqual("not tried" in lead, bool(says))
+
     def test_it_says_that_x10_works_in_a_machine_that_people_share(self):
         note = everything().page.one("data-note", "shared").text
         self.assertIn("X10", note)
-        self.assertIn("review", note)
+        # Nobody can share a version yet, so the page may not sound as if it were open.
+        self.assertIn("sharing will need a review first. It is not open yet.", note)
         only_virtax = Made("--attacks", ON_VIRTAX)
         self.assertEqual(only_virtax.page.marked("data-note", "shared"), [])
 
@@ -304,6 +312,7 @@ class Recorded(unittest.TestCase):
     def test_it_says_that_it_is_a_recording_and_whose_page_it_is(self):
         page = everything().page
         self.assertIn("This page runs nothing", page.text)
+        self.assertIn("every card comes from a stored run, and each group says if that was on virtax", page.text)
         self.assertEqual([title.text for title in page.tags("title")], ["Try to break it · Wishtree"])
         self.assertEqual([heading.text for heading in page.tags("h1")], ["Try to break it"])
 
