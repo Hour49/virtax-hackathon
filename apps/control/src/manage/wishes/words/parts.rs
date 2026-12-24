@@ -24,6 +24,7 @@ pub struct Form<'a> {
     pub problem: Option<&'static str>,
 }
 
+/// The field has no `maxlength`: a browser would cut a longer text without a word, and we say that it is too long.
 pub fn form(form: &Form<'_>, around: &Around<'_>) -> String {
     let number = around.number;
     let (mut problem, mut example, mut about) = (String::new(), String::new(), String::new());
@@ -37,7 +38,7 @@ pub fn form(form: &Form<'_>, around: &Around<'_>) -> String {
     }
     format!(
         "<form method=\"post\" action=\"{WISH}\">{}{}{problem}<label for=\"words\">{}</label>{example}\
-         <textarea id=\"words\" name=\"{WORDS}\" rows=\"3\" maxlength=\"4096\" required dir=\"auto\" \
+         <textarea id=\"words\" name=\"{WORDS}\" rows=\"3\" required dir=\"auto\" \
          aria-describedby=\"{about}ai\">{}</textarea>\
          <p id=\"ai\">Your words go to an AI service on the internet, exactly as you type them. \
          <strong>So no names, and nothing private.</strong></p>{}</form>",

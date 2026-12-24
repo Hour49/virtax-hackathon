@@ -56,7 +56,7 @@ The AI that wrote the test says:
 /// The name of a page, how it is answered, and all that a person reads on it. The wish in it is always
 /// `Tick off steps.`, and the version made of it is `steps`.
 #[rustfmt::skip]
-const PAGES: [(&str, Says, &str); 57] = [
+const PAGES: [(&str, Says, &str); 61] = [
     ("no wish, a pupil", Says::Fine, "
 # Make a wish
 What should your app do for you?
@@ -282,6 +282,23 @@ You can go back at any time.
 - The normal app | <Use this>(/use; use main; version=main)
 - \"Tick off steps.\" | You use this
 {another}"),
+    ("their own app, trouble with a wish", Says::Fine, "
+# This is your app now
+> Tick off steps.
+You can go back at any time.
+[*Open my app*](https://app.yours.test/)
+## Which app do you use?
+- The normal app | <Use this>(/use; use main; version=main)
+- \"Tick off steps.\" | You use this
+We can't say right now how your latest wish stands. [Look again](/)"),
+    ("the normal app, trouble with a wish", Says::Fine, "
+# You use the normal app
+## Which app do you use?
+- The normal app | You use this
+- \"Tick off steps.\" | It doesn't work with the last update of the app.
+We can't say right now how your latest wish stands. [Look again](/)
++ Earlier wishes
+  - \"Tick off steps.\" | Not kept"),
     ("the app of somebody else", Says::Fine, "
 # This is your app now
 You can go back at any time.
@@ -304,14 +321,19 @@ Your own app is kept.
 {another}"),
     ("the normal app, theirs is left behind", Says::Fine, "
 # You use the normal app
-Your own app is kept.
 ## Which app do you use?
 - The normal app | You use this
 - \"Tick off steps.\" | It doesn't work with the last update of the app. | [Ask again](/?again=steps)
 {another}"),
+    ("the normal app, one of theirs is left behind", Says::Fine, "
+# You use the normal app
+## Which app do you use?
+- The normal app | You use this
+- \"Tick off steps.\" | <Use this>(/use; use steps; version=steps)
+- \"Show a clock.\" | It doesn't work with the last update of the app. | [Ask again](/?again=clock)
+{another}"),
     ("the normal app, during an update", Says::Fine, "
 # You use the normal app
-Your own app is kept.
 ## Which app do you use?
 - The normal app | You use this
 - \"Tick off steps.\" | One moment, we are updating.
@@ -335,14 +357,14 @@ Your own app is kept.
 
     ("the trial is over", Says::Fine, "
 # This trial is over
-Your app is as it was before.
+The trial changed nothing in your own app.
 Say it another way
 [Tick off steps.]
 {send}"),
     ("the trial is over, no AI", Says::Fine, "
 # This trial is over
 > Tick off steps.
-Your app is as it was before.
+The trial changed nothing in your own app.
 {no AI}"),
     ("not built", Says::Fine, "
 # We didn't build this wish
@@ -462,6 +484,11 @@ It is made for the app that you use now. If you change to the normal app, this w
 > Tick off steps.
 It is made for the app that you use now. If you change to your other app, this wish ends.
 <Change my app>(/use; use colours and end steps; version=colours) [Leave it as it is](/)"),
+    ("another app ends what they try", Says::NotPossible, "
+# This ends your wish
+> Tick off steps.
+It is made for the app that you use now. If you change to your other app, this wish ends. What you saved while you tried it goes away too.
+<Change my app>(/use; use colours and end the trial of steps; version=colours) [Leave it as it is](/)"),
     ("no answer from the stores", Says::Failed, "
 # We can't show this page right now
 Something went wrong on our side. We try again by ourselves."),
@@ -505,7 +532,10 @@ fn sentences() -> Vec<(No, &'static str)> {
             No::AtATime,
             "A wish can't do something by itself while the app is closed. It can show it when you open a page.",
         ),
-        (No::Scripts, "Pages change only after a click."),
+        (
+            No::Scripts,
+            "A wish can't make something move or change by itself. Pages change only after a click.",
+        ),
         (
             No::Outside,
             "A wish can't reach anything outside the app, such as payments, e-mail or other websites.",
@@ -523,9 +553,10 @@ fn sentences() -> Vec<(No, &'static str)> {
             "We found no way to test this wish, so we didn't build it. Write what you want to see, and on which page.",
         ),
         (
-            No::NoCode,
-            "We tried three times and it didn't work. Your app is as it was.",
+            No::NoAnswer,
+            "We asked the AI three times and got no answer that we could use. Please ask again.",
         ),
+        (No::NoCode, "We tried three times and it didn't work."),
         (
             No::Updated,
             "The app was updated while we worked on your wish. Please ask again.",
@@ -664,7 +695,7 @@ fn ready(trying: Trying, unsure: Unsure) -> Now {
 
 /// The page with this name. All that has a page `/` for a pupil, with an AI, is in `states`.
 pub fn shown(name: &str) -> ManagePage<'static> {
-    use Choice::{InUse, LeftBehind, Possible, Updating};
+    use Choice::{InUse, LeftBehind};
     let no_ai = |page: &Page| made_without_ai(&first(page));
     let page = |now, apps, earlier| Page { now, apps, earlier };
     let own = Now::Own {
@@ -688,7 +719,33 @@ pub fn shown(name: &str) -> ManagePage<'static> {
             still: true,
             problem: None,
         }),
+        name => match (state(name), name.strip_suffix(", no AI").and_then(state)) {
+            (Some(now), _) => made(&first(&alone(now))),
+            (None, Some(now)) => no_ai(&alone(now)),
+            (None, None) => with_apps(name),
+        },
+    }
+}
+
+/// A page `/` with more than one app below it.
+fn with_apps(name: &str) -> ManagePage<'static> {
+    use Choice::{InUse, LeftBehind, Possible, Updating};
+    let page = |now, apps, earlier| Page { now, apps, earlier };
+    let own = Now::Own {
+        words: Some(steps()),
+    };
+    match name {
         "their own app" => made(&first(&page(own, apps(Possible, InUse), vec![]))),
+        "their own app, trouble with a wish" => made(&Shows::OnlyTheApp {
+            page: &page(own, apps(Possible, InUse), vec![]),
+        }),
+        "the normal app, trouble with a wish" => made(&Shows::OnlyTheApp {
+            page: &page(
+                Now::Normal,
+                apps(InUse, LeftBehind),
+                earlier(&[("one", Became::NotKept)]),
+            ),
+        }),
         "the app of somebody else" => {
             let normal = apps(Possible, InUse).remove(0);
             made(&first(&page(
@@ -700,6 +757,15 @@ pub fn shown(name: &str) -> ManagePage<'static> {
         "the normal app" => made(&first(&page(Now::Normal, apps(InUse, Possible), vec![]))),
         "the normal app, theirs is left behind" => {
             made(&first(&page(Now::Normal, apps(InUse, LeftBehind), vec![])))
+        }
+        "the normal app, one of theirs is left behind" => {
+            let clock = App {
+                version: wish("clock"),
+                words: Some(text("Show a clock.")),
+                is: LeftBehind,
+            };
+            let apps = [apps(InUse, Possible), vec![clock]].concat();
+            made(&first(&page(Now::Normal, apps, vec![])))
         }
         "the normal app, during an update" => {
             made(&first(&page(Now::Normal, apps(InUse, Updating), vec![])))
@@ -717,11 +783,7 @@ pub fn shown(name: &str) -> ManagePage<'static> {
                 ("three", Became::OutOfDate),
             ]),
         ))),
-        name => match (state(name), name.strip_suffix(", no AI").and_then(state)) {
-            (Some(now), _) => made(&first(&alone(now))),
-            (None, Some(now)) => no_ai(&alone(now)),
-            (None, None) => answer(name),
-        },
+        name => answer(name),
     }
 }
 
@@ -748,7 +810,7 @@ fn state(name: &str) -> Option<Now> {
         "it waits" => Now::Waits { words },
         "ready" => ready(trying(7), some_parts()),
         "ready, all noticed" => ready(trying(7), Unsure::default()),
-        "ready, one more day" => ready(left(2 * 86_400 - 1), Unsure::default()),
+        "ready, one more day" => ready(left(86_400 + 3_599), Unsure::default()),
         "ready, less than an hour" => ready(left(3_599), Unsure::default()),
         "the trial is over" => Now::Over { words },
         "not built" => Now::NotBuilt {
@@ -774,9 +836,10 @@ fn later() -> Problem {
 fn answer(name: &str) -> ManagePage<'static> {
     let (words, typed, id) = (&steps(), "And a clock.", &version("steps"));
     let not_sent = |typed, why| made(&Shows::NotSent { typed, why });
-    let ends = |to| {
+    let ends = |to, is_tried| {
         made(&Shows::EndsTheWish {
             wish: id,
+            is_tried,
             words,
             to,
         })
@@ -804,8 +867,9 @@ fn answer(name: &str) -> ManagePage<'static> {
         "signed out" => made(&Shows::SignedOut { typed }),
         "no answer about the session" => made(&Shows::NoAnswer { typed }),
         "sent without an AI" => made(&Shows::NoAi { typed }),
-        "another app ends the wish" => ends(&AppVersion::Main),
-        "another app of theirs ends the wish" => ends(&wish("colours")),
+        "another app ends the wish" => ends(&AppVersion::Main, false),
+        "another app of theirs ends the wish" => ends(&wish("colours"), false),
+        "another app ends what they try" => ends(&wish("colours"), true),
         "no answer from the stores" => made(&Shows::CantShow),
         name => question(name),
     }
@@ -976,11 +1040,16 @@ fn times_are_told_in_whole_numbers() {
     }
     for (seconds, says) in [
         (604_800, "7 more days"),
-        (604_799, "6 more days"),
+        (604_799, "6 more days and 23 hours"),
+        (176_399, "2 more days"),
         (172_800, "2 more days"),
-        (172_799, "1 more day"),
+        (172_799, "1 more day and 23 hours"),
+        (93_600, "1 more day and 2 hours"),
+        (90_000, "1 more day and 1 hour"),
+        (89_999, "1 more day"),
         (86_400, "1 more day"),
         (86_399, "23 more hours"),
+        (18_000, "5 more hours"),
         (7_199, "1 more hour"),
         (3_600, "1 more hour"),
         (3_599, "less than an hour"),

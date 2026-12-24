@@ -35,7 +35,7 @@ pub async fn pass(seconds: u64) {
 }
 
 /// They send a wish from the form on their first page.
-async fn sends(town: &Town, name: &str, words: &str) -> Person {
+pub async fn sends(town: &Town, name: &str, words: &str) -> Person {
     let mut who = town.signs_in(name).await;
     let form = who.opens("/").await;
     who.sends(&form, words).await;
@@ -154,7 +154,7 @@ fn trouble_waits_longer_each_time() {
 #[test]
 fn what_cost_nothing_waits_and_what_was_paid_uses_up_a_try() {
     type Plan = fn(&Town);
-    let costs_nothing: [(&str, Plan); 4] = [
+    let costs_nothing: [(&str, Plan); 5] = [
         ("busy", |town| town.model.faults.next((), ModelError::Busy)),
         ("the money is spent", |town| {
             town.model.faults.next((), ModelError::CapReached);
@@ -162,6 +162,10 @@ fn what_cost_nothing_waits_and_what_was_paid_uses_up_a_try() {
         ("refused", |town| {
             let why = "not today".to_owned();
             town.model.faults.next((), ModelError::Refused { why });
+        }),
+        ("nobody can ask the AI", |town| {
+            let why = "the limit of the account is reached".to_owned();
+            town.model.faults.next((), ModelError::Unavailable { why });
         }),
         ("no room for a test", |town| {
             let faults = &town.stage().fleet.faults;

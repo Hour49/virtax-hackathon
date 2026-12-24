@@ -10,6 +10,7 @@ mod answers;
 mod first;
 mod parts;
 
+use super::forms::Ends;
 use super::places::Unsure;
 use super::stands::Page;
 use crate::frame::{ManagePage, Says};
@@ -36,6 +37,10 @@ pub enum Shows<'a> {
         page: &'a Page,
         still: bool,
         problem: Option<&'a Problem>,
+    },
+    /// `/?app`, and nobody can say how their latest wish stands. So it offers no other one.
+    OnlyTheApp {
+        page: &'a Page,
     },
     /// `/trial/yes`: asks once more. `problem`: the yes before this one did not work.
     Yes {
@@ -70,9 +75,10 @@ pub enum Shows<'a> {
     NoAi {
         typed: &'a str,
     },
-    /// They want another app while a wish is open.
+    /// They want another app while a wish is open. `is_tried`: they try it, and can have saved something.
     EndsTheWish {
         wish: &'a VersionId,
+        is_tried: bool,
         words: &'a WishWords,
         to: &'a AppVersion,
     },
@@ -162,6 +168,7 @@ fn told(shows: &Shows<'_>, around: &Around<'_>) -> Told {
             still,
             problem,
         } => first::page(page, still, problem, around),
+        Shows::OnlyTheApp { page } => first::only_the_app(page, around),
         Shows::Yes {
             words,
             trying,
@@ -197,7 +204,12 @@ fn told(shows: &Shows<'_>, around: &Around<'_>) -> Told {
             let below = format!("{NEEDS_AI}{}", told.below);
             Told { below, ..told }
         }
-        Shows::EndsTheWish { wish, words, to } => ends(wish, words, to, around),
+        Shows::EndsTheWish {
+            wish,
+            is_tried,
+            words,
+            to,
+        } => ends(Ends { wish, is_tried }, words, to, around),
         Shows::CantShow => Told {
             changes: true,
             ..Told::new(

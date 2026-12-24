@@ -186,6 +186,8 @@ pub struct FakeFourWay {
     pub says: Faults<(), Compared>,
     /// Whoever is in a journey of the owner.
     pub people: Mutex<BTreeSet<PersonId>>,
+    /// The next question who is in the journeys of this release fails like this.
+    pub people_faults: Faults<ReleaseId, CheckError>,
     /// The next look at the new app next to itself says this.
     pub itself: Faults<(), Result<Itself, CheckError>>,
 }
@@ -199,6 +201,7 @@ impl FakeFourWay {
             faults: Faults::default(),
             says: Faults::default(),
             people: Mutex::default(),
+            people_faults: Faults::default(),
             itself: Faults::default(),
         }
     }
@@ -236,8 +239,13 @@ impl FourWay for FakeFourWay {
         })
     }
 
-    fn people(&self) -> BTreeSet<PersonId> {
-        lock(&self.people).clone()
+    fn people<'a>(&'a self, release: &'a NewRelease) -> Answer<'a, BTreeSet<PersonId>, CheckError> {
+        Box::pin(async move {
+            match self.people_faults.take(&release.id) {
+                Some(error) => Err(error),
+                None => Ok(lock(&self.people).clone()),
+            }
+        })
     }
 
     fn with_itself<'a>(&'a self, twice: &'a Twice<'a>) -> Answer<'a, Itself, CheckError> {

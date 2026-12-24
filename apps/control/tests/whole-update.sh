@@ -3,7 +3,7 @@
 # machine with a database, both releases of the real class app, and two wishes. Three to seven minutes when built,
 # and under 300 MB.
 # It needs Docker, and opens no port that another computer reaches. However it ends, it removes its containers,
-# images and network.
+# images and network. The last line says how it ended, and the exit code is 0 only when everything passed.
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -12,6 +12,7 @@ cd "$ROOT"
 
 work=$(mktemp -d)
 program=''
+part='the build'
 clean() {
     local code=$? left
     trap - EXIT
@@ -23,6 +24,7 @@ clean() {
     [ -z "$left" ] || docker image rm -f $left >/dev/null || code=1
     docker network rm "$RUN" >/dev/null 2>&1 || true
     rm -r "${work:?}"
+    if [ "$code" = 0 ]; then echo "whole update: passed, $SECONDS s"; else echo "whole update: FAILED in $part, exit $code, $SECONDS s"; fi
     exit "$code"
 }
 trap clean EXIT
@@ -30,7 +32,10 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 echo "== build"
-cargo test -q --locked -p control --test whole_update --no-run
+# Its path, and not `cargo test` again below: that could wait for another build while the time limit runs.
+test_program=$(cargo test -q --locked -p control --test whole_update --no-run --message-format=json |
+    jq -r 'select(.reason == "compiler-artifact" and .profile.test and .executable).executable')
+[ -x "$test_program" ]
 docker build -q -t "$RUN:postgres" infra/images/postgres >/dev/null
 for release in "release-1 class-app" "release-2 class-app-v2"; do
     read -r id guest <<<"$release"
@@ -58,7 +63,9 @@ export CONTROL_VIRTAX_KEY=synthetic CONTROL_DOORMAN_KEY=synthetic-doorman-key-fo
 export CONTROL_MACHINE_DATABASE_PASSWORD=synthetic-$RANDOM$RANDOM-of-the-machines-0123456789
 
 echo "== the update"
-timeout -k 5 1000 cargo test -q --locked -p control --test whole_update -- --ignored --nocapture &
+part='the update'
+cd apps/control
+CARGO_MANIFEST_DIR=$PWD timeout -k 5 1000 "$test_program" --ignored --nocapture &
 program=$!
 code=0
 wait "$program" || code=$?

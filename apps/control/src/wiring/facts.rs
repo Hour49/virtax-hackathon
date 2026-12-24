@@ -27,12 +27,12 @@ impl ReleaseFolder {
         facts.map_err(|why| damaged(format!("{name}: {why}")))
     }
 
-    /// Of all releases together. The owner wrote down each page, and in a test world more people do no harm, so it
-    /// does not matter which release has them. A file that can't be used is left out: an update to its release is
-    /// refused anyway.
-    pub fn known(&self) -> Result<Known, ReleaseError> {
+    /// The pages of all releases together, for whoever has to know them before anybody says which release comes.
+    /// The owner wrote down each one, so it does not matter which release has it. A file that can't be used is
+    /// left out: an update to its release is refused anyway.
+    pub fn known_pages(&self) -> Result<BTreeSet<String>, ReleaseError> {
         let not_read = |error| failed("the folder of the releases", &error);
-        let mut known = Known::default();
+        let mut known = BTreeSet::new();
         for entry in fs::read_dir(&self.folder).map_err(not_read)? {
             let name = entry.map_err(not_read)?.file_name();
             let id = name.to_str().and_then(|name| name.strip_suffix(FACTS));
@@ -40,13 +40,7 @@ impl ReleaseFolder {
                 continue;
             };
             match self.facts(&id) {
-                Ok(facts) => {
-                    known.pages.extend(facts.known_pages);
-                    let scenes = facts.journeys.iter().flat_map(|one| one.scenes.as_slice());
-                    known
-                        .people
-                        .extend(scenes.map(|scene| scene.person.clone()));
-                }
+                Ok(facts) => known.extend(facts.known_pages),
                 Err(error) => {
                     tracing::warn!(release = %id, %error, "what the owner says about an app is left out");
                 }
@@ -54,14 +48,6 @@ impl ReleaseFolder {
         }
         Ok(known)
     }
-}
-
-/// What has to be known before anybody says which release comes.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct Known {
-    pub pages: BTreeSet<String>,
-    /// Everybody in the owner's journeys.
-    pub people: BTreeSet<PersonId>,
 }
 
 /// The releases that an update can go to: the owner has said something about their app too. So an update without
@@ -96,8 +82,6 @@ pub struct Comparing {
     pub releases: WithFacts,
     pub observations: Arc<dyn Observations>,
     pub clock: Arc<dyn Clock>,
-    /// From `Known`.
-    pub people: BTreeSet<PersonId>,
 }
 
 impl Comparing {
@@ -124,8 +108,11 @@ impl FourWay for Comparing {
         })
     }
 
-    fn people(&self) -> BTreeSet<PersonId> {
-        self.people.clone()
+    fn people<'a>(&'a self, release: &'a NewRelease) -> Answer<'a, BTreeSet<PersonId>, CheckError> {
+        Box::pin(async move {
+            let recorder = self.recorder(&release.id).await?;
+            recorder.people(release).await
+        })
     }
 
     fn with_itself<'a>(&'a self, twice: &'a Twice<'a>) -> Answer<'a, Itself, CheckError> {

@@ -20,7 +20,6 @@ use yours_core::ports::guest::{CommandResult, DialError, Method, Page, PageReque
 use yours_core::ports::ledger::{Ledger, OperationLog};
 use yours_core::ports::live::{AccessChange, LiveStore, ReleaseState};
 use yours_core::ports::model::Model;
-use yours_core::ports::system::Clock;
 use yours_core::ports::versions::Observations;
 use yours_core::secret::Secret;
 use yours_core::serves::{AppVersion, Serves, World};
@@ -221,7 +220,7 @@ impl Stage {
             role: Role::Pupil,
             words: WishWords::new(WORDS).unwrap(),
             parent: AppVersion::Main,
-            at: self.clock.now(),
+            at: school_time(),
         };
         let end = Builder::new(ports, settings).unwrap().start(wish).await;
         let steps = self.ledger.operation(&operation(WISH)).await.unwrap();
