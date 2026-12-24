@@ -284,6 +284,18 @@ dependencies = [
 name = "doorman"
 version = "0.1.0"
 dependencies = [
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "prost",
+ "thiserror",
+ "tokio",
+ "tokio-stream",
+ "tonic",
+ "tower",
+ "tracing",
+ "tracing-subscriber",
+ "virtax-cluster-proto",
  "yours-core",
 ]
 
@@ -2178,9 +2190,17 @@ dependencies = [
 name = "yours-adapter-virtax"
 version = "0.1.0"
 dependencies = [
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "prost",
  "tokio",
  "tokio-stream",
+ "tonic",
  "virtax",
+ "virtax-cluster-proto",
+ "virtax-control-api",
+ "virtax-machine",
  "yours-core",
  "yours-testkit",
 ]
