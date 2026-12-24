@@ -5,8 +5,9 @@ browser, xterm, xwininfo, ffmpeg and ffprobe are fakes: they write down that the
 script runs in node, with a clock that the test sets. `setpriv`, `curl`, `jq`, git and Python's web server are real.
 
 So this says nothing about a real take: only that the stage refuses a screen or a port that is not its own, that its
-programs end with it, what a terminal and a browser get from the owner's shell, that no take is replaced or passed
-off as a newer one, and when the strip's line turns red.
+programs end with it and none of them can hold it, what a terminal and a browser get from the owner's shell, that no
+take is replaced or passed off as a newer one or as a longer one, when a take with a sign ends, and when the strip's
+line turns red.
 """
 import json
 import os
@@ -23,26 +24,39 @@ import unittest
 RECORD = pathlib.Path(__file__).resolve().parent
 PATIENCE = 60  # seconds for something that has to come. Only a failing test waits that long.
 BASH = "#!/usr/bin/env bash\n"
-# It has a window of its own unless the test says no, and it takes a moment to go, as a browser does.
+# It has a window of its own unless the test says no, and it takes a moment to go, as a browser does. If the test
+# asks for it (state/says-its-end), it writes a line into state/order as the last thing before it ends. With
+# state/stays it does not end at a TERM at all, as a browser that hangs.
 BROWSER = '''#!/usr/bin/env python3
 import os, pathlib, signal, sys, time
 state = pathlib.Path(os.environ["FOLDER"]) / "state"
 with (state / "chrome.pids").open("a") as file:
     file.write(f"{os.getpid()}\\n")
+with (state / "chrome.words").open("a") as file:
+    file.write(" ".join(sys.argv[1:]) + "\\n")
 window = state / f"window-{os.getpid()}"
 if not (state / "no-window").exists():
     window.touch()
 def end(*_):
     time.sleep(0.3)
     window.unlink(missing_ok=True)
+    if (state / "says-its-end").exists():
+        with (state / "order").open("a") as file:
+            file.write("browser\\n")
     sys.exit(0)
-signal.signal(signal.SIGTERM, end)
+signal.signal(signal.SIGTERM, signal.SIG_IGN if (state / "stays").exists() else end)
 while True:
     signal.pause()
 '''
 FAKES = {
     # As the real one with -displayfd 3: it says its number there when it is ready. One that can't start says nothing.
-    "tools/usr/bin/Xvfb": BASH + 'echo $$ >>"$FOLDER/state/xvfb.pids"\n[ ! -e "$FOLDER/state/xvfb-dies" ] || exit 1\necho "${1#:}" >&3\nexec sleep infinity\n',
+    # With state/says-its-end it writes a line into state/order when it is told to end, and only then ends. It can't
+    # become the sleep then, so the sleep is its child, and goes with it whatever ends it.
+    "tools/usr/bin/Xvfb": BASH + 'echo $$ >>"$FOLDER/state/xvfb.pids"\n[ ! -e "$FOLDER/state/xvfb-dies" ] || exit 1\n'
+                                 'if [ -e "$FOLDER/state/says-its-end" ]; then\n'
+                                 """    trap 'echo screen >>"$FOLDER/state/order"; exit 0' TERM\n"""
+                                 '    setpriv --pdeathsig KILL sleep infinity &\n    echo "${1#:}" >&3\n    wait $!\n    exit 1\nfi\n'
+                                 'echo "${1#:}" >&3\nexec sleep infinity\n',
     # `search --onlyvisible --pid PID` finds the window of that program, if it has one. Every other word is done.
     "tools/usr/bin/xdotool": BASH + 'if [ "$1 $2 $3" = "search --onlyvisible --pid" ] && [ -e "$FOLDER/state/window-$4" ]; then echo 1; fi\n',
     "bin/chrome": BROWSER,
@@ -51,10 +65,26 @@ FAKES = {
     "bin/xterm": BASH + 'env >"$FOLDER/state/xterm.tmp" && mv "$FOLDER/state/xterm.tmp" "$FOLDER/state/xterm.env"\nexec sleep infinity\n',
     # SCREEN_DIES: as the real one when its screen goes away in the middle (tried with a real Xvfb on 24 December 2026,
     # #237): it writes what it has, and ends with 0, or with 187 if it was started with -xerror.
-    "bin/ffmpeg": BASH + 'echo "$*" >>"$FOLDER/state/ffmpeg.calls"\nfor last; do :; done\necho film >"$last"\n'
+    # With state/film-stays it goes on until a SIGINT, as the real one until its -t, and ends with 255 then. bash
+    # starts it with SIGINT ignored, and a bash script can't listen for a signal that it was started without. So that
+    # part is Python, which can, as ffmpeg can. It listens before its film is there, as ffmpeg does.
+    "bin/ffmpeg": BASH + 'echo "$*" >>"$FOLDER/state/ffmpeg.calls"\nfor last; do :; done\n'
+                         '[ ! -e "$FOLDER/state/film-stays" ] || exec python3 -c "$STAYS" "$last"\necho film >"$last"\n'
                          'if [ -n "${SCREEN_DIES:-}" ]; then case " $* " in *" -xerror "*) exit 187 ;; *) exit 0 ;; esac; fi\nexit "${FFMPEG_ENDS:-0}"\n',
-    "bin/ffprobe": BASH + "echo 5.000000,4883\n",
+    # The length is the test's: 7 s unless it says otherwise.
+    "bin/ffprobe": BASH + 'case "$*" in *format=duration,size*) echo "${FILM_SECONDS-7.000000},4883" ;; *) echo "${FILM_SECONDS-7.000000}" ;; esac\nexit "${FFPROBE_ENDS:-0}"\n',
 }
+STAYS = '''
+import os, pathlib, signal, sys
+def end(*_):
+    with (pathlib.Path(os.environ["FOLDER"]) / "state/ffmpeg.signals").open("a") as file:
+        file.write("INT\\n")
+    sys.exit(255)
+signal.signal(signal.SIGINT, end)
+pathlib.Path(sys.argv[1]).write_text("film\\n")
+while True:
+    signal.pause()
+'''
 # The page's own script, with a document, a file and a clock that the test gives it.
 IN_NODE = r'''
 const fs = require("fs"), vm = require("vm");
@@ -126,7 +156,7 @@ class Stage:
             "PATH": f"{self.folder / 'bin'}:{os.environ['PATH']}", "FOLDER": str(self.folder), "STAGE": str(self.stage),
             "RECORD_TOOLS": str(self.folder / "tools"), "CHROME": str(self.folder / "bin/chrome"), "SCREEN": free_screen(),
             "STAGE_PORT": str(self.port), "HISTFILE": "/somebody/.bash_history", "WAYLAND_DISPLAY": "wayland-9",
-            "DBUS_SESSION_BUS_ADDRESS": "unix:path=/somebody/bus"} | env
+            "DBUS_SESSION_BUS_ADDRESS": "unix:path=/somebody/bus", "STAYS": STAYS} | env
         if rehearse is None:
             self.command = ["bash", "-c", f'. "$1/lib.sh"; trap stage_down EXIT; {commands}', "stage", str(RECORD)]
         else:
@@ -268,12 +298,151 @@ class TheStage(unittest.TestCase):
         self.assertNotIn((folder / "win-back.pid").read_text().strip(), (folder / "pids").read_text().split())
         self.assertEqual(len((folder / "pids").read_text().split()), 2)
 
+    def test_when_stage_down_returns_each_of_its_programs_has_ended(self):
+        # After the real rehearsal the screen and ten programs were still there for a moment, and stage_up refuses while
+        # the screen is there. Here the screen and the browser each write a line as the last thing before they end, and
+        # the script writes its own after stage_down. A stage_down that waits puts theirs first, whatever the speed.
+        stage = Stage('stage_up; stage_down; echo down >>"$FOLDER/state/order"; echo up; read -r _ || true')
+        self.addCleanup(stage.close)
+        (stage.state / "says-its-end").touch()
+        stage.start().up()
+        order = (stage.state / "order").read_text().split()
+        self.assertEqual((sorted(order[:-1]), order[-1:]), (["browser", "screen"], ["down"]), order)
+
+    def test_a_program_that_does_not_end_at_its_signal_is_killed_and_said_and_holds_neither_shut_nor_stage_down(self):
+        # Without a limit the script, and its EXIT trap, would wait for a browser that hangs for ever. Here this test
+        # would end in an error after three minutes.
+        for what in ("stage_down", "shut back"):
+            with self.subTest(what):
+                stage = Stage(f"stage_up; {what}; echo returned", STAGE_PATIENCE="1")
+                self.addCleanup(stage.close)
+                (stage.state / "stays").touch()
+                code, said = stage.start().ended()
+                self.assertEqual(code, 0, said)
+                self.assertIn("returned", said)
+                browser, = stage.started("chrome")
+                self.assertIn(f"record: program {browser} did not end within 1 s of its TERM, so it is killed", said)
+                self.assertFalse(alive(browser))
+                self.assertEqual(said.count("so it is killed"), 1, "the screen and the web server ended at their TERM")
+
+    def test_a_number_in_the_list_that_is_not_a_running_program_of_this_script_is_never_signalled(self):
+        # A number can be somebody else's by the time the stage ends: here it is a program of the test, written into
+        # the stage's list. Without the rule it gets a TERM before stage_down returns, and is all but always gone here.
+        theirs = subprocess.Popen(["sleep", "infinity"])
+        self.addCleanup(lambda: (theirs.kill(), theirs.wait()))
+        stage = self.stage(f'stage_up; echo {theirs.pid} >"$STAGE_RUN/win-theirs.pid"; shut theirs; echo {theirs.pid} >>"$STAGE_RUN/pids"; stage_down; echo up; read -r _ || true')
+        self.assertEqual(stage.up(), [])
+        self.assertIsNone(theirs.poll(), "a program that the stage did not start was ended")
+
+    def test_a_rate_or_a_patience_that_is_no_whole_number_is_refused_before_anything_starts(self):
+        for name, value in (("STAGE_RATE", "fast"), ("STAGE_RATE", "0"), ("STAGE_RATE", "29.97"), ("STAGE_PATIENCE", "soon")):
+            with self.subTest(name=name, value=value):
+                stage = self.stage("stage_up; echo up", **{name: value})
+                code, said = stage.ended()
+                self.assertEqual(code, 1, said)
+                self.assertIn(f"{name} has to be a whole number", said)
+                self.assertEqual((stage.started("xvfb"), stage.run_folder()), ([], None))
+
+    def test_the_profiles_go_where_STAGE_PROFILES_says_one_folder_for_each_run_and_the_browser_gets_its_extra_words(self):
+        stage = self.stage("stage_up; echo up; read -r _ || true")
+        stage.up()
+        self.assertIn(f"--user-data-dir={stage.run_folder()}/profile-back ", (stage.state / "chrome.words").read_text())
+        elsewhere = pathlib.Path(tempfile.mkdtemp(prefix="stage-profiles-"))
+        self.addCleanup(shutil.rmtree, elsewhere, True)
+        stage = self.stage("stage_up; echo up; read -r _ || true", STAGE_PROFILES=str(elsewhere), STAGE_BROWSER_WORDS="--one-more --and=another")
+        stage.up()
+        run = stage.run_folder()
+        words = (stage.state / "chrome.words").read_text()
+        self.assertIn(f"--user-data-dir={elsewhere}/{run.name}/profile-back ", words)
+        self.assertRegex(words, r" --one-more --and=another --app=http://127\.0\.0\.1:\d+/frame\.html$")
+        self.assertTrue((elsewhere / run.name / "profile-back").is_dir())
+        self.assertFalse((run / "profile-back").exists())
+
     def test_a_take_has_its_name_only_when_it_is_complete_and_says_what_it_was_made_from(self):
-        stage = self.stage('stage_up; take good 1; echo "good $?"; still seen; echo "seen $?"; echo up; read -r _')
-        self.assertEqual(stage.up(), ["good 0", "seen 0"])
+        stage = self.stage('stage_up; take good 1; echo "good $? $STAGE_TAKE"; still seen; echo "seen $?"; echo up; read -r _')
+        said = stage.up()
         takes = stage.run_folder() / "takes"
+        self.assertEqual(said, [f"good 0 {takes}/good.mp4", "seen 0"])
         self.assertEqual(sorted(one.name for one in takes.iterdir()), ["good.mp4", "good.txt", "seen.png"])
         self.assertRegex((takes / "good.txt").read_text(), r"(?m)^commit:  [0-9a-f]{40}( with changes that are not committed)?$")
+        self.assertRegex((takes / "good.txt").read_text(), r"(?m)^length:  7\.000000 s$")
+
+    def test_what_a_take_asks_of_ffmpeg_beside_a_live_run(self):
+        # Pieces that can be read after a cut, no key of the script's input, and a rate and a preset that leave the
+        # processors to the run. What ffmpeg makes of these words is not seen here: README.md says what was tried.
+        for env, rate, preset, key in (({}, "20", "ultrafast", "40"), ({"STAGE_RATE": "15", "STAGE_PRESET": "veryfast"}, "15", "veryfast", "30")):
+            with self.subTest(rate=rate):
+                stage = self.stage("stage_up; take one 1; still one; echo up; read -r _", **env)
+                stage.up()
+                take, still = (stage.state / "ffmpeg.calls").read_text().splitlines()
+                for words in ("-nostdin ", " -xerror ", f" -framerate {rate} ", " -t 1 ", f" -preset {preset} ", f" -g {key} ", " -movflags +frag_keyframe+empty_moov+default_base_moof -flush_packets 1 "):
+                    self.assertIn(words, take)
+                self.assertIn("-nostdin ", still)
+
+    def signed(self, **env):
+        """A take `long` of an hour at most that waits for its sign, and gets it once its film is there. Gives the stage
+        and the folder of its takes."""
+        stage = Stage('stage_up; take long 3600 "$FOLDER/state/sign"; echo "long $?"; echo up; read -r _', **env)
+        self.addCleanup(stage.close)
+        (stage.state / "film-stays").touch()
+        stage.start()
+        takes = None
+        end = time.monotonic() + PATIENCE
+        while takes is None or not (takes / "long.part.mp4").exists():
+            self.assertLess(time.monotonic(), end, "the take did not begin")
+            time.sleep(0.05)
+            takes = stage.run_folder() / "takes" if stage.run_folder() else None
+        self.assertFalse((stage.state / "ffmpeg.signals").exists(), "ended before its sign")
+        (stage.state / "sign").touch()
+        return stage, takes
+
+    def test_a_take_with_a_sign_ends_when_the_sign_is_there_and_is_complete(self):
+        for seconds in ("7.000000", "0.4"):
+            with self.subTest(seconds=seconds):
+                stage, takes = self.signed(FILM_SECONDS=seconds)
+                self.assertEqual(stage.up(), ["long 0"])
+                self.assertEqual((stage.state / "ffmpeg.signals").read_text(), "INT\n")
+                self.assertEqual(sorted(one.name for one in takes.iterdir()), ["long.mp4", "long.txt"])
+
+    def test_a_take_with_a_sign_and_a_film_of_no_length_gets_no_name(self):
+        stage, takes = self.signed(FILM_SECONDS="0.000000")
+        code, said = stage.ended()
+        self.assertEqual(code, 1, said)
+        self.assertIn("the take long is '0.000000' s long", said)
+        self.assertEqual(sorted(one.name for one in takes.iterdir()), ["long.part.mp4"])
+
+    def test_a_sign_that_is_there_before_the_take_begins_is_refused_and_nothing_is_recorded(self):
+        # With the real ffmpeg such a take was 0.6 s long and got its name (take-real-1, 24 December 2026).
+        stage = self.stage('stage_up; touch "$FOLDER/state/sign"; take early 60 "$FOLDER/state/sign"; echo went-on')
+        code, said = stage.ended()
+        self.assertEqual(code, 1, said)
+        self.assertIn("the sign of the take early is there before the take begins", said)
+        self.assertNotIn("went-on", said)
+        self.assertFalse((stage.state / "ffmpeg.calls").exists())
+        self.assertEqual(list((stage.run_folder() / "takes").iterdir()), [])
+
+    def test_a_take_that_ends_without_its_sign_keeps_what_there_is_and_ends_the_script(self):
+        # The fake ends by itself with 0, as the real one after its -t.
+        stage = self.stage('stage_up; take long 1 "$FOLDER/state/never"; echo went-on')
+        code, said = stage.ended()
+        self.assertEqual(code, 1, said)
+        self.assertIn("the take long ended after 1 s without its sign", said)
+        self.assertNotIn("went-on", said)
+        self.assertEqual(sorted(one.name for one in (stage.run_folder() / "takes").iterdir()), ["long.part.mp4"])
+
+    def test_a_take_that_is_shorter_than_asked_or_cannot_be_read_gets_no_name(self):
+        # ffmpeg ended with 0 in each of these.
+        for what, env, why in (("take cut 60", {}, "the take cut is '7.000000' s long"), ("take cut 7", {"FILM_SECONDS": "6.4"}, "the take cut is '6.4' s long"),
+                               ("take cut 7", {"FFPROBE_ENDS": "1"}, "the take cut can't be read"), ("take cut 7", {"FILM_SECONDS": "N/A"}, "the take cut is 'N/A' s long")):
+            with self.subTest(what=what, env=env):
+                stage = self.stage(f"stage_up; {what}; echo went-on", **env)
+                code, said = stage.ended()
+                self.assertEqual(code, 1, said)
+                self.assertIn(why, said)
+                self.assertNotIn("went-on", said)
+                self.assertEqual(sorted(one.name for one in (stage.run_folder() / "takes").iterdir()), ["cut.part.mp4"])
+        code, said = self.stage("stage_up; take whole 7; echo went-on", FILM_SECONDS="6.6").ended()
+        self.assertEqual((code, said.strip()), (0, "went-on"))
 
     def test_a_take_or_a_picture_that_fails_ends_the_script(self):
         for what, left in (("take cut 1", ["cut.part.mp4"]), ("still cut", ["cut.part.png"])):

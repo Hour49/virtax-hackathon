@@ -82,6 +82,27 @@ fn a_letter_as_a_code_is_the_letter() {
     }
 }
 
+/// The other letters that the app writes as codes. Somebody can be called so, or have a nickname in quotes.
+#[test]
+fn a_name_is_found_as_the_app_writes_it() {
+    for (name, written) in [
+        ("Tom & Co", "Tom &amp; Co"),
+        ("Ana \"Ani\" Pop", "Ana &quot;Ani&quot; Pop"),
+        ("Ana <Ani> Pop", "Ana &lt;Ani&gt; Pop"),
+        // Written once and read once.
+        ("Tom &lt; Co", "Tom &amp;lt; Co"),
+    ] {
+        let shown = |a_plus: &str, b_plus: &str| {
+            let mut input = about_nico(a_plus, "", b_plus);
+            let other = PersonId::new("pupil-7").unwrap();
+            input.people.insert(other, name.to_owned());
+            said(&input)
+        };
+        assert_eq!(shown("", written), NAMES, "{name}");
+        assert_eq!(shown(written, written), ASKED, "{name}");
+    }
+}
+
 #[test]
 fn a_name_that_one_of_the_two_shows_is_none() {
     let (text, hidden) = ("<p>Lina Mără</p>", "<!-- Lina Mără -->");
@@ -112,6 +133,45 @@ fn whoever_looks_may_be_named() {
     };
     assert_eq!(said(&journey_of("pupil-1", hello())), ASKED);
     assert_eq!(said(&journey_of("pupil-5", hello())), NAMES);
+}
+
+/// Two people in a real school can have the same name. A greeting is no fault, whichever of them looks. On a page
+/// that somebody else opens it still is one.
+#[test]
+fn whoever_looks_may_have_the_name_of_somebody_else() {
+    let twins = |who: &str| {
+        // Without the header, because that one has the name of Ana on every page.
+        let page = |text: &str| format!("<html><body><p>{text}</p></body></html>");
+        let (old, wish) = (page("Page unavailable"), page("Deadline"));
+        let input = worlds(&old, &wish, &old, &page("Due date, Ana Mără"));
+        let mut input = journey_of(who, input);
+        let other = PersonId::new("pupil-7").unwrap();
+        input.people.insert(other, "Ana Mără".to_owned());
+        said(&input)
+    };
+    assert_eq!(twins("pupil-1"), ASKED);
+    assert_eq!(twins("pupil-7"), ASKED);
+    assert_eq!(twins("pupil-5"), NAMES);
+}
+
+/// A greeting for Ana Maria Pop has the name of Maria Pop in it.
+#[test]
+fn the_name_of_whoever_looks_may_contain_another_one() {
+    let page = |text: &str| format!("<html><body><p>{text}</p></body></html>");
+    let greeted = |who: &str| {
+        let (old, wish) = (page("Page unavailable"), page("Deadline"));
+        let input = worlds(&old, &wish, &old, &page("Due date, Ana Maria Pop"));
+        let mut input = journey_of(who, input);
+        for (id, name) in [("pupil-7", "Ana Maria Pop"), ("parent-7", "Maria Pop")] {
+            input
+                .people
+                .insert(PersonId::new(id).unwrap(), name.to_owned());
+        }
+        said(&input)
+    };
+    assert_eq!(greeted("pupil-7"), ASKED);
+    assert_eq!(greeted("parent-7"), NAMES);
+    assert_eq!(greeted("pupil-5"), NAMES);
 }
 
 /// The same step, by this person.

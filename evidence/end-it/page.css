@@ -42,6 +42,7 @@ input{width:1.375rem;height:1.375rem;margin:0;accent-color:var(--bad);flex:none}
 .three li:first-child{border:0}
 footer{margin-top:3.5rem;border-top:1px solid var(--line);padding-top:1.5rem;color:var(--soft);font-size:1rem}
 a{color:var(--strong)}
+.whose a{color:inherit}
 code{font-size:.9em}
 @media (max-width:48rem){
 .three{grid-template-columns:1fr}
