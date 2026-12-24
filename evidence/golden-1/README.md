@@ -50,7 +50,7 @@ The [kept files](results/golden-1-2026-12-24-183109) are the same as of the firs
 
 At commit `8839683c`, from 18:50:24 UTC, 187 seconds: 26 checks of the script and 32 in Chromium, 0 failed
 ([output](results/golden-1-2026-12-24-185024.txt), [the wishes with their tests and code](results/golden-1-2026-12-24-185024-wishes.json)).
-It was made for the video, with `FILM=yes` (below). Both wishes were ready at the first try, after 60 and 30 seconds. 3 questions to the AI, 0.50 dollars at list prices.
+It was made for the video, with `FILM=yes` (below). Both wishes were ready at the first try. 3 questions to the AI, 0.50 dollars at list prices.
 
 - **The new checks saw the first sentence for the first time.** The open task that a teacher had just set was on the page at each of the four looks, and the wish's own test ran
   twice and passed both times, for each of the two wishes. The task that was handed in was on the page too. That is right for "everything for this week", and the page says

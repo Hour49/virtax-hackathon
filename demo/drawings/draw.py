@@ -71,6 +71,11 @@ def saves(xs, y, kind):
     return "".join(f'<circle class="{kind}" cx="{x}" cy="{y}" r="27"/>' for x in xs)
 
 
+def up(by, inner):
+    """The film's subtitles stand on the lower 130 lines, so everything has to be above 950."""
+    return f'<g transform="translate(0 -{by})">{inner}</g>'
+
+
 def late():
     head = ["The snapshot call answers", "before the memory is taken."]
     one = ('<text x="60" y="330">live database: saves go on</text><path class="line" d="M60 440 H1860"/>'
@@ -81,7 +86,7 @@ def late():
              + '<text class="red" style="fill:#ff5a4d;font-size:46px;font-weight:bold" x="970" y="742">sent up to {late} ms</text>'
              + '<text class="red" style="fill:#ff5a4d;font-size:46px;font-weight:bold" x="970" y="804">after the answer</text>'
              + '<text class="result" x="60" y="932">So all saves wait until virtax says: the snapshot is ready.</text>')
-    return head, [one, two, three], RAW + "postgres-single.json"
+    return head, [up(85, step) for step in (one, two, three)], RAW + "postgres-single.json"
 
 
 def locked():
@@ -92,10 +97,9 @@ def locked():
     two = ('<path class="strong" d="M890 500 H1010 M985 478 L1012 500 L985 522"/><rect class="box" x="1040" y="260" width="820" height="480" rx="14" style="fill:none"/><text x="1080" y="322">its copy</text>'
            + person(1210, 440, "ghost") + '<path class="ghost" d="M1300 520 H1520"/>' + database(1670, 410) + lock(1670, 520, "#ff5a4d")
            + '<text class="mid" style="fill:#ff5a4d" x="1450" y="712">nobody there, still locked</text>')
-    three = ('<text class="result" x="60" y="838"><tspan style="fill:#ff5a4d">Locked: {locked} of {copies} copies.</tspan></text>'
-             '<text class="result" x="60" y="906">After we end the old connections: 0 of {copies}.</text>'
-             '<text class="small" x="60" y="962">In each test we held a lock on purpose.</text>')
-    return head, [one, two, three], RAW + "postgres-free, -single, -gate.json"
+    three = ('<text class="result" x="60" y="838"><tspan style="fill:#ff5a4d">Locked: {locked} of {copies} copies. We held a lock on purpose in each test.</tspan></text>'
+             '<text class="result" x="60" y="906">After we end the old connections: 0 of {copies}.</text>')
+    return head, [up(38, step) for step in (one, two, three)], RAW + "postgres-free, -single, -gate.json"
 
 
 def address():
@@ -110,14 +114,14 @@ def address():
              '<path class="strong" d="M480 755 H650 M625 733 L652 755 L625 777"/><rect class="box" x="675" y="670" width="560" height="150" rx="14"/><text class="mid" x="955" y="730">we ask virtax:</text><text class="mid" style="font-weight:bold" x="955" y="785">who is it now?</text>'
              '<path class="goodline" d="M1255 755 H1425 M1400 733 L1427 755 L1400 777"/><text class="good" style="fill:#7fd49a;font-size:58px;font-weight:bold" x="1455" y="775">machine B</text>'
              '<text class="result" x="60" y="932">Told apart: {told} of {cycles} times.</text>')
-    return head, [one, two, three], RAW + "again/g1-run2.json"
+    return head, [up(40, one), up(40, two), up(75, three)], RAW + "again/g1-run2.json"
 
 
 def page(drawing, step, count):
     head, steps, source = drawing
     body = ('<rect x="60" y="48" width="196" height="62" fill="none" stroke="#ece8de" stroke-width="2"/><text class="mark mid" x="158" y="91">drawing</text>'
             + "".join(f'<text class="head" x="330" y="{100 + 76 * n}">{line}</text>' for n, line in enumerate(head)) + "".join(steps[:step])
-            + f'<path d="M60 992 H1860" stroke="#8d897c" stroke-width="2"/><text class="small" x="60" y="1040">{source}</text><text class="small end" x="1860" y="1040">{WHERE}</text>')
+            + f'<path d="M60 892 H1860" stroke="#8d897c" stroke-width="2"/><text class="small" x="60" y="930">{source}</text><text class="small end" x="1860" y="930">{WHERE}</text>')
     body = body.format(**count)
     return f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>drawing</title><style>{STYLE}</style></head><body><svg width="1920" height="1080" viewBox="0 0 1920 1080">{body}</svg></body></html>'
 

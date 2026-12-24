@@ -4,6 +4,7 @@ import json
 import shutil
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from unittest import mock
 
@@ -71,7 +72,21 @@ class Draw(unittest.TestCase):
                     for words in (">drawing</text>", draw.RAW, "virtax 0.1.19, stand-in app, in a VM on a desktop PC"):
                         self.assertIn(words, said)
         self.assertIn("not to scale", self.words("1-snapshot"))
-        self.assertIn("we held a lock on purpose", self.words("2-lock"))
+        self.assertIn("We held a lock on purpose", self.words("2-lock"))
+
+    def lowest(self, element, down=0):
+        """The lowest line that a text, a box or a circle in it reaches."""
+        down += int((element.get("transform") or "translate(0 0)").split()[1].rstrip(")"))
+        number = lambda name: float(element.get(name) or 0)
+        own = {"text": number("y"), "rect": number("y") + number("height"), "circle": number("cy") + number("r")}.get(element.tag, 0)
+        return max([own + down, *(self.lowest(child, down) for child in element)])
+
+    def test_the_lower_130_lines_stay_empty_for_the_subtitles(self):
+        count = draw.numbers(self.repo)
+        for name, drawing in draw.DRAWINGS.items():
+            with self.subTest(name=name):
+                said = draw.page(drawing, 3, count)
+                self.assertLess(self.lowest(ET.fromstring(said[said.index("<svg"):said.index("</body>")])), 940)
 
 
 if __name__ == "__main__":
