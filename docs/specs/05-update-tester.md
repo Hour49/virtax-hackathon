@@ -183,7 +183,7 @@ A copy starts with the memory of the live database, including its open connectio
 Parents first. For each version:
 
 1. Start from the new parent's clean point.
-2. Carry the saved change over with a normal three-way merge: old app, changed app, new app.
+2. Carry the saved change over with a normal three-way merge: old app, changed app, new app. The files of all three come from the main apps and the ledger, and never from the machine of a wish (below).
 3. If that fails, or the check fails, ask the AI to build the wish again. It gets the user's words, the old patch, the check's names, which step failed and what the page showed. It never gets the expectations.
 4. At most three tries, each from a new fork.
 5. A merge without conflicts is not enough. The version must still pass its check, the checks of its parent, and the owner's checks for the new release.
@@ -198,7 +198,16 @@ Parents first. For each version:
 | The reason for the next try | gets it | keeps it in the ledger, so that it is there after a restart. **Without the text of a page and without what stands after the `?` of its address,** because the tests run in a copy of the live data. The address itself stays only if it is on the owner's list of pages. For every other one it says `/a-page-that-is-not-in-the-owners-list`, because a version chooses its own addresses and could write a word of a page there |
 | After a crash | gets the same order again, and does not pay twice for the same question | retires what the first one left, then asks again |
 
-Try 1 is the merge. If it does not fit, the same try asks the AI. It also does so when the old parent's clean point is gone, because an earlier update left this version on its old release. Tries 2 and 3 always ask the AI. The answer is one of these:
+**Where the files come from** (`crates/core/src/files.rs`). Whoever made a wish decides what its machine says about its files. So only a fresh machine from the clean point of a release's main app is asked for them: that of the new release in every try, and that of the old one in try 1. No person has ever used such a machine, and only the owner's code ran in it. The files of a wish are **made**: those of the main app, then the change of each build on the way up to it, from the ledger. Each build has to give exactly the files that it names, with the same hashes. The run looks up the way (`made_of`), and the try makes the files (`files_of`). What it publishes is made from the new change alone, so the next update can make it again.
+
+| | Something of it is gone | The files are not as they were built | The main app gives no files |
+|---|---|---|---|
+| The old side, for the merge | The same try asks the AI | The same try asks the AI | Not now |
+| The new side, to build on | The update waits | Not usable, in each try, and no question is paid | Not now |
+
+"Not as built" never means "later", because the ledger says the same tomorrow. The log names the version, the build and the file, and no line of anybody's code.
+
+Try 1 is the merge. If it does not fit, the same try asks the AI. It also does so when the old side can't be made any more. The last step of a switch removes the clean point of the release before, so **that is so for every version that an update has left behind,** also for one on another wish: the next update can only ask the AI. Tries 2 and 3 always ask the AI. The answer is one of these:
 
 | Answer | Then |
 |---|---|
