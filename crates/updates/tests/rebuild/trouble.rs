@@ -134,6 +134,7 @@ fn by_us_or_the_ai() -> Vec<Case> {
         (ModelError::Lost { why: why() }, Ends::NotUsable),
         (ModelError::Busy, Ends::NotNow),
         (ModelError::CapReached, Ends::NotNow),
+        (ModelError::Unavailable { why: why() }, Ends::NotNow),
         (ModelError::Refused { why: why() }, Ends::NotNow),
     ] {
         for number in 1..=3 {
