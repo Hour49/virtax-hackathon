@@ -155,6 +155,7 @@ fn all_fail() -> Value {
     let absent = json!({"target": {"link": "Nobody", "within": at("5")}, "text": "kestrel 6"});
     let parameters = json!({"assignment": 7919, "n": "kestrel"});
     let record = json!({"record": "step", "parameters": parameters, "equals": ["kestrel 7"]});
+    let typed = json!({"label": "Day", "value": "kestrel 11"});
     json!([
         {"as": "teacher-1", "steps": [
             {"open": "/"},
@@ -172,6 +173,11 @@ fn all_fail() -> Value {
             {"open": "/"}, {"submit": {"form": {"heading": "Plan"}, "fields": [class]}},
         ]},
         {"as": "teacher-1", "steps": [{"open": "/lost"}]},
+        // The AI hears that a link is missing, and not which title the check typed.
+        {"as": "teacher-1", "steps": [
+            {"open": "/"}, {"submit": {"form": {"heading": "Plan"}, "fields": [typed]}},
+            {"follow": {"link": "kestrel 11"}},
+        ]},
     ])
 }
 
@@ -182,7 +188,9 @@ fn no_expected_value_gets_out() {
         // What is really saved is not for the AI either.
         Arc::new(site.record(Ok(Some(json!(["kestrel 0"])))))
     };
-    let result = run(&site(), &read(document(all_fail()))).unwrap();
+    let mut all_fail = document(all_fail());
+    all_fail["names"]["links"] = json!(["Nobody", "Open"]);
+    let result = run(&site(), &read(all_fail)).unwrap();
     let failures = failures(&result);
     let kinds: BTreeSet<&str> = failures
         .iter()
@@ -190,7 +198,7 @@ fn no_expected_value_gets_out() {
         .collect();
     assert_eq!(
         (failures.len(), kinds.len()),
-        (11, 10),
+        (12, 10),
         "every kind failed: {kinds:?}"
     );
     assert_nothing_rare(&json!(failures).to_string());
@@ -395,6 +403,37 @@ fn the_base_and_the_wish_differ() {
     );
     assert_eq!(judge(&base, old_page), (CheckWorth::ProvesNothing, true));
     assert_eq!(judge(&twice, new_page), (CheckWorth::Ambiguous, false));
+}
+
+/// Without the wish, nobody could type the title. Then its link is missing, and the check is right.
+#[test]
+fn a_link_to_what_nobody_made_is_missing() {
+    let form = "<section><h2>Plan</h2><form method=\"post\"> \
+                <label>Class <select name=\"c\"><option>7a</option></select></label> \
+                <button>Save</button></form></section>";
+    let set = |fields: Value| json!({"submit": {"form": {"heading": "Plan"}, "fields": fields}});
+    let class = json!({"label": "Class", "value": "7a"});
+    let title = json!({"label": "Title", "value": "7a"});
+    let (open, new) = (json!({"open": "/"}), json!({"follow": {"link": "New"}}));
+    for before in [
+        // The way to the form is missing.
+        vec![open.clone(), new.clone(), set(json!([title]))],
+        // So is the field for the title. The class with the same words is only an option.
+        vec![open.clone(), set(json!([class, title]))],
+        vec![open.clone(), set(json!([class])), new, set(json!([title]))],
+    ] {
+        let there = json!([open, {"follow": {"link": "7a"}}, {"expect_status": 200}]);
+        let scenes =
+            json!([{"as": "teacher-1", "steps": before}, {"as": "pupil-1", "steps": there}]);
+        let mut document = document(scenes);
+        document["names"]["links"] = json!(["New"]);
+        let (site, check) = (Site::new().page("/", form), read(document));
+        let site = Arc::new(site.on("POST /", redirect(303, "/")));
+        let run = run(&site, &check).unwrap();
+        let words = outcomes(&run);
+        assert_eq!(words[before.len()..], ["ok", "not_found", "-"], "{words:?}");
+        assert_eq!(run.without_the_wish(&check), CheckWorth::Useful);
+    }
 }
 
 /// The rules that whoever judges a run relies on. The testkit has them for every `Checks`.
