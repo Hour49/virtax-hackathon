@@ -1,3 +1,12 @@
+This head was written afterwards. The output of the script begins at the first "==".
+command:  apps/doorman/live.sh
+commit:   28955c4ad208dd705af1d30bb594862635b69269
+date:     2026-12-24T20:26:19Z to 20:33:50Z
+virtax:   vx 0.1.19, built from bf8e61e60e770c839b10fc7e5bd153cf838e2e04.
+computer: one server in a VM (nested, 8 processors, 8 GiB) on a busy desktop PC with 16 processors, load 102.88 at the start. Times are not for publishing
+beside:   a busy computer: jobs of ours in up to three build places, light jobs of ours, and heavy jobs of other projects of this computer's owner. No merge check: this run held heavy-1
+ended with: 1
+
 == build and install
 == L1: two forks of one point, both calling all the time
 │ Waiting for the disk dsk_cf7aa1cf24116dc8adc7…
