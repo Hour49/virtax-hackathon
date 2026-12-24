@@ -242,6 +242,14 @@ fn releases(fleet: &FakeFleet) -> Arc<FakeReleases> {
     releases
 }
 
+/// Scene, step and reason, when a check fails in an app that does this.
+fn failure_of(text: &str) -> &'static [(u64, u64, FailureReason)] {
+    match text {
+        TOO_LARGE => &[(1, 1, FailureReason::PageTooLarge)],
+        _ => &[(1, 2, FailureReason::ExpectationFailed)],
+    }
+}
+
 fn check_of(who: &str) -> Check {
     let check = serde_json::json!({
         "version": 1,
@@ -466,18 +474,16 @@ impl Eyes {
                 }
                 return Ok(run);
             }
-            TOO_LARGE if is_own || own == "main" => {
-                return Ok(check_run(check, &[(1, 1, FailureReason::PageTooLarge)]).unwrap());
-            }
             BROKEN => is_own,
+            TOO_LARGE => is_own || own == "main",
             BREAKS_PARENT => wish.is_some() && !is_own,
             BREAKS_APP => wish.is_none(),
             HIDES => after_a_wish,
             DISTURBED => after_the_owner,
             _ => false,
         };
-        let planned: &[_] = &[(1, 2, FailureReason::ExpectationFailed)];
-        Ok(check_run(check, if fails { planned } else { &[] }).unwrap())
+        let planned = if fails { failure_of(&runs.text) } else { &[] };
+        Ok(check_run(check, planned).unwrap())
     }
 
     fn compare(&self, worlds: &Worlds<'_>) -> Compared {
