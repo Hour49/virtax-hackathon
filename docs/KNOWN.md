@@ -84,6 +84,11 @@ State them plainly. The README and the video script are written from this file.
   saved.
 - **What people save while an update is being tested is in no test.** The new version of a wish is tested in a copy of the live data. Whatever somebody saves with their
   wish after that copy is all there after the switch, but nobody has looked whether the new version still shows it. The longer the tests take, the more that can be.
+- **Somebody else's data can keep a version from coming along.** The check of a wish is written on our invented school, but an update runs it in
+  a copy of the live data. If it counts or orders a whole page or list, one new task or message from somebody else can make it fail although the
+  version is right, and its person stays behind. Three of the ten wishes have such a check (4, 7 and 9, `evidence/ten-wishes/run/`). In a school
+  without our invented people no such check can run, so no version could be tested to the end. This is read in the code
+  (`crates/updates/src/run/worlds.rs`) and not tried. Our updates on virtax didn't show it: the checks of their wishes count and order nothing.
 - The tries to bring a wish along end with the update. Whoever is left behind gets another chance with the next release, or
   by making the wish again.
 - Whoever was left behind through a whole update comes along to the next release only with the AI, so that costs at least one
@@ -127,6 +132,8 @@ State them plainly. The README and the video script are written from this file.
   containers, no virtax). It asks a person about 8 more, so only one goes through by itself. For two of the 19, names of other pupils on a page or
   in its source, we made a rule after we had seen that nobody notices them (17 before). Nobody notices a wrong order that shows only next to a later deadline. Of the eleven false alarms, three come only from one renamed label, two only from a page that is
   new in the release, and six from the change itself: other reads (2), other saves, another order, another button, and a menu in place of links.
+  "Noticed" means that a test says something else than about the same wish without the fault, and a real update has no such second version to
+  compare with. Counted without it, our tests stop 19 of the 20 faulty versions and 11 of the 20 harmless ones, and ask a person about 1 and 8 more.
 - **A rebuilt wish is stopped if it names a person whom neither its old version nor the new app names at that place,** and that can be wrong:
   if the old version wrote the same name in another way (only the first name, or a tag or `&nbsp;` in the middle), a right version is stopped, too.
 - **That rule takes the names from the copy of the live data that the test runs in,** so it knows whoever is in the school. If somebody
