@@ -9,6 +9,7 @@
     "starting": "node starting.js",
     "bar": "node bar.js",
     "end-it": "node end-it.js",
+    "past-us": "node past-us.js",
     "slow": "node slow.js",
     "tree": "node tree.js"
   },

@@ -15,6 +15,9 @@ The app's page comes from the **real router** (`apps/control/tests/frame/serve`)
 `npm run end-it` ends our server on the page of `evidence/end-it` (spec 09, "End our server"): the first click, every place with the rule and without it, the keyboard, no network, and
 an engine that does not start. It builds the page first, or takes a folder: `npm run end-it -- FOLDER`. `BROWSERS=chromium` takes one browser. Its pictures go into `scratch/`.
 
+`npm run past-us -- FOLDER` changes words and saves on the page of `evidence/past-us` (spec 09, "Try to get a mistake past us") and compares each answer with the one of the program in the same folder. The folder is made by
+`evidence/past-us/build`. Both browsers run at the same time.
+
 `npm run slow` looks whether our page "This is taking longer than usual" (spec 03, "When the data takes too long") loads itself again in the real closed frame: once, the same address, and with the cookie of the view.
 
 `npm run tree -- FOLDER` looks at the tree (`/map/tree`) with invented wishes on a wide screen, a laptop and a phone, light and dark: whether picture and legend need scrolling at 1920x1080, whether anything touches or is cut off, and whether `?grow` ends as the same picture. `cargo run -p control --example tree-show -- FOLDER` writes the pages first. Its pictures go into `scratch/tree/`. With `-- FOLDER LEDGER PEOPLE RELEASE` it draws the stored ledger of a run that is over. The wishes and results are real then, but the time ("As of 12:00:00 UTC") and the owner's name ("Ms Ionescu") on that page are invented.
