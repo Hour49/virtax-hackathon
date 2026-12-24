@@ -181,6 +181,8 @@ State them plainly. The README and the video script are written from this file.
   that.
 - A wish that somebody sends while `control` starts is not sent, and nobody says so: they see "The app is starting", and
   then their first page without it. In Chromium, going back brings the words back.
+- A second `control` on the same ledger file does not start. Nothing notices one that runs with a copy of the file, or after somebody
+  deleted the `.in-use` file beside the ledger while the first one runs. The two would remove each other's machines.
 - Each view of the pages for wishes reads all versions in the ledger, every 10 seconds while somebody waits. The list
   "Earlier wishes" has no limit.
 - If the database hangs just when somebody goes back to another version, and meanwhile they try a new wish in a second tab
