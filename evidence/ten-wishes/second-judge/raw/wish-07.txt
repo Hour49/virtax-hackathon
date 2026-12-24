@@ -1,0 +1,79 @@
+health: {"status":"ok","warmed":11}
+menu: [('Home', '/'), ('Assignments', '/assignments'), ('Submissions', '/submissions'), ('New assignment', '/new-assignment'), ('Start from an old task', '/old-tasks'), ('Messages', '/messages')]
+
+-- line 1: the page where she sets a task | status 200 | went to -
+    FOR YOUR CLASS
+    New assignment
+    Give your pupils a clear place to start.
+    Class
+    Choose class7a7b
+    Title
+    Instructions
+    Deadline
+    Use UTC. School time: 23 Dec 2026, 12:00 UTC.
+    Set assignment
+links on it: []
+
+-- line 1: the page of old tasks | status 200 | went to -
+    FOR YOUR CLASS
+    Start from an old task
+    Choose a task whose deadline has passed. Its text is filled in for you, and you only enter a new deadline.
+    Class 7a
+Deadline: 14 Dec 2026, 16:00 UTC
+    Observe the winter sky
+    Use this task
+    Class 7a
+Deadline: 16 Dec 2026, 16:00 UTC
+    Measure a shadow
+    Use this task
+    Class 7a
+Deadline: 18 Dec 2026, 16:00 UTC
+    Read a weather chart
+    Use this task
+    Class 7b
+Deadline: 18 Dec 2026, 16:00 UTC
+    Count the garden birds
+    Use this task
+    Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+    Compare two leaves
+    Use this task
+links on it: [('Observe the winter sky', '/assignment?id=1'), ('Use this task', '/new-assignment?from=1'), ('Measure a shadow', '/assignment?id=2'), ('Use this task', '/new-assignment?from=2'), ('Read a weather chart', '/assignment?id=3'), ('Use this task', '/new-assignment?from=3'), ('Count the garden birds', '/assignment?id=7'), ('Use this task', '/new-assignment?from=7'), ('Compare two leaves', '/assignment?id=4'), ('Use this task', '/new-assignment?from=4')]
+the task with the very long title can be picked on 23 December: False
+
+filled in from task 1: {'_form_id': 'ff759287e932fddd6ee4aa67d81593c0', 'class': 'class-7a', 'title': 'Observe the winter sky', 'instructions': 'Name three things you can see. Describe their shapes.', 'deadline': ''}
+class, title and text are the same: [True, True, True]
+number of tasks after opening the form: 8
+line 2 and 3: status 303 ; tasks 8 -> 9 ; the new one: {'class': 'class-7a', 'title': 'Observe the spring sky', 'instructions': 'Name three things you can see. Describe their shapes.', 'deadline': '2027-01-20T10:00:00Z', 'id': 9, 'created_by': 'teacher-1', 'created_at': '2026-12-23T12:00:00Z'}
+the old tasks and all hand-ins are as before: True True
+
+-- line 3: who handed in for the new one | status 200 | went to -
+    | Pupil | Status | Work
+    | Ana Mără | Not handed in | No work handed in
+    | Dorian O'Vale | Not handed in | No work handed in
+    | Élia Vânt | Not handed in | No work handed in
+    | Nico Fenn | Not handed in | No work handed in
+
+-- she empties the title and forgets the deadline | status 422 | went to -
+    Please check this
+    Enter title.
+    Enter a deadline after 23 Dec 2026, 12:00 UTC.
+    FOR YOUR CLASS
+    New assignment
+    Give your pupils a clear place to start.
+    Class
+    Choose class7a7b
+    Title
+    Enter title.
+    Instructions
+    Name three things you can see. Describe their shapes.
+    Deadline
+    Use UTC. School time: 23 Dec 2026, 12:00 UTC.
+    Enter a deadline after 23 Dec 2026, 12:00 UTC.
+    Set assignment
+the form then: {'_form_id': '0fc19b58722739d723bbe507431ebc2d', 'class': 'class-7a', 'title': '', 'instructions': 'Name three things you can see. Describe their shapes.', 'deadline': ''} ; tasks: 9
+
+line 4: the form from the menu: {'_form_id': '43dabaf1e5a3787692530f7584393cf3', 'class': '', 'title': '', 'instructions': '', 'deadline': ''}
+
+25 December: the long one can be picked: True
+its title and its text are complete: True True
