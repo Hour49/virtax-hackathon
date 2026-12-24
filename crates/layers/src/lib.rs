@@ -60,7 +60,9 @@ const TESTKIT: &str = "yours-testkit";
 /// Every crate may use these: they do no input or output of their own.
 const EVERYWHERE: [&str; 4] = ["serde", "serde_json", "thiserror", "tracing"];
 /// An adapter may use these next to its one library that talks to the outside.
-const BESIDE_THE_ONE: [&str; 2] = ["sha2", "tokio"];
+/// `tokio-stream` is the trait that the virtax SDK takes its input as. `postgres-protocol` is a part of
+/// `tokio-postgres`, and hashes a password as the server does.
+const BESIDE_THE_ONE: [&str; 4] = ["postgres-protocol", "sha2", "tokio", "tokio-stream"];
 
 /// The doorman gets a list of its own, because it runs on the worker and must stay small.
 const DOORMAN: [&str; 11] = [
@@ -354,6 +356,7 @@ mod tests {
                 &[
                     ("an-http-client", None, false),
                     ("tokio", None, false),
+                    ("tokio-stream", None, false),
                     ("sha2", None, false),
                     ("serde_json", None, false),
                 ],

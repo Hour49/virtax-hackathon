@@ -25,14 +25,14 @@ use locks::{hold, pause_in, waiting};
 const LOCK: i64 = 92_001;
 static NEXT: AtomicUsize = AtomicUsize::new(0);
 
-async fn connect(settings: &str) -> Client {
+pub async fn connect(settings: &str) -> Client {
     let (client, connection) = tokio_postgres::connect(settings, NoTls).await.unwrap();
     tokio::spawn(connection);
     client
 }
 
 /// A new, empty database.
-async fn database() -> String {
+pub async fn database() -> String {
     let port = std::env::var("VX_PG_PORT").expect("start the container of run-postgres.sh first");
     let server = format!("host=127.0.0.1 port={port} user=postgres");
     let number = NEXT.fetch_add(1, Ordering::SeqCst);
@@ -88,11 +88,11 @@ fn sending(store: Arc<Postgres>) -> JoinHandle<Result<Saved, DataError>> {
     tokio::spawn(async move { send(&store, "a form", &message("Hello")).await })
 }
 
-async fn count(sql: &Client, query: &str) -> i64 {
+pub async fn count(sql: &Client, query: &str) -> i64 {
     sql.query_one(query, &[]).await.unwrap().get(0)
 }
 
-const MESSAGES: &str = "SELECT count(*) FROM messages";
+pub const MESSAGES: &str = "SELECT count(*) FROM messages";
 
 /// Stops every save of a message inside its commit.
 async fn stop_in_commit(sql: &Client) {
@@ -599,7 +599,7 @@ async fn a_pause_that_gave_up_keeps_no_save_out() {
     store.pause_limit = PAUSE_LIMIT;
     let live = store.pool(&World::Live).unwrap();
     let end = tokio::time::Instant::now() + Duration::from_millis(900);
-    let tx = release::begin_until(live, end).await.unwrap();
+    let tx = release::begin_until(&live, end).await.unwrap();
     let time = limit_of(&tx).await;
     let time: u32 = time.strip_suffix("ms").unwrap().parse().unwrap();
     assert!(time <= 900, "{time}");
@@ -736,4 +736,228 @@ async fn a_damaged_row_is_an_error_of_its_own() {
         );
         assert_eq!(count(&sql, MESSAGES).await, 1, "{damage}");
     }
+}
+
+/// Machines on the one server of the test, or none at all.
+struct Machines {
+    port: Option<u16>,
+    user: &'static str,
+    database: String,
+}
+
+impl Machines {
+    /// The database of this connection string is in every machine.
+    fn with(settings: &str, user: &'static str) -> Arc<Self> {
+        let of = |name: &str| {
+            let mut parts = settings.split(' ');
+            parts.find_map(|part| Some(part.strip_prefix(name)?.to_owned()))
+        };
+        Arc::new(Self {
+            port: Some(of("port=").unwrap().parse().unwrap()),
+            user,
+            database: of("dbname=").unwrap(),
+        })
+    }
+}
+
+impl Tunnels for Machines {
+    /// Without a port, the machine never answers.
+    fn open<'a>(&'a self, _: &'a MachineId) -> Answer<'a, Box<dyn Tunnel>, StoreError> {
+        Box::pin(async move {
+            let Some(port) = self.port else {
+                return std::future::pending().await;
+            };
+            let stream = tokio::net::TcpStream::connect(("127.0.0.1", port)).await;
+            Ok(Box::new(stream.unwrap()) as Box<dyn Tunnel>)
+        })
+    }
+
+    fn login(&self, _: &MachineId) -> Result<Login, StoreError> {
+        Ok(Login {
+            user: self.user.to_owned(),
+            password: Secret::new("hunter2".to_owned()),
+            database: self.database.clone(),
+        })
+    }
+}
+
+fn silent() -> Arc<Machines> {
+    Arc::new(Machines {
+        port: None,
+        user: "app",
+        database: "app".to_owned(),
+    })
+}
+
+pub fn machine(id: &str) -> MachineId {
+    MachineId::new(id).unwrap()
+}
+
+fn is_pending<T>(call: std::pin::Pin<&mut (impl Future<Output = T> + ?Sized)>) -> bool {
+    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    call.poll(&mut context).is_pending()
+}
+
+/// The new machine doesn't answer. Until it does, the world has no database, its machine is taken,
+/// and a second call ends the first one at once.
+#[tokio::test(start_paused = true)]
+async fn a_world_that_is_being_connected_has_no_database_and_can_be_moved_again() {
+    let store = Postgres::on_machines(silent());
+    let (live, test) = (
+        World::Live,
+        World::Test(TestWorldId::new("test-1").unwrap()),
+    );
+    let (first, second) = (machine("machine-1"), machine("machine-2"));
+    let why = |answer: Result<(), StoreError>| match answer {
+        Err(StoreError::Failed { why }) => why,
+        other => panic!("{other:?}"),
+    };
+    let start = tokio::time::Instant::now();
+    let mut connecting = Connections::connect(&store, &live, &first);
+    assert!(is_pending(connecting.as_mut()));
+    assert!(store.pool(&live).is_err());
+    let refused = why(Connections::connect(&store, &test, &first).await);
+    assert!(refused.contains("another world"), "{refused}");
+
+    let mut again = Connections::connect(&store, &live, &second);
+    // It ends the first one, and that needs the other tasks once.
+    assert!(is_pending(again.as_mut()));
+    tokio::task::yield_now().await;
+    assert!(is_pending(again.as_mut()));
+    let moved = why(connecting.await);
+    assert!(moved.contains("moved"), "{moved}");
+    // The first one took nothing away from the second one.
+    let refused = why(Connections::connect(&store, &test, &second).await);
+    assert!(refused.contains("another world"), "{refused}");
+
+    store.disconnect(&live).await.unwrap();
+    let moved = why(again.await);
+    assert!(moved.contains("moved"), "{moved}");
+    assert!(store.pool(&live).is_err());
+    assert!(start.elapsed().is_zero(), "it waited for the machine");
+}
+
+/// The second call is still ending the first one when the third comes and gets ahead of it.
+#[tokio::test(start_paused = true)]
+async fn of_three_moves_at_once_the_last_one_counts_and_the_others_end_at_once() {
+    let (store, live) = (Postgres::on_machines(silent()), World::Live);
+    let machines = ["machine-1", "machine-2", "machine-3"].map(machine);
+    let start = tokio::time::Instant::now();
+    let calls = machines
+        .iter()
+        .map(|its| Connections::connect(&store, &live, its));
+    let mut calls: Vec<_> = calls.collect();
+    for call in &mut calls {
+        assert!(is_pending(call.as_mut()));
+    }
+    tokio::task::yield_now().await;
+    assert!(is_pending(calls[1].as_mut()));
+    for number in [2, 0] {
+        let ended = calls.remove(number).await;
+        assert!(
+            matches!(&ended, Err(StoreError::Failed { why }) if why.contains("moved")),
+            "{ended:?}"
+        );
+    }
+    assert!(start.elapsed().is_zero(), "it waited for the machine");
+    assert!(is_pending(calls[0].as_mut()));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_machine_that_never_answers_is_given_up_and_is_free_again() {
+    let store = Postgres::on_machines(silent());
+    let (live, test) = (
+        World::Live,
+        World::Test(TestWorldId::new("test-1").unwrap()),
+    );
+    for world in [&live, &test] {
+        let connected = Connections::connect(&store, world, &machine("machine-1")).await;
+        let Err(StoreError::Failed { why }) = connected else {
+            panic!("{connected:?}")
+        };
+        assert!(why.contains("in time"), "{why}");
+    }
+}
+
+/// Its locks would stay, so the world would hang at its first save.
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn an_old_connection_that_we_may_not_end_is_an_error() {
+    let (settings, sql) = school().await;
+    let owner = "GRANT USAGE ON SCHEMA public TO vx_live;
+        GRANT ALL ON ALL TABLES IN SCHEMA public TO vx_live";
+    sql.batch_execute(owner).await.unwrap();
+    // `sql` is the connection of the superuser.
+    let store = Postgres::on_machines(Machines::with(&settings, "vx_live"));
+    let connected = Connections::connect(&store, &World::Live, &machine("machine-1")).await;
+    assert!(
+        matches!(connected, Err(StoreError::Failed { .. })),
+        "{connected:?}"
+    );
+    assert!(store.pool(&World::Live).is_err());
+    assert_eq!(count(&sql, MESSAGES).await, 0, "it was not ended");
+
+    // Without it, the same store works.
+    let name = settings.rsplit('=').next().unwrap();
+    let admin = connect(&settings.replace(name, "postgres")).await;
+    drop(sql);
+    let there = format!("SELECT count(*) FROM pg_stat_activity WHERE datname = '{name}'");
+    while count(&admin, &there).await > 0 {}
+    let connected = Connections::connect(&store, &World::Live, &machine("machine-1")).await;
+    assert_eq!(connected, Ok(()));
+    assert_eq!(store.gate(&World::Live).await, Ok(Gate::Open));
+}
+
+/// Between its last statement and its commit, the world is moved. "Unknown" would leave the caller
+/// in doubt about something that can't have happened.
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn a_commit_that_was_never_sent_has_failed() {
+    let (settings, _sql) = school().await;
+    let store = Postgres::on_machines(Machines::with(&settings, "postgres"));
+    let (live, first) = (World::Live, machine("machine-1"));
+    Connections::connect(&store, &live, &first).await.unwrap();
+    let tx = store.pool(&live).unwrap().write().await.unwrap();
+    release::set_gate(&tx, Gate::Closed).await.unwrap();
+    store.disconnect(&live).await.unwrap();
+    let committed = tx.finish(Ok::<_, StoreError>(())).await;
+    assert!(
+        matches!(committed, Err(StoreError::Failed { .. })),
+        "{committed:?}"
+    );
+    Connections::connect(&store, &live, &first).await.unwrap();
+    assert_eq!(store.gate(&live).await, Ok(Gate::Open));
+}
+
+/// The server was told to end it, and it is still there with its locks.
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn an_old_connection_that_does_not_end_is_an_error_until_it_does() {
+    let (settings, sql) = school().await;
+    let old: i32 = sql
+        .query_one("SELECT pg_backend_pid()", &[])
+        .await
+        .unwrap()
+        .get(0);
+    let signal = |name: &str| {
+        let container = std::env::var("VX_PG_CONTAINER").unwrap();
+        let sent = std::process::Command::new("docker")
+            .args(["exec", &container, "kill", name, &old.to_string()])
+            .status();
+        assert!(sent.unwrap().success());
+    };
+    let store = Postgres::on_machines(Machines::with(&settings, "postgres"));
+    let (live, first) = (World::Live, machine("machine-1"));
+    signal("-STOP");
+    let connected = Connections::connect(&store, &live, &first).await;
+    let is_open = store.pool(&live).is_ok();
+    signal("-CONT");
+    assert!(
+        matches!(&connected, Err(StoreError::Failed { why }) if why.contains("1 are left")),
+        "{connected:?}"
+    );
+    assert!(!is_open);
+    let connected = Connections::connect(&store, &live, &first).await;
+    assert_eq!(connected, Ok(()));
+    assert!(sql.batch_execute("SELECT 1").await.is_err());
 }

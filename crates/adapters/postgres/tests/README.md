@@ -7,8 +7,8 @@ bash crates/adapters/postgres/tests/run-postgres.sh
 ```
 
 The command requires Docker; absence or daemon denial exits with an explicit error.
-It runs six independent parts in parallel, each on its own fresh `vx-pg-*`
-container: fixture preflight, data cases, quota cases, concurrency cases, the shared
+It runs seven independent parts in parallel, each on its own fresh `vx-pg-*`
+container: fixture preflight, data cases, quota cases, concurrency cases, connection cases, the shared
 port suite, and the author's ignored library tests. Every container has **1 GiB**,
 uses a random loopback port, and is removed with its anonymous volume after success,
 failure, INT or TERM. It never uses `DATABASE_URL` or an existing database. A hard
@@ -33,8 +33,8 @@ test and zero failures; a successful Cargo exit with zero matching tests fails t
 runner. All parts are awaited even when one fails, and their logs remain in the
 printed `/tmp/vx-pg-run.*` directory.
 
-The integration binary contains **28 tests** (14 data, 4 quota, 9 concurrency,
-1 shared-port-suite entry point). The shared entry point invokes all **26 port
+The integration binary contains **32 tests** (14 data, 4 quota, 9 concurrency,
+4 connections, 1 shared-port-suite entry point). The shared entry point invokes all **26 port
 cases**, with fresh databases per case; it is not 26 Rust test harness entries.
 The author part runs `cargo test --locked -j 2 -p yours-adapter-postgres --lib --
 --ignored --test-threads=1 --nocapture`: **14 real database tests**. The 3 offline
