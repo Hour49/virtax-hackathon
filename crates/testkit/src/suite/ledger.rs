@@ -38,6 +38,7 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
     cases! { make;
         what_is_not_there_is_none
         a_row_is_added_then_replaced
+        machines_that_are_gone_are_left_out_where_nobody_wants_them
         all_rows_survive_a_restart
         two_releases_have_a_base_each
         a_yes_can_be_taken_back_and_given_again
@@ -140,6 +141,7 @@ async fn what_is_not_there_is_none(setup: Setup) {
     let machine = Visitor::new("ana").machine();
     assert_eq!(ledger.machine(&machine.id).await, Ok(None));
     assert_eq!(ledger.machines().await, Ok(vec![]));
+    assert_eq!(ledger.machines_there().await, Ok(vec![]));
     assert_eq!(ledger.version(&version("steps")).await, Ok(None));
     assert_eq!(ledger.versions().await, Ok(vec![]));
     assert_eq!(ledger.approval(&a_yes(1).build).await, Ok(None));
@@ -154,6 +156,32 @@ async fn what_is_not_there_is_none(setup: Setup) {
     let id = operation("op");
     assert_eq!(ledger.set_step(&id, 0, &StepState::Started).await, missing);
     assert_eq!(ledger.set_state(&id, OperationState::Done).await, missing);
+}
+
+/// Every state but `Gone`, also `Unknown`: whoever counts what may still run must not miss one.
+async fn machines_that_are_gone_are_left_out_where_nobody_wants_them(setup: Setup) {
+    use MachineState::{Draining, Gone, Retiring, Running, Sleeping, Starting, Unknown, Waking};
+    let ledger = (setup.open)().await;
+    let mut all = vec![];
+    for (number, state) in [
+        Gone, Unknown, Starting, Running, Draining, Sleeping, Waking, Retiring, Gone,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut machine = Visitor::new("ana").machine();
+        machine.id = crate::build::machine(&format!("machine-{number}"));
+        machine.state = state;
+        ledger.save_machine(&machine).await.unwrap();
+        all.push(machine);
+    }
+    assert_eq!(ledger.machines_there().await, Ok(all[1..8].to_vec()));
+    // One that goes away leaves this list and stays in the other one. The rest keeps its order.
+    all[4].state = Gone;
+    ledger.save_machine(&all[4]).await.unwrap();
+    let there = [&all[1..4], &all[5..8]].concat();
+    assert_eq!(ledger.machines_there().await, Ok(there));
+    assert_eq!(ledger.machines().await, Ok(all));
 }
 
 async fn a_row_is_added_then_replaced(setup: Setup) {
