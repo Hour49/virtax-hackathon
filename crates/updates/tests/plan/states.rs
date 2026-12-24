@@ -95,7 +95,7 @@ fn every_step_from_every_state() {
         (switched(), &[(Switching, Done), (Done, Done)]),
         (never(), &[(Switching, Stopped)]),
         (put_off(), &[(Switching, Ready), (Ready, Ready)]),
-        (lost(), &[(Switching, Ready), (Ready, Ready)]),
+        (lost("no room"), &[(Switching, Ready), (Ready, Ready)]),
         (
             Event::Stopped,
             &[
