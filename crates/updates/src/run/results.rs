@@ -2,7 +2,8 @@
 
 use super::{NotDone, Question, Updates, question};
 use crate::plan::{
-    MOST_TRIES, Versions, last_has_failed, needs_old_version, no_is_final, old_version, result,
+    InUse, MOST_TRIES, Versions, last_has_failed, last_try, needs_old_version, no_is_final,
+    old_version, result,
 };
 use std::collections::BTreeMap;
 use yours_core::ids::VersionId;
@@ -75,15 +76,11 @@ impl Stands {
 
 /// The record keeps each reason, but the last try can still pass: the owner says yes after a no, or somebody whose
 /// records were lost goes to another version.
-fn failures(row: &TestedVersion, result: Option<VersionResult>) -> BTreeMap<u8, LastFailure> {
+fn failures(row: &TestedVersion, info: &InUse) -> BTreeMap<u8, LastFailure> {
     let mut all = row.failures.clone();
-    let has_failed = match result {
-        Some(VersionResult::Failed | VersionResult::ParentFailed) => true,
-        Some(VersionResult::Passed | VersionResult::NeedsPerson | VersionResult::Unsure) | None => {
-            false
-        }
-    };
-    if let (false, Some(tries)) = (has_failed, &row.tries) {
+    if let Some(tries) = &row.tries
+        && last_try(tries, info) != Some(VersionResult::Failed)
+    {
         all.remove(&tries.number);
     }
     all
@@ -140,7 +137,10 @@ impl Updates {
                 version: id.clone(),
                 result,
                 tries: tries.map_or(0, |tries| tries.number),
-                failures: row.map(|row| failures(row, result)).unwrap_or_default(),
+                failures: row
+                    .zip(versions.get(id))
+                    .map(|(row, info)| failures(row, info))
+                    .unwrap_or_default(),
                 not_seen,
                 asks,
             });
