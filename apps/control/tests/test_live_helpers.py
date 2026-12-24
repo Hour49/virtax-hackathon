@@ -91,5 +91,22 @@ class Counting(unittest.TestCase):
                 self.assertEqual(run(ids, fails=fails, **lists), (0, "no\n"))
 
 
+    def test_the_owner_refuses_only_a_build_that_still_has_the_planted_mistake(self):
+        # golden-2-live.sh, when the owner is asked. `desk` is the program that knows the ledger.
+        def refuses(planted, says, *questions):
+            desk = f'desk() {{ echo "asked $1 $2 ${{3##*/planted/}}" >&2; case "$2" in {says} esac; }}'
+            code, said = run(f'die() {{ echo "$1"; exit 1; }}\nROOT="{ROOT}" PLANTED="{planted}"\n{desk}\n'
+                             f'finds_mistaken {" ".join(questions)}\necho "[$mistaken]"')
+            return code, said
+        both = "missed-deadlines put-away"
+        mistaken = "put-away) heard=yes ;; *) heard=no ;;"
+        self.assertEqual(refuses(both, mistaken, "missed-deadlines", "put-away", "this-week"), (0, "[put-away ]\n"))
+        self.assertEqual(refuses(both, "*) heard=yes ;;", "this-week", "handed-in"), (0, "[]\n"))
+        self.assertEqual(refuses("", "*) heard=yes ;;", "put-away"), (0, "[]\n"))
+        # Nobody says yes because nobody knew.
+        code, said = refuses(both, "*) heard='no build' ;;", "put-away")
+        self.assertEqual((code, said), (1, "nobody knows if put-away has the planted mistake: no build\n"))
+
+
 if __name__ == "__main__":
     unittest.main()

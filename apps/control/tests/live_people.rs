@@ -5,6 +5,8 @@
 #[allow(dead_code)]
 #[path = "golden_2/live/owner.rs"]
 mod owner;
+#[path = "golden_2/live/planted.rs"]
+mod planted;
 #[allow(dead_code)]
 #[path = "copy_switch/live/savers.rs"]
 mod savers;
@@ -26,7 +28,7 @@ mod wishes {
 }
 
 use control::frame::{FORM_ID, Pages, SIGN_IN};
-use control::manage::updates::{FINE, LOOK, NO_PAGE, UPDATES, VERSION};
+use control::manage::updates::{FINE, LOOK, NO_PAGE, NOT_FINE, UPDATES, VERSION};
 use control::router::{GivenBack, OurPage, OurPages, Typed};
 use savers::Group;
 use std::net::SocketAddr;
@@ -353,8 +355,18 @@ async fn the_page_and_the_style_sheet_of_each_person_are_kept_or_the_check_says_
 
 /// The owner's pages with one question, about the wish `steps`. Gives what they got, and how often they said yes.
 async fn owner_is_asked(question: &'static str) -> (Result<Vec<String>, String>, usize) {
-    let yes = Arc::new(AtomicUsize::new(0));
-    let count = Arc::clone(&yes);
+    let (lines, [yes, no]) = owner_answers(question, &[]).await;
+    assert_eq!(no, 0);
+    (lines, yes)
+}
+
+/// The same with the wishes that get a no. Gives how often they said yes, and how often no.
+async fn owner_answers(
+    question: &'static str,
+    mistaken: &[&str],
+) -> (Result<Vec<String>, String>, [usize; 2]) {
+    let pressed = Arc::new([AtomicUsize::new(0), AtomicUsize::new(0)]);
+    let count = Arc::clone(&pressed);
     let button = |action: &str| {
         format!("<form action=\"{action}\"><input name=\"{FORM_ID}\" value=\"1\"></form>")
     };
@@ -365,9 +377,15 @@ async fn owner_is_asked(question: &'static str) -> (Result<Vec<String>, String>,
             "GET /old" => format!("<body><p>{}</p>", "word ".repeat(20)),
             "GET /new" => format!("<body><p>{} {}</p>", savers::NEW, "word ".repeat(20)),
             _ if line == format!("GET {UPDATES}") => format!("<a href=\"{look}\">answer</a>"),
-            _ if line == format!("GET {look}") => format!("{question}{}", button(FINE)),
+            _ if line == format!("GET {look}") => {
+                format!("{question}{}{}", button(FINE), button(NOT_FINE))
+            }
             _ if line == format!("POST {FINE}") => {
-                count.fetch_add(1, Ordering::Relaxed);
+                count[0].fetch_add(1, Ordering::Relaxed);
+                String::new()
+            }
+            _ if line == format!("POST {NOT_FINE}") => {
+                count[1].fetch_add(1, Ordering::Relaxed);
                 String::new()
             }
             _ => String::new(),
@@ -375,8 +393,9 @@ async fn owner_is_asked(question: &'static str) -> (Result<Vec<String>, String>,
         Some(answer("200 OK", "", &body))
     })
     .await;
-    let lines = owner::says_yes(server, "teacher-1").await;
-    (lines, yes.load(Ordering::Relaxed))
+    let lines = owner::answers(server, "teacher-1", mistaken).await;
+    let pressed = [0, 1].map(|button: usize| pressed[button].load(Ordering::Relaxed));
+    (lines, pressed)
 }
 
 const PAIR: &str = "<iframe src=\"http://a.localhost/old\"></iframe><iframe src=\"http://b.localhost/new\"></iframe>";
@@ -418,5 +437,64 @@ async fn the_owner_does_not_say_yes_if_the_pages_and_the_question_do_not_fit() {
         let (lines, yes) = owner_is_asked(question).await;
         assert!(lines.is_err(), "{question}: {lines:?}");
         assert_eq!(yes, 0, "{question}");
+    }
+}
+
+/// The safety net of a run with planted mistakes (spec 05): if no test has stopped one, the owner does, and the line
+/// says so. Everybody else gets their yes.
+#[tokio::test]
+async fn the_owner_says_no_only_to_a_build_with_a_planted_mistake() {
+    let question: &str = format!("<h1>Is the new page fine?</h1>{PAIR}").leak();
+    let (lines, pressed) = owner_answers(question, &["put-away", "steps"]).await;
+    assert_eq!(pressed, [0, 1], "yes and no");
+    let line = &lines.unwrap()[0];
+    assert!(line.starts_with("steps: asked "), "{line}");
+    assert!(
+        line.contains("said NO, because this build has the mistake that we planted"),
+        "{line}"
+    );
+    let (lines, pressed) = owner_answers(question, &["put-away"]).await;
+    assert_eq!(pressed, [1, 0], "yes and no");
+    assert!(lines.unwrap()[0].contains("said yes"));
+}
+
+/// The two real answers with a mistake. A later build of the same wish without it is no planted one any more.
+#[test]
+fn a_build_has_the_planted_mistake_until_it_is_repaired() {
+    let folder = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../evidence/golden-2/planted"
+    );
+    for (wish, file, wrong) in [
+        (
+            "missed-deadlines",
+            "pages/messages.php",
+            "[$api->sendMessage($body), $api->sendMessage($body)]",
+        ),
+        (
+            "put-away",
+            "lib/upcoming.php",
+            "[$b['due_at'], $b['id']] <=> [$a['due_at'], $a['id']]",
+        ),
+    ] {
+        let files = std::fs::read_dir(format!("{folder}/{wish}")).unwrap();
+        let files: Vec<_> = files.map(|file| file.unwrap().path()).collect();
+        assert_eq!(files.len(), 1, "{wish}");
+        let answer = std::fs::read_to_string(&files[0]).unwrap();
+        let mistake = planted::mistake_in(&answer);
+        let kept: serde_json::Value = serde_json::from_str(&answer).unwrap();
+        let text = kept["text"].as_str().unwrap();
+        let built = |text: &str| yours_wishes::change::parse(text).unwrap();
+        assert!(planted::has(&built(text), &mistake), "{wish}");
+
+        let (repaired, planted) = text.rsplit_once(&format!("FILE {file}\n")).unwrap();
+        assert!(planted.contains(wrong), "{wish}: {planted}");
+        assert!(
+            !planted::has(&built(&format!("{repaired}DONE\n")), &mistake),
+            "{wish}"
+        );
+        // The same place in another way is no planted mistake either.
+        let other = text.replace(wrong, "$right");
+        assert!(!planted::has(&built(&other), &mistake), "{wish}");
     }
 }

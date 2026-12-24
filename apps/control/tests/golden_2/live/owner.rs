@@ -3,7 +3,9 @@
 
 use crate::savers::{NEW, ask, between, now};
 use control::frame::{FORM_ID, SIGN_IN};
-use control::manage::updates::{BEGIN, FINE, LOOK, NO_PAGE, NOT_SHOWN, RELEASE, UPDATES, VERSION};
+use control::manage::updates::{
+    BEGIN, FINE, LOOK, NO_PAGE, NOT_FINE, NOT_SHOWN, RELEASE, UPDATES, VERSION,
+};
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::time::Duration;
@@ -174,7 +176,13 @@ fn not_shown(look: &str) -> String {
 
 /// Opens each question with its pairs of pages, if it is about pages, and says yes. Gives a line for each, with what
 /// was asked: a yes to a check that proves nothing is not a yes to a page that somebody has seen.
-pub async fn says_yes(server: SocketAddr, name: &str) -> Result<Vec<String>, String> {
+///
+/// A version in `mistaken` gets a no: its build has a mistake that we planted, and no test has stopped it.
+pub async fn answers(
+    server: SocketAddr,
+    name: &str,
+    mistaken: &[&str],
+) -> Result<Vec<String>, String> {
     let mut owner = Owner::signs_in(server, name).await?;
     let manage = owner.at("manage");
     let page = owner.opens(&manage, UPDATES).await?.or_why()?;
@@ -217,19 +225,27 @@ pub async fn says_yes(server: SocketAddr, name: &str) -> Result<Vec<String>, Str
             ));
         }
         let unseen = not_shown(&look.text);
-        let form = format!("{}&{VERSION}={version}", look.field(FINE)?);
+        let (button, said) = if mistaken.contains(&version.as_str()) {
+            (
+                NOT_FINE,
+                "NO, because this build has the mistake that we planted",
+            )
+        } else {
+            (FINE, "yes")
+        };
+        let form = format!("{}&{VERSION}={version}", look.field(button)?);
         // While a piece of work runs, our page asks them to try again in a moment.
         let mut presses = 1;
-        let mut answer = owner.sends(&manage, FINE, &form).await?;
+        let mut answer = owner.sends(&manage, button, &form).await?;
         while answer.status == "409" && presses < MOST_PRESSES {
             sleep(Duration::from_secs(1)).await;
             presses += 1;
-            answer = owner.sends(&manage, FINE, &form).await?;
+            answer = owner.sends(&manage, button, &form).await?;
         }
         answer.or_why()?;
         let pairs = shown.len() / 2;
         lines.push(format!(
-            "{version}: asked \"{question}\", {pairs} pairs of pages with content, said yes, pressed {presses} times, and it counts without being shown for {unseen}"
+            "{version}: asked \"{question}\", {pairs} pairs of pages with content, said {said}, pressed {presses} times, and it counts without being shown for {unseen}"
         ));
     }
     Ok(lines)
