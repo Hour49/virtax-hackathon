@@ -10,6 +10,11 @@ pub struct Invalid {
     pub what: &'static str,
 }
 
+/// Marks that nobody sees and that change the direction of everything after them.
+pub fn turns_the_text(c: char) -> bool {
+    matches!(c, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
+
 /// Makes a text type that can only be built from text that passes its rule.
 macro_rules! checked_text {
     ($($(#[$doc:meta])* $name:ident, $what:literal, $rule:expr;)*) => {$(

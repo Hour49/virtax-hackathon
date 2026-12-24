@@ -3,6 +3,7 @@
 mod answer;
 mod app;
 mod blocks;
+mod cards;
 mod code;
 mod frozen;
 mod look;
@@ -15,6 +16,7 @@ mod steps;
 #[cfg(test)]
 mod tests;
 
+pub use cards::{Card, Cards, MOST_CARDS, NoCard};
 pub use frozen::FrozenCheck;
 pub use steps::LAST_TRY;
 
@@ -134,6 +136,8 @@ pub struct Checked {
     /// Blocks without which the check passes too.
     pub not_noticed: Vec<NotNoticed>,
     pub not_looked_at: Vec<u8>,
+    /// What the AI decided and the words left open.
+    pub cards: Cards,
     _made_here: (),
 }
 

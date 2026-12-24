@@ -21,7 +21,7 @@
 5. **Ask the AI for the code change** in a second call, and apply it in a workspace machine (see "The code change"). This call gets the user's words and the check's **names**, never its **expectations** (see "Names and expectations").
 6. **Run the check** on the changed version. If it fails, tell the AI which step failed and what the page showed, but not what was expected. Only the code may change now. At most three tries (starting value).
 7. **Take the clean point** from a fresh build that no person has used.
-8. **Try.** The user gets a trial fork **of that clean point**, with their own account. What a trial may do is in [02](02-data-service.md).
+8. **Try.** The user gets a trial fork **of that clean point**, with their own account. What a trial may do is in [02](02-data-service.md). Beside it stands what the AI decided without being asked, at most three things (see "What the AI decided for you").
 9. **Yes:** one transaction makes the trial version their current one. Nothing is built again, so they get exactly what they tried. **No:** the trial, its fork and its small records are removed, or the user explains and starts again.
 
 A second wish from the same person builds on their current version, and the checks of both wishes must pass.
@@ -88,6 +88,109 @@ Three pages say less, or something else, than one would expect. The words of all
 - **While they wait:** "You can close this page. You find your wish under "My wishes"." and "This page reloads every 10 seconds. Stop reloading". No duration, until we have measured ones.
 - **After the yes,** on the page about an app of their own: "When you said yes, only your app changed." The page stands there for as long as they use the version, so it says nothing about the others today: an update changes everybody's app, other people can have a version too, and with [sharing](06-sharing.md) they can join this one.
 - **The second question** ("Keep this version?") has the wish, "It becomes your app. You can go back at any time.", and its two buttons. **What the test can't tell stays there if there is something:** "Try it" in the app leads past the page that says it first. What the AI says about its test stands only on that page.
+
+## What the AI decided for you
+
+*Text and tests, not built yet (#179).*
+
+**Why.** Words never say everything, and a check covers only what its writer thought of. When the builder made nine of the ten frozen wishes, 7 of 40 lines of what we had asked for were wrong, and no check noticed one of them ([ten wishes](../../evidence/ten-wishes/README.md)). Work that came in late counted as missed, for example. So before the yes, the person reads at most three **cards**: short sentences of the AI that wrote the code, about what it decided and the words left open. A card stands there only if our check runner has played its steps on the version and all of them passed.
+
+In a first try, such cards named **4 of the 7** wrong lines. Of the 26 cards that a person would have read, 5 named a wrong line, 16 were useful, 4 were noise and 1 was false ([result](../../evidence/ten-wishes/cards/RESULT.md)). Nobody has tested yet whether a person then says no. **The prompt of the product is a changed text** (three cards, one person, the rule for the last scene). Asked once about the same nine wishes, it named the same four. Of its 24 cards, 4 named a wrong line, 15 were useful, 5 were noise and none was false. That is a second look at the same wishes and not a fresh test.
+
+### The question
+
+It is asked **once** for each wish, in a step of its own (`cards`) after `blocks`: the version has passed its check twice by then. The prompt is `wish-cards`, the try number is always 1, and the model, the ledger and the cap are those of the wish. It gets the app, the test school, the known names, the role, the wish and the change. **It never gets the check,** not its names and not what it says: whoever writes or explains the code sees no expectation.
+
+A version that an update has built again gets no cards. Nobody is asked for a yes then.
+
+### The answer
+
+```json
+{"cards":[{"says":"Work handed in late counts as a missed deadline.","scenes":[
+  {"as":"pupil-1","steps":[{"open":"/assignment?id=2"}, "..."]},
+  {"as":"teacher-1","steps":[{"open":"/missed"}, {"expect_text":{"target":{"page":true},"contains":"Ana"}}]}]}]}
+```
+
+`cards` can be empty. `says` has 1 to 160 characters in one line. `scenes` are those of a check. The AI doesn't declare names: the code is there already, so our own code collects every link, heading and label from the steps. The small records come from the frozen check.
+
+Only the **first three** cards count. No fourth one steps in for one that is dropped, so there are at most three more test worlds. Each card is read alone, so a bad one doesn't take the others with it. It is dropped if
+
+- it has another field, a step that is none, or a sentence that is empty, too long, or has a line break (also U+2028 or U+2029) or another control character
+- its sentence has a mark that turns the direction of the text, so that it could read backwards. The rule is the one for the words of a wish in our bar: `turns_the_text` in `core`
+- its sentence has the name of a person or the title of an assignment from the test school. The person's own school has others. Real names can't be in it, because the AI never sees them
+- the **last scene** isn't by a test person with the role of whoever asked, or expects nothing there but an HTTP status. A version belongs to one person, so a card is about what this person sees. The false card of the first try, "This changes for every pupil, not only for you", ended with a parent. Everybody in our test worlds is on the version, so its steps passed, and it was wrong all the same
+- a step fails, or can't be played
+
+**It doesn't have to fail without the wish,** although that is the rule for a check. A decision can be to leave something as it is: "A task with only two short sentences is not split" named a wrong line, and it is true in the app without the wish, too.
+
+**A wish that is open while `control` is replaced** may have the plan from before this step. It goes on with the steps that it has, and ends without cards and without the question. Otherwise it would wait for ever, and its person could make no other wish. This holds only if `cards`, the last step, is all that is missing. A wish with any other plan waits, as today.
+
+Each card is played once, in a fresh test world with the test school, like a run of the check. The ledger keeps for the owner why a card is missing (`NoCard`), as a kind and a number, without a word of the AI.
+
+### What the person reads
+
+On "Your wish is ready to try" and on "Keep this version?", above "Look at this yourself":
+
+```text
+## What the AI decided for you
+Your words left this open. The AI that built it says:
+- Work handed in late counts as a missed deadline. | [Not like this](/trial/no?card=1)
++ How we know that
+  For each sentence, the AI also wrote steps. We played them on your version in an invented school, and they passed. Nobody has checked if they fit the sentence.
+```
+
+The sentence is somebody else's text: escaped, and never part of a title or an address. The name of each link has the sentence in it, for whoever can't see the page.
+
+**Without a card the page says nothing about this,** whether the AI named none or something went wrong. "Nothing was decided" would be a claim that nobody checked. "Look around yourself" is there anyway.
+
+**"Keep it" stays where it is.** Unread cards are no obstacle and no yes. We don't write down that somebody saw them, and a yes says nothing about them.
+
+### "Not like this"
+
+It changes nothing by itself. It leads to the question of "Remove it", which says what comes next:
+
+```text
+# Remove this version?
+> the wish
+You want this to be different:
+> Work handed in late counts as a missed deadline.
+What you saved while you tried it goes away too. Your own app stays as it is.
+Then you write your wish again. Your words and this sentence are in the form already.
+<Remove it and write my wish again>(/trial/no; no steps; version=steps; card=1) [Try some more]
+```
+
+After that button the person is at `/?again=ID&card=1`, the form for a wish. In it stand their words, an empty line, and `Not like this: Work handed in late counts as a missed deadline.` They change what they want, and nothing is sent before they press "Send my wish". It is a new wish with a check of its own. There is no second kind of build, and no frozen check changes.
+
+- **The address has the number of the card and never its text,** so no link can put words into the form. The sentence comes from the ledger, for a wish of this person only. A number without a card counts as none.
+- If the wish was decided in the meantime, that answer counts. After a yes, the button leads to `/`, and not to the form.
+- If the words and the sentence are too long together, the form still has both, and says so when it is sent.
+- If a store gives no answer about the card, the page can't be shown, and it looks again. The form without the sentence would look as if we had forgotten the "no".
+
+### When something doesn't work
+
+**A failure costs the wish nothing:** it goes on without the card.
+
+| What happens | Then |
+|---|---|
+| Any error of the AI, also `CapReached`, `Busy` and `Unavailable` | No cards. The wish doesn't wait, and nobody asks again |
+| The answer is no JSON of this form | No cards |
+| A card breaks a rule, or its steps don't pass | This card is missing |
+| A test world can't be made or reached | This card and the ones after it are missing. Those that passed before stay |
+| A test world may still be there | The wish waits, as after every other run, and goes on later |
+| The program stops | The step begins again. The answer that was kept comes back and costs nothing |
+
+### What it costs
+
+In the first try a question took 15 to 27 seconds and cost $0.15 to $0.18 at list price. The ten wishes cost $3.18 without it, so it makes a wish about half as expensive again. In the second round it cost $0.14 to $0.16.
+
+The question counts towards the common spend cap. So it can use up the money for somebody else's wish, which then waits. If the cap is reached before the question, this wish gets no cards and goes on.
+
+### What it can't do
+
+- **The steps prove themselves, and not the sentence.** The AI wrote both, and nobody checks that they belong together. A hostile answer can show true steps under a lie, and the page says so.
+- **It names what the AI thinks of.** Three of the seven wrong lines weren't named.
+- A decision that no step can show has no card. A second kind, "We couldn't try this: ...", isn't in the first version: none of the seven lines needed it, and a sentence without proof is what the false card was. The try can't settle it, because its question said that only shown cards count.
+- Other people in a card use the version, too. If the change also touches the page on which they do something, a card can show what would be different with the normal app.
 
 ## AI client
 
@@ -211,3 +314,6 @@ A public demo in which other people make wishes with a personal sign-in is what 
 - [ ] A wish that names a file of this computer gets nothing of it, and nothing of our settings or variables gets into a question.
 - [ ] A wish that asks for the e-mail address of the account doesn't get it.
 - [ ] Reaching the spend cap stops new wishes with a clear message, and running versions are not affected.
+- [ ] A person reads at most three things that the AI decided, and each one has steps that passed on their version.
+- [ ] The question about them never has the check, and whatever goes wrong with it, the wish goes on.
+- [ ] A "no" to one of them removes the version and brings back the form with the person's words and that sentence. Without a click nothing is sent.

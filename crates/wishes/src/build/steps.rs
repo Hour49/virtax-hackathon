@@ -3,6 +3,7 @@
 
 use super::app::{App, as_text, clean_point, read};
 use super::blocks::Missed;
+use super::cards::Cards;
 use super::code::Built;
 use super::frozen::{self, FrozenCheck};
 use super::question::AboutCheck;
@@ -567,6 +568,7 @@ pub(super) fn ended<'a>(
             release: app.release,
             not_noticed: missed.not_noticed,
             not_looked_at: missed.not_looked_at,
+            cards: Cards::default(),
             _made_here: (),
         })),
         Stand::Ended(no) => End::No(no),

@@ -1,0 +1,55 @@
+{
+  "asked": "reader",
+  "cards": [
+    {
+      "says": "Work handed in late counts as a missed deadline: a pupil who handed in both tasks, but late, is still on the list.",
+      "with the wish": "shown",
+      "without it": {
+        "not shown": {
+          "observed": {
+            "path": "/missed-two",
+            "status": 404,
+            "text": "Skip to content C Classroom YOUR CLASSROOM Home Assignments Submissions New assignment Messages Page unavailable We could not find this page. Use the menu to return to your classroom. Return home Classroom One place for schoolwork and conversations.",
+            "truncated": false
+          },
+          "operation": "expect_text",
+          "reason": "expectation_failed",
+          "scene": 2,
+          "step": 2,
+          "version": 1
+        }
+      }
+    },
+    {
+      "says": "The list is on a page of its own with a link in the menu, and the page with the submissions does not show it.",
+      "with the wish": "shown",
+      "without it": {
+        "not shown": {
+          "observed": {
+            "path": "/submissions",
+            "status": 200,
+            "text": "Skip to content C Classroom Mira LumenTeacher YOUR CLASSROOM Home Assignments Submissions New assignment Messages CLASS OVERVIEW Submissions See who has handed in their work, and read each answer. Choose an assignment Class 7a · Observe the winter sky Class 7a · Measure a shadow Class 7a · Read a weather chart Class 7b · Count the garden birds Class 7a · Compare two leaves Class 7a · Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together Class 7a · A short reflection Class 7b · Plan next week's walk Observe the winter sky Class 7a · Deadline: 14 Dec 2026, 16:00 UTC Hand-ins for class 7a Pupil Status Work Ana Mără Handed in Three stars and a cloud. 14 Dec 2026, 15:00 UTC Dorian O'Vale Not handed in · overdue No work handed in Élia Vânt Handed in I saw the moon. 14 Dec 2026, 15:00 UTC Nico Fenn Handed in late This work arrived one hour late. 14 Dec 2026, 17:00 UTC Classroom One place for schoolwork and conversations.",
+            "truncated": false
+          },
+          "operation": "follow",
+          "reason": "not_found",
+          "scene": 1,
+          "step": 4,
+          "version": 1
+        }
+      }
+    }
+  ],
+  "question": [
+    {
+      "got": "an answer",
+      "input_tokens": 7290,
+      "list_price_micro_dollars": 78580,
+      "output_tokens": 2471,
+      "prompt": "cards-reader-1",
+      "seconds": 21,
+      "try": 1
+    }
+  ],
+  "wish": "1"
+}

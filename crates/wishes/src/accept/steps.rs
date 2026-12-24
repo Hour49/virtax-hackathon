@@ -3,7 +3,7 @@
 use super::ports::{later, refused};
 use super::settle::is_accepted;
 use super::{Ports, Problem, Trying};
-use crate::build::{Checked, NotNoticed};
+use crate::build::{Card, Checked, NotNoticed};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -58,6 +58,9 @@ pub(super) struct Asked {
     says: String,
     not_noticed: Vec<NotNoticed>,
     not_looked_at: Vec<u8>,
+    /// An older start doesn't have them.
+    #[serde(default)]
+    cards: Vec<Card>,
 }
 
 impl Asked {
@@ -75,6 +78,7 @@ impl Asked {
             says: checked.says,
             not_noticed: checked.not_noticed,
             not_looked_at: checked.not_looked_at,
+            cards: checked.cards.shown,
         }
     }
 
@@ -89,6 +93,7 @@ impl Asked {
             says: self.says.clone(),
             not_noticed: self.not_noticed.clone(),
             not_looked_at: self.not_looked_at.clone(),
+            cards: self.cards.clone(),
         }
     }
 }

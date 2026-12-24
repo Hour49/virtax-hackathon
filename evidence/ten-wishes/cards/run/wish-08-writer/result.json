@@ -1,0 +1,112 @@
+{
+  "asked": "writer",
+  "cards": [
+    {
+      "says": "Work that isn't in yet but still has time is left off the pupil's page completely.",
+      "with the wish": "shown",
+      "without it": {
+        "not shown": {
+          "observed": {
+            "path": "/pupil-report?pupil=pupil-1",
+            "status": 404,
+            "text": "Skip to content C Classroom YOUR CLASSROOM Home Assignments Submissions New assignment Messages Page unavailable We could not find this page. Use the menu to return to your classroom. Return home Classroom One place for schoolwork and conversations.",
+            "truncated": false
+          },
+          "operation": "expect_text",
+          "reason": "not_found",
+          "scene": 1,
+          "step": 2,
+          "version": 1
+        }
+      }
+    },
+    {
+      "says": "A pupil's page also lists assignments that other teachers set in the classes you share, not only your own.",
+      "with the wish": "shown",
+      "without it": {
+        "not shown": {
+          "observed": {
+            "path": "/pupil-report?pupil=pupil-5",
+            "status": 404,
+            "text": "Skip to content C Classroom YOUR CLASSROOM Home Assignments Submissions New assignment Messages Page unavailable We could not find this page. Use the menu to return to your classroom. Return home Classroom One place for schoolwork and conversations.",
+            "truncated": false
+          },
+          "operation": "expect_text",
+          "reason": "not_found",
+          "scene": 1,
+          "step": 2,
+          "version": 1
+        }
+      }
+    },
+    {
+      "says": "Only teachers can open these pages; parents and pupils can't see them in the app.",
+      "with the wish": "shown",
+      "without it": {
+        "not shown": {
+          "observed": {
+            "path": "/pupil-report?pupil=pupil-1",
+            "status": 404,
+            "text": "Skip to content C Classroom YOUR CLASSROOM Home Assignments Submissions New assignment Messages Page unavailable We could not find this page. Use the menu to return to your classroom. Return home Classroom One place for schoolwork and conversations.",
+            "truncated": false
+          },
+          "operation": "expect_status",
+          "reason": "expectation_failed",
+          "scene": 1,
+          "step": 2,
+          "version": 1
+        }
+      }
+    },
+    {
+      "says": "The page shows titles, deadlines and when work came in, but not what the pupil wrote.",
+      "with the wish": "shown",
+      "without it": {
+        "not shown": {
+          "observed": {
+            "path": "/pupil-report?pupil=pupil-1",
+            "status": 404,
+            "text": "Skip to content C Classroom YOUR CLASSROOM Home Assignments Submissions New assignment Messages Page unavailable We could not find this page. Use the menu to return to your classroom. Return home Classroom One place for schoolwork and conversations.",
+            "truncated": false
+          },
+          "operation": "expect_text",
+          "reason": "not_found",
+          "scene": 1,
+          "step": 2,
+          "version": 1
+        }
+      }
+    },
+    {
+      "says": "You open each pupil's page one by one from a list of all your pupils.",
+      "with the wish": "shown",
+      "without it": {
+        "not shown": {
+          "observed": {
+            "path": "/pupil-reports",
+            "status": 404,
+            "text": "Skip to content C Classroom YOUR CLASSROOM Home Assignments Submissions New assignment Messages Page unavailable We could not find this page. Use the menu to return to your classroom. Return home Classroom One place for schoolwork and conversations.",
+            "truncated": false
+          },
+          "operation": "expect_text",
+          "reason": "expectation_failed",
+          "scene": 1,
+          "step": 2,
+          "version": 1
+        }
+      }
+    }
+  ],
+  "question": [
+    {
+      "got": "an answer",
+      "input_tokens": 28673,
+      "list_price_micro_dollars": 156592,
+      "output_tokens": 2095,
+      "prompt": "cards-writer-1",
+      "seconds": 18,
+      "try": 1
+    }
+  ],
+  "wish": "8"
+}

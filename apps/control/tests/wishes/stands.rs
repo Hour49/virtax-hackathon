@@ -132,6 +132,7 @@ fn trying() -> Trying {
             with: vec![],
         }],
         not_looked_at: vec![],
+        cards: vec![],
     }
 }
 
@@ -327,7 +328,13 @@ fn only_what_can_still_become_their_app_is_open() {
     let no = No::NoCode;
     for (now, is_open) in [
         (Now::NoWish, false),
-        (Now::Again { words: words() }, false),
+        (
+            Now::Again {
+                words: words(),
+                card: None,
+            },
+            false,
+        ),
         (
             Now::InLine {
                 words: words(),
@@ -646,7 +653,8 @@ fn what_came_to_nothing_can_be_found_again() {
     assert_eq!(
         again.now,
         Now::Again {
-            words: words("two")
+            words: words("two"),
+            card: None,
         }
     );
     assert_eq!(
@@ -658,7 +666,8 @@ fn what_came_to_nothing_can_be_found_again() {
     assert_eq!(
         facts.again(page.clone(), "kept").now,
         Now::Again {
-            words: words("kept")
+            words: words("kept"),
+            card: None,
         }
     );
     for not_theirs in ["bens", "nobodys", "", "main", "../one"] {

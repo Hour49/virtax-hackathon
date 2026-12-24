@@ -85,7 +85,7 @@ fn about(page: &Page, around: &Around<'_>) -> String {
             };
             form(&first, around) + SAFE
         }
-        Now::Again { words } => say_again("", WHAT, words, around) + SAFE,
+        Now::Again { words, card: _ } => say_again("", WHAT, words, around) + SAFE,
         Now::InLine { words, before } => quote(words) + &in_line(*before),
         Now::Working {
             words,
