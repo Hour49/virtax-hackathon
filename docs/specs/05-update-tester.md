@@ -547,7 +547,7 @@ People who stay on their old version get a fresh fork of it.
 
 `apps/control/tests/golden-2-live.sh` updates the class app from release 1 to release 2 on real virtax while people use it. It keeps everything it says in `evidence/golden-2/results`, also when it fails. This plan was written before the first run.
 
-**What is real:** everything. `control` starts with its own wiring, and nothing stands in for a part of it. The code and the checks of the wishes are those that the AI wrote in first test 2; they are put into the ledger before `control` starts, because this run is about the update and not about making a wish. The owner's page about updates is not connected yet, so the script calls what its buttons call.
+**What is real:** everything. `control` starts with its own wiring, and nothing stands in for a part of it. The code and the checks of the wishes are those that the AI wrote in first test 2; they are put into the ledger before `control` starts, because this run is about the update and not about making a wish. Until run 8 the script called what the owner's buttons call. Since then the owner's part goes over HTTP to their real pages (`golden_2/live/owner.rs`; requests, and not a browser): they sign in, press "Begin", open the two pages of each question, and press "It is fine". Before that button, each pair has to be two different pages with text in them, or the run ends.
 
 **The runs so far** (24 December 2026). The first three had stand-ins for sides that did not exist yet.
 
@@ -562,6 +562,8 @@ People who stay on their old version get a fresh fork of it.
 | 7, 13:10 | None. The real AI | The script ended by itself: 34 of 35 checks. Wishes 1 and 9 came along, wish 3 kept its safe old version, and all 114 answered saves are there once. One person got a 502: `evidence/golden-2/README.md` |
 | With planted mistakes, 13:59 | None. The real AI, and two wrong answers put in before | The comparison found both mistakes, and the AI repaired both. The script stopped at the owner's question, because its people had used up their messages. So it did not get to the switch |
 | 8, 15:08 | None. The real AI | **Passed: 42 of 42 checks, and the script ended by itself.** Wishes 1 and 9 were rebuilt and came along, Elia's was moved by git alone, and wish 3 kept its safe old version. No broken page in 500, and all 33 answered saves are there once |
+| 9, 16:02 | None. The real AI, and the owner's part goes through the owner's real pages | **Failed.** It stopped after the first of two yeses: the page of the second question was a 404, because our page knew no question while the update worked for a moment (`evidence/golden-2/README.md`). Nothing was switched |
+| 10, 16:37 | None. The real AI, and the owner's real pages | **Passed: 46 of 46 checks, and the script ended by itself.** The wishes ended as in run 8. No broken page in 579, and all 36 answered saves are there once |
 
 **Without an AI,** none of the three wishes can come along: first test 2 showed that git can't move wish 9, and that wishes 1 and 3 merge without a conflict but then a page is broken. So run 4 shows that the update goes to its end, that no save is lost, and that everybody who stays behind is somewhere safe. `COMES` names the wishes that have to come along when there is an AI.
 
@@ -583,7 +585,9 @@ The ledger keeps only the last failure of a version. So the program reads the ro
 
 | Check | How it is seen | If it were broken |
 |---|---|---|
-| Nobody sees a broken page | Every page through the router, from outside. Our own pages "is starting", "we are updating" and "is out of date" are counted apart | A 5xx, a page that ends early, or no answer in 45 seconds is a line "broken" |
+| Nobody sees a broken page | Every page through the router, from outside, of the five who look and of those who save. Our own pages "is starting", "we are updating" and "is out of date" are counted apart | A 5xx, a page that ends early, or no answer in 45 seconds is a line "broken" |
+| Every page with messages is written down | The file `looks`, for [09-evidence.md](09-evidence.md): as many of the parent's pages as were counted. Whoever saved something looks at the page after it, also when they are told to stop | A page is missing there, or somebody got no whole page for a minute after the stop |
+| The page and the style sheet of each person are kept, before and after | Files beside the result, in a folder ending in `-shown` | One could not be fetched |
 | Nobody is moved before the switch | The four people are looked at when the owner is asked | One of them has a page of release 2, or no wish |
 | Each person has one release, then the other | The order of all their pages | "old new old" |
 | No save is lost or done twice | Each save has a text of its own, and what the person heard is compared with the live database | A saved one is missing, one is there twice, or one that was given back is there |

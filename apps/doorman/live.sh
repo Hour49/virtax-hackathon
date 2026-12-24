@@ -23,7 +23,8 @@ TARGET=x86_64-unknown-linux-gnu
 FILES=/var/lib/virtax/services/host/doorman
 in_vm() { "$INFRA/vm.sh" ssh "$@"; }
 
-[ -z "$(ids machine)" ] || die "somebody uses the VM: there are machines"
+machines=$(ids machine) # by itself, or a vx that fails would say "none"
+[ -z "$machines" ] || die "somebody uses the VM: there are machines"
 in_vm '! grep -q host_services ~/virtax/cluster.toml && [ ! -e ~/doorman-live ]' ||
     die "there is a host service or a rest of an earlier run in the VM"
 
@@ -190,8 +191,8 @@ call() { # MACHINE PATH PASS
     inside "$1" sh -c "printf 'GET $2 HTTP/1.1\r\nHost: x\r\n${LIES}x-app-pass: $3\r\n\r\n' | nc -w 5 $AT 80 | head -1 | cut -d ' ' -f 2"
 }
 calls() { in_vm cat doorman-live/calls.jsonl; }
-# Who called this path, as control was told, and with what answer.
-heard() { calls | jq -r --arg path "$1" 'select(.path == $path) | "\(.vm | join("+")) \(.status)"'; }
+# Who called this path, as control was told, and with what answer. Nothing: nobody did.
+heard() { calls | jq -r --arg path "$1" 'select(.path == $path) | "\(.vm | join("+")) \(.status)"' || echo no-answer; }
 
 say "== L1: two forks of one point, both calling all the time"
 net=$(vx network create --name "$RUN" --label "$LABEL" --json | made)
@@ -229,7 +230,7 @@ done
 expect "no call in a loop has the wrong machine or something of the caller's" "" "$(calls | jq -r --arg s "$source" --arg a "$one" --arg b "$two" '
     ({source: [$s, $a, $b], one: [$a], two: [$b]}) as $may
     | select((.path | startswith("/loop/")) and (.vm[0] as $vm | $may[.path / "/" | .[2]] | index($vm) | not) or (.vm | length) != 1
-        or (.key | not) or ([.headers[] | select(.[0] == "forwarded" or (.[0] | startswith("x-forwarded")))] | length) > 0)')"
+        or (.key | not) or ([.headers[] | select(.[0] == "forwarded" or (.[0] | startswith("x-forwarded")))] | length) > 0)' || echo no-answer)"
 say "        control heard $(calls | jq -s --arg s "$source" '[.[] | select(.path | startswith("/loop/"))] | "\(length) calls of the loops, \(map(select((.path | startswith("/loop/source/")) and .vm[0] != $s)) | length) of them by a fork under the name it had at the point"' -r)"
 
 say "== L2: another machine gets the address"
@@ -255,7 +256,8 @@ expect "D is refused with the pass of C, which runs" 403 "$(call "$d" /l2/d-stea
 vx machine hibernate "$c" --wait >/dev/null
 expect "the worker knows no machine that sleeps" "$NOBODY" "$(who_is "$at")"
 awake=$(fork "$point" awake)
-expect "but nobody else gets its address" "" "$(address "$awake" | grep -Fx "$at" || true)"
+its=$(address "$awake")
+expect "but nobody else gets its address" "" "$(grep -Fx "$at" <<<"$its" || true)"
 remove_machine "$awake"
 vx machine wake "$c" --wait >/dev/null
 sleep 1
@@ -382,14 +384,14 @@ expect "none of that was saved" 0 "$(desk saved/direct)"
 expect "with the right key, the same requests work" "200 201 1" "$(direct right) $(desk saved/direct)"
 
 # C takes the address of B as a second one and calls from it, with the pass of B.
-from() { # MACHINE ADDRESS PASS
-    inside "$1" sh -c "printf 'GET /v1/me HTTP/1.1\r\nHost: x\r\nx-app-pass: $3\r\n\r\n' | nc -w 5 -s $2 $AT 80 2>&1 | head -1 | cut -d ' ' -f 2"
+from() { # MACHINE ADDRESS PASS: the status, or "nothing" if the machine has asked and heard nothing
+    inside "$1" sh -c "s=\$(printf 'GET /v1/me HTTP/1.1\r\nHost: x\r\nx-app-pass: $3\r\n\r\n' | nc -w 5 -s $2 $AT 80 2>&1 | head -1 | cut -d ' ' -f 2); echo \${s:-nothing}"
 }
 read -r pass_c2 _ < <(desk "pass/$c/pupil-4")
 expect "C can choose the address that it calls from" 200 "$(from "$c" "$(address "$c")" "$pass_c2")"
 before=$(heard_count)
 inside "$c" ip address add "$(address "$b")/32" dev eth0
-expect "but from the address of B it gets no answer" "" "$(from "$c" "$(address "$b")" "$pass_b" || true)"
+expect "but from the address of B it gets no answer" nothing "$(from "$c" "$(address "$b")" "$pass_b" || true)"
 expect "control never heard of it" "$before" "$(heard_count)"
 inside "$c" ip address del "$(address "$b")/32" dev eth0
 expect "with its own address, C is C" "200 pupil-4" "$(me "$c" "$pass_c2")"

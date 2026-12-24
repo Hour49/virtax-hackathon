@@ -93,7 +93,7 @@ impl App {
         body: &str,
     ) -> String {
         let fewer = |left: u8| left.checked_sub(1);
-        if self.gives_up.fetch_update(SeqCst, SeqCst, fewer).is_ok() {
+        if self.gives_up.try_update(SeqCst, SeqCst, fewer).is_ok() {
             return "HTTP/1.1 504 Gateway Timeout\r\nconnection: close\r\n\r\n".to_owned();
         }
         let (pass, length) = (header(visit, "x-app-pass"), body.len());
