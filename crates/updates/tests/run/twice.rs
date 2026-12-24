@@ -81,6 +81,23 @@ fn what_nobody_knows_is_no_verdict() {
     }
 }
 
+/// With an empty list instead, the test would go on without them, and say that the new app is all right.
+#[test]
+fn it_waits_as_long_as_nobody_knows_who_is_in_the_journeys() {
+    let (stage, program) = before_the_new_app();
+    for _ in 0..5 {
+        let faults = &stage.four_way.people_faults;
+        faults.next(stage.record().to, our_failure());
+        assert!(!program.why_not_now().is_empty());
+        assert_eq!(faults.left(), 0, "it asked about another release");
+        assert_eq!(stage.record().state, UpdateState::Copied);
+        assert_eq!(stage.worlds(), 0);
+        assert_eq!(stage.times_asked(LOOK), 0);
+    }
+    assert_eq!(program.goes_on(), Now::NoUpdate);
+    assert!(stage.check(&program));
+}
+
 /// The owner reads why it does not go on.
 #[test]
 fn the_owner_hears_why_it_waits() {

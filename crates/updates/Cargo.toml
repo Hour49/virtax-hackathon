@@ -16,6 +16,7 @@ diffy = "0.5.2"
 futures-util = { workspace = true, features = ["alloc", "std"] }
 # Only for the tree that `yours-pages` gives out, so it has to be the same version.
 scraper = { version = "0.29", default-features = false }
+serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

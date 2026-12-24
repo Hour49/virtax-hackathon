@@ -113,7 +113,9 @@ impl Updates {
             },
         };
         // Without an answer, the next round asks again, if there is one.
-        let Some(safety) = safety else { return Ok(()) };
+        let Some(safety) = safety else {
+            return self.server_is_quick(going).await;
+        };
         let found = about(VersionEvent::OldVersion {
             build: build.clone(),
             safety,

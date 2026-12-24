@@ -32,13 +32,23 @@ pub(super) fn not_now(why: impl ToString) -> Halt {
 pub(super) struct Going {
     pub record: UpdateRecord,
     pub versions: Versions,
+    /// The plain new app was quick enough in this piece of work.
+    pub server_is_quick: bool,
 }
 
 impl Going {
+    pub fn new(record: UpdateRecord, versions: Versions) -> Self {
+        Self {
+            record,
+            versions,
+            server_is_quick: false,
+        }
+    }
+
     /// For events that are about no version.
     pub fn without_versions(record: UpdateRecord) -> Result<Self, NotDone> {
         let versions = Versions::new(BTreeMap::new())?;
-        Ok(Self { record, versions })
+        Ok(Self::new(record, versions))
     }
 }
 

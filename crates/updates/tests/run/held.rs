@@ -122,8 +122,8 @@ impl FourWay for Held<dyn FourWay> {
         })
     }
 
-    fn people(&self) -> BTreeSet<PersonId> {
-        self.inner.people()
+    fn people<'a>(&'a self, release: &'a NewRelease) -> Answer<'a, BTreeSet<PersonId>, CheckError> {
+        self.inner.people(release)
     }
 
     fn with_itself<'a>(&'a self, twice: &'a Twice<'a>) -> Answer<'a, Itself, CheckError> {

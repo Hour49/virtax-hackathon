@@ -1,0 +1,131 @@
+health: {"status":"ok","warmed":11}
+menu: [('Home', '/'), ('This week', '/this-week'), ('Assignments', '/assignments'), ('Messages', '/messages')]
+
+-- Iona: Ana in 7a, Lina in 7b, who has nothing this week | status 200 | went to -
+    AT A GLANCE
+    This week
+    Monday 21 Dec 2026 to Sunday 27 Dec 2026
+    Due this week
+    Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+    Compare two leaves
+    Ana Mără Not handed in · overdue
+    Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+    Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+    Ana Mără Not handed in
+    Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+    A short reflection
+    Ana Mără Not handed in
+    Messages this week
+    Mira Lumen → Ana Mără
+22 Dec 2026, 09:00 UTC
+    Display this as text: <script>alert('hello')</script>
+    About Ana Mără
+
+-- Cai: Élia, who missed task 4 of this Monday | status 200 | went to -
+    AT A GLANCE
+    This week
+    Monday 21 Dec 2026 to Sunday 27 Dec 2026
+    Due this week
+    Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+    Compare two leaves
+    Élia Vânt Not handed in · overdue
+    Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+    Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+    Élia Vânt Not handed in
+    Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+    A short reflection
+    Élia Vânt Not handed in
+    Messages this week
+    Mira Lumen → Cai Vânt
+22 Dec 2026, 11:00 UTC
+    The next task has six short steps.
+    About Élia Vânt
+
+-- Cai's messages, to compare | status 200 | went to -
+    KEEP IN TOUCH
+    Messages
+    Questions, encouragement and the little things that help.
+    You can read your conversations and your child’s messages. Parents cannot send messages here.
+    Mira Lumen → Cai Vânt22 Dec 2026, 11:00 UTC
+    The next task has six short steps.
+    About Élia Vânt
+
+-- Iona's messages, to compare | status 200 | went to -
+    KEEP IN TOUCH
+    Messages
+    Questions, encouragement and the little things that help.
+    You can read your conversations and your child’s messages. Parents cannot send messages here.
+    Toma Brin → Lina Mără18 Dec 2026, 12:00 UTC
+    There is no task due this week.
+    About Lina Mără
+    Lina Mără → Mira Lumen18 Dec 2026, 14:00 UTC
+    May I draw the birds for our next walk?
+    About Lina Mără
+    Lina Mără → Toma Brin18 Dec 2026, 14:05 UTC
+    Thank you for helping with my bird count.
+    About Lina Mără
+    Mira Lumen → Ana Mără22 Dec 2026, 09:00 UTC
+    Display this as text: <script>alert('hello')</script>
+    About Ana Mără
+
+-- line 2, 3 and 4: the edges of the week, one handed in earlier this week, and a task for Lina | status 200 | went to -
+    AT A GLANCE
+    This week
+    Monday 21 Dec 2026 to Sunday 27 Dec 2026
+    Due this week
+    Class 7a
+Deadline: 21 Dec 2026, 00:00 UTC
+    Monday, first minute
+    Ana Mără Not handed in · overdue
+    Class 7a
+Deadline: 21 Dec 2026, 16:00 UTC
+    Compare two leaves
+    Ana Mără Handed in
+    Class 7b
+Deadline: 23 Dec 2026, 18:00 UTC
+    Lina has one, too
+    Lina Mără Not handed in
+    Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+    Build a careful field notebook about the small garden beside our classroom, recording the shape of every leaf, the colour of the winter sky, the length of the shadows, and the questions you would like to ask when we return to compare our observations together
+    Ana Mără Not handed in
+    Class 7a
+Deadline: 24 Dec 2026, 16:00 UTC
+    A short reflection
+    Ana Mără Not handed in
+    Class 7a
+Deadline: 27 Dec 2026, 23:59 UTC
+    This Sunday, last minute
+    Ana Mără Not handed in
+    Messages this week
+    Mira Lumen → Ana Mără
+22 Dec 2026, 09:00 UTC
+    Display this as text: <script>alert('hello')</script>
+    About Ana Mără
+
+-- line 5: a week with no message and no task but the one of Lina (29 December) | status 200 | went to -
+    AT A GLANCE
+    This week
+    Monday 28 Dec 2026 to Sunday 3 Jan 2027
+    Due this week
+    Class 7b
+Deadline: 29 Dec 2026, 16:00 UTC
+    Plan next week's walk
+    Lina Mără Not handed in · overdue
+    Messages this week
+    No messages were sent in these days.
+
+-- line 5: the same week for Cai | status 200 | went to -
+    AT A GLANCE
+    This week
+    Monday 28 Dec 2026 to Sunday 3 Jan 2027
+    Due this week
+    No work has a deadline in these days.
+    Messages this week
+    No messages were sent in these days.

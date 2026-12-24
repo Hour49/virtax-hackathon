@@ -14,6 +14,8 @@ use yours_steps::address::destination;
 pub const MOST_ADDRESSES: usize = 200;
 /// No visit begins later than this after the first one. A starting value.
 pub const MOST_SECONDS: u64 = 120;
+/// If the plain new app takes longer for one person, our server is too slow for a fair test. A starting value.
+pub const FAIR_SECONDS: u64 = MOST_SECONDS / 4;
 
 /// It has people's words, so it is never printed.
 pub struct Look {

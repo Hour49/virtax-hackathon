@@ -23,6 +23,7 @@ mod old_version;
 mod record;
 mod results;
 mod rounds;
+mod speed;
 mod switching;
 mod tries;
 mod used;
@@ -38,11 +39,11 @@ use futures_util::lock::Mutex;
 use old_version::OldTest;
 use record::{Alone, Going, Halt, after, not_now};
 pub use results::{Asks, OldVersionCan, Stands};
-use rounds::Round;
+use rounds::{MOST_WORLDS, Round};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use yours_core::ids::{BuildHash, PersonId, ReleaseId, UpdateId, VersionId};
-use yours_core::ports::fleet::Fleet;
+use yours_core::ports::fleet::{Fleet, FleetError};
 use yours_core::ports::kept_pages::KeptPages;
 use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::live::{LiveStore, ReleaseState, StoreError};
@@ -50,7 +51,7 @@ use yours_core::ports::system::{Clock, Ids};
 use yours_core::ports::updates::{
     BuildAgain, FourWay, OldWithNew, RecordsOfPeople, ReleaseError, Releases,
 };
-use yours_core::ports::versions::{Checks, LastFailure};
+use yours_core::ports::versions::{Checks, LastFailure, Observations};
 use yours_core::serves::World;
 use yours_core::version::{Try, UpdateRecord, UpdateState};
 
@@ -67,6 +68,8 @@ pub struct Parts {
     pub four_way: Arc<dyn FourWay>,
     pub records: Arc<dyn RecordsOfPeople>,
     pub old_with_new: Arc<dyn OldWithNew>,
+    /// For the look at the plain new app: is our server quick enough now?
+    pub observations: Arc<dyn Observations>,
     /// What the owner looks at before an answer.
     pub kept: Arc<dyn KeptPages>,
     pub copier: Arc<Copier>,
@@ -140,6 +143,14 @@ pub enum NotBegun {
     /// It has no release before it, so it is only for a first installation.
     #[error("the release is for a first installation, and {live} is live")]
     FollowsNone { live: ReleaseId },
+    /// The comparison could never have all its worlds, and the update would wait for ever.
+    #[error(
+        "an update needs {needs_mib} MiB of memory at the same time, and the server has {there_mib} MiB"
+    )]
+    NoRoom { needs_mib: u64, there_mib: u64 },
+    /// Nobody knows how much room there is.
+    #[error(transparent)]
+    Fleet(#[from] FleetError),
     #[error(transparent)]
     Release(#[from] ReleaseError),
     #[error(transparent)]
@@ -173,6 +184,8 @@ pub struct NotRecovered {
     pub why: String,
 }
 
+const MIB: u64 = 1 << 20;
+
 /// Use one for the whole program.
 pub struct Updates {
     parts: Parts,
@@ -194,8 +207,8 @@ impl Updates {
     }
 
     /// Writes down that the live release is to be replaced by this one. Nothing else happens before
-    /// `go_on`. The release has to be readable and to follow the live one, and no other update may be there
-    /// that is not cleared up.
+    /// `go_on`. The release has to be readable and to follow the live one, no other update may be there that
+    /// is not cleared up, and there has to be room for its tests.
     pub async fn begin(&self, to: &ReleaseId) -> Result<UpdateId, NotBegun> {
         let _busy = self.busy.take().ok_or(NotBegun::Busy)?;
         if let Some(other) = self.going_on().await? {
@@ -214,6 +227,14 @@ impl Updates {
         if release.owner_checks.is_empty() {
             let why = "it has no owner's check".to_owned();
             return Err(ReleaseError::Damaged { why }.into());
+        }
+        let room = self.parts.fleet.free_room().await?;
+        let (needs, there) = (room.taken_by(MOST_WORLDS), room.with_idle());
+        if there < needs {
+            return Err(NotBegun::NoRoom {
+                needs_mib: needs.div_ceil(MIB),
+                there_mib: there / MIB,
+            });
         }
         let update = new_update(UpdateId::random(&*self.parts.ids), live, to.clone());
         self.parts.ledger.save_update(&update).await?;
@@ -308,7 +329,7 @@ impl Updates {
             return Err(Refused::WrongState(record.state).into());
         }
         let versions = self.versions(&record).await?;
-        Ok((alone, Going { record, versions }))
+        Ok((alone, Going::new(record, versions)))
     }
 
     /// Both are tried, whatever comes of the other one: the copy keeps people from saving, and the switch
@@ -353,7 +374,7 @@ impl Updates {
             | UpdateState::Done
             | UpdateState::Stopped => Versions::new([].into()).map_err(not_now)?,
         };
-        let mut going = Going { record, versions };
+        let mut going = Going::new(record, versions);
         let done = match going.record.state {
             UpdateState::Planned => self.copy(&mut going).await,
             UpdateState::Copied => self.test_new_app(&mut going).await,
