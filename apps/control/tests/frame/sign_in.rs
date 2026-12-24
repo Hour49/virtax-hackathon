@@ -137,7 +137,7 @@ fn a_stranger_can_not_leave_sessions_without_end() {
         let form = stranger.open(APP, "/").await.form_id(SIGN_IN);
         let fields = [(control::frame::FORM_ID, form.as_str()), ("person", ANA)];
         let mut keys = std::collections::BTreeSet::new();
-        for _ in 0..10_000 {
+        for _ in 0..11_000 {
             let answer = ours
                 .frame
                 .answer(stranger.post(APP, SIGN_IN, &fields))
@@ -153,7 +153,7 @@ fn a_stranger_can_not_leave_sessions_without_end() {
             let key = yours_core::secret::Secret::new(key);
             open += usize::from(ours.stage.live.session(&key, now).await.unwrap().is_some());
         }
-        assert_eq!(open, 1000, "after 10,000 requests of one stranger");
+        assert_eq!(open, 10_000, "after 11,000 requests of one stranger");
     });
 }
 

@@ -483,7 +483,7 @@ fn new_session(name: &str) -> Session {
 async fn a_sign_in_waits_for_no_other_one_of_the_same_person() {
     let case = Case::new().await;
     let (other, observer) = (case.raw("other").await, case.raw("observer").await);
-    leave_sessions(&observer, 1010).await;
+    leave_sessions(&observer, 10_010).await;
     other
         .batch_execute("BEGIN; DELETE FROM sessions WHERE key IN ('old-1', 'old-2')")
         .await
@@ -493,11 +493,11 @@ async fn a_sign_in_waits_for_no_other_one_of_the_same_person() {
     store.add_session(&new_session("first")).await.unwrap();
     assert_eq!(
         sessions(&observer).await,
-        1002,
+        10_002,
         "with the two that are held"
     );
     other.batch_execute("COMMIT").await.unwrap();
-    assert_eq!(sessions(&observer).await, 1000);
+    assert_eq!(sessions(&observer).await, 10_000);
 
     let at_once = Arc::new(Barrier::new(8));
     let signing_in = (0..8).map(|number| {
@@ -513,7 +513,7 @@ async fn a_sign_in_waits_for_no_other_one_of_the_same_person() {
         one.await.unwrap().unwrap();
     }
     store.add_session(&new_session("last")).await.unwrap();
-    assert_eq!(sessions(&observer).await, 1000);
+    assert_eq!(sessions(&observer).await, 10_000);
 }
 
 /// Otherwise somebody could be signed out by a sign-in that never was.
@@ -521,7 +521,7 @@ async fn a_sign_in_waits_for_no_other_one_of_the_same_person() {
 async fn a_sign_in_that_fails_ends_no_session() {
     let case = Case::new().await;
     let sql = case.raw("observer").await;
-    leave_sessions(&sql, 1000).await;
+    leave_sessions(&sql, 10_000).await;
     sql.batch_execute(
         "CREATE FUNCTION vx_fail() RETURNS trigger LANGUAGE plpgsql AS $$
          BEGIN RAISE EXCEPTION 'planned'; END $$;
@@ -535,5 +535,5 @@ async fn a_sign_in_that_fails_ends_no_session() {
         matches!(failed, Err(StoreError::Failed { .. })),
         "{failed:?}"
     );
-    assert_eq!(sessions(&sql).await, 1000);
+    assert_eq!(sessions(&sql).await, 10_000);
 }

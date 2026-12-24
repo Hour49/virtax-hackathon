@@ -6,7 +6,9 @@ use crate::build::{
     step, version, wish,
 };
 use serde_json::{Value, json};
+use std::future::{Future, poll_fn};
 use std::sync::Arc;
+use std::task::Poll;
 use yours_core::access::{AccessError, PersonAccess, Refusal, Role};
 use yours_core::formats::class_app_v1::{NewAssignment, NewMessage, NewSubmission, Read, Write};
 use yours_core::ids::{ClassId, JobId, PersonId};
@@ -67,7 +69,7 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
         a_switch_that_does_not_fit_changes_nothing
         worlds_do_not_see_each_other
         sessions_end
-        a_person_has_at_most_1000_sessions
+        a_person_has_at_most_10000_sessions
         jobs_wait_until_they_are_finished
     }
 }
@@ -1079,7 +1081,7 @@ async fn sessions_end(setup: Setup) {
 }
 
 /// Every sign-in adds one, and nobody has to sign out.
-async fn a_person_has_at_most_1000_sessions(setup: Setup) {
+async fn a_person_has_at_most_10000_sessions(setup: Setup) {
     let (store, now) = (&setup.store, school_time());
     let signs_in = async |who: &str, number: u64| {
         let session = Session {
@@ -1094,16 +1096,27 @@ async fn a_person_has_at_most_1000_sessions(setup: Setup) {
         store.session(&key, now).await.unwrap().is_some()
     };
     signs_in("pupil-2", 0).await;
-    for number in 1..=1000 {
-        signs_in("pupil-1", number).await;
+    // Sixteen at a time, because a real database takes some milliseconds for each.
+    for first in (1..=10_000).step_by(16) {
+        let numbers = first..(first + 16).min(10_001);
+        let mut running: Vec<_> = numbers.map(|n| Box::pin(signs_in("pupil-1", n))).collect();
+        poll_fn(|context| {
+            running.retain_mut(|one| one.as_mut().poll(context).is_pending());
+            if running.is_empty() {
+                Poll::Ready(())
+            } else {
+                Poll::Pending
+            }
+        })
+        .await;
     }
     assert!(is_open("pupil-1", 1).await);
-    signs_in("pupil-1", 1001).await;
+    signs_in("pupil-1", 10_001).await;
     // The oldest goes, and only of the same person.
     let open = [
         is_open("pupil-1", 1).await,
         is_open("pupil-1", 2).await,
-        is_open("pupil-1", 1001).await,
+        is_open("pupil-1", 10_001).await,
         is_open("pupil-2", 0).await,
     ];
     assert_eq!(open, [false, true, true, true]);

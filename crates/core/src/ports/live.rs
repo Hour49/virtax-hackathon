@@ -209,7 +209,7 @@ pub enum ChangeError {
 
 /// Open and run out ones, for each person (starting value). Whoever signs in doesn't have to sign out, so
 /// without a limit a stranger could fill the live database.
-pub const MOST_SESSIONS: usize = 1000;
+pub const MOST_SESSIONS: usize = 10_000;
 
 #[derive(Debug, Clone)]
 pub struct Session {
