@@ -215,7 +215,7 @@ python3 "$HERE/control_waits.py" "$desk" "$work/live.ledger" "$work/waits" \
     vx machine exec "$(live_database)" --no-terminal --timeout 10s -- su postgres -c 'psql -qAtc "SELECT 1"' 2>"$work/waits.said" &
 waits=$!
 load "when the update begins"
-begun=$(ms) stands='' copied='' asked='' switching='' switches='' quick='' slow_again=''
+begun=$(ms) stands='' copied='' asked='' switching='' switches='' quick='' slow_again='' mistaken='' refused=''
 begins=$("$program" owner-begins "$PUBLIC" "$OWNER" release-2 2>>"$work/owner.said") || die "the owner could not begin"
 expect "the owner presses \"Begin\" on their page" "begun: 200 Updates · Wishtree" "$begins"
 end=$(($(ms) + LONGEST * 60 * 1000))
@@ -254,15 +254,21 @@ while :; do
     esac
     case "$stands" in
     *" asks-the-owner "*)
-        [ -z "$asked" ] || die "it asks a second time: $stands"
+        # After a no to a planted mistake the version is built again, so there can be a question about the next build.
+        [ -z "$asked" ] || [ -n "$mistaken" ] || die "it asks a second time: $stands"
         asked=$stands
         for who in teacher-1 parent-1 parent-2 pupil-3; do expect "$who still sees their old version" "page old-with-wish-says-nothing" "$(last_seen "$who")"; done
         desk found
         echo "$heard" >"$work/found"
         switching=$(ms)
-        "$program" owner-says-yes "$PUBLIC" "$OWNER" >"$work/yes" 2>>"$work/owner.said" || die "the owner could not say yes"
+        # The safety net: nobody says yes to a mistake that we planted. It must never be what catches it (below).
+        read -ra questions <<<"${asked##* asks-the-owner }"
+        finds_mistaken "${questions[@]}"
+        refused+=$mistaken
+        # shellcheck disable=SC2086 # each wish is a word
+        "$program" owner-answers "$PUBLIC" "$OWNER" $mistaken >"$work/yes" 2>>"$work/owner.said" || die "the owner could not answer"
         sed 's/^/            /' "$work/yes"
-        expect "the owner looks at the pages of each question and says yes there" \
+        expect "the owner opens each question, with its pairs of pages if it has any, and answers there" \
             "$(tr ' ' '\n' <<<"${asked##* asks-the-owner }" | sort | paste -sd ' ')" "$(cut -d : -f 1 "$work/yes" | sort | paste -sd ' ')"
         ;;
     *" over "*) break ;;
@@ -296,6 +302,7 @@ only_the_comparison_saw() { # WISH
 for wish in $PLANTED; do
     why=$(only_the_comparison_saw "$wish")
     echo "            $wish: only the comparison refused it: ${why:-never}"
+    expect "$wish: the owner was never asked about the build with the planted mistake" yes "$([[ " $refused" == *" $wish "* ]] && echo "no, they had to refuse it" || echo yes)"
     expect "$wish: the reason names the page of the planted mistake" yes "$([[ "$why" == *", on ${mistake_on[$wish]}: "* ]] && echo yes)"
 done
 database=$(live_database)
@@ -308,9 +315,12 @@ stands_for() { # WISH PERSON: did it come along or not as it had to, and is its 
     [ -n "$new" ] || new='no answer from the database'
     [ "$new" != "$(of_wish "$wish" '.tries.last | objects | .built.version')" ] || came=yes
     expect "$wish: did it come along" "$wanted" "$came"
+    [ "$(of_wish "$wish" '.tries.last | objects | .built.found.own_check')" != looks_different ] ||
+        echo "            $wish: its check does not show whether it works with the new release"
     if [ "$came" = yes ]; then
         expect "$wish: each of its tests has an answer that allows it" true "$(of_wish "$wish" '.tries.last.built
-            | .found.own_check == "passed" and .found.owner_checks == "passed" and (.found.comparison == "passed" or .owner.is_fine == true)')"
+            | (.owner.is_fine == true) as $yes | .found.owner_checks == "passed"
+            and all(.found.own_check, .found.comparison; . == "passed" or (. == "looks_different" and $yes))')"
         shows[$who]=new-with-wish-says-nothing
         return
     fi
@@ -397,7 +407,9 @@ old_machines() {
 no_old_machine() { [ "$(old_machines)" = 0 ]; }
 (soon 40 no_old_machine) || true
 expect "no machine is left that nobody can use any more" 0 "$(old_machines)"
-after=$(things "$RUN")
+# Without a list from virtax it says "no-answer". The next check is red then, and the rest of the run is still kept.
+after=$(things "$RUN") || true
+expect "virtax gave every list" yes "$([[ $after == *no-answer* ]] || echo yes)"
 echo "            machines, disks, networks, points: $after, before the update $before"
 desk machines
 echo "$heard" >"$work/machines"

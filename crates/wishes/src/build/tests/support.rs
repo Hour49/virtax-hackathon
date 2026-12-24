@@ -12,6 +12,7 @@ use yours_core::ports::fleet::Fleet;
 use yours_core::ports::model::Question;
 use yours_core::ports::versions::Checks;
 use yours_testkit::build::{extra, file, person, release, school_time};
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::FakeFleet;
 use yours_testkit::guest::{GuestApp, Inside};
 use yours_testkit::ledger::FakeLedger;
@@ -57,6 +58,7 @@ pub struct Fakes {
     pub fleet: Arc<FakeFleet>,
     /// What the builder gets as its fleet, and for the files in the machines.
     pub machines: Arc<Machines>,
+    pub connections: Arc<FakeConnections>,
     pub model: Arc<FakeModel>,
     /// All that was there before the builder did something.
     before: Vec<String>,
@@ -83,8 +85,10 @@ impl Fakes {
         let live = Arc::new(FakeLive::new(school, release("release-1")));
         let fleet = FakeFleet::new(platform.clone(), ledger.clone(), clock.clone());
         let fleet = Arc::new(fleet.with_live(live.clone()));
+        let connections = FakeConnections::new(platform.clone(), live.clone());
         let mut fakes = Self {
             machines: Machines::new(&fleet, &platform, &ledger),
+            connections: Arc::new(connections),
             platform,
             ledger,
             clock,
@@ -140,6 +144,7 @@ impl Fakes {
             model: self.model.clone(),
             checks,
             fleet: self.machines.clone(),
+            connections: self.connections.clone(),
             workspace: self.machines.clone(),
             dialer: self.platform.clone(),
             store: self.live.clone(),

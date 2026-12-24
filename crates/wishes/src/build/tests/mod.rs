@@ -2,6 +2,7 @@
 
 mod check;
 mod code;
+mod connects;
 mod first_page;
 mod look;
 mod more_take;

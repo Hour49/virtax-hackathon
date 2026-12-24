@@ -30,6 +30,7 @@ use yours_core::ports::live::LiveStore;
 use yours_core::serves::World;
 use yours_core::version::VersionRecord;
 use yours_testkit::build::{file, person, release};
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::kept_pages::FakeKeptPages;
 use yours_testkit::model::{FakeModel, Recording};
@@ -205,6 +206,10 @@ impl Town {
             max_answer_tokens: 16_000,
         };
         let mut ports = Ports {
+            connections: Arc::new(FakeConnections::new(
+                stage.watch.platform.clone(),
+                stage.live.clone(),
+            )),
             live: self.through(&stage.live),
             release: self.through(&stage.live),
             runner: Arc::new(Runner::new(ledger.clone(), Arc::new(NoHook))),

@@ -28,6 +28,7 @@ use yours_testkit::answers::{FakeChecks, check_run};
 use yours_testkit::build::{
     Visitor, extra, family, file, operation, person, put, release, school_time, step, version, wish,
 };
+use yours_testkit::connections::FakeConnections;
 use yours_testkit::fleet::{FakeFleet, private};
 use yours_testkit::guest::{Inside, PlainApp};
 use yours_testkit::ledger::FakeLedger;
@@ -301,6 +302,10 @@ impl Stage {
             model: self.model.clone(),
             checks: Arc::new(FakeChecks::new(judge)),
             fleet: ports.fleet.clone(),
+            connections: Arc::new(FakeConnections::new(
+                self.platform.clone(),
+                self.live.clone(),
+            )),
             workspace: ports.workspace.clone(),
             dialer: self.platform.clone(),
             store: ports.store.clone(),

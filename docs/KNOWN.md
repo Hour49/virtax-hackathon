@@ -42,7 +42,8 @@ State them plainly. The README and the video script are written from this file.
   of waiting.
 - virtax's worker mostly says within a millisecond which machine is calling. While it makes and removes forks, a single
   answer took up to 0.58 s (nested VM, three runs, `apps/doorman/results/`). The doorman waits 1.5 s for its two
-  questions together and then refuses. So on a very busy server an honest page can be refused. Nothing is saved then.
+  questions together and then says 504. So on a very busy server an honest page can fail. Nothing is saved then, but a
+  person who was saving reads "Was it saved?", because the app can't tell this from a save without an answer.
 - Putting all machines to sleep before the server stops can't see a wake that is asked for at the very last moment.
 - Database changes have to finish within 10 seconds, or the update fails and nothing changes.
 - Old answers to repeated saves and expired sessions are not deleted yet.
@@ -97,7 +98,10 @@ State them plainly. The README and the video script are written from this file.
 - **A rebuilt wish that reads the same data in smaller pieces is stopped by mistake,** for example pupil by pupil instead of a whole class.
 - In the comparison, whoever made a wish opens its pages, but saves nothing there. If a rebuilt version shows everything and saves wrongly for its
   author alone, we may not notice it. Other people who use a shared version, and are neither its author nor in its check, are not looked at in the comparison.
-- A rebuilt wish that is right is stopped if it also changes a page that is new in the release: the old app has no such page to compare with.
+- **A rebuilt wish that is right is stopped if a page that is new in the release looks different with it,** because the old app has no such page to compare with.
+  That happens if the wish covers this page too, or if the page lists something that the check of the wish has saved. Two of the eleven false alarms come only from this
+  (H07 and H18). A rule that asks a person there is written with its tests (#266), and its code (#272) has not been tested. It is not in: about 160 lines in the most
+  delicate part, a week before the freeze, for two false alarms. And a mistake that shows only on such a page would be asked about in some cases, and no longer stopped.
 - If a rebuilt wish has its style rules at another place in the style file, a person is asked about every page with that file, for this one cause.
 - An update asks whether the check of a wish also passes in the new app without the wish, but only after a build. If the release does the
   thing by itself, the change often fits nowhere, and the AI has had its three tries before a person is asked.
@@ -130,6 +134,8 @@ State them plainly. The README and the video script are written from this file.
   or put a comment around their place. Then the wish has lost its look, and nobody is asked.
 - The test of an old version has its worlds side by side since 24 December, as many as there is room for. This ran on fakes only.
   How much time it saves on virtax, where all worlds share the processors, is not measured.
+- The versions of one update are tested one after the other. Side by side would save minutes but cost memory, so it is not built. The text
+  is in spec 05 ("What runs side by side"), and tests for it are on the branch `w2-15-versions-side-by-side`.
 - The owner is asked about a page before the old version is tested, and a yes ends that test. This ran on fakes only too. If the owner
   changes a no into a yes after the next try has begun, the yes comes too late: that build is removed already, and the page says so.
 - The test of an old version with the new data finds only what the owner's checks save. If they save nothing, no old version
@@ -142,9 +148,10 @@ State them plainly. The README and the video script are written from this file.
   pages to one person in 30 seconds. If it can't, the test doesn't count, and the update waits as long as that lasts, until the owner stops
   it. If the server was slow only for a moment, the test counts against the version; after three of them, its people get the normal app
   although nothing may be wrong with it. The 30 seconds are a starting value, tested on fakes only.
-- If our doorman gives up before `control` has a request of a tested version, the app shows an error page (502), and that counts against the
-  version at once: `control` knows nothing of the request. The same happens with a 403 if the doorman doesn't hear in time which machine is
-  calling. Planned: a page with the status 502, 503 or 504 counts like no answer, so the first one proves nothing. That doesn't cover the 403.
+- An error page with the status 502, 503 or 504 can be our own silence, or broken code, and nobody can tell which. So the first one proves
+  nothing, and a second round that ends at the same place counts against the version. If our doorman gives up twice in the same place, a good
+  version loses a try. That includes a doorman that doesn't hear in time which machine is calling. If virtax's worker fails outright, the
+  doorman says 403, and that still counts against the version the first time.
 - While an update switches, every page waits. If the way back takes over 8 seconds to make, the switch is put off and comes again later.
   Then people have waited for nothing, and it can happen more than once. After 10 seconds they see "one moment, we are updating". The new order (the
   new app runs before anybody waits) has run on virtax twice, in runs 7 and 8 (`evidence/golden-2/`). The limit was not reached there, so it was tested on fakes only.
@@ -195,6 +202,12 @@ State them plainly. The README and the video script are written from this file.
   same place, but the focus of the keyboard is lost. A link on the page stops the reloading.
 - If we can't read who is signed in, the page that says so doesn't load itself again. Whoever waits for a wish has to do
   that.
+- **On a very slow disk, a first visit can get "The app is starting" in place of the page.** Whoever comes first to their version
+  starts a machine, and that writes about 15 times into the ledger, one after the other, each with a full sync, because the ledger has to
+  survive a power cut. The fleet waits 5 seconds. Without virtax and beside other tests, 24 such visits took 0.5 to 2.0 seconds (24 December, six runs, dev1),
+  and nearly all of that was these writes. At about 330 ms for each write, the limit is passed. The start goes on, so a later try finds the machine.
+  One check of ours got this page on 24 December, before an update had begun. It did not come again in the six runs, so the slow disk is its likely
+  cause and not a proven one. The log now says which limit it was.
 - A wish that somebody sends while `control` starts is not sent, and nobody says so: they see "The app is starting", and
   then their first page without it. In Chromium, going back brings the words back.
 - A second `control` on the same ledger file does not start. Nothing notices one that runs with a copy of the file, or after somebody
