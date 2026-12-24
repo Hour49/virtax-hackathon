@@ -1,13 +1,19 @@
 //! Which silence is the same one, and what counts more than silence.
 
+use crate::outside::until_it_ends;
 use crate::stage::{GOOD, Now, Program, Stage, a_wish};
 use yours_core::formats::check::FailureReason::{self, ExpectationFailed, RequestFailed};
+use yours_core::machine::MachineState;
+use yours_core::ports::ledger::Ledger;
+use yours_core::ports::live::LiveStore;
 use yours_core::ports::updates::Releases;
 use yours_core::ports::versions::{CheckRun, LastFailure, VisitError};
+use yours_core::serves::{AppVersion, World};
 use yours_core::version::OldVersionSafety::Safe;
 use yours_core::version::{Part, Verdict};
 use yours_testkit::answers::check_run;
 use yours_testkit::build::release;
+use yours_testkit::places::{Hangs, Places};
 use yours_testkit::run;
 
 /// Until the first round of tests of the new version. The owner has two checks.
@@ -120,20 +126,81 @@ fn run_once(program: &Program) -> Now {
     run(program.updates.go_on())
 }
 
-/// A check that can't be used says nothing, and so it hides no silence of another one.
+/// A check that was cut off says nothing. It hides no silence of another one, before it or after it.
 #[test]
 fn silence_counts_more_than_a_check_that_says_nothing() {
-    let (stage, program) = before_its_tests();
-    let cut_off = CheckRun { steps: vec![] };
-    for own in [Some(PASSES), None] {
-        if let Some(own) = own {
-            stage.checks.shows.next((), shows(&stage, own));
+    for is_silent_first in [true, false] {
+        let (stage, program) = before_its_tests();
+        for number in 1..=2 {
+            if number == 1 {
+                stage.checks.shows.next((), shows(&stage, PASSES));
+            }
+            let cut_off = CheckRun { steps: vec![] };
+            let mut owners = [shows(&stage, SILENT), cut_off];
+            if !is_silent_first {
+                owners.reverse();
+            }
+            for run in owners {
+                stage.checks.shows.next((), run);
+            }
+            assert_eq!(run_once(&program), Now::GoOn);
         }
-        stage.checks.shows.next((), cut_off.clone());
-        stage.checks.shows.next((), shows(&stage, SILENT));
-        assert_eq!(run_once(&program), Now::GoOn);
+        assert_eq!(found(&stage, Part::OwnerChecks), Verdict::Failed);
     }
-    assert_eq!(found(&stage, Part::OwnerChecks), Verdict::Failed);
+}
+
+/// The owner's second check passes. That says nothing about the first one.
+#[test]
+fn a_check_that_passes_does_not_answer_for_another_one() {
+    let (stage, program) = before_its_tests();
+    stage.checks.shows.next((), shows(&stage, PASSES));
+    stage.checks.shows.next((), CheckRun { steps: vec![] });
+    assert_eq!(run_once(&program), Now::GoOn);
+    assert_eq!(stage.times_asked("the owner's check on steps"), 1);
+    assert_eq!(found(&stage, Part::OwnerChecks), Verdict::Unsure);
+}
+
+/// As in a check with two scenes: each has a step without an answer, and later only the first one.
+#[test]
+fn the_first_silent_step_of_a_check_counts() {
+    let (stage, program) = before_its_tests();
+    let mut both = shows(&stage, &[(1, RequestFailed)]);
+    both.steps[1] = shows(&stage, SILENT).steps[1].clone();
+    stage.checks.shows.next((), both);
+    assert_eq!(run_once(&program), Now::GoOn);
+    round(&stage, &program, &[&[(1, RequestFailed)]]);
+    assert_eq!(found(&stage, Part::OwnCheck), Verdict::Failed);
+}
+
+/// The test people of the checks get the new version with the switch of the world. The copy says about
+/// everybody else what the live system says.
+#[test]
+fn only_the_test_people_get_the_new_version_in_a_test_world() {
+    let steps = a_wish("steps", &["pupil-1"], &[GOOD], None);
+    let stage = Stage::new(&[steps]);
+    let program = stage.program();
+    stage.begins(&program);
+    while stage.record().versions.is_empty() || stage.candidate("steps").is_none() {
+        assert_eq!(run(program.updates.go_on()), Now::GoOn);
+    }
+    let program = stage.start(Places::hanging_at("run", Hangs::Before));
+    run(program.updates.recover()).unwrap();
+    assert_eq!(until_it_ends(program.updates.go_on()), None);
+    let new = stage.candidate("steps").unwrap().version;
+    let machines = run(stage.ledger.machines()).unwrap().into_iter();
+    let mut worlds = machines.filter(|row| row.state != MachineState::Gone);
+    let world = worlds.find(|row| row.world != World::Live).unwrap().world;
+    let live = run(stage.live.everyone(&World::Live)).unwrap();
+    let there = run(stage.live.everyone(&world)).unwrap();
+    assert_eq!(live.len(), there.len());
+    let mut moved = Vec::new();
+    for ((who, before), (_, after)) in live.iter().zip(&there) {
+        if after.version() != before.version() {
+            assert_eq!(*after.version(), AppVersion::Wish(new.clone()));
+            moved.push(who.as_str());
+        }
+    }
+    assert_eq!(moved, ["pupil-6", "teacher-1"]);
 }
 
 /// The comparison did not say whose page it was, so it can be a page of the old app.
