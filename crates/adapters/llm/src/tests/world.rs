@@ -1,7 +1,7 @@
 //! What a test needs around the client: a folder with a ledger, the service, and time that stands still.
 
 use super::server::{Act, Request, Server, send, whole};
-use crate::{Client, OpenError, Paid, Price, Settings, Wait};
+use crate::{Client, OpenError, Paid, Price, Settings, Wait, Way};
 use std::collections::BTreeMap;
 use std::fs;
 use std::future::{Future, pending, ready};
@@ -39,7 +39,7 @@ pub fn question(input: &str) -> Question {
 
 /// The suite of the port also asks a model with an `x` after its name. The price of the odd one is
 /// no whole number of micro-dollars for a token, so rounding shows.
-fn prices() -> BTreeMap<String, Price> {
+pub fn prices() -> BTreeMap<String, Price> {
     let price = |input, output| Price { input, output };
     BTreeMap::from([
         ("a-model".to_owned(), price(4_000_000, 20_000_000)),
@@ -74,6 +74,14 @@ pub struct Time {
 }
 
 impl Time {
+    pub fn new() -> Self {
+        Self {
+            waits: watch::Sender::new(Vec::new()),
+            limit: Notify::new(),
+            holds: false,
+        }
+    }
+
     /// All waits that have begun, in seconds.
     pub fn waits(&self) -> Vec<u64> {
         self.waits.borrow().clone()
@@ -119,10 +127,10 @@ pub async fn soon<T>(work: impl Future<Output = T>) -> Option<T> {
 }
 
 /// Goes away with the test.
-struct Folder(PathBuf);
+pub struct Folder(pub PathBuf);
 
 impl Folder {
-    fn new() -> Self {
+    pub fn new() -> Self {
         static COUNT: AtomicU32 = AtomicU32::new(0);
         let number = COUNT.fetch_add(1, Ordering::SeqCst);
         let name = format!("yours-llm-{}-{number}", std::process::id());
@@ -156,11 +164,7 @@ impl World {
         };
         let world = Self {
             server: Server::start(Arc::new(script)).await,
-            time: Arc::new(Time {
-                waits: watch::Sender::new(Vec::new()),
-                limit: Notify::new(),
-                holds: false,
-            }),
+            time: Arc::new(Time::new()),
             folder: Folder::new(),
         };
         let first = format!("{{\"spent_before_micro_dollars\":{BEFORE}}}\n");
@@ -182,7 +186,7 @@ impl World {
         Settings {
             folder: self.folder.0.clone(),
             paid: Some(Paid {
-                key: Secret::new(KEY.to_owned()),
+                way: Way::Key(Secret::new(KEY.to_owned())),
                 prices: prices(),
                 cap_micro_dollars,
             }),

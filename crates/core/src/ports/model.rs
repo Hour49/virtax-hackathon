@@ -43,8 +43,8 @@ pub struct Usage {
 /// Why there is no answer.
 ///
 /// **What may have been paid uses up a try, and what cost nothing waits.** `CutOff`, `NoText`, `TimedOut` and
-/// `Lost` count as paid, and the same question would be paid again. `CapReached`, `Busy` and `Refused` cost
-/// nothing, so the same question can come again later.
+/// `Lost` count as paid, and the same question would be paid again. `CapReached`, `Busy`, `Unavailable` and
+/// `Refused` cost nothing, so the same question can come again later.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ModelError {
     #[error("the spend cap is reached")]
@@ -63,7 +63,12 @@ pub enum ModelError {
     /// goes into a question.
     #[error("the answer got lost: {why}")]
     Lost { why: String },
-    /// The question never went out, or the service did not take it.
+    /// Nobody can ask the AI now, whatever the question is: the limit of the account is reached, nobody is signed
+    /// in, or the program for it is missing. It can last for hours and a person may have to help, so `why` is for
+    /// the owner. Nothing in a question or in an answer leads to it, so it says nothing about a wish.
+    #[error("the AI can't be asked now: {why}")]
+    Unavailable { why: String },
+    /// The service did not take this one question, or it never went out.
     #[error("the service refused: {why}")]
     Refused { why: String },
 }

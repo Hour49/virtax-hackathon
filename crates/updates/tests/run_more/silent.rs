@@ -1,7 +1,7 @@
 //! Which silence is the same one, and what counts more than silence.
 
 use crate::outside::until_it_ends;
-use crate::stage::{GOOD, Now, Program, Stage, a_wish};
+use crate::stage::{GOOD, Now, Program, Stage, Wish, a_wish};
 use yours_core::formats::check::FailureReason::{self, ExpectationFailed, RequestFailed};
 use yours_core::machine::MachineState;
 use yours_core::ports::ledger::Ledger;
@@ -18,8 +18,12 @@ use yours_testkit::run;
 
 /// Until the first round of tests of the new version. The owner has two checks.
 pub fn before_its_tests() -> (Stage, Program) {
-    let steps = a_wish("steps", &["pupil-1"], &[GOOD, GOOD], Some(Safe));
-    let stage = Stage::new(&[steps]);
+    before_the_tests_of_the_last(&[a_wish("steps", &["pupil-1"], &[GOOD, GOOD], Some(Safe))])
+}
+
+/// The last one is `steps`.
+fn before_the_tests_of_the_last(wishes: &[Wish]) -> (Stage, Program) {
+    let stage = Stage::new(wishes);
     let mut new = run(stage.releases.release(&release(crate::stage::NEW))).unwrap();
     new.owner_checks.push(new.owner_checks[0].clone());
     stage.releases.add(new);
@@ -61,6 +65,25 @@ fn silence_in_another_check_is_another_one() {
     round(&stage, &program, &[PASSES, SILENT, PASSES]);
     round(&stage, &program, &[PASSES, SILENT]);
     assert_eq!(found(&stage, Part::OwnerChecks), Verdict::Unsure);
+}
+
+/// The same for the checks of two parents, although each one is asked in a world of its own.
+#[test]
+fn silence_in_the_check_of_another_parent_is_another_one() {
+    let on = |id, parent, people| Wish {
+        parent,
+        ..a_wish(id, people, &[GOOD, GOOD], Some(Safe))
+    };
+    let (stage, program) = before_the_tests_of_the_last(&[
+        on("first", "main", &["pupil-2"]),
+        on("second", "first", &["pupil-3"]),
+        on("steps", "second", &["pupil-1"]),
+    ]);
+    round(&stage, &program, &[PASSES, SILENT, PASSES, PASSES, PASSES]);
+    round(&stage, &program, &[PASSES, SILENT]);
+    assert_eq!(found(&stage, Part::ParentChecks), Verdict::Unsure);
+    round(&stage, &program, &[PASSES, SILENT]);
+    assert_eq!(found(&stage, Part::ParentChecks), Verdict::Failed);
 }
 
 /// Both are silent, and later only the first one is. The first place counts each time, and the next try
@@ -200,7 +223,8 @@ fn only_the_test_people_get_the_new_version_in_a_test_world() {
             moved.push(who.as_str());
         }
     }
-    assert_eq!(moved, ["pupil-6", "teacher-1"]);
+    // The first world is for its own check. The teacher of the owner's check comes in a later one.
+    assert_eq!(moved, ["pupil-6"]);
 }
 
 /// The comparison did not say whose page it was, so it can be a page of the old app.
