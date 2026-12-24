@@ -15,12 +15,14 @@ mod before;
 mod buttons;
 mod decide;
 mod follow;
+mod heard;
 mod make;
 mod more_pages;
 mod no_ai;
 mod on_top;
 mod others;
 mod porter;
+mod sign_out;
 mod town;
 
 // What goes on while nobody looks, and what a stop does to it.

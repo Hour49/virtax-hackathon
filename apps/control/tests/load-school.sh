@@ -13,7 +13,7 @@ clean() {
     local code=$?
     trap - EXIT
     docker rm -fv "$RUN" >/dev/null 2>&1 || true
-    rm -f "${work:?}"/{said,before,after,live.json,ledger.sqlite}
+    rm -f "${work:?}"/{said,before,after,live.json,ledger.sqlite,ledger.sqlite.in-use}
     rmdir "${work:?}"
     exit "$code"
 }

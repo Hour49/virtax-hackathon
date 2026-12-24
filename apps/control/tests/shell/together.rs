@@ -447,7 +447,7 @@ async fn without_a_session_there_is_no_frame() {
     let twice = format!("{SESSION_COOKIE}=session-of-{ANA}; {SESSION_COOKIE}=session-of-{ANA}");
     for cookie in ["", &format!("{SESSION_COOKIE}=another"), &twice] {
         let page = program.get(&format!("app.{HOST}"), "/", cookie).await;
-        assert!(page.contains("not signed in"), "{page}");
+        assert!(page.contains("Who do you want to be?"), "{page}");
         // People sign in on `app` only.
         let asks = program.get(&format!("try.{HOST}"), "/", cookie).await;
         assert_eq!(status(&asks), "303", "{asks}");

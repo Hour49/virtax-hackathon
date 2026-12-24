@@ -3,9 +3,7 @@
 use super::super::forms::{Decision, Deed, Ends};
 use super::super::places::Unsure;
 use super::super::{THE_APP, USE};
-use super::parts::{
-    Form, act, bright, button, form, look_at, press, quote, to_copy, tried, went_wrong,
-};
+use super::parts::{Form, act, bright, button, form, look_at, press, quote, to_copy, went_wrong};
 use super::{Around, CHOOSE, MAKE, NOT_HERE, NotSent, ON_ANOTHER, Told, WHAT, says};
 use crate::frame::{Says, TRIAL_NO, TRIAL_YES};
 use yours_core::ids::VersionId;
@@ -13,7 +11,8 @@ use yours_core::serves::AppVersion;
 use yours_core::version::WishWords;
 use yours_wishes::accept::{Problem, Trying};
 
-/// "Keep this version?" They read once more what the test can't tell.
+/// "Keep this version?" They read once more what the test can't tell, if there is something. What the AI says about
+/// its test stands only on the first page.
 pub fn yes(
     words: &WishWords,
     trying: &Trying,
@@ -32,12 +31,16 @@ pub fn yes(
     };
     let deed = Deed::Decide(Decision::Yes, &trying.wish);
     let keep = press(TRIAL_YES, &deed, &trying.wish, keep, around);
+    let not_told = if unsure.places.is_empty() {
+        String::new()
+    } else {
+        look_at(unsure)
+    };
     let below = format!(
-        "{}{}{open}{}{}<p>It becomes your app. You can go back at any time.</p>{}",
+        "{}{}{open}{}<p>It becomes your app. You can go back at any time.</p>{}",
         went_wrong(problem),
         quote(words),
-        look_at(unsure),
-        tried(&trying.says),
+        not_told,
         act(&[keep, more]),
     );
     Told::new(says(problem), "Keep this version?", below)
