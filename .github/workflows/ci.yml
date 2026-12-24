@@ -47,10 +47,11 @@ jobs:
       - name: Licences and known security problems
         run: cargo deny --locked check
 
-  # A job of its own: without a cache, it alone takes about 8 minutes.
+  # A job of its own. Without a cache we expect 10 to 17 minutes on 2 processors (calculated on 24 December 2026
+  # from a run elsewhere: 572 processor seconds to build and 193 to test).
   test:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,9 +61,11 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Test
         run: cargo test --locked
-      - name: Room left on the disk
+      - name: The runner, and the room left on its disk
         if: always()
         run: |
+          nproc
+          free -g
           df -h .
           du -sh target
 
