@@ -14,6 +14,7 @@ use yours_testkit::answers::check_run;
 use yours_testkit::build::{person, release, version};
 use yours_testkit::places::Places;
 use yours_testkit::run;
+use yours_updates::plan::MOST_ROUNDS;
 
 /// Only the check of the new version is about this person.
 const NEW_TESTER: &str = "pupil-5";
@@ -105,35 +106,41 @@ fn a_no_says_all_that_the_owner_was_asked_about() {
     }
 }
 
-/// Our database was away for a moment. Only the plain new app ran there, so no version can have caused it. If it
-/// is built on another wish, that one ran, and the round stays used: it could do the same again and again.
+/// Our database is away for a moment, again and again, and there again when we look. Only the plain new app ran in
+/// that world, so the version can't have caused it, and keeps all its rounds.
 #[test]
-fn a_short_failure_of_ours_costs_a_round_only_if_a_version_ran_there() {
+fn short_failures_of_ours_cost_no_round() {
+    let stage = Stage::new(&[a_wish("steps", &["pupil-1"], &[GOOD], Some(Safe))]);
+    let program = stage.program();
+    stage.begins(&program);
+    is_built(&stage, &program);
+    *stage.without.lock().unwrap() = |_| Err(our_failure());
+    for _ in 0..2 * MOST_ROUNDS {
+        program.why_not_now();
+        assert_eq!(stage.rounds("steps"), 0);
+    }
+    *stage.without.lock().unwrap() = is_missing;
+    assert_eq!(program.goes_on(), Now::NoUpdate);
+    assert_eq!(stage.uses("pupil-1"), "steps, new");
+}
+
+/// Then a version ran there, and it could do that for ever.
+#[test]
+fn on_another_wish_a_short_failure_of_ours_costs_a_round() {
     let on_top = Wish {
         parent: "good",
         ..a_wish("steps", &["pupil-1"], &[GOOD], Some(Safe))
     };
-    for (steps, used) in [
-        (
-            Wish {
-                parent: "main",
-                ..on_top
-            },
-            0,
-        ),
-        (on_top, 1),
-    ] {
-        let stage = Stage::new(&[a_wish("good", &["pupil-2"], &[GOOD], Some(Safe)), steps]);
-        let program = stage.program();
-        stage.begins(&program);
-        is_built(&stage, &program);
-        *stage.without.lock().unwrap() = |_| Err(our_failure());
-        program.why_not_now();
-        assert_eq!(stage.rounds("steps"), used);
-        *stage.without.lock().unwrap() = is_missing;
-        assert_eq!(program.goes_on(), Now::NoUpdate);
-        assert_eq!(stage.uses("pupil-1"), "steps, new");
-    }
+    let stage = Stage::new(&[a_wish("good", &["pupil-2"], &[GOOD], Some(Safe)), on_top]);
+    let program = stage.program();
+    stage.begins(&program);
+    is_built(&stage, &program);
+    *stage.without.lock().unwrap() = |_| Err(our_failure());
+    program.why_not_now();
+    assert_eq!(stage.rounds("steps"), 1);
+    *stage.without.lock().unwrap() = is_missing;
+    assert_eq!(program.goes_on(), Now::NoUpdate);
+    assert_eq!(stage.uses("pupil-1"), "steps, new");
 }
 
 /// The answer counts wherever the program ends, and a no brings no other try after a restart either.
