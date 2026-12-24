@@ -503,7 +503,7 @@ fn a_wish_cannot_approve_itself() {
         // Whatever somebody wrote stays in its part. The rules are ours to the letter.
         for question in setup.questions() {
             let rules = match question.prompt.as_str() {
-                "wish-check" => include_str!("../prompts/wish-check-1.md"),
+                "wish-check" => include_str!("../prompts/wish-check-2.md"),
                 _ => include_str!("../prompts/wish-code-2.md"),
             };
             assert_eq!(question.instructions, rules);

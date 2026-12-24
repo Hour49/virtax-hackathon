@@ -19,8 +19,8 @@ struct Prompt {
 
 const CHECK: Prompt = Prompt {
     name: "wish-check",
-    version: 1,
-    text: include_str!("prompts/wish-check-1.md"),
+    version: 2,
+    text: include_str!("prompts/wish-check-2.md"),
 };
 
 const CODE: Prompt = Prompt {
@@ -149,7 +149,7 @@ impl AboutCode<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{CODE, Prompt};
+    use super::{CHECK, CODE, Prompt};
     use crate::change::parse;
 
     /// The sentences that the prompt doesn't have. Its lines may break anywhere.
@@ -185,5 +185,15 @@ mod tests {
             "When a page lists things that people make, the title of each is a link with exactly that title.",
         ];
         assert_eq!(missing(&CODE, &sentences), [""; 0]);
+    }
+
+    /// 6 of 18 real checks opened something by the title that they had typed in, and were refused for it.
+    #[test]
+    fn the_check_prompt_allows_a_link_by_a_typed_text() {
+        let sentences = [
+            "Your test can also follow a link by exactly what it typed into a text field before, in the same scene or an earlier one, such as the title of an assignment that it made.",
+            "Choose a title that the test school doesn't have, and leave it out of `names`.",
+        ];
+        assert_eq!(missing(&CHECK, &sentences), [""; 0]);
     }
 }
