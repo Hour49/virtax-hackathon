@@ -196,6 +196,12 @@ State them plainly. The README and the video script are written from this file.
   same place, but the focus of the keyboard is lost. A link on the page stops the reloading.
 - If we can't read who is signed in, the page that says so doesn't load itself again. Whoever waits for a wish has to do
   that.
+- **On a very slow disk, a first visit can get "The app is starting" in place of the page.** Whoever comes first to their version
+  starts a machine, and that writes about 15 times into the ledger, one after the other, each with a full sync, because the ledger has to
+  survive a power cut. The fleet waits 5 seconds. Without virtax and beside other tests, 24 such visits took 0.5 to 2.0 seconds (24 December, six runs, dev1),
+  and nearly all of that was these writes. At about 330 ms for each write, the limit is passed. The start goes on, so a later try finds the machine.
+  One check of ours got this page on 24 December, before an update had begun. It did not come again in the six runs, so the slow disk is its likely
+  cause and not a proven one. The log now says which limit it was.
 - A wish that somebody sends while `control` starts is not sent, and nobody says so: they see "The app is starting", and
   then their first page without it. In Chromium, going back brings the words back.
 - A second `control` on the same ledger file does not start. Nothing notices one that runs with a copy of the file, or after somebody
