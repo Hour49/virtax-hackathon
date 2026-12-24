@@ -7,13 +7,16 @@
 //! **Rules that hold in every piece:**
 //! - Before the switch, live people notice nothing but the short pause of the copy.
 //! - `plan::work` says what comes next. The run never decides itself that something has passed.
-//! - A try and a round of tests are stored before they begin.
-//! - "We don't know" is never a pass, and never costs a try. The rounds have a limit.
-//! - A failure of our own costs nobody their version: its round is given back before `go_on` answers.
+//! - A try, each go at it and a round of tests are stored before they begin.
+//! - "We don't know" is never a pass, and never costs a try. The rounds and the goes have a limit.
+//! - A failure of our own costs nobody their version: its round or go is given back before `go_on` answers.
+//!   If the version can have caused it, a look at the plain new app says whose it was.
 //! - Only the live database says which release is live. The run asks it before every switch.
 
 pub(crate) mod asking;
 mod clear;
+mod itself;
+mod look;
 pub(crate) mod new_app;
 mod old_version;
 mod record;
@@ -120,6 +123,15 @@ pub enum NotBegun {
     OtherUpdate(UpdateId),
     #[error("this release is live already")]
     AlreadyLive,
+    /// Its database changes lead from another release than the live one.
+    #[error("the release follows {previous}, and {live} is live")]
+    Follows {
+        previous: ReleaseId,
+        live: ReleaseId,
+    },
+    /// It has no release before it, so it is only for a first installation.
+    #[error("the release is for a first installation, and {live} is live")]
+    FollowsNone { live: ReleaseId },
     #[error(transparent)]
     Release(#[from] ReleaseError),
     #[error(transparent)]
@@ -169,7 +181,8 @@ impl Updates {
     }
 
     /// Writes down that the live release is to be replaced by this one. Nothing else happens before
-    /// `go_on`. The release has to be readable, and no other update may be there that is not cleared up.
+    /// `go_on`. The release has to be readable and to follow the live one, and no other update may be there
+    /// that is not cleared up.
     pub async fn begin(&self, to: &ReleaseId) -> Result<UpdateId, NotBegun> {
         let _busy = self.busy.take().ok_or(NotBegun::Busy)?;
         if let Some(other) = self.going_on().await? {
@@ -180,6 +193,11 @@ impl Updates {
             return Err(NotBegun::AlreadyLive);
         }
         let release = self.parts.releases.release(to).await?;
+        match release.previous {
+            Some(previous) if previous == live => {}
+            Some(previous) => return Err(NotBegun::Follows { previous, live }),
+            None => return Err(NotBegun::FollowsNone { live }),
+        }
         if release.owner_checks.is_empty() {
             let why = "it has no owner's check".to_owned();
             return Err(ReleaseError::Damaged { why }.into());
@@ -207,7 +225,7 @@ impl Updates {
         };
         match self.next_piece().await {
             Ok(now) => now,
-            Err(Halt::NotNow(why) | Halt::Stop(why)) => Now::NotNow { why },
+            Err(Halt::NotNow(why) | Halt::Unclear(why) | Halt::Stop(why)) => Now::NotNow { why },
         }
     }
 
@@ -283,7 +301,7 @@ impl Updates {
             Err(error) => Err(format!("the copy: {error}")),
         };
         let went_back = match self.parts.switcher.recover().await {
-            Ok(None | Some(Ended::NewRelease)) => Ok(None),
+            Ok(None | Some(Ended::NewRelease | Ended::PutOff { .. })) => Ok(None),
             Ok(Some(Ended::OldRelease { why })) => Ok(Some(why)),
             Ok(Some(Ended::NotOver { step, why })) => {
                 Err(format!("the switch, at {step:?}: {why}"))
@@ -332,7 +350,7 @@ impl Updates {
         match done {
             Ok(()) => {}
             Err(Halt::Stop(why)) => self.stops(&mut going, &why).await.map_err(not_now)?,
-            Err(halt @ Halt::NotNow(_)) => return Err(halt),
+            Err(halt @ (Halt::NotNow(_) | Halt::Unclear(_))) => return Err(halt),
         }
         Ok(Now::GoOn)
     }

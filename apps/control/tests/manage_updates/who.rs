@@ -64,13 +64,14 @@ fn whoever_is_not_signed_in_signs_in_first_and_changes_nothing() {
         let page = stranger.open(MANAGE, UPDATES).await;
         assert_eq!(page.host, APP);
         for button in [BEGIN, STOP, GO_ON] {
-            presses(&mut stranger, button, "", &[(RELEASE, "release-2")]).await;
+            let page = presses(&mut stranger, button, "", &[(RELEASE, "release-2")]).await;
+            assert_eq!((page.status, page.host.as_str()), (403, MANAGE), "{button}");
         }
         assert!(office.said().is_empty());
     });
 }
 
-/// The session ends everywhere, so the page that is still open can do nothing more.
+/// The session ends everywhere, so the page that is still open can do nothing more, and each button says it.
 #[test]
 fn an_owner_who_has_signed_out_is_nobody() {
     play(async {
@@ -78,7 +79,12 @@ fn an_owner_who_has_signed_out_is_nobody() {
         let mut owner = office.person(OWNER).await;
         let form = owner.open(MANAGE, UPDATES).await.form_id(STOP);
         owner.submits("/", control::frame::SIGN_OUT, &[]).await;
-        presses(&mut owner, STOP, &form, &[]).await;
+        for button in [BEGIN, STOP, GO_ON] {
+            let page = presses(&mut owner, button, &form, &[(RELEASE, "release-2")]).await;
+            assert_eq!((page.status, page.host.as_str()), (403, MANAGE), "{button}");
+            assert!(page.text().contains("not signed in"), "{}", page.text());
+            assert_eq!(page.all("a", "href"), ["/"]);
+        }
         assert!(office.said().is_empty());
     });
 }

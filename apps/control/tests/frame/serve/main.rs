@@ -10,6 +10,8 @@
 
 #[path = "../browser.rs"]
 mod browser;
+#[path = "../../manage_updates/office.rs"]
+mod office;
 #[path = "../../router/stage.rs"]
 mod stage;
 #[path = "../../router/watch.rs"]
@@ -21,9 +23,12 @@ mod headers {
 }
 
 use control::frame::{self, Frame};
+use control::manage::updates::{self, UpdatePages};
 use control::router::{OurPage, OurPages, Outside, Router, Settings, Show};
 use control::shell::serve::{Entrance, Shell};
 use control::shell::settings::{Limits as Times, Restarts};
+use control::shell::site::Site;
+use control::updates::OwnersUpdate;
 use http::Request;
 use serde_json::{Value, json};
 use stage::{Plan, Stage};
@@ -36,6 +41,9 @@ use tokio::sync::mpsc;
 use yours_core::Answer;
 use yours_core::ids::MachineId;
 use yours_core::ports::guest::{DialError, Dialer, Limits, Page, PageRequest};
+use yours_core::text::Text;
+use yours_core::version::VersionRecord;
+use yours_testkit::build::person;
 use yours_testkit::system::FakeIds;
 
 /// Says only which page it is.
@@ -113,15 +121,34 @@ fn frame(stage: &Stage, router: Arc<Router>, host: &str) -> Frame {
     Frame::new(outside, settings)
 }
 
-/// A request to `app` or `try`, handed on by the front. Headers are pairs.
-async fn ask(frame: &Frame, command: &Value) -> Value {
+/// The real page `/updates` for Ana as the owner. No update is going on, and the run only notes what it is
+/// asked.
+fn updates(stage: &Stage, frame: &Arc<Frame>) -> UpdatePages {
+    let script = Arc::new(office::Script::default());
+    let outside = updates::Outside {
+        frame: frame.clone(),
+        ledger: stage.ledger.clone(),
+        work: Arc::new(OwnersUpdate::new(script.clone(), stage.clock.clone())),
+        results: script,
+        clock: stage.clock.clone(),
+    };
+    UpdatePages::new(outside, vec![person(stage::ANA)])
+}
+
+/// A request to `app`, `try` or `manage`, handed on by the front. Headers are pairs.
+async fn ask(frame: &Frame, manage: &UpdatePages, command: &Value) -> Value {
     let word = |name: &str| command[name].as_str().unwrap();
     let mut request = Request::builder().method(word("method")).uri(word("path"));
     for pair in command["headers"].as_array().unwrap() {
         request = request.header(pair[0].as_str().unwrap(), pair[1].as_str().unwrap());
     }
     let request = request.body(word("body").as_bytes().to_vec()).unwrap();
-    let answer = frame.answer(request).await;
+    let host = request.headers()["host"].to_str().unwrap();
+    let answer = if host.starts_with("manage.") {
+        manage.answer(request).await
+    } else {
+        frame.answer(request).await
+    };
     let headers = answer.headers().iter();
     let headers = headers.map(|(name, value)| json!([name.as_str(), value.to_str().unwrap()]));
     json!({
@@ -131,7 +158,12 @@ async fn ask(frame: &Frame, command: &Value) -> Value {
     })
 }
 
-async fn obey(stage: &Stage, router: &Router, frame: &Frame, command: &Value) -> Value {
+async fn obey(
+    stage: &Stage,
+    router: &Router,
+    (frame, manage): (&Frame, &UpdatePages),
+    command: &Value,
+) -> Value {
     let word = |name: &str| command[name].as_str().unwrap_or_default();
     match word("do") {
         "page" => {
@@ -155,7 +187,18 @@ async fn obey(stage: &Stage, router: &Router, frame: &Frame, command: &Value) ->
             stage.tries(word("person"), word("version")).await;
             json!({})
         }
-        "ask" => ask(frame, command).await,
+        "words" => {
+            let words = Text::new(word("words")).unwrap();
+            let change = |record: &mut VersionRecord| record.words = words;
+            stage.change_version(word("version"), change).await;
+            json!({})
+        }
+        // To `release-2`. See `Stage::updates` for who gets what.
+        "update" => {
+            stage.updates().await;
+            json!({})
+        }
+        "ask" => ask(frame, manage, command).await,
         "sent" => {
             let sent = stage.watch.sent().into_iter().map(|sent| {
                 let body = String::from_utf8_lossy(&sent.request.body).into_owned();
@@ -206,7 +249,8 @@ fn main() {
     builder.enable_all().build().unwrap().block_on(async {
         let stage = Stage::new().await;
         let router = router(&stage, &host).await;
-        let frame = frame(&stage, router.clone(), &host);
+        let frame = Arc::new(frame(&stage, router.clone(), &host));
+        let manage = updates(&stage, &frame);
         let (shell, port) = listens(router.clone()).await;
         say(&json!({ "port": port }));
         let (sender, mut commands) = mpsc::unbounded_channel();
@@ -220,7 +264,7 @@ fn main() {
         });
         // The end of stdin ends the program, so nothing stays behind.
         while let Some(command) = commands.recv().await {
-            say(&obey(&stage, &router, &frame, &command).await);
+            say(&obey(&stage, &router, (&frame, &manage), &command).await);
         }
         drop(shell);
     });

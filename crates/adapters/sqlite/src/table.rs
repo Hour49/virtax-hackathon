@@ -54,6 +54,14 @@ pub const APPROVALS: Table = table!("approvals", "build", "by", "at", "taken_bac
 pub const UPDATES: Table = table!("updates", "id", "state");
 pub const OPERATIONS: Table = table!("operations", "id", "kind", "state");
 
+/// Names the one state that is left out, for the same reason as in `OPEN`: a damaged state is an error, and
+/// no machine that may still run is forgotten.
+///
+/// It walks over all rows and reads only those that it gives back. An index would save the walk (about 1 ms
+/// for 10,000 rows) and would be a new format of the file.
+pub const THERE: &str = r#"SELECT id, state, operation, rest FROM machines
+    WHERE state <> 'gone' ORDER BY place"#;
+
 /// Names what is finished, not what is open: a damaged state then shows up as an error, and the work
 /// is not forgotten.
 pub const OPEN: &str = r#"SELECT id, kind, state, rest FROM operations

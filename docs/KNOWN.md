@@ -16,7 +16,8 @@ State them plainly. The README and the video script are written from this file.
 - Without Chrome 152 or later, a link opened in a new tab can carry data out of a hostile page.
 - On a normal domain, a hostile version could fill the browser with cookies for all our addresses and lock its user out
   until they delete them. A real installation needs a domain on the Public Suffix List.
-- Our crash tests cover a crash of our controller, not a power cut.
+- Our crash tests cover a crash of our controller, not a power cut. A test for power cuts of a machine is written
+  (`evidence/power-cuts/`) and has not run on virtax yet.
 - We build and test on one virtax server. It runs in a virtual machine on a desktop PC, so times measured there are
   not for publishing without saying so.
 - **Forks need more memory than containers.** In our first live test (virtax 0.1.19, nested VM, stand-in app), one more
@@ -41,18 +42,29 @@ State them plainly. The README and the video script are written from this file.
 - What people save after an update has taken its copy is not in the tests of their new version.
 - The tries to bring a wish along end with the update. Whoever is left behind gets another chance with the next release, or
   by making the wish again.
-- A wish that touches a file of over 2,000 lines or 256 KiB is never merged into a new release. The AI is asked instead, so
+- A wish that touches a file of over 2,000 lines is never merged into a new release. The AI is asked instead, so
   each update costs a question for it.
+- The AI gets no app of over 200 KiB, all its files together. In a larger one nobody can make a wish. If a new release makes the
+  app that large, an older wish comes along only if it can be merged. Otherwise, and always if it touches a file of over 256 KiB,
+  it is left behind without a question.
 - If our own program is ended three times while it tests the same version, that version is not carried over, although nothing
-  may be wrong with it. We can't tell whether the version ended it. Its people stay safe. A failure that our program can still
-  report, such as a database that does not answer, costs the version nothing: the update waits.
+  may be wrong with it. We can't tell whether the version ended it. Its people stay safe.
+- After a failure that a version could have caused, such as a machine that is gone, an update looks whether the plain new app
+  can be built and tested now. If it can't, the failure was ours and costs the version nothing: the update waits. If it can, the
+  failure counts against the version. So three short failures of ours that hit the same version, and are over a moment later,
+  leave it behind for this update, although nothing may be wrong with it.
 - A question to the AI can be paid without us getting the answer: the connection breaks, the service fails, or it takes over
   ten minutes. We can't tell, so it uses up one of the three tries. Three of these in one update leave a version behind,
   although nothing is wrong with it. A wish that is being built ends the same way. A service that fails quickly can do that
   within seconds. If it only says that it is busy, nothing is paid and we wait.
+- Before an update builds any version, it compares the plain new app with itself, so that something random in a release isn't
+  blamed on a wish. It sees only the pages that the owner's checks and journeys open. If something random is on a page that only
+  the check of a wish opens, that wish does not come along, and the reason blames its code.
 - Whether a rebuilt wish still finds somebody's old records is seen only on pages that links lead to. We see that the version
   asks for the record, not that it shows it. If the old version shows none of somebody's records any more, that person's test
   passes without having compared anything. The log counts these cases.
+- An old version is tested after the checks of the new app, in the same data. If one of those saves or changes something that the
+  check of the wish looks at, the old version counts as unsafe although it works, and its people get the normal app.
 - The comparison in an update misses a failure that looks like "nothing": if a version says "nothing this week" because it could
   not read the data, no normal journey shows it.
 - **That comparison is strict, so it also refuses rebuilt wishes that are fine** but save or work in another way than before: all
@@ -86,6 +98,13 @@ State them plainly. The README and the video script are written from this file.
 - While the live system is copied for an update, new saves wait (planned: at most 5 seconds) and then go on, each one once. After
   10 seconds, or when 200 requests wait already, the person gets their text back instead. A save that was already running and is
   slower than 1 second is refused; nothing of it is stored, and it can be sent again.
+- If our server is so slow that looking at one person's pages takes over two minutes, that round of the test of an old version has no
+  result; after three such rounds the version counts as unsafe, and its people get the normal app although nothing may be wrong with it.
+- While an update switches, every page waits. If the way back takes over 8 seconds to make, the switch is put off and comes again later.
+  Then people have waited for nothing, and it can happen more than once. After 10 seconds they see "one moment, we are updating". The limit and the new order (the
+  new app runs before anybody waits) were tested on fakes only, not on virtax yet.
+- An update doesn't say before it begins that the server is too small for it. The comparison of a wish needs five copies of the system
+  at once, 5 x 768 MiB beside the live one. Without that room, the update says "not now" and why, again and again, until the owner stops it.
 - After a switch, nobody can go back to an older version of theirs until the update is cleared up.
 - The tests of an update run in a copy of the live data. What a page showed never reaches the AI, and neither does an address that is not
   on the owner's list of pages. `control` reads that list when it starts, so it says nothing about a page of a release that came later: then
@@ -105,7 +124,8 @@ State them plainly. The README and the video script are written from this file.
   open wish, but we still build it to its end, and its questions to the AI are paid. If they go back to the app that it
   was made for before it is built, it goes on, although the page said that it ends.
 - Nothing limits how many wishes one person makes, one after the other. All wishes share one spend cap.
-- We work on two wishes at the same time, and the others wait in line. Two is a guess.
+- We work on two wishes at the same time, and the others wait in line. Two is a guess. A wish that had trouble comes after
+  all that had none, so it can wait for long while many new ones come.
 - A wish that has to wait because of trouble on our side is tried again after 5 seconds, then after longer and longer
   pauses of up to 5 minutes. So it can wait for 5 more minutes after the repair. A restart of `control` tries everything
   at once.
@@ -118,6 +138,8 @@ State them plainly. The README and the video script are written from this file.
   same place, but the focus of the keyboard is lost. A link on the page stops the reloading.
 - If we can't read who is signed in, the page that says so doesn't load itself again. Whoever waits for a wish has to do
   that.
+- A wish that somebody sends while `control` starts is not sent, and nobody says so: they see "The app is starting", and
+  then their first page without it. In Chromium, going back brings the words back.
 - Each view of the pages for wishes reads all versions in the ledger, every 10 seconds while somebody waits. The list
   "Earlier wishes" has no limit.
 - If the database hangs just when somebody goes back to another version, and meanwhile they try a new wish in a second tab
@@ -147,16 +169,29 @@ State them plainly. The README and the video script are written from this file.
 - What a person can do on virtax today: open the class app in a browser, choose an invented person, use its pages, save, and
   find it again after a restart of `control`. They can't make a wish, get a version of their own or see an update yet.
 - Not built yet: sharing a version, and the tool for the final measurements.
-- The comparison of pages and the building again of a wish are connected in the `live` profile, and no update has run there yet.
+- A whole update has not run on virtax yet. `apps/control/tests/whole-update.sh` runs one through the `live` wiring of `control` with real
+  Postgres databases and the real class app in both releases (24 December, five runs: each switched, one wish carried over by git, one kept on its
+  old version). What is not real there: **virtax** (a fake, and containers in place of its machines, so it says nothing about isolation, forks of
+  memory, room or times), the doorman, and how the two wishes came to be (the test writes them, and no AI builds one again).
+- The faster tests of golden path 2 (`apps/control/tests/golden_2`) have more fakes: the databases, the releases, the comparison of pages, the
+  search for people's records, the test of an old version, and in all but one of them the building again.
 - The way from a sentence to an accepted version works only offline, in the tests of our pages
   (`apps/control/tests/wishes`). Golden path 1 as a whole, with the router and with other people, has no test of its own
-  yet. A whole update has passed only on fakes.
+  yet.
+- After an update, each browser remembers for itself what it has told a person. So on a second device, or after deleting the
+  cookies, they hear once more that their version came along or stays. The reason is one of four short ones and doesn't say which
+  test failed.
+- On a phone, a tap into the app doesn't close the menu "More" in our bar: that tap never reaches our page, and our pages have no
+  script. "More" itself and Escape close it. The bar was measured in Chromium and Firefox, not in Safari or with a screen reader.
 - The live map and the owner's page about updates are connected in both profiles, but nobody has opened them on virtax yet.
   In the `offline` profile an update takes less than a second, so there the map is seen only before and after it.
   The map was seen with invented wishes only, in Chromium, not in Firefox, Safari or with a screen reader.
-- The map reads all rows of machines every 3 seconds, also those that are gone, and these only grow. With 10,000 rows that took 84 ms in
-  the ledger and 28 ms for the page, with 50,000 rows 372 and 80 ms (middle of 20, not an optimised build, busy desktop, not for publishing).
-  Everybody else who needs the ledger waits for that long.
+- Rows of machines that are gone stay in the ledger and only grow in number. The map leaves them out: with 10,000 rows, 200 of them
+  still there, that took 2.7 ms in the ledger instead of 87, with 50,000 rows 6.4 instead of 455 (middle of 20, not an optimised
+  build, a file in memory, busy desktop, not for publishing). The cleanup and the start of a machine still read them all, and
+  everybody else who needs the ledger waits for that long.
+- Each page of a running fork costs three calls to virtax before the app gets it (is the machine running, twice, and the tunnel), and nobody has measured
+  how much time that takes.
 - An idle private fork goes to sleep after 10 minutes and is removed after 24 hours. Both are guesses. The rule that weighs
   memory against the time to wake a fork isn't built.
 - A list of messages or assignments shows only the newest items, at most 1,000 with 400 KiB of text, and the page doesn't

@@ -5,10 +5,12 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::sync::Arc;
 use yours_core::Answer;
-use yours_core::ids::ReleaseId;
+use yours_core::ids::{PersonId, ReleaseId};
 use yours_core::ports::live::StoreError;
 use yours_core::ports::system::Clock;
-use yours_core::ports::updates::{Compared, FourWay, NewRelease, ReleaseError, Releases, Worlds};
+use yours_core::ports::updates::{
+    Compared, FourWay, Itself, NewRelease, ReleaseError, Releases, Twice, Worlds,
+};
 use yours_core::ports::versions::{CheckError, Observations, VisitError};
 use yours_updates::compare::compare;
 use yours_updates::record::{AppFacts, Limits, Outside, Recorder};
@@ -25,11 +27,12 @@ impl ReleaseFolder {
         facts.map_err(|why| damaged(format!("{name}: {why}")))
     }
 
-    /// The pages of all releases together. The owner wrote down each of them, so it does not matter which release
-    /// has it. A file that can't be used is left out: an update to its release is refused anyway.
+    /// The pages of all releases together, for whoever has to know them before anybody says which release comes.
+    /// The owner wrote down each one, so it does not matter which release has it. A file that can't be used is
+    /// left out: an update to its release is refused anyway.
     pub fn known_pages(&self) -> Result<BTreeSet<String>, ReleaseError> {
         let not_read = |error| failed("the folder of the releases", &error);
-        let mut pages = BTreeSet::new();
+        let mut known = BTreeSet::new();
         for entry in fs::read_dir(&self.folder).map_err(not_read)? {
             let name = entry.map_err(not_read)?.file_name();
             let id = name.to_str().and_then(|name| name.strip_suffix(FACTS));
@@ -37,13 +40,13 @@ impl ReleaseFolder {
                 continue;
             };
             match self.facts(&id) {
-                Ok(facts) => pages.extend(facts.known_pages),
+                Ok(facts) => known.extend(facts.known_pages),
                 Err(error) => {
                     tracing::warn!(release = %id, %error, "what the owner says about an app is left out");
                 }
             }
         }
-        Ok(pages)
+        Ok(known)
     }
 }
 
@@ -81,21 +84,41 @@ pub struct Comparing {
     pub clock: Arc<dyn Clock>,
 }
 
+impl Comparing {
+    /// An error is never the fault of a version.
+    async fn recorder(&self, release: &ReleaseId) -> Result<Recorder, CheckError> {
+        let ours = |why: String| CheckError::from(VisitError::from(StoreError::Failed { why }));
+        let facts = self.releases.facts(release).await;
+        let facts = facts.map_err(|error| ours(error.to_string()))?;
+        let outside = Outside {
+            observations: self.observations.clone(),
+            clock: self.clock.clone(),
+            compare,
+        };
+        let recorder = Recorder::new(outside, facts, Limits::default());
+        recorder.map_err(|error| ours(error.to_string()))
+    }
+}
+
 impl FourWay for Comparing {
     fn compare<'a>(&'a self, worlds: &'a Worlds<'a>) -> Answer<'a, Compared, CheckError> {
         Box::pin(async move {
-            // Never the fault of a version.
-            let ours = |why: String| CheckError::from(VisitError::from(StoreError::Failed { why }));
-            let facts = self.releases.facts(&worlds.release.id).await;
-            let facts = facts.map_err(|error| ours(error.to_string()))?;
-            let outside = Outside {
-                observations: self.observations.clone(),
-                clock: self.clock.clone(),
-                compare,
-            };
-            let recorder = Recorder::new(outside, facts, Limits::default());
-            let recorder = recorder.map_err(|error| ours(error.to_string()))?;
+            let recorder = self.recorder(&worlds.release.id).await?;
             recorder.compare(worlds).await
+        })
+    }
+
+    fn people<'a>(&'a self, release: &'a NewRelease) -> Answer<'a, BTreeSet<PersonId>, CheckError> {
+        Box::pin(async move {
+            let recorder = self.recorder(&release.id).await?;
+            recorder.people(release).await
+        })
+    }
+
+    fn with_itself<'a>(&'a self, twice: &'a Twice<'a>) -> Answer<'a, Itself, CheckError> {
+        Box::pin(async move {
+            let recorder = self.recorder(&twice.release.id).await?;
+            recorder.with_itself(twice).await
         })
     }
 }

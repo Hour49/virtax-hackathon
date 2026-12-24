@@ -80,6 +80,11 @@ fn not_now(why: impl ToString) -> NoBuild {
     NoBuild::NotNow { why }
 }
 
+fn ours(why: impl ToString) -> NoBuild {
+    let why = why.to_string();
+    NoBuild::Ours { why }
+}
+
 impl From<FleetError> for Fault {
     fn from(error: FleetError) -> Self {
         match error {
@@ -102,26 +107,37 @@ impl From<FleetError> for Fault {
 }
 
 impl Fault {
-    /// "Not now" comes again without a limit, so a hostile version must not be able to cause it. Nobody can
-    /// break the main app on purpose.
+    /// Of the new parent as it is, without the change.
     fn of_the_new_parent(self, parent: &AppVersion) -> NoBuild {
+        let why =
+            "The version that this one is built on does not start, or does not give its files.";
+        self.no_build(parent, why)
+    }
+
+    /// Of the new parent with the change in it. The code of both runs there, and virtax can call off a start by
+    /// itself. So the reason blames neither of them.
+    fn of_the_new_version(self, parent: &AppVersion) -> NoBuild {
+        let why = "The app did not get ready with this change. It is not known if the change is the reason.";
+        self.no_build(parent, why)
+    }
+
+    /// What another wish can cause on purpose costs a try. Nobody can break the main app on purpose, so that waits.
+    fn no_build(self, parent: &AppVersion, why: &str) -> NoBuild {
         match (self, parent) {
-            (Self::OfItsApp(_), AppVersion::Wish(_)) => not_usable(
-                "The version that this one is built on does not start, or does not give its files.",
-            ),
+            (Self::OfItsApp(_), AppVersion::Wish(_)) => not_usable(why),
             (Self::OfItsApp(error), AppVersion::Main) | (Self::Ours(error), _) => not_now(error),
         }
     }
-}
 
-/// Of an old app. There is no merge without it, and the AI does not need it.
-impl From<Fault> for NotCarried {
-    fn from(fault: Fault) -> Self {
-        match fault {
-            Fault::OfItsApp(error) | Fault::Ours(error @ FleetError::NotBuilt) => {
-                asks_the_ai(error)
+    /// There is no merge without an old app, and the AI does not need it. Trouble with the old main app is our
+    /// own: it waits, and no question is paid for it. An app that is gone does not come back.
+    fn of_an_old_app(self, app: &AppVersion) -> NotCarried {
+        match (self, app) {
+            (Self::OfItsApp(error), AppVersion::Wish(_))
+            | (Self::Ours(error @ FleetError::NotBuilt), _) => asks_the_ai(error),
+            (Self::OfItsApp(error), AppVersion::Main) | (Self::Ours(error), _) => {
+                NotCarried::NotNow(error)
             }
-            Fault::Ours(error) => Self::NotNow(error),
         }
     }
 }
@@ -170,9 +186,14 @@ impl Ports {
         }
         let parent = order.old_parent.as_ref();
         let parent = parent.ok_or_else(|| asks_the_ai("what it was built on is gone"))?;
+        let old_app = self.read(parent, old).await;
+        let old_app = old_app.map_err(|fault| fault.of_an_old_app(&order.old.parent))?;
+        let itself = AppVersion::Wish(order.old.id.clone());
+        let with_wish = self.read(&old.clean_point, old).await;
+        let with_wish = with_wish.map_err(|fault| fault.of_an_old_app(&itself))?;
         let apps = Apps {
-            old: self.read(parent, old).await?,
-            with_wish: self.read(&old.clean_point, old).await?,
+            old: old_app,
+            with_wish,
             new,
         };
         let merged = merge(&old.files, &apps).map_err(asks_the_ai)?;
@@ -242,7 +263,7 @@ impl Ports {
         if matches!(error, FleetError::CannotStart { .. }) {
             return not_usable("The app does not start with this change.");
         }
-        Fault::from(error).of_the_new_parent(&order.parent.version)
+        Fault::from(error).of_the_new_version(&order.parent.version)
     }
 }
 
@@ -256,13 +277,12 @@ fn no_answer(error: RebuildError, parent: &AppVersion) -> NoBuild {
         RebuildError::Model(
             ModelError::NoText | ModelError::TimedOut | ModelError::Lost { .. },
         ) => not_usable("There was no answer."),
+        // Nobody can ask the AI now, whatever the question is. So it is not about this version.
         RebuildError::Model(
-            error @ (ModelError::Busy
-            | ModelError::CapReached
-            | ModelError::Refused { .. }
-            // Nobody can ask the AI now, so it is not about this version.
-            | ModelError::Unavailable { .. }),
-        ) => not_now(error),
+            error @ (ModelError::Busy | ModelError::CapReached | ModelError::Unavailable { .. }),
+        ) => ours(error),
+        // What is in the version can be why.
+        RebuildError::Model(error @ ModelError::Refused { .. }) => not_now(error),
         // It starts the new parent once more, and that one can have helped us and not `Rebuild`.
         RebuildError::Fleet(error) => Fault::from(error).of_the_new_parent(parent),
     }

@@ -6,7 +6,9 @@ use crate::formats::change::{Change, SourceFile};
 use crate::formats::check::{Check, Failure, FailureReason, Names, Step};
 use crate::formats::class_app_v1::ExtraRef;
 use crate::formats::release::{ContractName, FieldName, OperationKind, OperationName};
-use crate::ids::{ClassId, FamilyId, Hash, MachineId, PersonId, ReleaseId, TestWorldId, VersionId};
+use crate::ids::{
+    ClassId, FamilyId, FormId, Hash, MachineId, PersonId, ReleaseId, TestWorldId, VersionId,
+};
 use crate::ports::fleet::{FleetError, TestWorld};
 use crate::ports::guest::{DialError, Page, PageRequest};
 use crate::ports::live::StoreError;
@@ -137,7 +139,12 @@ pub struct RebuildOrder {
     pub last_failure: Option<LastFailure>,
 }
 
-/// Why a try came to nothing.
+/// What the AI hears about `CheckError::NotTyped`, from the first build and from an update. The words of the
+/// check runner would tell what the check does.
+pub const TEXT_FIELD: &str = "A field in which people type has to be a text field, and not a list, a box or a \
+                              group of radio buttons.";
+
+/// Why a try came to nothing. The AI reads it before the next one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LastFailure {
@@ -222,6 +229,9 @@ pub struct Observation {
     /// and what the app did not wait for. A request without this pass, or one that is no operation of the
     /// contract, gets no data and is not in here.
     pub operations: Vec<DataOperation>,
+    /// The form ID that the app was given with this request, so the only one that it can know for this
+    /// page. If a form came in, it is that form's. `None`: the app was asked nothing.
+    pub form_id: Option<FormId>,
 }
 
 /// One data operation of a version, also when it was refused.

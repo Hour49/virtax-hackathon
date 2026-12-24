@@ -177,6 +177,7 @@ impl Observations for Meddler {
                     return Ok(Observation {
                         page: sent_to(to),
                         operations: vec![],
+                        form_id: None,
                     });
                 }
                 if breaks == Breaks::ForgetsTheChoice {
@@ -193,6 +194,7 @@ impl Observations for Meddler {
                     return Ok(Observation {
                         page: sent_to(request.path),
                         operations: vec![],
+                        form_id: None,
                     });
                 };
                 request.body = body;
@@ -263,6 +265,7 @@ fn release_of(id: &str, letter: &str) -> NewRelease {
     let reference = ImageRef::new(format!("class-app@sha256:{}", letter.repeat(64))).unwrap();
     NewRelease {
         id: release(id),
+        previous: serde_json::from_value(part(&manifest["previous"])).unwrap(),
         app: AppSource::Image { reference },
         migrations: serde_json::from_value::<Vec<Migration>>(part(&manifest["migrations"]))
             .unwrap(),

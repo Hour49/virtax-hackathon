@@ -190,6 +190,10 @@ pub struct TestedVersion {
     /// again.
     #[serde(default)]
     pub rounds: BTreeMap<BuildHash, u8>,
+    /// How often the last try has begun. Each time is stored before it begins, so a crash uses it up. One
+    /// that ended because of our own failure is taken off again, and a new try begins at 0.
+    #[serde(default)]
+    pub goes: u8,
     /// Where a new build gave no answer. If another round ends in the same place, it has failed.
     #[serde(default)]
     pub silent: BTreeMap<Part, Silence>,
@@ -233,10 +237,24 @@ pub enum Try {
 pub struct Candidate {
     pub version: VersionId,
     pub build: BuildHash,
+    /// `None`: a row from before this was written down, so nobody knows. Such a row has no word about it, and
+    /// the ledger takes a row only if it would write the same one again. That is why `None` is left out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub how: Option<How>,
     pub found: BTreeMap<Part, Verdict>,
     /// Are the small records of each person who uses the version still found?
     pub records_of: BTreeMap<PersonId, Verdict>,
     pub owner: Option<OwnerAnswer>,
+}
+
+/// How a version was built again for a new release.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum How {
+    /// The change still fitted, and nobody asked the AI. The build keeps the old `made_by`.
+    CarriedOver,
+    /// The AI wrote it again.
+    Rebuilt,
 }
 
 /// The tests that a new build has to pass (spec 05, "Build every version again" and "Four-way

@@ -382,7 +382,11 @@ mod tests {
                 body: body.into(),
             };
             let operations = vec![];
-            let shown = Observation { page, operations };
+            let shown = Observation {
+                page,
+                operations,
+                form_id: None,
+            };
             site.shows(&world.app, &person("pupil-1"), path, shown);
         }
         let runner = Runner::new(Arc::new(site)).unwrap();

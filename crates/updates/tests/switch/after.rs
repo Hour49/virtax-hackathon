@@ -6,7 +6,7 @@ use yours_core::ports::fleet::{Fleet, Retire};
 use yours_core::ports::ledger::Ledger;
 use yours_core::ports::platform::Points;
 use yours_core::serves::{AppVersion, World};
-use yours_testkit::build::{person, point, version};
+use yours_testkit::build::{person, point, version, wish};
 use yours_testkit::fleet::{FleetCall, FleetFault, private};
 use yours_testkit::places::Places;
 use yours_testkit::platform::{PlatformCall, PlatformFault};
@@ -28,14 +28,15 @@ fn every_step_has_its_place() {
     let calls = calls(&Stage::new());
     let first = |name: &str| calls.iter().position(|call| call == name).unwrap();
     let order = [
+        "lease",
         "hold pages",
         "pause saves",
         "write down yeses",
+        "the time begins",
         "take a point",
         "point is ready",
         "migrate",
         "switch",
-        "lease",
         "let saves in",
         "let pages in",
         "retire",
@@ -110,6 +111,35 @@ fn whoever_stays_on_an_old_version_gets_a_fresh_fork_of_it() {
     let fork = private(notes, &person("pupil-3"), access.epoch());
     assert!(!stage.machines().contains(&fork));
     drop(run(stage.fleet.lease(&World::Live, &fork)).unwrap());
+}
+
+/// They are back before the old machines went, because that failed. Then only the fork from before goes.
+#[test]
+fn a_fork_that_somebody_uses_now_is_never_touched() {
+    let stage = Stage::new();
+    for _ in 0..20 {
+        stage.fleet.faults.next(FleetCall::Retire, FleetFault::Lost);
+    }
+    let program = stage.program(Places::default());
+    let ended = run(program.switcher.switch(&stage.order)).unwrap();
+    assert!(matches!(ended, Ended::NotOver { .. }), "{ended:?}");
+    let access = stage.access()[&person("pupil-3")].clone();
+    let fork = private(&version("notes"), &person("pupil-3"), access.epoch());
+    let lease = || run(stage.fleet.lease(&World::Live, &fork)).unwrap();
+    let machine = lease().machine().clone();
+    let of_notes = || {
+        let all = stage.machines().into_iter();
+        all.filter(|serves| serves.app_version() == wish("notes"))
+            .count()
+    };
+    assert_eq!(of_notes(), 2);
+    while stage.fleet.faults.left() > 0 {
+        let nothing = Retire::Machines(version("nobodys"));
+        drop(run(stage.fleet.retire(&nothing)));
+    }
+    assert!(stage.check(&stage.repair()));
+    assert_eq!(of_notes(), 1);
+    assert_eq!(*lease().machine(), machine);
 }
 
 /// The new main app was only made ready. Nobody uses it yet, so it may fall asleep.

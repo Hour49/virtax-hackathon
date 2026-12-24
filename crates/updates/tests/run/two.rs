@@ -13,15 +13,20 @@ use yours_updates::run::{NotBegun, NotDone};
 
 const SCHOOL: [Wish; 1] = [a_wish("steps", &["pupil-1"], &[GOOD], None)];
 
+/// Like the new one, but it follows `previous`.
+fn add(stage: &Stage, id: &str, previous: Option<&str>) {
+    stage.releases.add(NewRelease {
+        id: release(id),
+        previous: previous.map(release),
+        ..run(stage.releases.release(&release(NEW))).unwrap()
+    });
+}
+
 /// Also not by a program that was started again, and not before the last bit is cleared up.
 #[test]
 fn no_update_begins_before_the_last_one_is_cleared_up() {
     let stage = Stage::new(&SCHOOL);
-    let third = NewRelease {
-        id: release("release-3"),
-        ..run(stage.releases.release(&release(NEW))).unwrap()
-    };
-    stage.releases.add(third);
+    add(&stage, "release-3", Some(NEW));
     let program = stage.program();
     let first = stage.begins(&program);
     let mut states = Vec::new();
@@ -39,6 +44,10 @@ fn no_update_begins_before_the_last_one_is_cleared_up() {
     assert_eq!(states.first(), Some(&UpdateState::Planned));
     assert_eq!(states.last(), Some(&UpdateState::Done), "{states:?}");
     assert_eq!(stage.record().id, first);
+    add(&stage, "release-4", Some(OLD));
+    let (previous, live) = (release(OLD), release(NEW));
+    let refused = run(program.updates.begin(&release("release-4")));
+    assert_eq!(refused, Err(NotBegun::Follows { previous, live }));
     assert!(run(program.updates.begin(&release("release-3"))).is_ok());
 }
 
@@ -53,6 +62,28 @@ fn only_a_release_that_is_there_and_not_live_can_be_the_next_one() {
     let all = run(yours_core::ports::ledger::Ledger::updates(&*stage.ledger));
     assert_eq!(all, Ok(vec![]));
     assert_eq!(run(program.updates.go_on()), Now::NoUpdate);
+}
+
+/// Its database changes lead from the release before it, and they would run on other data. Nothing is
+/// written down, so the right one can begin at once.
+#[test]
+fn a_release_replaces_only_the_one_that_it_follows() {
+    let live = || release(OLD);
+    let skips = NotBegun::Follows {
+        previous: release(NEW),
+        live: live(),
+    };
+    let first = NotBegun::FollowsNone { live: live() };
+    for (previous, refusal) in [(Some(NEW), skips), (None, first)] {
+        let stage = Stage::new(&SCHOOL);
+        add(&stage, "release-3", previous);
+        let program = stage.program();
+        let refused = run(program.updates.begin(&release("release-3")));
+        assert_eq!(refused, Err(refusal));
+        let all = run(yours_core::ports::ledger::Ledger::updates(&*stage.ledger));
+        assert_eq!(all, Ok(vec![]));
+        stage.begins(&program);
+    }
 }
 
 /// One call is in the middle of a piece, and others come in the same program.

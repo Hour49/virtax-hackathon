@@ -1,6 +1,6 @@
 //! The `offline` profile: every port is a fake. An update from `offline-1` to `offline-2` goes all the way.
 
-use super::live::FiveSeconds;
+use super::live::{FOR_A_COPY, FOR_A_SWITCH, Limit};
 use super::{Mounted, Parts, Ports, WiringError, mount, not_connected, random};
 use crate::router;
 use serde_json::json;
@@ -137,6 +137,7 @@ impl Fakes {
         let releases = FakeReleases::default();
         releases.add(NewRelease {
             id: ReleaseId::new(SECOND).map_err(wrong)?,
+            previous: Some(first),
             app,
             migrations: vec![],
             owner_checks: vec![serde_json::from_value(check).map_err(wrong)?],
@@ -178,7 +179,7 @@ impl Fakes {
             fleet: self.fleet.clone(),
             connections: Arc::new(connections),
             schools: Arc::new(self.schools()?),
-            limit: Arc::new(FiveSeconds),
+            limit: Arc::new(Limit(FOR_A_COPY)),
             one_pause: one_pause.clone(),
         });
         let switcher = Switcher::new(switch::Parts {
@@ -191,6 +192,7 @@ impl Fakes {
             database: self.database.clone(),
             fleet: self.fleet.clone(),
             yeses: mounted.trials.clone(),
+            limit: Arc::new(Limit(FOR_A_SWITCH)),
             one_pause,
         });
         let checks = CheckRunner::new(mounted.observations.clone());

@@ -8,6 +8,7 @@ use crate::crawl::{Shows, look_around};
 use crate::run::asking::{Question, Says, says};
 use crate::run::new_app::owner_checks;
 use crate::run::worlds::people_of;
+use futures_util::{StreamExt, TryStreamExt, stream};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use texts::{Shown, typed};
@@ -28,6 +29,11 @@ use yours_core::version::{Build, OldVersionSafety, VersionRecord};
 
 /// Texts of the owner's checks that are shorter prove nothing: they could stand on a page by chance.
 pub const SHORTEST_TEXT: usize = 8;
+
+/// So many people look around in one app at the same time. It is one machine with 256 MiB, and PHP lets a page of
+/// the class app take 64 MiB. Two such pages leave half of the machine free. Four fill it, so a version whose
+/// pages take much could break only because of this test (spec 05).
+const AT_ONCE: usize = 2;
 
 pub struct Parts {
     pub ledger: Arc<dyn Ledger>,
@@ -93,24 +99,35 @@ enum App {
     New,
 }
 
-/// What does not change between the two halves.
+/// What is the same in every world of the test.
 struct Plan<'a> {
     update: &'a UpdateId,
     release: &'a NewRelease,
     new_app: PointId,
     old_app: SecondApp,
-    of_old: Vec<Question>,
+    /// Its own check, and those of the versions that it is built on.
+    of_wishes: Vec<Question>,
+    /// Of its own release.
+    of_old_owner: Vec<Question>,
     of_new: Vec<Question>,
     people: Vec<PersonId>,
 }
 
 impl Plan<'_> {
-    fn questions(&self, app: App) -> &[Question] {
-        match app {
-            App::Old => &self.of_old,
-            App::New => &self.of_new,
-        }
+    /// The checks of the old version that may share a world. Each wish was written and tested alone, so it
+    /// may hide what the next check looks for. Those of the owner are written to go together.
+    fn turns(&self) -> impl Iterator<Item = &[Question]> {
+        let wishes = self.of_wishes.chunks(1);
+        wishes.chain([self.of_old_owner.as_slice()])
     }
+}
+
+/// One world of a half.
+#[derive(Clone, Copy)]
+struct Turn<'a> {
+    /// The app that saves first.
+    first: App,
+    of_old: &'a [Question],
 }
 
 /// A world with both apps.
@@ -139,14 +156,17 @@ impl Mixed {
     ) -> Result<(), Stop> {
         let plan = self.plan(update, old, release).await?;
         // What an app showed before anything was typed. It proves nothing in either half.
-        let mut before = BTreeSet::new();
+        let mut before = None;
         for first in [App::Old, App::New] {
-            let world = self.world(&plan).await?;
-            let ended = self.half(&plan, &world, first, &mut before).await;
-            // Without this there is no answer. The end of the update finds the world.
-            let dropped = self.parts.copier.drop_world(&world.new.id).await;
-            dropped.map_err(ours)?;
-            ended?;
+            for of_old in plan.turns() {
+                let turn = Turn { first, of_old };
+                let world = self.world(&plan).await?;
+                let ended = self.turn(&plan, &world, turn, &mut before).await;
+                // Without this there is no answer. The end of the update finds the world.
+                let dropped = self.parts.copier.drop_world(&world.new.id).await;
+                dropped.map_err(ours)?;
+                ended?;
+            }
         }
         Ok(())
     }
@@ -171,15 +191,15 @@ impl Mixed {
             return Err(Stop::Unsafe);
         }
 
-        let mut of_old = vec![question(old, build)];
+        let mut of_wishes = vec![question(old, build)];
         let mut above = &old.parent;
         let mut row;
         while let AppVersion::Wish(id) = above {
             row = self.row(id).await?;
-            of_old.push(question(&row, build_of(&row)?));
+            of_wishes.push(question(&row, build_of(&row)?));
             above = &row.parent;
         }
-        of_old.extend(owner_checks(&its_release));
+        let of_old_owner = owner_checks(&its_release);
         let of_new = owner_checks(release);
         let base = self.parts.ledger.base(&release.id).await.map_err(ours)?;
         let base = base.ok_or_else(|| ours("the new release has no clean point"))?;
@@ -193,8 +213,14 @@ impl Mixed {
                     version: old.id.clone(),
                 },
             },
-            people: people_of(of_old.iter().chain(&of_new).map(|one| &one.check)),
-            of_old,
+            people: people_of(
+                [&of_wishes, &of_old_owner, &of_new]
+                    .into_iter()
+                    .flatten()
+                    .map(|one| &one.check),
+            ),
+            of_wishes,
+            of_old_owner,
             of_new,
         })
     }
@@ -301,53 +327,65 @@ impl Mixed {
         Ok(())
     }
 
-    /// `before` is filled in the first half.
-    async fn half(
+    /// `before` is filled in the first world. The others are copies of the same data.
+    async fn turn(
         &self,
         plan: &Plan<'_>,
         world: &Both,
-        first: App,
-        before: &mut BTreeSet<String>,
+        Turn { first, of_old }: Turn<'_>,
+        before: &mut Option<BTreeSet<String>>,
     ) -> Result<(), Stop> {
-        let second = match first {
-            App::Old => App::New,
-            App::New => App::Old,
+        let (second, of_first, of_second) = match first {
+            App::Old => (App::New, of_old, plan.of_new.as_slice()),
+            App::New => (App::Old, plan.of_new.as_slice(), of_old),
         };
-        if first == App::Old {
-            let mut all = typed(&plan.of_old, &plan.of_old);
-            all.extend(typed(&plan.of_new, &plan.of_old));
-            for app in [App::Old, App::New] {
-                let shown = self.look(plan, world, app, &all).await?;
-                before.extend(shown.to_anybody().cloned());
-            }
-        }
+        let before = match before {
+            Some(before) => before,
+            None => before.insert(self.shown_before(plan, world).await?),
+        };
         // It passed these before, and nobody has done anything here yet.
         let blames_nobody = first == App::New;
-        self.ask(plan, world, first, blames_nobody).await?;
+        self.ask(world, first, of_first, blames_nobody).await?;
 
-        let mut texts = typed(plan.questions(first), &plan.of_old);
+        let mut texts = typed(of_first, &plan.of_wishes);
         texts.retain(|text| !before.contains(text));
-        let by_first = self.look(plan, world, first, &texts).await?;
-        let by_second = self.look(plan, world, second, &texts).await?;
-        if by_first != by_second || by_first.to_anybody().next().is_none() {
+        let [by_first, by_second] = self
+            .look_in_both(plan, world, [first, second], &texts)
+            .await?;
+        // The main app does not know what a wish saves, so the texts of a wish can't prove anything.
+        let has_to_prove = of_first.iter().all(|one| one.wish.is_none());
+        let proves_nothing = has_to_prove && by_first.to_anybody().next().is_none();
+        if by_first != by_second || proves_nothing {
             return Err(Stop::Unsafe);
         }
-        self.ask(plan, world, second, false).await
+        self.ask(world, second, of_second, false).await
     }
 
-    /// All checks of this app, until one does not pass.
+    /// The texts of the owner's checks that an app shows although nobody has typed anything.
+    async fn shown_before(&self, plan: &Plan<'_>, world: &Both) -> Result<BTreeSet<String>, Stop> {
+        let mut all = typed(&plan.of_old_owner, &plan.of_wishes);
+        all.extend(typed(&plan.of_new, &plan.of_wishes));
+        let mut before = BTreeSet::new();
+        let both = [App::Old, App::New];
+        for shown in self.look_in_both(plan, world, both, &all).await? {
+            before.extend(shown.to_anybody().cloned());
+        }
+        Ok(before)
+    }
+
+    /// All of these checks, until one does not pass.
     async fn ask(
         &self,
-        plan: &Plan<'_>,
         world: &Both,
         app: App,
+        questions: &[Question],
         blames_nobody: bool,
     ) -> Result<(), Stop> {
         let failed = || match blames_nobody {
             true => Stop::Unknown,
             false => Stop::Unsafe,
         };
-        for (number, Question { check, wish }) in (1..).zip(plan.questions(app)) {
+        for (number, Question { check, wish }) in (1..).zip(questions) {
             let run = self.parts.checks.run(check, wish.as_ref(), world.of(app));
             let run = run.await.map_err(|error| match error {
                 CheckError::NotTyped { .. } => failed(),
@@ -363,7 +401,22 @@ impl Mixed {
         Ok(())
     }
 
-    /// What everybody of the checks sees in this app.
+    /// Both at the same time: each app has a machine of its own, and looking changes nothing. What goes wrong in
+    /// the first one counts, also if the second one was faster.
+    async fn look_in_both(
+        &self,
+        plan: &Plan<'_>,
+        world: &Both,
+        [first, second]: [App; 2],
+        texts: &BTreeSet<String>,
+    ) -> Result<[Shown; 2], Stop> {
+        let looks = [first, second].map(|app| self.look(plan, world, app, texts));
+        let looks: Vec<_> = stream::iter(looks).buffered(2).try_collect().await?;
+        looks.try_into().map_err(|_| ours("a look is missing"))
+    }
+
+    /// What everybody of the checks sees in this app. A few of them look at the same time, and what they saw is
+    /// read in the order of the people. So the answer is the one that they would give one after the other.
     async fn look(
         &self,
         plan: &Plan<'_>,
@@ -373,9 +426,15 @@ impl Mixed {
     ) -> Result<Shown, Stop> {
         let machine: &MachineId = &world.of(app).app;
         let (observations, clock) = (&*self.parts.observations, &*self.parts.clock);
-        let mut shown = Shown::default();
-        for person in &plan.people {
+        let looks = plan.people.iter().map(|person| async move {
             let look = look_around(observations, clock, machine, person).await;
+            (person, look)
+        });
+        // Nothing of it runs before it is its turn.
+        let looks: Vec<_> = looks.collect();
+        let mut looks = stream::iter(looks).buffered(AT_ONCE);
+        let mut shown = Shown::default();
+        while let Some((person, look)) = looks.next().await {
             let look = look.map_err(Stop::Failed)?;
             let mut pages = look.pages.iter();
             // Its people would open it, too. The new app has passed its own tests before.

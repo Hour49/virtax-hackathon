@@ -15,6 +15,7 @@ mod ours;
 mod outside;
 mod stage;
 mod texts;
+mod together;
 
 use stage::{ALL_PEOPLE, App, Did, OLD_CHECKS, Stage, What};
 use std::collections::BTreeSet;
@@ -51,35 +52,49 @@ fn a_version_that_works_is_safe_after_two_halves() {
     let stage = Stage::new(|_| {});
     assert_eq!(stage.answer(), Ok(Some(Safe)));
     let did = stage.did();
-    let halves: BTreeSet<_> = did.iter().map(|one| one.half).collect();
-    assert_eq!(halves, BTreeSet::from([0, 1]));
+    let worlds: BTreeSet<_> = did.iter().map(|one| one.world).collect();
+    assert_eq!(worlds, (0..6).collect(), "three in each half");
 
-    let mut old = OLD_CHECKS.map(|name| (App::Old, name));
-    old.sort_unstable();
     let new = [(App::New, "/owner-new")];
-    for (half, first) in [(0, App::Old), (1, App::New)] {
-        let did: Vec<_> = did.iter().filter(|one| one.half == half).cloned().collect();
+    let halves = [App::Old, App::New].into_iter();
+    let turns = halves.flat_map(|first| OLD_CHECKS.map(|check| (first, check)));
+    for (world, (first, check)) in turns.enumerate() {
+        let old = [(App::Old, check)];
+        let its = did.iter().filter(|one| one.world == world);
+        let did: Vec<_> = its.cloned().collect();
         let is_check = |one: &Did, by_first: bool| {
             matches!(one.what, What::Check { .. }) && (one.app == first) == by_first
         };
         let begins = did.iter().position(|one| is_check(one, true)).unwrap();
         let first_ends = did.iter().rposition(|one| is_check(one, true)).unwrap();
         let second = did.iter().position(|one| is_check(one, false)).unwrap();
-        assert!(first_ends < second, "half {half}: one app after the other");
-        let (of_first, of_second): (&[_], &[_]) = if half == 0 {
-            (&old, &new)
-        } else {
-            (&new, &old)
+        assert!(
+            first_ends < second,
+            "world {world}: one app after the other"
+        );
+        let (of_first, of_second) = match first {
+            App::Old => (old, new),
+            App::New => (new, old),
         };
-        assert_eq!(checks(&did[..second]), of_first);
-        assert_eq!(checks(&did[second..]), of_second);
+        assert_eq!(checks(&did[..second]), of_first, "world {world}");
+        assert_eq!(checks(&did[second..]), of_second, "world {world}");
         assert!(
             all_looked(&did[first_ends..second]),
-            "half {half}: between them"
+            "world {world}: between them"
         );
-        if half == 0 {
+        if world == 0 {
             assert!(all_looked(&did[..begins]), "before anything is typed");
         }
+    }
+}
+
+/// A wish that puts a message away works, although the owner's check looks for that message. The same the
+/// other way round, and between two wishes.
+#[test]
+fn a_check_leaves_nothing_behind_for_the_next_one() {
+    for check in OLD_CHECKS {
+        let stage = Stage::new(|plan| plan.hides_for_others = Some(check));
+        assert_eq!(stage.answer(), Ok(Some(Safe)), "after {check}");
     }
 }
 

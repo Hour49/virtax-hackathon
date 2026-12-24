@@ -14,7 +14,7 @@ use yours_core::operation::{Operation, OperationState, PlannedStep, StepState};
 use yours_core::ports::ledger::{Ledger, LedgerError};
 use yours_core::ports::versions::LastFailure;
 use yours_core::version::{
-    Approval, Base, Candidate, OldVersionSafety, OldVersionTest, OwnerAnswer, Part, Silence,
+    Approval, Base, Candidate, How, OldVersionSafety, OldVersionTest, OwnerAnswer, Part, Silence,
     TestedVersion, Tries, Try, UpdateRecord, UpdateState, UsedBefore, Verdict, WishState,
 };
 
@@ -38,7 +38,9 @@ pub async fn run(make: impl AsyncFn() -> Setup) {
     cases! { make;
         what_is_not_there_is_none
         a_row_is_added_then_replaced
+        machines_that_are_gone_are_left_out_where_nobody_wants_them
         all_rows_survive_a_restart
+        a_row_from_before_we_wrote_down_how_is_still_read
         two_releases_have_a_base_each
         a_yes_can_be_taken_back_and_given_again
         a_plan_is_added_once
@@ -63,33 +65,41 @@ fn plan(id: &str) -> Operation {
     }
 }
 
-fn an_update() -> UpdateRecord {
-    let build = |text: &str| BuildHash(Hash::of(text.as_bytes()));
+fn build(text: &str) -> BuildHash {
+    BuildHash(Hash::of(text.as_bytes()))
+}
+
+fn a_candidate() -> Candidate {
     let found = [
         (Part::OwnCheck, Verdict::Passed),
         (Part::Comparison, Verdict::LooksDifferent),
     ];
-    let candidate = Candidate {
+    Candidate {
         version: version("steps-2"),
         build: build("the new build"),
+        how: Some(How::Rebuilt),
         found: found.into(),
         records_of: [(person("pupil-1"), Verdict::Unsure)].into(),
         owner: Some(OwnerAnswer {
             by: person("owner-1"),
             is_fine: true,
         }),
-    };
+    }
+}
+
+fn an_update() -> UpdateRecord {
     let tested = TestedVersion {
         tries: Some(Tries {
             parent: Some(build("the parent")),
             number: 2,
-            last: Try::Built(candidate),
+            last: Try::Built(a_candidate()),
         }),
         old_version: Some(OldVersionTest {
             build: build("the old build"),
             safety: OldVersionSafety::Unsafe,
         }),
         rounds: [(build("the new build"), 2), (build("the old build"), 1)].into(),
+        goes: 2,
         silent: [(
             Part::Comparison,
             Silence {
@@ -139,6 +149,7 @@ async fn what_is_not_there_is_none(setup: Setup) {
     let machine = Visitor::new("ana").machine();
     assert_eq!(ledger.machine(&machine.id).await, Ok(None));
     assert_eq!(ledger.machines().await, Ok(vec![]));
+    assert_eq!(ledger.machines_there().await, Ok(vec![]));
     assert_eq!(ledger.version(&version("steps")).await, Ok(None));
     assert_eq!(ledger.versions().await, Ok(vec![]));
     assert_eq!(ledger.approval(&a_yes(1).build).await, Ok(None));
@@ -153,6 +164,32 @@ async fn what_is_not_there_is_none(setup: Setup) {
     let id = operation("op");
     assert_eq!(ledger.set_step(&id, 0, &StepState::Started).await, missing);
     assert_eq!(ledger.set_state(&id, OperationState::Done).await, missing);
+}
+
+/// Every state but `Gone`, also `Unknown`: whoever counts what may still run must not miss one.
+async fn machines_that_are_gone_are_left_out_where_nobody_wants_them(setup: Setup) {
+    use MachineState::{Draining, Gone, Retiring, Running, Sleeping, Starting, Unknown, Waking};
+    let ledger = (setup.open)().await;
+    let mut all = vec![];
+    for (number, state) in [
+        Gone, Unknown, Starting, Running, Draining, Sleeping, Waking, Retiring, Gone,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let mut machine = Visitor::new("ana").machine();
+        machine.id = crate::build::machine(&format!("machine-{number}"));
+        machine.state = state;
+        ledger.save_machine(&machine).await.unwrap();
+        all.push(machine);
+    }
+    assert_eq!(ledger.machines_there().await, Ok(all[1..8].to_vec()));
+    // One that goes away leaves this list and stays in the other one. The rest keeps its order.
+    all[4].state = Gone;
+    ledger.save_machine(&all[4]).await.unwrap();
+    let there = [&all[1..4], &all[5..8]].concat();
+    assert_eq!(ledger.machines_there().await, Ok(there));
+    assert_eq!(ledger.machines().await, Ok(all));
 }
 
 async fn a_row_is_added_then_replaced(setup: Setup) {
@@ -204,6 +241,26 @@ async fn all_rows_survive_a_restart(setup: Setup) {
     assert_eq!(ledger.approval(&yes.build).await, Ok(Some(yes)));
     assert_eq!(ledger.operation(&plan.id).await, Ok(Some(plan.clone())));
     assert_eq!(ledger.open_operations().await, Ok(vec![plan]));
+}
+
+/// Nobody can say of it whether the AI wrote the version again. It is stored as it was, letter for letter.
+async fn a_row_from_before_we_wrote_down_how_is_still_read(setup: Setup) {
+    let mut old = json!(an_update());
+    let built = &mut old["versions"]["steps"]["tries"]["last"]["built"];
+    let how = built.as_object_mut().unwrap().remove("how");
+    assert_eq!(how, Some(json!("rebuilt")));
+    let row: UpdateRecord = serde_json::from_value(old.clone()).unwrap();
+    let ledger = (setup.open)().await;
+    ledger.save_update(&row).await.unwrap();
+    drop(ledger);
+
+    let ledger = (setup.open)().await;
+    let read = ledger.update(&row.id).await.unwrap().unwrap();
+    assert_eq!(json!(read), old);
+    let steps = read.versions.get(&version("steps")).unwrap();
+    let last = &steps.tries.as_ref().unwrap().last;
+    let nobody_knows = matches!(last, Try::Built(new) if new.how.is_none());
+    assert!(nobody_knows, "{last:?}");
 }
 
 fn a_base(id: &str, letter: &str) -> Base {

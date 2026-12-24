@@ -393,8 +393,8 @@ async fn nothing_is_left_running() {
     assert_eq!(world.spent(), reserved(&asked));
 
     // It answers, and a child of it stays.
-    let child =
-        r#"(trap '' TERM; exec 9>"$here/alive"; echo begun >&9; sleep 30) >/dev/null 2>&1 &"#;
+    let child = r#"(trap '' TERM; exec 9>"$here/alive"; echo begun >&9; : >"$here/ready"; sleep 30) >/dev/null 2>&1 &
+while [ ! -e "$here/ready" ]; do sleep 0.01; done"#;
     let world = World::playing(&[format!("{child}\n{}", answers())]);
     let mut alive = world.alive();
     let client = world.client();

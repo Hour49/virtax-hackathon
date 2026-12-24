@@ -10,7 +10,9 @@ use yours_core::ports::live::Session;
 use yours_core::secret::Secret;
 
 impl Frame {
-    /// The browser asks on `try` or `manage`. `Err` sends it on its way to `app`, or back from there.
+    /// The browser asks on `try` or `manage`. `Err` sends it on its way to `app`, or back from there. A form of
+    /// ours can't go there, because `form-action 'self'` stops it without a word, so it gets a page that says
+    /// it.
     pub(super) async fn arrives(&self, request: &Request<Vec<u8>>, to: To) -> Or<Session> {
         let is_page = request.method() == Method::GET;
         if is_page && request.uri().path() == TAKE_CODE {
@@ -19,6 +21,14 @@ impl Frame {
         let key = cookie(request.headers(), SESSION_COOKIE);
         if let Some(session) = self.known(key).await? {
             return Ok(session);
+        }
+        if !is_page && self.is_form_from(request, to.label()) {
+            return Err(self.says(
+                StatusCode::FORBIDDEN,
+                "You are not signed in here any more",
+                "Nothing was changed. This happens after signing out or choosing another person in this browser, \
+                 or after a long time.",
+            ));
         }
         let path = request.uri().path_and_query().map(|path| path.as_str());
         let path = path.filter(|path| is_page && is_plain(path)).unwrap_or("/");

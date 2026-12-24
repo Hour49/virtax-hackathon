@@ -42,7 +42,7 @@ use yours_core::ports::system::{Clock, Ids};
 use yours_core::ports::updates::OpenYeses;
 use yours_core::ports::versions::{Observations, Rebuild};
 use yours_core::secret::Secret;
-use yours_testkit::school::{Role, School};
+use yours_testkit::school::School;
 use yours_updates::copy::FirstFailed;
 use yours_updates::run::Updates;
 use yours_wishes::accept::{self, Trials};
@@ -161,6 +161,17 @@ pub async fn mount(
     owners: Vec<PersonId>,
     pass_key: [u8; 32],
 ) -> Result<Mounted, WiringError> {
+    mount_with(ports, router, owners, pass_key, None).await
+}
+
+/// The same, and `sentence` stands on each page of ours, for example what stands in for virtax in a demo.
+pub async fn mount_with(
+    ports: Ports,
+    router: router::Settings,
+    owners: Vec<PersonId>,
+    pass_key: [u8; 32],
+    sentence: Option<String>,
+) -> Result<Mounted, WiringError> {
     let access = Arc::new(Access::new(
         Secret::new(pass_key),
         ports.clock.clone(),
@@ -170,6 +181,7 @@ pub async fn mount(
     ));
     let mut pages = frame::Settings::new(&router.scheme, &router.host, invented_people());
     pages.owners.clone_from(&owners);
+    pages.sentence = sentence;
     let observations = visits_to_test_worlds(&ports, access.clone());
     let jobs = Jobs::new(ports.live.clone(), ports.release.clone(), vec![]);
     let made = Made::new(&ports, observations.clone())?;
@@ -338,16 +350,10 @@ impl Made {
 /// Everybody in the invented school. A visitor chooses one of them.
 fn invented_people() -> Vec<TestPerson> {
     let people = School::invented().people.into_iter();
-    let people = people.map(|one| {
-        let role = match one.role {
-            Role::Pupil => "pupil",
-            Role::Teacher => "teacher",
-            Role::Parent => "parent",
-        };
-        TestPerson {
-            name: format!("{}, {role}", one.name),
-            id: one.id,
-        }
+    let people = people.map(|one| TestPerson {
+        id: one.id,
+        name: one.name,
+        role: one.role,
     });
     people.collect()
 }

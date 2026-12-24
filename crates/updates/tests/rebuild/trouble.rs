@@ -1,5 +1,6 @@
-//! What goes wrong, and what the run of the update hears. `NotNow` comes again without a limit, so nothing
-//! that a hostile version can cause may end in it. `NotUsable` uses up one of three tries.
+//! What goes wrong, and what the run of the update hears. `NotUsable` uses up one of three tries. `NotNow` comes
+//! again, and counts against the version if the plain new app works. `Ours` comes again without a limit, so nothing
+//! that a hostile version can cause may end in it.
 
 use crate::outside::{App, Broken};
 use crate::stage::{NOTHING, Stage, Story, same};
@@ -20,6 +21,7 @@ enum Ends {
     AsksTheAi,
     NotUsable,
     NotNow,
+    Ours,
 }
 
 struct Case {
@@ -82,11 +84,18 @@ fn our_own() -> [FleetError; 4] {
 /// The old apps are only read for the merge, and the new parent in every try.
 fn by_a_machine() -> Vec<Case> {
     let mut all = vec![];
-    for app in [App::OldParent, App::WithWish] {
-        let mut broken = a_machine_that_does_not_help(app);
-        broken.push(start(app, FleetError::NotBuilt));
-        for broken in broken {
-            all.push(case(Story::fits(), 1, broken, Ends::AsksTheAi, 1));
+    for broken in a_machine_that_does_not_help(App::OldParent) {
+        let wish = Story::fits().on_a_wish();
+        all.push(case(wish, 1, broken.clone(), Ends::AsksTheAi, 1));
+        // Nobody can break the main app on purpose, so this is our own trouble, and no question is paid for it.
+        all.push(case(Story::fits(), 1, broken, Ends::NotNow, 0));
+    }
+    let mut always_asks = a_machine_that_does_not_help(App::WithWish);
+    // What is gone does not come back.
+    always_asks.extend([App::OldParent, App::WithWish].map(|app| start(app, FleetError::NotBuilt)));
+    for broken in always_asks {
+        for story in [Story::fits(), Story::fits().on_a_wish()] {
+            all.push(case(story, 1, broken.clone(), Ends::AsksTheAi, 1));
         }
     }
     for number in 1..=3 {
@@ -119,14 +128,16 @@ fn by_us_or_the_ai() -> Vec<Case> {
         let wish = Story::fits().on_a_wish();
         all.push(case(wish, 2, broken, Ends::NotNow, 1));
     }
-    // What may have been paid uses up a try, and what cost nothing waits.
+    // What may have been paid uses up a try, and what cost nothing waits. What is in the version can be why the AI
+    // refuses, and never why nobody can ask it.
     for (error, ends) in [
         (ModelError::CutOff, Ends::NotUsable),
         (ModelError::NoText, Ends::NotUsable),
         (ModelError::TimedOut, Ends::NotUsable),
         (ModelError::Lost { why: why() }, Ends::NotUsable),
-        (ModelError::Busy, Ends::NotNow),
-        (ModelError::CapReached, Ends::NotNow),
+        (ModelError::Busy, Ends::Ours),
+        (ModelError::CapReached, Ends::Ours),
+        (ModelError::Unavailable { why: why() }, Ends::Ours),
         (ModelError::Refused { why: why() }, Ends::NotNow),
     ] {
         for number in 1..=3 {
@@ -185,6 +196,7 @@ fn play(case: &Case, looks: impl FnOnce(&Stage)) {
             assert!(!why.is_empty() && !why.contains(WORDS), "{what}: {why}");
         }
         (Ends::NotNow, Err(NoBuild::NotNow { .. })) => {}
+        (Ends::Ours, Err(NoBuild::Ours { .. })) => {}
         (ends, _) => panic!("{what}: {ends:?}, and not {answer:?}"),
     }
     assert_eq!(stage.asked().len(), case.questions, "{what}");

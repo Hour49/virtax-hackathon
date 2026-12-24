@@ -1,6 +1,7 @@
 //! What the run talks to: the fakes, with a place around every call where the program can end.
 
-use std::future::Future;
+use std::collections::BTreeSet;
+use std::future::{Future, poll_fn};
 use std::pin::{Pin, pin};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
@@ -29,8 +30,8 @@ use yours_core::ports::platform::{
 };
 use yours_core::ports::router::PageGate;
 use yours_core::ports::updates::{
-    BuildAgain, BuiltAgain, Compared, FourWay, NewRelease, NoBuild, OldWithNew, OnePerson,
-    OpenYeses, RecordsOfPeople, TryOrder, Worlds, YesNotWritten,
+    BuildAgain, BuiltAgain, Compared, FourWay, Itself, NewRelease, NoBuild, OldWithNew, OnePerson,
+    OpenYeses, RecordsOfPeople, TryOrder, Twice, Worlds, YesNotWritten,
 };
 use yours_core::ports::versions::{CheckError, CheckRun, Checks};
 use yours_core::secret::Secret;
@@ -170,9 +171,18 @@ through!(Checks for dyn Checks {
     run(check: &'a Check, wish: Option<&'a FamilyId>, world: &'a TestWorld) -> CheckRun, CheckError;
 });
 
-through!(FourWay for dyn FourWay {
-    compare(worlds: &'a Worlds<'a>) -> Compared, CheckError;
-});
+impl FourWay for Seam<dyn FourWay> {
+    fn compare<'a>(&'a self, worlds: &'a Worlds<'a>) -> Answer<'a, Compared, CheckError> {
+        Box::pin(self.places.around("compare", self.inner.compare(worlds)))
+    }
+    fn people<'a>(&'a self, release: &'a NewRelease) -> Answer<'a, BTreeSet<PersonId>, CheckError> {
+        Box::pin(self.places.around("people", self.inner.people(release)))
+    }
+    fn with_itself<'a>(&'a self, twice: &'a Twice<'a>) -> Answer<'a, Itself, CheckError> {
+        let answer = self.inner.with_itself(twice);
+        Box::pin(self.places.around("with_itself", answer))
+    }
+}
 
 through!(RecordsOfPeople for dyn RecordsOfPeople {
     are_found(one: &'a OnePerson<'a>) -> Verdict, CheckError;
@@ -230,6 +240,21 @@ pub struct NoLimit;
 impl PauseLimit for NoLimit {
     fn over(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
         Box::pin(std::future::pending())
+    }
+}
+
+/// Of the switch: the people have waited long enough as soon as a call hangs.
+pub struct Limit(pub Arc<Places>);
+
+impl PauseLimit for Limit {
+    fn over(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(poll_fn(|_| {
+            if self.0.is_hanging() {
+                Poll::Ready(())
+            } else {
+                Poll::Pending
+            }
+        }))
     }
 }
 

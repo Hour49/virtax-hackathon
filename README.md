@@ -1,4 +1,4 @@
-# Apps that become yours
+# Wishtree: apps that become yours
 
 Ask for a change in plain words, get your own version of the app, and keep it when the app is updated.
 

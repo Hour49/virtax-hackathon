@@ -1,0 +1,242 @@
+//! Golden path 2 with everything real except virtax: the `live` wiring of `control`, its databases, both
+//! releases of the class app, and two wishes. `whole-update.sh` starts it. There is no AI in it.
+//!
+//! virtax is a fake, so this says nothing about isolation, forks of memory or times.
+#![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
+
+mod apps;
+#[path = "../browser/mod.rs"]
+mod browser;
+mod docker;
+mod virtax;
+#[allow(dead_code)]
+#[path = "../release_checks/wire.rs"]
+mod wire;
+mod wishes;
+
+use apps::{ClassApp, source};
+use browser::Browser;
+use control::shell::data::DataEndpoint;
+use control::shell::serve::{Entrance, Shell};
+use control::shell::settings::{Outside, Real, Settings};
+use control::shell::site::Public;
+use control::updates::{OwnersUpdate, Standing};
+use control::wiring::databases::Databases;
+use control::wiring::live::{self, Live};
+use control::wiring::visitors;
+use docker::Docker;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use tokio::net::TcpListener;
+use tokio::time::sleep;
+use virtax::Virtax;
+use wire::Line;
+use wishes::{FITS, FITS_NOT, Wish, puts_in};
+use yours_adapter_postgres::v1::Postgres;
+use yours_core::formats::release::ImageRef;
+use yours_core::ids::MachineId;
+use yours_core::ports::connections::Connections;
+use yours_core::serves::World;
+use yours_fleet::machines;
+use yours_testkit::build::release;
+use yours_testkit::guest::Inside;
+use yours_testkit::platform::FakePlatform;
+use yours_updates::run::How;
+
+/// Uses the normal app.
+const VISITOR: &str = "pupil-3";
+/// What only the page of one release says.
+const OLD: &str = "shared with you, in deadline order.";
+const NEW: &str = "shared with you, in due order.";
+const LONGEST: Duration = Duration::from_secs(900);
+
+fn setting(name: &str) -> String {
+    let set = std::env::var(name);
+    set.unwrap_or_else(|_| panic!("{name} is not set: start this with whole-update.sh"))
+}
+
+/// What stays when `control` ends.
+struct Server {
+    settings: Settings,
+    virtax: Arc<Virtax>,
+    line: Arc<Line>,
+}
+
+impl Server {
+    async fn new() -> Self {
+        let profile = std::fs::read_to_string(setting("VX_UPDATE_PROFILE")).unwrap();
+        let settings = Settings::read(&profile, &|name| std::env::var_os(name)).unwrap();
+        let (run, gateway) = (setting("VX_UPDATE_RUN"), setting("VX_UPDATE_GATEWAY"));
+        let docker = Docker::new(run.clone(), gateway.clone());
+        let fake = Arc::new(FakePlatform::default());
+        // In place of the doorman. Only containers of this run get there.
+        let door = TcpListener::bind((gateway.as_str(), 9000)).await.unwrap();
+        let line = Arc::<Line>::default();
+        tokio::spawn(line.clone().serve(door));
+        for (name, guest) in [("release-1", "class-app"), ("release-2", "class-app-v2")] {
+            let app = ClassApp {
+                image: format!("{run}:{name}"),
+                docker: docker.clone(),
+                scratch: PathBuf::from(setting("VX_UPDATE_SCRATCH")).join(name),
+                line: line.clone(),
+                running: Default::default(),
+            };
+            let inside = Inside {
+                files: source(guest),
+                ..Inside::default()
+            };
+            let image =
+                ImageRef::new(setting(&format!("VX_UPDATE_{}", name.replace('-', "_")))).unwrap();
+            fake.add_image(&image, Arc::new(app), inside);
+        }
+        let Outside::Real(real) = &settings.outside else {
+            panic!("live must never get the fakes")
+        };
+        let database = real.database_image.clone();
+        // The database itself is in the container of the machine.
+        let nothing = Arc::new(yours_testkit::guest::PlainApp);
+        fake.add_image(&database, nothing, Inside::default());
+        let virtax = Virtax {
+            fake,
+            docker,
+            database: (database, format!("{run}:postgres")),
+            databases: Default::default(),
+            points: Default::default(),
+        };
+        Self {
+            virtax: Arc::new(virtax),
+            settings,
+            line,
+        }
+    }
+
+    fn real(&self) -> &Real {
+        let Outside::Real(real) = &self.settings.outside else {
+            panic!("live must never get the fakes")
+        };
+        real
+    }
+
+    /// The program itself, as `main` puts it together.
+    async fn opens(&self) -> Open {
+        let door = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = door.local_addr().unwrap();
+        let router = visitors(&self.settings, address.port());
+        let (platform, streams) = (self.virtax.clone(), self.virtax.clone());
+        let owners = self.settings.owners.clone();
+        let parts = live::start(self.real(), platform, streams, router, owners).await;
+        let parts = parts.unwrap();
+        let endpoint = || DataEndpoint::new(parts.doorman_key.clone(), parts.access.clone());
+        self.line.answers_with(endpoint());
+        let public = Entrance {
+            door: Box::new(door),
+            site: Arc::new(Public::new(&self.settings.host, parts.sites)),
+        };
+        let data = Entrance {
+            door: Box::new(TcpListener::bind("127.0.0.1:0").await.unwrap()),
+            site: Arc::new(endpoint()),
+        };
+        Open {
+            browser: Browser { address },
+            update: parts.owners_update.unwrap(),
+            shell: Shell::start(public, data, parts.work, self.settings.limits),
+        }
+    }
+
+    /// The same machines, ledger and database, while no `control` runs.
+    async fn live(&self, machine: &MachineId) -> Live {
+        let databases = Databases {
+            streams: self.virtax.clone(),
+            password: self.real().database_password.clone(),
+        };
+        let store = Arc::new(Postgres::on_machines(Arc::new(databases)));
+        let connected = Connections::connect(&*store, &World::Live, machine).await;
+        connected.unwrap();
+        let (ledger, platform) = (&self.real().ledger_file, self.virtax.clone());
+        let live = Live::new(store, ledger, platform, machines::Settings::default()).await;
+        live.unwrap()
+    }
+}
+
+struct Open {
+    browser: Browser,
+    update: Arc<OwnersUpdate>,
+    shell: Shell,
+}
+
+impl Open {
+    async fn stops(self) {
+        let cut_off = self.shell.stop().await;
+        assert!(cut_off.work.is_empty(), "{:?}", cut_off.work);
+    }
+
+    async fn sees(&self, session: &str) -> String {
+        let page = self.browser.opens(session, "/").await;
+        assert!(page.starts_with("HTTP/1.1 200"), "{page}");
+        page
+    }
+
+    /// Until the update is over. Somebody uses the normal app meanwhile. How it ended, and how many pages.
+    async fn goes_on(&self, visitor: &str) -> (How, usize) {
+        let (since, mut pages, mut last) = (Instant::now(), 0, None);
+        loop {
+            let standing = self.update.standing();
+            if last.as_ref() != Some(&standing) {
+                println!("{:>6} ms  {standing:?}", since.elapsed().as_millis());
+            }
+            match &standing {
+                Standing::Over { how, .. } => return (how.clone(), pages),
+                Standing::WaitsForOwner { questions } => {
+                    panic!("nothing looks different: {questions:?}")
+                }
+                Standing::Nothing | Standing::Works | Standing::TriesAgain { .. } => {}
+            }
+            assert!(since.elapsed() < LONGEST, "not over in time: {standing:?}");
+            last = Some(standing);
+            let page = self.browser.opens(visitor, "/").await;
+            assert!(!page.starts_with("HTTP/1.1 5"), "{page}");
+            pages += 1;
+            sleep(Duration::from_millis(200)).await;
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs the images of whole-update.sh"]
+async fn an_update_through_the_live_wiring_carries_a_wish_over_and_keeps_the_others_safe() {
+    let server = Server::new().await;
+    let (platform, streams) = (server.virtax.clone(), server.virtax.clone());
+    let database = live::first_database(server.real(), platform, streams).await;
+    let database = database.unwrap();
+    server.opens().await.stops().await;
+    puts_in(&server.live(&database).await).await;
+
+    let open = server.opens().await;
+    let mut sessions = Vec::new();
+    for Wish { who, says, .. } in [&FITS, &FITS_NOT] {
+        let session = open.browser.signs_in(who).await;
+        let page = open.sees(&session).await;
+        assert!(page.contains(says), "{who}: {page}");
+        sessions.push(session);
+    }
+    let visitor = open.browser.signs_in(VISITOR).await;
+    assert!(open.sees(&visitor).await.contains(OLD));
+
+    open.update.begin(&release("release-2")).await.unwrap();
+    let (how, pages) = open.goes_on(&visitor).await;
+    assert_eq!(how, How::Switched);
+    assert!(pages > 10, "{pages} pages");
+
+    let page = open.sees(&sessions[0]).await;
+    assert!(page.contains(NEW) && page.contains(FITS.says), "{page}");
+    // Git can't do it and nobody asks an AI. The old version works with the new data, so its user keeps it.
+    let page = open.sees(&sessions[1]).await;
+    assert!(page.contains(FITS_NOT.says), "{page}");
+    let page = open.sees(&visitor).await;
+    assert!(page.contains(NEW) && !page.contains(FITS.says), "{page}");
+
+    // Only the live database is left of all the copies.
+    assert_eq!(server.virtax.databases.lock().unwrap().len(), 1);
+    open.stops().await;
+}

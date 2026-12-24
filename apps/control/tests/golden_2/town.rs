@@ -29,7 +29,7 @@ use yours_core::ports::live::{
     SwitchError,
 };
 use yours_core::ports::live_database::LiveDatabase;
-use yours_core::ports::updates::NewRelease;
+use yours_core::ports::updates::{BuildAgain, NewRelease};
 use yours_core::secret::Secret;
 use yours_core::serves::World;
 use yours_core::text::Few;
@@ -224,6 +224,7 @@ impl Outside {
                 .unwrap();
             releases.add(NewRelease {
                 id: release(id),
+                previous: (id == "release-2").then(|| release("release-1")),
                 app: image(letter),
                 migrations: migrations(),
                 owner_checks: vec![check_for("new app")],
@@ -311,6 +312,7 @@ impl Outside {
             database: self.database.clone(),
             fleet: self.fleet.clone(),
             yeses: Arc::new(FakeOpenYeses::new(self.live.clone(), self.ledger.clone())),
+            limit: Arc::new(NoLimit),
             one_pause,
         });
         let checks = CheckRunner::new(mounted.observations.clone()).unwrap();
@@ -320,14 +322,7 @@ impl Outside {
             release: slowly,
             fleet: self.fleet.clone(),
             releases: Arc::new(releases),
-            build: match help {
-                Help::Planned => Arc::new(self.builds()),
-                Help::NoAi => Arc::new(Rebuilder::new(rebuild::Ports {
-                    fleet: self.fleet.clone(),
-                    workspace: self.platform.clone(),
-                    rebuild: mounted.rebuild.clone(),
-                })),
-            },
+            build: self.builds_again(mounted, help),
             checks: Arc::new(checks),
             four_way: Arc::new(FakeFourWay::all_same()),
             records: Arc::new(FakeRecords::new(|_| Ok(Verdict::Passed))),
@@ -338,6 +333,17 @@ impl Outside {
             ids: self.ids.clone(),
             known_pages: BTreeSet::new(),
         })
+    }
+
+    fn builds_again(&self, mounted: &Mounted, help: &Help) -> Arc<dyn BuildAgain> {
+        match help {
+            Help::Planned => Arc::new(self.builds()),
+            Help::NoAi => Arc::new(Rebuilder::new(rebuild::Ports {
+                fleet: self.fleet.clone(),
+                workspace: self.platform.clone(),
+                rebuild: mounted.rebuild.clone(),
+            })),
+        }
     }
 
     /// Ana's wish still fits. Ben's has to be written again, and Zoe's is wrong each time.
@@ -369,7 +375,7 @@ pub fn between<'a>(text: &'a str, before: &str, after: &str) -> &'a str {
 }
 
 /// A frame that is open in a browser.
-struct Frame {
+pub struct Frame {
     address: String,
     cookie: String,
 }
@@ -483,7 +489,7 @@ impl Town {
     }
 
     /// `Err`: the page that came instead of a view.
-    async fn opens(&self, name: &str) -> Result<Frame, String> {
+    pub async fn opens(&self, name: &str) -> Result<Frame, String> {
         let page = self.frame_of(name).await;
         let source = between(&page, "src=\"http://", "\"");
         let (address, path) = source.split_once('/').unwrap();
@@ -503,6 +509,11 @@ impl Town {
             Ok(frame) => self.get(&frame.address, "/", &frame.cookie).await,
             Err(page) => page,
         }
+    }
+
+    /// A click in a page that is open since then.
+    pub async fn clicks_in(&self, frame: &Frame) -> String {
+        self.get(&frame.address, "/", &frame.cookie).await
     }
 
     /// The page of the app, when nothing goes on.

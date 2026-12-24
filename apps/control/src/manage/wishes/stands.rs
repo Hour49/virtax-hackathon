@@ -34,7 +34,7 @@ pub struct Answers {
     pub tried: Result<Option<Stands>, Problem>,
     /// Our own side was in trouble with it, and we wait before the next try.
     pub waits: bool,
-    /// How many open wishes of other people are older.
+    /// How many wishes of other people come first.
     pub before: usize,
 }
 
@@ -209,18 +209,42 @@ impl Facts {
     ///
     /// An update that builds an old wish again makes no new wish of it.
     pub fn wish(&self) -> Option<&VersionRecord> {
+        self.open().or_else(|| self.latest())
+    }
+
+    /// The latest that they made, whatever became of it.
+    pub fn latest(&self) -> Option<&VersionRecord> {
+        self.wishes().last().map(|wish| wish.now)
+    }
+
+    /// The open wish, as far as the rows say it. The trials and the builder can know already that it has ended.
+    pub fn open(&self) -> Option<&VersionRecord> {
         // The newest: for a moment, the ledger still calls a trial open that is over.
-        let open = self.mine().rev().find(|version| self.is_open(version));
-        open.or_else(|| self.wishes().last().map(|wish| wish.now))
+        self.mine().rev().find(|version| self.is_open(version))
+    }
+
+    /// They try this wish, so they can have saved something in it. Also when the time is up and nobody has tidied up.
+    pub fn is_tried(&self, wish: &VersionRecord) -> bool {
+        let trial = self.access.stored_trial();
+        trial.is_some_and(|trial| trial.version == wish.id)
     }
 
     /// `/`. `answers` are about `self.wish()`, and `None` if there is none.
     ///
     /// The row in the live database counts most, then the ledger's row, then what the builder says.
     pub fn page(&self, answers: Option<&Answers>) -> Result<Page, Unclear> {
-        let Some(wish) = self.wish() else {
-            return Ok(self.page_of_the_app());
-        };
+        match self.wish() {
+            Some(wish) => self.page_about(wish, answers),
+            None => Ok(self.page_of_the_app()),
+        }
+    }
+
+    /// The same, about this wish of theirs.
+    pub fn page_about(
+        &self,
+        wish: &VersionRecord,
+        answers: Option<&Answers>,
+    ) -> Result<Page, Unclear> {
         let now = self.stands(wish, answers)?;
         Ok(self.with(now, Some(&wish.family)))
     }
@@ -245,8 +269,8 @@ impl Facts {
         }
     }
 
-    /// How many wishes of other people come before this one in line. `open`: all that are not done, the oldest
-    /// first.
+    /// How many wishes of other people come before this one in line. `open`: all that are not done and don't have to
+    /// wait, the oldest first.
     pub fn before(&self, wish: &VersionRecord, open: &[VersionId]) -> usize {
         let is_theirs = |id: &VersionId| self.mine().any(|version| version.id == *id);
         let older = open.iter().take_while(|id| **id != wish.id);

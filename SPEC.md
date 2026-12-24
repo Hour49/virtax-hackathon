@@ -1,6 +1,6 @@
-# Apps that become yours
+# Wishtree: apps that become yours
 
-Spec v2.1, 2026-12-24. Working title. For the virtax hackathon, due 2 January 2027, 23:59 CET.
+Spec v2.1, 2026-12-24. For the virtax hackathon, due 2 January 2027, 23:59 CET.
 
 **In one line:** an app that adapts to its users, and keeps working when it's updated.
 

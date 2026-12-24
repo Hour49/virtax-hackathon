@@ -351,7 +351,7 @@ impl Person {
     }
 }
 
-fn shown(answer: Response<Vec<u8>>) -> Shown {
+pub fn shown(answer: Response<Vec<u8>>) -> Shown {
     assert_ne!(answer.status(), 501, "not built yet");
     Shown {
         status: answer.status().as_u16(),

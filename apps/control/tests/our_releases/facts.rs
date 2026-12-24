@@ -2,16 +2,18 @@
 //! tried on the real apps, in `releases/test`.
 
 use crate::tree::Tree;
-use control::wiring::facts::WithFacts;
+use control::wiring::facts::{Comparing, WithFacts};
 use control::wiring::releases::ReleaseFolder;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
 use yours_core::formats::check::Action;
-use yours_core::ports::updates::{ReleaseError, Releases};
-use yours_testkit::build::{release, school_time};
+use yours_core::ports::updates::{FourWay, ReleaseError, Releases};
+use yours_testkit::answers::FakeObservations;
+use yours_testkit::build::{person, release, school_time};
 use yours_testkit::school::School;
+use yours_testkit::system::FakeClock;
 use yours_updates::record::AppFacts;
 
 const OURS: [&str; 2] = ["release-1", "release-2"];
@@ -146,6 +148,38 @@ async fn no_update_begins_to_a_release_that_the_owner_has_said_nothing_about() {
     }
 }
 
+/// A release can come while `control` runs, with somebody in its journeys who is in no other release.
+#[tokio::test]
+async fn who_is_in_the_journeys_is_read_for_the_release_that_comes() {
+    let tree = Tree::copy();
+    let releases = tree.fill(&[]);
+    let folder = Arc::new(ReleaseFolder::new(releases.clone()));
+    let [first, second] = OURS.map(release);
+    let first = folder.release(&first).await.unwrap();
+    let second = folder.release(&second).await.unwrap();
+    let four_way = Comparing {
+        releases: WithFacts(folder),
+        observations: Arc::new(FakeObservations::default()),
+        clock: Arc::new(FakeClock::new(school_time())),
+    };
+    let everybody = School::invented().people.into_iter().map(|one| one.id);
+    let everybody: BTreeSet<_> = everybody.collect();
+    assert_eq!(four_way.people(&second).await, Ok(everybody.clone()));
+
+    let file = releases.join("release-2.facts.json");
+    let text = fs::read_to_string(&file).unwrap();
+    let with_a_guest = text.replace(r#""as": "pupil-1""#, r#""as": "pupil-99""#);
+    assert_ne!(text, with_a_guest);
+    fs::write(&file, with_a_guest).unwrap();
+    let people = four_way.people(&second).await.unwrap();
+    assert!(people.contains(&person("pupil-99")), "{people:?}");
+    assert_eq!(four_way.people(&first).await, Ok(everybody));
+
+    fs::remove_file(&file).unwrap();
+    let not_read = four_way.people(&second).await;
+    assert!(not_read.is_err(), "{not_read:?}");
+}
+
 #[test]
 fn a_page_is_known_if_any_release_has_it() {
     let tree = Tree::copy();
@@ -156,7 +190,7 @@ fn a_page_is_known_if_any_release_has_it() {
     assert_eq!(folder.known_pages().unwrap(), &first | &second);
     // The update to this release is refused, and the others go on.
     fs::write(releases.join("release-2.facts.json"), "{}").unwrap();
-    assert_eq!(folder.known_pages(), Ok(first));
+    assert_eq!(folder.known_pages().unwrap(), first);
 
     let nowhere = ReleaseFolder::new(releases.join("nowhere")).known_pages();
     assert!(
