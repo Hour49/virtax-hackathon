@@ -121,6 +121,15 @@ pub struct MadeOf {
     pub builds: Vec<Build>,
 }
 
+impl MadeOf {
+    /// The clean point of the app itself, so of the same build as its files.
+    #[must_use]
+    pub fn point(&self) -> &PointId {
+        let itself = self.builds.last();
+        itself.map_or(&self.main, |build| &build.clean_point)
+    }
+}
+
 /// Why the ledger does not say what an app is made of.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum NoWay {

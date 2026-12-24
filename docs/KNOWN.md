@@ -27,9 +27,11 @@ State them plainly. The README and the video script are written from this file.
   So a wish that changes only the looks is refused: no check could tell whether it works.
 - A check applies no rules that only a browser applies, such as `required` or a number field with letters in it.
 - A hostile page can misuse saves its user is allowed to make, and can show a fake login form inside its frame.
-- **The code of a wish also runs in the machine of each wish that is built on it,** and nobody can check what it does there. An update
-  believes nothing that such a machine says about its files: it makes them from the ledger. But the first build of a wish on another
-  one, "Try it", and the question to the AI in an update still ask the machine of the other wish for its files.
+- **The code of a wish also runs in the machine of each wish that is built on it,** and nobody can check what it does there. We
+  believe nothing that such a machine says about its files: a first build, "Try it" and an update make them from the ledger.
+- At most 32 wishes can stand on each other (a starting value). The next one ends before anybody pays for a question, and the owner
+  has to look at it. An update tests each version with the checks of all that it stands on, each in a world of its own, so 32 of
+  them need 528 worlds.
 - Without Chrome 152 or later, a link opened in a new tab can carry data out of a hostile page.
 - On a normal domain, a hostile version could fill the browser with cookies for all our addresses and lock its user out
   until they delete them. A real installation needs a domain on the Public Suffix List.
@@ -139,6 +141,10 @@ State them plainly. The README and the video script are written from this file.
   That happens if the wish covers this page too, or if the page lists something that the check of the wish has saved. Two of the eleven false alarms come only from this
   (H07 and H18). A rule that asks a person there is written with its tests (#266), and its code (#272) has not been tested. It is not in: about 160 lines in the most
   delicate part, a week before the freeze, for two false alarms. And a mistake that shows only on such a page would be asked about in some cases, and no longer stopped.
+- **Somebody can say yes to a wish that can't come along to the next release, and we don't tell them.** When a wish is made, nobody runs the
+  owner's checks on it. An update does, and it refuses a version that fails one. Then its people get the old version if that is safe with the
+  new data, otherwise the normal app. One of our ten wishes is like that: wish 5 writes "tomorrow" in place of a date, and a check of the owner looks
+  for the date. The checks of release 2 refused its right version in containers (`evidence/faults/README.md`, "Why, in the first run", point 5).
 - If a rebuilt wish has its style rules at another place in the style file, a person is asked about every page with that file, for this one cause.
 - An update asks whether the check of a wish also passes in the new app without the wish, but only after a build. If the release does the
   thing by itself, the change often fits nowhere, and the AI has had its three tries before a person is asked.

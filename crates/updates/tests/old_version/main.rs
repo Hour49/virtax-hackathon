@@ -11,6 +11,7 @@
 mod checks;
 #[path = "../run/held_fleet.rs"]
 mod held_fleet;
+mod labels;
 mod ours;
 #[macro_use]
 #[path = "../run/outside.rs"]

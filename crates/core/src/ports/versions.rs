@@ -173,7 +173,8 @@ pub struct Rebuilt {
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum RebuildError {
-    /// The answer breaks the format, or one of its blocks does not fit. It counts as a try.
+    /// The answer breaks the format, or one of its blocks does not fit. Or nobody was asked: the files of the new
+    /// parent can't be made again, are too large for the AI, or are no text. It counts as a try.
     #[error("the change cannot be used: {why}")]
     NotUsable { why: String },
     /// `ModelError` says which of them count as a try.
