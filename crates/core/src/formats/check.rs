@@ -1,12 +1,16 @@
 //! The check document (`contracts/check`), and the failure that goes back to the AI
 //! (`contracts/failure`).
 
+mod saved;
+
 use super::class_app_v1::ExtraValue;
 use super::record::{KeyPattern, Parameters, RecordName};
 use super::{DataId, FormatOne, Label, Route};
 use crate::ids::PersonId;
 use crate::text::{Few, Invalid, Text, checked_number, checked_text};
 use serde::{Deserialize, Serialize};
+
+pub use saved::{NotForRelease, SavedCheck};
 
 /// What the code change must call things. The AI that writes the code gets these, and never the
 /// scenes with their expectations.
