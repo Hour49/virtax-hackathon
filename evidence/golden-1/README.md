@@ -95,7 +95,8 @@ ctrl+c doesn't end that.
 that Chromium draws, 1920x1200, with their times, and lie in `KEEP/shots/film`. The people click, wait and check as without it, and `rehearse.sh` compares the
 two each time. What goes wrong with the film is written down there (`trouble`) and stops nobody. Only our pages and the app are in it, no address, no terminal
 and no pointer. The text of the pages lies beside the pictures, so that the search for the account reads it too.
-`evidence/golden-1/film.py KEEP/shots/film FILM.mp4` makes one film of it, uncut and at the real times.
+`evidence/golden-1/film.py KEEP/shots/film results/golden-1-DATE-TIME.txt FILM.mp4` makes one film of it, uncut and at the real times. It refuses a run that did
+not end with 0, and one with a `trouble`.
 
 **What it can't show:** what happens at the same moment as an update (golden path 2), or with a hostile version (golden path 3). The times
 are of a nested VM and not for publishing.
