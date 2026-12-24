@@ -2,7 +2,7 @@
 //! list in another way and change each row too. If the wish has marked one of them, the mark could then stand at
 //! another task, or a message could go to another person.
 
-use super::lists::Item;
+use super::lists::{Item, how_often};
 use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::iter::zip;
@@ -51,7 +51,7 @@ fn pairs<T: Item>(gone: &[Changed<T>], come: &[Changed<T>]) -> Vec<(usize, usize
         return vec![(*old, *new)];
     }
     let [gone_words, come_words] = [gone, come].map(|items| {
-        let words = items.iter().map(|(_, item)| numbers(item.words()));
+        let words = items.iter().map(|(_, item)| how_often(item.words()));
         words.collect::<Vec<_>>()
     });
     // Which of the new ones have this word, and how often.
@@ -96,15 +96,6 @@ fn pairs<T: Item>(gone: &[Changed<T>], come: &[Changed<T>]) -> Vec<(usize, usize
         }
     }
     pairs
-}
-
-/// How often each word is there.
-fn numbers<'a>(words: Vec<(&'a str, &'a str)>) -> HashMap<(&'a str, &'a str), usize> {
-    let mut numbers = HashMap::new();
-    for word in words {
-        *numbers.entry(word).or_insert(0) += 1;
-    }
-    numbers
 }
 
 /// Which one has the most words in common with an item?

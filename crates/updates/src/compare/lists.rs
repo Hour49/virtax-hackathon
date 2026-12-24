@@ -205,7 +205,8 @@ fn is_as_often<T: Item>([a_plus, b, b_plus]: [&[T]; 3], is_cut_off: bool) -> Res
     Ok(())
 }
 
-fn how_often<'a, T: Item>(items: impl Iterator<Item = &'a T>) -> HashMap<&'a T, usize> {
+/// How often each of them is there.
+pub(super) fn how_often<T: Eq + Hash>(items: impl IntoIterator<Item = T>) -> HashMap<T, usize> {
     let mut numbers = HashMap::new();
     for item in items {
         *numbers.entry(item).or_insert(0) += 1;
@@ -345,7 +346,7 @@ impl Changes {
         let places = places(old, new, &pairs);
         let is_sorted = is_sorted(old, new, &places);
         // In a sorted list, one of several equal items could have been any of them.
-        let numbers = is_sorted.then(|| [old, new].map(|list| how_often(list.iter())));
+        let numbers = is_sorted.then(|| [old, new].map(how_often));
         // Each item is asked only once, because the answer can take as long as reading all of an element.
         let answers = old
             .iter()

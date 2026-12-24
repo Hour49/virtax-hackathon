@@ -4,7 +4,7 @@
 
 use super::Found;
 use super::became::MAX_WORDS;
-use super::lists::{self, Item, Reading, is_like, same_difference, value_fits};
+use super::lists::{self, Item, Reading, how_often, is_like, same_difference, value_fits};
 use super::types::{Fault, Look};
 use scraper::{ElementRef, Node as Parsed, Selector};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -393,13 +393,9 @@ fn copies(pages: &[Parts; 5], selectors: &[(&str, Selector)]) -> Vec<(Found, Str
     all
 }
 
-/// How often each of them is there.
+/// How often each of them is there, whatever ID is around it.
 fn numbers<'p, 'a>(parts: &'p [SharedPart<'a>]) -> HashMap<&'p Part<'a>, usize> {
-    let mut numbers = HashMap::new();
-    for shared in parts {
-        *numbers.entry(&shared.part).or_insert(0) += 1;
-    }
-    numbers
+    how_often(parts.iter().map(|shared| &shared.part))
 }
 
 /// In which part, if several have its selector.
