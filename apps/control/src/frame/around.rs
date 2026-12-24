@@ -26,9 +26,6 @@ impl Frame {
             Err(ViewError::NoSession) => return Ok(self.sign_in_page(request)),
             Err(error) => return Err(self.failed(&error)),
         };
-        let mut people = self.settings.people.iter();
-        let name = people.find(|one| one.id == *person);
-        let name = name.map_or(person.as_str(), |one| &one.name);
 
         let link = |to: &str, text: &str| format!("<a href=\"{}\">{text}</a>", escape(to));
         let mut links = Vec::new();
@@ -51,6 +48,7 @@ impl Frame {
                 "Try your new version",
             ));
         }
+        links.push(link(&format!("{}/", self.origin("manage")), "My wishes"));
         let notice = view.notice.map_or("", |notice| match notice {
             Notice::VersionCannotStart => {
                 "<p class=\"notice\" role=\"status\">Your version could not start, so this is the normal app.</p>"
@@ -62,7 +60,7 @@ impl Frame {
         let bar = format!(
             "<header class=\"bar\"><p>You are <strong>{}</strong></p><nav aria-label=\"Our links\">{}\
              <form method=\"post\" action=\"{SIGN_OUT}\">{}<button>Sign out</button></form></nav></header>{notice}",
-            escape(name),
+            escape(self.name_of(person)),
             links.concat(),
             hidden(&sign_out_form(session.key.expose())),
         );

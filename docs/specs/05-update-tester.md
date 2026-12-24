@@ -75,6 +75,30 @@ The tries end with the update. The wish itself is always kept.
 
 **What the people see.** Whoever could not come along gets the main app, and our page around it says: "The app was updated, and your version could not come along. This is the normal app. Your wish and everything you saved are kept." It is shown until the person chooses a version. The run stores who used what just before the switch (`used_before`), and the router compares it with the person's epoch. Somebody who took up a version in the last moment before the gate closed goes to the right place too, but gets no such text.
 
+### Who calls the run
+
+`OwnersUpdate` (`apps/control/src/updates/`) is background work that calls `go_on` until the update is over. The owner begins an update, answers, or stops it, and everything else goes on by itself, also after a restart: the ledger has the update, so nobody has to begin it again.
+
+| `go_on` says | Then |
+|---|---|
+| Go on | The next piece comes at once |
+| Not now | The same piece comes again after a pause: 5 seconds, then twice as long each time, 5 minutes at most (starting values). A piece that worked sets the pause back. The owner sees why, and when it is tried again. If our clock is set back meanwhile, the pause does not get longer |
+| It waits for the owner | Nothing happens until the owner answers, goes on without answering, or stops |
+| Over, or no update | Nothing happens until the owner begins one. The owner sees how the last one ended, until the program starts again |
+
+**A piece that panics counts as "not now".** Background work that fails too often is given up, and an update that nobody goes on with would stay open for ever.
+
+**Stop does not wait for a test.** One piece can take many minutes, and nobody else can change the update meanwhile.
+
+- While versions are built or tested (`copied`, `migrated`), the piece is dropped. For the run this is the same as a crash, and it is made for that. Then the update is stopped, and the run clears up.
+- In every other state, the piece ends first. It takes seconds, and in the copy and the switch people are waiting. If the switch has begun, the stop comes too late, and the owner is told so. We do the same if we can't read the state.
+- **Once it was asked for, it is done,** also if the owner closes the page before the answer. Otherwise an update that somebody stopped could still switch everybody.
+- If the ledger fails and nobody waits for the answer any more, the stop is tried again after the same pauses, and no piece begins before it is done. An owner who is still there is told that nothing has changed.
+
+While a piece is running, the owner can't begin or answer anything: the run says "busy", and nothing has changed. It never has a question then.
+
+**When the program ends,** the piece that is running may finish, within the time that a clean stop has. No other piece begins. A stop that the owner asked for before is still done.
+
 ## 1. Copy
 
 1. The **router** holds new requests that save, and gives running ones 1 second to finish ([03](03-router.md), "The gate"). Reads continue. Then close the gate for saves in the **database** (see [02](02-data-service.md)). It is the last line of defence: whoever still saves is refused. Pause limit: 5 seconds for all of it (starting value), counted from the moment the router holds the first save. Otherwise open both again and try later.
@@ -103,7 +127,7 @@ Parents first. For each version:
 |---|---|---|
 | Counting to three | no | yes, written down before the try begins. A try can still fail long after it was built, for example in the comparison |
 | Checks | no | yes. They need a world with the new data, and the comparison uses the same one |
-| The reason for the next try | gets it | keeps it in the ledger, so that it is there after a restart |
+| The reason for the next try | gets it | keeps it in the ledger, so that it is there after a restart. **Without the text of a page and without what stands after the `?` of its address,** because the tests run in a copy of the live data |
 | After a crash | gets the same order again, and does not pay twice for the same question | retires what the first one left, then asks again |
 
 Try 1 is the merge. If it does not fit, the same try asks the AI. It also does so when the old parent's clean point is gone, because an earlier update left this version on its old release. Tries 2 and 3 always ask the AI. The answer is one of these:
@@ -236,6 +260,18 @@ A broken folder of another release does not stop this one.
 If no folder has the ID and there is one whose manifest we can't read at all, the answer is `Damaged` and not `Missing`: it may be the one. `Missing` would cost people their old version.
 
 **Nothing of it is connected before the last side of an update is there.** `Updates::begin` reads the release first, so a missing `Releases` is what refuses every update until then. The setting comes with it.
+
+### The releases of the class app
+
+`releases/` has one folder for each release, with its `release.json` and the owner's checks. A person writes them. `releases/make` only writes what follows from other files.
+
+1. **`releases/make`** writes the hash of every file into both `release.json`, and the renames. **`releases/make --check`** changes nothing. It fails and names each file that is not the one in the manifest any more. A test runs it, so CI fails too.
+2. **The app** is a tar with exactly the files that its image is built from: the `Dockerfile`, `.dockerignore`, `config`, `lib`, `pages` and `public`. The same files give the same bytes on every computer, whatever their dates and rights are.
+3. **`releases/make --to FOLDER`** puts both releases into the folder that `Releases` reads, each with every file that it names. `--image ID=REFERENCE` names an image in place of the tar, because `Fleet` makes a base only from an image today. If the folder has the same ID with other content, it fails and changes nothing. Doing it twice is fine.
+4. **The renames are the proposals of the data service,** without their reason. `make` never writes who has read one. A person adds `reviewed_by` and `reviewed_at` by hand, and `make` keeps them as long as the entry is the one that was read. If a proposal changes, somebody has to read it again.
+5. **Nobody has read them yet, so the second release is refused** ("Where a release comes from", rule 6), and no update can start.
+6. **The owner's checks** of a release pass on its plain app. For a pupil, a teacher and a parent they notice when a page of the menu, or the page of one assignment, has nothing on it. They notice when an assignment, a hand-in or a message, from a pupil and from a teacher, is not saved, and when the promise about who may read a message is broken. Who somebody is comes from our router, so for the sign-in they look at the name on the first page.
+7. **They leave room for each other.** The checks of two releases run in one database, in both orders. So a pupil hands in work only for an assignment that the same check has set, and every title, instruction, answer and message that they write has 8 characters or more, is written only once, and is not in the test school.
 
 ## 5. Decide
 

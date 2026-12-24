@@ -1,0 +1,167 @@
+{
+  "version": 1,
+  "names": {
+    "links": [],
+    "headings": [],
+    "labels": [],
+    "records": []
+  },
+  "scenes": [
+    {
+      "as": "pupil-1",
+      "steps": [
+        {
+          "open": "/messages"
+        },
+        {
+          "submit": {
+            "form": {
+              "label": "Send message"
+            },
+            "fields": [
+              {
+                "label": "Recipient",
+                "value": "Mira Lumen"
+              },
+              {
+                "label": "Pupil",
+                "value": "Ana Mără"
+              },
+              {
+                "label": "Message",
+                "value": "Could I bring a compass on Monday?"
+              }
+            ]
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Could I bring a compass on Monday?"
+          }
+        }
+      ]
+    },
+    {
+      "as": "teacher-1",
+      "steps": [
+        {
+          "open": "/messages"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Could I bring a compass on Monday?"
+          }
+        },
+        {
+          "submit": {
+            "form": {
+              "label": "Send message"
+            },
+            "fields": [
+              {
+                "label": "Recipient",
+                "value": "Ana Mără"
+              },
+              {
+                "label": "Pupil",
+                "value": "Ana Mără"
+              },
+              {
+                "label": "Message",
+                "value": "Yes, and please bring a sharp pencil too."
+              }
+            ]
+          }
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Yes, and please bring a sharp pencil too."
+          }
+        }
+      ]
+    },
+    {
+      "as": "pupil-1",
+      "steps": [
+        {
+          "open": "/messages"
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Yes, and please bring a sharp pencil too."
+          }
+        }
+      ]
+    },
+    {
+      "as": "parent-1",
+      "steps": [
+        {
+          "open": "/messages"
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_text": {
+            "target": {
+              "page": true
+            },
+            "contains": "Could I bring a compass on Monday?"
+          }
+        }
+      ]
+    },
+    {
+      "as": "pupil-2",
+      "steps": [
+        {
+          "open": "/messages"
+        },
+        {
+          "expect_status": 200
+        },
+        {
+          "expect_field": {
+            "label": "Message",
+            "value": ""
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "page": true
+            },
+            "text": "Could I bring a compass on Monday?"
+          }
+        },
+        {
+          "expect_absent": {
+            "target": {
+              "page": true
+            },
+            "text": "Yes, and please bring a sharp pencil too."
+          }
+        }
+      ]
+    }
+  ]
+}

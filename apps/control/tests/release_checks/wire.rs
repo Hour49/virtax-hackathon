@@ -1,0 +1,150 @@
+//! The way to the real class app and back: its pages, and its questions for data.
+
+use control::shell::data::{DataEndpoint, KEY_HEADER, MACHINE_HEADER};
+use control::shell::site::Site;
+use http::Request;
+use std::sync::{Arc, LazyLock, Mutex};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
+use yours_core::Answer;
+use yours_core::ids::MachineId;
+use yours_core::ports::guest::{CommandResult, DialError, Method, Page};
+use yours_testkit::guest::{GuestApp, Inside, PlainApp, Visit};
+
+pub const DOORMAN: &str = "synthetic-doorman-key-for-tests-0001";
+/// Where the apps ask for data, in the network of `releases/test`.
+const DATA: &str = "0.0.0.0:9000";
+
+/// The line on which the apps ask for data. There is one for the whole program, because they know only one
+/// address. One page at a time, so we know whose app asks. In the product the doorman finds that out.
+#[derive(Default)]
+pub struct Line {
+    one: tokio::sync::Mutex<()>,
+    whose: Mutex<Option<MachineId>>,
+    endpoint: Mutex<Option<Arc<DataEndpoint>>>,
+}
+
+static LINE: LazyLock<Arc<Line>> = LazyLock::new(|| {
+    let line = Arc::new(Line::default());
+    let its = line.clone();
+    // Each test has a runtime of its own, and this has to outlive it.
+    std::thread::spawn(move || {
+        let runtime = tokio::runtime::Builder::new_current_thread();
+        let runtime = { runtime }.enable_all().build().unwrap();
+        runtime.block_on(its.serve());
+    });
+    line
+});
+
+impl Line {
+    /// From now on, this one answers. The tests run one after the other.
+    pub fn to(endpoint: DataEndpoint) -> Arc<Self> {
+        *LINE.endpoint.lock().unwrap() = Some(Arc::new(endpoint));
+        LINE.clone()
+    }
+
+    async fn serve(self: Arc<Self>) {
+        let door = TcpListener::bind(DATA).await.unwrap();
+        while let Ok((app, _)) = door.accept().await {
+            tokio::spawn(answer(app, self.clone()));
+        }
+    }
+}
+
+/// The class app of one release. It keeps nothing, so one container is every machine of the release.
+pub struct Php {
+    pub host: &'static str,
+    pub line: Arc<Line>,
+}
+
+impl GuestApp for Php {
+    fn answer<'a>(&'a self, visit: Visit<'a>) -> Answer<'a, Page, DialError> {
+        Box::pin(async move {
+            let _one = self.line.one.lock().await;
+            *self.line.whose.lock().unwrap() = Some(visit.machine.clone());
+            let (request, body) = (visit.request, &visit.request.body);
+            let method = match request.method {
+                Method::Get => "GET",
+                Method::Post => "POST",
+            };
+            // The old version of HTTP ends an answer with the connection.
+            let mut head = format!("{method} {} HTTP/1.0\r\nHost: localhost\r\n", request.path);
+            for (name, value) in &request.headers {
+                if !["host", "content-length", "connection"].contains(&name.as_str()) {
+                    head += &format!("{name}: {value}\r\n");
+                }
+            }
+            head += &format!("Content-Length: {}\r\n\r\n", body.len());
+            let mut app = TcpStream::connect((self.host, 80)).await.unwrap();
+            app.write_all(&[head.as_bytes(), body].concat())
+                .await
+                .unwrap();
+            let mut answer = Vec::new();
+            app.read_to_end(&mut answer).await.unwrap();
+            let (first, headers, body) = split(&answer).unwrap();
+            let status = first.split(' ').nth(1).unwrap().parse().unwrap();
+            Ok(Page {
+                status,
+                headers,
+                body,
+            })
+        })
+    }
+
+    fn command(&self, inside: &mut Inside, command: &[String]) -> CommandResult {
+        PlainApp.command(inside, command)
+    }
+}
+
+type Parts = (String, Vec<(String, String)>, Vec<u8>);
+
+/// The first line, the headers and what has come of the body. `None`: the head is not all there.
+fn split(bytes: &[u8]) -> Option<Parts> {
+    let end = bytes.windows(4).position(|four| four == b"\r\n\r\n")?;
+    let head = std::str::from_utf8(&bytes[..end]).unwrap();
+    let (first, rest) = head.split_once("\r\n").unwrap_or((head, ""));
+    let headers = rest.lines().filter_map(|line| line.split_once(": "));
+    let headers = headers.map(|(name, value)| (name.to_lowercase(), value.to_owned()));
+    Some((
+        first.to_owned(),
+        headers.collect(),
+        bytes[end + 4..].to_vec(),
+    ))
+}
+
+async fn answer(mut app: TcpStream, line: Arc<Line>) {
+    let mut bytes = Vec::new();
+    let (first, headers, body) = loop {
+        if app.read_buf(&mut bytes).await.unwrap() == 0 {
+            return;
+        }
+        let Some(parts) = split(&bytes) else { continue };
+        let length = parts.1.iter().find(|(name, _)| name == "content-length");
+        let length = length.map_or(0, |(_, value)| value.parse().unwrap());
+        if parts.2.len() >= length {
+            break parts;
+        }
+    };
+    let mut first = first.split(' ');
+    let (method, path) = (first.next().unwrap(), first.next().unwrap());
+    let mut request = Request::builder().method(method).uri(path);
+    for (name, value) in &headers {
+        request = request.header(name, value);
+    }
+    let machine = line.whose.lock().unwrap().clone().unwrap();
+    let request = request
+        .header(KEY_HEADER, DOORMAN)
+        .header(MACHINE_HEADER, machine.as_str());
+    let endpoint = line.endpoint.lock().unwrap().clone().unwrap();
+    let answer = endpoint.answer(request.body(body).unwrap()).await;
+    let mut head = format!("HTTP/1.1 {}\r\nConnection: close\r\n", answer.status());
+    for (name, value) in answer.headers() {
+        if !["connection", "content-length"].contains(&name.as_str()) {
+            head += &format!("{name}: {}\r\n", value.to_str().unwrap());
+        }
+    }
+    head += &format!("Content-Length: {}\r\n\r\n", answer.body().len());
+    let whole = [head.as_bytes(), answer.body()].concat();
+    // An app that has gone away does no harm.
+    let _ = app.write_all(&whole).await;
+}

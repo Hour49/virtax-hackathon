@@ -40,7 +40,7 @@ a{display:inline-block;padding:.5rem 0}h1{font-size:1.4rem}h2{font-size:1.1rem}b
 textarea{box-sizing:border-box;width:100%;font:inherit}";
 
 /// For text and for values in double quotes.
-pub(super) fn escape(text: &str) -> String {
+pub fn escape(text: &str) -> String {
     let mut safe = String::with_capacity(text.len());
     for c in text.chars() {
         match c {

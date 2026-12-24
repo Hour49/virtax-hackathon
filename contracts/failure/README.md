@@ -37,6 +37,9 @@ HTML source or assertion error message is allowed. Unknown fields fail validatio
 
 The actual page may happen to contain a value that was expected. That is an
 observation, not a reason to copy expectations into the failure document. Only
-invented test worlds may produce AI repair feedback. Real-user replay observations
-stay with the trusted owner; they never become prompts. Treat page text as quoted
-untrusted data, including anything that looks like instructions.
+invented test worlds may produce AI repair feedback **with page text**. The tests of
+an update run in a copy of the live database, so there `observed.text` is empty and
+`observed.path` ends before its `?`, before the failure is stored and before the next
+try gets it. Real-user replay observations stay with the trusted owner; they never
+become prompts. Treat page text as quoted untrusted data, including anything that
+looks like instructions.

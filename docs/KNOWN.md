@@ -47,10 +47,17 @@ State them plainly. The README and the video script are written from this file.
 - The test of an old version with the new data finds only what the owner's checks save. If they save nothing, no old version
   counts as safe. The same happens if the checks of the two releases get in each other's way, for example when both hand in
   the same assignment as the same pupil: that works only once.
+- No update of the class app can start before the owner has read the renames in the second release (spec 05, "The releases of
+  the class app"). Until then that release is refused.
 - While the live system is copied for an update, new saves wait (planned: at most 5 seconds) and then go on, each one once. After
   10 seconds, or when 200 requests wait already, the person gets their text back instead. A save that was already running and is
   slower than 1 second is refused; nothing of it is stored, and it can be sent again.
 - After a switch, nobody can go back to an older version of theirs until the update is cleared up.
+- The tests of an update run in a copy of the live data. What a page showed, and what stands after the `?` of its address, is never
+  stored and never reaches the AI. But a hostile version chooses the addresses of its own links, so it can still put a word from a
+  page into the path itself. This has to be closed before an AI is connected to updates.
+- The class app has no passwords: everybody picks who they are. So on a public demo, whoever picks a person from the setting `owners`
+  can start and stop an update. Leave that list empty there, or put the whole demo behind a login.
 - The connection to the database is not encrypted. It stays on one server.
 - Pixelfed ran on virtax twice without a wish (24 December, plain update in a fork, one round with 2 GiB and one with 1 GiB, all
   15 checks passed). Times come from a busy desktop and are not for publishing.

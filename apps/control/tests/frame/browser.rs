@@ -3,6 +3,7 @@
 
 use crate::stage::{HOST, Stage};
 use control::frame::{FORM_ID, Frame, Outside, Settings, TestPerson};
+use control::shell::site::Site;
 use http::{HeaderValue, Method, Request, Response};
 use scraper::{Html, Selector};
 use std::collections::BTreeMap;
@@ -50,7 +51,9 @@ pub fn people() -> Vec<TestPerson> {
 
 pub struct Ours {
     pub stage: Stage,
-    pub frame: Frame,
+    pub frame: Arc<Frame>,
+    /// `None`: a stand-in that only says who asks.
+    manage: Option<Arc<dyn Site>>,
 }
 
 impl Ours {
@@ -59,6 +62,14 @@ impl Ours {
     }
 
     pub async fn with(change: impl FnOnce(&mut Settings)) -> Arc<Self> {
+        Self::with_pages(change, |_, _| None).await
+    }
+
+    /// With real pages on `manage`.
+    pub async fn with_pages(
+        change: impl FnOnce(&mut Settings),
+        manage: impl FnOnce(&Stage, &Arc<Frame>) -> Option<Arc<dyn Site>>,
+    ) -> Arc<Self> {
         let stage = Stage::new().await;
         let outside = Outside {
             live: stage.watch.clone(),
@@ -69,8 +80,13 @@ impl Ours {
         };
         let mut settings = Settings::new("https", HOST, people());
         change(&mut settings);
-        let frame = Frame::new(outside, settings);
-        Arc::new(Self { stage, frame })
+        let frame = Arc::new(Frame::new(outside, settings));
+        let manage = manage(&stage, &frame);
+        Arc::new(Self {
+            stage,
+            frame,
+            manage,
+        })
     }
 
     pub fn browser(self: &Arc<Self>) -> Browser {
@@ -81,10 +97,12 @@ impl Ours {
         }
     }
 
-    /// The pages on `manage` are not built yet, so this one only says who asks.
     async fn answer(&self, request: Request<Vec<u8>>) -> Response<Vec<u8>> {
         if request.headers()["host"] != MANAGE {
             return self.frame.answer(request).await;
+        }
+        if let Some(manage) = &self.manage {
+            return manage.answer(request).await;
         }
         match self.frame.session(&request).await {
             Ok(session) => Response::new(format!("<b>{}</b>", session.person).into_bytes()),
@@ -157,7 +175,7 @@ impl Browser {
             let answer = self.ours.answer(request).await;
             assert_ne!(answer.status(), 501, "not built yet");
             self.take_cookies(&host, &answer);
-            if host != MANAGE || answer.status() != 200 {
+            if host != MANAGE || answer.status() != 200 || self.ours.manage.is_some() {
                 assert_ours(&answer);
             }
             self.assert_no_secret(&answer);
