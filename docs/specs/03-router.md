@@ -63,7 +63,7 @@ An update changes the app of everybody at one moment. Each person hears in one p
 
 | Why | They keep the old one, because | It could not come along, because | In the ledger |
 |---|---|---|---|
-| `DidNotWork` | the new one did not work in our tests. | it did not work in our tests. | The last try made nothing usable, or one of its tests failed, or the test of this person's records |
+| `DidNotWork` | the new one did not work in our tests. | it did not work in our tests. | The last try made nothing usable, or one of its tests failed, also if it was about somebody else's records |
 | `LooksDifferent` | a page of the new one looks different. | a page of it looks different now. | No test failed, the comparison says "looks different", and the owner has not said yes |
 | `BuiltOnAnother` | it is built on another version that could not come along. | the same | No try has begun |
 | `NotSure` | we could not test the new one completely. | we could not test it completely. | Everything else, also a version that was in no test |
