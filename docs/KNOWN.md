@@ -148,6 +148,9 @@ State them plainly. The README and the video script are written from this file.
 - **That comparison is strict, so it also refuses rebuilt wishes that are fine** but save or work in another way than before: all
   ticks of a task are saved in one go, old ticks are rewritten once in a new form, there are links instead of a box to choose from,
   a button has another text, a list has another order, put-away messages are in a folded part of the same page, or a warning has a page of its own.
+- **The comparison does not notice what a release itself does to old data.** If a database change spoils old rows, the new app and the rebuilt version
+  show the same damage, and that counts as right. What notices it today is the owner's check that reads old tasks, messages and hand-ins by their
+  number, in the copy of the live data (`checks/pages.json` of a release). It sees only the rows that it names. Found by reading, not run.
 - **Of 20 planted faults, 19 are noticed by at least one of our tests, and the comparison stops 11 of 20 harmless changes by mistake** (`evidence/faults/`,
   containers, no virtax). It asks a person about 8 more, so only one goes through by itself. For two of the 19, names of other pupils on a page or
   in its source, we made a rule after we had seen that nobody notices them (17 before). Nobody notices a wrong order that shows only next to a later deadline. Of the eleven false alarms, three come only from one renamed label, two only from a page that is
