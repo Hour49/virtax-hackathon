@@ -1,7 +1,7 @@
 //! What people see from outside, through the router, during an update.
 
 use crate::savers::{Person, ask, between, is_over, now};
-use crate::wishes::{MISSED, PUT_AWAY, WEEK};
+use crate::wishes::{HANDED_IN, MISSED, PUT_AWAY, WEEK};
 use control::frame::{FORM_ID, Pages};
 use control::router::{OurPage, OurPages};
 use std::fs::OpenOptions;
@@ -12,10 +12,11 @@ use tokio::time::sleep;
 use yours_core::choice::{Notice, WhyNot};
 
 /// Who, their page, and what only their wish puts there. The last one has no wish.
-const PEOPLE: [(&str, &str, &str); 4] = [
+const PEOPLE: [(&str, &str, &str); 5] = [
     (MISSED.author, "/", "Missed deadlines"),
     (PUT_AWAY.author, "/messages", "Messages to deal with"),
     (WEEK.author, "/", "This week"),
+    (HANDED_IN.author, "/", "Tasks handed in"),
     ("teacher-2", "/", "Missed deadlines"),
 ];
 /// A page that only release 2 has. It is in every menu.
@@ -78,7 +79,8 @@ fn ours() -> Vec<(String, &'static str)> {
         Notice::OldVersionStays(why),
         Notice::VersionLeftBehind(why),
     ] {
-        pages.push((OurPage::AfterUpdate { notice }, "asked-to-open-again"));
+        // Not a good page, and not a broken one: whoever had the app open hears it once (spec 03).
+        pages.push((OurPage::AfterUpdate { notice }, "told-of-the-update"));
     }
     let title = |page: &OurPage| title(&String::from_utf8(Pages.html(page)).unwrap()).to_owned();
     pages

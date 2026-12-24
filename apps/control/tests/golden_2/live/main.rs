@@ -4,12 +4,12 @@
 //! - `saves ADDRESS FILE PAUSE FROM TO AT_ONCE PERSON...`: these people save through the router, until the
 //!   file `FILE.stop` is there. Each save is a line in FILE.
 //! - `limits`: how many messages one person may send in a day, and how much text.
-//! - `watches ADDRESS FILE`: the four people of this run open their app, one after the other, again and
+//! - `watches ADDRESS FILE`: the five people of this run open their app, one after the other, again and
 //!   again. What each of them saw is a line in FILE.
 //! - `puts-away ADDRESS TEXT`: the parent with the wish about messages puts the one with this text away.
 //! - `still-away ADDRESS TEXT`: whether that message is still away for them, and others are not.
-//! - `PROFILE wishes WISHES`: before `control` starts, three people get a version with code and a check from first
-//!   test 2, and use it from then on.
+//! - `PROFILE wishes EVIDENCE`: before `control` starts, four people get a version with code and a check from
+//!   `evidence/`, and use it from then on.
 //! - `PROFILE serves STEPS`: `control`, and each line on the input is one thing that the owner does (see
 //!   `desk.rs`). Every change of a version in the update is a line in the file STEPS.
 #![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]

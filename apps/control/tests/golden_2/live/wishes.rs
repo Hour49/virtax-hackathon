@@ -1,5 +1,5 @@
-//! Three wishes of first test 2, with the code and the checks that the AI wrote there
-//! (`evidence/first-test-2/run`, build 1). Nothing here is written for this run.
+//! Four wishes, with the code and the checks that the AI wrote for them: three of first test 2, and one that came
+//! later (`evidence/fourth-wish`). Nothing of them is written for this run.
 
 use crate::stage::Stage;
 use control::wiring::system::SystemClock;
@@ -20,7 +20,7 @@ use yours_wishes::change::{apply, parse};
 /// A wish that somebody uses from the beginning.
 pub struct Wish {
     pub id: &'static str,
-    /// The folder in first test 2.
+    /// In `evidence/`.
     folder: &'static str,
     pub author: &'static str,
     /// Under which its small records are stored. The code of first test 2 has this name in it.
@@ -32,7 +32,7 @@ pub struct Wish {
 /// Git can put it into release 2, and then a page is broken. In first test 2 the AI adapted it at its first try.
 pub const MISSED: Wish = Wish {
     id: "missed-deadlines",
-    folder: "wish-01",
+    folder: "first-test-2/run/wish-01",
     author: "teacher-1",
     family: "family-missed",
     words: "Show me who has missed two deadlines in a row.",
@@ -40,7 +40,7 @@ pub const MISSED: Wish = Wish {
 /// Its check fills in a label that release 2 has renamed, so it can't pass there.
 pub const WEEK: Wish = Wish {
     id: "this-week",
-    folder: "wish-03",
+    folder: "first-test-2/run/wish-03",
     author: "parent-2",
     family: "family-week",
     words: "Show me one page with everything for this week.",
@@ -48,12 +48,20 @@ pub const WEEK: Wish = Wish {
 /// It saves small records, and git can't put it into release 2. In first test 2 the AI adapted it at its first try.
 pub const PUT_AWAY: Wish = Wish {
     id: "put-away",
-    folder: "wish-09",
+    folder: "first-test-2/run/wish-09",
     author: "parent-1",
     family: "family-steps",
     words: "Let me put away messages I've dealt with, so I only see the ones I still have to do something about.",
 };
-pub const ALL: [Wish; 3] = [MISSED, WEEK, PUT_AWAY];
+/// Git can put it into release 2, and nothing breaks there. So nobody has to ask the AI. It saves no records.
+pub const HANDED_IN: Wish = Wish {
+    id: "handed-in",
+    folder: "fourth-wish/run/wish-11",
+    author: "pupil-3",
+    family: "family-handed-in",
+    words: "At the top of my home page, tell me how many of my tasks I have handed in.",
+};
+pub const ALL: [Wish; 4] = [MISSED, WEEK, PUT_AWAY, HANDED_IN];
 
 fn read_change(file: &Path) -> Option<Change> {
     let text = std::fs::read_to_string(file).ok()?;
@@ -94,13 +102,13 @@ fn hashes(files: &[SourceFile]) -> BTreeMap<FilePath, Hash> {
 }
 
 /// Each author uses their version from now on.
-pub async fn put_in(stage: &Stage, wishes: &Path) {
+pub async fn put_in(stage: &Stage, evidence: &Path) {
     let release = ReleaseId::new("release-1").unwrap();
     let (ledger, fleet) = (&stage.live.ledger, &stage.live.fleet);
     let base = ledger.base(&release).await.unwrap().unwrap();
     let app = app_files("class-app");
     for wish in ALL {
-        let folder = wishes.join(wish.folder).join("build-1");
+        let folder = evidence.join(wish.folder).join("build-1");
         let change = read_change(&folder.join("change.txt")).unwrap();
         let check = std::fs::read_to_string(folder.join("check.json")).unwrap();
         let check = serde_json::from_str(&check).unwrap();
@@ -122,7 +130,8 @@ pub async fn put_in(stage: &Stage, wishes: &Path) {
             clean_point: fleet.publish(&new).await.unwrap(),
             made_by: MadeBy {
                 model: "claude-opus-5-6".to_owned(),
-                prompt_version: "first-test-2".to_owned(),
+                // Where it is written down how the AI was asked.
+                prompt_version: wish.folder.to_owned(),
             },
         };
         let record = VersionRecord {

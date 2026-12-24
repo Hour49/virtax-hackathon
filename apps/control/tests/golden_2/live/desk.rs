@@ -2,6 +2,7 @@
 //! does, one line at a time, and gets one line as the answer. It goes when `control` has the owner's page
 //! about updates: then the script presses the buttons there.
 
+use crate::savers::now;
 use control::shell::data::DataEndpoint;
 use control::shell::serve::{Entrance, Shell};
 use control::shell::settings::Settings;
@@ -98,7 +99,12 @@ async fn patiently<'a, T>(read: impl Fn() -> Answer<'a, T, LedgerError>) -> T {
         match read().await {
             Ok(found) => {
                 if start.elapsed() > Duration::from_secs(1) {
-                    eprintln!("a look into the ledger waited {:?}", start.elapsed());
+                    // With the time, to put it beside a page that somebody waited for.
+                    eprintln!(
+                        "{} a look into the ledger waited {:?}",
+                        now(),
+                        start.elapsed()
+                    );
                 }
                 return found;
             }

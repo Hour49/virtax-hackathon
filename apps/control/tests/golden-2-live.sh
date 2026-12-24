@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Golden path 2 on real virtax, in the VM of infra/. Nobody else may be using it.
 #
-# The class app is updated from release 1 to release 2 while people use it. Three of them have a version, with
-# code and checks from first test 2. What each check here would show if something were broken is in
+# The class app is updated from release 1 to release 2 while people use it. Four of them have a version, with
+# code and checks from evidence/. What each check here would show if something were broken is in
 # docs/specs/05-update-tester.md, "Golden path 2 on virtax".
 #
 # Everything is `control` with its own wiring, and nothing stands in for a part of it. A test program starts it
@@ -13,13 +13,11 @@
 # AI=claude sets up `claude -p` with the sign-in of whoever starts this (spec 04). That is for their own wishes and
 # their own computer only, and it uses their plan. Its ledger allows 3 dollars at list prices.
 #
-# COMES has the wishes that have to come along ("missed-deadlines put-away"). Without an AI none can: git alone
-# can't move any of these three.
+# COMES has the wishes that have to come along ("missed-deadlines put-away"). Git alone
+# can move only handed-in.
 #
 # PLANTED has the wishes whose first answer of the AI is one that we made wrong on purpose (evidence/golden-2/planted,
 # with one mistake that only the comparison can see). It needs AI=claude: the AI gets the reason and one more try.
-#
-# FIRST_TEST_2 is the folder `run` of first test 2, for as long as evidence/first-test-2 is not in this branch.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -29,8 +27,6 @@ case $AI in off | claude) ;; *) echo "AI is off or claude" >&2; exit 2 ;; esac
 . "$ROOT/infra/lib.sh"
 [ $# = 0 ] || die "usage: $0"
 [ -z "$PLANTED" ] || [ "$AI" = claude ] || die "PLANTED needs AI=claude"
-wishes=${FIRST_TEST_2:-$ROOT/evidence/first-test-2/run}
-[ -d "$wishes/wish-01/build-1" ] || die "$wishes is not the folder 'run' of first test 2"
 RUN=golden2-$(random)
 RESULTS=evidence/golden-2/results
 . "$HERE/in-the-vm.sh"
@@ -41,17 +37,17 @@ PUBLIC=127.0.0.1:18180
 DATA=127.0.0.1:18110
 
 work=$(mktemp -d)
-control='' desk='' savers='' watcher='' probe='' to_probe=''
+control='' desk='' savers='' watcher='' waits='' probe='' to_probe=''
 clean() {
     local code=$? pid
     trap - EXIT
-    for pid in $control $desk $savers $watcher; do kill -9 "$pid" 2>/dev/null || true; done
+    for pid in $control $desk $savers $watcher $waits; do kill -9 "$pid" 2>/dev/null || true; done
     stop_probe || true
     [ "$code" = 0 ] || tail -n 6 "$work"/*.said >&2 || true
     # One that was just starting can be back for a moment after the stop, so there is a second try.
     remove_ours "$RUN" || remove_ours "$RUN" || code=1
     clean_vm || code=1
-    if [ -n "${KEEP:-}" ]; then cp "$work"/{*.said,saves,seen,memory,found,steps,machines,people,live.ledger} "$KEEP"/ || true; fi
+    if [ -n "${KEEP:-}" ]; then cp "$work"/{*.said,saves,seen,memory,found,steps,machines,people,live.ledger,waits} "$KEEP"/ || true; fi
     if [ -n "${KEEP:-}" ] && [ -d "$work/ai/answers" ]; then cp -r "$work/ai/answers" "$KEEP"/ || true; fi
     rm -r "${work:?}"
     [ "$code" = 0 ] && say "all checks passed, everything removed" || say "FAILED, see above"
@@ -124,6 +120,7 @@ memory() { # TEXT: what virtax gave, and what is really in use
         awk '{ printf "in use on the server %d MiB, of that held by machines and points %d, by virtax'"'"'s storage %d", $2, $3, $4 }')"
 }
 
+load() { echo "            load of this computer, $1: $(cut -d ' ' -f 1-3 /proc/loadavg) (1, 5 and 15 minutes), $(nproc) processors"; } # TEXT
 row() { sql "$1" "SELECT concat_ws(' ', (SELECT release FROM release), (SELECT open FROM gate),
     (SELECT count(*) FROM information_schema.columns WHERE table_name = 'messages' AND column_name = 'teacher_only'),
     (SELECT count(*) FROM information_schema.columns WHERE table_name = 'assignments' AND column_name = 'deadline'))"; } # MACHINE
@@ -172,14 +169,14 @@ start_control
 ready
 stop_control
 
-part "three people have a version, and one has none"
-"$program" "$work/live.json" wishes "$wishes" 2>"$work/wishes.said"
+part "four people have a version, and one has none"
+"$program" "$work/live.json" wishes "$ROOT/evidence" 2>"$work/wishes.said"
 start_desk
 "$program" watches "$PUBLIC" "$work/seen" 2>"$work/watcher.said" &
 watcher=$!
-for who in teacher-1 parent-1 parent-2; do soon 60 sees "$who" old-with-wish-says-nothing; done
+for who in teacher-1 parent-1 parent-2 pupil-3; do soon 60 sees "$who" old-with-wish-says-nothing; done
 soon 60 sees teacher-2 old-plain-says-nothing
-echo "            each sees the old release, three with their wish and one without"
+echo "            each sees the old release, four with their wish and one without"
 save_with 800 1 25 3 teacher-1 pupil-1 pupil-2 teacher-2 pupil-6
 away=save-pupil-1-1
 is_saved() { grep -q " $away saved\$" "$work/saves" 2>/dev/null; }
@@ -191,7 +188,12 @@ echo "            machines, disks, networks, points: $before"
 memory "before the update"
 
 part "the owner begins the update"
-begun=$(ms) stands='' copied='' asked='' switching=
+# What a page waited for, if it waited long. The database is asked through virtax, as `control` does it.
+python3 "$HERE/control_waits.py" "$desk" "$work/live.ledger" "$work/waits" \
+    vx machine exec "$(live_database)" --no-terminal --timeout 10s -- su postgres -c 'psql -qAtc "SELECT 1"' 2>"$work/waits.said" &
+waits=$!
+load "when the update begins"
+begun=$(ms) stands='' copied='' asked='' switching='' switches=''
 desk begin release-2
 echo "            $heard"
 expect "it has begun" yes "$([[ "$heard" == "Ok("* ]] && echo yes)"
@@ -202,7 +204,9 @@ while :; do
     if [ "$heard" != "$stands" ]; then
         stands=$heard
         took "$begun" "$stands"
+        load "then"
     fi
+    case "$stands" in Switching* | Done*) switches=${switches:-$(ms)} ;; esac
     case "$stands" in
     Planned* | '') ;;
     *) if [ -z "$copied" ]; then
@@ -213,14 +217,14 @@ while :; do
         expect "nobody who saved during the copy was refused" 0 "$(not_saved "$begun")"
         # Two people save now and then while the versions are tested.
         # Each may send 50 a day, and this is enough for the 45 minutes of the loop.
-        save_with 40000 1 40 2 pupil-3 pupil-4 pupil-5 pupil-6
+        save_with 46000 1 40 2 pupil-4 pupil-5 pupil-6
     fi ;;
     esac
     case "$stands" in
     *" asks-the-owner "*)
         [ -z "$asked" ] || die "it asks a second time: $stands"
         asked=$stands
-        for who in teacher-1 parent-1 parent-2; do expect "$who still sees their old version" "page old-with-wish-says-nothing" "$(last_seen "$who")"; done
+        for who in teacher-1 parent-1 parent-2 pupil-3; do expect "$who still sees their old version" "page old-with-wish-says-nothing" "$(last_seen "$who")"; done
         desk found
         echo "$heard" >"$work/found"
         stop_savers
@@ -246,7 +250,7 @@ switching=${switching:-$begun}
 echo "            a save during the switch waited $(longest "$switching")"
 stop_savers
 
-part "what became of the three versions"
+part "what became of the four versions"
 desk found
 echo "$heard" >"$work/found"
 jq -c . "$work/found"
@@ -295,13 +299,15 @@ stands_for() { # WISH PERSON: did it come along or not as it had to, and is its 
 stands_for missed-deadlines teacher-1
 stands_for put-away parent-1
 stands_for this-week parent-2
+stands_for handed-in pupil-3
+expect "handed-in: git moved it, and nobody asked the AI" "carried_over 1" "$(of_wish handed-in '"\(.tries.last.built.how) \(.tries.number)"')"
 expect "teacher-2 is on the main app" main "$(version_of teacher-2)"
 
 part "what people see"
 switched=$(ms)
 sleep 10
 shows[teacher-2]=new-plain-says-nothing
-for who in teacher-1 parent-1 parent-2 teacher-2; do
+for who in teacher-1 parent-1 parent-2 pupil-3 teacher-2; do
     page=${shows[$who]}
     # In a shell of its own: the checks after it have to run also if this one fails.
     (soon 60 sees "$who" "$page") || true
@@ -312,13 +318,31 @@ done
 # On the main app nothing can be put away.
 case "${shows[parent-1]}" in *-with-wish-*) wanted=away ;; *) wanted='the wish is not there' ;; esac
 expect "the message is still away for whoever has the wish, and the others are there" "$wanted" "$("$program" still-away "$PUBLIC" "$away")"
-touch "$work/seen.stop"
+touch "$work/seen.stop" "$work/waits.stop"
 wait "$watcher"
+wait "$waits"
+waits=''
+echo "            each page that took over 2 s or was broken, and what control waited for meanwhile (up to a second later):"
+awk 'NR == FNR { at[NR] = $1; what[NR] = $2; ms[NR] = $3; n = NR; next }
+    $2 - $1 > 2000 || $4 == "broken" { disk = cpu = late = asked = many = longest = 0
+        for (i = 1; i <= n; i++) if (at[i] >= $1 && at[i] <= $2 + 1000) {
+            if (what[i] == "disk") disk += 100; else if (what[i] == "cpu") cpu += ms[i]
+            else if (what[i] == "late") late += ms[i]; else if (what[i] == "commit") { many++; if (ms[i] > longest) longest = ms[i] }
+            else if (ms[i] > asked) asked = ms[i] }
+        printf "            %s %s %s, %d ms: %d commits into the ledger, the longest %d ms, its thread on the disk %d ms, no processor %d ms (all threads), this computer late %d ms, the database asked beside it %d ms\n",
+            $3, $4, $5, $2 - $1, many, longest, disk, cpu, late, asked }' "$work/waits" "$work/seen"
 watcher=''
 echo "            in the whole run: $(seen_since 0 | kinds)"
 echo "            since the owner's yes: $(seen_since "$switching" | kinds)"
 echo "            the longest wait for a page was $(awk '$2 - $1 > most { most = $2 - $1 } END { print most }' "$work/seen") ms"
-expect "nobody saw a broken page" 0 "$(others_since 0 'page|asked-to-wait|asked-to-open-again')"
+echo "            the commits into the ledger, by journal: $(awk '$2 == "commit" { print $3 }' "$work/waits" | sort -n |
+    awk '{ ms[NR] = $1 } END { if (!NR) print "none seen"; else printf "%d, middle %d ms, 99%% under %d ms, longest %d ms", NR, ms[int((NR + 1) / 2)], ms[int(NR * 0.99 + 0.99)], ms[NR] }'), at most $(
+    awk '$2 == "commit" { n[int($1 / 1000)]++ } END { for (s in n) if (n[s] > most) most = n[s]; print most + 0 }' "$work/waits") in one second"
+expect "nobody saw a broken page" 0 "$(others_since 0 'page|asked-to-wait|asked-to-open-again|told-of-the-update')"
+# Whoever has the app open at the switch hears of it at the next click, once (spec 03, status 409).
+echo "            told of the update in the page that was open: $(awk '$4 == "told-of-the-update" { printf "%s after %d ms, ", $3, $2 - since }' since="$switches" "$work/seen")"
+expect "nobody was told of the update twice, or before the switch" 0 "$(awk -v since="$switches" \
+    '$4 == "told-of-the-update" && ($2 < since || n[$3]++) { wrong++ } END { print wrong + 0 }' "$work/seen")"
 expect "after the switch, nobody was asked to wait or to open it again" 0 "$(others_since "$switched" page)"
 
 part "the database, and what is left"
@@ -349,6 +373,7 @@ if [ "$AI" = claude ]; then
     sed 's/^/            /' "$work/ai/spent.jsonl"
 fi
 memory "after the update"
+load "after the update"
 sql "$database" "SELECT version, count(*) FROM access GROUP BY version" >"$work/people"
 end_desk() { exec {to_desk}>&-; wait "$desk"; desk=''; exec {from_desk}<&-; }
 end_desk

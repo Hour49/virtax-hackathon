@@ -12,7 +12,8 @@ in_vm() { "$INFRA/vm.sh" ssh "$@"; }
 store='' tunnel='' installs=''
 
 # keep_output NAME ARGUMENT...: starts the script once more with these arguments, and keeps everything it says
-# in a file of its own in RESULTS, also when it fails. In that second start it does nothing.
+# in a file of its own in RESULTS, also when it fails. In that second start it does nothing. BESIDE says in one line
+# what else may run on this computer meanwhile.
 RESULTS=${RESULTS:-evidence/golden-3/results}
 keep_output() {
     [ -z "${OUTPUT_IS_KEPT:-}" ] || return 0
@@ -27,6 +28,7 @@ keep_output() {
         echo "virtax:   $(use_our_vm && vx version)"
         echo "computer: one server in a VM (nested, 8 processors, 8 GiB, kernel $(in_vm uname -r)) on a busy desktop PC"
         echo "          ($(sed -n 's/^model name\s*: //p' /proc/cpuinfo | head -1), load $(cut -d ' ' -f 1 /proc/loadavg) at the start). Times are not for publishing"
+        echo "beside:   ${BESIDE:-nobody has written down what else ran on this computer}"
         echo
     } >"$file"
     # What ends the script also reaches `tee`. It has to stay until the cleanup is over, or that dies at its first word.

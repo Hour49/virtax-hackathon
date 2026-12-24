@@ -174,9 +174,9 @@ State them plainly. The README and the video script are written from this file.
 - What a person can do on virtax today: open the class app in a browser, choose an invented person, use its pages, save, and
   find it again after a restart of `control`. They can't make a wish, get a version of their own or see an update yet.
 - Not built yet: sharing a version, the pages for the owner, and the tool for the final measurements.
-- The comparison of pages and the building again of a wish by the AI have run on virtax once, with two wishes. The comparison said "looks
-  different" about both, so a person had to decide each time. It has not been seen to pass a wish by itself, or to find a planted fault, there.
-- An update is slow. In that run it took about 30 minutes, on a busy desktop: 335 to 600 seconds for the test of each old version alone.
+- The comparison of pages and the building again of a wish by the AI have run on virtax twice, with the same two wishes. The comparison said "looks
+  different" each time, so a person had to decide. It has not been seen to pass a wish by itself, or to find a planted fault, there.
+- An update is slow. In run 7 it took 24 minutes from "Begin" to the end, on a busy desktop. The test of an old version took 100 to 340 seconds of that.
 - `apps/control/tests/whole-update.sh` runs a whole update without virtax, through the `live` wiring of `control` with real
   Postgres databases and the real class app in both releases (24 December, four runs: each switched, one wish carried over by git, one kept on its
   old version). What is not real there: **virtax** (a fake, and containers in place of its machines, so it says nothing about isolation, forks of
@@ -185,9 +185,9 @@ State them plainly. The README and the video script are written from this file.
   search for people's records, the test of an old version, and in all but one of them the building again.
 - The way from a sentence to an accepted version works only offline, in the tests of our pages
   (`apps/control/tests/wishes`). Golden path 1 as a whole, with the router and with other people, has no test of its own
-  yet. A whole update ran on virtax five times on 24 December. In the last run two wishes were rebuilt by the AI and came along,
-  through `control` itself, but the script had to be helped by hand, so golden path 2 has not passed there in one piece yet:
-  `evidence/golden-2/results`.
+  yet. A whole update ran on virtax seven times on 24 December. In run 7 the script got to its end by itself, two wishes were
+  rebuilt by the AI and came along, and no save was lost. But one person got an error page (502), because a data request took over 2 seconds.
+  So golden path 2 has not passed there yet: `evidence/golden-2/README.md`.
 - After an update, each browser remembers for itself what it has told a person. So on a second device, or after deleting the
   cookies, they hear once more that their version came along or stays. The reason is one of four short ones and doesn't say which
   test failed.
