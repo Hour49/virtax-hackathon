@@ -22,3 +22,4 @@ yours-wishes.workspace = true
 
 [dev-dependencies]
 base64 = "0.22.1"
+tokio = { workspace = true, features = ["test-util"] }

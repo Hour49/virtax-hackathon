@@ -6,6 +6,7 @@ use crate::app::Who;
 use crate::browser::Browser;
 use crate::docker::{At, Shared, StandIn};
 use crate::program::{Demo, PARROT, alive, begin, recorded, settings};
+use control::manage::wishes::work::Wishing;
 use demo::cast::{ANA, DORIAN, IONA, LOOKS, MIRA, SAYS, TOMA};
 use demo::docker::Thing;
 use demo::recorded::{FAMILY, NO_ROOM, NOT_THE_NORMAL_APP, OTHER_WORDS};
@@ -15,7 +16,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
-use tokio::time::timeout;
+use tokio::time::{self, timeout};
 use yours_core::access::Role;
 
 const ELIA: &str = "pupil-3";
@@ -307,6 +308,41 @@ async fn ctrl_c_while_a_wish_is_made_leaves_nothing() {
     }
 }
 
+/// Docker could not do its part, so this person reads that the wish is kept and tried again. Then the pause before that is
+/// over, and nobody has really waited for it.
+async fn has_waited(browser: &Browser) {
+    let looks = async {
+        let is_kept = "It is kept. We try again by ourselves.";
+        while !browser.manage("/").await.contains(is_kept) {
+            tokio::task::yield_now().await;
+        }
+    };
+    // Only there so that a fault ends the test.
+    let waits = timeout(Duration::from_secs(60), looks).await;
+    assert!(waits.is_ok(), "{}", browser.manage("/").await);
+    time::pause();
+    time::advance(Wishing::PAUSE).await;
+    time::resume();
+}
+
+/// Nobody has to send it again.
+#[tokio::test]
+async fn a_wish_goes_on_when_the_trouble_with_docker_is_over() {
+    let (before, after) = calls().await;
+    for call in before + 1..=after {
+        let docker = StandIn {
+            at: Some(At::Fail(call)),
+            ..StandIn::default()
+        };
+        let (mut demo, public, _) = ready(docker, settings(alive())).await;
+        let iona = Browser::sign_in(public, IONA).await;
+        went_on(&iona.wishes(&words(Role::Parent)).await);
+        has_waited(&iona).await;
+        iona.waits_for("/trial/yes").await;
+        demo.stops().await.unwrap();
+    }
+}
+
 #[tokio::test]
 async fn a_failure_of_docker_during_a_wish_is_told_and_harms_nobody_else() {
     let (before, after) = calls().await;
@@ -368,6 +404,10 @@ async fn a_later_version_with_a_network_gets_no_page_and_nobody_else_notices() {
     let visited = shared.visited.lock().unwrap().clone();
     let first: BTreeSet<_> = first.into_iter().map(|one| one.id).collect();
     assert_eq!(visited, first);
+    // Her wish is not lost by that.
+    shared.wall_is_gone.store(false, Ordering::Relaxed);
+    has_waited(&iona).await;
+    iona.waits_for("/trial/yes").await;
     demo.stops().await.unwrap();
     assert_eq!(docker.left(), []);
 }

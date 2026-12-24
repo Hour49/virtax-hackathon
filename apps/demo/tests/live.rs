@@ -55,6 +55,20 @@ fn both_kinds(label: &str) -> (Vec<String>, Vec<String>) {
     ids.partition(|id| network(id) == "none")
 }
 
+/// The versions and the relays of a run. No version has a network, and each relay is in the closed one of a version of its own.
+fn without_a_network(label: &str) -> (Vec<String>, Vec<String>) {
+    let (versions, relays) = both_kinds(label);
+    let mut inside: Vec<_> = relays.iter().map(|id| network(id)).collect();
+    let mut wanted: Vec<_> = versions
+        .iter()
+        .map(|id| format!("container:{id}"))
+        .collect();
+    inside.sort();
+    wanted.sort();
+    assert_eq!(inside, wanted);
+    (versions, relays)
+}
+
 /// Waits until exactly these have this label.
 fn only_these_are_left(wanted: &[String], label: &str) {
     let began = Instant::now();
@@ -72,9 +86,15 @@ fn class_app() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guests/class-app")
 }
 
-/// On a computer with Tailscale, each one that is made or removed can break the internet for a moment.
-fn networks() -> String {
-    docker(&["network", "ls", "-q", "--no-trunc"])
+/// The networks that the demo could have made, by its label and by its name. Other programs on this computer make and remove
+/// their own at any time. The demo makes none: with Tailscale, each one can break the internet for a moment.
+fn networks() -> Vec<String> {
+    let ours = ["label", "name"].map(|what| {
+        let filter = format!("{what}={LABEL}");
+        docker(&["network", "ls", "-q", "--no-trunc", "--filter", &filter])
+    });
+    let ids = ours.iter().flat_map(|ids| ids.lines());
+    ids.map(str::to_owned).collect()
 }
 
 /// A port that was free a moment ago.
@@ -183,6 +203,7 @@ async fn three_people_use_the_real_app() {
     let before = networks();
     let program = Program::start();
     assert_eq!(networks(), before, "it has made a network");
+    without_a_network(&program.label());
     let public = program.public;
     let long = "/assignment?id=5";
 
@@ -237,7 +258,7 @@ fn is_closed_from_outside(id: &str) {
 #[ignore = "needs Docker: demo/test"]
 async fn a_version_is_shut_in() {
     let program = Program::start();
-    let (versions, relays) = both_kinds(&program.label());
+    let (versions, relays) = without_a_network(&program.label());
     let ids = versions.iter().chain(&relays);
     ids.for_each(|id| is_closed_from_outside(id));
     assert_eq!(
@@ -245,15 +266,6 @@ async fn a_version_is_shut_in() {
         4,
         "the normal app, Ana's, Mira's and the hostile one"
     );
-    // Each relay is in the closed network of one of them.
-    let mut inside: Vec<_> = relays.iter().map(|id| network(id)).collect();
-    let mut wanted: Vec<_> = versions
-        .iter()
-        .map(|id| format!("container:{id}"))
-        .collect();
-    inside.sort();
-    wanted.sort();
-    assert_eq!(inside, wanted);
     relays.iter().for_each(|id| has_no_rights(id));
 
     let hostile = hostile(&versions);
@@ -339,6 +351,12 @@ async fn two_wishes_are_made_in_the_real_app() {
     assert!(second.contains(" checked"), "{page}");
 
     assert_eq!(networks(), before, "it has made a network");
+    // Those of the wishes are made like the first four.
+    let (versions, relays) = without_a_network(&program.label());
+    assert!(versions.len() > 4, "no wish has a container");
+    let ids = versions.iter().chain(&relays);
+    ids.for_each(|id| is_closed_from_outside(id));
+    relays.iter().for_each(|id| has_no_rights(id));
     assert_eq!(program.ends_with("-INT"), Some(0));
     assert_eq!(labelled(LABEL), Vec::<String>::new());
 }
