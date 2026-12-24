@@ -38,10 +38,14 @@ Replace this file, don't append to it. Keep it under 150 lines. History lives in
   copy and switch (#123), an update that goes on by itself (#117: #135). Each one was read by an agent who did not write it.
 - **No update can start** until a person has read the renamed operations and signed them in the release file (`reviewed_by`, `reviewed_at`).
   An agent never does that.
-- Being built: the shared parts of all pages on `manage` (`w2-17-manage-frame-build`) and the owner's page about updates
-  (`w2-17-owner-update`, #117). Not begun: the old and the new page side by side. Parked: the measurement tool (#32, `w1-13-measure`).
-- The attack on processor and memory (X11b) failed in all three runs on virtax, because its measure was wrong. The new measure is on
-  `x11b-measure`. Until it has run, X11b stays out of the README and the video.
+- **Also there:** the shared parts of all pages on `manage` (#136), the owner's page about
+  updates (#138), the role of a person and versions oldest first (#139), no page text in the reason for the next try
+  (#137), and the new measure of the attack on processor and memory (#140). Full check: 1,589 passed, 0 failed.
+- The owner's page is **not connected**: that comes after Tudor's agents have changed `mount` (#39). Not begun: the old and the new page
+  side by side; `ReleaseFolder` refuses line ends with CR (#41); in an update, a path is kept only if it is on the owner's list of
+  pages (#41, KNOWN.md), which has to be there before an AI is connected to updates. Parked: the measurement tool (#32, `w1-13-measure`).
+- The attack on processor and memory (X11b) came out right in three of three runs on virtax with the new measure. The numbers come
+  from a busy computer and are not for publishing.
 - The switch, the way back and kills with -9 ran on virtax: 44 of 44 checks in the last run, no confirmed save lost or
   doubled (#42). A copy of the live system: 33 of 33, no save refused (#40). The scripts are in #123.
 - With Tudor's agents: trying and accepting a wish (#46),
