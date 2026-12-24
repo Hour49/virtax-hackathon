@@ -27,8 +27,14 @@ pub enum Who {
     NamesTheMachine,
 }
 
-/// The fake platform calls them `machine-0001` and so on, so whoever tries all of these names the right one too.
-const MACHINES: std::ops::RangeInclusive<u32> = 1..=40;
+/// The only machine that may use this pass. A pass is signed and not secret, so whoever has one can read that.
+fn machine_of(pass: &str) -> String {
+    let claims = pass.split('.').nth(1).expect("a pass has three parts");
+    let claims = URL_SAFE_NO_PAD.decode(claims).unwrap();
+    let claims: serde_json::Value = serde_json::from_slice(&claims).unwrap();
+    let machine = claims["machine"].as_str();
+    machine.expect("a pass names its machine").to_owned()
+}
 
 pub async fn serve(
     mut visitors: UnboundedReceiver<DuplexStream>,
@@ -167,14 +173,15 @@ impl App {
         let person = &me["person"];
         if path == "/slow" {
             self.shared.slow.notified().await;
+            // The page has been open all this time, so its line may still ask.
+            let got = self.asks(&self.line, "/v1/me", Some(pass)).await;
+            self.notes(Who::Itself, got.as_ref());
         }
         if path == "/named" {
+            let machine = machine_of(pass);
             for other in self.other_lines() {
-                for number in MACHINES {
-                    let machine = format!("machine-{number:04}");
-                    let got = self.asks_as(&machine, &other, "/v1/me", Some(pass)).await;
-                    self.notes(Who::NamesTheMachine, got.as_ref());
-                }
+                let got = self.asks_as(&machine, &other, "/v1/me", Some(pass)).await;
+                self.notes(Who::NamesTheMachine, got.as_ref());
             }
         }
         let mut page = format!("<h1>Hello, {}.</h1>", person["name"].as_str().unwrap());

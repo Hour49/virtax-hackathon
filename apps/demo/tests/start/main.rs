@@ -13,13 +13,14 @@ mod docker;
 mod ends;
 mod program;
 
-use app::Who;
+use app::{Asked, Who};
 use browser::{Browser, get};
 use demo::cast::{ANA, DORIAN, LOOKS, MIRA, SAYS, TOMA};
 use demo::docker::DockerError;
-use demo::start::{Failed, LEAST_MEMORY, Settings};
-use docker::{StandIn, Trick};
+use demo::start::{Failed, LEAST_MEMORY, READY, Settings};
+use docker::{Shared, StandIn, Trick};
 use program::{alive, begin, settings};
+use std::mem;
 use tokio::net::TcpListener;
 
 #[tokio::test]
@@ -72,10 +73,7 @@ async fn it_says_what_to_open_after_every_check() {
         "  ok  the school app is built".to_owned(),
         "  ok  Ana and Mira have their versions, Toma has the normal app".to_owned(),
         "  ok  the same address gives three different pages".to_owned(),
-        "  ok  the hostile version got nothing of Ana's".to_owned(),
-        "choose Ana Mără".to_owned(),
-        "choose Mira Lumen".to_owned(),
-        "choose Toma Brin".to_owned(),
+        "  ok  the hostile version got nothing of Ana's\n".to_owned(),
     ];
     let mut rest = said.as_str();
     for line in &lines {
@@ -85,7 +83,35 @@ async fn it_says_what_to_open_after_every_check() {
             .1;
     }
     assert_eq!(demo.oks(), 5);
+    assert_eq!(rest, what_to_open(public.port()));
+    // The port that it names is the one where it answers.
+    let host = format!("app.localhost:{}", public.port());
+    let page = get(public, &host, "/", "").await;
+    assert!(page.contains(SAYS), "{page}");
     demo.stops().await.unwrap();
+}
+
+/// To the letter, because a stranger has nothing else to go by. All private windows of one browser share one sign-in, so
+/// with a normal and a private window two people are the most, and the third needs another browser.
+fn what_to_open(port: u16) -> String {
+    format!(
+        "
+Open http://app.localhost:{port} in three places. All private windows of one browser share their sign-in, so the third needs another browser:
+  1  a normal window     choose Ana Mără     the task \"Keep a field notebook\" has steps to tick
+  2  a private window    choose Mira Lumen   the menu has \"Missed deadlines\"
+  3  another browser     choose Toma Brin    the normal app (or sign out in 1 or 2 and choose Toma there)
+
+{READY}
+"
+    )
+}
+
+/// Until an app has asked for the data of its own page.
+async fn has_asked(shared: &Shared) {
+    let itself = |one: &Asked| one.who == Who::Itself;
+    while !shared.asked.lock().unwrap().iter().any(itself) {
+        tokio::task::yield_now().await;
+    }
 }
 
 /// The good pass of a page that is open right now is worth nothing on the line of another version, also when
@@ -110,6 +136,47 @@ async fn the_line_says_who_asks_and_nothing_else_counts() {
     demo.stops().await.unwrap();
 }
 
+/// In the test above, nobody has a page open on the other lines. They have no machine then, and are refused for that alone.
+/// Here Mira's version has a page of its own open, so its line may ask, and Ana's good pass is still worth nothing there.
+#[tokio::test]
+async fn a_version_with_an_open_page_gets_nothing_for_the_pass_of_another() {
+    let docker = StandIn::default();
+    let shared = docker.shared.clone();
+    let mut demo = begin(docker, settings(alive()));
+    let public = demo.is_ready().await;
+    let (ana, mira) = tokio::join!(
+        Browser::sign_in(public, ANA),
+        Browser::sign_in(public, MIRA)
+    );
+    let frame = mira.opens().await;
+    shared.asked.lock().unwrap().clear();
+    let miras = mira.in_frame(&frame, "/slow");
+    let anas = async {
+        has_asked(&shared).await;
+        shared.asked.lock().unwrap().clear();
+        // While her page is open, the others try with its pass.
+        let page = ana.app_page("/").await;
+        let asked = mem::take(&mut *shared.asked.lock().unwrap());
+        shared.slow.notify_one();
+        (page, asked)
+    };
+    let (miras, (anas, asked)) = tokio::join!(miras, anas);
+    assert!(anas.contains("Hello, Ana Mără"), "{anas}");
+    let (hers, others): (Vec<_>, Vec<_>) = asked.iter().partition(|one| one.who == Who::Itself);
+    let with = |who, status| Asked {
+        who,
+        status: Some(status),
+    };
+    assert_eq!(hers, [&with(Who::Itself, 200)], "her pass was good");
+    // Those of the normal app, of Mira's version and of the hostile one.
+    assert_eq!(others, [&with(Who::OnAnotherLine, 403); 3]);
+    // Mira's page was open from before all that until now: in it her app has asked once more, and got her data.
+    assert!(miras.contains("Hello, Mira Lumen"), "{miras}");
+    let after = shared.asked.lock().unwrap().clone();
+    assert_eq!(after, [with(Who::Itself, 200)]);
+    demo.stops().await.unwrap();
+}
+
 #[tokio::test]
 async fn a_slow_page_of_one_version_holds_nobody_else() {
     let docker = StandIn::default();
@@ -124,17 +191,8 @@ async fn a_slow_page_of_one_version_holds_nobody_else() {
     shared.asked.lock().unwrap().clear();
     let slow = ana.in_frame(&frame, "/slow");
     let others = async {
-        // Ana's page is on its way when her app has asked for its data.
-        while !{
-            shared
-                .asked
-                .lock()
-                .unwrap()
-                .iter()
-                .any(|one| one.who == Who::Itself)
-        } {
-            tokio::task::yield_now().await;
-        }
+        // Then Ana's page is on its way.
+        has_asked(&shared).await;
         let page = toma.app_page("/").await;
         shared.slow.notify_one();
         page

@@ -90,7 +90,7 @@ pub struct Shared {
     pub asked: Mutex<Vec<Asked>>,
     /// On which each container of this computer asks for data.
     pub lines: Mutex<Vec<Way>>,
-    /// Ana's app waits for it before it shows this page.
+    /// An app waits for it before it shows the page `/slow`, and so keeps that page open.
     pub slow: Notify,
 }
 
