@@ -800,7 +800,7 @@ fn is_pending<T>(call: std::pin::Pin<&mut (impl Future<Output = T> + ?Sized)>) -
 
 /// The new machine doesn't answer. Until it does, the world has no database, its machine is taken,
 /// and a second call ends the first one at once.
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn a_world_that_is_being_connected_has_no_database_and_can_be_moved_again() {
     let store = Postgres::on_machines(silent());
     let (live, test) = (
@@ -812,6 +812,7 @@ async fn a_world_that_is_being_connected_has_no_database_and_can_be_moved_again(
         Err(StoreError::Failed { why }) => why,
         other => panic!("{other:?}"),
     };
+    let start = tokio::time::Instant::now();
     let mut connecting = Connections::connect(&store, &live, &first);
     assert!(is_pending(connecting.as_mut()));
     assert!(store.pool(&live).is_err());
@@ -833,6 +834,33 @@ async fn a_world_that_is_being_connected_has_no_database_and_can_be_moved_again(
     let moved = why(again.await);
     assert!(moved.contains("moved"), "{moved}");
     assert!(store.pool(&live).is_err());
+    assert!(start.elapsed().is_zero(), "it waited for the machine");
+}
+
+/// The second call is still ending the first one when the third comes and gets ahead of it.
+#[tokio::test(start_paused = true)]
+async fn of_three_moves_at_once_the_last_one_counts_and_the_others_end_at_once() {
+    let (store, live) = (Postgres::on_machines(silent()), World::Live);
+    let machines = ["machine-1", "machine-2", "machine-3"].map(machine);
+    let start = tokio::time::Instant::now();
+    let calls = machines
+        .iter()
+        .map(|its| Connections::connect(&store, &live, its));
+    let mut calls: Vec<_> = calls.collect();
+    for call in &mut calls {
+        assert!(is_pending(call.as_mut()));
+    }
+    tokio::task::yield_now().await;
+    assert!(is_pending(calls[1].as_mut()));
+    for number in [2, 0] {
+        let ended = calls.remove(number).await;
+        assert!(
+            matches!(&ended, Err(StoreError::Failed { why }) if why.contains("moved")),
+            "{ended:?}"
+        );
+    }
+    assert!(start.elapsed().is_zero(), "it waited for the machine");
+    assert!(is_pending(calls[0].as_mut()));
 }
 
 #[tokio::test(start_paused = true)]
@@ -899,4 +927,37 @@ async fn a_commit_that_was_never_sent_has_failed() {
     );
     Connections::connect(&store, &live, &first).await.unwrap();
     assert_eq!(store.gate(&live).await, Ok(Gate::Open));
+}
+
+/// The server was told to end it, and it is still there with its locks.
+#[tokio::test]
+#[ignore = "needs real Postgres"]
+async fn an_old_connection_that_does_not_end_is_an_error_until_it_does() {
+    let (settings, sql) = school().await;
+    let old: i32 = sql
+        .query_one("SELECT pg_backend_pid()", &[])
+        .await
+        .unwrap()
+        .get(0);
+    let signal = |name: &str| {
+        let container = std::env::var("VX_PG_CONTAINER").unwrap();
+        let sent = std::process::Command::new("docker")
+            .args(["exec", &container, "kill", name, &old.to_string()])
+            .status();
+        assert!(sent.unwrap().success());
+    };
+    let store = Postgres::on_machines(Machines::with(&settings, "postgres"));
+    let (live, first) = (World::Live, machine("machine-1"));
+    signal("-STOP");
+    let connected = Connections::connect(&store, &live, &first).await;
+    let is_open = store.pool(&live).is_ok();
+    signal("-CONT");
+    assert!(
+        matches!(&connected, Err(StoreError::Failed { why }) if why.contains("1 are left")),
+        "{connected:?}"
+    );
+    assert!(!is_open);
+    let connected = Connections::connect(&store, &live, &first).await;
+    assert_eq!(connected, Ok(()));
+    assert!(sql.batch_execute("SELECT 1").await.is_err());
 }
