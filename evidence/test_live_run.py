@@ -359,6 +359,24 @@ echo "it was not cut off"
         self.assertNotIn("it was not cut off", run.said)
         self.assertTrue(run.said.endswith("== cleanup\nNOT as expected, see above\n\nended with: 130\n"), run.said)
 
+    def test_a_ctrl_c_before_the_cleanup_ignores_it_does_not_stop_the_cleanup(self):
+        """The signal comes when `the_end` has begun, just before it ignores signals, however it was begun."""
+        for begun_by in ("true", "false", "kill -TERM $$", "kill -INT $$"):
+            with self.subTest(begun_by):
+                run = Run("cut-in-the-gap", text=f"""#!/usr/bin/env bash
+set -euo pipefail
+. "$(dirname "$0")/../live-run.sh"
+begin cut-in-the-gap
+network_of one >/dev/null
+trap() {{
+    if [ "$*" = " HUP INT TERM PIPE" ] && [ -z "${{gap:-}}" ]; then gap=seen; echo "in the gap"; kill -INT $$; fi
+    builtin trap "$@"
+}}
+{begun_by}
+""")
+                self.assertEqual((run.fake.count, run.left, run.code), (1, [], 130), run.said)
+                self.assertIn("\nin the gap\n== cleanup\n", run.said)
+
     def test_nothing_is_left_wherever_it_is_cut_off(self):
         cuts = []
         scripts = ("power-cuts", "what-is-left")
