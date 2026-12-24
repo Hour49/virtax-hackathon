@@ -54,7 +54,10 @@ State them plainly. The README and the video script are written from this file.
   person who was saving reads "Was it saved?", because the app can't tell this from a save without an answer.
 - Putting all machines to sleep before the server stops can't see a wake that is asked for at the very last moment.
 - Database changes have to finish within 10 seconds, or the update fails and nothing changes.
-- Old answers to repeated saves and expired sessions are not deleted yet.
+- A person can save 5,000 times in 24 hours through one version (a starting value). After that, saving is refused until
+  older saves are a day old, and the person sees our page. The count is in memory, so a restart of our server begins it again.
+- The answers to saves stay for a day. 5,000 of the largest ones that we tried take 29.5 MB. A person's next saves then
+  delete them, up to 20 each. Those of people who never save again stay.
 - Text with the character U+0000 can't be saved.
 - A save that takes longer than 10 seconds to arrive, or is larger than 1 MB or 1,000 fields, is not read. The page says
   that nothing was saved. We don't have the text then. In Chromium, going back in the browser brings it back. **In Firefox
