@@ -101,6 +101,48 @@ Reported for each of: `git merge` plus the app's tests, the wish check alone, an
 
 This shows that a crash of `control` does no harm. It says nothing about a power cut.
 
+## One history, one checker
+
+At the end of a live update we count that each answered save is in the database once. That shows that nothing was lost. **It doesn't show that nobody saw it lost:** a page in between could have
+come without a save that was answered long before, or from the old release after one of the new. `evidence/history/check.py SAVES LOOKS` reads what the people of a run did and saw, and looks for that.
+It is only a reader of two files, so it costs a run nothing.
+
+**What the run writes down.** No page is opened for it.
+
+- `saves`, as today, one line for each save: `SENT ANSWERED TEXT HEARD`. The times are in ms, the text is `save-PERSON-NUMBER` and no text is there twice. HEARD is `saved`, `nothing` (we said that nothing was
+  saved), `refused` or `unknown`.
+- `looks`, one line of JSON for each page `/messages` that somebody opened and that came whole, with status 200:
+  `{"asked": 1798120981942, "had": 1798120982869, "who": "pupil-1", "release": "old", "saves": ["save-pupil-1-1"]}`. `saves` has each text as often as the page has it. A text is a whole paragraph, so
+  `save-pupil-1-10` is not taken for `save-pupil-1-1`. A page of ours that asks to wait is no look.
+- In the same file, when somebody puts a message away with their wish: `{"asked": ..., "had": ..., "who": "parent-1", "away": "save-pupil-1-1"}`.
+
+All times come from one computer. **What overlaps in time is never a mistake:** "before" means that the one was over, by at least 1 ms, when the other one began.
+
+| Rule | It is broken if |
+|---|---|
+| `missing` | Somebody opened the page, and a save that they may see is not on it, although it was answered with `saved` before, or was on a page of anybody before |
+| `refused` | A save that heard `nothing` or `refused` is on a page |
+| `twice` | One save is on a page more than once |
+| `back` | Somebody has a page of the old release after one of the new |
+| `nowhere` | A page has a save that nobody sent, or that was sent only after the page was there |
+
+- **Who may see a save:** whoever sent it, and everybody who has it on any page of the run. No right changes during an update, so whoever sees it once has to see it always. For anybody else the checker claims nothing.
+- **A save that heard `unknown`** may be there or not. As soon as it was on a page, it has to stay.
+- **Put away:** the checker claims about this message only what is on pages of this person that were over before they asked for it. A later page can have it again, if their wish could not come along.
+- **One person can have two requests at once,** and two programs write into `looks`, so its lines are in no order. Some people stay on the old release for good. None of that is a mistake.
+
+**What it says.** One line for each broken rule: `WRONG RULE WHO TEXT`, then what shows it, with the times (for `back`, TEXT is `-`). At the end one line `N looks, M times a finished save had to be there, K of them across the switch`.
+"Across the switch" is a save that was finished before the first page of the new release, on a later page of the new release.
+
+| It ends with | |
+|---|---|
+| 0 | No rule is broken, and M and K are both at least 1 |
+| 1 | A rule is broken |
+| 2 | **It proves nothing:** M or K is 0, or a line can't be read. It says which. A run without looks must never count as a good one |
+
+**Limits.** It sees only what these people opened, so a mistake between two looks stays unseen. It knows messages by their text and nothing else of a page. It says nothing about the time a page took. A page shows only the newest
+1,000 messages (02, "Long lists"), so a run has to stay below that.
+
 ## The page "Try to break it"
 
 **Job:** a stranger sees in ten seconds what was tried against Wishtree, what stopped it, and what nothing stops. One HTML file, made from
@@ -214,4 +256,5 @@ a switch pressed by hand and with the keyboard. At 1920x1080 the first screen sh
 - [ ] One command repeats each experiment, and the README lists them.
 - [ ] Every number in the README and the video points to a file in `evidence/`.
 - [ ] Every attack has both runs: defence on, defence off.
+- [ ] `evidence/history/test_check.py` passes, and a live update is checked by `evidence/history/check.py`.
 - [ ] The page "Try to break it" is made from the stored results, and `evidence/break-it/test_page.py` passes.
