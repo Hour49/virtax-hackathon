@@ -17,6 +17,7 @@ bundle. Example hashes and image references are placeholders, not real artifacts
 | `policy_revision` | ID of the current data permission rules |
 | `owner_checks` | 1–100 `{path,sha256}` check documents for the plain new app |
 | `operation_renames` | 0–100 reviewed rename entries described below |
+| `label_renames` | 1–100 reviewed label entries described below, or no key at all |
 
 A SHA-256 digest is 64 lowercase hex characters. An image reference ends in
 `@sha256:<digest>`; a floating tag alone is invalid. The source archive may only
@@ -82,6 +83,37 @@ hide a new write as an old read, and a new field with any other value than the o
 for "as before" is a difference. Other payload/schema changes need a separately reviewed adapter
 and compatibility tests, not a broader rename or an automatic noise exception.
 Reject an unrecognized rename rather than guessing that two operations are equal.
+
+## Reviewed label renames
+
+Labels are the names of fields, the captions of buttons and the legends of groups.
+An entry says that one of the app's labels has another text in this release, so that
+the locked check of a wish can look for that one. It needs all four fields:
+
+```json
+{
+  "from": "Title",
+  "to": "Headline",
+  "reviewed_by": "owner-1",
+  "reviewed_at": "2026-12-23T12:00:00Z"
+}
+```
+
+This example shows the format, not a label that a release really renames. Both texts
+follow the rules for a name in a check. `from` is exactly one of the `labels` of the
+app in [app-names.json](../check/app-names.json), and `to` is none of them. Each old
+text and each new text occurs at most once. This rules out chains, circles and swaps
+in one release. A link, a heading or an option of a list cannot be renamed here.
+
+At least one step of an owner check must look for each new text as a label: a form,
+one of its fields, its button, or the target of an expectation. A text that is only
+declared in `names` proves nothing, because no step fails when the page does not have
+it. The owner checks pass on the plain new app before any wish is tested, so a wrong
+word in this list shows there and not in the wishes. The offline validator sees only
+the manifest. Whoever reads the whole release enforces this rule.
+
+A release that renames no label leaves the key out, and an empty list is an error.
+Otherwise one release could be written in two ways, each with another hash.
 
 ## Limits of the manifest
 
