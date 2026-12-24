@@ -147,6 +147,7 @@ impl MapRoom {
                 settings.people.push(TestPerson {
                     id: person(OWNER),
                     name: "Ms Ionescu".to_owned(),
+                    role: yours_core::access::Role::Teacher,
                 });
             },
             |stage, frame| {

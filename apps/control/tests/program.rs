@@ -97,10 +97,19 @@ fn the_offline_profile_starts_answers_a_page_and_stops() {
     };
     let public = public.strip_prefix("public=").unwrap();
     let data = data.strip_prefix("data=").unwrap();
+    let port = public.rsplit(':').next().unwrap();
+    let app = format!("http://app.localhost:{port}/");
 
     let page = ask(public, "app.localhost");
     assert!(page.starts_with("HTTP/1.1 200 "), "{page}");
     assert!(page.to_lowercase().contains("content-type: text/html"));
+    assert!(
+        page.contains(">Pupils<") && page.contains(">Ana Mără<"),
+        "{page}"
+    );
+    let door = ask(public, &format!("localhost:{port}"));
+    assert!(door.starts_with("HTTP/1.1 200 "), "{door}");
+    assert!(door.contains(&format!("href=\"{app}\"")), "{door}");
     assert!(ask(public, "example.test").starts_with("HTTP/1.1 404 "));
     assert!(ask(data, "app.localhost").starts_with("HTTP/1.1 403 "));
 
@@ -122,6 +131,11 @@ fn the_offline_profile_starts_answers_a_page_and_stops() {
     let told = Command::new("kill").args(["-TERM", &id]).status().unwrap();
     assert!(told.success());
     assert_eq!(program.0.wait().unwrap().code(), Some(0));
+    // For a person: which address to open. `127.0.0.1` would show them nothing. It is read only now, because
+    // a line that never comes would keep the test waiting for ever.
+    let mut open = String::new();
+    output.read_to_string(&mut open).unwrap();
+    assert_eq!(open, format!("Open {app} in a browser.\n"));
 }
 
 /// The first start makes machines and takes minutes. Whoever comes meanwhile gets a page that says so,
@@ -168,6 +182,8 @@ fn a_start_that_takes_long_says_so_and_can_be_stopped() {
         assert!(low.contains(part), "{part}: {page}");
     }
     assert!(ask(&public, "example.test").starts_with("HTTP/1.1 404 "));
+    let door = ask(&public, "localhost");
+    assert!(door.contains("is starting"), "{door}");
 
     let id = program.0.id().to_string();
     let told = Command::new("kill").args(["-TERM", &id]).status().unwrap();
@@ -188,6 +204,49 @@ fn a_wrong_start_names_the_setting() {
     assert_eq!(output.status.code(), Some(1));
     let error = String::from_utf8(output.stderr).unwrap();
     assert!(error.contains("host") || error.contains("hots"), "{error}");
+}
+
+/// Most often it is the same program, started twice. Nothing has been made then, and nobody is told to open
+/// anything.
+#[test]
+fn a_port_that_is_taken_is_named_with_what_to_do() {
+    let other = TcpListener::bind("127.0.0.1:0").unwrap();
+    let taken = other.local_addr().unwrap().to_string();
+    for setting in ["public_address", "data_address"] {
+        let mut settings: serde_json::Value = serde_json::from_str(OFFLINE).unwrap();
+        for one in ["public_address", "data_address"] {
+            settings[one] = "127.0.0.1:0".into();
+        }
+        settings[setting] = taken.clone().into();
+        let text = settings.to_string();
+        let file = profile(&format!("offline-taken-{setting}.json"), &text);
+        let output = control(&file).output().unwrap();
+        assert_eq!(output.status.code(), Some(1));
+        assert_eq!(String::from_utf8(output.stdout).unwrap(), "");
+        let error = String::from_utf8(output.stderr).unwrap();
+        let what_to_do = format!("Stop the program that uses it, or change {setting} in");
+        for part in [
+            format!("{taken} is taken"),
+            what_to_do,
+            file.to_str().unwrap().to_owned(),
+        ] {
+            assert!(error.contains(&part), "{part}: {error}");
+        }
+    }
+}
+
+/// An address that this computer doesn't have (it is one for examples) is another mistake than a taken port.
+#[test]
+fn an_address_that_cannot_be_used_is_named_and_not_called_taken() {
+    let text = OFFLINE.replace("127.0.0.1:8080", "192.0.2.1:8080");
+    let output = control(&profile("offline-foreign.json", &text)).output();
+    let output = output.unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    let error = String::from_utf8(output.stderr).unwrap();
+    for part in ["public_address", "192.0.2.1:8080"] {
+        assert!(error.contains(part), "{part}: {error}");
+    }
+    assert!(!error.contains("taken"), "{error}");
 }
 
 /// "missing" would send the owner looking in the wrong place.

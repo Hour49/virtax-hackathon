@@ -19,6 +19,12 @@
 
 We need a wildcard name and certificate for this. On a development machine, `*.v.localhost` works.
 
+**The name without a label** (`localhost:8080` say) is what everybody types first. `GET /` there answers with a short page of ours and one link, to `app`. The link comes from the settings and never from the request. The page knows nobody, sets no cookie, has no form, and there is nothing else at this name: every other path and every form gets a 404. While the program starts, it says so like all our addresses. The shell hands this name to the site of `app`. Every other host, also `127.0.0.1`, still gets an empty 404.
+
+**The start says what to open.** `control` prints `ready public=... data=...` for scripts, and then a line for people: `Open http://app.localhost:8080/ in a browser.` If one of its two addresses can't be used, it ends with code 1 before anything is made. It names the address and the setting, and for a port that is taken it says what to do: "127.0.0.1:8080 is taken. Stop the program that uses it, or change public_address in <the profile>."
+
+**The sign-in page** has the people in groups: "Pupils", "Teachers" and "Parents", each a `fieldset` with its people in the order of the settings. A group without people is left out. The role stands in the heading and no longer behind each name.
+
 ## Which machine answers?
 
 A pure function decides from the person's current version:
@@ -30,7 +36,56 @@ A pure function decides from the person's current version:
 | Uses a personal version, or a version not approved for sharing | Their private fork |
 | Is trying a new version | A trial fork, on `try.<host>`, until they answer yes or no |
 | Has a version that cannot start | Main app, with a small notice from us |
-| Was brought to the main app by the update that made this release live, and has chosen nothing since | Main app, with a notice that says why (`choice::after_the_update`; the updates are in the ledger) |
+| Was brought to the main app by the update that made this release live, and has chosen nothing since | Main app, with a notice that says why, see below |
+
+### Our bar
+
+Our page around the app has one bar. It says whose version stands below it, and it is the only place where that can be believed.
+
+- **First comes the label:** "Your version: " and the words of the wish, or "The normal app". What it says belongs to what the frame shows, so `/normal`, and the main app in place of a version that cannot start, are "The normal app".
+- **The words are the wish of the ledger** (`View::words`, from the same look that chooses the machine). An app can write anything into its own page and nothing into our bar.
+- **They are one short line:** every line end, tab and control character becomes a space, several spaces become one, and the marks that turn the direction of a text are left out. Over 60 characters (starting value), the first 60 stay, with "…" after them. Then they are escaped, and stand in a `<bdi>`. If nothing is left, the label is "Your version".
+- Then come "Open again" as a button, and the links "Normal app", "Try your new version" and "My wishes", the name of the person, and "Sign out".
+- **On a phone, the bar is one line too** (at most 56 px at 390 and at 360 px of width). The label gives way with "…", "Open again" stays, and everything else is behind one button, "More". It works with the keyboard, Escape closes it, and nothing in it needs a script (the attribute `popover` does that). In a browser that doesn't know `popover`, everything is shown, and the bar may be higher.
+
+`npm run bar` in `evidence/browser` measures it in Chromium and Firefox.
+
+### What a person hears after an update
+
+An update changes the app of everybody at one moment. Each person hears in one plain sentence what it did with **their** app.
+
+| What happened | The sentence | Known from |
+|---|---|---|
+| `VersionCameAlong` | "The app was updated, and your version came along." | Their row has the new build that this update made of their version |
+| `OldVersionStays(why)` | "The app was updated. You keep your old version for now, because ..." | Their row still has the version from before |
+| `VersionLeftBehind(why)` | "The app was updated, and your version could not come along, because ... This is the normal app. Your wish and everything you saved are kept." | They used a version, and their row says main app |
+| `AppUpdated` | "The app was updated." | They used no version, or we know no more than that |
+
+| Why | They keep the old one, because | It could not come along, because | In the ledger |
+|---|---|---|---|
+| `DidNotWork` | the new one did not work in our tests. | it did not work in our tests. | The last try made nothing usable, or one of its tests failed, also if it was about somebody else's records |
+| `LooksDifferent` | a page of the new one looks different. | a page of it looks different now. | No test failed, the comparison says "looks different", and the owner has not said yes |
+| `BuiltOnAnother` | it is built on another version that could not come along. | the same | No try has begun |
+| `NotSure` | we could not test the new one completely. | we could not test it completely. | Everything else, also a version that was in no test |
+
+- **Where the facts come from.** `choice::after_the_update` gets the person's row in the live database, the live release, and the updates of the ledger, and nothing else. An app can't make us say any of these sentences: we never read its pages for them.
+- **It has to be the work of the switch.** The update is `done`, its release is live, and the person's epoch is the one right after `used_before.last_epoch`. As soon as they choose something themselves, that is over. If their row has a version that is neither the old one nor its new build, we say nothing about it.
+- **The reason only explains.** Where the person is now says the live database.
+- **If nobody can know more, we say less.** The release changed, and the ledger can't be read: the open page says only "The app was updated."
+
+**In the page that is still open.** The next click in it can't be answered any more: its address belongs to the old release. If the live release is another one than that of the view, the answer is `OurPage::AfterUpdate` with the sentence (status 409). Its heading says the same in short: "Your version came along", "You keep your old version for now", "Your version could not come along", "The app is newer now". Next to the version, the normal app of somebody (`/normal`) says only "The app was updated." In all other cases it stays `OurPage::Moved`, "This page is out of date": they moved by themselves, opened too many pages, or tried a version and the trial is over.
+
+**In our bar.** The next time our page is opened, the sentence stands under the bar, as a `role="status"`.
+
+- **What is good, or changes nothing for the person, is said once** (`VersionCameAlong`, `OldVersionStays`, `AppUpdated`). It counts as said when our page came with it and with the app. An error page, `/normal` and `try` don't count.
+- **`VersionLeftBehind` stays until the person chooses a version,** so that nobody has to wonder where theirs is.
+- **What was said is remembered in the browser,** in a cookie of ours on `app` (`__Host-told`) that lasts for a year. It says which person saw which release here last, as two hashes. So it needs no table, and after another person signs in at the same computer, they hear their own news. Whoever deletes it hears the sentence about their version once more.
+- **"The app was updated." is said only in a browser in which this person has seen another release.** Somebody new has nothing to compare it with.
+- There is no button to close it. It would have to load the page again, and what somebody has typed in the app would be gone.
+
+**"Open again" is a button in our bar.** Nothing moves by itself, because somebody may be typing. Pages in the frame can't move the tab, so each of them names the button.
+
+**Typed text.** A save that comes after the switch gets the text back, as in "The gate". "Open again" opens a new page and takes that text away, so the page says first: "Copy it before you press "Open again"." What somebody is still typing stays in their page until they send it.
 
 ## A request
 
@@ -108,7 +163,7 @@ Plain pages built on the server. The map refreshes itself (see "The live map").
 - A bar says who somebody is and leads to "My wishes" (`/` on `manage`) and to their app, but not to the page that they are on.
 - If a form was refused, the page may show the typed text again only when the form came from `manage` itself. Otherwise another page could put words into ours.
 
-**The way there:** our page around the app has a link "My wishes" for everybody who is signed in, also around the normal app. It stands in our own bar and never in the closed frame.
+**The way there:** our bar has a link "My wishes" for everybody who is signed in, also around the normal app ("Our bar" above). It never stands in the closed frame.
 
 ### The owner's page about updates
 
