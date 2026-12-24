@@ -269,7 +269,7 @@ State them plainly. The README and the video script are written from this file.
   everything for this week." and "Show me one page with what my child still has to hand in." In each run two invented people made the wish, one
   after the other. The AI wrote it each time and it passed its own test. One kept it and got their own version, the other said no and stayed on
   the main app, and a third one had the main app all the time. In the second run, a new open task was on the page at each look, and the one just handed in
-  was not. In the first run nobody checked such rows, and what the wish's own test said was not stored. Test programs in Chromium were in the place of
+  was not, and the wish's own test ran twice and passed. The task of the parent's other child wasn't seen on the live page. In the first run nobody checked such rows, and what the wish's own test said was not stored. Test programs in Chromium were in the place of
   the people, on a busy desktop. So it says nothing about how often it works or about other wishes, and no real person has done it:
   `evidence/golden-1/README.md`.
 - An update was started on virtax thirteen times on 24 December, two of them with planted mistakes. Runs 1 and 6 were stopped in the middle, runs 2 to 4 got to the end with fakes
