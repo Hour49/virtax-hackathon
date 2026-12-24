@@ -54,8 +54,13 @@ impl Job {
                 Err(stop @ Stop::Left { .. }) => return Err(stop),
                 // The list is only information, so our own trouble does not stop the wish.
                 Err(
-                    Stop::No(_) | Stop::Later { .. } | Stop::Visit { .. } | Stop::NoAnswer { .. },
+                    stop @ (Stop::No(_)
+                    | Stop::Later { .. }
+                    | Stop::Visit { .. }
+                    | Stop::NoAnswer { .. }),
                 ) => {
+                    let (wish, kind) = (&self.asked.wish.version, stop.kind());
+                    tracing::warn!(%wish, block = number, kind, "nobody looks at this block");
                     missed.not_looked_at.push(number);
                     most = 0;
                 }
