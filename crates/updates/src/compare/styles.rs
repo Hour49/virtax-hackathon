@@ -1,9 +1,14 @@
 //! The style files of a page, line by line.
 
 use super::Found;
-use super::lists::{Item, Reading, is_like, same_difference, value_fits};
+use super::lists::{Item, Reading, same_difference, value_fits};
 use super::types::{Fault, Look};
 use std::collections::{BTreeMap, BTreeSet};
+use std::iter::zip;
+
+/// Far more than an app has in one file. A version can send five million empty lines, and as a list they would
+/// take 80 MB. If the wish and the release both changed a longer file, a person decides.
+const MAX_LINES: usize = 100_000;
 
 /// Its bytes, because nobody says that a style file is text.
 #[derive(PartialEq, Eq, Hash)]
@@ -39,30 +44,42 @@ pub(super) fn judge(five: [&BTreeMap<String, Vec<u8>>; 5]) -> Vec<(Found, String
 
 /// What is wrong with one file, and in which line of it. `None` among the five: the page has no such file.
 fn file([a, a2, a_plus, b, b_plus]: [Option<&[u8]>; 5]) -> Option<(Found, usize)> {
-    let line = |fits: Result<(), usize>| fits.err().unwrap_or(0) + 1;
-    let differs = |right, found| line(is_like(&lines(right), &lines(found)));
+    let has = |right, fault| (b_plus != right).then(|| (fault, first_difference(right, b_plus)));
+    let different = Found::Look(Look::LooksDifferent);
     if a != a2 {
-        return Some((Found::Look(Look::Noise), differs(a, a2)));
+        return Some((Found::Look(Look::Noise), first_difference(a, a2)));
     }
     if a == a_plus {
         // A wish that was built again can bring its file under another name.
-        let found = if a.is_none() && b.is_none() {
-            Found::Look(Look::LooksDifferent)
-        } else {
-            Found::Fault(Fault::Styles)
-        };
-        return (b != b_plus).then(|| (found, differs(b, b_plus)));
+        let is_new = a.is_none() && b.is_none();
+        let fault = Found::Fault(Fault::Styles);
+        return has(b, if is_new { different } else { fault });
+    }
+    if a == b {
+        return has(a_plus, different);
     }
     let four = [a, a_plus, b, b_plus];
-    let [a, a_plus, b, b_plus] = &four.map(lines);
-    let fits = same_difference([a, a_plus, b, b_plus]);
+    let [Some(a), Some(a_plus), Some(b_lines), Some(version)] = &four.map(lines) else {
+        return Some((different, first_difference(b, b_plus)));
+    };
+    let fits = same_difference([a, a_plus, b_lines, version]);
     let is_same = fits.is_ok() && value_fits(four.map(|file| file.is_some()));
-    (!is_same).then(|| (Found::Look(Look::LooksDifferent), line(fits)))
+    (!is_same).then(|| (different, fits.err().unwrap_or(0) + 1))
 }
 
-fn lines(file: Option<&[u8]>) -> Vec<Line<'_>> {
-    let lines = file
-        .into_iter()
-        .flat_map(|css| css.split(|byte| *byte == b'\n'));
-    lines.map(Line).collect()
+fn split(file: Option<&[u8]>) -> impl Iterator<Item = &[u8]> {
+    let file = file.into_iter();
+    file.flat_map(|css| css.split(|byte| *byte == b'\n'))
+}
+
+/// `None`: these are too many.
+fn lines(file: Option<&[u8]>) -> Option<Vec<Line<'_>>> {
+    let lines: Vec<_> = split(file).take(MAX_LINES + 1).map(Line).collect();
+    (lines.len() <= MAX_LINES).then_some(lines)
+}
+
+/// The number of the first line that is another one. It makes no lists, because the files can be of any length.
+fn first_difference(right: Option<&[u8]>, found: Option<&[u8]>) -> usize {
+    let both = zip(split(right), split(found));
+    both.take_while(|(right, found)| right == found).count() + 1
 }

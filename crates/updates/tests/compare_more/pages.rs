@@ -240,6 +240,30 @@ fn a_shared_part_is_not_known_by_its_number_alone() {
     }
 }
 
+/// A version can send millions of empty lines. We look for its changes only in lists of up to 100,000 lines, and
+/// only if the release changed the file too. The new app has three lines here, and the last one is empty.
+#[test]
+fn a_style_file_with_too_many_lines_is_for_a_person() {
+    let old = "p {}\n";
+    for (more, new, verdict) in [
+        (99_997, "b {}\np {}\n", Same),
+        (99_998, "b {}\np {}\n", DIFFERENT),
+        (200_000, old, Same),
+    ] {
+        let empty = "\n".repeat(more);
+        let of = [
+            old.to_owned(),
+            old.to_owned() + &empty,
+            new.to_owned(),
+            new.to_owned() + &empty,
+        ];
+        let input = set(untouched(), of, |step, css| {
+            step.styles.insert("/app.css".into(), css.into());
+        });
+        assert_eq!(said(&input), verdict, "{more} more, {new}");
+    }
+}
+
 /// The same line twice does no harm, but the new app has it by itself now. So a person looks if anything is left
 /// for the wish.
 #[test]
