@@ -462,7 +462,8 @@ impl Stage {
             panic!("five worlds");
         };
         let five = Worlds {
-            check,
+            old_check: check,
+            new_check: check,
             people: &players,
             release: &self.new,
             old,

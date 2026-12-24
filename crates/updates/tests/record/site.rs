@@ -349,7 +349,8 @@ impl Stage {
         let mut people: Vec<_> = scenes.map(|scene| scene.person.clone()).collect();
         people.extend(self.author.clone());
         act(&Worlds {
-            check: &self.check,
+            old_check: &self.check,
+            new_check: &self.check,
             people: &people,
             release: &new_release(),
             old,

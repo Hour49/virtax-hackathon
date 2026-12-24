@@ -475,7 +475,7 @@ impl Eyes {
     }
 
     fn compare(&self, worlds: &Worlds<'_>) -> Compared {
-        let who = &worlds.check.scenes.as_slice()[0].person;
+        let who = &worlds.new_check.scenes.as_slice()[0].person;
         let all = [
             worlds.old,
             worlds.old_again,

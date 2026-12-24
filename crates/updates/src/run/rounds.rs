@@ -478,7 +478,8 @@ impl Updates {
             return Err(Halt::NotNow("the comparison needs five worlds".to_owned()));
         };
         let worlds = Worlds {
-            check,
+            old_check: check,
+            new_check: check,
             people,
             release,
             old,

@@ -160,8 +160,8 @@ impl Recorder {
             return Err(VisitError::NotATest.into());
         }
         let mut steps = Vec::new();
-        plan_check(FROM_THE_CHECK, worlds.check, &mut steps)?;
-        let scenes = worlds.check.scenes.as_slice();
+        plan_check(FROM_THE_CHECK, worlds.old_check, &mut steps)?;
+        let scenes = worlds.old_check.scenes.as_slice();
         let not_in_it = |person: &&PersonId| scenes.iter().all(|scene| scene.person != **person);
         let others: Vec<_> = worlds.people.iter().filter(not_in_it).collect();
         let journeys = self.journeys_of(worlds.people);
