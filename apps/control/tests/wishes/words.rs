@@ -692,7 +692,7 @@ fn ready(trying: Trying, unsure: Unsure) -> Now {
 
 /// The page with this name. All that has a page `/` for a pupil, with an AI, is in `states`.
 pub fn shown(name: &str) -> ManagePage<'static> {
-    use Choice::{InUse, LeftBehind, Possible, Updating};
+    use Choice::{InUse, LeftBehind};
     let no_ai = |page: &Page| made_without_ai(&first(page));
     let page = |now, apps, earlier| Page { now, apps, earlier };
     let own = Now::Own {
@@ -716,6 +716,22 @@ pub fn shown(name: &str) -> ManagePage<'static> {
             still: true,
             problem: None,
         }),
+        name => match (state(name), name.strip_suffix(", no AI").and_then(state)) {
+            (Some(now), _) => made(&first(&alone(now))),
+            (None, Some(now)) => no_ai(&alone(now)),
+            (None, None) => with_apps(name),
+        },
+    }
+}
+
+/// A page `/` with more than one app below it.
+fn with_apps(name: &str) -> ManagePage<'static> {
+    use Choice::{InUse, LeftBehind, Possible, Updating};
+    let page = |now, apps, earlier| Page { now, apps, earlier };
+    let own = Now::Own {
+        words: Some(steps()),
+    };
+    match name {
         "their own app" => made(&first(&page(own, apps(Possible, InUse), vec![]))),
         "their own app, trouble with a wish" => made(&Shows::OnlyTheApp {
             page: &page(own, apps(Possible, InUse), vec![]),
@@ -764,11 +780,7 @@ pub fn shown(name: &str) -> ManagePage<'static> {
                 ("three", Became::OutOfDate),
             ]),
         ))),
-        name => match (state(name), name.strip_suffix(", no AI").and_then(state)) {
-            (Some(now), _) => made(&first(&alone(now))),
-            (None, Some(now)) => no_ai(&alone(now)),
-            (None, None) => answer(name),
-        },
+        name => answer(name),
     }
 }
 

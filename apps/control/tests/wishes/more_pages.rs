@@ -20,7 +20,7 @@ use yours_core::serves::{AppVersion, World};
 use yours_core::version::WishState;
 use yours_testkit::build::operation;
 use yours_testkit::live::{LiveCall, LiveFault};
-use yours_testkit::orders::in_every_order;
+use yours_testkit::orders::{Order, in_every_order};
 
 /// The page about the app has a form for another wish, and nobody can send one now.
 #[test]
@@ -364,20 +364,28 @@ fn a_wish_that_has_ended_does_not_end_again() {
 /// A wish is made for the app that they use. At the same moment, they leave that app in another tab.
 #[test]
 fn no_wish_is_made_for_an_app_that_they_leave() {
-    in_every_order(|order| {
+    let scene = |order: &mut Order, leaves_first: bool| {
         play(async {
             let town = Town::new().await;
             town.stage().moves_to(ANA, "steps").await;
             let mut ana = town.signs_in(ANA).await;
             let page = ana.opens("/").await;
             let leaves = ana.form("/use", &fields(&page, "/use", Some("main")));
-            town.both(order, [ana.wish(&page, CLOCK), leaves]).await;
+            let mut presses = [ana.wish(&page, CLOCK), leaves];
+            if leaves_first {
+                presses.reverse();
+            }
+            town.both(order, presses).await;
             let made = town.made().await;
             assert_eq!(made.len(), 1, "{made:?}");
             assert_eq!(made[0].parent, *town.row(ANA).await.version());
             is(&ana.opens("/").await, "in line, it is next");
         });
-    });
+    };
+    // The first one has the lock before any call that `order` can hold back.
+    for leaves_first in [false, true] {
+        in_every_order(|order| scene(order, leaves_first));
+    }
 }
 
 /// The stores don't answer when Ana presses. That is no reason for Ben to wait.
