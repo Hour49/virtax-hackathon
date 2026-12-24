@@ -409,6 +409,38 @@ class ContractTests(unittest.TestCase):
         self.rejected("release", upgrade(renamed_fields={"a": "c"}, new_fields={"c": 1}), "release.rename_field")
         self.rejected("release", upgrade(renamed_fields={"Text": "words"}), "schema.pattern")
 
+    def test_a_label_gets_one_new_text_that_the_app_does_not_have(self):
+        def renames(*entries):
+            value = self.example("release", "valid-renamed-label")
+            read = {"reviewed_by": "owner-1", "reviewed_at": "2026-12-23T12:00:00Z"}
+            value["label_renames"] = [{"from": old, "to": new, **read} for old, new in entries]
+            return value
+        validate("release", renames(("Title", "Headline"), ("Hand in", "Give it in")))
+        for code, *entries in (
+                ("release.label_twice", ("Title", "Headline"), ("Title", "Name")),
+                ("release.label_twice", ("Title", "Headline"), ("Work", "Headline")),
+                ("release.label_unknown", ("Subject", "Headline")),
+                ("release.label_unknown", ("title", "Headline")),
+                # A link and a heading of the app, and no label.
+                ("release.label_unknown", ("Assignments", "Tasks")),
+                ("release.label_not_new", ("Title", "Class")),
+                ("release.label_not_new", ("Title", "Headline"), ("Work", "Hand in"))):
+            with self.subTest(entries=entries):
+                self.rejected("release", renames(*entries), code)
+        # On both sides. It is a chain, a circle or no change, and which rule says so does not matter.
+        for entries in ((("Title", "Headline"), ("Headline", "Name")), (("Title", "Work"), ("Work", "Title")),
+                        (("Title", "Title"),)):
+            with self.subTest(entries=entries), self.assertRaises(ContractError):
+                validate("release", renames(*entries))
+
+    def test_a_release_without_renamed_labels_does_not_mention_them(self):
+        value = self.example("release", "valid-renamed-label")
+        self.assertTrue(value.pop("label_renames"))
+        validate("release", value)
+        # Otherwise the same release could be written in several ways, and each has another hash.
+        self.rejected("release", {**value, "label_renames": []}, "schema.minItems")
+        self.rejected("release", {**value, "label_renames": None}, "schema.type")
+
 
 if __name__ == "__main__":
     unittest.main()
