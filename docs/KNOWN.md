@@ -46,7 +46,8 @@ State them plainly. The README and the video script are written from this file.
   that nothing was saved. We don't have the text then, but going back in the browser usually brings it back.
 - An update cuts off a save that is still running after 5 seconds. The person is told that we don't know whether it was
   saved.
-- What people save after an update has taken its copy is not in the tests of their new version.
+- **What people save while an update is being tested is in no test.** The new version of a wish is tested in a copy of the live data. Whatever somebody saves with their
+  wish after that copy is all there after the switch, but nobody has looked whether the new version still shows it. The longer the tests take, the more that can be.
 - The tries to bring a wish along end with the update. Whoever is left behind gets another chance with the next release, or
   by making the wish again.
 - A wish that touches a file of over 2,000 lines is never merged into a new release. The AI is asked instead, so
