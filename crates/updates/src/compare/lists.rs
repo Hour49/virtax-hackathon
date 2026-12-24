@@ -155,7 +155,7 @@ fn walk<T: Item>(four: [&[T]; 4], reading: Reading, is_cut_off: bool) -> Result<
         let begin = places.clone().map(|place| place.start).min();
         version.has(part(a, done..begin.unwrap_or(done)))?;
         done = places.map(|place| place.end).max().unwrap_or(done);
-        let is_known = w.is_none_or(|w| release.knows(a, w)) && r.is_none_or(|r| wish.knows(a, r));
+        let is_known = w.is_none_or(|w| release.knows(w)) && r.is_none_or(|r| wish.knows(r));
         match (w, r) {
             _ if !is_known => version.stops()?,
             (Some(w), Some(r)) if w.old.is_empty() && r.old.is_empty() && !is_sorted => {
@@ -332,8 +332,8 @@ struct Changes {
     places: Vec<Change>,
     /// Something is gone at one place, and something has come at another one. It can be the same thing.
     is_sorted: bool,
-    /// Is this item of the old list surely there still?
-    stays: Vec<bool>,
+    /// Is this item of the old list surely there still? `None`: it says nothing.
+    stays: Vec<Option<bool>>,
 }
 
 impl Changes {
@@ -344,7 +344,11 @@ impl Changes {
         let is_sorted = is_sorted(old, new, &places);
         // In a sorted list, one of several equal items could have been any of them.
         let numbers = is_sorted.then(|| [old, new].map(|list| how_often(list.iter())));
-        let mut stays = vec![false; old.len()];
+        // Each item is asked only once, because the answer can take as long as reading all of an element.
+        let answers = old
+            .iter()
+            .map(|item| item.says_something().then_some(false));
+        let mut stays: Vec<_> = answers.collect();
         for (at_old, at_new) in pairs {
             let is_sure = numbers.as_ref().is_none_or(|[in_old, in_new]| {
                 let is_once = |numbers: &HashMap<_, _>, item| numbers.get(item) == Some(&1);
@@ -353,7 +357,7 @@ impl Changes {
                 };
                 is_once(in_old, old) && is_once(in_new, new)
             });
-            if let Some(stays) = stays.get_mut(at_old) {
+            if let Some(Some(stays)) = stays.get_mut(at_old) {
                 *stays = is_sure;
             }
         }
@@ -368,16 +372,17 @@ impl Changes {
     ///
     /// What it changes or takes away has to be there still. What it adds can belong to what stands before it or to what
     /// stands after it, so both have to be there still. An item that says nothing is only known by these two as well.
-    fn knows<T: Item>(&self, old: &[T], change: &Change) -> bool {
-        let says_something = |at: &usize| old.get(*at).is_some_and(T::says_something);
+    fn knows(&self, change: &Change) -> bool {
         let Range { start, end } = change.old;
-        let mut items: Vec<_> = (start..end).filter(says_something).collect();
+        let places = [0..start, start..end, end..self.stays.len()];
+        let [before, here, after] = places.map(|place| part(&self.stays, place));
+        let mut items: Vec<_> = here.iter().flatten().collect();
         let adds = !change.same_kind && !change.new.is_empty();
-        if adds || items.len() < change.old.len() {
-            items.extend((0..start).rev().find(says_something));
-            items.extend((end..old.len()).find(says_something));
+        if adds || items.len() < here.len() {
+            items.extend(before.iter().rev().find_map(Option::as_ref));
+            items.extend(after.iter().find_map(Option::as_ref));
         }
-        items.iter().all(|at| self.stays.get(*at) == Some(&true))
+        items.into_iter().all(|is_sure| *is_sure)
     }
 }
 
@@ -532,6 +537,12 @@ fn table(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::Cell;
+
+    thread_local! {
+        /// How often an item was asked if it says something. Each test has a thread of its own.
+        static QUESTIONS: Cell<usize> = const { Cell::new(0) };
+    }
 
     impl Item for usize {
         type Kind = ();
@@ -553,6 +564,7 @@ mod tests {
         }
 
         fn says_something(&self) -> bool {
+            QUESTIONS.set(QUESTIONS.get() + 1);
             false
         }
     }
@@ -574,5 +586,21 @@ mod tests {
                 assert!(!is_right(wrong), "{length}");
             }
         }
+    }
+
+    /// An answer can take as long as reading all of an element. So nobody asks all items again for each change.
+    #[test]
+    fn ten_times_as_many_items_are_asked_ten_times_as_often() {
+        let questions = |times: usize| {
+            let four = [&[0, 0][..], &[0, 1, 0], &[0, 0, 2], &[0, 1, 0, 2]];
+            let four = four.map(|list| list.repeat(times));
+            QUESTIONS.set(0);
+            assert_eq!(
+                same_difference(four.each_ref().map(|list| &list[..])),
+                Ok(())
+            );
+            QUESTIONS.get()
+        };
+        assert_eq!(questions(100), 10 * questions(10));
     }
 }
