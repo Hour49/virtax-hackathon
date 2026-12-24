@@ -325,7 +325,7 @@ def way(more=""):
 
 def card_html(card, number):
     more = " open" if card.state == STILL_WORKS or card.held == show().THROUGH else ""
-    elif card.state in (NOT_SHOWN, NOT_AS_EXPECTED):
+    if not more and card.state in (NOT_SHOWN, NOT_AS_EXPECTED):
         more = " unknown" if card.was_tried else " unknown untried"
     switch = without = ""
     if card.state == STOPPED:
